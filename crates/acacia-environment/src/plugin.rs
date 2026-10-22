@@ -1,8 +1,10 @@
 use acacia_app::{App, Plugin};
 use acacia_node::NodeComponentRegistry;
 
-use crate::node_descriptor::{register_atmosphere_descriptor, register_sky_cubemap_descriptor};
-use crate::{Atmosphere, SkyCubemap};
+use crate::node_descriptor::{
+    register_atmosphere_descriptor, register_clouds_descriptor, register_sky_cubemap_descriptor,
+};
+use crate::{Atmosphere, SkyCubemap, VolumetricClouds};
 
 /// Registers the environment components with the world and, when the app
 /// loads nodes, their authoring descriptors. With the renderer behind it,
@@ -14,9 +16,12 @@ impl Plugin for EnvironmentPlugin {
     fn build(&self, app: &mut App) {
         app.world.register_component::<Atmosphere>("Atmosphere");
         app.world.register_component::<SkyCubemap>("SkyCubemap");
+        app.world
+            .register_component::<VolumetricClouds>("VolumetricClouds");
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
             register_atmosphere_descriptor(registry);
             register_sky_cubemap_descriptor(registry);
+            register_clouds_descriptor(registry);
         }
         #[cfg(feature = "runtime-render")]
         {

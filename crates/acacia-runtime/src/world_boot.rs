@@ -231,6 +231,10 @@ const PRESENTATION_COMPONENTS: &[PresentationComponent] = &[
         name: "SkyCubemap",
         descriptor_key: "acacia.environment.SkyCubemap",
     },
+    PresentationComponent {
+        name: "VolumetricClouds",
+        descriptor_key: "acacia.environment.VolumetricClouds",
+    },
 ];
 
 #[cfg(feature = "server")]

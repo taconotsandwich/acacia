@@ -67,3 +67,37 @@ params = [
     { name = "data", type = "*const FfiSkyCubemap" },
 ]
 doc = "Replace the SkyCubemap component of an entity, after validating every field."
+
+[[types]]
+name = "FfiVolumetricClouds"
+kind = "struct"
+fields = [
+    { name = "bottom_altitude", type = "f32" },
+    { name = "thickness", type = "f32" },
+    { name = "coverage", type = "f32" },
+    { name = "cloud_type", type = "f32" },
+    { name = "extinction", type = "f32" },
+    { name = "scattering_albedo", type = "f32" },
+    { name = "wind", type = "Vec2" },
+    { name = "weather_map", type = "AssetRef<Texture>" },
+    { name = "cast_shadows", type = "u32" },
+]
+doc = "Cloud layer: metre altitudes and thickness, per-metre extinction, X/Z wind in metres per second, RG weather, zero/one shadow flag."
+
+[[functions]]
+name = "acacia_environment_clouds_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_data", type = "*mut FfiVolumetricClouds", web_single_value = true },
+]
+doc = "Read the VolumetricClouds component of an entity."
+
+[[functions]]
+name = "acacia_environment_clouds_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const FfiVolumetricClouds" },
+]
+doc = "Validate and replace the VolumetricClouds component of an entity atomically."

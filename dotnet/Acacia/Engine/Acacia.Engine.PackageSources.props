@@ -356,6 +356,8 @@
     <Compile Include="Enablement/Atmosphere.g.cs" />
     <Compile Include="Environments/SkyCubemap.cs" />
     <Compile Include="Enablement/SkyCubemap.g.cs" />
+    <Compile Include="Environments/VolumetricClouds.cs" />
+    <Compile Include="Enablement/VolumetricClouds.g.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_INPUT'))))">
     <Compile Include="ControlScheme.cs" />

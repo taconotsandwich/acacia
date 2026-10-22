@@ -404,6 +404,22 @@ internal struct FfiSkyCubemap
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiVolumetricClouds
+{
+    public float BottomAltitude;
+    public float Thickness;
+    public float Coverage;
+    public float CloudType;
+    public float Extinction;
+    public float ScatteringAlbedo;
+    public Vec2 Wind;
+    public FfiAssetRef WeatherMap;
+    public uint CastShadows;
+}
+
+#endif
 public enum ActionPhase : byte
 {
     Waiting = 0,

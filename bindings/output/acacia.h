@@ -46,6 +46,7 @@ typedef struct acacia_capsule_collider2_d acacia_capsule_collider2_d;
 typedef struct acacia_edge_collider2_d acacia_edge_collider2_d;
 typedef struct acacia_ffi_atmosphere acacia_ffi_atmosphere;
 typedef struct acacia_ffi_sky_cubemap acacia_ffi_sky_cubemap;
+typedef struct acacia_ffi_volumetric_clouds acacia_ffi_volumetric_clouds;
 typedef struct acacia_action_event acacia_action_event;
 typedef struct acacia_intent_entry acacia_intent_entry;
 typedef struct acacia_control_value acacia_control_value;
@@ -875,6 +876,18 @@ struct acacia_box_collider2_d {
 struct acacia_edge_collider2_d {
     acacia_vec2 a;
     acacia_vec2 b;
+};
+
+struct acacia_ffi_volumetric_clouds {
+    float bottom_altitude;
+    float thickness;
+    float coverage;
+    float cloud_type;
+    float extinction;
+    float scattering_albedo;
+    acacia_vec2 wind;
+    acacia_asset_ref_t weather_map;
+    uint32_t cast_shadows;
 };
 
 struct acacia_raycast_hit2_d_ffi {
@@ -1711,6 +1724,8 @@ acacia_status_code acacia_environment_atmosphere_get(acacia_entity entity, acaci
 acacia_status_code acacia_environment_atmosphere_set(acacia_entity entity, const acacia_ffi_atmosphere* data);
 acacia_status_code acacia_environment_sky_cubemap_get(acacia_entity entity, acacia_ffi_sky_cubemap* out_data);
 acacia_status_code acacia_environment_sky_cubemap_set(acacia_entity entity, const acacia_ffi_sky_cubemap* data);
+acacia_status_code acacia_environment_clouds_get(acacia_entity entity, acacia_ffi_volumetric_clouds* out_data);
+acacia_status_code acacia_environment_clouds_set(acacia_entity entity, const acacia_ffi_volumetric_clouds* data);
 int32_t acacia_get_last_error(uint8_t* buf, int32_t buf_len);
 void acacia_clear_error(void);
 acacia_entity acacia_find_entity_by_name(const uint8_t* name_ptr, int32_t name_len);

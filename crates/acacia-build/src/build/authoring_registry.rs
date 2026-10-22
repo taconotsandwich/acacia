@@ -173,6 +173,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         |registry| {
             acacia_environment::register_atmosphere_descriptor(registry);
             acacia_environment::register_sky_cubemap_descriptor(registry);
+            acacia_environment::register_clouds_descriptor(registry);
         },
     );
 

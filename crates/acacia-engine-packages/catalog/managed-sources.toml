@@ -409,6 +409,8 @@ files = [
   "Enablement/Atmosphere.g.cs",
   "Environments/SkyCubemap.cs",
   "Enablement/SkyCubemap.g.cs",
+  "Environments/VolumetricClouds.cs",
+  "Enablement/VolumetricClouds.g.cs",
 ]
 
 [[projects.groups]]

@@ -260,7 +260,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "TerrainGpuStorage"
         | "TerrainStreamingSource" => "acacia-terrain3d",
         "Cloth" | "ClothMeshOutput" => "acacia-cloth",
-        "Atmosphere" | "SkyCubemap" => "acacia-environment3d",
+        "Atmosphere" | "SkyCubemap" | "VolumetricClouds" => "acacia-environment3d",
 
         "CpuParticleSystem3D" | "GpuParticleSystem3D" => "acacia-particles3d",
         "CpuParticleSystem2D" | "GpuParticleSystem2D" => "acacia-particles2d",

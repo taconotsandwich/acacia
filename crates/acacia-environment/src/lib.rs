@@ -9,6 +9,8 @@
 pub mod atmosphere;
 #[cfg(feature = "runtime")]
 pub mod atmosphere_component;
+#[cfg(feature = "runtime")]
+pub mod clouds;
 #[cfg(feature = "ffi")]
 pub mod ffi;
 #[cfg(feature = "ffi")]
@@ -26,7 +28,11 @@ pub use atmosphere::{mie_phase, rayleigh_phase, AtmosphereMedium, MediumSample};
 #[cfg(feature = "runtime")]
 pub use atmosphere_component::{Atmosphere, InvalidAtmosphere};
 #[cfg(feature = "runtime")]
-pub use node_descriptor::{register_atmosphere_descriptor, register_sky_cubemap_descriptor};
+pub use clouds::{InvalidVolumetricClouds, VolumetricClouds};
+#[cfg(feature = "runtime")]
+pub use node_descriptor::{
+    register_atmosphere_descriptor, register_clouds_descriptor, register_sky_cubemap_descriptor,
+};
 #[cfg(feature = "runtime")]
 pub use plugin::EnvironmentPlugin;
 #[cfg(feature = "runtime")]

@@ -318,4 +318,5 @@ fn domain_table_registers_every_no_mangle_export() {
     assert_eq!(DOMAIN_FFI_EXPORTS.domain(), "environment");
 }
 
+mod clouds;
 mod medium;
