@@ -51,6 +51,7 @@ fn offset_destinations_require_registered_metadata_and_match_its_value_type() {
 }
 
 #[repr(C)]
+#[derive(acacia_derive::Component)]
 struct Values {
     scalar: f32,
     v2: Vec2,
@@ -156,8 +157,8 @@ fn native_fields_use_typed_accessors_for_every_supported_value() {
     )
     .unwrap();
     // Move the entity to another archetype after compilation.
-    world.register_component::<u64>("Unrelated");
-    world.add_component(e, 123_u64);
+    world.register_component::<acacia_ecs::component::Tag>("Unrelated");
+    world.add_component(e, acacia_ecs::component::Tag);
     tick(&mut world);
     {
         let v = world.get_component::<Values>(e).unwrap();

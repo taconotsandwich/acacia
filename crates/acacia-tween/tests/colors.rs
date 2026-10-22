@@ -48,6 +48,7 @@ fn color_output_retains_the_delivered_value_for_the_next_activation() {
 
 #[test]
 fn bounded_color_fields_saturate_and_preview_restores() {
+    #[derive(acacia_derive::Component)]
     struct Tint(TweenColor);
     let mut world = World::new();
     world.register_component::<Tint>("Tint");
