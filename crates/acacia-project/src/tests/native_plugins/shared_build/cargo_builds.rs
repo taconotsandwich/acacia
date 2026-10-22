@@ -2,6 +2,7 @@
 
 use super::*;
 use std::{
+    collections::BTreeMap,
     io::{BufRead, BufReader},
     process::{Child, Stdio},
     sync::mpsc,
@@ -73,6 +74,29 @@ fn main() {{
 
     fn path(&self, name: &str) -> PathBuf {
         self.root.path().join(name)
+    }
+
+    /// The fixture engine as a build of `commit`.
+    fn engine(&self, commit: char) -> EngineSource {
+        EngineSource {
+            root: self.path("engine"),
+            identity: EngineBuildIdentity::new(
+                "0.1.0".into(),
+                commit.to_string().repeat(40),
+                false,
+            )
+            .unwrap(),
+        }
+    }
+
+    /// Edit the engine's source without changing its identity, as a dirty
+    /// checkout does.
+    fn set_value(&self, value: u32) {
+        std::fs::write(
+            self.path("engine/lib.rs"),
+            format!("pub fn value() -> u32 {{ {value} }}\n"),
+        )
+        .unwrap();
     }
 
     fn open_gate(&self) {
@@ -179,6 +203,27 @@ impl Drop for Build {
     }
 }
 
+/// Every file below `root`, with its size and modification time.
+fn contents(root: &Path) -> BTreeMap<PathBuf, (u64, SystemTime)> {
+    let mut files = BTreeMap::new();
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(directory) = pending.pop() {
+        for entry in std::fs::read_dir(&directory).unwrap() {
+            let entry = entry.unwrap();
+            let metadata = entry.metadata().unwrap();
+            if metadata.is_dir() {
+                pending.push(entry.path());
+            } else {
+                files.insert(
+                    entry.path().strip_prefix(root).unwrap().to_path_buf(),
+                    (metadata.len(), metadata.modified().unwrap()),
+                );
+            }
+        }
+    }
+    files
+}
+
 fn wait_until(description: &str, done: impl Fn() -> bool) {
     let deadline = Instant::now() + PATIENCE;
     while !done() {
@@ -221,4 +266,68 @@ fn concurrent_builds_take_turns_in_one_build_directory() {
     );
     assert_eq!(fixture.output("first"), "7\n");
     assert_eq!(fixture.output("second"), "7\n");
+}
+
+#[test]
+fn a_new_engine_identity_builds_in_a_fresh_directory() {
+    let fixture = Fixture::new();
+    fixture.open_gate();
+    let cache = fixture.path("cache");
+    let toolchain = Toolchain {
+        selection: None,
+        rustc: "rustc fixture".into(),
+        cargo: "cargo fixture".into(),
+        host: "fixture-host".into(),
+    };
+    let old_dir = select(
+        &cache,
+        &key(&fixture.engine('a'), &toolchain, None).unwrap(),
+        None,
+        &|| false,
+    )
+    .unwrap();
+    fixture.build("first", &old_dir).finish();
+    let old_path = old_dir.path().to_path_buf();
+    let old = contents(&old_path);
+    drop(old_dir);
+
+    let new_dir = select(
+        &cache,
+        &key(&fixture.engine('b'), &toolchain, None).unwrap(),
+        None,
+        &|| false,
+    )
+    .unwrap();
+    assert_ne!(new_dir.path(), old_path);
+    assert_eq!(
+        contents(new_dir.path()).into_keys().collect::<Vec<_>>(),
+        [PathBuf::from(LAST_USE)],
+        "a new identity must start from an empty directory"
+    );
+    fixture.build("first", &new_dir).finish();
+    assert_eq!(
+        fixture.runs(),
+        2,
+        "the new identity must build the engine again"
+    );
+    assert_eq!(
+        contents(&old_path),
+        old,
+        "the old identity's directory must stay as it was"
+    );
+    assert_eq!(fixture.output("first"), "7\n");
+}
+
+#[test]
+fn an_engine_edit_under_one_identity_rebuilds_in_the_shared_directory() {
+    let fixture = Fixture::new();
+    fixture.open_gate();
+    let build_dir = select(&fixture.path("cache"), &key_of('1'), None, &|| false).unwrap();
+    fixture.build("first", &build_dir).finish();
+    assert_eq!(fixture.output("first"), "7\n");
+    fixture.set_value(8);
+    fixture.build("second", &build_dir).finish();
+    fixture.build("first", &build_dir).finish();
+    assert_eq!(fixture.output("second"), "8\n");
+    assert_eq!(fixture.output("first"), "8\n");
 }
