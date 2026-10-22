@@ -878,6 +878,7 @@ dependencies = [
  "acacia-editor-runtime",
  "acacia-editor-ui",
  "acacia-gpu",
+ "acacia-graph-editor",
  "acacia-input",
  "acacia-loader",
  "acacia-mesh",
@@ -1434,6 +1435,18 @@ dependencies = [
  "toml",
  "toml_edit",
  "uuid",
+]
+
+[[package]]
+name = "acacia-graph-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-editor-rs",
+ "acacia-graph",
+ "acacia-script-rs",
+ "acacia-shader",
+ "serde_json",
 ]
 
 [[package]]

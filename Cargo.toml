@@ -94,6 +94,7 @@ members = [
     "crates/acacia-editor-rs",
     "crates/acacia-editor-build",
     "crates/acacia-package-editor-fixture",
+    "crates/acacia-graph-editor",
     "crates/acacia-editor-app",
     "crates/acacia-launcher",
     "crates/acacia-launcher-app",
