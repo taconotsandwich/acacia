@@ -1,5 +1,6 @@
 // water/surface.wgsl - The water surface: a clipmap around the eye of each
-// view, raised by the wave cascades and lit by the scene's lights.
+// view, raised by the wave cascades, foaming where they fold and lit by the
+// scene's lights.
 //
 // The clipmap needs no vertex buffer. Level 0 is a GRID x GRID cell square
 // of BASE_SPACING cells around the eye; each further level doubles the
@@ -23,9 +24,15 @@ struct SurfaceUniforms {
     shortest_waves: vec4<f32>,
     // Slope variance of the waves each cascade carries.
     slope_variances: vec4<f32>,
-    // Absorption and scattering of the water body, per m, in xyz.
-    absorption: vec4<f32>,
-    scattering: vec4<f32>,
+    // Absorption of the water body, per m.
+    absorption: vec3<f32>,
+    // The Jacobian of the cascades' sideways motion under which the water
+    // foams.
+    foam_threshold: f32,
+    // Scattering of the water body, per m.
+    scattering: vec3<f32>,
+    // How far the cascades pull the water sideways.
+    choppiness: f32,
 };
 
 @group(2) @binding(0) var<uniform> surface: SurfaceUniforms;
@@ -54,6 +61,8 @@ const WATER_IOR: f32 = 1.333;
 const WATER_F0: f32 = ((WATER_IOR - 1.0) / (WATER_IOR + 1.0)) * ((WATER_IOR - 1.0) / (WATER_IOR + 1.0));
 // The smoothest the surface gets, as GGX roughness.
 const MIN_ALPHA: f32 = 0.02;
+// Fresh sea foam: a diffuse white.
+const FOAM_ALBEDO: f32 = 0.55;
 // Interim: keep the scene colour inside what a half-float target holds.
 const MAX_RADIANCE: f32 = 65000.0;
 
@@ -203,6 +212,17 @@ fn refracted_cosine(cos_theta: f32) -> f32 {
     return sqrt(max(1.0 - (1.0 - cos_theta * cos_theta) / (WATER_IOR * WATER_IOR), 0.0));
 }
 
+// The probability a standard normal variable falls under `z`, through
+// Abramowitz and Stegun's 7.1.26 error function, as `normal_cdf` in
+// `acacia-water/src/gpu/surface.rs`.
+fn normal_cdf(z: f32) -> f32 {
+    let x = abs(z) / sqrt(2.0);
+    let t = 1.0 / (1.0 + 0.3275911 * x);
+    let series = t * (0.2548296 + t * (-0.2844967 + t * (1.421414 + t * (-1.453152 + t * 1.061405))));
+    let erf = 1.0 - series * exp(-x * x);
+    return 0.5 * (1.0 + select(-erf, erf, z >= 0.0));
+}
+
 fn light_attenuation(distance: f32, range: f32) -> f32 {
     if (range <= 0.0) {
         return 1.0;
@@ -218,11 +238,11 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let footprint = max(length(dpdx(in.local)), length(dpdy(in.local)));
     var tangent_x = vec3<f32>(1.0, 0.0, 0.0);
     var tangent_z = vec3<f32>(0.0, 0.0, 1.0);
-    var slope_variance = surface.tail_slope_variance;
+    // Slope variance of the cascades' waves the pixel cannot resolve.
+    var unresolved = 0.0;
     for (var cascade = 0u; cascade < CASCADES; cascade = cascade + 1u) {
         let weight = cascade_weight(cascade, footprint);
-        // The waves the pixel cannot resolve roughen it instead.
-        slope_variance = slope_variance + (1.0 - weight) * surface.slope_variances[cascade];
+        unresolved = unresolved + (1.0 - weight) * surface.slope_variances[cascade];
         if (weight <= 0.0) {
             continue;
         }
@@ -235,11 +255,19 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         tangent_z = tangent_z + weight * d_dz / (2.0 * step);
     }
     let normal = normalize(cross(tangent_z, tangent_x));
+    // The waves the pixel cannot resolve roughen it instead.
+    let slope_variance = surface.tail_slope_variance + unresolved;
     let alpha = sqrt(max(slope_variance, MIN_ALPHA * MIN_ALPHA));
+    // Foam covers the part of the pixel where the Jacobian of the sideways
+    // motion falls under the threshold: the resolved waves give it here, the
+    // unresolved spread it normally by choppiness times their slope.
+    let jacobian = tangent_x.x * tangent_z.z - tangent_z.x * tangent_x.z;
+    let spread = max(surface.choppiness * sqrt(unresolved), 1e-4);
+    let foam = normal_cdf((surface.foam_threshold - jacobian) / spread);
     let view_dir = normalize(camera.camera_position - in.world_position);
     let n_dot_v = max(dot(normal, view_dir), 1e-4);
-    let extinction = surface.absorption.xyz + surface.scattering.xyz;
-    let albedo = surface.scattering.xyz / max(extinction, vec3<f32>(EPSILON));
+    let extinction = surface.absorption + surface.scattering;
+    let albedo = surface.scattering / max(extinction, vec3<f32>(EPSILON));
     let view_transmission = 1.0 - fresnel(n_dot_v);
     let view_refracted = refracted_cosine(n_dot_v);
 
@@ -276,7 +304,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         // Single scattering in a deep, uniform water body.
         let body = albedo / (4.0 * PI) * (1.0 - fresnel(n_dot_l)) * view_transmission
             / (WATER_IOR * WATER_IOR * (refracted_cosine(n_dot_l) + view_refracted));
-        radiance = radiance + irradiance * (specular + body);
+        let water = specular + body;
+        radiance = radiance + irradiance * mix(water, vec3<f32>(FOAM_ALBEDO / PI), foam);
     }
     return vec4<f32>(min(radiance, vec3<f32>(MAX_RADIANCE)), 1.0);
 }

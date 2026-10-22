@@ -1,7 +1,7 @@
 //! What the water shader reads of one surface: where it rests, its wave
-//! cascades and the slopes of the waves each carries.
+//! cascades, the slopes of the waves each carries and where it foams.
 
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::{PI, SQRT_2, TAU};
 
 use acacia_gpu::api::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
@@ -19,6 +19,9 @@ use crate::{WaterSurface, OCEAN_CASCADES};
 /// The shortest wave that still roughens the water, m: capillary ripples
 /// finer than this barely tilt it.
 const SHORTEST_ROUGHENING_WAVE: f32 = 0.02;
+/// The foam threshold of water that never foams: below any Jacobian the
+/// waves reach.
+const FOAMLESS: f32 = -1000.0;
 
 /// The surface uniforms, as `SurfaceUniforms` in `water/surface.wgsl`.
 #[repr(C)]
@@ -30,8 +33,10 @@ pub(crate) struct SurfaceUniforms {
     resolutions: [u32; 4],
     shortest_waves: [f32; 4],
     slope_variances: [f32; 4],
-    absorption: [f32; 4],
-    scattering: [f32; 4],
+    absorption: [f32; 3],
+    foam_threshold: f32,
+    scattering: [f32; 3],
+    choppiness: f32,
 }
 
 const _: () = assert!(std::mem::size_of::<SurfaceUniforms>() == 112);
@@ -53,16 +58,67 @@ impl SurfaceUniforms {
             finest = highest;
         }
         uniforms.tail_slope_variance = slope_variance(finest, TAU / SHORTEST_ROUGHENING_WAVE);
+        uniforms.choppiness = authored.choppiness;
+        uniforms.foam_threshold = foam_threshold(authored, uniforms.slope_variances.iter().sum());
         uniforms
     }
 
     /// These waves on `authored` resting at `origin`.
     fn placed(mut self, authored: &WaterSurface, origin: Vec3) -> Self {
         self.origin = origin.to_array();
-        self.absorption = authored.absorption.extend(0.0).to_array();
-        self.scattering = authored.scattering.extend(0.0).to_array();
+        self.absorption = authored.absorption.to_array();
+        self.scattering = authored.scattering.to_array();
         self
     }
+}
+
+/// The Jacobian of the cascades' sideways motion under which `authored`
+/// foams, given the slope variance of the waves they carry.
+///
+/// To first order the Jacobian is one plus choppiness times the
+/// divergence of the waves' pull, normally distributed about one with
+/// choppiness squared times their slope variance. The threshold is the one
+/// it falls under as often as whitecaps cover the open sea under the wind.
+fn foam_threshold(authored: &WaterSurface, slope_variance: f32) -> f32 {
+    let coverage = whitecap_coverage(authored.wind_speed);
+    let deviation = authored.choppiness * slope_variance.sqrt();
+    if coverage <= 0.0 || deviation <= 0.0 {
+        return FOAMLESS;
+    }
+    1.0 + deviation * normal_quantile(coverage)
+}
+
+/// The fraction of the open sea whitecaps cover under a wind of
+/// `wind_speed` m/s ten metres up (Monahan and O'Muircheartaigh, 1980).
+fn whitecap_coverage(wind_speed: f32) -> f32 {
+    (3.84e-6 * wind_speed.max(0.0).powf(3.41)).min(1.0)
+}
+
+/// The probability a standard normal variable falls under `z`, through
+/// Abramowitz and Stegun's 7.1.26 error function (within 1.5e-7), as
+/// `normal_cdf` in `water/surface.wgsl`.
+fn normal_cdf(z: f32) -> f32 {
+    let x = z.abs() / SQRT_2;
+    let t = 1.0 / (1.0 + 0.327_591_1 * x);
+    let series =
+        t * (0.254_829_6 + t * (-0.284_496_7 + t * (1.421_414 + t * (-1.453_152 + t * 1.061_405))));
+    let erf = 1.0 - series * (-x * x).exp();
+    0.5 * (1.0 + erf.copysign(z))
+}
+
+/// The value a standard normal variable falls under with probability `p`,
+/// by bisection.
+fn normal_quantile(p: f32) -> f32 {
+    let (mut low, mut high) = (-8.0_f32, 8.0_f32);
+    for _ in 0..40 {
+        let middle = 0.5 * (low + high);
+        if normal_cdf(middle) < p {
+            low = middle;
+        } else {
+            high = middle;
+        }
+    }
+    0.5 * (low + high)
 }
 
 /// The layout the water shader reads a surface by, as group 2.

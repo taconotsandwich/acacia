@@ -1,5 +1,6 @@
 //! A water surface reaches the frame: it hides what lies under it, writes
-//! the depth of its waves for the passes after it, and draws in every view.
+//! the depth of its waves for the passes after it, draws in every view and
+//! foams where its waves fold.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -103,6 +104,7 @@ pub fn qualify(gpu: &GpuDevice) {
             scene.hides_what_lies_under_it(&case);
             scene.writes_the_depth_of_its_waves(&case);
             scene.draws_in_every_view(&case);
+            scene.foams_where_its_waves_fold(&case);
         }
     }
 }
@@ -215,7 +217,7 @@ impl Scene {
     }
 
     /// Calm and under a wind, the water covers the box, its rows below the
-    /// horizon show lit water and the sky above it keeps the clear.
+    /// horizon show lit water or foam and the sky above it keeps the clear.
     fn hides_what_lies_under_it(&mut self, case: &str) {
         for wind_speed in [0.0, 8.0] {
             self.set_wind(wind_speed);
@@ -232,7 +234,7 @@ impl Scene {
                         );
                     } else if y >= 32 {
                         assert!(
-                            bluish(*pixel),
+                            lit_water(*pixel),
                             "{case}: the water at ({x}, {y}) is {pixel:?}, not lit water"
                         );
                     }
@@ -302,10 +304,36 @@ impl Scene {
                 for x in columns.clone() {
                     let pixel = pixels[(y * WIDTH + x) as usize];
                     assert!(
-                        bluish(pixel),
+                        lit_water(pixel),
                         "{case}: the {name} view's water at ({x}, {y}) is {pixel:?}"
                     );
                 }
+            }
+        }
+        // Back to the one view the other checks look through.
+        assert!(self.app.world.despawn(far));
+        self.app
+            .world
+            .get_component_mut::<Camera3D>(self.camera)
+            .unwrap()
+            .viewport = CameraViewport::FULL;
+    }
+
+    /// Calm water carries no foam. In a near gale the water whitens where its
+    /// waves fold and stays clear between them.
+    fn foams_where_its_waves_fold(&mut self, case: &str) {
+        for (wind_speed, foams) in [(0.0, false), (16.0, true)] {
+            self.set_wind(wind_speed);
+            let pixels = self.render();
+            let case = format!("{case}, wind {wind_speed} m/s");
+            let water = &pixels[(32 * WIDTH) as usize..];
+            let foam = water.iter().filter(|pixel| whitish(**pixel)).count();
+            let clear = water.iter().filter(|pixel| bluish(**pixel)).count();
+            if foams {
+                assert!(foam > 0, "{case}: no foam on the water");
+                assert!(clear > 0, "{case}: foam all over the water");
+            } else {
+                assert_eq!(foam, 0, "{case}: {foam} pixels of foam on calm water");
             }
         }
     }
@@ -397,6 +425,20 @@ fn greenish(pixel: [u8; 4]) -> bool {
 
 fn reddish(pixel: [u8; 4]) -> bool {
     mostly(pixel, 0)
+}
+
+/// A bright pixel with its channels close together: foam.
+fn whitish(pixel: [u8; 4]) -> bool {
+    let channels = &pixel[..3];
+    let (low, high) = (
+        channels.iter().min().unwrap(),
+        channels.iter().max().unwrap(),
+    );
+    *low >= 96 && high - low <= 40
+}
+
+fn lit_water(pixel: [u8; 4]) -> bool {
+    bluish(pixel) || whitish(pixel)
 }
 
 /// The probe pass, drawn after the water over the whole view.
