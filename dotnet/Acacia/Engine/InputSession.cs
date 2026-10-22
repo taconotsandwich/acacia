@@ -2,7 +2,7 @@ namespace Acacia.Engine;
 
 /// <summary>
 /// The input state owned by the running scripts. Native contexts pushed through
-/// <see cref="Input.PushContext"/> are tagged with the session generation, so
+/// <see cref="InputUser.PushContext"/> are tagged with the session generation, so
 /// ending the session pops every one of them, whatever happened to the managed
 /// handles.
 /// </summary>
@@ -21,26 +21,25 @@ internal sealed class InputSession
     /// <summary>Whether <see cref="End"/> already ended this session.</summary>
     internal bool HasEnded { get; private set; }
 
-    internal InputContext PushContext(int userIndex, InputContextOptions options)
+    internal InputContext PushContext(int userIndex, InputActionMap map, int priority, InputBlocking blocking)
     {
-        byte[] nameBytes = InputGuards.StrictUtf8.GetBytes(options.Name);
-        byte[] mapBytes = InputGuards.StrictUtf8.GetBytes(options.Map.Name);
+        // The native context's name is only for diagnostics; the map names it.
+        byte[] mapBytes = InputGuards.StrictUtf8.GetBytes(map.Name);
 
         unsafe
         {
-            fixed (byte* namePtr = nameBytes)
             fixed (byte* mapPtr = mapBytes)
             {
                 uint id = NativeMethods.acacia_input_push_context(
-                    userIndex, (IntPtr)namePtr, nameBytes.Length,
-                    options.Priority,
+                    userIndex, (IntPtr)mapPtr, mapBytes.Length,
+                    priority,
                     (IntPtr)mapPtr, mapBytes.Length,
-                    (byte)options.Blocking,
+                    (byte)blocking,
                     Generation);
                 if (id == uint.MaxValue)
                     throw new InvalidOperationException(NativeErrors.Describe("Input context push failed"));
                 _pushedContexts = true;
-                return new InputContext(userIndex, id, this);
+                return new InputContext(this, userIndex, id, map);
             }
         }
     }

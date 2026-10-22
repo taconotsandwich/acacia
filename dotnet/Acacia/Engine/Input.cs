@@ -60,13 +60,6 @@ public static class Input
         remove => SchemeChangedDispatcher.Unregister(value);
     }
 
-    /// <summary>Pushes a context onto the priority-ordered input context stack.</summary>
-    public static InputContext PushContext(InputContextOptions options)
-    {
-        ValidateContextOptions(options);
-        return InputSession.Current.PushContext(0, options);
-    }
-
     /// <summary>Programmatically sets the active control scheme.</summary>
     public static void SetScheme(ControlScheme scheme)
     {
@@ -299,13 +292,5 @@ public static class Input
                 throw new InvalidOperationException("Input device control name read failed.");
         }
         return InputGuards.StrictUtf8.GetString(buffer);
-    }
-
-    private static void ValidateContextOptions(InputContextOptions options)
-    {
-        InputGuards.RequireName(options.Name, nameof(options));
-        InputGuards.RequireName(options.Map.Name, nameof(options));
-        if (!Enum.IsDefined(options.Blocking))
-            throw new ArgumentOutOfRangeException(nameof(options), options.Blocking, "Invalid input blocking mode.");
     }
 }

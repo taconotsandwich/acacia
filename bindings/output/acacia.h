@@ -1914,6 +1914,7 @@ uint8_t acacia_input_has_keyboard(void);
 uint8_t acacia_input_has_mouse(void);
 uint32_t acacia_input_push_context(int32_t user_index, const uint8_t* name_ptr, int32_t name_len, int32_t priority, const uint8_t* map_ptr, int32_t map_len, uint8_t blocking, uint64_t session);
 acacia_status_code acacia_input_pop_context(int32_t user_index, uint32_t context_id);
+uint8_t acacia_input_context_is_active(int32_t user_index, uint32_t context_id);
 acacia_status_code acacia_input_pop_session_contexts(uint64_t session);
 uint64_t acacia_input_get_frame_number(void);
 double acacia_input_get_frame_delta(void);

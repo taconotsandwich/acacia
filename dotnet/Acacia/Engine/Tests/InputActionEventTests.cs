@@ -150,11 +150,8 @@ public sealed class InputActionEventTests
     {
         using NativeInputWorld world = NativeInputWorld.Install();
         world.LoadActions(JumpOnSpace);
-        using InputContext gameplay = Input.PushContext(new InputContextOptions
-        {
-            Name = "Gameplay",
-            Map = new InputActionMap(XxHash64.Hash(Encoding.UTF8.GetBytes("Gameplay")), "Gameplay"),
-        });
+        _ = Input.PrimaryUser.PushContext(
+            new InputActionMap(XxHash64.Hash(Encoding.UTF8.GetBytes("Gameplay")), "Gameplay"));
         try
         {
             body(world);

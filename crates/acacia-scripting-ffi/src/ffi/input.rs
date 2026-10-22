@@ -58,7 +58,8 @@ pub use system::{
 mod contexts;
 
 pub use contexts::{
-    acacia_input_pop_context, acacia_input_pop_session_contexts, acacia_input_push_context,
+    acacia_input_context_is_active, acacia_input_pop_context, acacia_input_pop_session_contexts,
+    acacia_input_push_context,
 };
 
 mod test_world;

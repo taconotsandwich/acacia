@@ -661,6 +661,15 @@ params = [
 doc = "Pop an input context by ID."
 
 [[functions]]
+name = "acacia_input_context_is_active"
+returns = "bool"
+params = [
+    { name = "user_index", type = "i32" },
+    { name = "context_id", type = "u32" },
+]
+doc = "Check whether an input context is still on its user's stack."
+
+[[functions]]
 name = "acacia_input_pop_session_contexts"
 returns = "StatusCode"
 params = [

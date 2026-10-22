@@ -38,14 +38,14 @@ public class InputDispatcherPlayExitTests
         try
         {
             var gameplay = new InputActionMap(1, "Gameplay");
-            using InputContext menu = Input.PushContext(new InputContextOptions { Name = "Menu", Map = gameplay });
-            using InputContext hud = Input.PushContext(new InputContextOptions { Name = "Hud", Priority = 5, Map = gameplay });
+            InputContext menu = Input.PrimaryUser.PushContext(gameplay);
+            InputContext hud = Input.PrimaryUser.PushContext(gameplay, priority: 5);
 
             // reload_managed_play invokes the same managed exit before reattaching scripts.
             Assert.Equal(0, PlayModeRuntime.InvokeExit());
 
-            Assert.False(menu.IsValid);
-            Assert.False(hud.IsValid);
+            Assert.False(menu.IsActive);
+            Assert.False(hud.IsActive);
             Assert.Equal(StatusCode.InvalidArgument, NativeMethods.acacia_input_pop_context(0, menu.Id));
             Assert.Equal(StatusCode.InvalidArgument, NativeMethods.acacia_input_pop_context(0, hud.Id));
         }

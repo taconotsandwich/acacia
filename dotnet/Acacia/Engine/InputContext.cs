@@ -20,54 +20,54 @@ public readonly struct InputActionMap : IEquatable<InputActionMap>
     public static bool operator !=(InputActionMap left, InputActionMap right) => !left.Equals(right);
 }
 
-/// <summary>Describes the options for creating an input context.</summary>
-public readonly struct InputContextOptions
-{
-    /// <summary>The display name of this context.</summary>
-    public string Name { get; init; } = string.Empty;
-
-    /// <summary>Priority for ordering contexts on the stack. Higher values are evaluated first.</summary>
-    public int Priority { get; init; }
-
-    /// <summary>The action map activated by this context.</summary>
-    public InputActionMap Map { get; init; }
-
-    /// <summary>Controls hidden from lower contexts.</summary>
-    public InputBlocking Blocking { get; init; } = InputBlocking.BoundControls;
-
-    public InputContextOptions()
-    {
-    }
-}
-
 /// <summary>
-/// Represents an active input context on the context stack. Disposing the context
-/// removes it from the stack; ending the script session that pushed it removes it
-/// as well.
+/// A map pushed onto one user's context stack by <see cref="InputUser.PushContext"/>.
+/// Ending the script session that pushed it pops it as well.
 /// </summary>
-public sealed class InputContext : IDisposable
+public readonly struct InputContext
 {
+    // Null for default(InputContext), which names no context.
+    private readonly InputSession? _session;
     private readonly int _userIndex;
-    private readonly uint _contextId;
-    private readonly InputSession _session;
-    private bool _disposed;
+    private readonly uint _id;
 
-    internal InputContext(int userIndex, uint contextId, InputSession session)
+    internal InputContext(InputSession session, int userIndex, uint id, InputActionMap map)
     {
-        _userIndex = userIndex;
-        _contextId = contextId;
         _session = session;
+        _userIndex = userIndex;
+        _id = id;
+        Map = map;
     }
 
-    internal uint Id => _contextId;
+    /// <summary>The map this context activates.</summary>
+    public InputActionMap Map { get; }
 
-    /// <summary>Whether this context is still on the stack.</summary>
-    public bool IsValid => !_disposed && _contextId != uint.MaxValue && !_session.HasEnded;
-
-    public void Dispose()
+    /// <summary>
+    /// Whether the context is still on its user's stack. A context that a higher
+    /// <see cref="InputBlocking.All"/> context hides is still on the stack, and resolves again
+    /// once that context is popped.
+    /// </summary>
+    public bool IsActive
     {
-        if (IsValid)
-            NativeMethods.acacia_input_pop_context(_userIndex, _contextId);
-        _disposed = true;
+        get
+        {
+            if (_session is null || _session.HasEnded)
+                return false;
+            byte active = NativeMethods.acacia_input_context_is_active(_userIndex, _id);
+            InputGuards.RequireBoolByte(active, nameof(IsActive));
+            return active != 0;
+        }
+    }
+
+    internal uint Id => _id;
+
+    /// <summary>Removes the context from its user's stack. Popping a context that is no longer active does nothing.</summary>
+    public void Pop()
+    {
+        if (_session is null || _session.HasEnded)
+            return;
+        // Ids are never reused on a stack, so a stale id pops nothing; the native
+        // side reports that as InvalidArgument, which is the idempotent case.
+        _ = NativeMethods.acacia_input_pop_context(_userIndex, _id);
     }
 }

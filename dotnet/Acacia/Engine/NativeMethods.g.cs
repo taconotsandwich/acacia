@@ -10416,6 +10416,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Check whether an input context is still on its user's stack.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_context_is_active")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_input_context_is_active_native(int user_index, uint context_id);
+
+    internal static byte acacia_input_context_is_active(int user_index, uint context_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_context_is_active_native(user_index, context_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_context_is_active_native(user_index, context_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_context_is_active", __ffiStart);
+        }
+    }
+
     /// <summary>Pop every input context pushed by a script session.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_pop_session_contexts")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

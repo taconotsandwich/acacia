@@ -27,6 +27,22 @@ public readonly struct InputUser : IEquatable<InputUser>
     /// <summary>Whether this is the primary user.</summary>
     public bool IsPrimary => _slot == 1;
 
+    /// <summary>
+    /// Activates <paramref name="map"/> for this user until the returned context is popped or the
+    /// script session ends. Contexts resolve from the highest priority down, and equal priorities
+    /// resolve the newest first; <paramref name="blocking"/> decides what lower contexts still see.
+    /// </summary>
+    public InputContext PushContext(InputActionMap map, int priority = 0,
+                                    InputBlocking blocking = InputBlocking.BoundControls)
+    {
+        if (_slot <= 0)
+            throw new InvalidOperationException("Input user is default; take users from Input.");
+        InputGuards.RequireName(map.Name, nameof(map));
+        if (!Enum.IsDefined(blocking))
+            throw new ArgumentOutOfRangeException(nameof(blocking), blocking, "Invalid input blocking mode.");
+        return InputSession.Current.PushContext(Index, map, priority, blocking);
+    }
+
     public bool Equals(InputUser other) => _slot == other._slot;
 
     public override bool Equals(object? obj) => obj is InputUser other && Equals(other);

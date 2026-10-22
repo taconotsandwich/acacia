@@ -1,9 +1,9 @@
 use super::helpers::decode_str;
-use super::user_access::write_user;
+use super::user_access::{read_user, write_user};
 use acacia_input::{InputBlocking, InputContextDescriptor, InputResource};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource;
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::{FfiBool, StatusCode};
 
 /// # Safety
 /// `name_ptr` and `map_ptr` must point to valid UTF-8 bytes of their respective lengths.
@@ -75,6 +75,20 @@ pub extern "C" fn acacia_input_pop_context(user_index: i32, context_id: u32) -> 
         }
     })
     .unwrap_or_else(|status| status)
+}
+
+/// Whether `context_id` is still on the stack of user `user_index`; false for
+/// a popped context and for a user that does not exist.
+#[no_mangle]
+pub extern "C" fn acacia_input_context_is_active(user_index: i32, context_id: u32) -> FfiBool {
+    FfiBool::from(
+        read_user(user_index, |_, user| {
+            user.context_stack
+                .iter()
+                .any(|context| context.id == context_id)
+        })
+        .unwrap_or(false),
+    )
 }
 
 /// Pops every context the script session `session` pushed, for every user.
