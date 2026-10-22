@@ -1,10 +1,9 @@
 use std::sync::Arc;
 
 use acacia_graph::{
-    ConnectionDecision, DynamicPortPolicy, EdgeKindRegistry, GraphCapabilities, GraphDiagnostics,
-    GraphDocument, GraphEndpoint, GraphRegistryError, GraphSchemaProvider, GraphSchemaRegistry,
-    GraphTypeDescriptor, GraphTypeRegistry, NodeCapabilities, NodeKindDescriptor, NodeKindRegistry,
-    RegisterOutcome, descriptor,
+    DynamicPortPolicy, GraphCapabilities, GraphRegistryError, GraphSchema, GraphSchemaProvider,
+    GraphSchemaRegistry, GraphTypeDescriptor, GraphTypeRegistry, NodeCapabilities,
+    NodeKindDescriptor, NodeKindRegistry, RegisterOutcome, descriptor,
 };
 
 fn type_descriptor(label: &str) -> GraphTypeDescriptor {
@@ -67,33 +66,16 @@ fn graph_registries_are_idempotent_but_reject_conflicts() {
 struct Schema;
 
 impl GraphSchemaProvider for Schema {
-    fn domain(&self) -> acacia_graph::DescriptorRef {
-        descriptor("acacia.test").unwrap()
-    }
-
-    fn version(&self) -> u32 {
-        1
-    }
-
-    fn capabilities(&self) -> GraphCapabilities {
-        GraphCapabilities::GROUPS | GraphCapabilities::NOTES
-    }
-
-    fn register_types(&self, _types: &mut GraphTypeRegistry) {}
-
-    fn register_edges(&self, _edges: &mut EdgeKindRegistry) {}
-
-    fn register_nodes(&self, _nodes: &mut NodeKindRegistry) {}
-
-    fn validate(&self, _graph: &GraphDocument, _out: &mut GraphDiagnostics) {}
-
-    fn connection_policy(
-        &self,
-        _graph: &GraphDocument,
-        _output: GraphEndpoint,
-        _input: GraphEndpoint,
-    ) -> ConnectionDecision {
-        ConnectionDecision::Allowed
+    fn schema(&self) -> GraphSchema {
+        GraphSchema {
+            domain: descriptor("acacia.test").unwrap(),
+            version: 1,
+            capabilities: GraphCapabilities::GROUPS | GraphCapabilities::NOTES,
+            types: Vec::new(),
+            edges: Vec::new(),
+            nodes: Vec::new(),
+            templates: Vec::new(),
+        }
     }
 }
 
