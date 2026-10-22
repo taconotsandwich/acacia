@@ -584,7 +584,7 @@ expression: value
     {
       "api": "Acacia.Editor.Build.BuildScripts",
       "arguments": [],
-      "kind": "command+value",
+      "kind": "job",
       "refresh": [
         "scripts"
       ],
@@ -705,14 +705,14 @@ expression: value
           "type": "bool"
         }
       ],
-      "kind": "command+value",
+      "kind": "job",
       "refresh": [
         "scripts"
       ],
       "requirements": [
         "open-project"
       ],
-      "result": "command result; value is the build output summary (the output directory)",
+      "result": "object { jobId: u64 | null, message: string }",
       "surfaces": [
         "host"
       ]

@@ -25,7 +25,7 @@ pub fn tool_list() -> Vec<Tool> {
     vec![
         Tool::new(
             "editor.dispatch",
-            "Dispatch any editor host route or live Viewport/Game View route against the LIVE running editor; edits repaint the window. Use editor.describe to discover host routes and their arguments.",
+            "Dispatch any editor host route or live Viewport/Game View route against the LIVE running editor; edits repaint the window. Use editor.describe to discover host routes and their arguments. A route of kind job answers at once with a jobId; follow it with the Session.Jobs.List route.",
             JsonObject::from_iter([
                 ("type".into(), json!("object")),
                 ("properties".into(), json!({

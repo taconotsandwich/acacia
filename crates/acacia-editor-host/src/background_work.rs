@@ -9,7 +9,9 @@ use acacia_editor::session::{
 };
 use acacia_editor::state::ConsoleEntry;
 
-use crate::builds::{BuildFollowUp, BuildService, BuildUpdate, PlayerBuild, ScriptBuildStart};
+use crate::builds::{
+    BuildFollowUp, BuildService, BuildUpdate, PlayerBuild, PlayerBuildOrigin, ScriptBuildStart,
+};
 use crate::editor_events::EditorEvents;
 use crate::import_watcher::{
     build_import_watcher, ImportWatcher, ImportedAssetActionTracker, ImportedAssetChanges,
@@ -196,10 +198,16 @@ impl BackgroundWorkCoordinator {
     ) -> Result<PlayerBuild, ScriptBuildStart> {
         let state = self.state.borrow();
         let state = state.as_ref().ok_or_else(shut_down)?;
-        if let Some(refused) = state.builds.refuse_platform(session) {
+        let origin = requested
+            .as_ref()
+            .map_or(PlayerBuildOrigin::Pipeline, |build| build.origin);
+        if let Some(refused) = state.builds.refuse_platform(session, origin) {
             return Err(refused);
         }
         if let Some(build) = requested {
+            if build.origin == PlayerBuildOrigin::Direct {
+                return Ok(build);
+            }
             let targets = acacia_editor::project_capabilities::enabled_build_targets_for_project(
                 Path::new(session.project_path()),
             )

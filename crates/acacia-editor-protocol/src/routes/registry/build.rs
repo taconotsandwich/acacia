@@ -3,7 +3,7 @@ route_group! {
     pub static ROUTES;
     BUILD_BUILD_SCRIPTS => BuildBuildScripts {
         api: "Acacia.Editor.Build.BuildScripts",
-        kind: CommandValue,
+        kind: Job,
         binding: crate::routes::RouteBinding::Override { host: crate::routes::HostRoute::Build(BuildRoute::BuildBuildScripts), live: crate::routes::LiveRoute::BuildScripts },
         description: "Start the project's C# script build on the active editor surface.",
         arguments: [
@@ -76,9 +76,9 @@ route_group! {
     }
     BUILD_BUILD_PLAYER => BuildBuildPlayer {
         api: "Acacia.Editor.Build.BuildPlayer",
-        kind: CommandValue,
+        kind: Job,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Build(BuildRoute::BuildBuildPlayer)),
-        description: "Build a runnable player (game) for the open project by running the `acacia build` pipeline (import assets, pack nodes, generate catalog, compile C# + runtime, link, bundle). Returns the build output directory.",
+        description: "Build a runnable player (game) for the open project by running the `acacia build` pipeline (import assets, pack nodes, generate catalog, compile C# + runtime, link, bundle).",
         arguments: [
             ("profile", "string", false, "Build profile: 'dev' (default) or 'release'."),
             ("target", "string", false, "Target platform (e.g. linux, windows, web); defaults to the host platform."),
@@ -87,10 +87,10 @@ route_group! {
             ("startupNodeAsset", "string", false, "Project-relative startup node override."),
             ("aot", "bool", false, "Requested AOT state; must agree with a fixed target runtime."),
         ],
-        result: "command result; value is the build output summary (the output directory)",
+        result: "object { jobId: u64 | null, message: string }",
         requirements: [crate::routes::RouteRequirement::OpenProject],
         refresh: [crate::routes::RefreshTarget::Scripts],
-        notes: ["Long-running: invokes the cargo + dotnet toolchains as a subprocess. On failure the message carries the build output so an agent can diagnose. Requires the cargo and dotnet toolchains."],
+        notes: ["Long-running: invokes the cargo + dotnet toolchains as a subprocess. The visible editor starts the build as a job and answers at once with its id; follow it through Session.Jobs.List, whose final message carries the build output. The headless host builds before it answers, returns jobId null, and its message is the build output summary. A failure to start carries the reason in the error message. Requires the cargo and dotnet toolchains."],
     }
     BUILD_CREATE_SCRIPT => BuildCreateScript {
         api: "Acacia.Editor.Build.CreateScript",

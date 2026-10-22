@@ -1,10 +1,7 @@
 use std::collections::BTreeMap;
 
 use acacia_editor_protocol::{
-    routes::{
-        api, build_scripts_result_value, route_spec, validate_live_arguments, LiveArguments,
-        RouteKind,
-    },
+    routes::{api, job_start_value, route_spec, validate_live_arguments, LiveArguments, RouteKind},
     EditorHostValue,
 };
 
@@ -79,16 +76,21 @@ fn command_value_metadata_matches_live_success_values() {
 }
 
 #[test]
-fn build_scripts_result_shape_is_identical_across_host_and_live_surfaces() {
+fn job_routes_answer_with_one_shape_on_every_surface() {
     for (job_id, expected) in [(None, EditorHostValue::Null), (Some(7), 7_u64.into())] {
-        let EditorHostValue::Object(value) = build_scripts_result_value(job_id, "started") else {
-            panic!("BuildScripts result must be an object");
+        let EditorHostValue::Object(value) = job_start_value(job_id, "started") else {
+            panic!("a job route's result must be an object");
         };
         assert_eq!(value.len(), 2);
         assert_eq!(value.get("jobId"), Some(&expected));
         assert_eq!(value.get("message"), Some(&"started".into()));
     }
-    let spec = route_spec(api::BUILD_BUILD_SCRIPTS).unwrap();
-    assert_eq!(spec.kind, RouteKind::CommandValue);
-    assert_eq!(spec.result, "object { jobId: u64 | null, message: string }");
+    for api in [api::BUILD_BUILD_SCRIPTS, api::BUILD_BUILD_PLAYER] {
+        let spec = route_spec(api).unwrap();
+        assert_eq!(spec.kind, RouteKind::Job, "{api}");
+        assert_eq!(
+            spec.result, "object { jobId: u64 | null, message: string }",
+            "{api}"
+        );
+    }
 }

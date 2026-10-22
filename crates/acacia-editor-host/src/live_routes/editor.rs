@@ -7,9 +7,7 @@ use acacia_editor::{
     play::ScriptReloadMode,
     session::{EditorJobId, EditorSession},
 };
-use acacia_editor_protocol::{
-    routes::build_scripts_result_value, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{routes::job_start_value, EditorHostResponse, EditorHostValue};
 
 pub fn select_asset(session: &mut EditorSession, path: &str) -> EditorHostResponse {
     let asset = session
@@ -33,7 +31,7 @@ pub fn build_scripts(
     background: &BackgroundWorkCoordinator,
 ) -> EditorHostResponse {
     let start = background.start_script_build(session, false);
-    let value = build_scripts_result_value(
+    let value = job_start_value(
         start.job_id.map(EditorJobId::as_u64),
         start.result.message.clone(),
     );

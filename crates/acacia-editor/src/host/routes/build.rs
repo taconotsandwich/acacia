@@ -1,6 +1,6 @@
 use crate::session::EditorSession;
 use acacia_editor_protocol::{
-    routes::{build_scripts_result_value, BuildRoute},
+    routes::{job_start_value, BuildRoute},
     EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
 
@@ -17,7 +17,7 @@ pub(in crate::host) fn dispatch(
     match route {
         BuildRoute::BuildBuildScripts => {
             let result = host.build_scripts_route();
-            let value = build_scripts_result_value(None, result.message.clone());
+            let value = job_start_value(None, result.message.clone());
             command_response(result, Some(value))
         }
         BuildRoute::ScriptingScriptReloadState => host.scripting_reload_state_route(),
@@ -47,8 +47,11 @@ impl EditorSession {
                 _ => None,
             },
         };
+        // The headless host builds before it answers, so the job is already
+        // over: no id to follow, and the build's summary line as the message.
         let (result, output) = self.build_player(options);
-        command_response(result, output.map(EditorHostValue::String))
+        let value = job_start_value(None, output.unwrap_or_else(|| result.message.clone()));
+        command_response(result, Some(value))
     }
 
     fn build_create_script_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {

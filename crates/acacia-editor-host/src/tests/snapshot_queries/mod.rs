@@ -92,7 +92,7 @@ fn query_routes_answer_from_the_snapshot_and_mutating_routes_do_not() {
                 );
                 answered_from_snapshot += 1;
             }
-            RouteKind::Command | RouteKind::CommandValue => {
+            RouteKind::Command | RouteKind::CommandValue | RouteKind::Job => {
                 assert!(
                     !routed,
                     "mutating route '{}' was answered from the snapshot",

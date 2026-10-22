@@ -19,6 +19,10 @@ pub enum RouteKind {
     Query,
     Command,
     CommandValue,
+    /// A command whose work goes on after it answers: the reply carries the
+    /// `jobId` to follow through `Session.Jobs.List`, or a null id when the
+    /// surface finished the work before answering.
+    Job,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -130,6 +134,7 @@ impl RouteKind {
             Self::Query => "query",
             Self::Command => "command",
             Self::CommandValue => "command+value",
+            Self::Job => "job",
         }
     }
 }
@@ -295,10 +300,9 @@ pub fn registry_fingerprint() -> String {
     format!("{hash:016x}")
 }
 
-pub fn build_scripts_result_value(
-    job_id: Option<u64>,
-    message: impl Into<String>,
-) -> EditorHostValue {
+/// The reply of every [`RouteKind::Job`] route: the job to follow, or null when
+/// the work already finished, and what starting it said.
+pub fn job_start_value(job_id: Option<u64>, message: impl Into<String>) -> EditorHostValue {
     object([
         (
             "jobId",
