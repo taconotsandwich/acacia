@@ -1594,6 +1594,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-lightbake"
+version = "0.1.0"
+dependencies = [
+ "glam 0.33.7",
+]
+
+[[package]]
 name = "acacia-line"
 version = "0.1.0"
 dependencies = [

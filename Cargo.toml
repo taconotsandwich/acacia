@@ -115,6 +115,7 @@ members = [
     "crates/acacia-ui",
     "crates/acacia",
     "crates/acacia-light3d",
+    "crates/acacia-lightbake",
     "crates/acacia-post",
     "crates/acacia-gizmos",
     "crates/acacia-line",

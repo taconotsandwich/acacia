@@ -68,6 +68,12 @@ fast-cli-command-output:
 fast-ecs-tests:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-ecs --features dimension-2d
 
+# Lighting baker tests: BVH, lights, SH projection and deterministic path tracing
+[group("fast"), group("general")]
+[metadata("id=fast.lightbake-tests", "timeout=900", "kind=libtest")]
+fast-lightbake-tests:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-lightbake
+
 # Rust scripting sequential executor tests
 [group("fast"), group("general")]
 [metadata("id=fast.script-rs-tests", "timeout=900", "kind=libtest")]
