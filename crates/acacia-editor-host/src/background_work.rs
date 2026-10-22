@@ -98,6 +98,18 @@ impl BackgroundWorkCoordinator {
             })
     }
 
+    pub(crate) fn reuse_play_build(
+        &self,
+        session: &EditorSession,
+        pending: crate::play_builds::PendingPlayBuilds,
+    ) -> Option<ScriptBuildStart> {
+        self.state
+            .borrow_mut()
+            .as_mut()?
+            .builds
+            .reuse_for_play(session, pending)
+    }
+
     pub fn start_native_plugin_build(
         &self,
         session: &mut EditorSession,

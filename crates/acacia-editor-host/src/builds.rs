@@ -17,6 +17,8 @@ mod completion;
 mod platform_builder;
 mod player;
 pub(crate) use platform_builder::PlatformBuilder;
+mod play_wait;
+pub(crate) use play_wait::report_play_build_cancelled;
 mod workflow;
 pub use player::{BuildStage, PlayerBuild, PlayerBuildReport, PlayerBuildResult};
 pub use workflow::{BuildFollowUp, BuildUpdate, EditorExtensionReload};
@@ -91,6 +93,7 @@ pub struct BuildService {
     builder: std::sync::Arc<dyn PlatformBuilder>,
     script_builder: std::sync::Arc<dyn ScriptBuilder>,
     native_script_build: bool,
+    play_build_failed: bool,
 }
 
 impl Default for BuildService {
@@ -118,6 +121,7 @@ impl BuildService {
             builder: std::sync::Arc::new(platform_builder::CommandPlatformBuilder),
             script_builder: std::sync::Arc::new(script_builder::CommandScriptBuilder),
             native_script_build: false,
+            play_build_failed: false,
         }
     }
 
@@ -344,7 +348,10 @@ impl BuildService {
         let Some(kind) = self.request_cancel(job_id) else {
             return false;
         };
-        self.take_follow_up(job_id);
+        if self.take_follow_up(job_id).includes_play() {
+            self.play_build_failed = true;
+            play_wait::report_play_build_cancelled(session, job_id);
+        }
         session.cancel_job(job_id);
         if kind == BuildKind::Scripts {
             session.set_script_reload_state(ScriptReloadState::Idle);

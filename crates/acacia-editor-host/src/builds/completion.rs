@@ -82,7 +82,10 @@ impl BuildService {
                     session.complete_job(job_id, "Build Plugins complete.");
                 }
                 NativePluginBuildCompletion::Failure { error, .. } if !cancelled => {
-                    session.push_console_entry(ConsoleEntry::error(error, "build"));
+                    session.push_console_entry(ConsoleEntry::error(
+                        format!("Build Plugins failed: {error}"),
+                        "build",
+                    ));
                     session.fail_job(
                         job_id,
                         EditorCommandErrorKind::ExternalTool,

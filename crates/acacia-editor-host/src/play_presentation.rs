@@ -3,7 +3,9 @@ use std::rc::Rc;
 
 use acacia_editor::dock::controller::DockState;
 use acacia_editor::play::{PlayError, PlayViewport};
-use acacia_editor::session::{EditorCommandResult, EditorSession, PlayStatus};
+use acacia_editor::session::{
+    EditorCommandResult, EditorJobId, EditorJobKind, EditorJobStatus, EditorSession, PlayStatus,
+};
 use acacia_editor_protocol::routes::PlayAction;
 
 use crate::background_work::BackgroundWorkCoordinator;
@@ -26,6 +28,22 @@ enum PlayHooks {
     Exiting,
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum BuildEntry {
+    #[default]
+    Idle,
+    Waiting,
+    Cancelled,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum CheckedBuild {
+    #[default]
+    Idle,
+    Watching(EditorJobId),
+    Refreshing,
+}
+
 /// Projects the session-owned play lifecycle onto the visible editor surfaces.
 ///
 /// The session remains the sole play authority. This coordinator owns only the
@@ -34,6 +52,8 @@ enum PlayHooks {
 #[derive(Clone)]
 pub struct PlayPresentation {
     build_gate: Rc<RefCell<crate::play_builds::PlayBuildGate>>,
+    build_entry: Rc<Cell<BuildEntry>>,
+    checked_build: Rc<Cell<CheckedBuild>>,
     session: Rc<RefCell<EditorSession>>,
     render: RenderCoordinator,
     dock: Rc<RefCell<DockState>>,
@@ -53,6 +73,8 @@ impl PlayPresentation {
     ) -> Self {
         Self {
             build_gate: Rc::default(),
+            build_entry: Rc::default(),
+            checked_build: Rc::default(),
             session: Rc::clone(session),
             render: render.clone(),
             dock: Rc::clone(dock),
@@ -69,15 +91,39 @@ impl PlayPresentation {
     }
 
     pub fn begin_build_check(&self) -> Result<bool, String> {
-        self.build_gate
+        if self.build_entry.get() == BuildEntry::Waiting {
+            self.cancel_build_check();
+            return Ok(false);
+        }
+        let started = self
+            .build_gate
             .borrow_mut()
-            .begin(std::path::Path::new(self.session.borrow().project_path()))
+            .begin(std::path::Path::new(self.session.borrow().project_path()))?;
+        if started {
+            let job = self.session.borrow().jobs().into_iter().rev().find(|job| {
+                job.status == EditorJobStatus::Running
+                    && matches!(
+                        job.kind,
+                        EditorJobKind::BuildScripts | EditorJobKind::BuildNativePlugins
+                    )
+            });
+            self.checked_build
+                .set(job.map_or(CheckedBuild::Idle, |job| CheckedBuild::Watching(job.id)));
+        } else if self.checked_build.get() != CheckedBuild::Idle {
+            self.cancel_build_check();
+        }
+        Ok(started)
     }
 
     pub fn poll_build_check(&self) -> crate::play_builds::PlayBuildPoll {
         self.build_gate
             .borrow_mut()
             .poll(std::path::Path::new(self.session.borrow().project_path()))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn wait_for_build_check(&self) {
+        self.build_gate.borrow_mut().wait_for_worker();
     }
 
     pub fn take_pending_builds(&self) -> Option<crate::play_builds::PendingPlayBuilds> {
@@ -88,6 +134,10 @@ impl PlayPresentation {
 
     pub fn cancel_build_check(&self) {
         self.build_gate.borrow_mut().cancel();
+        self.checked_build.set(CheckedBuild::Idle);
+        if self.build_entry.get() == BuildEntry::Waiting {
+            self.build_entry.set(BuildEntry::Cancelled);
+        }
     }
 
     pub fn build_then_play(
@@ -96,6 +146,9 @@ impl PlayPresentation {
         pending: PendingPlayBuilds,
         surface: Option<RenderBufferMetrics>,
     ) -> Result<Option<ScriptBuildStart>, PlayActionError> {
+        if let Some(start) = self.wait_for_running_build(background, pending) {
+            return Ok(Some(start));
+        }
         let mut start = {
             let mut session = self.session.borrow_mut();
             if pending.native_plugins {
@@ -115,6 +168,9 @@ impl PlayPresentation {
                 return Ok(None);
             }
         };
+        if start.worker_started {
+            self.build_entry.set(BuildEntry::Waiting);
+        }
         if !start.worker_started && start.result.is_success() {
             // Packages can change while the rebuild prompt is open. A successful
             // empty build still completes the user's request to enter Play.
@@ -132,10 +188,7 @@ impl PlayPresentation {
                 )
             } else {
                 acacia_editor::state::ConsoleEntry::error(
-                    format!(
-                        "Play needs an up-to-date build, but {}",
-                        start.result.message
-                    ),
+                    format!("Play needs an up-to-date build. {}", start.result.message),
                     "play",
                 )
             };

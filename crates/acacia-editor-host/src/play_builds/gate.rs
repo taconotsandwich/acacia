@@ -71,6 +71,18 @@ impl PlayBuildGate {
         self.checking = None;
         self.pending = None;
     }
+
+    #[cfg(test)]
+    pub(crate) fn wait_for_worker(&mut self) {
+        let (project, receiver) = self.checking.take().expect("a build check is running");
+        let check = receiver
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .unwrap();
+        // Leave the result queued so tests can settle a build before polling it.
+        let (sender, receiver) = mpsc::channel();
+        assert!(sender.send(check).is_ok());
+        self.checking = Some((project, receiver));
+    }
 }
 
 #[cfg(test)]

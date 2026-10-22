@@ -19,6 +19,8 @@ pub(crate) struct Backend {
     pub(crate) inputs: std::sync::Arc<std::sync::Mutex<Vec<acacia_editor::play::PlayInput>>>,
     pub(crate) reloads: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     pub(crate) without_managed_scripts: bool,
+    pub(crate) script_image: Option<std::path::PathBuf>,
+    pub(crate) entered_images: std::sync::Arc<std::sync::Mutex<Vec<Vec<u8>>>>,
 }
 
 impl acacia_editor::play::PlayModeBackend for Backend {
@@ -31,6 +33,12 @@ impl acacia_editor::play::PlayModeBackend for Backend {
         world: &NodeFile,
         _root: &std::path::Path,
     ) -> Result<acacia_editor::play::PlayStepResult, PlayError> {
+        if let Some(path) = &self.script_image {
+            self.entered_images
+                .lock()
+                .unwrap()
+                .push(std::fs::read(path).map_err(|error| PlayError::backend(error.to_string()))?);
+        }
         self.world = Some(world.clone());
         if self.fail_enter {
             return Err(PlayError::backend("entry callback failed"));

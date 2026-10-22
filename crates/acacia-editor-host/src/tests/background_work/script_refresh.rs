@@ -11,6 +11,7 @@ const QUIET: Duration = Duration::from_millis(400);
 
 struct Builder {
     failure: Mutex<Option<EditorProjectError>>,
+    image_output: Mutex<Option<std::path::PathBuf>>,
     release: Mutex<std::sync::mpsc::Receiver<()>>,
     requests: Mutex<Vec<bool>>,
 }
@@ -26,6 +27,9 @@ impl ScriptBuilder for Builder {
         self.release.lock().unwrap().recv().unwrap();
         if let Some(error) = self.failure.lock().unwrap().take() {
             return Err(error);
+        }
+        if let Some(path) = self.image_output.lock().unwrap().as_ref() {
+            std::fs::write(path, b"fresh image").unwrap();
         }
         Ok(BuildOutcome {
             output_dir: "/tmp/auto-refresh-output".into(),
@@ -48,6 +52,7 @@ struct Fixture {
     background: BackgroundWorkCoordinator,
     render: RenderCoordinator,
     play: crate::play_presentation::PlayPresentation,
+    events: Rc<EditorEvents>,
     thumbnails: ThumbnailCache<image::RgbaImage>,
     now: Instant,
     saves: u32,
@@ -103,6 +108,7 @@ impl Fixture {
         let (release, released) = std::sync::mpsc::channel();
         let builder = Arc::new(Builder {
             failure: Mutex::new(None),
+            image_output: Mutex::new(None),
             release: Mutex::new(released),
             requests: Mutex::new(Vec::new()),
         });
@@ -121,13 +127,14 @@ impl Fixture {
             },
             0,
         );
+        let events = Rc::new(EditorEvents::default());
         let play = crate::play_presentation::PlayPresentation::new(
             &session,
             &render,
             &Rc::new(RefCell::new(
                 acacia_editor::dock::controller::DockState::new(),
             )),
-            &Rc::new(EditorEvents::default()),
+            &events,
         );
         Self {
             temp,
@@ -135,6 +142,7 @@ impl Fixture {
             background,
             render,
             play,
+            events,
             thumbnails: ThumbnailCache::new(|image| image),
             now: Instant::now(),
             saves: 0,
@@ -165,6 +173,7 @@ impl Fixture {
         );
         self.background
             .complete_script_builds(&mut update, &self.session, &self.play);
+        self.play.complete_build_update(&mut update.builds, None);
     }
 
     fn builds(&self) -> usize {
@@ -198,6 +207,8 @@ impl Fixture {
 mod failures;
 #[path = "script_refresh/native.rs"]
 mod native;
+#[path = "script_refresh/play_wait.rs"]
+mod play_wait;
 #[path = "script_refresh/preferences.rs"]
 mod preferences;
 

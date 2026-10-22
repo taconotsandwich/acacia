@@ -1,3 +1,4 @@
+use super::play_wait::report_play_build_cancelled;
 use super::*;
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -17,6 +18,7 @@ pub struct BuildUpdate {
     pub declarations: Option<acacia_api_manifest::DescriptorManifest>,
     pub warnings: Vec<String>,
     pub enter_play: bool,
+    pub(crate) play_build_failed: bool,
     pub(crate) native_scripts_failed: bool,
     pub extension_reload: Option<EditorExtensionReload>,
     /// Player builds that ended, whose build postprocessors are still to run.
@@ -42,6 +44,7 @@ impl BuildService {
         let mut update = BuildUpdate {
             refresh_hints: completions.refresh_hints,
             native_scripts_failed: completions.native_scripts_failed,
+            play_build_failed: std::mem::take(&mut self.play_build_failed),
             player_builds: self.take_player_builds(),
             ..Default::default()
         };
@@ -70,7 +73,15 @@ impl BuildService {
                     ));
                     true
                 }
-                BuildEvent::Finished { .. } => false,
+                BuildEvent::Finished { job_id } => {
+                    if follow_up.includes_play() {
+                        update.play_build_failed = true;
+                        if job_status(session, job_id) == Some(EditorJobStatus::Cancelled) {
+                            report_play_build_cancelled(session, job_id);
+                        }
+                    }
+                    false
+                }
             };
             if succeeded {
                 self.continue_build(session, follow_up, &mut update);
@@ -109,6 +120,7 @@ impl BuildService {
                         // A successful empty build still completes the requested chain.
                         update.enter_play |= play;
                     } else {
+                        update.play_build_failed |= play;
                         session.push_console_entry(ConsoleEntry::error(
                             format!("Plugins are built, but the follow-up script build did not start: {}", start.result.message),
                             "build",
@@ -157,6 +169,7 @@ impl BuildUpdate {
             self.warnings.extend(warning);
             self.ready_follow_up = Some(pending.follow_up);
         } else {
+            self.play_build_failed |= pending.follow_up.includes_play();
             self.native_scripts_failed |= pending.native_changed;
             session.fail_job(
                 pending.job_id,
