@@ -115,3 +115,53 @@ fn a_connected_gamepad_has_metadata_before_its_first_input() {
     assert_eq!(pad.name, "Test pad");
     assert_eq!(pad.model, crate::types::GamepadModel::PlayStation);
 }
+
+#[test]
+fn unplugged_pad_releases_held_buttons_and_reports_its_type() {
+    let mut provider = named_gamepad_provider();
+    for (path, value) in [
+        ("Gamepad/South", ActionValue::Bool(true)),
+        ("Gamepad/LeftStickX", ActionValue::Axis(0.75)),
+    ] {
+        provider.0.enqueue(RawInputEvent {
+            device_id: DeviceId(100),
+            control_path: path.to_string(),
+            value,
+        });
+    }
+    let mut input = InputResource::new();
+    input.set_provider(Box::new(provider));
+    input.poll_tick().unwrap();
+    assert_eq!(input.pending_device_connected[0].device_id, DeviceId(100));
+    let south = ControlId(input.interner.lookup("Gamepad/South").unwrap());
+    assert!(input.raw_state.gamepads[0].is_held(south));
+
+    let mut disconnected = MockProvider::new();
+    disconnected.enqueue(RawInputEvent {
+        device_id: DeviceId(100),
+        control_path: "Gamepad/South".to_string(),
+        value: ActionValue::Bool(true),
+    });
+    input.set_provider(Box::new(disconnected));
+    input.poll_tick().unwrap();
+    assert_eq!(input.pending_device_disconnected.len(), 1);
+    let event = &input.pending_device_disconnected[0];
+    assert_eq!(event.device_id, DeviceId(100));
+    assert_eq!(event.device_type, "Gamepad");
+    assert_eq!(event.device_name, "Test pad");
+    let pad = &input.raw_state.gamepads[0];
+    assert!(!pad.connected);
+    assert!(!pad.is_held(south));
+    assert!(!pad.is_down(south));
+    assert!(pad.is_up(south));
+    assert!(pad.axes.is_empty());
+
+    input.poll_tick().unwrap();
+    assert!(input.pending_device_disconnected.is_empty());
+    assert!(!input.raw_state.gamepads[0].is_up(south));
+    input.set_provider(Box::new(named_gamepad_provider()));
+    input.poll_tick().unwrap();
+    assert_eq!(input.raw_state.gamepads.len(), 1);
+    assert!(input.raw_state.gamepads[0].connected);
+    assert!(!input.raw_state.gamepads[0].is_held(south));
+}

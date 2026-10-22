@@ -28,6 +28,13 @@ impl GamepadState {
         }
     }
 
+    pub fn disconnect(&mut self) {
+        self.connected = false;
+        self.down_this_frame.clear();
+        self.up_this_frame.extend(self.held.drain());
+        self.axes.clear();
+    }
+
     pub fn begin_frame(&mut self) {
         self.down_this_frame.clear();
         self.up_this_frame.clear();

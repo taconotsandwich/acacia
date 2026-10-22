@@ -48,6 +48,16 @@ impl RawDeviceState {
         }
     }
 
+    pub fn disconnect_gamepad(&mut self, device_id: DeviceId) {
+        if let Some(gamepad) = self
+            .gamepads
+            .iter_mut()
+            .find(|gamepad| gamepad.device_id == device_id)
+        {
+            gamepad.disconnect();
+        }
+    }
+
     pub fn begin_frame(&mut self) {
         self.keyboard.begin_frame();
         self.mouse.begin_frame();

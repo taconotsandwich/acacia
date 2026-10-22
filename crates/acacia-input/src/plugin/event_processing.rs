@@ -136,6 +136,9 @@ pub fn process_raw_event(
                 );
                 raw_state.gamepads.last_mut().unwrap()
             };
+            if !gamepad.connected {
+                return;
+            }
             match &event.value {
                 ActionValue::None => {}
                 ActionValue::Bool(true) => gamepad.press(control_id),

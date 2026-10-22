@@ -70,38 +70,48 @@ impl InputResource {
         // 4.5. Detect device connect/disconnect
         self.pending_device_connected.clear();
         self.pending_device_disconnected.clear();
-        self.scratch.current_device_ids.clear();
-        self.scratch
-            .current_device_ids
-            .extend(self.providers.devices().iter().map(|d| d.id));
-        for device in self.providers.devices() {
-            if !self.known_device_ids.contains(&device.id) {
-                if device.device_type == "Gamepad" {
-                    self.raw_state.connect_gamepad(
-                        device.id,
-                        device.name.clone(),
-                        self.providers.gamepad_model(device.id),
-                    );
-                }
-                self.pending_device_connected.push(DeviceConnectedEvent {
-                    device_type: device.device_type.to_string(),
-                    device_name: device.name.clone(),
+        self.known_devices.retain(|device_id, known| {
+            if self
+                .providers
+                .devices()
+                .iter()
+                .any(|device| device.id == *device_id)
+            {
+                return true;
+            }
+            self.pending_device_disconnected
+                .push(DeviceDisconnectedEvent {
+                    device_id: *device_id,
+                    device_type: known.device_type.to_string(),
+                    device_name: known.name.clone(),
                 });
+            self.raw_state.disconnect_gamepad(*device_id);
+            false
+        });
+        for device in self.providers.devices() {
+            if self.known_devices.contains_key(&device.id) {
+                continue;
             }
-        }
-        for &old_id in &self.known_device_ids {
-            if !self.scratch.current_device_ids.contains(&old_id) {
-                self.pending_device_disconnected
-                    .push(DeviceDisconnectedEvent {
-                        device_type: "Unknown".to_string(),
-                        device_name: String::new(),
-                    });
+            if device.device_type == "Gamepad" {
+                self.raw_state.connect_gamepad(
+                    device.id,
+                    device.name.clone(),
+                    self.providers.gamepad_model(device.id),
+                );
             }
+            self.pending_device_connected.push(DeviceConnectedEvent {
+                device_id: device.id,
+                device_type: device.device_type.to_string(),
+                device_name: device.name.clone(),
+            });
+            self.known_devices.insert(
+                device.id,
+                KnownDevice {
+                    device_type: device.device_type,
+                    name: device.name.clone(),
+                },
+            );
         }
-        std::mem::swap(
-            &mut self.known_device_ids,
-            &mut self.scratch.current_device_ids,
-        );
 
         // 4.7. Poll rebind state
         #[cfg(feature = "action-maps")]
