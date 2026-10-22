@@ -9,6 +9,13 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
         define_sets: &[&[]],
     },
     ShaderVariantSet {
+        name: "water_scene",
+        root_path: "shaders/water/scene.wgsl",
+        root_source: include_str!("../../../shaders/water/scene.wgsl"),
+        includes: &[],
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
         name: "water_surface",
         root_path: "shaders/water/surface.wgsl",
         root_source: include_str!("../../../shaders/water/surface.wgsl"),

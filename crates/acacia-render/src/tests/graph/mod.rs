@@ -187,7 +187,7 @@ fn a_graph_keeping_imported_textures_still_clears_its_own_targets() {
         LoadOp::Clear(Color::WHITE)
     );
     assert!(graph.clears_color("output"));
-    graph.set_imported_color_load(true);
+    graph.set_allocated_color_clear(Color::WHITE);
     assert_eq!(graph.color_load(draw, hdr), LoadOp::Clear(Color::WHITE));
     assert!(graph.clears_color("hdr"));
     assert_eq!(graph.color_load(composite, output), LoadOp::Load);
@@ -299,8 +299,7 @@ fn camera_local_color_clears_preserve_imports_and_follow_explicit_policies() {
 
     let mut graph = RenderGraph::new(64, 64);
     let imported = graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
-    graph.set_color_load();
-    graph.owned_color_clear = Some(Color::BLACK);
+    graph.set_allocated_color_clear(Color::BLACK);
     let first = graph.add_pass("camera", |b| {
         b.write_color("hdr", TextureFormat::Rgba16Float);
     });

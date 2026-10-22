@@ -1,6 +1,8 @@
 // water/surface.wgsl - The water surface: a clipmap around the eye of each
-// view, raised by the wave cascades, foaming where they fold and lit by the
-// scene's lights.
+// view, raised by the wave cascades, foaming where they fold, lit by the
+// scene's lights and showing, bent and dimmed, the scene under it. While
+// the eye is under a surface, the water's fog covers the view first, and
+// the surface seen from under it opens a window to the scene above.
 //
 // The clipmap needs no vertex buffer. Level 0 is a GRID x GRID cell square
 // of BASE_SPACING cells around the eye; each further level doubles the
@@ -45,6 +47,11 @@ struct SurfaceUniforms {
 @group(2) @binding(2) var cascade1: texture_2d<f32>;
 @group(2) @binding(3) var cascade2: texture_2d<f32>;
 @group(2) @binding(4) var cascade3: texture_2d<f32>;
+// What the scene drew before the water (water/scene.wgsl): its colour, in
+// the units of `hdr`, and its depth.
+@group(3) @binding(0) var scene_color: texture_2d<f32>;
+@group(3) @binding(1) var scene_sampler: sampler;
+@group(3) @binding(2) var scene_depth: texture_2d<f32>;
 
 const CASCADES: u32 = 4u;
 // Cells along a level's side.
@@ -69,6 +76,14 @@ const MIN_ALPHA: f32 = 0.02;
 const FOAM_ALBEDO: f32 = 0.55;
 // Interim: keep the scene colour inside what a half-float target holds.
 const MAX_RADIANCE: f32 = 65000.0;
+// The optical depth over a pixel the scene left empty: enough to take all
+// the light.
+const BOTTOMLESS: f32 = 1e4;
+// The depth, m, over which the water fades in from where the scene meets it.
+const SHORE_DEPTH: f32 = 0.1;
+// Rounds of the search for the rest point the waves carry over a place, as
+// `INVERSION_ROUNDS` in `acacia-water/src/sample.rs`.
+const INVERSION_ROUNDS: u32 = 8u;
 
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
@@ -245,6 +260,184 @@ fn light_attenuation(distance: f32, range: f32) -> f32 {
     return (falloff * falloff) / max(distance * distance, EPSILON);
 }
 
+// Where `world` falls in the scene copies, as texture coordinates; outside
+// [0, 1] off the view or behind the eye.
+fn scene_uv(world: vec3<f32>) -> vec2<f32> {
+    let clip = camera.view_proj * vec4<f32>(world, 1.0);
+    if (clip.w <= 0.0) {
+        return vec2<f32>(-1.0);
+    }
+    let ndc = clip.xy / clip.w;
+    return vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+}
+
+fn on_screen(uv: vec2<f32>) -> bool {
+    return all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0));
+}
+
+fn scene_depth_at(uv: vec2<f32>) -> f32 {
+    let size = vec2<i32>(textureDimensions(scene_depth));
+    let texel = clamp(vec2<i32>(uv * vec2<f32>(size)), vec2<i32>(0), size - vec2<i32>(1));
+    return textureLoad(scene_depth, texel, 0).x;
+}
+
+// The world point the scene drew at `uv` with depth `depth`.
+fn scene_point(uv: vec2<f32>, depth: f32) -> vec3<f32> {
+    let ndc = vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
+    let world = camera.inv_view_proj * ndc;
+    return world.xyz / world.w;
+}
+
+// The height of the water over `place`, m from the surface's origin: the
+// waves carry the rest point that is the fixed point of
+// `rest = place - sideways(rest)` over it.
+fn surface_height(place: vec2<f32>) -> f32 {
+    var rest = place;
+    for (var attempt = 0u; attempt < INVERSION_ROUNDS; attempt = attempt + 1u) {
+        rest = place - displacement(rest, BASE_SPACING).xz;
+    }
+    return surface.origin.y + displacement(rest, BASE_SPACING).y;
+}
+
+// Whether `point` lies under the surface, inside its footprint.
+fn submerged(point: vec3<f32>) -> bool {
+    let place = point.xz - surface.origin.xz;
+    return all(abs(place) <= surface.half_footprint) && point.y < surface_height(place);
+}
+
+// How far, of `reach` m from `start` along `dir`, the ray stays in the
+// water: a rising ray leaves it at its rest height.
+fn water_path(start: vec3<f32>, dir: vec3<f32>, reach: f32) -> f32 {
+    if (dir.y <= 0.0) {
+        return reach;
+    }
+    return min(reach, max(surface.origin.y - start.y, 0.0) / dir.y);
+}
+
+// The light the water scatters toward `start` along `reach` m of the ray
+// from it along `dir`, each point lit by the directional lights through the
+// water above it, cd/m². Below the rest height the water lies over the ray
+// as deep as at its rest; local lights are left to the surface.
+fn in_scatter(start: vec3<f32>, dir: vec3<f32>, along_ray: f32) -> vec3<f32> {
+    let reach = water_path(start, dir, along_ray);
+    let extinction = surface.absorption + surface.scattering;
+    let albedo = surface.scattering / max(extinction, vec3<f32>(EPSILON));
+    let depth = max(surface.origin.y - start.y, 0.0);
+    var radiance = vec3<f32>(0.0);
+    let count = min(light_buffer.count, 256u);
+    for (var index = 0u; index < count; index = index + 1u) {
+        let light = light_buffer.lights[index];
+        let n_dot_l = -normalize(light.direction_type.xyz).y;
+        if (light.direction_type.w >= 0.5 || n_dot_l <= 0.0) {
+            continue;
+        }
+        let light_refracted = refracted_cosine(n_dot_l);
+        // The light's path to a point grows by `1 - k` m for each m along
+        // the ray, so light and view lose `extinction * k` per m together.
+        let k = 1.0 - dir.y / light_refracted;
+        let entry = extinction * depth / light_refracted;
+        let exit = entry + extinction * reach * k;
+        var along = exp(-entry) * extinction * reach;
+        if (abs(k) > 1e-4) {
+            along = (exp(-entry) - exp(-exit)) / k;
+        }
+        let irradiance = light.color_intensity.xyz * light.color_intensity.w * n_dot_l
+            * (1.0 - fresnel(n_dot_l)) / light_refracted;
+        radiance = radiance + irradiance * albedo / (4.0 * PI) * along;
+    }
+    return radiance;
+}
+
+struct FogVertex {
+    @builtin(position) clip_position: vec4<f32>,
+    // 1 while the surface crosses the near plane, so each pixel decides
+    // whether it looks from under the water.
+    @location(0) @interpolate(flat) waterline: u32,
+};
+
+// One triangle over the whole view while the eye is under the surface or
+// the surface crosses the near plane, none otherwise: the vertex stage
+// decides for the view once.
+@vertex
+fn vs_fog(@builtin(vertex_index) vertex: u32) -> FogVertex {
+    var out: FogVertex;
+    let eye = camera.camera_position;
+    let place = eye.xz - surface.origin.xz;
+    // How far the near plane's corners lie from the eye, m, doubled for the
+    // slope of the waves across it.
+    let near_reach = 2.0 * camera.near
+        * length(vec3<f32>(1.0 / camera.proj[0][0], 1.0 / camera.proj[1][1], 1.0));
+    let under = surface_height(place) - eye.y;
+    out.waterline = select(0u, 1u, abs(under) <= near_reach);
+    if (any(abs(place) > surface.half_footprint) || (under <= 0.0 && out.waterline == 0u)) {
+        out.clip_position = vec4<f32>(0.0, 0.0, 2.0, 1.0);
+        return out;
+    }
+    let x = f32(i32(vertex & 1u) * 4 - 1);
+    let y = f32(i32(vertex & 2u) * 2 - 1);
+    out.clip_position = vec4<f32>(x, y, 0.0, 1.0);
+    return out;
+}
+
+// The scene the eye sees through the water around it: dimmed along the
+// path in the water and covered by what the water scatters along it. At
+// the waterline a pixel looks from where its ray leaves the near plane,
+// and only from under the water.
+@fragment
+fn fs_fog(in: FogVertex) -> @location(0) vec4<f32> {
+    let here = in.clip_position.xy / vec2<f32>(textureDimensions(scene_depth));
+    var start = camera.camera_position;
+    if (in.waterline == 1u) {
+        start = scene_point(here, 0.0);
+        if (!submerged(start)) {
+            discard;
+        }
+    }
+    let depth = scene_depth_at(here);
+    let ray = scene_point(here, depth) - start;
+    let dir = normalize(ray);
+    let reach = water_path(start, dir, select(length(ray), BOTTOMLESS, depth >= 1.0));
+    let extinction = surface.absorption + surface.scattering;
+    let scene = textureSampleLevel(scene_color, scene_sampler, here, 0.0).rgb;
+    let fogged = scene * exp(-extinction * reach) + in_scatter(start, dir, reach) * camera.pre_exposure;
+    return vec4<f32>(min(fogged, vec3<f32>(MAX_RADIANCE)), 1.0);
+}
+
+// The surface seen from the water under it: the scene above through its
+// window, where the view leaves the water bent, and past the critical
+// angle only the water's own light, mirrored; all of it seen through the
+// water between the eye and the surface. Foam closes the window.
+fn under_side(in: VertexOutput, normal: vec3<f32>, view_dir: vec3<f32>, foam: f32) -> vec3<f32> {
+    let inward = -normal;
+    let cos_water = max(dot(inward, view_dir), 1e-4);
+    let sin_air2 = WATER_IOR * WATER_IOR * (1.0 - cos_water * cos_water);
+    var reflected = 1.0;
+    var above = vec3<f32>(0.0);
+    if (sin_air2 < 1.0) {
+        reflected = fresnel(sqrt(1.0 - sin_air2));
+        let here = in.clip_position.xy / vec2<f32>(textureDimensions(scene_depth));
+        let behind_depth = scene_depth_at(here);
+        let behind = select(
+            distance(in.world_position, scene_point(here, behind_depth)),
+            BOTTOMLESS,
+            behind_depth >= 1.0,
+        );
+        let out = refract(-view_dir, inward, WATER_IOR);
+        var uv = scene_uv(in.world_position + out * behind);
+        if (!on_screen(uv) || scene_depth_at(uv) <= in.clip_position.z) {
+            uv = here;
+        }
+        above = textureSampleLevel(scene_color, scene_sampler, uv, 0.0).rgb * (1.0 - foam);
+    }
+    let mirrored = in_scatter(in.world_position, reflect(-view_dir, inward), BOTTOMLESS)
+        * camera.pre_exposure;
+    let eye = camera.camera_position;
+    let path = water_path(eye, -view_dir, distance(eye, in.world_position));
+    let extinction = surface.absorption + surface.scattering;
+    let seen = (1.0 - reflected) * above + reflected * mirrored;
+    return seen * exp(-extinction * path) + in_scatter(eye, -view_dir, path) * camera.pre_exposure;
+}
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let footprint = max(length(dpdx(in.local)), length(dpdy(in.local)));
@@ -281,11 +474,35 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let spread = max(surface.choppiness * sqrt(unresolved), 1e-4);
     let foam = normal_cdf((surface.foam_threshold - jacobian) / spread);
     let view_dir = normalize(camera.camera_position - in.world_position);
+    // An eye under the surface sees its under side.
+    if (dot(normal, view_dir) < 0.0 && camera.camera_position.y < in.world_position.y) {
+        return vec4<f32>(min(under_side(in, normal, view_dir, foam), vec3<f32>(MAX_RADIANCE)), 1.0);
+    }
     let n_dot_v = max(dot(normal, view_dir), 1e-4);
     let extinction = surface.absorption + surface.scattering;
     let albedo = surface.scattering / max(extinction, vec3<f32>(EPSILON));
     let view_transmission = 1.0 - fresnel(n_dot_v);
     let view_refracted = refracted_cosine(n_dot_v);
+
+    // The scene under the water: straight behind the pixel, and where the
+    // view bends to as it enters, unless what the scene drew there stands
+    // in front of the water.
+    let here = in.clip_position.xy / vec2<f32>(textureDimensions(scene_depth));
+    let behind_depth = scene_depth_at(here);
+    let behind = scene_point(here, behind_depth);
+    var bottom_uv = here;
+    var bottom_depth = behind_depth;
+    if (behind_depth < 1.0) {
+        let bent = refract(-view_dir, normal, 1.0 / WATER_IOR);
+        let bent_uv = scene_uv(in.world_position + bent * distance(in.world_position, behind));
+        let bent_depth = scene_depth_at(bent_uv);
+        if (on_screen(bent_uv) && bent_depth > in.clip_position.z) {
+            bottom_uv = bent_uv;
+            bottom_depth = bent_depth;
+        }
+    }
+    let path = distance(in.world_position, scene_point(bottom_uv, bottom_depth));
+    let optical_depth = select(extinction * path, vec3<f32>(BOTTOMLESS), bottom_depth >= 1.0);
 
     var radiance = vec3<f32>(0.0);
     let count = min(light_buffer.count, 256u);
@@ -322,13 +539,23 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let n_dot_h = max(dot(normal, half_dir), 0.0);
         let specular = ggx_distribution(n_dot_h, alpha) * smith_visibility(n_dot_v, n_dot_l, alpha)
             * fresnel(dot(half_dir, view_dir));
-        // Single scattering in a deep, uniform water body.
+        // Single scattering in a uniform water body, along the view down to
+        // the scene, each point lit through the water above it.
+        let light_refracted = refracted_cosine(n_dot_l);
+        let reach = 1.0 - exp(-optical_depth * (1.0 + view_refracted / max(light_refracted, EPSILON)));
         let body = albedo / (4.0 * PI) * (1.0 - fresnel(n_dot_l)) * view_transmission
-            / (WATER_IOR * WATER_IOR * (refracted_cosine(n_dot_l) + view_refracted));
+            / (WATER_IOR * WATER_IOR * (light_refracted + view_refracted)) * reach;
         let water = specular + body;
         radiance = radiance + irradiance * mix(water, vec3<f32>(FOAM_ALBEDO / PI), foam);
     }
-    // `hdr` holds cd/m² × pre_exposure, so the light (in nits) takes the
-    // camera's exposure before the clamp.
-    return vec4<f32>(min(radiance * camera.pre_exposure, vec3<f32>(MAX_RADIANCE)), 1.0);
+    // What lies under the water shows through it, dimmed along the path and
+    // by the surface, where no foam covers it.
+    let under = textureSampleLevel(scene_color, scene_sampler, bottom_uv, 0.0).rgb;
+    let through = under * exp(-optical_depth) * view_transmission * (1.0 - foam);
+    // `hdr` and its copy hold cd/m² times the camera's pre-exposure.
+    let lit = min(radiance * camera.pre_exposure + through, vec3<f32>(MAX_RADIANCE));
+    // Where the scene rises to meet the water, the water fades out.
+    let shore = select(saturate((in.world_position.y - behind.y) / SHORE_DEPTH), 1.0, behind_depth >= 1.0);
+    let scene = textureSampleLevel(scene_color, scene_sampler, here, 0.0).rgb;
+    return vec4<f32>(mix(scene, lit, shore), 1.0);
 }

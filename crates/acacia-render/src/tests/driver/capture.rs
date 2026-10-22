@@ -181,6 +181,6 @@ fn partial_capture_keeps_the_authored_scene_clear() {
         world.resource::<CurrentRenderCameraOutput>().clears_color,
         "a partial capture clears its isolated scene texture"
     );
-    assert_eq!(frame.graph.color_clear, Some(clear));
+    assert_eq!(frame.graph.color_clear(), Some(clear));
     assert_eq!(frame.graph.native_output_rect(), (32, 0, 32, 64));
 }

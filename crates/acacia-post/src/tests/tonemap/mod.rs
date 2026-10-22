@@ -24,3 +24,69 @@ fn tonemap_params_carry_only_the_contrast() {
     assert_eq!(params.contrast, 0.75);
     assert_eq!(&params.encode()[4..], &[0; 12]);
 }
+
+const HDR: acacia_gpu::TextureFormat = acacia_gpu::TextureFormat::Rgba16Float;
+
+/// A scene drawn into `hdr`, then a lens pass that publishes its own scene
+/// colour, as depth of field does, which only the scene colour helper finds.
+fn scene_through_a_lens() -> RenderGraph {
+    let mut graph = RenderGraph::new(64, 64);
+    graph.add_pass("lighting", |b| b.write_color("hdr", HDR));
+    graph.add_pass("lens", |b| {
+        let input = b.read_scene_color();
+        b.write_color_matching("lens_hdr", HDR, &input);
+        b.publish_scene_color("lens_hdr");
+    });
+    graph
+}
+
+/// Present `ldr` and return the passes that run, in order.
+fn passes_that_run(graph: &mut RenderGraph) -> Vec<String> {
+    graph.import_texture("swapchain", acacia_gpu::TextureHandle::PLACEHOLDER);
+    graph.add_pass("composite", |b| {
+        b.read("ldr");
+        b.write_to("swapchain");
+    });
+    graph.set_output("swapchain");
+    let compiled = graph.compile().expect("graph should compile");
+    acacia_render::debug::compiled_pass_names(graph, &compiled)
+        .into_iter()
+        .map(str::to_owned)
+        .collect()
+}
+
+#[test]
+fn the_tone_map_reads_the_scene_color_an_earlier_pass_published() {
+    let mut graph = scene_through_a_lens();
+    TonemapFeature::new().build(&mut graph, &World::new());
+
+    let passes = passes_that_run(&mut graph);
+
+    assert_eq!(passes, ["lighting", "lens", "tonemap", "composite"]);
+}
+
+#[test]
+fn bloom_and_grading_carry_the_published_scene_color_to_the_tone_map() {
+    let mut graph = scene_through_a_lens();
+    let world = World::new();
+    crate::BloomFeature::new().build(&mut graph, &world);
+    crate::ColorGradingFeature::new().build(&mut graph, &world);
+    TonemapFeature::new().build(&mut graph, &world);
+    assert_eq!(graph.scene_color(), "color_graded_hdr");
+
+    let passes = passes_that_run(&mut graph);
+
+    assert_eq!(
+        passes,
+        [
+            "lighting",
+            "lens",
+            "bloom_prefilter",
+            "bloom_blur",
+            "bloom_combine",
+            "color_grading",
+            "tonemap",
+            "composite",
+        ]
+    );
+}

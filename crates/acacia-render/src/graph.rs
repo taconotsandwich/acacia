@@ -35,11 +35,26 @@ struct RenderGraphRollback {
     pass_count: usize,
     resource_count: usize,
     resource_states: Vec<ResourceRollbackState>,
+    scene_color: Option<VirtualResourceId>,
 }
 
 pub(crate) struct CompiledGraphCache {
     pub(crate) signature: u64,
     pub(crate) compiled: Arc<CompiledGraph>,
+}
+
+/// How the graph's color attachments start where a pass sets no clear of
+/// its own.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum ColorStart {
+    /// Every attachment clears to the color.
+    Clear(Color),
+    /// The imported attachments keep what they hold, as an output other
+    /// views share, even where a pass sets a clear of its own; the textures
+    /// the graph allocates, which hold nothing to keep, clear to the color.
+    ClearAllocated(Color),
+    /// Every attachment keeps what it holds.
+    Load,
 }
 
 /// A frame render graph: an explicit DAG of render and compute passes with
@@ -49,6 +64,9 @@ pub struct RenderGraph {
     pub(crate) resources: Vec<VirtualResource>,
     pub(crate) resource_names: HashMap<String, VirtualResourceId>,
     pub(crate) output: Option<VirtualResourceId>,
+    /// The texture a pass last published as the scene colour, if any. See
+    /// [`RenderGraph::scene_color`].
+    pub(crate) scene_color: Option<VirtualResourceId>,
     pub(crate) render_callbacks: HashMap<PassId, RenderExecuteFn>,
     pub(crate) compute_callbacks: HashMap<PassId, ComputeExecuteFn>,
     pub(crate) render_world_callbacks: HashMap<PassId, RenderExecuteWithWorldFn>,
@@ -59,10 +77,7 @@ pub struct RenderGraph {
     pub(crate) viewport_height: u32,
     pub(crate) native_output_rect: (u32, u32, u32, u32),
     pub(crate) sample_count: u32,
-    pub(crate) color_clear: Option<Color>,
-    pub(crate) owned_color_clear: Option<Color>,
-    /// Imported textures load instead of clearing.
-    pub(crate) loads_imported_color: bool,
+    pub(crate) color_start: ColorStart,
     pub(crate) clear_depth: bool,
     /// Whether the graph is a frame graph: it has no output and keeps
     /// every pass.
@@ -84,6 +99,7 @@ impl RenderGraph {
             resources: Vec::new(),
             resource_names: HashMap::new(),
             output: None,
+            scene_color: None,
             render_callbacks: HashMap::new(),
             compute_callbacks: HashMap::new(),
             render_world_callbacks: HashMap::new(),
@@ -94,9 +110,7 @@ impl RenderGraph {
             viewport_height,
             native_output_rect: (0, 0, viewport_width, viewport_height),
             sample_count: 1,
-            color_clear: Some(Color::BLACK),
-            owned_color_clear: None,
-            loads_imported_color: false,
+            color_start: ColorStart::Clear(Color::BLACK),
             clear_depth: true,
             frame_scoped: false,
             kept: Vec::new(),
@@ -223,7 +237,7 @@ impl RenderGraph {
         self.resources.clear();
         self.resource_names.clear();
         self.output = None;
-        self.owned_color_clear = None;
+        self.scene_color = None;
         self.render_callbacks.clear();
         self.compute_callbacks.clear();
         self.render_world_callbacks.clear();
@@ -313,35 +327,47 @@ impl RenderGraph {
         self.viewport_height
     }
 
-    /// Update the clear color used for render pass color attachments.
+    /// Update the clear color used for render pass color attachments. A
+    /// graph keeping its imported attachments still keeps them.
     pub fn set_clear_color(&mut self, color: Color) {
-        self.color_clear = Some(color);
+        self.color_start = match self.color_start {
+            ColorStart::ClearAllocated(_) => ColorStart::ClearAllocated(color),
+            ColorStart::Clear(_) | ColorStart::Load => ColorStart::Clear(color),
+        };
     }
 
     /// Preserve existing color attachment contents instead of clearing.
     pub fn set_color_load(&mut self) {
-        self.color_clear = None;
-        self.owned_color_clear = None;
+        self.color_start = ColorStart::Load;
     }
 
-    /// Current color attachment clear color. `None` means load.
+    /// Preserve what the imported color attachments hold and clear the
+    /// textures the graph allocates to `color`. A pass clears the whole of
+    /// its attachment, so an output whose native rect covers only part of
+    /// its texture keeps it, and with it the pixels other outputs drew
+    /// around it.
+    pub fn set_allocated_color_clear(&mut self, color: Color) {
+        self.color_start = ColorStart::ClearAllocated(color);
+    }
+
+    /// The color the graph's own color attachments clear to, and the
+    /// imported ones too unless the graph keeps them. `None` means every
+    /// attachment loads.
     pub fn color_clear(&self) -> Option<Color> {
-        self.color_clear
-    }
-
-    /// Keep what imported textures hold instead of clearing them, while the
-    /// graph's own targets still clear. A pass clears the whole of its
-    /// attachment, so an output whose native rect covers only part of its
-    /// texture loads it, keeping the pixels other outputs drew around it.
-    pub fn set_imported_color_load(&mut self, load: bool) {
-        self.loads_imported_color = load;
+        match self.color_start {
+            ColorStart::Clear(color) | ColorStart::ClearAllocated(color) => Some(color),
+            ColorStart::Load => None,
+        }
     }
 
     /// Whether a pass drawing into the color output `name` without reading
     /// it clears it.
     pub fn clears_color(&self, name: &str) -> bool {
-        self.color_clear.is_some()
-            && !(self.loads_imported_color && self.imported_texture(name).is_some())
+        match self.color_start {
+            ColorStart::Clear(_) => true,
+            ColorStart::ClearAllocated(_) => self.imported_texture(name).is_none(),
+            ColorStart::Load => false,
+        }
     }
 
     /// How `pass` starts its color output `resource`: it loads what an
@@ -349,21 +375,20 @@ impl RenderGraph {
     /// an imported texture the graph keeps, else applies its clear.
     pub(crate) fn color_load(&self, pass: PassId, resource: VirtualResourceId) -> LoadOp<Color> {
         let desc = &self.passes[pass.0 as usize];
-        let kept = self.loads_imported_color
-            && matches!(
-                self.resources[resource.0 as usize].desc,
-                VirtualResourceDesc::ImportedTexture { .. }
-            );
-        if kept || desc.reads.contains(&resource) {
+        let imported = matches!(
+            self.resources[resource.0 as usize].desc,
+            VirtualResourceDesc::ImportedTexture { .. }
+        );
+        let graph_clear = match self.color_start {
+            ColorStart::ClearAllocated(_) if imported => return LoadOp::Load,
+            ColorStart::Clear(color) | ColorStart::ClearAllocated(color) => Some(color),
+            ColorStart::Load => None,
+        };
+        if desc.reads.contains(&resource) {
             return LoadOp::Load;
         }
-        let owned_clear = match self.resources[resource.0 as usize].desc {
-            VirtualResourceDesc::Texture { .. } => self.owned_color_clear,
-            _ => None,
-        };
         desc.color_clear(resource)
-            .or(self.color_clear)
-            .or(owned_clear)
+            .or(graph_clear)
             .map_or(LoadOp::Load, LoadOp::Clear)
     }
 
@@ -484,6 +509,7 @@ impl RenderGraph {
                     readers_len: resource.readers.len(),
                 })
                 .collect(),
+            scene_color: self.scene_color,
         }
     }
 
@@ -506,6 +532,7 @@ impl RenderGraph {
         {
             self.output = None;
         }
+        self.scene_color = rollback.scene_color;
 
         self.render_callbacks
             .retain(|pass_id, _| (pass_id.0 as usize) < rollback.pass_count);

@@ -181,15 +181,11 @@ impl RenderFeature for ColorGradingFeature {
         let cell = Arc::clone(&self.pipeline);
         let params_stream = self.params.clone();
         graph.add_pass("color_grading", move |b| {
-            let input = if b.has_resource("bloomed_hdr") {
-                "bloomed_hdr"
-            } else {
-                "hdr"
-            };
-            b.read(input);
-            b.write_color_matching("color_graded_hdr", hdr_format, input);
+            let input = b.read_scene_color();
+            b.write_color_matching("color_graded_hdr", hdr_format, &input);
+            b.publish_scene_color("color_graded_hdr");
             b.set_execute(move |ctx, res| {
-                let Some(&hdr_id) = res.resource_names.get(input) else {
+                let Some(&hdr_id) = res.resource_names.get(input.as_str()) else {
                     tracing::warn!("color_grading: input resource {input} not found");
                     return;
                 };

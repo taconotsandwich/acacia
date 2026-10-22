@@ -433,6 +433,87 @@ fn a_split_frame_draws_its_once_per_frame_features_in_each_part() {
     );
 }
 
+/// Draws the scene into a texture the graph allocates, then composites it
+/// into the frame target.
+struct SceneThenComposite;
+
+impl crate::feature::RenderFeature for SceneThenComposite {
+    fn id(&self) -> &'static str {
+        "scene_then_composite"
+    }
+
+    fn name(&self) -> &str {
+        "scene then composite"
+    }
+
+    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+        graph.add_pass("scene", |builder| {
+            builder.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
+        });
+        graph.add_pass("composite", |builder| {
+            builder.read("hdr");
+            builder.write_to(crate::frame_target::FRAME_TARGET_GRAPH_OUTPUT);
+        });
+    }
+}
+
+#[test]
+fn a_partial_viewport_keeps_the_target_but_clears_the_textures_its_graph_allocates() {
+    use acacia_gpu::LoadOp;
+
+    use crate::pass::PassId;
+
+    let clear = acacia_gpu::Color {
+        r: 0.1,
+        g: 0.2,
+        b: 0.3,
+        a: 1.0,
+    };
+    let mut world = World::new();
+    let mut pipeline = RenderPipeline::new();
+    pipeline.add_feature(Box::new(SceneThenComposite));
+    world.insert_resource(pipeline);
+    let mut graph = RenderGraph::new(64, 64);
+    let target = frame_target();
+    let settings = RenderTargetSettings::default();
+    let mut frame = RenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
+
+    for (viewport, clears_target) in [(CameraViewport::FULL, true), (half(0.5), false)] {
+        frame.render_output(
+            &mut world,
+            RenderOutputDescriptor {
+                viewport,
+                color_clear: Some(clear),
+                ..Default::default()
+            },
+        );
+        let graph = &frame.graph;
+        let hdr = graph.resource_id("hdr").expect("the scene texture");
+        let output = graph
+            .resource_id(target.output_resource())
+            .expect("the frame target");
+        assert_eq!(
+            graph.color_load(PassId(0), hdr),
+            LoadOp::Clear(clear),
+            "the scene texture, viewport {viewport:?}"
+        );
+        let target_load = if clears_target {
+            LoadOp::Clear(clear)
+        } else {
+            LoadOp::Load
+        };
+        assert_eq!(
+            graph.color_load(PassId(1), output),
+            target_load,
+            "the frame target, viewport {viewport:?}"
+        );
+        assert!(
+            world.resource::<CurrentRenderCameraOutput>().clears_color,
+            "the camera clears its own view, viewport {viewport:?}"
+        );
+    }
+}
+
 mod view_history;
 
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]

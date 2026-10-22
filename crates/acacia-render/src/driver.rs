@@ -15,7 +15,7 @@ use crate::camera::{
 use crate::camera_source::CameraSourceKind;
 use crate::frame_passes::run_frame_passes;
 use crate::frame_target::FrameTarget;
-use crate::graph::RenderGraph;
+use crate::graph::{ColorStart, RenderGraph};
 use crate::pipeline::{CameraRenderers, OncePerFrameCover, RenderPipeline};
 use crate::target_settings::RenderTargetSettings;
 use crate::view_history::{begin_view_history, keep_view_history, ViewKey, ViewShape, ViewTarget};
@@ -238,21 +238,17 @@ impl RenderPipelineFrame<'_> {
         self.graph
             .set_sample_count(self.target_settings.sample_count());
         // The camera clears its own view, but a viewport that leaves part of
-        // the target to other cameras keeps the target's pixels. A capture
-        // renders all of its target.
-        self.graph.set_imported_color_load(
-            !output.capture && !viewport_covers_target(viewport, output_width, output_height),
-        );
-        // The solid clear colour is display-referred: `hdr` takes it as
-        // authored, whatever the camera's exposure.
-        if let Some(color) = output.color_clear {
-            self.graph.set_clear_color(color);
-        } else {
-            self.graph.set_color_load();
-        }
-        // Local attachments belong to this camera even when its final output
-        // loads neighboring viewports. Do not load another camera's pooled HDR.
-        self.graph.owned_color_clear = output.color_clear;
+        // the target to other cameras keeps the target's pixels, while the
+        // textures the graph allocates for it still clear. A capture renders
+        // all of its target. The solid clear colour is display-referred:
+        // `hdr` takes it as authored, whatever the camera's exposure.
+        let covers =
+            output.capture || viewport_covers_target(viewport, output_width, output_height);
+        self.graph.color_start = match output.color_clear {
+            Some(color) if covers => ColorStart::Clear(color),
+            Some(color) => ColorStart::ClearAllocated(color),
+            None => ColorStart::Load,
+        };
         self.graph.set_depth_clear(output.clear_depth);
         self.graph
             .import_texture(self.frame_target.output_resource(), output_texture);

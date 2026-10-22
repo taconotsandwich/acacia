@@ -1,7 +1,7 @@
 //! Measuring the luminance each 3D camera view sees, for automatic exposure.
 //!
 //! [`ExposureMeterFeature`] adds a compute pass to a view's graph that counts
-//! the log2 luminance of the view's resolved, pre-exposed `hdr` colour in a
+//! the log2 luminance of the view's resolved, pre-exposed scene colour in a
 //! [`LuminanceHistogram`], on a grid of at most 256 by 144 points laid evenly
 //! over the view. The histogram goes back to the CPU through the view's
 //! [`LuminanceMeter`], a ring of three readback buffers held in the view's
@@ -186,8 +186,8 @@ pub fn view_luminance(world: &World, view: &ViewKey) -> Option<LuminanceHistogra
 }
 
 /// Measures the luminance of each view of an Automatic camera it draws in,
-/// from the view's `hdr` colour, for automatic exposure to adapt to. It
-/// reads the colour after any multisampled draw into it is resolved.
+/// from the view's latest scene colour, for automatic exposure to adapt
+/// to. It reads the colour after any multisampled draw into it is resolved.
 pub struct ExposureMeterFeature;
 
 /// How the camera being rendered meters its view, when it is a 3D camera
@@ -221,7 +221,7 @@ impl RenderFeature for ExposureMeterFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        if !graph.has_resource("hdr") {
+        if !graph.has_resource(graph.scene_color()) {
             return;
         }
         let Some(metering) = automatic_metering(world) else {
@@ -265,17 +265,17 @@ impl RenderFeature for ExposureMeterFeature {
         };
 
         graph.add_compute_pass("exposure_histogram", |builder| {
-            builder.read("hdr");
+            let input = builder.read_scene_color();
             // The histogram leaves the graph for the CPU.
             builder.keep();
             builder.set_compute_execute(move |context, resources| {
                 let Some(hdr) = resources
                     .resource_names
-                    .get("hdr")
+                    .get(input.as_str())
                     .and_then(|&id| resources.allocations.texture_handle(id))
                     .and_then(|handle| resources.textures.view(handle).ok())
                 else {
-                    tracing::warn!("exposure: hdr texture missing");
+                    tracing::warn!("exposure: {input} texture missing");
                     return;
                 };
                 let Ok(params_buffer) = resources.gpu.create_buffer_init(&BufferInitDescriptor {
