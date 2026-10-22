@@ -5,10 +5,11 @@ use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_physics2d::{BodyType2D, Collider2D, Rigidbody2D};
 use acacia_render2d::{Rect2, TextureAtlas};
-use glam::{UVec2, Vec2};
+use glam::{IVec2, UVec2, Vec2};
 
 use super::{TilemapColliderChild, TilemapColliderState};
 use crate::{
+    rect_int::RectInt,
     tilemap::Tilemap2D,
     tileset::{TileCollision, TileDef, Tileset},
     TileCell,
@@ -86,8 +87,28 @@ pub(super) fn spawn_tilemap(
     size: UVec2,
     tileset: Handle<Tileset>,
 ) -> Entity {
-    let tilemap = Tilemap2D::with_tiles(tileset, Handle::new(AssetId::new()), size, 0, 0, tiles)
-        .expect("tile-length matches size");
+    spawn_tilemap_in(world, tilemap_at_origin(size, tiles, tileset))
+}
+
+/// Tilemap over `size` cells from cell `(0, 0)`.
+pub(super) fn tilemap_at_origin(
+    size: UVec2,
+    tiles: Vec<TileCell>,
+    tileset: Handle<Tileset>,
+) -> Tilemap2D {
+    tilemap_in(RectInt::new(IVec2::ZERO, size.as_ivec2()), tiles, tileset)
+}
+
+pub(super) fn tilemap_in(
+    bounds: RectInt,
+    tiles: Vec<TileCell>,
+    tileset: Handle<Tileset>,
+) -> Tilemap2D {
+    Tilemap2D::with_tiles(tileset, Handle::new(AssetId::new()), bounds, 0, 0, tiles)
+        .expect("one cell per bounds cell")
+}
+
+pub(super) fn spawn_tilemap_in(world: &mut World, tilemap: Tilemap2D) -> Entity {
     let entity = world.spawn();
     world.add_component(entity, tilemap);
     entity

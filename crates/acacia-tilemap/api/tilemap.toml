@@ -1,16 +1,30 @@
-# Tilemap2D component FFI: cell reads/writes, collision queries, tile-property
-# lookups, and grid<->world coordinate conversion. All tile ids cross the
-# boundary as i32 with -1 meaning "empty cell".
+# Tilemap2D component FFI: cell reads/writes, cell bounds, collision queries,
+# tile-property lookups, and grid<->world coordinate conversion. All tile
+# ids cross the boundary as i32 with -1 meaning "empty cell".
 
 [[functions]]
-name = "acacia_tilemap_get_size"
+name = "acacia_tilemap_get_cell_bounds"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "out_width", type = "*mut u32" },
-    { name = "out_height", type = "*mut u32" },
+    { name = "out_x", type = "*mut i32" },
+    { name = "out_y", type = "*mut i32" },
+    { name = "out_width", type = "*mut i32" },
+    { name = "out_height", type = "*mut i32" },
 ]
-doc = "Read the grid dimensions of an entity's Tilemap2D component."
+doc = "Read the cell bounds of an entity's Tilemap2D: min cell and size. During deferred dispatch this reads the committed bounds."
+
+[[functions]]
+name = "acacia_tilemap_resize_bounds"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "i32" },
+    { name = "y", type = "i32" },
+    { name = "width", type = "i32" },
+    { name = "height", type = "i32" },
+]
+doc = "Resize the cell bounds, keeping the tiles inside both the old and the new bounds. A negative size or bounds that overflow fail with InvalidArgument. Defers during script dispatch."
 
 [[functions]]
 name = "acacia_tilemap_get_projection"
@@ -30,7 +44,7 @@ params = [
     { name = "y", type = "i32" },
     { name = "out_tile", type = "*mut i32" },
 ]
-doc = "Read the tile id at a cell (-1 = empty). Out-of-bounds coordinates fail with InvalidArgument."
+doc = "Read the tile id at a cell (-1 = empty, as every cell outside the bounds is)."
 
 [[functions]]
 name = "acacia_tilemap_set_tile"
@@ -41,7 +55,7 @@ params = [
     { name = "y", type = "i32" },
     { name = "tile_id", type = "i32" },
 ]
-doc = "Write the tile id at a cell (-1 clears). The id is validated against the loaded tileset; out-of-bounds coordinates or unknown ids fail with InvalidArgument."
+doc = "Write the tile id at a cell (-1 clears). A tile outside the bounds grows them. The id is validated against the loaded tileset; unknown ids or a cell too far out to grow to fail with InvalidArgument."
 
 [[functions]]
 name = "acacia_tilemap_cell_has_collision"

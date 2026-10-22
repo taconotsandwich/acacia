@@ -1,8 +1,9 @@
 use super::*;
 
 /// Spawn a position-only tilemap node and return its entity. The tilemap
-/// starts all-empty (`Tilemap::empty`); seed occupied cells with
-/// [`Tilemap::set_tile`] via `world.get_component_mut` as the test needs.
+/// starts all-empty (`Tilemap::empty`) with `size` cell bounds whose min
+/// cell is `(0, 0)`; seed occupied cells with [`Tilemap::set_tile`] via
+/// `world.get_component_mut` as the test needs.
 fn spawn_tilemap_node(
     r: &mut ViewportRenderer,
     id: &str,
@@ -24,7 +25,7 @@ fn spawn_tilemap_node(
     let tilemap = acacia_tilemap::Tilemap2D::empty(
         loaded_tileset_2d(glam::UVec2::splat(16)),
         Handle::<acacia_tilemap::TileData>::new(AssetId::new()),
-        size,
+        acacia_tilemap::RectInt::new(glam::IVec2::ZERO, size.as_ivec2()),
         sort_layer,
         sort_order,
     )
@@ -44,7 +45,7 @@ fn occupy_tile(r: &mut ViewportRenderer, entity: Entity, x: i32, y: i32) {
         .expect("entity has a Tilemap component");
     tilemap
         .set_tile(glam::IVec2::new(x, y), acacia_tilemap::TileCell::new(0))
-        .expect("tile coordinate in bounds");
+        .expect("the cell bounds grow to hold the tile");
 }
 
 #[test]
@@ -158,6 +159,31 @@ fn pick_2d_tilemap_below_left_of_origin_misses() {
     // Sanity: the in-bounds occupied origin cell still hits.
     let inside = world_to_pixel(&r, Vec2::splat(0.08));
     assert_eq!(r.pick_node_at(inside.x, inside.y).as_deref(), Some("map"));
+}
+
+#[test]
+fn pick_2d_tilemap_hits_a_tile_written_below_cell_zero() {
+    // Writing cell (-1, -1) grows the bounds below cell (0, 0), so the
+    // point below-left of the origin that the guard above rejects now lands
+    // on that occupied cell, while cell (-2, -2) stays outside the bounds.
+    let mut r = ViewportRenderer::new(256, 256);
+    let entity = spawn_tilemap_node(
+        &mut r,
+        "map",
+        Vec2::ZERO,
+        glam::UVec2::splat(4),
+        0,
+        0,
+        acacia_tilemap::Projection::Orthogonal,
+    );
+    occupy_tile(&mut r, entity, -1, -1);
+    r.configure_editor_camera_2d();
+
+    // Cell (-1, -1) spans world [-0.16, 0] -> centre (-0.08, -0.08) -> hit.
+    let grown = world_to_pixel(&r, Vec2::splat(-0.08));
+    assert_eq!(r.pick_node_at(grown.x, grown.y).as_deref(), Some("map"));
+    let beyond = world_to_pixel(&r, Vec2::splat(-0.24));
+    assert_eq!(r.pick_node_at(beyond.x, beyond.y), None);
 }
 
 #[test]
@@ -392,7 +418,7 @@ fn pick_2d_sprite_over_tilemap_higher_layer_wins() {
     let tilemap = acacia_tilemap::Tilemap2D::empty(
         loaded_tileset_2d(glam::UVec2::splat(16)),
         Handle::<acacia_tilemap::TileData>::new(AssetId::new()),
-        glam::UVec2::splat(4),
+        acacia_tilemap::RectInt::new(glam::IVec2::ZERO, glam::IVec2::splat(4)),
         0,
         0,
     );

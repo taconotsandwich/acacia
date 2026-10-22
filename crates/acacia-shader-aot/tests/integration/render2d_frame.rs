@@ -16,7 +16,7 @@ use acacia_render2d::{
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet};
 use acacia_shader_aot::{build_shader_library, CrateRegistry, ShaderBackend};
 use acacia_tilemap::{
-    TileCell, TileData, TileDef, Tilemap2D, TilemapGpuPreparedFrame, TilemapRenderPlugin,
+    RectInt, TileCell, TileData, TileDef, Tilemap2D, TilemapGpuPreparedFrame, TilemapRenderPlugin,
     TilemapRenderResources, Tileset,
 };
 use glam::{IVec2, UVec2, Vec2};
@@ -143,10 +143,11 @@ pub(super) fn spawn_tile(app: &mut App, gpu: &GpuDevice, texel: [u8; 4]) {
     let mut tilemap = Tilemap2D::empty(
         tileset,
         Handle::<TileData>::new(AssetId::new()),
-        UVec2::ONE,
+        RectInt::default(),
         0,
         0,
     );
+    // Writing the first tile grows the empty bounds to that one cell.
     tilemap
         .set_tile(IVec2::new(0, 0), TileCell::new(0))
         .unwrap();

@@ -57,10 +57,13 @@ impl TileRange {
 /// Compute the visible tile range for an axis-aligned tilemap layer.
 ///
 /// Inputs:
-/// - `tilemap_origin` — world position of the `(0, 0)` tile's min corner.
+/// - `tilemap_origin` — world position of the first cell's min corner; for
+///   a tilemap, the min cell of `Tilemap2D::cell_bounds`. The range counts
+///   cells from there.
 /// - `tile_world_size` — size of one tile cell in world units
 ///   (`tileset.tile_size / pixels_per_unit` scaled by the tilemap transform).
-/// - `grid_size` — the `Tilemap2D.size` field.
+/// - `grid_size` — the cell count on each axis, the size of
+///   `Tilemap2D::cell_bounds`.
 /// - `viewport` — the camera's world-space viewport rect (from
 ///   `acacia_render2d::camera2d::viewport_rect`).
 pub fn visible_tile_range(

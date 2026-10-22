@@ -32,11 +32,16 @@ pub(super) fn generate_colliders(
     ppu: f32,
     chunks: &[TilemapCollisionChunk],
 ) -> Vec<GeneratedCollider> {
-    let map_size = tilemap.size();
+    // Chunks and cells are indexed from the bounds' min cell; every
+    // collider shifts by that cell's offset from cell `(0, 0)`.
+    let map_size = tilemap.cell_bounds().size().as_uvec2();
     let tile_world_size = Vec2::new(
         tileset.tile_size.x as f32 / ppu,
         tileset.tile_size.y as f32 / ppu,
     );
+    let bounds_offset = tilemap
+        .projection()
+        .cell_offset_local(tilemap.cell_bounds().min(), tile_world_size);
     let mut generated = Vec::new();
 
     for &chunk in chunks {
@@ -51,7 +56,7 @@ pub(super) fn generate_colliders(
                 full_collider(tilemap.projection(), x, y, rect.w, rect.h, tile_world_size);
             generated.push(GeneratedCollider {
                 chunk,
-                position,
+                position: position + bounds_offset,
                 collider,
             });
         }
@@ -92,7 +97,7 @@ pub(super) fn generate_colliders(
                 };
                 generated.push(GeneratedCollider {
                     chunk,
-                    position,
+                    position: position + bounds_offset,
                     collider: Collider2D::Polygon { vertices },
                 });
             }

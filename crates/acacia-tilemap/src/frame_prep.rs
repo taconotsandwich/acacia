@@ -369,7 +369,7 @@ fn prepare_tilemap_with_prepared_tables(
     let tile_uv_count = tileset.tiles.len() as u32;
 
     let info = TilemapInfo {
-        origin: world_origin.into(),
+        origin: cell_bounds_origin(tilemap, world_origin, tile_world_size).into(),
         tile_world_size: tile_world_size.into(),
         range_origin: [range.min_x, range.min_y],
         range_size: [range.width(), range.height()],
@@ -516,14 +516,27 @@ fn tilemap_visible_range_with_overhang(
     // viewport by the tileset's worst-case overhang before deriving the
     // stable tile range used by both packing and cache identity.
     let cull_viewport = Rect2::new(viewport.min - overhang, viewport.max + overhang);
+    let origin = cell_bounds_origin(tilemap, world_origin, tile_world_size);
+    let grid_size = tilemap.cell_bounds().size().as_uvec2();
     match tilemap.projection() {
         Projection::Orthogonal => {
-            visible_tile_range(world_origin, tile_world_size, tilemap.size(), cull_viewport)
+            visible_tile_range(origin, tile_world_size, grid_size, cull_viewport)
         }
         Projection::Isometric => {
-            visible_tile_range_iso(world_origin, tile_world_size, tilemap.size(), cull_viewport)
+            visible_tile_range_iso(origin, tile_world_size, grid_size, cull_viewport)
         }
     }
+}
+
+/// World position of local cell index `(0, 0)`: the min cell of the
+/// tilemap's bounds. The render path indexes the dense cells from that
+/// min cell, so it shifts the transform origin by the min cell's offset
+/// from cell `(0, 0)`.
+fn cell_bounds_origin(tilemap: &Tilemap2D, world_origin: Vec2, tile_world_size: Vec2) -> Vec2 {
+    world_origin
+        + tilemap
+            .projection()
+            .cell_offset_local(tilemap.cell_bounds().min(), tile_world_size)
 }
 
 mod animation;
@@ -537,13 +550,14 @@ pub use system::{
 #[cfg(test)]
 use system::{tilemap_geometry_table_key, tilemap_lookup_table_key, tilemap_prepared_cache_key};
 
-/// Slice the tilemap's row-major `tiles` array along the half-open `range`,
-/// producing a flat cell buffer ordered row-major over the range itself.
+/// Slice the tilemap's row-major `tiles` array along the half-open `range`
+/// of local cell indices (counted from the bounds' min cell), producing a
+/// flat cell buffer ordered row-major over the range itself.
 /// Empty cells encode with an unset occupied flag.
 fn pack_visible_tiles(tilemap: &Tilemap2D, range: TileRange) -> Vec<[u32; 2]> {
     let capacity = range.cell_count();
     let mut out = Vec::with_capacity(capacity);
-    let stride = tilemap.size().x as usize;
+    let stride = tilemap.cell_bounds().size().x as usize;
     for ty in range.min_y..range.max_y {
         let row_base = ty as usize * stride;
         for tx in range.min_x..range.max_x {
@@ -568,7 +582,7 @@ fn pack_visible_tiles(tilemap: &Tilemap2D, range: TileRange) -> Vec<[u32; 2]> {
 /// Returns paired `(tile_ids, cell_coords)` so the GPU has both the tile
 /// id and the cell's grid coordinates per quad. Lengths always match.
 fn pack_visible_tiles_iso(tilemap: &Tilemap2D, range: TileRange) -> (Vec<[u32; 2]>, Vec<[u32; 2]>) {
-    let stride = tilemap.size().x as usize;
+    let stride = tilemap.cell_bounds().size().x as usize;
     let mut entries: Vec<(u32, u32, TileCell)> = Vec::new();
     for ty in range.min_y..range.max_y {
         let row_base = ty as usize * stride;

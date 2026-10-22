@@ -10,8 +10,8 @@ use acacia_loader::Handle;
 use acacia_physics2d::{BodyType2D, Collider2D, Rigidbody2D};
 use acacia_render2d::{Rect2, TextureAtlas};
 use acacia_tilemap::{
-    generate_tilemap_colliders_system, TileCell, TileCollision, TileData, TileDef, Tilemap2D,
-    TilemapColliderChild, TilemapColliderState, Tileset,
+    generate_tilemap_colliders_system, RectInt, TileCell, TileCollision, TileData, TileDef,
+    Tilemap2D, TilemapColliderChild, TilemapColliderState, Tileset,
 };
 use criterion::{
     criterion_group, criterion_main, measurement::WallTime, BatchSize, BenchmarkGroup, Criterion,
@@ -69,7 +69,7 @@ fn fixture(side: u32) -> Fixture {
     world.register_component::<TilemapColliderState>("TilemapColliderState");
     world.register_component::<TilemapColliderChild>("TilemapColliderChild");
 
-    let size = UVec2::splat(side);
+    let bounds = RectInt::new(IVec2::ZERO, UVec2::splat(side).as_ivec2());
     let cells = (side as usize).saturating_mul(side as usize);
     let sample_offset = sample_seed() as usize;
     let mut initial = vec![TileCell::new(0); cells];
@@ -79,7 +79,7 @@ fn fixture(side: u32) -> Fixture {
     let tilemap = Tilemap2D::with_tiles(
         loaded_tileset(),
         Handle::new(AssetId::new()),
-        size,
+        bounds,
         0,
         0,
         initial,
@@ -103,7 +103,8 @@ fn fixture(side: u32) -> Fixture {
     Fixture {
         world,
         tilemap: entity,
-        replacement: TileData { tiles: replacement },
+        replacement: TileData::new(bounds, replacement)
+            .expect("replacement tile count matches the bounds"),
     }
 }
 
@@ -226,9 +227,7 @@ fn bench_bulk_tile_data(c: &mut Criterion) {
                         .world
                         .get_component_mut::<Tilemap2D>(fixture.tilemap)
                         .expect("fixture retains its tilemap");
-                    tilemap
-                        .apply_tile_data(&fixture.replacement)
-                        .expect("replacement keeps the same dimensions");
+                    tilemap.apply_tile_data(&fixture.replacement);
                     generate_tilemap_colliders_system(&mut fixture.world);
                     black_box(generated_revision(&fixture));
                 },

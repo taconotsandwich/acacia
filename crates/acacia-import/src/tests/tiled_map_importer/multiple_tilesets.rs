@@ -111,7 +111,7 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
     //  - GID 0 -> empty
     //  - GID 8 -> belongs to tileset B → empty in A's slice
     assert_eq!(
-        ts_a_data.tiles,
+        ts_a_data.tiles(),
         vec![
             TileCell::new(0),
             TileCell::EMPTY,
@@ -132,7 +132,7 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
     //  - GID 0 -> empty
     //  - GID 8 -> local 3 in tileset B
     assert_eq!(
-        ts_b_data.tiles,
+        ts_b_data.tiles(),
         vec![
             TileCell::EMPTY,
             TileCell::new(0),

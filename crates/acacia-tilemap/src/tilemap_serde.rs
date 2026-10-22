@@ -5,8 +5,6 @@
 //! ```toml
 //! [node.components.Tilemap2D]
 //! Tileset = "00000000-0000-0000-0000-000000000000"
-//! SizeX = 64
-//! SizeY = 32
 //! TileData = "00000000-0000-0000-0000-000000000000"
 //! SortLayer = 0
 //! SortOrder = 0
@@ -14,8 +12,9 @@
 //! ```
 //!
 //! `Tileset` and `TileData` are asset references serialised as UUID strings.
-//! `SizeX`/`SizeY` are split into scalars per the project convention used by
-//! `sprite_renderer_serde.rs`. `Projection` is an optional string enum.
+//! The cell bounds and cells live in the `TileData` asset, so the node holds
+//! no size; a field outside this set, such as the old `SizeX`/`SizeY`, is
+//! refused. `Projection` is a required string enum.
 
 use std::sync::Arc;
 
@@ -24,14 +23,21 @@ use acacia_core::{AssetId, ComponentTypeId};
 use acacia_loader::Handle;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use acacia_render2d::serde_helpers::{int_field, parse_asset_id_field};
-use glam::UVec2;
 
+use crate::rect_int::RectInt;
 use crate::tile_data::TileData;
 use crate::tilemap::{Projection, Tilemap2D};
 use crate::tileset::Tileset;
 
 const SCHEMA_NAME: &str = "Tilemap2D";
 const DESCRIPTOR_KEY: &str = "acacia.render2d.Tilemap2D";
+const FIELDS: [&str; 5] = [
+    "Tileset",
+    "TileData",
+    "SortLayer",
+    "SortOrder",
+    "Projection",
+];
 
 pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name(SCHEMA_NAME).is_some() {
@@ -55,14 +61,6 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
             acacia_binary::Value::String(m.tile_data().id().to_string()),
         );
         t.insert(
-            "SizeX".into(),
-            acacia_binary::Value::Integer(m.size().x as i64),
-        );
-        t.insert(
-            "SizeY".into(),
-            acacia_binary::Value::Integer(m.size().y as i64),
-        );
-        t.insert(
             "SortLayer".into(),
             acacia_binary::Value::Integer(m.sort_layer as i64),
         );
@@ -84,11 +82,15 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
                 component: SCHEMA_NAME.to_string(),
                 message: "expected value table".to_string(),
             })?;
+        if let Some(unknown) = t.keys().find(|key| !FIELDS.contains(&key.as_str())) {
+            return Err(NodeError::ComponentDeserialize {
+                component: SCHEMA_NAME.to_string(),
+                message: format!("unknown field '{unknown}'"),
+            });
+        }
 
         let tileset_id = parse_asset_id_field(SCHEMA_NAME, t, "Tileset", AssetId::NIL)?;
         let tile_data_id = parse_asset_id_field(SCHEMA_NAME, t, "TileData", AssetId::NIL)?;
-        let size_x = int_field(SCHEMA_NAME, t, "SizeX", 0, 0, u32::MAX as i64)? as u32;
-        let size_y = int_field(SCHEMA_NAME, t, "SizeY", 0, 0, u32::MAX as i64)? as u32;
         let sort_layer = int_field(SCHEMA_NAME, t, "SortLayer", 0, 0, u8::MAX as i64)? as u8;
         let sort_order = int_field(
             SCHEMA_NAME,
@@ -130,7 +132,7 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
         let tilemap = Tilemap2D::empty(
             tileset_handle,
             tile_data_handle,
-            UVec2::new(size_x, size_y),
+            RectInt::default(),
             sort_layer,
             sort_order,
         )
@@ -150,8 +152,6 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
             "TileData".into(),
             acacia_binary::Value::String(AssetId::NIL.to_string()),
         );
-        t.insert("SizeX".into(), acacia_binary::Value::Integer(0));
-        t.insert("SizeY".into(), acacia_binary::Value::Integer(0));
         t.insert("SortLayer".into(), acacia_binary::Value::Integer(0));
         t.insert("SortOrder".into(), acacia_binary::Value::Integer(0));
         t.insert(
@@ -180,16 +180,6 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
             "TileData",
             "Tile Data",
             desc::FieldType::AssetRef { asset_type: None },
-        ));
-        cd.fields.push(desc::field_descriptor!(
-            "SizeX",
-            "Width",
-            desc::FieldType::U32,
-        ));
-        cd.fields.push(desc::field_descriptor!(
-            "SizeY",
-            "Height",
-            desc::FieldType::U32,
         ));
         cd.fields.push(desc::field_descriptor!(
             "SortLayer",

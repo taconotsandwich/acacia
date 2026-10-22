@@ -6,9 +6,8 @@
 //! cache and tag the entry with the `TileData` `type_name` so the runtime
 //! catalog routes the file to the right loader.
 //!
-//! The byte stream is decoded before copying so malformed cells fail during
-//! import. The tilemap hydration step validates grid length against the owning
-//! `Tilemap.size`.
+//! The byte stream is decoded before copying so malformed cells, or cells
+//! that do not fill the payload's own cell bounds, fail during import.
 
 use std::fs;
 use std::path::Path;
@@ -17,7 +16,7 @@ use acacia_asset::{
     AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 
-pub const TILE_DATA_IMPORTER_ALGORITHM: &str = "typed-payload";
+pub const TILE_DATA_IMPORTER_ALGORITHM: &str = "typed-payload-cell-bounds";
 
 pub struct TileDataImporter;
 

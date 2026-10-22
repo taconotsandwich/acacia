@@ -1,8 +1,9 @@
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use acacia_render2d::{Rect2, TextureAtlas};
-use glam::Vec2;
+use glam::{IVec2, UVec2, Vec2};
 
+use crate::rect_int::RectInt;
 use crate::tile_data::{TileCell, TileData};
 use crate::tileset::{TileCollision, TileDef};
 
@@ -29,7 +30,7 @@ fn tilemap(tileset: Handle<Tileset>) -> Tilemap2D {
     Tilemap2D::with_tiles(
         tileset,
         Handle::<TileData>::new(AssetId::new()),
-        UVec2::ONE,
+        RectInt::new(IVec2::ZERO, IVec2::ONE),
         0,
         0,
         vec![TileCell::new(0)],
@@ -46,7 +47,7 @@ fn current_state_matches_without_scanning_tiles() {
         map.revision(),
         handle.id(),
         loaded.clone(),
-        map.size(),
+        map.cell_bounds(),
         map.projection(),
         100.0,
     );
@@ -64,7 +65,7 @@ fn tileset_reload_changes_asset_generation_identity() {
         map.revision(),
         handle.id(),
         original,
-        map.size(),
+        map.cell_bounds(),
         map.projection(),
         100.0,
     );
@@ -80,4 +81,25 @@ fn tileset_reload_changes_asset_generation_identity() {
     let reloaded = handle.get().unwrap();
 
     assert!(!state.dependencies_match(&map, &reloaded, 100.0));
+}
+
+#[test]
+fn moving_the_bounds_makes_the_state_stale() {
+    let handle = loaded_tileset(Some(TileCollision::Full));
+    let mut map = tilemap(handle.clone());
+    let loaded = handle.get().unwrap();
+    let state = TilemapColliderState::new(
+        map.revision(),
+        handle.id(),
+        loaded.clone(),
+        map.cell_bounds(),
+        map.projection(),
+        100.0,
+    );
+
+    // Same size, one cell to the left.
+    map.resize_bounds(RectInt::new(IVec2::new(-1, 0), IVec2::ONE))
+        .unwrap();
+
+    assert!(!state.dependencies_match(&map, &loaded, 100.0));
 }

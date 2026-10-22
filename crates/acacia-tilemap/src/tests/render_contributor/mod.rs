@@ -2,7 +2,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::{GlobalTransform2D, RenderLayers};
 use acacia_loader::Handle;
 use acacia_render2d::{Camera2D, PixelsPerUnit, Rect2, RenderCamera2D, ScreenSize, TextureAtlas};
-use glam::{UVec2, Vec2};
+use glam::{IVec2, UVec2, Vec2};
 
 use super::*;
 use crate::frame_prep::prepare_tilemap_frame_system;
@@ -52,7 +52,7 @@ fn world_with_tilemap() -> (World, Entity) {
     let tilemap = Tilemap2D::with_tiles(
         tileset,
         Handle::new(AssetId::new()),
-        UVec2::ONE,
+        crate::RectInt::new(IVec2::ZERO, IVec2::ONE),
         0,
         0,
         vec![TileCell::new(0)],

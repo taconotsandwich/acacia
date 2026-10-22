@@ -21,8 +21,8 @@ use acacia_physics2d::{BodyType2D, Collider2D, Rigidbody2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
 use acacia_render2d::{Rect2, TextureAtlas};
 use acacia_tilemap::{
-    generate_tilemap_colliders_system, TileCell, TileCollision, TileData, TileDef, Tilemap2D,
-    TilemapColliderChild, TilemapColliderState, TilemapPlugin, Tileset,
+    generate_tilemap_colliders_system, RectInt, TileCell, TileCollision, TileData, TileDef,
+    Tilemap2D, TilemapColliderChild, TilemapColliderState, TilemapPlugin, Tileset,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -46,10 +46,15 @@ fn loaded_tileset(tile_size: UVec2, defs: Vec<TileDef>) -> Handle<Tileset> {
     handle
 }
 
-fn loaded_tile_data(tiles: Vec<TileCell>) -> Handle<TileData> {
+/// Cell bounds of a `size` grid whose min cell is the origin.
+fn grid(size: UVec2) -> RectInt {
+    RectInt::new(IVec2::ZERO, size.as_ivec2())
+}
+
+fn loaded_tile_data(bounds: RectInt, tiles: Vec<TileCell>) -> Handle<TileData> {
     let h = Handle::<TileData>::new(AssetId::new());
     h.set_loading();
-    h.set_loaded(TileData { tiles });
+    h.set_loaded(TileData::new(bounds, tiles).unwrap());
     h
 }
 
@@ -111,8 +116,8 @@ fn mixed_pattern_covers_every_solid_tile_and_misses_every_empty() {
     }
 
     let tileset = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
-    let tile_data = loaded_tile_data(tiles.clone());
-    let tilemap = Tilemap2D::empty(tileset, tile_data, size, 0, 0);
+    let tile_data = loaded_tile_data(grid(size), tiles.clone());
+    let tilemap = Tilemap2D::empty(tileset, tile_data, grid(size), 0, 0);
 
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
@@ -188,8 +193,8 @@ fn runtime_tile_edit_triggers_regeneration() {
 
     let size = UVec2::new(2, 2);
     let tileset = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
-    let tile_data = loaded_tile_data(vec![TileCell::new(0); 4]);
-    let tilemap = Tilemap2D::empty(tileset, tile_data, size, 0, 0);
+    let tile_data = loaded_tile_data(grid(size), vec![TileCell::new(0); 4]);
+    let tilemap = Tilemap2D::empty(tileset, tile_data, grid(size), 0, 0);
 
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
@@ -273,8 +278,8 @@ fn dynamic_body_lands_on_tilemap_via_compound_collider() {
     let size = UVec2::new(4, 1);
     let tiles = vec![TileCell::new(0); 4];
     let tileset = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
-    let tile_data = loaded_tile_data(tiles);
-    let tilemap = Tilemap2D::empty(tileset, tile_data, size, 0, 0);
+    let tile_data = loaded_tile_data(grid(size), tiles);
+    let tilemap = Tilemap2D::empty(tileset, tile_data, grid(size), 0, 0);
 
     let map_entity = app.world.spawn();
     app.world.add_component(map_entity, tilemap);

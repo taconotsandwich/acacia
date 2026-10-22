@@ -362,7 +362,7 @@ fn prepared_sprites_sum_every_output_of_the_frame() {
 ))]
 #[test]
 fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
-    use acacia_tilemap::{TileCell, TileData, TileDef, Tilemap2D, Tileset};
+    use acacia_tilemap::{RectInt, TileCell, TileData, TileDef, Tilemap2D, Tileset};
     let Some(gpu) = crate::viewport_world::shared_test_gpu() else {
         return;
     };
@@ -391,7 +391,7 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
         let mut tilemap = Tilemap2D::empty(
             tileset.clone(),
             Handle::<TileData>::new(AssetId::new()),
-            glam::UVec2::ONE,
+            RectInt::default(),
             0,
             0,
         );

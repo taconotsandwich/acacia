@@ -21190,25 +21190,49 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Read the grid dimensions of an entity's Tilemap2D component.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_get_size")]
+    /// <summary>Read the cell bounds of an entity's Tilemap2D: min cell and size. During deferred dispatch this reads the committed bounds.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_get_cell_bounds")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_get_size_native(Entity entity, IntPtr out_width, IntPtr out_height);
+    private static partial StatusCode acacia_tilemap_get_cell_bounds_native(Entity entity, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height);
 
-    internal static StatusCode acacia_tilemap_get_size(Entity entity, IntPtr out_width, IntPtr out_height)
+    internal static StatusCode acacia_tilemap_get_cell_bounds(Entity entity, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_get_size_native(entity, out_width, out_height);
+            return acacia_tilemap_get_cell_bounds_native(entity, out_x, out_y, out_width, out_height);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_get_size_native(entity, out_width, out_height);
+            return acacia_tilemap_get_cell_bounds_native(entity, out_x, out_y, out_width, out_height);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_get_size", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_get_cell_bounds", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Resize the cell bounds, keeping the tiles inside both the old and the new bounds. A negative size or bounds that overflow fail with InvalidArgument. Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_resize_bounds")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap_resize_bounds_native(Entity entity, int x, int y, int width, int height);
+
+    internal static StatusCode acacia_tilemap_resize_bounds(Entity entity, int x, int y, int width, int height)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_resize_bounds_native(entity, x, y, width, height);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_resize_bounds_native(entity, x, y, width, height);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_resize_bounds", __ffiStart);
         }
     }
 
@@ -21238,7 +21262,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Read the tile id at a cell (-1 = empty). Out-of-bounds coordinates fail with InvalidArgument.</summary>
+    /// <summary>Read the tile id at a cell (-1 = empty, as every cell outside the bounds is).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_get_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_tilemap_get_tile_native(Entity entity, int x, int y, IntPtr out_tile);
@@ -21262,7 +21286,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Write the tile id at a cell (-1 clears). The id is validated against the loaded tileset; out-of-bounds coordinates or unknown ids fail with InvalidArgument.</summary>
+    /// <summary>Write the tile id at a cell (-1 clears). A tile outside the bounds grows them. The id is validated against the loaded tileset; unknown ids or a cell too far out to grow to fail with InvalidArgument.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_set_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_tilemap_set_tile_native(Entity entity, int x, int y, int tile_id);

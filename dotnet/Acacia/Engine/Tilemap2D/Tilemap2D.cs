@@ -15,6 +15,8 @@ public enum TilemapProjection : byte
 /// <summary>A 2D tile grid rendered from a shared tileset.</summary>
 /// <remarks>
 /// Cell reads and writes use tile ids, with <c>-1</c> meaning "empty cell".
+/// Tiles live inside <see cref="CellBounds"/>: every cell outside reads as
+/// empty, and writing a tile outside grows the bounds to hold it.
 /// Collision, property, and coordinate-conversion queries read the tilemap's
 /// tileset asset (collision shapes, properties, and the tile size), so they
 /// fail while it is still loading. Coordinate conversion uses the tilemap's
@@ -24,9 +26,6 @@ public enum TilemapProjection : byte
 /// </remarks>
 public sealed partial class Tilemap2D : Component2D
 {
-    private Vector2Int _size;
-    private bool _sizeRead;
-
     internal Tilemap2D(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
 
     /// <summary>Return the entity's native Tilemap2D wrapper, throwing if absent.</summary>
@@ -35,21 +34,34 @@ public sealed partial class Tilemap2D : Component2D
             ? tilemap!
             : throw new InvalidOperationException("Entity does not have a Tilemap2D component.");
 
-    /// <summary>Grid dimensions in cells. The grid cannot be resized at runtime.</summary>
-    public unsafe Vector2Int Size
+    /// <summary>The cells the tilemap stores tiles for.</summary>
+    /// <remarks>
+    /// <see cref="SetTile"/> grows the bounds to hold a tile written outside
+    /// them; clearing a cell never shrinks them. During script dispatch this
+    /// reads the committed bounds: growth from this script's pending writes
+    /// lands when they flush.
+    /// </remarks>
+    public unsafe RectInt CellBounds
     {
         get
         {
-            if (_sizeRead)
-                return _size;
-            uint* dims = stackalloc uint[2];
-            ThrowIfFailed(NativeMethods.acacia_tilemap_get_size(
-                Entity.Inner, (IntPtr)dims, (IntPtr)(dims + 1)));
-            _size = new Vector2Int((int)dims[0], (int)dims[1]);
-            _sizeRead = true;
-            return _size;
+            int* bounds = stackalloc int[4];
+            ThrowIfFailed(NativeMethods.acacia_tilemap_get_cell_bounds(
+                Entity.Inner, (IntPtr)bounds, (IntPtr)(bounds + 1), (IntPtr)(bounds + 2), (IntPtr)(bounds + 3)));
+            return new RectInt(new Vector2Int(bounds[0], bounds[1]), new Vector2Int(bounds[2], bounds[3]));
         }
     }
+
+    /// <summary>Set the cell bounds, keeping the tiles inside both the old
+    /// and the new bounds and dropping the rest.</summary>
+    /// <remarks>
+    /// During script dispatch the resize lands with the script's other
+    /// writes; a pending <see cref="SetTile"/> from the same dispatch still
+    /// reads back through <see cref="GetTile"/> until then.
+    /// </remarks>
+    public void ResizeBounds(RectInt bounds) =>
+        ThrowIfFailed(NativeMethods.acacia_tilemap_resize_bounds(
+            Entity.Inner, bounds.Position.X, bounds.Position.Y, bounds.Size.X, bounds.Size.Y));
 
     /// <summary>World-space projection mode of the grid.</summary>
     public unsafe TilemapProjection Projection
@@ -63,10 +75,9 @@ public sealed partial class Tilemap2D : Component2D
         }
     }
 
-    /// <summary>Tile id at the cell, or <c>-1</c> for an empty cell.</summary>
+    /// <summary>Tile id at the cell, or <c>-1</c> for an empty cell or one outside <see cref="CellBounds"/>.</summary>
     public unsafe int GetTile(Vector2Int cell)
     {
-        ThrowIfOutOfBounds(cell);
         int* tile = stackalloc int[1];
         ThrowIfFailed(NativeMethods.acacia_tilemap_get_tile(Entity.Inner, cell.X, cell.Y, (IntPtr)tile));
         return *tile;
@@ -74,21 +85,21 @@ public sealed partial class Tilemap2D : Component2D
 
     /// <summary>Write the tile id at the cell; <c>-1</c> clears it.</summary>
     /// <remarks>
-    /// The id is validated against the loaded tileset. The change renders the
-    /// same frame and wall colliders are rebuilt before the next physics step.
+    /// A tile outside <see cref="CellBounds"/> grows the bounds to hold the
+    /// cell; clearing a cell outside them does nothing. The id is validated
+    /// against the loaded tileset. The change renders the same frame and wall
+    /// colliders are rebuilt before the next physics step.
     /// </remarks>
     public void SetTile(Vector2Int cell, int tileId)
     {
         if (tileId < -1)
             throw new ArgumentOutOfRangeException(nameof(tileId), tileId, "Tile id must be -1 (empty) or a tileset index.");
-        ThrowIfOutOfBounds(cell);
         ThrowIfFailed(NativeMethods.acacia_tilemap_set_tile(Entity.Inner, cell.X, cell.Y, tileId));
     }
 
     /// <summary>Whether the cell holds a tile whose tileset definition has a collision shape.</summary>
     public unsafe bool CellHasCollision(Vector2Int cell)
     {
-        ThrowIfOutOfBounds(cell);
         byte* has = stackalloc byte[1];
         ThrowIfFailed(NativeMethods.acacia_tilemap_cell_has_collision(
             Entity.Inner, cell.X, cell.Y, (IntPtr)has));
@@ -189,8 +200,8 @@ public sealed partial class Tilemap2D : Component2D
     /// <summary>Cell containing the world position.</summary>
     /// <remarks>
     /// Converts via this tilemap's transform origin, projection, and the
-    /// tileset's tile size: out-of-range cells are returned, not clamped, so
-    /// callers range-check against <see cref="Size"/>.
+    /// tileset's tile size: cells outside <see cref="CellBounds"/> are
+    /// returned, not clamped.
     /// </remarks>
     public unsafe Vector2Int WorldToTile(Vector2 worldPosition)
     {
@@ -207,7 +218,7 @@ public sealed partial class Tilemap2D : Component2D
     /// <summary>World-space centre of the cell.</summary>
     /// <remarks>
     /// Converts via this tilemap's transform origin, projection, and the
-    /// tileset's tile size; out-of-range cells are accepted.
+    /// tileset's tile size; cells outside <see cref="CellBounds"/> are accepted.
     /// </remarks>
     public unsafe Vector2 TileToWorld(Vector2Int tile)
     {
@@ -215,13 +226,6 @@ public sealed partial class Tilemap2D : Component2D
         ThrowIfFailed(NativeMethods.acacia_tilemap_tile_to_world(
             Entity.Inner, tile.X, tile.Y, (IntPtr)world));
         return new Vector2(world->X, world->Y);
-    }
-
-    private void ThrowIfOutOfBounds(Vector2Int cell)
-    {
-        Vector2Int size = Size;
-        if (cell.X < 0 || cell.X >= size.X || cell.Y < 0 || cell.Y >= size.Y)
-            throw new ArgumentOutOfRangeException(nameof(cell), cell, $"Cell must be within the {size.X}x{size.Y} grid.");
     }
 
     private static void ThrowIfNegativeTileId(int tileId)

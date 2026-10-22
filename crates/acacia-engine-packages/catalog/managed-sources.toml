@@ -128,6 +128,7 @@ files = [
   "Mathematics/RangeInt.cs",
   "Mathematics/Ray3D.cs",
   "Mathematics/Rect.cs",
+  "Mathematics/RectInt.cs",
   "Mathematics/Vector2Int.cs",
   "NativeComponentCache.cs",
   "NativeEntry.cs",

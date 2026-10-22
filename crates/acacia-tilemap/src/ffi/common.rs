@@ -8,7 +8,7 @@ use acacia_scripting_core::script_commands::{is_deferred, overlay_get_tilemap_ti
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use glam::IVec2;
 
-use crate::{canonical_tileset_handle, TileCell, Tilemap2D, Tileset};
+use crate::{canonical_tileset_handle, TileCell, Tilemap2D, TilemapBoundsError, Tileset};
 
 pub(super) fn with_tilemap(
     entity: FfiEntity,
@@ -49,17 +49,15 @@ pub(super) fn loaded_tileset(
     }
 }
 
-pub(super) fn checked_cell(tilemap: &Tilemap2D, x: i32, y: i32) -> Result<IVec2, StatusCode> {
-    let cell = IVec2::new(x, y);
-    if tilemap.linear_index(cell).is_none() {
-        let size = tilemap.size();
-        set_last_error(&format!(
-            "cell ({x}, {y}) is outside tilemap of size ({}, {})",
-            size.x, size.y
-        ));
-        return Err(StatusCode::InvalidArgument);
+/// Status for a bounds change the tilemap refused, with the reason as the
+/// last error: a cell or bounds too far out is the caller's argument, cells
+/// that cannot be allocated are not.
+pub(super) fn bounds_error_status(err: TilemapBoundsError) -> StatusCode {
+    set_last_error(&err.to_string());
+    match err {
+        TilemapBoundsError::Overflow { .. } => StatusCode::InvalidArgument,
+        TilemapBoundsError::Allocation { .. } => StatusCode::InternalError,
     }
-    Ok(cell)
 }
 
 pub(super) fn checked_tile_id(tileset: &Tileset, tile_id: i32) -> Result<u32, StatusCode> {

@@ -104,25 +104,18 @@ fn tmj_embedded_tileset_emits_node_with_tilemap_per_layer() {
             .unwrap_or_else(|| panic!("expected Tilemap component on node '{}'", node.name));
         let fields = comp.get("fields").expect("fields table");
 
-        // Verify SizeX and SizeY.
-        let size_x_key = FieldId::from_component_field(
-            &DescriptorKey::new("acacia.render2d.Tilemap2D").unwrap(),
-            "SizeX",
-        )
-        .to_string();
-        let size_y_key = FieldId::from_component_field(
-            &DescriptorKey::new("acacia.render2d.Tilemap2D").unwrap(),
-            "SizeY",
-        )
-        .to_string();
-        assert_eq!(
-            fields.get(&size_x_key).and_then(|v| v.as_integer()),
-            Some(4)
-        );
-        assert_eq!(
-            fields.get(&size_y_key).and_then(|v| v.as_integer()),
-            Some(4)
-        );
+        // The cell bounds travel in the TileData payload, not on the node.
+        for removed in ["SizeX", "SizeY"] {
+            let key = FieldId::from_component_field(
+                &DescriptorKey::new("acacia.render2d.Tilemap2D").unwrap(),
+                removed,
+            )
+            .to_string();
+            assert!(
+                fields.get(&key).is_none(),
+                "{removed} is no longer a Tilemap2D field"
+            );
+        }
 
         // SortOrder should match layer index.
         let sort_order_key = FieldId::from_component_field(

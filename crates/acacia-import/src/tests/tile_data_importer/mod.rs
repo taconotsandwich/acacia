@@ -25,11 +25,16 @@ fn passes_through_canonical_tile_data() {
     let asset_dir = temp();
     let cache_dir = temp();
     let source = asset_dir.join("grid.tile-data");
-    let bytes = acacia_tilemap::TileData::from_tiles(vec![
-        acacia_tilemap::TileCell::new(0),
-        acacia_tilemap::TileCell::EMPTY,
-        acacia_tilemap::TileCell::transformed(7, true, false, true),
-    ])
+    let bounds = acacia_tilemap::RectInt::new(glam::IVec2::new(-1, 2), glam::IVec2::new(3, 1));
+    let bytes = acacia_tilemap::TileData::new(
+        bounds,
+        vec![
+            acacia_tilemap::TileCell::new(0),
+            acacia_tilemap::TileCell::EMPTY,
+            acacia_tilemap::TileCell::transformed(7, true, false, true),
+        ],
+    )
+    .expect("three cells fill a 3x1 rectangle")
     .to_bytes();
     fs::write(&source, &bytes).expect("write source");
 

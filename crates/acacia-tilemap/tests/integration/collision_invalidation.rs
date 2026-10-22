@@ -8,8 +8,8 @@ use acacia_loader::Handle;
 use acacia_physics2d::{BodyType2D, Collider2D, Rigidbody2D};
 use acacia_render2d::{PixelsPerUnit, Rect2, TextureAtlas};
 use acacia_tilemap::{
-    generate_tilemap_colliders_system, Projection, TileCell, TileCollision, TileData, TileDef,
-    Tilemap2D, TilemapColliderChild, TilemapColliderState, TilemapCollisionChunk, Tileset,
+    generate_tilemap_colliders_system, Projection, RectInt, TileCell, TileCollision, TileData,
+    TileDef, Tilemap2D, TilemapColliderChild, TilemapColliderState, TilemapCollisionChunk, Tileset,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -51,6 +51,11 @@ fn loaded_tileset(definitions: Vec<TileDef>) -> Handle<Tileset> {
     handle
 }
 
+/// Cell bounds of a `size` grid whose min cell is the origin.
+fn grid(size: UVec2) -> RectInt {
+    RectInt::new(IVec2::ZERO, size.as_ivec2())
+}
+
 fn spawn_tilemap(
     world: &mut World,
     tileset: Handle<Tileset>,
@@ -60,7 +65,7 @@ fn spawn_tilemap(
     let tilemap = Tilemap2D::with_tiles(
         tileset,
         Handle::<TileData>::new(AssetId::new()),
-        size,
+        grid(size),
         0,
         0,
         tiles,
@@ -305,8 +310,7 @@ fn full_dependencies_and_bulk_data_replace_all_children() {
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .apply_tile_data(&TileData { tiles: replacement })
-        .unwrap();
+        .apply_tile_data(&TileData::new(grid(size), replacement).unwrap());
     generate_tilemap_colliders_system(&mut world);
     after = all_children(&world, entity);
     assert_all_replaced(&before, &after);
@@ -315,7 +319,7 @@ fn full_dependencies_and_bulk_data_replace_all_children() {
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .replace_grid(UVec2::new(129, 1), vec![TileCell::new(0); 129])
+        .resize_bounds(grid(UVec2::new(129, 1)))
         .unwrap();
     generate_tilemap_colliders_system(&mut world);
     after = all_children(&world, entity);

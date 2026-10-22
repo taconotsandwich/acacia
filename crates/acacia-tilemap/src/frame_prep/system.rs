@@ -3,6 +3,7 @@ use acacia_app::Time;
 use super::animation::TileAnimations;
 use super::*;
 use crate::camera_viewport::camera_viewport;
+use crate::rect_int::RectInt;
 use acacia_ecs::{Active, RenderLayers, With};
 use acacia_render2d::{active_render_camera2d, RenderCamera2D};
 
@@ -103,7 +104,7 @@ impl TilemapFramePrepCache {
 pub(super) struct TilemapPreparedCacheKey {
     entity: acacia_core::Entity,
     tilemap_revision: u64,
-    tilemap_size: [u32; 2],
+    cell_bounds: RectInt,
     projection_kind: u32,
     world_origin: [u32; 2],
     range_origin: [u32; 2],
@@ -132,7 +133,7 @@ pub(super) fn tilemap_prepared_cache_key(
     TilemapPreparedCacheKey {
         entity,
         tilemap_revision: tilemap.revision(),
-        tilemap_size: [tilemap.size().x, tilemap.size().y],
+        cell_bounds: tilemap.cell_bounds(),
         projection_kind: tilemap.projection() as u32,
         world_origin: [world_origin.x.to_bits(), world_origin.y.to_bits()],
         range_origin: [range.min_x, range.min_y],

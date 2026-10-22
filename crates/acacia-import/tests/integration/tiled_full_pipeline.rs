@@ -226,15 +226,13 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
         .and_then(|v| v.as_table())
         .expect("Tilemap component encodes its fields under [fields]");
 
-    let size_x = tilemap_fields
-        .get(&tilemap_field_key("SizeX"))
-        .and_then(|v| v.as_integer())
-        .expect("SizeX field present");
-    let size_y = tilemap_fields
-        .get(&tilemap_field_key("SizeY"))
-        .and_then(|v| v.as_integer())
-        .expect("SizeY field present");
-    assert_eq!((size_x, size_y), (4, 4));
+    // The cell bounds travel in the TileData payload, not on the node.
+    for removed in ["SizeX", "SizeY"] {
+        assert!(
+            tilemap_fields.get(&tilemap_field_key(removed)).is_none(),
+            "{removed} is no longer a Tilemap2D field"
+        );
+    }
 
     let tileset_id_str = tilemap_fields
         .get(&tilemap_field_key("Tileset"))
