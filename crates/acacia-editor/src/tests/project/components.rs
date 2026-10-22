@@ -494,3 +494,42 @@ fn player_window_size_reads_the_players_settings_as_the_player_does() {
     std::fs::write(&path, "default_width = \n").unwrap();
     assert_eq!(player_window_size(Some(&path)), default);
 }
+
+#[cfg(feature = "editor-package-acacia-rendering")]
+#[test]
+fn new_builtin_renderer_features_compile_with_the_engines_defaults() {
+    use acacia_render::config::{authored_feature_catalog, compile_authored_renderer, AuthoredFeatureDomain};
+    let (temp, mut state, service) = project_for_create(None);
+    let project = temp.path().join("sample-project");
+    for descriptor in authored_feature_catalog() {
+        let name = descriptor.authored_type;
+        let (path, _) = create_data_asset(&service, &mut state, name, name).unwrap();
+        let body = std::fs::read_to_string(project.join(path)).unwrap();
+        let seeded: acacia_binary::Table = toml::from_str(&body).unwrap();
+        let renderer = if descriptor.domain == AuthoredFeatureDomain::Renderer2D {
+            "AcaciaRendererAsset2D"
+        } else {
+            "AcaciaRendererAsset3D"
+        };
+        let renderer: acacia_binary::Table = toml::from_str(&format!(
+            "type = \"{renderer}\"\nfeature_assets = [\"feature\"]\n"
+        )).unwrap();
+        let minimal: acacia_binary::Table = toml::from_str(&format!("type = \"{name}\"\n")).unwrap();
+        let expected = compile_authored_renderer(&renderer, |_| Ok(minimal.clone())).unwrap();
+        let actual = compile_authored_renderer(&renderer, |_| Ok(seeded.clone()))
+            .unwrap_or_else(|error| panic!("new {name} must compile with engine defaults: {error}"));
+        assert_eq!(actual.features[0].enabled, expected.features[0].enabled, "{name}");
+        assert_eq!(actual.features[0].settings, expected.features[0].settings, "{name}");
+    }
+}
+
+#[cfg(feature = "editor-package-acacia-rendering")]
+#[test]
+fn a_new_renderer2d_keeps_the_engines_default_isometric_angle() {
+    let (temp, mut state, service) = project_for_create(None);
+    let (path, _) = create_data_asset(&service, &mut state, "AcaciaRendererAsset2D", "Renderer2D").unwrap();
+    let source = std::fs::read_to_string(temp.path().join("sample-project").join(path)).unwrap();
+    let table: acacia_binary::Table = toml::from_str(&source).unwrap();
+    let config = acacia_render::config::compile_authored_renderer(&table, |_| unreachable!()).unwrap();
+    assert_eq!(config.isometric_angle, Some(45.0));
+}

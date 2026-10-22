@@ -698,6 +698,7 @@ dependencies = [
  "acacia-paths",
  "acacia-pkg",
  "acacia-project",
+ "acacia-render",
  "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-shader",
