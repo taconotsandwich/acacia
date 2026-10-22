@@ -27,6 +27,7 @@ acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-render = { path = "../acacia-render" }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-shader = { path = "../acacia-shader" }
+acacia-zone = { path = "../acacia-zone", default-features = false }
 tracing.workspace = true
 glam = { workspace = true, features = ["encase"] }
 encase.workspace = true
@@ -36,6 +37,10 @@ acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
 acacia-app = { path = "../acacia-app" }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+# The zone tests evaluate zones of both dimensions at 2D and 3D points.
+acacia-render = { path = "../acacia-render", features = ["dimension-2d", "dimension-3d"] }
+acacia-zone = { path = "../acacia-zone" }
 # The chain tests assemble a realistic composition out of the sibling packages
 # that host the other half of it: the 2D renderer and the UI paint features.
 acacia-render2d = { path = "../acacia-render2d" }

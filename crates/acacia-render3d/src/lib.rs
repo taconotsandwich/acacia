@@ -3,6 +3,7 @@
 //! only a 3D scene can drive.
 
 pub mod camera3d;
+pub mod camera_effects;
 pub mod camera_lens;
 pub mod camera_selection3d;
 pub mod camera_serde;
@@ -30,6 +31,7 @@ pub use camera3d::{
     camera3d_viewports_into, current_render_view_from_camera3d, is_camera3d_target,
     shutter_frame_interval, Camera3D, CameraOverlayStack, Frustum, Projection,
 };
+pub use camera_effects::CameraEffects;
 pub use camera_lens::CameraLens;
 pub use camera_selection3d::{
     main_camera3d, render_camera3d, select_main_camera3d, ExclusiveCamera3D,

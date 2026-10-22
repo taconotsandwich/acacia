@@ -173,17 +173,17 @@ fn world_label_baselines_follow_each_outputs_projection_and_viewport() {
     });
     let (list, mut scratch) = label(1.0, None);
     for scale in [1.0, 1.25, 1.5, 2.0] {
-        world.insert_resource(CurrentRenderView {
-            entity: Some(entity),
-            space: RenderViewSpace::World2D,
-            view_projection: glam::Mat4::from_scale_rotation_translation(
+        world.insert_resource(CurrentRenderView::new(
+            Some(entity),
+            RenderViewSpace::World2D,
+            glam::Mat4::from_scale_rotation_translation(
                 glam::Vec3::new(scale, scale, 1.0),
                 glam::Quat::IDENTITY,
                 glam::Vec3::new(0.1, -0.075, 0.0),
             ),
-            camera_rotation: glam::Quat::IDENTITY,
-            target_texture: None,
-        });
+            glam::Quat::IDENTITY,
+            None,
+        ));
         batch_pixel_grids_into(&world, &list, &[], &mut scratch.pixel_grids);
         crate::upload::pixels::place_text_grids(&world, &mut scratch.pixel_grids);
         let grid = crate::renderer::world_ui_pixel_grid(&world, &entry).unwrap();

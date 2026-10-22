@@ -1,0 +1,344 @@
+//! A Camera3D whose effects name depth of field blurs what lies off the
+//! plane its lens focuses on, and leaves what lies on it sharp; it spreads
+//! what it blurs into the shape of its lens's blades.
+
+use std::f32::consts::{FRAC_PI_3, PI};
+
+use acacia_app::App;
+use acacia_core::AssetId;
+use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_gpu::GpuDevice;
+use acacia_material::{MaterialStore, UnlitMaterial};
+use acacia_mesh::primitives::cube_mesh;
+use acacia_post::{DepthOfFieldConfig, DepthOfFieldFeature};
+use acacia_render::config::insert_feature_in_canonical_order;
+use acacia_render::{CameraViewport, FrameTarget, RenderPipeline, RenderTargetSettings};
+use acacia_render3d::{
+    Camera3D, CameraEffects, MaterialId, MeshFilter3D, MeshRenderer3D, Projection,
+};
+use glam::{Quat, Vec3};
+
+use super::{composed_mixed_app, loaded, pixel, render, unlit_blue, Pixel, SIZE};
+
+/// The columns of the middle row the test reads: far left of the plane's
+/// edge, either side of it, and far right of it.
+const COLUMNS: [u32; 4] = [4, 31, 32, 60];
+/// The same columns in each half of a split screen.
+const HALF_COLUMNS: [[u32; 4]; 2] = [[2, 15, 16, 29], [34, 47, 48, 61]];
+
+/// Look at z = 0 from z = 2 through a 60 degree view of `aspect`, which a
+/// lens on the default 24 mm sensor frames at a focal length of 20.8 mm.
+fn look_at_z0_from_z2(app: &mut App, camera3d: Entity, aspect: f32) {
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .projection = Projection::Perspective {
+        fov_y: FRAC_PI_3,
+        aspect,
+        near: 0.1,
+        far: 1000.0,
+    };
+    *app.world
+        .get_component_mut::<GlobalTransform3D>(camera3d)
+        .unwrap() = at_z2();
+}
+
+fn at_z2() -> GlobalTransform3D {
+    GlobalTransform3D {
+        position: Vec3::new(0.0, 0.0, 2.0),
+        rotation: Quat::from_rotation_y(PI),
+        scale: Vec3::ONE,
+    }
+}
+
+/// Spawn an unlit box of `material`, centred at `position`, `size` across.
+fn spawn_box(app: &mut App, material: UnlitMaterial, position: Vec3, size: Vec3) {
+    let id = MaterialId(AssetId::new());
+    app.world
+        .resource_mut::<MaterialStore>()
+        .insert(id, material);
+    app.world.register_component::<MeshFilter3D>("MeshFilter3D");
+    app.world
+        .register_component::<MeshRenderer3D>("MeshRenderer3D");
+    let entity = app.world.spawn();
+    app.world.add_component(
+        entity,
+        MeshFilter3D {
+            mesh: loaded(cube_mesh()),
+            lod_meshes: Vec::new(),
+        },
+    );
+    app.world.add_component(
+        entity,
+        MeshRenderer3D {
+            material: id,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        entity,
+        GlobalTransform3D {
+            position,
+            rotation: Quat::IDENTITY,
+            scale: size,
+        },
+    );
+}
+
+/// Spawn a thin unlit blue plane at z = 0 whose right edge, at x = 0, splits
+/// the view down the middle.
+fn spawn_blue_plane(app: &mut App) {
+    spawn_box(
+        app,
+        unlit_blue(),
+        Vec3::new(-2.0, 0.0, 0.0),
+        Vec3::new(4.0, 4.0, 0.01),
+    );
+}
+
+/// Give `camera3d` the `effects` and an f/1 lens focused at
+/// `focus_distance`.
+fn set_lens(app: &mut App, camera3d: Entity, effects: CameraEffects, focus_distance: f32) {
+    let camera = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
+    camera.effects = effects;
+    camera.lens.aperture = 1.0;
+    camera.lens.focus_distance = focus_distance;
+}
+
+/// Leave out the filters that blend a pixel with its neighbours, which would
+/// blur what these tests read, and blur by at most `max_blur_radius` of the
+/// view height.
+fn add_depth_of_field(app: &mut App, max_blur_radius: f32) {
+    let pipeline = app.world.resource_mut::<RenderPipeline>();
+    pipeline.set_feature_enabled("acacia::anti_aliasing", false);
+    pipeline.set_feature_enabled("acacia::bloom", false);
+    insert_feature_in_canonical_order(
+        pipeline,
+        Box::new(DepthOfFieldFeature::with_config(DepthOfFieldConfig {
+            max_blur_radius,
+        })),
+    );
+}
+
+/// Whether `got` mixes the plane's blue and the red behind it.
+fn mixes_blue_and_red(got: [u8; 4]) -> bool {
+    got[3] == 255 && got[0] >= 48 && got[2] >= 48
+}
+
+/// Whether the four `COLUMNS` read show the plane's edge blurred, or sharp.
+fn shows_edge(got: [[u8; 4]; 4], blurred: bool) -> bool {
+    let [left, edge_left, edge_right, right] = got;
+    let edge = if blurred {
+        mixes_blue_and_red(edge_left) && mixes_blue_and_red(edge_right)
+    } else {
+        Pixel::Bluish.matches(edge_left) && Pixel::Reddish.matches(edge_right)
+    };
+    Pixel::Bluish.matches(left) && edge && Pixel::Reddish.matches(right)
+}
+
+/// Check the blur at `samples` samples per pixel, drawing the view at
+/// `scale` of the output's size.
+fn check_depth_of_field(gpu: &GpuDevice, samples: u32, scale: f32) {
+    let (mut app, target, camera3d) = composed_mixed_app(gpu, false, &[], true, samples);
+    app.world
+        .resource_mut::<RenderTargetSettings>()
+        .render_scale = scale;
+    let config = format!("{samples}x at render scale {scale}");
+    look_at_z0_from_z2(&mut app, camera3d, 1.0);
+    spawn_blue_plane(&mut app);
+    add_depth_of_field(&mut app, 0.1);
+
+    // Without the effect the edge is sharp, whatever the lens.
+    set_lens(&mut app, camera3d, CameraEffects::NONE, 0.1);
+    let sharp = render(&mut app, &target, gpu);
+    let got = COLUMNS.map(|x| pixel(&sharp, x));
+    assert!(
+        shows_edge(got, false),
+        "got {got:?} at {config} without depth of field, want bluish, bluish, \
+         reddish, reddish"
+    );
+
+    // Focused on the plane, the lens blurs the clear far behind it by under
+    // half a pixel, which leaves the view as it was.
+    set_lens(&mut app, camera3d, CameraEffects::DEPTH_OF_FIELD, 2.0);
+    let focused = render(&mut app, &target, gpu);
+    assert!(
+        focused == sharp,
+        "a lens focused on the plane changed the view at {config}"
+    );
+
+    // Focused at 10 cm, it blurs the plane and the clear by the largest
+    // radius, a tenth of the view or 6.4 output pixels at any scale: the edge
+    // mixes the two, and what lies further from it keeps its colour.
+    set_lens(&mut app, camera3d, CameraEffects::DEPTH_OF_FIELD, 0.1);
+    let blurred = render(&mut app, &target, gpu);
+    let got = COLUMNS.map(|x| pixel(&blurred, x));
+    assert!(
+        shows_edge(got, true),
+        "got {got:?} at {config} focused at 10 cm, want bluish, two mixes of blue \
+         and red, then reddish"
+    );
+
+    check_split_screen(&mut app, &target, gpu, camera3d, &config);
+}
+
+/// Split the screen between `camera3d` on the left and a camera with the
+/// same lens on the right, and check that each half blurs only when its own
+/// camera's effects name depth of field.
+fn check_split_screen(
+    app: &mut App,
+    target: &FrameTarget,
+    gpu: &GpuDevice,
+    camera3d: Entity,
+    config: &str,
+) {
+    // A camera whose viewport leaves part of the window out clears no
+    // colour, so a red wall far behind the plane stands in for the clear.
+    let red = UnlitMaterial {
+        base_color: [1.0, 0.0, 0.0, 1.0],
+        ..Default::default()
+    };
+    spawn_box(
+        app,
+        red,
+        Vec3::new(0.0, 0.0, -20.0),
+        Vec3::new(100.0, 100.0, 0.01),
+    );
+    let half = |x| CameraViewport {
+        x,
+        width: 0.5,
+        ..CameraViewport::FULL
+    };
+    look_at_z0_from_z2(app, camera3d, 0.5);
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .viewport = half(0.0);
+    let camera = app
+        .world
+        .get_component::<Camera3D>(camera3d)
+        .unwrap()
+        .clone();
+    let right = app.world.spawn();
+    app.world.add_component(
+        right,
+        Camera3D {
+            priority: 1,
+            viewport: half(0.5),
+            ..camera
+        },
+    );
+    app.world.add_component(right, at_z2());
+
+    let (none, blur) = (CameraEffects::NONE, CameraEffects::DEPTH_OF_FIELD);
+    for effects in [[blur, none], [none, blur]] {
+        set_lens(app, camera3d, effects[0], 0.1);
+        set_lens(app, right, effects[1], 0.1);
+        let pixels = render(app, target, gpu);
+        for (side, (columns, effects)) in ["left", "right"]
+            .into_iter()
+            .zip(HALF_COLUMNS.into_iter().zip(effects))
+        {
+            let blurred = effects.contains(blur);
+            let got = columns.map(|x| pixel(&pixels, x));
+            assert!(
+                shows_edge(got, blurred),
+                "got {got:?} on the {side} half of a split screen at {config}, \
+                 want its edge {}",
+                if blurred { "blurred" } else { "sharp" }
+            );
+        }
+    }
+}
+
+#[test]
+fn a_camera3d_blurs_what_its_lens_leaves_out_of_focus() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for scale in [1.0, 0.75] {
+        check_depth_of_field(&gpu, 1, scale);
+    }
+}
+
+#[test]
+fn a_camera3d_blurs_what_its_lens_leaves_out_of_focus_under_4x_multisampling() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for scale in [1.0, 0.75] {
+        check_depth_of_field(&gpu, 4, scale);
+    }
+}
+
+/// The columns 6.5 pixels left and right of the view's middle.
+const SIDE_COLUMNS: [u32; 2] = [SIZE / 2 - 7, SIZE / 2 + 6];
+
+/// How tall a blurred highlight stands in each of [`SIDE_COLUMNS`]: the
+/// rows from the highest pixel of the column that its blue leaves no longer
+/// reddish to the lowest.
+fn highlight_heights(pixels: &[u8]) -> [u32; 2] {
+    SIDE_COLUMNS.map(|x| {
+        let lit = |y: &u32| {
+            let start = ((y * SIZE + x) * 4) as usize;
+            let got: [u8; 4] = pixels[start..start + 4].try_into().unwrap();
+            !Pixel::Reddish.matches(got)
+        };
+        let top = (0..SIZE).find(lit);
+        let bottom = (0..SIZE).rev().find(lit);
+        top.zip(bottom).map_or(0, |(top, bottom)| bottom + 1 - top)
+    })
+}
+
+#[test]
+fn a_camera3d_spreads_highlights_out_of_focus_into_the_shape_of_its_lens_blades() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, target, camera3d) = composed_mixed_app(&gpu, false, &[], true, 1);
+    look_at_z0_from_z2(&mut app, camera3d, 1.0);
+    // A blue point two pixels across, a hundred times as bright as white, in
+    // the middle of the view.
+    let highlight = UnlitMaterial {
+        base_color: [0.0, 0.0, 100.0, 1.0],
+        ..Default::default()
+    };
+    spawn_box(
+        &mut app,
+        highlight,
+        Vec3::ZERO,
+        Vec3::new(0.072, 0.072, 0.01),
+    );
+    // A blur wider than a renderer's settings allow, a radius of 19 pixels,
+    // so its shape spans enough of the view to read.
+    add_depth_of_field(&mut app, 0.3);
+    set_lens(&mut app, camera3d, CameraEffects::DEPTH_OF_FIELD, 0.03);
+    let mut heights = |blade_rotation: f32| {
+        let camera = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
+        camera.lens.blade_count = 3;
+        camera.lens.blade_rotation = blade_rotation;
+        highlight_heights(&render(&mut app, &target, &gpu))
+    };
+
+    // Three blades spread the point into a triangle. With a corner straight
+    // up, it stands as tall left of its middle as right of it.
+    let [left, right] = heights(0.0);
+    assert!(
+        left.abs_diff(right) <= 3,
+        "a triangle pointing up stands {left} pixels tall left of its middle and {right} right"
+    );
+    // Turned a quarter turn anticlockwise, the corner points left and the
+    // flat side opposite it faces right: 6.5 pixels out, the triangle stands
+    // about 18 pixels tall towards its corner and 29 towards its flat side,
+    // where a disc of the same radius stands about 32 tall either way.
+    let [left, right] = heights(90.0);
+    assert!(
+        right >= left + 6,
+        "a triangle pointing left stands {left} pixels tall left of its middle and {right} right"
+    );
+    let [left, right] = heights(-90.0);
+    assert!(
+        left >= right + 6,
+        "a triangle pointing right stands {left} pixels tall left of its middle and {right} right"
+    );
+}

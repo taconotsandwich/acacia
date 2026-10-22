@@ -774,6 +774,7 @@ struct acacia_camera3_d {
     uint8_t environment_effects;
     uint8_t has_exposure_mode;
     acacia_exposure_metering exposure_metering;
+    uint8_t effects;
     uint8_t renderer_id[16];
 };
 

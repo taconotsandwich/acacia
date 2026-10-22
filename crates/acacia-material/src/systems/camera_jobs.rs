@@ -248,16 +248,6 @@ pub(super) fn frame_jobs(
     frame
 }
 
-pub(super) fn upload_camera_uniforms_for_job(
-    world: &mut acacia_ecs::World,
-    job: &CameraRenderJob,
-) -> bool {
-    queue_camera_uniforms(
-        world,
-        &camera_uniforms(&job.camera, &job.transform, job.settings.pre_exposure),
-    )
-}
-
 /// Queue `uniforms` into the camera uniform buffer, or report that the
 /// world has no buffer to queue them into.
 pub(super) fn queue_camera_uniforms(

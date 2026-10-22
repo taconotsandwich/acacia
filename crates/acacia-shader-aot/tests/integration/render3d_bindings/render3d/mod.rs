@@ -107,9 +107,14 @@ impl Fixture {
                 camera_position: [0.0, 0.0, 2.0],
                 near: 0.1,
                 far: 100.0,
-                _pad_before_vec3: [0.0; 3],
+                frame_index: 0,
+                _pad_before_vec3: [0.0; 2],
                 _padding: [0.0; 3],
                 pre_exposure: 1.0,
+                unjittered_view_proj: identity,
+                prev_view_proj: identity,
+                jitter: [0.0; 2],
+                prev_jitter: [0.0; 2],
             },
         );
         init.light_buffer.upload_lights(&mut uploads, &buffers, &[]);

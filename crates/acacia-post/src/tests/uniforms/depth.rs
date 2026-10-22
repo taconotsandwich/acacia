@@ -124,6 +124,25 @@ fn every_exposure_histogram_upload_byte_matches_wgsl() {
     assert_eq!(params.encode(), expected);
 }
 
+#[test]
+fn every_depth_of_field_upload_byte_matches_wgsl() {
+    let params = DepthOfFieldParamsGpu {
+        coc_scale: 0.25,
+        focus_distance: 2.0,
+        max_radius: 0.015,
+        near: 0.1,
+        far: 1000.0,
+        blade_count: 7,
+        blade_angle: 0.5,
+        _padding: 0.0,
+    };
+    let mut expected = [0; 32];
+    layout::put_floats(&mut expected, 0, &[0.25, 2.0, 0.015, 0.1, 1000.0]);
+    expected[20..24].copy_from_slice(&7u32.to_le_bytes());
+    layout::put_floats(&mut expected, 24, &[0.5]);
+    assert_eq!(params.encode(), expected);
+}
+
 #[cfg(feature = "shader-authoring")]
 mod shader_tests {
     use super::*;
@@ -138,6 +157,24 @@ mod shader_tests {
                     .enumerate()
                     .map(|(i, name)| (name, HiZParamsGpu::METADATA.offset(i)))
                     .collect(),
+            },
+            layout::Layout {
+                name: "DepthOfFieldParams",
+                size: DepthOfFieldParamsGpu::SHADER_SIZE.get(),
+                fields: [
+                    "coc_scale",
+                    "focus_distance",
+                    "max_radius",
+                    "near",
+                    "far",
+                    "blade_count",
+                    "blade_angle",
+                    "_padding",
+                ]
+                .into_iter()
+                .enumerate()
+                .map(|(i, name)| (name, DepthOfFieldParamsGpu::METADATA.offset(i)))
+                .collect(),
             },
             layout::Layout {
                 name: "HistogramParams",
@@ -226,6 +263,7 @@ mod shader_tests {
 
     fn shader() -> String {
         layout::registered_struct("hiz_build", "HiZParams")
+            + &layout::registered_struct("depth_of_field", "DepthOfFieldParams")
             + &layout::registered_struct("exposure_histogram", "HistogramParams")
             + &layout::registered_struct("ssao_f32", "SsaoParams")
             + &layout::registered_struct("ssr_f32", "SsrParams")

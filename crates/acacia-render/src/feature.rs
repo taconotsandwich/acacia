@@ -124,6 +124,15 @@ pub trait RenderFeature: Send + Sync + 'static {
         true
     }
 
+    /// Whether this feature resolves its result over frames from a jittered
+    /// projection. A camera view drawn with a pipeline that has such a
+    /// feature active offsets its projection by a sub-pixel amount that
+    /// changes each frame, on every frame of its history but the first; see
+    /// [`CurrentRenderView::jitter`](crate::CurrentRenderView::jitter).
+    fn jitter(&self) -> bool {
+        false
+    }
+
     /// Whether this feature draws in only the outputs a planned frame picks
     /// for it, rather than in every output. See
     /// [`RenderPipelineFrame::plan`](crate::RenderPipelineFrame::plan).

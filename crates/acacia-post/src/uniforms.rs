@@ -262,6 +262,30 @@ impl SsrTemporalParamsGpu {
     }
 }
 
+#[cfg(feature = "post3d")]
+#[derive(Clone, Copy, Debug, PartialEq, encase::ShaderType)]
+pub(crate) struct DepthOfFieldParamsGpu {
+    pub(crate) coc_scale: f32,
+    pub(crate) focus_distance: f32,
+    pub(crate) max_radius: f32,
+    pub(crate) near: f32,
+    pub(crate) far: f32,
+    pub(crate) blade_count: u32,
+    pub(crate) blade_angle: f32,
+    pub(crate) _padding: f32,
+}
+
+#[cfg(feature = "post3d")]
+impl DepthOfFieldParamsGpu {
+    pub(crate) fn encode(&self) -> [u8; Self::SHADER_SIZE.get() as usize] {
+        let mut bytes = [0; Self::SHADER_SIZE.get() as usize];
+        encase::UniformBuffer::new(bytes.as_mut_slice())
+            .write(self)
+            .expect("fixed uniform buffer matches shader size");
+        bytes
+    }
+}
+
 #[cfg(test)]
 #[path = "tests/uniforms/mod.rs"]
 mod tests;

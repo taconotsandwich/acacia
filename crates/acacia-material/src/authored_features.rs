@@ -9,8 +9,12 @@
 //! composition compiles in. The dimension-neutral post effects register
 //! themselves from `acacia-post`.
 
-use acacia_post::{DepthCopyFeature, SsaoConfig, SsaoFeature};
-use acacia_render::config::settings::{setting_f32, setting_u32, setting_u32_at_least};
+use acacia_post::{
+    DepthCopyFeature, DepthOfFieldConfig, DepthOfFieldFeature, SsaoConfig, SsaoFeature,
+};
+use acacia_render::config::settings::{
+    setting_f32, setting_f32_in_range, setting_u32, setting_u32_at_least,
+};
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render3d::{indirect_draw_config_from_settings, IndirectDrawFeature};
 
@@ -72,6 +76,19 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     });
     registry.register("acacia::deferred_lighting", |_settings, _context| {
         Ok(Box::new(DeferredLightingFeature))
+    });
+    registry.register("acacia::depth_of_field", |settings, _context| {
+        Ok(Box::new(DepthOfFieldFeature::with_config(
+            DepthOfFieldConfig {
+                max_blur_radius: setting_f32_in_range(
+                    settings,
+                    "max_blur_radius",
+                    DepthOfFieldConfig::default().max_blur_radius,
+                    0.0,
+                    0.1,
+                )?,
+            },
+        )))
     });
     registry.register("acacia::sky", |settings, _context| {
         Ok(Box::new(SkyFeature::from_settings(settings)?))

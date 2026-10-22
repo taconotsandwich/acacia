@@ -17,8 +17,15 @@ pub struct CurrentRenderZones {
 
 impl Resource for CurrentRenderZones {}
 
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 impl CurrentRenderZones {
+    /// `base` with every zone on this query's layers that reaches its point
+    /// blended in. A build with neither dimension has no point to evaluate
+    /// at, so no query exists there and the features that call this need
+    /// no dimension of their own.
+    #[cfg_attr(
+        not(any(feature = "dimension-2d", feature = "dimension-3d")),
+        allow(unused_variables)
+    )]
     pub fn evaluate<T: acacia_zone::ZoneOverride>(&self, world: &World, base: T) -> T {
         match self.point {
             #[cfg(feature = "dimension-2d")]

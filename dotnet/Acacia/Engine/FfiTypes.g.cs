@@ -235,6 +235,7 @@ internal unsafe struct FfiCamera3D
     public byte EnvironmentEffects;
     public byte HasExposureMode;
     public ExposureMetering ExposureMetering;
+    public byte Effects;
     public fixed byte RendererId[16];
 }
 

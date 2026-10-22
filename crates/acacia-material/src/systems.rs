@@ -8,7 +8,7 @@ use acacia_gpu::{
     BindGroupHandle, BindGroupStore, BufferStore, FrameUploadBatch, GpuDevice, SamplerCache,
     Tex2DRegistry, TextureStore,
 };
-use acacia_render::camera::{CameraClearMode, CameraRenderType, CameraViewport};
+use acacia_render::camera::{CameraClearMode, CameraRenderType, CameraViewport, CurrentRenderView};
 use acacia_render3d::components::{
     BillboardQuadGpuMesh, BillboardRenderer, MeshFilter3D, MeshRenderer3D,
 };
@@ -50,6 +50,7 @@ use camera_jobs::*;
 use camera_preparation::*;
 use draw_preparation::*;
 
+pub use camera_preparation::upload_output_camera_uniforms;
 pub use draw_collection::{collect_draw_lists, prepare_camera_uniforms};
 pub use material_assets::sync_referenced_material_assets;
 

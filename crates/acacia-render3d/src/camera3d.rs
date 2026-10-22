@@ -7,6 +7,7 @@ use glam::camera::rh::proj::directx::{orthographic, perspective};
 use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Vec3, Vec4};
 
+use crate::camera_effects::CameraEffects;
 use crate::camera_lens::CameraLens;
 use crate::camera_selection3d::ExclusiveCamera3D;
 use crate::exposure::ExposureSettings;
@@ -52,9 +53,9 @@ fn default_iso() -> f32 {
 }
 
 /// The field order is the descriptor's field order, which is the order the
-/// inspector lays a camera out: framing, the lens and shutter, exposure, then
-/// whether it draws and when, then what it clears to, then where it draws and
-/// what it sees, then the renderer it draws with.
+/// inspector lays a camera out: framing, the lens and shutter, exposure, the
+/// lens effects, then whether it draws and when, then what it clears to, then
+/// where it draws and what it sees, then the renderer it draws with.
 #[derive(
     Debug, Clone, serde::Serialize, serde::Deserialize, Component, acacia_node::NodeComponent,
 )]
@@ -84,6 +85,11 @@ pub struct Camera3D {
     #[serde(default)]
     #[node_component(rename = "Exposure", group = ExposureSettings)]
     pub exposure: ExposureSettings,
+    /// The lens effects the camera draws with, when its renderer has the
+    /// features that draw them.
+    #[serde(default)]
+    #[node_component(rename = "Effects", group = CameraEffects)]
+    pub effects: CameraEffects,
     #[node_component(rename = "Priority")]
     pub priority: i32,
     #[node_component(rename = "ClearMode")]
@@ -202,6 +208,7 @@ impl Default for Camera3D {
             shutter_time: DEFAULT_SHUTTER_TIME,
             iso: DEFAULT_ISO,
             exposure: ExposureSettings::default(),
+            effects: CameraEffects::NONE,
             priority: 0,
             clear_mode: CameraClearMode::Sky,
             environment_effects: acacia_render::EnvironmentEffects::ALL,
@@ -314,13 +321,13 @@ pub fn current_render_view_from_camera3d(
     camera: &Camera3D,
     transform: &GlobalTransform3D,
 ) -> CurrentRenderView {
-    CurrentRenderView {
-        entity: Some(entity),
-        space: RenderViewSpace::World3D,
-        view_projection: camera.projection_matrix() * camera.view_matrix(transform),
-        camera_rotation: transform.rotation,
-        target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
-    }
+    CurrentRenderView::new(
+        Some(entity),
+        RenderViewSpace::World3D,
+        camera.projection_matrix() * camera.view_matrix(transform),
+        transform.rotation,
+        (camera.target_texture != 0).then_some(camera.target_texture),
+    )
 }
 
 #[derive(Debug, Clone)]

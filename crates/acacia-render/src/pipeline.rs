@@ -291,6 +291,12 @@ impl RenderPipeline {
         )
     }
 
+    /// Whether an active feature resolves over frames from a jittered
+    /// projection, so the views drawn with this pipeline jitter.
+    pub(crate) fn jitters(&self) -> bool {
+        self.active_features().any(|entry| entry.feature.jitter())
+    }
+
     /// Add the frame passes of each active feature whose id is not in
     /// `built`, and add its id there.
     pub(crate) fn build_frame_graph(

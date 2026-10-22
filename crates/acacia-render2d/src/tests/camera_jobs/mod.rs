@@ -220,13 +220,13 @@ fn the_2d_layer_draws_from_the_view_of_the_output_being_rendered() {
         Vec2::ZERO,
     );
     let view_projection = Mat4::from_translation(Vec3::new(1.0, 2.0, 3.0));
-    world.insert_resource(CurrentRenderView {
-        entity: None,
-        space: RenderViewSpace::World3D,
+    world.insert_resource(CurrentRenderView::new(
+        None,
+        RenderViewSpace::World3D,
         view_projection,
-        camera_rotation: Quat::IDENTITY,
-        target_texture: None,
-    });
+        Quat::IDENTITY,
+        None,
+    ));
     let current = |entity, kind| CurrentRenderCamera {
         entity,
         is_main: false,
@@ -315,13 +315,13 @@ fn a_3d_view_draws_its_world_sprites_when_the_exclusive_camera2d_cannot_render()
     world.set_component_enabled::<Camera2D>(named, false);
     world.insert_resource(ExclusiveCamera2D(named));
     let view_projection = Mat4::from_translation(Vec3::new(1.0, 2.0, 3.0));
-    world.insert_resource(CurrentRenderView {
-        entity: None,
-        space: RenderViewSpace::World3D,
+    world.insert_resource(CurrentRenderView::new(
+        None,
+        RenderViewSpace::World3D,
         view_projection,
-        camera_rotation: Quat::IDENTITY,
-        target_texture: None,
-    });
+        Quat::IDENTITY,
+        None,
+    ));
     let camera3d = world.spawn();
     world.insert_resource(CurrentRenderCamera {
         entity: Some(camera3d),

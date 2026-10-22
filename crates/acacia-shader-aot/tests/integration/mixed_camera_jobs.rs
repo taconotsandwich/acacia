@@ -22,9 +22,11 @@ use acacia_shader_aot::build_shader_library;
 use acacia_tilemap::TilemapRenderPlugin;
 use glam::{Quat, Vec2, Vec3};
 
+mod camera_effects;
 mod decals;
 mod depth_precision;
 mod emissive;
+mod jitter;
 mod lighting;
 mod multisampling;
 mod output_preparation;
@@ -34,6 +36,7 @@ use multisampling::check_same_under_4x;
 mod rendering_path;
 mod target_settings;
 pub(super) mod terrain;
+mod zones;
 
 use emissive::glowing_blue;
 

@@ -131,7 +131,8 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiCamera3D, environment_effects) == 136);
     assert!(std::mem::offset_of!(FfiCamera3D, has_exposure_mode) == 137);
     assert!(std::mem::offset_of!(FfiCamera3D, exposure_metering) == 138);
-    assert!(std::mem::offset_of!(FfiCamera3D, renderer_id) == 139);
+    assert!(std::mem::offset_of!(FfiCamera3D, effects) == 139);
+    assert!(std::mem::offset_of!(FfiCamera3D, renderer_id) == 140);
     assert!(std::mem::size_of::<FfiClothSkinningCoefficient>() == 8);
     assert!(std::mem::offset_of!(FfiClothSkinningCoefficient, max_distance) == 0);
     assert!(std::mem::offset_of!(FfiClothSkinningCoefficient, collision_sphere_distance) == 4);

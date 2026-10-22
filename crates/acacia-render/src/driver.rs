@@ -279,6 +279,9 @@ impl RenderPipelineFrame<'_> {
             },
         };
         let (_, _, render_width, render_height) = self.graph.viewport_rect();
+        // A capture is a still no later frame resolves, so it never jitters.
+        let jitters = !output.capture
+            && with_output_pipeline(world, output.renderer, output.kind, RenderPipeline::jitters);
         begin_view_history(
             world,
             view,
@@ -287,6 +290,7 @@ impl RenderPipelineFrame<'_> {
                 output_size: (viewport.width, viewport.height),
                 renderer: selected_renderer(world, output.renderer, output.kind),
             },
+            jitters,
         );
 
         crate::zones::set_output_zones(world, output.zone_point, output.zone_layers);

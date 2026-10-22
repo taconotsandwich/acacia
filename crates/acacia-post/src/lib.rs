@@ -1,7 +1,7 @@
 //! Post-processing effects: bloom, color grading, anti-aliasing, tone mapping
 //! and swapchain composite are dimension-neutral; depth copy, the HiZ pyramid,
-//! SSAO, SSR, volumetrics and the exposure meter sit behind the `post3d`
-//! feature.
+//! SSAO, SSR, volumetrics, depth of field and the exposure meter sit behind
+//! the `post3d` feature.
 
 pub mod anti_aliasing;
 mod authored_features;
@@ -10,6 +10,8 @@ pub mod color_grading;
 pub mod composite;
 #[cfg(feature = "post3d")]
 pub mod depth_copy;
+#[cfg(feature = "post3d")]
+pub mod dof;
 #[cfg(feature = "post3d")]
 pub mod exposure;
 pub mod fullscreen;
@@ -36,6 +38,7 @@ pub mod tonemap;
 pub mod volumetric;
 #[cfg(feature = "post3d")]
 pub mod volumetric_config;
+pub mod zone;
 
 pub use anti_aliasing::{AntiAliasingConfig, AntiAliasingFeature, AntiAliasingMode};
 pub use authored_features::register_authored_feature_constructors;
@@ -44,6 +47,8 @@ pub use color_grading::{ColorGradingConfig, ColorGradingFeature, ColorGradingMod
 pub use composite::CompositeFeature;
 #[cfg(feature = "post3d")]
 pub use depth_copy::DepthCopyFeature;
+#[cfg(feature = "post3d")]
+pub use dof::{DepthOfFieldConfig, DepthOfFieldFeature};
 #[cfg(feature = "post3d")]
 pub use exposure::{
     adapt_camera_exposure, install_exposure_meter, read_back_view_luminance, view_luminance,
@@ -71,6 +76,7 @@ pub use tonemap::{TonemapConfig, TonemapFeature};
 pub use volumetric::VolumetricFeature;
 #[cfg(feature = "post3d")]
 pub use volumetric_config::VolumetricConfig;
+pub use zone::{register_zone_overrides, BloomOverride, ColorGradingOverride, TonemapOverride};
 
 mod uniforms;
 

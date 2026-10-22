@@ -216,9 +216,14 @@ fn camera_group(fixture: &Fixture) -> (api::Buffer, api::BindGroup) {
         camera_position: [0.0; 3],
         near: 0.1,
         far: 100.0,
-        _pad_before_vec3: [0.0; 3],
+        frame_index: 0,
+        _pad_before_vec3: [0.0; 2],
         _padding: [0.0; 3],
         pre_exposure: 1.0,
+        unjittered_view_proj: view_projection.to_cols_array_2d(),
+        prev_view_proj: view_projection.to_cols_array_2d(),
+        jitter: [0.0; 2],
+        prev_jitter: [0.0; 2],
     };
     let buffer = fixture
         .gpu

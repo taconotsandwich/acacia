@@ -6,7 +6,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_node::node_component::{field_error, group_key};
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeError};
-use glam::{Mat4, Quat};
+use glam::{Mat4, Quat, Vec2};
 
 use crate::camera_source::CameraSourceKind;
 
@@ -464,16 +464,85 @@ pub enum RenderViewSpace {
     World2D,
 }
 
+/// The view an output renders, for the passes that draw what its camera
+/// sees. The driver resolves it against the view's history before it
+/// prepares the output: its previous frame, and the jitter of its
+/// projection.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CurrentRenderView {
     pub entity: Option<Entity>,
     pub space: RenderViewSpace,
+    /// The view-projection the view draws with this frame: the camera's,
+    /// offset by [`Self::jitter`].
     pub view_projection: Mat4,
+    /// The camera's view-projection, without the jitter: what culling and
+    /// motion work from.
+    pub unjittered_view_projection: Mat4,
+    /// The unjittered view-projection of the view's previous frame, or of
+    /// this frame when the view has no history.
+    pub previous_view_projection: Mat4,
+    /// How far the projection is offset this frame, in clip space, x right
+    /// and y up: within half a render pixel when the view's pipeline
+    /// resolves over frames and the view has a history, else zero.
+    pub jitter: Vec2,
+    /// The jitter of the view's previous frame.
+    pub previous_jitter: Vec2,
     pub camera_rotation: Quat,
     pub target_texture: Option<u64>,
 }
 
 impl Resource for CurrentRenderView {}
+
+impl CurrentRenderView {
+    /// The view of a camera seeing through `view_projection`, unjittered and
+    /// unmoved since its previous frame until the driver resolves it.
+    pub fn new(
+        entity: Option<Entity>,
+        space: RenderViewSpace,
+        view_projection: Mat4,
+        camera_rotation: Quat,
+        target_texture: Option<u64>,
+    ) -> Self {
+        Self {
+            entity,
+            space,
+            view_projection,
+            unjittered_view_projection: view_projection,
+            previous_view_projection: view_projection,
+            jitter: Vec2::ZERO,
+            previous_jitter: Vec2::ZERO,
+            camera_rotation,
+            target_texture,
+        }
+    }
+
+    /// `projection`, the camera's, offset by this view's jitter.
+    pub fn jitter_projection(&self, projection: Mat4) -> Mat4 {
+        crate::jitter::jitter_projection(projection, self.jitter)
+    }
+
+    /// This view in a frame that follows one drawn through
+    /// `previous_view_projection`, if any, jittered by `jitter` after
+    /// `previous_jitter`.
+    pub(crate) fn resolved(
+        self,
+        previous_view_projection: Option<Mat4>,
+        jitter: Vec2,
+        previous_jitter: Vec2,
+    ) -> Self {
+        Self {
+            view_projection: crate::jitter::jitter_projection(
+                self.unjittered_view_projection,
+                jitter,
+            ),
+            previous_view_projection: previous_view_projection
+                .unwrap_or(self.unjittered_view_projection),
+            jitter,
+            previous_jitter,
+            ..self
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CurrentRenderCameraOutput {

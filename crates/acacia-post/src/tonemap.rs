@@ -7,10 +7,12 @@ use acacia_render::{RenderGraph, RenderTargetSettings};
 
 use crate::fullscreen::FullscreenPipelineRes;
 use crate::uniforms::TonemapParamsGpu;
+use crate::zone::{in_view, TonemapOverride};
 
 /// Settings for fullscreen tone mapping. Exposure is not one of them: the
 /// camera that renders the image applies it before light reaches `hdr`, and
-/// the tone map reads the latest scene colour as it is.
+/// the tone map reads the latest scene colour as it is. The zones that reach
+/// a camera blend their [`TonemapOverride`] into them for its view.
 #[derive(Debug, Clone)]
 pub struct TonemapConfig {
     pub contrast: f32,
@@ -47,6 +49,12 @@ impl TonemapFeature {
             params: StreamedBuffer::new("tonemap_params", BufferUsages::UNIFORM),
         }
     }
+
+    /// The settings of the view being built: this feature's, with the tone
+    /// mapping of the view's zones blended in.
+    pub(crate) fn view_config(&self, world: &World) -> TonemapConfig {
+        in_view(world, TonemapOverride::inherit(&self.config)).applied_to(self.config.clone())
+    }
 }
 
 impl Default for TonemapFeature {
@@ -81,7 +89,7 @@ impl RenderFeature for TonemapFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let contrast = self.config.contrast;
+        let contrast = self.view_config(world).contrast;
         let ldr_format = world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)

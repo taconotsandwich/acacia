@@ -36,10 +36,10 @@ pub(super) fn add_platform_render_plugins_after_gpu(app: &mut App, config: &Runt
 }
 
 /// Wire the shared post effects from their own package: the authored feature
-/// constructors, the fullscreen pipelines they draw with, and — for a 2D-only
-/// composition — the `hdr -> ldr -> frame` chain a 3D build inherits from
-/// `UnlitPlugin`. Runs before any package render plugin so the 2D features pick
-/// their target knowing the chain is there.
+/// constructors, the fullscreen pipelines they draw with, the zone overrides
+/// of their looks, and — for a 2D-only composition — the `hdr -> ldr -> frame`
+/// chain a 3D build inherits from `UnlitPlugin`. Runs before any package render
+/// plugin so the 2D features pick their target knowing the chain is there.
 pub(super) fn add_post_plugins(app: &mut App, config: &RuntimeConfig) {
     let _ = (&mut *app, config);
 
@@ -49,6 +49,7 @@ pub(super) fn add_post_plugins(app: &mut App, config: &RuntimeConfig) {
             acacia_render::config::RenderFeatureConstructorRegistry::ensure_in(&mut app.world),
         );
         acacia_post::install_fullscreen_pipelines(&mut app.world);
+        acacia_post::register_zone_overrides(&mut app.world);
         #[cfg(feature = "acacia-rendering2d")]
         add_2d_post_chain(app, config);
     }
@@ -75,3 +76,12 @@ fn add_2d_post_chain(app: &mut App, config: &RuntimeConfig) {
     pipeline.add_feature(Box::new(acacia_post::TonemapFeature::new()));
     pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
 }
+
+#[cfg(all(
+    test,
+    feature = "acacia-post",
+    not(feature = "server"),
+    any(feature = "dimension-2d", feature = "dimension-3d")
+))]
+#[path = "../../tests/plugins/render/packages/mod.rs"]
+mod tests;

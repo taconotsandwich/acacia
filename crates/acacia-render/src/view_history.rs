@@ -1,7 +1,7 @@
 //! What a camera view carries from one frame it renders to the next, for
 //! passes that build on earlier frames: how many frames in a row it has
-//! rendered, its previous view-projection, the textures its graph kept, and
-//! the state its features hold for it.
+//! rendered, its previous view-projection and jitter, the textures its
+//! graph kept, and the state its features hold for it.
 
 use std::any::Any;
 use std::collections::hash_map::Entry;
@@ -12,11 +12,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_gpu::{TextureHandle, TexturePool};
-use glam::Mat4;
+use glam::{Mat4, Vec2};
 
 use crate::camera::CurrentRenderView;
 use crate::camera_source::CameraSourceKind;
 use crate::frame_target::FrameTargetKind;
+use crate::jitter::{jitter_clip, jitter_phase_count, jitter_pixels};
 
 /// The target a view renders into.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -151,6 +152,8 @@ struct ViewEntry {
     frame_index: u64,
     view_projection: Option<Mat4>,
     previous_view_projection: Option<Mat4>,
+    jitter: Vec2,
+    previous_jitter: Vec2,
     textures: Vec<(String, TextureHandle)>,
     state: ViewState,
     rendered: bool,
@@ -184,11 +187,13 @@ impl ViewHistoryStore {
                 if entry.shape == shape {
                     entry.frame_index += 1;
                     entry.previous_view_projection = entry.view_projection;
+                    entry.previous_jitter = entry.jitter;
                 } else {
                     release(&mut entry.textures, pool);
                     entry.shape = shape;
                     entry.frame_index = 0;
                     entry.previous_view_projection = None;
+                    entry.previous_jitter = Vec2::ZERO;
                 }
                 entry
             }
@@ -197,12 +202,15 @@ impl ViewHistoryStore {
                 frame_index: 0,
                 view_projection: None,
                 previous_view_projection: None,
+                jitter: Vec2::ZERO,
+                previous_jitter: Vec2::ZERO,
                 textures: Vec::new(),
                 state: ViewState::default(),
                 rendered: false,
             }),
         };
         entry.view_projection = view_projection;
+        entry.jitter = Vec2::ZERO;
         entry.rendered = true;
         CurrentViewHistory {
             key,
@@ -211,6 +219,26 @@ impl ViewHistoryStore {
             textures: entry.textures.clone(),
             state: entry.state.clone(),
         }
+    }
+
+    /// Jitter the projection of the view `key` in the frame [`Self::begin`]
+    /// started, when `jitters`: on every frame of its history but the
+    /// first, to the next point of its sequence. Returns the jitter of this
+    /// frame and of the frame before, in clip space.
+    pub(crate) fn jitter(&mut self, key: &ViewKey, jitters: bool) -> (Vec2, Vec2) {
+        let Some(entry) = self.views.get_mut(key) else {
+            return (Vec2::ZERO, Vec2::ZERO);
+        };
+        if jitters && entry.frame_index > 0 {
+            let ViewShape {
+                render_size,
+                output_size,
+                ..
+            } = entry.shape;
+            let phases = jitter_phase_count(render_size, output_size);
+            entry.jitter = jitter_clip(jitter_pixels(entry.frame_index, phases), render_size);
+        }
+        (entry.jitter, entry.previous_jitter)
     }
 
     /// Hold `textures`, which the graph of the view `key` kept this frame,
@@ -272,18 +300,26 @@ fn with_texture_pool<R>(world: &mut World, f: impl FnOnce(&mut TexturePool) -> R
     }
 }
 
-/// Start the frame of the view `key` an output renders with `shape`, from
-/// the world's current view, as its [`CurrentViewHistory`]. Without a
-/// [`ViewHistoryStore`] no view keeps a history.
-pub(crate) fn begin_view_history(world: &mut World, key: ViewKey, shape: ViewShape) {
+/// Start the frame of the view `key` an output renders with `shape`, as
+/// its [`CurrentViewHistory`], and resolve the world's current view against
+/// it: its previous frame, and the jitter of its projection when `jitters`.
+/// Without a [`ViewHistoryStore`] no view keeps a history.
+pub(crate) fn begin_view_history(world: &mut World, key: ViewKey, shape: ViewShape, jitters: bool) {
     let Some(mut store) = world.remove_resource::<ViewHistoryStore>() else {
         world.remove_resource::<CurrentViewHistory>();
         return;
     };
-    let view_projection = world
-        .get_resource::<CurrentRenderView>()
-        .map(|view| view.view_projection);
+    let view = world.get_resource::<CurrentRenderView>().map(|view| *view);
+    let view_projection = view.map(|view| view.unjittered_view_projection);
     let history = with_texture_pool(world, |pool| store.begin(key, shape, view_projection, pool));
+    let (jitter, previous_jitter) = store.jitter(&key, jitters);
+    if let Some(view) = view {
+        world.insert_resource(view.resolved(
+            history.previous_view_projection(),
+            jitter,
+            previous_jitter,
+        ));
+    }
     world.insert_resource(store);
     world.insert_resource(history);
 }

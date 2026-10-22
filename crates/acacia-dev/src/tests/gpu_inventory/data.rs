@@ -99,9 +99,11 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-shader-aot/tests/integration/frame_streaming/vfx.rs",
     "crates/acacia-shader-aot/tests/integration/lighting/indirect/probe_atlas.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs.rs",
+    "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/camera_effects.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/decals.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/depth_precision.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/emissive.rs",
+    "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/jitter.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/lighting.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/output_preparation.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/multisampling.rs",
@@ -111,6 +113,7 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/terrain.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/viewports.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/vfx_depth.rs",
+    "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/zones.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_ui.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_ui/formats.rs",
     "crates/acacia-shader-aot/tests/integration/msaa_depth.rs",
@@ -274,12 +277,20 @@ const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ),
     ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs.rs", &["gpu.mixed-camera-jobs"]),
     (
+        "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/camera_effects.rs",
+        &["gpu.mixed-camera-jobs"],
+    ),
+    (
         "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/decals.rs",
         &["gpu.mixed-camera-jobs"],
     ),
     ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/depth_precision.rs", &["gpu.mixed-camera-jobs"]),
     (
         "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/emissive.rs",
+        &["gpu.mixed-camera-jobs"],
+    ),
+    (
+        "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/jitter.rs",
         &["gpu.mixed-camera-jobs"],
     ),
     (
@@ -312,6 +323,10 @@ const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         &["gpu.mixed-camera-jobs"],
     ),
     ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/vfx_depth.rs", &["gpu.mixed-camera-jobs"]),
+    (
+        "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/zones.rs",
+        &["gpu.mixed-camera-jobs"],
+    ),
     ("crates/acacia-shader-aot/tests/integration/mixed_camera_ui.rs", &["gpu.mixed-camera-ui"]),
     ("crates/acacia-shader-aot/tests/integration/mixed_camera_ui/formats.rs", &["gpu.mixed-camera-ui"]),
     ("crates/acacia-shader-aot/tests/integration/msaa_depth.rs", &["gpu.msaa-depth"]),

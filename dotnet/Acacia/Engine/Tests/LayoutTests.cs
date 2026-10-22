@@ -113,7 +113,8 @@ public class LayoutTests
         Assert.Equal(136, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.EnvironmentEffects)).ToInt32());
         Assert.Equal(137, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.HasExposureMode)).ToInt32());
         Assert.Equal(138, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.ExposureMetering)).ToInt32());
-        Assert.Equal(139, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.RendererId)).ToInt32());
+        Assert.Equal(139, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.Effects)).ToInt32());
+        Assert.Equal(140, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.RendererId)).ToInt32());
     }
 
     [Fact]

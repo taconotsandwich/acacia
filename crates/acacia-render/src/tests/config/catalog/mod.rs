@@ -21,6 +21,7 @@ const CANONICAL: &[(&str, &str)] = &[
     ("AcaciaOpaqueFeature", "acacia::opaque_unlit"),
     ("AcaciaSkyFeature", "acacia::sky"),
     ("AcaciaTransparentFeature", "acacia::transparent"),
+    ("AcaciaDepthOfFieldFeature", "acacia::depth_of_field"),
     ("AcaciaBloomFeature", "acacia::bloom"),
     ("AcaciaColorGradingFeature", "acacia::color_grading"),
     ("AcaciaTonemapFeature", "acacia::tonemap"),
@@ -216,6 +217,22 @@ fn sky_feature_authors_only_validated_quality_settings() {
     let mut content = Table::new();
     content.insert("luminance".into(), acacia_binary::Value::Float(2.0));
     assert!(normalize_feature_settings(descriptor, &content).is_err());
+}
+
+/// The depth-of-field blur is held to a tenth of the view height, past which
+/// its gather grows too sparse to cover the disc.
+#[test]
+fn depth_of_field_holds_its_blur_radius_in_range() {
+    let descriptor = authored_feature_descriptor("AcaciaDepthOfFieldFeature")
+        .expect("depth of field is in the catalog");
+    let defaults = normalize_feature_settings(descriptor, &Table::new()).unwrap();
+    assert_eq!(
+        defaults.get("max_blur_radius").and_then(Value::as_float),
+        Some(f64::from(0.015f32))
+    );
+    let mut source = Table::new();
+    source.insert("max_blur_radius".to_string(), Value::Float(0.2));
+    assert!(normalize_feature_settings(descriptor, &source).is_err());
 }
 
 /// Exposure belongs to the camera. The tone mapper has no exposure of its
