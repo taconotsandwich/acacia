@@ -17,7 +17,7 @@ fn arrow_then_z_reach_game_input_without_refocusing() {
             pending.apply_to(&input, &queue);
             pending.finish_frame();
         }
-        input.poll_tick().unwrap();
+        input.poll_tick(1.0 / 60.0).unwrap();
         let held = input
             .interner
             .lookup(&format!("Keyboard/{key}"))
