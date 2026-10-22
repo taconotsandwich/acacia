@@ -1,20 +1,23 @@
 use acacia_app::App;
 use acacia_core::Resource;
 use acacia_editor_host::{control::ControlGuard, session_thread::SessionHandle};
-use acacia_paths::runtime::{ensure_runtime_dir, EDITOR_CONTROL_SOCKET};
+use acacia_paths::runtime::{editor_control_socket_name, ensure_runtime_dir};
+use std::path::Path;
 
 use crate::arguments::ControlSocket;
 
 struct LiveControl(ControlGuard);
 impl Resource for LiveControl {}
 
-pub fn install(app: &mut App, socket: Option<ControlSocket>) -> Result<(), String> {
+/// Open the control endpoint `socket` asks for. The default one is named after
+/// `project`, the project the editor started on.
+pub fn install(app: &mut App, socket: Option<ControlSocket>, project: &Path) -> Result<(), String> {
     let path = match socket {
         None => return Ok(()),
         Some(ControlSocket::At(path)) => path,
         Some(ControlSocket::Default) => ensure_runtime_dir()
             .map_err(|error| format!("prepare the editor control endpoint: {error}"))?
-            .join(EDITOR_CONTROL_SOCKET),
+            .join(editor_control_socket_name(project)),
     };
     let transport = app
         .world

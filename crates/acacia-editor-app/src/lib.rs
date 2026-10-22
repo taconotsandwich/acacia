@@ -69,6 +69,7 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
         .ok_or("the editor needs the application's GPU device")?;
     let (logs, receiver) = acacia_console::LogCollector::channel();
     app.add_resource(acacia_runtime::application::subscribe_logs(logs));
+    let control_project = project.clone();
     let thread =
         SessionThread::spawn_services(move || services::create(&project, receiver, &startup, gpu))
             .map_err(|error| error.to_string())?;
@@ -90,7 +91,7 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
         }
         Ok(())
     });
-    control::install(app, arguments.serve)?;
+    control::install(app, arguments.serve, &control_project)?;
     chrome::install(app);
     app.add_resource(acacia_editor_ui::authoring::EditorAuthoring::default());
     NativeScriptHost::expose_resource::<acacia_editor_ui::authoring::EditorAuthoring>(app)?;
