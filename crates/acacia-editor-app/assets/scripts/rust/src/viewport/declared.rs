@@ -78,14 +78,15 @@ impl DeclaredTools {
         self.icons = tools
             .iter()
             .filter_map(|tool| {
-                let ToolIcon::Asset(path) = &tool.icon else {
-                    return None;
+                let asset = match &tool.icon {
+                    ToolIcon::Asset(path) => snapshot
+                        .assets
+                        .iter()
+                        .find(|asset| asset.path == *path)
+                        .map_or_else(|| path.clone(), |asset| asset.id.clone()),
+                    ToolIcon::Embedded { path, .. } => path.clone(),
+                    ToolIcon::Builtin(_) | ToolIcon::Default => return None,
                 };
-                let asset = snapshot
-                    .assets
-                    .iter()
-                    .find(|asset| asset.path == *path)
-                    .map_or_else(|| path.clone(), |asset| asset.id.clone());
                 Some((tool.id.as_str().to_owned(), asset))
             })
             .collect();

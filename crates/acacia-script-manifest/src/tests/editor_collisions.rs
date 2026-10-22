@@ -406,13 +406,18 @@ fn settings_page_scope_must_be_project_or_user() {
 }
 
 #[test]
-fn tool_icon_must_be_a_project_asset_path() {
+fn tool_icon_must_be_a_project_or_package_asset_path() {
     let tool = |icon: &str| {
         json!({"tools":[{"id":"game.paint","displayName":"Paint","icon":icon,"order":0}]})
             .to_string()
     };
-    let declarations = parse_declarations(&tool("assets/icons/paint.png")).unwrap();
-    assert_eq!(declarations.tools[0].icon, "assets/icons/paint.png");
+    for icon in [
+        "assets/icons/paint.png",
+        "package://acacia-audio/icons/mixer.png",
+    ] {
+        let declarations = parse_declarations(&tool(icon)).unwrap();
+        assert_eq!(declarations.tools[0].icon, icon);
+    }
 
     for icon in [
         "",
@@ -421,13 +426,19 @@ fn tool_icon_must_be_a_project_asset_path() {
         "assets\\icons\\paint.png",
         "assets/../paint.png",
         " assets/paint.png",
+        "package://",
+        "package://acacia-audio",
+        "package://Acacia/mixer.png",
+        "package:///mixer.png",
+        "package://acacia-audio/../mixer.png",
+        "package://acacia-audio/icons//mixer.png",
     ] {
         let error = parse_declarations(&tool(icon)).unwrap_err();
 
         let message = error.to_string();
         assert!(message.contains("game.paint"), "{icon:?}: {message}");
         assert!(
-            message.contains("not a project asset path"),
+            message.contains("not a project or package asset path"),
             "{icon:?}: {message}"
         );
     }

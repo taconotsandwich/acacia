@@ -4,9 +4,6 @@ use serde_json::Value;
 
 use crate::native::HostRequest;
 
-/// The scheme of an asset an engine package's editor embeds.
-pub const PACKAGE_SCHEME: &str = "package://";
-
 /// The package editors linked into an editor, as its host runs them in
 /// process. An editor that links package editor crates hands the host its
 /// [`crate::LinkedEditorSession`]; one that links none, such as the headless

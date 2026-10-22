@@ -4,6 +4,7 @@
 
 use std::{cell::RefCell, collections::BTreeSet, rc::Rc};
 
+use acacia_editor::state::ToolIcon;
 use acacia_editor_rs::{EditorContext, EditorEventKind, json};
 use acacia_script_rs::editor::{
     menu_item, on_code_initializing, on_code_loaded, on_code_unloading,
@@ -21,6 +22,8 @@ extern crate acacia_package_editor_fixture;
 const PLUGIN: &str = "acacia_editor_host";
 const FIXTURE_PLUGIN: &str = "acacia_package_editor_fixture";
 const FIXTURE_DOCUMENT: &str = "package://fixture-package/panel.html";
+const STAMP: &str = "fixture-package.stamp";
+const STAMP_ICON: &str = "package://fixture-package/icons/stamp.png";
 const COMMAND: &str = "menu:Linked Fixture/Record";
 
 thread_local! {
@@ -236,4 +239,56 @@ fn a_package_document_loads_only_while_its_package_editor_runs() {
         "an unchanged document still requires its package to be enabled"
     );
     services.shutdown_with_host();
+}
+
+#[test]
+fn a_package_tool_shows_the_icon_its_package_editor_embeds() {
+    let project = tempfile::tempdir().unwrap();
+    let services = services(project.path());
+    install(&services, project.path(), &[FIXTURE_PLUGIN]);
+    let snapshot = services.session().borrow().snapshot();
+    let icon = &snapshot.tools.get(STAMP).unwrap().icon;
+    let ToolIcon::Embedded { path, bytes } = icon else {
+        panic!("{icon:?}");
+    };
+    assert_eq!(path, STAMP_ICON);
+    assert!(bytes.starts_with(b"\x89PNG"));
+
+    install(&services, project.path(), &[]);
+    assert!(
+        services
+            .session()
+            .borrow()
+            .snapshot()
+            .tools
+            .get(STAMP)
+            .is_none()
+    );
+    services.shutdown_with_host();
+}
+
+#[test]
+fn a_tool_icon_no_running_package_editor_embeds_shows_the_default_icon() {
+    let project = tempfile::tempdir().unwrap();
+    let services = services(project.path());
+    let declarations = serde_json::from_value(json!({"tools": [
+        {"id": "game.stamp", "displayName": "Stamp", "icon": STAMP_ICON, "order": 0}
+    ]}))
+    .unwrap();
+    let mut session = services.session().borrow_mut();
+    crate::managed_editor::apply_declared_tools(&mut session, &declarations, &|_| None);
+    let snapshot = session.snapshot();
+    assert_eq!(
+        snapshot.tools.get("game.stamp").unwrap().icon,
+        ToolIcon::Default
+    );
+    assert!(
+        snapshot
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains(STAMP_ICON)
+                && entry.message.contains("package editor")),
+        "{:?}",
+        snapshot.console_entries
+    );
 }

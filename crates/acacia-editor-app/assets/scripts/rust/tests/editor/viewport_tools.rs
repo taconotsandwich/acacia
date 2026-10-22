@@ -31,7 +31,9 @@ fn declared_tools_follow_dimensions_and_component_selection() {
         {"id":"space", "displayName":"Space", "icon":"assets/icons/space.png", "order":0, "dimensions":["3d"]},
         {"id":"health", "displayName":"Health", "icon":"assets/icons/health.png", "order":0, "dimensions":["3d"], "componentTarget":"test.Health"}
     ]})).unwrap();
-    acacia_editor_host::managed_editor::apply_declared_tools(&mut session, &declarations);
+    acacia_editor_host::managed_editor::apply_declared_tools(&mut session, &declarations, &|_| {
+        None
+    });
     let mut manifest = acacia_api_manifest::DescriptorManifest::new();
     manifest.components.push(
         acacia_api_desc::ComponentDescriptor::new(
@@ -176,7 +178,9 @@ fn engine_tool_uses_a_shipped_icon_without_a_project_thumbnail() {
     let declarations = serde_json::from_str(
         r#"{"tools":[{"id":"acacia.shape","displayName":"Shape","icon":"builtin:shape-edit","order":0,"engine":true}]}"#,
     ).unwrap();
-    acacia_editor_host::managed_editor::apply_declared_tools(&mut session, &declarations);
+    acacia_editor_host::managed_editor::apply_declared_tools(&mut session, &declarations, &|_| {
+        None
+    });
     let (mut app, thread, entity) = service_fixture_with(session);
     run_until_idle(&mut app);
     let store = app.world.resource::<UiDocumentStore>();

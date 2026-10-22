@@ -176,7 +176,11 @@ impl EditorServices {
         }
         let declarations = loaded.document;
         apply_startup_settings_pages(&mut self.session.borrow_mut(), &declarations);
-        apply_declared_tools(&mut self.session.borrow_mut(), &declarations);
+        let package_icon = |icon: &str| {
+            let linked = self.linked_editor.as_ref()?;
+            linked.package_asset(&loaded.linked_plugins, icon).ok()
+        };
+        apply_declared_tools(&mut self.session.borrow_mut(), &declarations, &package_icon);
         {
             let mut dock = self.dock.borrow_mut();
             let mut panels =

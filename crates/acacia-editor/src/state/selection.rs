@@ -544,7 +544,7 @@ impl EditorState {
                 && (self.project_path.is_empty() || !root.join(icon).is_file())
             {
                 warnings.push(format!(
-                        "Editor tool '{}': icon '{icon}' is not in the project, so the default icon is shown",
+                        "Editor tool '{}': icon '{icon}' is not in the project or a package editor it runs, so the default icon is shown",
                         entry.id.as_str()
                     ));
                 entry.icon = ToolIcon::Default;

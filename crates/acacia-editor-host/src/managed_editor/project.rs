@@ -213,24 +213,33 @@ pub fn apply_startup_settings_pages(
     );
 }
 
-/// Install the tools the declarations name into the session's tool set.
+/// Install the tools the declarations name into the session's tool set. An
+/// icon that `embedded` finds in the editor itself shows from there.
 pub fn apply_declared_tools(
     session: &mut acacia_editor::session::EditorSession,
     declarations: &ManagedEditorDeclarations,
+    embedded: &dyn Fn(&str) -> Option<&'static [u8]>,
 ) {
     session.replace_declared_tools(
         declarations
             .tools
             .iter()
             .map(|tool| {
-                acacia_editor::state::ToolEntry::declared(
+                let mut entry = acacia_editor::state::ToolEntry::declared(
                     tool.id.clone(),
                     tool.display_name.clone(),
                     tool.icon.clone(),
                     tool.order,
                 )
                 .with_component_target(tool.component_target.clone())
-                .with_dimensions(tool.dimensions.clone())
+                .with_dimensions(tool.dimensions.clone());
+                if let Some(bytes) = embedded(&tool.icon) {
+                    entry.icon = acacia_editor::state::ToolIcon::Embedded {
+                        path: tool.icon.clone(),
+                        bytes,
+                    };
+                }
+                entry
             })
             .collect(),
     );

@@ -95,6 +95,21 @@ impl<I: Clone> ThumbnailCache<I> {
         self.placeholder_for_kind(&asset.kind)
     }
 
+    /// A preview of the image a package editor embeds as `path`. It is part
+    /// of the editor binary and never changes, so its path keys it.
+    pub fn embedded_thumbnail(&self, path: &str, bytes: &[u8]) -> I {
+        let key = (path.to_string(), String::new());
+        if let Some(image) = self.images.borrow().get(&key) {
+            return image.clone();
+        }
+        let Some(pixels) = image::load_from_memory(bytes).ok().and_then(fit_thumbnail) else {
+            return self.placeholder_for_kind("Image");
+        };
+        let image = (self.image_from_rgba)(pixels);
+        self.images.borrow_mut().insert(key, image.clone());
+        image
+    }
+
     pub fn image_preview_for(&self, asset: &AssetEntry, project_path: &str) -> Option<I> {
         if !is_image_path(&asset.path) {
             return None;
@@ -173,7 +188,10 @@ impl<I: Clone> ThumbnailCache<I> {
 fn decode_thumbnail(project_path: &str, asset_path: &str) -> Option<RgbaImage> {
     let source = asset_path.split('#').next().unwrap_or(asset_path);
     let full = project_asset_source_path(project_path, source);
-    let decoded = image::open(&full).ok()?;
+    fit_thumbnail(image::open(&full).ok()?)
+}
+
+fn fit_thumbnail(decoded: image::DynamicImage) -> Option<RgbaImage> {
     let thumb = decoded.thumbnail(THUMB_SIZE, THUMB_SIZE).to_rgba8();
     let (width, height) = (thumb.width(), thumb.height());
     if width == 0 || height == 0 {

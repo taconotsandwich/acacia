@@ -92,7 +92,8 @@ mod linked;
 #[cfg(feature = "plugin")]
 pub use linked::LinkedEditorSession;
 mod linked_editors;
-pub use linked_editors::{LinkedEditors, PACKAGE_SCHEME};
+pub use acacia_script_manifest::editor::PACKAGE_SCHEME;
+pub use linked_editors::LinkedEditors;
 #[cfg(feature = "plugin")]
 mod package_assets;
 #[cfg(feature = "plugin")]

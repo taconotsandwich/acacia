@@ -10,7 +10,6 @@ use syn::{Data, DeriveInput, Field, Meta, Path, Token, Type};
 mod data_args;
 mod field_args;
 mod presentation;
-pub(crate) use presentation::project_asset_path_error;
 
 use data_args::parse_data_name;
 use field_args::parse_field_args;

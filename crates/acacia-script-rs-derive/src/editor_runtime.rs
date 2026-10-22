@@ -47,7 +47,7 @@ fn tool_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<Token
         _ => {
             return Err(syn::Error::new_spanned(
                 attr.clone(),
-                "#[editor_tool] needs a nonempty tool id, then icon = \"assets/...\"",
+                "#[editor_tool] needs a nonempty tool id, then icon = \"assets/...\" or \"package://<package>/...\"",
             ));
         }
     };
@@ -66,10 +66,10 @@ fn tool_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<Token
             }
             Some((key, value)) if key == "icon" && icon.is_none() => {
                 let value = string_value("icon", value)?;
-                if let Some(error) = crate::parse::project_asset_path_error(&value) {
+                if let Some(error) = acacia_script_manifest::editor::tool_icon_error(&value) {
                     return Err(syn::Error::new_spanned(
                         arg,
-                        format!("Tool icon is not a project asset path: {error}"),
+                        format!("Tool icon is not a project or package asset path: {error}"),
                     ));
                 }
                 icon = Some(value);

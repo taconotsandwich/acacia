@@ -1,0 +1,5 @@
+error: Tool icon is not a project or package asset path: its package id must be lowercase letters, digits and -
+ --> tests/fixtures/tool_bad_icon.rs:5:32
+  |
+5 | #[editor_tool("fixture.paint", icon = "package://Fixture/paint.png")]
+  |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
