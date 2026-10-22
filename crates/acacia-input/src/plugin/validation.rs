@@ -2,9 +2,22 @@ use super::*;
 #[cfg(feature = "action-maps")]
 use crate::snapshot::FrameInput;
 
+/// Where a raw event's value came from, named by its control's path.
+fn raw_event_location(event: &RawInputEvent, interner: &ControlPathInterner) -> InputValueLocation {
+    InputValueLocation::RawEvent {
+        control_path: interner
+            .resolve(event.control.0)
+            .unwrap_or_default()
+            .to_owned(),
+    }
+}
+
 /// Rejects NaN and infinite components, which no control can report and which
 /// would otherwise poison every processor and interaction downstream.
-pub(super) fn validate_raw_event_finite(event: &RawInputEvent) -> Result<(), InputPollError> {
+pub(super) fn validate_raw_event_finite(
+    event: &RawInputEvent,
+    interner: &ControlPathInterner,
+) -> Result<(), InputPollError> {
     let finite = match &event.value {
         ActionValue::None | ActionValue::Bool(_) => true,
         ActionValue::Axis(value) => value.is_finite(),
@@ -23,9 +36,7 @@ pub(super) fn validate_raw_event_finite(event: &RawInputEvent) -> Result<(), Inp
         Ok(())
     } else {
         Err(InputPollError::NonFiniteValue {
-            location: InputValueLocation::RawEvent {
-                control_path: event.control_path.clone(),
-            },
+            location: raw_event_location(event, interner),
         })
     }
 }
@@ -34,8 +45,9 @@ pub(super) fn validate_raw_event_finite(event: &RawInputEvent) -> Result<(), Inp
 pub(super) fn validate_raw_event_value(
     action_maps: &ActionMapSet,
     event: &RawInputEvent,
+    interner: &ControlPathInterner,
 ) -> Result<(), InputPollError> {
-    validate_raw_event_finite(event)?;
+    validate_raw_event_finite(event, interner)?;
     match &event.value {
         ActionValue::Custom {
             type_id,
@@ -45,9 +57,7 @@ pub(super) fn validate_raw_event_value(
             bytes,
         } => validate_custom_value(
             action_maps,
-            InputValueLocation::RawEvent {
-                control_path: event.control_path.clone(),
-            },
+            raw_event_location(event, interner),
             *type_id,
             *schema_hash,
             bytes,

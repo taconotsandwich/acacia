@@ -1,13 +1,36 @@
-use crate::control_path::DeviceId;
+use crate::control_path::{ControlId, ControlPathInterner, DeviceId};
 use crate::raw::TextInputEvent;
 use crate::types::{ActionValue, ActionValueType, ControlBindingKind, GamepadModel};
 use acacia_ecs::Resource;
+use std::borrow::Cow;
 
+/// One control's new value. The control is interned in the interner the
+/// provider was polled with, so an event carries no string.
 #[derive(Clone)]
 pub struct RawInputEvent {
     pub device_id: DeviceId,
-    pub control_path: String,
+    pub control: ControlId,
     pub value: ActionValue,
+}
+
+/// An event that names its control by path, for a provider that queues
+/// events outside [`InputProvider::poll`] and interns them when polled.
+#[derive(Clone)]
+pub struct QueuedInputEvent {
+    pub device_id: DeviceId,
+    pub control_path: Cow<'static, str>,
+    pub value: ActionValue,
+}
+
+impl QueuedInputEvent {
+    /// The event with its path interned in `controls`.
+    pub fn intern(self, controls: &mut ControlPathInterner) -> RawInputEvent {
+        RawInputEvent {
+            device_id: self.device_id,
+            control: ControlId(controls.intern(&self.control_path)),
+            value: self.value,
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -66,7 +89,15 @@ pub struct DeviceInfo {
 }
 
 pub trait InputProvider: Send + Sync {
-    fn poll(&mut self, events: &mut Vec<RawInputEvent>, text_events: &mut Vec<TextInputEvent>);
+    /// Appends the events since the last poll. A provider interns each
+    /// control's `Layout/control` path in `controls`; a path it has interned
+    /// before costs no allocation.
+    fn poll(
+        &mut self,
+        events: &mut Vec<RawInputEvent>,
+        text_events: &mut Vec<TextInputEvent>,
+        controls: &mut ControlPathInterner,
+    );
     fn devices(&self) -> &[DeviceInfo];
     fn gamepad_model(&self, _device_id: DeviceId) -> GamepadModel {
         GamepadModel::Generic
@@ -161,9 +192,14 @@ impl Default for InputProviderRegistry {
 }
 
 impl InputProvider for InputProviderRegistry {
-    fn poll(&mut self, events: &mut Vec<RawInputEvent>, text_events: &mut Vec<TextInputEvent>) {
+    fn poll(
+        &mut self,
+        events: &mut Vec<RawInputEvent>,
+        text_events: &mut Vec<TextInputEvent>,
+        controls: &mut ControlPathInterner,
+    ) {
         for provider in &mut self.providers {
-            provider.poll(events, text_events);
+            provider.poll(events, text_events, controls);
         }
         self.refresh_devices();
     }
@@ -216,7 +252,13 @@ impl InputProvider for InputProviderRegistry {
 pub struct NullProvider;
 
 impl InputProvider for NullProvider {
-    fn poll(&mut self, _events: &mut Vec<RawInputEvent>, _text_events: &mut Vec<TextInputEvent>) {}
+    fn poll(
+        &mut self,
+        _events: &mut Vec<RawInputEvent>,
+        _text_events: &mut Vec<TextInputEvent>,
+        _controls: &mut ControlPathInterner,
+    ) {
+    }
 
     fn devices(&self) -> &[DeviceInfo] {
         &[]
@@ -228,7 +270,7 @@ impl InputProvider for NullProvider {
 }
 
 pub struct MockProvider {
-    queue: Vec<RawInputEvent>,
+    queue: Vec<QueuedInputEvent>,
     text_queue: Vec<TextInputEvent>,
     devices: Vec<DeviceInfo>,
 }
@@ -250,7 +292,7 @@ impl MockProvider {
         }
     }
 
-    pub fn enqueue(&mut self, event: RawInputEvent) {
+    pub fn enqueue(&mut self, event: QueuedInputEvent) {
         self.queue.push(event);
     }
 
@@ -304,8 +346,13 @@ impl Default for MockProvider {
 }
 
 impl InputProvider for MockProvider {
-    fn poll(&mut self, events: &mut Vec<RawInputEvent>, text_events: &mut Vec<TextInputEvent>) {
-        events.append(&mut self.queue);
+    fn poll(
+        &mut self,
+        events: &mut Vec<RawInputEvent>,
+        text_events: &mut Vec<TextInputEvent>,
+        controls: &mut ControlPathInterner,
+    ) {
+        events.extend(self.queue.drain(..).map(|event| event.intern(controls)));
         text_events.append(&mut self.text_queue);
     }
 

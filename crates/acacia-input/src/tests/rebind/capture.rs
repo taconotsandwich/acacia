@@ -2,10 +2,15 @@ use super::*;
 use crate::control_path::DeviceId;
 use crate::plugin::process_raw_event;
 
-fn event(device: u32, path: &str, value: ActionValue) -> RawInputEvent {
+fn event(
+    interner: &mut ControlPathInterner,
+    device: u32,
+    path: &str,
+    value: ActionValue,
+) -> RawInputEvent {
     RawInputEvent {
         device_id: DeviceId(device),
-        control_path: path.to_owned(),
+        control: ControlId(interner.intern(path)),
         value,
     }
 }
@@ -18,7 +23,7 @@ fn seed(
     value: f32,
 ) {
     process_raw_event(
-        &event(device, path, ActionValue::Axis(value)),
+        &event(interner, device, path, ActionValue::Axis(value)),
         previous,
         interner,
     );
@@ -29,11 +34,19 @@ fn two_subthreshold_components_make_one_actuated_stick_candidate() {
     let mut previous = RawDeviceState::new();
     let mut interner = ControlPathInterner::new();
     seed(&mut previous, &mut interner, 10, "Gamepad/LeftStickX", 0.4);
-    let incoming = event(10, "Gamepad/LeftStickY", ActionValue::Axis(0.4));
+    let incoming = event(
+        &mut interner,
+        10,
+        "Gamepad/LeftStickY",
+        ActionValue::Axis(0.4),
+    );
 
-    let candidate = stick_candidate(&incoming, &previous, &interner).unwrap();
+    let candidate = stick_candidate(&incoming, &previous, &mut interner).unwrap();
     assert_eq!(candidate.device_id, DeviceId(10));
-    assert_eq!(candidate.control_path, "Gamepad/LeftStick");
+    assert_eq!(
+        interner.resolve(candidate.control.0),
+        Some("Gamepad/LeftStick")
+    );
     assert_eq!(candidate.value, ActionValue::Vector2([0.4, 0.4]));
     assert!(candidate.value.as_f32() > 0.5);
 }
@@ -46,9 +59,14 @@ fn a_stick_candidate_never_uses_another_pads_component() {
     seed(&mut previous, &mut interner, 20, "Gamepad/LeftStickX", 0.1);
 
     let candidate = stick_candidate(
-        &event(20, "Gamepad/LeftStickY", ActionValue::Axis(0.4)),
+        &event(
+            &mut interner,
+            20,
+            "Gamepad/LeftStickY",
+            ActionValue::Axis(0.4),
+        ),
         &previous,
-        &interner,
+        &mut interner,
     )
     .unwrap();
     assert_eq!(candidate.device_id, DeviceId(20));
@@ -64,12 +82,20 @@ fn right_stick_capture_preserves_only_right_stick_state() {
     seed(&mut previous, &mut interner, 10, "Gamepad/RightStickX", 0.2);
 
     let candidate = stick_candidate(
-        &event(10, "Gamepad/axis/RightStickY", ActionValue::Axis(0.6)),
+        &event(
+            &mut interner,
+            10,
+            "Gamepad/axis/RightStickY",
+            ActionValue::Axis(0.6),
+        ),
         &previous,
-        &interner,
+        &mut interner,
     )
     .unwrap();
-    assert_eq!(candidate.control_path, "Gamepad/RightStick");
+    assert_eq!(
+        interner.resolve(candidate.control.0),
+        Some("Gamepad/RightStick")
+    );
     assert_eq!(candidate.value, ActionValue::Vector2([0.2, 0.6]));
 }
 
@@ -85,9 +111,14 @@ fn previous_axis_alias_can_supply_the_other_component() {
         0.4,
     );
     let candidate = stick_candidate(
-        &event(10, "Gamepad/LeftStickY", ActionValue::Axis(0.4)),
+        &event(
+            &mut interner,
+            10,
+            "Gamepad/LeftStickY",
+            ActionValue::Axis(0.4),
+        ),
         &previous,
-        &interner,
+        &mut interner,
     )
     .unwrap();
     assert_eq!(candidate.value, ActionValue::Vector2([0.4, 0.4]));
@@ -137,13 +168,23 @@ fn consumed_group_observes_aggregate_release_then_reactuation() {
     let mut interner = ControlPathInterner::new();
     seed(&mut previous, &mut interner, 10, "Gamepad/LeftStickX", 0.4);
     seed(&mut previous, &mut interner, 10, "Gamepad/LeftStickY", 0.4);
-    let release = event(10, "Gamepad/axis/LeftStickY", ActionValue::Axis(0.0));
+    let release = event(
+        &mut interner,
+        10,
+        "Gamepad/axis/LeftStickY",
+        ActionValue::Axis(0.0),
+    );
     let released = candidate_for_path("Gamepad/LeftStick", &release, &previous, &interner).unwrap();
     assert_eq!(released, ActionValue::Vector2([0.4, 0.0]));
     assert!(released.as_f32() <= 0.5);
 
     seed(&mut previous, &mut interner, 10, "Gamepad/LeftStickY", 0.0);
-    let press = event(10, "Gamepad/LeftStickY", ActionValue::Axis(0.4));
+    let press = event(
+        &mut interner,
+        10,
+        "Gamepad/LeftStickY",
+        ActionValue::Axis(0.4),
+    );
     let rearmed = candidate_for_path("Gamepad/LeftStick", &press, &previous, &interner).unwrap();
     assert_eq!(rearmed, ActionValue::Vector2([0.4, 0.4]));
     assert!(rearmed.as_f32() > 0.5);
@@ -152,13 +193,23 @@ fn consumed_group_observes_aggregate_release_then_reactuation() {
 #[test]
 fn candidate_lookup_matches_exact_and_alias_paths_without_crossing_controls() {
     let previous = RawDeviceState::new();
-    let interner = ControlPathInterner::new();
-    let axis = event(10, "Gamepad/axis/LeftTrigger", ActionValue::Axis(0.7));
+    let mut interner = ControlPathInterner::new();
+    let axis = event(
+        &mut interner,
+        10,
+        "Gamepad/axis/LeftTrigger",
+        ActionValue::Axis(0.7),
+    );
     assert_eq!(
         candidate_for_path("Gamepad/LeftTrigger", &axis, &previous, &interner),
         Some(ActionValue::Axis(0.7))
     );
-    let release = event(10, "Keyboard/Space", ActionValue::Bool(false));
+    let release = event(
+        &mut interner,
+        10,
+        "Keyboard/Space",
+        ActionValue::Bool(false),
+    );
     assert_eq!(
         candidate_for_path("Keyboard/Space", &release, &previous, &interner),
         Some(ActionValue::Bool(false))
@@ -169,24 +220,39 @@ fn candidate_lookup_matches_exact_and_alias_paths_without_crossing_controls() {
             None
         );
     }
-    let right = event(10, "Gamepad/RightStickY", ActionValue::Axis(0.8));
+    let right = event(
+        &mut interner,
+        10,
+        "Gamepad/RightStickY",
+        ActionValue::Axis(0.8),
+    );
     assert_eq!(
         candidate_for_path("Gamepad/LeftStick", &right, &previous, &interner),
         None
     );
-    let left_y = event(10, "Gamepad/LeftStickY", ActionValue::Axis(0.8));
+    let left_y = event(
+        &mut interner,
+        10,
+        "Gamepad/LeftStickY",
+        ActionValue::Axis(0.8),
+    );
     assert_eq!(
         candidate_for_path("Gamepad/LeftStickX", &left_y, &previous, &interner),
         None
     );
-    assert!(stick_candidate(&release, &previous, &interner).is_none());
+    assert!(stick_candidate(&release, &previous, &mut interner).is_none());
 }
 
 #[test]
 fn aggregate_input_can_update_a_masked_component() {
     let previous = RawDeviceState::new();
-    let interner = ControlPathInterner::new();
-    let aggregate = event(10, "Gamepad/LeftStick", ActionValue::Vector2([0.2, 0.7]));
+    let mut interner = ControlPathInterner::new();
+    let aggregate = event(
+        &mut interner,
+        10,
+        "Gamepad/LeftStick",
+        ActionValue::Vector2([0.2, 0.7]),
+    );
     assert_eq!(
         candidate_for_path("Gamepad/axis/LeftStickY", &aggregate, &previous, &interner),
         Some(ActionValue::Axis(0.7))

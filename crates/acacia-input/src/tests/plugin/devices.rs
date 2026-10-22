@@ -11,10 +11,10 @@ fn fixture_device_id(path: &str) -> DeviceId {
     }
 }
 
-fn make_event(path: &str, value: ActionValue) -> RawInputEvent {
-    RawInputEvent {
+fn make_event(path: &str, value: ActionValue) -> QueuedInputEvent {
+    QueuedInputEvent {
         device_id: fixture_device_id(path),
-        control_path: path.to_owned(),
+        control_path: path.to_owned().into(),
         value,
     }
 }
@@ -54,11 +54,7 @@ fn process_raw_event_routes_gamepad_button() {
     let mut raw = RawDeviceState::new();
     let mut interner = ControlPathInterner::new();
 
-    process_raw_event(
-        &make_event("Gamepad/South", ActionValue::Bool(true)),
-        &mut raw,
-        &mut interner,
-    );
+    process_raw_event(&make_event("Gamepad/South", ActionValue::Bool(true)).intern(&mut interner), &mut raw, &interner);
 
     assert_eq!(raw.gamepads.len(), 1);
     let id = interner.lookup("Gamepad/South").unwrap();
@@ -70,11 +66,7 @@ fn process_raw_event_routes_gamepad_axis() {
     let mut raw = RawDeviceState::new();
     let mut interner = ControlPathInterner::new();
 
-    process_raw_event(
-        &make_event("Gamepad/LeftStickX", ActionValue::Axis(0.75)),
-        &mut raw,
-        &mut interner,
-    );
+    process_raw_event(&make_event("Gamepad/LeftStickX", ActionValue::Axis(0.75)).intern(&mut interner), &mut raw, &interner);
 
     assert_eq!(raw.gamepads.len(), 1);
     let id = interner.lookup("Gamepad/LeftStickX").unwrap();
@@ -91,11 +83,7 @@ fn process_raw_event_stores_custom_provider_value() {
     let mut raw = RawDeviceState::new();
     let mut interner = ControlPathInterner::new();
 
-    process_raw_event(
-        &make_event("VR/TriggerLeft", ActionValue::Axis(0.5)),
-        &mut raw,
-        &mut interner,
-    );
+    process_raw_event(&make_event("VR/TriggerLeft", ActionValue::Axis(0.5)).intern(&mut interner), &mut raw, &interner);
 
     assert!(raw.gamepads.is_empty());
     let id = interner.lookup("VR/TriggerLeft").unwrap();
@@ -112,8 +100,9 @@ impl InputProvider for NamedGamepadProvider {
         &mut self,
         events: &mut Vec<RawInputEvent>,
         text: &mut Vec<crate::raw::TextInputEvent>,
+        controls: &mut ControlPathInterner,
     ) {
-        self.0.poll(events, text);
+        self.0.poll(events, text, controls);
     }
 
     fn devices(&self) -> &[DeviceInfo] {
@@ -145,9 +134,9 @@ fn named_pad_provider(device_type: &'static str) -> NamedGamepadProvider {
 #[test]
 fn gamepad_state_uses_the_connected_device_info() {
     let mut provider = named_gamepad_provider();
-    provider.0.enqueue(RawInputEvent {
+    provider.0.enqueue(QueuedInputEvent {
         device_id: DeviceId(100),
-        control_path: "Gamepad/South".to_string(),
+        control_path: "Gamepad/South".into(),
         value: ActionValue::Bool(true),
     });
     let mut input = InputResource::new();
@@ -200,9 +189,9 @@ path = "Gamepad/South"
     assert_eq!(pad.model, crate::types::GamepadModel::PlayStation);
 
     let mut provider = named_pad_provider("DualSense");
-    provider.0.enqueue(RawInputEvent {
+    provider.0.enqueue(QueuedInputEvent {
         device_id: DeviceId(100),
-        control_path: "Gamepad/South".to_string(),
+        control_path: "Gamepad/South".into(),
         value: ActionValue::Bool(true),
     });
     input.set_provider(Box::new(provider));
@@ -220,9 +209,9 @@ fn unplugged_pad_releases_held_buttons_and_reports_its_type() {
         ("Gamepad/South", ActionValue::Bool(true)),
         ("Gamepad/LeftStickX", ActionValue::Axis(0.75)),
     ] {
-        provider.0.enqueue(RawInputEvent {
+        provider.0.enqueue(QueuedInputEvent {
             device_id: DeviceId(100),
-            control_path: path.to_string(),
+            control_path: path.to_owned().into(),
             value,
         });
     }
@@ -234,9 +223,9 @@ fn unplugged_pad_releases_held_buttons_and_reports_its_type() {
     assert!(input.raw_state.gamepads[0].is_held(south));
 
     let mut disconnected = MockProvider::new();
-    disconnected.enqueue(RawInputEvent {
+    disconnected.enqueue(QueuedInputEvent {
         device_id: DeviceId(100),
-        control_path: "Gamepad/South".to_string(),
+        control_path: "Gamepad/South".into(),
         value: ActionValue::Bool(true),
     });
     input.set_provider(Box::new(disconnected));
@@ -278,14 +267,10 @@ fn touch_deltas_accumulate_and_a_reused_slot_starts_at_zero() {
             ActionValue::Vector2([3.0, 4.0]),
         ),
     ] {
-        process_raw_event(&make_event(path, value), &mut raw, &mut interner);
+        process_raw_event(&make_event(path, value).intern(&mut interner), &mut raw, &interner);
     }
     assert_eq!(raw.touch.fingers[0].delta, [5.0, 3.0]);
-    process_raw_event(
-        &make_event("TouchScreen/Finger0/Phase", ActionValue::Axis(1.0)),
-        &mut raw,
-        &mut interner,
-    );
+    process_raw_event(&make_event("TouchScreen/Finger0/Phase", ActionValue::Axis(1.0)).intern(&mut interner), &mut raw, &interner);
     assert_eq!(raw.touch.fingers[0].delta, [0.0, 0.0]);
 }
 
@@ -294,11 +279,7 @@ fn raw_mouse_motion_accumulates_for_one_frame() {
     let mut raw = RawDeviceState::new();
     let mut interner = ControlPathInterner::new();
     for delta in [[3.0, -1.0], [2.0, 4.0]] {
-        process_raw_event(
-            &make_event("Mouse/Delta", ActionValue::Vector2(delta)),
-            &mut raw,
-            &mut interner,
-        );
+        process_raw_event(&make_event("Mouse/Delta", ActionValue::Vector2(delta)).intern(&mut interner), &mut raw, &interner);
     }
     assert_eq!(raw.mouse.delta, [5.0, 3.0]);
     raw.begin_frame();

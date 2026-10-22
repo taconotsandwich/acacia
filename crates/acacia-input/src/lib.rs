@@ -56,7 +56,7 @@ pub use plugin::ActionPhaseEvent;
 #[cfg(feature = "action-maps")]
 pub use plugin::{ActionEvent, InputActionEvent, InputUnpairedDeviceUse, SchemeChangedEvent};
 pub use plugin::{InputPlugin, InputPollError, InputResource, InputValueLocation};
-pub use provider::{InputProvider, InputProviderRegistry, RawInputEvent};
+pub use provider::{InputProvider, InputProviderRegistry, QueuedInputEvent, RawInputEvent};
 #[cfg(feature = "action-maps")]
 pub use snapshot::{FrameActionState, FrameInput};
 pub use types::*;

@@ -31,7 +31,7 @@ fn project_default_is_reevaluated_until_the_first_device_press() {
     let mut provider = crate::provider::MockProvider::with_devices(project_scheme_devices(&[
         "Gamepad", "Keyboard", "Mouse",
     ]));
-    provider.enqueue(RawInputEvent {
+    provider.enqueue(QueuedInputEvent {
         device_id: DeviceId(0),
         control_path: "Gamepad/South".into(),
         value: ActionValue::Bool(true),
@@ -56,7 +56,7 @@ fn touch_began_selects_the_declared_touch_scheme() {
         "Mouse",
         "TouchScreen",
     ]));
-    provider.enqueue(RawInputEvent {
+    provider.enqueue(QueuedInputEvent {
         device_id: DeviceId(2),
         control_path: "TouchScreen/Finger0/Phase".into(),
         value: ActionValue::Axis(1.0),
@@ -75,7 +75,7 @@ fn analog_input_can_select_the_last_used_device_after_a_press() {
     let mut provider = crate::provider::MockProvider::with_devices(project_scheme_devices(&[
         "Gamepad", "Keyboard", "Mouse",
     ]));
-    provider.enqueue(RawInputEvent {
+    provider.enqueue(QueuedInputEvent {
         device_id: DeviceId(0),
         control_path: "Gamepad/LeftStickX".into(),
         value: ActionValue::Axis(0.75),

@@ -2,7 +2,7 @@ use acacia_input::{
     mapping::{ActionDef, ActionMap, Binding, BindingSource},
     provider::{ControlInfo, DeviceInfo, MockProvider},
     ActionId, ActionPhase, ActionType, ActionValue, ActionValueType, ControlBindingKind, DeviceId,
-    InputContextDescriptor, InputResource, RawInputEvent,
+    InputContextDescriptor, InputResource, QueuedInputEvent,
 };
 use acacia_ui::{
     move_presentation_focus, UiActionKind, UiActionStream, UiDocumentStore, UiFocusDirection,
@@ -125,7 +125,7 @@ fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> Option<Action
         controls: vec![ControlInfo::new("DpadUp", ControlBindingKind::Button)],
     }]);
     if let Some(pressed) = pressed {
-        provider.enqueue(RawInputEvent {
+        provider.enqueue(QueuedInputEvent {
             device_id: GAMEPAD,
             control_path: "Gamepad/DpadUp".into(),
             value: ActionValue::Bool(pressed),

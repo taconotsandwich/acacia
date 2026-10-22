@@ -1,9 +1,11 @@
-use acacia_input::provider::{ControlInfo, DeviceInfo, InputProvider, MockProvider, RawInputEvent};
+use acacia_input::provider::{
+    ControlInfo, DeviceInfo, InputProvider, MockProvider, QueuedInputEvent,
+};
 use acacia_input::provider_conformance::{
     assert_events_match_descriptors, assert_provider_descriptors, event_errors, ExpectedControl,
     ExpectedDevice, ExpectedScheme,
 };
-use acacia_input::{ActionValue, ControlBindingKind, DeviceId};
+use acacia_input::{ActionValue, ControlBindingKind, ControlPathInterner, DeviceId};
 
 #[test]
 fn provider_conformance_feature_is_publicly_usable() {
@@ -29,23 +31,25 @@ fn provider_conformance_feature_is_publicly_usable() {
         }],
     );
 
-    provider.enqueue(RawInputEvent {
+    provider.enqueue(QueuedInputEvent {
         device_id: DeviceId(42),
-        control_path: "XRController/Trigger".to_string(),
+        control_path: "XRController/Trigger".into(),
         value: ActionValue::Axis(0.75),
     });
 
     let mut events = Vec::new();
     let mut text_events = Vec::new();
-    provider.poll(&mut events, &mut text_events);
-    assert_events_match_descriptors(&devices, &events, None);
+    let mut controls = ControlPathInterner::new();
+    provider.poll(&mut events, &mut text_events, &mut controls);
+    assert_events_match_descriptors(&devices, &events, &controls, None);
 
-    let wrong_kind = [RawInputEvent {
+    let wrong_kind = [QueuedInputEvent {
         device_id: DeviceId(42),
-        control_path: "XRController/Trigger".to_string(),
+        control_path: "XRController/Trigger".into(),
         value: ActionValue::Bool(true),
-    }];
-    let errors = event_errors(&devices, &wrong_kind, None);
+    }
+    .intern(&mut controls)];
+    let errors = event_errors(&devices, &wrong_kind, &controls, None);
     assert_eq!(errors.len(), 1);
     assert!(errors[0].contains("does not match declared value type"));
 }

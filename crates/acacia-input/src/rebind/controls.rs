@@ -20,24 +20,36 @@ const RIGHT_STICK: [&str; 6] = [
     "Gamepad/axis/RightStickY",
 ];
 
+/// The whole-stick event an axis event of a stick makes, with the stick's
+/// other axis as `previous` has it.
 pub(crate) fn stick_candidate(
     event: &RawInputEvent,
     previous: &RawDeviceState,
-    interner: &ControlPathInterner,
+    interner: &mut ControlPathInterner,
 ) -> Option<RawInputEvent> {
-    let (paths, axis) = stick_path(&event.control_path)?;
+    let path = interner.resolve(event.control.0)?;
+    let (stick, value) = stick_value(path, event, previous, interner)?;
+    Some(RawInputEvent {
+        device_id: event.device_id,
+        control: ControlId(interner.intern(stick)),
+        value: ActionValue::Vector2(value),
+    })
+}
+
+fn stick_value(
+    path: &str,
+    event: &RawInputEvent,
+    previous: &RawDeviceState,
+    interner: &ControlPathInterner,
+) -> Option<(&'static str, [f32; 2])> {
+    let (paths, axis) = stick_path(path)?;
     let axis = axis?;
     let ActionValue::Axis(incoming) = &event.value else {
         return None;
     };
-
     let mut value = read_stick(paths[0], event.device_id, previous, interner)?;
     value[axis] = *incoming;
-    Some(RawInputEvent {
-        device_id: event.device_id,
-        control_path: paths[0].to_owned(),
-        value: ActionValue::Vector2(value),
-    })
+    Some((paths[0], value))
 }
 
 pub(crate) fn read_stick(
@@ -88,26 +100,24 @@ pub(crate) fn candidate_for_path(
     previous: &RawDeviceState,
     interner: &ControlPathInterner,
 ) -> Option<ActionValue> {
-    if path == event.control_path {
+    let incoming = interner.resolve(event.control.0)?;
+    if path == incoming {
         return Some(event.value.clone());
     }
-    if let (Some(target), Some(incoming)) =
-        (gamepad_control(path), gamepad_control(&event.control_path))
-    {
+    if let (Some(target), Some(incoming)) = (gamepad_control(path), gamepad_control(incoming)) {
         if target == incoming {
             return Some(event.value.clone());
         }
     }
 
     let (target_paths, target_axis) = stick_path(path)?;
-    let (incoming_paths, incoming_axis) = stick_path(&event.control_path)?;
+    let (incoming_paths, incoming_axis) = stick_path(incoming)?;
     if target_paths[0] != incoming_paths[0] {
         return None;
     }
     match (target_axis, incoming_axis, &event.value) {
-        (None, Some(_), ActionValue::Axis(_)) => {
-            stick_candidate(event, previous, interner).map(|candidate| candidate.value)
-        }
+        (None, Some(_), ActionValue::Axis(_)) => stick_value(incoming, event, previous, interner)
+            .map(|(_, value)| ActionValue::Vector2(value)),
         (Some(axis), None, ActionValue::Vector2(value)) => Some(ActionValue::Axis(value[axis])),
         _ => None,
     }

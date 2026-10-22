@@ -11,10 +11,10 @@ fn request(
     }
 }
 
-fn event(path: &str, value: ActionValue) -> RawInputEvent {
-    RawInputEvent {
+fn event(path: &str, value: ActionValue) -> QueuedInputEvent {
+    QueuedInputEvent {
         device_id: DeviceId(23),
-        control_path: path.to_owned(),
+        control_path: path.to_owned().into(),
         value,
     }
 }
@@ -55,7 +55,7 @@ fn mouse_motion_does_not_complete_a_rebind() {
             let mut state = RebindState::new();
             state.start(request(kind, Some(path), 0.0), 0.0);
             assert_eq!(
-                state.poll(&[event(path, value)], 1.0),
+                poll_rebind(&mut state, &[event(path, value)], 1.0),
                 RebindStatus::Listening,
                 "{path}"
             );
@@ -70,7 +70,7 @@ fn mouse_buttons_remain_rebind_candidates() {
     let mut state = RebindState::new();
     state.start(request(ControlBindingKind::Button, None, 0.0), 0.0);
     assert_eq!(
-        state.poll(&[event("Mouse/Left", ActionValue::Bool(true))], 1.0),
+        poll_rebind(&mut state, &[event("Mouse/Left", ActionValue::Bool(true))], 1.0),
         RebindStatus::Completed {
             path: "Mouse/Left".into(),
         }
@@ -83,7 +83,7 @@ fn stick_below_half_range_does_not_complete_a_rebind() {
         let mut state = RebindState::new();
         state.start(request(ControlBindingKind::Axis, None, 0.0), 0.0);
         assert_eq!(
-            state.poll(
+            poll_rebind(&mut state,
                 &[event("Gamepad/LeftStickX", ActionValue::Axis(value))],
                 1.0
             ),
@@ -96,7 +96,7 @@ fn stick_below_half_range_does_not_complete_a_rebind() {
         let mut state = RebindState::new();
         state.start(request(ControlBindingKind::Axis, None, 0.0), 0.0);
         assert_eq!(
-            state.poll(
+            poll_rebind(&mut state,
                 &[event("Gamepad/LeftStickX", ActionValue::Axis(value))],
                 1.0
             ),
@@ -113,7 +113,7 @@ fn vector_candidate_uses_its_length_with_a_strict_half_range_threshold() {
         let mut state = RebindState::new();
         state.start(request(ControlBindingKind::Vector2, None, 0.0), 0.0);
         assert_eq!(
-            state.poll(
+            poll_rebind(&mut state,
                 &[event("Gamepad/LeftStick", ActionValue::Vector2(value))],
                 1.0
             ),
@@ -124,7 +124,7 @@ fn vector_candidate_uses_its_length_with_a_strict_half_range_threshold() {
     let mut state = RebindState::new();
     state.start(request(ControlBindingKind::Vector2, None, 0.0), 0.0);
     assert_eq!(
-        state.poll(
+        poll_rebind(&mut state,
             &[event(
                 "Gamepad/LeftStick",
                 ActionValue::Vector2([0.375, 0.375])
@@ -154,7 +154,7 @@ fn nonfinite_axes_are_never_candidates() {
         let mut state = RebindState::new();
         state.start(request(kind, None, 0.0), 0.0);
         assert_eq!(
-            state.poll(&[event("Gamepad/LeftStick", value)], 1.0),
+            poll_rebind(&mut state, &[event("Gamepad/LeftStick", value)], 1.0),
             RebindStatus::Listening
         );
     }
@@ -168,13 +168,13 @@ fn cancel_release_is_ignored_and_cancel_press_can_have_a_different_value_kind() 
         0.0,
     );
     assert_eq!(
-        state.poll(&[event("Keyboard/Escape", ActionValue::Bool(false))], 1.0),
+        poll_rebind(&mut state, &[event("Keyboard/Escape", ActionValue::Bool(false))], 1.0),
         RebindStatus::Listening
     );
     assert!(state.is_active());
     assert_eq!(state.take_consumed(), None);
     assert_eq!(
-        state.poll(&[event("Keyboard/Escape", ActionValue::Bool(true))], 2.0),
+        poll_rebind(&mut state, &[event("Keyboard/Escape", ActionValue::Bool(true))], 2.0),
         RebindStatus::Canceled
     );
     assert!(!state.is_active());
@@ -194,7 +194,7 @@ fn axis_cancel_ignores_resting_values_and_requires_half_range() {
     );
     for value in [0.0, 0.1, 0.5] {
         assert_eq!(
-            state.poll(
+            poll_rebind(&mut state,
                 &[event("Gamepad/LeftTrigger", ActionValue::Axis(value))],
                 1.0
             ),
@@ -202,7 +202,7 @@ fn axis_cancel_ignores_resting_values_and_requires_half_range() {
         );
     }
     assert_eq!(
-        state.poll(
+        poll_rebind(&mut state,
             &[event("Gamepad/LeftTrigger", ActionValue::Axis(0.75))],
             2.0
         ),
@@ -214,10 +214,10 @@ fn axis_cancel_ignores_resting_values_and_requires_half_range() {
 fn zero_timeout_keeps_listening_until_a_candidate_arrives() {
     let mut state = RebindState::new();
     state.start(request(ControlBindingKind::Button, None, 0.0), 3.0);
-    assert_eq!(state.poll(&[], 10003.0), RebindStatus::Listening);
+    assert_eq!(poll_rebind(&mut state, &[], 10003.0), RebindStatus::Listening);
     assert!(state.is_active());
     assert_eq!(
-        state.poll(&[event("Keyboard/Space", ActionValue::Bool(true))], 20003.0),
+        poll_rebind(&mut state, &[event("Keyboard/Space", ActionValue::Bool(true))], 20003.0),
         RebindStatus::Completed {
             path: "Keyboard/Space".into(),
         }
@@ -228,9 +228,9 @@ fn zero_timeout_keeps_listening_until_a_candidate_arrives() {
 fn positive_timeout_still_expires_without_consuming_a_control() {
     let mut state = RebindState::new();
     state.start(request(ControlBindingKind::Button, None, 2.0), 3.0);
-    assert_eq!(state.poll(&[], 5.0), RebindStatus::Listening);
+    assert_eq!(poll_rebind(&mut state, &[], 5.0), RebindStatus::Listening);
     assert_eq!(
-        state.poll(&[event("Keyboard/Space", ActionValue::Bool(true))], 5.01),
+        poll_rebind(&mut state, &[event("Keyboard/Space", ActionValue::Bool(true))], 5.01),
         RebindStatus::TimedOut
     );
     assert!(!state.is_active());
@@ -244,7 +244,7 @@ fn completion_records_only_the_accepted_control_for_one_consuming_read() {
     let mut accepted = event("Keyboard/Space", ActionValue::Bool(true));
     accepted.device_id = DeviceId(24);
     assert_eq!(
-        state.poll(
+        poll_rebind(&mut state,
             &[
                 event("Keyboard/Enter", ActionValue::Bool(false)),
                 accepted,
@@ -256,7 +256,7 @@ fn completion_records_only_the_accepted_control_for_one_consuming_read() {
             path: "Keyboard/Space".into(),
         }
     );
-    assert_eq!(state.poll(&[], 2.0), RebindStatus::Listening);
+    assert_eq!(poll_rebind(&mut state, &[], 2.0), RebindStatus::Listening);
     assert_eq!(
         state.take_consumed(),
         Some((DeviceId(24), "Keyboard/Space".into()))
@@ -269,7 +269,7 @@ fn starting_or_manually_canceling_discards_old_consumption() {
     let mut state = RebindState::new();
     for restart in [true, false] {
         state.start(request(ControlBindingKind::Button, None, 0.0), 0.0);
-        state.poll(&[event("Keyboard/Space", ActionValue::Bool(true))], 1.0);
+        poll_rebind(&mut state, &[event("Keyboard/Space", ActionValue::Bool(true))], 1.0);
         if restart {
             state.start(request(ControlBindingKind::Button, None, 0.0), 2.0);
         } else {

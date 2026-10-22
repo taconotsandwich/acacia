@@ -10,5 +10,7 @@ pub mod types;
 pub use control_path::{ActionId, ControlId, ControlPathInterner, DeviceId, MapId};
 pub use cursor::{CursorLockMode, CursorMode, CursorState};
 pub use layout::{LayoutError, LayoutFile, LayoutTable};
-pub use provider::{InputProvider, InputProviderRegistry, PendingInputProviders, RawInputEvent};
+pub use provider::{
+    InputProvider, InputProviderRegistry, PendingInputProviders, QueuedInputEvent, RawInputEvent,
+};
 pub use types::*;

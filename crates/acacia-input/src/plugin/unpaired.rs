@@ -10,16 +10,14 @@ impl InputResource {
         let Some(device) = self.physical.get(event.device_id) else {
             return;
         };
-        if crate::mapping::resolve_control_value(&event.control_path, &device.raw, &self.interner)
-            .as_bool()
-        {
+        let path = self.interner.resolve(event.control.0).unwrap_or_default();
+        if crate::mapping::resolve_control_value(path, &device.raw, &self.interner).as_bool() {
             return;
         }
-        let control = ControlId(self.interner.intern(&event.control_path));
         self.pending_unpaired_device_uses
             .push(InputUnpairedDeviceUse {
                 device: event.device_id,
-                control,
+                control: event.control,
             });
     }
 }

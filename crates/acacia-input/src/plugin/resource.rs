@@ -15,17 +15,21 @@ impl InputResource {
         }
         self.scratch.events.clear();
         self.scratch.text_events.clear();
-        self.providers
-            .poll(&mut self.scratch.events, &mut self.scratch.text_events);
+        self.providers.poll(
+            &mut self.scratch.events,
+            &mut self.scratch.text_events,
+            &mut self.interner,
+        );
         self.rejected_events.clear();
         #[cfg(feature = "action-maps")]
         let action_maps = &self.action_maps;
         let rejected = &mut self.rejected_events;
+        let interner = &self.interner;
         self.scratch.events.retain(|event| {
             #[cfg(feature = "action-maps")]
-            let checked = validate_raw_event_value(action_maps, event);
+            let checked = validate_raw_event_value(action_maps, event, interner);
             #[cfg(not(feature = "action-maps"))]
-            let checked = validate_raw_event_finite(event);
+            let checked = validate_raw_event_finite(event, interner);
             match checked {
                 Ok(()) => true,
                 Err(error) => {
@@ -52,9 +56,7 @@ impl InputResource {
             self.simulate_mouse_touch();
         }
         self.scratch.events.retain(|event| {
-            if event.control_path.starts_with("TextInput/")
-                || self.physical.get(event.device_id).is_some()
-            {
+            if self.physical.get(event.device_id).is_some() {
                 true
             } else {
                 tracing::warn!("Skipped event from an unregistered input device");
@@ -68,18 +70,14 @@ impl InputResource {
         }
         let events = std::mem::take(&mut self.scratch.events);
         for event in &events {
-            if event.control_path.starts_with("TextInput/") {
-                process_raw_event(event, &mut self.raw_state, &mut self.interner);
-            } else {
-                #[cfg(feature = "action-maps")]
-                self.record_unpaired_press(event);
-                #[cfg(feature = "action-maps")]
-                self.rearm_rebind_suppression(event);
-                #[cfg(feature = "action-maps")]
-                self.process_rebind_event(event);
-                self.physical.process(event, &mut self.interner);
-                self.physical.aggregate(&mut self.raw_state, &self.interner);
-            }
+            #[cfg(feature = "action-maps")]
+            self.record_unpaired_press(event);
+            #[cfg(feature = "action-maps")]
+            self.rearm_rebind_suppression(event);
+            #[cfg(feature = "action-maps")]
+            self.process_rebind_event(event);
+            self.physical.process(event, &self.interner);
+            self.physical.aggregate(&mut self.raw_state, &self.interner);
             #[cfg(feature = "action-maps")]
             self.resolve_users(delta, true);
             #[cfg(feature = "action-maps")]
@@ -176,6 +174,7 @@ impl InputResource {
                 &self.action_maps,
                 &devices,
                 &events,
+                &self.interner,
                 self.time,
                 self.frame,
             );

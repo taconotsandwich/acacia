@@ -21,7 +21,7 @@ fn platform_pads(
 fn platform_poll(input: &mut InputResource, devices: Vec<DeviceInfo>, pressed: &[u32]) {
     let mut provider = MockProvider::with_devices(devices);
     for device in pressed {
-        provider.enqueue(RawInputEvent {
+        provider.enqueue(QueuedInputEvent {
             device_id: DeviceId(*device),
             control_path: "Gamepad/South".into(),
             value: ActionValue::Bool(true),
@@ -150,7 +150,7 @@ fn removed_users_devices_do_not_join_another_user_of_their_platform_user() {
 struct PlatformUserUpdateProvider {
     devices: Vec<DeviceInfo>,
     update: Option<Option<crate::provider::PlatformUserId>>,
-    events: Vec<RawInputEvent>,
+    events: Vec<QueuedInputEvent>,
 }
 
 impl crate::provider::InputProvider for PlatformUserUpdateProvider {
@@ -158,11 +158,12 @@ impl crate::provider::InputProvider for PlatformUserUpdateProvider {
         &mut self,
         events: &mut Vec<RawInputEvent>,
         _text_events: &mut Vec<crate::raw::TextInputEvent>,
+        controls: &mut ControlPathInterner,
     ) {
         if let Some(platform_user) = self.update.take() {
             self.devices[1].platform_user = platform_user;
         }
-        events.append(&mut self.events);
+        events.extend(self.events.drain(..).map(|event| event.intern(controls)));
     }
 
     fn devices(&self) -> &[DeviceInfo] {
@@ -180,7 +181,7 @@ fn device_joins_when_its_provider_reports_the_platform_user_later() {
     input.set_provider(Box::new(PlatformUserUpdateProvider {
         devices: platform_pads(platform_user(7), None),
         update: Some(platform_user(7)),
-        events: vec![RawInputEvent {
+        events: vec![QueuedInputEvent {
             device_id: DeviceId(11),
             control_path: "Gamepad/South".into(),
             value: ActionValue::Bool(true),

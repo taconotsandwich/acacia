@@ -32,7 +32,10 @@ fn mapped_gilrs_controls_are_declared_with_matching_value_kinds() {
         gilrs::Button::DPadRight,
         gilrs::Button::Mode,
     ] {
-        let name = map_button(button).unwrap();
+        let name = map_button(button)
+            .unwrap()
+            .strip_prefix("Gamepad/")
+            .unwrap();
         assert_eq!(controls.get(name), Some(&ControlBindingKind::Button));
     }
 
@@ -46,32 +49,30 @@ fn mapped_gilrs_controls_are_declared_with_matching_value_kinds() {
         gilrs::Axis::DPadX,
         gilrs::Axis::DPadY,
     ] {
-        let name = map_axis(axis).unwrap();
+        let name = map_axis(axis).unwrap().strip_prefix("Gamepad/").unwrap();
         assert_eq!(controls.get(name), Some(&ControlBindingKind::Axis));
     }
 
     #[cfg(feature = "action-maps")]
-    crate::provider_conformance::assert_events_match_descriptors(
-        &[device],
-        &[
-            RawInputEvent {
-                device_id: DeviceId(100),
-                control_path: "Gamepad/South".to_string(),
-                value: ActionValue::Bool(true),
-            },
-            RawInputEvent {
-                device_id: DeviceId(100),
-                control_path: "Gamepad/LeftStickX".to_string(),
-                value: ActionValue::Axis(0.5),
-            },
-            RawInputEvent {
-                device_id: DeviceId(100),
-                control_path: "Gamepad/DpadX".to_string(),
-                value: ActionValue::Axis(1.0),
-            },
-        ],
-        None,
-    );
+    {
+        let mut controls = ControlPathInterner::new();
+        let events = [
+            ("Gamepad/South", ActionValue::Bool(true)),
+            ("Gamepad/LeftStickX", ActionValue::Axis(0.5)),
+            ("Gamepad/DpadX", ActionValue::Axis(1.0)),
+        ]
+        .map(|(path, value)| RawInputEvent {
+            device_id: DeviceId(100),
+            control: ControlId(controls.intern(path)),
+            value,
+        });
+        crate::provider_conformance::assert_events_match_descriptors(
+            &[device],
+            &events,
+            &controls,
+            None,
+        );
+    }
 }
 
 #[test]
@@ -84,6 +85,7 @@ fn analog_triggers_do_not_emit_button_values_on_axis_controls() {
 fn events_in_the_connect_poll_carry_the_new_pad() {
     let mut pads = Pads::<u32>::new();
     let mut events = Vec::new();
+    let mut controls = ControlPathInterner::new();
     pads.map_poll(
         [
             (
@@ -98,12 +100,13 @@ fn events_in_the_connect_poll_carry_the_new_pad() {
             (9, PadEvent::Button(gilrs::Button::East, true)),
         ],
         &mut events,
+        &mut controls,
     );
 
     let pad = pads.devices[0].id;
     let mapped: Vec<(DeviceId, &str)> = events
         .iter()
-        .map(|event| (event.device_id, event.control_path.as_str()))
+        .map(|event| (event.device_id, controls.resolve(event.control.0).unwrap()))
         .collect();
     assert_eq!(
         mapped,
@@ -144,15 +147,16 @@ fn trigger_button_changed_drives_the_trigger_axis() {
     let mut pads = Pads::<u32>::new();
     pads.connect(1, "Test pad".to_string(), GamepadModel::Generic);
     let mut events = Vec::new();
+    let mut controls = ControlPathInterner::new();
     for (button, path) in [
         (gilrs::Button::LeftTrigger2, "Gamepad/LeftTrigger"),
         (gilrs::Button::RightTrigger2, "Gamepad/RightTrigger"),
     ] {
         for value in [0.25, 0.75, 0.0] {
             let mapped = button_changed(button, value).map(|event| (1, event));
-            pads.map_poll(mapped, &mut events);
+            pads.map_poll(mapped, &mut events, &mut controls);
             let event = events.last().expect("a trigger value emits an axis event");
-            assert_eq!(event.control_path, path);
+            assert_eq!(controls.resolve(event.control.0), Some(path));
             assert_eq!(event.device_id, pads.devices[0].id);
             assert_eq!(event.value, ActionValue::Axis(value));
         }

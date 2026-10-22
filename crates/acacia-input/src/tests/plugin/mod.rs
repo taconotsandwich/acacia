@@ -1,4 +1,4 @@
-use crate::provider::DeviceInfo;
+use crate::provider::{DeviceInfo, QueuedInputEvent};
 
 include!("devices.rs");
 include!("raw.rs");
@@ -13,13 +13,24 @@ include!("phases.rs");
 include!("winning_binding.rs");
 include!("history.rs");
 
-pub(super) fn detect_and_update_scheme(events: &[RawInputEvent], input: &mut InputResource) {
+pub(super) fn detect_and_update_scheme(events: &[QueuedInputEvent], input: &mut InputResource) {
+    let events: Vec<RawInputEvent> = events
+        .iter()
+        .map(|event| event.clone().intern(&mut input.interner))
+        .collect();
+    let devices: Vec<_> = input
+        .providers
+        .devices()
+        .iter()
+        .map(|device| (device.id, device.device_type))
+        .collect();
     let state = input.primary();
     let (detected_scheme, scheme_used) = detect_scheme(
-        events,
+        &events,
+        &input.interner,
         &input.action_maps,
         state.active_scheme.as_deref(),
-        input.providers.devices(),
+        &devices,
         state.scheme_used,
     );
     let handle = input.primary_user();

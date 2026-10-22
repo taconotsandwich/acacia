@@ -23,9 +23,9 @@ fn u9_second_reader(
 fn u9_provider(events: &[(u32, &str, ActionValue)]) -> MockProvider {
     let mut provider = MockProvider::with_devices(user_test_devices());
     for (device, path, value) in events {
-        provider.enqueue(RawInputEvent {
+        provider.enqueue(QueuedInputEvent {
             device_id: DeviceId(*device),
-            control_path: (*path).into(),
+            control_path: (*path).to_owned().into(),
             value: value.clone(),
         });
     }
@@ -392,7 +392,7 @@ parts={modifier="Keyboard/Shift",binding="Mouse/axis/Position"}
         (0, "Keyboard/Shift", ActionValue::Bool(true)),
         (1, "Mouse/Position", ActionValue::Vector2([3.0, 4.0])),
     ] {
-        provider.enqueue(RawInputEvent {
+        provider.enqueue(QueuedInputEvent {
             device_id: DeviceId(device),
             control_path: path.into(),
             value,
@@ -407,7 +407,7 @@ parts={modifier="Keyboard/Shift",binding="Mouse/axis/Position"}
     app.add_system(Phase::Update, u9_first_reader);
     app.update();
     let mut provider = MockProvider::with_keyboard_and_mouse();
-    provider.enqueue(RawInputEvent {
+    provider.enqueue(QueuedInputEvent {
         device_id: DeviceId(0),
         control_path: "Keyboard/KeyQ".into(),
         value: ActionValue::Bool(true),

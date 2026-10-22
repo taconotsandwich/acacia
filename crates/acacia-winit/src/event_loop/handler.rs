@@ -432,7 +432,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 let pressure = touch.force.map(|force| force.normalized() as f32);
                 let previous_position = self.touch_positions[slot];
                 emit_touch_control_events(slot, kind, position, previous_position, pressure, |control_path, value| {
-                    self.push_input(control_path.to_string(), value);
+                    self.push_input(control_path, value);
                 });
                 self.touch_positions[slot] = position;
                 // The same contact is a pointer on this window: UI routing

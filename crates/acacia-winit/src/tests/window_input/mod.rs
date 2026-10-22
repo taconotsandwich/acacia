@@ -104,7 +104,7 @@ fn adapt(window: WindowId, events: &[WindowEvent]) -> Vec<(String, ActionValue)>
     let mut adapted = Vec::new();
     if let Some(frame) = frames_with(events).get(window) {
         adapt_gameplay_input(frame, |event| {
-            adapted.push((event.control_path, event.value));
+            adapted.push((event.control_path.into_owned(), event.value));
         });
     }
     adapted
@@ -242,7 +242,7 @@ fn focus_loss_releases_held_keys_and_leaves_the_pointer_press_to_its_release() {
         let mut adapted = Vec::new();
         adapt_gameplay_input(
             frames.get(PRIMARY_WINDOW_ID).expect("primary frame"),
-            |event| adapted.push((event.control_path, event.value)),
+            |event| adapted.push((event.control_path.into_owned(), event.value)),
         );
         adapted
     };

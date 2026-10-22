@@ -1,7 +1,9 @@
 use std::sync::{Arc, Mutex};
 
-use acacia_input_core::control_path::DeviceId;
-use acacia_input_core::provider::{ControlInfo, DeviceInfo, InputProvider, RawInputEvent};
+use acacia_input_core::control_path::{ControlPathInterner, DeviceId};
+use acacia_input_core::provider::{
+    ControlInfo, DeviceInfo, InputProvider, QueuedInputEvent, RawInputEvent,
+};
 use acacia_input_core::raw::{touch::MAX_FINGERS, TextInputEvent, KEY_NAMES};
 use acacia_input_core::types::{ActionValue, ControlBindingKind};
 use acacia_window::{
@@ -217,14 +219,14 @@ pub struct WinitInputProvider {
 
 #[derive(Default)]
 pub(super) struct WinitInputQueue {
-    control_events: Vec<RawInputEvent>,
+    control_events: Vec<QueuedInputEvent>,
     text_events: Vec<TextInputEvent>,
 }
 
 pub(super) type SharedInputQueue = Arc<Mutex<WinitInputQueue>>;
 
 impl WinitInputQueue {
-    pub(super) fn push_control(&mut self, event: RawInputEvent) {
+    pub(super) fn push_control(&mut self, event: QueuedInputEvent) {
         self.control_events.push(event);
     }
 
@@ -241,8 +243,13 @@ impl WinitInputQueue {
         &mut self,
         control_events: &mut Vec<RawInputEvent>,
         text_events: &mut Vec<TextInputEvent>,
+        controls: &mut ControlPathInterner,
     ) {
-        control_events.append(&mut self.control_events);
+        control_events.extend(
+            self.control_events
+                .drain(..)
+                .map(|event| event.intern(controls)),
+        );
         text_events.append(&mut self.text_events);
     }
 }
@@ -290,9 +297,14 @@ fn keyboard_controls() -> Vec<ControlInfo> {
 }
 
 impl InputProvider for WinitInputProvider {
-    fn poll(&mut self, events: &mut Vec<RawInputEvent>, text_events: &mut Vec<TextInputEvent>) {
+    fn poll(
+        &mut self,
+        events: &mut Vec<RawInputEvent>,
+        text_events: &mut Vec<TextInputEvent>,
+        controls: &mut ControlPathInterner,
+    ) {
         let mut queue = self.queue.lock().expect("input queue lock poisoned");
-        queue.drain_into(events, text_events);
+        queue.drain_into(events, text_events, controls);
     }
 
     fn devices(&self) -> &[DeviceInfo] {
@@ -323,15 +335,15 @@ pub(super) fn dom_key_code_to_control_name(code: &str) -> Option<&'static str> {
 #[cfg(target_arch = "wasm32")]
 pub(super) fn queue_input(
     input_queue: &SharedInputQueue,
-    control_path: String,
+    control_path: impl Into<std::borrow::Cow<'static, str>>,
     value: ActionValue,
 ) {
     input_queue
         .lock()
         .expect("input queue lock poisoned")
-        .push_control(RawInputEvent {
+        .push_control(QueuedInputEvent {
             device_id: DeviceId(0),
-            control_path,
+            control_path: control_path.into(),
             value,
         });
 }

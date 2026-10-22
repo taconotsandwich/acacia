@@ -25,7 +25,7 @@ path = "{path}"
     input
 }
 
-fn poll_button_events(input: &mut InputResource, events: Vec<RawInputEvent>) {
+fn poll_button_events(input: &mut InputResource, events: Vec<QueuedInputEvent>) {
     let mut provider = MockProvider::with_devices(test_input_devices());
     for event in events {
         provider.enqueue(event);

@@ -26,8 +26,13 @@ struct RumbleProvider {
 }
 
 impl InputProvider for RumbleProvider {
-    fn poll(&mut self, events: &mut Vec<RawInputEvent>, text: &mut Vec<TextInputEvent>) {
-        self.inner.poll(events, text);
+    fn poll(
+        &mut self,
+        events: &mut Vec<RawInputEvent>,
+        text: &mut Vec<TextInputEvent>,
+        controls: &mut ControlPathInterner,
+    ) {
+        self.inner.poll(events, text, controls);
     }
     fn devices(&self) -> &[DeviceInfo] {
         self.inner.devices()

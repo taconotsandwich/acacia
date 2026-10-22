@@ -1,6 +1,6 @@
 use acacia_input::{
     config::InputConfig,
-    provider::{MockProvider, RawInputEvent},
+    provider::{MockProvider, QueuedInputEvent},
     types::{custom_value_type_id, ActionValue},
     DeviceId, InputContextDescriptor, InputPollError, InputResource, InputValueLocation,
 };
@@ -49,9 +49,9 @@ fn assert_malformed_event_is_reported_and_skipped() {
     let type_id = custom_value_type_id("HandJoint");
     let valid_schema_hash = input.action_maps.custom_value_schema_hash(type_id);
     let mut provider = MockProvider::new();
-    provider.enqueue(RawInputEvent {
+    provider.enqueue(QueuedInputEvent {
         device_id: DeviceId(7),
-        control_path: "XRController/Left/Joint".to_owned(),
+        control_path: "XRController/Left/Joint".into(),
         value: ActionValue::custom(type_id, valid_schema_hash.wrapping_add(1), [1, 2, 3, 4]),
     });
     input.set_provider(Box::new(provider));

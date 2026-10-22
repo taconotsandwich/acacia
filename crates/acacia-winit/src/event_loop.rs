@@ -24,7 +24,7 @@ use acacia_gpu::{Extent3d, TextureStore, TextureUsages};
 use acacia_input_core::control_path::DeviceId;
 use acacia_input_core::cursor::CursorState;
 use acacia_input_core::pointer::PointerOperation;
-use acacia_input_core::provider::{PendingInputProviders, RawInputEvent};
+use acacia_input_core::provider::{PendingInputProviders, QueuedInputEvent};
 #[cfg(any(not(target_arch = "wasm32"), test))]
 use acacia_input_core::raw::touch::MAX_FINGERS;
 use acacia_input_core::types::ActionValue;

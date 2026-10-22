@@ -31,7 +31,7 @@ processors = ["StickDeadzone(0.1, 1.0)"]
         },
     ]);
     for (device, value) in [(10, 0.05), (11, 0.75)] {
-        provider.enqueue(RawInputEvent {
+        provider.enqueue(QueuedInputEvent {
             device_id: DeviceId(device),
             control_path: "Gamepad/LeftStickX".into(),
             value: ActionValue::Axis(value),
@@ -62,7 +62,7 @@ fn releasing_one_keyboard_does_not_release_another_keyboard() {
             .collect(),
     );
     for (device, pressed) in [(30, true), (31, true), (30, false)] {
-        provider.enqueue(RawInputEvent {
+        provider.enqueue(QueuedInputEvent {
             device_id: DeviceId(device),
             control_path: "Keyboard/Space".into(),
             value: ActionValue::Bool(pressed),
@@ -86,7 +86,7 @@ fn disconnected_device_releases_its_global_raw_contribution() {
         platform_user: None,
         controls: Vec::new(),
     }]);
-    provider.enqueue(RawInputEvent {
+    provider.enqueue(QueuedInputEvent {
         device_id: DeviceId(30),
         control_path: "Keyboard/Space".into(),
         value: ActionValue::Bool(true),

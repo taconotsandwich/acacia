@@ -32,7 +32,7 @@ impl AcaciaApp {
                         [0.0; 2],
                         None,
                         |path, value| {
-                            self.push_input(path.to_owned(), value);
+                            self.push_input(path, value);
                         },
                     );
                 }

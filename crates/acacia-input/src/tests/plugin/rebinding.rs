@@ -48,10 +48,8 @@ fn mouse_motion_does_not_complete_a_rebind() {
         },
         0.0,
     );
-    let result = state.poll(
-        &[make_event("Mouse/Delta", ActionValue::Vector2([3.0, 4.0]))],
-        1.0,
-    );
+    let mut controls = ControlPathInterner::new();
+    let result = state.poll(&[make_event("Mouse/Delta", ActionValue::Vector2([3.0, 4.0])).intern(&mut controls)], &controls, 1.0);
     assert_eq!(result, crate::rebind::RebindStatus::Listening);
 }
 
@@ -67,10 +65,8 @@ fn stick_below_half_range_does_not_complete_a_rebind() {
         },
         0.0,
     );
-    let result = state.poll(
-        &[make_event("Gamepad/LeftStickX", ActionValue::Axis(0.25))],
-        1.0,
-    );
+    let mut controls = ControlPathInterner::new();
+    let result = state.poll(&[make_event("Gamepad/LeftStickX", ActionValue::Axis(0.25)).intern(&mut controls)], &controls, 1.0);
     assert_eq!(result, crate::rebind::RebindStatus::Listening);
 }
 

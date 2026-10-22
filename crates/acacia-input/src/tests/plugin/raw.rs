@@ -212,11 +212,7 @@ fn process_raw_event_routes_keyboard_press() {
     let mut raw = RawDeviceState::new();
     let mut interner = ControlPathInterner::new();
 
-    process_raw_event(
-        &make_event("Keyboard/Space", ActionValue::Bool(true)),
-        &mut raw,
-        &mut interner,
-    );
+    process_raw_event(&make_event("Keyboard/Space", ActionValue::Bool(true)).intern(&mut interner), &mut raw, &interner);
 
     let id = interner.lookup("Keyboard/Space").unwrap();
     assert!(raw.keyboard.is_held(crate::control_path::ControlId(id)));
@@ -227,16 +223,8 @@ fn process_raw_event_routes_keyboard_release() {
     let mut raw = RawDeviceState::new();
     let mut interner = ControlPathInterner::new();
 
-    process_raw_event(
-        &make_event("Keyboard/Space", ActionValue::Bool(true)),
-        &mut raw,
-        &mut interner,
-    );
-    process_raw_event(
-        &make_event("Keyboard/Space", ActionValue::Bool(false)),
-        &mut raw,
-        &mut interner,
-    );
+    process_raw_event(&make_event("Keyboard/Space", ActionValue::Bool(true)).intern(&mut interner), &mut raw, &interner);
+    process_raw_event(&make_event("Keyboard/Space", ActionValue::Bool(false)).intern(&mut interner), &mut raw, &interner);
 
     let id = interner.lookup("Keyboard/Space").unwrap();
     assert!(!raw.keyboard.is_held(crate::control_path::ControlId(id)));
@@ -247,11 +235,7 @@ fn process_raw_event_routes_mouse_button() {
     let mut raw = RawDeviceState::new();
     let mut interner = ControlPathInterner::new();
 
-    process_raw_event(
-        &make_event("Mouse/LeftButton", ActionValue::Bool(true)),
-        &mut raw,
-        &mut interner,
-    );
+    process_raw_event(&make_event("Mouse/LeftButton", ActionValue::Bool(true)).intern(&mut interner), &mut raw, &interner);
 
     let id = interner.lookup("Mouse/LeftButton").unwrap();
     assert!(raw.mouse.is_held(crate::control_path::ControlId(id)));
@@ -262,11 +246,7 @@ fn process_raw_event_routes_mouse_delta() {
     let mut raw = RawDeviceState::new();
     let mut interner = ControlPathInterner::new();
 
-    process_raw_event(
-        &make_event("Mouse/Delta", ActionValue::Vector2([3.0, -1.5])),
-        &mut raw,
-        &mut interner,
-    );
+    process_raw_event(&make_event("Mouse/Delta", ActionValue::Vector2([3.0, -1.5])).intern(&mut interner), &mut raw, &interner);
 
     assert_eq!(raw.mouse.delta, [3.0, -1.5]);
 }
@@ -276,11 +256,7 @@ fn process_raw_event_routes_mouse_scroll() {
     let mut raw = RawDeviceState::new();
     let mut interner = ControlPathInterner::new();
 
-    process_raw_event(
-        &make_event("Mouse/ScrollDelta", ActionValue::Vector2([0.0, 1.0])),
-        &mut raw,
-        &mut interner,
-    );
+    process_raw_event(&make_event("Mouse/ScrollDelta", ActionValue::Vector2([0.0, 1.0])).intern(&mut interner), &mut raw, &interner);
 
     assert_eq!(raw.mouse.scroll_delta, [0.0, 1.0]);
 }

@@ -3,7 +3,7 @@ use std::sync::Mutex;
 
 use crate::hash::HashMap;
 
-use crate::control_path::DeviceId;
+use crate::control_path::{ControlId, ControlPathInterner, DeviceId};
 use crate::provider::{ControlInfo, DeviceInfo, InputProvider, RawInputEvent};
 use crate::raw::TextInputEvent;
 use crate::types::{ActionValue, ControlBindingKind, GamepadModel};
@@ -46,7 +46,12 @@ impl GilrsProvider {
 }
 
 impl InputProvider for GilrsProvider {
-    fn poll(&mut self, events: &mut Vec<RawInputEvent>, _text_events: &mut Vec<TextInputEvent>) {
+    fn poll(
+        &mut self,
+        events: &mut Vec<RawInputEvent>,
+        _text_events: &mut Vec<TextInputEvent>,
+        controls: &mut ControlPathInterner,
+    ) {
         let gilrs = self.gilrs.get_mut().unwrap();
         let mut pad_events = Vec::new();
         while let Some(gilrs::Event { id, event, .. }) = gilrs.next_event() {
@@ -54,7 +59,7 @@ impl InputProvider for GilrsProvider {
                 pad_events.push((id, event));
             }
         }
-        self.pads.map_poll(pad_events, events);
+        self.pads.map_poll(pad_events, events, controls);
         self.effects.retain(|device, effect| {
             if self.pads.models.contains_key(device) {
                 true
@@ -194,9 +199,10 @@ impl<K: Copy + Eq + Hash> Pads<K> {
         &mut self,
         pad_events: impl IntoIterator<Item = (K, PadEvent)>,
         events: &mut Vec<RawInputEvent>,
+        controls: &mut ControlPathInterner,
     ) {
         for (pad, event) in pad_events {
-            let (name, value) = match event {
+            let (path, value) = match event {
                 PadEvent::Connected { name, model } => {
                     self.connect(pad, name, model);
                     continue;
@@ -210,12 +216,12 @@ impl<K: Copy + Eq + Hash> Pads<K> {
                 }
                 PadEvent::Axis(axis, value) => (map_axis(axis), ActionValue::Axis(value)),
             };
-            let (Some(&device_id), Some(name)) = (self.ids.get(&pad), name) else {
+            let (Some(&device_id), Some(path)) = (self.ids.get(&pad), path) else {
                 continue;
             };
             events.push(RawInputEvent {
                 device_id,
-                control_path: format!("Gamepad/{name}"),
+                control: ControlId(controls.intern(path)),
                 value,
             });
         }
@@ -264,38 +270,40 @@ fn button_changed(button: gilrs::Button, value: f32) -> Option<PadEvent> {
     Some(PadEvent::Axis(axis, value))
 }
 
+/// The path of the control a gilrs button drives.
 fn map_button(btn: gilrs::Button) -> Option<&'static str> {
     match btn {
-        gilrs::Button::South => Some("South"),
-        gilrs::Button::East => Some("East"),
-        gilrs::Button::North => Some("North"),
-        gilrs::Button::West => Some("West"),
-        gilrs::Button::LeftTrigger => Some("LeftBumper"),
-        gilrs::Button::RightTrigger => Some("RightBumper"),
+        gilrs::Button::South => Some("Gamepad/South"),
+        gilrs::Button::East => Some("Gamepad/East"),
+        gilrs::Button::North => Some("Gamepad/North"),
+        gilrs::Button::West => Some("Gamepad/West"),
+        gilrs::Button::LeftTrigger => Some("Gamepad/LeftBumper"),
+        gilrs::Button::RightTrigger => Some("Gamepad/RightBumper"),
         gilrs::Button::LeftTrigger2 | gilrs::Button::RightTrigger2 => None,
-        gilrs::Button::Select => Some("Select"),
-        gilrs::Button::Start => Some("Start"),
-        gilrs::Button::LeftThumb => Some("LeftStickPress"),
-        gilrs::Button::RightThumb => Some("RightStickPress"),
-        gilrs::Button::DPadUp => Some("DpadUp"),
-        gilrs::Button::DPadDown => Some("DpadDown"),
-        gilrs::Button::DPadLeft => Some("DpadLeft"),
-        gilrs::Button::DPadRight => Some("DpadRight"),
-        gilrs::Button::Mode => Some("Guide"),
+        gilrs::Button::Select => Some("Gamepad/Select"),
+        gilrs::Button::Start => Some("Gamepad/Start"),
+        gilrs::Button::LeftThumb => Some("Gamepad/LeftStickPress"),
+        gilrs::Button::RightThumb => Some("Gamepad/RightStickPress"),
+        gilrs::Button::DPadUp => Some("Gamepad/DpadUp"),
+        gilrs::Button::DPadDown => Some("Gamepad/DpadDown"),
+        gilrs::Button::DPadLeft => Some("Gamepad/DpadLeft"),
+        gilrs::Button::DPadRight => Some("Gamepad/DpadRight"),
+        gilrs::Button::Mode => Some("Gamepad/Guide"),
         _ => None,
     }
 }
 
+/// The path of the control a gilrs axis drives.
 fn map_axis(axis: gilrs::Axis) -> Option<&'static str> {
     match axis {
-        gilrs::Axis::LeftStickX => Some("LeftStickX"),
-        gilrs::Axis::LeftStickY => Some("LeftStickY"),
-        gilrs::Axis::RightStickX => Some("RightStickX"),
-        gilrs::Axis::RightStickY => Some("RightStickY"),
-        gilrs::Axis::LeftZ => Some("LeftTrigger"),
-        gilrs::Axis::RightZ => Some("RightTrigger"),
-        gilrs::Axis::DPadX => Some("DpadX"),
-        gilrs::Axis::DPadY => Some("DpadY"),
+        gilrs::Axis::LeftStickX => Some("Gamepad/LeftStickX"),
+        gilrs::Axis::LeftStickY => Some("Gamepad/LeftStickY"),
+        gilrs::Axis::RightStickX => Some("Gamepad/RightStickX"),
+        gilrs::Axis::RightStickY => Some("Gamepad/RightStickY"),
+        gilrs::Axis::LeftZ => Some("Gamepad/LeftTrigger"),
+        gilrs::Axis::RightZ => Some("Gamepad/RightTrigger"),
+        gilrs::Axis::DPadX => Some("Gamepad/DpadX"),
+        gilrs::Axis::DPadY => Some("Gamepad/DpadY"),
         _ => None,
     }
 }

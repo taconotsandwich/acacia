@@ -1,5 +1,8 @@
 use acacia_ecs::world::World;
-use acacia_input::{ActionId, ActionPhase, ActionValue, DeviceId, InputResource, RawInputEvent};
+use acacia_input::{
+    ActionId, ActionPhase, ActionValue, ControlPathInterner, DeviceId, InputResource,
+    QueuedInputEvent, RawInputEvent,
+};
 
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{
@@ -173,6 +176,7 @@ impl acacia_input::InputProvider for StaticProvider {
         &mut self,
         _events: &mut Vec<RawInputEvent>,
         _text_events: &mut Vec<acacia_input::raw::TextInputEvent>,
+        _controls: &mut ControlPathInterner,
     ) {
     }
 

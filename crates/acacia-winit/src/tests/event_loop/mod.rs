@@ -1,6 +1,6 @@
 use super::*;
 use acacia_app::{ApplicationSignal, ApplicationSignalCursor};
-use acacia_input_core::control_path::DeviceId;
+use acacia_input_core::control_path::{ControlPathInterner, DeviceId};
 use acacia_input_core::provider::{DeviceInfo, InputProvider};
 use acacia_input_core::raw::TextInputEvent;
 
@@ -52,7 +52,11 @@ fn winit_input_provider_drains_composition_events_separately() {
     let mut controls = Vec::new();
     let mut text_events = Vec::new();
 
-    provider.poll(&mut controls, &mut text_events);
+    provider.poll(
+        &mut controls,
+        &mut text_events,
+        &mut ControlPathInterner::new(),
+    );
 
     assert!(controls.is_empty());
     assert_eq!(
@@ -495,7 +499,11 @@ fn adding_winit_provider_preserves_existing_gamepad_provider() {
     // `poll` refreshes the aggregated device list across providers.
     let mut events = Vec::new();
     let mut text_events = Vec::new();
-    registry.poll(&mut events, &mut text_events);
+    registry.poll(
+        &mut events,
+        &mut text_events,
+        &mut ControlPathInterner::new(),
+    );
     let types: Vec<&str> = registry.devices().iter().map(|d| d.device_type).collect();
     assert!(types.contains(&"Gamepad"), "gamepad provider was dropped");
     assert!(types.contains(&"Keyboard"));

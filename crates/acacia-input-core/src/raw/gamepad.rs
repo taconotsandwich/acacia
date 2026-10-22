@@ -3,7 +3,6 @@ use crate::hash::{HashMap, HashSet};
 use crate::control_path::{ControlId, DeviceId};
 use crate::types::{GamepadModel, GamepadStick};
 
-#[derive(Clone)]
 pub struct GamepadState {
     pub device_id: DeviceId,
     pub name: String,
@@ -13,6 +12,34 @@ pub struct GamepadState {
     pub held: HashSet<ControlId>,
     pub up_this_frame: HashSet<ControlId>,
     pub axes: HashMap<ControlId, f32>,
+}
+
+impl Clone for GamepadState {
+    fn clone(&self) -> Self {
+        Self {
+            device_id: self.device_id,
+            name: self.name.clone(),
+            model: self.model,
+            connected: self.connected,
+            down_this_frame: self.down_this_frame.clone(),
+            held: self.held.clone(),
+            up_this_frame: self.up_this_frame.clone(),
+            axes: self.axes.clone(),
+        }
+    }
+
+    /// Copies into this state's own name and control sets, so a pad
+    /// refreshed every poll reuses their buffers.
+    fn clone_from(&mut self, source: &Self) {
+        self.device_id = source.device_id;
+        self.name.clone_from(&source.name);
+        self.model = source.model;
+        self.connected = source.connected;
+        self.down_this_frame.clone_from(&source.down_this_frame);
+        self.held.clone_from(&source.held);
+        self.up_this_frame.clone_from(&source.up_this_frame);
+        self.axes.clone_from(&source.axes);
+    }
 }
 
 impl GamepadState {

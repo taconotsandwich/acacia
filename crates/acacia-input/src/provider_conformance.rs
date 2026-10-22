@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use crate::mapping::ActionMapSet;
 use crate::types::{custom_value_type_id, ActionValue, ActionValueType, ControlBindingKind};
 
-use crate::control_path::DeviceId;
+use crate::control_path::{ControlPathInterner, DeviceId};
 use crate::provider::{ControlInfo, DeviceInfo, InputProvider, RawInputEvent};
 
 #[derive(Clone)]
@@ -172,12 +172,15 @@ pub fn descriptor_errors(
     errors
 }
 
+/// Checks `events` against `devices`; `controls` is the interner the
+/// provider was polled with.
 pub fn assert_events_match_descriptors(
     devices: &[DeviceInfo],
     events: &[RawInputEvent],
+    controls: &ControlPathInterner,
     action_maps: Option<&ActionMapSet>,
 ) {
-    let errors = event_errors(devices, events, action_maps);
+    let errors = event_errors(devices, events, controls, action_maps);
     assert!(
         errors.is_empty(),
         "provider event conformance failed:\n{}",
@@ -188,15 +191,19 @@ pub fn assert_events_match_descriptors(
 pub fn event_errors(
     devices: &[DeviceInfo],
     events: &[RawInputEvent],
+    controls: &ControlPathInterner,
     action_maps: Option<&ActionMapSet>,
 ) -> Vec<String> {
     let mut errors = Vec::new();
 
     for event in events {
-        let Some((device_type, control_name)) = event.control_path.split_once('/') else {
+        let Some(path) = controls.resolve(event.control.0) else {
+            errors.push(format!("event control {} is not interned", event.control.0));
+            continue;
+        };
+        let Some((device_type, control_name)) = path.split_once('/') else {
             errors.push(format!(
-                "event path '{}' is missing a device/control separator",
-                event.control_path
+                "event path '{path}' is missing a device/control separator"
             ));
             continue;
         };
@@ -205,8 +212,8 @@ pub fn event_errors(
             .find(|device| device.id == event.device_id && device.device_type == device_type)
         else {
             errors.push(format!(
-                "event path '{}' references undeclared device id {}",
-                event.control_path, event.device_id.0
+                "event path '{path}' references undeclared device id {}",
+                event.device_id.0
             ));
             continue;
         };
@@ -215,16 +222,13 @@ pub fn event_errors(
             .iter()
             .find(|control| control.name == control_name)
         else {
-            errors.push(format!(
-                "event path '{}' references undeclared control",
-                event.control_path
-            ));
+            errors.push(format!("event path '{path}' references undeclared control"));
             continue;
         };
         if !value_matches_type(&control.value_type, &event.value, action_maps) {
             errors.push(format!(
-                "event path '{}' value {:?} does not match declared value type {:?}",
-                event.control_path, event.value, control.value_type
+                "event path '{path}' value {:?} does not match declared value type {:?}",
+                event.value, control.value_type
             ));
         }
     }

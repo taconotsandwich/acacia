@@ -88,7 +88,7 @@ impl InputResource {
     pub(super) fn advance_rebinds(&mut self) {
         for state in self.users.iter_mut() {
             if state.injected_frame.is_none() && state.rebind_operations.active.is_some() {
-                let status = state.rebind.poll(&[], self.time);
+                let status = state.rebind.poll(&[], &self.interner, self.time);
                 state.rebind_operations.finish(status.clone());
                 state.last_rebind_status = Some(status);
             }
@@ -124,26 +124,26 @@ impl InputResource {
                     && self.action_maps.action_value_type(slot.action())
                         == Some(&ActionValueType::Vector2)
                 {
-                    if let Some(candidate) =
-                        crate::rebind::controls::stick_candidate(event, &device.raw, &self.interner)
-                    {
+                    if let Some(candidate) = crate::rebind::controls::stick_candidate(
+                        event,
+                        &device.raw,
+                        &mut self.interner,
+                    ) {
                         candidates.push(candidate);
                     }
                 }
+                let interner = &self.interner;
                 candidates.retain(|candidate| {
+                    let path = interner.resolve(candidate.control.0).unwrap_or_default();
                     let previous = crate::rebind::controls::read_stick(
-                        &candidate.control_path,
+                        path,
                         candidate.device_id,
                         &device.raw,
-                        &self.interner,
+                        interner,
                     )
                     .map(ActionValue::Vector2)
                     .unwrap_or_else(|| {
-                        crate::mapping::resolve_control_value(
-                            &candidate.control_path,
-                            &device.raw,
-                            &self.interner,
-                        )
+                        crate::mapping::resolve_control_value(path, &device.raw, interner)
                     });
                     !candidate_actuated(&previous)
                 });
@@ -155,7 +155,7 @@ impl InputResource {
                     .active
                     .expect("active operation was validated");
                 let policy = state.rebind_operations.records[&id].conflicts;
-                let status = state.rebind.poll(&candidates, self.time);
+                let status = state.rebind.poll(&candidates, &self.interner, self.time);
                 (status, state.rebind.take_consumed(), policy)
             };
             if let Some((device, path)) = consumed {
@@ -207,12 +207,9 @@ impl InputResource {
         };
         self.scheme_devices(handle)
             .iter()
-            .find(|device| device.id == event.device_id)
-            .is_some_and(|device| {
-                scheme
-                    .requires
-                    .iter()
-                    .any(|layout| layout == device.device_type)
+            .find(|(id, _)| *id == event.device_id)
+            .is_some_and(|(_, device_layout)| {
+                scheme.requires.iter().any(|layout| layout == device_layout)
             })
     }
 
