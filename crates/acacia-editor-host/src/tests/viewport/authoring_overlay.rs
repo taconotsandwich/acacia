@@ -136,10 +136,11 @@ fn the_active_tools_lines_paint_the_overlay() {
     let mut r = ViewportRenderer::new(64, 64);
     let red = [255, 0, 0, 255];
 
-    r.set_tool_lines(vec![crate::viewport_contract::GizmoLine {
+    r.set_tool_shapes(vec![crate::viewport_contract::ToolShape::Line {
         from: [-1.0, 0.0, 0.0],
         to: [1.0, 0.0, 0.0],
-        rgba: red,
+        color: [1.0, 0.0, 0.0, 1.0],
+        overlay: true,
     }]);
     let drawn = r
         .authoring_overlay()
@@ -149,7 +150,7 @@ fn the_active_tools_lines_paint_the_overlay() {
         "the tool's line should be painted in its colour"
     );
 
-    r.set_tool_lines(Vec::new());
+    r.set_tool_shapes(Vec::new());
     assert!(
         r.authoring_overlay().is_none(),
         "a tool that draws nothing should leave no overlay"

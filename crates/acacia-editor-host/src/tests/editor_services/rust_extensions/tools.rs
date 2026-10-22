@@ -2,7 +2,7 @@ use super::*;
 use crate::{
     input_focus::InputContext,
     managed_editor::ToolModifiers,
-    viewport_contract::GizmoLine,
+    viewport_contract::ToolShape,
     viewport_input::{WorldPointer, WorldPointerPhase},
 };
 use acacia_editor::{
@@ -78,11 +78,12 @@ fn rust_tools_run_in_the_viewport_and_retire_before_reload() {
     assert!(!services.extension_tool_key("UnknownKey", true, ToolModifiers::default()));
     services.draw_extension_tool();
     assert_eq!(
-        services.extension_tool_lines(),
-        vec![GizmoLine {
+        services.extension_tool_shapes(),
+        vec![ToolShape::Line {
             from: [1.0, 0.0, 0.0],
             to: [2.0, 3.0, 4.0],
-            rgba: [64, 128, 255, 255],
+            color: [0.25, 0.5, 1.0, 1.0],
+            overlay: true,
         }]
     );
     assert!(fixture.calls().iter().any(|call| call == "first:tool:drag"));
@@ -92,7 +93,7 @@ fn rust_tools_run_in_the_viewport_and_retire_before_reload() {
         &ToolId::from(BuiltinTool::Select)
     );
     assert!(
-        services.extension_tool_lines().is_empty(),
+        services.extension_tool_shapes().is_empty(),
         "An unavailable replacement kept the previous drawing"
     );
     activate(&services, "fixture.paint");
@@ -177,7 +178,13 @@ fn rust_tools_run_in_the_viewport_and_retire_before_reload() {
     );
     assert!(services.sync_active_tool());
     services.draw_extension_tool();
-    assert_eq!(services.extension_tool_lines()[0].from, [0.0, 0.0, 0.0]);
+    assert!(matches!(
+        services.extension_tool_shapes()[..],
+        [ToolShape::Line {
+            from: [0.0, 0.0, 0.0],
+            ..
+        }]
+    ));
     let calls = fixture.calls();
     let disable = calls
         .iter()

@@ -1,6 +1,6 @@
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::grid2d::draw_editor_2d_grid;
-use super::pixels::{clear_rgba_rect, draw_line, restore_rgba_rect};
+use super::pixels::{clear_rgba_rect, draw_line, fill_triangle, restore_rgba_rect};
 
 /// What the authoring overlay draws over a frame, in screen pixels and in
 /// drawing order. Equal marks paint equal pixels, so marks equal to those
@@ -17,6 +17,10 @@ enum Mark {
     Line {
         from: (i32, i32),
         to: (i32, i32),
+        color: [u8; 4],
+    },
+    Triangle {
+        points: [[f32; 2]; 3],
         color: [u8; 4],
     },
     #[cfg(feature = "editor-package-acacia-rendering2d")]
@@ -58,6 +62,9 @@ impl OverlayMarks {
                 Mark::Line { from, to, color } => {
                     draw_line(frame, self.width, self.height, from, to, color)
                 }
+                Mark::Triangle { points, color } => {
+                    fill_triangle(frame, self.width, self.height, points, color)
+                }
                 #[cfg(feature = "editor-package-acacia-rendering2d")]
                 Mark::Grid2d(rect) => draw_editor_2d_grid(frame, self.width, self.height, rect),
                 Mark::Uncover(rect) => match beneath {
@@ -72,6 +79,11 @@ impl OverlayMarks {
 
     pub(in super::super) fn line(&mut self, from: (i32, i32), to: (i32, i32), color: [u8; 4]) {
         self.marks.push(Mark::Line { from, to, color });
+    }
+
+    /// A filled triangle, its corners in screen pixels.
+    pub(in super::super) fn triangle(&mut self, points: [[f32; 2]; 3], color: [u8; 4]) {
+        self.marks.push(Mark::Triangle { points, color });
     }
 
     #[cfg(feature = "editor-package-acacia-rendering2d")]

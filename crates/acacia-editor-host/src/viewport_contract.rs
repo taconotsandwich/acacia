@@ -77,12 +77,65 @@ pub struct AuthoringOverlay {
     pub pixels: std::sync::Arc<Vec<u8>>,
 }
 
-/// A world-space segment an editor tool or gizmo drawer paints over the viewport.
+/// A world-space segment a gizmo drawer paints over the viewport.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GizmoLine {
     pub from: [f32; 3],
     pub to: [f32; 3],
     pub rgba: [u8; 4],
+}
+
+/// The view the active editor tool draws for: the world view-projection,
+/// column-major, and the panel's size in logical pixels.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolView {
+    pub view_projection: [f32; 16],
+    pub size: [f32; 2],
+}
+
+/// A shape the active editor tool draws for one frame, in world space, with
+/// straight RGBA colours in 0..1. Overlay shapes draw over the frame; the
+/// others and meshes are depth-tested against the 3D world. Screen shapes
+/// keep their size, `pixels` logical pixels across, at any distance.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum ToolShape {
+    Line {
+        from: [f32; 3],
+        to: [f32; 3],
+        color: [f32; 4],
+        overlay: bool,
+    },
+    Triangle {
+        a: [f32; 3],
+        b: [f32; 3],
+        c: [f32; 3],
+        color: [f32; 4],
+        overlay: bool,
+    },
+    WireBox {
+        center: [f32; 3],
+        size: [f32; 3],
+        color: [f32; 4],
+        overlay: bool,
+    },
+    /// An imported mesh's triangles, placed by the column-major `world`.
+    Mesh {
+        mesh: acacia_core::AssetId,
+        world: [f32; 16],
+        tint: [f32; 4],
+    },
+    ScreenSquare {
+        at: [f32; 3],
+        pixels: f32,
+        color: [f32; 4],
+    },
+    ScreenDisc {
+        at: [f32; 3],
+        pixels: f32,
+        color: [f32; 4],
+    },
 }
 
 /// The frames a surface publishes for the UI to sample. A build without

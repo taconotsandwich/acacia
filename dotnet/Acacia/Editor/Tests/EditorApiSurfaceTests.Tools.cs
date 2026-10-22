@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Viewports;
 using Acacia.Engine.Cameras3D;
@@ -9,6 +10,37 @@ namespace Acacia.Editor.Tests;
 
 public sealed partial class EditorApiSurfaceTests
 {
+    [Fact]
+    public void ToolDrawContext_WritesEachShapeAndMeasuresPixels()
+    {
+        // Scale 2 then move half a unit along x, column-major as the native editor sends it.
+        var (viewProjection, size) = ToolDrawContext.ReadView(Encoding.UTF8.GetBytes(
+            """{"viewProjection":[2,0,0,0,0,2,0,0,0,0,1,0,0.5,0,0,1],"size":[4,4]}"""));
+        var draw = new ToolDrawContext(viewProjection, size);
+        Assert.Equal(0.25f, draw.PixelsToWorld(Vector3.Zero), 5);
+
+        var mesh = new Acacia.Engine.AssetRef<Acacia.Engine.Rendering.MeshAsset>(
+            Acacia.Engine.AssetId.Parse("00000000-0000-0000-0000-000000000007"));
+        draw.Triangle(Vector3.Zero, Vector3.UnitX, Vector3.UnitY, Color.Red, overlay: false);
+        draw.WireBox(Vector3.Zero, Vector3.One, Color.Red);
+        draw.Mesh(mesh, Matrix4x4.CreateTranslation(1f, 2f, 3f), Color.Red);
+        draw.ScreenSquare(Vector3.Zero, 8f, Color.Red);
+        draw.ScreenDisc(Vector3.Zero, 6f, Color.Red);
+        Assert.Throws<ArgumentOutOfRangeException>(() => draw.ScreenSquare(Vector3.Zero, -1f, Color.Red));
+        Assert.Throws<ArgumentException>(() => draw.Line(new Vector3(float.NaN), Vector3.Zero, Color.Red));
+        Assert.Throws<ArgumentException>(() => draw.Mesh(default, Matrix4x4.Identity, Color.Red));
+
+        Assert.Equal(
+            "[" +
+            """{"kind":"triangle","a":[0,0,0],"b":[1,0,0],"c":[0,1,0],"color":[1,0,0,1],"overlay":false},""" +
+            """{"kind":"wireBox","center":[0,0,0],"size":[1,1,1],"color":[1,0,0,1],"overlay":true},""" +
+            """{"kind":"mesh","mesh":"00000000-0000-0000-0000-000000000007","world":[1,0,0,0,0,1,0,0,0,0,1,0,1,2,3,1],"tint":[1,0,0,1]},""" +
+            """{"kind":"screenSquare","at":[0,0,0],"pixels":8,"color":[1,0,0,1]},""" +
+            """{"kind":"screenDisc","at":[0,0,0],"pixels":6,"color":[1,0,0,1]}""" +
+            "]",
+            Encoding.UTF8.GetString(draw.ToBytes()));
+    }
+
     [Fact]
     public void NativeEditorHost_MapsActiveToolValueAndArguments()
     {
@@ -84,11 +116,13 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal(ToolResponse.Handled, tools.Key("Space", true, ToolModifiers.None));
         Assert.Equal(ToolResponse.Ignored, tools.Key("NotAKey", true, ToolModifiers.None));
         Assert.Equal(ToolResponse.Ignored, tools.Key("1", true, ToolModifiers.None));
-        Assert.Equal(new[] { 0f, 0f, 0f, 1f, 2f, 3f, 1f, 0f, 0f, 1f }, tools.Draw());
+        Assert.Equal(
+            """[{"kind":"line","from":[0,0,0],"to":[1,2,3],"color":[1,0,0,1],"overlay":true}]""",
+            Encoding.UTF8.GetString(tools.Draw(Matrix4x4.Identity, Vector2.One)));
 
         Assert.False(tools.Activate("b"));
         Assert.Equal(ToolResponse.Ignored, tools.Pointer(down));
-        Assert.Empty(tools.Draw());
+        Assert.Equal("[]", Encoding.UTF8.GetString(tools.Draw(Matrix4x4.Identity, Vector2.One)));
         Assert.Throws<InvalidOperationException>(() => tools.Activate("broken"));
         Assert.Throws<InvalidOperationException>(() => tools.Activate("throws"));
         Assert.Equal(ToolResponse.Ignored, tools.Pointer(down));

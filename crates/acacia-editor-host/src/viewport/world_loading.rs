@@ -42,6 +42,7 @@ impl ViewportRenderer {
             store,
             target,
         });
+        self.tool_meshes.clear();
         Ok(())
     }
 

@@ -47,34 +47,159 @@ pub struct ToolKeyEvent {
     pub modifiers: ToolModifiers,
 }
 
+/// What a tool draws in the world viewport for one frame, in world space,
+/// with straight RGBA colours in 0..1. Overlay shapes draw over the frame;
+/// the others and meshes are depth-tested against the 3D world.
 pub struct ToolDrawContext {
-    lines: Vec<serde_json::Value>,
+    view_projection: glam::Mat4,
+    size: [f32; 2],
+    shapes: Vec<serde_json::Value>,
 }
 
 impl ToolDrawContext {
+    /// Draw for the view `{viewProjection, size}`: the column-major world
+    /// view-projection and the viewport's size in logical pixels.
     #[cfg(feature = "plugin")]
-    pub(crate) fn new() -> Self {
-        Self { lines: Vec::new() }
+    pub(crate) fn new(view: &serde_json::Value) -> Result<Self, String> {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct View {
+            view_projection: [f32; 16],
+            size: [f32; 2],
+        }
+        let view =
+            View::deserialize(view).map_err(|error| format!("Invalid tool view: {error}"))?;
+        Ok(Self {
+            view_projection: glam::Mat4::from_cols_array(&view.view_projection),
+            size: view.size,
+            shapes: Vec::new(),
+        })
     }
 
-    pub fn line(&mut self, from: [f32; 3], to: [f32; 3], color: [f32; 4]) -> Result<(), String> {
-        if from
-            .iter()
-            .chain(&to)
-            .chain(&color)
-            .any(|value| !value.is_finite())
-        {
-            return Err("Tool drawing coordinates and colors must be finite".into());
+    pub fn line(
+        &mut self,
+        from: [f32; 3],
+        to: [f32; 3],
+        color: [f32; 4],
+        overlay: bool,
+    ) -> Result<(), String> {
+        finite(from.iter().chain(&to).chain(&color))?;
+        self.push(serde_json::json!({
+            "kind": "line", "from": from, "to": to, "color": color, "overlay": overlay
+        }))
+    }
+
+    pub fn triangle(
+        &mut self,
+        a: [f32; 3],
+        b: [f32; 3],
+        c: [f32; 3],
+        color: [f32; 4],
+        overlay: bool,
+    ) -> Result<(), String> {
+        finite(a.iter().chain(&b).chain(&c).chain(&color))?;
+        self.push(serde_json::json!({
+            "kind": "triangle", "a": a, "b": b, "c": c, "color": color, "overlay": overlay
+        }))
+    }
+
+    /// The edges of the box `size` across around `center`.
+    pub fn wire_box(
+        &mut self,
+        center: [f32; 3],
+        size: [f32; 3],
+        color: [f32; 4],
+        overlay: bool,
+    ) -> Result<(), String> {
+        finite(center.iter().chain(&size).chain(&color))?;
+        self.push(serde_json::json!({
+            "kind": "wireBox", "center": center, "size": size, "color": color, "overlay": overlay
+        }))
+    }
+
+    /// The imported mesh `mesh`'s triangles placed by `world`, filled with
+    /// `tint`.
+    pub fn mesh(
+        &mut self,
+        mesh: acacia_core::AssetId,
+        world: glam::Mat4,
+        tint: [f32; 4],
+    ) -> Result<(), String> {
+        if mesh == acacia_core::AssetId::NIL {
+            return Err("Tool meshes must name a mesh asset".into());
         }
-        self.lines
-            .push(serde_json::json!({"from": from, "to": to, "color": color}));
+        let world = world.to_cols_array();
+        finite(world.iter().chain(&tint))?;
+        self.push(serde_json::json!({"kind": "mesh", "mesh": mesh, "world": world, "tint": tint}))
+    }
+
+    /// A square `pixels` logical pixels across, centred on `at`, at any distance.
+    pub fn screen_square(
+        &mut self,
+        at: [f32; 3],
+        pixels: f32,
+        color: [f32; 4],
+    ) -> Result<(), String> {
+        screen_size(pixels)?;
+        finite(at.iter().chain(&color))?;
+        self.push(serde_json::json!({
+            "kind": "screenSquare", "at": at, "pixels": pixels, "color": color
+        }))
+    }
+
+    /// A disc `pixels` logical pixels across, centred on `at`, at any distance.
+    pub fn screen_disc(
+        &mut self,
+        at: [f32; 3],
+        pixels: f32,
+        color: [f32; 4],
+    ) -> Result<(), String> {
+        screen_size(pixels)?;
+        finite(at.iter().chain(&color))?;
+        self.push(serde_json::json!({
+            "kind": "screenDisc", "at": at, "pixels": pixels, "color": color
+        }))
+    }
+
+    /// The world length one logical pixel of the viewport covers at `at`; 0
+    /// where the view does not show `at`.
+    pub fn pixels_to_world(&self, at: [f32; 3]) -> Result<f32, String> {
+        finite(at.iter())?;
+        let at = glam::Vec3::from(at);
+        let clip = self.view_projection * at.extend(1.0);
+        if clip.w <= 0.0 || self.size[0] <= 0.0 {
+            return Ok(0.0);
+        }
+        let ndc = clip.truncate() / clip.w;
+        let beside = ndc + glam::Vec3::new(2.0 / self.size[0], 0.0, 0.0);
+        let world = self.view_projection.inverse().project_point3(beside);
+        let distance = world.distance(at);
+        Ok(if distance.is_finite() { distance } else { 0.0 })
+    }
+
+    fn push(&mut self, shape: serde_json::Value) -> Result<(), String> {
+        self.shapes.push(shape);
         Ok(())
     }
 
     #[cfg(feature = "plugin")]
     pub(crate) fn finish(self) -> serde_json::Value {
-        self.lines.into()
+        self.shapes.into()
     }
+}
+
+fn finite<'a>(mut values: impl Iterator<Item = &'a f32>) -> Result<(), String> {
+    if values.any(|value| !value.is_finite()) {
+        return Err("Tool drawing coordinates and colors must be finite".into());
+    }
+    Ok(())
+}
+
+fn screen_size(pixels: f32) -> Result<(), String> {
+    if !pixels.is_finite() || pixels < 0.0 {
+        return Err("Tool screen shapes need a finite, non-negative pixel size".into());
+    }
+    Ok(())
 }
 
 pub trait EditorTool {

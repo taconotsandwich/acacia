@@ -184,11 +184,11 @@ impl Tools {
         }))
     }
 
-    pub(super) fn draw(&self) -> Result<Value, String> {
+    pub(super) fn draw(&self, view: &Value) -> Result<Value, String> {
         let Some(entry) = self.active() else {
             return Ok(json!([]));
         };
-        let mut drawing = ToolDrawContext::new();
+        let mut drawing = ToolDrawContext::new(view)?;
         call(&entry, |tool| tool.on_draw(&mut drawing))?;
         Ok(if self.is_active(&entry) {
             drawing.finish()

@@ -6,7 +6,7 @@ use acacia_editor::state::ConsoleEntry;
 use super::EditorServices;
 use crate::managed_editor::{self, ExtensionProvider};
 use crate::render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST;
-use crate::viewport_contract::GizmoLine;
+use crate::viewport_contract::ToolShape;
 
 mod invocations;
 
@@ -19,7 +19,7 @@ pub(super) struct ExtensionTool {
     /// Whether the active tool holds the pointer until it is released.
     captured: bool,
     /// What the active tool last drew.
-    lines: Vec<GizmoLine>,
+    shapes: Vec<ToolShape>,
 }
 
 impl EditorServices {
@@ -98,7 +98,7 @@ impl EditorServices {
                 ));
             }
         }
-        self.set_tool_lines(Vec::new());
+        self.set_tool_shapes(Vec::new());
         if let Some(id) = target {
             self.activate_extension_tool(&id);
         }
@@ -147,7 +147,7 @@ impl EditorServices {
     /// Forget the tool state when new extension code starts: it
     /// has no tool active yet, and the next sync activates the session's.
     pub(super) fn reset_extension_tool(&self) {
-        self.set_tool_lines(Vec::new());
+        self.set_tool_shapes(Vec::new());
         *self.extension_tool.borrow_mut() = ExtensionTool::default();
     }
 
@@ -162,13 +162,14 @@ impl EditorServices {
             return false;
         }
         let dispatches = self.route_dispatches.get();
+        let view = self.render.viewport_tool_view();
         let drawn = {
             let _scope = self.extension_scope();
-            self.invoke_tool_draw(&id)
+            self.invoke_tool_draw(&id, &view)
         };
         match drawn {
-            Ok(lines) => {
-                self.set_tool_lines(lines);
+            Ok(shapes) => {
+                self.set_tool_shapes(shapes);
                 self.route_dispatches.get() != dispatches
             }
             Err(error) => {
@@ -204,17 +205,17 @@ impl EditorServices {
         }
     }
 
-    fn set_tool_lines(&self, lines: Vec<GizmoLine>) {
+    fn set_tool_shapes(&self, shapes: Vec<ToolShape>) {
         let mut tool = self.extension_tool.borrow_mut();
-        if tool.lines != lines {
-            tool.lines = lines.clone();
-            self.render.set_viewport_tool_lines(lines);
+        if tool.shapes != shapes {
+            tool.shapes = shapes.clone();
+            self.render.set_viewport_tool_shapes(shapes);
         }
     }
 
     #[cfg(test)]
-    pub(crate) fn extension_tool_lines(&self) -> Vec<GizmoLine> {
-        self.extension_tool.borrow().lines.clone()
+    pub(crate) fn extension_tool_shapes(&self) -> Vec<ToolShape> {
+        self.extension_tool.borrow().shapes.clone()
     }
 
     fn report_tool_error(&self, error: String) {

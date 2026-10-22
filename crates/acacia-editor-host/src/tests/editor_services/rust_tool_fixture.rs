@@ -31,7 +31,7 @@ impl EditorTool for RustPaint {
     }
     fn on_draw(&mut self, draw: &mut ToolDrawContext) -> Result<(), String> {
         record("tool:draw");
-        draw.line([self.strokes as f32, 0.0, 0.0], [2.0, 3.0, 4.0], [0.25, 0.5, 1.0, 1.0])
+        draw.line([self.strokes as f32, 0.0, 0.0], [2.0, 3.0, 4.0], [0.25, 0.5, 1.0, 1.0], true)
     }
     fn on_will_be_deactivated(&mut self) -> Result<(), String> { record("tool:deactivated"); Ok(()) }
     fn on_disable(&mut self) -> Result<(), String> { record("tool:disabled"); Ok(()) }

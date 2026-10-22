@@ -16,8 +16,8 @@ use acacia_profiler::ProfilerSnapshot;
 use glam::Vec3;
 
 use crate::viewport_contract::{
-    GizmoLine, ImportedAssetRefresh, Presentation, TransformValues, ViewportDebugStats,
-    ViewportViewMode,
+    GizmoLine, ImportedAssetRefresh, Presentation, ToolShape, ToolView, TransformValues,
+    ViewportDebugStats, ViewportViewMode,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -127,7 +127,14 @@ impl ViewportRenderer {
         ([0.0; 3], [0.0; 3])
     }
 
-    pub fn set_tool_lines(&mut self, _lines: Vec<crate::viewport_contract::GizmoLine>) {}
+    pub fn set_tool_shapes(&mut self, _shapes: Vec<ToolShape>) {}
+
+    pub fn tool_view(&self) -> ToolView {
+        ToolView {
+            view_projection: glam::Mat4::IDENTITY.to_cols_array(),
+            size: [1.0, 1.0],
+        }
+    }
 
     pub fn set_gizmo_tool(&mut self, _tool: GizmoTool) {}
 
