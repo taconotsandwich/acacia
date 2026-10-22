@@ -17,6 +17,8 @@ pub mod background_work;
 pub mod builds;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod control;
+#[cfg(feature = "editor-package-acacia-rendering")]
+pub mod editor_shaders;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod frame_diagnostics;
 #[cfg(feature = "editor-package-acacia-editor")]

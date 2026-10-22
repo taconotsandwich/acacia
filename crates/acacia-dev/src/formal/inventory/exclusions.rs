@@ -221,6 +221,13 @@ const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
     },
     ExclusionRow {
         package: "acacia-editor-ui",
+        target: "editor-perf",
+        target_kind: "example",
+        target_class: "example",
+        rationale: "acacia-editor-ui example `editor-perf` is excluded from libtest correctness evidence because it is the `just perf` measuring binary; gpu.editor-perf executes its scenarios and report through the `editor_perf` test target that shares its modules, while Cargo test does not execute this example main.",
+    },
+    ExclusionRow {
+        package: "acacia-editor-ui",
         target: "hierarchy-driver",
         target_kind: "example",
         target_class: "example",

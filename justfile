@@ -74,6 +74,10 @@ copyleft:
 bench *args:
     @cargo run --quiet -p acacia-dev -- bench "$@"
 
+# Measure the editor UI's frame cost under scripted input, drawn offscreen; `--project <dir>` measures another project.
+perf *args:
+    cargo run --release --locked -p acacia-editor-ui --example editor-perf -- "$@"
+
 # Build the full development bundle; install/reinstall/uninstall manage the normal app, dev manages slots.
 bundle *args:
     @cargo run --quiet -p acacia-dev-bundle -- "$@"

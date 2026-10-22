@@ -25,6 +25,17 @@ tracing.workspace = true
 name = "hierarchy-driver"
 path = "examples/hierarchy_driver/main.rs"
 
+[[example]]
+name = "editor-perf"
+path = "examples/editor_perf/main.rs"
+
+# The harness's tests draw on a GPU adapter, so gpu.editor-perf runs them with
+# the adapter required, and a plain `cargo test` leaves them out.
+[[test]]
+name = "editor_perf"
+path = "examples/editor_perf/tests.rs"
+test = false
+
 [dev-dependencies]
 acacia-asset = { path = "../../../../acacia-asset", features = ["authoring"] }
 acacia-import = { path = "../../../../acacia-import", default-features = false, features = ["import-worker-fixtures"] }
@@ -49,6 +60,11 @@ acacia-input = { path = "../../../../acacia-input" }
 acacia-runtime = { path = "../../../../acacia-runtime", default-features = false, features = ["scripting-rs", "acacia-ui"] }
 acacia-scripting-core = { path = "../../../../acacia-scripting-core" }
 acacia-ui-compiler = { path = "../../../../acacia-ui-compiler" }
+acacia-gpu = { path = "../../../../acacia-gpu" }
+acacia-gpu-test-support = { path = "../../../../acacia-gpu-test-support" }
+acacia-render = { path = "../../../../acacia-render" }
+acacia-shader = { path = "../../../../acacia-shader" }
+acacia-ui = { path = "../../../../acacia-ui", features = ["test-support"] }
 acacia-ui-paint = { path = "../../../../acacia-ui-paint" }
 acacia-ui-style = { path = "../../../../acacia-ui-style" }
 
