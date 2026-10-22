@@ -79,8 +79,8 @@ impl AcaciaApp {
         }
 
         // AccessKit attaches to a window before it is first shown, and refuses
-        // one that is already visible, so a desktop window is created hidden
-        // and shown once its adapter exists.
+        // one that is already visible, so a desktop window is created hidden.
+        // A secondary stays hidden until its first content frame is presented.
         #[cfg(all(
             not(any(target_os = "ios", target_os = "android")),
             not(target_arch = "wasm32")
@@ -134,7 +134,15 @@ impl AcaciaApp {
                     self.event_proxy.clone(),
                 ),
             );
-            window.set_visible(true);
+            let deferred = id != PRIMARY_WINDOW_ID
+                || self
+                    .app
+                    .world
+                    .get_resource::<WindowPreparation>()
+                    .is_some_and(|pending| pending.contains(id));
+            if !deferred {
+                window.set_visible(true);
+            }
         }
 
         #[cfg(not(target_os = "ios"))]
@@ -260,6 +268,9 @@ impl AcaciaApp {
     }
 
     fn remove_window_state(&mut self, id: AcaciaWindowId) {
+        if let Some(preparation) = self.app.world.get_resource_mut::<WindowPreparation>() {
+            preparation.forget(id);
+        }
         if let Some(requests) = self
             .app
             .world
@@ -274,6 +285,31 @@ impl AcaciaApp {
             frames.remove(id);
         }
         sync_application_focus(&mut self.app.world);
+    }
+
+    fn complete_window_present(&mut self, id: AcaciaWindowId) {
+        let work = self.surface_work.entry(id).or_default();
+        let first = !work.has_presented;
+        work.presented();
+        if !first {
+            return;
+        }
+        let prepared = self
+            .app
+            .world
+            .get_resource_mut::<WindowPreparation>()
+            .is_some_and(|pending| pending.presented(id));
+        #[cfg(all(
+            not(any(target_os = "ios", target_os = "android")),
+            not(target_arch = "wasm32")
+        ))]
+        if id != PRIMARY_WINDOW_ID || prepared {
+            if let Some(window) = self.windows.get(&id) {
+                window.set_visible(true);
+            }
+        }
+        #[cfg(any(target_os = "ios", target_os = "android", target_arch = "wasm32"))]
+        let _ = prepared;
     }
 
     #[cfg(target_arch = "wasm32")]

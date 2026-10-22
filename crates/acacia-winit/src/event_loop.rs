@@ -33,8 +33,8 @@ use acacia_window::{
     CurrentRenderWindow, WindowAccessibility, WindowCandidateArea, WindowClipboardOutcome,
     WindowClipboardResult, WindowCommand, WindowCommands, WindowCursorIcon, WindowDescriptor,
     WindowEvent as AcaciaWindowEvent, WindowEventKind, WindowEvents, WindowId as AcaciaWindowId,
-    WindowInputFrames, WindowMouseButton, WindowPointerId, WindowPointerKind, WindowState,
-    WindowTextEvent, Windows, PRIMARY_WINDOW_ID,
+    WindowInputFrames, WindowMouseButton, WindowPointerId, WindowPointerKind, WindowPreparation,
+    WindowState, WindowTextEvent, Windows, PRIMARY_WINDOW_ID,
 };
 #[cfg(feature = "accessibility")]
 use accesskit_winit::{Event as AccessKitEvent, WindowEvent as AccessKitWindowEvent};
@@ -99,6 +99,7 @@ impl From<AccessKitEvent> for AcaciaEvent {
     }
 }
 
+mod acquisition;
 mod frame_timing;
 mod surface_work;
 use surface_work::{SurfaceRecovery, SurfaceWork};

@@ -8,6 +8,8 @@ pub(super) struct SurfaceWork {
     pub occluded: bool,
     pub minimized: bool,
     pub suspended: bool,
+    pub content_ready: bool,
+    pub has_presented: bool,
     /// Reconfiguration must be followed by an update before drawing again.
     needs_update: bool,
     /// The current demand is the one retry a failed acquire asked for.
@@ -55,6 +57,7 @@ impl SurfaceWork {
     }
 
     pub fn presented(&mut self) {
+        self.has_presented = true;
         self.drop_demand();
     }
 
@@ -96,7 +99,11 @@ impl SurfaceWork {
         }
     }
     pub fn runnable(&self) -> bool {
-        self.requested && self.available() && !self.waiting && !self.needs_update
+        self.requested
+            && (self.has_presented || self.content_ready)
+            && self.available()
+            && !self.waiting
+            && !self.needs_update
     }
 
     pub fn available(&self) -> bool {
@@ -115,6 +122,32 @@ pub(super) fn web_now() -> Option<f64> {
     web_sys::window()?
         .performance()
         .map(|clock| clock.now() / 1000.0)
+}
+
+pub(super) fn refresh_content_readiness(
+    world: &acacia_ecs::World,
+    windows: &mut std::collections::BTreeMap<acacia_window::WindowId, SurfaceWork>,
+) {
+    use acacia_window::{WindowPreparation, PRIMARY_WINDOW_ID};
+
+    let preparation = world.get_resource::<WindowPreparation>();
+    for (id, work) in windows {
+        if work.has_presented {
+            continue;
+        }
+        work.content_ready = preparation
+            .as_ref()
+            .is_none_or(|pending| pending.is_ready(world, *id));
+        // Every secondary is deliberately hidden until its first present,
+        // including owners that need no deferred content preparation.
+        let hidden = *id != PRIMARY_WINDOW_ID
+            || preparation
+                .as_ref()
+                .is_some_and(|pending| pending.contains(*id));
+        if work.content_ready && hidden {
+            work.occluded = false;
+        }
+    }
 }
 
 pub(super) fn select_work(

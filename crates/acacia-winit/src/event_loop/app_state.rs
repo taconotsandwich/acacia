@@ -136,10 +136,15 @@ impl AcaciaApp {
         for id in self.surfaces.keys() {
             self.surface_work.entry(*id).or_default();
         }
+        self.refresh_content_readiness();
         surface_work::select_work(
             self.app.world.resource::<FrameDemand>().take_work(),
             &mut self.surface_work,
         )
+    }
+
+    fn refresh_content_readiness(&mut self) {
+        surface_work::refresh_content_readiness(&self.app.world, &mut self.surface_work);
     }
 
     fn surface_waker(&self, id: AcaciaWindowId) -> Waker {
