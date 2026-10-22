@@ -3,6 +3,7 @@ use std::sync::Arc;
 use acacia_ecs::World;
 use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_gpu::{BufferUsages, GpuDevice, TextureFormat, TextureHandle};
+use acacia_material::{GpuLight3D, MAX_LIGHTS_3D};
 use acacia_post::{
     AntiAliasingFeature, BloomFeature, ColorGradingFeature, HiZBuildFeature, SsaoFeature,
     SsaoTemporalState, SsrFeature, SsrTemporalState, TonemapFeature, VolumetricFeature,
@@ -24,8 +25,8 @@ const FRAMES: usize = 8;
 /// one.
 const STILL_FROM: usize = 4;
 /// The light buffer the volumetric scatter reads: a header naming no lights,
-/// then room for 256 lights.
-const LIGHT_BUFFER_BYTES: u64 = 16 + 256 * 64;
+/// then room for [`MAX_LIGHTS_3D`] lights.
+const LIGHT_BUFFER_BYTES: u64 = 16 + (MAX_LIGHTS_3D * std::mem::size_of::<GpuLight3D>()) as u64;
 const NO_LIGHTS: [u8; 16] = [0; 16];
 
 fn post_world(gpu: &GpuDevice) -> World {
