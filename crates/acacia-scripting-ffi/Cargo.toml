@@ -13,6 +13,7 @@ acacia-terrain2d = [
     "dimension-2d",
     "dep:acacia-terrain",
     "acacia-terrain/terrain2d",
+    "acacia-terrain/ffi",
 ]
 acacia-core = []
 internal-window = ["dep:acacia-window"]

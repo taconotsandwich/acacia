@@ -53,6 +53,7 @@ shader-authoring = ["dep:acacia-shader", "acacia-shader/authoring"]
 # Independent of the 3D heightmap `terrain3d`, so a 2D-only build carries no
 # `dimension-3d` crate.
 terrain2d = [
+    "acacia-scripting-core?/dimension-2d",
     "dep:acacia-api-desc",
     "dep:acacia-app",
     "dep:acacia-core",

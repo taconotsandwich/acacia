@@ -1040,29 +1040,22 @@ internal struct FfiRigidbody2D
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiTerrainPhysics
+internal struct FfiShapePoint
 {
-    public float Friction;
-    public float Restitution;
-    public uint CollisionGroupsMembership;
-    public uint CollisionGroupsFilter;
-}
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiTerrainSettings
-{
-    public uint ClipmapLevels;
-    public uint ClipmapBaseResolution;
-    public uint CollisionResolution;
-    public float LoadDistance;
-    public float HysteresisMargin;
-    public uint MemoryBudgetMb;
-    public uint MaxConcurrentLoads;
-    public byte MipStreaming;
+    public float PositionX;
+    public float PositionY;
+    public float LeftTangentX;
+    public float LeftTangentY;
+    public float RightTangentX;
+    public float RightTangentY;
+    public float Height;
+    public int SpriteVariant;
+    public byte Mode;
+    public byte Corner;
+    public byte Reserved0;
+    public byte Reserved1;
 }
 
 #endif

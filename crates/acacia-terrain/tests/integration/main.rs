@@ -29,3 +29,6 @@ mod terrain_despawn_cleanup;
 
 #[cfg(feature = "physics-2d")]
 mod terrain2d_collider;
+
+#[cfg(all(feature = "terrain2d", feature = "ffi"))]
+mod terrain2d_ffi;

@@ -48,3 +48,6 @@ pub use profile::{
 pub use render::{TerrainRenderPlugin2D, TERRAIN2D_DRAW_CONTRIBUTOR};
 #[cfg(feature = "shader-authoring")]
 pub use shaders::SHAPE_SHADER_VARIANTS;
+
+#[cfg(feature = "ffi")]
+pub mod ffi;

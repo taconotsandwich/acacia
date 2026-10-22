@@ -82,6 +82,9 @@ pub(super) fn csharp_package_condition(package: &str) -> Option<&'static str> {
         "acacia-compute" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE")
         }
+        "acacia-terrain2d" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D")
+        }
         "acacia-terrain3d" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D")
         }
@@ -163,7 +166,7 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         "SpriteRenderer" | "Camera2D" => Some("acacia-rendering2d"),
         "Animator2D" => Some("acacia-animation2d"),
         "Tilemap2D" => Some("acacia-tilemap"),
-        "Terrain3D" | "TerrainStreamingSource" => Some("acacia-terrain3d"),
+        "Terrain2D" => Some("acacia-terrain2d"),
         "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => {
             Some("acacia-lighting2d")
         }
@@ -228,6 +231,7 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
         | "FfiSkinInfluence"
         | "FfiDecal"
         | "FfiBillboardRenderer" => Some("acacia-rendering3d"),
+        "FfiShapePoint" => Some("acacia-terrain2d"),
         "FfiCamera2D" => Some("acacia-rendering2d"),
         "FfiAabb3D" | "FfiSpatialHandle" | "FfiBvhHandle" | "FfiNearestResult" | "FfiRayHit" => {
             Some("acacia-collections")

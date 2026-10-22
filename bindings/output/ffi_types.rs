@@ -940,24 +940,19 @@ pub struct FfiRigidbody2D {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiTerrainPhysics {
-    pub friction: f32,
-    pub restitution: f32,
-    pub collision_groups_membership: u32,
-    pub collision_groups_filter: u32,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiTerrainSettings {
-    pub clipmap_levels: u32,
-    pub clipmap_base_resolution: u32,
-    pub collision_resolution: u32,
-    pub load_distance: f32,
-    pub hysteresis_margin: f32,
-    pub memory_budget_mb: u32,
-    pub max_concurrent_loads: u32,
-    pub mip_streaming: u8,
+pub struct FfiFfiShapePoint {
+    pub position_x: f32,
+    pub position_y: f32,
+    pub left_tangent_x: f32,
+    pub left_tangent_y: f32,
+    pub right_tangent_x: f32,
+    pub right_tangent_y: f32,
+    pub height: f32,
+    pub sprite_variant: i32,
+    pub mode: u8,
+    pub corner: u8,
+    pub reserved0: u8,
+    pub reserved1: u8,
 }
 
 #[repr(C)]

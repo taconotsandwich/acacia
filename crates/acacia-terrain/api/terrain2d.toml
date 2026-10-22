@@ -1,0 +1,413 @@
+ffi_group = "Terrain2D"
+
+[[types]]
+name = "FfiShapePoint"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiShapePoint"
+fields = [
+    { name = "position_x", type = "f32" },
+    { name = "position_y", type = "f32" },
+    { name = "left_tangent_x", type = "f32" },
+    { name = "left_tangent_y", type = "f32" },
+    { name = "right_tangent_x", type = "f32" },
+    { name = "right_tangent_y", type = "f32" },
+    { name = "height", type = "f32" },
+    { name = "sprite_variant", type = "i32" },
+    { name = "mode", type = "u8" },
+    { name = "corner", type = "u8" },
+    { name = "reserved0", type = "u8" },
+    { name = "reserved1", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_get_is_open_ended"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut u8" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_set_is_open_ended"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_get_spline_detail"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut i32" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_set_spline_detail"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_get_corner_angle_threshold"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut f32" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_set_corner_angle_threshold"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_get_fill_pixels_per_unit"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut f32" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_set_fill_pixels_per_unit"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_get_world_space_uv"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut u8" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_set_world_space_uv"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_get_stretch_uv"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut u8" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_set_stretch_uv"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_get_sort_layer"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut u8" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_set_sort_layer"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_get_sort_order"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut i32" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_set_sort_order"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_get_update_collider"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut u8" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_set_update_collider"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_get_collider_detail"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut i32" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_set_collider_detail"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_get_collider_offset"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut f32" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_set_collider_offset"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_get_profile"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut u8" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_set_profile"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "*const u8" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_get_color"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut FfiColor" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_set_color"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "*const FfiColor" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_get_point_count"
+package = "acacia-terrain2d"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_get_point"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "index", type = "i32" },
+    { name = "out_point", type = "*mut FfiShapePoint" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_set_point"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "index", type = "i32" },
+    { name = "point", type = "*const FfiShapePoint" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_insert_point"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "index", type = "i32" },
+    { name = "point", type = "*const FfiShapePoint" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_remove_point"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "index", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_get_points"
+package = "acacia-terrain2d"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_points", type = "*mut FfiShapePoint" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_set_points"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "points", type = "*const FfiShapePoint" },
+    { name = "count", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_get_outline"
+package = "acacia-terrain2d"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_xy", type = "*mut f32" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_terrain2d_get_local_bounds"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_bounds", type = "*mut f32" },
+]
+
+[[functions]]
+name = "acacia_shape_outline_compute"
+package = "acacia-terrain2d"
+returns = "i32"
+params = [
+    { name = "points", type = "*const FfiShapePoint" },
+    { name = "count", type = "i32" },
+    { name = "open_ended", type = "u8" },
+    { name = "detail", type = "i32" },
+    { name = "out_xy", type = "*mut f32" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_shape_outline_evaluate"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "points", type = "*const FfiShapePoint" },
+    { name = "count", type = "i32" },
+    { name = "open_ended", type = "u8" },
+    { name = "segment", type = "i32" },
+    { name = "t", type = "f32" },
+    { name = "out_xy", type = "*mut f32" },
+]
+
+[[functions]]
+name = "acacia_shape_outline_find_nearest"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "points", type = "*const FfiShapePoint" },
+    { name = "count", type = "i32" },
+    { name = "open_ended", type = "u8" },
+    { name = "detail", type = "i32" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "out_found", type = "*mut u8" },
+    { name = "out_segment", type = "*mut i32" },
+    { name = "out_t", type = "*mut f32" },
+    { name = "out_distance", type = "*mut f32" },
+]
+
+[[functions]]
+name = "acacia_shape_outline_split"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [
+    { name = "start", type = "*const FfiShapePoint" },
+    { name = "end", type = "*const FfiShapePoint" },
+    { name = "t", type = "f32" },
+    { name = "out_start", type = "*mut FfiShapePoint" },
+    { name = "out_inserted", type = "*mut FfiShapePoint" },
+    { name = "out_end", type = "*mut FfiShapePoint" },
+]
+
+[[functions]]
+name = "acacia_shape_outline_is_clockwise"
+package = "acacia-terrain2d"
+returns = "u8"
+params = [
+    { name = "xy", type = "*const f32" },
+    { name = "count", type = "i32" },
+]
+
+
+[[functions]]
+name = "acacia_terrain2d_test_world_attach"
+package = "acacia-terrain2d"
+returns = "StatusCode"
+params = [{ name = "entity", type = "Entity" }]
