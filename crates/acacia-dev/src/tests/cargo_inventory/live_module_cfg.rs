@@ -65,6 +65,24 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "workflows",
                 "+import-worker-fixtures",
             ),
+            (
+                "acacia-editor-runtime",
+                "render_frame",
+                "game_view",
+                "all(+editor-package-acacia-rendering2d,+editor-package-acacia-ui,+editor-package-acacia-window)",
+            ),
+            (
+                "acacia-editor-runtime",
+                "render_frame",
+                "player_parity",
+                "all(+editor-package-acacia-rendering2d,+editor-package-acacia-ui,+editor-package-acacia-window)",
+            ),
+            (
+                "acacia-editor-runtime",
+                "render_frame",
+                "shared_frames",
+                "all(+editor-package-acacia-rendering2d,+editor-package-acacia-ui,+editor-package-acacia-window)",
+            ),
             ("acacia-fbx", "integration", "mesh_feature", "+mesh"),
             ("acacia-fbx", "integration", "no_mesh_feature", "-mesh"),
             ("acacia-http", "integration", "ffi", "+ffi"),
@@ -211,6 +229,8 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "w45_review",
                 "all(+authority,+interest,+replication)",
             ),
+            ("acacia-net", "native_replication", "interest", "+interest"),
+            ("acacia-net", "native_replication", "nodes", "+dimension-2d"),
             ("acacia-node", "integration", "phase_gate", "+authoring"),
             (
                 "acacia-node",
@@ -293,6 +313,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "integration",
                 "nativeaot_hosting",
                 "+dotnet",
+            ),
+            (
+                "acacia-script-cs",
+                "script_lifecycle",
+                "network",
+                "+acacia-networking",
             ),
             (
                 "acacia-script-cs",
