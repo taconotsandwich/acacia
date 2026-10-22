@@ -237,18 +237,16 @@ impl RenderPipelineFrame<'_> {
         configure_graph_extents(self.graph, viewport, &settings);
         self.graph
             .set_sample_count(self.target_settings.sample_count());
-        // The camera clears its own view, but a viewport that leaves part of
-        // the target to other cameras keeps the target's pixels. A capture
-        // renders all of its target.
-        self.graph.set_imported_color_load(
-            !output.capture && !viewport_covers_target(viewport, output_width, output_height),
-        );
+        let covers =
+            output.capture || viewport_covers_target(viewport, output_width, output_height);
         // The solid clear colour is display-referred: `hdr` takes it as
-        // authored, whatever the camera's exposure.
-        if let Some(color) = output.color_clear {
-            self.graph.set_clear_color(color);
-        } else {
-            self.graph.set_color_load();
+        // authored, whatever the camera's exposure. A viewport that leaves
+        // part of the target to other views keeps what the target holds,
+        // but still clears the textures the graph allocates for it.
+        match output.color_clear {
+            Some(color) if covers => self.graph.set_clear_color(color),
+            Some(color) => self.graph.set_allocated_color_clear(color),
+            None => self.graph.set_color_load(),
         }
         // Local attachments belong to this camera even when its final output
         // loads neighboring viewports. Do not load another camera's pooled HDR.
@@ -259,7 +257,7 @@ impl RenderPipelineFrame<'_> {
         self.graph.set_output(self.frame_target.output_resource());
         world.insert_resource(CurrentRenderCameraOutput {
             clear_mode: output.clear_mode,
-            clears_color: output.color_clear.is_some(),
+            clears_color: self.graph.color_clear().is_some(),
             clears_depth: output.clear_depth,
             draws_sky: output.draws_sky,
             environment_effects: output.environment_effects,
