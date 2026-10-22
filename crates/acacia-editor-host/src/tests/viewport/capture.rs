@@ -463,3 +463,5 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
     renderer.render_runtime();
     assert_eq!(counters(renderer.debug_stats()), [0; 5]);
 }
+
+mod render_errors;

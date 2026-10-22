@@ -142,10 +142,17 @@ pub(super) fn open(
 /// every slot taken the frame is dropped, and the game keeps its own pace
 /// while the editor shows the newest frame it has.
 pub(super) fn present_frame(world: &mut World) -> Result<(), PlayError> {
-    let Some(presenter) = world.get_resource_mut::<Presenter>() else {
+    let Some(_) = world.get_resource::<Presenter>() else {
         return Ok(());
     };
-    presenter.drawn = true;
+    world
+        .get_resource::<FrameTarget>()
+        .ok_or_else(|| {
+            PlayError::backend("the presenting play session has no frame target to read")
+        })?
+        .render_result()
+        .map_err(PlayError::backend)?;
+    world.resource_mut::<Presenter>().drawn = true;
     let world = &*world;
     let presenter = world.resource::<Presenter>();
     let (Some(gpu), Some(target), Some(textures)) = (

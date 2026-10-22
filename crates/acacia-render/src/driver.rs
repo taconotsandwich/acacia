@@ -5,6 +5,8 @@ use acacia_gpu::{
     RenderTextureRegistry, SamplerCache, TextureHandle, TexturePool, TextureStore,
 };
 
+mod execute;
+
 use crate::camera::{
     scene_referred_scale, CameraViewport, CurrentRenderCamera, CurrentRenderCameraOutput,
     CurrentRenderView, RenderViewSpace,
@@ -174,9 +176,26 @@ impl RenderPipelineFrame<'_> {
     }
 
     pub fn render_output(&mut self, world: &mut World, output: RenderOutputDescriptor) {
+        if let Err(errors) = with_output_pipeline(world, output.renderer, output.kind, |pipeline| {
+            pipeline.validate_for_output(self.frame_target.output_resource())
+        }) {
+            let message = errors
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join("; ");
+            self.frame_target
+                .record_render_failure(format!("render pipeline validation failed: {message}"));
+            for error in errors {
+                tracing::error!("render pipeline validation failed: {error}");
+            }
+            return;
+        }
         let Some((output_texture, output_width, output_height)) =
             resolve_output_target(world, self.frame_target, output.target_texture)
         else {
+            self.frame_target
+                .record_render_failure("camera render target is unavailable".to_string());
             return;
         };
         if !self.has_drawn(output.target_texture) {
@@ -286,15 +305,29 @@ impl RenderPipelineFrame<'_> {
         with_output_pipeline(world_ref, output.renderer, output.kind, |pipeline| {
             pipeline.build_output_graph(graph, world_ref, once_per_frame, output.capture);
         });
-        let release_scene = output.capture && crate::capture::keep_capture_source(self.graph);
-        execute_graph(self.graph, world);
-        let kept = self.graph.take_kept_textures();
-        let kept = if output.capture {
-            crate::capture::finish_capture(world, kept, output_texture, viewport, release_scene)
-        } else {
-            kept
-        };
-        keep_view_history(world, view, kept);
+        if self.graph.pass_count() == 0 {
+            let target = self.frame_target.output_resource();
+            let format =
+                crate::graph_output_format(self.graph, world).unwrap_or(self.frame_target.format);
+            self.graph.add_pass("clear_empty_output", |builder| {
+                builder.write_color(target, format);
+            });
+        }
+        self.graph.set_output(self.frame_target.output_resource());
+        let writes_frame = output.target_texture.is_none()
+            && self
+                .graph
+                .resource_names
+                .get(self.frame_target.output_resource())
+                .is_some_and(|id| !self.graph.resources[id.0 as usize].writers.is_empty());
+        match execute::graph(self.graph, world) {
+            Ok(()) if writes_frame => self.frame_target.record_rendered(),
+            Ok(()) => {}
+            Err(error) => {
+                tracing::error!("render graph execution failed: {error}");
+                self.frame_target.record_render_failure(error);
+            }
+        }
     }
 }
 
@@ -349,32 +382,29 @@ pub fn drive_render_pipeline(
     world: &mut World,
     render: impl FnOnce(&mut World, &mut RenderPipelineFrame<'_>),
 ) {
-    if world.get_resource::<GpuDevice>().is_none()
-        || world.get_resource::<RenderGraph>().is_none()
-        || world.get_resource::<RenderPipeline>().is_none()
-    {
-        return;
-    }
     let Some(frame_target) = world
         .get_resource::<FrameTarget>()
         .map(|target| target.clone())
     else {
         return;
     };
+    for (name, missing) in [
+        ("GpuDevice", world.get_resource::<GpuDevice>().is_none()),
+        ("RenderGraph", world.get_resource::<RenderGraph>().is_none()),
+        (
+            "RenderPipeline",
+            world.get_resource::<RenderPipeline>().is_none(),
+        ),
+    ] {
+        if missing {
+            frame_target.record_render_failure(format!("rendering requires {name}"));
+            return;
+        }
+    }
     let target_settings = world
         .get_resource::<RenderTargetSettings>()
         .map(|settings| *settings)
         .unwrap_or_default();
-
-    if let Err(errors) = world
-        .resource::<RenderPipeline>()
-        .validate_for_output(frame_target.output_resource())
-    {
-        for error in errors {
-            tracing::error!("render pipeline validation failed: {error}");
-        }
-        return;
-    }
 
     let mut graph = world.remove_resource::<RenderGraph>().unwrap();
     {
@@ -449,114 +479,6 @@ fn resolve_output_target(
     world.insert_resource(textures);
     world.insert_resource(render_textures);
     target.map(|target| (target.color_texture, target.width, target.height))
-}
-
-pub(crate) fn execute_graph(graph: &mut RenderGraph, world: &mut World) {
-    if world.get_resource::<TextureStore>().is_none()
-        || world.get_resource::<BufferStore>().is_none()
-        || world.get_resource::<BufferPool>().is_none()
-        || world.get_resource::<TexturePool>().is_none()
-    {
-        return;
-    }
-
-    let gpu = world.remove_resource::<GpuDevice>().unwrap();
-    let mut pool = world.remove_resource::<TexturePool>().unwrap();
-    let mut buffer_pool = world.remove_resource::<BufferPool>().unwrap();
-    let mut textures = world.remove_resource::<TextureStore>().unwrap();
-    let mut buffers = world.remove_resource::<BufferStore>().unwrap();
-    let pipelines = world.remove_resource::<PipelineCache>().unwrap_or_default();
-    let bind_groups = world
-        .remove_resource::<BindGroupStore>()
-        .unwrap_or_default();
-    let samplers = world.remove_resource::<SamplerCache>().unwrap_or_default();
-
-    #[cfg(feature = "profiler-gpu")]
-    let result = {
-        let frame_number = acacia_app::profiler_frame_number(world);
-        let config = world.get_resource::<acacia_app::ProfilerConfigRes>();
-        let configured = config.as_ref().is_some_and(|config| {
-            config.0.enabled && config.0.gpu_profiling && frame_number.is_some()
-        });
-        let enabled = config.is_none() || configured;
-        drop(config);
-        crate::gpu_profiler::prepare_gpu_profiler(world, &gpu, configured);
-        if let Some(mut profiler) = world.remove_resource::<crate::GpuProfiler>() {
-            match profiler.resolve(&gpu) {
-                Ok(completed) => {
-                    if let Some(pending) =
-                        world.get_resource_mut::<acacia_app::PendingGpuPassTimings>()
-                    {
-                        pending.0.extend(completed);
-                    }
-                }
-                Err(error) => tracing::warn!("GPU profiling disabled: {error}"),
-            }
-            let timestamp_frame = if enabled {
-                profiler.begin_frame(frame_number)
-            } else {
-                None
-            };
-            let mut pass_names = Vec::new();
-            let result = graph.execute_with_world_profiled(
-                &gpu,
-                &mut pool,
-                &mut buffer_pool,
-                &mut textures,
-                &mut buffers,
-                &pipelines,
-                &bind_groups,
-                &samplers,
-                world,
-                timestamp_frame,
-                Some(&mut pass_names),
-            );
-            match &result {
-                Ok(submission) => profiler.submitted(*submission, pass_names),
-                Err(_) => profiler.cancel_frame(),
-            }
-            let result = result.map(|_| ());
-            world.insert_resource(profiler);
-            result
-        } else {
-            graph.execute_with_world(
-                &gpu,
-                &mut pool,
-                &mut buffer_pool,
-                &mut textures,
-                &mut buffers,
-                &pipelines,
-                &bind_groups,
-                &samplers,
-                world,
-            )
-        }
-    };
-    #[cfg(not(feature = "profiler-gpu"))]
-    let result = graph.execute_with_world(
-        &gpu,
-        &mut pool,
-        &mut buffer_pool,
-        &mut textures,
-        &mut buffers,
-        &pipelines,
-        &bind_groups,
-        &samplers,
-        world,
-    );
-
-    if let Err(error) = result {
-        tracing::error!("render graph execution failed: {error}");
-    }
-
-    world.insert_resource(gpu);
-    world.insert_resource(pool);
-    world.insert_resource(buffer_pool);
-    world.insert_resource(textures);
-    world.insert_resource(buffers);
-    world.insert_resource(pipelines);
-    world.insert_resource(bind_groups);
-    world.insert_resource(samplers);
 }
 
 #[cfg(test)]

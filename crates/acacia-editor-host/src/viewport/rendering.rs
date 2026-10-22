@@ -10,9 +10,10 @@ use super::camera::{perspective_projection, RenderSurface, EDITOR_CAMERA_CLEAR_C
 use super::readback::{opaque_black, poll_readback, start_texture_readback};
 use super::{ViewportGpuState, ViewportRenderer};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum SurfaceUpdate {
     Rendered,
+    Failed(String),
     Unavailable,
     FrozenAfterDeviceLoss,
 }
@@ -34,6 +35,7 @@ impl ViewportRenderer {
         self.app.world.insert_resource(self.target.clone());
         match update {
             SurfaceUpdate::Rendered => Ok(()),
+            SurfaceUpdate::Failed(error) => Err(error),
             SurfaceUpdate::Unavailable => Err("viewport frame could not render".into()),
             SurfaceUpdate::FrozenAfterDeviceLoss => Err("viewport GPU device was lost".into()),
         }
@@ -88,6 +90,7 @@ impl ViewportRenderer {
             let ready_before_render = self.capture_assets_ready()?;
             match self.update_surface(surface, self.target.clone()) {
                 SurfaceUpdate::Rendered => {}
+                SurfaceUpdate::Failed(error) => return Err(error),
                 SurfaceUpdate::Unavailable => return Err("viewport frame could not render".into()),
                 SurfaceUpdate::FrozenAfterDeviceLoss => {
                     return Err("viewport GPU device was lost during capture".into());
@@ -262,6 +265,15 @@ impl ViewportRenderer {
         }
         if self.gpu_state == ViewportGpuState::Unavailable {
             return SurfaceUpdate::Unavailable;
+        }
+        let result = self
+            .app
+            .world
+            .get_resource::<FrameTarget>()
+            .ok_or_else(|| "viewport frame target is missing".to_string())
+            .and_then(|target| target.render_result());
+        if let Err(error) = result {
+            return SurfaceUpdate::Failed(error);
         }
         SurfaceUpdate::Rendered
     }

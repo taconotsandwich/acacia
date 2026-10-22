@@ -1,0 +1,269 @@
+use super::*;
+
+struct FrameOutcomeFeature {
+    invalid: bool,
+    orphan: bool,
+}
+
+impl acacia_render::RenderFeature for FrameOutcomeFeature {
+    fn id(&self) -> &'static str {
+        "fixture::frame_outcome"
+    }
+    fn name(&self) -> &str {
+        "Frame outcome fixture"
+    }
+    fn requires(&self) -> Vec<acacia_render::PipelineSlot> {
+        if self.invalid {
+            vec![acacia_render::PipelineSlot::Color(
+                "missing_fixture_input".into(),
+            )]
+        } else {
+            Vec::new()
+        }
+    }
+    fn produces(&self) -> Vec<acacia_render::PipelineSlot> {
+        vec![acacia_render::PipelineSlot::Color(
+            acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into(),
+        )]
+    }
+    fn build(&self, graph: &mut acacia_render::RenderGraph, _world: &World) {
+        graph.add_pass("frame_outcome_fixture", |builder| {
+            builder.write_color(
+                acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
+                acacia_gpu::TextureFormat::Rgba8UnormSrgb,
+            );
+        });
+        if self.orphan {
+            graph.add_pass("unused_fixture_pass", |builder| {
+                builder.write_color(
+                    "unused_fixture_output",
+                    acacia_gpu::TextureFormat::Rgba8UnormSrgb,
+                );
+            });
+        }
+    }
+}
+
+fn frame_outcome_app(gpu: &acacia_gpu::GpuDevice) -> App {
+    let mut app = App::new();
+    app.add_plugins(acacia_app::MinimalPlugins);
+    app.add_plugin(acacia_render::RenderCorePlugin);
+    app.add_resource(gpu.clone());
+    app.add_resource(TextureStore::new());
+    app.add_resource(acacia_gpu::BufferStore::new());
+    app.add_resource(acacia_gpu::BufferPool::new());
+    app.add_resource(acacia_gpu::TexturePool::new());
+    app.add_resource(acacia_render::RenderGraph::new(16, 16));
+    let target = FrameTargetDescriptor::game_view(16, 16)
+        .with_debug_readback()
+        .with_usage(acacia_gpu::TextureUsages::COPY_DST)
+        .create(gpu, app.world.resource_mut::<TextureStore>());
+    app.add_resource(target);
+    app
+}
+
+#[test]
+fn rendering_errors_fail_the_frame_request_and_a_later_frame_can_recover() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut app = frame_outcome_app(&gpu);
+    app.add_exclusive_system(
+        acacia_ecs::Phase::Render,
+        acacia_render::render_pipeline_system,
+    );
+    for (invalid, orphan) in [
+        (true, false),
+        (false, true),
+        (false, false),
+        (true, false),
+        (false, false),
+    ] {
+        let mut pipeline = acacia_render::RenderPipeline::new();
+        pipeline.add_feature(Box::new(FrameOutcomeFeature { invalid, orphan }));
+        app.add_resource(pipeline);
+        let result = settle(&mut app);
+        if invalid || orphan {
+            let error = result.expect_err(
+                "render failure must reach the frame request instead of serving old pixels",
+            );
+            let expected = if invalid {
+                "missing_fixture_input"
+            } else {
+                "unused_fixture"
+            };
+            assert!(error.to_string().contains(expected), "{error}");
+        } else {
+            result.expect("a later successfully rendered frame must recover");
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct FrameOutcomeOrder {
+    invalid: acacia_core::AssetId,
+    first: bool,
+    include_invalid: bool,
+}
+impl acacia_ecs::Resource for FrameOutcomeOrder {}
+
+#[test]
+fn a_successful_output_does_not_hide_another_outputs_render_error() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut app = frame_outcome_app(&gpu);
+    let invalid = acacia_core::AssetId::new();
+    let mut renderers = acacia_render::CameraRenderers::default();
+    let mut bad = acacia_render::RenderPipeline::new();
+    bad.add_feature(Box::new(FrameOutcomeFeature {
+        invalid: true,
+        orphan: false,
+    }));
+    renderers.insert(invalid, bad);
+    app.add_resource(renderers);
+    let mut valid = acacia_render::RenderPipeline::new();
+    valid.add_feature(Box::new(FrameOutcomeFeature {
+        invalid: false,
+        orphan: false,
+    }));
+    app.add_resource(valid);
+    app.add_exclusive_system(acacia_ecs::Phase::Render, |world: &mut World| {
+        let order = *world.resource::<FrameOutcomeOrder>();
+        acacia_render::drive_render_pipeline(world, |world, frame| {
+            let bad = acacia_render::RenderOutputDescriptor {
+                renderer: Some(order.invalid),
+                ..Default::default()
+            };
+            if order.include_invalid && order.first {
+                frame.render_output(world, bad);
+            }
+            frame.render_output(world, acacia_render::RenderOutputDescriptor::default());
+            if order.include_invalid && !order.first {
+                frame.render_output(world, bad);
+            }
+        });
+    });
+    for (first, include_invalid) in [(true, true), (false, true), (false, false)] {
+        app.add_resource(FrameOutcomeOrder {
+            invalid,
+            first,
+            include_invalid,
+        });
+        let result = settle(&mut app);
+        if include_invalid {
+            let error = result
+                .expect_err("a successful output must not hide another output's render error");
+            assert!(
+                error.to_string().contains("missing_fixture_input"),
+                "{error}"
+            );
+        } else {
+            result.expect("the next frame without a failing output must recover");
+        }
+    }
+}
+
+#[test]
+fn a_failed_frame_is_not_published_or_saved_and_the_next_frame_can_recover() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut app = frame_outcome_app(&gpu);
+    app.add_exclusive_system(
+        acacia_ecs::Phase::Render,
+        acacia_render::render_pipeline_system,
+    );
+    let temp = tempfile::tempdir().unwrap().keep();
+    let ring_path = temp.join("frame-outcomes.ring");
+    let ring = acacia_editor_play::frame_ring::FrameRing::create(
+        &ring_path,
+        acacia_editor_play::FrameDescriptor::new(1, 16, 16).unwrap(),
+        acacia_editor_play::frame_ring::FrameStorage::Memory,
+    )
+    .unwrap();
+    let target = acacia_editor_play::PresentTarget {
+        ring_path,
+        descriptor: ring.descriptor(),
+        scale: 1.0,
+    };
+    present::open(&mut app.world, &target, &mut None).unwrap();
+    for (index, invalid, orphan) in [
+        (0, false, false),
+        (1, true, false),
+        (2, false, true),
+        (3, false, false),
+    ] {
+        let mut pipeline = acacia_render::RenderPipeline::new();
+        pipeline.add_feature(Box::new(FrameOutcomeFeature { invalid, orphan }));
+        app.add_resource(pipeline);
+        app.update();
+        let previous = ring.newest_sequence();
+        let result = present::present_frame(&mut app.world);
+        let output = temp.join(format!("frame-{index}.png"));
+        let saved = save_frame_target(&app.world, &output);
+        if invalid || orphan {
+            result.expect_err("a failed frame must not be published as a new frame");
+            saved.expect_err("a failed frame must not be saved as current pixels");
+            assert_eq!(ring.newest_sequence(), previous);
+            assert!(!output.exists());
+        } else {
+            result.expect("a later successfully rendered frame must publish");
+            saved.expect("a later successfully rendered frame must save");
+            assert!(ring.newest_sequence() > previous);
+        }
+    }
+}
+
+#[test]
+fn an_empty_pipeline_renders_a_cleared_frame_before_capture() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut app = frame_outcome_app(&gpu);
+    app.add_resource(acacia_render::RenderPipeline::new());
+    app.add_exclusive_system(
+        acacia_ecs::Phase::Render,
+        acacia_render::render_pipeline_system,
+    );
+    let target = app.world.resource::<FrameTarget>().clone();
+    {
+        let textures = app.world.resource::<TextureStore>();
+        gpu.write_texture(
+            acacia_gpu::api::TexelCopyTextureInfo {
+                texture: textures.texture(target.texture).unwrap(),
+                mip_level: 0,
+                origin: acacia_gpu::api::Origin3d::default(),
+                aspect: acacia_gpu::api::TextureAspect::All,
+            },
+            &[255, 0, 0, 255].repeat(16 * 16),
+            acacia_gpu::api::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(16 * 4),
+                rows_per_image: Some(16),
+            },
+            acacia_gpu::api::Extent3d {
+                width: 16,
+                height: 16,
+                depth_or_array_layers: 1,
+            },
+        )
+        .unwrap();
+    }
+    settle(&mut app).expect("an empty pipeline must submit the camera clear as a valid frame");
+    let textures = app.world.resource::<TextureStore>();
+    let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
+        &gpu,
+        textures.texture(target.texture).unwrap(),
+        16,
+        16,
+    ));
+    assert!(
+        pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|pixel| *pixel == [0, 0, 0, 255]),
+        "an empty output must clear old pixels before capture"
+    );
+}

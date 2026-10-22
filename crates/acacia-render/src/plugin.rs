@@ -28,8 +28,8 @@ impl Plugin for RenderCorePlugin {
             app.add_resource(target_settings);
         }
         app.add_resource(RenderGraph::new(0, 0));
-        app.add_resource(ViewHistoryStore::default());
-        app.schedule.add_frame_end_system(end_view_history_frame);
+        app.schedule
+            .add_exclusive_system(Phase::PreRender, crate::frame_target::begin_frame_target);
         prepare_depth_resolve_gpu(&mut app.world);
         app.schedule
             .add_exclusive_system(Phase::EarlyUpdate, prepare_depth_resolve_gpu);

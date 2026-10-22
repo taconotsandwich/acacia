@@ -1,3 +1,5 @@
+use std::sync::{Arc, Mutex};
+
 use acacia_ecs::{Resource, World};
 use acacia_gpu::{
     Extent3d, GpuDevice, TextureDescriptor, TextureDimension, TextureFormat, TextureHandle,
@@ -37,6 +39,12 @@ pub struct FrameTargetDescriptor {
     pub output_resource: &'static str,
 }
 
+#[derive(Debug, Default)]
+struct FrameRenderState {
+    rendered: bool,
+    failure: Option<String>,
+}
+
 #[derive(Debug, Clone)]
 pub struct FrameTarget {
     pub kind: FrameTargetKind,
@@ -47,6 +55,7 @@ pub struct FrameTarget {
     pub sample_count: u32,
     pub debug_readback: bool,
     output_resource: &'static str,
+    render_state: Arc<Mutex<FrameRenderState>>,
 }
 
 impl Resource for FrameTarget {}
@@ -144,6 +153,7 @@ impl FrameTargetDescriptor {
             sample_count: self.sample_count,
             debug_readback: self.debug_readback,
             output_resource: self.output_resource,
+            render_state: Arc::default(),
         }
     }
 }
@@ -165,7 +175,46 @@ impl FrameTarget {
             sample_count: 1,
             debug_readback: false,
             output_resource: FRAME_TARGET_GRAPH_OUTPUT,
+            render_state: Arc::default(),
         }
+    }
+
+    /// The latest frame's result. Failures remain visible even if another
+    /// output succeeds later in that frame; the next frame starts fresh.
+    pub fn render_result(&self) -> Result<(), String> {
+        let state = self
+            .render_state
+            .lock()
+            .expect("frame render state poisoned");
+        if let Some(error) = &state.failure {
+            Err(error.clone())
+        } else if state.rendered {
+            Ok(())
+        } else {
+            Err("the frame target received no rendered output".to_string())
+        }
+    }
+
+    pub(crate) fn begin_frame(&self) {
+        *self
+            .render_state
+            .lock()
+            .expect("frame render state poisoned") = FrameRenderState::default();
+    }
+
+    pub(crate) fn record_rendered(&self) {
+        self.render_state
+            .lock()
+            .expect("frame render state poisoned")
+            .rendered = true;
+    }
+
+    pub(crate) fn record_render_failure(&self, error: String) {
+        self.render_state
+            .lock()
+            .expect("frame render state poisoned")
+            .failure
+            .get_or_insert(error);
     }
 
     pub fn output_resource(&self) -> &'static str {
@@ -174,6 +223,12 @@ impl FrameTarget {
 
     pub fn destroy(self, textures: &mut TextureStore) -> Result<(), acacia_gpu::GpuError> {
         textures.destroy(self.texture)
+    }
+}
+
+pub(crate) fn begin_frame_target(world: &mut World) {
+    if let Some(target) = world.get_resource::<FrameTarget>() {
+        target.begin_frame();
     }
 }
 

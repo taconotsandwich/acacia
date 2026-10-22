@@ -139,7 +139,7 @@ fast-editor-play-tests: editor-play-child-fixture
 [env("LP_NUM_THREADS", "0")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 fast-editor-runtime-tests: editor-play-child-fixture
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime -- --skip full::tests::present:: --skip full::tests::package_parity::
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime -- --skip full::tests::present:: --skip full::tests::package_parity:: --skip full::offscreen_render::tests::render_errors::
 
 # Play child protocol and manifest tests
 [group("fast"), group("unix-desktop")]
