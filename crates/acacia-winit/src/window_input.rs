@@ -18,6 +18,32 @@ use acacia_input_core::raw::TextInputEvent;
 use acacia_input_core::types::ActionValue;
 use acacia_window::{WindowCandidateArea, WindowInputFrame, WindowPointerId, WindowTextEvent};
 
+pub(crate) fn mouse_button(button: winit::event::MouseButton) -> acacia_window::WindowMouseButton {
+    use acacia_window::WindowMouseButton;
+    match button {
+        winit::event::MouseButton::Left => WindowMouseButton::Left,
+        winit::event::MouseButton::Right => WindowMouseButton::Right,
+        winit::event::MouseButton::Middle => WindowMouseButton::Middle,
+        winit::event::MouseButton::Back => WindowMouseButton::Back,
+        winit::event::MouseButton::Forward => WindowMouseButton::Forward,
+        _ => WindowMouseButton::Other,
+    }
+}
+
+pub(crate) fn adapt_device_motion(
+    event: &winit::event::DeviceEvent,
+    focused: bool,
+) -> Option<RawInputEvent> {
+    let winit::event::DeviceEvent::MouseMotion { delta: (x, y) } = event else {
+        return None;
+    };
+    focused.then(|| RawInputEvent {
+        device_id: DeviceId(1),
+        control_path: "Mouse/Delta".to_string(),
+        value: ActionValue::Vector2([*x as f32, *y as f32]),
+    })
+}
+
 /// Replay one window frame as gameplay raw input.
 ///
 /// The mouse cursor reports its position once per frame, its button edges in

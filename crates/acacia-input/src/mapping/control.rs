@@ -69,6 +69,7 @@ pub fn resolve_control_value(
                     "Position" => ActionValue::Vector2(finger.position),
                     "Delta" => ActionValue::Vector2(finger.delta),
                     "Pressure" => ActionValue::Axis(finger.pressure),
+                    "Radius" => ActionValue::Axis(finger.radius),
                     "Phase" => ActionValue::Axis(finger.phase as i32 as f32),
                     _ => ActionValue::default(),
                 }

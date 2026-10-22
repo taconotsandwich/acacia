@@ -73,7 +73,7 @@ fn window_state_from_descriptor_copies_runtime_defaults() {
     assert_eq!(state.fullscreen, FullscreenMode::Borderless);
     assert!(!state.vsync);
     assert!(!state.cursor_visible);
-    assert_eq!(state.cursor_grab, CursorLockMode::Locked);
+    assert_eq!(state.cursor_grab, CursorLockMode::None);
 }
 
 #[test]

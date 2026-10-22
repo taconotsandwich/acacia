@@ -1,6 +1,6 @@
 use crate::control_path::DeviceId;
 use crate::raw::TextInputEvent;
-use crate::types::{ActionValue, ActionValueType, ControlBindingKind};
+use crate::types::{ActionValue, ActionValueType, ControlBindingKind, GamepadModel};
 use acacia_ecs::Resource;
 
 pub struct RawInputEvent {
@@ -49,6 +49,9 @@ pub struct DeviceInfo {
 pub trait InputProvider: Send + Sync {
     fn poll(&mut self, events: &mut Vec<RawInputEvent>, text_events: &mut Vec<TextInputEvent>);
     fn devices(&self) -> &[DeviceInfo];
+    fn gamepad_model(&self, _device_id: DeviceId) -> GamepadModel {
+        GamepadModel::Generic
+    }
     fn set_haptics(&mut self, device_id: DeviceId, low: f32, high: f32, duration_secs: f32);
     fn stop_haptics(&mut self, device_id: DeviceId);
 }
@@ -147,6 +150,20 @@ impl InputProvider for InputProviderRegistry {
 
     fn devices(&self) -> &[DeviceInfo] {
         &self.devices
+    }
+
+    fn gamepad_model(&self, device_id: DeviceId) -> GamepadModel {
+        self.providers
+            .iter()
+            .find(|provider| {
+                provider
+                    .devices()
+                    .iter()
+                    .any(|device| device.id == device_id)
+            })
+            .map_or(GamepadModel::Generic, |provider| {
+                provider.gamepad_model(device_id)
+            })
     }
 
     fn set_haptics(&mut self, device_id: DeviceId, low: f32, high: f32, duration_secs: f32) {

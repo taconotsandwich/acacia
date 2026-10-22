@@ -686,19 +686,3 @@ params = [
     { name = "mode", type = "u8" },
 ]
 doc = "Set a custom cursor texture. Pass texture_handle = 0 to restore the default OS cursor."
-
-[[functions]]
-name = "acacia_cursor_set_visible"
-returns = "StatusCode"
-params = [
-    { name = "visible", type = "u8" },
-]
-doc = "Set cursor visibility. 1 = visible, 0 = hidden."
-
-[[functions]]
-name = "acacia_cursor_set_lock_mode"
-returns = "StatusCode"
-params = [
-    { name = "mode", type = "u8" },
-]
-doc = "Set cursor lock mode. 0 = None, 1 = Locked, 2 = Confined."

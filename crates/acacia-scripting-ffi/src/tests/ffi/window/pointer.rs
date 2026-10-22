@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn unsupported_pointer_requests_do_not_queue_or_change_window_state() {
+fn grab_requests_queue_for_backend_fallback_without_changing_applied_state() {
     let mut world = setup_world();
     world.insert_resource(PointerCapabilities::default());
     set_world_ptr(&mut world);
@@ -12,10 +12,10 @@ fn unsupported_pointer_requests_do_not_queue_or_change_window_state() {
     for mode in [1, 2] {
         assert_eq!(
             acacia_window_set_cursor_lock_mode_by_id(0, mode),
-            StatusCode::Unsupported
+            StatusCode::Ok
         );
     }
-    assert!(world.resource::<WindowCommands>().queue.is_empty());
+    assert_eq!(world.resource::<WindowCommands>().queue.len(), 2);
     assert!(world.resource::<WindowState>().cursor_visible);
     assert_eq!(
         world.resource::<WindowState>().cursor_grab,
@@ -55,7 +55,7 @@ fn unsupported_creation_does_not_publish_a_window_id_or_command() {
         cursor_lock_mode: 0,
     };
     let mut id = u64::MAX;
-    for (click_through, visible, lock) in [(1, 1, 0), (0, 0, 0), (0, 1, 1), (0, 1, 2)] {
+    for (click_through, visible, lock) in [(1, 1, 0), (0, 0, 0)] {
         descriptor.click_through = click_through;
         descriptor.cursor_visible = visible;
         descriptor.cursor_lock_mode = lock;
@@ -67,11 +67,13 @@ fn unsupported_creation_does_not_publish_a_window_id_or_command() {
         assert!(world.resource::<WindowCommands>().queue.is_empty());
         assert_eq!(acacia_windows_count(), 1);
     }
-    descriptor.cursor_lock_mode = 0;
+    descriptor.cursor_visible = 1;
+    descriptor.cursor_lock_mode = 1;
     assert_eq!(
         unsafe { acacia_window_create(&descriptor, &mut id) },
         StatusCode::Ok
     );
     assert_eq!(acacia_windows_count(), 2);
+    assert_eq!(acacia_window_get_cursor_lock_mode_by_id(id), 0);
     clear_world_ptr();
 }

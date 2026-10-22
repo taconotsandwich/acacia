@@ -35,6 +35,8 @@ impl AcaciaApp {
             capture: crate::capture::FrameCapture::from_env(),
             #[cfg(not(target_arch = "wasm32"))]
             touch_slots: [None; MAX_FINGERS],
+            #[cfg(any(not(target_arch = "wasm32"), test))]
+            touch_positions: [[0.0; 2]; MAX_FINGERS],
             #[cfg(target_arch = "wasm32")]
             canvas: None,
             #[cfg(target_arch = "wasm32")]

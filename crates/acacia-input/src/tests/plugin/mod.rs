@@ -1,6 +1,7 @@
 use crate::provider::DeviceInfo;
 
 include!("raw.rs");
+include!("devices.rs");
 include!("schemes.rs");
 include!("actions.rs");
 include!("button_edges.rs");

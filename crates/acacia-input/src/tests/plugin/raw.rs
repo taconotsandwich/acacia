@@ -287,62 +287,6 @@ fn process_raw_event_routes_mouse_scroll() {
 }
 
 #[test]
-fn process_raw_event_routes_gamepad_button() {
-    let mut raw = RawDeviceState::new();
-    let mut interner = ControlPathInterner::new();
-
-    process_raw_event(
-        &make_event("Gamepad/South", ActionValue::Bool(true)),
-        &mut raw,
-        &mut interner,
-    );
-
-    assert_eq!(raw.gamepads.len(), 1);
-    let id = interner.lookup("Gamepad/South").unwrap();
-    assert!(raw.gamepads[0].is_held(crate::control_path::ControlId(id)));
-}
-
-#[test]
-fn process_raw_event_routes_gamepad_axis() {
-    let mut raw = RawDeviceState::new();
-    let mut interner = ControlPathInterner::new();
-
-    process_raw_event(
-        &make_event("Gamepad/LeftStickX", ActionValue::Axis(0.75)),
-        &mut raw,
-        &mut interner,
-    );
-
-    assert_eq!(raw.gamepads.len(), 1);
-    let id = interner.lookup("Gamepad/LeftStickX").unwrap();
-    let axis_val = raw.gamepads[0]
-        .axes
-        .get(&crate::control_path::ControlId(id))
-        .copied()
-        .unwrap_or(0.0);
-    assert!((axis_val - 0.75).abs() < 1e-6);
-}
-
-#[test]
-fn process_raw_event_stores_custom_provider_value() {
-    let mut raw = RawDeviceState::new();
-    let mut interner = ControlPathInterner::new();
-
-    process_raw_event(
-        &make_event("VR/TriggerLeft", ActionValue::Axis(0.5)),
-        &mut raw,
-        &mut interner,
-    );
-
-    assert!(raw.gamepads.is_empty());
-    let id = interner.lookup("VR/TriggerLeft").unwrap();
-    assert_eq!(
-        raw.generic(crate::control_path::ControlId(id)),
-        Some(ActionValue::Axis(0.5))
-    );
-}
-
-#[test]
 fn poll_tick_rejects_unregistered_custom_provider_payload() {
     let mut res = InputResource::new();
     let type_id = crate::types::custom_value_type_id("HandJoint");

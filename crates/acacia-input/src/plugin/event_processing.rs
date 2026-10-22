@@ -102,7 +102,8 @@ pub fn process_raw_event(
         "Mouse" => match control_name {
             "Delta" => {
                 if let ActionValue::Vector2(value) = &event.value {
-                    raw_state.mouse.delta = *value;
+                    raw_state.mouse.delta[0] += value[0];
+                    raw_state.mouse.delta[1] += value[1];
                 }
             }
             "ScrollDelta" => {
@@ -129,15 +130,16 @@ pub fn process_raw_event(
             {
                 &mut raw_state.gamepads[position]
             } else {
-                raw_state
-                    .gamepads
-                    .push(crate::raw::gamepad::GamepadState::new(
-                        event.device_id,
-                        "Gamepad".to_string(),
-                        crate::types::GamepadModel::Generic,
-                    ));
+                raw_state.connect_gamepad(
+                    event.device_id,
+                    "Gamepad".to_string(),
+                    crate::types::GamepadModel::Generic,
+                );
                 raw_state.gamepads.last_mut().unwrap()
             };
+            if !gamepad.connected {
+                return;
+            }
             match &event.value {
                 ActionValue::None => {}
                 ActionValue::Bool(true) => gamepad.press(control_id),
@@ -183,7 +185,8 @@ fn process_touch_event(control_name: &str, value: &ActionValue, raw_state: &mut 
                 }
                 "Delta" => {
                     if let ActionValue::Vector2(value) = value {
-                        finger.delta = *value;
+                        finger.delta[0] += value[0];
+                        finger.delta[1] += value[1];
                     }
                 }
                 "Pressure" => {
@@ -201,6 +204,9 @@ fn process_touch_event(control_name: &str, value: &ActionValue, raw_state: &mut 
                             5 => crate::raw::touch::TouchPhase::Canceled,
                             _ => crate::raw::touch::TouchPhase::None,
                         };
+                        if finger.phase == crate::raw::touch::TouchPhase::Began {
+                            finger.delta = [0.0; 2];
+                        }
                         update_touch_count(&mut raw_state.touch);
                     }
                 }

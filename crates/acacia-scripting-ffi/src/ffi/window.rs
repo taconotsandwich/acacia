@@ -75,9 +75,11 @@ pub(super) fn update_state_and_queue_by_id(
                 .get_resource::<PointerCapabilities>()
                 .map(|value| *value)
                 .unwrap_or_default();
-            if let Err(error) = capabilities.action(operation) {
-                set_last_error(&error.to_string());
-                return StatusCode::Unsupported;
+            if !matches!(operation, acacia_window::PointerOperation::Grab(_)) {
+                if let Err(error) = capabilities.action(operation) {
+                    set_last_error(&error.to_string());
+                    return StatusCode::Unsupported;
+                }
             }
         }
 

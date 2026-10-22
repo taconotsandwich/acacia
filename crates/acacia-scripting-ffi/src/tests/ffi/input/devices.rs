@@ -153,12 +153,24 @@ fn active_scheme_with_world_no_scheme_returns_zero() {
 
 #[test]
 fn has_keyboard_returns_true() {
+    let mut world = setup_world_with_input();
+    world.resource_mut::<InputResource>().add_provider(Box::new(
+        acacia_input::provider::MockProvider::with_keyboard_and_mouse(),
+    ));
+    set_world_ptr(&mut world);
     assert_eq!(acacia_input_has_keyboard(), FfiBool::TRUE);
+    clear_world_ptr();
 }
 
 #[test]
 fn has_mouse_returns_true() {
+    let mut world = setup_world_with_input();
+    world.resource_mut::<InputResource>().add_provider(Box::new(
+        acacia_input::provider::MockProvider::with_keyboard_and_mouse(),
+    ));
+    set_world_ptr(&mut world);
     assert_eq!(acacia_input_has_mouse(), FfiBool::TRUE);
+    clear_world_ptr();
 }
 
 // --- provider device descriptors ---

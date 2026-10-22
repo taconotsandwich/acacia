@@ -5,8 +5,9 @@ pub mod touch;
 
 use crate::hash::HashMap;
 
-use crate::control_path::ControlId;
+use crate::control_path::{ControlId, DeviceId};
 use crate::types::ActionValue;
+use crate::types::GamepadModel;
 
 pub use gamepad::GamepadState;
 pub use keyboard::{KeyboardState, TextComposition, TextInputEvent};
@@ -29,6 +30,31 @@ impl RawDeviceState {
             gamepads: Vec::new(),
             touch: TouchState::new(),
             generic_controls: HashMap::default(),
+        }
+    }
+
+    pub fn connect_gamepad(&mut self, device_id: DeviceId, name: String, model: GamepadModel) {
+        if let Some(gamepad) = self
+            .gamepads
+            .iter_mut()
+            .find(|gamepad| gamepad.device_id == device_id)
+        {
+            gamepad.name = name;
+            gamepad.model = model;
+            gamepad.connected = true;
+        } else {
+            self.gamepads
+                .push(GamepadState::new(device_id, name, model));
+        }
+    }
+
+    pub fn disconnect_gamepad(&mut self, device_id: DeviceId) {
+        if let Some(gamepad) = self
+            .gamepads
+            .iter_mut()
+            .find(|gamepad| gamepad.device_id == device_id)
+        {
+            gamepad.disconnect();
         }
     }
 

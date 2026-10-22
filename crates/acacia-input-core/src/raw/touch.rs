@@ -60,11 +60,15 @@ impl TouchState {
     }
 
     pub fn primary_position(&self) -> [f32; 2] {
-        if self.touch_count > 0 {
-            self.fingers[0].position
-        } else {
-            [0.0, 0.0]
-        }
+        self.fingers
+            .iter()
+            .find(|finger| {
+                matches!(
+                    finger.phase,
+                    TouchPhase::Began | TouchPhase::Moved | TouchPhase::Stationary
+                )
+            })
+            .map_or([0.0, 0.0], |finger| finger.position)
     }
 }
 

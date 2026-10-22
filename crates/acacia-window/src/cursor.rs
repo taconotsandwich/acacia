@@ -23,7 +23,6 @@ impl crate::WindowDescriptor {
     ) -> Result<(), UnsupportedPointerOperation> {
         capabilities.action(PointerOperation::Visibility(self.cursor_visible))?;
         capabilities.action(PointerOperation::ClickThrough(self.click_through))?;
-        capabilities.action(pointer_grab(self.cursor_grab))?;
         Ok(())
     }
 }
@@ -65,11 +64,11 @@ pub fn take_input_cursor_request(
         InputCursorLockMode::Confined => acacia_app::CursorLockMode::Confined,
     };
     Some([
-        crate::WindowCommand::SetCursorGrab { id, mode },
         crate::WindowCommand::SetCursorVisible {
             id,
             visible: cursor.visible,
         },
+        crate::WindowCommand::SetCursorGrab { id, mode },
     ])
 }
 

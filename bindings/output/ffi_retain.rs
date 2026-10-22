@@ -604,10 +604,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_cone_collider_set();
         #[cfg(feature = "acacia-input")]
         fn acacia_cursor_set_custom();
-        #[cfg(feature = "acacia-input")]
-        fn acacia_cursor_set_lock_mode();
-        #[cfg(feature = "acacia-input")]
-        fn acacia_cursor_set_visible();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_cylinder_collider_get();
         #[cfg(feature = "acacia-physics3d")]
@@ -2641,10 +2637,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_cone_collider_set as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_cursor_set_custom as *const () as usize);
-    #[cfg(feature = "acacia-input")]
-    black_box(acacia_cursor_set_lock_mode as *const () as usize);
-    #[cfg(feature = "acacia-input")]
-    black_box(acacia_cursor_set_visible as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_cylinder_collider_get as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]

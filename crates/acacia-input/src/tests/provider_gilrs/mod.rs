@@ -49,6 +49,7 @@ fn mapped_gilrs_controls_are_declared_with_matching_value_kinds() {
         assert_eq!(controls.get(name), Some(&ControlBindingKind::Axis));
     }
 
+    #[cfg(feature = "action-maps")]
     crate::provider_conformance::assert_events_match_descriptors(
         &[device],
         &[
@@ -76,4 +77,84 @@ fn mapped_gilrs_controls_are_declared_with_matching_value_kinds() {
 fn analog_triggers_do_not_emit_button_values_on_axis_controls() {
     assert_eq!(map_button(gilrs::Button::LeftTrigger2), None);
     assert_eq!(map_button(gilrs::Button::RightTrigger2), None);
+}
+
+#[test]
+fn events_in_the_connect_poll_carry_the_new_pad() {
+    let mut pads = Pads::<u32>::new();
+    let mut events = Vec::new();
+    pads.map_poll(
+        [
+            (
+                7,
+                PadEvent::Connected {
+                    name: "Pad".to_string(),
+                    model: GamepadModel::Generic,
+                },
+            ),
+            (7, PadEvent::Button(gilrs::Button::South, true)),
+            (7, PadEvent::Axis(gilrs::Axis::LeftStickX, 0.5)),
+            (9, PadEvent::Button(gilrs::Button::East, true)),
+        ],
+        &mut events,
+    );
+
+    let pad = pads.devices[0].id;
+    let mapped: Vec<(DeviceId, &str)> = events
+        .iter()
+        .map(|event| (event.device_id, event.control_path.as_str()))
+        .collect();
+    assert_eq!(
+        mapped,
+        [(pad, "Gamepad/South"), (pad, "Gamepad/LeftStickX")],
+        "a pad's first events carry its own handle, and a pad never connected maps nothing"
+    );
+}
+
+#[test]
+fn gamepad_model_uses_the_mapped_or_os_name() {
+    for (name, os_name, model) in [
+        ("Xbox Controller", "", GamepadModel::Xbox),
+        (
+            "DualSense Wireless Controller",
+            "",
+            GamepadModel::PlayStation,
+        ),
+        ("Switch Pro Controller", "", GamepadModel::Switch),
+        (
+            "Controller",
+            "Sony Interactive Entertainment Wireless Controller",
+            GamepadModel::PlayStation,
+        ),
+        ("Controller", "", GamepadModel::Generic),
+    ] {
+        assert_eq!(model_from_names(name, os_name), model);
+    }
+    let mut pads = Pads::<u32>::new();
+    pads.connect(1, "Test pad".to_string(), GamepadModel::Switch);
+    let device = pads.devices[0].id;
+    assert_eq!(pads.models.get(&device), Some(&GamepadModel::Switch));
+    pads.disconnect(1);
+    assert!(!pads.models.contains_key(&device));
+}
+
+#[test]
+fn trigger_button_changed_drives_the_trigger_axis() {
+    let mut pads = Pads::<u32>::new();
+    pads.connect(1, "Test pad".to_string(), GamepadModel::Generic);
+    let mut events = Vec::new();
+    for (button, path) in [
+        (gilrs::Button::LeftTrigger2, "Gamepad/LeftTrigger"),
+        (gilrs::Button::RightTrigger2, "Gamepad/RightTrigger"),
+    ] {
+        for value in [0.25, 0.75, 0.0] {
+            let mapped = button_changed(button, value).map(|event| (1, event));
+            pads.map_poll(mapped, &mut events);
+            let event = events.last().expect("a trigger value emits an axis event");
+            assert_eq!(event.control_path, path);
+            assert_eq!(event.device_id, pads.devices[0].id);
+            assert_eq!(event.value, ActionValue::Axis(value));
+        }
+    }
+    assert!(button_changed(gilrs::Button::South, 0.5).is_none());
 }

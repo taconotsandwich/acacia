@@ -290,6 +290,7 @@ struct PendingSchemeProjection {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct PendingDeviceProjection {
+    device_id: u32,
     device_type: String,
     device_name: String,
 }
@@ -314,8 +315,8 @@ pub(in crate::scenario) struct InputProjection {
 impl InputProjection {
     pub(in crate::scenario) fn capture(input: &InputResource, action: ActionId) -> Self {
         let mut known_device_ids = input
-            .known_device_ids
-            .iter()
+            .known_devices
+            .keys()
             .map(|device| device.0)
             .collect::<Vec<_>>();
         known_device_ids.sort_unstable();
@@ -390,6 +391,7 @@ where
     events
         .iter()
         .map(|event| PendingDeviceProjection {
+            device_id: event.device_id(),
             device_type: event.device_type().to_owned(),
             device_name: event.device_name().to_owned(),
         })
@@ -397,11 +399,16 @@ where
 }
 
 trait ProjectDeviceEvent {
+    fn device_id(&self) -> u32;
     fn device_type(&self) -> &str;
     fn device_name(&self) -> &str;
 }
 
 impl ProjectDeviceEvent for DeviceConnectedEvent {
+    fn device_id(&self) -> u32 {
+        self.device_id.0
+    }
+
     fn device_type(&self) -> &str {
         &self.device_type
     }
@@ -412,6 +419,10 @@ impl ProjectDeviceEvent for DeviceConnectedEvent {
 }
 
 impl ProjectDeviceEvent for DeviceDisconnectedEvent {
+    fn device_id(&self) -> u32 {
+        self.device_id.0
+    }
+
     fn device_type(&self) -> &str {
         &self.device_type
     }

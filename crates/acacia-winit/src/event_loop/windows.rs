@@ -102,10 +102,13 @@ impl AcaciaApp {
 
         // Native defaults need no setters. In particular, touch-only backends
         // reject even attempts to release an already-unlocked cursor.
-        if let Err(error) = initialize_pointer(&window, descriptor) {
-            tracing::error!(window = id.0, %error, "failed to configure window pointer");
-            return false;
-        }
+        let applied_grab = match initialize_pointer(&window, descriptor) {
+            Ok(mode) => mode,
+            Err(error) => {
+                tracing::error!(window = id.0, %error, "failed to configure window pointer");
+                return false;
+            }
+        };
 
         #[cfg(target_os = "ios")]
         if let Err(error) = ios_scene::attach_window(&window, id == PRIMARY_WINDOW_ID) {
@@ -228,8 +231,8 @@ impl AcaciaApp {
             state.fit_primary_monitor = descriptor.fit_primary_monitor;
             state.always_on_top = descriptor.always_on_top;
             state.vsync = descriptor.vsync;
-            state.cursor_visible = descriptor.cursor_visible;
-            state.cursor_grab = descriptor.cursor_grab;
+            state.cursor_visible = descriptor.cursor_visible && !(descriptor.cursor_grab == CursorLockMode::Locked && applied_grab == CursorLockMode::Confined);
+            state.cursor_grab = applied_grab;
             state.text_input_enabled = false;
         });
         true

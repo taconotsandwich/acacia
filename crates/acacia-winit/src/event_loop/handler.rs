@@ -377,12 +377,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     WindowEventKind::PointerButton {
                         pointer: WindowPointerId::MOUSE,
                         kind: WindowPointerKind::Mouse,
-                        button: match button {
-                            WinitMouseButton::Left => WindowMouseButton::Left,
-                            WinitMouseButton::Right => WindowMouseButton::Right,
-                            WinitMouseButton::Middle => WindowMouseButton::Middle,
-                            _ => WindowMouseButton::Other,
-                        },
+                        button: crate::window_input::mouse_button(button),
                         pressed: state == ElementState::Pressed,
                     },
                 );
@@ -435,9 +430,11 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 };
                 let position = [touch.location.x as f32, touch.location.y as f32];
                 let pressure = touch.force.map(|force| force.normalized() as f32);
-                emit_touch_control_events(slot, kind, position, pressure, |control_path, value| {
+                let previous_position = self.touch_positions[slot];
+                emit_touch_control_events(slot, kind, position, previous_position, pressure, |control_path, value| {
                     self.push_input(control_path.to_string(), value);
                 });
+                self.touch_positions[slot] = position;
                 // The same contact is a pointer on this window: UI routing
                 // reads the window's own pointer set, where a finger keeps its
                 // identity instead of arriving as the mouse.
@@ -456,6 +453,29 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             }
 
             _ => {}
+        }
+    }
+
+    fn device_event(
+        &mut self,
+        _event_loop: &ActiveEventLoop,
+        _device_id: winit::event::DeviceId,
+        event: winit::event::DeviceEvent,
+    ) {
+        if !self.input_enabled {
+            return;
+        }
+        let focused = self
+            .app
+            .world
+            .get_resource::<WindowState>()
+            .is_some_and(|state| state.focused);
+        if let Some(event) = crate::window_input::adapt_device_motion(&event, focused) {
+            self.input_queue
+                .lock()
+                .expect("input queue lock poisoned")
+                .push_control(event);
+            self.request_frame();
         }
     }
 

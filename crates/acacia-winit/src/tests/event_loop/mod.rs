@@ -315,7 +315,7 @@ fn collect_touch_control_events(
     pressure: Option<f32>,
 ) -> Vec<(String, ActionValue)> {
     let mut events = Vec::with_capacity(3);
-    emit_touch_control_events(slot, kind, position, pressure, |path, value| {
+    emit_touch_control_events(slot, kind, position, [0.0; 2], pressure, |path, value| {
         events.push((path.to_string(), value));
     });
     events
@@ -351,9 +351,14 @@ fn moved_without_force_skips_pressure() {
     let events = collect_touch_control_events(3, TouchKind::Moved, [1.0, 2.0], None);
     assert_eq!(
         paths(&events),
-        ["TouchScreen/Finger3/Position", "TouchScreen/Finger3/Phase"]
+        [
+            "TouchScreen/Finger3/Position",
+            "TouchScreen/Finger3/Delta",
+            "TouchScreen/Finger3/Phase"
+        ]
     );
-    assert!(matches!(events[1].1, ActionValue::Axis(2.0)));
+    assert!(matches!(events[1].1, ActionValue::Vector2([1.0, 2.0])));
+    assert!(matches!(events[2].1, ActionValue::Axis(2.0)));
 }
 
 #[test]
@@ -573,3 +578,5 @@ fn a_touch_contact_is_its_own_window_pointer() {
         }]
     );
 }
+
+mod touch_delta;

@@ -152,11 +152,14 @@ impl WinitInputProvider {
                     ControlInfo::new("LeftButton", ControlBindingKind::Button),
                     ControlInfo::new("RightButton", ControlBindingKind::Button),
                     ControlInfo::new("MiddleButton", ControlBindingKind::Button),
+                    ControlInfo::new("Button4", ControlBindingKind::Button),
+                    ControlInfo::new("Button5", ControlBindingKind::Button),
                     ControlInfo::typed(
                         "Position",
                         ControlBindingKind::None,
                         acacia_input_core::ActionValueType::Vector2,
                     ),
+                    ControlInfo::new("Delta", ControlBindingKind::Vector2),
                     ControlInfo::new("ScrollDelta", ControlBindingKind::Vector2),
                 ],
             },
@@ -192,6 +195,8 @@ pub(super) fn pointer_button_name(button: i16) -> Option<&'static str> {
         0 => Some("LeftButton"),
         1 => Some("MiddleButton"),
         2 => Some("RightButton"),
+        3 => Some("Button4"),
+        4 => Some("Button5"),
         _ => None,
     }
 }
@@ -290,15 +295,38 @@ const TOUCH_PHASE_PATHS: [&str; MAX_FINGERS] = [
     "TouchScreen/Finger9/Phase",
 ];
 
+const TOUCH_DELTA_PATHS: [&str; MAX_FINGERS] = [
+    "TouchScreen/Finger0/Delta",
+    "TouchScreen/Finger1/Delta",
+    "TouchScreen/Finger2/Delta",
+    "TouchScreen/Finger3/Delta",
+    "TouchScreen/Finger4/Delta",
+    "TouchScreen/Finger5/Delta",
+    "TouchScreen/Finger6/Delta",
+    "TouchScreen/Finger7/Delta",
+    "TouchScreen/Finger8/Delta",
+    "TouchScreen/Finger9/Delta",
+];
+
 pub(super) fn emit_touch_control_events(
     slot: usize,
     kind: TouchKind,
     position: [f32; 2],
+    previous_position: [f32; 2],
     pressure: Option<f32>,
     mut emit: impl FnMut(&'static str, ActionValue),
 ) {
     if kind != TouchKind::Canceled {
         emit(TOUCH_POSITION_PATHS[slot], ActionValue::Vector2(position));
+        if matches!(kind, TouchKind::Moved | TouchKind::Ended) {
+            emit(
+                TOUCH_DELTA_PATHS[slot],
+                ActionValue::Vector2([
+                    position[0] - previous_position[0],
+                    position[1] - previous_position[1],
+                ]),
+            );
+        }
         if let Some(pressure) = pressure {
             emit(TOUCH_PRESSURE_PATHS[slot], ActionValue::Axis(pressure));
         }

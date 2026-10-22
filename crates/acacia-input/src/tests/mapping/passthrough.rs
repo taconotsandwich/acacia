@@ -208,6 +208,7 @@
         let mut raw = RawDeviceState::new();
         raw.touch.touch_count = 2;
         raw.touch.fingers[0].position = [100.0, 200.0];
+        raw.touch.fingers[0].phase = crate::raw::touch::TouchPhase::Began;
         let value = resolve_control_value("TouchScreen/PrimaryPosition", &raw, &interner);
         assert_eq!(value, ActionValue::Vector2([100.0, 200.0]));
     }

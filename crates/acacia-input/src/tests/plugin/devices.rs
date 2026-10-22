@@ -1,0 +1,275 @@
+#[test]
+fn process_raw_event_routes_gamepad_button() {
+    let mut raw = RawDeviceState::new();
+    let mut interner = ControlPathInterner::new();
+
+    process_raw_event(
+        &make_event("Gamepad/South", ActionValue::Bool(true)),
+        &mut raw,
+        &mut interner,
+    );
+
+    assert_eq!(raw.gamepads.len(), 1);
+    let id = interner.lookup("Gamepad/South").unwrap();
+    assert!(raw.gamepads[0].is_held(crate::control_path::ControlId(id)));
+}
+
+#[test]
+fn process_raw_event_routes_gamepad_axis() {
+    let mut raw = RawDeviceState::new();
+    let mut interner = ControlPathInterner::new();
+
+    process_raw_event(
+        &make_event("Gamepad/LeftStickX", ActionValue::Axis(0.75)),
+        &mut raw,
+        &mut interner,
+    );
+
+    assert_eq!(raw.gamepads.len(), 1);
+    let id = interner.lookup("Gamepad/LeftStickX").unwrap();
+    let axis_val = raw.gamepads[0]
+        .axes
+        .get(&crate::control_path::ControlId(id))
+        .copied()
+        .unwrap_or(0.0);
+    assert!((axis_val - 0.75).abs() < 1e-6);
+}
+
+#[test]
+fn process_raw_event_stores_custom_provider_value() {
+    let mut raw = RawDeviceState::new();
+    let mut interner = ControlPathInterner::new();
+
+    process_raw_event(
+        &make_event("VR/TriggerLeft", ActionValue::Axis(0.5)),
+        &mut raw,
+        &mut interner,
+    );
+
+    assert!(raw.gamepads.is_empty());
+    let id = interner.lookup("VR/TriggerLeft").unwrap();
+    assert_eq!(
+        raw.generic(crate::control_path::ControlId(id)),
+        Some(ActionValue::Axis(0.5))
+    );
+}
+
+struct NamedGamepadProvider(crate::provider::MockProvider);
+
+impl InputProvider for NamedGamepadProvider {
+    fn poll(
+        &mut self,
+        events: &mut Vec<RawInputEvent>,
+        text: &mut Vec<crate::raw::TextInputEvent>,
+    ) {
+        self.0.poll(events, text);
+    }
+
+    fn devices(&self) -> &[DeviceInfo] {
+        self.0.devices()
+    }
+
+    fn gamepad_model(&self, _device_id: DeviceId) -> crate::types::GamepadModel {
+        crate::types::GamepadModel::PlayStation
+    }
+
+    fn set_haptics(&mut self, _: DeviceId, _: f32, _: f32, _: f32) {}
+    fn stop_haptics(&mut self, _: DeviceId) {}
+}
+
+fn named_gamepad_provider() -> NamedGamepadProvider {
+    NamedGamepadProvider(MockProvider::with_devices(vec![DeviceInfo {
+        id: DeviceId(100),
+        device_type: "Gamepad",
+        name: "Test pad".to_string(),
+        controls: Vec::new(),
+    }]))
+}
+
+#[test]
+fn gamepad_state_uses_the_connected_device_info() {
+    let mut provider = named_gamepad_provider();
+    provider.0.enqueue(RawInputEvent {
+        device_id: DeviceId(100),
+        control_path: "Gamepad/South".to_string(),
+        value: ActionValue::Bool(true),
+    });
+    let mut input = InputResource::new();
+    input.set_provider(Box::new(provider));
+    input.poll_tick().unwrap();
+
+    let pad = &input.raw_state.gamepads[0];
+    assert_eq!(pad.name, "Test pad");
+    assert_eq!(pad.model, crate::types::GamepadModel::PlayStation);
+    assert!(pad.connected);
+    input.poll_tick().unwrap();
+    assert_eq!(input.raw_state.gamepads.len(), 1);
+}
+
+#[test]
+fn a_connected_gamepad_has_metadata_before_its_first_input() {
+    let mut input = InputResource::new();
+    input.set_provider(Box::new(named_gamepad_provider()));
+    input.poll_tick().unwrap();
+    let pad = &input.raw_state.gamepads[0];
+    assert_eq!(pad.name, "Test pad");
+    assert_eq!(pad.model, crate::types::GamepadModel::PlayStation);
+}
+
+#[test]
+fn unplugged_pad_releases_held_buttons_and_reports_its_type() {
+    let mut provider = named_gamepad_provider();
+    for (path, value) in [
+        ("Gamepad/South", ActionValue::Bool(true)),
+        ("Gamepad/LeftStickX", ActionValue::Axis(0.75)),
+    ] {
+        provider.0.enqueue(RawInputEvent {
+            device_id: DeviceId(100),
+            control_path: path.to_string(),
+            value,
+        });
+    }
+    let mut input = InputResource::new();
+    input.set_provider(Box::new(provider));
+    input.poll_tick().unwrap();
+    assert_eq!(input.pending_device_connected[0].device_id, DeviceId(100));
+    let south = ControlId(input.interner.lookup("Gamepad/South").unwrap());
+    assert!(input.raw_state.gamepads[0].is_held(south));
+
+    let mut disconnected = MockProvider::new();
+    disconnected.enqueue(RawInputEvent {
+        device_id: DeviceId(100),
+        control_path: "Gamepad/South".to_string(),
+        value: ActionValue::Bool(true),
+    });
+    input.set_provider(Box::new(disconnected));
+    input.poll_tick().unwrap();
+    assert_eq!(input.pending_device_disconnected.len(), 1);
+    let event = &input.pending_device_disconnected[0];
+    assert_eq!(event.device_id, DeviceId(100));
+    assert_eq!(event.device_type, "Gamepad");
+    assert_eq!(event.device_name, "Test pad");
+    let pad = &input.raw_state.gamepads[0];
+    assert!(!pad.connected);
+    assert!(!pad.is_held(south));
+    assert!(!pad.is_down(south));
+    assert!(pad.is_up(south));
+    assert!(pad.axes.is_empty());
+
+    input.poll_tick().unwrap();
+    assert!(input.pending_device_disconnected.is_empty());
+    assert!(!input.raw_state.gamepads[0].is_up(south));
+    input.set_provider(Box::new(named_gamepad_provider()));
+    input.poll_tick().unwrap();
+    assert_eq!(input.raw_state.gamepads.len(), 1);
+    assert!(input.raw_state.gamepads[0].connected);
+    assert!(!input.raw_state.gamepads[0].is_held(south));
+}
+
+#[test]
+fn touch_deltas_accumulate_and_a_reused_slot_starts_at_zero() {
+    let mut raw = RawDeviceState::new();
+    let mut interner = ControlPathInterner::new();
+    for (path, value) in [
+        ("TouchScreen/Finger0/Phase", ActionValue::Axis(1.0)),
+        (
+            "TouchScreen/Finger0/Delta",
+            ActionValue::Vector2([2.0, -1.0]),
+        ),
+        (
+            "TouchScreen/Finger0/Delta",
+            ActionValue::Vector2([3.0, 4.0]),
+        ),
+    ] {
+        process_raw_event(&make_event(path, value), &mut raw, &mut interner);
+    }
+    assert_eq!(raw.touch.fingers[0].delta, [5.0, 3.0]);
+    process_raw_event(
+        &make_event("TouchScreen/Finger0/Phase", ActionValue::Axis(1.0)),
+        &mut raw,
+        &mut interner,
+    );
+    assert_eq!(raw.touch.fingers[0].delta, [0.0, 0.0]);
+}
+
+#[test]
+fn raw_mouse_motion_accumulates_for_one_frame() {
+    let mut raw = RawDeviceState::new();
+    let mut interner = ControlPathInterner::new();
+    for delta in [[3.0, -1.0], [2.0, 4.0]] {
+        process_raw_event(
+            &make_event("Mouse/Delta", ActionValue::Vector2(delta)),
+            &mut raw,
+            &mut interner,
+        );
+    }
+    assert_eq!(raw.mouse.delta, [5.0, 3.0]);
+    raw.begin_frame();
+    assert_eq!(raw.mouse.delta, [0.0, 0.0]);
+}
+
+#[test]
+fn mouse_state_is_locked_after_the_lock_applies() {
+    let mut app = App::new();
+    app.add_resource(InputResource::new());
+    app.add_resource(PendingInputProviders::default());
+    let mut cursor = crate::cursor::CursorState::new();
+    cursor.lock_mode = crate::cursor::CursorLockMode::Locked;
+    cursor.visible = false;
+    app.add_resource(cursor);
+    app.add_system(Phase::EarlyUpdate, input_poll);
+    app.update();
+    {
+        let mouse = &app.world.resource::<InputResource>().raw_state.mouse;
+        assert!(mouse.locked);
+        assert!(!mouse.visible);
+    }
+    {
+        let cursor = app.world.resource_mut::<crate::cursor::CursorState>();
+        cursor.lock_mode = crate::cursor::CursorLockMode::None;
+        cursor.visible = true;
+    }
+    app.update();
+    {
+        let mouse = &app.world.resource::<InputResource>().raw_state.mouse;
+        assert!(!mouse.locked);
+        assert!(mouse.visible);
+    }
+    {
+        let cursor = app.world.resource_mut::<crate::cursor::CursorState>();
+        cursor.lock_mode = crate::cursor::CursorLockMode::Locked;
+        cursor.visible = false;
+        cursor.dirty = true;
+    }
+    app.update();
+    {
+        let mouse = &app.world.resource::<InputResource>().raw_state.mouse;
+        assert!(!mouse.locked);
+        assert!(mouse.visible);
+    }
+}
+
+#[test]
+fn rejected_poll_preserves_mouse_flags() {
+    let mut provider = MockProvider::new();
+    provider.enqueue(RawInputEvent {
+        device_id: DeviceId(7),
+        control_path: "Custom/Unregistered".to_string(),
+        value: ActionValue::custom(1, 1, [1, 2, 3, 4]),
+    });
+    let mut input = InputResource::new();
+    input.set_provider(Box::new(provider));
+    let mut app = App::new();
+    app.add_resource(input);
+    app.add_resource(PendingInputProviders::default());
+    let mut cursor = crate::cursor::CursorState::new();
+    cursor.lock_mode = crate::cursor::CursorLockMode::Locked;
+    cursor.visible = false;
+    app.add_resource(cursor);
+    app.add_system(Phase::EarlyUpdate, input_poll);
+    app.update();
+    let input = app.world.resource::<InputResource>();
+    assert_eq!(input.frame, 0);
+    assert!(!input.raw_state.mouse.locked);
+    assert!(input.raw_state.mouse.visible);
+}

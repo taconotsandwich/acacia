@@ -2,9 +2,7 @@
 use std::collections::VecDeque;
 use std::fmt;
 
-#[cfg(feature = "action-maps")]
 use crate::hash::HashMap;
-use crate::hash::HashSet;
 
 use acacia_app::{App, Plugin};
 use acacia_ecs::{Event, Phase, Resource};
@@ -38,6 +36,7 @@ use crate::types::{ActionValue, ActionValueType};
 
 #[derive(Debug, Clone)]
 pub struct DeviceConnectedEvent {
+    pub device_id: DeviceId,
     pub device_type: String,
     pub device_name: String,
 }
@@ -45,6 +44,7 @@ impl Event for DeviceConnectedEvent {}
 
 #[derive(Debug, Clone)]
 pub struct DeviceDisconnectedEvent {
+    pub device_id: DeviceId,
     pub device_type: String,
     pub device_name: String,
 }
@@ -127,6 +127,11 @@ pub enum InputPollError {
 #[cfg(feature = "action-maps")]
 const SNAPSHOT_HISTORY_CAPACITY: usize = 60;
 
+pub struct KnownDevice {
+    pub device_type: &'static str,
+    pub name: String,
+}
+
 /// Without `action-maps` this keeps only what carries a provider event through
 /// to [`RawDeviceState`]: the interner, the raw state itself, the provider
 /// registry and the frame clock. Every other field feeds action resolution.
@@ -165,7 +170,7 @@ pub struct InputResource {
     /// Pending action events emitted during the current frame's binding resolution.
     #[cfg(feature = "action-maps")]
     pub pending_action_events: Vec<ActionEvent>,
-    pub known_device_ids: HashSet<DeviceId>,
+    pub known_devices: HashMap<DeviceId, KnownDevice>,
     pub pending_device_connected: Vec<DeviceConnectedEvent>,
     pub pending_device_disconnected: Vec<DeviceDisconnectedEvent>,
     #[cfg(feature = "action-maps")]
@@ -194,7 +199,6 @@ struct InputScratch {
     text_events: Vec<crate::raw::TextInputEvent>,
     #[cfg(feature = "action-maps")]
     synthetic_events: Vec<RawInputEvent>,
-    current_device_ids: HashSet<DeviceId>,
     #[cfg(feature = "action-maps")]
     active_maps_owned: Vec<String>,
     #[cfg(feature = "action-maps")]
@@ -236,7 +240,7 @@ impl InputResource {
             pending_scheme_changes: Vec::new(),
             #[cfg(feature = "action-maps")]
             pending_action_events: Vec::new(),
-            known_device_ids: HashSet::default(),
+            known_devices: HashMap::default(),
             pending_device_connected: Vec::new(),
             pending_device_disconnected: Vec::new(),
             #[cfg(feature = "action-maps")]
@@ -271,7 +275,7 @@ impl InputResource {
             active_scheme: None,
             pending_scheme_changes: Vec::new(),
             pending_action_events: Vec::new(),
-            known_device_ids: HashSet::default(),
+            known_devices: HashMap::default(),
             pending_device_connected: Vec::new(),
             pending_device_disconnected: Vec::new(),
             last_rebind_status: None,
@@ -474,6 +478,7 @@ use event_processing::{apply_detected_scheme, detect_scheme};
 pub fn input_poll(
     mut input: acacia_ecs::system::param::ResMut<InputResource>,
     mut pending: acacia_ecs::system::param::ResMut<PendingInputProviders>,
+    cursor: Option<acacia_ecs::system::param::Res<crate::cursor::CursorState>>,
 ) {
     if !pending.0.is_empty() {
         for provider in pending.0.drain(..) {
@@ -482,6 +487,11 @@ pub fn input_poll(
     }
     if let Err(error) = input.poll_tick() {
         tracing::warn!(?error, "Input poll rejected malformed input");
+        return;
+    }
+    if let Some(cursor) = cursor.filter(|cursor| !cursor.dirty) {
+        input.raw_state.mouse.locked = cursor.lock_mode != crate::cursor::CursorLockMode::None;
+        input.raw_state.mouse.visible = cursor.visible;
     }
 }
 
