@@ -15,6 +15,10 @@ public static partial class ScriptBridge
 {
     public static void InvokeSwapEvents()
     {
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
+        // Capture the prior frame before callbacks can enqueue new changes.
+        SchemeChangedDispatcher.DrainAndDispatch();
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
         AudioEventDispatcher.DrainAndDispatch();
 #endif
@@ -27,7 +31,6 @@ public static partial class ScriptBridge
         Events.Swap();
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
         InputCallbackDispatcher.DrainAndDispatch();
-        SchemeChangedDispatcher.DrainAndDispatch();
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
         NetPump.Tick();

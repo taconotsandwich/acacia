@@ -28,6 +28,19 @@ pub(super) fn install_script_schedule(app: &mut App) {
         script_active_transitions(world);
     });
 
+    #[cfg(feature = "acacia-input")]
+    {
+        // Declared systems normally precede exclusive ones. Keep this frame's
+        // poll after dispatching the previous frame's notifications.
+        app.schedule
+            .configure_set_order(Phase::EarlyUpdate, "script_network_pump", "input_poll");
+        app.schedule.configure_set_order(
+            Phase::EarlyUpdate,
+            "input_poll",
+            "script_active_transitions",
+        );
+    }
+
     install_application_signals(app);
 
     install_collision_event_dispatch(app);

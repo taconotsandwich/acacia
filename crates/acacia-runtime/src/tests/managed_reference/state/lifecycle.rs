@@ -225,7 +225,7 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
 }
 
 // Input callbacks are pumped by `InvokeSwapEvents`, whose audio and video drains
-// run first and need their exports: the test Engine is not package-filtered.
+// run before actions and need their exports: the test Engine is not package-filtered.
 #[cfg(all(
     not(target_arch = "wasm32"),
     feature = "acacia-input",
@@ -408,4 +408,67 @@ fn script_i32(
             .ecs_offset,
     );
     i32::from_le_bytes(entry.fixed_fields()[offset..offset + 4].try_into().unwrap())
+}
+
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "acacia-input",
+    feature = "acacia-audio",
+    feature = "acacia-video"
+))]
+#[test]
+fn scheme_changes_dispatch_next_frame_in_order_before_action_callbacks() {
+    const SCRIPT_NAME: &str = "ScriptTestAssembly.SchemeSubscriberScript";
+
+    let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
+    crate::retain_managed_pinvoke_exports();
+    let scripts_dir = build_managed_reference_scripts();
+    let field_map = acacia_scripting_core::field_map::load_named_field_map(scripts_dir.path())
+        .expect("load input fixture metadata");
+    let layout = field_map
+        .get_by_name(SCRIPT_NAME)
+        .expect("scheme subscriber metadata")
+        .clone();
+
+    let mut app = acacia_app::App::new();
+    app.add_plugins(acacia_app::MinimalPlugins);
+    app.add_plugin(acacia_script_cs::ScriptingPlugin);
+    let mut input = jump_input();
+    let queue = acacia_input::injection::InputQueue::install(&mut input);
+    app.world.insert_resource(input);
+    app.add_plugin(acacia_input::InputPlugin);
+    app.world.insert_resource(field_map);
+    let registry = acacia_node::NodeComponentRegistry::new();
+    let load = acacia_node::load::load_node_file(
+        &mut app.world,
+        &registry,
+        &single_script_node_file(SCRIPT_NAME),
+    )
+    .expect("load scheme subscriber");
+    let entity = load.root_entities[0];
+    assert!(
+        crate::setup_managed_play(&mut app, scripts_dir.path()).expect("initialize managed play")
+    );
+
+    app.update();
+    assert_eq!(script_i32(&app.world, entity, &layout, "UpdateCount"), 1);
+    assert_eq!(script_i32(&app.world, entity, &layout, "Trace"), 0);
+
+    let mut pending = acacia_input::injection::PendingInput::default();
+    pending.queue_key("Space", true);
+    queue.queue(&pending, [0.0, 0.0]);
+    app.update();
+    // Frame 1's Update changes arrive; frame 2's event callback and poll wait.
+    assert_eq!(script_i32(&app.world, entity, &layout, "Trace"), 12);
+
+    app.update();
+    // The event handler's scheme, then the poll's scheme, precede the action.
+    assert_eq!(script_i32(&app.world, entity, &layout, "Trace"), 12134);
+    app.update();
+    assert_eq!(script_i32(&app.world, entity, &layout, "Trace"), 12134);
+
+    assert_eq!(
+        crate::teardown_managed_play(&mut app.world).expect("shutdown managed play"),
+        1
+    );
 }

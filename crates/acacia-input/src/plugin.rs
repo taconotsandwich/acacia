@@ -541,7 +541,8 @@ impl Plugin for InputPlugin {
             app.add_event::<SchemeChangedEvent>();
             app.add_event::<ActionEvent>();
         }
-        app.add_system(Phase::EarlyUpdate, input_poll);
+        app.schedule
+            .add_system_to_set(Phase::EarlyUpdate, "input_poll", input_poll);
     }
 }
 

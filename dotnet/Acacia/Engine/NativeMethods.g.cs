@@ -10570,21 +10570,21 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Returns byte length of the latest new scheme name if a scheme change occurred, or 0.</summary>
+    /// <summary>Drain every pending scheme change as a u32 little-endian byte length followed by UTF-8 name bytes. Returns required byte length. Clears only after a full copy; size queries and short buffers preserve all changes.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_drain_scheme_changes")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_input_drain_scheme_changes_native(IntPtr out_new_ptr, int out_new_capacity);
+    private static partial int acacia_input_drain_scheme_changes_native(IntPtr out_ptr, int out_capacity);
 
-    internal static int acacia_input_drain_scheme_changes(IntPtr out_new_ptr, int out_new_capacity)
+    internal static int acacia_input_drain_scheme_changes(IntPtr out_ptr, int out_capacity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_input_drain_scheme_changes_native(out_new_ptr, out_new_capacity);
+            return acacia_input_drain_scheme_changes_native(out_ptr, out_capacity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_input_drain_scheme_changes_native(out_new_ptr, out_new_capacity);
+            return acacia_input_drain_scheme_changes_native(out_ptr, out_capacity);
         }
         finally
         {

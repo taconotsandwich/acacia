@@ -1894,7 +1894,7 @@ double acacia_input_get_frame_timestamp(void);
 acacia_status_code acacia_input_set_scheme(const uint8_t* scheme_ptr, int32_t scheme_len);
 int32_t acacia_input_drain_events(acacia_action_event* out_ptr, int32_t out_capacity);
 int32_t acacia_input_drain_events_with_payloads(acacia_action_event* out_ptr, int32_t out_capacity, uint8_t* payload_ptr, int32_t payload_capacity, int32_t* out_payload_required);
-int32_t acacia_input_drain_scheme_changes(uint8_t* out_new_ptr, int32_t out_new_capacity);
+int32_t acacia_input_drain_scheme_changes(uint8_t* out_ptr, int32_t out_capacity);
 acacia_status_code acacia_cursor_set_custom(uint64_t texture_handle, float hotspot_x, float hotspot_y, uint8_t mode);
 acacia_status_code acacia_joint_get(acacia_entity entity, acacia_joint* out);
 acacia_status_code acacia_joint_set(acacia_entity entity, const acacia_joint* data);
