@@ -60,7 +60,7 @@ tilemap-shader-parse:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-tilemap3d:
-    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-tilemap --lib --features tilemap3d -- tilemap3d::
+    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-tilemap --lib --features render-3d -- tilemap3d::
 
 # Tilemap3D node files hydrating their cells from the data asset
 [group("tilemap"), group("general")]

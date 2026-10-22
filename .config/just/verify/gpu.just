@@ -617,6 +617,15 @@ gpu-output-sizing:
 gpu-static-instances:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- static_instances::
 
+# Tilemap3D chunks drawn as static instance batches
+[group("gpu"), group("general")]
+[metadata("id=gpu.tilemap3d", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-tilemap3d:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- tilemap3d_frame::
+
 # Native Vulkan RHI tests enumerate both adapter classes themselves.
 [group("gpu"), group("linux")]
 [metadata("id=gpu.rhi-ash-library", "timeout=900", "host=linux-x86_64", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]

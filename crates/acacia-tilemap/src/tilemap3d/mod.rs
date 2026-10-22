@@ -7,12 +7,18 @@
 //! - [`Tilemap3D`]: the component, with cell, local and world coordinates
 //! - [`Tileset3D`] and the [`TileData3D`] asset, their loaders, the node
 //!   descriptor and the hydration that copies the cells in
+//! - [`TilemapRenderPlugin3D`] (feature `render-3d`): every chunk drawn
+//!   as static instance batches, one per tile part
 
 mod cells;
 mod coordinates;
 mod hydration;
 mod orientation;
 mod plugin;
+#[cfg(feature = "render-3d")]
+mod render;
+#[cfg(feature = "render-3d")]
+mod render_plugin;
 mod serde;
 mod tile_data;
 mod tilemap;
@@ -27,6 +33,10 @@ pub use cells::{
 pub use hydration::{hydrate_tilemap3d_cells_system, Tilemap3DHydrationState};
 pub use orientation::{CellAxis, CellOrientation};
 pub use plugin::{TilemapPlugin3D, HYDRATE_TILEMAP3D_SET};
+#[cfg(feature = "render-3d")]
+pub use render::{build_tilemap3d_batches_system, Tilemap3DRenderCache};
+#[cfg(feature = "render-3d")]
+pub use render_plugin::{TilemapRenderPlugin3D, BUILD_TILEMAP3D_BATCHES_SET};
 pub use tile_data::{TileData3DDecodeError, TileData3DLoader};
 pub use tilemap::{Tilemap3D, Tilemap3DSettingError};
 pub use tileset::{

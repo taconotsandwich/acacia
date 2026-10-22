@@ -33,6 +33,8 @@ shader-authoring = ["render", "acacia-shader/authoring"]
 physics-2d = ["dep:acacia-physics2d"]
 # The sparse, chunked 3D tile grid (`tilemap3d` module).
 tilemap3d = ["acacia-ecs/dimension-3d", "acacia-node/dimension-3d"]
+# Tilemap3D chunks drawn as render3d static instance batches.
+render-3d = ["tilemap3d", "dep:acacia-mesh", "dep:acacia-render3d", "dep:bytemuck"]
 # The tilemap domain's C ABI for the managed bridge. Off for the plain rlib
 # consumers; acacia-runtime turns it on with the acacia-tilemap package so the
 # exports reach the program image the managed side resolves `acacia_ffi`
@@ -54,10 +56,12 @@ acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-2d"] }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"] }
+acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 bytemuck = { workspace = true, optional = true }
