@@ -242,10 +242,7 @@ fn lit_app(gpu: &GpuDevice, casts_shadows: bool) -> App {
             "acacia-render",
             acacia_render::shader_registry::VARIANT_SETS,
         ),
-        (
-            "acacia-post",
-            acacia_post::shader_registry::SHARED_VARIANT_SETS,
-        ),
+        ("acacia-post", acacia_post::shader_registry::VARIANT_SETS),
         ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
     ];
     let shaders = Arc::new(build_shader_library(&registries, &[shader_backend(gpu)]).unwrap());

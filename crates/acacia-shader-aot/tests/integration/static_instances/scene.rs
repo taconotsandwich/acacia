@@ -33,10 +33,7 @@ impl Scene {
                     "acacia-render",
                     acacia_render::shader_registry::VARIANT_SETS,
                 ),
-                (
-                    "acacia-post",
-                    acacia_post::shader_registry::SHARED_VARIANT_SETS,
-                ),
+                ("acacia-post", acacia_post::shader_registry::VARIANT_SETS),
             ],
             &[backend],
         )
