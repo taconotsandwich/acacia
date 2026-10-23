@@ -257,3 +257,40 @@ fn reflection_probe_settings_round_trip_through_the_scene_descriptor() {
         Some(&probe)
     );
 }
+
+#[test]
+fn missing_atmosphere_role_defaults_through_scene_deserialization() {
+    let mut app = App::new();
+    app.add_plugin(NodePlugin);
+    app.add_plugin(LightPlugin3D);
+    let source = app.world.spawn();
+    let target = app.world.spawn();
+    let expected = DirectionalLight3D {
+        intensity: 42_000.0,
+        angular_diameter: 0.7,
+        ..Default::default()
+    };
+    app.world.add_component(source, expected.clone());
+    let registry = app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap();
+    let descriptor = registry.get_by_name("DirectionalLight3D").unwrap();
+    let mut data = descriptor.serialize_fn.as_ref().unwrap()(&app.world, source)
+        .unwrap()
+        .unwrap();
+    assert!(data
+        .as_table_mut()
+        .unwrap()
+        .remove("atmosphere_light")
+        .is_some());
+
+    (descriptor.deserialize_fn)(&mut app.world, target, &data)
+        .expect("a scene without an atmosphere role loads");
+    assert_eq!(
+        app.world
+            .get_component::<DirectionalLight3D>(target)
+            .as_deref(),
+        Some(&expected)
+    );
+}

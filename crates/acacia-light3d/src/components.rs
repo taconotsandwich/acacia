@@ -14,6 +14,7 @@ pub enum AtmosphereLight {
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 #[component(enableable)]
 pub struct DirectionalLight3D {
+    #[serde(default)]
     pub atmosphere_light: AtmosphereLight,
     pub color: Vec3,
     /// Illuminance in lux.
