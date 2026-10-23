@@ -11,8 +11,8 @@ struct VertexInput {
 };
 
 struct VertexOutput {
-    // Invariant, so every pass drawing a mesh puts it at the same depth: the
-    // forward-opaque pass tests equal against the depth prepass.
+    // Invariant: the object motion pass recomputes it to test Equal against
+    // the depth these draws wrote.
     @builtin(position) @invariant clip_position: vec4<f32>,
     @location(0) world_position:   vec3<f32>,
     @location(1) world_normal:     vec3<f32>,

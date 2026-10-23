@@ -9,6 +9,7 @@ use acacia_gpu::{
 use crate::compile::CompiledGraph;
 use crate::error::RenderGraphError;
 use crate::graph::RenderGraph;
+use crate::motion::MOTION;
 use crate::pass::PassKind;
 use crate::resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 
@@ -84,20 +85,13 @@ impl ResourceAllocations {
                             dimension: *dimension,
                         },
                     );
-                    let resolve = sample_resolve(graph, res_id);
-                    let attachment = if let Some(resolve) = resolve {
-                        // A resolve draw samples the multisampled depth, for
-                        // the depth itself and for each integer companion,
-                        // and the integer attachment it resolves.
-                        let sampled_by_resolve = match resolve {
-                            SampleResolve::Average => false,
-                            SampleResolve::NearestDepth => !compiled.depth_resolves.is_empty(),
-                            SampleResolve::NearestSample => compiled
-                                .depth_resolves
-                                .iter()
-                                .any(|&(_, resolved)| resolved == res_id),
-                        };
-                        let usage = if sampled_by_resolve {
+                    let attachment = if needs_msaa_attachment(graph, res_id) {
+                        // A resolve samples a multisampled depth before a
+                        // pass samples what the resolve wrote.
+                        let resolved_depth = compiled.depth_resolves.iter().any(|resolve| {
+                            resolve.depth == res_id || resolve.motion == Some(res_id)
+                        });
+                        let usage = if resolved_depth {
                             TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING
                         } else {
                             TextureUsages::RENDER_ATTACHMENT
@@ -109,12 +103,14 @@ impl ResourceAllocations {
                         // expresses that lifetime as a memory intent; each RHI
                         // backend maps it to its native memoryless/transient
                         // mechanism.
-                        let memory =
-                            if resolve == SampleResolve::Average && !graph.loads_color(res_id) {
-                                MemoryIntent::TransientAttachment
-                            } else {
-                                MemoryIntent::GpuOnly
-                            };
+                        let memory = if is_resolved_color_attachment(graph, res_id)
+                            && !is_multisampled_motion(graph, res_id)
+                            && !graph.loads_color(res_id)
+                        {
+                            MemoryIntent::TransientAttachment
+                        } else {
+                            MemoryIntent::GpuOnly
+                        };
                         Some(pool.acquire_with_memory(
                             textures,
                             gpu,
@@ -365,12 +361,22 @@ pub(crate) enum SampleResolve {
     NearestSample,
 }
 
-/// How the multisampled attachment of a virtual resource is resolved, or
-/// `None` when the resource has no multisampled attachment.
-pub(crate) fn sample_resolve(
-    graph: &RenderGraph,
-    res_id: VirtualResourceId,
-) -> Option<SampleResolve> {
+/// Whether a virtual resource is the [`MOTION`] some pass draws through a
+/// multisampled attachment. The depth resolve, not the render pass, resolves
+/// it, taking the motion of the nearest sample of the depth.
+pub(crate) fn is_multisampled_motion(graph: &RenderGraph, res_id: VirtualResourceId) -> bool {
+    graph.resources[res_id.0 as usize].name == MOTION && is_resolved_color_attachment(graph, res_id)
+}
+
+/// Whether a virtual resource's multisampled attachment is a *color* attachment
+/// that gets resolved into its single-sample companion.
+///
+/// Only such attachments are eligible for `MemoryIntent::TransientAttachment`:
+/// their multisample contents are never sampled or read back, and when no pass
+/// loads them they are consumed entirely by the resolve and then discarded.
+/// Multisampled depth attachments have no resolve target and are stored, so
+/// they are excluded.
+fn is_resolved_color_attachment(graph: &RenderGraph, res_id: VirtualResourceId) -> bool {
     if !needs_msaa_attachment(graph, res_id) {
         return None;
     }

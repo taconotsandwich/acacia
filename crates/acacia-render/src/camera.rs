@@ -555,6 +555,10 @@ pub struct CurrentRenderCameraOutput {
     /// written to `hdr`. Cameras without photometric exposure use `1.0`.
     pub pre_exposure: f32,
     pub capture: bool,
+    /// Whether a feature drawing in the output samples
+    /// [`MOTION`](crate::motion::MOTION), so the objects that moved write
+    /// it. A capture is a still and never does.
+    pub motion_vectors: bool,
 }
 
 impl Resource for CurrentRenderCameraOutput {}

@@ -9,9 +9,9 @@ use acacia_gpu::{
 };
 use smallvec::SmallVec;
 
-use crate::allocator::{PhysicalResource, ResourceAllocations};
+use crate::allocator::{is_multisampled_motion, PhysicalResource, ResourceAllocations};
 use crate::context::{ComputePassContext, RenderPassContext, RenderResources};
-use crate::depth_resolve::DepthResolveGpu;
+use crate::depth_resolve::{DepthResolve, DepthResolveGpu, ResolvePair};
 use crate::graph::{
     ComputeExecuteFn, ComputeExecuteWithWorldFn, RenderExecuteFn, RenderExecuteWithWorldFn,
     RenderGraph,
@@ -33,16 +33,15 @@ pub(super) enum PassCallbacks {
 pub(crate) struct PassJob {
     pass_id: PassId,
     callbacks: PassCallbacks,
-    /// The multisampled depths and integer targets to resolve before the
-    /// pass samples them.
-    depth_resolves: SmallVec<[VirtualResourceId; 1]>,
+    /// The multisampled depths to resolve before the pass samples them.
+    depth_resolves: SmallVec<[DepthResolve; 1]>,
 }
 
 impl PassJob {
     pub(super) fn take(
         graph: &mut RenderGraph,
         pass_id: PassId,
-        depth_resolves: SmallVec<[VirtualResourceId; 1]>,
+        depth_resolves: SmallVec<[DepthResolve; 1]>,
     ) -> Self {
         let callbacks = match graph.passes[pass_id.0 as usize].kind {
             PassKind::Render => PassCallbacks::Render {
@@ -94,10 +93,10 @@ pub(super) fn record_pass(
         label: Some(&pass_desc.name),
     });
     if let Some(depth_resolve) = depth_resolve {
-        for &resource in &job.depth_resolves {
-            resolve_samples(
+        for resolve in &job.depth_resolves {
+            resolve_depth(
                 graph,
-                resource,
+                resolve,
                 gpu,
                 &mut encoder,
                 textures,
@@ -153,67 +152,49 @@ pub(super) fn record_pass(
     encoder.finish()
 }
 
-/// Records the resolve of the multisampled `resource`, a depth or an
-/// integer target drawn beside the depth, into the single-sampled texture
-/// the pass samples.
-fn resolve_samples(
+/// Records the resolve of a multisampled depth, and the motion drawn
+/// against it, into the single-sampled textures the pass samples.
+fn resolve_depth(
     graph: &RenderGraph,
-    resource_id: VirtualResourceId,
+    resolve: &DepthResolve,
     gpu: &GpuDevice,
     encoder: &mut acacia_gpu::api::CommandEncoder,
     textures: &TextureStore,
     allocations: &ResourceAllocations,
     depth_resolve: &DepthResolveGpu,
 ) {
-    let multisampled = |id| match allocations.get(id) {
-        Some(&PhysicalResource::Texture {
-            sampled,
-            attachment: Some(multisampled),
-            ..
-        }) => Some((sampled, multisampled)),
-        _ => None,
+    let resource = &graph.resources[resolve.depth.0 as usize];
+    let pair = |id: VirtualResourceId| {
+        let (
+            Some(&PhysicalResource::Texture {
+                sampled,
+                attachment: Some(multisampled),
+            }),
+            VirtualResourceDesc::Texture {
+                format,
+                depth_or_array_layers,
+                ..
+            },
+        ) = (allocations.get(id), &graph.resources[id.0 as usize].desc)
+        else {
+            return None;
+        };
+        let pair = textures.texture(multisampled).and_then(|source| {
+            Ok(ResolvePair {
+                source,
+                target: textures.texture(sampled)?,
+                format: *format,
+            })
+        });
+        Some((pair, *depth_or_array_layers))
     };
-    let resource = &graph.resources[resource_id.0 as usize];
-    let (
-        Some((sampled, attachment)),
-        VirtualResourceDesc::Texture {
-            format,
-            depth_or_array_layers,
-            ..
-        },
-    ) = (multisampled(resource_id), &resource.desc)
-    else {
+    let Some((depth, layers)) = pair(resolve.depth) else {
         return;
     };
-    let result = textures.texture(attachment).and_then(|source| {
-        let target = textures.texture(sampled)?;
-        if format.has_depth_aspect() {
-            return depth_resolve.record(
-                gpu,
-                encoder,
-                source,
-                target,
-                *format,
-                *depth_or_array_layers,
-            );
-        }
-        // Only the depth named "depth" draws multisampled colour beside it.
-        let Some((_, depth)) = graph
-            .resource_names
-            .get("depth")
-            .and_then(|&depth| multisampled(depth))
-        else {
-            return Ok(());
-        };
-        depth_resolve.record_companion(
-            gpu,
-            encoder,
-            textures.texture(depth)?,
-            source,
-            target,
-            *format,
-            *depth_or_array_layers,
-        )
+    let motion = resolve.motion.and_then(pair).map(|(motion, _)| motion);
+    let result = depth.and_then(|depth| {
+        let motion = motion.transpose()?;
+        depth_resolve.record(gpu, encoder, depth, motion, layers)
     });
     if let Err(error) = result {
         tracing::error!(
@@ -248,9 +229,11 @@ fn record_render_pass(
         let view = attachment_texture.create_view(&TextureViewDescriptor::default());
         let view_index = attachment_views.len();
         attachment_views.push(view);
-        let resolve_index = resources
-            .allocations
-            .resolve_target_handle(resource_id)
+        // The depth resolve, not the pass, resolves the motion, from the
+        // nearest sample of the depth.
+        let resolve_index = (!is_multisampled_motion(graph, resource_id))
+            .then(|| resources.allocations.resolve_target_handle(resource_id))
+            .flatten()
             .and_then(|handle| {
                 let texture = resources.textures.texture(handle).ok()?;
                 let index = attachment_views.len();

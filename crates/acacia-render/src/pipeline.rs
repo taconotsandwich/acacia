@@ -349,6 +349,13 @@ impl RenderPipeline {
         self.active_features().any(|entry| entry.feature.jitter())
     }
 
+    /// Whether an active feature that draws in the current output samples
+    /// its motion.
+    pub(crate) fn reads_motion(&self, world: &World) -> bool {
+        self.active_features()
+            .any(|entry| entry.feature.reads_motion() && entry.feature.draws_in_output(world))
+    }
+
     /// Add the frame passes of each active feature whose id is not in
     /// `built`, and add its id there.
     pub(crate) fn build_frame_graph(

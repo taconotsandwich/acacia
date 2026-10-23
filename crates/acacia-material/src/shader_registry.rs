@@ -283,6 +283,19 @@ pub const DECAL: ShaderVariantSet = ShaderVariantSet {
     define_sets: &[&[]],
 };
 
+/// The object motion pass (`object_motion.rs`).
+pub const OBJECT_MOTION: ShaderVariantSet = ShaderVariantSet {
+    name: "object_motion",
+    root_path: "shaders/motion/object_motion.wgsl",
+    root_source: embedded!("shaders/motion/object_motion.wgsl"),
+    includes: &[
+        include_pair!("shaders/common/uniforms.wgsl"),
+        include_pair!("shaders/public/render/camera.wgsl"),
+        include_pair!("shaders/common/motion.wgsl"),
+    ],
+    define_sets: &[&[]],
+};
+
 /// Fullscreen shaders initialized by both the 2D-only and 3D render paths.
 pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] = &[];
 
@@ -302,6 +315,7 @@ pub const RENDER3D_VARIANT_SETS: &[ShaderVariantSet] = &[
     SHADOW_DEPTH_CUBE_MULTIVIEW,
     SHADOW_DEPTH_SPOT_MULTIVIEW,
     DECAL,
+    OBJECT_MOTION,
 ];
 
 /// Every shader variant set this crate can ask the GPU to compile.
@@ -320,6 +334,7 @@ pub const SHADER_VARIANT_SETS: &[ShaderVariantSet] = &[
     SHADOW_DEPTH_CUBE_MULTIVIEW,
     SHADOW_DEPTH_SPOT_MULTIVIEW,
     DECAL,
+    OBJECT_MOTION,
 ];
 
 /// Compose one variant of `set`: resolve its registered `#import` closure and

@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use crate::depth_resolve::plan_depth_resolves;
+use crate::depth_resolve::{plan_depth_resolves, DepthResolve};
 use crate::error::RenderGraphError;
 use crate::graph::RenderGraph;
 use crate::pass::PassId;
@@ -19,9 +19,9 @@ pub struct CompiledGraph {
     pub live_passes: HashSet<PassId>,
     /// Lifetime of each live resource (indices into `pass_order`).
     pub resource_lifetimes: HashMap<VirtualResourceId, ResourceLifetime>,
-    /// The multisampled depths resolved before a pass samples them, as
-    /// `(index in pass_order, resource)` in pass order.
-    pub(crate) depth_resolves: Vec<(usize, VirtualResourceId)>,
+    /// The multisampled depths, and the motion drawn against them, resolved
+    /// before a pass samples them, in pass order.
+    pub(crate) depth_resolves: Vec<DepthResolve>,
 }
 
 #[derive(Debug)]

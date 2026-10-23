@@ -5,6 +5,63 @@ struct ModelBindGroupEntry {
     bind_group: BindGroupHandle,
     layout: BindGroupLayoutHandle,
     upload_snapshot: crate::upload_snapshot::UploadSnapshot,
+    motion: ModelMotion,
+}
+
+/// An entity's model matrix in the last store frame it was drawn in, and in
+/// the frame before.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct ModelMotion {
+    /// The model matrix of the store frame `frame`.
+    current: Mat4,
+    /// The model matrix of the frame before `frame`, or `current` when the
+    /// entity was not drawn then.
+    previous: Mat4,
+    /// The last store frame the entity was drawn in.
+    frame: u64,
+}
+
+impl ModelMotion {
+    /// An entity first drawn in `frame`, which has no motion.
+    fn new(model_matrix: Mat4, frame: u64) -> Self {
+        Self {
+            current: model_matrix,
+            previous: model_matrix,
+            frame,
+        }
+    }
+
+    /// The motion once the entity is drawn with `model_matrix` in `frame`. A
+    /// later camera of the same frame keeps the frame's previous matrix; an
+    /// entity not drawn the frame before has no motion.
+    fn drawn(self, model_matrix: Mat4, frame: u64) -> Self {
+        let previous = if self.frame == frame {
+            self.previous
+        } else if self.frame + 1 == frame {
+            self.current
+        } else {
+            model_matrix
+        };
+        Self {
+            current: model_matrix,
+            previous,
+            frame,
+        }
+    }
+
+    fn is_moving(&self) -> bool {
+        self.current != self.previous
+    }
+
+    /// Whether no camera drew the entity in `frame` or the frame before.
+    fn is_stale(&self, frame: u64) -> bool {
+        self.frame + 1 < frame
+    }
+
+    /// The model binding's buffer: the matrix, then the previous frame's.
+    fn matrices(&self) -> [[f32; 16]; 2] {
+        [self.current.to_cols_array(), self.previous.to_cols_array()]
+    }
 }
 
 /// The GPU-side stores `ModelBindGroupStore::get_or_update` writes through.
@@ -17,9 +74,14 @@ pub struct ModelBindGroupUpdateResources<'a> {
 }
 
 /// Reusable per-entity model matrix GPU bindings.
+///
+/// Each binding's buffer holds the entity's model matrix and, after it, the
+/// matrix of the frame before, so a pass can tell how far the entity moved.
+/// Shaders that bind only a `mat4x4<f32>` read the first.
 pub struct ModelBindGroupStore {
     entries: HashMap<Entity, ModelBindGroupEntry>,
     instances: Option<BufferHandle>,
+    frame: u64,
 }
 
 impl Resource for ModelBindGroupStore {}
@@ -29,7 +91,14 @@ impl ModelBindGroupStore {
         Self {
             entries: HashMap::new(),
             instances: None,
+            frame: 0,
         }
+    }
+
+    /// Start a frame: the matrices given from now on are this frame's, and
+    /// the ones given before become the previous frame's.
+    pub fn begin_frame(&mut self) {
+        self.frame += 1;
     }
 
     pub fn get_or_update(
@@ -46,12 +115,17 @@ impl ModelBindGroupStore {
             bind_groups,
             instances,
         } = resources;
+        let frame = self.frame;
+        let motion = self.entries.get(&entity).map_or_else(
+            || ModelMotion::new(*model_matrix, frame),
+            |entry| entry.motion.drawn(*model_matrix, frame),
+        );
+        let data = motion.matrices();
         if let Some(entry) = self.entries.get_mut(&entity) {
-            let cols = model_matrix.to_cols_array_2d();
-            let data = bytemuck::bytes_of(&cols);
+            entry.motion = motion;
             if entry
                 .upload_snapshot
-                .queue_if_changed(uploads, buffers, entry.buffer, 0, data)
+                .queue_if_changed(uploads, buffers, entry.buffer, 0, bytemuck::bytes_of(&data))
                 .is_ok()
             {
                 return entry.bind_group;
@@ -64,9 +138,9 @@ impl ModelBindGroupStore {
         }
 
         let (buffer, bind_group) =
-            create_model_bind_group(gpu, buffers, bind_groups, layout, model_matrix, instances);
+            create_model_binding(gpu, buffers, bind_groups, layout, &data, instances);
         let mut upload_snapshot = crate::upload_snapshot::UploadSnapshot::default();
-        upload_snapshot.update(bytemuck::bytes_of(&model_matrix.to_cols_array_2d()));
+        upload_snapshot.update(bytemuck::bytes_of(&data));
         self.entries.insert(
             entity,
             ModelBindGroupEntry {
@@ -74,9 +148,18 @@ impl ModelBindGroupStore {
                 bind_group,
                 layout,
                 upload_snapshot,
+                motion,
             },
         );
         bind_group
+    }
+
+    /// Whether the entity's model matrix this frame differs from the one it
+    /// was drawn with the frame before.
+    pub fn is_moving(&self, entity: Entity) -> bool {
+        self.entries
+            .get(&entity)
+            .is_some_and(|entry| entry.motion.is_moving())
     }
 
     pub fn rebind_instances(
@@ -106,17 +189,24 @@ impl ModelBindGroupStore {
         Ok(())
     }
 
+    /// Release the bindings of the entities not in `live_entities` that no
+    /// camera drew this frame or the frame before. Each camera passes its own
+    /// live set, so a binding another camera drew stays, and keeps the
+    /// matrix its motion is measured from.
     pub fn cleanup_stale(
         &mut self,
         live_entities: &HashSet<Entity>,
         buffers: &mut BufferStore,
         bind_groups: &mut BindGroupStore,
     ) -> usize {
+        let frame = self.frame;
         let stale = self
             .entries
-            .keys()
-            .copied()
-            .filter(|entity| !live_entities.contains(entity))
+            .iter()
+            .filter(|(entity, entry)| {
+                !live_entities.contains(entity) && entry.motion.is_stale(frame)
+            })
+            .map(|(entity, _)| *entity)
             .collect::<Vec<_>>();
         let count = stale.len();
         for entity in stale {
@@ -157,7 +247,8 @@ pub fn create_model_bind_group_layout(
     )
 }
 
-/// Create a model matrix buffer and bind group for a single draw command.
+/// Create a model matrix buffer and bind group for a single draw command,
+/// whose previous frame's matrix is the same.
 pub fn create_model_bind_group(
     gpu: &GpuDevice,
     buffers: &mut BufferStore,
@@ -166,12 +257,22 @@ pub fn create_model_bind_group(
     model_matrix: &Mat4,
     instances: BufferHandle,
 ) -> (BufferHandle, BindGroupHandle) {
-    let cols = model_matrix.to_cols_array_2d();
-    let data = bytemuck::bytes_of(&cols);
+    let data = ModelMotion::new(*model_matrix, 0).matrices();
+    create_model_binding(gpu, buffers, bind_groups, layout, &data, instances)
+}
+
+fn create_model_binding(
+    gpu: &GpuDevice,
+    buffers: &mut BufferStore,
+    bind_groups: &mut BindGroupStore,
+    layout: BindGroupLayoutHandle,
+    data: &[[f32; 16]; 2],
+    instances: BufferHandle,
+) -> (BufferHandle, BindGroupHandle) {
     let buffer = buffers.create_init(
         gpu,
         "model_matrix",
-        data,
+        bytemuck::bytes_of(data),
         acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
     );
     let textures = TextureStore::new();
@@ -201,3 +302,7 @@ fn model_entries(model: BufferHandle, instances: BufferHandle) -> [BindGroupEntr
         },
     ]
 }
+
+#[cfg(test)]
+#[path = "../tests/draw/model_bind_groups/mod.rs"]
+mod tests;

@@ -48,6 +48,9 @@ pub struct DrawCommand {
     pub bounds_radius: f32,
     pub material_bind_groups: MaterialPassBindGroups,
     pub model_bind_group: BindGroupHandle,
+    /// True when the entity's model matrix differs from the one it was drawn
+    /// with the frame before, so the object motion pass draws it.
+    pub moving: bool,
     pub alpha_mode: AlphaMode,
     pub pipeline_kind: MaterialPipelineKind,
     pub material_passes: MaterialPassMask,

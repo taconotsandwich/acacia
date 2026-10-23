@@ -21,9 +21,10 @@ fn variant_count(registries: &[CrateRegistry]) -> usize {
 #[test]
 fn render_only_selects_no_draw_shaders() {
     let registries = player_shader_registries(&["acacia-core", "acacia-rendering"]);
-    // Only the render graph's own resolve of multisampled depth.
+    // Only the render graph's own resolve of multisampled depth, with and
+    // without the motion drawn against it.
     assert_eq!(set_names(&registries), BTreeSet::from(["depth_resolve"]));
-    assert_eq!(variant_count(&registries), 1);
+    assert_eq!(variant_count(&registries), 2);
 }
 
 #[test]
@@ -34,7 +35,7 @@ fn minimal_2d_does_not_select_3d_or_optional_feature_shaders() {
         set_names(&registries),
         BTreeSet::from(["depth_resolve", "sprite"])
     );
-    assert_eq!(variant_count(&registries), 5);
+    assert_eq!(variant_count(&registries), 6);
 }
 
 #[test]

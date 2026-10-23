@@ -15,6 +15,7 @@ const PLUGIN_BASELINE: [&str; 19] = [
     "acacia::unlit_gpu_cull",
     "acacia::opaque_unlit",
     "acacia::forward_opaque_pbr",
+    "acacia::object_motion",
     "acacia::sky",
     "acacia::scene_color_copy",
     "acacia::forward_transmissive",

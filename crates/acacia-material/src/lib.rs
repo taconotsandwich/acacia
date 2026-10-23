@@ -23,6 +23,7 @@ pub mod loader;
 pub mod material;
 pub mod material_instance;
 pub mod material_shader;
+pub mod object_motion;
 pub mod pbr;
 pub mod pbr_features;
 pub mod pbr_plugin;

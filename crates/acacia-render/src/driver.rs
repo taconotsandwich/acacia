@@ -261,6 +261,7 @@ impl RenderPipelineFrame<'_> {
             environment_effects: output.environment_effects,
             pre_exposure: output.pre_exposure,
             capture: output.capture,
+            motion_vectors: false,
         });
 
         let multiview_view_count = world
@@ -294,6 +295,14 @@ impl RenderPipelineFrame<'_> {
         );
 
         crate::zones::set_output_zones(world, output.zone_point, output.zone_layers);
+        // Whether a feature samples motion can depend on the output's zones.
+        let motion_vectors = !output.capture
+            && with_output_pipeline(world, output.renderer, output.kind, |pipeline| {
+                pipeline.reads_motion(world)
+            });
+        world
+            .resource_mut::<CurrentRenderCameraOutput>()
+            .motion_vectors = motion_vectors;
 
         let preparers: Vec<PrepareRenderOutput> =
             with_output_pipeline(world, output.renderer, output.kind, |pipeline| {

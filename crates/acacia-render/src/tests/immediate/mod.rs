@@ -31,6 +31,7 @@ fn camera_output(pre_exposure: f32) -> CurrentRenderCameraOutput {
         environment_effects: crate::camera::EnvironmentEffects::ALL,
         pre_exposure,
         capture: false,
+        motion_vectors: false,
     }
 }
 

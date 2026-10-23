@@ -133,6 +133,14 @@ pub trait RenderFeature: Send + Sync + 'static {
         false
     }
 
+    /// Whether this feature's passes sample [`MOTION`](crate::motion::MOTION)
+    /// whenever it draws. An output drawn with such a feature writes the
+    /// motion of the objects that moved; see
+    /// [`CurrentRenderCameraOutput::motion_vectors`](crate::camera::CurrentRenderCameraOutput::motion_vectors).
+    fn reads_motion(&self) -> bool {
+        false
+    }
+
     /// Whether this feature draws in only the outputs a planned frame picks
     /// for it, rather than in every output. See
     /// [`RenderPipelineFrame::plan`](crate::RenderPipelineFrame::plan).

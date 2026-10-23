@@ -1,0 +1,333 @@
+//! The motion of the objects that moved, written into
+//! [`MOTION`](acacia_render::motion::MOTION) for the features that sample it.
+
+use std::collections::HashMap;
+
+use acacia_ecs::{Resource, World};
+use acacia_gpu::api::{self, TextureFormat};
+use acacia_gpu::{BindGroupStore, Color, GpuDevice, GpuError};
+use acacia_mesh::SurfaceVertex;
+use acacia_render::camera::CurrentRenderCameraOutput;
+use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::graph::RenderGraph;
+use acacia_render::motion::{MOTION, MOTION_FORMAT};
+use acacia_render::RenderTargetSettings;
+use acacia_shader::{ShaderError, ShaderVariantCache};
+
+use crate::camera_uniforms::CameraUniformBuffer;
+use crate::draw::{DrawCommand, DrawLists};
+use crate::retarget::PipelineTarget;
+use crate::unlit::UnlitPipelineRes;
+
+/// The id of [`ObjectMotionFeature`].
+pub const OBJECT_MOTION: &str = "acacia::object_motion";
+
+/// Draws the opaque objects whose model matrix changed since the previous
+/// frame a second time, over the depth their passes wrote, and writes how far
+/// each of their pixels moved into `motion`. It draws only in the outputs a
+/// feature samples `motion` in; see
+/// [`CurrentRenderCameraOutput::motion_vectors`].
+///
+/// A pixel is written only where the object is the surface the depth holds,
+/// so alpha-cut and dithered pixels keep the motion of what is behind them.
+/// Instanced draws, transmissive and transparent ones write nothing.
+pub struct ObjectMotionFeature;
+
+impl RenderFeature for ObjectMotionFeature {
+    fn id(&self) -> &'static str {
+        OBJECT_MOTION
+    }
+
+    fn name(&self) -> &str {
+        "Object Motion"
+    }
+
+    fn description(&self) -> &str {
+        "Writes the screen motion of the objects that moved"
+    }
+
+    fn requires(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Depth("depth".into())]
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color(MOTION.into())]
+    }
+
+    fn draws_in_output(&self, world: &World) -> bool {
+        writes_motion(world)
+    }
+
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        if !writes_motion(world) || !graph.has_resource("depth") {
+            return;
+        }
+        let target = PipelineTarget::of(
+            &world
+                .get_resource::<RenderTargetSettings>()
+                .map(|settings| *settings)
+                .unwrap_or_default(),
+        );
+        let key = PipelineKey::of(target);
+
+        graph.add_pass("object_motion", |b| {
+            acacia_render3d::depend_on_skinned_deformation(b);
+            b.write_color_with_clear(MOTION, MOTION_FORMAT, Color::TRANSPARENT);
+            // Joins the depth's writers, loading and storing it while writing
+            // nothing, so that it follows every pass that draws into the depth,
+            // the passes that only read it included.
+            b.write_depth("depth", target.depth_format);
+            b.set_execute_with_world(move |ctx, world, res| {
+                let Some(motion) = world.get_resource::<ObjectMotionGpu>() else {
+                    tracing::warn!("object_motion: ObjectMotionGpu missing");
+                    return;
+                };
+                let Some(pipelines) = motion.pipelines.get(&key) else {
+                    tracing::warn!("object_motion: pipelines missing");
+                    return;
+                };
+                let Some(camera_ub) = world.get_resource::<CameraUniformBuffer>() else {
+                    tracing::warn!("object_motion: CameraUniformBuffer missing");
+                    return;
+                };
+                let Some(draw_lists) = world.get_resource::<DrawLists>() else {
+                    return;
+                };
+                let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
+                    tracing::warn!("object_motion: camera bind group lookup failed");
+                    return;
+                };
+
+                let pass = ctx.pass();
+                pass.set_bind_group(0, camera_bg, &[]);
+                let mut double_sided = None;
+                for cmd in moving_draws(&draw_lists) {
+                    let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {
+                        continue;
+                    };
+                    let Ok(vb) = res.buffers.get(cmd.vertex_buffer()) else {
+                        continue;
+                    };
+                    let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
+                        continue;
+                    };
+                    if double_sided != Some(cmd.double_sided) {
+                        pass.set_pipeline(&pipelines[usize::from(cmd.double_sided)]);
+                        double_sided = Some(cmd.double_sided);
+                    }
+                    pass.set_bind_group(1, model_bg, &[]);
+                    pass.set_vertex_buffer(0, vb.slice(..));
+                    pass.set_index_buffer(ib.slice(..), api::IndexFormat::Uint32);
+                    pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
+                }
+            });
+        });
+    }
+}
+
+fn writes_motion(world: &World) -> bool {
+    world
+        .get_resource::<CurrentRenderCameraOutput>()
+        .is_some_and(|output| output.motion_vectors)
+}
+
+/// The opaque draws of one object each whose model matrix changed.
+fn moving_draws(draw_lists: &DrawLists) -> impl Iterator<Item = &DrawCommand> {
+    [
+        &draw_lists.gbuffer,
+        &draw_lists.forward_pbr,
+        &draw_lists.unlit,
+        &draw_lists.lit,
+        &draw_lists.stylized,
+    ]
+    .into_iter()
+    .flatten()
+    .filter(|cmd| cmd.moving && cmd.instances.is_none())
+}
+
+/// What an object motion pipeline is built for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+struct PipelineKey {
+    depth_format: TextureFormat,
+    sample_count: u32,
+}
+
+impl PipelineKey {
+    fn of(target: PipelineTarget) -> Self {
+        Self {
+            depth_format: target.depth_format,
+            sample_count: target.sample_count,
+        }
+    }
+}
+
+/// The object motion shader and its pipelines, for each target the outputs
+/// that write motion draw into: culling back faces, then culling none.
+pub struct ObjectMotionGpu {
+    module: api::ShaderModule,
+    layout: api::PipelineLayout,
+    pipelines: HashMap<PipelineKey, [api::RenderPipeline; 2]>,
+}
+
+impl Resource for ObjectMotionGpu {}
+
+#[derive(Debug)]
+enum ObjectMotionError {
+    Shader(ShaderError),
+    Gpu(GpuError),
+}
+
+impl std::fmt::Display for ObjectMotionError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Shader(error) => write!(f, "{error}"),
+            Self::Gpu(error) => write!(f, "{error}"),
+        }
+    }
+}
+
+impl From<ShaderError> for ObjectMotionError {
+    fn from(error: ShaderError) -> Self {
+        Self::Shader(error)
+    }
+}
+
+impl From<GpuError> for ObjectMotionError {
+    fn from(error: GpuError) -> Self {
+        Self::Gpu(error)
+    }
+}
+
+impl ObjectMotionGpu {
+    fn new(
+        gpu: &GpuDevice,
+        shaders: &ShaderVariantCache,
+        bind_groups: &BindGroupStore,
+        unlit: &UnlitPipelineRes,
+    ) -> Result<Self, ObjectMotionError> {
+        let package = crate::shader_package::fixed(shaders.library(), "object_motion")?;
+        let module = gpu.create_shader_module(&api::ShaderModuleDescriptor {
+            label: Some("object_motion"),
+            package: &package,
+        })?;
+        let camera = bind_groups.get_layout(unlit.camera_bg_layout)?;
+        let model = bind_groups.get_layout(unlit.model_bg_layout)?;
+        let layout = gpu.create_pipeline_layout(&api::PipelineLayoutDescriptor {
+            label: Some("object_motion"),
+            bind_group_layouts: &[Some(camera), Some(model)],
+            immediate_size: 0,
+        })?;
+        Ok(Self {
+            module,
+            layout,
+            pipelines: HashMap::new(),
+        })
+    }
+
+    fn create_pipelines(
+        &self,
+        gpu: &GpuDevice,
+        key: PipelineKey,
+    ) -> Result<[api::RenderPipeline; 2], GpuError> {
+        let vertex_layout = SurfaceVertex::position_only_layout();
+        let pipeline = |label, cull_mode| {
+            gpu.create_render_pipeline(&api::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&self.layout),
+                vertex: api::VertexState {
+                    module: &self.module,
+                    entry_point: Some("vs_main"),
+                    buffers: std::slice::from_ref(&vertex_layout),
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(api::FragmentState {
+                    module: &self.module,
+                    entry_point: Some("fs_main"),
+                    targets: &[Some(api::ColorTargetState {
+                        format: MOTION_FORMAT,
+                        blend: None,
+                        write_mask: api::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                primitive: api::PrimitiveState {
+                    topology: api::PrimitiveTopology::TriangleList,
+                    front_face: api::FrontFace::Ccw,
+                    cull_mode,
+                    ..Default::default()
+                },
+                depth_stencil: Some(api::DepthStencilState {
+                    format: key.depth_format,
+                    depth_write_enabled: Some(false),
+                    depth_compare: Some(api::CompareFunction::Equal),
+                    stencil: api::StencilState::default(),
+                    bias: api::DepthBiasState::default(),
+                }),
+                multisample: api::MultisampleState {
+                    count: key.sample_count,
+                    ..Default::default()
+                },
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        Ok([
+            pipeline("object_motion", Some(api::Face::Back))?,
+            pipeline("object_motion_double_sided", None)?,
+        ])
+    }
+}
+
+/// Make the object motion pipelines for the targets the current output
+/// draws into, once it writes motion.
+pub fn prepare_object_motion(world: &mut World) {
+    if !writes_motion(world) {
+        return;
+    }
+    let key = PipelineKey::of(PipelineTarget::of(
+        &world
+            .get_resource::<RenderTargetSettings>()
+            .map(|settings| *settings)
+            .unwrap_or_default(),
+    ));
+    let mut motion = world.remove_resource::<ObjectMotionGpu>();
+    if motion
+        .as_ref()
+        .is_none_or(|motion| !motion.pipelines.contains_key(&key))
+    {
+        if let Err(error) = add_pipelines(world, &mut motion, key) {
+            tracing::error!("object motion unavailable: {error}");
+        }
+    }
+    if let Some(motion) = motion {
+        world.insert_resource(motion);
+    }
+}
+
+fn add_pipelines(
+    world: &World,
+    motion: &mut Option<ObjectMotionGpu>,
+    key: PipelineKey,
+) -> Result<(), ObjectMotionError> {
+    let (Some(gpu), Some(shaders), Some(bind_groups), Some(unlit)) = (
+        world.get_resource::<GpuDevice>(),
+        world.get_resource::<ShaderVariantCache>(),
+        world.get_resource::<BindGroupStore>(),
+        world.get_resource::<UnlitPipelineRes>(),
+    ) else {
+        return Ok(());
+    };
+    if motion.is_none() {
+        *motion = Some(ObjectMotionGpu::new(&gpu, &shaders, &bind_groups, &unlit)?);
+    }
+    let Some(motion) = motion.as_mut() else {
+        return Ok(());
+    };
+    let pipelines = motion.create_pipelines(&gpu, key)?;
+    motion.pipelines.insert(key, pipelines);
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "tests/object_motion/mod.rs"]
+mod tests;

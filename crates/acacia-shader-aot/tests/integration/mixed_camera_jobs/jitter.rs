@@ -43,7 +43,7 @@ impl RenderFeature for ResolveFeature {
 
 /// Look at z = 0 from z = 111 through an orthographic view one world unit
 /// to a pixel, with world x to the right and y up.
-fn look_orthographically(app: &mut App, camera3d: Entity) {
+pub(crate) fn look_orthographically(app: &mut App, camera3d: Entity) {
     let half = SIZE as f32 / 2.0;
     app.world
         .get_component_mut::<Camera3D>(camera3d)

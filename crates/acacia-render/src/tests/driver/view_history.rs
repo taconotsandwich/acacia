@@ -305,3 +305,65 @@ fn a_capture_never_jitters() {
         );
     }
 }
+
+/// Samples each pixel's motion, so the outputs it draws in write motion.
+struct MotionFeature;
+
+impl crate::feature::RenderFeature for MotionFeature {
+    fn id(&self) -> &'static str {
+        "test::motion"
+    }
+
+    fn name(&self) -> &str {
+        "Motion"
+    }
+
+    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+        graph.add_pass("blur", |_| {});
+    }
+
+    fn reads_motion(&self) -> bool {
+        true
+    }
+}
+
+/// Whether each output was prepared to write motion, in order.
+#[derive(Default)]
+struct PreparedMotion(Vec<bool>);
+
+impl Resource for PreparedMotion {}
+
+fn record_motion(world: &mut World) {
+    let motion = world.resource::<CurrentRenderCameraOutput>().motion_vectors;
+    world.resource_mut::<PreparedMotion>().0.push(motion);
+}
+
+/// Whether one frame of a camera output, a capture or not, drawn with the
+/// motion reader enabled or not, was prepared to write motion.
+fn writes_motion(reader_enabled: bool, capture: bool) -> bool {
+    let mut pipeline = pipeline_of("live");
+    pipeline.add_feature_enabled(Box::new(MotionFeature), reader_enabled);
+    let mut world = jitter_world(pipeline);
+    world.insert_resource(PreparedMotion::default());
+    world
+        .resource_mut::<RenderOutputPreparers>()
+        .register(&[], record_motion);
+    let output = RenderOutputDescriptor {
+        capture,
+        ..camera_view_output(1, CameraViewport::FULL, moved(1.0))
+    };
+    render_history_frame(&mut world, 64, &[output]);
+    let prepared = std::mem::take(&mut world.resource_mut::<PreparedMotion>().0);
+    assert_eq!(prepared.len(), 1);
+    prepared[0]
+}
+
+#[test]
+fn an_output_writes_motion_only_when_an_active_feature_drawing_in_it_samples_motion() {
+    assert!(writes_motion(true, false));
+    assert!(
+        !writes_motion(false, false),
+        "a disabled reader samples nothing"
+    );
+    assert!(!writes_motion(true, true), "a capture is a still");
+}

@@ -16,10 +16,10 @@ fn plugin_registers_resources_and_features() {
     let _ = app.world.resource::<DrawLists>();
 
     // Pipeline has 18 features (skinned_mesh_deform, shadow_csm,
-    // light_clusters, gbuffer, depth_normal_prepass, deferred_lighting,
-    // unlit_gpu_cull, opaque_unlit, forward_opaque_pbr, skybox,
-    // scene_color_copy, forward_transmissive, transparent, exposure, immediate_depth,
-    // tonemap, composite, immediate_overlay).
+    // light_clusters, gbuffer, deferred_lighting, unlit_gpu_cull,
+    // opaque_unlit, forward_opaque_pbr, object_motion, sky,
+    // scene_color_copy, forward_transmissive, transparent, exposure,
+    // immediate_depth, tonemap, composite, immediate_overlay).
     let pipeline = app.world.resource::<RenderPipeline>();
     assert_eq!(pipeline.feature_count(), 18);
     assert!(pipeline.validate().is_ok());
@@ -72,6 +72,15 @@ fn plugin_registers_resources_and_features() {
     assert!(
         skybox < snapshot && snapshot < transmissive && transmissive < transparent,
         "snapshot/transmissive must register between skybox and transparent; got {ids:?}"
+    );
+
+    // The object motion follows every opaque pass, whose depth it tests
+    // against, and precedes the sky, which draws no object.
+    let forward_opaque = pos("acacia::forward_opaque_pbr").expect("forward opaque registered");
+    let motion = pos("acacia::object_motion").expect("object motion registered");
+    assert!(
+        opaque < motion && forward_opaque < motion && motion < skybox,
+        "object motion must register between the opaque passes and the sky; got {ids:?}"
     );
 }
 
