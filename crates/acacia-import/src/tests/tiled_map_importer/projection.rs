@@ -97,7 +97,7 @@ fn import_orientation(orientation: &str) -> (String, Vec<TileCell>) {
     fs::remove_dir_all(source_dir).ok();
     fs::remove_dir_all(cache_dir).ok();
 
-    (projection, tile_data.tiles)
+    (projection, tile_data.tiles().to_vec())
 }
 
 #[test]

@@ -6,27 +6,23 @@ use acacia_core::{Asset, Resource};
 use acacia_ecs::system::param::{Query, Res};
 use acacia_ecs::{Active, Component};
 use acacia_loader::Handle;
-use glam::UVec2;
 
 use crate::{TileData, Tilemap2D};
 
+/// One frame of an animated tilemap: the tile-data asset it shows, which
+/// carries the frame's own cell bounds.
 #[derive(Debug, Clone)]
 pub struct TilemapAnimationFrame {
     tile_data: Handle<TileData>,
-    size: UVec2,
 }
 
 impl TilemapAnimationFrame {
-    pub fn new(tile_data: Handle<TileData>, size: UVec2) -> Self {
-        Self { tile_data, size }
+    pub fn new(tile_data: Handle<TileData>) -> Self {
+        Self { tile_data }
     }
 
     pub fn tile_data(&self) -> &Handle<TileData> {
         &self.tile_data
-    }
-
-    pub fn size(&self) -> UVec2 {
-        self.size
     }
 }
 
@@ -290,7 +286,7 @@ pub fn tilemap_animator_tick_system(
 
 fn apply_selected_frame(animator: &TilemapAnimator, clip: &AnimationClip, tilemap: &mut Tilemap2D) {
     let frame = &clip.frames[clip.frame_at(animator.time)];
-    tilemap.set_tile_data_frame(frame.tile_data.clone(), frame.size);
+    tilemap.set_tile_data_frame(frame.tile_data.clone());
 }
 
 #[cfg(test)]

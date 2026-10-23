@@ -14,7 +14,8 @@ use acacia_node::file::{NodeData, COMPONENT_FIELDS_FIELD};
 use acacia_render2d::sprite_asset::{
     AlphaMode, ColorSpace, FilterMode, SpriteFilter, SpriteWrap, StoredSprite, StoredTextureAtlas,
 };
-use acacia_tilemap::{StoredAnimationClip, TileData};
+use acacia_tilemap::{RectInt, StoredAnimationClip, TileData};
+use glam::IVec2;
 use tempfile::TempDir;
 
 use acacia_aseprite::AsepriteImporter;
@@ -242,11 +243,15 @@ fn importer_emits_native_tilemap_frames_and_animation() {
         .unwrap();
     let tile_data =
         TileData::from_bytes(&fs::read(&tile_data_output.output_path).unwrap()).unwrap();
-    assert_eq!(tile_data.tiles.len(), 1);
-    assert_eq!(tile_data.tiles[0].tile_id(), Some(2));
-    assert!(tile_data.tiles[0].flip_horizontal());
-    assert!(!tile_data.tiles[0].flip_vertical());
-    assert!(tile_data.tiles[0].flip_diagonal());
+    assert_eq!(
+        tile_data.cell_bounds(),
+        RectInt::new(IVec2::ZERO, IVec2::ONE)
+    );
+    assert_eq!(tile_data.tiles().len(), 1);
+    assert_eq!(tile_data.tiles()[0].tile_id(), Some(2));
+    assert!(tile_data.tiles()[0].flip_horizontal());
+    assert!(!tile_data.tiles()[0].flip_vertical());
+    assert!(tile_data.tiles()[0].flip_diagonal());
 
     let animation_output = result
         .outputs
@@ -258,10 +263,6 @@ fn importer_emits_native_tilemap_frames_and_animation() {
     let animation: StoredAnimationClip = read_stored(animation_output);
     assert_eq!(animation.frames.len(), 1);
     assert_eq!(animation.frames[0].tile_data, tile_data_output.asset_id);
-    assert_eq!(
-        [animation.frames[0].width, animation.frames[0].height],
-        [1, 1]
-    );
     assert_eq!(animation.frames[0].duration, 0.1);
     assert_eq!(animation.repeat_count, 0);
     assert_eq!(animation.direction, PlaybackDirection::Forward);
@@ -317,14 +318,7 @@ fn importer_emits_native_tilemap_frames_and_animation() {
         asset_field(tilemap, "acacia.render2d.Tilemap2D", "TileData"),
         tile_data_output.asset_id
     );
-    assert_eq!(
-        integer_field(tilemap, "acacia.render2d.Tilemap2D", "SizeX"),
-        1
-    );
-    assert_eq!(
-        integer_field(tilemap, "acacia.render2d.Tilemap2D", "SizeY"),
-        1
-    );
+    assert_no_size_fields(tilemap);
     assert_eq!(
         integer_field(tilemap, "acacia.render2d.Tilemap2D", "SortLayer"),
         0
@@ -390,15 +384,15 @@ fn native_tilemap_uses_first_authored_cel_position_when_frame_zero_is_empty() {
     let animation: StoredAnimationClip = read_stored(animation_output);
     assert_eq!(animation.frames.len(), 2);
     assert_eq!(animation.frames[0].tile_data, frame_zero.asset_id);
-    assert_eq!(
-        [animation.frames[0].width, animation.frames[0].height],
-        [0, 0]
-    );
     assert_eq!(animation.frames[1].tile_data, frame_one.asset_id);
-    assert_eq!(
-        [animation.frames[1].width, animation.frames[1].height],
-        [1, 1]
-    );
+    // Each frame's cell bounds travel in its own TileData payload.
+    let bounds = |output: &acacia_asset::ImportOutput| {
+        TileData::from_bytes(&fs::read(&output.output_path).unwrap())
+            .unwrap()
+            .cell_bounds()
+    };
+    assert_eq!(bounds(frame_zero), RectInt::default());
+    assert_eq!(bounds(frame_one), RectInt::new(IVec2::ZERO, IVec2::ONE));
 
     let node_bytes = fs::read(&result.outputs[0].output_path).unwrap();
     let node = acacia_node::binary::read_binary(&node_bytes).unwrap();
@@ -411,19 +405,23 @@ fn native_tilemap_uses_first_authored_cel_position_when_frame_zero_is_empty() {
     assert!((transform.position[0] - -0.02).abs() < f32::EPSILON);
     assert!((transform.position[1] - -0.01).abs() < f32::EPSILON);
     let tilemap = component_fields(tile_layer, "acacia.render2d.Tilemap2D");
-    assert_eq!(
-        integer_field(tilemap, "acacia.render2d.Tilemap2D", "SizeX"),
-        0
-    );
-    assert_eq!(
-        integer_field(tilemap, "acacia.render2d.Tilemap2D", "SizeY"),
-        0
-    );
+    assert_no_size_fields(tilemap);
     assert_eq!(
         asset_field(tilemap, "acacia.render2d.Tilemap2D", "TileData"),
         frame_zero.asset_id
     );
     assert!(has_component(tile_layer, "acacia.core.Disabled"));
+}
+
+/// The cell bounds travel in the TileData payload, not on the node.
+fn assert_no_size_fields(fields: &Table) {
+    let key = DescriptorKey::new("acacia.render2d.Tilemap2D").unwrap();
+    for removed in ["SizeX", "SizeY"] {
+        assert!(
+            !fields.contains_key(&FieldId::from_component_field(&key, removed).to_string()),
+            "{removed} is no longer a Tilemap2D field"
+        );
+    }
 }
 
 fn has_component(node: &NodeData, descriptor_key: &str) -> bool {

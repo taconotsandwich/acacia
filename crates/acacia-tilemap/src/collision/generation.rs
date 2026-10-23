@@ -30,15 +30,14 @@ pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32
         return;
     }
 
+    let all_chunks = || chunks_for_size(tilemap.cell_bounds().size().as_uvec2());
     let (replace_all, chunks) = match existing.as_deref() {
-        None => (true, chunks_for_size(tilemap.size())),
-        Some(state) if !state.dependencies_match(&tilemap, &tileset, ppu) => {
-            (true, chunks_for_size(tilemap.size()))
-        }
+        None => (true, all_chunks()),
+        Some(state) if !state.dependencies_match(&tilemap, &tileset, ppu) => (true, all_chunks()),
         Some(state) => match tilemap.collision_invalidation_since(state.tilemap_revision()) {
-            TilemapCollisionInvalidation::All => (true, chunks_for_size(tilemap.size())),
+            TilemapCollisionInvalidation::All => (true, all_chunks()),
             TilemapCollisionInvalidation::Chunks(chunks) => (false, chunks),
-            TilemapCollisionInvalidation::None => (true, chunks_for_size(tilemap.size())),
+            TilemapCollisionInvalidation::None => (true, all_chunks()),
         },
     };
 
@@ -47,7 +46,7 @@ pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32
         tilemap.revision(),
         tilemap.tileset().id(),
         tileset,
-        tilemap.size(),
+        tilemap.cell_bounds(),
         tilemap.projection(),
         ppu,
     );

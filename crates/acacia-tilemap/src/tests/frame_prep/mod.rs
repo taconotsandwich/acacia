@@ -2,11 +2,14 @@ use super::*;
 use acacia_core::AssetId;
 use glam::UVec2;
 
+use crate::rect_int::RectInt;
+
 #[path = "support.rs"]
 mod support;
 
 use support::*;
 
+mod bounds;
 mod collect;
 
 #[test]
@@ -125,7 +128,7 @@ fn empty_tilemap_yields_no_collected_draw() {
     let tilemap = Tilemap2D::empty(
         Handle::<Tileset>::new(AssetId::new()),
         Handle::new(AssetId::new()),
-        UVec2::ZERO,
+        RectInt::default(),
         0,
         0,
     );
@@ -493,16 +496,7 @@ fn anchored_world_pos_formula_mirrors_shader() {
 }
 
 fn make_iso_tilemap(size: UVec2, tiles: Vec<TileCell>) -> Tilemap2D {
-    Tilemap2D::with_tiles(
-        Handle::<Tileset>::new(AssetId::new()),
-        Handle::new(AssetId::new()),
-        size,
-        0,
-        0,
-        tiles,
-    )
-    .unwrap()
-    .with_projection(crate::tilemap::Projection::Isometric)
+    make_tilemap(size, tiles, 0, 0).with_projection(crate::tilemap::Projection::Isometric)
 }
 
 #[test]

@@ -1832,11 +1832,15 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap_cell_has_collision();
         #[cfg(feature = "acacia-tilemap")]
+        fn acacia_tilemap_compress_bounds();
+        #[cfg(feature = "acacia-tilemap")]
+        fn acacia_tilemap_get_cell_bounds();
+        #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap_get_projection();
         #[cfg(feature = "acacia-tilemap")]
-        fn acacia_tilemap_get_size();
-        #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap_get_tile();
+        #[cfg(feature = "acacia-tilemap")]
+        fn acacia_tilemap_resize_bounds();
         #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap_set_tile();
         #[cfg(feature = "acacia-tilemap")]
@@ -3899,11 +3903,15 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap_cell_has_collision as *const () as usize);
     #[cfg(feature = "acacia-tilemap")]
+    black_box(acacia_tilemap_compress_bounds as *const () as usize);
+    #[cfg(feature = "acacia-tilemap")]
+    black_box(acacia_tilemap_get_cell_bounds as *const () as usize);
+    #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap_get_projection as *const () as usize);
     #[cfg(feature = "acacia-tilemap")]
-    black_box(acacia_tilemap_get_size as *const () as usize);
-    #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap_get_tile as *const () as usize);
+    #[cfg(feature = "acacia-tilemap")]
+    black_box(acacia_tilemap_resize_bounds as *const () as usize);
     #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap_set_tile as *const () as usize);
     #[cfg(feature = "acacia-tilemap")]

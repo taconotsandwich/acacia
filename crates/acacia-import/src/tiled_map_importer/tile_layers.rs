@@ -4,8 +4,10 @@ use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput};
 use acacia_core::AssetId;
 use acacia_tilemap::tile_data::{TileCell, TileData};
 use acacia_tilemap::tilemap::Projection;
+use acacia_tilemap::RectInt;
+use glam::IVec2;
 
-use crate::tiled_map::{Layer, Orientation, TiledMap};
+use crate::tiled_map::{Layer, Orientation, TileLayer, TiledMap};
 
 const GID_TILE_MASK: u32 = 0x0FFF_FFFF;
 const GID_FLIP_HORIZONTAL: u32 = 0x8000_0000;
@@ -21,8 +23,6 @@ pub(super) struct TilesetInfo {
 pub(super) struct TileLayerNodeInfo {
     pub(super) node_name: String,
     pub(super) node_fragment: String,
-    pub(super) layer_width: u32,
-    pub(super) layer_height: u32,
     pub(super) offset_x: f64,
     pub(super) offset_y: f64,
     pub(super) tile_data_id: AssetId,
@@ -124,7 +124,10 @@ pub(super) fn emit_tile_layer_data(
                     format!("tile_data/{}/{}.acaciadata", tile_layer.id, ts.first_gid);
                 let tile_data_id = ctx.subasset_id(&subasset_key)?;
 
-                let tile_data = TileData::from_tiles(tiles);
+                let tile_data =
+                    TileData::new(layer_bounds(tile_layer)?, tiles).map_err(|error| {
+                        AssetRegistryError::Import(format!("layer '{}': {error}", tile_layer.name))
+                    })?;
                 let bytes = tile_data.to_bytes();
 
                 let output_path = ctx.output_path(tile_data_id);
@@ -145,8 +148,6 @@ pub(super) fn emit_tile_layer_data(
                 tile_layer_node_infos.push(TileLayerNodeInfo {
                     node_name,
                     node_fragment,
-                    layer_width: tile_layer.width,
-                    layer_height: tile_layer.height,
                     offset_x: tile_layer.offset_x,
                     offset_y: tile_layer.offset_y,
                     tile_data_id,
@@ -184,6 +185,17 @@ pub(super) fn projection_for_orientation(
         Orientation::Hexagonal => Err(AssetRegistryError::Import(
             "hexagonal Tiled maps are not supported".to_string(),
         )),
+    }
+}
+
+/// The layer's cells as tile-data bounds with their min cell at the origin.
+fn layer_bounds(layer: &TileLayer) -> Result<RectInt, AssetRegistryError> {
+    match (i32::try_from(layer.width), i32::try_from(layer.height)) {
+        (Ok(width), Ok(height)) => Ok(RectInt::new(IVec2::ZERO, IVec2::new(width, height))),
+        _ => Err(AssetRegistryError::Import(format!(
+            "layer '{}' is {}x{} cells, more than tile data can hold",
+            layer.name, layer.width, layer.height
+        ))),
     }
 }
 

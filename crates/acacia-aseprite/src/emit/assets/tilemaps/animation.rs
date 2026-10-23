@@ -88,8 +88,6 @@ fn write_tilemap_animation(
         .zip(durations)
         .map(|(frame, duration)| StoredTilemapAnimationFrame {
             tile_data: frame.asset_id,
-            width: frame.width,
-            height: frame.height,
             duration: *duration,
         })
         .collect::<Vec<_>>();

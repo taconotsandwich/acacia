@@ -3,10 +3,10 @@ use super::*;
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::Handle;
-use glam::Vec2;
+use glam::{IVec2, UVec2, Vec2};
 use proptest::prelude::*;
 
-use crate::{tileset::Tileset, TileCell};
+use crate::{tileset::Tileset, RectInt, TileCell};
 use acacia_physics2d::Rigidbody2D;
 
 // ---- 10x10 all-solid → exactly one box ---------------------------------
@@ -152,9 +152,7 @@ fn spawn_iso_tilemap(
     size: UVec2,
     tileset: Handle<Tileset>,
 ) -> Entity {
-    let tilemap = Tilemap2D::with_tiles(tileset, Handle::new(AssetId::new()), size, 0, 0, tiles)
-        .expect("tile-length matches size")
-        .with_projection(Projection::Isometric);
+    let tilemap = tilemap_at_origin(size, tiles, tileset).with_projection(Projection::Isometric);
     let e = world.spawn();
     world.add_component(e, tilemap);
     e
@@ -165,6 +163,55 @@ fn assert_vec2_eq(actual: Vec2, expected: Vec2, context: &str) {
         (actual - expected).abs().max_element() < 1e-5,
         "{context}: got {actual:?}, expected {expected:?}"
     );
+}
+
+#[test]
+fn colliders_sit_at_the_cells_of_shifted_bounds() {
+    let mut world = setup_world();
+    // tile_size 16 at default ppu 100: 0.16 world units per cell.
+    let (tileset, _) = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
+    let bounds = RectInt::new(IVec2::new(-3, 2), IVec2::ONE);
+    let e = spawn_tilemap_in(
+        &mut world,
+        tilemap_in(bounds, vec![TileCell::new(0)], tileset),
+    );
+    world.add_component(e, make_static_body());
+
+    generate_tilemap_colliders_system(&mut world);
+
+    let kids = collider_children(&world, e);
+    assert_eq!(kids.len(), 1);
+    let pos = world
+        .get_component::<LocalTransform2D>(kids[0])
+        .unwrap()
+        .position;
+    assert_vec2_eq(
+        pos,
+        Vec2::new(-2.5 * 0.16, 2.5 * 0.16),
+        "centre of cell (-3, 2)",
+    );
+}
+
+#[test]
+fn iso_colliders_sit_at_the_cells_of_shifted_bounds() {
+    let mut world = setup_world();
+    // tile_size (16, 8) at default ppu 100 → tile_world_size (0.16, 0.08).
+    let (tileset, _) = loaded_tileset(UVec2::new(16, 8), vec![def_full()]);
+    let bounds = RectInt::new(IVec2::new(1, 0), IVec2::ONE);
+    let tilemap =
+        tilemap_in(bounds, vec![TileCell::new(0)], tileset).with_projection(Projection::Isometric);
+    let e = spawn_tilemap_in(&mut world, tilemap);
+    world.add_component(e, make_static_body());
+
+    generate_tilemap_colliders_system(&mut world);
+
+    let kids = collider_children(&world, e);
+    assert_eq!(kids.len(), 1);
+    let pos = world
+        .get_component::<LocalTransform2D>(kids[0])
+        .unwrap()
+        .position;
+    assert_vec2_eq(pos, Vec2::new(0.08, -0.04), "iso centre of cell (1, 0)");
 }
 
 #[test]
@@ -377,8 +424,14 @@ fn no_rigidbody_means_no_colliders() {
 fn empty_tilemap_emits_no_children() {
     let mut world = setup_world();
     let (tileset, _) = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
-    // size = (0, 0) ⇒ tilemap.is_empty() == true.
-    let tilemap = Tilemap2D::empty(tileset, Handle::new(AssetId::new()), UVec2::ZERO, 0, 0);
+    // Empty bounds ⇒ tilemap.is_empty() == true.
+    let tilemap = Tilemap2D::empty(
+        tileset,
+        Handle::new(AssetId::new()),
+        RectInt::default(),
+        0,
+        0,
+    );
     let e = world.spawn();
     world.add_component(e, tilemap);
     world.add_component(e, make_static_body());
@@ -429,7 +482,9 @@ fn regenerates_when_tiles_change() {
     // Make the top-right cell empty (no collision id 1).
     {
         let tilemap = world.get_component_mut::<Tilemap2D>(e).unwrap();
-        tilemap.set_tile(1, 0, TileCell::new(1)).unwrap();
+        tilemap
+            .set_tile(IVec2::new(1, 0), TileCell::new(1))
+            .unwrap();
     }
 
     generate_tilemap_colliders_system(&mut world);

@@ -51,8 +51,14 @@ fn tile_layer_data_round_trips_through_tile_data_loader() {
         TileCell::new(0),
     ];
     assert_eq!(
-        tile_data.tiles, expected,
+        tile_data.tiles(),
+        expected,
         "decoded TileData should match expected tiles"
+    );
+    assert_eq!(
+        tile_data.cell_bounds(),
+        acacia_tilemap::RectInt::new(glam::IVec2::ZERO, glam::IVec2::splat(4)),
+        "the layer's cells start at the origin"
     );
 
     fs::remove_dir_all(&dir).ok();
@@ -130,7 +136,7 @@ fn tile_layer_rows_are_reversed_for_y_up_rendering() {
     //   stored row 1 = Tiled middle [gid 0, gid 2] -> [empty, 1]
     //   stored row 2 = Tiled top    [gid 1, gid 0] -> [0, empty]
     assert_eq!(
-        tile_data.tiles,
+        tile_data.tiles(),
         vec![
             TileCell::new(2),
             TileCell::new(2),
@@ -207,7 +213,7 @@ fn every_tiled_flip_combination_is_retained() {
     .map(|(horizontal, vertical, diagonal)| {
         TileCell::transformed(0, horizontal, vertical, diagonal)
     });
-    assert_eq!(tile_data.tiles, expected.to_vec());
+    assert_eq!(tile_data.tiles(), expected);
 
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -359,7 +365,7 @@ fn tileset_without_tilecount_derives_from_image_dimensions() {
 
     // GID 1 with first_gid=1 -> local id 0 (in range 0..4 tiles).
     assert_eq!(
-        tile_data.tiles,
+        tile_data.tiles(),
         vec![TileCell::new(0)],
         "GID 1 should map to local id 0 when tile_count derived from image"
     );

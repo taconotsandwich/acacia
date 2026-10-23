@@ -136,19 +136,19 @@ impl SpriteQuad {
     }
 }
 
-/// Map a world-space point to the in-bounds grid cell that owns it, for either
-/// tilemap projection. This is the single inverse of the render path's
+/// Map a world-space point to the grid cell inside `bounds` that owns it, for
+/// either tilemap projection. This is the single inverse of the render path's
 /// cell-to-world placement, shared by every world-to-cell consumer.
 #[cfg(feature = "editor-package-acacia-tilemap")]
 pub(super) fn world_to_cell(
     world_pt: Vec2,
     origin: Vec2,
-    size: glam::UVec2,
+    bounds: acacia_tilemap::RectInt,
     tile_size_px: glam::UVec2,
     ppu: f32,
     projection: acacia_tilemap::Projection,
-) -> Option<glam::UVec2> {
-    if size.x == 0 || size.y == 0 || tile_size_px.x == 0 || tile_size_px.y == 0 {
+) -> Option<glam::IVec2> {
+    if bounds.is_empty() || tile_size_px.x == 0 || tile_size_px.y == 0 {
         return None;
     }
     let tw = tile_size_px.x as f32 / ppu;
@@ -162,14 +162,7 @@ pub(super) fn world_to_cell(
     // so the editor picker uses the exact cell-to-world math the tilemap
     // renderer and collider placement use.
     let cell = projection.cell_from_local(local, Vec2::new(tw, th));
-    let (cx, cy) = (cell.x as i64, cell.y as i64);
-
-    // Bounds-check in `i64`: a negative grid coordinate is rejected here and can
-    // never wrap into a spurious in-range cell during the `u32` cast below.
-    if cx < 0 || cy < 0 || cx >= size.x as i64 || cy >= size.y as i64 {
-        return None;
-    }
-    Some(glam::UVec2::new(cx as u32, cy as u32))
+    bounds.contains(cell).then_some(cell)
 }
 
 /// Test whether world-space point `world_pt` lands on an occupied tile of a
@@ -186,12 +179,12 @@ pub(super) fn tilemap_world_hit(
     match world_to_cell(
         world_pt,
         origin,
-        tilemap.size(),
+        tilemap.cell_bounds(),
         tile_size_px,
         ppu,
         tilemap.projection(),
     ) {
-        Some(cell) => !tilemap.get_tile(cell.x, cell.y).is_empty(),
+        Some(cell) => !tilemap.get_tile(cell).is_empty(),
         None => false,
     }
 }

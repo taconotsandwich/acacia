@@ -139,7 +139,7 @@ pub fn overlay_get_sprite_renderer(entity: Entity) -> Option<PendingSpriteRender
 /// Record a pending tilemap tile write into the overlay (from
 /// `acacia_tilemap_set_tile`). `None` clears the cell.
 #[cfg(feature = "dimension-2d")]
-pub fn overlay_record_tilemap_tile(entity: Entity, x: u32, y: u32, tile: Option<u32>) {
+pub fn overlay_record_tilemap_tile(entity: Entity, x: i32, y: i32, tile: Option<u32>) {
     TILEMAP_TILE_OVERLAY.with(|o| {
         o.borrow_mut()
             .entry(entity)
@@ -151,7 +151,7 @@ pub fn overlay_record_tilemap_tile(entity: Entity, x: u32, y: u32, tile: Option<
 /// Return this script's pending tile write for `entity` at `(x, y)`, if any.
 /// `Some(None)` means the script cleared the cell this dispatch.
 #[cfg(feature = "dimension-2d")]
-pub fn overlay_get_tilemap_tile(entity: Entity, x: u32, y: u32) -> Option<Option<u32>> {
+pub fn overlay_get_tilemap_tile(entity: Entity, x: i32, y: i32) -> Option<Option<u32>> {
     TILEMAP_TILE_OVERLAY.with(|o| {
         o.borrow()
             .get(&entity)

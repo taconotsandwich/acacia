@@ -1,14 +1,17 @@
 use super::*;
 use acacia_core::AssetId;
+use glam::IVec2;
 
-fn frame(id: AssetId, width: u32) -> TilemapAnimationFrame {
-    TilemapAnimationFrame::new(Handle::new(id), UVec2::new(width, 1))
+use crate::{RectInt, TileCell};
+
+fn frame(id: AssetId) -> TilemapAnimationFrame {
+    TilemapAnimationFrame::new(Handle::new(id))
 }
 
 fn clip(repeat_count: u32, direction: PlaybackDirection) -> (AnimationClip, [AssetId; 3]) {
     let ids = [AssetId::new(), AssetId::new(), AssetId::new()];
     let clip = AnimationClip::new(
-        vec![frame(ids[0], 1), frame(ids[1], 2), frame(ids[2], 3)],
+        vec![frame(ids[0]), frame(ids[1]), frame(ids[2])],
         vec![0.1, 0.2, 0.3],
         repeat_count,
         direction,
@@ -24,7 +27,7 @@ fn rejects_empty_and_invalid_frames() {
         AnimationClipError::Empty
     );
     let error = AnimationClip::new(
-        vec![frame(AssetId::new(), 1)],
+        vec![frame(AssetId::new())],
         vec![0.0],
         0,
         PlaybackDirection::Forward,
@@ -36,7 +39,7 @@ fn rejects_empty_and_invalid_frames() {
     ));
     assert_eq!(
         AnimationClip::new(
-            vec![frame(AssetId::new(), 1)],
+            vec![frame(AssetId::new())],
             Vec::new(),
             0,
             PlaybackDirection::Forward,
@@ -68,7 +71,7 @@ fn reverse_and_ping_pong_reverse_start_at_last_frame() {
 
 #[test]
 fn ping_pong_repeat_counts_are_directional_traversals() {
-    let frames = (0..4).map(|_| frame(AssetId::new(), 1)).collect();
+    let frames = (0..4).map(|_| frame(AssetId::new())).collect();
     let ping_pong =
         AnimationClip::new(frames, vec![1.0; 4], 1, PlaybackDirection::PingPong).unwrap();
     let sequence = (0..4)
@@ -78,7 +81,7 @@ fn ping_pong_repeat_counts_are_directional_traversals() {
     assert_eq!(ping_pong.playback_duration(), Some(4.0));
     assert_eq!(ping_pong.frame_at(4.0), 3);
 
-    let frames = (0..4).map(|_| frame(AssetId::new(), 1)).collect();
+    let frames = (0..4).map(|_| frame(AssetId::new())).collect();
     let ping_pong =
         AnimationClip::new(frames, vec![1.0; 4], 2, PlaybackDirection::PingPong).unwrap();
     let sequence = (0..7)
@@ -87,7 +90,7 @@ fn ping_pong_repeat_counts_are_directional_traversals() {
     assert_eq!(sequence, [0, 1, 2, 3, 2, 1, 0]);
     assert_eq!(ping_pong.playback_duration(), Some(7.0));
 
-    let frames = (0..4).map(|_| frame(AssetId::new(), 1)).collect();
+    let frames = (0..4).map(|_| frame(AssetId::new())).collect();
     let reverse =
         AnimationClip::new(frames, vec![1.0; 4], 3, PlaybackDirection::PingPongReverse).unwrap();
     let sequence = (0..10)
@@ -115,7 +118,7 @@ fn finite_playback_stops_on_exact_final_frame() {
 }
 
 #[test]
-fn selection_updates_tile_data_and_dimensions_atomically() {
+fn selection_replaces_the_tile_data_and_clears_the_cells() {
     let (clip, ids) = clip(0, PlaybackDirection::Forward);
     let clip_handle = Handle::new(AssetId::new());
     clip_handle.set_loading();
@@ -125,14 +128,19 @@ fn selection_updates_tile_data_and_dimensions_atomically() {
     let mut tilemap = Tilemap2D::empty(
         Handle::new(AssetId::new()),
         Handle::new(ids[0]),
-        UVec2::ONE,
+        RectInt::new(IVec2::new(-2, 3), IVec2::new(2, 1)),
         0,
         0,
     );
+    tilemap
+        .set_tile(IVec2::new(-1, 3), TileCell::new(5))
+        .unwrap();
 
     apply_selected_frame(&animator, &clip, &mut tilemap);
 
     assert_eq!(tilemap.tile_data().id(), ids[1]);
-    assert_eq!(tilemap.size(), UVec2::new(2, 1));
-    assert_eq!(tilemap.tiles(), vec![crate::TileCell::EMPTY; 2]);
+    // The selected frame's own bounds arrive with its tile data.
+    assert_eq!(tilemap.cell_bounds(), RectInt::default());
+    assert!(tilemap.tiles().is_empty());
+    assert_eq!(tilemap.get_tile(IVec2::new(-1, 3)), TileCell::EMPTY);
 }

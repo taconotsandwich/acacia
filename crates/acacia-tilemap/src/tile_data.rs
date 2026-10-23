@@ -1,4 +1,5 @@
-//! `TileData` baked asset.
+//! `TileData` baked asset: a tilemap's cell bounds and the dense cells
+//! inside them.
 //!
 //! The runtime keeps each cell as a packed `u64`, while the typed payload
 //! envelope stores empty cells as `None` and occupied cells as a compact tile
@@ -10,9 +11,11 @@ use acacia_binary::typed_payload;
 use acacia_core::{Asset, Resource};
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
+use glam::IVec2;
 use serde::{Deserialize, Serialize};
 
-const LEGACY_TILE_DATA_MAGIC: &[u8; 8] = b"ACTLDATA";
+use crate::rect_int::RectInt;
+
 const OCCUPIED_BIT: u64 = 1 << 32;
 const FLIP_HORIZONTAL_BIT: u64 = 1 << 33;
 const FLIP_VERTICAL_BIT: u64 = 1 << 34;
@@ -149,21 +152,58 @@ struct TileCellPayload {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 struct RawTileData {
+    bounds_min: [i32; 2],
+    bounds_size: [i32; 2],
     tiles: Vec<Option<TileCellPayload>>,
 }
 
-/// Decoded row-major tile-grid data. Consumers validate its length against
-/// the owning `Tilemap2D`, which carries the grid dimensions.
+/// A cell count that does not match the cell bounds it fills.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TileDataLenMismatch {
+    pub expected: usize,
+    pub actual: usize,
+}
+
+impl std::fmt::Display for TileDataLenMismatch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} tile cells do not fill bounds of {} cells",
+            self.actual, self.expected
+        )
+    }
+}
+
+impl std::error::Error for TileDataLenMismatch {}
+
+/// Decoded tile-grid data: cell bounds and the row-major cells inside them
+/// (x fastest), one per bounds cell.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "RawTileData", into = "RawTileData")]
 pub struct TileData {
-    pub tiles: Vec<TileCell>,
+    bounds: RectInt,
+    tiles: Vec<TileCell>,
 }
 
 impl TryFrom<RawTileData> for TileData {
     type Error = TileDataDecodeError;
 
     fn try_from(payload: RawTileData) -> Result<Self, Self::Error> {
+        let [x, y] = payload.bounds_min;
+        let [width, height] = payload.bounds_size;
+        let bounds =
+            RectInt::try_new(IVec2::new(x, y), IVec2::new(width, height)).ok_or_else(|| {
+                decode_error(format!(
+                    "TileData bounds ({x}, {y}, {width}, {height}) are not representable"
+                ))
+            })?;
+        if payload.tiles.len() != bounds.cell_count() {
+            return Err(decode_error(format!(
+                "TileData holds {} cells but its bounds {bounds} hold {}",
+                payload.tiles.len(),
+                bounds.cell_count()
+            )));
+        }
         let mut tiles = Vec::with_capacity(payload.tiles.len());
         for (index, payload_cell) in payload.tiles.into_iter().enumerate() {
             let raw = payload_cell.map_or(0, |cell| {
@@ -189,7 +229,7 @@ impl TryFrom<RawTileData> for TileData {
             }
             tiles.push(TileCell(raw));
         }
-        Ok(Self { tiles })
+        Ok(Self { bounds, tiles })
     }
 }
 
@@ -209,13 +249,35 @@ impl From<TileData> for RawTileData {
                 }
             })
             .collect();
-        Self { tiles }
+        let (min, size) = (tile_data.bounds.min(), tile_data.bounds.size());
+        Self {
+            bounds_min: [min.x, min.y],
+            bounds_size: [size.x, size.y],
+            tiles,
+        }
     }
 }
 
 impl TileData {
-    pub fn from_tiles(tiles: Vec<TileCell>) -> Self {
-        Self { tiles }
+    /// Tile data for `bounds`, with `tiles` the row-major cells inside them
+    /// (x fastest). Returns [`TileDataLenMismatch`] unless there is exactly
+    /// one cell per bounds cell.
+    pub fn new(bounds: RectInt, tiles: Vec<TileCell>) -> Result<Self, TileDataLenMismatch> {
+        if tiles.len() != bounds.cell_count() {
+            return Err(TileDataLenMismatch {
+                expected: bounds.cell_count(),
+                actual: tiles.len(),
+            });
+        }
+        Ok(Self { bounds, tiles })
+    }
+
+    pub fn cell_bounds(&self) -> RectInt {
+        self.bounds
+    }
+
+    pub fn tiles(&self) -> &[TileCell] {
+        &self.tiles
     }
 
     #[cfg(any(feature = "authoring", test))]
@@ -246,66 +308,13 @@ pub struct TileDataLoader;
 impl AssetLoader for TileDataLoader {
     type Asset = TileData;
 
-    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<TileData, AssetError> {
-        if ctx.extension.as_deref() == Some("acaciadata") || bytes.starts_with(b"ATYP") {
-            return TileData::from_bytes(bytes)
-                .map_err(|error| AssetError::Deserialize(error.to_string()));
-        }
-        decode_legacy_u16_tile_data(bytes)
-            .map_err(|error| AssetError::Deserialize(error.to_string()))
+    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<TileData, AssetError> {
+        TileData::from_bytes(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))
     }
 
     fn extensions(&self) -> &[&str] {
         &["acaciadata"]
     }
-}
-
-fn decode_legacy_u16_tile_data(bytes: &[u8]) -> Result<TileData, TileDataDecodeError> {
-    if let Some(cells) = bytes.strip_prefix(LEGACY_TILE_DATA_MAGIC) {
-        if !cells.len().is_multiple_of(8) {
-            return Err(decode_error(format!(
-                "legacy ACTLDATA payload must contain whole u64 cells, got {} bytes",
-                cells.len()
-            )));
-        }
-        let tiles = cells
-            .as_chunks::<8>()
-            .0
-            .iter()
-            .map(|chunk| {
-                let raw = u64::from_le_bytes(*chunk);
-                if raw == 0 {
-                    None
-                } else {
-                    Some(TileCellPayload {
-                        tile_id: raw as u32,
-                        flags: (raw >> 32) as u8,
-                    })
-                }
-            })
-            .collect();
-        return RawTileData { tiles }.try_into();
-    }
-    if !bytes.len().is_multiple_of(2) {
-        return Err(decode_error(format!(
-            "legacy TileData byte stream must contain whole u16 cells, got {} bytes",
-            bytes.len()
-        )));
-    }
-    let tiles = bytes
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|chunk| {
-            let tile_id = u16::from_le_bytes(*chunk);
-            if tile_id == u16::MAX {
-                TileCell::EMPTY
-            } else {
-                TileCell::new(u32::from(tile_id))
-            }
-        })
-        .collect();
-    Ok(TileData { tiles })
 }
 
 #[cfg(test)]

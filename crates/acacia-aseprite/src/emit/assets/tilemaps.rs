@@ -9,16 +9,18 @@ use acacia_import_support::sprite_emit::{emit_sprite_outputs, encode_stored};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 use acacia_render2d::Rect2;
 use acacia_tilemap::tileset::{StoredTileDef, StoredTileset};
-use acacia_tilemap::{TileCell, TileData};
+use acacia_tilemap::TileData;
 use glam::Vec2;
 
 use super::{input_color_space, sprite_common, write_file};
 use crate::emit::derived_asset_id;
-use crate::{AsepriteDocument, AsepriteError, AsepriteImportSettings, TilemapCel, Tileset};
+use crate::{AsepriteDocument, AsepriteError, AsepriteImportSettings, Tileset};
 
 mod animation;
+mod cells;
 
 pub(super) use animation::emit_tilemap_animations;
+use cells::{canonical_tilemap_cells, tilemap_bounds, validate_tilemap_cell_count};
 
 #[derive(Debug, Clone, Copy)]
 pub(in crate::emit) struct EmittedTilemapFrame {
@@ -199,7 +201,14 @@ pub(super) fn emit_tilemaps(
             } else {
                 (0, 0, Vec::new())
             };
-            let bytes = TileData::from_tiles(cells).to_bytes();
+            let bounds = tilemap_bounds(width, height, layer_index, frame)?;
+            let bytes = TileData::new(bounds, cells)
+                .map_err(|error| {
+                    AsepriteError::Import(format!(
+                        "tilemap layer {layer_index} frame {frame}: {error}"
+                    ))
+                })?
+                .to_bytes();
             let fragment = format!("tilemap/{layer_index:04}/frame/{frame:04}.acaciadata");
             let asset_id = derived_asset_id(ctx, &fragment)?;
             let path = ctx.output_path(asset_id);
@@ -221,81 +230,6 @@ pub(super) fn emit_tilemaps(
         }
     }
     Ok((outputs, emitted))
-}
-
-fn validate_tilemap_cell_count(
-    tilemap: &TilemapCel,
-    layer: usize,
-    frame: usize,
-) -> Result<(), AsepriteError> {
-    let expected = u64::from(tilemap.width) * u64::from(tilemap.height);
-    let actual = u64::try_from(tilemap.cells.len()).map_err(|_| {
-        AsepriteError::Import(format!(
-            "tilemap layer {layer} frame {frame} cell count does not fit u64"
-        ))
-    })?;
-    if actual != expected {
-        return Err(AsepriteError::Import(format!(
-            "tilemap layer {layer} frame {frame} has {actual} cells for dimensions {}x{}",
-            tilemap.width, tilemap.height
-        )));
-    }
-    Ok(())
-}
-
-fn canonical_tilemap_cells(
-    tilemap: &TilemapCel,
-    tileset: &Tileset,
-    plan: &NativeTilesetPlan,
-    layer: usize,
-    frame: usize,
-) -> Result<Vec<TileCell>, AsepriteError> {
-    validate_tilemap_cell_count(tilemap, layer, frame)?;
-    let row_width = usize::try_from(tilemap.width).map_err(|_| {
-        AsepriteError::Import(format!(
-            "tilemap layer {layer} frame {frame} width does not fit usize"
-        ))
-    })?;
-    let mut cells = Vec::with_capacity(tilemap.cells.len());
-    for source_y in (0..tilemap.height).rev() {
-        let row_start =
-            usize::try_from(u64::from(source_y) * u64::from(tilemap.width)).map_err(|_| {
-                AsepriteError::Import(format!(
-                    "tilemap layer {layer} frame {frame} row offset does not fit usize"
-                ))
-            })?;
-        for cell in &tilemap.cells[row_start..row_start + row_width] {
-            if cell.tile_id == 0 {
-                cells.push(TileCell::EMPTY);
-                continue;
-            }
-            if cell.tile_id >= tileset.tile_count {
-                return Err(AsepriteError::Import(format!(
-                    "tilemap layer {layer} frame {frame} references tile {} outside tileset {} count {}",
-                    cell.tile_id, tileset.id, tileset.tile_count
-                )));
-            }
-            if tileset.tile_width != tileset.tile_height && cell.diagonal_flip {
-                let tile_id = plan.baked_tile_id(
-                    tileset,
-                    BakedDiagonalVariant {
-                        source_tile: cell.tile_id,
-                        flip_x: cell.flip_x,
-                        flip_y: cell.flip_y,
-                    },
-                )?;
-                cells.push(TileCell::new(tile_id));
-            } else {
-                cells.push(TileCell::transformed(
-                    cell.tile_id,
-                    cell.flip_x,
-                    cell.flip_y,
-                    cell.diagonal_flip,
-                ));
-            }
-        }
-    }
-    Ok(cells)
 }
 
 pub(super) fn emit_tilesets(

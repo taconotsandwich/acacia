@@ -52,7 +52,7 @@ use validation::validate_supported_map;
 
 /// Importer algorithm identity for binary Tiled sidecar payloads.
 pub const TILED_MAP_IMPORTER_ALGORITHM: &str =
-    "typed-payload-tile-cell-transforms-acaciadata-record-mask-tile-animation";
+    "typed-payload-tile-cell-transforms-acaciadata-record-mask-tile-animation-cell-bounds";
 
 /// Half a pixel — well below sub-pixel rounding noise in Tiled's JSON/XML output,
 /// but tight enough to reject genuine non-circular ellipses.
@@ -173,14 +173,6 @@ impl Importer for TiledMapImporter {
                     (
                         "TileData",
                         acacia_binary::Value::String(info.tile_data_id.to_string()),
-                    ),
-                    (
-                        "SizeX",
-                        acacia_binary::Value::Integer(info.layer_width as i64),
-                    ),
-                    (
-                        "SizeY",
-                        acacia_binary::Value::Integer(info.layer_height as i64),
                     ),
                     ("SortLayer", acacia_binary::Value::Integer(0)),
                     (

@@ -4,6 +4,7 @@ use acacia_core::AssetId;
 use acacia_ecs::Component;
 use glam::UVec2;
 
+use crate::rect_int::RectInt;
 use crate::tilemap::{Projection, Tilemap2D};
 use crate::tileset::Tileset;
 
@@ -12,7 +13,7 @@ struct ColliderDependencies {
     tileset_id: AssetId,
     tileset: Arc<Tileset>,
     tile_size: UVec2,
-    size: UVec2,
+    bounds: RectInt,
     projection: Projection,
     ppu_bits: u32,
 }
@@ -21,7 +22,7 @@ impl ColliderDependencies {
     fn new(
         tileset_id: AssetId,
         tileset: Arc<Tileset>,
-        size: UVec2,
+        bounds: RectInt,
         projection: Projection,
         ppu: f32,
     ) -> Self {
@@ -29,7 +30,7 @@ impl ColliderDependencies {
             tileset_id,
             tile_size: tileset.tile_size,
             tileset,
-            size,
+            bounds,
             projection,
             ppu_bits: ppu.to_bits(),
         }
@@ -39,7 +40,7 @@ impl ColliderDependencies {
         self.tileset_id == tilemap.tileset().id()
             && Arc::ptr_eq(&self.tileset, tileset)
             && self.tile_size == tileset.tile_size
-            && self.size == tilemap.size()
+            && self.bounds == tilemap.cell_bounds()
             && self.projection == tilemap.projection()
             && self.ppu_bits == ppu.to_bits()
     }
@@ -56,13 +57,13 @@ impl TilemapColliderState {
         tilemap_revision: u64,
         tileset_id: AssetId,
         tileset: Arc<Tileset>,
-        size: UVec2,
+        bounds: RectInt,
         projection: Projection,
         ppu: f32,
     ) -> Self {
         Self {
             tilemap_revision,
-            dependencies: ColliderDependencies::new(tileset_id, tileset, size, projection, ppu),
+            dependencies: ColliderDependencies::new(tileset_id, tileset, bounds, projection, ppu),
         }
     }
 

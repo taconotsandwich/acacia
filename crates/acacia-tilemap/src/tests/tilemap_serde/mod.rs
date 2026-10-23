@@ -1,5 +1,6 @@
 use super::*;
 use acacia_ecs::World;
+use glam::IVec2;
 
 #[test]
 fn descriptor_round_trips() {
@@ -14,7 +15,7 @@ fn descriptor_round_trips() {
     let m = Tilemap2D::empty(
         Handle::<Tileset>::new(tileset_id),
         Handle::<TileData>::new(tile_data_id),
-        UVec2::new(64, 32),
+        RectInt::new(IVec2::new(-4, 2), IVec2::new(64, 32)),
         2,
         -3,
     );
@@ -31,12 +32,11 @@ fn descriptor_round_trips() {
     let m2 = world.get_component::<Tilemap2D>(loaded).unwrap();
     assert_eq!(m2.tileset().id(), tileset_id);
     assert_eq!(m2.tile_data().id(), tile_data_id);
-    assert_eq!(m2.size(), UVec2::new(64, 32));
+    // The bounds come from the tile data at hydration, not the node.
+    assert_eq!(m2.cell_bounds(), RectInt::default());
     assert_eq!(m2.sort_layer, 2);
     assert_eq!(m2.sort_order, -3);
-    // Tile array is allocated empty pending hydration.
-    assert_eq!(m2.tiles().len(), 64 * 32);
-    assert!(m2.tiles().iter().all(|t| t.is_empty()));
+    assert!(m2.tiles().is_empty());
     // Default projection survives a round-trip.
     assert_eq!(m2.projection(), Projection::Orthogonal);
 }
@@ -57,7 +57,7 @@ fn projection_round_trips_orthogonal_and_isometric() {
         let m = Tilemap2D::empty(
             Handle::<Tileset>::new(AssetId::new()),
             Handle::<TileData>::new(AssetId::new()),
-            UVec2::new(8, 8),
+            RectInt::new(IVec2::ZERO, IVec2::new(8, 8)),
             0,
             0,
         )
@@ -105,8 +105,6 @@ fn projection_is_required() {
         "TileData".into(),
         acacia_binary::Value::String(AssetId::new().to_string()),
     );
-    t.insert("SizeX".into(), acacia_binary::Value::Integer(2));
-    t.insert("SizeY".into(), acacia_binary::Value::Integer(2));
     let v = acacia_binary::Value::Table(t);
 
     let d = registry.get_by_name(SCHEMA_NAME).unwrap();
@@ -131,8 +129,6 @@ fn projection_rejects_unknown_variant() {
         "TileData".into(),
         acacia_binary::Value::String(AssetId::new().to_string()),
     );
-    t.insert("SizeX".into(), acacia_binary::Value::Integer(2));
-    t.insert("SizeY".into(), acacia_binary::Value::Integer(2));
     t.insert(
         "Projection".into(),
         acacia_binary::Value::String("Hexagonal".into()),
@@ -165,7 +161,7 @@ fn deserialize_with_missing_optional_fields_defaults_to_zero() {
         "Projection".into(),
         acacia_binary::Value::String("Orthogonal".into()),
     );
-    // SizeX/SizeY/SortLayer/SortOrder omitted — should default to 0.
+    // SortLayer/SortOrder omitted — should default to 0.
     let v = acacia_binary::Value::Table(t);
 
     let d = registry.get_by_name(SCHEMA_NAME).unwrap();
@@ -173,7 +169,7 @@ fn deserialize_with_missing_optional_fields_defaults_to_zero() {
     (d.deserialize_fn)(&mut world, e, &v).unwrap();
 
     let m = world.get_component::<Tilemap2D>(e).unwrap();
-    assert_eq!(m.size(), UVec2::ZERO);
+    assert_eq!(m.cell_bounds(), RectInt::default());
     assert_eq!(m.sort_layer, 0);
     assert_eq!(m.sort_order, 0);
     assert!(m.tiles().is_empty());
@@ -209,8 +205,6 @@ fn deserialize_from_canonical_toml_text() {
     let toml_text = format!(
         r#"
 Tileset = "{tileset_id}"
-SizeX = 8
-SizeY = 4
 TileData = "{tile_data_id}"
 SortLayer = 1
 SortOrder = -2
@@ -226,8 +220,40 @@ Projection = "Isometric"
     let m = world.get_component::<Tilemap2D>(entity).unwrap();
     assert_eq!(m.tileset().id(), tileset_id);
     assert_eq!(m.tile_data().id(), tile_data_id);
-    assert_eq!(m.size(), UVec2::new(8, 4));
+    assert!(m.is_empty());
     assert_eq!(m.sort_layer, 1);
     assert_eq!(m.sort_order, -2);
     assert_eq!(m.projection(), Projection::Isometric);
+}
+
+#[test]
+fn a_node_with_the_old_size_fields_is_refused() {
+    let mut world = World::new();
+    world.register_component::<Tilemap2D>("Tilemap2D");
+    let mut registry = NodeComponentRegistry::new();
+    register_tilemap_descriptor(&mut registry);
+
+    let toml_text = format!(
+        r#"
+Tileset = "{}"
+SizeX = 8
+SizeY = 4
+TileData = "{}"
+Projection = "Orthogonal"
+"#,
+        AssetId::new(),
+        AssetId::new()
+    );
+    let value: acacia_binary::Value = toml::from_str(&toml_text).expect("parse TOML");
+
+    let d = registry.get_by_name(SCHEMA_NAME).unwrap();
+    let entity = world.spawn();
+    let err = (d.deserialize_fn)(&mut world, entity, &value).unwrap_err();
+    match err {
+        NodeError::ComponentDeserialize { message, .. } => {
+            assert_eq!(message, "unknown field 'SizeX'");
+        }
+        other => panic!("expected a deserialize error, got {other:?}"),
+    }
+    assert!(world.get_component::<Tilemap2D>(entity).is_none());
 }

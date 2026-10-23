@@ -11,8 +11,10 @@ use acacia_physics2d::{BodyType2D, Rigidbody2D};
 use acacia_render2d::{
     AlphaMode, FilterMode, Rect2, StoredAtlasEntry, StoredTextureAtlas, TextureAtlas,
 };
-use acacia_tilemap::{TileCell, TileData, Tilemap2D, TilemapColliderChild, TilemapPlugin, Tileset};
-use glam::{UVec2, Vec2};
+use acacia_tilemap::{
+    RectInt, TileCell, TileData, Tilemap2D, TilemapColliderChild, TilemapPlugin, Tileset,
+};
+use glam::{IVec2, Vec2};
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -180,14 +182,11 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
 
     let tile_data = Handle::<TileData>::new(AssetId::new());
     tile_data.set_loading();
-    tile_data.set_loaded(TileData {
-        tiles: vec![TileCell::new(0)],
-    });
+    let one_cell = RectInt::new(IVec2::ZERO, IVec2::ONE);
+    tile_data.set_loaded(TileData::new(one_cell, vec![TileCell::new(0)]).unwrap());
     let entity = app.world.spawn();
-    app.world.add_component(
-        entity,
-        Tilemap2D::empty(tileset, tile_data, UVec2::ONE, 0, 0),
-    );
+    app.world
+        .add_component(entity, Tilemap2D::empty(tileset, tile_data, one_cell, 0, 0));
     app.world.add_component(entity, LocalTransform2D::default());
     app.world
         .add_component(entity, GlobalTransform2D::default());

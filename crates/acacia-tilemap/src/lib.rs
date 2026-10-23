@@ -4,7 +4,8 @@
 //! - Asset types: [`Tileset`], [`TileDef`], [`TileCollision`],
 //!   [`TileAnimationFrame`] (+ stored siblings)
 //! - Baked `.acaciadata` loader: [`TilesetLoader`]
-//! - [`Tilemap2D`] component, [`TileData`] binary asset + [`TileDataLoader`]
+//! - [`Tilemap2D`] component with [`RectInt`] cell bounds that grow,
+//!   [`TileData`] binary asset + [`TileDataLoader`]
 //! - Node-file descriptor for `Tilemap2D`
 //! - Pure-logic visible-tile-range culling ([`visible_tile_range`])
 //! - Per-tilemap CPU prep: [`prepare_tilemap`] → [`CollectedTilemap`] (sort
@@ -52,6 +53,7 @@ pub mod loader;
 #[cfg(feature = "render")]
 pub mod pipeline;
 pub mod plugin;
+pub mod rect_int;
 #[cfg(feature = "render")]
 pub mod render_contributor;
 #[cfg(feature = "render")]
@@ -88,6 +90,7 @@ pub use pipeline::{
     TilemapPipelineDescriptor,
 };
 pub use plugin::TilemapPlugin;
+pub use rect_int::RectInt;
 #[cfg(feature = "render")]
 pub use render_contributor::{TILEMAP_DRAW_CONTRIBUTOR, TILEMAP_DRAW_CONTRIBUTOR_ID};
 #[cfg(feature = "render")]
@@ -96,9 +99,9 @@ pub use render_plugin::TilemapRenderPlugin;
 pub use render_resources::{prepare_tilemap_render_resources_system, TilemapRenderResources};
 #[cfg(feature = "render")]
 pub use sort::encode_tilemap_sort_key;
-pub use tile_data::{TileCell, TileData, TileDataDecodeError, TileDataLoader};
+pub use tile_data::{TileCell, TileData, TileDataDecodeError, TileDataLenMismatch, TileDataLoader};
 pub use tilemap::{
-    iso_grid_to_local, iso_local_to_grid, OutOfBounds, Projection, TileDataLenMismatch, Tilemap2D,
+    iso_grid_to_local, iso_local_to_grid, Projection, Tilemap2D, TilemapBoundsError,
 };
 #[cfg(feature = "physics-2d")]
 pub use tilemap::{TilemapCollisionChunk, TILEMAP_COLLISION_CHUNK_SIZE};

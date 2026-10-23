@@ -225,8 +225,6 @@ fn native_tilemap_node(
         &[
             ("Tileset", Value::String(tileset_asset.to_string())),
             ("TileData", Value::String(tile_data.asset_id.to_string())),
-            ("SizeX", Value::Integer(i64::from(tile_data.width))),
-            ("SizeY", Value::Integer(i64::from(tile_data.height))),
             ("SortLayer", Value::Integer(0)),
             ("SortOrder", Value::Integer(i64::from(sort_order))),
             ("Projection", Value::String("Orthogonal".to_string())),

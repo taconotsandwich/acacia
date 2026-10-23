@@ -4,35 +4,114 @@ use acacia_scripting_core::script_commands::{
     is_deferred, overlay_record_tilemap_tile, push_world_command,
 };
 use acacia_scripting_core::{FfiEntity, StatusCode};
+use glam::IVec2;
 
-use crate::{Projection, TileCell, Tilemap2D};
+use crate::{Projection, RectInt, TileCell, Tilemap2D, TilemapBoundsError};
 
 use super::common::{
-    checked_cell, checked_tile_id, loaded_tileset, observed_tile, with_tilemap, with_world,
+    bounds_error_status, checked_tile_id, loaded_tileset, observed_tile, with_tilemap, with_world,
 };
 
-/// Read the grid dimensions of an entity's `Tilemap2D` component.
+/// Read the cell bounds of an entity's `Tilemap2D`: the min cell and the
+/// size. During deferred dispatch this reads the committed bounds; growth
+/// from the calling script's pending writes lands when they flush.
 ///
 /// # Safety
 ///
-/// `out_width` and `out_height` must be valid, writable `u32` pointers.
+/// `out_x`, `out_y`, `out_width` and `out_height` must be valid, writable
+/// `i32` pointers.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_tilemap_get_size(
+pub unsafe extern "C" fn acacia_tilemap_get_cell_bounds(
     entity: FfiEntity,
-    out_width: *mut u32,
-    out_height: *mut u32,
+    out_x: *mut i32,
+    out_y: *mut i32,
+    out_width: *mut i32,
+    out_height: *mut i32,
 ) -> StatusCode {
-    if out_width.is_null() || out_height.is_null() {
-        set_last_error("null size output pointer");
+    if out_x.is_null() || out_y.is_null() || out_width.is_null() || out_height.is_null() {
+        set_last_error("null bounds output pointer");
         return StatusCode::InvalidArgument;
     }
     with_tilemap(entity, |_, _, tilemap| {
+        let bounds = tilemap.cell_bounds();
         unsafe {
-            *out_width = tilemap.size().x;
-            *out_height = tilemap.size().y;
+            *out_x = bounds.position().x;
+            *out_y = bounds.position().y;
+            *out_width = bounds.size().x;
+            *out_height = bounds.size().y;
         }
         StatusCode::Ok
     })
+}
+
+/// Resize the cell bounds to `(x, y, width, height)`, keeping the tiles
+/// inside both the old and the new bounds and dropping the rest. The resize
+/// defers like `acacia_tilemap_set_tile` during script dispatch.
+#[no_mangle]
+pub extern "C" fn acacia_tilemap_resize_bounds(
+    entity: FfiEntity,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+) -> StatusCode {
+    let Some(bounds) = RectInt::try_new(IVec2::new(x, y), IVec2::new(width, height)) else {
+        set_last_error(&format!(
+            "bounds ({x}, {y}, {width}, {height}) are not representable"
+        ));
+        return StatusCode::InvalidArgument;
+    };
+    edit_bounds(entity, move |tilemap| tilemap.resize_bounds(bounds))
+}
+
+/// Shrink the cell bounds to the cells that hold a tile, or to empty bounds
+/// at the origin when none does. The compress defers like
+/// `acacia_tilemap_set_tile` during script dispatch and then sees the
+/// script's earlier writes.
+#[no_mangle]
+pub extern "C" fn acacia_tilemap_compress_bounds(entity: FfiEntity) -> StatusCode {
+    edit_bounds(entity, Tilemap2D::compress_bounds)
+}
+
+/// Apply a bounds edit to the entity's `Tilemap2D` now, or queue it during
+/// deferred dispatch; a queued edit that fails at the flush is dropped.
+fn edit_bounds<F>(entity: FfiEntity, edit: F) -> StatusCode
+where
+    F: FnOnce(&mut Tilemap2D) -> Result<(), TilemapBoundsError> + Send + Sync + 'static,
+{
+    let status = with_tilemap(entity, |_, _, _| StatusCode::Ok);
+    if status != StatusCode::Ok {
+        return status;
+    }
+
+    let e = acacia_core::Entity::from(entity);
+    if is_deferred() {
+        push_world_command(move |world| {
+            if world.is_alive(e) {
+                if let Some(tilemap) = world.get_component_mut::<Tilemap2D>(e) {
+                    let _ = edit(tilemap);
+                }
+            }
+        });
+        return StatusCode::Ok;
+    }
+
+    match with_world_mut(|world| {
+        let Some(tilemap) = world.get_component_mut::<Tilemap2D>(e) else {
+            set_last_error("entity has no Tilemap2D");
+            return StatusCode::ComponentNotFound;
+        };
+        match edit(tilemap) {
+            Ok(()) => StatusCode::Ok,
+            Err(err) => bounds_error_status(err),
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
 }
 
 /// Read the `Tilemap2D` projection: 0 = Orthogonal, 1 = Isometric.
@@ -60,8 +139,9 @@ pub unsafe extern "C" fn acacia_tilemap_get_projection(
     })
 }
 
-/// Read the tile id at a cell (`-1` = empty). During deferred dispatch the
-/// calling script's own pending `set_tile` writes are visible.
+/// Read the tile id at a cell (`-1` = empty, which every cell outside the
+/// bounds is). During deferred dispatch the calling script's own pending
+/// `set_tile` writes are visible.
 ///
 /// # Safety
 ///
@@ -78,11 +158,7 @@ pub unsafe extern "C" fn acacia_tilemap_get_tile(
         return StatusCode::InvalidArgument;
     }
     with_tilemap(entity, |_, e, tilemap| {
-        let (cx, cy) = match checked_cell(tilemap, x, y) {
-            Ok(cell) => cell,
-            Err(status) => return status,
-        };
-        let tile = observed_tile(e, tilemap, cx, cy);
+        let tile = observed_tile(e, tilemap, IVec2::new(x, y));
         unsafe {
             *out_tile = tile
                 .tile_id()
@@ -93,9 +169,10 @@ pub unsafe extern "C" fn acacia_tilemap_get_tile(
     })
 }
 
-/// Write the tile id at a cell (`-1` clears). Real ids are validated against
-/// the loaded tileset; the write defers like every other component setter
-/// during script dispatch, with read-through via `acacia_tilemap_get_tile`.
+/// Write the tile id at a cell (`-1` clears). A tile outside the bounds grows
+/// them to hold the cell. Real ids are validated against the loaded tileset;
+/// the write defers like every other component setter during script
+/// dispatch, with read-through via `acacia_tilemap_get_tile`.
 #[no_mangle]
 pub extern "C" fn acacia_tilemap_set_tile(
     entity: FfiEntity,
@@ -115,16 +192,25 @@ pub extern "C" fn acacia_tilemap_set_tile(
             set_last_error("entity has no Tilemap2D");
             return Err(StatusCode::ComponentNotFound);
         };
-        let (cx, cy) = checked_cell(&tilemap, x, y)?;
+        let cell = IVec2::new(x, y);
         let tile = if tile_id == -1 {
             TileCell::EMPTY
         } else {
             let tileset = loaded_tileset(world, &tilemap)?;
             TileCell::new(checked_tile_id(&tileset, tile_id)?)
         };
-        Ok((cx, cy, tile))
+        // Growth that overflows is refused now; a deferred write that fails
+        // at flush (bounds moved meanwhile, or no memory) is dropped.
+        let bounds = tilemap.cell_bounds();
+        if !tile.is_empty() && bounds.encapsulate(cell).is_none() {
+            return Err(bounds_error_status(TilemapBoundsError::Overflow {
+                bounds,
+                cell,
+            }));
+        }
+        Ok((cell, tile))
     });
-    let (cx, cy, tile) = match validated {
+    let (cell, tile) = match validated {
         Some(Ok(write)) => write,
         Some(Err(status)) => return status,
         None => {
@@ -135,11 +221,11 @@ pub extern "C" fn acacia_tilemap_set_tile(
 
     if is_deferred() {
         let e = acacia_core::Entity::from(entity);
-        overlay_record_tilemap_tile(e, cx, cy, tile.tile_id());
+        overlay_record_tilemap_tile(e, cell.x, cell.y, tile.tile_id());
         push_world_command(move |world| {
             if world.is_alive(e) {
                 if let Some(tilemap) = world.get_component_mut::<Tilemap2D>(e) {
-                    let _ = tilemap.set_tile(cx, cy, tile);
+                    let _ = tilemap.set_tile(cell, tile);
                 }
             }
         });
@@ -152,12 +238,9 @@ pub extern "C" fn acacia_tilemap_set_tile(
             set_last_error("entity has no Tilemap2D");
             return StatusCode::ComponentNotFound;
         };
-        match tilemap.set_tile(cx, cy, tile) {
+        match tilemap.set_tile(cell, tile) {
             Ok(()) => StatusCode::Ok,
-            Err(err) => {
-                set_last_error(&err.to_string());
-                StatusCode::InvalidArgument
-            }
+            Err(err) => bounds_error_status(err),
         }
     }) {
         Some(status) => status,
@@ -186,15 +269,11 @@ pub unsafe extern "C" fn acacia_tilemap_cell_has_collision(
         return StatusCode::InvalidArgument;
     }
     with_tilemap(entity, |world, e, tilemap| {
-        let (cx, cy) = match checked_cell(tilemap, x, y) {
-            Ok(cell) => cell,
-            Err(status) => return status,
-        };
         let tileset = match loaded_tileset(world, tilemap) {
             Ok(tileset) => tileset,
             Err(status) => return status,
         };
-        let has = observed_tile(e, tilemap, cx, cy)
+        let has = observed_tile(e, tilemap, IVec2::new(x, y))
             .tile_id()
             .and_then(|id| usize::try_from(id).ok())
             .and_then(|id| tileset.tiles.get(id))

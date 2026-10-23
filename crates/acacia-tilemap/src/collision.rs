@@ -72,8 +72,6 @@ use crate::tilemap::TilemapCollisionChunk;
 use acacia_ecs::transform2d::LocalTransform2D;
 #[cfg(test)]
 use acacia_physics2d::Collider2D;
-#[cfg(test)]
-use glam::UVec2;
 
 #[cfg(test)]
 use crate::tilemap::{Projection, Tilemap2D};

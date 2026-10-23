@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     AsepriteDocument, AsepriteFrame, AsepriteHeader, BlendMode, Cel, CelContent, ColorMode,
-    ColorProfile, Grid, Layer, LayerKind, PixelRatio, TilemapCell, UserData,
+    ColorProfile, Grid, Layer, LayerKind, PixelRatio, TilemapCel, TilemapCell, UserData,
 };
 
 #[test]

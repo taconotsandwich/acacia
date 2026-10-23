@@ -27,7 +27,7 @@ fn spawn_tilemap(world: &mut World, tileset: &Handle<Tileset>, x: f32) -> Entity
     let tilemap = Tilemap2D::with_tiles(
         tileset.clone(),
         Handle::new(AssetId::new()),
-        UVec2::ONE,
+        bounds(0, 0, 1, 1),
         0,
         0,
         vec![cell(0)],

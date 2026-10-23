@@ -10,14 +10,10 @@ fn stored() -> StoredAnimationClip {
         frames: vec![
             StoredTilemapAnimationFrame {
                 tile_data: AssetId::new(),
-                width: 4,
-                height: 3,
                 duration: 0.1,
             },
             StoredTilemapAnimationFrame {
                 tile_data: AssetId::new(),
-                width: 8,
-                height: 2,
                 duration: 0.25,
             },
         ],
@@ -27,7 +23,7 @@ fn stored() -> StoredAnimationClip {
 }
 
 #[test]
-fn loader_preserves_order_sizes_durations_and_playback() {
+fn loader_preserves_order_durations_and_playback() {
     let stored = stored();
     let mut ctx = LoadContext::new(AssetId::new());
     let loaded = AnimationClipLoader
@@ -39,13 +35,11 @@ fn loader_preserves_order_sizes_durations_and_playback() {
         loaded.frames()[0].tile_data().id(),
         stored.frames[0].tile_data
     );
-    assert_eq!(loaded.frames()[0].size(), UVec2::new(4, 3));
     assert_eq!(loaded.frame_offsets(), &[0.0, 0.1, 0.35]);
     assert_eq!(
         loaded.frames()[1].tile_data().id(),
         stored.frames[1].tile_data
     );
-    assert_eq!(loaded.frames()[1].size(), UVec2::new(8, 2));
     assert_eq!(loaded.repeat_count(), 3);
     assert_eq!(loaded.direction(), PlaybackDirection::PingPongReverse);
     assert!((loaded.playback_duration().expect("finite") - 0.7).abs() < 1e-6);
@@ -75,8 +69,6 @@ fn loader_rejects_invalid_duration() {
 fn stored_shape_rejects_missing_and_unknown_fields() {
     let frame = StoredTilemapAnimationFrame {
         tile_data: AssetId::new(),
-        width: 1,
-        height: 1,
         duration: 0.1,
     };
     let mut value = acacia_binary::to_value(&StoredAnimationClip {
@@ -95,4 +87,29 @@ fn stored_shape_rejects_missing_and_unknown_fields() {
         acacia_binary::Value::String("other".into()),
     );
     assert!(acacia_binary::from_value::<StoredAnimationClip>(value).is_err());
+}
+
+#[test]
+fn a_frame_with_the_old_size_fields_is_refused() {
+    let mut value = acacia_binary::to_value(stored()).unwrap();
+    let frames = value
+        .as_table_mut()
+        .unwrap()
+        .get_mut("frames")
+        .and_then(|frames| frames.as_array_mut())
+        .unwrap();
+    let frame = frames[0].as_table_mut().unwrap();
+    frame.insert("width".into(), acacia_binary::Value::Integer(4));
+    frame.insert("height".into(), acacia_binary::Value::Integer(3));
+
+    let mut ctx = LoadContext::new(AssetId::new());
+    let error = AnimationClipLoader
+        .load(&acacia_binary::binary_value::encode(&value), &mut ctx)
+        .unwrap_err();
+    // Either old field is named first, by the order the table keeps.
+    let message = error.to_string();
+    assert!(
+        message.contains("unknown field `width`") || message.contains("unknown field `height`"),
+        "{message}"
+    );
 }

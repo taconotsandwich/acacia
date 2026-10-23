@@ -5,6 +5,10 @@ fn load(bytes: &[u8]) -> Result<TileData, AssetError> {
     TileDataLoader.load(bytes, &mut LoadContext::new(AssetId::new()))
 }
 
+fn rect(x: i32, y: i32, w: i32, h: i32) -> RectInt {
+    RectInt::new(IVec2::new(x, y), IVec2::new(w, h))
+}
+
 #[test]
 fn empty_tile_data_round_trips() {
     let original = TileData::default();
@@ -19,14 +23,19 @@ fn empty_tile_data_round_trips() {
 }
 
 #[test]
-fn all_cell_state_round_trips() {
-    let original = TileData::from_tiles(vec![
-        TileCell::EMPTY,
-        TileCell::new(0),
-        TileCell::new(u32::MAX),
-        TileCell::transformed(42, true, false, true),
-        TileCell::transformed(7, true, true, true),
-    ]);
+fn all_cell_state_and_bounds_round_trip() {
+    let original = TileData::new(
+        rect(-3, 7, 3, 2),
+        vec![
+            TileCell::EMPTY,
+            TileCell::new(0),
+            TileCell::new(u32::MAX),
+            TileCell::transformed(42, true, false, true),
+            TileCell::transformed(7, true, true, true),
+            TileCell::EMPTY,
+        ],
+    )
+    .unwrap();
     let mut context = LoadContext::new(AssetId::new());
     context.extension = Some("acaciadata".to_string());
     assert_eq!(
@@ -38,52 +47,98 @@ fn all_cell_state_round_trips() {
 }
 
 #[test]
-fn loader_decodes_extensionless_legacy_u16_cells() {
-    let bytes = [0xff, 0xff, 0x00, 0x00, 0xfe, 0xff];
-    let tile_data = load(&bytes).expect("legacy tile data should load");
-
+fn new_rejects_cells_that_do_not_fill_the_bounds() {
+    let err = TileData::new(rect(0, 0, 2, 2), vec![TileCell::EMPTY; 3])
+        .expect_err("three cells for four");
     assert_eq!(
-        tile_data.tiles,
-        vec![TileCell::EMPTY, TileCell::new(0), TileCell::new(65534)]
+        err,
+        TileDataLenMismatch {
+            expected: 4,
+            actual: 3
+        }
+    );
+    assert_eq!(
+        err.to_string(),
+        "3 tile cells do not fill bounds of 4 cells"
     );
 }
 
 #[test]
-fn loader_decodes_extensionless_legacy_actldata_cells() {
-    let mut bytes = LEGACY_TILE_DATA_MAGIC.to_vec();
-    bytes.extend_from_slice(&0_u64.to_le_bytes());
-    bytes.extend_from_slice(&(u64::from(42_u32) | OCCUPIED_BIT).to_le_bytes());
-    let tile_data = load(&bytes).expect("legacy ACTLDATA should load");
-
-    assert_eq!(tile_data.tiles, vec![TileCell::EMPTY, TileCell::new(42)]);
+fn payload_cells_must_fill_the_stored_bounds() {
+    let bytes = typed_payload::encode(
+        TileData::TYPE_NAME,
+        &RawTileData {
+            bounds_min: [0, 0],
+            bounds_size: [2, 2],
+            tiles: vec![None; 3],
+        },
+    );
+    let error = load(&bytes).expect_err("short payload must fail");
+    assert!(
+        error
+            .to_string()
+            .contains("TileData holds 3 cells but its bounds RectInt(0, 0, 2, 2) hold 4"),
+        "{error}"
+    );
 }
 
 #[test]
-fn loader_decodes_persisted_tile_data_extension() {
-    let mut bytes = LEGACY_TILE_DATA_MAGIC.to_vec();
-    bytes.extend_from_slice(&0_u64.to_le_bytes());
-    bytes.extend_from_slice(&(u64::from(42_u32) | OCCUPIED_BIT).to_le_bytes());
-    let mut context = LoadContext::new(AssetId::new());
-    context.extension = Some("tile-data".to_string());
-    let tile_data = TileDataLoader
-        .load(&bytes, &mut context)
-        .expect("persisted .tile-data payload");
+fn payload_bounds_must_be_representable() {
+    for (bounds_min, bounds_size) in [([0, 0], [-1, 1]), ([i32::MAX, 0], [1, 1])] {
+        let bytes = typed_payload::encode(
+            TileData::TYPE_NAME,
+            &RawTileData {
+                bounds_min,
+                bounds_size,
+                tiles: Vec::new(),
+            },
+        );
+        let error = load(&bytes).expect_err("unrepresentable bounds must fail");
+        assert!(
+            error.to_string().contains("are not representable"),
+            "{error}"
+        );
+    }
+}
 
-    assert_eq!(tile_data.tiles, vec![TileCell::EMPTY, TileCell::new(42)]);
+/// The payload before cell bounds: the cells alone, sized by the node.
+#[derive(Serialize)]
+struct UnboundedTileData {
+    tiles: Vec<Option<TileCellPayload>>,
 }
 
 #[test]
-fn canonical_extension_rejects_legacy_u16_cells() {
-    let mut context = LoadContext::new(AssetId::new());
-    context.extension = Some("acaciadata".to_string());
-
-    assert!(TileDataLoader.load(&[0xff, 0xff], &mut context).is_err());
+fn payloads_without_bounds_are_refused() {
+    let occupied = |tile_id| {
+        Some(TileCellPayload {
+            tile_id,
+            flags: (OCCUPIED_BIT >> 32) as u8,
+        })
+    };
+    for tiles in [
+        vec![occupied(1), None, occupied(2), None],
+        vec![occupied(0); 6],
+        vec![None, occupied(300)],
+    ] {
+        let bytes = typed_payload::encode(TileData::TYPE_NAME, &UnboundedTileData { tiles });
+        assert!(load(&bytes).is_err(), "a payload without bounds must fail");
+    }
 }
 
+#[test]
+fn the_unversioned_legacy_formats_are_refused() {
+    let mut actldata = b"ACTLDATA".to_vec();
+    actldata.extend_from_slice(&(u64::from(42_u32) | OCCUPIED_BIT).to_le_bytes());
+    for bytes in [vec![0xff, 0xff, 0x00, 0x00], actldata] {
+        assert!(load(&bytes).is_err());
+    }
+}
 fn encoded_payload_cell(tile_id: u32, flags: u8) -> Vec<u8> {
     typed_payload::encode(
         TileData::TYPE_NAME,
         &RawTileData {
+            bounds_min: [0, 0],
+            bounds_size: [1, 1],
             tiles: vec![Some(TileCellPayload { tile_id, flags })],
         },
     )

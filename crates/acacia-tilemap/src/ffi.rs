@@ -1,10 +1,11 @@
 //! FFI exports for the `Tilemap2D` 2D component.
 //!
 //! Scripts read and write cells (`acacia_tilemap_get_tile` /
-//! `acacia_tilemap_set_tile`), query collision and tile properties off the
-//! tilemap's loaded [`Tileset`](crate::Tileset), and convert between world
-//! space and grid cells through the same projection math the renderer and the
-//! collider generator use. Tile ids cross the boundary as `i32` with `-1`
+//! `acacia_tilemap_set_tile`) and the cell bounds that grow with them,
+//! query collision and tile properties off the tilemap's loaded
+//! [`Tileset`](crate::Tileset), and convert between world space and grid
+//! cells through the same projection math the renderer and the collider
+//! generator use. Tile ids cross the boundary as `i32` with `-1`
 //! meaning "empty cell".
 //!
 //! This crate owns the tilemap domain's `#[no_mangle] extern "C"` exports. The
@@ -18,8 +19,9 @@ mod common;
 
 mod cells;
 pub use cells::{
-    acacia_tilemap_cell_has_collision, acacia_tilemap_get_projection, acacia_tilemap_get_size,
-    acacia_tilemap_get_tile, acacia_tilemap_set_tile, acacia_tilemap_tile_has_collision,
+    acacia_tilemap_cell_has_collision, acacia_tilemap_compress_bounds,
+    acacia_tilemap_get_cell_bounds, acacia_tilemap_get_projection, acacia_tilemap_get_tile,
+    acacia_tilemap_resize_bounds, acacia_tilemap_set_tile, acacia_tilemap_tile_has_collision,
 };
 
 mod properties;
@@ -35,9 +37,11 @@ acacia_scripting_core::domain_ffi_exports! {
     domain: "tilemap",
     exports: [
         acacia_tilemap_cell_has_collision,
+        acacia_tilemap_compress_bounds,
+        acacia_tilemap_get_cell_bounds,
         acacia_tilemap_get_projection,
-        acacia_tilemap_get_size,
         acacia_tilemap_get_tile,
+        acacia_tilemap_resize_bounds,
         acacia_tilemap_set_tile,
         acacia_tilemap_tile_has_collision,
         acacia_tilemap_tile_property_bool,
