@@ -464,6 +464,7 @@ pub fn collect_draw_lists(
     draw_lists.sort();
     if let Some(mut instance_buffer) = instance_buffer {
         draw_lists.rebuild_instance_buffer(&mut instance_buffer);
+        model_bind_groups.update_instance_history(&mut instance_buffer);
     }
     // The indirect args buffer is allocated with INDIRECT usage, which requires
     // the INDIRECT_EXECUTION downlevel flag. On devices that lack it (e.g. the

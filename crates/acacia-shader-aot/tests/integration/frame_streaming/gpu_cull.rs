@@ -47,6 +47,7 @@ fn cull_world(gpu: &GpuDevice) -> World {
     for _ in 0..INSTANCES {
         instances.push(InstanceData {
             model_matrix: glam::Mat4::IDENTITY.to_cols_array_2d(),
+            previous_model_matrix: glam::Mat4::IDENTITY.to_cols_array_2d(),
             bounds_radius: 1.0,
             ..InstanceData::zeroed()
         });

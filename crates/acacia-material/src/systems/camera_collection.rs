@@ -559,6 +559,7 @@ pub(super) fn collect_draw_lists_for_camera(
     draw_lists.sort();
     if let Some(instances) = instance_buffer.as_mut() {
         draw_lists.rebuild_instance_buffer(instances);
+        model_bind_groups.update_instance_history(instances);
         // Reconcile the hash `material_id` packed by `rebuild_instance_buffer`
         // with the dense bindless slots the GPU-driven unlit fragment indexes,
         // for the draws routed through that path this frame (no-op otherwise).

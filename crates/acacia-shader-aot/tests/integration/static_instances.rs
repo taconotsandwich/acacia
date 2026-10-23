@@ -174,6 +174,7 @@ fn growing_a_static_buffer_rebinds_the_new_instance_records() {
     assert_colored_pixels(&scene.render(&gpu), &[16, 48, 80], 0);
     let instances = [100.0, -1.0, 0.0, 1.0, 100.0, 100.0, 100.0, 100.0].map(|x| InstanceData {
         model_matrix: Mat4::from_translation(Vec3::new(x, 0.0, 0.0)).to_cols_array_2d(),
+        previous_model_matrix: Mat4::from_translation(Vec3::new(x, 0.0, 0.0)).to_cols_array_2d(),
         entity_index: scene.owner.entity.index(),
         ..InstanceData::zeroed()
     });
@@ -466,6 +467,7 @@ fn static_batch_casts_a_shadow() {
     );
     let instances = [100.0, -2.0].map(|x| InstanceData {
         model_matrix: Mat4::from_translation(Vec3::new(x, 0.0, 0.0)).to_cols_array_2d(),
+        previous_model_matrix: Mat4::from_translation(Vec3::new(x, 0.0, 0.0)).to_cols_array_2d(),
         entity_index: scene.owner.entity.index(),
         ..InstanceData::zeroed()
     });

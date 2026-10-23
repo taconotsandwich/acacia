@@ -140,6 +140,10 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
         define_sets_of(&STYLIZED_FORWARD),
         as_sets(&[&[], &["LOD_CROSSFADE"]])
     );
+    assert_eq!(
+        define_sets_of(&OBJECT_MOTION),
+        as_sets(&[&[], &["GPU_DRIVEN_INSTANCING"]])
+    );
     // Every other module is compiled exactly once, with no defines.
     for set in SHADER_VARIANT_SETS {
         if matches!(
@@ -149,6 +153,7 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
                 | "pbr_gbuffer"
                 | "pbr_deferred_lighting"
                 | "stylized_forward"
+                | "object_motion"
         ) {
             continue;
         }

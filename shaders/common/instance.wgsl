@@ -12,5 +12,6 @@ struct InstanceData {
     _padding0: f32,                // offset 100, size 4
     _padding1: f32,                // offset 104, size 4
     _padding2: f32,                // offset 108, size 4
+    previous_model_matrix: mat4x4<f32>, // offset 112, size 64
 };
-// Total size: 112 bytes
+// Total size: 176 bytes

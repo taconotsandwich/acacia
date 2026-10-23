@@ -69,7 +69,7 @@ fn instance_data_size_matches_max() {
         max_instances: 1024,
         ..Default::default()
     };
-    assert_eq!(feature.instance_data_size(), 1024 * 112);
+    assert_eq!(feature.instance_data_size(), 1024 * 176);
 }
 
 #[test]
