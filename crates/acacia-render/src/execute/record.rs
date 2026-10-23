@@ -312,7 +312,9 @@ fn record_render_pass(
         depth_views.push(view);
         Some(DepthAttachmentPlan {
             view_index,
-            load: if pass_desc.reads.contains(&resource_id) || !graph.clear_depth {
+            load: if pass_desc.reads.contains(&resource_id)
+                || (!graph.clear_depth && !pass_desc.clear_depth)
+            {
                 LoadOp::Load
             } else {
                 LoadOp::Clear(1.0)

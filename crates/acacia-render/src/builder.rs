@@ -160,6 +160,10 @@ impl<'g> PassBuilder<'g> {
     /// `@builtin(view_index)` (0-based within the pass) selects the layer, so the
     /// physical layer written is `base_layer + view_index`.
     ///
+    /// The window starts cleared: the pass joins the array's writer chain,
+    /// after its earlier writers, without loading what they drew. Their layers
+    /// outside the window keep it.
+    ///
     /// `base_layer + view_count` must not exceed `total_layers`.
     pub fn write_depth_array_window(
         &mut self,
@@ -175,7 +179,7 @@ impl<'g> PassBuilder<'g> {
             "multiview window [{base_layer}, {}) exceeds array layer count {total_layers}",
             base_layer + view_count
         );
-        let res_id = self.get_or_create_texture(
+        let res_id = self.claim_texture(
             name,
             format,
             ResourceSizing::Fixed {
@@ -186,6 +190,7 @@ impl<'g> PassBuilder<'g> {
             total_layers,
         );
         self.graph.passes[self.pass_id.0 as usize].depth_output = Some(res_id);
+        self.graph.passes[self.pass_id.0 as usize].clear_depth = true;
         self.set_multiview_window(base_layer, view_count);
     }
 
@@ -516,30 +521,45 @@ impl<'g> PassBuilder<'g> {
         dimension: TextureDimension,
         depth_or_array_layers: u32,
     ) -> VirtualResourceId {
-        if let Some(&res_id) = self.graph.resource_names.get(name) {
-            if let VirtualResourceDesc::Texture {
-                dimension: existing,
-                ..
-            } = &self.graph.resources[res_id.0 as usize].desc
-            {
-                assert_eq!(
-                    *existing, dimension,
-                    "a graph texture keeps its dimensionality across writers"
-                );
+        let written = self
+            .graph
+            .resource_names
+            .get(name)
+            .is_some_and(|id| self.graph.resources[id.0 as usize].writer.is_some());
+        let res_id = self.claim_texture(name, format, sizing, dimension, depth_or_array_layers);
+        if written {
+            self.graph.passes[self.pass_id.0 as usize]
+                .reads
+                .push(res_id);
+        }
+        res_id
+    }
+
+    /// Get existing texture resource or create a new one, and make this pass its
+    /// latest writer. The writer chain orders it after the earlier writers.
+    fn claim_texture(
+        &mut self,
+        name: &str,
+        format: TextureFormat,
+        sizing: ResourceSizing,
+        dimension: TextureDimension,
+        depth_or_array_layers: u32,
+    ) -> VirtualResourceId {
+        let res_id = match self.graph.resource_names.get(name) {
+            Some(&res_id) => {
+                if let VirtualResourceDesc::Texture {
+                    dimension: existing,
+                    ..
+                } = &self.graph.resources[res_id.0 as usize].desc
+                {
+                    assert_eq!(
+                        *existing, dimension,
+                        "a graph texture keeps its dimensionality across writers"
+                    );
+                }
+                res_id
             }
-            // Resource already exists; create ordering dependency on previous writer
-            if self.graph.resources[res_id.0 as usize].writer.is_some() {
-                self.graph.passes[self.pass_id.0 as usize]
-                    .reads
-                    .push(res_id);
-            }
-            self.graph.resources[res_id.0 as usize].writer = Some(self.pass_id);
-            self.graph.resources[res_id.0 as usize]
-                .writers
-                .push(self.pass_id);
-            res_id
-        } else {
-            let res_id = self.create_resource(
+            None => self.create_resource(
                 name,
                 VirtualResourceDesc::Texture {
                     format,
@@ -547,13 +567,13 @@ impl<'g> PassBuilder<'g> {
                     dimension,
                     depth_or_array_layers,
                 },
-            );
-            self.graph.resources[res_id.0 as usize].writer = Some(self.pass_id);
-            self.graph.resources[res_id.0 as usize]
-                .writers
-                .push(self.pass_id);
-            res_id
-        }
+            ),
+        };
+        self.graph.resources[res_id.0 as usize].writer = Some(self.pass_id);
+        self.graph.resources[res_id.0 as usize]
+            .writers
+            .push(self.pass_id);
+        res_id
     }
 
     fn create_resource(&mut self, name: &str, desc: VirtualResourceDesc) -> VirtualResourceId {

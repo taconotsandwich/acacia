@@ -3,6 +3,8 @@ use acacia_gpu as gpu;
 
 use crate::timestamp_test_support as timestamp_support;
 
+mod depth_array;
+
 #[test]
 fn timestamp_markers_bracket_recorded_packets_in_submission_order() {
     let fixture = timestamp_support::Fixture::new();

@@ -62,6 +62,8 @@ pub struct PassDescriptor {
     /// Color outputs that clear to their own color instead of the graph's.
     pub(crate) color_clears: Vec<(VirtualResourceId, Color)>,
     pub(crate) depth_output: Option<VirtualResourceId>,
+    /// This depth output clears independently of the camera depth policy.
+    pub(crate) clear_depth: bool,
     pub(crate) depth_region: Option<Extent3d>,
     pub(crate) stencil_config: Option<StencilPassConfig>,
     pub(crate) multiview: Option<MultiviewConfig>,
@@ -84,6 +86,7 @@ impl PassDescriptor {
             color_outputs: Vec::new(),
             color_clears: Vec::new(),
             depth_output: None,
+            clear_depth: false,
             depth_region: None,
             stencil_config: None,
             multiview: None,
