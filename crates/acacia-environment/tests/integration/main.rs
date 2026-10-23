@@ -320,3 +320,5 @@ fn domain_table_registers_every_no_mangle_export() {
 
 mod clouds;
 mod medium;
+
+mod fog;

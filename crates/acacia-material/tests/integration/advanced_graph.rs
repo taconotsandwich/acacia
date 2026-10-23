@@ -10,20 +10,24 @@ use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 
-/// Helper: provide a light_buffer resource that VolumetricFeature expects.
-fn provide_light_buffer(graph: &mut RenderGraph) {
-    graph.add_compute_pass("light_cull", |b| {
-        b.write_buffer("light_buffer", acacia_gpu::BufferUsages::STORAGE, 65536);
+fn fog_world() -> World {
+    let mut world = World::new();
+    world.insert_resource(acacia_light3d::SceneLightBuffer(
+        acacia_gpu::BufferHandle::PLACEHOLDER,
+    ));
+    world.insert_resource(acacia_render3d::VolumetricMedium {
+        density: 0.02,
+        scattering: 0.5,
+        absorption: 0.1,
+        anisotropy: 0.0,
     });
+    world
 }
 
 #[test]
 fn full_advanced_pipeline_compiles() {
     let mut graph = RenderGraph::new(1920, 1080);
-    let world = World::new();
-
-    // Provide light_buffer for volumetrics
-    provide_light_buffer(&mut graph);
+    let world = fog_world();
 
     // Build features in pipeline order
     GBufferFeature.build(&mut graph, &world);
@@ -129,10 +133,7 @@ fn pipeline_without_volumetrics_eliminates_volumetric_passes() {
 #[test]
 fn render_graph_pass_order_snapshot() {
     let mut graph = RenderGraph::new(1920, 1080);
-    let world = World::new();
-
-    // Provide light_buffer for volumetrics
-    provide_light_buffer(&mut graph);
+    let world = fog_world();
 
     GBufferFeature.build(&mut graph, &world);
     DepthCopyFeature.build(&mut graph, &world);

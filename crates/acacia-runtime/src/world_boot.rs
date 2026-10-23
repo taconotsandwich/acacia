@@ -240,6 +240,10 @@ const PRESENTATION_COMPONENTS: &[PresentationComponent] = &[
         descriptor_key: "acacia.environment.SkyCubemap",
     },
     PresentationComponent {
+        name: "VolumetricFog",
+        descriptor_key: "acacia.environment.VolumetricFog",
+    },
+    PresentationComponent {
         name: "VolumetricClouds",
         descriptor_key: "acacia.environment.VolumetricClouds",
     },

@@ -21,7 +21,7 @@ fn fog_builds_its_pipelines_on_the_first_frame_only() {
         return;
     };
     let shaders = shader_library(&gpu);
-    let (mut app, pixels) = fog_app(&gpu, &shaders, 1, SUNLIT_SCENE);
+    let (mut app, pixels) = fog_app(&gpu, &shaders, 1, SUNLIT_SCENE, super::fog());
     let builds = || BUILD_COUNT.load(Ordering::Relaxed);
 
     let before = builds();

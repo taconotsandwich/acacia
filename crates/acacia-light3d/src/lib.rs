@@ -20,6 +20,7 @@ mod probe_volume;
 mod probe_volume_data;
 mod reflection;
 mod reflection_data;
+mod scene_light_buffer;
 #[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
 pub mod shadow;
@@ -51,6 +52,7 @@ pub use reflection::{
     ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeUpdate,
 };
 pub use reflection_data::ReflectionProbeData;
+pub use scene_light_buffer::SceneLightBuffer;
 pub use shadow::{
     compute_cascade_splits, compute_cascade_view_proj, CascadeData, LightShadowSlots, ShadowAtlas,
     ShadowBuffer, ShadowConfig, ShadowFilter, ShadowState, MAX_CASCADES,

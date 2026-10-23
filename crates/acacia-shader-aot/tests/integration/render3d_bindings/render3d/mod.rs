@@ -19,12 +19,18 @@ pub mod sky;
 pub mod water;
 
 pub fn portable_gpu() -> Option<GpuDevice> {
-    acacia_gpu_test_support::gpu_or_skip(GpuDevice::new_with_backend_factory(
-        None,
-        &acacia_gpu_test_support::gpu_test_graphics_config(),
-        "portable-wgpu",
-        Arc::new(acacia_rhi_wgpu::WgpuBackendFactory::new()),
-    ))
+    // Retain one device across tests so concurrent teardown cannot race
+    // object creation in the graphics loader.
+    static GPU: acacia_gpu_test_support::GpuTestHarness =
+        acacia_gpu_test_support::GpuTestHarness::new();
+    GPU.get_or_probe(|| {
+        GpuDevice::new_with_backend_factory(
+            None,
+            &acacia_gpu_test_support::gpu_test_graphics_config(),
+            "portable-wgpu",
+            Arc::new(acacia_rhi_wgpu::WgpuBackendFactory::new()),
+        )
+    })
 }
 
 pub struct Fixture {

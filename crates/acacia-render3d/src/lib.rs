@@ -10,6 +10,8 @@ pub mod camera_serde;
 pub mod components;
 pub mod decal;
 pub mod environment_passes;
+mod volumetric_medium;
+pub use volumetric_medium::VolumetricMedium;
 pub mod exposure;
 pub mod gpu_cull;
 pub mod gpu_mesh;

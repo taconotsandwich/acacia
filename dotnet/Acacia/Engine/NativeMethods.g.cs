@@ -8831,6 +8831,54 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+    /// <summary>Read an entity's VolumetricFog component.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_environment_fog_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_environment_fog_get_native(Entity entity, IntPtr out_data);
+
+    internal static StatusCode acacia_environment_fog_get(Entity entity, IntPtr out_data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_environment_fog_get_native(entity, out_data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_environment_fog_get_native(entity, out_data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_environment_fog_get", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+    /// <summary>Validate and atomically replace an entity's VolumetricFog component.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_environment_fog_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_environment_fog_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_environment_fog_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_environment_fog_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_environment_fog_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_environment_fog_set", __ffiStart);
+        }
+    }
+
+#endif
     /// <summary>Copy the last error message into the caller-provided buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_get_last_error")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

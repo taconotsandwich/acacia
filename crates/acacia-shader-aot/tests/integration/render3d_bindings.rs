@@ -98,3 +98,19 @@ fn portable_atmosphere_lights_are_tinted_at_each_view() {
     };
     render3d::sky::transmittance::qualify(&gpu);
 }
+
+#[test]
+fn full_frame_fog_lights_both_rendering_paths() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::fog::qualify(&gpu);
+}
+
+#[test]
+fn portable_full_frame_fog_lights_both_rendering_paths() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::fog::qualify(&gpu);
+}

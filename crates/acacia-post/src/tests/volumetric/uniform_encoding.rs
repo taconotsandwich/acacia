@@ -16,6 +16,7 @@ fn sample(seed: f32) -> VolumetricParamsGpu {
         scattering: seed - 0.5,
         absorption: seed + 0.75,
         shadow_enabled: 1.0,
+        anisotropy: 0.5,
     }
 }
 
@@ -23,7 +24,7 @@ fn sample(seed: f32) -> VolumetricParamsGpu {
 fn every_volumetric_upload_byte_matches_wgsl() {
     for seed in [0.0, -32.5, 1024.25] {
         let params = sample(seed);
-        let mut expected = [0; 192];
+        let mut expected = [0; 208];
         for (index, value) in [160u32, 90, 64].iter().enumerate() {
             expected[index * 4..index * 4 + 4].copy_from_slice(&value.to_le_bytes());
         }
@@ -44,6 +45,7 @@ fn every_volumetric_upload_byte_matches_wgsl() {
             176,
             &[seed + 0.25, seed - 0.5, seed + 0.75, 1.0],
         );
+        layout::put_floats(&mut expected, 192, &[0.5]);
         assert_eq!(params.encode(), expected);
         assert_eq!(params.froxel.encode(), expected[..112]);
         let integrate = IntegrateParamsGpu {
@@ -55,6 +57,7 @@ fn every_volumetric_upload_byte_matches_wgsl() {
         layout::put_floats(&mut expected_integrate, 112, &[seed + 2.0]);
         assert_eq!(integrate.encode(), expected_integrate);
         // A second upload must also clear the implicit 20..32 alignment gap.
+        layout::put_floats(&mut expected, 192, &[0.5]);
         assert_eq!(params.encode(), expected);
     }
 }
@@ -91,6 +94,7 @@ mod shader_tests {
                     "scattering",
                     "absorption",
                     "shadow_enabled",
+                    "anisotropy",
                 ]
                 .into_iter()
                 .enumerate()

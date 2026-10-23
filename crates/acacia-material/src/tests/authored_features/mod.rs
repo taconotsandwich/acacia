@@ -69,29 +69,22 @@ fn sky_capability_rejects_scene_content_in_baked_settings() {
 }
 
 #[test]
-fn temporal_aa_takes_its_authored_settings_in_range() {
+fn volumetric_constructor_accepts_quality_and_rejects_scene_content() {
     let mut registry = RenderFeatureConstructorRegistry::new();
     register_authored_feature_constructors(&mut registry);
-    let construct = |key: &str, value: acacia_binary::Value| {
-        let settings = Table::from([(key.into(), value)]);
-        registry.construct(
-            "acacia::temporal_aa",
-            &settings,
-            RendererContext::Renderer3D,
-        )
-    };
-
-    let feature = registry
-        .construct(
-            "acacia::temporal_aa",
-            &Table::new(),
-            RendererContext::Renderer3D,
-        )
-        .expect("temporal_aa constructs from empty settings");
-    assert_eq!(feature.id(), "acacia::temporal_aa");
-    assert!(construct("quality", acacia_binary::Value::Integer(2)).is_ok());
-    assert!(construct("quality", acacia_binary::Value::Integer(3)).is_err());
-    assert!(construct("sharpness", acacia_binary::Value::Float(1.5)).is_err());
-    assert!(construct("current_frame_weight", acacia_binary::Value::Float(0.0)).is_err());
-    assert!(construct("anti_flicker", acacia_binary::Value::Float(-0.5)).is_err());
+    let settings = Table::from([("depth_slices".into(), acacia_binary::Value::Integer(40))]);
+    assert!(registry
+        .construct("acacia::volumetric", &settings, RendererContext::Renderer3D)
+        .is_ok());
+    for (field, value) in [
+        ("density", 1),
+        ("anisotropy", 0),
+        ("depth_slices", 0),
+        ("grid_width", 257),
+    ] {
+        let settings = Table::from([(field.into(), acacia_binary::Value::Integer(value))]);
+        assert!(registry
+            .construct("acacia::volumetric", &settings, RendererContext::Renderer3D)
+            .is_err());
+    }
 }

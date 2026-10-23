@@ -97,6 +97,13 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
         true,
     ),
     descriptor(
+        "AcaciaVolumetricFeature",
+        "acacia::volumetric",
+        RENDERER_3D,
+        PKG_RENDER3D,
+        true,
+    ),
+    descriptor(
         "AcaciaSsaoFeature",
         "acacia::ssao",
         RENDERER_3D,
@@ -304,13 +311,6 @@ pub(crate) fn normalize_feature_settings(
             insert_u32(&mut settings, source, "grid_height", 90, 1, 256)?;
             insert_u32(&mut settings, source, "depth_slices", 64, 1, 256)?;
         }
-        "AcaciaContactShadowFeature" => {
-            insert_non_negative_f32(&mut settings, source, "length", 0.5)?;
-            insert_non_negative_f32(&mut settings, source, "max_distance", 50.0)?;
-            insert_non_negative_f32(&mut settings, source, "thickness", 0.1)?;
-            insert_u32(&mut settings, source, "steps", 16, 1, 64)?;
-            insert_bool(&mut settings, source, "half_resolution", true)?;
-        }
         "AcaciaSsaoFeature" => {
             insert_non_negative_f32(&mut settings, source, "radius", 0.5)?;
             insert_non_negative_f32(&mut settings, source, "bias", 0.025)?;
@@ -394,6 +394,7 @@ fn allowed_fields(authored_type: &str) -> &'static [&'static str] {
             "quality",
         ],
         "AcaciaLightClustersFeature" => &["tile_size", "cluster_count_z", "max_lights_per_cluster"],
+        "AcaciaVolumetricFeature" => &["grid_width", "grid_height", "depth_slices"],
         "AcaciaSsaoFeature" => &["radius", "bias", "sample_count"],
         "AcaciaDepthOfFieldFeature" => &["max_blur_radius"],
         "AcaciaMotionBlurFeature" => &["amount", "max_blur_radius", "sample_count"],

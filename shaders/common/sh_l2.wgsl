@@ -17,3 +17,16 @@ fn sh_l2_basis(d: vec3<f32>) -> array<f32, 9> {
         d.x * d.x - d.y * d.y,
     );
 }
+
+// Convolve the captured sky with a Henyey-Greenstein phase through L2.
+// Irradiance/pi coefficients already contain the diffuse convolution
+// factors 1, 2/3 and 1/4. Undo those and apply HG's band factors 1, g, g².
+fn sh_l2_phase(coefficients: array<vec4<f32>, 9>, direction: vec3<f32>, g: f32) -> vec3<f32> {
+    let basis = sh_l2_basis(direction);
+    var radiance = coefficients[0].rgb;
+    for (var i = 1u; i < 9u; i++) {
+        let band_weight = select(4.0 * g * g, 1.5 * g, i < 4u);
+        radiance += coefficients[i].rgb * basis[i] * band_weight;
+    }
+    return max(radiance, vec3<f32>(0.0));
+}

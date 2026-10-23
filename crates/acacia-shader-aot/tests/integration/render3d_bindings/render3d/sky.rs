@@ -7,8 +7,10 @@ use glam::camera::rh::proj::directx::perspective;
 use glam::camera::rh::view::look_to_mat4;
 use glam::{Mat4, Vec3};
 
+pub mod fog;
 pub mod physical;
 pub mod rays;
+mod surface;
 pub mod transmittance;
 
 const SOURCE_SIZE: u32 = 32;

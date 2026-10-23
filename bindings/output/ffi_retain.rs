@@ -734,6 +734,10 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-environment3d")]
         fn acacia_environment_clouds_set();
         #[cfg(feature = "acacia-environment3d")]
+        fn acacia_environment_fog_get();
+        #[cfg(feature = "acacia-environment3d")]
+        fn acacia_environment_fog_set();
+        #[cfg(feature = "acacia-environment3d")]
         fn acacia_environment_medium_distance_to_ground();
         #[cfg(feature = "acacia-environment3d")]
         fn acacia_environment_medium_distance_to_top();
@@ -2988,6 +2992,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_environment_clouds_get as *const () as usize);
     #[cfg(feature = "acacia-environment3d")]
     black_box(acacia_environment_clouds_set as *const () as usize);
+    #[cfg(feature = "acacia-environment3d")]
+    black_box(acacia_environment_fog_get as *const () as usize);
+    #[cfg(feature = "acacia-environment3d")]
+    black_box(acacia_environment_fog_set as *const () as usize);
     #[cfg(feature = "acacia-environment3d")]
     black_box(acacia_environment_medium_distance_to_ground as *const () as usize);
     #[cfg(feature = "acacia-environment3d")]

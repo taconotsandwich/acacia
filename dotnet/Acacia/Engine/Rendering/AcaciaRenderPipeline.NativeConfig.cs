@@ -60,7 +60,6 @@ public abstract partial class AcaciaRendererAsset {
             AcaciaRenderFeatureIdValues.Decals => true,
             AcaciaRenderFeatureIdValues.Ssao => true,
             AcaciaRenderFeatureIdValues.Volumetric => true,
-            AcaciaRenderFeatureIdValues.ContactShadows => true,
             AcaciaRenderFeatureIdValues.DeferredLighting => true,
             AcaciaRenderFeatureIdValues.Sky => true,
             AcaciaRenderFeatureIdValues.HizBuild => true,
@@ -95,7 +94,6 @@ public abstract partial class AcaciaRendererAsset {
             AcaciaRenderFeatureIdValues.Decals => true,
             AcaciaRenderFeatureIdValues.Ssao => true,
             AcaciaRenderFeatureIdValues.Volumetric => true,
-            AcaciaRenderFeatureIdValues.ContactShadows => true,
             AcaciaRenderFeatureIdValues.DeferredLighting => true,
             AcaciaRenderFeatureIdValues.Sky => true,
             AcaciaRenderFeatureIdValues.DepthOfField => true,
@@ -159,6 +157,12 @@ public abstract partial class AcaciaRendererAsset {
                 new PipelineSlot(PipelineSlotKind.Color, "metallic_roughness"),
                 new PipelineSlot(PipelineSlotKind.Color, "emissive"),
                 new PipelineSlot(PipelineSlotKind.Buffer, "light_buffer"),
+            },
+            AcaciaRenderFeatureIdValues.Volumetric => new[]
+            {
+                new PipelineSlot(PipelineSlotKind.Buffer, "light_buffer"),
+                new PipelineSlot(PipelineSlotKind.Color, "hdr"),
+                new PipelineSlot(PipelineSlotKind.Depth, "depth"),
             },
             AcaciaRenderFeatureIdValues.Sky => new[]
             {
@@ -283,6 +287,10 @@ public abstract partial class AcaciaRendererAsset {
                 new PipelineSlot(PipelineSlotKind.Color, "contact_shadow_mask"),
             },
             AcaciaRenderFeatureIdValues.DeferredLighting => new[]
+            {
+                new PipelineSlot(PipelineSlotKind.Color, "hdr"),
+            },
+            AcaciaRenderFeatureIdValues.Volumetric => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "hdr"),
             },

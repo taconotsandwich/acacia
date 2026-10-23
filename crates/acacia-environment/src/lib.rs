@@ -20,12 +20,18 @@ mod cloud_noise_tests;
 mod cloud_noise_upload;
 #[cfg(feature = "runtime")]
 pub mod clouds;
+#[cfg(feature = "runtime")]
+pub mod fog;
+#[cfg(feature = "runtime")]
+pub use fog::{InvalidVolumetricFog, VolumetricFog};
 #[cfg(feature = "runtime-render")]
 mod environment_capture;
 #[cfg(feature = "ffi")]
 pub mod ffi;
 #[cfg(feature = "ffi")]
 pub mod ffi_medium;
+#[cfg(feature = "runtime-render")]
+mod fog_render;
 #[cfg(feature = "runtime")]
 pub mod node_descriptor;
 #[cfg(feature = "runtime")]
@@ -44,7 +50,8 @@ pub use atmosphere_component::{Atmosphere, InvalidAtmosphere};
 pub use clouds::{InvalidVolumetricClouds, VolumetricClouds};
 #[cfg(feature = "runtime")]
 pub use node_descriptor::{
-    register_atmosphere_descriptor, register_clouds_descriptor, register_sky_cubemap_descriptor,
+    register_atmosphere_descriptor, register_clouds_descriptor, register_fog_descriptor,
+    register_sky_cubemap_descriptor,
 };
 #[cfg(feature = "runtime")]
 pub use plugin::EnvironmentPlugin;
