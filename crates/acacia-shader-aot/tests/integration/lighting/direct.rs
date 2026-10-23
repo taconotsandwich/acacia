@@ -4,7 +4,10 @@
 
 mod area;
 mod clusters;
+mod compare;
+mod cone;
 mod lamps;
 mod probe;
 mod reference;
 mod scene;
+mod sources;

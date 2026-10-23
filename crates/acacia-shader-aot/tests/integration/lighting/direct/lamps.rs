@@ -169,6 +169,15 @@ pub(super) const FINISHES: [Finish; 2] = [
     },
 ];
 
+/// A metal smoother than any in [`FINISHES`], for the highlights of small
+/// sources.
+pub(super) const POLISHED_METAL: Finish = Finish {
+    name: "polished metal",
+    base: [0.95, 0.75, 0.5],
+    metallic: 1.0,
+    roughness: 0.15,
+};
+
 impl Finish {
     pub(super) fn material(&self) -> PbrMaterial {
         let [r, g, b] = self.base;

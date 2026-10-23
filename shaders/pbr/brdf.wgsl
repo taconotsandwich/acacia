@@ -8,6 +8,44 @@ fn distribution_ggx(n_dot_h: f32, roughness: f32) -> f32 {
     return a2 / (PI * max(denom * denom, EPSILON));
 }
 
+// GGX averaged over the directions a round light source fills, for a
+// source whose angular radius has sine `source_sin` (0 for a point, which
+// gives `distribution_ggx`). The half vector then sweeps a cone of radius
+// about t = source_sin / (2 sqrt(VoH)), which covers a disc of GGX slopes
+// of area pi t^2 / NoH^3 around the centre half vector's slope, whose
+// squared length is c2. Near the horizon a disc of that area would reach
+// past the normal, so its radius stops at the slope of the cone's edge
+// nearest the normal, tan(theta_h - t), which puts it at most
+// t / (NoH (NoH + t sin(theta_h))). GGX's slope distribution
+// a2 / (pi (a2 + |m|^2)^2) is the form factor kernel of a point at height
+// alpha above the slope plane, so its integral over the disc, squared
+// radius r2, is the point-to-disc form factor (1 - x / q) / 2, with
+// x = c2 + a2 - r2 and q = sqrt(x^2 + 4 r2 a2). Over the disc's area and
+// NoH^4 that is the average D. Each branch keeps clear of cancellation.
+fn distribution_ggx_source(n_dot_h: f32, v_dot_h: f32, roughness: f32, source_sin: f32) -> f32 {
+    if (source_sin <= 0.0) {
+        return distribution_ggx(n_dot_h, roughness);
+    }
+    let a = roughness * roughness;
+    let a2 = a * a;
+    let cos_h = clamp(n_dot_h, 1e-4, 1.0);
+    let cos2 = cos_h * cos_h;
+    let cos4 = cos2 * cos2;
+    let sin2 = 1.0 - cos2;
+    let c2 = sin2 / cos2;
+    let t = source_sin / (2.0 * sqrt(max(v_dot_h, 1e-4)));
+    let edge = cos_h + t * sqrt(sin2);
+    let r2 = t * t / (cos2 * max(cos_h, edge * edge));
+    let x = c2 + a2 - r2;
+    let q = sqrt(x * x + 4.0 * r2 * a2);
+    if (x >= 0.0) {
+        // q - x = 4 r2 a2 / (q + x); the floor only meets a2 = 0.
+        return 2.0 * a2 / (PI * cos4 * max(q * (q + x), 1e-30));
+    }
+    // Here r2 > c2 + a2, so q > 0.
+    return (q - x) / (2.0 * PI * q * r2 * cos4);
+}
+
 fn fresnel_schlick(cos_theta: f32, f0: vec3<f32>) -> vec3<f32> {
     return f0 + (vec3<f32>(1.0) - f0) * pow(saturate(1.0 - cos_theta), 5.0);
 }
