@@ -210,7 +210,7 @@ public sealed partial class Camera3D : Component3D
         get { unsafe { return (CameraEffects)ReadNativeCamera().Effects; } }
         set
         {
-            if ((value & ~CameraEffects.DepthOfField) != 0)
+            if ((value & ~(CameraEffects.DepthOfField | CameraEffects.MotionBlur)) != 0)
                 throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown CameraEffects flag value.");
             unsafe { var data = ReadNativeCamera(); data.Effects = (byte)value; WriteNativeCamera(data); }
         }

@@ -153,6 +153,7 @@ pub(super) fn collect_draw_lists_for_camera(
                 unlit_pipeline.model_bg_layout,
                 &model_matrix,
             );
+            let moving = model_bind_groups.is_moving(entity);
             let vertex_buffer_override = vertex_overrides
                 .as_deref()
                 .and_then(|overrides| overrides.get(entity));
@@ -186,6 +187,7 @@ pub(super) fn collect_draw_lists_for_camera(
                         bounds_radius,
                         material_bind_groups: prepared.material_bind_groups,
                         model_bind_group,
+                        moving,
                         alpha_mode: prepared.alpha_mode,
                         pipeline_kind: prepared.pipeline_kind,
                         material_passes: prepared.material_passes,
@@ -308,6 +310,7 @@ pub(super) fn collect_draw_lists_for_camera(
                     unlit_pipeline.model_bg_layout,
                     &model_matrix,
                 );
+                let moving = model_bind_groups.is_moving(entity);
                 live_entities.insert(entity);
                 live_materials.insert(renderer.material);
 
@@ -338,6 +341,7 @@ pub(super) fn collect_draw_lists_for_camera(
                             bounds_radius,
                             material_bind_groups: prepared.material_bind_groups,
                             model_bind_group,
+                            moving,
                             alpha_mode: prepared.alpha_mode,
                             pipeline_kind: prepared.pipeline_kind,
                             material_passes: prepared.material_passes,
@@ -433,6 +437,7 @@ pub(super) fn collect_draw_lists_for_camera(
                 unlit_pipeline.model_bg_layout,
                 &model_matrix,
             );
+            let moving = model_bind_groups.is_moving(entity);
             live_entities.insert(entity);
             live_materials.insert(renderer.material);
 
@@ -466,6 +471,7 @@ pub(super) fn collect_draw_lists_for_camera(
                         bounds_radius: radius,
                         material_bind_groups: prepared.material_bind_groups,
                         model_bind_group,
+                        moving,
                         alpha_mode: prepared.alpha_mode,
                         pipeline_kind: prepared.pipeline_kind,
                         material_passes: prepared.material_passes,

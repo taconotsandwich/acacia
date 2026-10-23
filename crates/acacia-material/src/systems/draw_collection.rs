@@ -132,6 +132,8 @@ pub fn collect_draw_lists(
     else {
         return;
     };
+    // Once a frame, before any draw of the frame updates a model matrix.
+    model_bind_groups.begin_frame();
     let instances = instance_gpu_buffer.buffer;
     let mut live_entities: HashSet<Entity> = HashSet::new();
     let mut live_materials = HashSet::new();
@@ -202,6 +204,7 @@ pub fn collect_draw_lists(
             default_materials.model_layout,
             &model_matrix,
         );
+        let moving = model_bind_groups.is_moving(entity);
         let vertex_buffer_override = vertex_overrides
             .as_ref()
             .and_then(|overrides| overrides.get(entity));
@@ -231,6 +234,7 @@ pub fn collect_draw_lists(
                     bounds_radius,
                     material_bind_groups: prepared.material_bind_groups,
                     model_bind_group,
+                    moving,
                     alpha_mode: prepared.alpha_mode,
                     pipeline_kind: prepared.pipeline_kind,
                     material_passes: prepared.material_passes,
@@ -341,6 +345,7 @@ pub fn collect_draw_lists(
                 default_materials.model_layout,
                 &model_matrix,
             );
+            let moving = model_bind_groups.is_moving(entity);
             live_entities.insert(entity);
             live_materials.insert(renderer.material);
 
@@ -367,6 +372,7 @@ pub fn collect_draw_lists(
                         bounds_radius,
                         material_bind_groups: prepared.material_bind_groups,
                         model_bind_group,
+                        moving,
                         alpha_mode: prepared.alpha_mode,
                         pipeline_kind: prepared.pipeline_kind,
                         material_passes: prepared.material_passes,

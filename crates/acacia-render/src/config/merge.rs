@@ -18,6 +18,12 @@ use super::{PipelineConfig, RendererContext};
 /// its meshes, so it sorts before the post effects; `acacia::exposure` meters
 /// that `hdr` once every scene pass drew it, before bloom spreads light over
 /// it; `acacia::render2d`, a `Camera2D`'s layer, draws on `ldr` after tonemap.
+/// `acacia::temporal_aa` resolves the `hdr` every scene pass drew over frames
+/// and publishes `temporal_hdr` in its place, so it sorts after the sprites
+/// and the exposure meter, which meters the frame's own light, and before
+/// bloom, so what follows sees the resolved colour.
+/// `acacia::object_motion` tests the objects that moved against the depth
+/// every opaque pass drew, so it sorts after them and before the sky.
 /// `acacia::water`, which the water plugin places, draws its surfaces into
 /// `hdr` and `depth` after the sky and before the transparent pass, so what
 /// follows sees the water.
@@ -52,6 +58,7 @@ pub(crate) fn canonical_feature_rank(id: &str) -> Option<u32> {
         "acacia::deferred_lighting" => 70,
         "acacia::opaque_unlit" => 80,
         "acacia::terrain_forward" => 85,
+        "acacia::object_motion" => 87,
         "acacia::sky" => 90,
         "acacia::water" => 95,
         "acacia::transparent" => 100,
@@ -59,6 +66,8 @@ pub(crate) fn canonical_feature_rank(id: &str) -> Option<u32> {
         "acacia::depth_of_field" => 115,
         "acacia::world_sprites" => 120,
         "acacia::exposure" => 125,
+        "acacia::temporal_aa" => 127,
+        "acacia::motion_blur" => 128,
         "acacia::bloom" => 130,
         "acacia::color_grading" => 140,
         "acacia::tonemap" => 150,

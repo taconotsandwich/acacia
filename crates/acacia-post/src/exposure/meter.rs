@@ -24,6 +24,8 @@ pub struct LuminanceMeter(Mutex<Ring>);
 struct Ring {
     slots: Vec<Slot>,
     latest: Option<(SubmissionId, LuminanceHistogram)>,
+    last_submitted: Option<SubmissionId>,
+    fresh_after: Option<SubmissionId>,
 }
 
 struct Slot {
@@ -55,6 +57,23 @@ impl LuminanceMeter {
     /// orders the measurements of different views.
     pub fn latest_measured(&self) -> Option<(SubmissionId, LuminanceHistogram)> {
         self.ring().latest.clone()
+    }
+
+    /// Require a measurement made after the view changed. Older readbacks
+    /// still feed exposure adaptation, but cannot end continuation frames.
+    pub(super) fn expect_new_measurement(&self) {
+        let mut ring = self.ring();
+        ring.fresh_after = ring
+            .last_submitted
+            .max(ring.latest.as_ref().map(|(at, _)| *at));
+    }
+
+    pub(super) fn latest_current(&self) -> Option<LuminanceHistogram> {
+        let ring = self.ring();
+        let (at, histogram) = ring.latest.as_ref()?;
+        ring.fresh_after
+            .is_none_or(|before| *at > before)
+            .then(|| histogram.clone())
     }
 
     fn ring(&self) -> std::sync::MutexGuard<'_, Ring> {
@@ -119,7 +138,15 @@ impl LuminanceMeter {
     /// The copies [`Self::record_copies`] recorded went in `submission`, or
     /// nowhere when it is `None`.
     pub(super) fn submitted(&self, submission: Option<SubmissionId>) {
-        for slot in &mut self.ring().slots {
+        let mut ring = self.ring();
+        let copied = ring
+            .slots
+            .iter()
+            .any(|slot| matches!(slot.stage, Stage::Copying(_)));
+        if copied {
+            ring.last_submitted = ring.last_submitted.max(submission);
+        }
+        for slot in &mut ring.slots {
             if let Stage::Copying(pre_exposure) = slot.stage {
                 slot.stage = match submission {
                     Some(submission) => Stage::Copied(pre_exposure, submission),
@@ -141,7 +168,7 @@ impl LuminanceMeter {
             return Ok(());
         };
         let mut ring = self.ring();
-        let Ring { slots, latest } = &mut *ring;
+        let Ring { slots, latest, .. } = &mut *ring;
         for slot in slots {
             let Stage::Copied(pre_exposure, submission) = slot.stage else {
                 continue;
@@ -195,3 +222,7 @@ fn poll_once<T>(future: impl Future<Output = T>) -> Option<T> {
         Poll::Pending => None,
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/exposure/meter.rs"]
+mod tests;

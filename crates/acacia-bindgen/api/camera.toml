@@ -218,3 +218,12 @@ params = [
     { name = "mask", type = "u32" },
 ]
 doc = "Set the camera's culling mask bitmask."
+
+[[functions]]
+name = "acacia_camera3d_get_convergence"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Read whether none of the camera's last rendered outputs requests further temporal frames."

@@ -33,6 +33,7 @@ use crate::loader::{
     StylizedMaterialLoader,
 };
 use crate::material::MaterialStore;
+use crate::object_motion::{prepare_object_motion, ObjectMotionFeature, OBJECT_MOTION};
 use crate::pbr_features::{
     DeferredLightingFeature, DepthNormalPrepassFeature, ForwardOpaquePbrFeature,
     ForwardTransmissiveFeature, GBufferFeature,
@@ -84,6 +85,7 @@ impl Plugin for UnlitPlugin {
             .remove_resource::<acacia_render::RenderOutputPreparers>()
             .unwrap_or_default();
         preparers.register(&[], prepare_shadow_output);
+        preparers.register(&[OBJECT_MOTION], prepare_object_motion);
         app.world.insert_resource(preparers);
 
         // Ensure RenderPipeline exists
@@ -146,6 +148,9 @@ impl Plugin for UnlitPlugin {
         // materials with more lobes than the G-buffer holds route here; with
         // none the pass runs empty and returns immediately.
         pipeline.add_feature(Box::new(ForwardOpaquePbrFeature));
+        // The motion of the objects that moved, over the depth every opaque
+        // pass above drew, for the outputs a feature samples it in.
+        pipeline.add_feature(Box::new(ObjectMotionFeature));
         pipeline.add_feature(Box::new(SkyFeature::default()));
         // Scene-color snapshot + forward transmissive pass. The snapshot
         // reads `hdr` after every opaque contributor (deferred lighting,

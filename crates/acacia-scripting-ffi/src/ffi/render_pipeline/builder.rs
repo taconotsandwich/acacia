@@ -33,6 +33,7 @@ fn is_native_feature(id: &str) -> bool {
             | "acacia::deferred_lighting"
             | "acacia::sky"
             | "acacia::depth_of_field"
+            | "acacia::temporal_aa"
             | "acacia::bloom"
             | "acacia::color_grading"
             | "acacia::anti_aliasing"

@@ -21,8 +21,10 @@ impl CameraEffects {
     pub const NONE: Self = Self(0);
     /// Blur what lies off the plane the camera's lens focuses on.
     pub const DEPTH_OF_FIELD: Self = Self(1);
+    /// Blur along the motion of the camera and the objects it sees.
+    pub const MOTION_BLUR: Self = Self(2);
     /// Every effect there is.
-    pub const ALL: Self = Self(1);
+    pub const ALL: Self = Self(3);
 
     /// The flags as bits.
     pub const fn bits(self) -> u8 {
@@ -87,24 +89,44 @@ impl DescriptorFieldGroup for CameraEffects {
     type Value = Self;
 
     fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
-        vec![desc::field_descriptor!(
-            format!("{field}DepthOfField"),
-            format!("{_display} Depth Of Field"),
-            desc::FieldType::Bool,
-        )]
+        [
+            ("DepthOfField", "Depth Of Field"),
+            ("MotionBlur", "Motion Blur"),
+        ]
+        .into_iter()
+        .map(|(suffix, _label)| {
+            desc::field_descriptor!(
+                format!("{field}{suffix}"),
+                format!("{_display} {_label}"),
+                desc::FieldType::Bool
+            )
+        })
+        .collect()
     }
 
     fn encode_group(value: &Self, field: &str, table: &mut Table) {
-        table.insert(
-            format!("{field}DepthOfField"),
-            value.contains(Self::DEPTH_OF_FIELD).encode_field(),
-        );
+        for (suffix, flag) in [
+            ("DepthOfField", Self::DEPTH_OF_FIELD),
+            ("MotionBlur", Self::MOTION_BLUR),
+        ] {
+            table.insert(
+                format!("{field}{suffix}"),
+                value.contains(flag).encode_field(),
+            );
+        }
     }
 
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self, NodeError> {
         let mut effects = Self::NONE;
-        let depth_of_field = group_key(component, &format!("{field}DepthOfField"), table, false)?;
-        effects.set(Self::DEPTH_OF_FIELD, depth_of_field);
+        for (suffix, flag) in [
+            ("DepthOfField", Self::DEPTH_OF_FIELD),
+            ("MotionBlur", Self::MOTION_BLUR),
+        ] {
+            effects.set(
+                flag,
+                group_key(component, &format!("{field}{suffix}"), table, false)?,
+            );
+        }
         Ok(effects)
     }
 }

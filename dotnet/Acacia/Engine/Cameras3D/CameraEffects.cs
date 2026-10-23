@@ -10,4 +10,6 @@ public enum CameraEffects : byte
     None = 0,
     /// <summary>Blur what lies off the plane the camera's <see cref="CameraLens"/> focuses on.</summary>
     DepthOfField = 1,
+    /// <summary>Blur along camera and object motion.</summary>
+    MotionBlur = 2,
 }

@@ -129,7 +129,18 @@ pub trait RenderFeature: Send + Sync + 'static {
     /// feature active offsets its projection by a sub-pixel amount that
     /// changes each frame, on every frame of its history but the first; see
     /// [`CurrentRenderView::jitter`](crate::CurrentRenderView::jitter).
+    /// Such a feature resolves the pixels the output marks in
+    /// [`REACTIVE`](crate::reactive::REACTIVE) from the current frame, and
+    /// reads it whenever the graph has it.
     fn jitter(&self) -> bool {
+        false
+    }
+
+    /// Whether this feature's passes sample [`MOTION`](crate::motion::MOTION)
+    /// whenever it draws. An output drawn with such a feature writes the
+    /// motion of the objects that moved; see
+    /// [`CurrentRenderCameraOutput::motion_vectors`](crate::camera::CurrentRenderCameraOutput::motion_vectors).
+    fn reads_motion(&self) -> bool {
         false
     }
 

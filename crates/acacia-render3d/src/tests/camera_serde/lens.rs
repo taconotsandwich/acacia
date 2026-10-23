@@ -123,7 +123,7 @@ fn camera_effects_round_trip_and_default_to_none() {
     world.add_component(
         entity,
         Camera3D {
-            effects: CameraEffects::DEPTH_OF_FIELD,
+            effects: CameraEffects::ALL,
             ..Camera3D::default()
         },
     );
@@ -138,11 +138,19 @@ fn camera_effects_round_trip_and_default_to_none() {
             .and_then(acacia_binary::Value::as_bool),
         Some(true)
     );
+    assert_eq!(
+        value
+            .as_table()
+            .unwrap()
+            .get("EffectsMotionBlur")
+            .and_then(acacia_binary::Value::as_bool),
+        Some(true)
+    );
     let loaded = world.spawn();
     (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
     assert_eq!(
         world.get_component::<Camera3D>(loaded).unwrap().effects,
-        CameraEffects::DEPTH_OF_FIELD
+        CameraEffects::ALL
     );
 
     let older = world.spawn();

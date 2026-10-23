@@ -274,6 +274,8 @@ public class RenderingApiValidationTests
             (typeof(AcaciaRenderFeature2D), "Acacia.Engine.Rendering2D"),
             (typeof(SpriteRenderer), "Acacia.Engine.Rendering2D"),
             (typeof(AcaciaShadowFeature), "Acacia.Engine.Rendering3D"),
+            (typeof(AcaciaTemporalAntiAliasingFeature), "Acacia.Engine.Rendering3D"),
+            (typeof(AcaciaTemporalAntiAliasingQuality), "Acacia.Engine.Rendering3D"),
             (typeof(AcaciaRendererPath), "Acacia.Engine.Rendering3D"),
             (typeof(AcaciaRendererAsset3D), "Acacia.Engine.Rendering3D"),
             (typeof(BillboardRenderer), "Acacia.Engine.Rendering3D"),
@@ -303,6 +305,7 @@ public class RenderingApiValidationTests
         var shadow = new AcaciaShadowFeature();
         var colorGrading = new AcaciaColorGradingFeature();
         var antiAliasing = new AcaciaAntiAliasingFeature();
+        var temporal = new AcaciaTemporalAntiAliasingFeature();
 
         Assert.Throws<ArgumentOutOfRangeException>(
             () => shadow.Quality = (AcaciaShadowQuality)255);
@@ -312,6 +315,8 @@ public class RenderingApiValidationTests
             () => colorGrading.Mode = (AcaciaColorGradingMode)255);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => antiAliasing.Mode = (AcaciaAntiAliasingMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => temporal.Quality = (AcaciaTemporalAntiAliasingQuality)255);
     }
 
     [Fact]
@@ -330,7 +335,7 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(
             () => camera.ExposureMetering = (ExposureMetering)255);
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => camera.Effects = (CameraEffects)2);
+            () => camera.Effects = (CameraEffects)4);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => camera.Effects = CameraEffects.DepthOfField | (CameraEffects)128);
     }

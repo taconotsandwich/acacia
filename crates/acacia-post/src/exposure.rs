@@ -199,6 +199,49 @@ fn automatic_metering(world: &World) -> Option<ExposureMetering> {
         .then_some(camera.exposure.metering)
 }
 
+fn exposure_needs_frames(
+    world: &World,
+    history: &CurrentViewHistory,
+    meter: &LuminanceMeter,
+) -> bool {
+    let Some(entity) = world
+        .get_resource::<CurrentRenderCamera>()
+        .and_then(|camera| camera.entity)
+    else {
+        return false;
+    };
+    let Some(camera) = world.get_component::<Camera3D>(entity) else {
+        return false;
+    };
+    let exposure = acacia_render3d::camera3d_exposure(world, entity, &camera);
+    let convergence = history
+        .state()
+        .get_or_default::<acacia_render::RenderConvergence>();
+    if convergence.stable_frames() <= 1 {
+        meter.expect_new_measurement();
+    }
+    let Some(histogram) = meter.latest_current() else {
+        return true;
+    };
+    let (low, high) = exposure.settings.metered_fractions();
+    let Some(luminance) = histogram.average_log2_luminance(low, high) else {
+        return true;
+    };
+    exposure_is_adapting(exposure, luminance)
+}
+
+fn exposure_is_adapting(exposure: acacia_render3d::CameraExposure, luminance: f32) -> bool {
+    let target = exposure.settings.automatic_target_ev100(luminance);
+    let speed = if target > exposure.ev100 {
+        exposure.settings.dark_to_light_speed
+    } else {
+        exposure.settings.light_to_dark_speed
+    };
+    // Half a histogram bin is the precision of the measured target. A
+    // disabled adaptation cannot improve with additional rendering.
+    speed.is_finite() && speed > 0.0 && (target - exposure.ev100).abs() > BIN_STOPS * 0.5
+}
+
 impl RenderFeature for ExposureMeterFeature {
     fn in_capture(&self) -> bool {
         false
@@ -227,15 +270,17 @@ impl RenderFeature for ExposureMeterFeature {
         let Some(metering) = automatic_metering(world) else {
             return;
         };
+        let Some(history) = world.get_resource::<CurrentViewHistory>() else {
+            return;
+        };
+        let meter = history.state().get_or_default::<LuminanceMeter>();
+        let convergence = history
+            .state()
+            .get_or_default::<acacia_render::RenderConvergence>();
+        convergence.request_frames(u32::from(exposure_needs_frames(world, &history, &meter)));
         let Some(pipeline) = world
             .get_resource::<ExposureMeterPipeline>()
             .map(|pipeline| pipeline.clone())
-        else {
-            return;
-        };
-        let Some(meter) = world
-            .get_resource::<CurrentViewHistory>()
-            .map(|history| history.state().get_or_default::<LuminanceMeter>())
         else {
             return;
         };

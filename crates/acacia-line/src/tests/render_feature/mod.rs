@@ -76,6 +76,39 @@ fn registration_inserts_before_tonemap() {
 }
 
 #[test]
+fn registration_inserts_before_temporal_aa() {
+    let mut world = World::new();
+    world.insert_resource(LineRenderTarget::default());
+    let mut pipeline = RenderPipeline::new();
+    for id in [
+        "opaque",
+        TEMPORAL_AA_FEATURE_ID,
+        TONEMAP_FEATURE_ID,
+        COMPOSITE_FEATURE_ID,
+    ] {
+        pipeline.add_feature(Box::new(TestFeature { id }));
+    }
+    world.insert_resource(pipeline);
+
+    ensure_line_render_feature(&mut world);
+
+    // The resolve publishes the scene colour tone mapping reads: lines
+    // drawn into `hdr` after it would not reach the screen.
+    let info = world.resource::<RenderPipeline>().feature_info();
+    let ids: Vec<_> = info.iter().map(|feature| feature.id).collect();
+    assert_eq!(
+        ids,
+        vec![
+            "opaque",
+            LINE_RENDER_FEATURE_ID,
+            TEMPORAL_AA_FEATURE_ID,
+            TONEMAP_FEATURE_ID,
+            COMPOSITE_FEATURE_ID
+        ]
+    );
+}
+
+#[test]
 fn registration_is_idempotent() {
     let mut world = World::new();
     world.insert_resource(LineRenderTarget::default());

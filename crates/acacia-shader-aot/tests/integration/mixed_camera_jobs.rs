@@ -26,7 +26,7 @@ mod camera_effects;
 mod decals;
 mod depth_precision;
 mod emissive;
-mod jitter;
+pub(super) mod jitter;
 mod lighting;
 mod multisampling;
 mod output_preparation;

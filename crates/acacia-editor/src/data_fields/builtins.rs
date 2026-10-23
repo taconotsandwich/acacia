@@ -106,6 +106,29 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
             "AcaciaDepthOfFieldFeature",
             vec![field("max_blur_radius", FieldType::F32)],
         )),
+        "AcaciaMotionBlurFeature" => Some(feature_schema(
+            type_header,
+            "AcaciaMotionBlurFeature",
+            vec![
+                defaulted("amount", FieldType::F32, toml::Value::Float(0.5)),
+                defaulted("max_blur_radius", FieldType::F32, toml::Value::Float(0.05)),
+                defaulted("sample_count", FieldType::I32, toml::Value::Integer(16)),
+            ],
+        )),
+        "AcaciaTemporalAntiAliasingFeature" => Some(feature_schema(
+            type_header,
+            "AcaciaTemporalAntiAliasingFeature",
+            vec![
+                defaulted("quality", FieldType::I32, toml::Value::Integer(1)),
+                defaulted("sharpness", FieldType::F32, toml::Value::Float(0.0)),
+                defaulted(
+                    "current_frame_weight",
+                    FieldType::F32,
+                    toml::Value::Float(0.1),
+                ),
+                defaulted("anti_flicker", FieldType::F32, toml::Value::Float(0.5)),
+            ],
+        )),
         "AcaciaBloomFeature" => Some(feature_schema(
             type_header,
             "AcaciaBloomFeature",

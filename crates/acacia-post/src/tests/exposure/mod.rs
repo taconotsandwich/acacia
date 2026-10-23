@@ -205,3 +205,61 @@ fn only_the_views_of_automatic_cameras_measure() {
     render_camera(&mut world, physical);
     assert_eq!(automatic_metering(&world), None);
 }
+
+#[test]
+fn automatic_exposure_requests_frames_while_waiting_for_its_first_measurement() {
+    use acacia_gpu::TexturePool;
+    use acacia_render::{FrameTargetKind, RenderConvergence, ViewShape, ViewTarget};
+    let mut world = World::new();
+    let camera = render_camera(
+        &mut world,
+        ExposureSettings {
+            mode: Some(ExposureMode::Automatic),
+            ..Default::default()
+        },
+    );
+    let mut store = ViewHistoryStore::default();
+    let history = store.begin(
+        ViewKey {
+            camera: Some(camera),
+            kind: Some(CameraSourceKind::Camera3D),
+            target: ViewTarget::Frame(FrameTargetKind::GameView),
+        },
+        ViewShape {
+            render_size: (64, 64),
+            output_size: (64, 64),
+            renderer: None,
+        },
+        None,
+        &mut TexturePool::new(),
+    );
+    let convergence = history.state().get_or_default::<RenderConvergence>();
+    world.insert_resource(history);
+    let mut graph = RenderGraph::new(64, 64);
+    graph.add_pass("scene", |builder| {
+        builder.write_color("hdr", TextureFormat::Rgba16Float)
+    });
+    ExposureMeterFeature.build(&mut graph, &world);
+    assert!(
+        !convergence.is_converged(),
+        "a meter without a result needs another frame"
+    );
+}
+
+#[test]
+fn exposure_stops_requesting_frames_at_meter_precision_or_with_adaptation_disabled() {
+    let mut exposure = acacia_render3d::CameraExposure {
+        mode: ExposureMode::Automatic,
+        settings: ExposureSettings::default(),
+        ev100: 3.0,
+        pre_exposure: 1.0,
+    };
+    assert!(!exposure_is_adapting(exposure, 0.01));
+    assert!(exposure_is_adapting(exposure, 1.0));
+    assert!(exposure_is_adapting(exposure, -1.0));
+    exposure.settings.dark_to_light_speed = 0.0;
+    assert!(!exposure_is_adapting(exposure, 1.0));
+    assert!(exposure_is_adapting(exposure, -1.0));
+    exposure.settings.light_to_dark_speed = 0.0;
+    assert!(!exposure_is_adapting(exposure, -1.0));
+}

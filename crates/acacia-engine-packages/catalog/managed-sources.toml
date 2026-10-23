@@ -712,6 +712,7 @@ requirements = [["acacia-rendering3d"]]
 files = [
   "Cameras3D/Camera3D.cs",
   "Cameras3D/Camera3D.Exposure.cs",
+  "Cameras3D/Camera3D.Rendering.cs",
   "Cameras3D/CameraEffects.cs",
   "Cameras3D/CameraLens.cs",
   "Cameras3D/EnvironmentEffects.cs",
@@ -746,8 +747,6 @@ files = [
   "Rendering/StylizedMaterial.cs",
   "Rendering/UnlitMaterial.cs",
   "Rendering3D/AcaciaMotionBlurFeature.cs",
-  "Rendering3D/AcaciaContactShadowFeature.cs",
-  "Rendering3D/ContactShadowOverride.cs",
   "Rendering3D/AcaciaRenderPipeline.BuiltInFeatures3D.cs",
   "Rendering3D/AcaciaRenderPipeline.RendererTypes3D.cs",
   "Rendering3D/BillboardRenderer.cs",

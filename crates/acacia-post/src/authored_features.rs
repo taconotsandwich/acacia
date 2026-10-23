@@ -101,13 +101,12 @@ fn color_grading_mode_from_settings(settings: &Table) -> Result<ColorGradingMode
 }
 
 /// Parse the `mode` setting into an [`AntiAliasingMode`], rejecting unsupported
-/// SMAA/TAA. Ported verbatim from the scripting-FFI feature factory.
+/// SMAA. Temporal anti-aliasing is its own feature, `acacia::temporal_aa`.
 fn anti_aliasing_mode_from_settings(settings: &Table) -> Result<AntiAliasingMode, String> {
     match setting_u32(settings, "mode", 1)? {
         0 => Ok(AntiAliasingMode::None),
         1 => Ok(AntiAliasingMode::Fxaa),
         2 => Err("setting \"mode\" uses unsupported SMAA".to_string()),
-        3 => Err("setting \"mode\" uses unsupported TAA".to_string()),
         value => Err(format!(
             "setting \"mode\" must be 0 (None) or 1 (Fxaa); got unsupported value {value}"
         )),

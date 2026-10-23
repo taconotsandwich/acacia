@@ -1,12 +1,13 @@
 use std::sync::Arc;
 
 use acacia_gpu::{
-    BindGroupStore, BufferPool, BufferStore, PipelineCache, SamplerCache, TextureFormat,
+    BindGroupStore, BufferPool, BufferStore, Color, PipelineCache, SamplerCache, TextureFormat,
     TextureHandle, TexturePool, TextureStore,
 };
 
 use crate::error::RenderGraphError;
 use crate::graph::RenderGraph;
+use crate::motion::{MOTION, MOTION_FORMAT};
 use crate::timestamp_test_support::Fixture;
 
 /// Draws "depth", samples it twice, draws over it, then samples it again.
@@ -49,9 +50,9 @@ fn resolved_before(graph: &RenderGraph) -> Vec<String> {
     compiled
         .depth_resolves
         .iter()
-        .map(|&(position, resource)| {
-            assert_eq!(resource, depth);
-            graph.passes[compiled.pass_order[position].0 as usize]
+        .map(|resolve| {
+            assert_eq!(resolve.depth, depth);
+            graph.passes[compiled.pass_order[resolve.position].0 as usize]
                 .name
                 .clone()
         })
@@ -98,6 +99,67 @@ fn a_pass_sampling_the_depth_it_draws_over_resolves_it_first() {
     });
     graph.set_output("swap");
     assert_eq!(resolved_before(&graph), ["lighting"]);
+}
+
+/// Draws "depth", then "motion" against it, then samples one of them.
+fn motion_graph(sample_count: u32, sampled: &'static str) -> RenderGraph {
+    let mut graph = RenderGraph::new(64, 64);
+    graph.set_sample_count(sample_count);
+    graph.add_pass("opaque", |b| {
+        b.write_color("hdr", TextureFormat::Rgba16Float);
+        b.write_depth("depth", TextureFormat::Depth32Float);
+    });
+    graph.add_pass("object_motion", |b| {
+        b.write_color_with_clear(MOTION, MOTION_FORMAT, Color::TRANSPARENT);
+        b.read_depth("depth");
+    });
+    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.add_pass("temporal", move |b| {
+        b.read("hdr");
+        b.read(sampled);
+        if sampled != MOTION {
+            b.read(MOTION);
+        }
+        b.write_to("swap");
+    });
+    graph.set_output("swap");
+    graph
+}
+
+/// The resolves the graph plans: `(pass resolved before, resolves motion)`.
+fn motion_resolves(graph: &RenderGraph) -> Vec<(String, bool)> {
+    let compiled = graph.compile().unwrap();
+    let motion = graph.resource_names[MOTION];
+    compiled
+        .depth_resolves
+        .iter()
+        .map(|resolve| {
+            let pass = &graph.passes[compiled.pass_order[resolve.position].0 as usize];
+            assert!(resolve.motion.is_none_or(|resolved| resolved == motion));
+            (pass.name.clone(), resolve.motion.is_some())
+        })
+        .collect()
+}
+
+#[test]
+fn multisampled_motion_resolves_with_the_depth_it_was_drawn_against() {
+    let expected = vec![("temporal".to_string(), true)];
+    assert_eq!(motion_resolves(&motion_graph(4, MOTION)), expected);
+    assert_eq!(motion_resolves(&motion_graph(4, "depth")), expected);
+    assert!(motion_resolves(&motion_graph(1, MOTION)).is_empty());
+}
+
+#[test]
+fn the_render_pass_leaves_multisampled_motion_to_the_depth_resolve() {
+    let graph = motion_graph(4, MOTION);
+    let motion = graph.resource_names[MOTION];
+    let hdr = graph.resource_names["hdr"];
+    assert!(crate::allocator::is_multisampled_motion(&graph, motion));
+    assert!(!crate::allocator::is_multisampled_motion(&graph, hdr));
+    assert!(!crate::allocator::is_multisampled_motion(
+        &motion_graph(1, MOTION),
+        motion
+    ));
 }
 
 #[test]
@@ -156,7 +218,9 @@ fn a_pass_sampling_a_multisampled_integer_target_resolves_it_first() {
     let resolves: Vec<_> = compiled
         .depth_resolves
         .iter()
-        .map(|&(position, resource)| {
+        .map(|resolve| {
+            let position = resolve.position;
+            let resource = resolve.companion.expect("integer companion");
             (
                 graph.passes[compiled.pass_order[position].0 as usize]
                     .name

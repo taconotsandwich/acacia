@@ -9,6 +9,7 @@ use acacia_gpu::{
 use crate::compile::CompiledGraph;
 use crate::error::RenderGraphError;
 use crate::graph::RenderGraph;
+use crate::motion::MOTION;
 use crate::pass::PassKind;
 use crate::resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 
@@ -92,10 +93,12 @@ impl ResourceAllocations {
                         let sampled_by_resolve = match resolve {
                             SampleResolve::Average => false,
                             SampleResolve::NearestDepth => !compiled.depth_resolves.is_empty(),
-                            SampleResolve::NearestSample => compiled
-                                .depth_resolves
-                                .iter()
-                                .any(|&(_, resolved)| resolved == res_id),
+                            SampleResolve::NearestSample => {
+                                compiled.depth_resolves.iter().any(|resolve| {
+                                    resolve.motion == Some(res_id)
+                                        || resolve.companion == Some(res_id)
+                                })
+                            }
                         };
                         let usage = if sampled_by_resolve {
                             TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING
@@ -359,7 +362,7 @@ pub(crate) enum SampleResolve {
     /// A depth, which has no portable render pass resolve: a draw writes
     /// each pixel's nearest sample before a pass samples it.
     NearestDepth,
-    /// An integer color attachment, which a render pass cannot resolve and
+    /// An integer or motion attachment, which a render pass cannot resolve or
     /// averaging would corrupt: a draw writes the value of each pixel's
     /// nearest depth sample before a pass samples it.
     NearestSample,
@@ -389,11 +392,19 @@ pub(crate) fn sample_resolve(
         ),
         _ => false,
     };
-    Some(if integer {
-        SampleResolve::NearestSample
-    } else {
-        SampleResolve::Average
-    })
+    Some(
+        if integer || graph.resources[res_id.0 as usize].name == MOTION {
+            SampleResolve::NearestSample
+        } else {
+            SampleResolve::Average
+        },
+    )
+}
+
+/// Whether the graph draws multisampled motion, resolved from nearest depth.
+pub(crate) fn is_multisampled_motion(graph: &RenderGraph, id: VirtualResourceId) -> bool {
+    graph.resources[id.0 as usize].name == MOTION
+        && sample_resolve(graph, id) == Some(SampleResolve::NearestSample)
 }
 
 /// Accumulate usage flags for a texture based on how it's used across passes.

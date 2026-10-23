@@ -107,6 +107,7 @@ pub(super) fn collect_static_instance_draws(
                 bounds_radius: radius,
                 material_bind_groups: prepared.material_bind_groups,
                 model_bind_group: draw.model_bind_group,
+                moving: false,
                 alpha_mode: prepared.alpha_mode,
                 pipeline_kind: prepared.pipeline_kind,
                 material_passes: prepared.material_passes,

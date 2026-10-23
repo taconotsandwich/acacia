@@ -7,6 +7,7 @@ pub mod capabilities;
 pub mod compile;
 pub mod config;
 pub mod context;
+pub mod convergence;
 pub mod debug;
 pub mod depth_resolve;
 pub mod driver;
@@ -21,9 +22,11 @@ pub mod graph;
 #[cfg(feature = "immediate")]
 pub mod immediate;
 pub mod jitter;
+pub mod motion;
 pub mod pass;
 pub mod pipeline;
 pub mod plugin;
+pub mod reactive;
 pub mod render_texture_asset;
 pub mod resource;
 pub mod screen;
@@ -48,6 +51,7 @@ pub use capabilities::MultiviewSupport;
 pub use compile::{CompiledGraph, ResourceLifetime};
 pub use config::{FeatureConfig, PipelineConfig, RenderTargetConfig};
 pub use context::{ComputePassContext, RenderPassContext, RenderResources};
+pub use convergence::{camera_is_converged, RenderConvergence};
 pub use depth_resolve::{prepare_depth_resolve_gpu, DepthResolveGpu};
 pub use driver::{
     drive_render_pipeline, render_pipeline_system, InterleavedCameraJobs, PlannedOutput,

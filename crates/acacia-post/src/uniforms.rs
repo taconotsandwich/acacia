@@ -2,7 +2,7 @@
 use encase::ShaderSize;
 use glam::Vec2;
 #[cfg(feature = "post3d")]
-use glam::{Mat4, UVec2};
+use glam::{Mat4, UVec2, Vec3};
 
 #[derive(Clone, Copy, encase::ShaderType)]
 pub(crate) struct TonemapParamsGpu {
@@ -277,6 +277,71 @@ pub(crate) struct DepthOfFieldParamsGpu {
 
 #[cfg(feature = "post3d")]
 impl DepthOfFieldParamsGpu {
+    pub(crate) fn encode(&self) -> [u8; Self::SHADER_SIZE.get() as usize] {
+        let mut bytes = [0; Self::SHADER_SIZE.get() as usize];
+        encase::UniformBuffer::new(bytes.as_mut_slice())
+            .write(self)
+            .expect("fixed uniform buffer matches shader size");
+        bytes
+    }
+}
+
+#[cfg(feature = "post3d")]
+#[derive(Clone, Copy, Debug, PartialEq, encase::ShaderType)]
+pub(crate) struct TemporalAaParamsGpu {
+    pub(crate) inv_view_proj: Mat4,
+    pub(crate) unjittered_view_proj: Mat4,
+    pub(crate) prev_view_proj: Mat4,
+    pub(crate) camera_position: Vec3,
+    pub(crate) perspective: u32,
+    pub(crate) jitter: Vec2,
+    pub(crate) texel_size: Vec2,
+    pub(crate) current_frame_weight: f32,
+    pub(crate) sharpness: f32,
+    pub(crate) anti_flicker: f32,
+    pub(crate) exposure_ratio: f32,
+    pub(crate) quality: u32,
+    pub(crate) history_valid: u32,
+    pub(crate) has_motion: u32,
+    pub(crate) has_reactive: u32,
+    pub(crate) output_texel_size: Vec2,
+    pub(crate) upscale: u32,
+    pub(crate) _padding: u32,
+}
+
+#[cfg(feature = "post3d")]
+impl TemporalAaParamsGpu {
+    pub(crate) fn encode(&self) -> [u8; Self::SHADER_SIZE.get() as usize] {
+        let mut bytes = [0; Self::SHADER_SIZE.get() as usize];
+        encase::UniformBuffer::new(bytes.as_mut_slice())
+            .write(self)
+            .expect("fixed uniform buffer matches shader size");
+        bytes
+    }
+}
+
+#[cfg(feature = "post3d")]
+#[derive(Clone, Copy, Debug, PartialEq, encase::ShaderType)]
+pub(crate) struct MotionBlurParamsGpu {
+    pub(crate) inv_view_proj: Mat4,
+    pub(crate) unjittered_view_proj: Mat4,
+    pub(crate) prev_view_proj: Mat4,
+    pub(crate) camera_position: Vec3,
+    pub(crate) perspective: u32,
+    pub(crate) view_size: Vec2,
+    pub(crate) jitter_uv: Vec2,
+    pub(crate) amount: f32,
+    pub(crate) max_radius: f32,
+    pub(crate) sample_count: u32,
+    pub(crate) has_motion: u32,
+    pub(crate) has_reactive: u32,
+    pub(crate) tile_size: u32,
+    pub(crate) near: f32,
+    pub(crate) far: f32,
+}
+
+#[cfg(feature = "post3d")]
+impl MotionBlurParamsGpu {
     pub(crate) fn encode(&self) -> [u8; Self::SHADER_SIZE.get() as usize] {
         let mut bytes = [0; Self::SHADER_SIZE.get() as usize];
         encase::UniformBuffer::new(bytes.as_mut_slice())

@@ -146,6 +146,20 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
         true,
     ),
     descriptor(
+        "AcaciaMotionBlurFeature",
+        "acacia::motion_blur",
+        RENDERER_3D,
+        PKG_RENDER3D,
+        true,
+    ),
+    descriptor(
+        "AcaciaTemporalAntiAliasingFeature",
+        "acacia::temporal_aa",
+        RENDERER_3D,
+        PKG_RENDER3D,
+        true,
+    ),
+    descriptor(
         "AcaciaBloomFeature",
         "acacia::bloom",
         SHARED,
@@ -305,6 +319,24 @@ pub(crate) fn normalize_feature_settings(
         "AcaciaDepthOfFieldFeature" => {
             insert_f32_range(&mut settings, source, "max_blur_radius", 0.015, 0.0, 0.1)?;
         }
+        "AcaciaMotionBlurFeature" => {
+            insert_f32_range(&mut settings, source, "amount", 0.5, 0.0, 1.0)?;
+            insert_f32_range(&mut settings, source, "max_blur_radius", 0.05, 0.0, 0.1)?;
+            insert_u32(&mut settings, source, "sample_count", 16, 4, 64)?;
+        }
+        "AcaciaTemporalAntiAliasingFeature" => {
+            insert_enum(&mut settings, source, "quality", 1, &[0, 1, 2])?;
+            insert_f32_range(&mut settings, source, "sharpness", 0.0, 0.0, 1.0)?;
+            insert_f32_range(
+                &mut settings,
+                source,
+                "current_frame_weight",
+                0.1,
+                0.01,
+                1.0,
+            )?;
+            insert_f32_range(&mut settings, source, "anti_flicker", 0.5, 0.0, 1.0)?;
+        }
         "AcaciaBloomFeature" => {
             insert_non_negative_f32(&mut settings, source, "threshold", 1.0)?;
             insert_non_negative_f32(&mut settings, source, "intensity", 0.8)?;
@@ -370,13 +402,6 @@ fn allowed_fields(authored_type: &str) -> &'static [&'static str] {
             "sharpness",
             "current_frame_weight",
             "anti_flicker",
-        ],
-        "AcaciaContactShadowFeature" => &[
-            "length",
-            "max_distance",
-            "steps",
-            "thickness",
-            "half_resolution",
         ],
         "AcaciaBloomFeature" => &["threshold", "intensity", "scatter", "max_iterations"],
         "AcaciaColorGradingFeature" => &[

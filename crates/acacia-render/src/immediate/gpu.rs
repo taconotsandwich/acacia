@@ -17,12 +17,16 @@ use acacia_gpu::{
 };
 
 use super::{ImmediateDrawLayer, ImmediatePrimitiveBatch, ImmediateVertex};
+use crate::reactive::REACTIVE_FORMAT;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct ImmediatePipelineKey {
     pub color_format: TextureFormat,
     pub depth_format: Option<TextureFormat>,
     pub sample_count: u32,
+    /// Whether the pass also writes what it covers into
+    /// [`REACTIVE`](crate::reactive::REACTIVE), its second target.
+    pub reactive: bool,
 }
 
 struct ImmediatePipelineSet {
@@ -224,11 +228,21 @@ impl ImmediateDrawGpu {
             stencil: StencilState::default(),
             bias: Default::default(),
         });
-        let target = [Some(ColorTargetState {
-            format: key.color_format,
-            blend: Some(BlendState::ALPHA_BLENDING),
-            write_mask: ColorWrites::ALL,
-        })];
+        // The coverage blends as the colour does, so a pixel is as reactive
+        // as the primitives over it are opaque.
+        let blended = |format| {
+            Some(ColorTargetState {
+                format,
+                blend: Some(BlendState::ALPHA_BLENDING),
+                write_mask: ColorWrites::ALL,
+            })
+        };
+        let targets = [blended(key.color_format), blended(REACTIVE_FORMAT)];
+        let (entry_point, targets) = if key.reactive {
+            ("fs_reactive", &targets[..])
+        } else {
+            ("fs_main", &targets[..1])
+        };
 
         gpu.create_render_pipeline(&RenderPipelineDescriptor {
             label: Some(match topology {
@@ -244,8 +258,8 @@ impl ImmediateDrawGpu {
             },
             fragment: Some(FragmentState {
                 module: &self.shader,
-                entry_point: Some("fs_main"),
-                targets: &target,
+                entry_point: Some(entry_point),
+                targets,
                 compilation_options: PipelineCompilationOptions::default(),
             }),
             primitive: PrimitiveState {

@@ -195,133 +195,140 @@ field 23 EffectsDepthOfField
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 24 Priority
+field 24 EffectsMotionBlur
+  id 2591ed19-6efa-57ac-99e7-f2a1e953b787
+  type Bool
+  display Effects Motion Blur
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 25 Priority
   id ca3c32ec-5814-5632-b517-1d8316052893
   type I32
   display Priority
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 25 ClearMode
+field 26 ClearMode
   id 694a1169-a890-55e7-8f7b-667a78216b1a
   type Enum { variants: [\"Sky\", \"SolidColor\", \"DepthOnly\", \"DontClear\"] }
   display Clear Mode
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 26 RenderType
+field 27 RenderType
   id e550819a-c6c8-5245-98ec-c702f5f1c60c
   type Enum { variants: [\"Base\", \"Overlay\"] }
   display Render Type
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 27 ClearColorR
+field 28 ClearColorR
   id a53aa5dd-eb94-590c-8ed2-22da80909d0e
   type F32
   display Clear Color R
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 28 ClearColorG
+field 29 ClearColorG
   id 4c6325a1-ff48-5f9d-a60f-7e9924d36cb5
   type F32
   display Clear Color G
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 29 ClearColorB
+field 30 ClearColorB
   id 0d7b7a29-05e8-5052-9f20-e0eeb6e03f89
   type F32
   display Clear Color B
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 30 ClearColorA
+field 31 ClearColorA
   id 8040d2c5-ee7d-50ec-94a9-4c9149685e53
   type F32
   display Clear Color A
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 31 ViewportX
+field 32 ViewportX
   id 202c78c3-fdfa-5afa-8f04-9ce527616f77
   type F32
   display Viewport X
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 32 ViewportY
+field 33 ViewportY
   id 5ce1e91e-4e5e-567c-8b68-f4f9b4820663
   type F32
   display Viewport Y
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 33 ViewportWidth
+field 34 ViewportWidth
   id 5e43cc99-d033-5225-bd67-2bf703e9bdf6
   type F32
   display Viewport Width
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 34 ViewportHeight
+field 35 ViewportHeight
   id 017bdd01-87c5-5942-aa7f-ff9c1e2ee70c
   type F32
   display Viewport Height
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 35 CullingMask
+field 36 CullingMask
   id 8bd19d4b-e437-58a2-bb04-64fc0cebe8d4
   type U32
   display Culling Mask
   default None
   attributes [FieldAttribute { name: \"RenderLayers\", arguments: Null }]
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 36 ZoneLayers
+field 37 ZoneLayers
   id 5fd08d78-1056-5fa8-bfb6-3198b89401ec
   type U32
   display Zone Layers
   default None
   attributes [FieldAttribute { name: \"ZoneLayers\", arguments: Null }]
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 37 TargetTexture
+field 38 TargetTexture
   id 8986dae4-f53b-51e9-8267-7a99050fe510
   type AssetRef { asset_type: Some(DescriptorRef { id: DescriptorId(20d105a3), key: DescriptorKey(\"RenderTextureAsset\") }) }
   display Target Texture
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 38 Renderer
+field 39 Renderer
   id 501419fa-5037-5a7e-8e7f-dfb428340f24
   type AssetRef { asset_type: Some(DescriptorRef { id: DescriptorId(2efb48d5), key: DescriptorKey(\"AcaciaRendererAsset3D\") }) }
   display Renderer
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 39 EnvironmentEffectsSky
+field 40 EnvironmentEffectsSky
   id af5d4c80-55e6-50e2-9b7d-3ac90834e92f
   type Bool
   display Environment Effects Sky
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 40 EnvironmentEffectsFog
+field 41 EnvironmentEffectsFog
   id a006a891-faf5-5a06-8451-4a68b23f08d9
   type Bool
   display Environment Effects Fog
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 41 EnvironmentEffectsClouds
+field 42 EnvironmentEffectsClouds
   id f5230dff-c69c-5553-a296-9a913cedfb3e
   type Bool
   display Environment Effects Clouds
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 42 EnvironmentEffectsWater
+field 43 EnvironmentEffectsWater
   id 7ad2f557-fe41-5180-9f82-60618f449ad6
   type Bool
   display Environment Effects Water
@@ -343,6 +350,7 @@ table
   ClearMode = string \"Sky\"
   CullingMask = int 4294967295
   EffectsDepthOfField = bool false
+  EffectsMotionBlur = bool false
   EnvironmentEffectsClouds = bool true
   EnvironmentEffectsFog = bool true
   EnvironmentEffectsSky = bool true

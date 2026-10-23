@@ -6,7 +6,7 @@
         let entity = acacia_entity_create();
 
         let ffi = FfiCamera3D {
-            effects: acacia_render3d::CameraEffects::DEPTH_OF_FIELD.bits(),
+            effects: acacia_render3d::CameraEffects::ALL.bits(),
             ..FfiCamera3D::default()
         };
         assert_eq!(
@@ -19,7 +19,7 @@
             .clone();
         assert_eq!(
             camera.effects,
-            acacia_render3d::CameraEffects::DEPTH_OF_FIELD
+            acacia_render3d::CameraEffects::ALL
         );
 
         let mut out = FfiCamera3D::default();
@@ -27,7 +27,7 @@
             unsafe { acacia_camera3d_get(entity, &mut out as *mut FfiCamera3D) },
             StatusCode::Ok
         );
-        assert_eq!(out.effects, 1);
+        assert_eq!(out.effects, 3);
 
         clear_world_ptr();
     }
@@ -42,7 +42,7 @@
         let entity = acacia_entity_create();
 
         let ffi = FfiCamera3D {
-            effects: 0b10,
+            effects: 0b100,
             ..FfiCamera3D::default()
         };
         assert_eq!(

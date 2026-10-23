@@ -21,6 +21,8 @@ const CANONICAL: &[(&str, &str)] = &[
     ("AcaciaSkyFeature", "acacia::sky"),
     ("AcaciaTransparentFeature", "acacia::transparent"),
     ("AcaciaDepthOfFieldFeature", "acacia::depth_of_field"),
+    ("AcaciaMotionBlurFeature", "acacia::motion_blur"),
+    ("AcaciaTemporalAntiAliasingFeature", "acacia::temporal_aa"),
     ("AcaciaBloomFeature", "acacia::bloom"),
     ("AcaciaColorGradingFeature", "acacia::color_grading"),
     ("AcaciaTonemapFeature", "acacia::tonemap"),
@@ -234,6 +236,40 @@ fn depth_of_field_holds_its_blur_radius_in_range() {
     assert!(normalize_feature_settings(descriptor, &source).is_err());
 }
 
+/// Temporal anti-aliasing holds each authored setting to the range its
+/// resolve works in, and its quality to the three it has.
+#[test]
+fn temporal_aa_holds_its_settings_in_range() {
+    let descriptor = authored_feature_descriptor("AcaciaTemporalAntiAliasingFeature")
+        .expect("temporal anti-aliasing is in the catalog");
+    let defaults = normalize_feature_settings(descriptor, &Table::new()).unwrap();
+    assert_eq!(defaults.get("quality").and_then(Value::as_integer), Some(1));
+    for (key, value) in [
+        ("sharpness", 0.0f32),
+        ("current_frame_weight", 0.1),
+        ("anti_flicker", 0.5),
+    ] {
+        assert_eq!(
+            defaults.get(key).and_then(Value::as_float),
+            Some(f64::from(value)),
+            "{key}"
+        );
+    }
+    for (key, value) in [
+        ("quality", Value::Integer(3)),
+        ("sharpness", Value::Float(1.5)),
+        ("current_frame_weight", Value::Float(0.0)),
+        ("anti_flicker", Value::Float(-0.1)),
+    ] {
+        let mut source = Table::new();
+        source.insert(key.to_string(), value);
+        assert!(
+            normalize_feature_settings(descriptor, &source).is_err(),
+            "{key}"
+        );
+    }
+}
+
 /// Exposure belongs to the camera. The tone mapper has no exposure of its
 /// own, so an authored tonemap feature that still sets one is rejected
 /// instead of silently scaling the image a second time.
@@ -273,27 +309,6 @@ fn motion_blur_bounds_its_amount_radius_and_reconstruction_work() {
         source.insert(key.to_owned(), value);
         assert!(
             normalize_feature_settings(descriptor, &source).is_err(),
-            "{key}"
-        );
-    }
-}
-
-#[test]
-fn contact_rays_normalize_and_reject_invalid_settings() {
-    let descriptor = authored_feature_descriptor("AcaciaContactShadowFeature").unwrap();
-    let defaults = normalize_feature_settings(descriptor, &Table::new()).unwrap();
-    assert_eq!(defaults["steps"].as_integer(), Some(16));
-    assert_eq!(defaults["half_resolution"].as_bool(), Some(true));
-    for (key, value) in [
-        ("length", Value::Float(-1.0)),
-        ("max_distance", Value::Float(f64::INFINITY)),
-        ("thickness", Value::Float(-0.1)),
-        ("steps", Value::Integer(0)),
-        ("steps", Value::Integer(65)),
-    ] {
-        let settings = [(key.into(), value)].into_iter().collect();
-        assert!(
-            normalize_feature_settings(descriptor, &settings).is_err(),
             "{key}"
         );
     }

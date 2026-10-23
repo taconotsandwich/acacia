@@ -152,8 +152,8 @@ impl RenderGraph {
         // graph matches the previous frame.
         let compiled = self.compile_cached()?;
         let depth_resolve = world.get_resource::<DepthResolveGpu>();
-        if let (Some(&(_, depth)), None) = (compiled.depth_resolves.first(), &depth_resolve) {
-            let name = self.resources[depth.0 as usize].name.clone();
+        if let (Some(resolve), None) = (compiled.depth_resolves.first(), &depth_resolve) {
+            let name = self.resources[resolve.depth.0 as usize].name.clone();
             return Err(RenderGraphError::DepthResolveUnavailable(name));
         }
         let depth_resolve = depth_resolve.as_deref();
@@ -196,8 +196,8 @@ impl RenderGraph {
                 let depth_resolves = compiled
                     .depth_resolves
                     .iter()
-                    .filter(|&&(position, _)| position == index)
-                    .map(|&(_, depth)| depth)
+                    .filter(|resolve| resolve.position == index)
+                    .copied()
                     .collect();
                 PassJob::take(self, pass_id, depth_resolves)
             });
