@@ -114,3 +114,19 @@ fn portable_full_frame_fog_lights_both_rendering_paths() {
     };
     render3d::sky::fog::qualify(&gpu);
 }
+
+#[test]
+fn aerial_perspective_follows_opaque_depth() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::aerial::qualify(&gpu);
+}
+
+#[test]
+fn portable_aerial_perspective_follows_opaque_depth() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::aerial::qualify(&gpu);
+}

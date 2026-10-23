@@ -29,6 +29,9 @@ pub trait EnvironmentPassBuilder: Send + Sync + 'static {
     /// transmission volumes. The caller must consume or retain both outputs.
     fn build_aerial(&self, graph: &mut RenderGraph, world: &World, slices: u32) -> bool;
 
+    /// Composite the atmosphere over opaque geometry, after the visible sky.
+    fn build_atmosphere(&self, graph: &mut RenderGraph, world: &World, slices: u32);
+
     /// Add the pass named `sky` that draws the sky of the view being
     /// rendered behind its scene, after [`Self::build_view`], when the
     /// environment draws that sky, and say whether it did. When it does not,

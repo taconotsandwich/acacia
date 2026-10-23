@@ -112,27 +112,34 @@ impl RenderFeature for SkyFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        if !world
+        let draws_sky = world
             .get_resource::<CurrentRenderCameraOutput>()
             .is_some_and(|output| {
                 output.draws_sky
                     && output
                         .environment_effects
                         .contains(acacia_render::EnvironmentEffects::SKY)
-            })
-        {
-            return;
-        }
+            });
         let passes = world
             .get_resource::<EnvironmentPasses>()
             .map(|passes| Arc::clone(&passes.0));
-        if let Some(passes) = passes {
-            passes.build_view(graph, world);
-            if passes.build_sky(graph, world) {
-                return;
+        if draws_sky {
+            let physical = passes.as_ref().is_some_and(|passes| {
+                passes.build_view(graph, world);
+                passes.build_sky(graph, world)
+            });
+            if !physical {
+                Self::build_cubemap(graph, world);
             }
         }
+        if let Some(passes) = passes {
+            passes.build_atmosphere(graph, world, self.aerial_slices);
+        }
+    }
+}
 
+impl SkyFeature {
+    fn build_cubemap(graph: &mut RenderGraph, world: &World) {
         let hdr_format = world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)

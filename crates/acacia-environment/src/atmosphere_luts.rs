@@ -6,6 +6,7 @@
 //! and the environment capture lights the scene with the same sky.
 
 mod aerial;
+pub(crate) mod apply;
 mod gpu;
 mod sky;
 mod sky_view;
@@ -239,6 +240,10 @@ impl EnvironmentPassBuilder for AtmospherePasses {
             );
             b.set_execute(move |context, _| gpu.draw_sky_view(context.pass()));
         });
+    }
+
+    fn build_atmosphere(&self, graph: &mut RenderGraph, world: &World, slices: u32) {
+        apply::build(graph, world, slices);
     }
 
     fn build_sky(&self, graph: &mut RenderGraph, world: &World) -> bool {

@@ -44,6 +44,18 @@ impl SurfaceScene {
         reference: bool,
         configure: impl FnOnce(&mut App),
     ) -> [u8; 3] {
+        let pixels = self.render_pixels(gpu, shaders, reference, configure);
+        let center = ((SIZE / 2 * SIZE + SIZE / 2) * 4) as usize;
+        pixels[center..center + 3].try_into().unwrap()
+    }
+
+    pub fn render_pixels(
+        &self,
+        gpu: &GpuDevice,
+        shaders: &Arc<ShaderLibrary>,
+        reference: bool,
+        configure: impl FnOnce(&mut App),
+    ) -> Vec<u8> {
         let mut app = App::new();
         app.add_plugins(DefaultPlugins);
         app.add_resource(ShaderVariantCache::new(Arc::clone(shaders)));
@@ -157,13 +169,11 @@ impl SurfaceScene {
         configure(&mut app);
         app.run_frame(FrameExecution::UpdateAndRender);
         let textures = app.world.resource::<TextureStore>();
-        let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
+        pollster::block_on(acacia_gpu::read_texture_rgba8(
             gpu,
             textures.texture(target.texture).unwrap(),
             SIZE,
             SIZE,
-        ));
-        let center = ((SIZE / 2 * SIZE + SIZE / 2) * 4) as usize;
-        pixels[center..center + 3].try_into().unwrap()
+        ))
     }
 }

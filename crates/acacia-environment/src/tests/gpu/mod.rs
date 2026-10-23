@@ -3,6 +3,7 @@
 //! projected to its irradiance, against the CPU model.
 
 mod aerial;
+mod aerial_apply;
 mod capture;
 mod capture_sh;
 mod reference;
@@ -419,4 +420,20 @@ fn portable_aerial_volume_matches_finite_atmosphere_transport() {
         return;
     };
     aerial::qualify(&gpu);
+}
+
+#[test]
+fn aerial_composite_preserves_rgb_transmission_and_coverage() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    aerial_apply::qualify(&gpu);
+}
+
+#[test]
+fn portable_aerial_composite_preserves_rgb_transmission_and_coverage() {
+    let Some(gpu) = portable_gpu() else {
+        return;
+    };
+    aerial_apply::qualify(&gpu);
 }
