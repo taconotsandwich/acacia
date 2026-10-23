@@ -186,3 +186,25 @@ fn each_depth_array_window_a_pass_draws_starts_cleared() {
         "the windows clear layers 0 and 1, and layer 2 keeps its 0.5"
     );
 }
+
+#[test]
+fn a_pass_draws_into_one_layer_of_a_depth_array() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let depths = drawn_layers(&gpu, [0, 2], |b, layer| {
+        b.write_depth_array_layer(
+            "depth_array",
+            TextureFormat::Depth32Float,
+            SIZE,
+            LAYERS,
+            layer,
+        );
+    });
+    let texels = (SIZE * SIZE) as usize;
+    assert_eq!(
+        depths,
+        [1.0, 0.5, 1.0].map(|depth| vec![depth; texels]),
+        "the passes clear layers 0 and 2, and layer 1 keeps its 0.5"
+    );
+}

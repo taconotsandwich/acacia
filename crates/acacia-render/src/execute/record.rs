@@ -306,7 +306,15 @@ fn record_render_pass(
                 array_layer_count: Some(config.layer_count),
                 ..Default::default()
             }),
-            None => texture.create_view(&TextureViewDescriptor::default()),
+            None => texture.create_view(&match pass_desc.depth_layer {
+                Some(layer) => TextureViewDescriptor {
+                    dimension: Some(TextureViewDimension::D2),
+                    base_array_layer: layer,
+                    array_layer_count: Some(1),
+                    ..Default::default()
+                },
+                None => TextureViewDescriptor::default(),
+            }),
         };
         let view_index = depth_views.len();
         depth_views.push(view);
