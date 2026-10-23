@@ -96,6 +96,32 @@ impl Dump {
 
 #[cfg(test)]
 impl Dump {
+    pub(crate) fn recipes(&self) -> Vec<(String, &Recipe)> {
+        fn collect<'a>(
+            prefix: &str,
+            recipes: &'a BTreeMap<String, Recipe>,
+            modules: &'a BTreeMap<String, Module>,
+            result: &mut Vec<(String, &'a Recipe)>,
+        ) {
+            result.extend(
+                recipes
+                    .iter()
+                    .map(|(name, recipe)| (format!("{prefix}{name}"), recipe)),
+            );
+            for (name, module) in modules {
+                collect(
+                    &format!("{prefix}{name}::"),
+                    &module.recipes,
+                    &module.modules,
+                    result,
+                );
+            }
+        }
+        let mut result = Vec::new();
+        collect("", &self.recipes, &self.modules, &mut result);
+        result
+    }
+
     /// The recipe `path` names: `name` at the top, `module::name` inside a
     /// module.
     pub(crate) fn recipe(&self, path: &str) -> Option<&Recipe> {

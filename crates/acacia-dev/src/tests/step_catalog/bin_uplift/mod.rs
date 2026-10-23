@@ -304,3 +304,6 @@ fn every_bin_a_step_runs_is_safe_from_the_steps_beside_it() {
         idle.join("\n")
     );
 }
+
+#[path = "executable_scripts.rs"]
+mod executable_scripts;
