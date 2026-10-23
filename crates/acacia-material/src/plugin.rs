@@ -409,6 +409,7 @@ impl UnlitPlugin {
         world.insert_resource(init.deferred_lighting_pipeline);
         let shadow_uniform_handle = init.shadow_depth_pipeline.shadow_uniform_buffer;
         world.insert_resource(init.shadow_depth_pipeline);
+        world.insert_resource(crate::shadow_feature::LocalShadowMaps::default());
         world.insert_resource(acacia_light3d::shadow::ShadowUniformBuffer {
             buffer: shadow_uniform_handle,
         });

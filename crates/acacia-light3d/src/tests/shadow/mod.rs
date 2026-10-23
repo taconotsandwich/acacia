@@ -211,19 +211,9 @@ fn atlas_uv_rect_matches_pixel_viewport() {
 }
 
 #[test]
-fn point_shadow_face_selection_uses_major_axis() {
-    assert_eq!(point_shadow_face_index(Vec3::new(5.0, 1.0, 0.0)), 0);
-    assert_eq!(point_shadow_face_index(Vec3::new(-5.0, 1.0, 0.0)), 1);
-    assert_eq!(point_shadow_face_index(Vec3::new(0.0, 4.0, 1.0)), 2);
-    assert_eq!(point_shadow_face_index(Vec3::new(0.0, -4.0, 1.0)), 3);
-    assert_eq!(point_shadow_face_index(Vec3::new(1.0, 0.0, 3.0)), 4);
-    assert_eq!(point_shadow_face_index(Vec3::new(1.0, 0.0, -3.0)), 5);
-}
-
-#[test]
 fn local_light_view_proj_matrices_are_finite() {
     let spot_vp = compute_spot_light_view_proj(Vec3::ZERO, Vec3::NEG_Z, 0.5, 25.0);
-    let point_vp = compute_point_light_view_proj(Vec3::ZERO, 0, 25.0);
+    let point_vp = compute_point_cube_face_view_proj(Vec3::ZERO, 0, 25.0);
 
     for matrix in [spot_vp, point_vp] {
         assert!(matrix.determinant().abs() > 1e-10);

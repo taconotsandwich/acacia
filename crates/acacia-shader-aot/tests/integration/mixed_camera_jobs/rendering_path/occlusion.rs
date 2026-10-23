@@ -138,3 +138,73 @@ fn a_forward_renderer_darkens_the_ambient_light_in_a_crease_by_its_ssao() {
     };
     check_darkens_the_crease(&gpu, FORWARD, FORWARD_SSAO);
 }
+
+fn local_shadow_scene(app: &mut acacia_app::App, spot: bool, occluded: bool, layered: bool) {
+    let light = app.world.spawn();
+    if spot {
+        app.world.add_component(
+            light,
+            acacia_light3d::SpotLight3D {
+                intensity: 4000.0,
+                range: 40.0,
+                casts_shadows: true,
+                ..Default::default()
+            },
+        );
+    } else {
+        app.world.add_component(
+            light,
+            acacia_light3d::PointLight3D {
+                intensity: 4000.0,
+                range: 40.0,
+                casts_shadows: true,
+                ..Default::default()
+            },
+        );
+    }
+    app.world.add_component(
+        light,
+        GlobalTransform3D {
+            position: FACE + Vec3::new(-8.0, 0.0, 8.0),
+            rotation: Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4),
+            ..Default::default()
+        },
+    );
+    app.world
+        .resource_mut::<acacia_light3d::shadow::ShadowConfig>()
+        .depth_bias = 0.0001;
+    if layered {
+        let pipeline = app
+            .world
+            .resource_mut::<acacia_material::shadow_feature::ShadowDepthPipelineRes>();
+        pipeline.point_cube_pipeline = None;
+        pipeline.spot_pipeline = None;
+    }
+    if occluded {
+        super::shadow_occluder(app, FACE + Vec3::new(-4.0, 0.0, 4.0), 4.0);
+    }
+}
+
+#[test]
+fn local_shadow_arrays_occlude_on_both_rendering_paths() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for samples in [1, 4] {
+        for extra in [FORWARD, NO_EXTRA] {
+            for spot in [false, true] {
+                for layered in [false, true] {
+                    let scene = |occluded| {
+                        super::face_pixel(&gpu, samples, extra, white(), |app| {
+                            local_shadow_scene(app, spot, occluded, layered);
+                        })
+                    };
+                    let lit = scene(false);
+                    let shadowed = scene(true);
+                    assert!(lit[1] >= shadowed[1].saturating_add(64),
+                        "samples={samples} spot={spot} layered={layered}: lit={lit:?}, shadowed={shadowed:?}");
+                }
+            }
+        }
+    }
+}

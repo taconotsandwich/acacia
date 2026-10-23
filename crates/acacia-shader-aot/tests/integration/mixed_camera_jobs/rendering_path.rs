@@ -242,7 +242,7 @@ fn face_pixel(
     sample_count: u32,
     extra: Extra,
     material: PbrMaterial,
-    lights: fn(&mut App),
+    lights: impl Fn(&mut App),
 ) -> [u8; 4] {
     let (mut app, target, camera3d, _) = world_space_app(gpu, sample_count, material, extra);
     // An exposure a lamp of a few hundred lumens shows under.
@@ -339,6 +339,10 @@ fn sun(app: &mut App) {
 /// [`FACE`], whose shadow covers 8 units around the middle of the face.
 fn sun_and_occluder(app: &mut App) {
     sun(app);
+    shadow_occluder(app, FACE + Vec3::new(-20.0, 0.0, 20.0), 8.0);
+}
+
+fn shadow_occluder(app: &mut App, position: Vec3, size: f32) {
     let material = MaterialId(AssetId::new());
     app.world
         .resource_mut::<MaterialStore>()
@@ -361,9 +365,9 @@ fn sun_and_occluder(app: &mut App) {
     app.world.add_component(
         occluder,
         GlobalTransform3D {
-            position: FACE + Vec3::new(-20.0, 0.0, 20.0),
+            position,
             rotation: Quat::IDENTITY,
-            scale: Vec3::splat(8.0),
+            scale: Vec3::splat(size),
         },
     );
 }

@@ -1,24 +1,12 @@
 use super::*;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
-#[path = "depth_pipelines.rs"]
-mod depth_pipelines;
-use depth_pipelines::depth_pipelines;
-
-#[derive(Clone, Copy)]
-pub struct ShadowSamplingPaths {
-    pub cascade_array: bool,
-    pub point_cube_array: bool,
-    pub spot_array: bool,
-}
-
 /// GPU resources for the shadow depth pass and the shadow uniform consumed by
 /// the deferred lighting pass.
 pub struct ShadowDepthPipelineRes {
     pub(super) prepared_frame: Option<super::output::ShadowFrameSetup>,
     /// Single view-projection depth pipeline. Renders one shadow tile per draw
-    /// into the 2D `shadow_atlas` (used for the fallback path's cascades and for
-    /// every local point/spot tile).
+    /// into a cascade atlas tile or a single local-shadow array layer.
     pub pipeline: acacia_gpu::api::RenderPipeline,
     pub(super) static_pipeline: acacia_gpu::api::RenderPipeline,
     pub(super) static_cascade_pipeline: Option<acacia_gpu::api::RenderPipeline>,
@@ -166,30 +154,64 @@ impl ShadowDepthPipelineRes {
         // Plain MULTIVIEW is a wgpu device feature the iOS Simulator (and some
         // other GPUs) do not enable. When it is absent, the multiview shader
         // module + pipeline fail validation, so we skip building them and leave
-        // these `None`; the draw path falls back to the 2D-atlas tiling route
-        // (`use_cascade_array`/`use_point_cube_array`/`use_spot_array` are all
-        // driven by the same required view-count check).
-        let (cascade_pipeline, static_cascade_pipeline) =
-            if supports_multiview_views(gpu, cascade_count) {
-                let layout =
-                    gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                        label: Some("shadow_depth_multiview_pipeline"),
-                        bind_group_layouts: &[Some(&cascade_vp_bg_layout), Some(model_layout)],
-                        immediate_size: 0,
-                    })?;
-                let mask = std::num::NonZeroU32::new((1u32 << cascade_count) - 1);
-                let [normal, storage] = depth_pipelines(
-                    gpu,
-                    shaders,
-                    "shadow_depth_multiview",
-                    &layout,
-                    config,
-                    mask,
-                )?;
-                (Some(normal), Some(storage))
-            } else {
-                (None, None)
-            };
+        // these `None`. Cascades use atlas tiles and local shadows use
+        // single-layer passes when a multiview pipeline is unavailable.
+        let cascade_pipeline = if supports_multiview_views(gpu, cascade_count) {
+            let cascade_pipeline_layout =
+                gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+                    label: Some("shadow_cascade_multiview_pipeline"),
+                    bind_group_layouts: &[Some(&cascade_vp_bg_layout), Some(model_layout)],
+                    immediate_size: 0,
+                })?;
+
+            let cascade_package = crate::shader_package::fixed(shaders, "shadow_depth_multiview")?;
+            let cascade_shader_module =
+                gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+                    label: Some("shadow_depth_multiview_shader"),
+                    package: &cascade_package,
+                })?;
+
+            // Plain MULTIVIEW (no SELECTIVE_MULTIVIEW) requires the full
+            // contiguous mask `(1 << cascade_count) - 1`; the pass enabling
+            // multiview must request the identical mask.
+            let multiview_mask = std::num::NonZeroU32::new((1u32 << cascade_count) - 1);
+
+            Some(
+                gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
+                    label: Some("shadow_depth_multiview"),
+                    layout: Some(&cascade_pipeline_layout),
+                    vertex: acacia_gpu::api::VertexState {
+                        module: &cascade_shader_module,
+                        entry_point: Some("vs_main"),
+                        buffers: std::slice::from_ref(&vertex_layout),
+                        compilation_options: Default::default(),
+                    },
+                    fragment: None,
+                    primitive: acacia_gpu::api::PrimitiveState {
+                        topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+                        front_face: acacia_gpu::api::FrontFace::Ccw,
+                        cull_mode: Some(acacia_gpu::api::Face::Front),
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(acacia_gpu::api::DepthStencilState {
+                        format: acacia_gpu::api::TextureFormat::Depth32Float,
+                        depth_write_enabled: Some(true),
+                        depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
+                        stencil: acacia_gpu::api::StencilState::default(),
+                        bias: acacia_gpu::api::DepthBiasState {
+                            constant: (config.depth_bias * 1000.0).round() as i32,
+                            slope_scale: config.slope_bias,
+                            clamp: 0.0,
+                        },
+                    }),
+                    multisample: acacia_gpu::api::MultisampleState::default(),
+                    multiview_mask,
+                    cache: None,
+                })?,
+            )
+        } else {
+            None
+        };
 
         // --- Multiview point-cube pipeline (one draw broadcast across the six
         // cube faces of a point light, indexed by `@builtin(view_index)`). ---
@@ -342,30 +364,14 @@ impl ShadowDepthPipelineRes {
     /// `ShadowFeature::build` chose for this frame. When `true`, the cascade
     /// view-projection array uniform is uploaded as well.
     ///
-    /// `use_point_cube_array` likewise selects the point-light sampling path:
-    /// `true` samples the `shadow_point_cubes` `texture_depth_cube_array`
-    /// (multiview path), `false` tiles point faces into the 2D `shadow_atlas`
-    /// (fallback path). It must match `ShadowFeature::build`'s choice.
-    ///
-    /// `use_spot_array` likewise selects the spot-light sampling path: `true`
-    /// samples the `shadow_spot_array` `texture_depth_2d_array` at the spot's
-    /// layer (multiview path), `false` tiles spots into the 2D `shadow_atlas`
-    /// (fallback path). It must match `ShadowFeature::build`'s choice. On the
-    /// array path each spot's layer is encoded in `local_uv_rects[slot].x` (the
-    /// `LocalShadowData::uv_rect` carries it from `prepare_shadows`).
     pub fn upload_shadow_uniforms(
         &mut self,
         uploads: &mut FrameUploadBatch,
         buffers: &BufferStore,
         state: &ShadowState,
         config: &ShadowConfig,
-        paths: ShadowSamplingPaths,
+        use_cascade_array: bool,
     ) {
-        let ShadowSamplingPaths {
-            cascade_array: use_cascade_array,
-            point_cube_array: use_point_cube_array,
-            spot_array: use_spot_array,
-        } = paths;
         let mut buf = ShadowBuffer {
             light_vp: [[[0.0; 4]; 4]; MAX_CASCADES],
             cascade_uv_rects: [[0.0; 4]; MAX_CASCADES],
@@ -376,8 +382,7 @@ impl ShadowDepthPipelineRes {
             normal_bias: config.normal_bias,
             filter_radius: config.filter_radius,
             use_cascade_array: use_cascade_array as u32,
-            use_point_cube_array: use_point_cube_array as u32,
-            use_spot_array: use_spot_array as u32,
+            _padding: [0; 2],
             local_light_vp: [[[0.0; 4]; 4]; MAX_LOCAL_SHADOW_SLOTS],
             local_uv_rects: [[0.0; 4]; MAX_LOCAL_SHADOW_SLOTS],
         };

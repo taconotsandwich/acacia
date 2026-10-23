@@ -119,8 +119,7 @@ pub use scene_color::{
 #[cfg(feature = "shader-authoring")]
 pub use shader_registry::SHADER_VARIANT_SETS;
 pub use shadow_feature::{
-    point_cube_resolution, prepare_shadows, spot_array_resolution, ShadowDepthPipelineRes,
-    ShadowFeature,
+    point_cube_resolution, spot_array_resolution, ShadowDepthPipelineRes, ShadowFeature,
 };
 pub use sky_feature::{
     CloudQuality, SkyEnvironmentUpdate, SkyFeature, SkyboxParams, SkyboxPipelineRes,

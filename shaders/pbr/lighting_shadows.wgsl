@@ -12,14 +12,8 @@ struct ShadowUniforms {
     // 1 = directional cascades live in `shadow_cascades` (one per array layer,
     // multiview path); 0 = cascades are tiled into `shadow_atlas` (fallback).
     use_cascade_array:  u32,
-    // 1 = point lights sample `shadow_point_cubes` (six faces per light, hardware
-    // cube selection, multiview path); 0 = point faces are tiled into
-    // `shadow_atlas` and `local_uv_rects` selects each face (fallback path).
-    use_point_cube_array: u32,
-    // 1 = spot lights sample `shadow_spot_array` (one layer per spot, multiview
-    // path) with the spot's layer in `local_uv_rects[slot].x`; 0 = spots are
-    // tiled into `shadow_atlas` and `local_uv_rects` selects each tile (fallback).
-    use_spot_array:     u32,
+    _padding0:         u32,
+    _padding1:         u32,
     local_light_vp:     array<mat4x4<f32>, 64>,
     local_uv_rects:     array<vec4<f32>, 64>,
 };
@@ -30,16 +24,9 @@ struct ShadowUniforms {
 // fallback atlas path is active, this is bound to a 1-layer dummy so the single
 // lit pipeline layout is always satisfied; `use_cascade_array` gates its use.
 @group(1) @binding(6) var shadow_cascades: texture_depth_2d_array;
-// Point-light shadows, six cube faces per light (multiview path). The hardware
-// selects the face from the light-space direction; `array_index` selects the
-// light. When the fallback atlas path is active, this is bound to a 6-layer 1x1
-// dummy so the single lit pipeline layout is always satisfied;
-// `use_point_cube_array` gates its use.
+// Persistent point-light maps, with six cube faces per light.
 @group(1) @binding(7) var shadow_point_cubes: texture_depth_cube_array;
-// Spot-light shadows, one perspective view per spot at its array layer
-// (multiview path). The spot's layer is read from `local_uv_rects[slot].x`. When
-// the fallback atlas path is active, this is bound to a 1-layer 1x1 dummy so the
-// single lit pipeline layout is always satisfied; `use_spot_array` gates its use.
+// Persistent spot maps; local_uv_rects[slot].x is the spot's array layer.
 @group(1) @binding(8) var shadow_spot_array: texture_depth_2d_array;
 @group(1) @binding(9) var shadow_sampler: sampler_comparison;
 
@@ -167,26 +154,6 @@ fn sample_shadow(world_pos: vec3<f32>, view_depth: f32, normal: vec3<f32>) -> f3
     return sample_projected_shadow(light_clip, shadow_uniforms.cascade_uv_rects[cascade_idx]);
 }
 
-fn point_shadow_face_index(light_to_fragment: vec3<f32>) -> u32 {
-    let abs_dir = abs(light_to_fragment);
-    if abs_dir.x >= abs_dir.y && abs_dir.x >= abs_dir.z {
-        if light_to_fragment.x >= 0.0 {
-            return 0u;
-        }
-        return 1u;
-    }
-    if abs_dir.y >= abs_dir.z {
-        if light_to_fragment.y >= 0.0 {
-            return 2u;
-        }
-        return 3u;
-    }
-    if light_to_fragment.z >= 0.0 {
-        return 4u;
-    }
-    return 5u;
-}
-
 fn shadow_slot_start(light: GpuLight3D) -> u32 {
     return u32(max(light.spot_angles.z, 0.0));
 }
@@ -195,23 +162,13 @@ fn local_shadow_enabled(light: GpuLight3D, required_slots: u32) -> bool {
     return light.spot_angles.z >= 0.0 && u32(light.spot_angles.w) >= required_slots;
 }
 
-fn sample_local_shadow_slot(world_pos: vec3<f32>, normal: vec3<f32>, slot_idx: u32) -> f32 {
-    if slot_idx >= shadow_uniforms.local_shadow_count {
-        return 1.0;
-    }
-
-    let sample_pos = shadow_sample_position(world_pos, normal);
-    let light_clip = shadow_uniforms.local_light_vp[slot_idx] * vec4<f32>(sample_pos, 1.0);
-    return sample_projected_shadow(light_clip, shadow_uniforms.local_uv_rects[slot_idx]);
-}
-
 // Near plane shared by every local (point/spot) shadow projection. Must match
-// `LOCAL_SHADOW_NEAR_PLANE` in `acacia-render/src/shadow.rs`.
+// `LOCAL_SHADOW_NEAR_PLANE` in `acacia-light3d/src/shadow.rs`.
 const LOCAL_SHADOW_NEAR_PLANE: f32 = 0.05;
 
 // Reconstruct the perspective-projected NDC depth that the point light's face
 // view-projection wrote for a fragment, from the cube-space direction and the
-// light's range. `compute_point_light_view_proj` builds each face with
+// light's range. `compute_point_cube_face_view_proj` builds each face with
 // `perspective_rh(FRAC_PI_2, 1, near, far)`, whose looked-down (-Z) axis aligns
 // with the cube face's major axis. For such a projection the eye-space distance
 // along that axis equals the largest absolute component of the light-space
@@ -281,30 +238,15 @@ fn sample_point_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight3
     if !local_shadow_enabled(light, 6u) {
         return 1.0;
     }
-
-    if shadow_uniforms.use_point_cube_array != 0u {
-        // Multiview cube-array path: hardware selects the face; the light's six
-        // faces live at array index `slot_start / 6`.
-        let sample_pos = shadow_sample_position(world_pos, normal);
-        let local_dir = sample_pos - light.position_range.xyz;
-        let array_index = shadow_slot_start(light) / 6u;
-        let compare_depth =
-            point_cube_compare_depth(local_dir, light.position_range.w) - shadow_uniforms.bias;
-        return sample_point_cube(local_dir, array_index, compare_depth);
-    }
-
-    // Fallback path: each face is an atlas tile selected by major axis.
-    let light_to_fragment = world_pos - light.position_range.xyz;
-    let face_idx = point_shadow_face_index(light_to_fragment);
-    return sample_local_shadow_slot(world_pos, normal, shadow_slot_start(light) + face_idx);
+    let sample_pos = shadow_sample_position(world_pos, normal);
+    let local_dir = sample_pos - light.position_range.xyz;
+    let array_index = shadow_slot_start(light) / 6u;
+    let compare_depth =
+        point_cube_compare_depth(local_dir, light.position_range.w) - shadow_uniforms.bias;
+    return sample_point_cube(local_dir, array_index, compare_depth);
 }
 
-// PCF-sample a spot shadow stored at array layer `layer` of the
-// `shadow_spot_array` depth array (multiview path). The full layer is the spot's
-// perspective view (no atlas tile remap), so the light-space NDC maps directly
-// to the layer's UV -- the same projection the fallback path's atlas tile uses,
-// so both paths shadow identically. Bias and filter behavior match
-// `sample_projected_shadow`.
+// PCF-sample the full array layer of a spot's perspective view.
 fn sample_spot_layer(light_clip: vec4<f32>, layer: u32) -> f32 {
     if light_clip.w <= 0.0 {
         return 1.0;
@@ -354,22 +296,13 @@ fn sample_spot_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight3D
     if !local_shadow_enabled(light, 1u) {
         return 1.0;
     }
-
     let slot = shadow_slot_start(light);
-    if shadow_uniforms.use_spot_array != 0u {
-        // Multiview 2D-array path: the spot occupies a full array layer, read
-        // from `local_uv_rects[slot].x`. The VP is the same `local_light_vp[slot]`
-        // the atlas path projects with, so both paths shadow identically.
-        if slot >= shadow_uniforms.local_shadow_count {
-            return 1.0;
-        }
-        let sample_pos = shadow_sample_position(world_pos, normal);
-        let light_clip = shadow_uniforms.local_light_vp[slot] * vec4<f32>(sample_pos, 1.0);
-        let layer = u32(shadow_uniforms.local_uv_rects[slot].x);
-        return sample_spot_layer(light_clip, layer);
+    if slot >= shadow_uniforms.local_shadow_count {
+        return 1.0;
     }
-
-    // Fallback path: the spot is an atlas tile.
-    return sample_local_shadow_slot(world_pos, normal, slot);
+    let sample_pos = shadow_sample_position(world_pos, normal);
+    let light_clip = shadow_uniforms.local_light_vp[slot] * vec4<f32>(sample_pos, 1.0);
+    let layer = u32(shadow_uniforms.local_uv_rects[slot].x);
+    return sample_spot_layer(light_clip, layer);
 }
 #endif

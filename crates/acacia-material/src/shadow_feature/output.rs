@@ -7,7 +7,7 @@ pub(super) struct ShadowFrameSetup {
     pub cascade_count: u32,
     pub cascade_resolution: u32,
     pub layout: ShadowAtlasLayout,
-    pub paths: ShadowSamplingPaths,
+    pub cascade_array: bool,
 }
 
 pub(crate) fn prepare_shadow_output(world: &mut World) {
@@ -47,7 +47,13 @@ pub(crate) fn prepare_shadow_output(world: &mut World) {
     {
         let buffers = world.resource::<BufferStore>();
         let gpu = world.resource::<GpuDevice>();
-        pipeline.upload_shadow_uniforms(&mut uploads, &buffers, &state, &config, setup.paths);
+        pipeline.upload_shadow_uniforms(
+            &mut uploads,
+            &buffers,
+            &state,
+            &config,
+            setup.cascade_array,
+        );
         // The driver submits this output before preparing the next one. Publish
         // both uniform buffers now so each graph reads the matrices it fitted.
         uploads
@@ -81,7 +87,7 @@ fn fit_cascades(
             view_depth_to_ndc(splits[i], projection),
             view_depth_to_ndc(splits[i + 1], projection),
         );
-        let (viewport, uv_rect) = if setup.paths.cascade_array {
+        let (viewport, uv_rect) = if setup.cascade_array {
             (
                 [0, 0, setup.cascade_resolution, setup.cascade_resolution],
                 [0.0, 0.0, 1.0, 1.0],
