@@ -93,6 +93,9 @@ pub enum EditorProjectError {
     #[error("asset '{0}' is not an editable CSS stylesheet")]
     NotEditableCssStylesheet(String),
 
+    #[error("asset '{0}' is not an editable input action map asset")]
+    NotEditableInputAsset(String),
+
     #[error(
         "stylesheet href '{href}' in UI document asset '{asset}' is not a project-local .css file"
     )]
@@ -149,6 +152,9 @@ pub enum EditorProjectError {
 
     #[error("invalid animation clip edit: {0}")]
     InvalidAnimationClipEdit(String),
+
+    #[error("invalid input rename: {0}")]
+    InvalidInputRename(String),
 
     #[error("setting field key '{0}' is not '<category>/<field>'")]
     InvalidSettingFieldKey(String),
