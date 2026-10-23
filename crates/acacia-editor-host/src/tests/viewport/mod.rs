@@ -140,6 +140,7 @@ mod texture_presentation;
 mod tile_picking;
 #[cfg(feature = "editor-package-acacia-tilemap3d")]
 mod tilemap3d;
+mod tool_drawing;
 mod ui_selection;
 
 use canvas_picking::world_to_pixel;

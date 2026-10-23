@@ -168,6 +168,10 @@ editor-package-acacia-environment3d = [
     "editor-package-acacia-rendering3d",
     "acacia-import/acacia-environment3d",
 ]
+editor-package-acacia-water = [
+    "editor-package-acacia-rendering3d",
+    "acacia-import/acacia-water",
+]
 editor-package-acacia-tilemap3d = [
     "editor-package-acacia-rendering3d",
     "acacia-import/acacia-tilemap3d",

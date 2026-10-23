@@ -89,6 +89,7 @@ editor-package-acacia-physics3d = [
     "acacia-physics3d/authoring",
     "acacia-vfx?/physics-3d",
     "acacia-terrain?/physics-3d",
+    "acacia-water?/physics-3d",
     "acacia-tilemap?/physics-3d",
 ]
 editor-package-acacia-cloth = [
@@ -183,6 +184,11 @@ editor-package-acacia-environment3d = [
     "editor-package-acacia-rendering3d",
     "dep:acacia-environment",
     "acacia-environment/authoring",
+]
+editor-package-acacia-water = [
+    "editor-package-acacia-rendering3d",
+    "dep:acacia-water",
+    "acacia-water/authoring",
 ]
 editor-package-acacia-tilemap3d = [
     "editor-package-acacia-rendering3d",

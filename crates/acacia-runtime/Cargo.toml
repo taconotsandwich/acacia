@@ -290,7 +290,7 @@ internal-server-tilemap3d = [
     "dimension-3d",
     "acacia-script-cs?/acacia-tilemap3d",
 ]
-internal-server-terrain = [
+internal-server-terrain2d = [
     "dep:acacia-terrain-runtime",
     "acacia-terrain-runtime/terrain2d",
     "dimension-2d",
@@ -340,6 +340,7 @@ acacia-physics3d = [
     "acacia-script-cs?/acacia-physics3d",
     "acacia-vfx?/physics-3d",
     "acacia-terrain-runtime?/physics-3d",
+    "acacia-water?/physics-3d",
     "acacia-tilemap?/physics-3d",
 ]
 acacia-audio = [
@@ -528,6 +529,12 @@ acacia-environment3d = [
     "dep:acacia-environment",
     "acacia-environment/runtime-render",
     "acacia-script-cs?/acacia-environment3d",
+]
+acacia-water = [
+    "acacia-rendering3d",
+    "dep:acacia-water",
+    "acacia-water/runtime-render",
+    "acacia-script-cs?/acacia-water",
 ]
 acacia-tilemap3d = [
     "acacia-rendering3d",

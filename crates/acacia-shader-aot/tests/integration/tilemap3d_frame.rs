@@ -57,6 +57,10 @@ fn shader_library(gpu: &GpuDevice) -> ShaderVariantCache {
                 "acacia-post",
                 acacia_post::shader_registry::SHARED_VARIANT_SETS,
             ),
+            (
+                "acacia-post/post3d",
+                acacia_post::shader_registry::POST3D_VARIANT_SETS,
+            ),
         ],
         &[backend],
     )

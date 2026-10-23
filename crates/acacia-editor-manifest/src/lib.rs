@@ -54,7 +54,7 @@ use acacia_render2d::SpritePlugin;
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 use acacia_render3d::RenderPlugin3D;
 #[cfg(feature = "editor-package-acacia-terrain3d")]
-use acacia_terrain::TerrainPlugin;
+use acacia_terrain::TerrainPlugin3D;
 #[cfg(feature = "editor-package-acacia-tilemap3d")]
 use acacia_tilemap::tilemap3d::TilemapPlugin3D;
 #[cfg(feature = "editor-package-acacia-tilemap")]
@@ -107,7 +107,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     app.add_plugin(VfxPlugin);
     // Heightmap terrain (Terrain).
     #[cfg(feature = "editor-package-acacia-terrain3d")]
-    app.add_plugin(TerrainPlugin);
+    app.add_plugin(TerrainPlugin3D);
     // 3D tilemaps (Tilemap3D).
     #[cfg(feature = "editor-package-acacia-tilemap3d")]
     app.add_plugin(TilemapPlugin3D);

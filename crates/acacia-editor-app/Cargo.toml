@@ -317,6 +317,12 @@ editor-package-acacia-environment3d = [
     "acacia-editor-host/editor-package-acacia-environment3d",
     "acacia-editor-runtime/editor-package-acacia-environment3d",
 ]
+editor-package-acacia-water = [
+    "editor-package-acacia-rendering3d",
+    "acacia-editor?/editor-package-acacia-water",
+    "acacia-editor-host/editor-package-acacia-water",
+    "acacia-editor-runtime/editor-package-acacia-water",
+]
 editor-package-acacia-tilemap3d = [
     "editor-package-acacia-rendering3d",
     "acacia-editor?/editor-package-acacia-tilemap3d",

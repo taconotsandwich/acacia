@@ -86,6 +86,10 @@ internal enum ManagedComponentKind : uint
     VolumetricClouds = 75,
     Terrain3D = 76,
     TerrainStreamingSource = 77,
+    WaterSurface = 78,
+    Buoyancy = 79,
+    Terrain2D = 80,
+    ProbeVolume = 81,
     Tilemap3D = 82,
 }
 
@@ -352,6 +356,18 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
         RegisterNativeKind<global::Acacia.Engine.Terrain3D.TerrainStreamingSource>(ManagedComponentKind.TerrainStreamingSource);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
+        RegisterNativeKind<global::Acacia.Engine.WaterSurface>(ManagedComponentKind.WaterSurface);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
+        RegisterNativeKind<global::Acacia.Engine.Buoyancy>(ManagedComponentKind.Buoyancy);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+        RegisterNativeKind<global::Acacia.Engine.Terrain2D.Terrain2D>(ManagedComponentKind.Terrain2D);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+        RegisterNativeKind<global::Acacia.Engine.Lighting3D.ProbeVolume>(ManagedComponentKind.ProbeVolume);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
         RegisterNativeKind<global::Acacia.Engine.Tilemap3D.Tilemap3D>(ManagedComponentKind.Tilemap3D);
@@ -635,6 +651,18 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
             ManagedComponentKind.TerrainStreamingSource => new global::Acacia.Engine.Terrain3D.TerrainStreamingSource(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
+            ManagedComponentKind.WaterSurface => new global::Acacia.Engine.WaterSurface(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
+            ManagedComponentKind.Buoyancy => new global::Acacia.Engine.Buoyancy(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+            ManagedComponentKind.Terrain2D => new global::Acacia.Engine.Terrain2D.Terrain2D(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+            ManagedComponentKind.ProbeVolume => new global::Acacia.Engine.Lighting3D.ProbeVolume(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
             ManagedComponentKind.Tilemap3D => new global::Acacia.Engine.Tilemap3D.Tilemap3D(entityRef),
