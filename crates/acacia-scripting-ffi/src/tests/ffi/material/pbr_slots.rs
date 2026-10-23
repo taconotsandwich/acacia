@@ -77,7 +77,15 @@ fn every_lobe_round_trips_and_updates_native_render_routing() {
     for (slot, words) in &groups {
         assert_eq!(write(lo, hi, *slot, words), StatusCode::Ok);
         assert_eq!(read(lo, hi, *slot, words.len()), *words);
-        assert_eq!(read(lo, hi, 16, 1), [if *slot == 15 { 2 } else { 1 }]);
+        // A lone clearcoat is a slab lobe the G-buffer holds, so it stays
+        // deferred; a second lobe sends the surface forward, and
+        // transmission to the transmissive pass.
+        let path = match *slot {
+            11 => 0,
+            15 => 2,
+            _ => 1,
+        };
+        assert_eq!(read(lo, hi, 16, 1), [path]);
     }
     let mat_id = helpers::material_id_from_halves(lo, hi);
     let store = world.resource::<MaterialStore>();
