@@ -207,6 +207,18 @@ fn panel_projection(id: &str, snapshot: &EditorPanelSnapshot) -> PanelProjection
             status: format!("{} jobs", snapshot.jobs.len()),
             ..PanelProjection::default()
         },
+        panels::INPUT_DEBUGGER => PanelProjection {
+            rows: acacia_editor::presentation::activity::input_debugger_rows(snapshot)
+                .into_iter()
+                .enumerate()
+                .map(|(index, row)| PanelRow {
+                    id: index.to_string(),
+                    label: format!("{}: {} {}", row.label, row.value, row.detail),
+                })
+                .collect(),
+            status: acacia_editor::presentation::activity::input_debugger_status(snapshot),
+            ..PanelProjection::default()
+        },
         panels::PROFILER => PanelProjection::default(),
         panels::TIMELINE => PanelProjection {
             status: format!("selected={}", snapshot.timeline_panel.is_some()),
@@ -415,7 +427,7 @@ fn binds_every_registry_descriptor_to_owned_headless_state() {
     let session = EditorSession::new();
     let consumer = HeadlessPanelConsumer::new(&session.snapshot());
 
-    assert_eq!(panels::PANELS.len(), 15);
+    assert_eq!(panels::PANELS.len(), 16);
     assert_eq!(consumer.panels.len(), panels::PANELS.len());
     assert_eq!(panels::verify_panel_bindings(consumer.bound_ids()), Ok(()));
     assert_eq!(

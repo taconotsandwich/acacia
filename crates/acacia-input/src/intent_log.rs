@@ -310,7 +310,7 @@ impl IntentLog {
         self.action_devices.clear();
     }
 
-    pub(crate) fn current_phase(&self, action: ActionId) -> ActionPhase {
+    pub fn current_phase(&self, action: ActionId) -> ActionPhase {
         self.live_values
             .get(&action)
             .map_or(ActionPhase::Waiting, |state| state.phase)

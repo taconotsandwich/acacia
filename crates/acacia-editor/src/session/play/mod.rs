@@ -12,6 +12,7 @@ mod domain;
 mod frames;
 mod game_window;
 mod hierarchy;
+mod input;
 mod live_edits;
 mod running_node;
 mod world;
@@ -52,6 +53,7 @@ pub(super) struct PlayDomain {
     viewport_sent: bool,
     /// The editor's copy of the running world.
     world: world::PlayWorld,
+    input: input::PlayInputView,
     /// The frame the game last reported it reached.
     frame: u64,
     /// What the game last asked its window for.

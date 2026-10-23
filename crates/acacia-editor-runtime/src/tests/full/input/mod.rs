@@ -3,6 +3,7 @@ use crate::RuntimePlayBackend;
 use acacia_editor_play::{PlayComposition, PlayGamepadValue, PlayInput, PlayModeBackend};
 use acacia_input::DeviceId;
 
+mod debugger;
 mod edges;
 
 /// A session on a plain world that reads input as a scripted one does.

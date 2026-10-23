@@ -178,6 +178,7 @@ fn input_state() -> PlayInputState {
         mouse_position: [12.5, 24.0],
         mouse_delta: [-1.5, 0.25],
         pending_events: 7,
+        ..Default::default()
     }
 }
 
@@ -598,5 +599,19 @@ fn frames_that_are_not_messages_fail_to_decode() {
             decode::<RequestEnvelope>(frame).is_err(),
             "{frame:?} must not decode as a request"
         );
+    }
+}
+
+#[test]
+fn input_state_diffs_round_trip_over_the_play_wire() {
+    let query = crate::PlayInputQuery { since: 17 };
+    match round_trip_request(Request::InputStateSince { query }) {
+        Request::InputStateSince { query: carried } => assert_eq!(carried, query),
+        other => panic!("expected an input query, got {other:?}"),
+    }
+    let diff = crate::PlayInputDiff::whole(query, input_state());
+    match round_trip_response(Response::InputDiff(Ok(diff.clone()))) {
+        Response::InputDiff(Ok(carried)) => assert_eq!(carried, diff),
+        other => panic!("expected an input diff, got {other:?}"),
     }
 }

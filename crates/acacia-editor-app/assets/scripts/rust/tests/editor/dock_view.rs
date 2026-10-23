@@ -199,7 +199,7 @@ fn a_dragged_tab_keeps_its_drag_and_its_hover_fill_while_its_window_draws_the_av
 fn a_narrow_leaf_keeps_its_active_tab_marked_while_its_titles_shrink() {
     let (mut app, thread, entity) = fixture();
     run_until_idle(&mut app);
-    // Eight tabs across 600 px are narrower than 88 px: Slint's compact tabs.
+    // Give every tool tab less than 88 px so its title uses the compact style.
     let panel = {
         let dock = app.world.resource_mut::<EditorDock>();
         let leaf = dock
@@ -208,9 +208,9 @@ fn a_narrow_leaf_keeps_its_active_tab_marked_while_its_titles_shrink() {
             .unwrap()
             .leaves
             .iter_mut()
-            .find(|leaf| leaf.tabs.len() == 8)
+            .find(|leaf| leaf.tabs.iter().any(|tab| tab.panel_id == "log"))
             .unwrap();
-        leaf.w = 600.0;
+        leaf.w = 75.0 * leaf.tabs.len() as f32;
         leaf.tabs
             .iter()
             .find(|tab| tab.active)

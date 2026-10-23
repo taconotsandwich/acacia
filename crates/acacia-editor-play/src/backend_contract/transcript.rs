@@ -197,6 +197,15 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         text_input
     }
 
+    fn input_state_since(
+        &mut self,
+        query: crate::PlayInputQuery,
+    ) -> Result<crate::PlayInputDiff, PlayError> {
+        let result = self.backend.input_state_since(query);
+        self.note(format!("input_state_since({query:?})"), payload(&result));
+        result
+    }
+
     fn input_state(&self) -> Result<PlayInputState, PlayError> {
         let result = self.backend.input_state();
         self.note("input_state()".to_owned(), payload(&result));

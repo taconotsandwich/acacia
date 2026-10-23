@@ -12,7 +12,7 @@
 .mono-check label { white-space: nowrap; pointer-events: none; }
 #console-command { flex-grow: 1; min-width: 0; height: 22px; padding: 0 2px; background-color: #0c0c0c; border-color: #202020; border-radius: 2px; font-size: 12px; }
 #console-command:focus { border-color: #ffffff; }
-#logs, #tasks, #debugger { flex-grow: 1; min-height: 0; }
+#logs, #tasks, #debugger, #input-debugger { flex-grow: 1; min-height: 0; }
 .log-row, .task-row, .debugger-row { display: flex; flex-direction: row; align-items: center; height: 20px; padding: 0 8px; gap: 6px; overflow: hidden; }
 .log-row { cursor: pointer; }
 .log-row:selected { background-color: #202020; }
@@ -123,6 +123,13 @@
     <label class="empty-state activity-empty" data-bind-visible="no-debugger">No runtime diagnostics</label>
     <div class="debugger-columns" data-bind-visible="has-debugger"><div class="debugger-icon"></div><label class="debugger-scope">Scope</label><label class="debugger-signal">Signal</label><label class="debugger-state">State</label><label class="debugger-detail">Detail</label></div>
     <list-view id="debugger" data-items="debugger" data-item-template="debugger-row" item-height="20" overscan="3" data-bind-visible="has-debugger"></list-view>
+  </div>
+</ui-component>
+<ui-component name="input-debugger-panel">
+  <div id="input-debugger-panel" class="panel" focusable="true" tab-index="-1">
+    <div class="panel-scope preview-scope"><label>Input Debugger</label><label data-bind-text="input-debugger-status"></label></div>
+    <div class="debugger-columns"><div class="debugger-icon"></div><label class="debugger-scope">User / Kind</label><label class="debugger-signal">Name</label><label class="debugger-state">State</label><label class="debugger-detail">Details</label></div>
+    <list-view id="input-debugger" data-items="input-debugger" data-item-template="debugger-row" item-height="20" overscan="3"></list-view>
   </div>
 </ui-component>
 </body></html>

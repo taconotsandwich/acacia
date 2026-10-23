@@ -302,6 +302,30 @@ impl Activity {
             );
             true
         });
+        use acacia_editor::presentation::activity::{input_debugger_rows, input_debugger_status};
+        text(
+            commands,
+            document,
+            "input-debugger-status",
+            &input_debugger_status(snapshot),
+        );
+        collections.publish(
+            commands,
+            document,
+            "input-debugger",
+            input_debugger_rows(snapshot)
+                .into_iter()
+                .enumerate()
+                .map(|(index, row)| {
+                    UiCollectionRow::new(index.to_string())
+                        .text("scope", row.section)
+                        .text("label", row.label)
+                        .text("value", row.value)
+                        .text("detail", row.detail)
+                        .text("class", row.severity)
+                })
+                .collect(),
+        );
         let debugger = debugger_rows(snapshot);
         flag(commands, document, "has-debugger", !debugger.is_empty());
         flag(commands, document, "no-debugger", debugger.is_empty());

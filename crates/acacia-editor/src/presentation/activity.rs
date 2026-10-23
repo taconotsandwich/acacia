@@ -1,4 +1,6 @@
+mod input_debugger;
 mod log_view;
+pub use input_debugger::{input_debugger_rows, input_debugger_status};
 pub use log_view::{LogPanel, LogView};
 
 use std::collections::HashSet;

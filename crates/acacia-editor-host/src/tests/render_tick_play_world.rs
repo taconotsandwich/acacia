@@ -97,6 +97,8 @@ struct Looping {
     /// What the game said, and the error it stopped on, since its last poll.
     said: Arc<Mutex<PlayProgress>>,
     active: bool,
+    input: Arc<Mutex<acacia_editor::play::PlayInputState>>,
+    input_reads: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl PlayModeBackend for Looping {
@@ -142,6 +144,11 @@ impl PlayModeBackend for Looping {
         });
         let said = std::mem::take(&mut *self.said.lock().unwrap());
         Ok(PlayProgress { world, ..said })
+    }
+
+    fn input_state(&self) -> Result<acacia_editor::play::PlayInputState, PlayError> {
+        self.input_reads.fetch_add(1, Ordering::SeqCst);
+        Ok(self.input.lock().unwrap().clone())
     }
 
     fn is_active(&self) -> bool {
@@ -273,5 +280,63 @@ fn a_game_no_view_draws_still_logs_to_the_console() {
     assert!(error.contains("Spawner.Update threw"), "{error}");
     assert_ne!(session.play_session_state(), PlaySessionState::Playing);
     session.exit_play_mode().unwrap();
+    render.shutdown();
+}
+
+#[test]
+fn input_debugger_fetches_visible_changes_and_clears_on_exit() {
+    use acacia_editor::{
+        panels::INPUT_DEBUGGER,
+        play::{PlayInputAction, PlayInputUser},
+    };
+    let backend = Looping::default();
+    let input = Arc::clone(&backend.input);
+    let reads = Arc::clone(&backend.input_reads);
+    let mut session = session(backend);
+    session.enter_play_mode().unwrap();
+    let render = render();
+    let mut dock = DockState::new();
+    tick(&render, &mut session, &dock);
+    assert_eq!(reads.load(Ordering::SeqCst), 0);
+    {
+        let mut state = input.lock().unwrap();
+        state.users.push(PlayInputUser {
+            index: 0,
+            ..Default::default()
+        });
+        state.actions.push(PlayInputAction {
+            user: 0,
+            map: "Gameplay".into(),
+            action: "Jump".into(),
+            phase: "Performed".into(),
+            value: "Bool(true)".into(),
+        });
+    }
+    dock.select_panel(INPUT_DEBUGGER);
+    assert!(dock.is_panel_visible(INPUT_DEBUGGER));
+    assert!(tick(&render, &mut session, &dock).play_input_changed);
+    assert_eq!(
+        session.publish_snapshot().play_input_state.actions[0].value,
+        "Bool(true)"
+    );
+    assert!(!tick(&render, &mut session, &dock).play_input_changed);
+    dock.select_panel(acacia_editor::panels::LOG);
+    let before = reads.load(Ordering::SeqCst);
+    input.lock().unwrap().actions[0].value = "Bool(false)".into();
+    assert!(!tick(&render, &mut session, &dock).play_input_changed);
+    assert_eq!(reads.load(Ordering::SeqCst), before);
+    session.pause_play_mode().unwrap();
+    dock.select_panel(INPUT_DEBUGGER);
+    assert!(tick(&render, &mut session, &dock).play_input_changed);
+    assert_eq!(
+        session.publish_snapshot().play_input_state.actions[0].value,
+        "Bool(false)"
+    );
+    session.exit_play_mode().unwrap();
+    assert!(session
+        .publish_snapshot()
+        .play_input_state
+        .actions
+        .is_empty());
     render.shutdown();
 }

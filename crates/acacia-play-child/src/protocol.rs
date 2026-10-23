@@ -41,6 +41,7 @@ pub fn handle(
         Request::SnapshotSince { query } => Response::WorldDiff(backend.snapshot_since(query)),
         Request::CameraStatus => Response::CameraStatus(backend.camera_status()),
         Request::InputState => Response::InputState(backend.input_state()),
+        Request::InputStateSince { query } => Response::InputDiff(backend.input_state_since(query)),
         Request::SendCommand {
             script,
             field,

@@ -182,6 +182,16 @@ impl PlayModeBackend for RuntimePlayBackend {
         ui_bridge::canvas_snapshots(session)
     }
 
+    fn input_state_since(
+        &mut self,
+        query: acacia_editor_play::PlayInputQuery,
+    ) -> Result<acacia_editor_play::PlayInputDiff, PlayError> {
+        self.ensure_drivable()?;
+        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+        let state = input::debug_state(session)?;
+        Ok(session.sent_input.diff(query, state))
+    }
+
     fn input_state(&self) -> Result<PlayInputState, PlayError> {
         self.ensure_drivable()?;
         let session = self.session.as_ref().ok_or(PlayError::NotActive)?;

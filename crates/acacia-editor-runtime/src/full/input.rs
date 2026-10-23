@@ -1,5 +1,8 @@
 use acacia_editor_play::{PlayError, PlayInputState};
 
+#[cfg(feature = "editor-package-acacia-input")]
+mod debugger;
+
 use super::session::PlaySession;
 
 #[cfg(all(feature = "project-tests", feature = "editor-package-acacia-input"))]
@@ -135,6 +138,7 @@ pub(super) fn debug_state(session: &PlaySession) -> Result<PlayInputState, PlayE
         mouse_position: input.raw_state.mouse.position,
         mouse_delta: input.raw_state.mouse.delta,
         pending_events: session.pending_input.pending_event_count(),
+        ..debugger::state(&input)
     })
 }
 

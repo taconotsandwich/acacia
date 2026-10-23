@@ -84,4 +84,65 @@ pub struct PlayInputState {
     pub mouse_position: [f32; 2],
     pub mouse_delta: [f32; 2],
     pub pending_events: usize,
+    pub schemes: Vec<PlayInputScheme>,
+    pub devices: Vec<PlayInputDevice>,
+    pub users: Vec<PlayInputUser>,
+    pub actions: Vec<PlayInputAction>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub struct PlayInputScheme {
+    pub name: String,
+    pub requires: Vec<String>,
+    pub default: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub struct PlayInputDevice {
+    pub id: u32,
+    pub kind: String,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub struct PlayInputUser {
+    pub index: u32,
+    pub scheme: Option<String>,
+    pub devices: Vec<u32>,
+    pub contexts: Vec<PlayInputContext>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub struct PlayInputContext {
+    pub name: String,
+    pub map: String,
+    pub priority: i32,
+    pub blocking: String,
+    pub blocked: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub struct PlayInputAction {
+    pub user: u32,
+    pub map: String,
+    pub action: String,
+    pub phase: String,
+    pub value: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
+pub struct PlayInputActionKey {
+    pub user: u32,
+    pub map: String,
+    pub action: String,
+}
+
+impl PlayInputAction {
+    pub fn key(&self) -> PlayInputActionKey {
+        PlayInputActionKey {
+            user: self.user,
+            map: self.map.clone(),
+            action: self.action.clone(),
+        }
+    }
 }

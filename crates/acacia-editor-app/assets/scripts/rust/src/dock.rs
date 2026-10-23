@@ -8,7 +8,7 @@ use acacia_editor::dock::{
 
 pub(crate) mod view;
 
-pub const PANEL_ELEMENTS: [(&str, &str); 15] = [
+pub const PANEL_ELEMENTS: [(&str, &str); 16] = [
     ("world-hierarchy", "hierarchy-panel"),
     ("asset-structure", "structure-panel"),
     ("viewport", "world-panel"),
@@ -19,6 +19,7 @@ pub const PANEL_ELEMENTS: [(&str, &str); 15] = [
     ("assets", "assets-panel"),
     ("log", "log-panel"),
     ("debugger", "debugger-panel"),
+    ("input-debugger", "input-debugger-panel"),
     ("profiler", "profiler-panel"),
     ("timeline", "timeline-panel"),
     ("animation", "animation-panel"),

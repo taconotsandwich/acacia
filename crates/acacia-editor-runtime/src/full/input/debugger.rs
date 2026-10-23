@@ -1,0 +1,65 @@
+use acacia_editor_play::{
+    PlayInputAction, PlayInputContext, PlayInputDevice, PlayInputScheme, PlayInputState,
+    PlayInputUser,
+};
+use acacia_input::{InputProvider, InputResource};
+
+pub(super) fn state(input: &InputResource) -> PlayInputState {
+    let mut result = PlayInputState {
+        schemes: input
+            .action_maps
+            .schemes
+            .iter()
+            .map(|scheme| PlayInputScheme {
+                name: scheme.name.clone(),
+                requires: scheme.requires.clone(),
+                default: scheme.default,
+            })
+            .collect(),
+        devices: input
+            .providers
+            .devices()
+            .iter()
+            .map(|device| PlayInputDevice {
+                id: device.id.0,
+                kind: device.device_type.into(),
+                name: device.name.clone(),
+            })
+            .collect(),
+        ..Default::default()
+    };
+    result.devices.sort_by_key(|device| device.id);
+    for user in input.users() {
+        let state = input.user(user).expect("the registry yields live users");
+        let index = user.index().expect("the registry yields valid handles");
+        result.users.push(PlayInputUser {
+            index,
+            scheme: state.active_scheme.clone(),
+            devices: state.paired_devices().map(|device| device.0).collect(),
+            contexts: state
+                .context_stack
+                .iter()
+                .map(|context| PlayInputContext {
+                    name: context.descriptor.name.clone(),
+                    map: context.descriptor.map.clone(),
+                    priority: context.descriptor.priority,
+                    blocking: format!("{:?}", context.descriptor.blocking),
+                    blocked: state.context_stack.is_blocked(context.id),
+                })
+                .collect(),
+        });
+        for map in input.action_maps.maps.values() {
+            for action in map.actions.values() {
+                result.actions.push(PlayInputAction {
+                    user: index,
+                    map: map.name.clone(),
+                    action: action.name.clone(),
+                    phase: format!("{:?}", state.intent_log.current_phase(action.action_id)),
+                    value: format!("{:?}", state.intent_log.current_value(action.action_id)),
+                });
+            }
+        }
+    }
+    result.actions.sort_by_key(PlayInputAction::key);
+    result
+}
