@@ -57,6 +57,8 @@ mod terrain_data_importer;
 #[cfg(test)]
 #[path = "tests/test_support/mod.rs"]
 pub(crate) mod test_support;
+#[cfg(all(feature = "acacia-tilemap3d", any(test, feature = "import-worker")))]
+mod tile_data_3d_importer;
 #[cfg(all(feature = "acacia-tilemap", any(test, feature = "import-worker")))]
 mod tile_data_importer;
 #[cfg(feature = "acacia-tilemap")]

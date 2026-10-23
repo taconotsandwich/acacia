@@ -155,9 +155,9 @@ acacia-environment3d = [
     "acacia-rendering3d",
     "acacia-scripting-ffi/acacia-environment3d",
 ]
-acacia-water = [
-    "acacia-rendering3d",
-    "acacia-scripting-ffi/acacia-water",
+acacia-tilemap3d = [
+    "dimension-3d",
+    "acacia-scripting-ffi/acacia-tilemap3d",
 ]
 
 [dependencies]

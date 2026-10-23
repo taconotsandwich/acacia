@@ -88,6 +88,15 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         },
     );
 
+    register_owned(
+        &mut registry,
+        &mut owners,
+        &["acacia-tilemap3d"],
+        |registry| {
+            acacia_tilemap::tilemap3d::register_tilemap3d_descriptor(registry);
+        },
+    );
+
     register_owned(&mut registry, &mut owners, &["acacia-ui"], |registry| {
         acacia_ui::register_ui_canvas_descriptor(registry);
     });

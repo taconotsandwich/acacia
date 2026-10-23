@@ -31,6 +31,7 @@ default = [
     "acacia-import-obj",
     "acacia-terrain2d",
     "acacia-terrain3d",
+    "acacia-tilemap3d",
     "acacia-ui",
     "acacia-audio",
     "acacia-graph",
@@ -190,8 +191,11 @@ acacia-animation2d = [
     "dep:acacia-animation2d",
 ]
 acacia-environment3d = ["acacia-rendering3d"]
-acacia-water = ["acacia-rendering3d"]
-acacia-terrain2d = ["acacia-rendering2d"]
+acacia-tilemap3d = [
+    "acacia-rendering3d",
+    "dep:acacia-tilemap",
+    "acacia-tilemap/tilemap3d-authoring",
+]
 
 [dependencies]
 acacia-ui-text = { path = "../acacia-ui-text", default-features = false, optional = true }

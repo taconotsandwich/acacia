@@ -2,7 +2,7 @@ use super::*;
 use acacia_ecs::IncludeInactive;
 use std::path::Path;
 
-fn configure_import_store(renderer: &mut ViewportRenderer, project_root: &Path) {
+pub(super) fn configure_import_store(renderer: &mut ViewportRenderer, project_root: &Path) {
     renderer
         .set_project_import_store(
             project_root.to_path_buf(),
@@ -302,11 +302,11 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
 
 /// A scaffold-style untextured unlit material, the shape `default.acaciadata`
 /// carries.
-const DEFAULT_UNLIT_ACACIADATA: &str = "type = \"acacia.material.unlitmaterial\"\n\n\
+pub(super) const DEFAULT_UNLIT_ACACIADATA: &str = "type = \"acacia.material.unlitmaterial\"\n\n\
          base_color = [1.0, 1.0, 1.0, 1.0]\n\
          alpha_mode = \"opaque\"\n";
 
-fn material_artifact(source: &str) -> Vec<u8> {
+pub(super) fn material_artifact(source: &str) -> Vec<u8> {
     let value = toml::from_str::<acacia_binary::Value>(source).unwrap();
     acacia_binary::binary_value::encode(&value)
 }

@@ -166,7 +166,12 @@ impl TryFrom<RawTileData3D> for TileData3D {
 
 impl TileData3D {
     /// The canonical typed payload of these cells.
-    #[cfg(any(feature = "authoring", feature = "ffi", test))]
+    #[cfg(any(
+        feature = "authoring",
+        feature = "tilemap3d-authoring",
+        feature = "ffi",
+        test
+    ))]
     pub fn to_bytes(&self) -> Vec<u8> {
         typed_payload::encode(Self::TYPE_NAME, &RawTileData3D::from(self))
     }

@@ -159,7 +159,7 @@ acacia-physics3d = [
     "acacia-animation3d?/physics",
     "acacia-vfx?/physics-3d",
     "acacia-terrain-runtime?/physics-3d",
-    "acacia-water?/physics-3d",
+    "acacia-tilemap?/physics-3d",
 ]
 acacia-cloth = [
     "acacia-rendering3d",
@@ -203,6 +203,7 @@ acacia-navigation3d = [
     "acacia-net?/dimension-3d",
     "acacia-tween?/dimension-3d",
     "acacia-ui?/dimension-3d",
+    "acacia-tilemap?/navigation-3d",
 ]
 acacia-http = [
     "acacia-core",
@@ -303,10 +304,10 @@ acacia-environment3d = [
     "dep:acacia-environment",
     "acacia-environment/runtime-render",
 ]
-acacia-water = [
+acacia-tilemap3d = [
     "acacia-rendering3d",
-    "dep:acacia-water",
-    "acacia-water/runtime-render",
+    "dep:acacia-tilemap",
+    "acacia-tilemap/render-3d",
 ]
 
 [dev-dependencies]

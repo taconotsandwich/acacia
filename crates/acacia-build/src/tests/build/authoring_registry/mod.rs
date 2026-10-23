@@ -42,6 +42,7 @@ fn authoring_registry_resolves_authorable_component_names() {
         "Animator2D",
         "Tilemap2D",
         "TilemapAnimator",
+        "Tilemap3D",
         "UICanvas",
         "AudioSource2D",
         "AudioSource3D",

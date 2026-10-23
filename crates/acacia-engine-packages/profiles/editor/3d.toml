@@ -18,6 +18,7 @@ packages = [
   "acacia-navigation3d",
   "acacia-particles3d",
   "acacia-terrain3d",
+  "acacia-tilemap3d",
   "acacia-cloth",
   "acacia-environment3d",
   "acacia-persistence",

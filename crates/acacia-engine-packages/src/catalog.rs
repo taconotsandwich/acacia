@@ -226,6 +226,7 @@ pub(crate) const ALLOWED_SHARED_CRATES: &[&str] = &[
     "acacia-input-core",
     "acacia-mesh",
     "acacia-navigation-core",
+    "acacia-tilemap",
     "acacia-ui-compiler",
     "acacia-ui-style",
     "acacia-vfx",

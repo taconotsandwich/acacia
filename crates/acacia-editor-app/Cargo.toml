@@ -83,6 +83,7 @@ default = [
     "editor-package-acacia-import-obj",
     "editor-package-acacia-terrain2d",
     "editor-package-acacia-terrain3d",
+    "editor-package-acacia-tilemap3d",
     "editor-package-acacia-ui",
     "editor-package-acacia-audio",
     "editor-package-acacia-graph",
@@ -316,11 +317,11 @@ editor-package-acacia-environment3d = [
     "acacia-editor-host/editor-package-acacia-environment3d",
     "acacia-editor-runtime/editor-package-acacia-environment3d",
 ]
-editor-package-acacia-water = [
+editor-package-acacia-tilemap3d = [
     "editor-package-acacia-rendering3d",
-    "acacia-editor?/editor-package-acacia-water",
-    "acacia-editor-host/editor-package-acacia-water",
-    "acacia-editor-runtime/editor-package-acacia-water",
+    "acacia-editor?/editor-package-acacia-tilemap3d",
+    "acacia-editor-host/editor-package-acacia-tilemap3d",
+    "acacia-editor-runtime/editor-package-acacia-tilemap3d",
 ]
 
 [target.'cfg(target_os = "linux")'.dependencies]

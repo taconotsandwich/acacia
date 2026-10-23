@@ -138,7 +138,8 @@ mod terrain2d_picking;
 mod texture_presentation;
 #[cfg(feature = "editor-package-acacia-tilemap")]
 mod tile_picking;
-mod tool_drawing;
+#[cfg(feature = "editor-package-acacia-tilemap3d")]
+mod tilemap3d;
 mod ui_selection;
 
 use canvas_picking::world_to_pixel;

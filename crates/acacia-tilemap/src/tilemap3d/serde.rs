@@ -113,7 +113,7 @@ pub fn register_tilemap3d_descriptor(registry: &mut NodeComponentRegistry) {
         deserialize_fn,
         Vec::new(),
     );
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", feature = "tilemap3d-authoring", test))]
     let descriptor = {
         let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
             Ok(world
@@ -127,7 +127,7 @@ pub fn register_tilemap3d_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(descriptor);
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", feature = "tilemap3d-authoring", test))]
 fn encode(tilemap: &Tilemap3D) -> Table {
     let mut table = Table::new();
     table.insert("Tileset".into(), tilemap.tileset().encode_field());

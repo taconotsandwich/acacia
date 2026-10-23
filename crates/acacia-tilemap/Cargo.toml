@@ -33,6 +33,14 @@ shader-authoring = ["render", "acacia-shader/authoring"]
 physics-2d = ["dep:acacia-physics2d"]
 # The sparse, chunked 3D tile grid (`tilemap3d` module).
 tilemap3d = ["acacia-ecs/dimension-3d", "acacia-node/dimension-3d"]
+# The Tilemap3D authoring surface (the tileset and cell-data serializers
+# and the node serializer) without the 2D tilemap's render2d authoring.
+tilemap3d-authoring = [
+    "tilemap3d",
+    "acacia-api-desc/authoring",
+    "acacia-binary/authoring",
+    "acacia-node/authoring",
+]
 # Tilemap3D chunks drawn as render3d static instance batches.
 render-3d = ["tilemap3d", "dep:acacia-mesh", "dep:acacia-render3d", "dep:bytemuck"]
 # Tilemap3D chunk colliders, one physics3d trimesh per chunk. The tile

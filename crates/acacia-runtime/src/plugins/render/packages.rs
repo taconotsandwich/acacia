@@ -17,6 +17,10 @@ pub(super) fn add_platform_render_plugins_after_gpu(app: &mut App, config: &Runt
     if config.has_package("acacia-terrain3d") {
         app.add_plugin(acacia_terrain_runtime::TerrainRenderPlugin3D);
     }
+    #[cfg(all(feature = "acacia-tilemap3d", not(feature = "server")))]
+    if config.has_package("acacia-tilemap3d") {
+        app.add_plugin(acacia_tilemap::tilemap3d::TilemapRenderPlugin3D);
+    }
     #[cfg(all(
         feature = "acacia-animation3d",
         feature = "acacia-rendering3d",
