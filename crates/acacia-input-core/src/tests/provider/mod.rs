@@ -60,7 +60,7 @@ fn haptics_are_routed_only_to_the_provider_that_owns_the_pad() {
         registry.add(Box::new(RumbleProvider {
             inner: MockProvider::with_devices(vec![DeviceInfo {
                 id,
-                layout: "Gamepad",
+                layout: "Gamepad".into(),
                 name: "Test pad".to_string(),
                 platform_user: None,
                 controls: Vec::new(),
@@ -125,7 +125,7 @@ fn display_names_glyphs_and_usage_moves_come_from_the_owning_provider() {
         registry.add(Box::new(LabelledPadProvider {
             inner: MockProvider::with_devices(vec![DeviceInfo {
                 id,
-                layout: "Gamepad",
+                layout: "Gamepad".into(),
                 name: "Test pad".to_string(),
                 platform_user: None,
                 controls: Vec::new(),

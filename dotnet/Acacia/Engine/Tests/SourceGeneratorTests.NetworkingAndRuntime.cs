@@ -161,7 +161,7 @@ public partial class SourceGeneratorTests
             """;
 
         SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
-        MetadataReference[] references = PlatformReferences();
+        MetadataReference[] references = ProviderReferences();
         CSharpCompilation compilation = CSharpCompilation.Create(
             "BehaviourRegistrationGeneratorBootstrapTest",
             new[] { tree },
@@ -360,6 +360,7 @@ public partial class SourceGeneratorTests
                     public static void RegisterReferenceFactories() { }
                     public static void RegisterData() { }
                     public static void RegisterSerializers() { }
+                    public static void RegisterInputProviders() { }
                 }
             }
             """,

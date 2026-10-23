@@ -178,11 +178,11 @@ fn device(id: u32, kind: &'static str) -> DeviceInfo {
     let mut controls = match kind {
         "Keyboard" => crate::raw::KEY_NAMES
             .iter()
-            .map(|name| ControlInfo::new(name, ControlBindingKind::Button))
+            .map(|name| ControlInfo::new(*name, ControlBindingKind::Button))
             .collect(),
         "Gamepad" => GAMEPAD_BUTTONS
             .iter()
-            .map(|name| ControlInfo::new(name, ControlBindingKind::Button))
+            .map(|name| ControlInfo::new(*name, ControlBindingKind::Button))
             .collect(),
         _ => [
             "LeftButton",
@@ -192,25 +192,25 @@ fn device(id: u32, kind: &'static str) -> DeviceInfo {
             "Button5",
         ]
         .iter()
-        .map(|name| ControlInfo::new(name, ControlBindingKind::Button))
+        .map(|name| ControlInfo::new(*name, ControlBindingKind::Button))
         .collect::<Vec<_>>(),
     };
     if kind == "Gamepad" {
         controls.extend(
             GAMEPAD_AXES
                 .iter()
-                .map(|name| ControlInfo::new(name, ControlBindingKind::Axis)),
+                .map(|name| ControlInfo::new(*name, ControlBindingKind::Axis)),
         );
     } else if kind == "Mouse" {
         controls.extend(
             ["Position", "Delta", "ScrollDelta"]
                 .iter()
-                .map(|name| ControlInfo::new(name, ControlBindingKind::Vector2)),
+                .map(|name| ControlInfo::new(*name, ControlBindingKind::Vector2)),
         );
     }
     DeviceInfo {
         id: DeviceId(id),
-        layout: kind,
+        layout: kind.into(),
         name: format!("Play {kind} {id}"),
         platform_user: None,
         controls,

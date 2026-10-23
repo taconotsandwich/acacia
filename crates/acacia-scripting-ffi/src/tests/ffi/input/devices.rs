@@ -157,7 +157,7 @@ fn device_descriptors_report_custom_value_type_id() {
     input.set_provider(Box::new(StaticProvider {
         devices: vec![acacia_input::provider::DeviceInfo {
             id: DeviceId(7),
-            layout: "XRController",
+            layout: "XRController".into(),
             name: "XR Left".to_string(),
             platform_user: None,
             controls: vec![acacia_input::provider::ControlInfo::typed(

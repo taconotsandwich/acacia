@@ -154,6 +154,12 @@ internal sealed class NativeInputWorld : IDisposable
         return InputGuards.StrictUtf8.GetString(bytes);
     }
 
+    internal void PollProviders()
+    {
+        StatusCode status = NativeMethods.acacia_input_test_world_poll_providers();
+        if (status != StatusCode.Ok) throw new InvalidOperationException(NativeErrors.Describe("Provider poll failed", status));
+    }
+
     internal void AdvanceFrame()
     {
         StatusCode status = NativeMethods.acacia_input_test_world_advance_frame();

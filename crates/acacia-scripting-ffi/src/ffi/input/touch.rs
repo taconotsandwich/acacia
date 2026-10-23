@@ -9,7 +9,7 @@ fn device(input: &InputResource) -> Option<&DeviceInfo> {
         .providers
         .devices()
         .iter()
-        .find(|device| input.layouts().is(device.layout, "TouchScreen"))
+        .find(|device| input.layouts().is(&device.layout, "TouchScreen"))
 }
 
 fn state(input: &InputResource) -> Option<&TouchState> {

@@ -10,7 +10,7 @@ fn platform_pads(
         .into_iter()
         .map(|(id, platform_user)| DeviceInfo {
             id: DeviceId(id),
-            layout: "Gamepad",
+            layout: "Gamepad".into(),
             name: "Test pad".into(),
             platform_user,
             controls: Vec::new(),

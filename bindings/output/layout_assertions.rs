@@ -288,6 +288,11 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiInputRebindState, status) == 0);
     assert!(std::mem::offset_of!(FfiInputRebindState, candidate) == 4);
     assert!(std::mem::offset_of!(FfiInputRebindState, swapped) == 8);
+    assert!(std::mem::size_of::<FfiInputProviderRumble>() == 24);
+    assert!(std::mem::offset_of!(FfiInputProviderRumble, device_id) == 0);
+    assert!(std::mem::offset_of!(FfiInputProviderRumble, low) == 4);
+    assert!(std::mem::offset_of!(FfiInputProviderRumble, high) == 8);
+    assert!(std::mem::offset_of!(FfiInputProviderRumble, duration) == 16);
     assert!(std::mem::size_of::<FfiInputTouch>() == 32);
     assert!(std::mem::offset_of!(FfiInputTouch, finger_id) == 0);
     assert!(std::mem::offset_of!(FfiInputTouch, phase) == 4);

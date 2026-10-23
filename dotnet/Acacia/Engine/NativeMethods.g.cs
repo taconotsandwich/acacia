@@ -11494,6 +11494,195 @@ internal static partial class NativeMethods
         }
     }
 
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_provider_create")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial ulong acacia_input_provider_create_native();
+
+    internal static ulong acacia_input_provider_create()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_provider_create_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_provider_create_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_provider_create", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_provider_close")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_provider_close_native(ulong context);
+
+    internal static StatusCode acacia_input_provider_close(ulong context)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_provider_close_native(context);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_provider_close_native(context);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_provider_close", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_provider_add_device")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_provider_add_device_native(ulong context, uint layout_id, IntPtr name_ptr, int name_len, ulong platform_user, IntPtr out_device);
+
+    internal static StatusCode acacia_input_provider_add_device(ulong context, uint layout_id, IntPtr name_ptr, int name_len, ulong platform_user, IntPtr out_device)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_provider_add_device_native(context, layout_id, name_ptr, name_len, platform_user, out_device);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_provider_add_device_native(context, layout_id, name_ptr, name_len, platform_user, out_device);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_provider_add_device", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_provider_remove_device")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_provider_remove_device_native(ulong context, uint device);
+
+    internal static StatusCode acacia_input_provider_remove_device(ulong context, uint device)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_provider_remove_device_native(context, device);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_provider_remove_device_native(context, device);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_provider_remove_device", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_provider_write")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_provider_write_native(ulong context, uint device, uint path, IntPtr value);
+
+    internal static StatusCode acacia_input_provider_write(ulong context, uint device, uint path, IntPtr value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_provider_write_native(context, device, path, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_provider_write_native(context, device, path, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_provider_write", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_provider_display")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_provider_display_native(ulong context, uint device, uint path, IntPtr label, int label_len, IntPtr glyph);
+
+    internal static StatusCode acacia_input_provider_display(ulong context, uint device, uint path, IntPtr label, int label_len, IntPtr glyph)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_provider_display_native(context, device, path, label, label_len, glyph);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_provider_display_native(context, device, path, label, label_len, glyph);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_provider_display", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_provider_usage")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_provider_usage_native(ulong context, uint device, uint usage, uint path);
+
+    internal static StatusCode acacia_input_provider_usage(ulong context, uint device, uint usage, uint path)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_provider_usage_native(context, device, usage, path);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_provider_usage_native(context, device, usage, path);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_provider_usage", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_provider_take_rumble")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_input_provider_take_rumble_native(ulong context, uint device, IntPtr out_rumble);
+
+    internal static byte acacia_input_provider_take_rumble(ulong context, uint device, IntPtr out_rumble)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_provider_take_rumble_native(context, device, out_rumble);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_provider_take_rumble_native(context, device, out_rumble);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_provider_take_rumble", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_test_world_poll_providers")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_test_world_poll_providers_native();
+
+    internal static StatusCode acacia_input_test_world_poll_providers()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_test_world_poll_providers_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_test_world_poll_providers_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_test_world_poll_providers", __ffiStart);
+        }
+    }
+
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_touchscreen_available")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial byte acacia_input_touchscreen_available_native();

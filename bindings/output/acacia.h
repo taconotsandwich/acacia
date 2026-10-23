@@ -57,6 +57,7 @@ typedef struct acacia_input_binding_state acacia_input_binding_state;
 typedef struct acacia_input_override_summary acacia_input_override_summary;
 typedef struct acacia_input_binding_override_issue acacia_input_binding_override_issue;
 typedef struct acacia_input_rebind_state acacia_input_rebind_state;
+typedef struct acacia_input_provider_rumble acacia_input_provider_rumble;
 typedef struct acacia_input_touch acacia_input_touch;
 typedef struct acacia_joint acacia_joint;
 typedef struct acacia_joint2_d acacia_joint2_d;
@@ -413,6 +414,13 @@ struct acacia_input_binding_state {
 struct acacia_input_binding_override_issue {
     uint32_t key;
     uint32_t reason;
+};
+
+struct acacia_input_provider_rumble {
+    uint32_t device_id;
+    float low;
+    float high;
+    double duration;
 };
 
 struct acacia_light {
@@ -2025,6 +2033,15 @@ uint8_t acacia_input_binding_glyph(const acacia_input_binding_key* key, uint8_t*
 acacia_status_code acacia_input_user_rumble(int32_t user_index, float low, float high, double duration);
 acacia_status_code acacia_input_user_stop_rumble(int32_t user_index);
 int32_t acacia_input_test_world_haptics(uint8_t* out_ptr, int32_t capacity);
+uint64_t acacia_input_provider_create(void);
+acacia_status_code acacia_input_provider_close(uint64_t context);
+acacia_status_code acacia_input_provider_add_device(uint64_t context, uint32_t layout_id, const uint8_t* name_ptr, int32_t name_len, uint64_t platform_user, uint32_t* out_device);
+acacia_status_code acacia_input_provider_remove_device(uint64_t context, uint32_t device);
+acacia_status_code acacia_input_provider_write(uint64_t context, uint32_t device, uint32_t path, const acacia_control_value* value);
+acacia_status_code acacia_input_provider_display(uint64_t context, uint32_t device, uint32_t path, const uint8_t* label, int32_t label_len, const uint8_t* glyph);
+acacia_status_code acacia_input_provider_usage(uint64_t context, uint32_t device, uint32_t usage, uint32_t path);
+uint8_t acacia_input_provider_take_rumble(uint64_t context, uint32_t device, acacia_input_provider_rumble* out_rumble);
+acacia_status_code acacia_input_test_world_poll_providers(void);
 uint8_t acacia_input_touchscreen_available(void);
 int32_t acacia_input_touch_count(void);
 uint8_t acacia_input_get_touch(int32_t index, acacia_input_touch* out_touch);

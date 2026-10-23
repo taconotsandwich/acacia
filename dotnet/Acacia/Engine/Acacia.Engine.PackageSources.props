@@ -386,6 +386,11 @@
     <Compile Include="InputHandlerTable.cs" />
     <Compile Include="InputKeyHash.cs" />
     <Compile Include="InputSession.cs" />
+    <Compile Include="InputDeviceProvider.cs" />
+    <Compile Include="InputProviderRuntime.cs" />
+    <Compile Include="InputProviderContext.cs" />
+    <Compile Include="InputProviderContext.Display.cs" />
+    <Compile Include="InputEventWriter.cs" />
     <Compile Include="InputBindingSlot.cs" />
     <Compile Include="InputUserBindings.cs" />
     <Compile Include="InputRebind.cs" />

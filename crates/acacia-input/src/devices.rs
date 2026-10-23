@@ -161,6 +161,30 @@ impl PhysicalDevices {
         }
     }
 
+    #[cfg(feature = "action-maps")]
+    pub fn refresh_usages<'a>(
+        &mut self,
+        id: DeviceId,
+        layouts: &LayoutTable,
+        layout: &str,
+        moved: impl Fn(&str) -> Option<&'a str>,
+    ) {
+        let (Some(device), Some(layout)) = (self.devices.get_mut(&id), layouts.get(layout)) else {
+            return;
+        };
+        for (usage, path) in &mut device.usages {
+            if let Some(next) = moved(usage) {
+                if path != next {
+                    next.clone_into(path);
+                }
+            } else if let Some(control) = layout.usage(usage) {
+                if path.split_once('/') != Some((control.layout, control.control.name.as_str())) {
+                    *path = control.path();
+                }
+            }
+        }
+    }
+
     pub fn sync(&mut self, current: &[DeviceInfo], layouts: &LayoutTable) {
         let unplugged = &mut self.unplugged_gamepads;
         self.devices.retain(|id, device| {
@@ -177,13 +201,13 @@ impl PhysicalDevices {
             .retain(|gamepad| !current.iter().any(|info| info.id == gamepad.device_id));
         for info in current {
             let device = self.ensure(info.id);
-            match layouts.get(info.layout) {
+            match layouts.get(&info.layout) {
                 Some(layout) => {
                     for layout in layout.chain() {
                         device.add_layout(layout.name());
                     }
                 }
-                None => device.add_layout(info.layout),
+                None => device.add_layout(&info.layout),
             }
         }
     }

@@ -31,7 +31,7 @@ fn registry_refreshes_when_a_devices_platform_user_changes() {
     registry.add(Box::new(PlatformUserProvider {
         devices: vec![DeviceInfo {
             id: DeviceId(17),
-            layout: "Gamepad",
+            layout: "Gamepad".into(),
             name: "Test pad".into(),
             platform_user: None,
             controls: vec![ControlInfo::new("South", ControlBindingKind::Button)],

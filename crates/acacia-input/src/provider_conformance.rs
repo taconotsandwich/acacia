@@ -71,7 +71,7 @@ pub fn descriptor_errors(
         if !device_ids.insert(device.id) {
             errors.push(format!("duplicate device id: {}", device.id.0));
         }
-        if !is_valid_layout_name(device.layout) {
+        if !is_valid_layout_name(&device.layout) {
             errors.push(format!(
                 "invalid layout name for device {}: '{}'",
                 device.id.0, device.layout
@@ -80,13 +80,13 @@ pub fn descriptor_errors(
 
         let mut paths = HashSet::new();
         for control in &device.controls {
-            if !is_valid_control_name(control.name) {
+            if !is_valid_control_name(&control.name) {
                 errors.push(format!(
                     "invalid control name for device {}: '{}'",
                     device.id.0, control.name
                 ));
             }
-            let path = control_path(device.layout, control.name);
+            let path = control_path(&device.layout, &control.name);
             if !paths.insert(path.clone()) {
                 errors.push(format!(
                     "duplicate control path for device {}: {path}",
@@ -121,7 +121,7 @@ pub fn descriptor_errors(
         let actual_controls: HashMap<&str, &ControlInfo> = actual
             .controls
             .iter()
-            .map(|control| (control.name, control))
+            .map(|control| (control.name.as_ref(), control))
             .collect();
         for expected_control in &expected.controls {
             let Some(actual_control) = actual_controls.get(expected_control.name) else {

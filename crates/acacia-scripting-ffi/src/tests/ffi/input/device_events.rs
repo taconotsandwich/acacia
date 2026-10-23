@@ -5,7 +5,7 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
     use acacia_input::provider::{DeviceInfo, MockProvider, PlatformUserId};
     let mut provider = MockProvider::with_devices(vec![DeviceInfo {
         id: DeviceId(7),
-        layout: "Gamepad",
+        layout: "Gamepad".into(),
         name: "Test pad".into(),
         platform_user: PlatformUserId::new(42),
         controls: Vec::new(),

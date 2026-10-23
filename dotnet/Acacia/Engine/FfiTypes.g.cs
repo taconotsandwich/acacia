@@ -594,6 +594,15 @@ internal struct InputRebindState
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct InputProviderRumble
+{
+    public uint DeviceId;
+    public float Low;
+    public float High;
+    public double Duration;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct InputTouch
 {
     public int FingerId;

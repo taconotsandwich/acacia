@@ -8,7 +8,7 @@ pub(super) fn prepare_user_frame(
     state: &mut UserState,
     maps: &ActionMapSet,
     layouts: &crate::layout::LayoutTable,
-    devices: &[(DeviceId, &'static str)],
+    devices: &[(DeviceId, std::borrow::Cow<'static, str>)],
     events: &[RawInputEvent],
     interner: &ControlPathInterner,
     time: f64,

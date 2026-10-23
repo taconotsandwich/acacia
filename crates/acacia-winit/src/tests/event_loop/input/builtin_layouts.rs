@@ -27,11 +27,11 @@ fn keyboard_and_mouse_are_declared_by_their_layouts() {
     let layouts: Vec<&str> = provider
         .devices()
         .iter()
-        .map(|device| device.layout)
+        .map(|device| device.layout.as_ref())
         .collect();
     assert_eq!(layouts, ["Keyboard", "Mouse"]);
     for device in provider.devices() {
-        let layout = table.get(device.layout).expect("a built-in layout");
+        let layout = table.get(&device.layout).expect("a built-in layout");
         assert_eq!(layout.declaration_errors(device), Vec::<String>::new());
     }
 }

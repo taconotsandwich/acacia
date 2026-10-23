@@ -119,7 +119,7 @@ fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> Option<Action
     let input = fixture.app.world.resource_mut::<InputResource>();
     let mut provider = MockProvider::with_devices(vec![DeviceInfo {
         id: GAMEPAD,
-        layout: "Gamepad",
+        layout: "Gamepad".into(),
         name: "Synthetic UI controller".into(),
         platform_user: None,
         controls: vec![ControlInfo::new("DpadUp", ControlBindingKind::Button)],

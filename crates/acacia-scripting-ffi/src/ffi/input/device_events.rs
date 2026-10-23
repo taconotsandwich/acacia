@@ -42,7 +42,7 @@ fn events(input: &InputResource) -> Vec<DeviceEvent> {
         {
             events.push(DeviceEvent {
                 device: device.id.0,
-                layout: device.layout.to_owned(),
+                layout: device.layout.to_string(),
                 name: device.name.clone(),
                 platform_user: device.platform_user.map_or(0, |user| user.value()),
                 control: use_event.control.0 + 1,

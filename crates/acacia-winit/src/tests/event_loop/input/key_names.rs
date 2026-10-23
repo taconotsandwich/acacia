@@ -224,7 +224,7 @@ fn every_winit_key_code_has_a_w3c_control_name() {
     );
     let names: Vec<_> = keyboard_controls()
         .iter()
-        .map(|control| control.name.to_owned())
+        .map(|control| control.name.to_string())
         .collect();
     let codes: Vec<_> = WINIT_KEY_CODES.iter().map(|&key| w3c_code(key)).collect();
     assert_eq!(

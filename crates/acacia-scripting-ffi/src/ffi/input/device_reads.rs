@@ -42,10 +42,10 @@ pub extern "C" fn acacia_input_device_layout(device: u32) -> u32 {
             .devices()
             .iter()
             .find(|info| info.id.0 == device)
-            .map(|info| info.layout);
+            .map(|info| info.layout.clone());
         layout
             .filter(|name| input.layouts().get(name).is_some())
-            .map_or(0, |name| input.interner.intern(name) + 1)
+            .map_or(0, |name| input.interner.intern(&name) + 1)
     })
     .unwrap_or(0)
 }
@@ -65,8 +65,8 @@ pub extern "C" fn acacia_input_device_control_path(device: u32, index: i32) -> u
                 let control = info.controls.get(index as usize)?;
                 input
                     .layouts()
-                    .get(info.layout)?
-                    .control(control.name)
+                    .get(&info.layout)?
+                    .control(&control.name)
                     .map(|control| control.path())
             });
         path.map_or(0, |path| input.interner.intern(&path) + 1)
@@ -98,7 +98,7 @@ pub unsafe extern "C" fn acacia_input_device_control_usages(
         else {
             return 0;
         };
-        let Some(layout) = input.layouts().get(info.layout) else {
+        let Some(layout) = input.layouts().get(&info.layout) else {
             return 0;
         };
         let usages: Vec<String> = layout

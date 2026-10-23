@@ -208,6 +208,7 @@ impl DispatchControlRecord {
                     | ScriptDispatchControl::EndFrame
                     | ScriptDispatchControl::PumpEvents
                     | ScriptDispatchControl::InputFixedStep
+                    | ScriptDispatchControl::InputProviders
             );
         if empty_control && self.entry_count != 0 {
             return Err(WireError::InvalidSemantics(

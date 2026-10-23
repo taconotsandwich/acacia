@@ -943,6 +943,22 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-input")]
         fn acacia_input_press_count();
         #[cfg(feature = "acacia-input")]
+        fn acacia_input_provider_add_device();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_provider_close();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_provider_create();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_provider_display();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_provider_remove_device();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_provider_take_rumble();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_provider_usage();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_provider_write();
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_push_context();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_read_control();
@@ -968,6 +984,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_input_test_world_device_frame();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_test_world_haptics();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_test_world_poll_providers();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_text_composition();
         #[cfg(feature = "acacia-input")]
@@ -3166,6 +3184,22 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_press_count as *const () as usize);
     #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_provider_add_device as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_provider_close as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_provider_create as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_provider_display as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_provider_remove_device as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_provider_take_rumble as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_provider_usage as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_provider_write as *const () as usize);
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_push_context as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_read_control as *const () as usize);
@@ -3191,6 +3225,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_input_test_world_device_frame as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_test_world_haptics as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_test_world_poll_providers as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_text_composition as *const () as usize);
     #[cfg(feature = "acacia-input")]

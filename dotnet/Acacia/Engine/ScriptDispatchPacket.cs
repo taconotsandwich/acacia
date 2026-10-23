@@ -11,6 +11,7 @@ internal static partial class ScriptDispatchPacket
     internal static Action? OverlayEndForTests;
     private static readonly Action SwapEventsCallback = ScriptBridge.InvokeSwapEvents;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
+    private static readonly Action InputProvidersCallback = ScriptBridge.InvokeInputProviders;
     private static readonly Action InputFixedStepCallback = ScriptBridge.InvokeInputFixedStep;
 #endif
     private static readonly Action<LifecycleInvocation> AwakeCallback =
@@ -360,7 +361,7 @@ internal static partial class ScriptDispatchPacket
             throw new InvalidDataException("2D physics dispatch is unavailable in this managed build.");
 #endif
 #if ACACIA_ENGINE_PACKAGE_FILTERED && !ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
-        if (kind == ScriptDispatchControlKind.InputFixedStep)
+        if (kind is ScriptDispatchControlKind.InputFixedStep or ScriptDispatchControlKind.InputProviders)
             throw new InvalidDataException("Input fixed-step dispatch is unavailable in this managed build.");
 #endif
     }

@@ -11,7 +11,7 @@ pub(super) fn detect_scheme(
     action_maps: &ActionMapSet,
     layouts: &crate::layout::LayoutTable,
     active_scheme: Option<&str>,
-    devices: &[(DeviceId, &'static str)],
+    devices: &[(DeviceId, std::borrow::Cow<'static, str>)],
     scheme_used: bool,
 ) -> (Option<String>, bool) {
     let available = |scheme: &&crate::mapping::ControlScheme| scheme.is_connected(layouts, devices);

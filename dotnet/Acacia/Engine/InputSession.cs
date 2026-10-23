@@ -79,8 +79,10 @@ internal sealed partial class InputSession
         ended.CancelRebinds();
         // Both run whatever the other reports; the first failure is the one thrown.
         string? failure = null;
+        try { InputProviderRuntime.End(); }
+        catch (Exception error) { failure = error.Message; }
         if (ended._beganText && NativeMethods.acacia_input_text_sessions_end(ended.Generation) != StatusCode.Ok)
-            failure = NativeErrors.Describe("Input session text input end failed");
+            failure ??= NativeErrors.Describe("Input session text input end failed");
         if (ended._pushedContexts && NativeMethods.acacia_input_pop_session_contexts(ended.Generation) != StatusCode.Ok)
             failure ??= NativeErrors.Describe("Input session context pop failed");
         if (failure != null)

@@ -116,7 +116,7 @@ impl ControlScheme {
     pub(crate) fn is_connected(
         &self,
         layouts: &crate::layout::LayoutTable,
-        devices: &[(crate::DeviceId, &'static str)],
+        devices: &[(crate::DeviceId, std::borrow::Cow<'static, str>)],
     ) -> bool {
         self.requires.iter().all(|required| {
             devices

@@ -149,17 +149,20 @@ impl InputResource {
     }
 
     /// Each device the user may use, with its layout.
-    pub(super) fn scheme_devices(&self, handle: InputUser) -> Vec<(DeviceId, &'static str)> {
+    pub(super) fn scheme_devices(
+        &self,
+        handle: InputUser,
+    ) -> Vec<(DeviceId, std::borrow::Cow<'static, str>)> {
         let mut devices = self
             .providers
             .devices()
             .iter()
             .filter(|device| self.users.eligible(handle, device.id))
-            .map(|device| (device.id, device.layout))
+            .map(|device| (device.id, device.layout.clone()))
             .collect::<Vec<_>>();
         for (id, layout) in self.physical.virtual_devices() {
             if self.users.eligible(handle, id) && !devices.iter().any(|(known, _)| *known == id) {
-                devices.push((id, layout));
+                devices.push((id, layout.into()));
             }
         }
         devices

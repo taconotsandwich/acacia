@@ -274,14 +274,14 @@ impl WinitInputProvider {
         let devices = vec![
             DeviceInfo {
                 id: DeviceId(0),
-                layout: "Keyboard",
+                layout: "Keyboard".into(),
                 name: "Keyboard".to_string(),
                 platform_user: None,
                 controls: keyboard_controls(),
             },
             DeviceInfo {
                 id: DeviceId(1),
-                layout: "Mouse",
+                layout: "Mouse".into(),
                 name: "Mouse".to_string(),
                 platform_user: None,
                 controls: vec![
@@ -311,7 +311,7 @@ impl WinitInputProvider {
 fn keyboard_controls() -> Vec<ControlInfo> {
     KEY_NAMES
         .iter()
-        .map(|name| ControlInfo::new(name, ControlBindingKind::Button))
+        .map(|name| ControlInfo::new(*name, ControlBindingKind::Button))
         .collect()
 }
 

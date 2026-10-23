@@ -57,27 +57,27 @@ pub struct ProviderActionEvent {
 
 #[derive(Clone)]
 pub struct ControlInfo {
-    pub name: &'static str,
+    pub name: Cow<'static, str>,
     pub binding_kind: ControlBindingKind,
     pub value_type: ActionValueType,
 }
 
 impl ControlInfo {
-    pub fn new(name: &'static str, binding_kind: ControlBindingKind) -> Self {
+    pub fn new(name: impl Into<Cow<'static, str>>, binding_kind: ControlBindingKind) -> Self {
         Self {
-            name,
+            name: name.into(),
             binding_kind,
             value_type: ActionValueType::from_binding_kind(binding_kind),
         }
     }
 
     pub fn typed(
-        name: &'static str,
+        name: impl Into<Cow<'static, str>>,
         binding_kind: ControlBindingKind,
         value_type: ActionValueType,
     ) -> Self {
         Self {
-            name,
+            name: name.into(),
             binding_kind,
             value_type,
         }
@@ -106,7 +106,7 @@ impl PlatformUserId {
 #[derive(Clone)]
 pub struct DeviceInfo {
     pub id: DeviceId,
-    pub layout: &'static str,
+    pub layout: Cow<'static, str>,
     pub name: String,
     pub platform_user: Option<PlatformUserId>,
     pub controls: Vec<ControlInfo>,
@@ -198,6 +198,20 @@ impl InputProviderRegistry {
         self.providers.clear();
         self.providers.push(provider);
         self.refresh_devices();
+    }
+
+    /// Removes the provider that owns `device`, including all its devices.
+    pub fn remove(&mut self, device: DeviceId) -> bool {
+        let Some(index) = self
+            .providers
+            .iter()
+            .position(|provider| owns(provider.as_ref(), device))
+        else {
+            return false;
+        };
+        self.providers.remove(index);
+        self.refresh_devices();
+        true
     }
 
     pub fn clear(&mut self) {
@@ -403,7 +417,7 @@ impl MockProvider {
     pub fn with_keyboard_and_mouse() -> Self {
         let keyboard = DeviceInfo {
             id: DeviceId(0),
-            layout: "Keyboard",
+            layout: "Keyboard".into(),
             name: "Keyboard".to_string(),
             platform_user: None,
             controls: vec![
@@ -419,7 +433,7 @@ impl MockProvider {
 
         let mouse = DeviceInfo {
             id: DeviceId(1),
-            layout: "Mouse",
+            layout: "Mouse".into(),
             name: "Mouse".to_string(),
             platform_user: None,
             controls: vec![

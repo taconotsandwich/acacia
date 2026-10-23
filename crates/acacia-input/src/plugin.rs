@@ -140,7 +140,7 @@ pub enum InputPollError {
 }
 
 pub struct KnownDevice {
-    pub layout: &'static str,
+    pub layout: std::borrow::Cow<'static, str>,
     pub name: String,
     pub platform_user: Option<crate::provider::PlatformUserId>,
     pub resolution: crate::provider::InputResolution,

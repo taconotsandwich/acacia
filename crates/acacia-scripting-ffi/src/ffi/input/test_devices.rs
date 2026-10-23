@@ -111,7 +111,7 @@ pub unsafe extern "C" fn acacia_input_test_world_device_frame(
             .collect();
         devices.push(DeviceInfo {
             id: DeviceId(device.id),
-            layout: layout.name(),
+            layout: (layout.name()).into(),
             name: device.name.clone(),
             platform_user: PlatformUserId::new(device.platform_user),
             controls,

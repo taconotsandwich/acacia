@@ -70,7 +70,7 @@ fn mode_provider(
     let provider = ModeProvider {
         devices: vec![DeviceInfo {
             id: DeviceId(id),
-            layout: "Gamepad",
+            layout: "Gamepad".into(),
             name: "Test pad".into(),
             platform_user: None,
             controls: Vec::new(),

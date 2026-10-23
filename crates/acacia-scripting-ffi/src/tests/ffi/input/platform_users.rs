@@ -9,7 +9,7 @@ fn device_platform_user_reads_the_provider_value_and_zero_for_none() {
                     .into_iter()
                     .map(|(id, platform_user)| acacia_input::provider::DeviceInfo {
                         id: DeviceId(id),
-                        layout: "Gamepad",
+                        layout: "Gamepad".into(),
                         name: "Test pad".into(),
                         platform_user,
                         controls: Vec::new(),

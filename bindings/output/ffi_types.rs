@@ -545,6 +545,15 @@ pub struct FfiInputRebindState {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiInputProviderRumble {
+    pub device_id: u32,
+    pub low: f32,
+    pub high: f32,
+    pub duration: f64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiInputTouch {
     pub finger_id: i32,
     pub phase: u8,

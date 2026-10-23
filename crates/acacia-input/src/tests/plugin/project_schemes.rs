@@ -4,7 +4,7 @@ fn project_scheme_devices(layouts: &[&'static str]) -> Vec<crate::provider::Devi
         .enumerate()
         .map(|(index, layout)| crate::provider::DeviceInfo {
             id: DeviceId(index as u32),
-            layout,
+            layout: (*layout).into(),
             name: layout.to_string(),
             platform_user: None,
             controls: vec![],
@@ -126,7 +126,7 @@ fn pick_poll(
             .iter()
             .map(|(id, layout)| crate::provider::DeviceInfo {
                 id: DeviceId(*id),
-                layout,
+                layout: (*layout).into(),
                 name: layout.to_string(),
                 platform_user: None,
                 controls: vec![],

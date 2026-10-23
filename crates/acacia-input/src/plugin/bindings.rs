@@ -53,7 +53,10 @@ impl InputResource {
         )
     }
 
-    fn binding_devices(&self, slot: &InputBindingSlot) -> Vec<(crate::DeviceId, &'static str)> {
+    fn binding_devices(
+        &self,
+        slot: &InputBindingSlot,
+    ) -> Vec<(crate::DeviceId, std::borrow::Cow<'static, str>)> {
         let mut devices = self.scheme_devices(slot.user());
         devices.retain(|(id, layout)| {
             self.binds(*id)
