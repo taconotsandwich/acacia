@@ -568,3 +568,18 @@ fields = [{ name = "Samplers", native = "samplers", kind = "samplers" }]
 id = 18
 name = "LobeFlags"
 fields = [{ name = "LobeFlags", native = "lobe_flags", kind = "uint" }]
+
+[[material_slots]]
+id = 19
+name = "ShadingModel"
+fields = [{ name = "ShadingModel", native = "shading_model", kind = "model" }]
+
+[[material_slots]]
+id = 20
+name = "Hair"
+group = true
+fields = [
+    { name = "Specular", native = "hair_specular", kind = "float", default = 0.5 },
+    { name = "Shift", native = "hair_shift", kind = "float", default = 0.035 },
+    { name = "Scatter", native = "hair_scatter", kind = "float", default = 0 },
+]

@@ -195,6 +195,7 @@ pub enum MaterialSlotKind {
     Texture,
     Bool,
     Path,
+    Model,
     Uint,
     Samplers,
 }

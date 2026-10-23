@@ -40,7 +40,9 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> GBuff
 
     // Deferred surfaces have no specular lobe, so their F0 is grey.
     out.albedo = vec4<f32>(surface.base_color.rgb, encode_dielectric_f0(surface.specular_f0.r));
-    out.normal = vec4<f32>(surface.normal, surface.occlusion);
+    // A Hair surface keeps its strand where the normal goes.
+    let hair = surface.model == SHADING_MODEL_HAIR;
+    out.normal = vec4<f32>(select(surface.normal, surface.aniso_t, hair), surface.occlusion);
     out.metallic_roughness = vec2<f32>(surface.metallic, surface.roughness);
     let slab = encode_gbuffer_slab(surface, gbuffer_extension());
     out.emissive = vec4<f32>(surface.emissive, slab.t);

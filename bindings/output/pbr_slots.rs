@@ -21,6 +21,8 @@ pub(crate) fn slot_word_count(slot: u8, writing: bool) -> Option<usize> {
         16 if !writing => Some(1),
         17 => Some(50),
         18 => Some(1),
+        19 => Some(1),
+        20 => Some(3),
         _ => None,
     }
 }
@@ -106,6 +108,14 @@ pub(crate) fn read_slot(mat: &acacia_material::PbrMaterial, slot: u8, words: &mu
         18 => {
             words[0] = mat.lobe_flags;
         }
+        19 => {
+            words[0] = mat.shading_model as u32;
+        }
+        20 => {
+            words[0] = mat.hair_specular.to_bits();
+            words[1] = mat.hair_shift.to_bits();
+            words[2] = mat.hair_scatter.to_bits();
+        }
         _ => unreachable!(),
     }
 }
@@ -190,6 +200,16 @@ pub(crate) fn write_slot(mat: &mut acacia_material::PbrMaterial, slot: u8, words
         }
         18 => {
             mat.lobe_flags = words[0];
+        }
+        19 => {
+            mat.shading_model = { let Some(model) = acacia_material::ShadingModel::from_u32(words[0]) else { return false; }; model };
+        }
+        20 => {
+            mat.set_hair(acacia_material::Hair {
+                specular: f32::from_bits(words[0]),
+                shift: f32::from_bits(words[1]),
+                scatter: f32::from_bits(words[2]),
+            });
         }
         _ => return false,
     }

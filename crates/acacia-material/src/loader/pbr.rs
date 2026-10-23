@@ -1,4 +1,5 @@
 use super::*;
+use crate::{Hair, ShadingModel};
 
 #[derive(Deserialize)]
 struct PbrMaterialDef {
@@ -80,6 +81,17 @@ struct PbrMaterialDef {
     #[serde(default)]
     anisotropy_rotation: f32,
     anisotropy_texture: Option<String>,
+    // The shading model, "standard" when absent or "hair". A Hair surface
+    // runs its strands along the anisotropy direction and has no extension
+    // lobes.
+    #[serde(default)]
+    shading_model: String,
+    #[serde(default = "default_hair_specular")]
+    hair_specular: f32,
+    #[serde(default = "default_hair_shift")]
+    hair_shift: f32,
+    #[serde(default)]
+    hair_scatter: f32,
     #[serde(default)]
     base_color_sampler: TextureSampler,
     #[serde(default)]
@@ -100,6 +112,24 @@ struct PbrMaterialDef {
     transmission_sampler: TextureSampler,
     #[serde(default)]
     anisotropy_sampler: TextureSampler,
+}
+
+fn default_hair_specular() -> f32 {
+    Hair::default().specular
+}
+
+fn default_hair_shift() -> f32 {
+    Hair::default().shift
+}
+
+fn parse_shading_model(s: &str) -> Result<ShadingModel, AssetError> {
+    match s {
+        "" | "standard" => Ok(ShadingModel::Standard),
+        "hair" => Ok(ShadingModel::Hair),
+        _ => Err(AssetError::Deserialize(format!(
+            "unknown shading_model: {s}"
+        ))),
+    }
 }
 
 /// Loads `.acaciadata` files with header `type = "acacia.material.pbrmaterial"`
@@ -226,6 +256,10 @@ impl AssetLoader for PbrMaterialLoader {
             anisotropy_rotation: def.anisotropy_rotation,
             anisotropy_texture,
             lobe_flags,
+            shading_model: parse_shading_model(&def.shading_model)?,
+            hair_specular: def.hair_specular.clamp(0.0, 1.0),
+            hair_shift: def.hair_shift,
+            hair_scatter: def.hair_scatter.clamp(0.0, 1.0),
             samplers: [
                 def.base_color_sampler,
                 def.normal_sampler,

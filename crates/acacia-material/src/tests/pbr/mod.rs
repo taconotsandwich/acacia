@@ -35,7 +35,7 @@ fn default_is_white_pbr() {
 
 #[test]
 fn uniforms_layout_size() {
-    assert_eq!(std::mem::size_of::<PbrMaterialUniforms>(), 176);
+    assert_eq!(std::mem::size_of::<PbrMaterialUniforms>(), 192);
     assert_eq!(std::mem::align_of::<PbrMaterialUniforms>(), 4);
 }
 
@@ -172,6 +172,9 @@ fn render_flags_invalidate_the_uniform_signature() {
     mat.lobe_flags = 0;
     mat.double_sided = true;
     assert_ne!(mat.gpu_signature_for_textures(&textures), original);
+    mat.double_sided = false;
+    mat.shading_model = crate::ShadingModel::Hair;
+    assert_ne!(mat.gpu_signature_for_textures(&textures), original);
 }
 
 #[test]
@@ -296,5 +299,38 @@ fn secondary_only_packed_masks_keep_the_imported_lobe_activity() {
     assert_eq!(
         mat.lobe_flags,
         MATERIAL_FLAG_CLEARCOAT | MATERIAL_FLAG_TRANSMISSION
+    );
+}
+
+#[test]
+fn a_hair_surface_draws_deferred_with_its_strands_and_no_lobes() {
+    use crate::material::{
+        MATERIAL_FLAG_DOUBLE_SIDED, MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION,
+    };
+    use crate::{Hair, ShadingModel, ShadingPath};
+    let lobe_flags = MATERIAL_FLAG_SPECULAR | MATERIAL_FLAG_TRANSMISSION;
+    let standard = PbrMaterial {
+        lobe_flags,
+        double_sided: true,
+        ..Default::default()
+    };
+    assert_eq!(standard.shading_path(), ShadingPath::ForwardTransmissive);
+    assert_eq!(standard.to_uniforms().shading_model, 0);
+    let mut hair = PbrMaterial {
+        shading_model: ShadingModel::Hair,
+        ..standard
+    };
+    hair.set_hair(Hair {
+        specular: 0.25,
+        shift: -0.05,
+        scatter: 0.75,
+    });
+    assert_eq!(hair.shading_path(), ShadingPath::Deferred);
+    let u = hair.to_uniforms();
+    assert_eq!(u.texture_flags[1], MATERIAL_FLAG_DOUBLE_SIDED);
+    assert_eq!(u.shading_model, ShadingModel::Hair as u32);
+    assert_eq!(
+        [u.hair_specular, u.hair_shift, u.hair_scatter],
+        [0.25, -0.05, 0.75]
     );
 }

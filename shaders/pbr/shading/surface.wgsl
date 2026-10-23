@@ -1,6 +1,11 @@
 // pbr/shading/surface.wgsl - The PBR surface the deferred lighting pass and
 // forward PBR shade, with its extension lobe slots.
 
+// The shading models, as `PbrSurface::model` and the material's
+// `shading_model` hold them.
+const SHADING_MODEL_STANDARD: u32 = 0u;
+const SHADING_MODEL_HAIR: u32 = 1u;
+
 struct PbrSurface {
     base_color: vec4<f32>,
     normal:     vec3<f32>,
@@ -39,13 +44,21 @@ struct PbrSurface {
     // normal; it rests at (0,0,0) when the frame is isotropic or degenerate.
     anisotropy:          f32,
     aniso_t:             vec3<f32>,
+    // The shading model. A Hair surface is strands running along
+    // `aniso_t`, shaded by pbr/shading/hair.wgsl from the three strand
+    // parameters below; its extension lobes rest and its normal is not
+    // read. A Standard surface does not read the strand parameters.
+    model:               u32,
+    hair_specular:       f32,
+    hair_shift:          f32,
+    hair_scatter:        f32,
 };
 
-// A surface with every extension lobe at rest: no coat (its normal is the
-// base normal), no sheen, an untinted dielectric reflectance of
-// `dielectric_f0` with F90 at 1, no transmission and no anisotropy. The
-// deferred pass rebuilds its surfaces this way, then adds the one extension
-// its G-buffer slab holds.
+// A Standard surface with every extension lobe at rest: no coat (its
+// normal is the base normal), no sheen, an untinted dielectric reflectance
+// of `dielectric_f0` with F90 at 1, no transmission and no anisotropy. The
+// deferred pass rebuilds its surfaces this way, then adds the shading model
+// and the one extension its G-buffer slab holds.
 fn pbr_surface_base(
     base_color: vec4<f32>,
     normal: vec3<f32>,
@@ -73,6 +86,10 @@ fn pbr_surface_base(
         0.0,
         0.0,
         vec3<f32>(0.0),
+        SHADING_MODEL_STANDARD,
+        0.0,
+        0.0,
+        0.0,
     );
 }
 

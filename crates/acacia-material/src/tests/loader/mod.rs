@@ -14,4 +14,5 @@ fn bake(source: &[u8]) -> Vec<u8> {
 mod authored;
 mod core;
 mod extensions;
+mod models;
 mod sampling;

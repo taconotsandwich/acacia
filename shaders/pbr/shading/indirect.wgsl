@@ -5,6 +5,7 @@
 // screen-space ambient occlusion at 17 is 1 while the frame has none.
 #import "../brdf.wgsl"
 #import "surface.wgsl"
+#import "hair.wgsl"
 
 struct IblParams {
     // (mip_count - 1) so the shader can avoid a divide.
@@ -62,6 +63,9 @@ fn screen_occlusion(uv: vec2<f32>) -> f32 {
 }
 
 fn shade_indirect(surface: PbrSurface, view_dir: vec3<f32>) -> vec3<f32> {
+    if surface.model == SHADING_MODEL_HAIR {
+        return shade_indirect_hair(surface, view_dir);
+    }
     // The transmitted fraction of the dielectric diffuse is not reflected,
     // as in `shade_light`.
     let reflected_diffuse = 1.0 - surface.transmission;
@@ -112,4 +116,24 @@ fn shade_indirect(surface: PbrSurface, view_dir: vec3<f32>) -> vec3<f32> {
         return (ibl_diffuse + ibl_specular) * surface.occlusion * ibl_params.intensity;
     }
     return vec3<f32>(0.03) * surface.base_color.rgb * surface.occlusion * reflected_diffuse;
+}
+
+// Strands scatter the ambient light that reaches the side of them facing
+// the viewer through their own lobes, as if it all came from there. The
+// irradiance cube and the flat 0.03 both hold irradiance over PI.
+fn shade_indirect_hair(surface: PbrSurface, view_dir: vec3<f32>) -> vec3<f32> {
+    let strand_normal = hair_normal(surface.aniso_t, view_dir);
+    var irradiance = vec3<f32>(0.03);
+    var intensity = 1.0;
+    if ibl_params.enabled != 0u {
+        irradiance = textureSampleLevel(
+            ibl_irradiance,
+            ibl_irradiance_sampler,
+            strand_normal,
+            0.0,
+        ).rgb;
+        intensity = ibl_params.intensity;
+    }
+    let scattered = hair_bsdf(surface, strand_normal, view_dir);
+    return scattered * irradiance * PI * surface.occlusion * intensity;
 }

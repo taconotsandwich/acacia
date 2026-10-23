@@ -25,7 +25,9 @@ mod pipeline;
 mod parameters {
     include!("../../../bindings/output/pbr_parameters.rs");
 }
-pub use parameters::{Anisotropy, Clearcoat, ShadingPath, Sheen, Specular, Transmission};
+pub use parameters::{
+    Anisotropy, Clearcoat, Hair, ShadingModel, ShadingPath, Sheen, Specular, Transmission,
+};
 #[cfg(feature = "shader-authoring")]
 mod shader_sources;
 mod uniforms;
@@ -127,6 +129,19 @@ pub struct PbrMaterial {
     pub anisotropy_strength: f32,
     pub anisotropy_rotation: f32,
     pub anisotropy_texture: Option<Handle<Texture>>,
+    /// The shading model. `Hair` shades the surface as strands running along
+    /// the anisotropy direction, which its rotation and texture set (the
+    /// hair flow), with Marschner's lobes as Karis fits them, and leaves
+    /// every extension lobe at rest. A Hair surface draws deferred on a
+    /// deferred renderer.
+    pub shading_model: ShadingModel,
+    /// Hair strands: `hair_specular` scales the reflection off the cuticle
+    /// (0.5 leaves it as fitted), `hair_shift` tilts the cuticle scales
+    /// and so shifts the lobes along the strand, and `hair_scatter` adds
+    /// the light scattered between strands.
+    pub hair_specular: f32,
+    pub hair_shift: f32,
+    pub hair_scatter: f32,
     /// Active material-extension lobe bits (subset of `MATERIAL_LOBE_FLAGS`).
     /// Zero for a plain metallic-roughness material, which keeps the deferred
     /// G-buffer routing and byte-identical output. A specular or transmission
@@ -135,7 +150,8 @@ pub struct PbrMaterial {
     /// into the shader's `texture_flags.y` word so the corresponding lobe
     /// branch runs.
     /// The loader sets these bits from authored extension parameters and
-    /// textures.
+    /// textures. A Hair surface keeps them but neither routes nor shades
+    /// with them.
     pub lobe_flags: u32,
     /// Packed slot order: base+alpha, normal, ORM, emissive, coat, coat normal,
     /// sheen, specular, volume, anisotropy. These use four shared GPU samplers.
@@ -165,12 +181,16 @@ impl Material for PbrMaterial {
     }
     fn has_forward_lobes(&self) -> bool {
         use crate::material::{MATERIAL_LOBE_FLAGS, MATERIAL_SLAB_LOBE_FLAGS};
+        if self.shading_model != ShadingModel::Standard {
+            return false;
+        }
         let lobes = self.lobe_flags & MATERIAL_LOBE_FLAGS;
         let slab = lobes & MATERIAL_SLAB_LOBE_FLAGS;
         lobes != slab || slab.count_ones() > 1
     }
     fn has_transmission(&self) -> bool {
-        self.lobe_flags & crate::material::MATERIAL_FLAG_TRANSMISSION != 0
+        self.shading_model == ShadingModel::Standard
+            && self.lobe_flags & crate::material::MATERIAL_FLAG_TRANSMISSION != 0
     }
     fn set_base_runtime_texture(&mut self, texture: Option<GpuHandle<RuntimeTexture>>) {
         self.albedo_runtime_texture = texture;
@@ -265,6 +285,10 @@ impl Material for PbrMaterial {
                 self.attenuation_distance,
                 self.anisotropy_strength,
                 self.anisotropy_rotation,
+                self.shading_model as u32 as f32,
+                self.hair_specular,
+                self.hair_shift,
+                self.hair_scatter,
             ],
         )
         .with_material_flags(
@@ -390,6 +414,7 @@ impl Default for PbrMaterial {
         let specular = Specular::default();
         let anisotropy = Anisotropy::default();
         let transmission = Transmission::default();
+        let hair = Hair::default();
         Self {
             base_color: [1.0, 1.0, 1.0, 1.0],
             metallic: 0.0,
@@ -427,6 +452,10 @@ impl Default for PbrMaterial {
             anisotropy_strength: anisotropy.strength,
             anisotropy_rotation: anisotropy.rotation,
             anisotropy_texture: anisotropy.texture_asset,
+            shading_model: ShadingModel::Standard,
+            hair_specular: hair.specular,
+            hair_shift: hair.shift,
+            hair_scatter: hair.scatter,
             lobe_flags: 0,
             samplers: [TextureSampler::default(); PBR_TEXTURE_SLOT_COUNT],
         }

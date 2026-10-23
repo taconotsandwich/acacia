@@ -9,6 +9,24 @@ pub enum ShadingPath {
     Transparent = 3,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[repr(u32)]
+pub enum ShadingModel {
+    #[default]
+    Standard = 0,
+    Hair = 1,
+}
+
+impl ShadingModel {
+    pub fn from_u32(value: u32) -> Option<Self> {
+        match value {
+            0 => Some(Self::Standard),
+            1 => Some(Self::Hair),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Clearcoat {
     pub factor: f32,
@@ -98,6 +116,23 @@ impl Default for Transmission {
             attenuation_color: [1.0; 3],
             attenuation_distance: 0.0,
             texture_asset: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Hair {
+    pub specular: f32,
+    pub shift: f32,
+    pub scatter: f32,
+}
+
+impl Default for Hair {
+    fn default() -> Self {
+        Self {
+            specular: 0.5,
+            shift: 0.035,
+            scatter: 0.0,
         }
     }
 }
@@ -204,6 +239,20 @@ impl super::PbrMaterial {
             let flag = crate::material::MATERIAL_FLAG_TRANSMISSION;
             self.lobe_flags = (self.lobe_flags & !flag) | if self.transmission > 0.0 || self.transmission_texture.is_some() { flag } else { 0 };
         }
+    }
+
+    pub fn hair(&self) -> Hair {
+        Hair {
+            specular: self.hair_specular,
+            shift: self.hair_shift,
+            scatter: self.hair_scatter,
+        }
+    }
+
+    pub fn set_hair(&mut self, value: Hair) {
+        self.hair_specular = value.specular;
+        self.hair_shift = value.shift;
+        self.hair_scatter = value.scatter;
     }
 
     pub fn shading_path(&self) -> ShadingPath {

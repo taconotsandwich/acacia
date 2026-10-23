@@ -1,20 +1,21 @@
-//! The one extension lobe the G-buffer holds, lighting a surface on a
-//! deferred renderer as a forward renderer lights it.
+//! The one extension lobe or the shading model the G-buffer holds,
+//! lighting a surface on a deferred renderer as a forward renderer lights
+//! it.
 
 use acacia_app::App;
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::PointLight3D;
-use acacia_material::{Anisotropy, Clearcoat, PbrMaterial, ShadingPath, Sheen};
+use acacia_material::{Anisotropy, Clearcoat, Hair, PbrMaterial, ShadingModel, ShadingPath, Sheen};
 use glam::Vec3;
 
 use super::super::NO_EXTRA;
-use super::{face_pixel, glossy_black, sun, FACE, FORWARD};
+use super::{face_pixel, glossy_black, lamp, sun, FACE, FORWARD};
 
-/// Check that the lobe of `material`, which brightens or darkens the green
-/// of the middle of the face lit by `lights` by 16 levels or more over
-/// `plain`, routes to the G-buffer and lights the face there as it does on a
-/// forward renderer.
+/// Check that the lobe or shading model of `material`, which brightens or
+/// darkens the green of the middle of the face lit by `lights` by 16 levels
+/// or more over `plain`, routes to the G-buffer and lights the face there as
+/// it does on a forward renderer.
 fn check_deferred_as_forward(
     gpu: &GpuDevice,
     plain: PbrMaterial,
@@ -119,4 +120,42 @@ fn a_deferred_renderer_shades_an_anisotropy_as_a_forward_one_does() {
         ..Default::default()
     });
     check_deferred_as_forward(&gpu, glossy_black(), brushed, raking_lamp);
+}
+
+/// Blond strands running across the face, which scatter some light between
+/// them, and the same surface shaded as a Standard one.
+fn blond_hair() -> (PbrMaterial, PbrMaterial) {
+    let standard = PbrMaterial {
+        base_color: [0.6, 0.4, 0.2, 1.0],
+        roughness: 0.4,
+        ..Default::default()
+    };
+    let mut hair = PbrMaterial {
+        shading_model: ShadingModel::Hair,
+        ..standard.clone()
+    };
+    hair.set_hair(Hair {
+        scatter: 0.5,
+        ..Default::default()
+    });
+    (standard, hair)
+}
+
+#[test]
+fn a_deferred_renderer_shades_hair_under_a_lamp_as_a_forward_one_does() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (standard, hair) = blond_hair();
+    check_deferred_as_forward(&gpu, standard, hair, lamp);
+}
+
+/// The [`sun`] runs 45 degrees along the strands, which shifts the lobes.
+#[test]
+fn a_deferred_renderer_shades_hair_under_the_sun_as_a_forward_one_does() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (standard, hair) = blond_hair();
+    check_deferred_as_forward(&gpu, standard, hair, sun);
 }

@@ -328,4 +328,41 @@ public sealed partial class PbrMaterial
         }
     }
 
+    public ShadingModel ShadingModel
+    {
+        get
+        {
+            uint[] words = ReadWords(19, 1);
+            return (ShadingModel)words[0];
+        }
+        set
+        {
+            uint[] words = new uint[1];
+            words[0] = (uint)value;
+            WriteWords(19, words);
+        }
+    }
+
+    public Hair Hair
+    {
+        get
+        {
+            uint[] words = ReadWords(20, 3);
+            return new Hair
+            {
+                Specular = ReadFloat(words, 0),
+                Shift = ReadFloat(words, 1),
+                Scatter = ReadFloat(words, 2),
+            };
+        }
+        set
+        {
+            uint[] words = new uint[3];
+            WriteFloat(words, 0, value.Specular);
+            WriteFloat(words, 1, value.Shift);
+            WriteFloat(words, 2, value.Scatter);
+            WriteWords(20, words);
+        }
+    }
+
 }

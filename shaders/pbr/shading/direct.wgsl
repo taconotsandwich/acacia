@@ -4,6 +4,7 @@
 #import "../brdf.wgsl"
 #import "../../light/clusters.wgsl"
 #import "surface.wgsl"
+#import "hair.wgsl"
 #import "shadows.wgsl"
 
 fn distance_attenuation(distance: f32, range: f32) -> f32 {
@@ -35,7 +36,13 @@ fn shade_light(
         return vec3<f32>(0.0);
     }
     let light_color = light.color_intensity.xyz * light.color_intensity.w;
-    let normal = surface.normal;
+    // A strand has no normal: the side of it facing the viewer offsets its
+    // shadow lookup.
+    let hair = surface.model == SHADING_MODEL_HAIR;
+    var normal = surface.normal;
+    if (hair) {
+        normal = hair_normal(surface.aniso_t, view_dir);
+    }
 
     var light_dir: vec3<f32>;
     var attenuation: f32 = 1.0;
@@ -58,6 +65,9 @@ fn shade_light(
         }
     }
     attenuation = attenuation * shadow_visibility(light, world_pos, view_depth, normal);
+    if (hair) {
+        return hair_bsdf(surface, light_dir, view_dir) * light_color * attenuation;
+    }
 
     let n_dot_l = max(dot(normal, light_dir), 0.0);
     // The clearcoat layer has its own normal, so it may face the light even

@@ -199,6 +199,9 @@ impl MaterialPassInfo {
     }
 }
 
+/// The most scalar parameters a material signature holds.
+const SIGNATURE_VALUES: usize = 40;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MaterialGpuSignature {
     pub pipeline: MaterialPipelineKind,
@@ -206,16 +209,11 @@ pub struct MaterialGpuSignature {
     pub alpha_cutoff_bits: u32,
     textures: MaterialTextureSignature,
     material_flags: u32,
-    // Change-detection payload of the material's scalar parameters. PBR fills
-    // all 16 texture/color/tiling/offset scalars, `uv_rotation`, the two
-    // clearcoat scalars (coat strength + coat roughness), the four sheen
-    // scalars (sheen color RGB + sheen roughness), the eleven
-    // specular/transmission/volume scalars (specular strength + specular color
-    // RGB + transmission + thickness + ior + attenuation color RGB +
-    // attenuation distance), and the two anisotropy scalars (strength +
-    // rotation) for 36 total, so this must stay >= that count or an edit to
-    // the last value would not rebuild the bind group.
-    pub values: [u32; 36],
+    // Change-detection payload of the material's scalar parameters. PBR
+    // fills the most: its 36 surface and lobe scalars, the shading model
+    // and the three hair scalars. `new` refuses a longer list, so an edit
+    // to a parameter past the end cannot skip the bind group rebuild.
+    pub values: [u32; SIGNATURE_VALUES],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -283,9 +281,14 @@ impl MaterialGpuSignature {
             AlphaMode::Cutoff(cutoff) => (1, cutoff.to_bits()),
             AlphaMode::Blend => (2, 0),
         };
-        let mut packed = [0; 36];
-        for (index, value) in values.iter().take(packed.len()).enumerate() {
-            packed[index] = value.to_bits();
+        assert!(
+            values.len() <= SIGNATURE_VALUES,
+            "{} signature values, room for {SIGNATURE_VALUES}",
+            values.len()
+        );
+        let mut packed = [0; SIGNATURE_VALUES];
+        for (slot, value) in packed.iter_mut().zip(values) {
+            *slot = value.to_bits();
         }
 
         Self {

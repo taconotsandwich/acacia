@@ -7,6 +7,10 @@
 // the extension in bits 2-3, the profile in bits 4-7) and the extension's
 // E0-E2 in g, b and a. Terrain writes the same values from literals in its
 // own fragment shader.
+//
+// A Hair surface (model 1) carries no extension: its slab holds the strand
+// specular in E0, the scatter in E1 and the shift in T, and the normal
+// target holds its strand direction in place of the normal.
 #import "../common/constants.wgsl"
 #import "shading/surface.wgsl"
 
@@ -84,8 +88,13 @@ fn decode_direction8(encoded: vec2<u32>) -> vec3<f32> {
     return decode_octahedral(vec2<f32>(decode_snorm8(encoded.x), decode_snorm8(encoded.y)));
 }
 
-// The slab of a Standard `surface` carrying `extension`.
+// The slab of `surface`: a Hair one's strands, or a Standard one carrying
+// `extension`.
 fn encode_gbuffer_slab(surface: PbrSurface, extension: u32) -> GBufferSlab {
+    if surface.model == SHADING_MODEL_HAIR {
+        let strands = vec2<u32>(encode_unorm8(surface.hair_specular), encode_unorm8(surface.hair_scatter));
+        return GBufferSlab(vec4<u32>(SHADING_MODEL_HAIR, strands, 0u), surface.hair_shift);
+    }
     let header = extension << 2u;
     if extension == GBUFFER_EXTENSION_COAT {
         let normal = encode_direction8(surface.clearcoat_normal);
@@ -108,10 +117,19 @@ fn encode_gbuffer_slab(surface: PbrSurface, extension: u32) -> GBufferSlab {
     return GBufferSlab(GBUFFER_MODEL_STANDARD, 0.0);
 }
 
-// `surface`, rebuilt with its lobes at rest, with the extension of the
-// `model` target and emissive alpha `t` it was drawn with.
+// `surface`, rebuilt with its lobes at rest, with the shading model and
+// extension of the `model` target and emissive alpha `t` it was drawn with.
 fn decode_gbuffer_slab(surface: PbrSurface, model: vec4<u32>, t: f32) -> PbrSurface {
     var decoded = surface;
+    if (model.r & 3u) == SHADING_MODEL_HAIR {
+        // The normal target held the strand.
+        decoded.model = SHADING_MODEL_HAIR;
+        decoded.aniso_t = surface.normal;
+        decoded.hair_specular = decode_unorm8(model.g);
+        decoded.hair_scatter = decode_unorm8(model.b);
+        decoded.hair_shift = t;
+        return decoded;
+    }
     let extension = (model.r >> 2u) & 3u;
     if extension == GBUFFER_EXTENSION_COAT {
         decoded.clearcoat = decode_unorm8(model.g);

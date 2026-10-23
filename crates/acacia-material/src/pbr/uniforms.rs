@@ -49,6 +49,12 @@ pub struct PbrMaterialUniforms {
     pub thickness: f32,
     pub ior: f32,
     pub _lobe_pad: f32,
+    // slot 11 (bytes 176..192): the shading model, then the strands only a
+    // Hair surface reads.
+    pub shading_model: u32,
+    pub hair_specular: f32,
+    pub hair_shift: f32,
+    pub hair_scatter: f32,
 }
 
 impl PbrMaterial {
@@ -70,8 +76,12 @@ impl PbrMaterial {
         } else {
             0
         };
-        let material_flags =
-            double_sided_flag | (self.lobe_flags & crate::material::MATERIAL_LOBE_FLAGS);
+        // A Hair surface runs no extension lobe branch.
+        let lobe_flags = match self.shading_model {
+            ShadingModel::Standard => self.lobe_flags & crate::material::MATERIAL_LOBE_FLAGS,
+            ShadingModel::Hair => 0,
+        };
+        let material_flags = double_sided_flag | lobe_flags;
         PbrMaterialUniforms {
             base_color: self.base_color,
             metallic: self.metallic,
@@ -119,6 +129,10 @@ impl PbrMaterial {
             thickness: self.thickness,
             ior: self.ior,
             _lobe_pad: 0.0,
+            shading_model: self.shading_model as u32,
+            hair_specular: self.hair_specular,
+            hair_shift: self.hair_shift,
+            hair_scatter: self.hair_scatter,
         }
     }
 
@@ -163,6 +177,10 @@ impl PbrMaterial {
             thickness: 0.0,
             ior: 1.5,
             _lobe_pad: 0.0,
+            shading_model: ShadingModel::Standard as u32,
+            hair_specular: 0.0,
+            hair_shift: 0.0,
+            hair_scatter: 0.0,
         }
     }
 }

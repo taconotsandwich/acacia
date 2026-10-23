@@ -64,6 +64,11 @@ struct PbrMaterialUniforms {
     thickness:            f32,
     ior:                  f32,
     _lobe_pad:            f32,
+    // The shading model, then the strands only a Hair surface reads.
+    shading_model:        u32,
+    hair_specular:        f32,
+    hair_shift:           f32,
+    hair_scatter:         f32,
 };
 
 @group(3) @binding(0) var<uniform> material: PbrMaterialUniforms;
@@ -271,10 +276,13 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
     // strength) and `anisotropy_rotation` rotates it within the tangent plane
     // (KHR rotation matrix). The authored tangent frame is adjusted for the
     // material UV transform and orthogonalized against the shading normal; a
-    // degenerate frame falls back to isotropic (anisotropy 0).
+    // degenerate frame falls back to isotropic (anisotropy 0). A Hair
+    // surface's strands run in the same direction, the hair flow, with or
+    // without the lobe.
+    let hair = material.shading_model == SHADING_MODEL_HAIR;
     var anisotropy = 0.0;
     var aniso_t = vec3<f32>(0.0);
-    if ((material.texture_flags.y & MATERIAL_ANISOTROPY) != 0u) {
+    if (hair || (material.texture_flags.y & MATERIAL_ANISOTROPY) != 0u) {
         var strength = material.anisotropy_strength;
         var direction = vec2<f32>(1.0, 0.0);
         if (has_texture(PBR_TEXTURE_ANISOTROPY)) {
@@ -298,6 +306,12 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
             }
         }
     }
+    // A strand always runs somewhere: on a degenerate frame, across the
+    // normal.
+    if (hair && dot(aniso_t, aniso_t) == 0.0) {
+        let axis = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0), abs(normal.x) > 0.9);
+        aniso_t = normalize(cross(normal, axis));
+    }
 
     return PbrSurface(
         base,
@@ -317,6 +331,10 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         max(thickness, 0.0),
         anisotropy,
         aniso_t,
+        material.shading_model,
+        saturate(material.hair_specular),
+        material.hair_shift,
+        saturate(material.hair_scatter),
     );
 }
 
