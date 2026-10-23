@@ -48,6 +48,7 @@ pub(crate) fn canonical_feature_rank(id: &str) -> Option<u32> {
         "acacia::depth_copy" => 40,
         "acacia::decals" => 50,
         "acacia::ssao" => 60,
+        "acacia::contact_shadows" => 65,
         "acacia::deferred_lighting" => 70,
         "acacia::opaque_unlit" => 80,
         "acacia::terrain_forward" => 85,

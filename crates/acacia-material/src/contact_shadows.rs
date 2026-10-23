@@ -1,0 +1,175 @@
+use std::sync::{Arc, Mutex, PoisonError};
+
+use acacia_ecs::World;
+use acacia_gpu::api::{self, BindingResource};
+use acacia_render::{PipelineSlot, RenderFeature, RenderGraph, RenderResources};
+
+use crate::camera_uniforms::CameraUniformBuffer;
+use crate::light_buffer::LightBuffer3D;
+
+mod config;
+mod gpu;
+
+pub use config::ContactShadowConfig;
+use gpu::{ContactPipeline, PipelineKey};
+
+pub(crate) const CONTACT_SHADOW_MASK: &str = "contact_shadow_mask";
+
+/// Computes a per-view bit mask for the first 32 contact-enabled lights.
+#[derive(Clone)]
+pub struct ContactShadowFeature {
+    config: ContactShadowConfig,
+    pipeline: Arc<Mutex<Option<Arc<ContactPipeline>>>>,
+}
+
+impl ContactShadowFeature {
+    pub fn new() -> Self {
+        Self::with_config(ContactShadowConfig::default())
+    }
+
+    pub fn with_config(config: ContactShadowConfig) -> Self {
+        Self {
+            config: config.sanitized(),
+            pipeline: Arc::default(),
+        }
+    }
+
+    pub fn config(&self) -> &ContactShadowConfig {
+        &self.config
+    }
+}
+
+impl Default for ContactShadowFeature {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct ContactParams {
+    length: f32,
+    max_distance: f32,
+    thickness: f32,
+    steps: u32,
+    light_count: u32,
+    padding: [u32; 3],
+    light_indices: [[u32; 4]; 8],
+}
+
+impl RenderFeature for ContactShadowFeature {
+    fn in_capture(&self) -> bool {
+        false
+    }
+    fn id(&self) -> &'static str {
+        "acacia::contact_shadows"
+    }
+    fn name(&self) -> &str {
+        "Contact Shadows"
+    }
+    fn description(&self) -> &str {
+        "Traces nearby occluders in the view's resolved depth"
+    }
+    fn requires(&self) -> Vec<PipelineSlot> {
+        vec![
+            PipelineSlot::Color("depth_linear".into()),
+            PipelineSlot::Color("normal".into()),
+        ]
+    }
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color(CONTACT_SHADOW_MASK.into())]
+    }
+    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+        let config = self.config;
+        let pipeline = Arc::clone(&self.pipeline);
+        let scale = if config.half_resolution { 0.5 } else { 1.0 };
+        graph.add_compute_pass("contact_shadows", move |b| {
+            b.read("depth_linear");
+            b.read("normal");
+            b.write_color_scaled(CONTACT_SHADOW_MASK, api::TextureFormat::R32Uint, scale);
+            b.set_compute_execute_with_world(move |ctx, world, res| {
+                let result = (|| {
+                    let camera = world.get_resource::<CameraUniformBuffer>()?;
+                    let lights = world.get_resource::<LightBuffer3D>()?;
+                    let depth = graph_view(res, "depth_linear")?;
+                    let normal = graph_view(res, "normal")?;
+                    let output = graph_view(res, CONTACT_SHADOW_MASK)?;
+                    let output_id = *res.resource_names.get(CONTACT_SHADOW_MASK)?;
+                    let output_handle = res.allocations.texture_handle(output_id)?;
+                    let size = res.textures.size(output_handle).ok()?;
+                    let key = PipelineKey {
+                        device: res.gpu.id(),
+                        layouts: [camera.layout, lights.bind_group_layout],
+                    };
+                    let cached = {
+                        let mut slot = pipeline.lock().unwrap_or_else(PoisonError::into_inner);
+                        if slot.as_ref().is_none_or(|cached| cached.key != key) {
+                            *slot = Some(Arc::new(ContactPipeline::build(world, res, key).ok()?));
+                        }
+                        Arc::clone(slot.as_ref()?)
+                    };
+                    let params = ContactParams {
+                        length: config.length,
+                        max_distance: config.max_distance,
+                        thickness: config.thickness,
+                        steps: config.steps,
+                        light_count: lights.contact_count,
+                        padding: [0; 3],
+                        light_indices: lights.contact_indices,
+                    };
+                    let uniform = res
+                        .gpu
+                        .create_buffer_init(&api::BufferInitDescriptor {
+                            label: Some("contact_shadow_params"),
+                            contents: bytemuck::bytes_of(&params),
+                            usage: api::BufferUsages::UNIFORM,
+                        })
+                        .ok()?;
+                    let group = res
+                        .gpu
+                        .create_bind_group(&api::BindGroupDescriptor {
+                            label: Some("contact_shadows"),
+                            layout: &cached.layout,
+                            entries: &[
+                                api::BindGroupEntry {
+                                    binding: 0,
+                                    resource: BindingResource::TextureView(depth),
+                                },
+                                api::BindGroupEntry {
+                                    binding: 1,
+                                    resource: BindingResource::TextureView(normal),
+                                },
+                                api::BindGroupEntry {
+                                    binding: 2,
+                                    resource: BindingResource::TextureView(output),
+                                },
+                                api::BindGroupEntry {
+                                    binding: 3,
+                                    resource: uniform.as_entire_binding(),
+                                },
+                            ],
+                        })
+                        .ok()?;
+                    let camera_group = res.bind_groups.get_group(camera.bind_group).ok()?;
+                    let light_group = res.bind_groups.get_group(lights.bind_group).ok()?;
+                    let pass = ctx.pass();
+                    pass.set_pipeline(&cached.pipeline);
+                    pass.set_bind_group(0, camera_group, &[]);
+                    pass.set_bind_group(1, light_group, &[]);
+                    pass.set_bind_group(2, &group, &[]);
+                    pass.dispatch_workgroups(size.width.div_ceil(8), size.height.div_ceil(8), 1);
+                    Some(())
+                })();
+                if result.is_none() {
+                    tracing::warn!("contact_shadows: resources or pipeline unavailable");
+                }
+            });
+        });
+    }
+}
+
+fn graph_view<'a>(res: &'a RenderResources<'_>, name: &str) -> Option<&'a api::TextureView> {
+    let id = *res.resource_names.get(name)?;
+    let handle = res.allocations.texture_handle(id)?;
+    res.textures.view(handle).ok()
+}

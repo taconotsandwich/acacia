@@ -184,6 +184,18 @@ pub const LIGHT_CLUSTERS: ShaderVariantSet = ShaderVariantSet {
     define_sets: &[&[]],
 };
 
+/// Per-light screen-space contact mask.
+pub const CONTACT_SHADOWS: ShaderVariantSet = ShaderVariantSet {
+    name: "contact_shadows",
+    root_path: "shaders/light/contact_shadows.wgsl",
+    root_source: embedded!("shaders/light/contact_shadows.wgsl"),
+    includes: &[
+        include_pair!("shaders/common/uniforms.wgsl"),
+        include_pair!("shaders/light/types.wgsl"),
+    ],
+    define_sets: &[&[]],
+};
+
 /// Scene-color copy/downsample compute shader (`scene_color.rs`).
 pub const SCENE_COLOR: ShaderVariantSet = ShaderVariantSet {
     name: "scene_color",
@@ -267,6 +279,7 @@ pub const RENDER3D_VARIANT_SETS: &[ShaderVariantSet] = &[
     PBR_DEFERRED_LIGHTING,
     STYLIZED_FORWARD,
     LIGHT_CLUSTERS,
+    CONTACT_SHADOWS,
     SCENE_COLOR,
     SKYBOX,
     SHADOW_DEPTH,
@@ -284,6 +297,7 @@ pub const SHADER_VARIANT_SETS: &[ShaderVariantSet] = &[
     PBR_DEFERRED_LIGHTING,
     STYLIZED_FORWARD,
     LIGHT_CLUSTERS,
+    CONTACT_SHADOWS,
     SCENE_COLOR,
     SKYBOX,
     SHADOW_DEPTH,

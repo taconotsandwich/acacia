@@ -59,6 +59,7 @@ public abstract partial class AcaciaRendererAsset {
             AcaciaRenderFeatureIdValues.DepthCopy => true,
             AcaciaRenderFeatureIdValues.Decals => true,
             AcaciaRenderFeatureIdValues.Ssao => true,
+            AcaciaRenderFeatureIdValues.ContactShadows => true,
             AcaciaRenderFeatureIdValues.DeferredLighting => true,
             AcaciaRenderFeatureIdValues.Sky => true,
             AcaciaRenderFeatureIdValues.HizBuild => true,
@@ -90,6 +91,7 @@ public abstract partial class AcaciaRendererAsset {
             AcaciaRenderFeatureIdValues.DepthCopy => true,
             AcaciaRenderFeatureIdValues.Decals => true,
             AcaciaRenderFeatureIdValues.Ssao => true,
+            AcaciaRenderFeatureIdValues.ContactShadows => true,
             AcaciaRenderFeatureIdValues.DeferredLighting => true,
             AcaciaRenderFeatureIdValues.Sky => true,
             AcaciaRenderFeatureIdValues.DepthOfField => true,
@@ -139,7 +141,7 @@ public abstract partial class AcaciaRendererAsset {
                 new PipelineSlot(PipelineSlotKind.Color, "albedo"),
                 new PipelineSlot(PipelineSlotKind.Color, "normal"),
             },
-            AcaciaRenderFeatureIdValues.Ssao => new[]
+            AcaciaRenderFeatureIdValues.Ssao or AcaciaRenderFeatureIdValues.ContactShadows => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "depth_linear"),
                 new PipelineSlot(PipelineSlotKind.Color, "normal"),
@@ -264,6 +266,10 @@ public abstract partial class AcaciaRendererAsset {
             AcaciaRenderFeatureIdValues.Ssao => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "ao_blurred"),
+            },
+            AcaciaRenderFeatureIdValues.ContactShadows => new[]
+            {
+                new PipelineSlot(PipelineSlotKind.Color, "contact_shadow_mask"),
             },
             AcaciaRenderFeatureIdValues.DeferredLighting => new[]
             {

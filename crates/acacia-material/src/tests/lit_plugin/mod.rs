@@ -356,8 +356,8 @@ fn prepare_lights_uploads_shadow_and_contact_flags() {
         lights[2].params[0],
         LIGHT_FLAG_CASTS_SHADOWS | LIGHT_FLAG_CONTACT_SHADOWS
     );
-    for light in &lights {
-        assert_eq!(light.params[1], LIGHT_PARAM_NONE, "no contact mask bit yet");
+    for (light, bit) in lights.iter().zip([0, LIGHT_PARAM_NONE, 1]) {
+        assert_eq!(light.params[1], bit);
         assert_eq!(light.params[3], LIGHT_PARAM_NONE, "no light has a cookie");
     }
 }
@@ -531,4 +531,53 @@ fn prepare_lights_uploads_rect_and_disc_shapes_after_punctual_lights() {
     assert_close(disc.shape[3], 0.25, "disc radius");
     assert_eq!(disc.params[0], LIGHT_FLAG_CASTS_SHADOWS);
     assert_eq!(disc.spot_angles[2], SHADOW_SLOT_DISABLED);
+}
+
+#[test]
+fn contact_mask_bits_follow_uploaded_lights_and_stop_at_32() {
+    let Some(mut world) = light_upload_world() else {
+        return;
+    };
+    let mut entities = Vec::new();
+    for index in 0..40 {
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            PointLight3D {
+                contact_shadows: index % 8 != 0,
+                casts_shadows: false,
+                ..Default::default()
+            },
+        );
+        world.add_component(entity, GlobalTransform3D::identity());
+        entities.push(entity);
+    }
+    let check = |lights: &[GpuLight3D], expected_eligible| {
+        assert_eq!(lights.len(), 40);
+        let mut eligible = 0;
+        for light in lights {
+            let expected = if light.params[0] & LIGHT_FLAG_CONTACT_SHADOWS != 0 {
+                let bit = if eligible < 32 {
+                    eligible
+                } else {
+                    LIGHT_PARAM_NONE
+                };
+                eligible += 1;
+                bit
+            } else {
+                LIGHT_PARAM_NONE
+            };
+            assert_eq!(
+                light.params[1], expected,
+                "only the first 32 enabled contact lights may own distinct mask bits"
+            );
+        }
+        assert_eq!(eligible, expected_eligible);
+    };
+    check(&read_uploaded_lights(&mut world), 35);
+    world
+        .get_component_mut::<PointLight3D>(entities[1])
+        .unwrap()
+        .contact_shadows = false;
+    check(&read_uploaded_lights(&mut world), 34);
 }

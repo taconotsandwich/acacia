@@ -3,6 +3,8 @@ pub mod authored_features;
 mod binding_layouts;
 pub mod bindless;
 pub mod camera_uniforms;
+pub mod contact_shadows;
+pub use contact_shadows::{ContactShadowConfig, ContactShadowFeature};
 pub mod decal_feature;
 pub mod diffusion_profile;
 pub mod draw;

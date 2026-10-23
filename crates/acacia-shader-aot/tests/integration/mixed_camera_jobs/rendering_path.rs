@@ -24,6 +24,7 @@ use super::{
     NO_EXTRA, SIZE,
 };
 
+mod contact_shadows;
 mod lobes;
 mod occlusion;
 #[cfg(feature = "gpu-timings")]
@@ -72,6 +73,7 @@ fn add_advanced(app: &mut App) {
             ssao: Some(SsaoConfig::default()),
             ssr: Some(SsrConfig::default()),
             decals: true,
+            ..Default::default()
         },
     ));
 }

@@ -248,6 +248,7 @@ pub fn prepare_lights(
         );
     }
 
+    light_buf.assign_contact_bits(&mut lights);
     light_buf.upload_lights(&mut uploads, &buffers, &lights);
 }
 

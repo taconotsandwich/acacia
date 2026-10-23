@@ -74,6 +74,11 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
             )?,
         })))
     });
+    registry.register("acacia::contact_shadows", |settings, _context| {
+        Ok(Box::new(crate::ContactShadowFeature::with_config(
+            crate::ContactShadowConfig::from_settings(settings)?,
+        )))
+    });
     registry.register("acacia::deferred_lighting", |_settings, _context| {
         Ok(Box::new(DeferredLightingFeature))
     });

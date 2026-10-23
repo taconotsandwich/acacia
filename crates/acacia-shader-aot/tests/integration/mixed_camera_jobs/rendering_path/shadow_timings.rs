@@ -11,8 +11,23 @@ use glam::{Quat, Vec3};
 use super::super::{world_space_app, NO_EXTRA};
 use super::{shadow_occluder, white, FACE};
 
-fn scene(gpu: &GpuDevice) -> (App, Entity) {
-    let (mut app, _, camera, _) = world_space_app(gpu, 1, white(), NO_EXTRA);
+fn scene(gpu: &GpuDevice, contact: bool) -> (App, Entity) {
+    let extra = if contact {
+        super::super::Extra {
+            registries: super::POST3D,
+            setup: |app| {
+                app.add_plugin(acacia_material::AdvancedRenderingPlugin::with_config(
+                    acacia_material::AdvancedRenderingConfig {
+                        contact_shadows: Some(Default::default()),
+                        ..Default::default()
+                    },
+                ));
+            },
+        }
+    } else {
+        NO_EXTRA
+    };
+    let (mut app, _, camera, _) = world_space_app(gpu, 1, white(), extra);
     let target = FrameTargetDescriptor::game_view(1920, 1080)
         .create(gpu, app.world.resource_mut::<TextureStore>());
     app.add_resource(target);
@@ -21,13 +36,16 @@ fn scene(gpu: &GpuDevice) -> (App, Entity) {
         height: 1080,
     });
     super::face_view(&mut app, camera, 12.0);
-    shadow_occluder(&mut app, FACE + Vec3::new(-4.0, 0.0, 4.0), 2.0);
+    let distance = if contact { 0.2 } else { 4.0 };
+    let size = if contact { 0.2 } else { 2.0 };
+    shadow_occluder(&mut app, FACE + Vec3::new(-distance, 0.0, distance), size);
     let light = app.world.spawn();
     app.world.add_component(
         light,
         DirectionalLight3D {
             intensity: 2.0,
-            casts_shadows: true,
+            casts_shadows: !contact,
+            contact_shadows: contact,
             ..Default::default()
         },
     );
@@ -103,7 +121,7 @@ fn four_cascade_directional_pcss_cost() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let (mut app, light) = scene(&gpu);
+    let (mut app, light) = scene(&gpu, false);
     let mut unshadowed = Vec::new();
     let mut shadowed = Vec::new();
     let mut maps = Vec::new();
@@ -150,5 +168,33 @@ fn four_cascade_directional_pcss_cost() {
     assert!(
         cost_us <= 600.0,
         "directional PCSS budget is 600 us, measured median {cost_us:.3} us"
+    );
+}
+
+#[test]
+#[ignore = "GPU performance measurement; run just verify gpu-shadow-timings"]
+fn half_resolution_contact_shadow_cost() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, _) = scene(&gpu, true);
+    let mut times = Vec::new();
+    for index in 0..56 {
+        let passes = frame_times(&mut app, &gpu);
+        let contact = passes
+            .iter()
+            .filter(|(name, _)| name == "contact_shadows")
+            .map(|(_, us)| us)
+            .sum::<f64>();
+        assert!(contact > 0.0, "the contact compute pass must be timed");
+        if index >= 8 {
+            times.push(contact);
+        }
+    }
+    let cost_us = median(&mut times);
+    println!("contact shadows 1920x1080 1x, half resolution, 16 steps, one light, two meshes: compute_median_us={cost_us:.3}");
+    assert!(
+        cost_us <= 250.0,
+        "contact shadow budget is 250 us, measured median {cost_us:.3} us"
     );
 }

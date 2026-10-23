@@ -217,6 +217,7 @@ public partial class ProjectSettingsTests
             new AcaciaDepthCopyFeature(),
             new AcaciaDecalFeature(),
             new AcaciaSsaoFeature(),
+            new AcaciaContactShadowFeature(),
             new AcaciaDeferredLightingFeature(),
             new AcaciaSkyFeature(),
             new AcaciaHizFeature(),
@@ -249,6 +250,7 @@ public partial class ProjectSettingsTests
                 AcaciaRenderFeatureIds.DepthCopy,
                 AcaciaRenderFeatureIds.Decals,
                 AcaciaRenderFeatureIds.Ssao,
+                AcaciaRenderFeatureIds.ContactShadows,
                 AcaciaRenderFeatureIds.DeferredLighting,
                 AcaciaRenderFeatureIds.Sky,
                 AcaciaRenderFeatureIds.HizBuild,
@@ -277,6 +279,7 @@ public partial class ProjectSettingsTests
         Assert.True(new AcaciaDepthCopyFeature().IsNativeBacked);
         Assert.True(new AcaciaDecalFeature().IsNativeBacked);
         Assert.True(new AcaciaSsaoFeature().IsNativeBacked);
+        Assert.True(new AcaciaContactShadowFeature().IsNativeBacked);
         Assert.True(new AcaciaDeferredLightingFeature().IsNativeBacked);
         Assert.True(new AcaciaSkyFeature().IsNativeBacked);
         Assert.True(new AcaciaDepthOfFieldFeature().IsNativeBacked);
@@ -325,6 +328,7 @@ public partial class ProjectSettingsTests
             AcaciaRenderFeatureIdValues.DepthCopy,
             AcaciaRenderFeatureIdValues.Decals,
             AcaciaRenderFeatureIdValues.Ssao,
+            AcaciaRenderFeatureIdValues.ContactShadows,
             AcaciaRenderFeatureIdValues.DeferredLighting,
             AcaciaRenderFeatureIdValues.Sky,
             AcaciaRenderFeatureIdValues.DepthOfField,
@@ -411,6 +415,32 @@ public partial class ProjectSettingsTests
         Assert.Equal(4, handle.Asset.order);
         Assert.Equal(1.25f, handle.Asset.radius, 5);
         Assert.Equal(16, handle.Asset.sample_count);
+    }
+
+    [Fact]
+    public void ContactShadows_LoadSettingsAndRejectInvalidRays()
+    {
+        DataBridge.ClearCache();
+        var id = AssetId.New();
+        LoadDataAsset(id.ToString(), "type = \"AcaciaContactShadowFeature\"\nlength = 2.0\nmax_distance = 30.0\nsteps = 24\nthickness = 0.3\nhalf_resolution = false");
+        using var handle = Assets.Load(AssetRef<AcaciaContactShadowFeature>.From(id));
+        Assert.True(handle.IsLoaded);
+        var feature = handle.Asset;
+        Assert.Equal(2.0f, feature.Length);
+        Assert.Equal(30.0f, feature.MaxDistance);
+        Assert.Equal(24, feature.Steps);
+        Assert.Equal(0.3f, feature.Thickness);
+        Assert.False(feature.HalfResolution);
+        Assert.Equal(5, feature.GetSettings().Count);
+        var diagnostics = new List<AcaciaRenderPipelineDiagnostic>();
+        feature.ValidateSettings(id.ToString(), diagnostics);
+        Assert.Empty(diagnostics);
+        feature.Length = float.NaN;
+        feature.MaxDistance = -1;
+        feature.Steps = 65;
+        feature.Thickness = float.PositiveInfinity;
+        feature.ValidateSettings(id.ToString(), diagnostics);
+        Assert.Equal(4, diagnostics.Count);
     }
 
     private static void LoadDataAsset(string id, string toml)

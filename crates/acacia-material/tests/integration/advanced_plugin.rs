@@ -39,6 +39,7 @@ fn plugin_with_all_features_compiles_advanced_graph() {
             ssao: Some(SsaoConfig::default()),
             ssr: Some(SsrConfig::default()),
             decals: true,
+            ..Default::default()
         },
     ));
 
@@ -83,6 +84,7 @@ fn plugin_registers_expected_feature_count() {
             ssao: Some(SsaoConfig::default()),
             ssr: Some(SsrConfig::default()),
             decals: true,
+            ..Default::default()
         },
     ));
 

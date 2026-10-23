@@ -158,6 +158,7 @@ impl Fixture {
                     shadows: Default::default(),
                     environment: None,
                     occlusion: None,
+                    contact_mask: None,
                 },
             )
             .unwrap();
@@ -184,6 +185,7 @@ impl Fixture {
             shadows: Default::default(),
             environment: None,
             occlusion: None,
+            contact_mask: None,
         }
     }
 

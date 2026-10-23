@@ -73,6 +73,21 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
                 ),
             ],
         )),
+        "AcaciaContactShadowFeature" => Some(feature_schema(
+            type_header,
+            "AcaciaContactShadowFeature",
+            vec![
+                defaulted("length", FieldType::F32, toml::Value::Float(0.5)),
+                defaulted("max_distance", FieldType::F32, toml::Value::Float(50.0)),
+                defaulted("steps", FieldType::I32, toml::Value::Integer(16)),
+                defaulted("thickness", FieldType::F32, toml::Value::Float(0.1)),
+                defaulted(
+                    "half_resolution",
+                    FieldType::Bool,
+                    toml::Value::Boolean(true),
+                ),
+            ],
+        )),
         "AcaciaSsaoFeature" => Some(feature_schema(
             type_header,
             "AcaciaSsaoFeature",

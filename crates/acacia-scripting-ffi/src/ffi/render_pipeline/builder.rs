@@ -31,6 +31,7 @@ fn is_native_feature(id: &str) -> bool {
             | "acacia::depth_copy"
             | "acacia::decals"
             | "acacia::ssao"
+            | "acacia::contact_shadows"
             | "acacia::deferred_lighting"
             | "acacia::sky"
             | "acacia::depth_of_field"

@@ -58,6 +58,7 @@ fn all_features_enabled_registers_full_set() {
             ssao: Some(SsaoConfig::default()),
             ssr: Some(SsrConfig::default()),
             decals: true,
+            ..Default::default()
         },
     ));
 

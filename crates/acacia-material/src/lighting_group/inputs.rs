@@ -9,6 +9,7 @@ use acacia_render3d::skybox::Skybox;
 use super::{
     Environment, LightingGroup, LightingSources, LightingVariant, ShadowMaps, CLUSTER_BUFFERS,
 };
+use crate::contact_shadows::CONTACT_SHADOW_MASK;
 use crate::light_buffer::LightBuffer3D;
 use crate::shadow_feature::ShadowDepthPipelineRes;
 
@@ -25,6 +26,7 @@ pub struct LightingInputs {
     point_cubes: bool,
     spots: bool,
     occlusion: bool,
+    contact_mask: bool,
 }
 
 impl LightingInputs {
@@ -51,6 +53,7 @@ impl LightingInputs {
             point_cubes: read("shadow_point_cubes"),
             spots: read("shadow_spot_array"),
             occlusion: false,
+            contact_mask: false,
         }
     }
 
@@ -62,6 +65,10 @@ impl LightingInputs {
         inputs.occlusion = b.has_resource(OCCLUSION);
         if inputs.occlusion {
             b.read(OCCLUSION);
+        }
+        inputs.contact_mask = b.has_resource(CONTACT_SHADOW_MASK);
+        if inputs.contact_mask {
+            b.read(CONTACT_SHADOW_MASK);
         }
         inputs
     }
@@ -133,6 +140,11 @@ impl LightingInputs {
                     ..Default::default()
                 })
             });
+        let contact_mask = graph_texture(
+            self.contact_mask && variant.lit_by_environment(),
+            CONTACT_SHADOW_MASK,
+        )
+        .map(|texture| array_view(texture, TextureViewDimension::D2));
         let uniforms = shadow_pipeline
             .as_deref()
             .filter(|_| atlas.is_some())
@@ -170,6 +182,7 @@ impl LightingInputs {
             },
             environment,
             occlusion: occlusion.as_ref(),
+            contact_mask: contact_mask.as_ref(),
         };
         group
             .create_bind_group(res.gpu, res.bind_groups, variant, &sources)
