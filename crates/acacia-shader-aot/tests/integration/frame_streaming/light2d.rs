@@ -7,7 +7,7 @@ use acacia_render::{CameraClearMode, FrameTarget};
 use acacia_render2d::Camera2D;
 use glam::{Vec2, Vec3};
 
-use super::{counting_device, frame_writes, BufferWrites};
+use super::{counting_device, frame_writes};
 use crate::mixed_camera_jobs::{mixed_app, pixel, render};
 
 const FRAMES: usize = 8;
@@ -77,7 +77,7 @@ fn spawn_wall(app: &mut App) {
 
 /// The writes of the still frames of a [`sprite_app`], with a light and a
 /// wall the light casts a shadow from when `lights`.
-fn still_frame_writes(gpu: &GpuDevice, lit: bool, lights: bool) -> Vec<BufferWrites> {
+fn still_frame_writes(gpu: &GpuDevice, lit: bool, lights: bool) -> Vec<(u64, u64)> {
     let (mut app, _) = sprite_app(gpu, lit);
     if lights {
         spawn_light(&mut app, -8.0);
@@ -86,7 +86,10 @@ fn still_frame_writes(gpu: &GpuDevice, lit: bool, lights: bool) -> Vec<BufferWri
     let written = frame_writes(gpu, FRAMES, || {
         app.run_frame(FrameExecution::UpdateAndRender);
     });
-    written[STILL_FROM..].to_vec()
+    written[STILL_FROM..]
+        .iter()
+        .map(|writes| writes.total())
+        .collect()
 }
 
 #[test]
@@ -100,7 +103,8 @@ fn still_frames_write_no_2d_lights_view_or_shadows() {
     let lit = still_frame_writes(&gpu, true, true);
     // 2D lighting adds no writes to a still frame: with no lights, the light
     // pass finds the empty light list and its view in place, and with a
-    // light and a wall, the lights and the shadow data too.
+    // light and a wall, the lights and the shadow data too. Compare total
+    // counts and bytes because the allocator may use a direct or staged write.
     assert_eq!(dark, unlit);
     assert_eq!(lit, unlit);
 }

@@ -25,16 +25,10 @@ const STILL_FROM: usize = 4;
 /// The deferred path with decals, and the shaders the image-based lighting
 /// is built with.
 const DEFERRED: Extra = Extra {
-    registries: &[
-        (
-            "acacia-post/post3d",
-            acacia_post::shader_registry::POST3D_VARIANT_SETS,
-        ),
-        (
-            "acacia-light3d",
-            acacia_light3d::shader_registry::VARIANT_SETS,
-        ),
-    ],
+    registries: &[(
+        "acacia-light3d",
+        acacia_light3d::shader_registry::VARIANT_SETS,
+    )],
     setup: |app| {
         app.add_plugin(AdvancedRenderingPlugin::with_config(
             AdvancedRenderingConfig {

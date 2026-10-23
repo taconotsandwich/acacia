@@ -5,7 +5,7 @@ use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform2D;
 use acacia_gpu::{api::*, GpuDevice, TextureHandle, TextureStore};
 use acacia_image::{ImageFormat, ImageLoader, Texture};
-use acacia_light2d::LightActive2D;
+use acacia_light2d::{LightActive2D, LightPlugin2D, LightRenderFeature2D};
 use acacia_loader::AssetServer;
 use acacia_render::{
     feature::RenderFeature, FrameTarget, FrameTargetKind, RenderGraph, RenderPipeline,
@@ -48,6 +48,10 @@ fn fixture(
     let registries = [
         ("acacia-render2d", acacia_render2d::RENDER2D_SHADER_VARIANTS),
         ("acacia-terrain2d", SHAPE_SHADER_VARIANTS),
+        (
+            "acacia-light2d",
+            acacia_light2d::shader_registry::VARIANT_SETS,
+        ),
     ];
     let shaders = build_shader_library(&registries, &[shader_backend(gpu)]).unwrap();
     let mut app = App::new();
@@ -66,7 +70,7 @@ fn fixture(
     app.add_plugin(TerrainPlugin2D);
     app.add_plugin(TerrainRenderPlugin2D);
     if lit {
-        app.add_resource(LightActive2D);
+        app.add_plugin(LightPlugin2D);
     }
     let server = app.world.resource_mut::<AssetServer>();
     server.register_loader(ImageLoader);
@@ -176,7 +180,12 @@ fn draw(
     let mut graph = RenderGraph::new(SIZE, SIZE);
     graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, color);
     graph.import_texture(SPRITE_NORMAL_TARGET, normal);
-    RenderFeature2D::default().build(&mut graph, &app.world);
+    if app.world.get_resource::<LightActive2D>().is_some() {
+        RenderFeature2D::with_target("sprite_color").build(&mut graph, &app.world);
+        LightRenderFeature2D::default().build(&mut graph, &app.world);
+    } else {
+        RenderFeature2D::default().build(&mut graph, &app.world);
+    }
     graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
     let mut textures = app.world.remove_resource::<TextureStore>().unwrap();
     graph

@@ -24,13 +24,7 @@ fn fixture(gpu: &GpuDevice, bounce: f32, dampen: f32) -> (App, Entity) {
     let (mut app, _, camera) = bare_mixed_app_with(
         gpu,
         false,
-        &[
-            ("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS),
-            (
-                "acacia-post/post3d",
-                acacia_post::shader_registry::POST3D_VARIANT_SETS,
-            ),
-        ],
+        &[("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS)],
     );
     app.add_plugin(VfxPlugin);
     app.add_plugin(VfxRenderPlugin);

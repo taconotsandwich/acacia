@@ -27,24 +27,28 @@ fn registry_entries_are_unique() {
 /// Particle programs are interpreted at runtime; packed content adds no variants.
 #[test]
 fn every_module_compiles_once_without_defines() {
-    for set in SHADER_VARIANT_SETS
+    let library = crate::test_support::shader_library();
+    let mut names = std::collections::BTreeSet::new();
+    for (key, _) in library
         .iter()
-        .filter(|set| set.name != OUTPUT_DEPTH.name)
+        .filter(|(key, _)| key.shader != "vfx_output_depth")
     {
-        assert_eq!(
-            set.define_sets,
-            &[&[] as &[&str]],
-            "{}: compiled exactly once with no defines",
-            set.name,
-        );
+        assert!(key.defines.is_empty(), "{} has no defines", key.shader);
+        assert!(names.insert(&key.shader), "{} is baked once", key.shader);
     }
+    assert_eq!(names.len(), 8);
 }
 
 /// The registry names exactly the packages the runtime loads.
 #[test]
 fn registry_names_the_runtime_packages() {
-    let mut names: Vec<&str> = SHADER_VARIANT_SETS.iter().map(|s| s.name).collect();
-    names.sort_unstable();
+    let library = crate::test_support::shader_library();
+    let names: Vec<_> = library
+        .iter()
+        .map(|(key, _)| key.shader.as_str())
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect();
     assert_eq!(
         names,
         [

@@ -117,6 +117,7 @@ fn repository_source_text_test_call_sites_do_not_grow() {
         actual.len(),
         LEGACY_SOURCE_TEXT_TESTS.len(),
     );
+    ledger::assert_no_stale_entries(&actual);
 }
 
 #[test]

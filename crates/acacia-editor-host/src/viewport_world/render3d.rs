@@ -14,6 +14,8 @@ pub fn add_plugins(app: &mut App) {
     // A failed probe must remain headless rather than trigger a second,
     // panicking device initialization with unrelated default settings.
     app.add_plugin(UnlitPlugin);
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    app.add_plugin(acacia_material::LitPlugin);
     // The shared post effects are owned by the neutral acacia-post package and
     // arrive with no plugin, so register them here alongside the 3D ones and
     // build their fullscreen pipelines from the same package.

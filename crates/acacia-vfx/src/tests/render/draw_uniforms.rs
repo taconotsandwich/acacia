@@ -95,11 +95,19 @@ fn blend_states_give_each_mode_its_equation() {
 
 #[test]
 fn every_fragment_entry_point_exists_in_the_shader() {
-    let source = include_str!("../../../../../shaders/vfx/billboard.wgsl");
+    let library = crate::test_support::shader_library();
+    let package = library
+        .package(&acacia_shader::VariantKey::new(
+            "vfx_billboard",
+            Default::default(),
+        ))
+        .expect("the billboard package is baked");
     for blend in BLEND_MODES {
         let (_, entry) = blend_pipeline_state(blend);
         assert!(
-            source.contains(&format!("fn {entry}(")),
+            package.entries().iter().any(
+                |point| point.stage == acacia_gpu::ShaderStage::Fragment && point.name == entry
+            ),
             "billboard.wgsl has no `{entry}`"
         );
     }

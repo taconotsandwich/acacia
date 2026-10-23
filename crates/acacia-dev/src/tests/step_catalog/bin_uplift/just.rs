@@ -101,7 +101,7 @@ fn run(
 /// A linewise recipe's body as the scripts just runs, each in a shell of its
 /// own: every line with those a `\` continues it into, without the `@` or
 /// `-` that only changes how just runs it.
-fn linewise(lines: &[String]) -> Vec<String> {
+pub(super) fn linewise(lines: &[String]) -> Vec<String> {
     let mut scripts = Vec::new();
     let mut text = String::new();
     for line in lines {

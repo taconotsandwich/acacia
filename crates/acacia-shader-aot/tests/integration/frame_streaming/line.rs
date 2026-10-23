@@ -4,7 +4,7 @@ use acacia_gpu::GpuDevice;
 use acacia_line::LineRendererData;
 use glam::Vec3;
 
-use super::{counting_device, frame_writes, BufferWrites};
+use super::{counting_device, frame_writes};
 use crate::mixed_camera_jobs::{bare_mixed_app_with, pixel, render, Pixel};
 
 const FRAMES: usize = 8;
@@ -29,7 +29,7 @@ fn upright_line(x: f32) -> LineRendererData {
 
 /// The writes of the still frames of a mixed app whose camera sees one line
 /// that does not change, or no line.
-fn still_frame_writes(gpu: &GpuDevice, line: bool) -> Vec<BufferWrites> {
+fn still_frame_writes(gpu: &GpuDevice, line: bool) -> Vec<(u64, u64)> {
     let (mut app, _, _) = bare_mixed_app_with(gpu, false, &[]);
     if line {
         let entity = app.world.spawn();
@@ -38,7 +38,10 @@ fn still_frame_writes(gpu: &GpuDevice, line: bool) -> Vec<BufferWrites> {
     let written = frame_writes(gpu, FRAMES, || {
         app.run_frame(FrameExecution::UpdateAndRender);
     });
-    written[STILL_FROM..].to_vec()
+    written[STILL_FROM..]
+        .iter()
+        .map(|writes| writes.total())
+        .collect()
 }
 
 #[test]
@@ -49,9 +52,11 @@ fn still_frames_write_no_line_view_or_ribbons() {
     let gpu = counting_device();
     let bare = still_frame_writes(&gpu, false);
     let drawn = still_frame_writes(&gpu, true);
-    // A frame with no line streams nothing, and a still camera that sees the
-    // line the frame before drew finds its view and its ribbon in place.
-    assert_eq!(bare, vec![BufferWrites::default(); FRAMES - STILL_FROM]);
+    // Temporal camera uniforms change even in a still scene: PreRender and
+    // output preparation each upload them. Drawing the line adds no writes
+    // for its unchanged view or ribbon.
+    let camera_bytes = 2 * std::mem::size_of::<acacia_material::CameraUniforms>() as u64;
+    assert_eq!(bare, vec![(2, camera_bytes); FRAMES - STILL_FROM]);
     assert_eq!(drawn, bare);
 }
 

@@ -51,6 +51,7 @@ pollster.workspace = true
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-shader-aot = { path = "../acacia-shader-aot" }
 acacia-post = { path = "../acacia-post", features = ["post3d"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }

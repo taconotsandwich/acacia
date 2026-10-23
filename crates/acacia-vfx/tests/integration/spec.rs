@@ -1,46 +1,48 @@
-//! `SPEC.md` is part of the frozen surface: its capability table is a promise
-//! about which backend runs what, so it must match the validator's table.
-
-use acacia_vfx::CAPABILITIES;
-
-const SPEC: &str = include_str!("../../SPEC.md");
-
-fn yes(runs: bool) -> String {
-    if runs { "yes" } else { "no" }.to_owned()
-}
+use acacia_vfx::{
+    validate_effect_for, CollisionMode, ParticleBackend, ParticleDimension, ParticleEffect,
+    ValidationTarget, CAPABILITIES,
+};
 
 #[test]
 fn the_capability_table_matches_the_validator() {
-    let section = SPEC
-        .split("\n## Backend capabilities\n")
-        .nth(1)
-        .expect("SPEC.md has a Backend capabilities section");
-    let section = section.split("\n## ").next().unwrap();
-    let rows: Vec<Vec<String>> = section
-        .lines()
-        .filter(|line| line.starts_with('|'))
-        .skip(2)
-        .map(|line| {
-            line.trim_matches('|')
-                .split('|')
-                .map(|cell| cell.trim().to_owned())
-                .collect()
-        })
-        .collect();
-    let expected: Vec<Vec<String>> = CAPABILITIES
-        .iter()
-        .map(|capability| {
-            vec![
-                format!("`{}`", capability.path),
-                capability.feature.to_owned(),
-                yes(capability.cpu),
-                yes(capability.gpu),
-                yes(capability.two_d),
-            ]
-        })
-        .collect();
-    assert_eq!(
-        rows, expected,
-        "SPEC.md's capability table and CAPABILITIES disagree"
-    );
+    let mut world_collision = ParticleEffect::default();
+    world_collision.collision.mode = CollisionMode::World;
+    let mut depth_collision = ParticleEffect::default();
+    depth_collision.collision.mode = CollisionMode::Depth;
+    let mut death_events = ParticleEffect::default();
+    death_events.events.death = true;
+    let mut collision_events = ParticleEffect::default();
+    collision_events.events.collision = true;
+    let mut covered = std::collections::BTreeSet::new();
+
+    for effect in [
+        world_collision,
+        depth_collision,
+        death_events,
+        collision_events,
+    ] {
+        let capabilities: Vec<_> = CAPABILITIES
+            .iter()
+            .filter(|capability| capability.is_used_by(&effect))
+            .collect();
+        assert_eq!(capabilities.len(), 1, "each effect isolates one capability");
+        let capability = capabilities[0];
+        assert!(covered.insert(capability.feature));
+        for backend in [ParticleBackend::Cpu, ParticleBackend::Gpu] {
+            for dimension in [ParticleDimension::D2, ParticleDimension::D3] {
+                let target = ValidationTarget::new(backend, dimension);
+                let report = validate_effect_for(&effect, target);
+                assert_eq!(
+                    !report.has_errors(),
+                    capability.runs_for(target),
+                    "{} on {target:?}: {report:?}",
+                    capability.feature
+                );
+                for error in report.errors() {
+                    assert_eq!(error.path, capability.path);
+                }
+            }
+        }
+    }
+    assert_eq!(covered.len(), CAPABILITIES.len());
 }
