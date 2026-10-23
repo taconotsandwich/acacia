@@ -3,7 +3,7 @@ using System.ComponentModel;
 namespace Acacia.Engine;
 
 [EditorBrowsable(EditorBrowsableState.Never)]
-public static class InputProviderRegistration
+public static partial class InputProviderRegistration
 {
     public static void Register<T>(Func<T> factory) where T : InputDeviceProvider
     {
@@ -26,6 +26,7 @@ internal static class InputProviderRuntime
     private static readonly List<Entry> Entries = new();
     private static Entry[] s_snapshot = Array.Empty<Entry>();
     private static bool s_active, s_polling, s_ending;
+    internal static bool IsActive => s_active;
 
     internal static void Register(Type type, Func<InputDeviceProvider> factory)
     {
@@ -39,6 +40,7 @@ internal static class InputProviderRuntime
 
     internal static void BeginGeneration()
     {
+        InputProviderRegistration.ApplyLayouts();
         s_active = true;
         foreach (var entry in s_snapshot)
         {
@@ -94,6 +96,7 @@ internal static class InputProviderRuntime
     internal static void End()
     {
         s_active = false;
+        InputProviderRegistration.ClearLayouts();
         if (s_ending) return;
         s_ending = true;
         var snapshot = s_snapshot;

@@ -302,7 +302,7 @@ namespace Acacia.SourceGenerator
             return char.ToLowerInvariant(identifier[0]) + identifier.Substring(1);
         }
 
-        private static string SanitizeIdentifier(string value)
+        internal static string SanitizeIdentifier(string value)
         {
             if (string.IsNullOrEmpty(value))
             {

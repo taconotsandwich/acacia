@@ -87,3 +87,11 @@ params = [
 name = "acacia_input_test_world_poll_providers"
 returns = "StatusCode"
 params = []
+
+[[functions]]
+name = "acacia_input_provider_layouts"
+returns = "StatusCode"
+params = [
+ { name = "data", type = "*const u8" },
+ { name = "length", type = "i32" },
+]

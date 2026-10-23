@@ -388,6 +388,7 @@
     <Compile Include="InputSession.cs" />
     <Compile Include="InputDeviceProvider.cs" />
     <Compile Include="InputProviderRuntime.cs" />
+    <Compile Include="InputProviderRegistration.Layouts.cs" />
     <Compile Include="InputProviderContext.cs" />
     <Compile Include="InputProviderContext.Display.cs" />
     <Compile Include="InputEventWriter.cs" />

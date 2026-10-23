@@ -11683,6 +11683,27 @@ internal static partial class NativeMethods
         }
     }
 
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_provider_layouts")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_provider_layouts_native(IntPtr data, int length);
+
+    internal static StatusCode acacia_input_provider_layouts(IntPtr data, int length)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_provider_layouts_native(data, length);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_provider_layouts_native(data, length);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_provider_layouts", __ffiStart);
+        }
+    }
+
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_touchscreen_available")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial byte acacia_input_touchscreen_available_native();

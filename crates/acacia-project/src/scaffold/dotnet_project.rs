@@ -464,6 +464,7 @@ pub fn generate_directory_build_props(
     <CompilerVisibleProperty Include="AcaciaGameAssembly" />
     <CompilerVisibleProperty Include="AcaciaEntryAssembly" />
     <CompilerVisibleProperty Include="RootNamespace" />
+    <CompilerVisibleProperty Include="MSBuildProjectDirectory" />
     <Reference Include="Acacia.Engine">
       <HintPath>{engine_path}</HintPath>
     </Reference>{analyzer_section}

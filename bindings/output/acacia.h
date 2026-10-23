@@ -2042,6 +2042,7 @@ acacia_status_code acacia_input_provider_display(uint64_t context, uint32_t devi
 acacia_status_code acacia_input_provider_usage(uint64_t context, uint32_t device, uint32_t usage, uint32_t path);
 uint8_t acacia_input_provider_take_rumble(uint64_t context, uint32_t device, acacia_input_provider_rumble* out_rumble);
 acacia_status_code acacia_input_test_world_poll_providers(void);
+acacia_status_code acacia_input_provider_layouts(const uint8_t* data, int32_t length);
 uint8_t acacia_input_touchscreen_available(void);
 int32_t acacia_input_touch_count(void);
 uint8_t acacia_input_get_touch(int32_t index, acacia_input_touch* out_touch);

@@ -444,6 +444,7 @@ files = [
   "InputSession.cs",
   "InputDeviceProvider.cs",
   "InputProviderRuntime.cs",
+  "InputProviderRegistration.Layouts.cs",
   "InputProviderContext.cs",
   "InputProviderContext.Display.cs",
   "InputEventWriter.cs",

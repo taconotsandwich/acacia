@@ -529,6 +529,8 @@ fn check_input_layout_sources(relative: bool) {
         "<AdditionalFiles Include=\"{}\" />",
         layout.canonicalize().unwrap().display()
     )));
+    assert!(props.contains("<CompilerVisibleProperty Include=\"MSBuildProjectDirectory\" />"));
+    assert!(props.contains("<AdditionalFiles Include=\"$(MSBuildProjectDirectory)/layouts/**/*.toml\" Exclude=\"@(AdditionalFiles)\" />"));
     let layouts = acacia_paths::project_cache_dir(&project).join("input/layouts");
     for name in ["Keyboard", "Mouse", "Gamepad", "TouchScreen"] {
         let path = layouts.join(format!("{name}.toml"));

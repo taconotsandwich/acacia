@@ -48,12 +48,12 @@ public sealed class InputProviderTests : IDisposable
     {
         _provider.WriteInPoll = false;
         var path = InputControlPath.Of(GamepadButton.South);
-        Task.Run(() =>
+        RunProviderThread(() =>
         {
             _provider.Context.Events.Write(_provider.Device, path, true);
             _provider.Context.Events.Write(_provider.Device, path, false);
             _provider.Context.Events.Write(_provider.Device, path, true);
-        }).GetAwaiter().GetResult();
+        });
         Assert.False(Fire.IsActuated);
         var phases = new List<ActionPhase>();
         void Record(in InputActionContext<bool> context) => phases.Add(context.Phase);
@@ -63,10 +63,19 @@ public sealed class InputProviderTests : IDisposable
         InputCallbackDispatcher.DrainAndDispatch();
         Assert.Equal(new[] { ActionPhase.Started, ActionPhase.Canceled, ActionPhase.Started }, phases);
         Assert.True(Fire.IsActuated);
-        Task.Run(() => _provider.Context.Events.Write(_provider.Device, path, false)).GetAwaiter().GetResult();
+        RunProviderThread(() => _provider.Context.Events.Write(_provider.Device, path, false));
         Assert.True(Fire.IsActuated);
         Poll();
         Assert.False(Fire.IsActuated);
+    }
+
+    private static void RunProviderThread(Action write)
+    {
+        Exception? failure = null;
+        var thread = new Thread(() => { try { write(); } catch (Exception error) { failure = error; } });
+        thread.Start();
+        thread.Join();
+        Assert.Null(failure);
     }
 
     [Fact]

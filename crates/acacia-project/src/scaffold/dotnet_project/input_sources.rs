@@ -69,21 +69,17 @@ pub(super) fn additional_files(
             if !directory.is_dir() {
                 continue;
             }
-            for entry in std::fs::read_dir(directory)? {
-                let path = entry?.path();
-                if path.is_file()
-                    && path
-                        .extension()
-                        .is_some_and(|extension| extension == "toml")
-                {
-                    provider_layouts.push(path.canonicalize()?);
-                }
-            }
+            collect_layouts(&directory, &mut provider_layouts)?;
         }
         provider_layouts.sort();
         provider_layouts.dedup();
         paths.extend(provider_layouts);
     }
+    let own_layouts = if packages.contains("acacia-input") {
+        "\n    <AdditionalFiles Include=\"$(MSBuildProjectDirectory)/layouts/**/*.toml\" Exclude=\"@(AdditionalFiles)\" />"
+    } else {
+        ""
+    };
     Ok(paths
         .iter()
         .map(|path| {
@@ -93,5 +89,23 @@ pub(super) fn additional_files(
             )
         })
         .collect::<Vec<_>>()
-        .join("\n"))
+        .join("\n")
+        + own_layouts)
+}
+
+fn collect_layouts(directory: &Path, paths: &mut Vec<PathBuf>) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(directory)? {
+        let entry = entry?;
+        let path = entry.path();
+        if entry.file_type()?.is_dir() {
+            collect_layouts(&path, paths)?;
+        } else if path.is_file()
+            && path
+                .extension()
+                .is_some_and(|extension| extension == "toml")
+        {
+            paths.push(path.canonicalize()?);
+        }
+    }
+    Ok(())
 }

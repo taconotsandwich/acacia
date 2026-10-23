@@ -1,0 +1,178 @@
+using System.Runtime.Loader;
+using Acacia.SourceGenerator;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+public partial class SourceGeneratorTests
+{
+    private const string ProviderLayout = """
+name = "SpecialPad"
+extends = "Gamepad"
+controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
+""";
+
+    [Fact]
+    public void ProviderLayoutGeneratesControlStatics()
+    {
+        var output = GenerateProviderLayoutAssembly(out _);
+        var controls = Assert.IsAssignableFrom<INamedTypeSymbol>(output.GetTypeByMetadataName("Demo.SpecialPadControls"));
+        Assert.Equal("Acacia.Engine.InputControlPath", Assert.Single(controls.GetMembers("Paddle").OfType<IPropertySymbol>()).Type.ToDisplayString());
+        Assert.Equal("Acacia.Engine.InputDeviceLayout", Assert.Single(controls.GetMembers("Layout").OfType<IPropertySymbol>()).Type.ToDisplayString());
+        Assert.Null(output.GetTypeByMetadataName("Demo.GamepadControls"));
+        Assert.Null(output.GetTypeByMetadataName("Demo.ForeignControls"));
+        Assert.DoesNotContain(output.GetDiagnostics(), diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+    }
+
+    [Fact]
+    public void GeneratedStaticEqualsTheParsedPath()
+    {
+        var output = GenerateProviderLayoutAssembly(out _);
+        using var image = new MemoryStream();
+        var emitted = output.Emit(image);
+        Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics));
+        image.Position = 0;
+        var load = new AssemblyLoadContext("ProviderLayouts", isCollectible: true);
+        try
+        {
+            var assembly = load.LoadFromStream(image);
+            var facade = Assert.Single(assembly.GetTypes(), type => type.Name == "AcaciaGeneratedModule");
+            var controls = assembly.GetType("Demo.SpecialPadControls")!;
+            for (int generation = 0; generation < 2; generation++)
+            {
+                using var world = NativeInputWorld.Install();
+                if (generation != 0) _ = InputControlPath.Of(Key.Space);
+                facade.GetMethod("RegisterInputLayouts")!.Invoke(null, null);
+                typeof(InputProviderRegistration).GetMethod("ApplyLayouts")!.Invoke(null, null);
+                facade.GetMethod("RegisterInputLayouts")!.Invoke(null, null);
+                InputProviderRegistration.ApplyLayouts();
+                facade.GetMethod("RegisterInputProviders")!.Invoke(null, null);
+                InputProviderRuntime.BeginGeneration();
+                ScriptBridge.InvokeInputProviders();
+                world.PollProviders();
+                Assert.True(InputControlPath.TryParse("SpecialPad/Paddle", out var parsed));
+                Assert.Equal(parsed, (InputControlPath)controls.GetProperty("Paddle")!.GetValue(null)!);
+                Assert.Equal(InputControlPath.Of(GamepadButton.South), (InputControlPath)controls.GetProperty("South")!.GetValue(null)!);
+                Assert.Equal("SpecialPad", ((InputDeviceLayout)controls.GetProperty("Layout")!.GetValue(null)!).Name);
+                Assert.True(Assert.Single(Input.Devices).IsConnected);
+                InputSession.End();
+            }
+        }
+        finally { InputSession.End(); load.Unload(); }
+    }
+
+    [Fact]
+    public void ProviderLayoutsResolveAcrossRegistrationOrderAndRejectConflictsAtomically()
+    {
+        using var world = NativeInputWorld.Install();
+        InputProviderRegistration.AddLayout("""{"name":"ChildPad","extends":"ParentPad","controls":[{"name":"Paddle","value":"button"}]}"""u8);
+        InputProviderRegistration.AddLayout("""{"name":"ParentPad","extends":"Gamepad","controls":[]}"""u8);
+        InputProviderRegistration.ApplyLayouts();
+        Assert.True(InputProviderRegistration.Layout("ChildPad"u8).Is(InputLayouts.Gamepad));
+        InputProviderRegistration.AddLayout("""{"name":"ShouldNotLoad","controls":[]}"""u8);
+        InputProviderRegistration.AddLayout("""{"name":"ParentPad","controls":[]}"""u8);
+        Assert.Throws<InvalidOperationException>(InputProviderRegistration.ApplyLayouts);
+        Assert.False(InputProviderRegistration.Layout("ShouldNotLoad"u8).IsValid);
+        Assert.True(InputProviderRegistration.Layout("ChildPad"u8).Is(InputLayouts.Gamepad));
+    }
+
+    [Theory]
+    [InlineData("name='Pad'\nextends='Missing'", "Missing")]
+    [InlineData("name='Pad'\nextends='Pad'", "cycle")]
+    [InlineData("name='Pad'\ncontrols=[{name='Paddle',value='unknown'}]", "unknown")]
+    [InlineData("name='Pad'\ncontrols=[{name='Paddle',value='button',usage=['Launch']}]", "usage")]
+    public void ProviderLayoutErrorsAreBuildDiagnostics(string layout, string detail)
+    {
+        var compilation = CSharpCompilation.Create("InvalidLayout", references: ProviderReferences(),
+            options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() },
+            additionalTexts: new[] { new InMemoryAdditionalText("/provider/layouts/Pad.toml", layout) },
+            optionsProvider: new TestAnalyzerConfigOptionsProvider(new Dictionary<string, string>
+            {
+                ["build_property.AcaciaGameAssembly"] = "true",
+                ["build_property.MSBuildProjectDirectory"] = "/provider",
+            }));
+        driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
+        var error = Assert.Single(diagnostics, diagnostic => diagnostic.Id == "ACACIA802");
+        Assert.Contains(detail, error.GetMessage());
+        Assert.Equal("/provider/layouts/Pad.toml", error.Location.GetLineSpan().Path);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ProviderLayoutsWaitForThePlayWorldWhenAnEntryAssemblyLoads(bool alreadyPlaying)
+    {
+        InputSession.End();
+        Serialization.ScriptSerializer.ClearGeneratedBindings();
+        var output = GenerateProviderLayoutAssembly(out _, entry: true);
+        using var image = new MemoryStream();
+        var emitted = output.Emit(image);
+        Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics));
+        image.Position = 0;
+        var load = new AssemblyLoadContext("EarlyProviderLayout", isCollectible: true);
+        NativeInputWorld? world = null;
+        try
+        {
+            if (alreadyPlaying)
+            {
+                world = NativeInputWorld.Install();
+                InputProviderRuntime.BeginGeneration();
+            }
+            var assembly = load.LoadFromStream(image);
+            var bootstrap = assembly.GetType("Acacia.Engine.GeneratedRuntimeBootstrap")!;
+            bootstrap.GetMethod("Initialize")!.Invoke(null, null);
+            world ??= NativeInputWorld.Install();
+            try
+            {
+                InputProviderRuntime.BeginGeneration();
+                ScriptBridge.InvokeInputProviders();
+                world.PollProviders();
+                Assert.Equal("SpecialPad", Assert.Single(Input.Devices).Layout.Name);
+            }
+            finally { InputSession.End(); }
+        }
+        finally
+        {
+            InputSession.End();
+            world?.Dispose();
+            Serialization.ScriptSerializer.ClearGeneratedBindings();
+            load.Unload();
+        }
+    }
+
+    private static Compilation GenerateProviderLayoutAssembly(out GeneratorDriver driver, bool entry = false)
+    {
+        const string code = """
+using Acacia.Engine;
+namespace Demo;
+public class Pad : InputDeviceProvider
+{
+    protected override void Start(InputProviderContext context) => context.AddDevice(new(SpecialPadControls.Layout, "Layout provider"));
+}
+""";
+        var compilation = CSharpCompilation.Create("ProviderLayoutAssembly", new[] { CSharpSyntaxTree.ParseText(code) },
+            ProviderReferences(), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
+        var options = new Dictionary<string, string>
+        {
+            ["build_property.AcaciaGameAssembly"] = "true",
+            ["build_property.MSBuildProjectDirectory"] = "/provider",
+            ["build_property.RootNamespace"] = "Demo",
+            ["build_property.AcaciaEntryAssembly"] = entry ? "true" : "false",
+        };
+        var files = new AdditionalText[]
+        {
+            new InMemoryAdditionalText("/provider/layouts/SpecialPad.toml", ProviderLayout),
+            new InMemoryAdditionalText("/engine/layouts/Gamepad.toml", "name = 'Gamepad'\ncontrols = [{name='South',value='button'}]"),
+            new InMemoryAdditionalText("/other/layouts/Foreign.toml", "name = 'Foreign'\ncontrols = [{name='Extra',value='axis'}]"),
+        };
+        driver = CSharpGeneratorDriver.Create(new[] { new BehaviourRegistrationGenerator().AsSourceGenerator(),
+            new DataAssetGenerator().AsSourceGenerator(), new InputActionsGenerator().AsSourceGenerator() }, additionalTexts: files,
+            optionsProvider: new TestAnalyzerConfigOptionsProvider(options));
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        return output;
+    }
+}

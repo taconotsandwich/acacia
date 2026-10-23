@@ -389,6 +389,11 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("                }");
             sb.AppendLine("                GeneratedScriptSerializer.Register();");
             AppendModuleCalls("                ", "RegisterSerializers");
+            sb.AppendLine("                GeneratedInputProviderRegistration.RegisterLayouts();");
+            AppendModuleCalls("                ", "RegisterInputLayouts");
+            sb.AppendLine("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT");
+            sb.AppendLine("                InputProviderRegistration.FinishRegistration();");
+            sb.AppendLine("#endif");
             sb.AppendLine("                GeneratedInputProviderRegistration.RegisterAll();");
             AppendModuleCalls("                ", "RegisterInputProviders");
             sb.AppendLine("                return 0;");
@@ -417,6 +422,11 @@ namespace Acacia.SourceGenerator
             AppendModuleCalls("                ", "RegisterData");
             sb.AppendLine("                GeneratedScriptSerializer.Register();");
             AppendModuleCalls("                ", "RegisterSerializers");
+            sb.AppendLine("                GeneratedInputProviderRegistration.RegisterLayouts();");
+            AppendModuleCalls("                ", "RegisterInputLayouts");
+            sb.AppendLine("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT");
+            sb.AppendLine("                InputProviderRegistration.FinishRegistration();");
+            sb.AppendLine("#endif");
             sb.AppendLine("                GeneratedInputProviderRegistration.RegisterAll();");
             AppendModuleCalls("                ", "RegisterInputProviders");
             sb.AppendLine("                return 0;");
@@ -438,6 +448,11 @@ namespace Acacia.SourceGenerator
             AppendModuleCalls("            ", "RegisterScriptFactoriesManagedOnly");
             sb.AppendLine("            GeneratedScriptSerializer.Register();");
             AppendModuleCalls("            ", "RegisterSerializers");
+            sb.AppendLine("            GeneratedInputProviderRegistration.RegisterLayouts();");
+            AppendModuleCalls("            ", "RegisterInputLayouts");
+            sb.AppendLine("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT");
+            sb.AppendLine("            InputProviderRegistration.FinishRegistration();");
+            sb.AppendLine("#endif");
             sb.AppendLine("            GeneratedInputProviderRegistration.RegisterAll();");
             AppendModuleCalls("            ", "RegisterInputProviders");
             sb.AppendLine("        }");
