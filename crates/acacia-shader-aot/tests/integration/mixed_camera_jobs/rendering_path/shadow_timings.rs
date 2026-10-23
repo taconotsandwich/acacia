@@ -5,7 +5,6 @@ use acacia_light3d::shadow::ShadowUniformBuffer;
 use acacia_light3d::{DirectionalLight3D, ShadowConfig, ShadowFilter, ShadowState};
 use acacia_material::ShadowDepthPipelineRes;
 use acacia_render::{FrameTargetDescriptor, GpuProfiler, ScreenSize};
-use acacia_render3d::Camera3D;
 use acacia_shader::ShaderVariantCache;
 use glam::{Quat, Vec3};
 
@@ -21,18 +20,7 @@ fn scene(gpu: &GpuDevice) -> (App, Entity) {
         width: 1920,
         height: 1080,
     });
-    *app.world
-        .get_component_mut::<GlobalTransform3D>(camera)
-        .unwrap() = GlobalTransform3D {
-        position: FACE + 12.0 * Vec3::Z,
-        rotation: Quat::from_rotation_y(std::f32::consts::PI),
-        scale: Vec3::ONE,
-    };
-    app.world
-        .get_component_mut::<Camera3D>(camera)
-        .unwrap()
-        .exposure
-        .ev100 = 0.0;
+    super::face_view(&mut app, camera, 12.0);
     shadow_occluder(&mut app, FACE + Vec3::new(-4.0, 0.0, 4.0), 2.0);
     let light = app.world.spawn();
     app.world.add_component(

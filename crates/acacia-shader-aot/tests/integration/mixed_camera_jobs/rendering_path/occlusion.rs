@@ -139,13 +139,20 @@ fn a_forward_renderer_darkens_the_ambient_light_in_a_crease_by_its_ssao() {
     check_darkens_the_crease(&gpu, FORWARD, FORWARD_SSAO);
 }
 
-fn local_shadow_scene(app: &mut acacia_app::App, spot: bool, occluded: bool, layered: bool) {
+fn local_shadow_scene(
+    app: &mut acacia_app::App,
+    spot: bool,
+    occluded: bool,
+    layered: bool,
+    source_radius: f32,
+) {
     let light = app.world.spawn();
     if spot {
         app.world.add_component(
             light,
             acacia_light3d::SpotLight3D {
                 intensity: 4000.0,
+                source_radius,
                 range: 40.0,
                 casts_shadows: true,
                 ..Default::default()
@@ -156,6 +163,7 @@ fn local_shadow_scene(app: &mut acacia_app::App, spot: bool, occluded: bool, lay
             light,
             acacia_light3d::PointLight3D {
                 intensity: 4000.0,
+                source_radius,
                 range: 40.0,
                 casts_shadows: true,
                 ..Default::default()
@@ -204,7 +212,7 @@ fn local_shadow_arrays_occlude_on_both_rendering_paths() {
                             app.world
                                 .resource_mut::<acacia_render::RenderTargetSettings>()
                                 .render_scale = render_scale;
-                            local_shadow_scene(app, spot, occluded, layered);
+                            local_shadow_scene(app, spot, occluded, layered, 0.0);
                         })
                     };
                     let lit = scene(false);
@@ -317,6 +325,79 @@ fn directional_pcss_keeps_an_unobstructed_plane_lit() {
                 assert_eq!(soft[3], 255);
                 assert!(sharp[1].abs_diff(soft[1]) <= 8,
                     "samples={samples}, scale={render_scale}, diameter={diameter}: unobstructed sharp={sharp:?}, soft={soft:?}");
+            }
+        }
+    }
+}
+
+fn local_pcss_pixel(
+    gpu: &GpuDevice,
+    samples: u32,
+    render_scale: f32,
+    extra: Extra,
+    kind: (bool, bool),
+    source_radius: f32,
+    blocker_distance: Option<f32>,
+) -> [u8; 4] {
+    let (mut app, target, camera, _) = world_space_app(gpu, samples, white(), extra);
+    super::face_view(&mut app, camera, 12.0);
+    app.world
+        .resource_mut::<acacia_render::RenderTargetSettings>()
+        .render_scale = render_scale;
+    local_shadow_scene(&mut app, kind.0, false, kind.1, source_radius);
+    app.world
+        .resource_mut::<acacia_light3d::ShadowConfig>()
+        .filter = acacia_light3d::ShadowFilter::Pcss;
+    if let Some(distance) = blocker_distance {
+        super::shadow_occluder(&mut app, FACE + Vec3::new(-distance, 0.0, distance), 1.0);
+    }
+    pixel(&render(&mut app, &target, gpu), super::super::SIZE / 2)
+}
+
+#[test]
+fn local_pcss_uses_source_size_and_blocker_separation() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for samples in [1, 4] {
+        for (extra, scale) in [
+            (FORWARD, 1.0),
+            (FORWARD, 0.5),
+            (NO_EXTRA, 1.0),
+            (NO_EXTRA, 0.5),
+        ] {
+            for spot in [false, true] {
+                for layered in [false, true] {
+                    let scene = |radius, distance| {
+                        local_pcss_pixel(
+                            &gpu,
+                            samples,
+                            scale,
+                            extra,
+                            (spot, layered),
+                            radius,
+                            distance,
+                        )
+                    };
+                    let sharp = scene(0.0, Some(4.0));
+                    let soft = scene(3.0, Some(4.0));
+                    let close = scene(3.0, Some(1.0));
+                    for rgba in [sharp, soft, close] {
+                        assert_eq!(rgba[3], 255, "the receiver must draw");
+                    }
+                    assert!(soft[1] >= sharp[1].saturating_add(32),
+                        "samples={samples} scale={scale} spot={spot} layered={layered}: sharp={sharp:?}, soft={soft:?}");
+                    assert!(soft[1] >= close[1].saturating_add(16),
+                        "samples={samples} scale={scale} spot={spot} layered={layered}: close={close:?}, far={soft:?}");
+                    let lit = scene(0.0, None);
+                    let broad_lit = scene(3.0, None);
+                    assert!(
+                        lit[1] >= 128,
+                        "the unobstructed receiver must be lit: {lit:?}"
+                    );
+                    assert!(lit[1].abs_diff(broad_lit[1]) <= 8,
+                        "samples={samples} scale={scale} spot={spot} layered={layered}: unobstructed sharp={lit:?}, soft={broad_lit:?}");
+                }
             }
         }
     }

@@ -432,7 +432,7 @@ pub fn compute_spot_light_view_proj(
 /// direction `d` on the face projects to framebuffer UV `(sc/|ma|+1)/2,
 /// (tc/|ma|+1)/2` -- the same `(sc, tc, ma)` the GPU derives -- after the
 /// projection's NDC-to-UV flip. The projection is a 90-degree
-/// `perspective(near, far)`, whose stored NDC depth `point_cube_compare_depth`
+/// `perspective(near, far)`, whose stored NDC depth `local_project_depth`
 /// in `lighting_shadows.wgsl` reconstructs.
 pub fn compute_point_cube_face_view_proj(position: Vec3, face_index: u32, range: f32) -> Mat4 {
     let (forward, right, up) = point_cube_face_basis(face_index);

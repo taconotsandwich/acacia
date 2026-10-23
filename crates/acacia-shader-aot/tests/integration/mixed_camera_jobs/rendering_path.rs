@@ -247,6 +247,13 @@ fn face_pixel(
     lights: impl Fn(&mut App),
 ) -> [u8; 4] {
     let (mut app, target, camera3d, _) = world_space_app(gpu, sample_count, material, extra);
+    face_view(&mut app, camera3d, 120.0);
+    lights(&mut app);
+    let pixels = render(&mut app, &target, gpu);
+    pixel(&pixels, SIZE / 2)
+}
+
+fn face_view(app: &mut App, camera3d: acacia_ecs::Entity, distance: f32) {
     // An exposure a lamp of a few hundred lumens shows under.
     app.world
         .get_component_mut::<Camera3D>(camera3d)
@@ -256,13 +263,10 @@ fn face_pixel(
     *app.world
         .get_component_mut::<GlobalTransform3D>(camera3d)
         .unwrap() = GlobalTransform3D {
-        position: FACE + 120.0 * Vec3::Z,
+        position: FACE + distance * Vec3::Z,
         rotation: Quat::from_rotation_y(PI),
         scale: Vec3::ONE,
     };
-    lights(&mut app);
-    let pixels = render(&mut app, &target, gpu);
-    pixel(&pixels, SIZE / 2)
 }
 
 fn white() -> PbrMaterial {

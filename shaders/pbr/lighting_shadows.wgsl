@@ -151,130 +151,141 @@ fn local_shadow_enabled(light: GpuLight3D, required_slots: u32) -> bool {
 // `LOCAL_SHADOW_NEAR_PLANE` in `acacia-light3d/src/shadow.rs`.
 const LOCAL_SHADOW_NEAR_PLANE: f32 = 0.05;
 
-// Reconstruct the perspective-projected NDC depth that the point light's face
-// view-projection wrote for a fragment, from the cube-space direction and the
-// light's range. `compute_point_cube_face_view_proj` builds each face with
-// `perspective_rh(FRAC_PI_2, 1, near, far)`, whose looked-down (-Z) axis aligns
-// with the cube face's major axis. For such a projection the eye-space distance
-// along that axis equals the largest absolute component of the light-space
-// direction, and the stored NDC depth is `far*(1 - near/dist)/(far - near)` --
-// identical to the engine's `linear_depth_to_ndc`. Reconstructing the same
-// value yields a comparison coherent with what hardware cube selection samples.
-fn point_cube_compare_depth(local_dir: vec3<f32>, range: f32) -> f32 {
+// Local maps store perspective depth; blocker distances must be linear
+// before deriving a penumbra from the source radius in metres.
+fn local_project_depth(distance: f32, range: f32) -> f32 {
     let near = LOCAL_SHADOW_NEAR_PLANE;
     let far = max(range, near + 0.001);
-    let dist = max(max(abs(local_dir.x), abs(local_dir.y)), abs(local_dir.z));
-    if dist <= near {
-        // Closer than the near plane: nothing can occlude it.
-        return 0.0;
-    }
-    return far * (1.0 - near / dist) / (far - near);
+    return far * (1.0 - near / max(distance, near)) / (far - near);
 }
 
-// PCF-sample the point light's cube shadow. The hardware selects the cube face
-// from `dir`; `array_index` selects the light's six-face block. PCF taps perturb
-// the sample direction along two tangents to the dominant axis, matching the
-// atlas path's screen-space-equivalent filter footprint.
-fn sample_point_cube(dir: vec3<f32>, array_index: u32, compare_depth: f32) -> f32 {
-    let radius = select(1u, 0u, shadow_uniforms.filter_mode == 0u);
-    if radius == 0u {
-        return textureSampleCompareLevel(
-            shadow_point_cubes,
-            shadow_sampler,
-            dir,
-            i32(array_index),
-            compare_depth,
-        );
-    }
+fn local_linear_depth(depth: f32, range: f32) -> f32 {
+    let near = LOCAL_SHADOW_NEAR_PLANE;
+    let far = max(range, near + 0.001);
+    return near * far / max(far - depth * (far - near), 0.000001);
+}
 
-    // Build an orthonormal tangent basis around the sample direction so PCF
-    // offsets stay on the cube surface regardless of which face is selected.
-    let n = normalize(dir);
-    var up = vec3<f32>(0.0, 1.0, 0.0);
-    if abs(n.y) > 0.99 {
-        up = vec3<f32>(1.0, 0.0, 0.0);
-    }
-    let tangent = normalize(cross(up, n));
-    let bitangent = cross(n, tangent);
-    // Offset magnitude scaled to roughly one texel of the cube face.
-    let dim = f32(textureDimensions(shadow_point_cubes).x);
-    let step = (length(dir) / max(dim, 1.0));
+fn cube_axis_distance(dir: vec3<f32>) -> f32 {
+    return max(max(abs(dir.x), abs(dir.y)), abs(dir.z));
+}
 
-    var total = 0.0;
-    var count = 0.0;
-    let signed_radius = i32(radius);
-    for (var y = -signed_radius; y <= signed_radius; y = y + 1) {
-        for (var x = -signed_radius; x <= signed_radius; x = x + 1) {
-            let offset = (tangent * f32(x) + bitangent * f32(y)) * step;
-            total = total + textureSampleCompareLevel(
-                shadow_point_cubes,
-                shadow_sampler,
-                dir + offset,
-                i32(array_index),
-                compare_depth,
-            );
-            count = count + 1.0;
-        }
+// A wide filter sees the receiver at different depths. Intersect each tap's
+// ray with the receiver plane so an unobstructed slope does not block itself.
+fn receiver_ray_distance(ray: vec3<f32>, normal: vec3<f32>, plane: f32) -> f32 {
+    let denominator = dot(ray, normal);
+    if abs(denominator) < 0.000001 {
+        return 0.0;
     }
-    return total / max(count, 1.0);
+    return max(plane / denominator, 0.0);
+}
+
+fn point_receiver_distance(ray: vec3<f32>, normal: vec3<f32>, plane: f32) -> f32 {
+    return receiver_ray_distance(ray, normal, plane) * cube_axis_distance(ray);
+}
+
+fn point_blocker_fraction(ray: vec3<f32>, normal: vec3<f32>, plane: f32, layer: u32, range: f32) -> f32 {
+    let receiver = point_receiver_distance(ray, normal, plane);
+    if receiver <= LOCAL_SHADOW_NEAR_PLANE {
+        return 0.0;
+    }
+    let depth = textureSampleLevel(shadow_point_cubes, shadow_depth_sampler, ray, i32(layer), 0);
+    if depth < local_project_depth(receiver, range) - shadow_uniforms.bias {
+        return local_linear_depth(depth, range) / receiver;
+    }
+    return 0.0;
 }
 
 fn sample_point_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight3D) -> f32 {
     if !local_shadow_enabled(light, 6u) {
         return 1.0;
     }
-    let sample_pos = shadow_sample_position(world_pos, normal);
-    let local_dir = sample_pos - light.position_range.xyz;
-    let array_index = shadow_slot_start(light) / 6u;
-    let compare_depth =
-        point_cube_compare_depth(local_dir, light.position_range.w) - shadow_uniforms.bias;
-    return sample_point_cube(local_dir, array_index, compare_depth);
-}
-
-// PCF-sample the full array layer of a spot's perspective view.
-fn sample_spot_layer(light_clip: vec4<f32>, layer: u32) -> f32 {
-    if light_clip.w <= 0.0 {
+    let dir = shadow_sample_position(world_pos, normal) - light.position_range.xyz;
+    let distance = length(dir);
+    if distance <= LOCAL_SHADOW_NEAR_PLANE {
         return 1.0;
     }
-
-    let light_ndc = light_clip.xyz / light_clip.w;
-    if light_ndc.z < 0.0 || light_ndc.z > 1.0 {
-        return 1.0;
+    let range = light.position_range.w;
+    let layer = shadow_slot_start(light) / 6u;
+    let source_radius = max(light.shape.w, 0.0);
+    let center_depth = local_project_depth(cube_axis_distance(dir), range) - shadow_uniforms.bias;
+    if shadow_uniforms.filter_mode == 0u || (shadow_uniforms.filter_mode == 2u && source_radius == 0.0) {
+        let depth = textureSampleLevel(shadow_point_cubes, shadow_depth_sampler, dir, i32(layer), 0);
+        return select(0.0, 1.0, center_depth <= depth);
     }
 
-    let layer_uv = vec2<f32>(
-        light_ndc.x * 0.5 + 0.5,
-        -light_ndc.y * 0.5 + 0.5,
-    );
-
-    if layer_uv.x < 0.0 || layer_uv.x > 1.0 || layer_uv.y < 0.0 || layer_uv.y > 1.0 {
-        return 1.0;
+    let n = dir / distance;
+    var up = vec3<f32>(0.0, 1.0, 0.0);
+    if abs(n.y) > 0.99 {
+        up = vec3<f32>(1.0, 0.0, 0.0);
     }
-
-    let compare_depth = light_ndc.z - shadow_uniforms.bias;
-    let layer_dim = vec2<f32>(textureDimensions(shadow_spot_array).xy);
-    let texel = 1.0 / layer_dim;
-    let radius = select(1u, 0u, shadow_uniforms.filter_mode == 0u);
-    if radius == 0u {
-        return textureSampleCompareLevel(shadow_spot_array, shadow_sampler, layer_uv, layer, compare_depth);
+    let tangent = normalize(cross(up, n));
+    let bitangent = cross(n, tangent);
+    let plane = dot(dir, normal);
+    var radius = 4.0 / f32(textureDimensions(shadow_point_cubes).x);
+    if shadow_uniforms.filter_mode == 2u {
+        var fraction_sum = point_blocker_fraction(n, normal, plane, layer, range);
+        // A known center blocker bounds the relevant source footprint. Using
+        // the near plane even in contact admits unrelated distant geometry.
+        let search_fraction = max(fraction_sum, LOCAL_SHADOW_NEAR_PLANE / distance);
+        let search = min(1.0, max(radius,
+            source_radius * (1.0 - search_fraction) / (distance * search_fraction)));
+        var blockers = select(0.0, 1.0, fraction_sum > 0.0);
+        for (var i = 0u; i < 16u; i = i + 1u) {
+            let offset = SHADOW_DISK[i] * search;
+            let ray = n + tangent * offset.x + bitangent * offset.y;
+            let fraction = point_blocker_fraction(ray, normal, plane, layer, range);
+            fraction_sum = fraction_sum + fraction;
+            blockers = blockers + select(0.0, 1.0, fraction > 0.0);
+        }
+        if blockers == 0.0 {
+            return 1.0;
+        }
+        let fraction = clamp(fraction_sum / blockers, 0.000001, 1.0);
+        radius = min(1.0, source_radius * (1.0 - fraction) / (fraction * distance));
     }
-
-    var total = 0.0;
-    var count = 0.0;
-    let signed_radius = i32(radius);
-    for (var y = -signed_radius; y <= signed_radius; y = y + 1) {
-        for (var x = -signed_radius; x <= signed_radius; x = x + 1) {
-            total = total + textureSampleCompareLevel(
-                shadow_spot_array,
-                shadow_sampler,
-                layer_uv + vec2<f32>(f32(x), f32(y)) * texel,
-                layer,
-                compare_depth,
-            );
-            count = count + 1.0;
+    var visibility = 0.0;
+    for (var i = 0u; i < 16u; i = i + 1u) {
+        let offset = SHADOW_DISK[i] * radius;
+        let ray = n + tangent * offset.x + bitangent * offset.y;
+        // Each cube face measures depth along its own major axis. Recompute
+        // it for every tap, including those crossing a face boundary.
+        let receiver = point_receiver_distance(ray, normal, plane);
+        if receiver <= LOCAL_SHADOW_NEAR_PLANE {
+            visibility = visibility + 1.0;
+        } else {
+            visibility = visibility + textureSampleCompareLevel(shadow_point_cubes,
+                shadow_sampler, ray, i32(layer), local_project_depth(receiver, range) - shadow_uniforms.bias);
         }
     }
-    return total / max(count, 1.0);
+    return visibility / 16.0;
+}
+
+fn spot_uv(uv: vec2<f32>) -> vec2<f32> {
+    let half_texel = 0.5 / vec2<f32>(textureDimensions(shadow_spot_array));
+    return clamp(uv, half_texel, 1.0 - half_texel);
+}
+
+// The perspective VP rows map a world direction to clip x/y/w. Their
+// orthogonal directions recover a ray with unit forward-axis distance.
+fn spot_ray(uv: vec2<f32>, vp: mat4x4<f32>) -> vec3<f32> {
+    let x = vec3<f32>(vp[0].x, vp[1].x, vp[2].x);
+    let y = vec3<f32>(vp[0].y, vp[1].y, vp[2].y);
+    let forward = vec3<f32>(vp[0].w, vp[1].w, vp[2].w);
+    return forward + x / dot(x, x) * (uv.x * 2.0 - 1.0)
+        + y / dot(y, y) * (1.0 - uv.y * 2.0);
+}
+
+fn spot_blocker_fraction(uv: vec2<f32>, vp: mat4x4<f32>, normal: vec3<f32>, plane: f32, layer: u32, range: f32) -> f32 {
+    let tap = spot_uv(uv);
+    let receiver = receiver_ray_distance(spot_ray(tap, vp), normal, plane);
+    if receiver <= LOCAL_SHADOW_NEAR_PLANE {
+        return 0.0;
+    }
+    let depth = textureSampleLevel(shadow_spot_array, shadow_depth_sampler, tap, i32(layer), 0);
+    if depth < local_project_depth(receiver, range) - shadow_uniforms.bias {
+        return local_linear_depth(depth, range) / receiver;
+    }
+    return 0.0;
 }
 
 fn sample_spot_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight3D) -> f32 {
@@ -285,9 +296,55 @@ fn sample_spot_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight3D
     if slot >= shadow_uniforms.local_shadow_count {
         return 1.0;
     }
+    let vp = shadow_uniforms.local_light_vp[slot];
     let sample_pos = shadow_sample_position(world_pos, normal);
-    let light_clip = shadow_uniforms.local_light_vp[slot] * vec4<f32>(sample_pos, 1.0);
+    let clip = vp * vec4<f32>(sample_pos, 1.0);
+    let ndc = clip.xyz / clip.w;
+    let uv = vec2<f32>(ndc.x * 0.5 + 0.5, -ndc.y * 0.5 + 0.5);
+    if clip.w <= 0.0 || ndc.z < 0.0 || ndc.z > 1.0 || any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) {
+        return 1.0;
+    }
     let layer = u32(shadow_uniforms.local_uv_rects[slot].x);
-    return sample_spot_layer(light_clip, layer);
+    let range = light.position_range.w;
+    let source_radius = max(light.shape.w, 0.0);
+    if shadow_uniforms.filter_mode == 0u || (shadow_uniforms.filter_mode == 2u && source_radius == 0.0) {
+        let depth = textureSampleLevel(shadow_spot_array, shadow_depth_sampler, spot_uv(uv), i32(layer), 0);
+        return select(0.0, 1.0, ndc.z - shadow_uniforms.bias <= depth);
+    }
+
+    let plane = dot(sample_pos - light.position_range.xyz, normal);
+    var radius = 2.0 / vec2<f32>(textureDimensions(shadow_spot_array));
+    if shadow_uniforms.filter_mode == 2u {
+        let projection = 0.5 * vec2<f32>(
+            length(vec3<f32>(vp[0].x, vp[1].x, vp[2].x)),
+            length(vec3<f32>(vp[0].y, vp[1].y, vp[2].y)));
+        var fraction_sum = spot_blocker_fraction(uv, vp, normal, plane, layer, range);
+        let search_fraction = max(fraction_sum, LOCAL_SHADOW_NEAR_PLANE / clip.w);
+        let search = min(vec2<f32>(0.5), max(radius,
+            source_radius * projection * (1.0 - search_fraction) / (clip.w * search_fraction)));
+        var blockers = select(0.0, 1.0, fraction_sum > 0.0);
+        for (var i = 0u; i < 16u; i = i + 1u) {
+            let fraction = spot_blocker_fraction(uv + SHADOW_DISK[i] * search, vp, normal, plane, layer, range);
+            fraction_sum = fraction_sum + fraction;
+            blockers = blockers + select(0.0, 1.0, fraction > 0.0);
+        }
+        if blockers == 0.0 {
+            return 1.0;
+        }
+        let fraction = clamp(fraction_sum / blockers, 0.000001, 1.0);
+        radius = min(vec2<f32>(0.5), source_radius * projection * (1.0 - fraction) / (fraction * clip.w));
+    }
+    var visibility = 0.0;
+    for (var i = 0u; i < 16u; i = i + 1u) {
+        let tap = spot_uv(uv + SHADOW_DISK[i] * radius);
+        let receiver = receiver_ray_distance(spot_ray(tap, vp), normal, plane);
+        if receiver <= LOCAL_SHADOW_NEAR_PLANE {
+            visibility = visibility + 1.0;
+        } else {
+            visibility = visibility + textureSampleCompareLevel(shadow_spot_array, shadow_sampler,
+                tap, i32(layer), local_project_depth(receiver, range) - shadow_uniforms.bias);
+        }
+    }
+    return visibility / 16.0;
 }
 #endif
