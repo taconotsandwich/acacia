@@ -1016,3 +1016,15 @@ requirements = [["acacia-rendering3d"], ["acacia-ui"]]
 files = [
   "ToolDrawContext.Mesh.cs",
 ]
+
+[[projects.groups]]
+requirements = [["acacia-terrain2d"]]
+files = [
+  "Terrain2D/EditorShapeOutlineQuery.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-terrain2d"], ["acacia-rendering"], ["acacia-ui"]]
+files = [
+  "Terrain2D/NativeEditorHost.ShapeOutline.cs",
+]

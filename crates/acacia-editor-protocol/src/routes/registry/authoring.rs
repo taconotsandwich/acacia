@@ -36,6 +36,81 @@ route_group! {
         refresh: [],
         notes: ["Errors on an unknown node kind, a missing referenced node, a cycle, or no output node."],
     }
+    AUTHORING_SHAPE_OUTLINE_COMPUTE => AuthoringShapeOutlineCompute {
+        api: "Acacia.Editor.Authoring.ShapeOutline.Compute",
+        kind: Query,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::AuthoringShapeOutlineCompute)),
+        description: "Flatten a shape into a normalized outline.",
+        arguments: [
+            ("points", "list<object>", true, "Shape points with position, left_tangent, right_tangent, mode, height, sprite_variant and corner."),
+            ("openEnded", "bool", true, "Whether the shape is open."),
+            ("detail", "i32", true, "Samples per curved segment, clamped to 1 through 64."),
+        ],
+        result: "list<vec2>",
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-terrain2d")],
+        refresh: [],
+        notes: ["Pure geometry using the same implementation as the runtime; no play session is needed."],
+    }
+    AUTHORING_SHAPE_OUTLINE_EVALUATE => AuthoringShapeOutlineEvaluate {
+        api: "Acacia.Editor.Authoring.ShapeOutline.Evaluate",
+        kind: Query,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::AuthoringShapeOutlineEvaluate)),
+        description: "Evaluate a shape segment.",
+        arguments: [
+            ("points", "list<object>", true, "Shape points with position, left_tangent, right_tangent, mode, height, sprite_variant and corner."),
+            ("openEnded", "bool", true, "Whether the shape is open."),
+            ("segment", "u32", true, "Segment index in the original point order."),
+            ("t", "f32", true, "Finite curve parameter, clamped to zero through one."),
+        ],
+        result: "vec2",
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-terrain2d")],
+        refresh: [],
+        notes: ["Pure geometry using the same implementation as the runtime; no play session is needed."],
+    }
+    AUTHORING_SHAPE_OUTLINE_FIND_NEAREST => AuthoringShapeOutlineFindNearest {
+        api: "Acacia.Editor.Authoring.ShapeOutline.FindNearest",
+        kind: Query,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::AuthoringShapeOutlineFindNearest)),
+        description: "Find the nearest point on a shape.",
+        arguments: [
+            ("points", "list<object>", true, "Shape points with position, left_tangent, right_tangent, mode, height, sprite_variant and corner."),
+            ("openEnded", "bool", true, "Whether the shape is open."),
+            ("detail", "i32", true, "Samples per curved segment, clamped to 1 through 64."),
+            ("position", "vec2", true, "Finite local query position."),
+        ],
+        result: "object: { found, segment, t, distance }",
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-terrain2d")],
+        refresh: [],
+        notes: ["Pure geometry using the same implementation as the runtime; no play session is needed."],
+    }
+    AUTHORING_SHAPE_OUTLINE_SPLIT => AuthoringShapeOutlineSplit {
+        api: "Acacia.Editor.Authoring.ShapeOutline.Split",
+        kind: Query,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::AuthoringShapeOutlineSplit)),
+        description: "Split a segment without changing its curve.",
+        arguments: [
+            ("start", "object", true, "Starting ShapePoint."),
+            ("end", "object", true, "Ending ShapePoint."),
+            ("t", "f32", true, "Finite split parameter, clamped to zero through one."),
+        ],
+        result: "list<object>: updated start, inserted point, updated end",
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-terrain2d")],
+        refresh: [],
+        notes: ["Pure geometry using the same implementation as the runtime; no play session is needed."],
+    }
+    AUTHORING_SHAPE_OUTLINE_IS_CLOCKWISE => AuthoringShapeOutlineIsClockwise {
+        api: "Acacia.Editor.Authoring.ShapeOutline.IsClockwise",
+        kind: Query,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::AuthoringShapeOutlineIsClockwise)),
+        description: "Test the winding of a closed outline.",
+        arguments: [
+            ("outline", "list<vec2>", true, "Finite local outline vertices."),
+        ],
+        result: "bool",
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-terrain2d")],
+        refresh: [],
+        notes: ["Pure geometry using the same implementation as the runtime; no play session is needed."],
+    }
     AUTHORING_EDITOR_TOOLS_SET_ACTIVE => AuthoringEditorToolsSetActive {
         api: "Acacia.Editor.Authoring.EditorTools.SetActive",
         kind: Command,

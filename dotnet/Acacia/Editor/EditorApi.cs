@@ -24,7 +24,13 @@ internal static class EditorApi
     {
         var previous = InstalledBridge.Value;
         InstalledBridge.Value = bridge;
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+        var previousOutline = Acacia.Engine.Terrain2D.ShapeOutline.Query.Value;
+        Acacia.Engine.Terrain2D.ShapeOutline.Query.Value = new EditorShapeOutlineQuery();
+        return new EditorBridgeScope(previous, previousOutline);
+#else
         return new EditorBridgeScope(previous);
+#endif
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || (ACACIA_ENGINE_PACKAGE_ACACIA_UI && ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING)
@@ -61,6 +67,16 @@ internal static class EditorApi
         private readonly IEditorBridge? previous;
         private bool disposed;
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+        private readonly Acacia.Engine.Terrain2D.IShapeOutlineQuery? previousOutline;
+
+        internal EditorBridgeScope(IEditorBridge? previous,
+            Acacia.Engine.Terrain2D.IShapeOutlineQuery? previousOutline) : this(previous)
+        {
+            this.previousOutline = previousOutline;
+        }
+#endif
+
         internal EditorBridgeScope(IEditorBridge? previous)
         {
             this.previous = previous;
@@ -74,6 +90,9 @@ internal static class EditorApi
             }
 
             InstalledBridge.Value = previous;
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+            Acacia.Engine.Terrain2D.ShapeOutline.Query.Value = previousOutline;
+#endif
             disposed = true;
         }
     }

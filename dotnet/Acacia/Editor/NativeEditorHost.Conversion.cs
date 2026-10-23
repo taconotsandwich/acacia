@@ -91,6 +91,10 @@ internal static partial class NativeEditorHostWire
         }
 
         var nonNullableExpectedType = Nullable.GetUnderlyingType(expectedType) ?? expectedType;
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+        if (TryShapeOutlineValue(value, nonNullableExpectedType, out var outlineValue))
+            return outlineValue;
+#endif
         if (nonNullableExpectedType == typeof(string))
         {
             return value.AsString();

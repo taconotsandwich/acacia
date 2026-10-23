@@ -23,6 +23,11 @@ internal static class EditorRoutes
     internal const string EDITOR_APPLICATION_REPAINT_ALL = "Acacia.Editor.EditorApplication.RepaintAll";
     internal const string AUTHORING_NAVIGATION_BAKE = "Acacia.Editor.Authoring.Navigation.Bake";
     internal const string AUTHORING_SHADER_GRAPH_COMPILE = "Acacia.Editor.Authoring.ShaderGraph.Compile";
+    internal const string AUTHORING_SHAPE_OUTLINE_COMPUTE = "Acacia.Editor.Authoring.ShapeOutline.Compute";
+    internal const string AUTHORING_SHAPE_OUTLINE_EVALUATE = "Acacia.Editor.Authoring.ShapeOutline.Evaluate";
+    internal const string AUTHORING_SHAPE_OUTLINE_FIND_NEAREST = "Acacia.Editor.Authoring.ShapeOutline.FindNearest";
+    internal const string AUTHORING_SHAPE_OUTLINE_SPLIT = "Acacia.Editor.Authoring.ShapeOutline.Split";
+    internal const string AUTHORING_SHAPE_OUTLINE_IS_CLOCKWISE = "Acacia.Editor.Authoring.ShapeOutline.IsClockwise";
     internal const string AUTHORING_EDITOR_TOOLS_SET_ACTIVE = "Acacia.Editor.Authoring.EditorTools.SetActive";
     internal const string VIEWPORTS_VIEWPORT_ACTIVE_TOOL = "Acacia.Editor.Viewports.Viewport.ActiveTool";
     internal const string BUILD_BUILD_SCRIPTS = "Acacia.Editor.Build.BuildScripts";

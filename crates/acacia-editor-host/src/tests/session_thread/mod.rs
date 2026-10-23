@@ -18,7 +18,7 @@ use super::*;
 /// snapshot-query tests; repeating them again here means a route that changes
 /// kind fails with a routing message rather than a silent gap in the round trip
 /// below.
-const HOST_QUERY_ROUTES: usize = 47;
+const HOST_QUERY_ROUTES: usize = 52;
 const HOST_MUTATING_ROUTES: usize = 113;
 
 /// How long a test waits for the session thread before calling it hung. Every

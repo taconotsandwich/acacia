@@ -1,10 +1,11 @@
 ---
 source: crates/acacia-editor/tests/integration/ux_snapshots.rs
+assertion_line: 32
 expression: value
 ---
 {
-  "describedRouteCount": 170,
-  "registeredRouteCount": 170,
+  "describedRouteCount": 175,
+  "registeredRouteCount": 175,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
@@ -498,6 +499,151 @@ expression: value
         "acacia-rendering"
       ],
       "result": "string: the generated WGSL fragment shader",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.ShapeOutline.Compute",
+      "arguments": [
+        {
+          "name": "points",
+          "required": true,
+          "type": "list<object>"
+        },
+        {
+          "name": "openEnded",
+          "required": true,
+          "type": "bool"
+        },
+        {
+          "name": "detail",
+          "required": true,
+          "type": "i32"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "acacia-terrain2d"
+      ],
+      "result": "list<vec2>",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.ShapeOutline.Evaluate",
+      "arguments": [
+        {
+          "name": "points",
+          "required": true,
+          "type": "list<object>"
+        },
+        {
+          "name": "openEnded",
+          "required": true,
+          "type": "bool"
+        },
+        {
+          "name": "segment",
+          "required": true,
+          "type": "u32"
+        },
+        {
+          "name": "t",
+          "required": true,
+          "type": "f32"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "acacia-terrain2d"
+      ],
+      "result": "vec2",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.ShapeOutline.FindNearest",
+      "arguments": [
+        {
+          "name": "points",
+          "required": true,
+          "type": "list<object>"
+        },
+        {
+          "name": "openEnded",
+          "required": true,
+          "type": "bool"
+        },
+        {
+          "name": "detail",
+          "required": true,
+          "type": "i32"
+        },
+        {
+          "name": "position",
+          "required": true,
+          "type": "vec2"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "acacia-terrain2d"
+      ],
+      "result": "object: { found, segment, t, distance }",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.ShapeOutline.Split",
+      "arguments": [
+        {
+          "name": "start",
+          "required": true,
+          "type": "object"
+        },
+        {
+          "name": "end",
+          "required": true,
+          "type": "object"
+        },
+        {
+          "name": "t",
+          "required": true,
+          "type": "f32"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "acacia-terrain2d"
+      ],
+      "result": "list<object>: updated start, inserted point, updated end",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.ShapeOutline.IsClockwise",
+      "arguments": [
+        {
+          "name": "outline",
+          "required": true,
+          "type": "list<vec2>"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "acacia-terrain2d"
+      ],
+      "result": "bool",
       "surfaces": [
         "host"
       ]

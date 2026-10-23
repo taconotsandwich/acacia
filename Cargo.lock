@@ -707,6 +707,7 @@ dependencies = [
  "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-shader",
+ "acacia-terrain",
  "acacia-ui-api",
  "acacia-ui-compiler",
  "acacia-ui-controls",

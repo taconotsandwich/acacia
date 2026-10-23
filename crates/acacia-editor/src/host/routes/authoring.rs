@@ -42,6 +42,13 @@ pub(in crate::host) fn dispatch(
         AuthoringRoute::AuthoringShaderGraphCompile => {
             authoring_queries::shader_graph_compile(request)
         }
+        AuthoringRoute::AuthoringShapeOutlineCompute
+        | AuthoringRoute::AuthoringShapeOutlineEvaluate
+        | AuthoringRoute::AuthoringShapeOutlineFindNearest
+        | AuthoringRoute::AuthoringShapeOutlineSplit
+        | AuthoringRoute::AuthoringShapeOutlineIsClockwise => {
+            authoring_queries::shape_outline(route, request)
+        }
         AuthoringRoute::AuthoringEditorToolsSetActive => match string_arg(request, "tool") {
             Ok(tool) => command_response(host.activate_tool(&tool), None),
             Err(response) => response,
