@@ -1,0 +1,12 @@
+type = "InputActionMapAsset"
+
+[maps.Gameplay]
+default = true
+
+[maps.Gameplay.actions.Move]
+type = "Vector2"
+bindings = [{ path = "Gamepad/LeftStick" }]
+
+[maps.Gameplay.actions.Fire]
+type = "Button"
+bindings = [{ path = "Gamepad/South" }]

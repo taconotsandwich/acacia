@@ -2,7 +2,7 @@ use crate::hash::HashMap;
 use crate::{InputResource, InputUser, MapId};
 
 mod history;
-pub(crate) use history::{FixedActionRecord, FixedFrameRecord};
+pub(crate) use history::{FixedActionRecord, FixedFrameRecord, FrameCursor};
 pub use history::{FixedActionSample, FixedButtonState, FixedFrameSample};
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -87,14 +87,32 @@ impl InputResource {
             .readers
             .get(&reader)
             .ok_or(FixedFrameError::InvalidReader)?;
-        let user = self
-            .user(reader_state.user)
-            .map_err(|_| FixedFrameError::InvalidUser)?;
+        let mut cursor = reader_state.cursor.clone();
+        let frame =
+            self.sample_fixed_frame(reader_state.user, reader_state.map, &mut cursor, tick)?;
+        Ok(PreparedFixedFrame {
+            frame,
+            reader,
+            previous_frame: reader_state.cursor.last_frame,
+            cursor,
+        })
+    }
+
+    /// The user's frame of `map` since `cursor`, which moves to the
+    /// latest frame.
+    pub(crate) fn sample_fixed_frame(
+        &self,
+        user: InputUser,
+        map: MapId,
+        cursor: &mut FrameCursor,
+        tick: u32,
+    ) -> Result<FixedFrameSample, FixedFrameError> {
+        let user = self.user(user).map_err(|_| FixedFrameError::InvalidUser)?;
         let map = self
             .action_maps
             .maps
             .values()
-            .find(|map| map.map_id == reader_state.map)
+            .find(|candidate| candidate.map_id == map)
             .ok_or(FixedFrameError::InvalidMap)?;
         let mut actions = map
             .actions
@@ -102,16 +120,7 @@ impl InputResource {
             .map(|action| action.action_id)
             .collect::<Vec<_>>();
         actions.sort_by_key(|action| action.0);
-        let mut cursor = history::FrameCursor {
-            last_frame: reader_state.cursor.last_frame,
-        };
-        let frame = history::sample(&user.fixed_history, &mut cursor, tick, &actions);
-        Ok(PreparedFixedFrame {
-            frame,
-            reader,
-            previous_frame: reader_state.cursor.last_frame,
-            cursor,
-        })
+        Ok(history::sample(&user.fixed_history, cursor, tick, &actions))
     }
 
     #[doc(hidden)]

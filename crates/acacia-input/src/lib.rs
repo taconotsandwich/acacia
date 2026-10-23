@@ -64,7 +64,9 @@ pub use mapping::ActionMapSet;
 #[doc(hidden)]
 pub use plugin::ActionPhaseEvent;
 #[cfg(feature = "action-maps")]
-pub use plugin::{ActionEvent, InputActionEvent, InputUnpairedDeviceUse, SchemeChangedEvent};
+pub use plugin::{
+    ActionEvent, FixedInput, InputActionEvent, InputUnpairedDeviceUse, SchemeChangedEvent,
+};
 pub use plugin::{InputPlugin, InputPollError, InputResource, InputValueLocation};
 pub use provider::{
     InputProvider, InputProviderRegistry, InputResolution, ProviderActionEvent, QueuedInputEvent,

@@ -503,3 +503,8 @@ mod persistence;
 mod action_events;
 #[cfg(feature = "action-maps")]
 pub use action_events::{ActionEvent, InputActionEvent};
+
+#[cfg(feature = "action-maps")]
+mod fixed_input;
+#[cfg(feature = "action-maps")]
+pub use fixed_input::FixedInput;
