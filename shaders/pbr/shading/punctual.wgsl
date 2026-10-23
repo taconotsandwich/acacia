@@ -28,7 +28,7 @@ fn shade_light(
     view_dir: vec3<f32>,
 ) -> vec3<f32> {
     let light_type = light.direction_type.w;
-    // Rect and disc lights are not shaded yet.
+    // area.wgsl shades rect and disc lights; forward terrain leaves them out.
     if (light_type > 2.5) {
         return vec3<f32>(0.0);
     }

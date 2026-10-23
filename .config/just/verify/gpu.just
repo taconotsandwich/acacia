@@ -359,6 +359,15 @@ gpu-render3d-lights:
 gpu-lighting-indirect:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- lighting::indirect::
 
+# Rect and disc lights on PBR surfaces against the light integrated over their area
+[group("gpu"), group("general")]
+[metadata("id=gpu.lighting-direct", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-lighting-direct:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- lighting::direct::
+
 # UI composition, text, and atlas pixel contracts
 [group("gpu"), group("general")]
 [metadata("id=gpu.ui-pixels", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]

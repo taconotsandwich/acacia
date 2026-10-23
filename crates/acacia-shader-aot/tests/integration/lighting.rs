@@ -1,3 +1,5 @@
-//! Indirect lighting data on the GPU.
+//! Lighting on the GPU: direct light on surfaces and the indirect lighting
+//! data.
 
+mod direct;
 mod indirect;
