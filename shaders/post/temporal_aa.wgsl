@@ -56,6 +56,9 @@ struct TemporalAaParams {
     // 1 when the reactive texture holds the pixels to take from this
     // frame.
     has_reactive: u32,
+    output_texel_size: vec2<f32>,
+    upscale: u32,
+    _padding: u32,
 };
 
 @group(0) @binding(0) var scene_tex: texture_2d<f32>;
@@ -143,17 +146,19 @@ fn clip_to_box(lo: vec3<f32>, hi: vec3<f32>, p: vec3<f32>) -> vec3<f32> {
 @fragment
 fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     let size = vec2<i32>(textureDimensions(scene_tex));
-    let pixel = vec2<i32>(in.position.xy);
-    let uv = (vec2<f32>(pixel) + 0.5) * params.texel_size;
+    let uv = in.position.xy * params.output_texel_size;
+    let render_position = uv / params.texel_size - 0.5;
+    let pixel = clamp(vec2<i32>(floor(render_position + 0.5)), vec2<i32>(0), size - 1);
     // How far this frame's jitter moves the image, in pixels, x right and
     // y down: each texel shows the scene that far from its centre the
     // other way.
     let jitter_pixels = vec2<f32>(params.jitter.x, -params.jitter.y) * 0.5 / params.texel_size;
     let high = params.quality == QUALITY_HIGH;
 
-    let center = textureLoad(scene_tex, pixel, 0);
+    let center = textureSampleLevel(scene_tex, linear_clamp, uv, 0.0);
     var sum = vec3<f32>(0.0);
     var weight_sum = 0.0;
+    var nearest_weight = 0.0;
     var mean = vec3<f32>(0.0);
     var box_min = vec3<f32>(3.0e38);
     var box_max = vec3<f32>(-3.0e38);
@@ -173,10 +178,12 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
             if params.has_reactive != 0u && (x != 0 || y != 0) {
                 scene = 1.0 - saturate(textureLoad(reactive_tex, texel, 0).r);
             }
-            let offset = vec2<f32>(texel - pixel) - jitter_pixels;
+            let offset = (vec2<f32>(texel) - render_position - jitter_pixels)
+                * params.texel_size / params.output_texel_size;
             let weight = exp(-RECONSTRUCTION_FALLOFF * dot(offset, offset)) * scene;
             sum += color * weight;
             weight_sum += weight;
+            nearest_weight = max(nearest_weight, weight);
             let space = select(color, rgb_to_ycocg(color), high);
             mean += color * scene;
             moment1 += space * scene;
@@ -199,7 +206,7 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     // its own texel holds it as it is.
     var reactive = 0.0;
     if params.has_reactive != 0u {
-        reactive = saturate(textureLoad(reactive_tex, pixel, 0).r);
+        reactive = saturate(textureSampleLevel(reactive_tex, linear_clamp, uv, 0.0).r);
     }
     current = mix(current, max(center.rgb, vec3<f32>(0.0)), reactive);
 
@@ -246,10 +253,12 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     }
 
     // Weighed down by brightness, so a lone bright sample does not flicker.
+    let frame_weight = params.current_frame_weight
+        * select(1.0, nearest_weight, params.upscale != 0u);
     let current_weight =
-        params.current_frame_weight / (1.0 + params.anti_flicker * luminance(current));
+        frame_weight / (1.0 + params.anti_flicker * luminance(current));
     let history_weight =
-        (1.0 - params.current_frame_weight) / (1.0 + params.anti_flicker * luminance(history));
+        (1.0 - frame_weight) / (1.0 + params.anti_flicker * luminance(history));
     let resolved = (current * current_weight + history * history_weight)
         / max(current_weight + history_weight, 1e-6);
     return vec4<f32>(mix(resolved, current, reactive), center.a);

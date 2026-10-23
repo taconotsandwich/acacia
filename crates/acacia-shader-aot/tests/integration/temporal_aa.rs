@@ -87,7 +87,7 @@ type Row = Vec<[f32; 3]>;
 
 /// The mixed app's Camera3D looking orthographically at quads, one world
 /// unit to a pixel, with the filters that blur edges off.
-struct TemporalView {
+pub(super) struct TemporalView {
     app: App,
     target: FrameTarget,
     camera3d: Entity,
@@ -97,7 +97,7 @@ struct TemporalView {
 }
 
 impl TemporalView {
-    fn new(gpu: &GpuDevice, samples: u32, scale: f32) -> Self {
+    pub(super) fn new(gpu: &GpuDevice, samples: u32, scale: f32) -> Self {
         let (mut app, target, camera3d) = composed_mixed_app(gpu, false, &[], true, samples);
         app.world
             .resource_mut::<RenderTargetSettings>()
@@ -124,7 +124,7 @@ impl TemporalView {
         }
     }
 
-    fn resolve_temporally(&mut self) {
+    pub(super) fn resolve_temporally(&mut self) {
         insert_feature_in_canonical_order(
             self.app.world.resource_mut::<RenderPipeline>(),
             Box::new(TemporalAaFeature::new()),
@@ -132,7 +132,7 @@ impl TemporalView {
     }
 
     /// Render a frame and read its checked row back.
-    fn frame(&mut self, gpu: &GpuDevice) -> Row {
+    pub(super) fn frame(&mut self, gpu: &GpuDevice) -> Row {
         let pixels = render(&mut self.app, &self.target, gpu);
         (0..SIZE)
             .map(|column| {
@@ -142,7 +142,7 @@ impl TemporalView {
             .collect()
     }
 
-    fn frames(&mut self, gpu: &GpuDevice, count: usize) -> Vec<Row> {
+    pub(super) fn frames(&mut self, gpu: &GpuDevice, count: usize) -> Vec<Row> {
         (0..count).map(|_| self.frame(gpu)).collect()
     }
 
@@ -168,7 +168,7 @@ impl TemporalView {
 
     /// Spawn a quad in `material` at depth `z` whose left edge falls `left`
     /// pixels from the view's, and which covers the view right of it.
-    fn spawn_quad(&mut self, material: impl Material, left: f32, z: f32) -> Entity {
+    pub(super) fn spawn_quad(&mut self, material: impl Material, left: f32, z: f32) -> Entity {
         let id = MaterialId(AssetId::new());
         self.app
             .world
