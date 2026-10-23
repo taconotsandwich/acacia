@@ -157,9 +157,9 @@ impl InputQueue {
             })
         });
         if let Some(delta) = delta {
-            frame.events.push(RawInputEvent {
+            frame.events.push(QueuedInputEvent {
                 device_id: DeviceId(u32::MAX - 1),
-                control_path: "Mouse/Delta".to_owned(),
+                control_path: "Mouse/Delta".into(),
                 value: ActionValue::Vector2(delta),
             });
         }

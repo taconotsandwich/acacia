@@ -338,12 +338,12 @@ fn text_capture_releases_keyboard_actions_but_not_the_keyboard() {
     let jump = input.action_maps.action_id("Gameplay/Jump").unwrap();
     let movement = input.action_maps.action_id("Gameplay/Move").unwrap();
     let space = ControlId(input.interner.intern("Keyboard/Space"));
-    input.drive_keyboard_held(&["Space", "D"]);
+    input.drive_keyboard_held(&["Space", "KeyD"]);
     input.resolve_current_raw_state(0.125);
     assert!(input.primary().intent_log.is_pressed(jump));
 
     input.set_gameplay_keys_blocked(true);
-    input.drive_keyboard_held(&["Space", "D"]);
+    input.drive_keyboard_held(&["Space", "KeyD"]);
     input.resolve_current_raw_state(0.125);
     assert!(
         !input.primary().intent_log.is_pressed(jump),
@@ -359,7 +359,7 @@ fn text_capture_releases_keyboard_actions_but_not_the_keyboard() {
     );
 
     input.set_gameplay_keys_blocked(false);
-    input.drive_keyboard_held(&["Space", "D"]);
+    input.drive_keyboard_held(&["Space", "KeyD"]);
     input.resolve_current_raw_state(0.125);
     assert!(input.primary().intent_log.is_pressed(jump));
 }

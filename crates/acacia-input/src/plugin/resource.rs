@@ -236,7 +236,7 @@ impl InputResource {
             let devices = self
                 .physical
                 .iter()
-                .filter(|(id, _)| self.users.eligible(handle, *id))
+                .filter(|(id, _)| self.users.eligible(handle, *id) && self.binds(*id))
                 .filter(|(_, state)| {
                     !(self.gameplay_keys_blocked && state.layouts.contains("Keyboard"))
                 })

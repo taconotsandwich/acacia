@@ -1,78 +1,4 @@
-# --- Raw gamepad ---
-
-[[functions]]
-name = "acacia_input_gamepad_count"
-returns = "i32"
-params = []
-doc = "Get the number of connected gamepads."
-
-[[functions]]
-name = "acacia_input_gamepad_is_connected"
-returns = "bool"
-params = [
-    { name = "index", type = "i32" },
-]
-doc = "Check whether a gamepad at the given index is connected."
-
-[[functions]]
-name = "acacia_input_gamepad_name"
-returns = "i32"
-params = [
-    { name = "index", type = "i32" },
-    { name = "out_ptr", type = "*mut u8" },
-    { name = "out_capacity", type = "i32" },
-]
-doc = "Get the name of a gamepad. Returns byte count."
-
-[[functions]]
-name = "acacia_input_gamepad_model"
-returns = "GamepadModel"
-params = [
-    { name = "index", type = "i32" },
-]
-doc = "Get the model of a gamepad."
-
-[[functions]]
-name = "acacia_input_gamepad_is_down"
-returns = "bool"
-params = [
-    { name = "index", type = "i32" },
-    { name = "button_ptr", type = "*const u8" },
-    { name = "button_len", type = "i32" },
-]
-doc = "Check whether a gamepad button was pressed this frame."
-
-[[functions]]
-name = "acacia_input_gamepad_is_held"
-returns = "bool"
-params = [
-    { name = "index", type = "i32" },
-    { name = "button_ptr", type = "*const u8" },
-    { name = "button_len", type = "i32" },
-]
-doc = "Check whether a gamepad button is currently held."
-
-[[functions]]
-name = "acacia_input_gamepad_is_up"
-returns = "bool"
-params = [
-    { name = "index", type = "i32" },
-    { name = "button_ptr", type = "*const u8" },
-    { name = "button_len", type = "i32" },
-]
-doc = "Check whether a gamepad button was released this frame."
-
-[[functions]]
-name = "acacia_input_gamepad_axis"
-returns = "f32"
-params = [
-    { name = "index", type = "i32" },
-    { name = "axis_ptr", type = "*const u8" },
-    { name = "axis_len", type = "i32" },
-]
-doc = "Get the value of a gamepad axis."
-
-# --- System ---
+# Raw devices, contexts and user sessions.
 
 [[functions]]
 name = "acacia_input_device_count"
@@ -450,3 +376,147 @@ params = [
     { name = "out_payload_required", type = "*mut i32" },
 ]
 doc = "Read retained intents after a user-local sequence, oldest first, without consuming them. Returns the available count."
+[[functions]]
+name = "acacia_input_intern_name"
+returns = "u32"
+params = [
+    { name = "kind", type = "u8" },
+    { name = "text_ptr", type = "*const u8" },
+    { name = "text_len", type = "i32" },
+]
+doc = "Intern a declared control path, layout or usage. Zero means unknown."
+
+[[functions]]
+name = "acacia_input_interned_name"
+returns = "i32"
+params = [
+    { name = "id", type = "u32" },
+    { name = "part", type = "u8" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_capacity", type = "i32" },
+]
+doc = "Read an interned name or a control path segment."
+
+[[functions]]
+name = "acacia_input_layout_base"
+returns = "u32"
+params = [
+    { name = "id", type = "u32" },
+]
+doc = "Get the direct base layout id."
+
+[[functions]]
+name = "acacia_input_layout_is"
+returns = "u8"
+params = [
+    { name = "id", type = "u32" },
+    { name = "base", type = "u32" },
+]
+doc = "Test layout inheritance."
+
+[[functions]]
+name = "acacia_input_device_connected"
+returns = "u8"
+params = [
+    { name = "device", type = "u32" },
+]
+doc = "Test whether the provider still reports this device."
+
+[[functions]]
+name = "acacia_input_device_user"
+returns = "i32"
+params = [
+    { name = "device", type = "u32" },
+]
+doc = "Get the device owner index or minus one."
+
+[[functions]]
+name = "acacia_input_device_layout"
+returns = "u32"
+params = [
+    { name = "device", type = "u32" },
+]
+doc = "Get the device layout id."
+
+[[functions]]
+name = "acacia_input_device_control_path"
+returns = "u32"
+params = [
+    { name = "device", type = "u32" },
+    { name = "index", type = "i32" },
+]
+doc = "Get the declaring layout control path id."
+
+[[functions]]
+name = "acacia_input_device_control_usages"
+returns = "i32"
+params = [
+    { name = "device", type = "u32" },
+    { name = "control", type = "u32" },
+    { name = "out_ptr", type = "*mut u32" },
+    { name = "out_capacity", type = "i32" },
+]
+doc = "Get the usages this control carries on this device."
+
+[[functions]]
+name = "acacia_input_device_control_edge"
+returns = "u8"
+params = [
+    { name = "device", type = "u32" },
+    { name = "control", type = "u32" },
+    { name = "started", type = "u8" },
+]
+doc = "Get a device control button edge."
+
+[[functions]]
+name = "acacia_input_read_device_control"
+returns = "StatusCode"
+params = [
+    { name = "device", type = "u32" },
+    { name = "control", type = "u32" },
+    { name = "out_value", type = "*mut ControlValue" },
+]
+doc = "Read a control on one device by its interned path."
+
+[[functions]]
+name = "acacia_input_test_world_device_frame"
+returns = "StatusCode"
+params = [
+    { name = "json_ptr", type = "*const u8" },
+    { name = "json_len", type = "i32" },
+]
+doc = "Set test provider devices and poll their queued values."
+
+[[types]]
+name = "InputDeviceEvent"
+kind = "struct"
+generate_ffi = true
+fields = [
+    { name = "device_id", type = "u32" },
+    { name = "layout_id", type = "u32" },
+    { name = "platform_user", type = "u64" },
+    { name = "control_id", type = "u32" },
+    { name = "kind", type = "u8" },
+    { name = "name_offset", type = "i32" },
+    { name = "name_len", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_input_drain_device_events"
+returns = "i32"
+params = [
+    { name = "out_ptr", type = "*mut InputDeviceEvent" },
+    { name = "out_capacity", type = "i32" },
+    { name = "utf8_ptr", type = "*mut u8" },
+    { name = "utf8_capacity", type = "i32" },
+    { name = "out_utf8_required", type = "*mut i32" },
+]
+doc = "Drain connection and unpaired-use events after copying their complete descriptions."
+
+[[functions]]
+name = "acacia_input_user_platform_user"
+returns = "u64"
+params = [
+    { name = "user_index", type = "i32" },
+]
+doc = "Get the platform account of the user's paired devices."

@@ -10985,6 +10985,314 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Intern a declared control path, layout or usage. Zero means unknown.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_intern_name")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial uint acacia_input_intern_name_native(byte kind, IntPtr text_ptr, int text_len);
+
+    internal static uint acacia_input_intern_name(byte kind, IntPtr text_ptr, int text_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_intern_name_native(kind, text_ptr, text_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_intern_name_native(kind, text_ptr, text_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_intern_name", __ffiStart);
+        }
+    }
+
+    /// <summary>Read an interned name or a control path segment.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_interned_name")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_input_interned_name_native(uint id, byte part, IntPtr out_ptr, int out_capacity);
+
+    internal static int acacia_input_interned_name(uint id, byte part, IntPtr out_ptr, int out_capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_interned_name_native(id, part, out_ptr, out_capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_interned_name_native(id, part, out_ptr, out_capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_interned_name", __ffiStart);
+        }
+    }
+
+    /// <summary>Get the direct base layout id.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_layout_base")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial uint acacia_input_layout_base_native(uint id);
+
+    internal static uint acacia_input_layout_base(uint id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_layout_base_native(id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_layout_base_native(id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_layout_base", __ffiStart);
+        }
+    }
+
+    /// <summary>Test layout inheritance.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_layout_is")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_input_layout_is_native(uint id, uint @base);
+
+    internal static byte acacia_input_layout_is(uint id, uint @base)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_layout_is_native(id, @base);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_layout_is_native(id, @base);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_layout_is", __ffiStart);
+        }
+    }
+
+    /// <summary>Test whether the provider still reports this device.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_device_connected")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_input_device_connected_native(uint device);
+
+    internal static byte acacia_input_device_connected(uint device)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_device_connected_native(device);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_device_connected_native(device);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_device_connected", __ffiStart);
+        }
+    }
+
+    /// <summary>Get the device owner index or minus one.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_device_user")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_input_device_user_native(uint device);
+
+    internal static int acacia_input_device_user(uint device)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_device_user_native(device);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_device_user_native(device);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_device_user", __ffiStart);
+        }
+    }
+
+    /// <summary>Get the device layout id.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_device_layout")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial uint acacia_input_device_layout_native(uint device);
+
+    internal static uint acacia_input_device_layout(uint device)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_device_layout_native(device);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_device_layout_native(device);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_device_layout", __ffiStart);
+        }
+    }
+
+    /// <summary>Get the declaring layout control path id.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_device_control_path")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial uint acacia_input_device_control_path_native(uint device, int index);
+
+    internal static uint acacia_input_device_control_path(uint device, int index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_device_control_path_native(device, index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_device_control_path_native(device, index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_device_control_path", __ffiStart);
+        }
+    }
+
+    /// <summary>Get the usages this control carries on this device.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_device_control_usages")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_input_device_control_usages_native(uint device, uint control, IntPtr out_ptr, int out_capacity);
+
+    internal static int acacia_input_device_control_usages(uint device, uint control, IntPtr out_ptr, int out_capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_device_control_usages_native(device, control, out_ptr, out_capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_device_control_usages_native(device, control, out_ptr, out_capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_device_control_usages", __ffiStart);
+        }
+    }
+
+    /// <summary>Get a device control button edge.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_device_control_edge")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_input_device_control_edge_native(uint device, uint control, byte started);
+
+    internal static byte acacia_input_device_control_edge(uint device, uint control, byte started)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_device_control_edge_native(device, control, started);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_device_control_edge_native(device, control, started);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_device_control_edge", __ffiStart);
+        }
+    }
+
+    /// <summary>Read a control on one device by its interned path.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_read_device_control")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_read_device_control_native(uint device, uint control, IntPtr out_value);
+
+    internal static StatusCode acacia_input_read_device_control(uint device, uint control, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_read_device_control_native(device, control, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_read_device_control_native(device, control, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_read_device_control", __ffiStart);
+        }
+    }
+
+    /// <summary>Set test provider devices and poll their queued values.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_test_world_device_frame")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_test_world_device_frame_native(IntPtr json_ptr, int json_len);
+
+    internal static StatusCode acacia_input_test_world_device_frame(IntPtr json_ptr, int json_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_test_world_device_frame_native(json_ptr, json_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_test_world_device_frame_native(json_ptr, json_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_test_world_device_frame", __ffiStart);
+        }
+    }
+
+    /// <summary>Drain connection and unpaired-use events after copying their complete descriptions.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_drain_device_events")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_input_drain_device_events_native(IntPtr out_ptr, int out_capacity, IntPtr utf8_ptr, int utf8_capacity, IntPtr out_utf8_required);
+
+    internal static int acacia_input_drain_device_events(IntPtr out_ptr, int out_capacity, IntPtr utf8_ptr, int utf8_capacity, IntPtr out_utf8_required)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_drain_device_events_native(out_ptr, out_capacity, utf8_ptr, utf8_capacity, out_utf8_required);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_drain_device_events_native(out_ptr, out_capacity, utf8_ptr, utf8_capacity, out_utf8_required);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_drain_device_events", __ffiStart);
+        }
+    }
+
+    /// <summary>Get the platform account of the user's paired devices.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_user_platform_user")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial ulong acacia_input_user_platform_user_native(int user_index);
+
+    internal static ulong acacia_input_user_platform_user(int user_index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_user_platform_user_native(user_index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_user_platform_user_native(user_index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_user_platform_user", __ffiStart);
+        }
+    }
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read the Joint3D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_get")]

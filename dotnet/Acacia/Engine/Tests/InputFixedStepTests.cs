@@ -20,7 +20,7 @@ internal sealed partial class InputFixedStepListenerScript : AcaciaScript
 public sealed class InputFixedStepTests
 {
     private const string GameplayAndMenu =
-        """{"maps":{"Gameplay":{"actions":{"Jump":{"type":"Button","bindings":[{"path":"Keyboard/Space"}]},"Move":{"type":"Vector2","bindings":[{"composite":"Directions","parts":{"up":"Keyboard/W","down":"Keyboard/S","left":"Keyboard/A","right":"Keyboard/D"}}]}}},"Menu":{"actions":{"Confirm":{"type":"Button","bindings":[{"path":"Keyboard/Space"}]}}}}}""";
+        """{"maps":{"Gameplay":{"actions":{"Jump":{"type":"Button","bindings":[{"path":"Keyboard/Space"}]},"Move":{"type":"Vector2","bindings":[{"composite":"Directions","parts":{"up":"Keyboard/KeyW","down":"Keyboard/KeyS","left":"Keyboard/KeyA","right":"Keyboard/KeyD"}}]}}},"Menu":{"actions":{"Confirm":{"type":"Button","bindings":[{"path":"Keyboard/Space"}]}}}}}""";
 
     private static readonly ulong GameplayId = Hash("Gameplay");
     private static readonly ulong JumpId = Hash("Gameplay/Jump");
@@ -84,10 +84,10 @@ public sealed class InputFixedStepTests
         Run(world =>
         {
             Subscribe(OnStep);
-            world.HoldKeys("Space", "D");
+            world.HoldKeys("Space", "KeyD");
             world.StepFixed();
             _ = Input.PrimaryUser.PushContext(Map("Menu"), priority: 10, InputBlocking.All);
-            world.HoldKeys("Space", "D");
+            world.HoldKeys("Space", "KeyD");
             world.StepFixed();
         });
 

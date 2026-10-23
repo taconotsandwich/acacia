@@ -69,6 +69,7 @@ pub(super) fn cancel_action(
                 value: value.clone(),
                 timestamp: time,
                 frame,
+                ..Default::default()
             },
             intent_log.action_device(action_id),
             intent_log,

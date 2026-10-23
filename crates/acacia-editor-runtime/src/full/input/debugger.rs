@@ -25,7 +25,7 @@ pub(super) fn state(
             .iter()
             .map(|device| PlayInputDevice {
                 id: device.id.0,
-                kind: device.device_type.into(),
+                kind: device.layout.into(),
                 name: device.name.clone(),
             })
             .collect(),
