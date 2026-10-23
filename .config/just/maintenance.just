@@ -108,6 +108,7 @@ warnings-runtime:
         -p acacia-import-test-support \
         -p acacia-input \
         -p acacia-input-core \
+        -p acacia-input-macros \
         -p acacia-light2d \
         -p acacia-light3d \
         -p acacia-lightbake \
@@ -209,6 +210,7 @@ warnings-runtime:
         --features acacia-import/acacia-rendering2d \
         --features acacia-import/import-worker \
         --features acacia-import/import-worker-fixtures \
+        --features acacia-input/action-maps \
         --features acacia-input/authoring \
         --features acacia-light2d/shader-authoring \
         --features acacia-light3d/shader-authoring \

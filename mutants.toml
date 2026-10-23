@@ -6,6 +6,7 @@ exclude_globs = [
     "bindings/output/**",
     "crates/acacia-bindgen/**",
     "crates/acacia-derive/**",
+    "crates/acacia-input-macros/**",
     "crates/acacia-net-derive/**",
     "crates/acacia-script-rs-derive/**",
     "crates/acacia-dev/**",

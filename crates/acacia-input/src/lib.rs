@@ -1,3 +1,7 @@
+// `#[controls]` expands to `::acacia_input::` paths, which this crate's own
+// tests use too.
+extern crate self as acacia_input;
+
 pub mod injection;
 // The action-map layer. Everything here reads or produces *actions*; none of
 // it is on the path from a provider event to `raw_state`, which is why a game
@@ -8,6 +12,8 @@ pub mod accessibility;
 pub mod config;
 #[cfg(feature = "action-maps")]
 pub mod context;
+#[cfg(feature = "action-maps")]
+mod controls;
 #[cfg(feature = "action-maps")]
 pub mod intent_log;
 #[cfg(feature = "action-maps")]
@@ -39,10 +45,14 @@ pub mod snapshot;
 pub use acacia_input_core::{control_path, cursor, hash, layout, pointer, provider, raw, types};
 
 #[cfg(feature = "action-maps")]
+pub use acacia_input_macros::controls;
+#[cfg(feature = "action-maps")]
 pub use context::{
     ContextStack, InputBlocking, InputContext, InputContextDescriptor, InputContextError,
 };
 pub use control_path::{ActionId, ControlId, ControlPathInterner, DeviceId, InputUser, MapId};
+#[cfg(feature = "action-maps")]
+pub use controls::{InputAction, InputActionMap, InputActionValue, InputMapFrame};
 pub use cursor::{CursorLockMode, CursorMode, CursorState};
 #[cfg(feature = "action-maps")]
 pub use intent_log::{ActionIntent, IntentLog};
@@ -102,3 +112,5 @@ pub use rebind::InputOverrideIssue;
 #[cfg(feature = "action-maps")]
 #[doc(hidden)]
 pub mod fixed;
+#[cfg(feature = "action-maps")]
+pub use fixed::FixedButtonState;

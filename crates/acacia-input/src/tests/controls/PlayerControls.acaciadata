@@ -1,0 +1,34 @@
+type = "InputActionMapAsset"
+
+[maps.Gameplay]
+default = true
+
+[maps.Gameplay.actions.Move]
+type = "Vector2"
+
+[[maps.Gameplay.actions.Move.bindings]]
+composite = "Directions"
+parts = { up = "Keyboard/KeyW", down = "Keyboard/KeyS", left = "Keyboard/KeyA", right = "Keyboard/KeyD" }
+
+[[maps.Gameplay.actions.Move.bindings]]
+path = "Gamepad/LeftStick"
+
+[maps.Gameplay.actions.Jump]
+id = "jump"
+type = "Button"
+bindings = [{ path = "Keyboard/Space" }, { path = "TestPad/Paddle" }]
+
+[maps.Gameplay.actions.Throttle]
+type = "Axis"
+bindings = [{ path = "Gamepad/RightTrigger" }]
+
+[maps.Menu]
+id = "UiMenu"
+
+[maps.Menu.actions.Back]
+type = "Button"
+bindings = [{ usage = "Cancel" }]
+
+[maps.Debug.actions.Raw]
+type = "PassThrough"
+bindings = [{ path = "Mouse/Position" }]
