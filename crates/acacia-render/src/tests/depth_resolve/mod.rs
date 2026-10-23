@@ -218,7 +218,9 @@ fn a_pass_sampling_a_multisampled_integer_target_resolves_it_first() {
     let resolves: Vec<_> = compiled
         .depth_resolves
         .iter()
-        .map(|&(position, resource)| {
+        .map(|resolve| {
+            let position = resolve.position;
+            let resource = resolve.companion.expect("integer companion");
             (
                 graph.passes[compiled.pass_order[position].0 as usize]
                     .name

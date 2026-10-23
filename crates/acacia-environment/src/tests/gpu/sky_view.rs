@@ -1,0 +1,287 @@
+//! The sky-view table each view that draws a sky builds in its graph, from
+//! its camera and the scene's atmosphere lights, against the CPU model.
+
+use std::sync::Arc;
+
+use acacia_app::App;
+use acacia_core::Entity;
+use acacia_ecs::GlobalTransform3D;
+use acacia_gpu::{GpuDevice, TexturePool};
+use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
+use acacia_render::camera::CurrentRenderCameraOutput;
+use acacia_render::{CurrentRenderCamera, RenderGraph};
+use acacia_render3d::EnvironmentPasses;
+use glam::{Quat, Vec3};
+
+use super::{execute, read_table, reference, render, worst_error};
+use crate::atmosphere_luts::{
+    prepare_sky_view, AtmosphereLuts, GpuSkyLight, GpuSkyView, MULTISCATTERING_SIZE, SKY_VIEW_LUT,
+    SKY_VIEW_SIZE,
+};
+use crate::Atmosphere;
+
+/// The columns and rows compared: the longitudes on both sides of the wrap
+/// and around the sun, and the zenith angles from the zenith to the nadir,
+/// most of them around the horizon between the two middle rows.
+const COLUMNS: [u32; 10] = [0, 16, 24, 48, 72, 95, 96, 120, 144, 191];
+const ROWS: [u32; 12] = [0, 13, 27, 40, 48, 52, 53, 54, 55, 60, 80, 107];
+/// The first rows below the horizon, whose rays graze the ground: their
+/// distance to it turns on the last digits of the ray's zenith cosine, which
+/// the GPU's trigonometry and the CPU's round differently.
+const GRAZING_ROWS: [u32; 2] = [54, 55];
+/// The sky-view shader reads the sun's transmittance from the table,
+/// filtered, where the CPU twin integrates it: twice the worst error
+/// measured away from the grazing rows (0.0055, at 20 km), rounded up.
+const TOLERANCE: f32 = 0.012;
+/// Twice the worst error measured in the grazing rows (0.036, near the
+/// ground), rounded up.
+const GRAZING_TOLERANCE: f32 = 0.08;
+
+/// The direction towards a light `elevation` degrees above the horizon and
+/// `azimuth` degrees from +x towards +z.
+pub(super) fn towards(elevation: f32, azimuth: f32) -> Vec3 {
+    let (elevation, azimuth) = (elevation.to_radians(), azimuth.to_radians());
+    Vec3::new(
+        elevation.cos() * azimuth.cos(),
+        elevation.sin(),
+        elevation.cos() * azimuth.sin(),
+    )
+}
+
+/// A directional light shining from `towards`.
+pub(super) fn spawn_light(app: &mut App, light: DirectionalLight3D, towards: Vec3) -> Entity {
+    let entity = app.world.spawn();
+    app.world.insert(entity, light);
+    app.world.insert(
+        entity,
+        GlobalTransform3D {
+            rotation: Quat::from_rotation_arc(Vec3::Z, -towards),
+            ..GlobalTransform3D::identity()
+        },
+    );
+    entity
+}
+
+pub(super) fn sun(
+    atmosphere_light: AtmosphereLight,
+    color: Vec3,
+    intensity: f32,
+) -> DirectionalLight3D {
+    DirectionalLight3D {
+        atmosphere_light,
+        color,
+        intensity,
+        ..DirectionalLight3D::default()
+    }
+}
+
+/// Render `camera`'s output at `pre_exposure`, as the renderer does for a
+/// view that draws a sky.
+pub(super) fn set_output(app: &mut App, camera: Option<Entity>, pre_exposure: f32) {
+    app.world.insert_resource(CurrentRenderCamera {
+        entity: camera,
+        is_main: true,
+        target_texture: None,
+        kind: None,
+        culling_mask: u32::MAX,
+    });
+    app.world.insert_resource(CurrentRenderCameraOutput {
+        clear_mode: acacia_render::camera::CameraClearMode::Sky,
+        clears_color: true,
+        clears_depth: true,
+        draws_sky: true,
+        environment_effects: acacia_render::EnvironmentEffects::ALL,
+        pre_exposure,
+        capture: false,
+        jitters: false,
+        motion_vectors: false,
+    });
+}
+
+/// Run a frame, then prepare and build the view's share of its graph,
+/// returning its sky-view table if it built one.
+fn render_view(app: &mut App, gpu: &GpuDevice) -> Option<Vec<Vec3>> {
+    render(app, gpu);
+    prepare_sky_view(&mut app.world);
+    let mut graph = RenderGraph::frame_scoped(64, 64);
+    graph.set_sample_count(1);
+    graph.set_color_load();
+    graph.set_depth_clear(true);
+    let passes = Arc::clone(&app.world.resource::<EnvironmentPasses>().0);
+    passes.build_view(&mut graph, &app.world);
+    if graph.pass_count() == 0 {
+        return None;
+    }
+    assert_eq!(
+        acacia_render::debug::pass_names(&graph),
+        ["atmosphere_sky_view"]
+    );
+    graph.keep_texture(SKY_VIEW_LUT);
+    let mut pool = TexturePool::new();
+    execute(app, gpu, &mut graph, &mut pool);
+    let (_, handle) = graph
+        .take_kept_textures()
+        .into_iter()
+        .find(|(name, _)| name == SKY_VIEW_LUT)
+        .expect("the sky-view table is kept");
+    Some(read_table(app, gpu, handle, SKY_VIEW_SIZE))
+}
+
+fn assert_view(app: &App, radius: f32, lights: [GpuSkyLight; 2]) -> GpuSkyView {
+    let view = app
+        .world
+        .resource::<AtmosphereLuts>()
+        .view()
+        .expect("the view has sky-view inputs");
+    assert!(
+        (view.radius - radius).abs() < 1e-4,
+        "radius {} is not {radius}",
+        view.radius
+    );
+    for (actual, expected) in view.lights.iter().zip(lights) {
+        assert!(
+            actual.direction().abs_diff_eq(expected.direction(), 1e-5)
+                && actual.illuminance().abs_diff_eq(
+                    expected.illuminance(),
+                    1e-5 * expected.illuminance().max_element()
+                ),
+            "light {actual:?} is not {expected:?}"
+        );
+    }
+    view
+}
+
+fn check_table(app: &App, gpu: &GpuDevice, table: &[Vec3], view: &GpuSkyView, scene: &str) {
+    let [_, multiscattering] = app
+        .world
+        .resource::<AtmosphereLuts>()
+        .textures()
+        .expect("the tables are made");
+    let multiscattering = read_table(app, gpu, multiscattering, MULTISCATTERING_SIZE);
+    let multiscattering_size = [MULTISCATTERING_SIZE.width, MULTISCATTERING_SIZE.height];
+    let size = [SKY_VIEW_SIZE.width, SKY_VIEW_SIZE.height];
+    let medium = Atmosphere::default().medium();
+    for (grazing, tolerance) in [(false, TOLERANCE), (true, GRAZING_TOLERANCE)] {
+        let texels: Vec<[u32; 2]> = ROWS
+            .iter()
+            .filter(|row| GRAZING_ROWS.contains(row) == grazing)
+            .flat_map(|&y| COLUMNS.map(|x| [x, y]))
+            .collect();
+        let (error, at) = worst_error(table, size[0], &texels, |x, y| {
+            reference::sky_view(
+                &medium,
+                view,
+                &multiscattering,
+                multiscattering_size,
+                x,
+                y,
+                size,
+            )
+        });
+        eprintln!("sky view ({scene}, grazing {grazing}): worst error {error} at {at}");
+        assert!(
+            error <= tolerance,
+            "sky view ({scene}, grazing {grazing}) error {error} exceeds {tolerance} at {at}"
+        );
+    }
+}
+
+/// The view builds its sky-view table from its camera's altitude and the
+/// scene's atmosphere lights in its pre-exposed luminance, and builds none
+/// without an atmosphere or a camera in the world.
+pub(super) fn check_sky_view(gpu: &GpuDevice) {
+    let mut app = super::app(gpu);
+    super::sky::add_view(&mut app, gpu);
+    let camera = app.world.spawn();
+    app.world.insert(
+        camera,
+        GlobalTransform3D {
+            position: Vec3::new(30.0, 100.0, -70.0),
+            ..GlobalTransform3D::identity()
+        },
+    );
+    set_output(&mut app, Some(camera), 1.0e-4);
+    assert!(render_view(&mut app, gpu).is_none(), "no atmosphere");
+
+    let atmosphere = Atmosphere::default();
+    let entity = app.world.spawn();
+    app.world.insert(entity, atmosphere.clone());
+    let disabled = spawn_light(
+        &mut app,
+        sun(AtmosphereLight::Primary, Vec3::ONE, 1.0e6),
+        towards(70.0, 0.0),
+    );
+    app.world
+        .set_component_enabled::<DirectionalLight3D>(disabled, false);
+    let sun_color = Vec3::new(1.0, 0.96, 0.9);
+    let sun_towards = towards(20.0, 30.0);
+    let primary = spawn_light(
+        &mut app,
+        sun(AtmosphereLight::Primary, sun_color, 100_000.0),
+        sun_towards,
+    );
+    spawn_light(
+        &mut app,
+        sun(AtmosphereLight::Primary, Vec3::ONE, 1.0e6),
+        towards(45.0, 90.0),
+    );
+    spawn_light(
+        &mut app,
+        sun(AtmosphereLight::None, Vec3::ONE, 1.0e9),
+        towards(10.0, 200.0),
+    );
+    let table = render_view(&mut app, gpu).expect("the view builds its sky-view table");
+    let ground_radius = atmosphere.planet_radius + (100.0 - atmosphere.sea_level) * 1.0e-3;
+    let view = assert_view(
+        &app,
+        ground_radius,
+        [
+            GpuSkyLight::new(sun_towards, sun_color * 100_000.0 * 1.0e-4),
+            GpuSkyLight::default(),
+        ],
+    );
+    check_table(&app, gpu, &table, &view, "near the ground, by day");
+
+    set_output(&mut app, None, 1.0e-4);
+    assert!(render_view(&mut app, gpu).is_none(), "no camera");
+    app.world.remove::<GlobalTransform3D>(camera);
+    set_output(&mut app, Some(camera), 1.0e-4);
+    assert!(render_view(&mut app, gpu).is_none(), "no camera transform");
+
+    let high = app.world.spawn();
+    app.world.insert(
+        high,
+        GlobalTransform3D {
+            position: Vec3::new(0.0, 20_000.0, 0.0),
+            ..GlobalTransform3D::identity()
+        },
+    );
+    set_output(&mut app, Some(high), 0.02);
+    // Below the horizon, but above the planet's edge seen from 20 km.
+    let sun_towards = towards(-3.0, 30.0);
+    app.world
+        .get_component_mut::<GlobalTransform3D>(primary)
+        .expect("the sun's transform")
+        .rotation = Quat::from_rotation_arc(Vec3::Z, -sun_towards);
+    let moon_color = Vec3::new(0.8, 0.85, 1.0);
+    let moon_towards = towards(60.0, 200.0);
+    spawn_light(
+        &mut app,
+        sun(AtmosphereLight::Secondary, moon_color, 50.0),
+        moon_towards,
+    );
+    let table = render_view(&mut app, gpu).expect("the view builds its sky-view table");
+    let high_radius = atmosphere.planet_radius + (20_000.0 - atmosphere.sea_level) * 1.0e-3;
+    let view = assert_view(
+        &app,
+        high_radius,
+        [
+            GpuSkyLight::new(sun_towards, sun_color * 100_000.0 * 0.02),
+            GpuSkyLight::new(moon_towards, moon_color * 50.0 * 0.02),
+        ],
+    );
+    check_table(&app, gpu, &table, &view, "at 20 km, at sunset, two lights");
+
+    app.world.remove::<Atmosphere>(entity);
+    assert!(render_view(&mut app, gpu).is_none(), "atmosphere removed");
+}

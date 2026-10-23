@@ -153,3 +153,171 @@ fn disabled_sky_is_absent_from_the_camera_graph() {
         );
     }
 }
+
+/// Environment passes that only mark where the sky feature built them,
+/// drawing the view's sky, and the view pass it reads, when `sky` is set.
+struct ProbePasses {
+    sky: bool,
+}
+
+impl acacia_render3d::EnvironmentPassBuilder for ProbePasses {
+    /// Names its pass after the update it was given.
+    fn build_frame(&self, graph: &mut RenderGraph, _world: &World, update: SkyEnvironmentUpdate) {
+        let name = match update {
+            SkyEnvironmentUpdate::OnChange => "environment_probe",
+            SkyEnvironmentUpdate::EveryFrame => "environment_probe_every_frame",
+        };
+        graph.import_texture("environment_probe_target", TextureHandle::PLACEHOLDER);
+        graph.add_pass(name, |b| {
+            b.write_to("environment_probe_target");
+            b.set_execute(|_, _| {});
+        });
+    }
+
+    fn build_view(&self, graph: &mut RenderGraph, _world: &World) {
+        if !self.sky {
+            return;
+        }
+        graph.add_pass("environment_view_probe", |b| {
+            b.write_color_fixed(
+                "environment_view_probe_target",
+                acacia_gpu::api::TextureFormat::Rgba16Float,
+                4,
+                4,
+            );
+            b.set_execute(|_, _| {});
+        });
+    }
+
+    fn build_sky(&self, graph: &mut RenderGraph, _world: &World) -> bool {
+        if self.sky {
+            graph.add_pass("sky", |b| {
+                b.read("environment_view_probe_target");
+                b.write_color("hdr", acacia_gpu::api::TextureFormat::Rgba16Float);
+                b.set_execute(|_, _| {});
+            });
+        }
+        self.sky
+    }
+}
+
+fn probe_passes(sky: bool) -> acacia_render3d::EnvironmentPasses {
+    acacia_render3d::EnvironmentPasses(std::sync::Arc::new(ProbePasses { sky }))
+}
+
+#[test]
+fn sky_feature_builds_the_environment_frame_passes() {
+    let mut world = World::new();
+    let mut graph = RenderGraph::frame_scoped(32, 32);
+    SkyFeature::default().build_frame(&mut graph, &world);
+    assert_eq!(graph.pass_count(), 0);
+
+    world.insert_resource(probe_passes(false));
+    SkyFeature::default().build_frame(&mut graph, &world);
+    assert_eq!(
+        acacia_render::debug::pass_names(&graph),
+        vec!["environment_probe"]
+    );
+}
+
+/// The environment is told when the pipeline wants its lighting captured
+/// again.
+#[test]
+fn sky_feature_hands_the_environment_its_update() {
+    let mut world = World::new();
+    world.insert_resource(probe_passes(false));
+    for (environment_update, expected) in [
+        (SkyEnvironmentUpdate::OnChange, "environment_probe"),
+        (
+            SkyEnvironmentUpdate::EveryFrame,
+            "environment_probe_every_frame",
+        ),
+    ] {
+        let mut graph = RenderGraph::frame_scoped(32, 32);
+        SkyFeature {
+            environment_update,
+            ..SkyFeature::default()
+        }
+        .build_frame(&mut graph, &world);
+        assert_eq!(acacia_render::debug::pass_names(&graph), vec![expected]);
+    }
+}
+
+/// The environment builds its passes into the graph of each view that draws
+/// the sky, before the sky itself, and into no other.
+#[test]
+fn sky_feature_builds_the_environment_view_passes() {
+    use acacia_render::EnvironmentEffects;
+
+    for (draws_sky, environment_effects, expected) in [
+        (
+            true,
+            EnvironmentEffects::ALL,
+            vec!["unlit_forward", "environment_view_probe", "sky"],
+        ),
+        (false, EnvironmentEffects::ALL, vec!["unlit_forward"]),
+        (true, EnvironmentEffects::FOG, vec!["unlit_forward"]),
+    ] {
+        let mut world = World::new();
+        world.insert_resource(probe_passes(true));
+        world.insert_resource(CurrentRenderCameraOutput {
+            clear_mode: acacia_render::camera::CameraClearMode::Sky,
+            clears_color: true,
+            clears_depth: true,
+            draws_sky,
+            environment_effects,
+            pre_exposure: 1.0,
+            capture: false,
+            motion_vectors: false,
+            jitters: false,
+        });
+        let mut graph = RenderGraph::new(32, 32);
+        crate::features::OpaqueUnlitFeature.build(&mut graph, &world);
+        SkyFeature::default().build(&mut graph, &world);
+        assert_eq!(
+            acacia_render::debug::pass_names(&graph),
+            expected,
+            "draws_sky {draws_sky}, effects {environment_effects:?}"
+        );
+    }
+}
+
+/// The view draws the environment's sky in place of the cubemap when the
+/// environment draws one, and the cubemap otherwise: one `sky` pass either
+/// way, in a graph that compiles.
+#[test]
+fn sky_feature_draws_the_environment_sky_in_place_of_the_cubemap() {
+    for (environment_sky, expected) in [
+        (true, vec!["unlit_forward", "environment_view_probe", "sky"]),
+        (false, vec!["unlit_forward", "sky"]),
+    ] {
+        let mut world = World::new();
+        world.insert_resource(probe_passes(environment_sky));
+        world.insert_resource(CurrentRenderCameraOutput {
+            clear_mode: acacia_render::camera::CameraClearMode::Sky,
+            clears_color: true,
+            clears_depth: true,
+            draws_sky: true,
+            environment_effects: acacia_render::EnvironmentEffects::ALL,
+            pre_exposure: 1.0,
+            capture: false,
+            motion_vectors: false,
+            jitters: false,
+        });
+        let mut graph = RenderGraph::new(32, 32);
+        crate::features::OpaqueUnlitFeature.build(&mut graph, &world);
+        SkyFeature::default().build(&mut graph, &world);
+        assert_eq!(
+            acacia_render::debug::pass_names(&graph),
+            expected,
+            "environment sky {environment_sky}"
+        );
+        graph.set_output("hdr");
+        let compiled = graph.compile().expect("the view graph compiles");
+        assert_eq!(
+            compiled_pass_names(&graph, &compiled),
+            expected,
+            "environment sky {environment_sky}"
+        );
+    }
+}

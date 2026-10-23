@@ -10,7 +10,8 @@
 //!
 //! The define sets mirror the pipeline call sites:
 //! - `lit/pipeline.rs` (`LitPipelineRes::new`): baseline, `LOD_CROSSFADE`,
-//!   and the slice-5 `GPU_DRIVEN_INSTANCING`+`BINDLESS` pipeline.
+//!   the static instance batches' `STORAGE_INSTANCES`, and the slice-5
+//!   `GPU_DRIVEN_INSTANCING`+`BINDLESS` pipeline.
 //! - `unlit/pipeline.rs` (`UnlitPipelineRes::new`): baseline,
 //!   `GPU_DRIVEN_INSTANCING`, `GPU_DRIVEN_INSTANCING`+`BINDLESS`.
 //! - `pbr/pipeline.rs` (`PbrPipelineRes::new`): baseline, `LOD_CROSSFADE`,

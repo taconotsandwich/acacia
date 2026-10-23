@@ -16,10 +16,10 @@ fn plugin_registers_resources_and_features() {
     let _ = app.world.resource::<DrawLists>();
 
     // Pipeline has 18 features (skinned_mesh_deform, shadow_csm,
-    // light_clusters, gbuffer, deferred_lighting, unlit_gpu_cull,
-    // opaque_unlit, forward_opaque_pbr, object_motion, sky,
-    // scene_color_copy, forward_transmissive, transparent, exposure,
-    // immediate_depth, tonemap, composite, immediate_overlay).
+    // light_clusters, gbuffer, depth_normal_prepass, deferred_lighting,
+    // unlit_gpu_cull, opaque_unlit, forward_opaque_pbr, object_motion, skybox,
+    // scene_color_copy, forward_transmissive, transparent, exposure, immediate_depth,
+    // tonemap, composite, immediate_overlay).
     let pipeline = app.world.resource::<RenderPipeline>();
     assert_eq!(pipeline.feature_count(), 18);
     assert!(pipeline.validate().is_ok());

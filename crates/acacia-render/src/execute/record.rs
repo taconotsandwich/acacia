@@ -9,7 +9,7 @@ use acacia_gpu::{
 };
 use smallvec::SmallVec;
 
-use crate::allocator::{is_multisampled_motion, PhysicalResource, ResourceAllocations};
+use crate::allocator::{PhysicalResource, ResourceAllocations};
 use crate::context::{ComputePassContext, RenderPassContext, RenderResources};
 use crate::depth_resolve::{DepthResolve, DepthResolveGpu, ResolvePair};
 use crate::graph::{
@@ -169,6 +169,7 @@ fn resolve_depth(
             Some(&PhysicalResource::Texture {
                 sampled,
                 attachment: Some(multisampled),
+                ..
             }),
             VirtualResourceDesc::Texture {
                 format,
@@ -192,13 +193,26 @@ fn resolve_depth(
         return;
     };
     let motion = resolve.motion.and_then(pair).map(|(motion, _)| motion);
+    let companion = resolve.companion.and_then(pair).map(|(pair, _)| pair);
     let result = depth.and_then(|depth| {
+        if let Some(companion) = companion {
+            let companion = companion?;
+            return depth_resolve.record_companion(
+                gpu,
+                encoder,
+                depth.source,
+                companion.source,
+                companion.target,
+                companion.format,
+                layers,
+            );
+        }
         let motion = motion.transpose()?;
         depth_resolve.record(gpu, encoder, depth, motion, layers)
     });
     if let Err(error) = result {
         tracing::error!(
-            "resolving multisampled \"{}\" failed: {error}",
+            "resolving multisampled depth \"{}\" failed: {error}",
             resource.name
         );
     }
@@ -229,11 +243,10 @@ fn record_render_pass(
         let view = attachment_texture.create_view(&TextureViewDescriptor::default());
         let view_index = attachment_views.len();
         attachment_views.push(view);
-        // The depth resolve, not the pass, resolves the motion, from the
-        // nearest sample of the depth.
-        let resolve_index = (!is_multisampled_motion(graph, resource_id))
-            .then(|| resources.allocations.resolve_target_handle(resource_id))
-            .flatten()
+        // Only averaged color attachments resolve in the render pass.
+        let resolve_index = resources
+            .allocations
+            .resolve_target_handle(resource_id)
             .and_then(|handle| {
                 let texture = resources.textures.texture(handle).ok()?;
                 let index = attachment_views.len();

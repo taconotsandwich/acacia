@@ -1,18 +1,14 @@
-// render/depth_resolve.wgsl - Resolve a multisampled depth attachment into a
-// single-sampled one, writing each pixel's nearest sample as its depth. With
-// MOTION, the motion drawn against that depth resolves with it: each pixel
-// takes its nearest sample's motion, the motion of the surface it shows.
-
+// Resolve depth, motion and integer material data from the same nearest sample.
 @group(0) @binding(0) var source: texture_depth_multisampled_2d;
-@group(0) @binding(1) var companion: texture_multisampled_2d<u32>;
 
 #ifdef MOTION
 @group(0) @binding(1) var source_motion: texture_multisampled_2d<f32>;
-
 struct Resolved {
     @builtin(frag_depth) depth: f32,
     @location(0) motion: vec2<f32>,
 };
+#else
+@group(0) @binding(1) var companion: texture_multisampled_2d<u32>;
 #endif
 
 @vertex
@@ -22,32 +18,38 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> @builtin(position) vec4<
     return vec4<f32>(x, y, 0.0, 1.0);
 }
 
-#ifdef MOTION
-@fragment
-fn fs_main(@builtin(position) position: vec4<f32>) -> Resolved {
-    let pixel = vec2<i32>(position.xy);
-    // Nearer surfaces pass a less-than test; the first of equally near
-    // samples wins.
-    var nearest = textureLoad(source, pixel, 0);
-    var nearest_sample = 0u;
+// The first of equally nearest samples wins, including uncovered pixels.
+fn nearest_sample(pixel: vec2<i32>) -> u32 {
+    var nearest = textureLoad(source, pixel, 0u);
+    var sample = 0u;
     for (var index = 1u; index < textureNumSamples(source); index += 1u) {
         let depth = textureLoad(source, pixel, index);
         if depth < nearest {
             nearest = depth;
-            nearest_sample = index;
+            sample = index;
         }
     }
-    return Resolved(nearest, textureLoad(source_motion, pixel, nearest_sample).xy);
+    return sample;
+}
+
+#ifdef MOTION
+@fragment
+fn fs_main(@builtin(position) position: vec4<f32>) -> Resolved {
+    let pixel = vec2<i32>(position.xy);
+    let sample = nearest_sample(pixel);
+    return Resolved(textureLoad(source, pixel, sample),
+        textureLoad(source_motion, pixel, sample).xy);
 }
 #else
 @fragment
 fn fs_main(@builtin(position) position: vec4<f32>) -> @builtin(frag_depth) f32 {
     let pixel = vec2<i32>(position.xy);
-    // Depth clears to 1 and nearer surfaces pass a less-than test.
-    var nearest = 1.0;
-    for (var index = 0u; index < textureNumSamples(source); index += 1u) {
-        nearest = min(nearest, textureLoad(source, pixel, index));
-    }
-    return nearest;
+    return textureLoad(source, pixel, nearest_sample(pixel));
+}
+
+@fragment
+fn fs_companion(@builtin(position) position: vec4<f32>) -> @location(0) vec4<u32> {
+    let pixel = vec2<i32>(position.xy);
+    return textureLoad(companion, pixel, nearest_sample(pixel));
 }
 #endif
