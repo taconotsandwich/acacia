@@ -297,9 +297,11 @@ impl Scene {
             acacia_material::PbrMaterial {
                 base_color: [0.0, 0.0, 0.0, 1.0],
                 emissive_color: [1.0, 0.0, 0.0],
-                clearcoat: if extended { 1.0 } else { 0.0 },
+                // A specular lobe requires forward rendering; a lone clearcoat
+                // can fit in the deferred G-buffer.
+                specular: if extended { 0.5 } else { 1.0 },
                 lobe_flags: if extended {
-                    acacia_material::MATERIAL_FLAG_CLEARCOAT
+                    acacia_material::MATERIAL_FLAG_SPECULAR
                 } else {
                     0
                 },
