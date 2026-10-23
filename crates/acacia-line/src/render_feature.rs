@@ -10,6 +10,7 @@ use crate::gpu::{line_color_format, LineGpuResources, LineRenderTarget};
 pub const LINE_RENDER_FEATURE_ID: &str = "acacia::line_ribbon";
 const LINE_COLOR_TARGET: &str = "hdr";
 const LINE_DEPTH_TARGET: &str = "depth";
+const TEMPORAL_AA_FEATURE_ID: &str = "acacia::temporal_aa";
 const TONEMAP_FEATURE_ID: &str = "acacia::tonemap";
 const COMPOSITE_FEATURE_ID: &str = "acacia::composite";
 
@@ -100,8 +101,12 @@ pub(crate) fn ensure_line_render_feature(world: &mut World) {
         return;
     }
 
-    let insertion_index = pipeline
-        .feature_index(TONEMAP_FEATURE_ID)
+    // Before the first pass that reads the scene colour: the temporal
+    // resolve publishes its own, which tone mapping reads in its place.
+    let insertion_index = [TEMPORAL_AA_FEATURE_ID, TONEMAP_FEATURE_ID]
+        .into_iter()
+        .filter_map(|id| pipeline.feature_index(id))
+        .min()
         .or_else(|| pipeline.feature_index(COMPOSITE_FEATURE_ID))
         .unwrap_or_else(|| pipeline.feature_count());
     pipeline.insert_feature(

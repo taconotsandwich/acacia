@@ -143,6 +143,44 @@ fn every_depth_of_field_upload_byte_matches_wgsl() {
     assert_eq!(params.encode(), expected);
 }
 
+#[test]
+fn every_temporal_aa_upload_byte_matches_wgsl() {
+    let params = TemporalAaParamsGpu {
+        inv_view_proj: matrix(1.0),
+        unjittered_view_proj: matrix(17.0),
+        prev_view_proj: matrix(33.0),
+        camera_position: glam::Vec3::new(1.0, 2.0, 3.0),
+        perspective: 1,
+        jitter: Vec2::new(0.25, -0.5),
+        texel_size: Vec2::new(0.5, 0.25),
+        current_frame_weight: 0.1,
+        sharpness: 0.2,
+        anti_flicker: 0.5,
+        exposure_ratio: 2.0,
+        quality: 2,
+        history_valid: 1,
+        has_motion: 1,
+        _padding: 0,
+    };
+    let mut expected = [0; 256];
+    layout::put_floats(
+        &mut expected,
+        0,
+        &std::array::from_fn::<_, 48, _>(|i| i as f32 + 1.0),
+    );
+    layout::put_floats(&mut expected, 192, &[1.0, 2.0, 3.0]);
+    expected[204..208].copy_from_slice(&1u32.to_le_bytes());
+    layout::put_floats(
+        &mut expected,
+        208,
+        &[0.25, -0.5, 0.5, 0.25, 0.1, 0.2, 0.5, 2.0],
+    );
+    for (offset, value) in [(240, 2u32), (244, 1), (248, 1)] {
+        expected[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+    }
+    assert_eq!(params.encode(), expected);
+}
+
 #[cfg(feature = "shader-authoring")]
 mod shader_tests {
     use super::*;
@@ -174,6 +212,31 @@ mod shader_tests {
                 .into_iter()
                 .enumerate()
                 .map(|(i, name)| (name, DepthOfFieldParamsGpu::METADATA.offset(i)))
+                .collect(),
+            },
+            layout::Layout {
+                name: "TemporalAaParams",
+                size: TemporalAaParamsGpu::SHADER_SIZE.get(),
+                fields: [
+                    "inv_view_proj",
+                    "unjittered_view_proj",
+                    "prev_view_proj",
+                    "camera_position",
+                    "perspective",
+                    "jitter",
+                    "texel_size",
+                    "current_frame_weight",
+                    "sharpness",
+                    "anti_flicker",
+                    "exposure_ratio",
+                    "quality",
+                    "history_valid",
+                    "has_motion",
+                    "_padding",
+                ]
+                .into_iter()
+                .enumerate()
+                .map(|(i, name)| (name, TemporalAaParamsGpu::METADATA.offset(i)))
                 .collect(),
             },
             layout::Layout {
@@ -264,6 +327,7 @@ mod shader_tests {
     fn shader() -> String {
         layout::registered_struct("hiz_build", "HiZParams")
             + &layout::registered_struct("depth_of_field", "DepthOfFieldParams")
+            + &layout::registered_struct("temporal_aa", "TemporalAaParams")
             + &layout::registered_struct("exposure_histogram", "HistogramParams")
             + &layout::registered_struct("ssao_f32", "SsaoParams")
             + &layout::registered_struct("ssr_f32", "SsrParams")

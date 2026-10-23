@@ -1,0 +1,408 @@
+//! Temporal anti-aliasing of the 3D scene colour.
+//!
+//! [`TemporalAaFeature`] jitters the projection of each view its pipeline
+//! draws (see [`RenderFeature::jitter`]) and adds one pass,
+//! `temporal_resolve`, which resolves the latest scene colour against the
+//! view's history into [`TEMPORAL_HDR`] and publishes it as the scene
+//! colour. The graph keeps `temporal_hdr` in the view's
+//! [`ViewHistoryStore`](acacia_render::ViewHistoryStore), and the next frame
+//! of the same view reads it back as its history.
+//!
+//! The resolve rebuilds each pixel from the jittered 3x3 around it, follows
+//! the closest surface there back to the previous frame through
+//! [`MOTION`] (or the camera's own motion where no object moved), reads the
+//! history there (bilinear at low quality, Catmull-Rom above), holds it to
+//! the colours of the 3x3 (a min/max box, or at high quality a variance
+//! clip in YCoCg) and blends a fraction of this frame into it, weighed down
+//! by brightness against flicker. The history carries the pre-exposure of
+//! the frame that drew it, and is rescaled by the ratio of this frame's to
+//! it, so a change of exposure leaves it in place.
+
+mod gpu;
+
+use std::sync::{Arc, Mutex, PoisonError};
+
+use acacia_ecs::World;
+use acacia_gpu::{ShaderArtifactPackage, TextureFormat, TextureHandle};
+use acacia_render::camera::{CurrentRenderCameraOutput, CurrentRenderView};
+use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::motion::MOTION;
+use acacia_render::{CurrentViewHistory, RenderGraph, RenderTargetSettings};
+use glam::{Mat4, Vec2, Vec3, Vec4};
+
+use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
+use crate::uniforms::TemporalAaParamsGpu;
+use gpu::{depth_view, params_buffer, resolve_bind_group, texture_view, ResolvePipeline};
+
+/// The id of [`TemporalAaFeature`].
+pub const TEMPORAL_AA: &str = "acacia::temporal_aa";
+/// The resolved scene colour, which the feature publishes and keeps.
+pub const TEMPORAL_HDR: &str = "temporal_hdr";
+/// The view's previous `temporal_hdr`, imported into this frame's graph.
+const HISTORY: &str = "temporal_history";
+const DEPTH: &str = "depth";
+
+/// How carefully the resolve reads and holds the history.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TemporalAaQuality {
+    /// A bilinear history held to the 3x3's min/max box.
+    Low,
+    /// A Catmull-Rom history held to the 3x3's min/max box.
+    #[default]
+    Medium,
+    /// A Catmull-Rom history clipped to the 3x3's variance in YCoCg.
+    High,
+}
+
+impl TemporalAaQuality {
+    /// The quality the authored setting `value` names: 0 low, 1 medium, 2
+    /// high.
+    pub fn from_index(value: u32) -> Option<Self> {
+        match value {
+            0 => Some(Self::Low),
+            1 => Some(Self::Medium),
+            2 => Some(Self::High),
+            _ => None,
+        }
+    }
+
+    /// The index the shader and the authored setting name this quality by.
+    pub fn index(self) -> u32 {
+        match self {
+            Self::Low => 0,
+            Self::Medium => 1,
+            Self::High => 2,
+        }
+    }
+}
+
+/// Runtime settings for [`TemporalAaFeature`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TemporalAaConfig {
+    pub quality: TemporalAaQuality,
+    /// How much the resolve sharpens this frame's colour before it blends
+    /// it in, from 0 (none) to 1.
+    pub sharpness: f32,
+    /// The share of this frame in the blend, from 0.01 to 1: lower
+    /// converges smoother and slower.
+    pub current_frame_weight: f32,
+    /// How much brighter samples are weighed down, from 0 to 1, so a lone
+    /// bright sample does not flicker.
+    pub anti_flicker: f32,
+}
+
+impl Default for TemporalAaConfig {
+    fn default() -> Self {
+        Self {
+            quality: TemporalAaQuality::Medium,
+            sharpness: 0.0,
+            current_frame_weight: 0.1,
+            anti_flicker: 0.5,
+        }
+    }
+}
+
+/// Resolves the scene colour of every view its pipeline draws over frames,
+/// from a projection jittered by a sub-pixel amount each frame.
+pub struct TemporalAaFeature {
+    config: TemporalAaConfig,
+    /// The resolve pipeline, keyed on the format and sample count of
+    /// `temporal_hdr`.
+    pipeline: Arc<PostPipelineCell<ResolvePipeline>>,
+}
+
+impl TemporalAaFeature {
+    pub fn new() -> Self {
+        Self::with_config(TemporalAaConfig::default())
+    }
+
+    pub fn with_config(config: TemporalAaConfig) -> Self {
+        Self {
+            config,
+            pipeline: PostPipelineCell::new(),
+        }
+    }
+
+    pub fn config(&self) -> TemporalAaConfig {
+        self.config
+    }
+}
+
+impl Default for TemporalAaFeature {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// What the feature holds for each view: the pre-exposure of the view's
+/// last frame, which its history carries.
+#[derive(Default)]
+pub(crate) struct TemporalAaState {
+    pre_exposure: Mutex<Option<f32>>,
+}
+
+impl TemporalAaState {
+    /// Record `pre_exposure` as this frame's, and return what the history
+    /// is scaled by to carry it: its ratio to the last frame's when the
+    /// view `continues` its history, else 1.
+    pub(crate) fn exposure_ratio(&self, pre_exposure: f32, continues: bool) -> f32 {
+        let previous = self
+            .pre_exposure
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .replace(pre_exposure);
+        match previous {
+            Some(previous) if continues && previous > 0.0 => {
+                let ratio = pre_exposure / previous;
+                if ratio.is_finite() && ratio > 0.0 {
+                    ratio
+                } else {
+                    1.0
+                }
+            }
+            _ => 1.0,
+        }
+    }
+}
+
+/// Whether `view_projection` projects in perspective: an orthographic one
+/// keeps w at 1.
+pub(crate) fn is_perspective(view_projection: Mat4) -> bool {
+    view_projection.row(3) != Vec4::W
+}
+
+/// Where the camera of the perspective `view_projection` sits: the point
+/// it maps to w = 0 and nowhere on screen. Zero for an orthographic one,
+/// whose position the resolve has no use for.
+pub(crate) fn camera_position(view_projection: Mat4) -> Vec3 {
+    if !is_perspective(view_projection) {
+        return Vec3::ZERO;
+    }
+    let point = view_projection.inverse() * Vec4::Z;
+    let position = point.truncate() / point.w;
+    if position.is_finite() {
+        position
+    } else {
+        Vec3::ZERO
+    }
+}
+
+/// The resolve's parameters for the view being rendered, all but the texel
+/// size, which the pass reads off the scene colour.
+pub(crate) fn resolve_params(
+    config: TemporalAaConfig,
+    view: &CurrentRenderView,
+    exposure_ratio: f32,
+    history_valid: bool,
+    has_motion: bool,
+) -> TemporalAaParamsGpu {
+    TemporalAaParamsGpu {
+        inv_view_proj: view.view_projection.inverse(),
+        unjittered_view_proj: view.unjittered_view_projection,
+        prev_view_proj: view.previous_view_projection,
+        camera_position: camera_position(view.unjittered_view_projection),
+        perspective: u32::from(is_perspective(view.unjittered_view_projection)),
+        jitter: view.jitter,
+        texel_size: Vec2::ZERO,
+        current_frame_weight: config.current_frame_weight.clamp(0.01, 1.0),
+        sharpness: config.sharpness.clamp(0.0, 1.0),
+        anti_flicker: config.anti_flicker.clamp(0.0, 1.0),
+        exposure_ratio,
+        quality: config.quality.index(),
+        history_valid: u32::from(history_valid),
+        has_motion: u32::from(has_motion),
+        _padding: 0,
+    }
+}
+
+/// The baked shader package the resolve draws with, which a world without
+/// a shader library lacks.
+type Package = Option<Arc<ShaderArtifactPackage>>;
+
+impl RenderFeature for TemporalAaFeature {
+    fn in_capture(&self) -> bool {
+        false
+    }
+
+    fn id(&self) -> &'static str {
+        TEMPORAL_AA
+    }
+
+    fn name(&self) -> &str {
+        "Temporal Anti-Aliasing"
+    }
+
+    fn description(&self) -> &str {
+        "Resolves the 3D scene colour over frames from a jittered projection"
+    }
+
+    fn requires(&self) -> Vec<PipelineSlot> {
+        vec![
+            PipelineSlot::Color("hdr".into()),
+            PipelineSlot::Depth(DEPTH.into()),
+        ]
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color(TEMPORAL_HDR.into())]
+    }
+
+    fn jitter(&self) -> bool {
+        true
+    }
+
+    fn reads_motion(&self) -> bool {
+        true
+    }
+
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        let scene = graph.scene_color().to_owned();
+        if !graph.has_resource(&scene) || !graph.has_resource(DEPTH) {
+            return;
+        }
+        let Some(view) = world.get_resource::<CurrentRenderView>().map(|view| *view) else {
+            return;
+        };
+        let pre_exposure = world
+            .get_resource::<CurrentRenderCameraOutput>()
+            .map_or(1.0, |output| output.pre_exposure);
+        let history = world
+            .get_resource::<CurrentViewHistory>()
+            .map(|history| history.clone());
+        let previous = history
+            .as_ref()
+            .filter(|history| history.is_valid())
+            .and_then(|history| history.texture(TEMPORAL_HDR));
+        let exposure_ratio = history.as_ref().map_or(1.0, |history| {
+            history
+                .state()
+                .get_or_default::<TemporalAaState>()
+                .exposure_ratio(pre_exposure, previous.is_some())
+        });
+        if let Some(previous) = previous {
+            graph.import_texture(HISTORY, previous);
+        }
+        let has_motion = graph.has_resource(MOTION);
+        let params = resolve_params(
+            self.config,
+            &view,
+            exposure_ratio,
+            previous.is_some(),
+            has_motion,
+        );
+        let package = crate::shader_package::fixed(world, "temporal_aa").map(Arc::new);
+        let hdr_format = world
+            .get_resource::<RenderTargetSettings>()
+            .map(|settings| *settings)
+            .unwrap_or_default()
+            .hdr_format;
+        add_resolve_pass(
+            graph,
+            hdr_format,
+            params,
+            previous,
+            Arc::clone(&self.pipeline),
+            package,
+        );
+        graph.keep_texture(TEMPORAL_HDR);
+    }
+}
+
+/// Add `temporal_resolve`, which resolves the latest scene colour into
+/// `temporal_hdr` and publishes it.
+fn add_resolve_pass(
+    graph: &mut RenderGraph,
+    hdr_format: TextureFormat,
+    params: TemporalAaParamsGpu,
+    previous: Option<TextureHandle>,
+    cell: Arc<PostPipelineCell<ResolvePipeline>>,
+    package: Package,
+) {
+    let has_motion = params.has_motion != 0;
+    graph.add_pass("temporal_resolve", move |builder| {
+        let scene = builder.read_scene_color();
+        builder.read(DEPTH);
+        if has_motion {
+            builder.read(MOTION);
+        }
+        if previous.is_some() {
+            builder.read(HISTORY);
+        }
+        builder.write_color_matching(TEMPORAL_HDR, hdr_format, &scene);
+        builder.publish_scene_color(TEMPORAL_HDR);
+        builder.set_execute(move |context, resources| {
+            let Some(package) = package.as_deref() else {
+                tracing::warn!("temporal_resolve: baked shader package is missing");
+                return;
+            };
+            let Some(target) = resources
+                .resource_names
+                .get(TEMPORAL_HDR)
+                .and_then(|&id| resources.allocations.attachment_handle(id))
+            else {
+                tracing::warn!("temporal_resolve: {TEMPORAL_HDR} attachment missing");
+                return;
+            };
+            let (Ok(format), Ok(sample_count)) = (
+                resources.textures.format(target),
+                resources.textures.sample_count(target),
+            ) else {
+                return;
+            };
+            let gpu = resources.gpu;
+            let Ok(pipeline) = cell.get_or_try_build(
+                PostPipelineKey {
+                    supports_f16: gpu.supports_f16(),
+                    target_format: format,
+                    sample_count,
+                },
+                || ResolvePipeline::build(gpu, package, format, sample_count),
+            ) else {
+                return;
+            };
+            let Some((scene_view, (width, height))) = texture_view(resources, &scene) else {
+                tracing::warn!("temporal_resolve: {scene} texture missing");
+                return;
+            };
+            let Some(depth) = depth_view(resources, DEPTH) else {
+                tracing::warn!("temporal_resolve: {DEPTH} texture missing");
+                return;
+            };
+            // What is not there binds the scene colour, which the shader
+            // then does not read.
+            let motion = has_motion
+                .then(|| texture_view(resources, MOTION))
+                .flatten()
+                .map_or(scene_view, |(view, _)| view);
+            let history = previous
+                .and_then(|previous| resources.textures.view(previous).ok())
+                .unwrap_or(scene_view);
+            let frame = TemporalAaParamsGpu {
+                texel_size: Vec2::new(1.0 / width.max(1) as f32, 1.0 / height.max(1) as f32),
+                ..params
+            };
+            let Ok(params) = params_buffer(gpu, &frame) else {
+                return;
+            };
+            let Ok(group) = resolve_bind_group(
+                gpu,
+                &pipeline.layout,
+                scene_view,
+                history,
+                &depth,
+                motion,
+                &params,
+            ) else {
+                return;
+            };
+            let pass = context.pass();
+            pass.set_pipeline(&pipeline.pipeline);
+            pass.set_bind_group(0, &group, &[]);
+            pass.draw(0..3, 0..1);
+        });
+    });
+}
+
+#[cfg(test)]
+#[path = "tests/temporal_aa/mod.rs"]
+mod tests;

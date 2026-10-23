@@ -18,6 +18,8 @@
 //!   includes plus both define sets. Every kernel that maps between screen UV
 //!   and NDC (SSAO, SSR, both temporal resolves and, through `froxel.wgsl`,
 //!   the volumetric kernels and the apply draw) imports `screen_uv.wgsl`.
+//!   The temporal anti-aliasing resolve imports `motion.wgsl`, and through it
+//!   the public camera block.
 //! * **Precision preludes (Rust-side string substitution)** — the SSAO, SSR,
 //!   and bloom HDR kernels are single-sourced over the `hf` half-type alias
 //!   and prefixed at pipeline-build time with `precision::F16_PRELUDE` or
@@ -81,6 +83,12 @@ const VOLUMETRIC_INTEGRATE: &str = include_str!(concat!(
 const VOLUMETRIC_APPLY: &str = include_str!(concat!(
     env!("OUT_DIR"),
     "/shaders/post/volumetric_apply.wgsl"
+));
+const TEMPORAL_AA: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/temporal_aa.wgsl"));
+const COMMON_MOTION: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/motion.wgsl"));
+const PUBLIC_RENDER_CAMERA: &str = include_str!(concat!(
+    env!("OUT_DIR"),
+    "/shaders/public/render/camera.wgsl"
 ));
 const COMPOSITE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/composite.wgsl"));
 const COMMON_CONSTANTS: &str =
@@ -267,6 +275,16 @@ const VOLUMETRIC_APPLY_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     ],
     define_sets: &[&[]],
 };
+const TEMPORAL_AA_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "temporal_aa",
+    root_path: "shaders/post/temporal_aa.wgsl",
+    root_source: TEMPORAL_AA,
+    includes: &[
+        ("shaders/common/motion.wgsl", COMMON_MOTION),
+        ("shaders/public/render/camera.wgsl", PUBLIC_RENDER_CAMERA),
+    ],
+    define_sets: &[&[]],
+};
 const SSAO_F16_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ssao_f16",
     root_path: "shaders/post/ssao.wgsl",
@@ -309,8 +327,8 @@ pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] = &[
 ];
 
 /// The depth-consuming passes' shader surface, reachable only from a 3D render
-/// path: depth copy, HiZ, SSAO, SSR, volumetrics, depth of field and the
-/// exposure meter.
+/// path: depth copy, HiZ, SSAO, SSR, volumetrics, depth of field, the
+/// exposure meter and the temporal resolve.
 pub const POST3D_VARIANT_SETS: &[ShaderVariantSet] = &[
     DEPTH_COPY_VARIANTS,
     DEPTH_OF_FIELD_VARIANTS,
@@ -326,6 +344,7 @@ pub const POST3D_VARIANT_SETS: &[ShaderVariantSet] = &[
     VOLUMETRIC_SCATTER_VARIANTS,
     VOLUMETRIC_INTEGRATE_VARIANTS,
     VOLUMETRIC_APPLY_VARIANTS,
+    TEMPORAL_AA_VARIANTS,
     SSAO_F16_VARIANTS,
     SSAO_F32_VARIANTS,
     SSR_F16_VARIANTS,
@@ -352,6 +371,7 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
     VOLUMETRIC_SCATTER_VARIANTS,
     VOLUMETRIC_INTEGRATE_VARIANTS,
     VOLUMETRIC_APPLY_VARIANTS,
+    TEMPORAL_AA_VARIANTS,
     BLOOM_F16_VARIANTS,
     BLOOM_F32_VARIANTS,
     SSAO_F16_VARIANTS,

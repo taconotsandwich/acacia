@@ -66,6 +66,7 @@ public abstract partial class AcaciaRendererAsset {
             AcaciaRenderFeatureIdValues.HizBuild => true,
             AcaciaRenderFeatureIdValues.Ssr => true,
             AcaciaRenderFeatureIdValues.DepthOfField => true,
+            AcaciaRenderFeatureIdValues.TemporalAntiAliasing => true,
             AcaciaRenderFeatureIdValues.Bloom => true,
             AcaciaRenderFeatureIdValues.ColorGrading => true,
             AcaciaRenderFeatureIdValues.AntiAliasing => true,
@@ -97,6 +98,7 @@ public abstract partial class AcaciaRendererAsset {
             AcaciaRenderFeatureIdValues.DeferredLighting => true,
             AcaciaRenderFeatureIdValues.Sky => true,
             AcaciaRenderFeatureIdValues.DepthOfField => true,
+            AcaciaRenderFeatureIdValues.TemporalAntiAliasing => true,
             AcaciaRenderFeatureIdValues.Bloom => true,
             AcaciaRenderFeatureIdValues.ColorGrading => true,
             AcaciaRenderFeatureIdValues.AntiAliasing => true,
@@ -173,6 +175,11 @@ public abstract partial class AcaciaRendererAsset {
                 new PipelineSlot(PipelineSlotKind.Color, "metallic_roughness"),
             },
             AcaciaRenderFeatureIdValues.DepthOfField => new[]
+            {
+                new PipelineSlot(PipelineSlotKind.Color, "hdr"),
+                new PipelineSlot(PipelineSlotKind.Depth, "depth"),
+            },
+            AcaciaRenderFeatureIdValues.TemporalAntiAliasing => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "hdr"),
                 new PipelineSlot(PipelineSlotKind.Depth, "depth"),
@@ -288,6 +295,10 @@ public abstract partial class AcaciaRendererAsset {
             AcaciaRenderFeatureIdValues.Ssr => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "ssr_result"),
+            },
+            AcaciaRenderFeatureIdValues.TemporalAntiAliasing => new[]
+            {
+                new PipelineSlot(PipelineSlotKind.Color, "temporal_hdr"),
             },
             AcaciaRenderFeatureIdValues.Bloom => new[]
             {

@@ -11,6 +11,7 @@
 
 use acacia_post::{
     DepthCopyFeature, DepthOfFieldConfig, DepthOfFieldFeature, SsaoConfig, SsaoFeature,
+    TemporalAaConfig, TemporalAaFeature, TemporalAaQuality,
 };
 use acacia_render::config::settings::{
     setting_f32, setting_f32_in_range, setting_u32, setting_u32_at_least,
@@ -94,6 +95,31 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
                 )?,
             },
         )))
+    });
+    registry.register("acacia::temporal_aa", |settings, _context| {
+        let defaults = TemporalAaConfig::default();
+        let quality = setting_u32(settings, "quality", defaults.quality.index())?;
+        let quality = TemporalAaQuality::from_index(quality).ok_or_else(|| {
+            format!("setting \"quality\" must be 0 (Low), 1 (Medium) or 2 (High); got {quality}")
+        })?;
+        Ok(Box::new(TemporalAaFeature::with_config(TemporalAaConfig {
+            quality,
+            sharpness: setting_f32_in_range(settings, "sharpness", defaults.sharpness, 0.0, 1.0)?,
+            current_frame_weight: setting_f32_in_range(
+                settings,
+                "current_frame_weight",
+                defaults.current_frame_weight,
+                0.01,
+                1.0,
+            )?,
+            anti_flicker: setting_f32_in_range(
+                settings,
+                "anti_flicker",
+                defaults.anti_flicker,
+                0.0,
+                1.0,
+            )?,
+        })))
     });
     registry.register("acacia::sky", |settings, _context| {
         Ok(Box::new(SkyFeature::from_settings(settings)?))

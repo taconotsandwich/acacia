@@ -1,7 +1,7 @@
 //! Post-processing effects: bloom, color grading, anti-aliasing, tone mapping
 //! and swapchain composite are dimension-neutral; depth copy, the HiZ pyramid,
-//! SSAO, SSR, volumetrics, depth of field and the exposure meter sit behind
-//! the `post3d` feature.
+//! SSAO, SSR, volumetrics, depth of field, the exposure meter and temporal
+//! anti-aliasing sit behind the `post3d` feature.
 
 pub mod anti_aliasing;
 mod authored_features;
@@ -33,6 +33,8 @@ pub mod ssr;
 pub mod ssr_config;
 #[cfg(feature = "post3d")]
 pub mod ssr_temporal;
+#[cfg(feature = "post3d")]
+pub mod temporal_aa;
 pub mod tonemap;
 #[cfg(feature = "post3d")]
 pub mod volumetric;
@@ -71,6 +73,10 @@ pub use ssr::SsrFeature;
 pub use ssr_config::SsrConfig;
 #[cfg(feature = "post3d")]
 pub use ssr_temporal::SsrTemporalState;
+#[cfg(feature = "post3d")]
+pub use temporal_aa::{
+    TemporalAaConfig, TemporalAaFeature, TemporalAaQuality, TEMPORAL_AA, TEMPORAL_HDR,
+};
 pub use tonemap::{TonemapConfig, TonemapFeature};
 #[cfg(feature = "post3d")]
 pub use volumetric::VolumetricFeature;

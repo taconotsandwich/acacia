@@ -224,6 +224,7 @@ public partial class ProjectSettingsTests
             new AcaciaHizFeature(),
             new AcaciaSsrFeature(),
             new AcaciaDepthOfFieldFeature(),
+            new AcaciaTemporalAntiAliasingFeature(),
             new AcaciaBloomFeature(),
             new AcaciaColorGradingFeature(),
             new AcaciaAntiAliasingFeature(),
@@ -258,6 +259,7 @@ public partial class ProjectSettingsTests
                 AcaciaRenderFeatureIds.HizBuild,
                 AcaciaRenderFeatureIds.Ssr,
                 AcaciaRenderFeatureIds.DepthOfField,
+                AcaciaRenderFeatureIds.TemporalAntiAliasing,
                 AcaciaRenderFeatureIds.Bloom,
                 AcaciaRenderFeatureIds.ColorGrading,
                 AcaciaRenderFeatureIds.AntiAliasing,
@@ -286,6 +288,7 @@ public partial class ProjectSettingsTests
         Assert.True(new AcaciaDeferredLightingFeature().IsNativeBacked);
         Assert.True(new AcaciaSkyFeature().IsNativeBacked);
         Assert.True(new AcaciaDepthOfFieldFeature().IsNativeBacked);
+        Assert.True(new AcaciaTemporalAntiAliasingFeature().IsNativeBacked);
         Assert.True(new AcaciaBloomFeature().IsNativeBacked);
         Assert.True(new AcaciaColorGradingFeature().IsNativeBacked);
         Assert.True(new AcaciaAntiAliasingFeature().IsNativeBacked);
@@ -335,6 +338,7 @@ public partial class ProjectSettingsTests
             AcaciaRenderFeatureIdValues.DeferredLighting,
             AcaciaRenderFeatureIdValues.Sky,
             AcaciaRenderFeatureIdValues.DepthOfField,
+            AcaciaRenderFeatureIdValues.TemporalAntiAliasing,
             AcaciaRenderFeatureIdValues.Bloom,
             AcaciaRenderFeatureIdValues.ColorGrading,
             AcaciaRenderFeatureIdValues.AntiAliasing,
@@ -399,6 +403,89 @@ public partial class ProjectSettingsTests
         tooWide.ValidateSettings(depthOfFieldId.ToString(), diagnostics);
         Assert.Contains(diagnostics, d => d.Code == "ACRP120" && d.Message.Contains("max_blur_radius", StringComparison.Ordinal));
         Assert.Equal(0.015f, new AcaciaDepthOfFieldFeature().MaxBlurRadius);
+    }
+
+    [Fact]
+    public void AcaciaTemporalAntiAliasingFeature_ValidatesItsSettingsAndItsPlaceBeforeThePostEffects()
+    {
+        DataBridge.ClearCache();
+        var opaqueId = AssetId.New();
+        var transparentId = AssetId.New();
+        var temporalId = AssetId.New();
+        var bloomId = AssetId.New();
+        var tonemapId = AssetId.New();
+        var compositeId = AssetId.New();
+        LoadDataAsset(opaqueId.ToString(), "type = \"AcaciaOpaqueFeature\"");
+        LoadDataAsset(transparentId.ToString(), "type = \"AcaciaTransparentFeature\"");
+        LoadDataAsset(
+            temporalId.ToString(),
+            "type = \"AcaciaTemporalAntiAliasingFeature\"\nquality = 2\nsharpness = 0.25\ncurrent_frame_weight = 0.05\nanti_flicker = 0.75");
+        LoadDataAsset(bloomId.ToString(), "type = \"AcaciaBloomFeature\"");
+        LoadDataAsset(tonemapId.ToString(), "type = \"AcaciaTonemapFeature\"");
+        LoadDataAsset(compositeId.ToString(), "type = \"AcaciaCompositeFeature\"");
+
+        var valid = new AcaciaRendererAsset3D
+        {
+            rendering_path = AcaciaRendererPath.Forward,
+            feature_assets = new[]
+            {
+                opaqueId.ToString(), transparentId.ToString(), temporalId.ToString(),
+                bloomId.ToString(), tonemapId.ToString(), compositeId.ToString(),
+            },
+        };
+        Assert.Empty(valid.Validate());
+        var config = TestDataPayload.DecodeTable(valid.ToPipelineConfigPayload());
+        var settings = TestDataPayload.Table(
+            TestDataPayload.Feature(config, "acacia::temporal_aa"),
+            "settings");
+        Assert.Equal(2L, Convert.ToInt64(settings["quality"]));
+        Assert.Equal(0.25, Assert.IsType<double>(settings["sharpness"]), 5);
+        Assert.Equal(0.05, Assert.IsType<double>(settings["current_frame_weight"]), 5);
+        Assert.Equal(0.75, Assert.IsType<double>(settings["anti_flicker"]), 5);
+
+        var resolvedAfterBloom = new AcaciaRendererAsset3D
+        {
+            rendering_path = AcaciaRendererPath.Forward,
+            feature_assets = new[]
+            {
+                opaqueId.ToString(), transparentId.ToString(), bloomId.ToString(),
+                temporalId.ToString(), tonemapId.ToString(), compositeId.ToString(),
+            },
+        };
+        Assert.Contains(resolvedAfterBloom.Validate(), diagnostic =>
+            diagnostic.Code == "ACRP109"
+            && diagnostic.Message.Contains("'acacia::temporal_aa' must be ordered before 'acacia::bloom'", StringComparison.Ordinal));
+
+        var resolvedBeforeTransparent = new AcaciaRendererAsset3D
+        {
+            rendering_path = AcaciaRendererPath.Forward,
+            feature_assets = new[]
+            {
+                opaqueId.ToString(), temporalId.ToString(), transparentId.ToString(),
+                tonemapId.ToString(), compositeId.ToString(),
+            },
+        };
+        Assert.Contains(resolvedBeforeTransparent.Validate(), diagnostic =>
+            diagnostic.Code == "ACRP109"
+            && diagnostic.Message.Contains("'acacia::transparent' must be ordered before 'acacia::temporal_aa'", StringComparison.Ordinal));
+
+        var outOfRange = new AcaciaTemporalAntiAliasingFeature
+        {
+            Sharpness = 1.5f,
+            CurrentFrameWeight = 0.0f,
+            AntiFlicker = float.NaN,
+        };
+        outOfRange.quality = (AcaciaTemporalAntiAliasingQuality)3;
+        var diagnostics = new List<AcaciaRenderPipelineDiagnostic>();
+        outOfRange.ValidateSettings(temporalId.ToString(), diagnostics);
+        foreach (var field in new[] { "quality", "sharpness", "current_frame_weight", "anti_flicker" })
+            Assert.Contains(diagnostics, d => d.Code == "ACRP120" && d.Message.Contains(field, StringComparison.Ordinal));
+
+        var defaults = new AcaciaTemporalAntiAliasingFeature();
+        Assert.Equal(AcaciaTemporalAntiAliasingQuality.Medium, defaults.Quality);
+        Assert.Equal(0.0f, defaults.Sharpness);
+        Assert.Equal(0.1f, defaults.CurrentFrameWeight);
+        Assert.Equal(0.5f, defaults.AntiFlicker);
     }
 
     [Fact]

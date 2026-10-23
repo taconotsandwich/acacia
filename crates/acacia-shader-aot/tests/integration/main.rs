@@ -16,6 +16,7 @@ mod render3d_bindings;
 mod render3d_lights;
 mod runtime_graph;
 mod static_instances;
+mod temporal_aa;
 mod temporal_views;
 mod terrain2d;
 mod tilemap3d_frame;
