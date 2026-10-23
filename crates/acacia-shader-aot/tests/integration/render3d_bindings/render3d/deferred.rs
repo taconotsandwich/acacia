@@ -48,24 +48,42 @@ fn surface_depth(gpu: &GpuDevice) -> api::TextureView {
 }
 
 /// A model target over the target holding the Standard model with no
-/// extension, all zero as a new texture is.
+/// extension: all zero, written, since a new texture's texels are undefined.
 fn standard_model(gpu: &GpuDevice) -> api::TextureView {
-    gpu.create_texture(&api::TextureDescriptor {
-        label: Some("deferred_fixture_model"),
-        size: api::Extent3d {
-            width: geometry::SIZE,
-            height: geometry::SIZE,
-            depth_or_array_layers: 1,
+    let size = api::Extent3d {
+        width: geometry::SIZE,
+        height: geometry::SIZE,
+        depth_or_array_layers: 1,
+    };
+    let model = gpu
+        .create_texture(&api::TextureDescriptor {
+            label: Some("deferred_fixture_model"),
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: api::TextureDimension::D2,
+            format: api::TextureFormat::Rgba8Uint,
+            usage: api::TextureUsages::TEXTURE_BINDING | api::TextureUsages::COPY_DST,
+            view_formats: &[],
+        })
+        .unwrap();
+    gpu.write_texture(
+        api::TexelCopyTextureInfo {
+            texture: &model,
+            mip_level: 0,
+            origin: Default::default(),
+            aspect: api::TextureAspect::All,
         },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: api::TextureDimension::D2,
-        format: api::TextureFormat::Rgba8Uint,
-        usage: api::TextureUsages::TEXTURE_BINDING,
-        view_formats: &[],
-    })
-    .unwrap()
-    .create_view(&Default::default())
+        &vec![0; (geometry::SIZE * geometry::SIZE * 4) as usize],
+        api::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(geometry::SIZE * 4),
+            rows_per_image: Some(geometry::SIZE),
+        },
+        size,
+    )
+    .unwrap();
+    model.create_view(&Default::default())
 }
 
 fn gbuffer_group(
