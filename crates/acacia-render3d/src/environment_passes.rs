@@ -16,7 +16,9 @@ use acacia_render::RenderGraph;
 pub trait EnvironmentPassBuilder: Send + Sync + 'static {
     /// Add the passes the frame's outputs share to the frame graph. See
     /// [`RenderFeature::build_frame`](acacia_render::RenderFeature::build_frame).
-    fn build_frame(&self, graph: &mut RenderGraph, world: &World);
+    /// `update` is when the pipeline drawing the sky wants the environment
+    /// its scene is lit by captured again.
+    fn build_frame(&self, graph: &mut RenderGraph, world: &World, update: SkyEnvironmentUpdate);
 
     /// Add the passes of the view being rendered, which draws a sky, to its
     /// graph, before the sky feature's own. See
@@ -28,6 +30,30 @@ pub trait EnvironmentPassBuilder: Send + Sync + 'static {
     /// environment draws that sky, and say whether it did. When it does not,
     /// the sky feature draws its cubemap sky.
     fn build_sky(&self, graph: &mut RenderGraph, world: &World) -> bool;
+}
+
+/// When a pipeline that draws a sky captures the environment its scene is
+/// lit by again.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[repr(u32)]
+pub enum SkyEnvironmentUpdate {
+    /// When the sky changes.
+    #[default]
+    OnChange,
+    /// Every frame.
+    EveryFrame,
+}
+
+impl TryFrom<u32> for SkyEnvironmentUpdate {
+    type Error = &'static str;
+
+    fn try_from(value: u32) -> Result<Self, Self::Error> {
+        match value {
+            0 => Ok(Self::OnChange),
+            1 => Ok(Self::EveryFrame),
+            _ => Err("environment_update must be OnChange or EveryFrame"),
+        }
+    }
 }
 
 /// The environment's pass builder, present while an environment that draws

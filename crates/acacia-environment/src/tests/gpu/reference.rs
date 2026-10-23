@@ -145,9 +145,7 @@ fn sky_view_direction(medium: &AtmosphereMedium, r: f32, x: u32, y: u32, size: [
     )
 }
 
-/// The sky's luminance at sky-view texel `(x, y)` for `view`, reading
-/// multiple scattering from the GPU's multi-scattering table, which the
-/// tables' own test holds to the CPU model.
+/// The sky's luminance at sky-view texel `(x, y)` for `view`.
 pub(super) fn sky_view(
     medium: &AtmosphereMedium,
     view: &GpuSkyView,
@@ -157,8 +155,27 @@ pub(super) fn sky_view(
     y: u32,
     size: [u32; 2],
 ) -> Vec3 {
+    let direction = sky_view_direction(medium, view.radius, x, y, size);
+    sky_luminance(
+        medium,
+        view,
+        multiscattering,
+        multiscattering_size,
+        direction,
+    )
+}
+
+/// The sky's luminance along `direction` for `view`, capped as half floats
+/// store it, reading multiple scattering from the GPU's multi-scattering
+/// table, which the tables' own test holds to the CPU model.
+pub(super) fn sky_luminance(
+    medium: &AtmosphereMedium,
+    view: &GpuSkyView,
+    multiscattering: &[Vec3],
+    multiscattering_size: [u32; 2],
+    direction: Vec3,
+) -> Vec3 {
     let r = view.radius;
-    let direction = sky_view_direction(medium, r, x, y, size);
     let mu = direction.y;
     let ray_length = if medium.ray_hits_ground(r, mu) {
         medium.distance_to_ground(r, mu)

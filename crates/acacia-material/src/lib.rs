@@ -12,7 +12,6 @@ pub mod features;
 pub mod gpu_driven_lit;
 pub mod gpu_driven_unlit;
 pub mod gpu_init;
-pub mod ibl_build;
 pub mod instance_gpu_buffer;
 pub mod light_buffer;
 pub mod light_clusters;
@@ -68,7 +67,6 @@ pub use gpu_driven_unlit::{
     UnlitBatches, UnlitGpuCullFeature, UnlitGpuDrivenState,
 };
 pub use gpu_init::{init_gpu_pipeline_resources, GpuPipelineConfig, GpuPipelineInit};
-pub use ibl_build::{build_ibl_from_skybox, IblBuildState};
 pub use instance_gpu_buffer::{
     prepare_instance_buffer, InstanceGpuBuffer, DEFAULT_INSTANCE_CAPACITY, INSTANCE_DATA_SIZE,
 };
@@ -124,9 +122,7 @@ pub use shader_registry::SHADER_VARIANT_SETS;
 pub use shadow_feature::{
     point_cube_resolution, spot_array_resolution, ShadowDepthPipelineRes, ShadowFeature,
 };
-pub use sky_feature::{
-    CloudQuality, SkyEnvironmentUpdate, SkyFeature, SkyboxParams, SkyboxPipelineRes,
-};
+pub use sky_feature::{CloudQuality, SkyFeature, SkyboxParams, SkyboxPipelineRes};
 pub use skybox_load::{load_skybox_cubemap, SkyboxLoadState};
 pub use sort_key::SortKey;
 pub use stylized::{StylizedMaterial, StylizedMaterialUniforms, StylizedPipelineRes};

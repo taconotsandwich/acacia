@@ -1,6 +1,8 @@
 //! The atmosphere's lookup tables, built on the GPU by the passes the
-//! environment hands the sky feature, against the CPU model.
+//! environment hands the sky feature, and the sky captured after them,
+//! against the CPU model.
 
+mod capture;
 mod reference;
 mod sky;
 mod sky_view;
@@ -15,7 +17,7 @@ use acacia_gpu::{
     TexturePool, TextureStore,
 };
 use acacia_render::RenderGraph;
-use acacia_render3d::EnvironmentPasses;
+use acacia_render3d::{EnvironmentPasses, SkyEnvironmentUpdate};
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::{build_shader_library, player_shader_registries, ShaderBackend};
 use glam::Vec3;
@@ -24,6 +26,7 @@ use crate::atmosphere_luts::{AtmosphereLuts, MULTISCATTERING_SIZE, TRANSMITTANCE
 use crate::{Atmosphere, AtmosphereMedium, EnvironmentPlugin};
 
 const BUILD: [&str; 2] = ["atmosphere_transmittance", "atmosphere_multiscattering"];
+const CAPTURE: &str = "environment_capture";
 
 /// Errors are relative to the CPU value, and below this share of the
 /// table's brightest value relative to that instead, so the dark texels of
@@ -45,11 +48,14 @@ const MULTISCATTERING_ROWS: [u32; 4] = [0, 10, 21, 31];
 
 fn app(gpu: &GpuDevice) -> App {
     let backends = ShaderBackend::tool_backends_for_target_os(std::env::consts::OS);
-    let library = build_shader_library(
-        &player_shader_registries(&["acacia-environment3d"]),
-        &backends,
-    )
-    .expect("bake the environment shaders for the local backends");
+    // The sky is captured into the light crate's image-based lighting.
+    let mut registries = player_shader_registries(&["acacia-environment3d"]);
+    registries.push((
+        "acacia-light3d",
+        acacia_light3d::shader_registry::VARIANT_SETS,
+    ));
+    let library = build_shader_library(&registries, &backends)
+        .expect("bake the environment shaders for the local backends");
     let mut app = App::new();
     app.add_resource(gpu.clone());
     app.add_resource(TextureStore::new());
@@ -87,13 +93,18 @@ fn execute(app: &mut App, gpu: &GpuDevice, graph: &mut RenderGraph, pool: &mut T
 /// Run a frame and the environment's share of a sky pipeline's frame
 /// graph, returning the passes it held.
 fn render(app: &mut App, gpu: &GpuDevice) -> Vec<String> {
+    render_with(app, gpu, SkyEnvironmentUpdate::OnChange)
+}
+
+/// [`render`] for a pipeline that captures its sky again by `update`.
+fn render_with(app: &mut App, gpu: &GpuDevice, update: SkyEnvironmentUpdate) -> Vec<String> {
     app.update();
     let mut graph = RenderGraph::frame_scoped(64, 64);
     graph.set_sample_count(1);
     graph.set_color_load();
     graph.set_depth_clear(true);
     let passes = Arc::clone(&app.world.resource::<EnvironmentPasses>().0);
-    passes.build_frame(&mut graph, &app.world);
+    passes.build_frame(&mut graph, &app.world, update);
     let names = acacia_render::debug::pass_names(&graph)
         .into_iter()
         .map(str::to_owned)
@@ -107,13 +118,23 @@ fn render(app: &mut App, gpu: &GpuDevice) -> Vec<String> {
 /// The RGB of each texel of a half-float table, row by row.
 fn read_table(app: &App, gpu: &GpuDevice, handle: TextureHandle, size: Extent3d) -> Vec<Vec3> {
     let textures = app.world.resource::<TextureStore>();
-    let texture = textures.texture(handle).expect("table texture");
+    read_texture(
+        gpu,
+        textures.texture(handle).expect("table texture"),
+        0,
+        size,
+    )
+}
+
+/// The RGB of each texel of `mip_level` of a half-float texture, `size` at
+/// that mip, row by row and layer by layer.
+fn read_texture(gpu: &GpuDevice, texture: &Texture, mip_level: u32, size: Extent3d) -> Vec<Vec3> {
     let texel_bytes = 8;
     let row_bytes = (size.width * texel_bytes).div_ceil(256) * 256;
     let staging = gpu
         .create_buffer(&BufferDescriptor {
-            label: Some("atmosphere table readback"),
-            size: u64::from(row_bytes * size.height),
+            label: Some("environment readback"),
+            size: u64::from(row_bytes * size.height * size.depth_or_array_layers),
             usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
         })
         .expect("readback buffer");
@@ -121,7 +142,7 @@ fn read_table(app: &App, gpu: &GpuDevice, handle: TextureHandle, size: Extent3d)
     encoder.copy_texture_to_buffer(
         TexelCopyTextureInfo {
             texture,
-            mip_level: 0,
+            mip_level,
             origin: Origin3d::default(),
             aspect: TextureAspect::All,
         },
@@ -135,9 +156,9 @@ fn read_table(app: &App, gpu: &GpuDevice, handle: TextureHandle, size: Extent3d)
         },
         size,
     );
-    let submission = gpu.submit(encoder.finish()).expect("copy the table");
+    let submission = gpu.submit(encoder.finish()).expect("copy the texture");
     let bytes = pollster::block_on(gpu.read_buffer(&staging, 0..staging.size(), Some(submission)))
-        .expect("read the table back");
+        .expect("read the texture back");
     bytes
         .chunks_exact(row_bytes as usize)
         .flat_map(|row| {
@@ -226,20 +247,22 @@ fn atmosphere(app: &mut App, entity: Entity) -> &mut Atmosphere {
 }
 
 /// The tables match the CPU model, are built only in the frames the
-/// scene's medium changes, and not at all without a valid atmosphere.
+/// scene's medium changes, and not at all without a valid atmosphere; the
+/// sky is captured after them.
 fn check_atmosphere_tables(gpu: &GpuDevice) {
     let mut app = app(gpu);
     assert!(render(&mut app, gpu).is_empty());
 
+    let built = [BUILD[0], BUILD[1], CAPTURE];
     let entity = app.world.spawn();
     app.world.insert(entity, Atmosphere::default());
-    assert_eq!(render(&mut app, gpu), BUILD);
+    assert_eq!(render(&mut app, gpu), built);
     check_tables(&app, gpu, &Atmosphere::default().medium());
     assert!(render(&mut app, gpu).is_empty());
 
     atmosphere(&mut app, entity).haze = 4.0;
     let hazy = atmosphere(&mut app, entity).medium();
-    assert_eq!(render(&mut app, gpu), BUILD);
+    assert_eq!(render(&mut app, gpu), built);
     check_tables(&app, gpu, &hazy);
 
     app.world.set_component_enabled::<Atmosphere>(entity, false);
@@ -250,17 +273,27 @@ fn check_atmosphere_tables(gpu: &GpuDevice) {
     atmosphere(&mut app, entity).haze = f32::NAN;
     assert!(render(&mut app, gpu).is_empty());
     atmosphere(&mut app, entity).haze = 1.0;
-    assert_eq!(render(&mut app, gpu), BUILD);
+    assert_eq!(render(&mut app, gpu), built);
+}
+
+/// The portable device, opened once for every test that runs on it, as the
+/// linked one is. A device of its own per test had libtest threads opening
+/// and closing devices while others named objects, and the Vulkan loader
+/// faults walking its device list then.
+fn portable_gpu() -> Option<GpuDevice> {
+    static GPU: acacia_gpu_test_support::GpuTestHarness =
+        acacia_gpu_test_support::GpuTestHarness::new();
+    GPU.get_or_probe(|| {
+        GpuDevice::new_with_config(&acacia_gpu::GraphicsConfig {
+            backend: acacia_gpu::GraphicsBackendPreference::Wgpu,
+            ..acacia_gpu_test_support::gpu_test_graphics_config()
+        })
+    })
 }
 
 #[test]
 fn portable_atmosphere_tables_match_the_cpu_model() {
-    let config = acacia_gpu::GraphicsConfig {
-        backend: acacia_gpu::GraphicsBackendPreference::Wgpu,
-        ..acacia_gpu_test_support::gpu_test_graphics_config()
-    };
-    let Some(gpu) = acacia_gpu_test_support::gpu_or_skip(GpuDevice::new_with_config(&config))
-    else {
+    let Some(gpu) = portable_gpu() else {
         return;
     };
     check_atmosphere_tables(&gpu);
@@ -276,12 +309,7 @@ fn atmosphere_tables_match_the_cpu_model() {
 
 #[test]
 fn portable_sky_view_matches_the_cpu_model() {
-    let config = acacia_gpu::GraphicsConfig {
-        backend: acacia_gpu::GraphicsBackendPreference::Wgpu,
-        ..acacia_gpu_test_support::gpu_test_graphics_config()
-    };
-    let Some(gpu) = acacia_gpu_test_support::gpu_or_skip(GpuDevice::new_with_config(&config))
-    else {
+    let Some(gpu) = portable_gpu() else {
         return;
     };
     sky_view::check_sky_view(&gpu);
@@ -297,12 +325,7 @@ fn sky_view_matches_the_cpu_model() {
 
 #[test]
 fn portable_physical_sky_matches_the_cpu_model() {
-    let config = acacia_gpu::GraphicsConfig {
-        backend: acacia_gpu::GraphicsBackendPreference::Wgpu,
-        ..acacia_gpu_test_support::gpu_test_graphics_config()
-    };
-    let Some(gpu) = acacia_gpu_test_support::gpu_or_skip(GpuDevice::new_with_config(&config))
-    else {
+    let Some(gpu) = portable_gpu() else {
         return;
     };
     sky::check_physical_sky(&gpu);
@@ -314,4 +337,36 @@ fn physical_sky_matches_the_cpu_model() {
         return;
     };
     sky::check_physical_sky(&gpu);
+}
+
+#[test]
+fn portable_atmosphere_capture_matches_the_cpu_model() {
+    let Some(gpu) = portable_gpu() else {
+        return;
+    };
+    capture::check_atmosphere_capture(&gpu);
+}
+
+#[test]
+fn atmosphere_capture_matches_the_cpu_model() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    capture::check_atmosphere_capture(&gpu);
+}
+
+#[test]
+fn portable_cubemap_capture_holds_the_sky_drawn() {
+    let Some(gpu) = portable_gpu() else {
+        return;
+    };
+    capture::check_cubemap_capture(&gpu);
+}
+
+#[test]
+fn cubemap_capture_holds_the_sky_drawn() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    capture::check_cubemap_capture(&gpu);
 }

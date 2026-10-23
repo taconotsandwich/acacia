@@ -4,7 +4,7 @@
 // the lights' illuminance carries. The ground is not drawn: rays that meet
 // it stop there.
 
-#import "atmosphere.wgsl"
+#import "sky_luminance.wgsl"
 #import "../fullscreen.wgsl"
 
 @group(0) @binding(0) var<uniform> atmosphere: Atmosphere;
@@ -13,61 +13,10 @@
 @group(0) @binding(3) var multiscattering_lut: texture_2d<f32>;
 @group(0) @binding(4) var lut_sampler: sampler;
 
-// Steps along each ray, squeezed towards the view, where the air is
-// densest along the rays that graze the horizon.
-const STEPS: u32 = 30u;
-const STEP_OFFSET: f32 = 0.3;
-
 @fragment
 fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
-    let r = view.radius;
-    let direction = atmosphere_sky_view_direction(atmosphere, r, in.position.xy);
-    let mu = direction.y;
-    var ray_length = atmosphere_distance_to_top(atmosphere, r, mu);
-    if atmosphere_ray_hits_ground(atmosphere, r, mu) {
-        ray_length = atmosphere_distance_to_ground(atmosphere, r, mu);
-    }
-    var phases: array<vec2<f32>, 2>;
-    for (var light = 0u; light < 2u; light++) {
-        let cos_theta = dot(direction, view.lights[light].direction);
-        phases[light] = vec2<f32>(
-            atmosphere_rayleigh_phase(cos_theta),
-            atmosphere_mie_phase(cos_theta, atmosphere.mie_anisotropy),
-        );
-    }
-
-    let origin = vec3<f32>(0.0, r, 0.0);
-    var luminance = vec3<f32>(0.0);
-    var throughput = vec3<f32>(1.0);
-    for (var index = 0u; index < STEPS; index++) {
-        let start = f32(index) / f32(STEPS);
-        let end = f32(index + 1u) / f32(STEPS);
-        let dt = ray_length * (end * end - start * start);
-        let t = ray_length * start * start + STEP_OFFSET * dt;
-        let position = origin + t * direction;
-        let height = length(position);
-        let up = position / height;
-        let medium = atmosphere_sample(atmosphere, atmosphere_altitude_along(atmosphere, r, mu, t));
-        let step_transmittance = exp(-medium.extinction * dt);
-        var source = vec3<f32>(0.0);
-        for (var light = 0u; light < 2u; light++) {
-            let sky_light = view.lights[light];
-            let light_mu = dot(sky_light.direction, up);
-            let direct = atmosphere_transmittance_to_top(
-                atmosphere, transmittance_lut, lut_sampler, height, light_mu);
-            let multiple = textureSampleLevel(
-                multiscattering_lut,
-                lut_sampler,
-                atmosphere_multiscattering_uv(atmosphere, height, light_mu),
-                0.0,
-            ).rgb;
-            let phase = phases[light];
-            let single = direct * (medium.rayleigh * phase.x + medium.mie * phase.y);
-            source += sky_light.illuminance * (single + multiple * medium.scattering);
-        }
-        luminance += throughput * atmosphere_integrate_step(
-            source, medium.extinction, step_transmittance, dt);
-        throughput *= step_transmittance;
-    }
+    let direction = atmosphere_sky_view_direction(atmosphere, view.radius, in.position.xy);
+    let luminance = atmosphere_sky_luminance(
+        atmosphere, view, transmittance_lut, multiscattering_lut, lut_sampler, direction);
     return vec4<f32>(min(luminance, vec3<f32>(HALF_MAX)), 1.0);
 }

@@ -228,7 +228,6 @@ pub struct Environment<'a> {
     pub prefiltered: &'a IblPrefilteredEnv,
     pub brdf_lut: &'a IblBrdfLut,
     pub irradiance: &'a IblDiffuseIrradiance,
-    pub intensity: f32,
 }
 
 /// What a lighting group binds.
@@ -252,9 +251,8 @@ pub struct LightingSources<'a> {
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct IblParamsGpu {
     mip_max: f32,
-    intensity: f32,
     enabled: u32,
-    _pad: u32,
+    _pad: [u32; 2],
 }
 
 struct ShadowPlaceholders {
@@ -361,9 +359,8 @@ impl LightingGroup {
                     label: Some("lighting_environment_params"),
                     contents: bytemuck::bytes_of(&IblParamsGpu {
                         mip_max: (PREFILTER_MIP_COUNT - 1) as f32,
-                        intensity: environment.map_or(0.0, |environment| environment.intensity),
                         enabled: u32::from(environment.is_some()),
-                        _pad: 0,
+                        _pad: [0; 2],
                     }),
                     usage: acacia_gpu::api::BufferUsages::UNIFORM,
                 })?,

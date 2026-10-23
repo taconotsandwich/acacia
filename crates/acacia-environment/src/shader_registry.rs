@@ -1,29 +1,33 @@
 use acacia_shader::ShaderVariantSet;
 
-const ATMOSPHERE_INCLUDES: &[(&str, &str)] = &[
-    (
-        "shaders/sky/atmosphere.wgsl",
-        include_str!("../../../shaders/sky/atmosphere.wgsl"),
-    ),
-    (
-        "shaders/common/constants.wgsl",
-        include_str!("../../../shaders/common/constants.wgsl"),
-    ),
-    (
-        "shaders/fullscreen.wgsl",
-        include_str!("../../../shaders/fullscreen.wgsl"),
-    ),
-];
+const ATMOSPHERE: (&str, &str) = (
+    "shaders/sky/atmosphere.wgsl",
+    include_str!("../../../shaders/sky/atmosphere.wgsl"),
+);
+const CONSTANTS: (&str, &str) = (
+    "shaders/common/constants.wgsl",
+    include_str!("../../../shaders/common/constants.wgsl"),
+);
+const FULLSCREEN: (&str, &str) = (
+    "shaders/fullscreen.wgsl",
+    include_str!("../../../shaders/fullscreen.wgsl"),
+);
+const SKY_LUMINANCE: (&str, &str) = (
+    "shaders/sky/sky_luminance.wgsl",
+    include_str!("../../../shaders/sky/sky_luminance.wgsl"),
+);
+const CUBE_FACE: (&str, &str) = (
+    "shaders/common/cube_face.wgsl",
+    include_str!("../../../shaders/common/cube_face.wgsl"),
+);
+
+const ATMOSPHERE_INCLUDES: &[(&str, &str)] = &[ATMOSPHERE, CONSTANTS, FULLSCREEN];
+
+const SKY_VIEW_INCLUDES: &[(&str, &str)] = &[ATMOSPHERE, CONSTANTS, SKY_LUMINANCE, FULLSCREEN];
 
 const PHYSICAL_SKY_INCLUDES: &[(&str, &str)] = &[
-    (
-        "shaders/sky/atmosphere.wgsl",
-        include_str!("../../../shaders/sky/atmosphere.wgsl"),
-    ),
-    (
-        "shaders/common/constants.wgsl",
-        include_str!("../../../shaders/common/constants.wgsl"),
-    ),
+    ATMOSPHERE,
+    CONSTANTS,
     (
         "shaders/common/uniforms.wgsl",
         include_str!("../../../shaders/common/uniforms.wgsl"),
@@ -36,6 +40,18 @@ const PHYSICAL_SKY_INCLUDES: &[(&str, &str)] = &[
         "shaders/common/view_ray.wgsl",
         include_str!("../../../shaders/common/view_ray.wgsl"),
     ),
+];
+
+const CAPTURE_ATMOSPHERE_INCLUDES: &[(&str, &str)] =
+    &[ATMOSPHERE, CONSTANTS, SKY_LUMINANCE, CUBE_FACE];
+
+const CAPTURE_CUBEMAP_INCLUDES: &[(&str, &str)] = &[
+    (
+        "shaders/sky/rotation.wgsl",
+        include_str!("../../../shaders/sky/rotation.wgsl"),
+    ),
+    CONSTANTS,
+    CUBE_FACE,
 ];
 
 pub const VARIANT_SETS: &[ShaderVariantSet] = &[
@@ -57,7 +73,7 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
         name: "sky_view_lut",
         root_path: "shaders/sky/sky_view_lut.wgsl",
         root_source: include_str!("../../../shaders/sky/sky_view_lut.wgsl"),
-        includes: ATMOSPHERE_INCLUDES,
+        includes: SKY_VIEW_INCLUDES,
         define_sets: &[&[]],
     },
     ShaderVariantSet {
@@ -65,6 +81,20 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
         root_path: "shaders/sky/physical_sky.wgsl",
         root_source: include_str!("../../../shaders/sky/physical_sky.wgsl"),
         includes: PHYSICAL_SKY_INCLUDES,
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "sky_capture_atmosphere",
+        root_path: "shaders/sky/capture_atmosphere.wgsl",
+        root_source: include_str!("../../../shaders/sky/capture_atmosphere.wgsl"),
+        includes: CAPTURE_ATMOSPHERE_INCLUDES,
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "sky_capture_cubemap",
+        root_path: "shaders/sky/capture_cubemap.wgsl",
+        root_source: include_str!("../../../shaders/sky/capture_cubemap.wgsl"),
+        includes: CAPTURE_CUBEMAP_INCLUDES,
         define_sets: &[&[]],
     },
 ];

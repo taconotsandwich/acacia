@@ -1,8 +1,8 @@
 // pbr/shading/indirect.wgsl - Ambient light on a PBR surface, shared by the
 // deferred lighting pass and forward PBR. It reads the environment the
-// lighting group (group 1) binds at 10-16; while `ibl_params.enabled` is 0
-// the textures are placeholders and the ambient is a flat 0.03. The
-// screen-space ambient occlusion at 17 is 1 while the frame has none.
+// lighting group (group 1) binds at 10-16, which holds the sky the scene is
+// lit by in cd/m^2; while `ibl_params.enabled` is 0 the textures are
+// placeholders and the ambient is a flat 0.03.
 #import "../brdf.wgsl"
 #import "surface.wgsl"
 #import "hair.wgsl"
@@ -10,12 +10,10 @@
 struct IblParams {
     // (mip_count - 1) so the shader can avoid a divide.
     mip_max: f32,
-    // Multiplier on the IBL contribution. Matches the skybox intensity
-    // so an HDR env-map can ramp without clipping the diffuse path.
-    intensity: f32,
     // 1 when the textures below are the scene's environment.
     enabled: u32,
-    _pad: u32,
+    _pad0: u32,
+    _pad1: u32,
 };
 
 @group(1) @binding(10) var<uniform> ibl_params: IblParams;
@@ -114,7 +112,7 @@ fn shade_indirect(surface: PbrSurface, view_dir: vec3<f32>) -> vec3<f32> {
         let kd_ibl = (vec3<f32>(1.0) - f_ibl) * (1.0 - surface.metallic);
         let ibl_diffuse = kd_ibl * diffuse_irradiance * surface.base_color.rgb * reflected_diffuse;
 
-        return (ibl_diffuse + ibl_specular) * surface.occlusion * ibl_params.intensity;
+        return (ibl_diffuse + ibl_specular) * surface.occlusion;
     }
     return flat_ambient(surface);
 }

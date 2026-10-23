@@ -10,8 +10,9 @@ use crate::{Atmosphere, SkyCubemap, VolumetricClouds};
 /// loads nodes, their authoring descriptors. With the renderer behind it,
 /// it also hands the scene's cubemap sky to the renderer before each frame
 /// renders, builds the atmosphere's lookup tables in the frame graph of each
-/// pipeline that draws a sky, and the sky-view table in the graph of each
-/// view that draws one.
+/// pipeline that draws a sky, then captures the sky the scene is lit by
+/// there, and builds the sky-view table in the graph of each view that draws
+/// one.
 pub struct EnvironmentPlugin;
 
 impl Plugin for EnvironmentPlugin {
@@ -35,10 +36,14 @@ impl Plugin for EnvironmentPlugin {
             use crate::atmosphere_luts::{
                 prepare_atmosphere_luts, prepare_sky_view, AtmosphereLuts, AtmospherePasses,
             };
+            use crate::environment_capture::{prepare_environment_capture, EnvironmentCapture};
 
             app.add_resource(AtmosphereLuts::default());
             app.add_resource(EnvironmentPasses(Arc::new(AtmospherePasses)));
             app.add_system(acacia_ecs::Phase::PreRender, prepare_atmosphere_luts);
+            // Exclusive, so it runs after the tables' system in the phase.
+            app.add_resource(EnvironmentCapture::default());
+            app.add_exclusive_system(acacia_ecs::Phase::PreRender, prepare_environment_capture);
             let mut preparers = app
                 .world
                 .remove_resource::<RenderOutputPreparers>()

@@ -132,18 +132,20 @@ fn all_render_capabilities_cover_the_whole_validation_corpus_once() {
 }
 
 #[test]
-fn environment_selects_its_atmosphere_tables_and_sky_without_other_draw_shaders() {
+fn environment_selects_its_atmosphere_tables_sky_and_capture_without_other_draw_shaders() {
     let registries = player_shader_registries(&["acacia-environment3d"]);
     assert_eq!(
         set_names(&registries),
         BTreeSet::from([
             "physical_sky",
+            "sky_capture_atmosphere",
+            "sky_capture_cubemap",
             "sky_multiscattering_lut",
             "sky_transmittance_lut",
             "sky_view_lut"
         ])
     );
-    assert_eq!(variant_count(&registries), 4);
+    assert_eq!(variant_count(&registries), 6);
 }
 
 #[test]

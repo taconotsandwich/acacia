@@ -1,4 +1,4 @@
-#import "../sky/rotation.wgsl"
+#import "../common/cube_face.wgsl"
 
 // ibl/prefilter_env.wgsl
 //
@@ -19,12 +19,12 @@ const SAMPLE_COUNT: u32 = 64u;
 const PI: f32 = 3.14159265358979323846;
 
 struct PrefilterParams {
-    // Roughness for this mip level, in [0, 1].
-    roughness: f32,
     // Edge length of the destination mip in pixels.
     face_size: f32,
-    rotation_sin: f32,
-    rotation_cos: f32,
+    // Roughness for this mip level, in [0, 1].
+    roughness: f32,
+    _pad0: f32,
+    _pad1: f32,
 };
 
 @group(0) @binding(0) var source_cube: texture_cube<f32>;
@@ -69,22 +69,6 @@ fn importance_sample_ggx(xi: vec2<f32>, n: vec3<f32>, roughness: f32) -> vec3<f3
     return normalize(tangent * h_ts.x + bitangent * h_ts.y + n * h_ts.z);
 }
 
-// Map a face index + 2D coordinate on that face (in [-1, 1]) to a 3D
-// direction in cube space. Face order matches the wgpu convention:
-//   0=+X, 1=-X, 2=+Y, 3=-Y, 4=+Z, 5=-Z.
-fn cube_direction(face: u32, uv: vec2<f32>) -> vec3<f32> {
-    let s = uv.x;
-    let t = uv.y;
-    switch face {
-        case 0u: { return normalize(vec3<f32>( 1.0, -t, -s)); }
-        case 1u: { return normalize(vec3<f32>(-1.0, -t,  s)); }
-        case 2u: { return normalize(vec3<f32>( s,  1.0,  t)); }
-        case 3u: { return normalize(vec3<f32>( s, -1.0, -t)); }
-        case 4u: { return normalize(vec3<f32>( s, -t,  1.0)); }
-        default: { return normalize(vec3<f32>(-s, -t, -1.0)); }
-    }
-}
-
 @compute @workgroup_size(8, 8, 1)
 fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let face_size = u32(params.face_size);
@@ -95,10 +79,7 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
         return;
     }
 
-    // Texel center in [-1, 1] across the face.
-    let uv = (vec2<f32>(gid.xy) + 0.5) / params.face_size;
-    let uv_signed = uv * 2.0 - vec2<f32>(1.0);
-    let n = cube_direction(gid.z, uv_signed);
+    let n = cube_texel_direction(gid.z, gid.xy, face_size);
     // The Karis approximation: view == reflection == normal. This is wrong
     // off-axis (R != N) but the practical IBL prefilter literature accepts
     // it because the alternative requires per-view filtering at runtime.
@@ -117,7 +98,7 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
             // Sample the source cube at mip 0 — the prefilter integrates
             // the raw environment radiance. Using a higher mip would
             // double-blur.
-            let radiance = textureSampleLevel(source_cube, source_sampler, environment_sample_direction(l, params.rotation_sin, params.rotation_cos), 0.0).rgb;
+            let radiance = textureSampleLevel(source_cube, source_sampler, l, 0.0).rgb;
             prefiltered = prefiltered + radiance * n_dot_l;
             total_weight = total_weight + n_dot_l;
         }

@@ -1,6 +1,7 @@
 //! What the sky-view table of one view is built from: where the view is in
 //! the atmosphere and the lights the atmosphere scatters, in the view's
-//! pre-exposed luminance.
+//! pre-exposed luminance; and what the environment the scene is lit by is
+//! captured from.
 
 use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform3D, World};
@@ -54,6 +55,11 @@ impl GpuSkyLight {
         }
     }
 
+    /// This light without its disc.
+    fn without_disc(self) -> Self {
+        Self::new(self.direction.into(), self.illuminance.into())
+    }
+
     #[cfg(test)]
     pub(crate) fn direction(&self) -> Vec3 {
         Vec3::from_array(self.direction)
@@ -98,25 +104,39 @@ impl GpuSkyView {
 
 /// The sky-view inputs of the view being rendered under `atmosphere`, or
 /// `None` when the output has no camera with a place in the world.
-///
-/// The view is kept inside the atmosphere: a little above the ground, so its
-/// rays do not start in it, and at most at the top.
 pub(crate) fn sky_view(world: &World, atmosphere: &Atmosphere) -> Option<GpuSkyView> {
     let camera = world.get_resource::<CurrentRenderCamera>()?.entity?;
     let position = world.get_component::<GlobalTransform3D>(camera)?.position;
-    let altitude = atmosphere.altitude(position.y);
-    if !altitude.is_finite() {
-        return None;
-    }
-    let thickness = atmosphere.thickness;
-    let altitude = altitude.clamp(0.01_f32.min(0.5 * thickness), thickness);
     let pre_exposure = world
         .get_resource::<CurrentRenderCameraOutput>()
         .map_or(1.0, |output| output.pre_exposure);
     Some(GpuSkyView::new(
-        atmosphere.planet_radius + altitude,
+        view_radius(atmosphere, position.y)?,
         atmosphere_lights(world, pre_exposure),
     ))
+}
+
+/// What the environment the scene is lit by is captured from under
+/// `atmosphere`: the sky seen from the world's origin, one cube for every
+/// view, in luminance without pre-exposure, which lighting applies. The
+/// lights' discs are left out; the scene's direct lighting carries them.
+pub(crate) fn capture_view(world: &World, atmosphere: &Atmosphere) -> Option<GpuSkyView> {
+    Some(GpuSkyView::new(
+        view_radius(atmosphere, 0.0)?,
+        atmosphere_lights(world, 1.0).map(GpuSkyLight::without_disc),
+    ))
+}
+
+/// The distance from the planet's centre of a view at `y` in the world,
+/// kept inside the atmosphere: a little above the ground, so its rays do not
+/// start in it, and at most at the top.
+fn view_radius(atmosphere: &Atmosphere, y: f32) -> Option<f32> {
+    let altitude = atmosphere.altitude(y);
+    if !altitude.is_finite() {
+        return None;
+    }
+    let thickness = atmosphere.thickness;
+    Some(atmosphere.planet_radius + altitude.clamp(0.01_f32.min(0.5 * thickness), thickness))
 }
 
 /// The atmosphere's lights: of the enabled directional lights with finite

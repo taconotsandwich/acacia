@@ -7,32 +7,11 @@ use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::RenderTargetSettings;
 use acacia_render3d::skybox::Skybox;
-use acacia_render3d::EnvironmentPasses;
+use acacia_render3d::{EnvironmentPasses, SkyEnvironmentUpdate};
 use acacia_shader::{ShaderError, ShaderLibrary};
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::retarget::PipelineTarget;
-
-/// Cubemap skybox rendered at the far plane as a fullscreen triangle.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-#[repr(u32)]
-pub enum SkyEnvironmentUpdate {
-    #[default]
-    OnChange,
-    EveryFrame,
-}
-
-impl TryFrom<u32> for SkyEnvironmentUpdate {
-    type Error = &'static str;
-
-    fn try_from(value: u32) -> Result<Self, Self::Error> {
-        match value {
-            0 => Ok(Self::OnChange),
-            1 => Ok(Self::EveryFrame),
-            _ => Err("environment_update must be OnChange or EveryFrame"),
-        }
-    }
-}
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[repr(u32)]
@@ -120,14 +99,15 @@ impl RenderFeature for SkyFeature {
         vec![PipelineSlot::Color("hdr".into())]
     }
 
-    /// The environment's shared work (the atmosphere's lookup tables) runs
-    /// in the frame graph of every pipeline that draws a sky.
+    /// The environment's shared work (the atmosphere's lookup tables and
+    /// the capture of the environment the scene is lit by) runs in the
+    /// frame graph of every pipeline that draws a sky.
     fn build_frame(&self, graph: &mut RenderGraph, world: &World) {
         let passes = world
             .get_resource::<EnvironmentPasses>()
             .map(|passes| Arc::clone(&passes.0));
         if let Some(passes) = passes {
-            passes.build_frame(graph, world);
+            passes.build_frame(graph, world, self.environment_update);
         }
     }
 

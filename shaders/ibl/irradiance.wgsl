@@ -1,4 +1,4 @@
-#import "../sky/rotation.wgsl"
+#import "../common/cube_face.wgsl"
 
 // ibl/irradiance.wgsl
 //
@@ -22,31 +22,23 @@ const PI: f32 = 3.14159265358979323846;
 // smooth enough for a 32x32 irradiance cube without visible banding.
 const DELTA: f32 = 0.025;
 
+struct IrradianceParams {
+    // Edge length of the destination in pixels.
+    face_size: f32,
+    _pad0: f32,
+    _pad1: f32,
+    _pad2: f32,
+};
+
 @group(0) @binding(0) var source_cube: texture_cube<f32>;
 @group(0) @binding(1) var source_sampler: sampler;
 // 2D array view of the single destination mip (6 layers, one per face).
 @group(0) @binding(2) var irradiance_face: texture_storage_2d_array<rgba16float, write>;
-@group(0) @binding(3) var<uniform> face_size: vec4<f32>;
-
-// Map a face index + 2D coordinate on that face (in [-1, 1]) to a 3D
-// direction in cube space. Matches the wgpu face convention:
-//   0=+X, 1=-X, 2=+Y, 3=-Y, 4=+Z, 5=-Z. Identical to prefilter_env.wgsl.
-fn cube_direction(face: u32, uv: vec2<f32>) -> vec3<f32> {
-    let s = uv.x;
-    let t = uv.y;
-    switch face {
-        case 0u: { return normalize(vec3<f32>( 1.0, -t, -s)); }
-        case 1u: { return normalize(vec3<f32>(-1.0, -t,  s)); }
-        case 2u: { return normalize(vec3<f32>( s,  1.0,  t)); }
-        case 3u: { return normalize(vec3<f32>( s, -1.0, -t)); }
-        case 4u: { return normalize(vec3<f32>( s, -t,  1.0)); }
-        default: { return normalize(vec3<f32>(-s, -t, -1.0)); }
-    }
-}
+@group(0) @binding(3) var<uniform> params: IrradianceParams;
 
 @compute @workgroup_size(8, 8, 1)
 fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
-    let size = u32(face_size.x);
+    let size = u32(params.face_size);
     if gid.x >= size || gid.y >= size {
         return;
     }
@@ -54,9 +46,7 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
         return;
     }
 
-    let uv = (vec2<f32>(gid.xy) + 0.5) / face_size.x;
-    let uv_signed = uv * 2.0 - vec2<f32>(1.0);
-    let n = cube_direction(gid.z, uv_signed);
+    let n = cube_texel_direction(gid.z, gid.xy, size);
 
     // Tangent frame around N for the hemisphere walk.
     var up = vec3<f32>(0.0, 0.0, 1.0);
@@ -78,7 +68,7 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
             // Tangent-space sample direction, then to world space.
             let tangent = vec3<f32>(sin_theta * cos_phi, sin_theta * sin_phi, cos_theta);
             let dir = tangent.x * right + tangent.y * forward + tangent.z * n;
-            let radiance = textureSampleLevel(source_cube, source_sampler, environment_sample_direction(dir, face_size.y, face_size.z), 0.0).rgb;
+            let radiance = textureSampleLevel(source_cube, source_sampler, dir, 0.0).rgb;
             // cos(theta): Lambert weight; sin(theta): solid-angle measure.
             irradiance = irradiance + radiance * cos_theta * sin_theta;
             sample_count = sample_count + 1.0;

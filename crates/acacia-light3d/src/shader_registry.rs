@@ -6,8 +6,8 @@
 //! compilation via [`acacia_shader::validate_variant_set`].
 //!
 //! Feed sites covered:
-//! * `ibl_brdf_lut.rs` / `ibl_prefilter.rs` / `ibl_irradiance.rs` — plain
-//!   static compute modules, each with a single define-free variant.
+//! * `ibl_brdf_lut.rs` / `ibl_filter.rs` — plain static compute modules,
+//!   each with a single define-free variant.
 //!
 //! `components.rs`, `node_descriptors.rs` and `bake.rs` contain no shader
 //! feeds, and the shadow atlas is rendered with the material pipeline's
@@ -19,7 +19,7 @@
 
 use acacia_shader::ShaderVariantSet;
 
-const SKY_ROTATION: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/sky/rotation.wgsl"));
+const CUBE_FACE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/cube_face.wgsl"));
 
 const IBL_BRDF_LUT: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ibl/brdf_lut.wgsl"));
 const IBL_PREFILTER_ENV: &str =
@@ -38,7 +38,7 @@ pub const IBL_PREFILTER_ENV_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ibl_prefilter_env",
     root_path: "shaders/ibl/prefilter_env.wgsl",
     root_source: IBL_PREFILTER_ENV,
-    includes: &[("shaders/sky/rotation.wgsl", SKY_ROTATION)],
+    includes: &[("shaders/common/cube_face.wgsl", CUBE_FACE)],
     define_sets: &[&[]],
 };
 
@@ -46,7 +46,7 @@ pub const IBL_IRRADIANCE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ibl_irradiance",
     root_path: "shaders/ibl/irradiance.wgsl",
     root_source: IBL_IRRADIANCE,
-    includes: &[("shaders/sky/rotation.wgsl", SKY_ROTATION)],
+    includes: &[("shaders/common/cube_face.wgsl", CUBE_FACE)],
     define_sets: &[&[]],
 };
 

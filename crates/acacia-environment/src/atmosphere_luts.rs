@@ -2,7 +2,8 @@
 //! whenever its medium changes: the transmittance from each point to the top
 //! of the atmosphere, and the luminance light scattered more than once adds.
 //! From them each view that draws a sky builds the sky's luminance in every
-//! direction, in its own graph, and draws its physical sky behind its scene.
+//! direction, in its own graph, and draws its physical sky behind its scene,
+//! and the environment capture lights the scene with the same sky.
 
 mod gpu;
 mod sky;
@@ -17,12 +18,13 @@ use acacia_gpu::api::BindGroupLayout;
 use acacia_gpu::{BindGroupStore, GpuDevice, GpuDeviceId, TextureHandle, TextureStore};
 use acacia_material::CameraUniformBuffer;
 use acacia_render::{RenderGraph, RenderTargetSettings};
-use acacia_render3d::{AuthoredSkyCubemap, EnvironmentPassBuilder};
+use acacia_render3d::{AuthoredSkyCubemap, EnvironmentPassBuilder, SkyEnvironmentUpdate};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
 use crate::{Atmosphere, AtmosphereMedium};
+pub(crate) use gpu::LutGpu;
+use gpu::LUT_FORMAT;
 pub(crate) use gpu::SKY_VIEW_SIZE;
-use gpu::{LutGpu, LUT_FORMAT};
 #[cfg(test)]
 pub(crate) use gpu::{MULTISCATTERING_SIZE, TRANSMITTANCE_SIZE};
 use sky::SkyGpu;
@@ -151,6 +153,15 @@ impl AtmosphereLuts {
         Some((lut, sky))
     }
 
+    /// The tables, the view the environment the scene is lit by is captured
+    /// from and the generation of the medium the tables are asked to hold,
+    /// if the scene has an atmosphere and the tables are made.
+    pub(crate) fn capture(&self, world: &World) -> Option<(Arc<LutGpu>, GpuSkyView, u64)> {
+        let gpu = self.gpu.as_ref()?;
+        let view = sky_view::capture_view(world, self.scene.as_ref()?)?;
+        Some((Arc::clone(gpu), view, self.generation))
+    }
+
     /// The transmittance and multi-scattering textures, once made.
     #[cfg(test)]
     pub(crate) fn textures(&self) -> Option<[TextureHandle; 2]> {
@@ -191,18 +202,20 @@ impl LutBuild {
 }
 
 /// Builds the tables in the frame graph of each pipeline that draws a sky,
-/// in the frames the scene's atmosphere changes, and the sky-view table and
-/// the physical sky in the graph of each view that draws one.
+/// in the frames the scene's atmosphere changes, then the capture of the
+/// environment the scene is lit by; and the sky-view table and the physical
+/// sky in the graph of each view that draws one.
 pub(crate) struct AtmospherePasses;
 
 impl EnvironmentPassBuilder for AtmospherePasses {
-    fn build_frame(&self, graph: &mut RenderGraph, world: &World) {
+    fn build_frame(&self, graph: &mut RenderGraph, world: &World, update: SkyEnvironmentUpdate) {
         if let Some(build) = world
             .get_resource::<AtmosphereLuts>()
             .and_then(|luts| luts.pending())
         {
             build.add_passes(graph);
         }
+        crate::environment_capture::add_capture(graph, world, update);
     }
 
     /// The sky-view table, for a view whose sky is the atmosphere's: the

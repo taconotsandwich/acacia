@@ -4,7 +4,6 @@ use acacia_ecs::World;
 use acacia_gpu::api::{BindGroup, Texture, TextureViewDimension};
 use acacia_light3d::{IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv};
 use acacia_render::{PassBuilder, RenderResources};
-use acacia_render3d::skybox::Skybox;
 
 use super::{
     Environment, LightingGroup, LightingSources, LightingVariant, ShadowMaps, CLUSTER_BUFFERS,
@@ -153,9 +152,6 @@ impl LightingInputs {
         let prefiltered = world.get_resource::<IblPrefilteredEnv>();
         let brdf_lut = world.get_resource::<IblBrdfLut>();
         let irradiance = world.get_resource::<IblDiffuseIrradiance>();
-        let intensity = world
-            .get_resource::<Skybox>()
-            .map_or(1.0, |skybox| skybox.intensity);
         let environment = match (
             prefiltered.as_deref(),
             brdf_lut.as_deref(),
@@ -165,7 +161,6 @@ impl LightingInputs {
                 prefiltered,
                 brdf_lut,
                 irradiance,
-                intensity,
             }),
             _ => None,
         };

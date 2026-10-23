@@ -34,8 +34,9 @@ ffi = [
 # What the renderer takes from the scene: the cubemap sky a scene authors
 # reaches the 3D renderer through this tier, and the atmosphere's lookup
 # tables are built on the GPU in it, lit by the scene's atmosphere lights,
-# and the physical sky is drawn with the material crate's camera uniforms, so
-# a gpu-free build of the components stays free of the render crates.
+# the physical sky is drawn with the material crate's camera uniforms, and
+# the sky is captured into the image-based lighting of the light crate, so a
+# gpu-free build of the components stays free of the render crates.
 runtime-render = [
     "runtime",
     "acacia-ecs/dimension-3d",
@@ -72,6 +73,7 @@ uuid = { workspace = true, optional = true }
 [dev-dependencies]
 acacia-gpu = { path = "../acacia-gpu", features = ["wgpu-alternative"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
+acacia-light3d = { path = "../acacia-light3d", features = ["shader-authoring"] }
 acacia-shader-aot = { path = "../acacia-shader-aot" }
 half.workspace = true
 pollster.workspace = true

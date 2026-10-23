@@ -5,7 +5,6 @@ use std::sync::Arc;
 use acacia_ecs::{Resource, World};
 use acacia_gpu::{BindGroupStore, GpuDevice, TextureHandle, TextureStore};
 use acacia_image::Texture;
-use acacia_light3d::{IblDiffuseIrradiance, IblPrefilteredEnv};
 use acacia_loader::{AssetServer, Handle, HandleState};
 use acacia_render::RenderTargetSettings;
 use acacia_render3d::skybox::{AuthoredSkyCubemap, SkyCubemapSource, Skybox};
@@ -13,7 +12,6 @@ use acacia_shader::ShaderVariantCache;
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::draw::{image_wgpu_format, UploadColorSpace};
-use crate::ibl_build::IblBuildState;
 use crate::sky_feature::SkyboxPipelineRes;
 
 /// Retains the selected sky's handles so reloads keep the same asset identity.
@@ -226,11 +224,6 @@ fn clear_owned_sky(world: &mut World) {
         .is_some_and(|skybox| skybox.enabled || skybox.cubemap != TextureHandle::PLACEHOLDER)
     {
         world.insert_resource(Skybox::default());
-    }
-    world.remove_resource::<IblPrefilteredEnv>();
-    world.remove_resource::<IblDiffuseIrradiance>();
-    if let Some(state) = world.get_resource_mut::<IblBuildState>() {
-        state.built_for = None;
     }
 }
 

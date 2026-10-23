@@ -161,9 +161,14 @@ struct ProbePasses {
 }
 
 impl acacia_render3d::EnvironmentPassBuilder for ProbePasses {
-    fn build_frame(&self, graph: &mut RenderGraph, _world: &World) {
+    /// Names its pass after the update it was given.
+    fn build_frame(&self, graph: &mut RenderGraph, _world: &World, update: SkyEnvironmentUpdate) {
+        let name = match update {
+            SkyEnvironmentUpdate::OnChange => "environment_probe",
+            SkyEnvironmentUpdate::EveryFrame => "environment_probe_every_frame",
+        };
         graph.import_texture("environment_probe_target", TextureHandle::PLACEHOLDER);
-        graph.add_pass("environment_probe", |b| {
+        graph.add_pass(name, |b| {
             b.write_to("environment_probe_target");
             b.set_execute(|_, _| {});
         });
@@ -213,6 +218,29 @@ fn sky_feature_builds_the_environment_frame_passes() {
         acacia_render::debug::pass_names(&graph),
         vec!["environment_probe"]
     );
+}
+
+/// The environment is told when the pipeline wants its lighting captured
+/// again.
+#[test]
+fn sky_feature_hands_the_environment_its_update() {
+    let mut world = World::new();
+    world.insert_resource(probe_passes(false));
+    for (environment_update, expected) in [
+        (SkyEnvironmentUpdate::OnChange, "environment_probe"),
+        (
+            SkyEnvironmentUpdate::EveryFrame,
+            "environment_probe_every_frame",
+        ),
+    ] {
+        let mut graph = RenderGraph::frame_scoped(32, 32);
+        SkyFeature {
+            environment_update,
+            ..SkyFeature::default()
+        }
+        .build_frame(&mut graph, &world);
+        assert_eq!(acacia_render::debug::pass_names(&graph), vec![expected]);
+    }
 }
 
 /// The environment builds its passes into the graph of each view that draws

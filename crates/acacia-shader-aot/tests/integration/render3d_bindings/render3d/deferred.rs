@@ -293,7 +293,6 @@ pub fn optional_lighting_groups_render(fixture: &Fixture) {
         prefiltered: &prefiltered,
         brdf_lut: &brdf_lut,
         irradiance: &irradiance,
-        intensity: 1.0,
     };
 
     let atlas = shadow_map(gpu, api::TextureViewDimension::D2, 1);

@@ -80,7 +80,7 @@ impl From<&AtmosphereMedium> for GpuAtmosphere {
 pub(crate) struct LutGpu {
     pub(crate) transmittance: TextureHandle,
     pub(crate) multiscattering: TextureHandle,
-    pub(super) params: Buffer,
+    pub(crate) params: Buffer,
     pub(super) view: Buffer,
     transmittance_pipeline: RenderPipeline,
     transmittance_group: BindGroup,
