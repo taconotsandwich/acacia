@@ -205,6 +205,7 @@ fn cameras_without_fog_do_not_build_volumetric_passes() {
             pre_exposure: 1.0,
             capture: false,
             motion_vectors: false,
+            jitters: false,
         });
         let mut graph = scene_graph(ALL_INPUTS);
         let before = graph.pass_count();

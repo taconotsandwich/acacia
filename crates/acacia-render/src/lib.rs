@@ -25,6 +25,7 @@ pub mod motion;
 pub mod pass;
 pub mod pipeline;
 pub mod plugin;
+pub mod reactive;
 pub mod render_texture_asset;
 pub mod resource;
 pub mod screen;

@@ -1,7 +1,8 @@
 use acacia_app::App;
 use acacia_ecs::World;
 use acacia_gpu::TextureHandle;
-use glam::{Mat4, Quat};
+use glam::camera::rh::proj::directx::orthographic;
+use glam::{Mat4, Quat, Vec2};
 
 use crate::camera::{
     CameraClearMode, CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace,
@@ -10,9 +11,10 @@ use crate::debug::compiled_pass_names;
 use crate::feature::RenderFeature;
 use crate::graph::RenderGraph;
 use crate::plugin::RenderCorePlugin;
+use crate::reactive::REACTIVE;
 use crate::target_settings::RenderTargetSettings;
 
-use super::feature::depth_batch_for_camera;
+use super::feature::{depth_batch_for_camera, world_view_projection};
 use super::{
     ImmediateDepthFeature, ImmediateDrawLayer, ImmediateDrawQueue, ImmediateOverlayFeature,
     ImmediateVertex,
@@ -32,6 +34,7 @@ fn camera_output(pre_exposure: f32) -> CurrentRenderCameraOutput {
         pre_exposure,
         capture: false,
         motion_vectors: false,
+        jitters: false,
     }
 }
 
@@ -166,6 +169,68 @@ fn depth_feature_draws_vertex_colours_as_authored_under_any_exposure() {
             .map(|vertex| vertex.color)
             .collect::<Vec<_>>(),
         vec![[1.0, 0.0, 0.25, 0.5]; 3]
+    );
+}
+
+#[test]
+fn a_jittered_view_marks_what_its_depth_tested_primitives_cover_reactive() {
+    for jitters in [false, true] {
+        let mut world = World::new();
+        world.insert_resource(world_view(RenderViewSpace::World3D));
+        world.insert_resource(RenderTargetSettings::default());
+        world.insert_resource(CurrentRenderCameraOutput {
+            jitters,
+            ..camera_output(1.0)
+        });
+        let mut queue = ImmediateDrawQueue::new();
+        queue.push_triangle([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0; 4]);
+        world.insert_resource(queue);
+
+        let mut graph = RenderGraph::new(64, 64);
+        graph.add_pass("scene", |builder| {
+            builder.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
+            builder.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
+        });
+        ImmediateDepthFeature.build(&mut graph, &world);
+        assert_eq!(graph.has_resource(REACTIVE), jitters, "jitters {jitters}");
+
+        // The resolve that jitters the view reads the reactive pixels.
+        let reactive = graph.has_resource(REACTIVE);
+        graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+        graph.add_pass("resolve", |builder| {
+            builder.read("hdr");
+            if reactive {
+                builder.read(REACTIVE);
+            }
+            builder.write_to("swapchain");
+        });
+        graph.set_output("swapchain");
+        let compiled = graph.compile().expect("immediate graph should compile");
+        assert_eq!(
+            compiled_pass_names(&graph, &compiled),
+            vec!["scene", "immediate_depth", "resolve"]
+        );
+    }
+}
+
+#[test]
+fn primitives_are_drawn_without_the_views_jitter() {
+    let unjittered = orthographic(-1.0, 1.0, -1.0, 1.0, 0.1, 10.0);
+    let mut view = CurrentRenderView::new(
+        None,
+        RenderViewSpace::World3D,
+        unjittered,
+        Quat::IDENTITY,
+        None,
+    );
+    view.jitter = Vec2::new(0.01, -0.02);
+    view.view_projection = view.jitter_projection(unjittered);
+    let mut world = World::new();
+    world.insert_resource(view);
+    assert_ne!(view.view_projection, unjittered);
+    assert_eq!(
+        world_view_projection(&world),
+        Some(unjittered.to_cols_array_2d())
     );
 }
 

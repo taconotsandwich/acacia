@@ -50,6 +50,7 @@ fn frame_graph_compiles_with_skybox() {
         pre_exposure: 1.0,
         capture: false,
         motion_vectors: false,
+        jitters: false,
     });
 
     crate::features::OpaqueUnlitFeature.build(&mut graph, &world);
@@ -140,6 +141,7 @@ fn disabled_sky_is_absent_from_the_camera_graph() {
             pre_exposure: 1.0,
             capture: false,
             motion_vectors: false,
+            jitters: false,
         });
         let mut graph = RenderGraph::new(32, 32);
         crate::features::OpaqueUnlitFeature.build(&mut graph, &world);

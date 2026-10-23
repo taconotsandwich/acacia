@@ -1,6 +1,6 @@
 //! The pipeline and bindings [`TemporalAaFeature`](super::TemporalAaFeature)
 //! resolves with: the scene colour, the history, the view's depth, its
-//! motion, a linear sampler and the parameters.
+//! motion, a linear sampler, the parameters and its reactive pixels.
 
 use acacia_gpu::api::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
@@ -114,6 +114,7 @@ fn bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
                 },
                 count: None,
             },
+            texture(6, color),
         ],
     })
 }
@@ -165,15 +166,27 @@ pub(super) fn params_buffer(
     })
 }
 
+pub(super) struct ResolveViews<'a> {
+    pub(super) scene: &'a TextureView,
+    pub(super) history: &'a TextureView,
+    pub(super) depth: &'a TextureView,
+    pub(super) motion: &'a TextureView,
+    pub(super) reactive: &'a TextureView,
+}
+
 pub(super) fn resolve_bind_group(
     gpu: &GpuDevice,
     layout: &BindGroupLayout,
-    scene: &TextureView,
-    history: &TextureView,
-    depth: &TextureView,
-    motion: &TextureView,
+    views: ResolveViews<'_>,
     params: &Buffer,
 ) -> Result<BindGroup, GpuError> {
+    let ResolveViews {
+        scene,
+        history,
+        depth,
+        motion,
+        reactive,
+    } = views;
     let sampler = linear_sampler(gpu)?;
     gpu.create_bind_group(&BindGroupDescriptor {
         label: Some("temporal_resolve"),
@@ -202,6 +215,10 @@ pub(super) fn resolve_bind_group(
             BindGroupEntry {
                 binding: 5,
                 resource: params.as_entire_binding(),
+            },
+            BindGroupEntry {
+                binding: 6,
+                resource: BindingResource::TextureView(reactive),
             },
         ],
     })

@@ -3,6 +3,7 @@ use acacia_gpu::TexturePool;
 use acacia_render::camera::{CameraClearMode, EnvironmentEffects, RenderViewSpace};
 use acacia_render::debug::{compiled_pass_names, pass_names};
 use acacia_render::motion::MOTION_FORMAT;
+use acacia_render::reactive::{REACTIVE, REACTIVE_FORMAT};
 use acacia_render::{
     CameraSourceKind, FrameTargetKind, ViewHistoryStore, ViewKey, ViewShape, ViewTarget,
 };
@@ -35,6 +36,7 @@ fn camera_output(world: &mut World, pre_exposure: f32) {
         pre_exposure,
         capture: false,
         motion_vectors: true,
+        jitters: true,
     });
 }
 
@@ -134,6 +136,23 @@ fn the_resolve_reads_the_motion_the_output_writes() {
     let motion = names.iter().position(|name| name == "object_motion");
     let resolve = names.iter().position(|name| name == "temporal_resolve");
     assert!(motion.is_some() && motion < resolve, "passes {names:?}");
+}
+
+#[test]
+fn the_resolve_reads_the_reactive_pixels_the_output_marks() {
+    let mut world = World::new();
+    render_view(&mut world, perspective_view());
+    let mut graph = scene_graph(true, false);
+    graph.add_pass("immediate_depth", |builder| {
+        builder.write_color("hdr", TextureFormat::Rgba16Float);
+        builder.write_color(REACTIVE, REACTIVE_FORMAT);
+        builder.read_depth(DEPTH);
+    });
+    TemporalAaFeature::new().build(&mut graph, &world);
+    let names = compiled_chain(&mut graph);
+    let marks = names.iter().position(|name| name == "immediate_depth");
+    let resolve = names.iter().position(|name| name == "temporal_resolve");
+    assert!(marks.is_some() && marks < resolve, "passes {names:?}");
 }
 
 #[test]
@@ -252,7 +271,7 @@ fn the_parameters_hold_the_settings_to_their_ranges() {
         current_frame_weight: 0.0,
         anti_flicker: -1.0,
     };
-    let params = resolve_params(config, &view, 0.5, true, false);
+    let params = resolve_params(config, &view, 0.5, true, false, true);
     assert_eq!(params.inv_view_proj, view.view_projection.inverse());
     assert_eq!(params.unjittered_view_proj, unjittered);
     assert_eq!(params.jitter, view.jitter);
@@ -266,8 +285,13 @@ fn the_parameters_hold_the_settings_to_their_ranges() {
         (1.0, 0.01, 0.0)
     );
     assert_eq!(
-        (params.quality, params.history_valid, params.has_motion),
-        (2, 1, 0)
+        (
+            params.quality,
+            params.history_valid,
+            params.has_motion,
+            params.has_reactive
+        ),
+        (2, 1, 0, 1)
     );
     assert_eq!(params.exposure_ratio, 0.5);
 }

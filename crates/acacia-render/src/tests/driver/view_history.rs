@@ -367,3 +367,47 @@ fn an_output_writes_motion_only_when_an_active_feature_drawing_in_it_samples_mot
     );
     assert!(!writes_motion(true, true), "a capture is a still");
 }
+
+/// Whether each output was prepared as jittered, in order.
+#[derive(Default)]
+struct PreparedJitters(Vec<bool>);
+
+impl Resource for PreparedJitters {}
+
+fn record_jitters(world: &mut World) {
+    let jitters = world.resource::<CurrentRenderCameraOutput>().jitters;
+    world.resource_mut::<PreparedJitters>().0.push(jitters);
+}
+
+/// Whether one frame of a camera output, a capture or not, drawn with the
+/// jittering feature enabled or not, was prepared as jittered.
+fn prepared_as_jittered(feature_enabled: bool, capture: bool) -> bool {
+    let mut pipeline = pipeline_of("live");
+    pipeline.add_feature_enabled(Box::new(JitterFeature), feature_enabled);
+    let mut world = jitter_world(pipeline);
+    world.insert_resource(PreparedJitters::default());
+    world
+        .resource_mut::<RenderOutputPreparers>()
+        .register(&[], record_jitters);
+    let output = RenderOutputDescriptor {
+        capture,
+        ..camera_view_output(1, CameraViewport::FULL, moved(1.0))
+    };
+    render_history_frame(&mut world, 64, &[output]);
+    let prepared = std::mem::take(&mut world.resource_mut::<PreparedJitters>().0);
+    assert_eq!(prepared.len(), 1);
+    prepared[0]
+}
+
+#[test]
+fn the_camera_output_says_whether_its_view_jitters() {
+    assert!(
+        prepared_as_jittered(true, false),
+        "even a first frame, whose jitter is zero, is drawn for a resolve"
+    );
+    assert!(
+        !prepared_as_jittered(false, false),
+        "a disabled feature resolves nothing"
+    );
+    assert!(!prepared_as_jittered(true, true), "a capture is a still");
+}

@@ -1,9 +1,11 @@
 use acacia_ecs::World;
+use acacia_gpu::Color;
 
-use crate::camera::{CurrentRenderView, RenderViewSpace};
+use crate::camera::{CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace};
 use crate::feature::{PipelineSlot, RenderFeature};
 use crate::frame_target::FRAME_TARGET_GRAPH_OUTPUT;
 use crate::graph::RenderGraph;
+use crate::reactive::{REACTIVE, REACTIVE_FORMAT};
 use crate::target_settings::RenderTargetSettings;
 
 use super::gpu::ImmediatePipelineKey;
@@ -16,6 +18,10 @@ pub(super) fn depth_batch_for_camera(world: &World) -> Option<ImmediatePrimitive
     (!batch.is_empty()).then(|| batch.clone())
 }
 
+/// Draws the depth-tested immediate primitives into `hdr`. They draw
+/// without the view's jitter, and in a jittered view they mark what they
+/// cover in [`REACTIVE`], so the resolve takes them from the current frame
+/// rather than smearing them over the history.
 pub struct ImmediateDepthFeature;
 
 impl RenderFeature for ImmediateDepthFeature {
@@ -66,14 +72,21 @@ impl RenderFeature for ImmediateDepthFeature {
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)
             .unwrap_or_default();
+        let reactive = world
+            .get_resource::<CurrentRenderCameraOutput>()
+            .is_some_and(|output| output.jitters);
         let key = ImmediatePipelineKey {
             color_format: target_settings.hdr_format,
             depth_format: Some(target_settings.depth_format),
             sample_count: graph.sample_count(),
+            reactive,
         };
 
         graph.add_pass("immediate_depth", |builder| {
             builder.write_color("hdr", target_settings.hdr_format);
+            if reactive {
+                builder.write_color_with_clear(REACTIVE, REACTIVE_FORMAT, Color::TRANSPARENT);
+            }
             builder.read_depth("depth");
             builder.set_execute_with_world(move |context, world, resources| {
                 let Some(gpu_draw) = world.get_resource::<ImmediateDrawGpu>() else {
@@ -156,6 +169,7 @@ impl RenderFeature for ImmediateOverlayFeature {
                     color_format,
                     depth_format: None,
                     sample_count: 1,
+                    reactive: false,
                 };
                 let pass = context.pass();
                 pass.set_viewport(
@@ -180,8 +194,10 @@ impl RenderFeature for ImmediateOverlayFeature {
     }
 }
 
-fn world_view_projection(world: &World) -> Option<[[f32; 4]; 4]> {
+/// The view's projection without its jitter: immediate primitives hold
+/// still on screen whatever the frame's jitter.
+pub(super) fn world_view_projection(world: &World) -> Option<[[f32; 4]; 4]> {
     world
         .get_resource::<CurrentRenderView>()
-        .map(|view| view.view_projection.to_cols_array_2d())
+        .map(|view| view.unjittered_view_projection.to_cols_array_2d())
 }

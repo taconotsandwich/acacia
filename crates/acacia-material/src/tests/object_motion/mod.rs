@@ -19,6 +19,7 @@ fn world_with_motion(motion_vectors: bool) -> World {
         pre_exposure: 1.0,
         capture: false,
         motion_vectors,
+        jitters: false,
     });
     world
 }

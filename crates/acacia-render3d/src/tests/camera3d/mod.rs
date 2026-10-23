@@ -238,6 +238,7 @@ fn current_camera_output_state_tracks_skybox_clear() {
         pre_exposure: 1.0,
         capture: false,
         motion_vectors: false,
+        jitters: false,
     };
     assert_eq!(output.clear_mode, CameraClearMode::Sky);
     assert!(output.clears_color);

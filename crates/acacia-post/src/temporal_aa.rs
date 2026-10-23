@@ -16,7 +16,9 @@
 //! clip in YCoCg) and blends a fraction of this frame into it, weighed down
 //! by brightness against flicker. The history carries the pre-exposure of
 //! the frame that drew it, and is rescaled by the ratio of this frame's to
-//! it, so a change of exposure leaves it in place.
+//! it, so a change of exposure leaves it in place. The pixels the output
+//! marks in [`REACTIVE`], drawn without the jitter and without motion,
+//! take that share of themselves from this frame's own texel.
 
 mod gpu;
 
@@ -27,12 +29,15 @@ use acacia_gpu::{ShaderArtifactPackage, TextureFormat, TextureHandle};
 use acacia_render::camera::{CurrentRenderCameraOutput, CurrentRenderView};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::motion::MOTION;
+use acacia_render::reactive::REACTIVE;
 use acacia_render::{CurrentViewHistory, RenderGraph, RenderTargetSettings};
 use glam::{Mat4, Vec2, Vec3, Vec4};
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use crate::uniforms::TemporalAaParamsGpu;
-use gpu::{depth_view, params_buffer, resolve_bind_group, texture_view, ResolvePipeline};
+use gpu::{
+    depth_view, params_buffer, resolve_bind_group, texture_view, ResolvePipeline, ResolveViews,
+};
 
 /// The id of [`TemporalAaFeature`].
 pub const TEMPORAL_AA: &str = "acacia::temporal_aa";
@@ -195,6 +200,7 @@ pub(crate) fn resolve_params(
     exposure_ratio: f32,
     history_valid: bool,
     has_motion: bool,
+    has_reactive: bool,
 ) -> TemporalAaParamsGpu {
     TemporalAaParamsGpu {
         inv_view_proj: view.view_projection.inverse(),
@@ -211,7 +217,7 @@ pub(crate) fn resolve_params(
         quality: config.quality.index(),
         history_valid: u32::from(history_valid),
         has_motion: u32::from(has_motion),
-        _padding: 0,
+        has_reactive: u32::from(has_reactive),
     }
 }
 
@@ -282,13 +288,13 @@ impl RenderFeature for TemporalAaFeature {
         if let Some(previous) = previous {
             graph.import_texture(HISTORY, previous);
         }
-        let has_motion = graph.has_resource(MOTION);
         let params = resolve_params(
             self.config,
             &view,
             exposure_ratio,
             previous.is_some(),
-            has_motion,
+            graph.has_resource(MOTION),
+            graph.has_resource(REACTIVE),
         );
         let package = crate::shader_package::fixed(world, "temporal_aa").map(Arc::new);
         let hdr_format = world
@@ -319,11 +325,15 @@ fn add_resolve_pass(
     package: Package,
 ) {
     let has_motion = params.has_motion != 0;
+    let has_reactive = params.has_reactive != 0;
     graph.add_pass("temporal_resolve", move |builder| {
         let scene = builder.read_scene_color();
         builder.read(DEPTH);
         if has_motion {
             builder.read(MOTION);
+        }
+        if has_reactive {
+            builder.read(REACTIVE);
         }
         if previous.is_some() {
             builder.read(HISTORY);
@@ -374,6 +384,10 @@ fn add_resolve_pass(
                 .then(|| texture_view(resources, MOTION))
                 .flatten()
                 .map_or(scene_view, |(view, _)| view);
+            let reactive = has_reactive
+                .then(|| texture_view(resources, REACTIVE))
+                .flatten()
+                .map_or(scene_view, |(view, _)| view);
             let history = previous
                 .and_then(|previous| resources.textures.view(previous).ok())
                 .unwrap_or(scene_view);
@@ -387,10 +401,13 @@ fn add_resolve_pass(
             let Ok(group) = resolve_bind_group(
                 gpu,
                 &pipeline.layout,
-                scene_view,
-                history,
-                &depth,
-                motion,
+                ResolveViews {
+                    scene: scene_view,
+                    history,
+                    depth: &depth,
+                    motion,
+                    reactive,
+                },
                 &params,
             ) else {
                 return;

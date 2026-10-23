@@ -262,6 +262,7 @@ impl RenderPipelineFrame<'_> {
             pre_exposure: output.pre_exposure,
             capture: output.capture,
             motion_vectors: false,
+            jitters: false,
         });
 
         let multiview_view_count = world
@@ -283,6 +284,7 @@ impl RenderPipelineFrame<'_> {
         // A capture is a still no later frame resolves, so it never jitters.
         let jitters = !output.capture
             && with_output_pipeline(world, output.renderer, output.kind, RenderPipeline::jitters);
+        world.resource_mut::<CurrentRenderCameraOutput>().jitters = jitters;
         begin_view_history(
             world,
             view,

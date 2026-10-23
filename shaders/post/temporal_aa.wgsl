@@ -5,7 +5,10 @@
 // from the jittered 3x3 around it, finds where that surface was in the
 // previous frame from the motion of the closest surface in the 3x3, reads
 // the view's resolved history there, holds it to the colours the 3x3 spans
-// and blends a fraction of this frame into it. Colours are scene-referred
+// and blends a fraction of this frame into it. A pixel marked reactive,
+// drawn without the jitter and without motion, takes that share of itself
+// from this frame's own texel instead, and stays out of the colour and the
+// range its neighbours resolve from. Colours are scene-referred
 // and carry the frame's pre-exposure; the history is rescaled by the ratio
 // of this frame's pre-exposure to the previous frame's.
 #import "../common/motion.wgsl"
@@ -50,7 +53,9 @@ struct TemporalAaParams {
     history_valid: u32,
     // 1 when the motion texture holds the objects that moved.
     has_motion: u32,
-    _padding: u32,
+    // 1 when the reactive texture holds the pixels to take from this
+    // frame.
+    has_reactive: u32,
 };
 
 @group(0) @binding(0) var scene_tex: texture_2d<f32>;
@@ -59,6 +64,7 @@ struct TemporalAaParams {
 @group(0) @binding(3) var motion_tex: texture_2d<f32>;
 @group(0) @binding(4) var linear_clamp: sampler;
 @group(0) @binding(5) var<uniform> params: TemporalAaParams;
+@group(0) @binding(6) var reactive_tex: texture_2d<f32>;
 
 const QUALITY_LOW: u32 = 0u;
 const QUALITY_HIGH: u32 = 2u;
@@ -153,22 +159,33 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     var box_max = vec3<f32>(-3.0e38);
     var moment1 = vec3<f32>(0.0);
     var moment2 = vec3<f32>(0.0);
+    var count = 0.0;
     var closest = pixel;
     var closest_depth = textureLoad(depth_tex, pixel, 0);
     for (var y = -1; y <= 1; y++) {
         for (var x = -1; x <= 1; x++) {
             let texel = clamp(pixel + vec2<i32>(x, y), vec2<i32>(0), size - 1);
             let color = max(textureLoad(scene_tex, texel, 0).rgb, vec3<f32>(0.0));
+            // The share of a neighbour the jittered scene covers: what a
+            // reactive texel shows was drawn over it at its own centre, and
+            // is no sample of the scene around this pixel.
+            var scene = 1.0;
+            if params.has_reactive != 0u && (x != 0 || y != 0) {
+                scene = 1.0 - saturate(textureLoad(reactive_tex, texel, 0).r);
+            }
             let offset = vec2<f32>(texel - pixel) - jitter_pixels;
-            let weight = exp(-RECONSTRUCTION_FALLOFF * dot(offset, offset));
+            let weight = exp(-RECONSTRUCTION_FALLOFF * dot(offset, offset)) * scene;
             sum += color * weight;
             weight_sum += weight;
-            mean += color;
             let space = select(color, rgb_to_ycocg(color), high);
-            box_min = min(box_min, space);
-            box_max = max(box_max, space);
-            moment1 += space;
-            moment2 += space * space;
+            mean += color * scene;
+            moment1 += space * scene;
+            moment2 += space * space * scene;
+            count += scene;
+            if scene >= 0.5 {
+                box_min = min(box_min, space);
+                box_max = max(box_max, space);
+            }
             let depth = textureLoad(depth_tex, texel, 0);
             if depth < closest_depth {
                 closest_depth = depth;
@@ -177,7 +194,14 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
         }
     }
     var current = sum / max(weight_sum, 1e-6);
-    current = max(current + params.sharpness * (current - mean / 9.0), vec3<f32>(0.0));
+    current = max(current + params.sharpness * (current - mean / count), vec3<f32>(0.0));
+    // What covers a reactive pixel was drawn at its centre, unjittered:
+    // its own texel holds it as it is.
+    var reactive = 0.0;
+    if params.has_reactive != 0u {
+        reactive = saturate(textureLoad(reactive_tex, pixel, 0).r);
+    }
+    current = mix(current, max(center.rgb, vec3<f32>(0.0)), reactive);
 
     // The motion of the surface closest to the camera in the 3x3, so an
     // edge moving over the background carries its own history with it.
@@ -212,8 +236,8 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     history = max(history * params.exposure_ratio, vec3<f32>(0.0));
 
     if high {
-        let mu = moment1 / 9.0;
-        let sigma = sqrt(max(moment2 / 9.0 - mu * mu, vec3<f32>(0.0)));
+        let mu = moment1 / count;
+        let sigma = sqrt(max(moment2 / count - mu * mu, vec3<f32>(0.0)));
         let lo = max(mu - VARIANCE_GAMMA * sigma, box_min);
         let hi = min(mu + VARIANCE_GAMMA * sigma, box_max);
         history = max(ycocg_to_rgb(clip_to_box(lo, hi, rgb_to_ycocg(history))), vec3<f32>(0.0));
@@ -228,5 +252,5 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
         (1.0 - params.current_frame_weight) / (1.0 + params.anti_flicker * luminance(history));
     let resolved = (current * current_weight + history * history_weight)
         / max(current_weight + history_weight, 1e-6);
-    return vec4<f32>(resolved, center.a);
+    return vec4<f32>(mix(resolved, current, reactive), center.a);
 }

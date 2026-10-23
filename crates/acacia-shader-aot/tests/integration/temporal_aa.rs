@@ -2,6 +2,8 @@
 //! view against the view's history: a still edge settles on the share of
 //! each pixel it covers and holds there, the history follows the image as
 //! an object or the camera moves, and a change of exposure rescales it.
+//! Immediate primitives draw without the jitter, and the resolve takes the
+//! pixels they cover from the current frame.
 
 use acacia_app::App;
 use acacia_core::AssetId;
@@ -13,7 +15,7 @@ use acacia_post::TemporalAaFeature;
 use acacia_render::camera::ExposureMode;
 use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::jitter::jitter_phase_count;
-use acacia_render::{FrameTarget, RenderPipeline, RenderTargetSettings};
+use acacia_render::{FrameTarget, ImmediateDrawQueue, RenderPipeline, RenderTargetSettings};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
 use glam::{Quat, Vec3};
 
@@ -62,6 +64,23 @@ const HOLD: f32 = 0.1;
 /// The most a pixel far from the edge strays from the colour the view
 /// draws there without a resolve.
 const FAR: f32 = 0.01;
+
+/// Where the right edge of the green depth-tested immediate quad falls, in
+/// pixels from the game view's left: on the line between two columns, so
+/// unjittered it covers each pixel of the row whole or not at all, at one
+/// sample per pixel and at four.
+const IMMEDIATE_EDGE: f32 = 30.0;
+/// The last column the immediate quad covers.
+const IMMEDIATE_COLUMN: u32 = 29;
+/// Where the immediate overlay band starts and ends: its left edge a fifth
+/// of a pixel left of the centre of the column it starts in, so a jitter
+/// would move that column in and out of it.
+const OVERLAY_LEFT: f32 = 50.3;
+const OVERLAY_RIGHT: f32 = 54.0;
+/// The first column the overlay band covers.
+const OVERLAY_COLUMN: u32 = 50;
+const GREEN: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
+const WHITE: [f32; 4] = [1.0; 4];
 
 /// The checked row of a frame, in linear display colour.
 type Row = Vec<[f32; 3]>;
@@ -125,6 +144,26 @@ impl TemporalView {
 
     fn frames(&mut self, gpu: &GpuDevice, count: usize) -> Vec<Row> {
         (0..count).map(|_| self.frame(gpu)).collect()
+    }
+
+    /// Render a frame with a green depth-tested immediate quad covering the
+    /// view left of `edge` and a white immediate overlay band, and read its
+    /// checked row back. The queue empties after each frame.
+    fn immediate_frame(&mut self, gpu: &GpuDevice, edge: f32) -> Row {
+        let queue = self.app.world.resource_mut::<ImmediateDrawQueue>();
+        let [a, b, c, d] = pixel_rect(-(SIZE as f32), edge);
+        queue.push_triangle(a, b, c, GREEN);
+        queue.push_triangle(a, c, d, GREEN);
+        let [a, b, c, d] = pixel_rect(OVERLAY_LEFT, OVERLAY_RIGHT);
+        queue.push_overlay_triangle(a, b, c, WHITE);
+        queue.push_overlay_triangle(a, c, d, WHITE);
+        self.frame(gpu)
+    }
+
+    fn immediate_frames(&mut self, gpu: &GpuDevice, edge: f32, count: usize) -> Vec<Row> {
+        (0..count)
+            .map(|_| self.immediate_frame(gpu, edge))
+            .collect()
     }
 
     /// Spawn a quad in `material` at depth `z` whose left edge falls `left`
@@ -338,6 +377,90 @@ fn a_change_of_exposure_rescales_the_history() {
              exposure, {strays} from the {settled:?} it settles on, want at most {HOLD}"
         );
     }
+}
+
+#[test]
+fn immediate_primitives_hold_still_and_resolve_from_the_current_frame() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    // At a lower render scale, the upscale to the output filters the
+    // immediate quad's edge into its neighbours.
+    for samples in [1, 4] {
+        let mut view = TemporalView::new(&gpu, samples, 1.0);
+        let config = format!("{samples}x");
+        view.spawn_quad(unlit_blue(), BLUE_COLUMN as f32, 10.0);
+        // Without a resolve, the view is neither jittered nor blended.
+        let unresolved = view.immediate_frame(&gpu, IMMEDIATE_EDGE);
+        let green = unresolved[IMMEDIATE_COLUMN as usize];
+        let red = unresolved[IMMEDIATE_COLUMN as usize + 1];
+
+        // Settled, the pixels either side of the quad's edge and of the
+        // overlay's show what the unresolved view does, in every phase:
+        // the primitives hold still, the pixels they cover are this
+        // frame's, and they stay out of their neighbours' resolve.
+        view.resolve_temporally();
+        view.immediate_frames(&gpu, IMMEDIATE_EDGE, SETTLE);
+        let settled = view.immediate_frames(&gpu, IMMEDIATE_EDGE, view.phases);
+        let columns = [
+            IMMEDIATE_COLUMN,
+            IMMEDIATE_COLUMN + 1,
+            OVERLAY_COLUMN - 1,
+            OVERLAY_COLUMN,
+        ];
+        for (index, frame) in settled.iter().enumerate() {
+            for column in columns.map(|column| column as usize) {
+                let strays = distance(frame[column], unresolved[column]);
+                assert!(
+                    strays <= FAR,
+                    "at {config}, settled frame {index} shows {:?} in column {column}, {strays} \
+                     from the unresolved {:?}, want at most {FAR}",
+                    frame[column],
+                    unresolved[column]
+                );
+            }
+        }
+
+        // The quad grows right without writing motion: the pixels it
+        // newly covers show it from the first frame, and the pixels it
+        // gives back as it shrinks show the clear's red again.
+        let mut check = |edge: f32, covered: bool, columns: std::ops::RangeInclusive<u32>| {
+            let frame = view.immediate_frame(&gpu, edge);
+            let want = if covered { green } else { red };
+            for column in columns {
+                let strays = distance(frame[column as usize], want);
+                assert!(
+                    strays <= FAR,
+                    "at {config}, with the quad's edge at {edge}, column {column} shows {:?}, \
+                     {strays} from the {want:?} it shows {}, want at most {FAR}",
+                    frame[column as usize],
+                    if covered { "covered" } else { "uncovered" }
+                );
+            }
+        };
+        for step in 1..=MOVES {
+            let last = IMMEDIATE_COLUMN + STEP * step;
+            check((last + 1) as f32, true, last + 1 - STEP..=last);
+        }
+        for step in 1..=MOVES {
+            let last = IMMEDIATE_COLUMN + STEP * (MOVES - step);
+            check((last + 1) as f32, false, last + 1..=last + STEP);
+        }
+    }
+}
+
+/// The corners of a rectangle at depth 20, in front of the quads, from
+/// `left` to `right` pixels from the view's left and over every row, in
+/// the world `look_orthographically` sees.
+fn pixel_rect(left: f32, right: f32) -> [[f32; 3]; 4] {
+    let half = SIZE as f32 / 2.0;
+    let (top, bottom) = (2.0 * SIZE as f32, -2.0 * SIZE as f32);
+    [
+        [left - half, bottom, 20.0],
+        [right - half, bottom, 20.0],
+        [right - half, top, 20.0],
+        [left - half, top, 20.0],
+    ]
 }
 
 /// Where a quad at depth `z` lies in the world `look_orthographically`
