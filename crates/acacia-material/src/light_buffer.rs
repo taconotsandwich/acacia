@@ -26,7 +26,9 @@ const BUFFER_SIZE: u64 = 16 + (MAX_LIGHTS_3D * std::mem::size_of::<GpuLight3D>()
 ///
 /// Each field is a vec4 for GPU alignment:
 /// - `position_range`: xyz = world position (centre for area lights),
-///   w = range (0 for directional and area lights)
+///   w = range (0 for directional lights; for area lights the distance
+///   past which they light no surface with
+///   `acacia_light3d::AREA_LIGHT_CUTOFF_LUX`)
 /// - `direction_type`: xyz = direction the light travels (the emitting
 ///   face's normal for area lights), w = type (0 = directional, 1 = point,
 ///   2 = spot, 3 = rect, 4 = disc)

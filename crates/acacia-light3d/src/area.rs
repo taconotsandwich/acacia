@@ -2,6 +2,11 @@ use acacia_ecs::Component;
 use glam::{Vec2, Vec3};
 use std::f32::consts::PI;
 
+/// The illuminance, in lux, an area light's range ends at: past it the
+/// light leaves no surface more. A default point light, 800 lm with a 20 m
+/// range, leaves about 0.16 lux at its range.
+pub const AREA_LIGHT_CUTOFF_LUX: f32 = 0.1;
+
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 #[component(enableable)]
 pub struct RectLight {
@@ -22,6 +27,16 @@ impl RectLight {
             return 0.0;
         }
         lambertian_luminance(self.intensity, self.size.x * self.size.y)
+    }
+
+    /// How far from its centre the light lights any surface with at least
+    /// [`AREA_LIGHT_CUTOFF_LUX`], in metres; 0 for a light that emits
+    /// nothing.
+    pub fn range(&self) -> f32 {
+        if self.luminance() <= 0.0 {
+            return 0.0;
+        }
+        lambertian_range(self.intensity, 0.5 * self.size.x.hypot(self.size.y))
     }
 }
 
@@ -59,6 +74,16 @@ impl DiscLight {
         }
         lambertian_luminance(self.intensity, PI * self.radius * self.radius)
     }
+
+    /// How far from its centre the light lights any surface with at least
+    /// [`AREA_LIGHT_CUTOFF_LUX`], in metres; 0 for a light that emits
+    /// nothing.
+    pub fn range(&self) -> f32 {
+        if self.luminance() <= 0.0 {
+            return 0.0;
+        }
+        lambertian_range(self.intensity, self.radius)
+    }
 }
 
 impl Default for DiscLight {
@@ -79,4 +104,13 @@ fn lambertian_luminance(power: f32, area: f32) -> f32 {
         return 0.0;
     }
     power / (PI * area)
+}
+
+/// How far a Lambertian emitter of `power` lumens, every point of it within
+/// `extent` of its centre, can light a surface with the cutoff. Each point
+/// a distance `d` from the centre lies at least `d - extent` from all of
+/// the emitter, and an emitter lights a surface that far away with at most
+/// `power / (pi (d - extent)^2)`.
+fn lambertian_range(power: f32, extent: f32) -> f32 {
+    (power / (PI * AREA_LIGHT_CUTOFF_LUX)).sqrt() + extent
 }

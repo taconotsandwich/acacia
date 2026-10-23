@@ -209,6 +209,19 @@ fn area_lobe(
     return AreaLobe(area_form_factor(light, world_pos, m), ltc_albedo(roughness, n_dot_v));
 }
 
+// How much of an area light reaches `distance` from its centre: all of it
+// near, fading to nothing at its `range` as punctual lights do, so the
+// clusters, which list it only within its range, cut nothing visible.
+fn area_range_window(distance: f32, range: f32) -> f32 {
+    if (range <= 0.0) {
+        return 1.0;
+    }
+    let ratio = distance / range;
+    let ratio2 = ratio * ratio;
+    let falloff = saturate(1.0 - ratio2 * ratio2);
+    return falloff * falloff;
+}
+
 // Radiance the rect or disc `light` reflects off `surface` at `world_pos`
 // toward `view_dir`.
 fn shade_area_light(
@@ -221,7 +234,14 @@ fn shade_area_light(
     if (dot(world_pos - light.position_range.xyz, light.direction_type.xyz) <= 0.0) {
         return vec3<f32>(0.0);
     }
-    let luminance = light.color_intensity.xyz * light.color_intensity.w;
+    let window = area_range_window(
+        distance(world_pos, light.position_range.xyz),
+        light.position_range.w,
+    );
+    if (window <= 0.0) {
+        return vec3<f32>(0.0);
+    }
+    let luminance = light.color_intensity.xyz * light.color_intensity.w * window;
     let normal = surface.normal;
     let n_dot_v = clamp(dot(normal, view_dir), 1e-4, 1.0);
     let f0 = surface_f0(surface);

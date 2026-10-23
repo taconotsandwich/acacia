@@ -1,44 +1,33 @@
 //! The scene the direct-light tests render: a PBR wall in the plane z = 0
 //! filling the view of a camera 3 m in front of it, lit by what each test
-//! spawns, and the probe that reads `hdr` back before tone mapping.
+//! spawns, drawn with or without the light clusters.
 
-use std::collections::BTreeSet;
 use std::f32::consts::PI;
 use std::fmt;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_core::AssetId;
-use acacia_ecs::{Entity, GlobalTransform3D, Resource, World};
-use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, Buffer, BufferBinding, BufferBindingType,
-    BufferDescriptor, ComputePipeline, ComputePipelineDescriptor, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, ShaderModuleDescriptor,
-};
-use acacia_gpu::{
-    BufferUsages, GpuDevice, ShaderStages, TextureSampleType, TextureStore, TextureViewDimension,
-};
+use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
-use acacia_render::camera::{CurrentRenderCameraOutput, ExposureMode};
+use acacia_render::camera::ExposureMode;
 use acacia_render::{
-    FrameTargetDescriptor, PipelineSlot, RenderFeature, RenderGraph, RenderPipeline,
-    RenderTargetSettings, RenderingPath, ScreenSize,
+    FrameTargetDescriptor, RenderPipeline, RenderTargetSettings, RenderingPath, ScreenSize,
 };
 use acacia_render3d::{
     Camera3D, ExposureSettings, MaterialId, MeshFilter3D, MeshRenderer3D, Projection,
 };
-use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
+use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::build_shader_library;
-use glam::{Mat4, Quat, Vec3, Vec4};
+use glam::{Mat4, Quat, Vec3};
 
+use super::probe::{ClusterProbe, Frame, PixelProbe, Probe, PROBE_SHADERS};
 use crate::render2d_frame::{loaded, shader_backend};
 
 /// The game view's width and height; `hdr` is this times the render scale.
 pub(super) const SIZE: u32 = 64;
-/// The probe's buffer: the size of `hdr`, then up to [`SIZE`] squared pixels.
-const PIXEL_BYTES: u64 = (1 + SIZE as u64 * SIZE as u64) * 16;
 
 /// One way to draw the scene.
 #[derive(Clone, Copy, Debug)]
@@ -46,19 +35,26 @@ pub(super) struct Config {
     pub(super) path: RenderingPath,
     pub(super) samples: u32,
     pub(super) scale: f32,
+    /// Whether every lit pass shades only the lights its cluster lists, as
+    /// the pipeline draws by default, or every light at every pixel.
+    pub(super) clustered: bool,
 }
 
 impl fmt::Display for Config {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "{:?} at {}x, render scale {}",
-            self.path, self.samples, self.scale
+            "{:?} at {}x, render scale {}{}",
+            self.path,
+            self.samples,
+            self.scale,
+            if self.clustered { "" } else { ", unclustered" }
         )
     }
 }
 
-/// Forward and deferred, at 1 and 4 samples, at render scale 1 and 0.5.
+/// Forward and deferred, at 1 and 4 samples, at render scale 1 and 0.5,
+/// through the light clusters.
 pub(super) fn configs() -> impl Iterator<Item = Config> {
     [RenderingPath::Forward, RenderingPath::Deferred]
         .into_iter()
@@ -68,39 +64,13 @@ pub(super) fn configs() -> impl Iterator<Item = Config> {
                     path,
                     samples,
                     scale,
+                    clustered: true,
                 })
             })
         })
 }
 
-/// Copies the resolved `hdr` into a buffer the test reads: its size first,
-/// then its pixels row by row from the top.
-const PROBE: ShaderVariantSet = ShaderVariantSet {
-    name: "lighting_direct_probe",
-    root_path: "tests/lighting_direct_probe.wgsl",
-    root_source: "
-@group(0) @binding(0) var hdr: texture_2d<f32>;
-@group(0) @binding(1) var<storage, read_write> pixels: array<vec4<f32>>;
-
-@compute @workgroup_size(8, 8, 1)
-fn cs_main(@builtin(global_invocation_id) id: vec3<u32>) {
-    let size = textureDimensions(hdr);
-    if id.x == 0u && id.y == 0u {
-        pixels[0] = vec4<f32>(f32(size.x), f32(size.y), 0.0, 0.0);
-    }
-    if id.x >= size.x || id.y >= size.y {
-        return;
-    }
-    pixels[1u + id.y * size.x + id.x] = textureLoad(hdr, vec2<i32>(id.xy), 0);
-}
-",
-    includes: &[],
-    define_sets: &[&[]],
-};
-
-const TEST_SHADERS: &[ShaderVariantSet] = &[PROBE];
-
-/// The renderer's shaders and the probe's.
+/// The renderer's shaders and the probes'.
 pub(super) fn shader_library(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
     let registries = [
         (
@@ -124,153 +94,9 @@ pub(super) fn shader_library(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
             acacia_post::shader_registry::POST3D_VARIANT_SETS,
         ),
         ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
-        ("lighting-direct-test", TEST_SHADERS),
+        ("lighting-direct-test", PROBE_SHADERS),
     ];
     Arc::new(build_shader_library(&registries, &[shader_backend(gpu)]).unwrap())
-}
-
-/// The probe's pipeline, the buffer it fills and the pre-exposure of the
-/// frame it read.
-#[derive(Clone)]
-struct Probe {
-    pipeline: Arc<ComputePipeline>,
-    layout: Arc<BindGroupLayout>,
-    pixels: Arc<Buffer>,
-    pre_exposure: Arc<Mutex<f32>>,
-}
-
-impl Resource for Probe {}
-
-fn probe(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Probe {
-    let layout = gpu
-        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("lighting_direct_probe"),
-            entries: &[
-                BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: ShaderStages::COMPUTE,
-                    ty: BindingType::Texture {
-                        sample_type: TextureSampleType::Float { filterable: false },
-                        view_dimension: TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: ShaderStages::COMPUTE,
-                    ty: BindingType::Buffer {
-                        ty: BufferBindingType::Storage { read_only: false },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-            ],
-        })
-        .unwrap();
-    let module = gpu
-        .create_shader_module(&ShaderModuleDescriptor {
-            label: Some("lighting_direct_probe"),
-            package: shaders
-                .package(&VariantKey::new("lighting_direct_probe", BTreeSet::new()))
-                .unwrap(),
-        })
-        .unwrap();
-    let pipeline = gpu
-        .create_compute_pipeline(&ComputePipelineDescriptor {
-            label: Some("lighting_direct_probe"),
-            layout: Some(
-                &gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
-                    label: Some("lighting_direct_probe"),
-                    bind_group_layouts: &[Some(&layout)],
-                    immediate_size: 0,
-                })
-                .unwrap(),
-            ),
-            module: &module,
-            entry_point: Some("cs_main"),
-            compilation_options: PipelineCompilationOptions::default(),
-            cache: None,
-        })
-        .unwrap();
-    let pixels = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("lighting_direct_pixels"),
-            size: PIXEL_BYTES,
-            usage: BufferUsages::STORAGE | BufferUsages::COPY_SRC,
-        })
-        .unwrap();
-    Probe {
-        pipeline: Arc::new(pipeline),
-        layout: Arc::new(layout),
-        pixels: Arc::new(pixels),
-        pre_exposure: Arc::new(Mutex::new(0.0)),
-    }
-}
-
-/// Reads back the resolved `hdr` before it is tone mapped.
-struct ProbeFeature;
-
-impl RenderFeature for ProbeFeature {
-    fn id(&self) -> &'static str {
-        "test::lighting_direct_probe"
-    }
-
-    fn name(&self) -> &str {
-        "Direct lighting probe"
-    }
-
-    fn requires(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color("hdr".into())]
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let probe = world.resource::<Probe>().clone();
-        let pre_exposure = world
-            .get_resource::<CurrentRenderCameraOutput>()
-            .expect("a camera output")
-            .pre_exposure;
-        *probe.pre_exposure.lock().unwrap() = pre_exposure;
-        graph.add_compute_pass("lighting_direct_probe", |builder| {
-            // What the tone map reads.
-            let input = builder.read_scene_color();
-            // The pixels leave the graph for the CPU.
-            builder.keep();
-            builder.set_compute_execute(move |context, resources| {
-                let handle = resources
-                    .allocations
-                    .texture_handle(resources.resource_names[input.as_str()])
-                    .unwrap();
-                let hdr = resources.textures.view(handle).unwrap();
-                let bind_group = resources
-                    .gpu
-                    .create_bind_group(&BindGroupDescriptor {
-                        label: Some("lighting_direct_probe"),
-                        layout: &probe.layout,
-                        entries: &[
-                            BindGroupEntry {
-                                binding: 0,
-                                resource: BindingResource::TextureView(hdr),
-                            },
-                            BindGroupEntry {
-                                binding: 1,
-                                resource: BindingResource::Buffer(BufferBinding {
-                                    buffer: &probe.pixels,
-                                    offset: 0,
-                                    size: None,
-                                }),
-                            },
-                        ],
-                    })
-                    .unwrap();
-                let pass = context.pass();
-                pass.set_pipeline(&probe.pipeline);
-                pass.set_bind_group(0, &bind_group, &[]);
-                pass.dispatch_workgroups(SIZE / 8, SIZE / 8, 1);
-            });
-        });
-    }
 }
 
 /// The camera, 3 m in front of the wall looking down -Z, its view spanning
@@ -299,16 +125,26 @@ fn camera() -> (Camera3D, GlobalTransform3D) {
     (camera, transform)
 }
 
+/// The camera's ray through the point (`x`, `y`) of a `width` x `height`
+/// `hdr`, in pixels from its top left: where it leaves the camera's plane,
+/// and how far it runs per metre of depth in front of the camera.
+pub(super) fn view_ray(x: f32, y: f32, width: u32, height: u32) -> (Vec3, Vec3) {
+    let (camera, transform) = camera();
+    let inverse: Mat4 = (camera.projection_matrix() * camera.view_matrix(&transform)).inverse();
+    let ndc_x = x / width as f32 * 2.0 - 1.0;
+    let ndc_y = 1.0 - y / height as f32 * 2.0;
+    let near = inverse.project_point3(Vec3::new(ndc_x, ndc_y, 0.3));
+    let far = inverse.project_point3(Vec3::new(ndc_x, ndc_y, 0.6));
+    // The camera looks down -Z, so depth d in front of it is z = eye.z - d.
+    let step = (near - far) / (far.z - near.z);
+    (near + step * (near.z - transform.position.z), step)
+}
+
 /// Where the camera sees the wall through the centre of pixel (`x`, `y`) of
 /// a `width` x `height` `hdr`, counted from the top left.
 pub(super) fn wall_point(x: u32, y: u32, width: u32, height: u32) -> Vec3 {
-    let (camera, transform) = camera();
-    let inverse: Mat4 = (camera.projection_matrix() * camera.view_matrix(&transform)).inverse();
-    let ndc_x = (x as f32 + 0.5) / width as f32 * 2.0 - 1.0;
-    let ndc_y = 1.0 - (y as f32 + 0.5) / height as f32 * 2.0;
-    let near = inverse.project_point3(Vec3::new(ndc_x, ndc_y, 0.3));
-    let far = inverse.project_point3(Vec3::new(ndc_x, ndc_y, 0.6));
-    near + (far - near) * (-near.z / (far.z - near.z))
+    let (origin, step) = view_ray(x as f32 + 0.5, y as f32 + 0.5, width, height);
+    origin + step * eye().z
 }
 
 /// Where the camera looks from.
@@ -316,25 +152,12 @@ pub(super) fn eye() -> Vec3 {
     camera().1.position
 }
 
-/// One frame's resolved `hdr`, before tone mapping.
-pub(super) struct Frame {
-    pub(super) width: u32,
-    pub(super) height: u32,
-    pub(super) pre_exposure: f32,
-    pixels: Vec<Vec4>,
-}
-
-impl Frame {
-    pub(super) fn pixel(&self, x: u32, y: u32) -> Vec3 {
-        self.pixels[(y * self.width + x) as usize].truncate()
-    }
-}
-
 /// A wall in front of a camera, drawn with one [`Config`].
 pub(super) struct LitScene {
     gpu: GpuDevice,
     app: App,
     probe: Probe,
+    clustered: bool,
     wall: Entity,
 }
 
@@ -369,15 +192,17 @@ impl LitScene {
         let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
             .create(gpu, app.world.resource_mut::<TextureStore>());
         app.add_resource(target);
-        let probe = probe(gpu, shaders);
+        let probe = Probe::new(gpu, shaders);
         app.add_resource(probe.clone());
         let pipeline = app.world.resource_mut::<RenderPipeline>();
         pipeline.shape_for(Some(config.path));
-        // Area lights do not reach the light clusters, so the pipeline
-        // shades every light at every pixel.
-        assert!(pipeline.remove_feature("acacia::light_clusters"));
         let tonemap = pipeline.feature_index("acacia::tonemap").unwrap();
-        pipeline.insert_feature(tonemap, Box::new(ProbeFeature));
+        pipeline.insert_feature(tonemap, Box::new(PixelProbe));
+        if config.clustered {
+            pipeline.insert_feature(tonemap, Box::new(ClusterProbe));
+        } else {
+            assert!(pipeline.remove_feature("acacia::light_clusters"));
+        }
         let gbuffer = pipeline
             .feature_info()
             .iter()
@@ -408,6 +233,7 @@ impl LitScene {
             gpu: gpu.clone(),
             app,
             probe,
+            clustered: config.clustered,
             wall,
         }
     }
@@ -444,23 +270,6 @@ impl LitScene {
     pub(super) fn render(&mut self) -> Frame {
         self.app.run_frame(FrameExecution::UpdateAndRender);
         self.gpu.poll_wait().unwrap();
-        let bytes = pollster::block_on(self.gpu.read_buffer(
-            &self.probe.pixels,
-            0..PIXEL_BYTES,
-            None,
-        ))
-        .unwrap();
-        let texels = bytes
-            .as_chunks::<16>()
-            .0
-            .iter()
-            .map(|texel| Vec4::from_array(bytemuck::cast::<[u8; 16], [f32; 4]>(*texel)))
-            .collect::<Vec<_>>();
-        Frame {
-            width: texels[0].x as u32,
-            height: texels[0].y as u32,
-            pre_exposure: *self.probe.pre_exposure.lock().unwrap(),
-            pixels: texels[1..].to_vec(),
-        }
+        self.probe.frame(&self.gpu, self.clustered)
     }
 }

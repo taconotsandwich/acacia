@@ -504,7 +504,11 @@ fn prepare_lights_uploads_rect_and_disc_shapes_after_punctual_lights() {
         .iter()
         .find(|light| light.direction_type[3] == 3.0)
         .expect("rect light was uploaded");
-    assert_eq!(rect.position_range, [1.0, 2.0, 3.0, 0.0]);
+    assert_eq!(
+        rect.position_range,
+        [1.0, 2.0, 3.0, rect_light.range()],
+        "the clusters list a rect light within its range"
+    );
     assert_vec_close(
         &rect.direction_type[..3],
         rect_rotation * Vec3::Z,
@@ -524,7 +528,11 @@ fn prepare_lights_uploads_rect_and_disc_shapes_after_punctual_lights() {
         .iter()
         .find(|light| light.direction_type[3] == 4.0)
         .expect("disc light was uploaded");
-    assert_eq!(disc.position_range, [-1.0, 0.0, 0.0, 0.0]);
+    assert_eq!(
+        disc.position_range,
+        [-1.0, 0.0, 0.0, disc_light.range()],
+        "the clusters list a disc light within its range"
+    );
     assert_vec_close(&disc.direction_type[..3], Vec3::Z, "disc normal");
     assert_close(disc.color_intensity[3], disc_light.luminance(), "disc nits");
     assert_vec_close(&disc.shape[..3], Vec3::X * 0.25, "disc radius axis");

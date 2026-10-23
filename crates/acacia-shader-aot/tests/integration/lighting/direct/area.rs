@@ -1,25 +1,21 @@
 //! Rect and disc lights shade a PBR wall on the forward and deferred paths
-//! as the light integrated over their area does, and light nothing behind
-//! them.
+//! through the light clusters as the light integrated over their area
+//! does, from in front of the camera and from behind it, and light nothing
+//! behind them.
 
 use std::collections::HashMap;
-use std::f32::consts::PI;
 
-use acacia_ecs::{Entity, GlobalTransform3D};
-use acacia_light3d::{DiscLight, RectLight};
-use acacia_material::PbrMaterial;
-use glam::{DVec3, Quat, Vec2, Vec3};
+use glam::{DVec3, Vec3};
 
-use super::reference::{reflected, Emitter, Shape, Surface};
-use super::scene::{configs, eye, shader_library, wall_point, Frame, LitScene, SIZE};
-
-/// Every light's luminous power, in lumens.
-const POWER: f32 = 300.0;
+use super::lamps::{lamps, turned_away, Finish, Lamp, FINISHES};
+use super::probe::Frame;
+use super::reference::reflected;
+use super::scene::{configs, eye, shader_library, wall_point, LitScene, SIZE};
 
 /// How far the GPU may stray from the reference: this fraction of what the
 /// reference wants at the pixel, plus [`OF_PEAK`] of the brightest the
 /// light makes the wall, plus [`FLOOR`] nits for the half-float `hdr`.
-/// The software adapter strays at most 1.5% of the reference; the rest is
+/// The software adapter strays under 2% of the reference; the rest is
 /// headroom for other adapters' filtering of the LTC table.
 const RELATIVE: f64 = 0.05;
 const OF_PEAK: f64 = 0.01;
@@ -30,157 +26,6 @@ const BEHIND: f32 = 1e-3;
 
 /// The wall's pixels the test checks along each axis.
 const PROBES: u32 = 16;
-
-#[derive(Clone, Copy, Debug)]
-enum Kind {
-    Rect { size: Vec2 },
-    Disc { radius: f32 },
-}
-
-/// An area light and where it hangs.
-#[derive(Clone, Copy, Debug)]
-struct Lamp {
-    name: &'static str,
-    kind: Kind,
-    color: Vec3,
-    transform: GlobalTransform3D,
-}
-
-impl Lamp {
-    fn spawn(&self, scene: &mut LitScene) -> Entity {
-        match self.kind {
-            Kind::Rect { size } => scene.spawn(
-                RectLight {
-                    color: self.color,
-                    intensity: POWER,
-                    size,
-                    casts_shadows: false,
-                    ..Default::default()
-                },
-                self.transform,
-            ),
-            Kind::Disc { radius } => scene.spawn(
-                DiscLight {
-                    color: self.color,
-                    intensity: POWER,
-                    radius,
-                    casts_shadows: false,
-                    ..Default::default()
-                },
-                self.transform,
-            ),
-        }
-    }
-
-    /// The lamp as the reference sees it: a Lambertian emitter of its power
-    /// over its area.
-    fn emitter(&self) -> Emitter {
-        let shape = match self.kind {
-            Kind::Rect { size } => Shape::Rect {
-                width: f64::from(size.x),
-                height: f64::from(size.y),
-            },
-            Kind::Disc { radius } => Shape::Disc {
-                radius: f64::from(radius),
-            },
-        };
-        Emitter {
-            shape,
-            position: self.transform.position.as_dvec3(),
-            rotation: self.transform.rotation.as_dquat(),
-            radiance: self.color.as_dvec3() * f64::from(POWER)
-                / (std::f64::consts::PI * shape.area()),
-        }
-    }
-}
-
-fn placed(position: Vec3, rotation: Quat) -> GlobalTransform3D {
-    GlobalTransform3D {
-        position,
-        rotation,
-        scale: Vec3::ONE,
-    }
-}
-
-/// A warm rect tilted down toward the wall and a cool disc turned to the
-/// side, both in front of it and facing it.
-fn lamps() -> [Lamp; 2] {
-    [
-        Lamp {
-            name: "rect",
-            kind: Kind::Rect {
-                size: Vec2::new(1.0, 0.5),
-            },
-            color: Vec3::new(1.0, 0.8, 0.6),
-            transform: placed(
-                Vec3::new(0.3, 0.2, 1.0),
-                Quat::from_rotation_x(0.3) * Quat::from_rotation_y(PI),
-            ),
-        },
-        Lamp {
-            name: "disc",
-            kind: Kind::Disc { radius: 0.4 },
-            color: Vec3::new(0.6, 0.8, 1.0),
-            transform: placed(Vec3::new(-0.4, -0.3, 0.8), Quat::from_rotation_y(PI + 0.4)),
-        },
-    ]
-}
-
-/// A rect in front of the wall facing the camera.
-fn turned_away() -> Lamp {
-    Lamp {
-        name: "rect facing away",
-        kind: Kind::Rect {
-            size: Vec2::new(1.0, 0.5),
-        },
-        color: Vec3::ONE,
-        transform: placed(Vec3::new(0.0, 0.0, 1.0), Quat::IDENTITY),
-    }
-}
-
-/// What the wall is made of.
-#[derive(Clone, Copy, Debug)]
-struct Finish {
-    name: &'static str,
-    base: [f32; 3],
-    metallic: f32,
-    roughness: f32,
-}
-
-const FINISHES: [Finish; 2] = [
-    Finish {
-        name: "rough dielectric",
-        base: [0.8, 0.6, 0.4],
-        metallic: 0.0,
-        roughness: 0.5,
-    },
-    Finish {
-        name: "glossy metal",
-        base: [0.95, 0.75, 0.5],
-        metallic: 1.0,
-        roughness: 0.3,
-    },
-];
-
-impl Finish {
-    fn material(&self) -> PbrMaterial {
-        let [r, g, b] = self.base;
-        PbrMaterial {
-            base_color: [r, g, b, 1.0],
-            metallic: self.metallic,
-            roughness: self.roughness,
-            ..Default::default()
-        }
-    }
-
-    fn surface(&self) -> Surface {
-        Surface {
-            base: Vec3::from_array(self.base).as_dvec3(),
-            metallic: f64::from(self.metallic),
-            roughness: f64::from(self.roughness),
-        }
-    }
-}
 
 /// The pixels the test checks in a `width` x `height` frame.
 fn probes(width: u32, height: u32) -> impl Iterator<Item = (u32, u32)> {
