@@ -10,9 +10,8 @@ use acacia_physics3d::{Collider3D, ColliderProps3D, Rigidbody3D};
 use glam::{IVec3, Vec3};
 
 use super::merge::{build_chunk, ChunkMesh};
-use crate::tilemap3d::meshes::loaded_tileset;
 use crate::tilemap3d::tilemap::Tilemap3D;
-use crate::tilemap3d::tileset::Tileset3D;
+use crate::tilemap3d::tileset::{loaded_tileset, Tileset3D};
 
 /// Marks the collider child that chunk `chunk` of its parent tilemap owns.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]

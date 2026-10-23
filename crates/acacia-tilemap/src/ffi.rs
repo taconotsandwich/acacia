@@ -35,6 +35,8 @@ pub use cells::{
 };
 
 mod properties;
+#[cfg(feature = "tilemap3d")]
+pub(crate) use properties::property_key;
 pub use properties::{
     acacia_tilemap_tile_property_bool, acacia_tilemap_tile_property_f64,
     acacia_tilemap_tile_property_i64, acacia_tilemap_tile_property_string,

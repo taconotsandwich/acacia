@@ -262,3 +262,45 @@ fn terrain_streaming_source_is_a_listed_enableable_managed_kind() {
         );
     }
 }
+
+#[cfg(feature = "acacia-tilemap3d")]
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks the enable bit the FFI sets"
+)]
+fn tilemap3d_is_a_listed_enableable_managed_kind() {
+    use acacia_tilemap::tilemap3d::Tilemap3D;
+    const TILEMAP_3D_KIND: u32 = 82;
+    let mut world = World::new();
+    world.register_component::<Tilemap3D>("Tilemap3D");
+    let entity = world.spawn();
+    world.add_component(entity, Tilemap3D::new());
+    let _context = enter_world_ptr(&mut world).unwrap();
+    assert_eq!(
+        acacia_component_exists(entity.into(), TILEMAP_3D_KIND),
+        StatusCode::Ok
+    );
+    let mut first = u32::MAX;
+    assert_eq!(
+        unsafe { acacia_component_first(entity.into(), COMPONENT_CATEGORY, &mut first) },
+        StatusCode::Ok
+    );
+    assert_eq!(
+        first, TILEMAP_3D_KIND,
+        "GetComponents<Component>() must list the tilemap"
+    );
+    for enabled in [false, true] {
+        assert_eq!(
+            acacia_component_set_enabled(entity.into(), TILEMAP_3D_KIND, enabled.into()),
+            StatusCode::Ok
+        );
+        let mut output = FfiBool::from(!enabled);
+        assert_eq!(
+            unsafe { acacia_component_get_enabled(entity.into(), TILEMAP_3D_KIND, &mut output) },
+            StatusCode::Ok
+        );
+        assert_eq!(bool::from(output), enabled);
+        assert_eq!(world.is_component_enabled::<Tilemap3D>(entity), enabled);
+    }
+}

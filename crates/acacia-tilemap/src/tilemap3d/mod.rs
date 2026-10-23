@@ -15,11 +15,15 @@
 //!   of a tilemap whose entity carries a `Rigidbody3D`
 //! - [`add_tilemap3d_navigation_surfaces`] (feature `navigation-3d`): the
 //!   chunk triangles as navmesh bake surfaces
+//! - [`ffi`] (feature `ffi`): the C ABI scripts edit and query a
+//!   tilemap through, and the managed `TileData3D` codec
 
 mod cells;
 #[cfg(any(feature = "physics-3d", feature = "navigation-3d"))]
 mod collision;
 mod coordinates;
+#[cfg(feature = "ffi")]
+pub mod ffi;
 mod hydration;
 #[cfg(any(
     feature = "render-3d",

@@ -483,27 +483,11 @@ id = 77
 name = "TerrainStreamingSource"
 enableable = true
 csharp_type = "global::Acacia.Engine.Terrain3D.TerrainStreamingSource"
+rust_probe = "world.get_component::<acacia_terrain::TerrainStreamingSource>(entity).is_some()"
 
 [[managed_components]]
-id = 78
-name = "WaterSurface"
+id = 82
+name = "Tilemap3D"
 enableable = true
-csharp_type = "global::Acacia.Engine.WaterSurface"
-
-[[managed_components]]
-id = 79
-name = "Buoyancy"
-enableable = true
-csharp_type = "global::Acacia.Engine.Buoyancy"
-
-[[managed_components]]
-id = 80
-name = "Terrain2D"
-enableable = true
-csharp_type = "global::Acacia.Engine.Terrain2D.Terrain2D"
-
-[[managed_components]]
-id = 81
-name = "ProbeVolume"
-enableable = true
-csharp_type = "global::Acacia.Engine.Lighting3D.ProbeVolume"
+csharp_type = "global::Acacia.Engine.Tilemap3D.Tilemap3D"
+rust_probe = "world.get_component::<acacia_tilemap::tilemap3d::Tilemap3D>(entity).is_some()"

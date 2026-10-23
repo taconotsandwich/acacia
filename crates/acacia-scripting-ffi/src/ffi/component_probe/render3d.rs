@@ -134,12 +134,12 @@ pub(super) fn exists(
                 .get_component::<acacia_terrain::TerrainStreamingSource>(entity)
                 .is_some()
         ),
-        81 => gated_component_exists!(
-            81,
-            feature = "acacia-rendering3d",
-            acacia_light3d::ProbeVolume,
+        82 => gated_component_exists!(
+            82,
+            feature = "acacia-tilemap3d",
+            acacia_tilemap::tilemap3d::Tilemap3D,
             world
-                .get_component::<acacia_light3d::ProbeVolume>(entity)
+                .get_component::<acacia_tilemap::tilemap3d::Tilemap3D>(entity)
                 .is_some()
         ),
         _ => None,

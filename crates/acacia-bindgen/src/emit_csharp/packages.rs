@@ -49,6 +49,9 @@ pub(super) fn csharp_package_condition(package: &str) -> Option<&'static str> {
         "acacia-tilemap" => Some(
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP",
         ),
+        "acacia-tilemap3d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D",
+        ),
         "acacia-rendering3d" => Some(
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D",
         ),
@@ -167,6 +170,7 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         "SpriteRenderer" | "Camera2D" => Some("acacia-rendering2d"),
         "Animator2D" => Some("acacia-animation2d"),
         "Tilemap2D" => Some("acacia-tilemap"),
+        "Tilemap3D" => Some("acacia-tilemap3d"),
         "Terrain3D" | "TerrainStreamingSource" => Some("acacia-terrain3d"),
         "Terrain2D" => Some("acacia-terrain2d"),
         "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => {

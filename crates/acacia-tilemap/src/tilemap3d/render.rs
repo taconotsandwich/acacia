@@ -25,9 +25,9 @@ use bytemuck::Zeroable;
 use glam::{Affine3A, IVec3, Mat4, Vec3};
 
 use super::cells::{chunk_cell, Chunk3D};
-use super::meshes::{loaded_tileset, mesh_handle, transformed_box};
+use super::meshes::{mesh_handle, transformed_box};
 use super::tilemap::Tilemap3D;
-use super::tileset::Tileset3D;
+use super::tileset::{loaded_tileset, Tileset3D};
 
 /// What every chunk of a tilemap was built from.
 #[derive(Clone)]

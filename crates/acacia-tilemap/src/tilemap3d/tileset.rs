@@ -137,6 +137,27 @@ impl Asset for Tileset3D {
     const TYPE_NAME: &'static str = "acacia.tilemap.tileset3d";
 }
 
+/// The loaded tileset of `handle`, from the handle itself or the asset
+/// server's copy of it.
+#[cfg(any(
+    feature = "ffi",
+    feature = "render-3d",
+    feature = "physics-3d",
+    feature = "navigation-3d"
+))]
+pub(crate) fn loaded_tileset(
+    server: Option<&acacia_loader::AssetServer>,
+    handle: &acacia_loader::Handle<Tileset3D>,
+) -> Option<std::sync::Arc<Tileset3D>> {
+    if let Some(tileset) = handle.get() {
+        return Some(tileset);
+    }
+    if handle.id() == AssetId::NIL {
+        return None;
+    }
+    server?.get_handle::<Tileset3D>(handle.id())?.get()
+}
+
 /// How the source names a tile's collision.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[cfg_attr(

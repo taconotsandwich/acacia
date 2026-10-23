@@ -31,6 +31,24 @@ impl std::fmt::Display for Tilemap3DSettingError {
 
 impl std::error::Error for Tilemap3DSettingError {}
 
+impl Tilemap3DSettingError {
+    /// Refuse a cell size that is not finite or not above zero.
+    pub(crate) fn check_cell_size(cell_size: Vec3) -> Result<(), Self> {
+        if !cell_size.is_finite() || cell_size.cmple(Vec3::ZERO).any() {
+            return Err(Self::CellSize(cell_size));
+        }
+        Ok(())
+    }
+
+    /// Refuse a tile anchor that is not finite.
+    pub(crate) fn check_tile_anchor(tile_anchor: Vec3) -> Result<(), Self> {
+        if !tile_anchor.is_finite() {
+            return Err(Self::TileAnchor(tile_anchor));
+        }
+        Ok(())
+    }
+}
+
 /// A sparse 3D grid of mesh tiles. Each cell holds a tile id and one of the
 /// 24 [`CellOrientation`](super::CellOrientation)s.
 ///
@@ -116,9 +134,7 @@ impl Tilemap3D {
     }
 
     pub fn set_cell_size(&mut self, cell_size: Vec3) -> Result<(), Tilemap3DSettingError> {
-        if !cell_size.is_finite() || cell_size.cmple(Vec3::ZERO).any() {
-            return Err(Tilemap3DSettingError::CellSize(cell_size));
-        }
+        Tilemap3DSettingError::check_cell_size(cell_size)?;
         if cell_size != self.cell_size {
             self.cell_size = cell_size;
             self.cells.touch_all();
@@ -132,9 +148,7 @@ impl Tilemap3D {
     }
 
     pub fn set_tile_anchor(&mut self, tile_anchor: Vec3) -> Result<(), Tilemap3DSettingError> {
-        if !tile_anchor.is_finite() {
-            return Err(Tilemap3DSettingError::TileAnchor(tile_anchor));
-        }
+        Tilemap3DSettingError::check_tile_anchor(tile_anchor)?;
         if tile_anchor != self.tile_anchor {
             self.tile_anchor = tile_anchor;
             self.cells.touch_all();

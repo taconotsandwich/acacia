@@ -16,3 +16,5 @@ mod shader_parse;
 mod tilemap3d;
 #[cfg(feature = "physics-3d")]
 mod tilemap3d_collision;
+#[cfg(all(feature = "ffi", feature = "tilemap3d"))]
+mod tilemap3d_ffi;

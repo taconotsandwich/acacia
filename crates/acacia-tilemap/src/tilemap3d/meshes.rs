@@ -1,29 +1,9 @@
-//! The tileset and mesh lookups, and the box math, that drawing and
-//! collision share.
-
-use std::sync::Arc;
+//! The mesh lookups and the box math that drawing and collision share.
 
 use acacia_core::AssetId;
 use acacia_loader::{AssetServer, Handle};
 use acacia_mesh::Mesh;
 use glam::{Affine3A, Vec3};
-
-use super::tileset::Tileset3D;
-
-/// The loaded tileset of `handle`, from the handle itself or the asset
-/// server's copy of it.
-pub(super) fn loaded_tileset(
-    server: Option<&AssetServer>,
-    handle: &Handle<Tileset3D>,
-) -> Option<Arc<Tileset3D>> {
-    if let Some(tileset) = handle.get() {
-        return Some(tileset);
-    }
-    if handle.id() == AssetId::NIL {
-        return None;
-    }
-    server?.get_handle::<Tileset3D>(handle.id())?.get()
-}
 
 /// The handle of mesh `id`, starting its load when nothing asked for it yet.
 pub(super) fn mesh_handle(server: Option<&AssetServer>, id: AssetId) -> Handle<Mesh> {
