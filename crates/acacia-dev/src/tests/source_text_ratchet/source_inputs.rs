@@ -25,9 +25,11 @@ pub(super) fn inventory(
     let fixtures = files
         .iter()
         .filter(|path| {
-            let authored_input_path = path
-                .components()
-                .any(|part| matches!(part.as_os_str().to_str(), Some("tests" | "fixtures")));
+            let authored_input_path = path.components().any(|part| {
+                part.as_os_str()
+                    .to_str()
+                    .is_some_and(|name| name == "tests" || name.eq_ignore_ascii_case("fixtures"))
+            });
             let source_module = modules.contains_key(*path)
                 || test_files.contains(*path)
                 || matches!(
@@ -58,6 +60,32 @@ pub(super) fn inventory(
 #[cfg(test)]
 mod tests {
     use super::super::inventory_from_sources;
+
+    #[test]
+    fn capitalized_fixture_directories_do_not_hide_csharp_source() {
+        let actual = inventory_from_sources(&[
+            (
+                "crates/example/src/lib.rs",
+                r#"
+#[test]
+fn fixture_contract() {
+    assert_eq!(run(), include_str!("../../../dotnet/Engine/Tests/Fixtures/parity.json"));
+}
+#[test]
+fn source_contract() {
+    assert!(include_str!("../../../dotnet/Engine/Tests/Contract.cs").contains("expected"));
+}
+"#,
+            ),
+            ("dotnet/Engine/Tests/Fixtures/parity.json", ""),
+            ("dotnet/Engine/Tests/Contract.cs", ""),
+        ])
+        .unwrap();
+        assert_eq!(
+            actual,
+            [("crates/example/src/lib.rs".into(), "source_contract".into())]
+        );
+    }
 
     #[test]
     fn authored_fixture_inputs_are_not_implementation_inspections() {

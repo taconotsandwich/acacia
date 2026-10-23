@@ -1,6 +1,6 @@
 // Source-text tests that predate the ratchet. Entries are exact call-site
-// identities, not a total: removal is allowed, while renaming, replacement, or
-// addition fails. Keep sorted by path and then test name.
+// identities, not a total. Remove retired inspections from this ledger;
+// renaming, replacement, or addition fails. Keep sorted by path and test name.
 pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ("crates/acacia-boot/src/tests/ffi.rs", "tests::ffi::header_names_every_exported_symbol"),
     ("crates/acacia-build/src/tests/build/link_bundle_tests.rs", "build::tests::ios_bundle_xcode_project_generation_is_split_from_staging"),
@@ -14,7 +14,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ("crates/acacia-cli/src/tests/lib/mod.rs", "tests::default_features_expose_project_commands"),
     ("crates/acacia-cli/src/tests/lib/mod.rs", "tests::full_feature_exposes_every_optional_command_family"),
     ("crates/acacia-dev-bundle/src/tests/dev_bundle/mod.rs", "dev_bundle::tests::package_artifact_plan_is_split_from_command_runner"),
-    ("crates/acacia-dev/src/tests/complexity/mod.rs", "complexity::tests::workspace_measurement_respects_live_ratchet"),
     ("crates/acacia-editor-host/src/tests/managed_editor/mod.rs", "managed_editor::tests::declarations_and_bootstrap_are_split_from_managed_editor_root"),
     ("crates/acacia-editor-host/src/tests/viewport/canvas_picking.rs", "viewport::tests::canvas_picking::frame_fallback_buffer_is_owned_by_readback_module"),
     ("crates/acacia-editor-host/src/tests/viewport/drawing/mod.rs", "viewport::drawing::tests::drawing_facade_keeps_rendering_domains_split"),
@@ -24,8 +23,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ("crates/acacia-editor-host/src/tests/viewport/guides/mod.rs", "viewport::guides::tests::guide_2d_and_3d_helpers_are_split_from_dispatch"),
     ("crates/acacia-editor-host/src/tests/viewport/world_loading/mod.rs", "viewport::world_loading::tests::world_asset_hydration_is_split_from_world_loading"),
     ("crates/acacia-editor-host/src/tests/viewport_world/app/mod.rs", "viewport_world::app::tests::editor_viewport_pipeline_routing_is_split_from_app_bootstrap"),
-    ("crates/acacia-editor-runtime/tests/input_injection.rs", "input_injection::injected_keys_reach_a_script_via_the_keyboard_api"),
-    ("crates/acacia-editor-runtime/tests/runtime_api_probe.rs", "runtime_api_probe::runtime_window_input_and_asset_server_apis"),
     ("crates/acacia-editor/src/tests/host/descriptors.rs", "host::tests::descriptors::command_host_values_are_split_from_snapshot_values"),
     ("crates/acacia-editor/src/tests/host/descriptors.rs", "host::tests::descriptors::render_route_args_are_split_from_common_host_args"),
     ("crates/acacia-editor/src/tests/host/routing_architecture.rs", "host::tests::routing_architecture::application_play_routes_are_split_from_application_dispatch"),
@@ -95,7 +92,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ("crates/acacia-graph/src/tests/boundary_tests/mod.rs", "boundary_tests::authoring_core_has_no_runtime_editor_or_import_dependency"),
     ("crates/acacia-graph/tests/integration/dependency_boundary.rs", "integration::main::dependency_boundary::player_and_managed_surfaces_do_not_depend_on_graph_authoring"),
     ("crates/acacia-node/src/tests/plugin/ownership.rs", "plugin::tests::plugin_concerns_are_split_into_focused_submodules"),
-    ("crates/acacia-node/src/tests/registry/mod.rs", "registry::tests::animator_descriptor_keys_match_the_shared_managed_fixture"),
     ("crates/acacia-runtime/src/tests/render_2d.rs", "tests::render_2d::runtime_plugin_composition_is_split_from_plugins_root"),
     ("crates/acacia-runtime/src/tests/render_2d.rs", "tests::render_2d::runtime_render_package_plugins_are_split_from_render_pipeline"),
     ("crates/acacia-runtime/src/tests/render_2d.rs", "tests::render_2d::supplemental_ffi_export_retention_is_split_from_runtime_entrypoint"),
@@ -124,19 +120,22 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ("crates/acacia-shader/src/tests/graph_compiler/mod.rs", "graph_compiler::tests::emits_naga_valid_unlit_and_pbr_outputs"),
     ("crates/acacia-shader/src/tests/graph_compiler/mod.rs", "graph_compiler::tests::lowering_is_stable_across_ir_declaration_order"),
     ("crates/acacia-shader/tests/integration/graph_feature_boundary.rs", "integration::main::graph_feature_boundary::graph_authoring_dependency_and_modules_remain_explicitly_gated"),
-    ("crates/acacia-ufbx/src/tests/frontend/mod.rs", "frontend::tests::distinct_fbx_specular_sources_report_combined_slot_data_loss"),
-    ("crates/acacia-ufbx/src/tests/frontend/mod.rs", "frontend::tests::first_non_base_texture_supplies_shared_uv_transform"),
-    ("crates/acacia-ufbx/src/tests/frontend/uv_coordinates.rs", "tests::frontend::tests::uv_coordinates::ufbx_uvs_are_normalized_to_acacia_texture_row_order"),
     ("crates/acacia-ui-core/src/tests/boundary_tests/mod.rs", "boundary_tests::manifest_has_no_render_window_input_or_gpu_runtime_dependencies"),
-    ("crates/acacia-vfx/src/tests/gpu/mod.rs", "gpu::tests::wgsl_over_lifetime_luts_layout_matches_rust"),
-    ("crates/acacia-vfx/src/tests/gpu/mod.rs", "gpu::tests::wgsl_sim_params_layout_matches_rust"),
     ("crates/acacia-vfx/src/tests/shader_registry/mod.rs", "shader_registry::tests::every_registered_variant_validates"),
-    ("crates/acacia-vfx/src/tests/shader_registry/mod.rs", "shader_registry::tests::registered_define_sets_mirror_runtime_call_sites"),
     ("crates/acacia-vfx/src/tests/shader_registry/mod.rs", "shader_registry::tests::registry_entries_are_unique"),
-    ("crates/acacia-video/src/tests/decode/av1/fixtures.rs", "decode::av1::tests::fixtures::every_committed_fixture_matches_the_manifest"),
-    ("crates/acacia-video/src/tests/decode/av1/mod.rs", "decode::av1::tests::frames_are_timed_from_the_container"),
-    ("crates/acacia-video/src/tests/decode/av1/mod.rs", "decode::av1::tests::seeking_to_the_start_replays_the_clip"),
-    ("crates/acacia-video/src/tests/decode/av1/mod.rs", "decode::av1::tests::the_backend_opens_a_decoder_through_the_trait"),
-    ("crates/acacia-video/src/tests/decode/av1/mod.rs", "decode::av1::tests::the_canonical_profile_decodes_from_bytes_alone"),
-    ("crates/acacia-video/src/tests/decode/av1/mod.rs", "decode::av1::tests::the_end_of_the_stream_is_reported_the_same_way_every_time"),
 ];
+
+pub(super) fn assert_no_stale_entries(actual: &[(String, String)]) {
+    let stale: Vec<_> = LEGACY_SOURCE_TEXT_TESTS
+        .iter()
+        .filter(|(path, test)| {
+            !actual
+                .iter()
+                .any(|(actual_path, actual_test)| actual_path == path && actual_test == test)
+        })
+        .collect();
+    assert!(
+        stale.is_empty(),
+        "remove retired source-text allowances: {stale:#?}"
+    );
+}

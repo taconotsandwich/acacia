@@ -215,14 +215,77 @@ fn runtime_render_package_plugins_are_split_from_render_pipeline() {
     }
 }
 
+#[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
 #[test]
 fn runtime_2d_render_pipeline_draws_every_camera2d() {
-    let render_src = include_str!("../plugins/render.rs");
+    use acacia_ecs::{GlobalTransform2D, Resource};
+    use acacia_gpu::{GpuPlugin, TextureStore};
+    use acacia_render::{
+        CameraSourceKind, CurrentRenderCamera, FrameTargetDescriptor, RenderGraph,
+        RenderOutputPreparers,
+    };
+    use acacia_render2d::{Camera2D, ScreenSize, SpritePlugin};
 
-    assert!(
-        render_src.contains("acacia_render2d::render2d_pipeline_system"),
-        "a 2D composition must render each active Camera2D as its own job"
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    #[derive(Default)]
+    struct PreparedCameras(Vec<CurrentRenderCamera>);
+    impl Resource for PreparedCameras {}
+
+    let config = runtime_config_with_packages(&["acacia-rendering2d"]);
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(SpritePlugin);
+    GpuPlugin::insert_device(&mut app, gpu.clone());
+    app.add_resource(RenderGraph::new(16, 16));
+    app.add_resource(ScreenSize {
+        width: 16,
+        height: 16,
+    });
+    let target = FrameTargetDescriptor::game_view(16, 16)
+        .create(&gpu, app.world.resource_mut::<TextureStore>());
+    app.add_resource(target.clone());
+    app.add_resource(PreparedCameras::default());
+    let mut preparers = RenderOutputPreparers::default();
+    preparers.register(&[], |world| {
+        let camera = *world.resource::<CurrentRenderCamera>();
+        world.resource_mut::<PreparedCameras>().0.push(camera);
+    });
+    app.add_resource(preparers);
+    plugins::render::add_core_render_pipeline(&mut app, &config);
+    let cameras = [10, -10].map(|priority| {
+        let entity = app.world.spawn();
+        app.world.add_component(
+            entity,
+            Camera2D {
+                priority,
+                ..Default::default()
+            },
+        );
+        app.world
+            .add_component(entity, GlobalTransform2D::default());
+        entity
+    });
+
+    app.run_frame(acacia_app::FrameExecution::RenderOnly);
+    target
+        .render_result()
+        .expect("the camera jobs submit their output");
+    let prepared = app.world.resource::<PreparedCameras>();
+    assert_eq!(
+        prepared
+            .0
+            .iter()
+            .map(|camera| camera.entity)
+            .collect::<Vec<_>>(),
+        [Some(cameras[1]), Some(cameras[0])],
+        "the runtime renders each camera once in priority order"
     );
+    assert!(prepared
+        .0
+        .iter()
+        .all(|camera| camera.kind == Some(CameraSourceKind::Camera2D)));
 }
 
 #[cfg(all(

@@ -3,26 +3,29 @@ use super::*;
 /// One composed kernel module, parsed and laid out by naga.
 #[cfg(feature = "shader-authoring")]
 struct Parsed {
-    name: &'static str,
+    name: String,
     module: naga::Module,
     layouter: naga::proc::Layouter,
 }
 
 #[cfg(feature = "shader-authoring")]
 fn parsed_modules() -> Vec<Parsed> {
-    crate::shader_registry::SHADER_VARIANT_SETS
+    crate::test_support::shader_library()
         .iter()
-        .map(|set| {
-            let composed = acacia_shader::compose_variant(set, &Default::default())
-                .unwrap_or_else(|error| panic!("{}: {error}", set.name));
-            let module = naga::front::wgsl::parse_str(&composed.wgsl)
-                .unwrap_or_else(|error| panic!("{}: {error}", set.name));
+        .map(|(key, package)| {
+            let artifact = package
+                .artifact(acacia_gpu::BackendId::WGPU)
+                .expect("the baked package contains WGSL");
+            let wgsl = std::str::from_utf8(&artifact.artifact.payload)
+                .expect("the Wgpu artifact is UTF-8 WGSL");
+            let module = naga::front::wgsl::parse_str(wgsl)
+                .unwrap_or_else(|error| panic!("{}: {error}", key.shader));
             let mut layouter = naga::proc::Layouter::default();
             layouter
                 .update(module.to_ctx())
-                .unwrap_or_else(|error| panic!("{}: {error}", set.name));
+                .unwrap_or_else(|error| panic!("{}: {error}", key.shader));
             Parsed {
-                name: set.name,
+                name: key.shader.clone(),
                 module,
                 layouter,
             }
