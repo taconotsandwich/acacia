@@ -1,4 +1,4 @@
-use crate::provider::DeviceInfo;
+use crate::provider::{DeviceInfo, QueuedInputEvent};
 
 include!("devices.rs");
 include!("raw.rs");
@@ -12,14 +12,27 @@ include!("accessibility.rs");
 include!("phases.rs");
 include!("winning_binding.rs");
 include!("history.rs");
+include!("usages.rs");
 
-pub(super) fn detect_and_update_scheme(events: &[RawInputEvent], input: &mut InputResource) {
+pub(super) fn detect_and_update_scheme(events: &[QueuedInputEvent], input: &mut InputResource) {
+    let events: Vec<RawInputEvent> = events
+        .iter()
+        .map(|event| event.clone().intern(&mut input.interner))
+        .collect();
+    let devices: Vec<_> = input
+        .providers
+        .devices()
+        .iter()
+        .map(|device| (device.id, device.layout))
+        .collect();
     let state = input.primary();
     let (detected_scheme, scheme_used) = detect_scheme(
-        events,
+        &events,
+        &input.interner,
         &input.action_maps,
+        &input.layouts,
         state.active_scheme.as_deref(),
-        input.providers.devices(),
+        &devices,
         state.scheme_used,
     );
     let handle = input.primary_user();
@@ -36,7 +49,7 @@ fn input_poll_drains_pending_providers_without_replacing_existing_ones() {
     let mut input = InputResource::new();
     input.add_provider(Box::new(MockProvider::with_devices(vec![DeviceInfo {
         id: DeviceId(50),
-        device_type: "Gamepad",
+        layout: "Gamepad",
         name: "Pad".to_string(),
         platform_user: None,
         controls: Vec::new(),
@@ -57,7 +70,7 @@ fn input_poll_drains_pending_providers_without_replacing_existing_ones() {
         .providers
         .devices()
         .iter()
-        .map(|device| device.device_type)
+        .map(|device| device.layout)
         .collect::<Vec<_>>();
     assert!(device_types.contains(&"Gamepad"));
     assert!(device_types.contains(&"Keyboard"));
@@ -87,6 +100,7 @@ include!("assets_only.rs");
 
 include!("user_sources.rs");
 include!("users.rs");
+include!("action_mode.rs");
 
 include!("unpaired.rs");
 
@@ -107,3 +121,5 @@ include!("action_events.rs");
 include!("action_event_sources.rs");
 
 include!("platform_users.rs");
+
+include!("fixed_input.rs");

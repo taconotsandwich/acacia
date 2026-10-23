@@ -230,12 +230,12 @@ fn losing_focus_clears_composition_and_abandons_pending_clipboard_work() {
 fn key_presses_say_how_much_text_arrived_before_them() {
     let mut frames = frames_with(&[
         committed(PRIMARY_WINDOW_ID, "a"),
-        key(PRIMARY_WINDOW_ID, "Keyboard/A", true),
-        key(PRIMARY_WINDOW_ID, "Keyboard/A", false),
-        key(PRIMARY_WINDOW_ID, "Keyboard/LeftCtrl", true),
-        key(PRIMARY_WINDOW_ID, "Keyboard/S", true),
-        key(PRIMARY_WINDOW_ID, "Keyboard/S", false),
-        key(PRIMARY_WINDOW_ID, "Keyboard/LeftCtrl", false),
+        key(PRIMARY_WINDOW_ID, "Keyboard/KeyA", true),
+        key(PRIMARY_WINDOW_ID, "Keyboard/KeyA", false),
+        key(PRIMARY_WINDOW_ID, "Keyboard/ControlLeft", true),
+        key(PRIMARY_WINDOW_ID, "Keyboard/KeyS", true),
+        key(PRIMARY_WINDOW_ID, "Keyboard/KeyS", false),
+        key(PRIMARY_WINDOW_ID, "Keyboard/ControlLeft", false),
         committed(PRIMARY_WINDOW_ID, "b"),
         committed(PRIMARY_WINDOW_ID, "c"),
         key(PRIMARY_WINDOW_ID, "Keyboard/Home", true),
@@ -261,9 +261,9 @@ fn key_presses_say_how_much_text_arrived_before_them() {
     assert_eq!(
         presses(&frames),
         vec![
-            ("Keyboard/A".to_owned(), false, 1),
-            ("Keyboard/LeftCtrl".to_owned(), true, 1),
-            ("Keyboard/S".to_owned(), true, 1),
+            ("Keyboard/KeyA".to_owned(), false, 1),
+            ("Keyboard/ControlLeft".to_owned(), true, 1),
+            ("Keyboard/KeyS".to_owned(), true, 1),
             ("Keyboard/Home".to_owned(), false, 3),
         ]
     );
@@ -275,11 +275,11 @@ fn key_presses_say_how_much_text_arrived_before_them() {
 fn key_presses_and_text_say_which_button_edges_came_before_them() {
     let mut frames = frames_with(&[
         committed(PRIMARY_WINDOW_ID, "a"),
-        key(PRIMARY_WINDOW_ID, "Keyboard/A", true),
+        key(PRIMARY_WINDOW_ID, "Keyboard/KeyA", true),
         button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true),
         button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, false),
         committed(PRIMARY_WINDOW_ID, "b"),
-        key(PRIMARY_WINDOW_ID, "Keyboard/B", true),
+        key(PRIMARY_WINDOW_ID, "Keyboard/KeyB", true),
     ]);
     let frame = frames.get(PRIMARY_WINDOW_ID).expect("primary frame");
     let presses: Vec<usize> = frame

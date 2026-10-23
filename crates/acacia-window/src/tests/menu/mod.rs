@@ -5,7 +5,7 @@ use crate::{WindowEvent, WindowEventKind, WindowInputFrames};
 fn menu_commands_respect_the_originating_window_and_text_owner() {
     let mut menus = WindowMenus::default();
     let mut undo = WindowMenuItem::new("undo", "Undo", true);
-    undo.shortcut = Some(WindowShortcut::new("Keyboard/Z", true, false));
+    undo.shortcut = Some(WindowShortcut::new("Keyboard/KeyZ", true, false));
     undo.allow_in_text = false;
     menus.set(
         WindowId(2),
@@ -16,7 +16,7 @@ fn menu_commands_respect_the_originating_window_and_text_owner() {
         )],
     );
     let mut inputs = WindowInputFrames::default();
-    for key in ["Keyboard/LeftCtrl", "Keyboard/Z"] {
+    for key in ["Keyboard/ControlLeft", "Keyboard/KeyZ"] {
         inputs.ingest(&WindowEvent {
             id: WindowId(2),
             kind: WindowEventKind::KeyboardInput {
@@ -62,10 +62,10 @@ fn disabled_submenus_cannot_activate_their_children() {
 fn a_shortcut_uses_modifiers_at_its_key_press_not_at_the_end_of_the_frame() {
     let mut input = WindowInputFrame::new(WindowId(0));
     for (key, pressed) in [
-        ("LeftCtrl", true),
-        ("S", true),
-        ("S", false),
-        ("LeftCtrl", false),
+        ("ControlLeft", true),
+        ("KeyS", true),
+        ("KeyS", false),
+        ("ControlLeft", false),
     ] {
         input.ingest(&WindowEventKind::KeyboardInput {
             control_path: format!("Keyboard/{key}"),
@@ -73,10 +73,10 @@ fn a_shortcut_uses_modifiers_at_its_key_press_not_at_the_end_of_the_frame() {
         });
     }
     let press = &input.key_presses()[1];
-    assert_eq!(press.control_path, "Keyboard/S");
-    assert!(WindowShortcut::new("Keyboard/S", true, false).matches(press, false));
-    assert!(!WindowShortcut::new("Keyboard/S", false, false).matches(press, false));
-    assert!(!WindowShortcut::new("Keyboard/S", true, false).matches(press, true));
+    assert_eq!(press.control_path, "Keyboard/KeyS");
+    assert!(WindowShortcut::new("Keyboard/KeyS", true, false).matches(press, false));
+    assert!(!WindowShortcut::new("Keyboard/KeyS", false, false).matches(press, false));
+    assert!(!WindowShortcut::new("Keyboard/KeyS", true, false).matches(press, true));
     input.begin_frame();
     assert!(input.key_presses().is_empty());
 }
@@ -85,7 +85,7 @@ fn a_shortcut_uses_modifiers_at_its_key_press_not_at_the_end_of_the_frame() {
 fn a_held_chord_activates_its_item_once_per_repeat() {
     let mut menus = WindowMenus::default();
     let mut undo = WindowMenuItem::new("undo", "Undo", true);
-    undo.shortcut = Some(WindowShortcut::new("Keyboard/Z", true, false));
+    undo.shortcut = Some(WindowShortcut::new("Keyboard/KeyZ", true, false));
     undo.allow_in_text = false;
     menus.set(
         WindowId(0),
@@ -97,7 +97,7 @@ fn a_held_chord_activates_its_item_once_per_repeat() {
     );
     // Control held, then Z going down and auto-repeating twice.
     let mut input = WindowInputFrame::new(WindowId(0));
-    for key in ["LeftCtrl", "Z", "Z", "Z"] {
+    for key in ["ControlLeft", "KeyZ", "KeyZ", "KeyZ"] {
         input.ingest(&WindowEventKind::KeyboardInput {
             control_path: format!("Keyboard/{key}"),
             pressed: true,

@@ -1,4 +1,4 @@
-use crate::control_path::{ActionId, DeviceId};
+use crate::control_path::{ActionId, ControlPathInterner, DeviceId};
 use crate::provider::RawInputEvent;
 use crate::types::{ActionValue, ControlBindingKind};
 
@@ -57,7 +57,12 @@ impl RebindState {
         self.consumed.take()
     }
 
-    pub fn poll(&mut self, events: &[RawInputEvent], current_time: f64) -> RebindStatus {
+    pub fn poll(
+        &mut self,
+        events: &[RawInputEvent],
+        controls: &ControlPathInterner,
+        current_time: f64,
+    ) -> RebindStatus {
         let Some(active) = &self.active else {
             return RebindStatus::Listening;
         };
@@ -73,12 +78,13 @@ impl RebindState {
         let expected_type = active.request.expected_type;
 
         for event in events {
-            if pointer_motion(&event.control_path) || !actuated_candidate(&event.value) {
+            let control = controls.resolve(event.control.0).unwrap_or_default();
+            if pointer_motion(control) || !actuated_candidate(&event.value) {
                 continue;
             }
 
-            if cancel_path == Some(event.control_path.as_str()) {
-                self.consumed = Some((event.device_id, event.control_path.clone()));
+            if cancel_path == Some(control) {
+                self.consumed = Some((event.device_id, control.to_owned()));
                 self.active = None;
                 return RebindStatus::Canceled;
             }
@@ -90,7 +96,7 @@ impl RebindState {
                     | (ControlBindingKind::Vector2, ActionValue::Vector2(_))
             );
             if matches {
-                let path = event.control_path.clone();
+                let path = control.to_owned();
                 self.consumed = Some((event.device_id, path.clone()));
                 self.active = None;
                 return RebindStatus::Completed { path };

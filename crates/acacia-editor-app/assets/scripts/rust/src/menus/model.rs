@@ -43,7 +43,7 @@ pub fn build(
             "new-world-3d",
             "3D World",
             true,
-            Some(("N", false)),
+            Some(("KeyN", false)),
             true,
         ));
     }
@@ -58,17 +58,29 @@ pub fn build(
         "File",
         vec![
             Entry::Menu(WindowMenu::new("menu-world", "New World", worlds)),
-            item("open-world", "Open World…", true, Some(("O", false)), true),
+            item(
+                "open-world",
+                "Open World…",
+                true,
+                Some(("KeyO", false)),
+                true,
+            ),
             Entry::Separator,
-            item("save", "Save World", world, Some(("S", false)), true),
-            item("save-as", "Save World As…", world, Some(("S", true)), true),
+            item("save", "Save World", world, Some(("KeyS", false)), true),
+            item(
+                "save-as",
+                "Save World As…",
+                world,
+                Some(("KeyS", true)),
+                true,
+            ),
             item("close-world", "Close World", world, None, true),
             Entry::Separator,
             item(
                 "build-scripts",
                 "Build Scripts",
                 build,
-                Some(("B", false)),
+                Some(("KeyB", false)),
                 true,
             ),
             item(
@@ -88,7 +100,7 @@ pub fn build(
                 "open-project",
                 "Open Project…",
                 true,
-                Some(("O", true)),
+                Some(("KeyO", true)),
                 true,
             ),
             recent(snapshot),
@@ -123,14 +135,14 @@ pub fn build(
                 "undo",
                 &edits.undo_label,
                 edits.undo,
-                Some(("Z", false)),
+                Some(("KeyZ", false)),
                 false,
             ),
             item(
                 "redo",
                 &edits.redo_label,
                 edits.redo,
-                Some(("Z", true)),
+                Some(("KeyZ", true)),
                 false,
             ),
             Entry::Separator,
@@ -138,7 +150,7 @@ pub fn build(
                 "duplicate",
                 "Duplicate",
                 edits.duplicate,
-                Some(("D", false)),
+                Some(("KeyD", false)),
                 false,
             ),
             item("delete", "Delete", edits.delete, None, false),
@@ -154,7 +166,13 @@ pub fn build(
         ],
     );
     let state = play_chrome_state(snapshot.play_session_state);
-    let mut pause = command("pause", "Pause", state.can_pause, Some(("P", true)), true);
+    let mut pause = command(
+        "pause",
+        "Pause",
+        state.can_pause,
+        Some(("KeyP", true)),
+        true,
+    );
     pause.checked = Some(state.paused);
     let play = WindowMenu::new(
         "menu-play",
@@ -164,7 +182,7 @@ pub fn build(
                 if state.can_stop { "stop" } else { "play" },
                 if state.playing { "Stop" } else { "Play" },
                 state.can_stop || (state.can_enter && !workflow.is_building),
-                Some(("P", false)),
+                Some(("KeyP", false)),
                 true,
             ),
             Entry::Item(pause),
@@ -324,7 +342,7 @@ pub fn application_menu() -> WindowMenu {
             Entry::System(System::HideOthers),
             Entry::System(System::ShowAll),
             Entry::Separator,
-            item("quit", "Quit Acacia", true, Some(("Q", false)), true),
+            item("quit", "Quit Acacia", true, Some(("KeyQ", false)), true),
         ],
     )
 }

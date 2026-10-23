@@ -213,7 +213,7 @@ fn a_row_click_selects_on_release_with_the_modifiers_held_at_release() {
     click_with(&mut app, point, Some(PRIMARY_MODIFIER));
     assert_eq!(selected(&thread), sorted(&[a, c]));
     let point = middle(row(&app, entity, a));
-    click_with(&mut app, point, Some("LeftShift"));
+    click_with(&mut app, point, Some("ShiftLeft"));
     assert_eq!(selected(&thread), sorted(&[a, b, c]));
     assert_eq!(&thread.handle().read().snapshot.selected_node_id, a);
     for id in [a, b, c] {
@@ -225,7 +225,7 @@ fn a_row_click_selects_on_release_with_the_modifiers_held_at_release() {
     click_with(&mut app, point, None);
     assert_eq!(selected(&thread), vec![b.clone()]);
     let point = middle(row(&app, entity, c));
-    click_with(&mut app, point, Some("LeftShift"));
+    click_with(&mut app, point, Some("ShiftLeft"));
     assert_eq!(selected(&thread), sorted(&[b, c]));
     app.shutdown().unwrap();
     thread.stop().unwrap();

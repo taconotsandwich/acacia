@@ -91,7 +91,7 @@ fn keyboard_text_and_composition_are_owned_by_the_reporting_window() {
 
 #[test]
 fn keyboard_modifiers_and_shortcuts_do_not_cross_windows() {
-    let doc = r#"<html><head><style>html, body { margin: 0; display: flex; } button { width: 50px; height: 40px; }</style></head><body><button id="a"></button><button id="b" data-shortcut="Ctrl+S" data-action="save"></button><button id="c"></button></body></html>"#;
+    let doc = r#"<html><head><style>html, body { margin: 0; display: flex; } button { width: 50px; height: 40px; }</style></head><body><button id="a"></button><button id="b" data-shortcut="Ctrl+KeyS" data-action="save"></button><button id="c"></button></body></html>"#;
     let (mut world, primary, secondary) = two_window_input_world(doc, doc);
     click_on(&mut world, PRIMARY_WINDOW_ID, ON_FIELD);
     click_on(&mut world, SECOND_WINDOW, ON_FIELD);
@@ -108,7 +108,7 @@ fn keyboard_modifiers_and_shortcuts_do_not_cross_windows() {
         Some(node_index(&world, primary, "#a"))
     );
     begin(&mut world);
-    window_keys(&mut world, PRIMARY_WINDOW_ID, &["LeftShift", "Tab"]);
+    window_keys(&mut world, PRIMARY_WINDOW_ID, &["ShiftLeft", "Tab"]);
     window_keys(&mut world, SECOND_WINDOW, &["Tab"]);
     ui_input_system(&mut world);
     assert_eq!(
@@ -141,8 +141,8 @@ fn keyboard_modifiers_and_shortcuts_do_not_cross_windows() {
     drop(actions);
 
     begin(&mut world);
-    window_keys(&mut world, PRIMARY_WINDOW_ID, &["S"]);
-    window_keys(&mut world, SECOND_WINDOW, &["LeftCtrl", "S"]);
+    window_keys(&mut world, PRIMARY_WINDOW_ID, &["KeyS"]);
+    window_keys(&mut world, SECOND_WINDOW, &["ControlLeft", "KeyS"]);
     ui_input_system(&mut world);
     assert_eq!(
         world

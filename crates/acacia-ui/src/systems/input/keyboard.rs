@@ -39,14 +39,14 @@ pub(super) fn claimed_by_focus(
 
 /// The keys a chord names as modifiers rather than as the key itself.
 const CHORD_MODIFIERS: [&str; 8] = [
-    "LeftShift",
-    "RightShift",
-    "LeftCtrl",
-    "RightCtrl",
-    "LeftAlt",
-    "RightAlt",
-    "LeftSuper",
-    "RightSuper",
+    "ShiftLeft",
+    "ShiftRight",
+    "ControlLeft",
+    "ControlRight",
+    "AltLeft",
+    "AltRight",
+    "MetaLeft",
+    "MetaRight",
 ];
 
 /// Read the keys and text delivered to this window, as the steps they route
@@ -148,7 +148,7 @@ fn step(
     KeyboardFrame {
         pointer_sequence,
         modifiers: action_modifiers(facts),
-        select_all: accelerator("A"),
+        select_all: accelerator("KeyA"),
         // Native text-editing facts, reused from the shared keyboard
         // routing: committed printable text plus the edit key that fired.
         text_events: text.to_vec(),
@@ -168,16 +168,16 @@ fn step(
             word,
         },
         clipboard: match () {
-            _ if accelerator("C") => Some(ClipboardIntent::Copy),
-            _ if accelerator("X") => Some(ClipboardIntent::Cut),
-            _ if accelerator("V") => Some(ClipboardIntent::Paste),
+            _ if accelerator("KeyC") => Some(ClipboardIntent::Copy),
+            _ if accelerator("KeyX") => Some(ClipboardIntent::Cut),
+            _ if accelerator("KeyV") => Some(ClipboardIntent::Paste),
             _ => None,
         },
         // Shifted Z and Y both step forward, because both are what people who
         // learned this on different platforms reach for.
         history: match () {
-            _ if accelerator("Y") => Some(HistoryStep::Forward),
-            _ if !accelerator("Z") => None,
+            _ if accelerator("KeyY") => Some(HistoryStep::Forward),
+            _ if !accelerator("KeyZ") => None,
             _ if facts.shift => Some(HistoryStep::Forward),
             _ => Some(HistoryStep::Back),
         },

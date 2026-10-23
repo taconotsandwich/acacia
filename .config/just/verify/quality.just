@@ -10,6 +10,12 @@ quality-node-component-diagnostics:
 quality-scripting-diagnostics:
     env -u CARGO_BUILD_TARGET -u TRYBUILD cargo test --locked -p acacia-script-rs --no-default-features --features std,plugin --test scripting_diagnostics
 
+# Input controls macro compiler diagnostics
+[group("macro-diagnostics"), group("general")]
+[metadata("id=quality.input-controls-diagnostics", "timeout=600", "kind=libtest")]
+quality-input-controls-diagnostics:
+    env -u CARGO_BUILD_TARGET -u TRYBUILD cargo test --locked -p acacia-input --no-default-features --features action-maps --test controls_diagnostics
+
 # active toolchain and tool pins
 [group("quality"), group("unix-desktop")]
 [metadata("id=quality.toolchain-pins", "timeout=300", "host=unix-desktop")]

@@ -27,6 +27,8 @@ pub(super) struct ControlValues<'a> {
 pub(super) struct BindingInput {
     pub devices: Vec<SourceAssignment>,
     pub values: HashMap<String, ActionValue>,
+    /// The control a usage binding reads on this input's device.
+    pub path: Option<String>,
     available: HashSet<String>,
     blocked: HashSet<String>,
 }
@@ -102,6 +104,10 @@ impl BindingInput {
     pub fn unavailable(&self, source: &BindingSource) -> bool {
         match source {
             BindingSource::Simple { path } => self.path_unavailable(path),
+            BindingSource::Usage { .. } => self
+                .path
+                .as_deref()
+                .is_none_or(|path| self.path_unavailable(path)),
             BindingSource::Composite(CompositeBinding::OneModifier { modifier, binding }) => {
                 self.path_unavailable(modifier) || self.path_unavailable(binding)
             }
@@ -123,6 +129,10 @@ impl BindingInput {
     pub fn source(&self, source: &BindingSource) -> ActionValue {
         match source {
             BindingSource::Simple { path } => self.control(path),
+            BindingSource::Usage { .. } => self
+                .path
+                .as_deref()
+                .map_or(ActionValue::None, |path| self.control(path)),
             BindingSource::Composite(composite) => {
                 resolve_composite_with(composite, |path| self.control(path))
             }
@@ -161,6 +171,7 @@ impl ControlValues<'_> {
         &self,
         values: &HashMap<String, ActionValue>,
         devices: &[SourceAssignment],
+        path: Option<&str>,
     ) -> BindingInput {
         let available = values
             .keys()
@@ -190,6 +201,7 @@ impl ControlValues<'_> {
         BindingInput {
             devices: devices.to_vec(),
             values: values.clone(),
+            path: path.map(str::to_owned),
             available,
             blocked,
         }
@@ -207,6 +219,9 @@ impl ControlValues<'_> {
     }
 
     pub fn inputs(&self, source: &BindingSource) -> Vec<BindingInput> {
+        if let BindingSource::Usage { usage } = source {
+            return self.usage_inputs(source, usage);
+        }
         let paths = control_paths(source);
         let mut layouts = paths
             .iter()
@@ -241,6 +256,7 @@ impl ControlValues<'_> {
                 let mut input = BindingInput {
                     devices: Vec::new(),
                     values: HashMap::default(),
+                    path: None,
                     available: HashSet::default(),
                     blocked: self.blocked.clone(),
                 };
@@ -273,6 +289,44 @@ impl ControlValues<'_> {
                             .insert((*path).to_owned(), self.read(choice.read, path));
                     }
                 }
+                (!input.unavailable(source)).then_some(input)
+            })
+            .collect()
+    }
+
+    /// One input per device that fills `usage`, reading the control the
+    /// device gives it. Without device views no device fills a usage.
+    fn usage_inputs(&self, source: &BindingSource, usage: &str) -> Vec<BindingInput> {
+        let Some(devices) = self.devices else {
+            return Vec::new();
+        };
+        devices
+            .iter()
+            .filter_map(|device| {
+                let path = device.state.usages.get(usage)?;
+                let (layout, _) = path.split_once('/')?;
+                let mut blocked = self.blocked.clone();
+                if let Some(paths) = device.suppressed {
+                    blocked.extend(paths.iter().cloned());
+                }
+                let reads = std::iter::once(path.as_str())
+                    .chain(stick_axes(path).into_iter().flatten())
+                    .map(|control| {
+                        let value =
+                            resolve_control_value(control, &device.state.raw, self.interner);
+                        (control.to_owned(), value)
+                    });
+                let values: HashMap<String, ActionValue> = reads.collect();
+                let input = BindingInput {
+                    devices: vec![SourceAssignment {
+                        layout: layout.to_owned(),
+                        device: device.key,
+                    }],
+                    available: values.keys().cloned().collect(),
+                    values,
+                    path: Some(path.clone()),
+                    blocked,
+                };
                 (!input.unavailable(source)).then_some(input)
             })
             .collect()

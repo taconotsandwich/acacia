@@ -1,7 +1,7 @@
 fn u9_mixed_provider(with_pad: bool, events: &[(u32, &str, bool)]) -> MockProvider {
     let mut devices = vec![DeviceInfo {
         id: DeviceId(0),
-        device_type: "Keyboard",
+        layout: "Keyboard",
         name: "Test keyboard".into(),
         platform_user: None,
         controls: Vec::new(),
@@ -9,7 +9,7 @@ fn u9_mixed_provider(with_pad: bool, events: &[(u32, &str, bool)]) -> MockProvid
     if with_pad {
         devices.push(DeviceInfo {
             id: DeviceId(10),
-            device_type: "Gamepad",
+            layout: "Gamepad",
             name: "Test pad".into(),
             platform_user: None,
             controls: Vec::new(),
@@ -17,9 +17,9 @@ fn u9_mixed_provider(with_pad: bool, events: &[(u32, &str, bool)]) -> MockProvid
     }
     let mut provider = MockProvider::with_devices(devices);
     for (device, path, held) in events {
-        provider.enqueue(RawInputEvent {
+        provider.enqueue(QueuedInputEvent {
             device_id: DeviceId(*device),
-            control_path: (*path).into(),
+            control_path: (*path).to_owned().into(),
             value: ActionValue::Bool(*held),
         });
     }
@@ -35,7 +35,7 @@ default = true
 type = "Vector2"
 [[maps.Gameplay.actions.Move.bindings]]
 composite = "Directions"
-parts = { up="Keyboard/W", down="Keyboard/S", left="Keyboard/A", right="Gamepad/South" }
+parts = { up="Keyboard/KeyW", down="Keyboard/KeyS", left="Keyboard/KeyA", right="Gamepad/South" }
 [maps.Menu.actions.Submit]
 type = "Button"
 [[maps.Menu.actions.Submit.bindings]]
@@ -84,7 +84,7 @@ fn blocked_composite_parts_do_not_claim_the_remaining_parts_source() {
     u9_mixed_queue(
         &mut app,
         true,
-        &[(0, "Keyboard/W", true), (10, "Gamepad/South", true)],
+        &[(0, "Keyboard/KeyW", true), (10, "Gamepad/South", true)],
     );
     app.update();
 
@@ -107,13 +107,13 @@ fn a_partial_retained_composite_uses_its_still_connected_source() {
     u9_mixed_queue(
         &mut app,
         true,
-        &[(0, "Keyboard/W", true), (10, "Gamepad/South", true)],
+        &[(0, "Keyboard/KeyW", true), (10, "Gamepad/South", true)],
     );
     app.update();
     u9_mixed_queue(
         &mut app,
         true,
-        &[(0, "Keyboard/W", false), (10, "Gamepad/South", false)],
+        &[(0, "Keyboard/KeyW", false), (10, "Gamepad/South", false)],
     );
     app.update();
     u9_mixed_queue(&mut app, false, &[]);
@@ -137,10 +137,10 @@ fn a_released_composite_part_does_not_claim_the_still_held_parts_source() {
     u9_mixed_queue(
         &mut app,
         true,
-        &[(0, "Keyboard/W", true), (10, "Gamepad/South", true)],
+        &[(0, "Keyboard/KeyW", true), (10, "Gamepad/South", true)],
     );
     app.update();
-    u9_mixed_queue(&mut app, true, &[(0, "Keyboard/W", false)]);
+    u9_mixed_queue(&mut app, true, &[(0, "Keyboard/KeyW", false)]);
     app.update();
 
     let reads = app.world.resource::<U9ActionReads>();
@@ -182,7 +182,7 @@ parts={modifier="Keyboard/Shift",binding="Mouse/Position"}
         (0, "Keyboard/Shift", ActionValue::Bool(true)),
         (1, "Mouse/Position", ActionValue::Vector2([3.0, 4.0])),
     ] {
-        provider.enqueue(RawInputEvent {
+        provider.enqueue(QueuedInputEvent {
             device_id: DeviceId(device),
             control_path: path.into(),
             value,
@@ -198,7 +198,7 @@ parts={modifier="Keyboard/Shift",binding="Mouse/Position"}
     app.add_system(Phase::Update, u9_second_reader);
     app.update();
     let mut provider = MockProvider::with_keyboard_and_mouse();
-    provider.enqueue(RawInputEvent {
+    provider.enqueue(QueuedInputEvent {
         device_id: DeviceId(1),
         control_path: "Mouse/Position".into(),
         value: ActionValue::Vector2([0.0, 0.0]),

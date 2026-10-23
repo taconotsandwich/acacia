@@ -98,19 +98,19 @@ fn resolve_control_value_rejects_mouse_aliases() {
 #[test]
 fn resolve_composite_wasd_w_pressed_gives_positive_y() {
     let mut interner = ControlPathInterner::new();
-    interner.intern("Keyboard/W");
-    interner.intern("Keyboard/S");
-    interner.intern("Keyboard/A");
-    interner.intern("Keyboard/D");
-    let w_id = interner.lookup("Keyboard/W").unwrap();
+    interner.intern("Keyboard/KeyW");
+    interner.intern("Keyboard/KeyS");
+    interner.intern("Keyboard/KeyA");
+    interner.intern("Keyboard/KeyD");
+    let w_id = interner.lookup("Keyboard/KeyW").unwrap();
     let mut raw = RawDeviceState::new();
     raw.keyboard.press(ControlId(w_id));
     let value = resolve_composite(
         &CompositeBinding::Directions {
-            up: "Keyboard/W".into(),
-            down: "Keyboard/S".into(),
-            left: "Keyboard/A".into(),
-            right: "Keyboard/D".into(),
+            up: "Keyboard/KeyW".into(),
+            down: "Keyboard/KeyS".into(),
+            left: "Keyboard/KeyA".into(),
+            right: "Keyboard/KeyD".into(),
         },
         &raw,
         &interner,
@@ -126,21 +126,21 @@ fn resolve_composite_wasd_w_pressed_gives_positive_y() {
 #[test]
 fn resolve_composite_wasd_a_and_w_normalizes() {
     let mut interner = ControlPathInterner::new();
-    interner.intern("Keyboard/W");
-    interner.intern("Keyboard/S");
-    interner.intern("Keyboard/A");
-    interner.intern("Keyboard/D");
-    let w_id = interner.lookup("Keyboard/W").unwrap();
-    let a_id = interner.lookup("Keyboard/A").unwrap();
+    interner.intern("Keyboard/KeyW");
+    interner.intern("Keyboard/KeyS");
+    interner.intern("Keyboard/KeyA");
+    interner.intern("Keyboard/KeyD");
+    let w_id = interner.lookup("Keyboard/KeyW").unwrap();
+    let a_id = interner.lookup("Keyboard/KeyA").unwrap();
     let mut raw = RawDeviceState::new();
     raw.keyboard.press(ControlId(w_id));
     raw.keyboard.press(ControlId(a_id));
     let value = resolve_composite(
         &CompositeBinding::Directions {
-            up: "Keyboard/W".into(),
-            down: "Keyboard/S".into(),
-            left: "Keyboard/A".into(),
-            right: "Keyboard/D".into(),
+            up: "Keyboard/KeyW".into(),
+            down: "Keyboard/KeyS".into(),
+            left: "Keyboard/KeyA".into(),
+            right: "Keyboard/KeyD".into(),
         },
         &raw,
         &interner,
@@ -159,15 +159,15 @@ fn resolve_composite_wasd_a_and_w_normalizes() {
 #[test]
 fn resolve_composite_two_key_positive() {
     let mut interner = ControlPathInterner::new();
-    interner.intern("Keyboard/E");
-    interner.intern("Keyboard/Q");
-    let e_id = interner.lookup("Keyboard/E").unwrap();
+    interner.intern("Keyboard/KeyE");
+    interner.intern("Keyboard/KeyQ");
+    let e_id = interner.lookup("Keyboard/KeyE").unwrap();
     let mut raw = RawDeviceState::new();
     raw.keyboard.press(ControlId(e_id));
     let value = resolve_composite(
         &CompositeBinding::TwoKey {
-            negative: "Keyboard/Q".to_string(),
-            positive: "Keyboard/E".to_string(),
+            negative: "Keyboard/KeyQ".to_string(),
+            positive: "Keyboard/KeyE".to_string(),
         },
         &raw,
         &interner,
@@ -178,15 +178,15 @@ fn resolve_composite_two_key_positive() {
 #[test]
 fn resolve_composite_two_key_negative() {
     let mut interner = ControlPathInterner::new();
-    interner.intern("Keyboard/E");
-    interner.intern("Keyboard/Q");
-    let q_id = interner.lookup("Keyboard/Q").unwrap();
+    interner.intern("Keyboard/KeyE");
+    interner.intern("Keyboard/KeyQ");
+    let q_id = interner.lookup("Keyboard/KeyQ").unwrap();
     let mut raw = RawDeviceState::new();
     raw.keyboard.press(ControlId(q_id));
     let value = resolve_composite(
         &CompositeBinding::TwoKey {
-            negative: "Keyboard/Q".to_string(),
-            positive: "Keyboard/E".to_string(),
+            negative: "Keyboard/KeyQ".to_string(),
+            positive: "Keyboard/KeyE".to_string(),
         },
         &raw,
         &interner,

@@ -98,7 +98,7 @@ fn second_unpaired_use_reader(
 fn unpaired_press_reaches_both_systems_in_its_frame_without_replay() {
     let mut input = users_fixture();
     let mut provider = MockProvider::with_devices(user_test_devices());
-    provider.enqueue(RawInputEvent {
+    provider.enqueue(QueuedInputEvent {
         device_id: DeviceId(10),
         control_path: "Gamepad/South".into(),
         value: ActionValue::Bool(true),
@@ -127,7 +127,7 @@ fn rejected_injected_input_does_not_republish_the_previous_unpaired_press() {
     let mut input = users_fixture();
     let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
     let mut provider = MockProvider::with_devices(user_test_devices());
-    provider.enqueue(RawInputEvent {
+    provider.enqueue(QueuedInputEvent {
         device_id: DeviceId(10),
         control_path: "Gamepad/South".into(),
         value: ActionValue::Bool(true),

@@ -15,17 +15,24 @@ impl InputResource {
         }
         self.scratch.events.clear();
         self.scratch.text_events.clear();
+        self.providers.poll(
+            &mut self.scratch.events,
+            &mut self.scratch.text_events,
+            &mut self.interner,
+        );
+        #[cfg(feature = "action-maps")]
         self.providers
-            .poll(&mut self.scratch.events, &mut self.scratch.text_events);
+            .poll_actions(&mut self.scratch.provider_actions);
         self.rejected_events.clear();
         #[cfg(feature = "action-maps")]
         let action_maps = &self.action_maps;
         let rejected = &mut self.rejected_events;
+        let interner = &self.interner;
         self.scratch.events.retain(|event| {
             #[cfg(feature = "action-maps")]
-            let checked = validate_raw_event_value(action_maps, event);
+            let checked = validate_raw_event_value(action_maps, event, interner);
             #[cfg(not(feature = "action-maps"))]
-            let checked = validate_raw_event_finite(event);
+            let checked = validate_raw_event_finite(event, interner);
             match checked {
                 Ok(()) => true,
                 Err(error) => {
@@ -52,9 +59,7 @@ impl InputResource {
             self.simulate_mouse_touch();
         }
         self.scratch.events.retain(|event| {
-            if event.control_path.starts_with("TextInput/")
-                || self.physical.get(event.device_id).is_some()
-            {
+            if self.physical.get(event.device_id).is_some() {
                 true
             } else {
                 tracing::warn!("Skipped event from an unregistered input device");
@@ -68,18 +73,14 @@ impl InputResource {
         }
         let events = std::mem::take(&mut self.scratch.events);
         for event in &events {
-            if event.control_path.starts_with("TextInput/") {
-                process_raw_event(event, &mut self.raw_state, &mut self.interner);
-            } else {
-                #[cfg(feature = "action-maps")]
-                self.record_unpaired_press(event);
-                #[cfg(feature = "action-maps")]
-                self.rearm_rebind_suppression(event);
-                #[cfg(feature = "action-maps")]
-                self.process_rebind_event(event);
-                self.physical.process(event, &mut self.interner);
-                self.physical.aggregate(&mut self.raw_state, &self.interner);
-            }
+            #[cfg(feature = "action-maps")]
+            self.record_unpaired_press(event);
+            #[cfg(feature = "action-maps")]
+            self.rearm_rebind_suppression(event);
+            #[cfg(feature = "action-maps")]
+            self.process_rebind_event(event);
+            self.physical.process(event, &self.interner);
+            self.physical.aggregate(&mut self.raw_state, &self.interner);
             #[cfg(feature = "action-maps")]
             self.resolve_users(delta, true);
             #[cfg(feature = "action-maps")]
@@ -110,17 +111,24 @@ impl InputResource {
             self.pending_device_disconnected
                 .push(DeviceDisconnectedEvent {
                     device_id: *device_id,
-                    device_type: known.device_type.to_owned(),
+                    device_type: known.layout.to_owned(),
                     device_name: known.name.clone(),
                 });
             false
         });
-        self.physical.sync(devices);
+        self.physical.sync(devices, &self.layouts);
         for device in devices {
             if self.known_devices.contains_key(&device.id) {
                 continue;
             }
-            if device.device_type == "Gamepad" {
+            #[cfg(feature = "action-maps")]
+            self.physical.set_usages(
+                device.id,
+                crate::devices::usage_controls(&self.layouts, device.layout, |usage| {
+                    self.providers.usage_control(device.id, usage)
+                }),
+            );
+            if self.layouts.is(device.layout, "Gamepad") {
                 self.physical.connect_gamepad(
                     device.id,
                     device.name.clone(),
@@ -129,14 +137,15 @@ impl InputResource {
             }
             self.pending_device_connected.push(DeviceConnectedEvent {
                 device_id: device.id,
-                device_type: device.device_type.to_owned(),
+                device_type: device.layout.to_owned(),
                 device_name: device.name.clone(),
             });
             self.known_devices.insert(
                 device.id,
                 KnownDevice {
-                    device_type: device.device_type,
+                    layout: device.layout,
                     name: device.name.clone(),
+                    resolution: self.providers.resolution(device.id),
                 },
             );
         }
@@ -159,27 +168,35 @@ impl InputResource {
 
     #[cfg(feature = "action-maps")]
     fn prepare_users(&mut self) {
+        self.apply_provider_actions();
         let handles = self.users().collect::<Vec<_>>();
         for handle in handles {
+            // A device in action mode picks no scheme: no binding reads it.
             let events = self
                 .scratch
                 .events
                 .iter()
-                .filter(|event| self.users.eligible(handle, event.device_id))
+                .filter(|event| {
+                    self.users.eligible(handle, event.device_id) && self.binds(event.device_id)
+                })
                 .cloned()
                 .collect::<Vec<_>>();
-            let devices = self.scheme_devices(handle);
+            let mut devices = self.scheme_devices(handle);
+            devices.retain(|(id, _)| self.binds(*id));
             let state = self.users.get_mut(handle).expect("allocated user is valid");
             prepare_user_frame(
                 handle,
                 state,
                 &self.action_maps,
+                &self.layouts,
                 &devices,
                 &events,
+                &self.interner,
                 self.time,
                 self.frame,
             );
         }
+        self.report_active_maps();
     }
 
     #[cfg(feature = "action-maps")]
@@ -189,7 +206,7 @@ impl InputResource {
             let devices = self
                 .physical
                 .iter()
-                .filter(|(id, _)| self.users.eligible(handle, *id))
+                .filter(|(id, _)| self.users.eligible(handle, *id) && self.binds(*id))
                 .map(|(id, state)| DeviceView {
                     key: crate::devices::SourceDevice {
                         id,

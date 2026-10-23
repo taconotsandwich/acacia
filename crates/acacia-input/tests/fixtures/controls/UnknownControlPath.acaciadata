@@ -1,0 +1,8 @@
+type = "InputActionMapAsset"
+
+[maps.Gameplay]
+default = true
+
+[maps.Gameplay.actions.Jump]
+type = "Button"
+bindings = [{ path = "Keyboard/Space" }, { path = "Gamepad/Paddle" }]

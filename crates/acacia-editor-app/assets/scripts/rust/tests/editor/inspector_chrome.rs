@@ -427,8 +427,8 @@ fn tab_passes_over_inspector_checkboxes_and_dropdowns() {
     let forward = focused(&app);
     let point = hierarchy::center(&app, entity, after);
     click_at(&mut app, point);
-    viewport::keys(&mut app, &[("LeftShift", true), ("Tab", true)]);
-    viewport::keys(&mut app, &[("Tab", false), ("LeftShift", false)]);
+    viewport::keys(&mut app, &[("ShiftLeft", true), ("Tab", true)]);
+    viewport::keys(&mut app, &[("Tab", false), ("ShiftLeft", false)]);
     let backward = focused(&app);
     assert_eq!(
         (forward, backward),

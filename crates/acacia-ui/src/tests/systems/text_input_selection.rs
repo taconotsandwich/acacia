@@ -19,14 +19,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 /// stray hover never moves focus off it.
 const IN_FIELD: [f32; 2] = [20.0, 14.0];
 const EDIT_ACCELERATOR: &str = if cfg!(target_os = "macos") {
-    "LeftSuper"
+    "MetaLeft"
 } else {
-    "LeftCtrl"
+    "ControlLeft"
 };
 const WORD_MODIFIER: &str = if cfg!(target_os = "macos") {
-    "LeftAlt"
+    "AltLeft"
 } else {
-    "LeftCtrl"
+    "ControlLeft"
 };
 
 /// A focused field holding `value`, painted once so its display text is shaped
@@ -167,8 +167,8 @@ fn shifted_navigation_extends_the_selection_and_typing_replaces_it() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "abcdef");
     assert_eq!(canvas(&world, entity).selection().caret(), 6);
 
-    tap_keys(&mut world, &["LeftShift"], &["ArrowLeft"]);
-    tap_keys(&mut world, &["LeftShift"], &["ArrowLeft"]);
+    tap_keys(&mut world, &["ShiftLeft"], &["ArrowLeft"]);
+    tap_keys(&mut world, &["ShiftLeft"], &["ArrowLeft"]);
     let selection = canvas(&world, entity).selection();
     assert_eq!(
         selection.anchor(),
@@ -196,8 +196,8 @@ fn shifted_navigation_extends_the_selection_and_typing_replaces_it() {
 #[test]
 fn an_unshifted_arrow_collapses_a_selection_to_the_edge_it_points_at() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "abcdef");
-    tap_keys(&mut world, &["LeftShift"], &["ArrowLeft"]);
-    tap_keys(&mut world, &["LeftShift"], &["ArrowLeft"]);
+    tap_keys(&mut world, &["ShiftLeft"], &["ArrowLeft"]);
+    tap_keys(&mut world, &["ShiftLeft"], &["ArrowLeft"]);
     assert_eq!(canvas(&world, entity).selection().range(), 4..6);
 
     tap_keys(&mut world, &[], &["ArrowLeft"]);
@@ -221,7 +221,7 @@ fn a_shifted_press_extends_from_the_caret_the_field_already_had() {
     tap_keys(&mut world, &[], &["End"]);
 
     // Shift held across the press, the same modifier shifted navigation reads.
-    key_frame(&mut world, IN_FIELD, &["LeftShift"]);
+    key_frame(&mut world, IN_FIELD, &["ShiftLeft"]);
     pointer_frame(&mut world, [x, 14.0], &["LeftButton"]);
     let selection = canvas(&world, entity).selection();
     assert_eq!(selection.anchor(), 6, "a shifted press keeps the anchor");

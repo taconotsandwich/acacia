@@ -46,7 +46,7 @@ pub(super) fn claimed_keys_reach_the_focused_element_without_ui_navigation() {
             state.nodes[scroll as usize].scroll_offset = before_scroll;
         }
         let held = if shift {
-            vec!["LeftShift", key]
+            vec!["ShiftLeft", key]
         } else {
             vec![key]
         };
@@ -126,7 +126,7 @@ fn unclaimed_keys_keep_the_existing_navigation_and_activation() {
                 .unwrap();
         }
         let held = if shift {
-            vec!["LeftShift", key]
+            vec!["ShiftLeft", key]
         } else {
             vec![key]
         };
@@ -165,7 +165,7 @@ fn a_key_claim_only_keeps_the_keys_it_names() {
         let element = state.identify(target);
         crate::try_presentation_focus(state, None, canvas, element).unwrap();
     }
-    for (held, key) in [(&[][..], "ArrowLeft"), (&["LeftShift"][..], "Tab")] {
+    for (held, key) in [(&[][..], "ArrowLeft"), (&["ShiftLeft"][..], "Tab")] {
         tap_key(&mut world, held, key);
         assert_eq!(focused(&world, canvas), Some(target), "{key}");
     }
@@ -180,7 +180,7 @@ fn a_key_claim_only_keeps_the_keys_it_names() {
 fn key_claims_leave_authored_shortcuts_unchanged() {
     let html = PAGE.replace(
         "id=\"right\"",
-        "id=\"right\" data-shortcut=\"Ctrl+S\" data-action=\"save\"",
+        "id=\"right\" data-shortcut=\"Ctrl+KeyS\" data-action=\"save\"",
     );
     let (mut world, canvas) = navigation_world(&html);
     let target = node_index(&world, canvas, "#target");
@@ -190,7 +190,7 @@ fn key_claims_leave_authored_shortcuts_unchanged() {
         let element = state.identify(target);
         crate::try_presentation_focus(state, None, canvas, element).unwrap();
     }
-    hold_keys(&mut world, &["LeftCtrl", "S"]);
+    hold_keys(&mut world, &["ControlLeft", "KeyS"]);
     assert_eq!(
         addressed(&world, UiActionKind::Command),
         vec![(canvas, node_index(&world, canvas, "#right"))]

@@ -2,12 +2,15 @@ use super::*;
 use crate::mapping::candidates::DeviceView;
 use crate::users::UserState;
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn prepare_user_frame(
     handle: crate::InputUser,
     state: &mut UserState,
     maps: &ActionMapSet,
-    devices: &[crate::provider::DeviceInfo],
+    layouts: &crate::layout::LayoutTable,
+    devices: &[(DeviceId, &'static str)],
     events: &[RawInputEvent],
+    interner: &ControlPathInterner,
     time: f64,
     frame: u64,
 ) {
@@ -19,7 +22,9 @@ pub(super) fn prepare_user_frame(
     }
     let (scheme, used) = detect_scheme(
         events,
+        interner,
         maps,
+        layouts,
         state.active_scheme.as_deref(),
         devices,
         state.scheme_used,
@@ -68,6 +73,7 @@ pub(super) fn resolve_user_sample(
         state.active_scheme.as_deref(),
         devices,
         &state.scratch.active_maps,
+        &state.provider_actions,
         raw,
         interner,
         &mut state.intent_log,

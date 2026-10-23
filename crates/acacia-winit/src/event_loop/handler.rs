@@ -297,6 +297,12 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 if !focused {
                     self.keyboard_modifiers.remove(&id);
                 }
+                #[cfg(all(target_os = "linux", feature = "x11"))]
+                if focused {
+                    if let Some(labels) = &self.key_labels {
+                        labels.window_focused(&self.input_queue);
+                    }
+                }
                 tracing::trace!(target: "acacia_winit::frame", ?id, focused, "window focus");
                 self.report_window_focus(id, focused);
             }
@@ -432,7 +438,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 let pressure = touch.force.map(|force| force.normalized() as f32);
                 let previous_position = self.touch_positions[slot];
                 emit_touch_control_events(slot, kind, position, previous_position, pressure, |control_path, value| {
-                    self.push_input(control_path.to_string(), value);
+                    self.push_input(control_path, value);
                 });
                 self.touch_positions[slot] = position;
                 // The same contact is a pointer on this window: UI routing
@@ -520,6 +526,10 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
     }
 
     fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+        #[cfg(all(target_os = "linux", feature = "wayland"))]
+        if let Some(labels) = &mut self.key_labels {
+            labels.about_to_wait(&self.input_queue);
+        }
         #[cfg(target_os = "ios")]
         if !self.ios_scene_ready() {
             _event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
@@ -598,6 +608,10 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
         #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
         self.clipboard.take();
+        #[cfg(all(target_os = "linux", feature = "wayland"))]
+        if let Some(labels) = self.key_labels.take() {
+            labels.close();
+        }
         self.app.shutdown();
 
         #[cfg(target_arch = "wasm32")]

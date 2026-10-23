@@ -282,8 +282,8 @@ type = "Button"
 composite = "OneModifier"
 
 [maps.Editor.actions.Save.bindings.parts]
-modifier = "Keyboard/LeftCtrl"
-binding = "Keyboard/S"
+modifier = "Keyboard/ControlLeft"
+binding = "Keyboard/KeyS"
 "#;
     let config = InputConfig::from_asset_toml(toml).unwrap();
     let mut interner = ControlPathInterner::new();
@@ -295,8 +295,8 @@ binding = "Keyboard/S"
     assert_eq!(bindings.len(), 1);
     match &bindings[0].source {
         BindingSource::Composite(CompositeBinding::OneModifier { modifier, binding }) => {
-            assert_eq!(modifier, "Keyboard/LeftCtrl");
-            assert_eq!(binding, "Keyboard/S");
+            assert_eq!(modifier, "Keyboard/ControlLeft");
+            assert_eq!(binding, "Keyboard/KeyS");
         }
         other => panic!("expected OneModifier composite, got {other:?}"),
     }
@@ -313,9 +313,9 @@ type = "Button"
 composite = "TwoModifier"
 
 [maps.Editor.actions.SaveAs.bindings.parts]
-modifier1 = "Keyboard/LeftCtrl"
-modifier2 = "Keyboard/LeftShift"
-binding = "Keyboard/S"
+modifier1 = "Keyboard/ControlLeft"
+modifier2 = "Keyboard/ShiftLeft"
+binding = "Keyboard/KeyS"
 "#;
     let config = InputConfig::from_asset_toml(toml).unwrap();
     let mut interner = ControlPathInterner::new();
@@ -331,9 +331,9 @@ binding = "Keyboard/S"
             modifier2,
             binding,
         }) => {
-            assert_eq!(modifier1, "Keyboard/LeftCtrl");
-            assert_eq!(modifier2, "Keyboard/LeftShift");
-            assert_eq!(binding, "Keyboard/S");
+            assert_eq!(modifier1, "Keyboard/ControlLeft");
+            assert_eq!(modifier2, "Keyboard/ShiftLeft");
+            assert_eq!(binding, "Keyboard/KeyS");
         }
         other => panic!("expected TwoModifier composite, got {other:?}"),
     }

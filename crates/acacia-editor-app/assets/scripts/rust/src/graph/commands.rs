@@ -39,8 +39,8 @@ impl Graph {
             }
         }
         for (offset, id, label, key, enabled) in [
-            (0, "copy", "Copy", "C", true),
-            (1, "paste", "Paste", "V", self.clipboard),
+            (0, "copy", "Copy", "KeyC", true),
+            (1, "paste", "Paste", "KeyV", self.clipboard),
         ] {
             let mut item = WindowMenuItem::new(id, label, editable && enabled);
             item.shortcut = Some(WindowShortcut::new(format!("Keyboard/{key}"), true, false));

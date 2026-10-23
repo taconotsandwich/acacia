@@ -56,10 +56,10 @@ pub(super) fn retype(app: &mut App, text: &str) {
     viewport::keys(
         app,
         &[
-            ("LeftShift", true),
+            ("ShiftLeft", true),
             ("Home", true),
             ("Home", false),
-            ("LeftShift", false),
+            ("ShiftLeft", false),
         ],
     );
     type_text(app, text);

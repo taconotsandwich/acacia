@@ -25,10 +25,10 @@ fn type_at(app: &mut App, position: [f32; 2], value: &str) {
     viewport::keys(
         app,
         &[
-            ("LeftShift", true),
+            ("ShiftLeft", true),
             ("Home", true),
             ("Home", false),
-            ("LeftShift", false),
+            ("ShiftLeft", false),
         ],
     );
     let frames = app.world.resource_mut::<WindowInputFrames>();

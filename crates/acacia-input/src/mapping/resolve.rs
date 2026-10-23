@@ -1,4 +1,5 @@
 use super::blocking::MapResolution;
+use super::cancel::cancel_action;
 use super::candidates::{BindingInput, ControlValues, DeviceView};
 use super::source::{capture_source, evaluate_sources};
 use super::*;
@@ -11,7 +12,7 @@ use crate::plugin::ActionPhaseEvent;
 use crate::processor::apply_chain;
 use crate::raw::RawDeviceState;
 
-fn record_intent(
+pub(super) fn record_intent(
     intent: ActionIntent,
     device: Option<crate::DeviceId>,
     intent_log: &mut IntentLog,
@@ -51,6 +52,7 @@ pub fn resolve_bindings(
         active_scheme,
         active_map_names.iter().map(|name| (*name, &blocked)),
         None,
+        &HashMap::default(),
         raw_state,
         interner,
         intent_log,
@@ -71,6 +73,7 @@ pub(crate) fn resolve_bindings_for_maps(
     active_scheme: Option<&str>,
     device_views: &[DeviceView<'_>],
     maps: &[MapResolution],
+    provided: &HashMap<ActionId, ActionValue>,
     raw_state: &RawDeviceState,
     interner: &ControlPathInterner,
     intent_log: &mut IntentLog,
@@ -89,6 +92,7 @@ pub(crate) fn resolve_bindings_for_maps(
         maps.iter()
             .map(|map| (map.name.as_str(), &map.blocked_controls)),
         Some(device_views),
+        provided,
         raw_state,
         interner,
         intent_log,
@@ -109,6 +113,7 @@ fn resolve_bindings_impl<'a>(
     active_scheme: Option<&str>,
     active_map_names: impl IntoIterator<Item = (&'a str, &'a HashSet<String>)>,
     device_views: Option<&[DeviceView<'_>]>,
+    provided: &HashMap<ActionId, ActionValue>,
     raw_state: &RawDeviceState,
     interner: &ControlPathInterner,
     intent_log: &mut IntentLog,
@@ -145,7 +150,17 @@ fn resolve_bindings_impl<'a>(
                 continue;
             }
 
-            let Some(binding_list) = map.bindings.get(&action_id) else {
+            // An action-mode provider's value competes with the bindings,
+            // as one more binding would. Pass-through actions take none.
+            let provided = (action_def.action_type != ActionType::PassThrough)
+                .then(|| provided.get(&action_id))
+                .flatten();
+            let Some(binding_list) = map
+                .bindings
+                .get(&action_id)
+                .map(Vec::as_slice)
+                .or(provided.map(|_| &[][..]))
+            else {
                 continue;
             };
 
@@ -158,7 +173,7 @@ fn resolve_bindings_impl<'a>(
                 .sort_by_key(|binding| std::cmp::Reverse(binding.source.modifier_count()));
 
             matching_bindings.retain(|binding| !controls.unavailable(&binding.source));
-            if matching_bindings.is_empty() {
+            if matching_bindings.is_empty() && provided.is_none() {
                 cancel_action(
                     action_id,
                     intent_log,
@@ -172,12 +187,18 @@ fn resolve_bindings_impl<'a>(
                 continue;
             }
 
-            let (mut processed, winning_binding) = resolve_best_binding_with_interaction(
+            let (mut processed, mut winning_binding) = resolve_best_binding_with_interaction(
                 action_maps,
                 &matching_bindings,
                 &controls,
                 dt,
             );
+            if let Some(value) = provided {
+                if winning_binding.is_none() || preferred_value(value, &processed) {
+                    processed = value.clone();
+                    winning_binding = None;
+                }
+            }
             if processed.as_bool() {
                 intent_log.set_sample_delta(
                     action_id,
@@ -553,83 +574,4 @@ pub(crate) fn neutral_value(value: &ActionValue) -> ActionValue {
             bytes: vec![0; bytes.len()],
         },
     }
-}
-
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn cancel_inactive_bindings(
-    action_maps: &ActionMapSet,
-    active_maps: &[String],
-    intent_log: &mut IntentLog,
-    accessibility: &mut AccessibilityState,
-    prev_values: &mut HashMap<ActionId, ActionValue>,
-    interaction_states: &mut HashMap<ActionId, (InteractionDescriptor, Box<dyn Interaction>)>,
-    events: &mut Vec<ActionPhaseEvent>,
-    time: f64,
-    frame: u64,
-) {
-    let mut active = Vec::new();
-    action_maps.active_action_ids_for_map_names_into(active_maps, &mut active);
-    let mut tracked: Vec<_> = prev_values.keys().copied().collect();
-    for id in intent_log
-        .actuated_action_ids()
-        .chain(intent_log.passthrough_action_ids())
-    {
-        if !tracked.contains(&id) {
-            tracked.push(id);
-        }
-    }
-    let inactive: Vec<_> = tracked
-        .into_iter()
-        .filter(|id| !active.contains(id))
-        .collect();
-    for action_id in inactive {
-        cancel_action(
-            action_id,
-            intent_log,
-            accessibility,
-            prev_values,
-            interaction_states,
-            events,
-            time,
-            frame,
-        );
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn cancel_action(
-    action_id: ActionId,
-    intent_log: &mut IntentLog,
-    accessibility: &mut AccessibilityState,
-    prev_values: &mut HashMap<ActionId, ActionValue>,
-    interaction_states: &mut HashMap<ActionId, (InteractionDescriptor, Box<dyn Interaction>)>,
-    events: &mut Vec<ActionPhaseEvent>,
-    time: f64,
-    frame: u64,
-) {
-    let previous = prev_values
-        .remove(&action_id)
-        .unwrap_or_else(|| intent_log.current_value(action_id));
-    let value = neutral_value(&previous);
-    if intent_log.is_pressed(action_id) {
-        record_intent(
-            ActionIntent {
-                action_id,
-                phase: ActionPhase::Canceled,
-                value: value.clone(),
-                timestamp: time,
-                frame,
-            },
-            intent_log.action_device(action_id),
-            intent_log,
-            events,
-        );
-    }
-    intent_log.set_current_value(action_id, value, false);
-    intent_log.set_action_device(action_id, None);
-    intent_log.clear_binding_samples(action_id);
-    intent_log.clear_passthrough_values(action_id);
-    interaction_states.remove(&action_id);
-    accessibility.toggle_state.remove(&action_id);
-    accessibility.auto_repeat_timers.remove(&action_id);
 }

@@ -66,10 +66,10 @@ fn unsigned_inspector_fields_filter_drafts_without_restricting_signed_fields() {
         viewport::keys(
             &mut app,
             &[
-                ("LeftShift", true),
+                ("ShiftLeft", true),
                 ("Home", true),
                 ("Home", false),
-                ("LeftShift", false),
+                ("ShiftLeft", false),
             ],
         );
         let type_text = |app: &mut App, text: &str| {

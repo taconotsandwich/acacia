@@ -22,7 +22,7 @@ pub extern "C" fn acacia_input_get_frame_delta() -> f64 {
     with_world(|world| world.resource::<InputResource>().frame_delta).unwrap_or(0.0)
 }
 
-fn has_device(device_type: &str) -> FfiBool {
+fn has_device(layout: &str) -> FfiBool {
     FfiBool::from(
         with_world(|world| {
             world.get_resource::<InputResource>().is_some_and(|input| {
@@ -30,7 +30,7 @@ fn has_device(device_type: &str) -> FfiBool {
                     .providers
                     .devices()
                     .iter()
-                    .any(|device| device.device_type == device_type)
+                    .any(|device| device.layout == layout)
             })
         })
         .unwrap_or(false),

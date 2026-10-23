@@ -1,7 +1,7 @@
 use super::InputResource;
 use crate::provider::InputProvider;
-use crate::users::{InputUser, InputUserError, UserState};
-use crate::{DeviceId, FrameInput};
+use crate::users::{InputUserError, UserState};
+use crate::{DeviceId, FrameInput, InputUser};
 
 impl InputResource {
     pub fn primary_user(&self) -> InputUser {
@@ -106,7 +106,9 @@ impl InputResource {
             let state = self.users.get_mut(handle).expect("allocated user is valid");
             let (scheme, _) = super::detect_scheme(
                 &[],
+                &self.interner,
                 &self.action_maps,
+                &self.layouts,
                 state.active_scheme.as_deref(),
                 &devices,
                 state.scheme_used,
@@ -115,19 +117,18 @@ impl InputResource {
         }
     }
 
-    pub(super) fn scheme_devices(&self, handle: InputUser) -> Vec<crate::provider::DeviceInfo> {
+    /// Each device the user may use, with its layout.
+    pub(super) fn scheme_devices(&self, handle: InputUser) -> Vec<(DeviceId, &'static str)> {
         let mut devices = self
             .providers
             .devices()
             .iter()
             .filter(|device| self.users.eligible(handle, device.id))
-            .cloned()
+            .map(|device| (device.id, device.layout))
             .collect::<Vec<_>>();
-        for device in self.physical.virtual_devices() {
-            if self.users.eligible(handle, device.id)
-                && !devices.iter().any(|known| known.id == device.id)
-            {
-                devices.push(device);
+        for (id, layout) in self.physical.virtual_devices() {
+            if self.users.eligible(handle, id) && !devices.iter().any(|(known, _)| *known == id) {
+                devices.push((id, layout));
             }
         }
         devices

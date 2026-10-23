@@ -382,7 +382,7 @@ fn a_wheel_over_a_bar_moves_its_box_along_the_bar_at_once() {
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, on_bar, &[]);
     frames.drive_wheel(PRIMARY_WINDOW_ID, notch([0.0, -1.0]));
-    window_keys(&mut world, PRIMARY_WINDOW_ID, &["LeftShift"]);
+    window_keys(&mut world, PRIMARY_WINDOW_ID, &["ShiftLeft"]);
     route_frame(&mut world);
     assert_eq!(offset_of(&world, entity, "#viewport"), [60.0, 120.0]);
 }

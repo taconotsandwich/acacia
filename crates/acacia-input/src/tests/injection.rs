@@ -34,9 +34,9 @@ fn pending_play_input_holds_keyboard_without_repeating_edges() {
     let mut input = InputResource::new();
     let provider = InputQueue::install(&mut input);
     let mut pending = PendingInput::default();
-    pending.queue_keyboard_held(&["W".to_string()]);
+    pending.queue_keyboard_held(&["KeyW".to_string()]);
     apply(&mut pending, &mut input, &provider);
-    let w = ControlId(input.interner.lookup("Keyboard/W").unwrap());
+    let w = ControlId(input.interner.lookup("Keyboard/KeyW").unwrap());
     assert!(input.raw_state.keyboard.is_down(w));
     assert!(input.raw_state.keyboard.is_held(w));
 

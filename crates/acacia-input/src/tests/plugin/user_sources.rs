@@ -17,21 +17,21 @@ processors = ["StickDeadzone(0.1, 1.0)"]
     let mut provider = MockProvider::with_devices(vec![
         DeviceInfo {
             id: DeviceId(10),
-            device_type: "Gamepad",
+            layout: "Gamepad",
             name: "First pad".into(),
             platform_user: None,
             controls: Vec::new(),
         },
         DeviceInfo {
             id: DeviceId(11),
-            device_type: "Gamepad",
+            layout: "Gamepad",
             name: "Second pad".into(),
             platform_user: None,
             controls: Vec::new(),
         },
     ]);
     for (device, value) in [(10, 0.05), (11, 0.75)] {
-        provider.enqueue(RawInputEvent {
+        provider.enqueue(QueuedInputEvent {
             device_id: DeviceId(device),
             control_path: "Gamepad/LeftStickX".into(),
             value: ActionValue::Axis(value),
@@ -54,7 +54,7 @@ fn releasing_one_keyboard_does_not_release_another_keyboard() {
             .into_iter()
             .map(|id| DeviceInfo {
                 id: DeviceId(id),
-                device_type: "Keyboard",
+                layout: "Keyboard",
                 name: "Test keyboard".into(),
                 platform_user: None,
                 controls: Vec::new(),
@@ -62,7 +62,7 @@ fn releasing_one_keyboard_does_not_release_another_keyboard() {
             .collect(),
     );
     for (device, pressed) in [(30, true), (31, true), (30, false)] {
-        provider.enqueue(RawInputEvent {
+        provider.enqueue(QueuedInputEvent {
             device_id: DeviceId(device),
             control_path: "Keyboard/Space".into(),
             value: ActionValue::Bool(pressed),
@@ -81,12 +81,12 @@ fn disconnected_device_releases_its_global_raw_contribution() {
     let mut input = InputResource::new();
     let mut provider = MockProvider::with_devices(vec![DeviceInfo {
         id: DeviceId(30),
-        device_type: "Keyboard",
+        layout: "Keyboard",
         name: "Test keyboard".into(),
         platform_user: None,
         controls: Vec::new(),
     }]);
-    provider.enqueue(RawInputEvent {
+    provider.enqueue(QueuedInputEvent {
         device_id: DeviceId(30),
         control_path: "Keyboard/Space".into(),
         value: ActionValue::Bool(true),

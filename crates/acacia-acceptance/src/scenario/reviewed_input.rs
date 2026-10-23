@@ -3,7 +3,7 @@ mod oracle;
 use std::collections::BTreeSet;
 
 use acacia_input::{
-    provider::{MockProvider, RawInputEvent},
+    provider::{MockProvider, QueuedInputEvent},
     types::{custom_value_type_id, ActionValue},
     ActionId, DeviceId, InputContextDescriptor, InputPollError,
 };
@@ -248,9 +248,9 @@ impl AcceptanceWorld {
                 },
             ) => {
                 let mut provider = MockProvider::new();
-                provider.enqueue(RawInputEvent {
+                provider.enqueue(QueuedInputEvent {
                     device_id: DeviceId(7),
-                    control_path: "XRController/Left/Joint".to_owned(),
+                    control_path: "XRController/Left/Joint".into(),
                     value: ActionValue::custom(
                         type_id,
                         valid_schema_hash.wrapping_add(1),

@@ -7,24 +7,24 @@
 //! would ship untested.
 
 use crate::plugin::InputResource;
-use crate::provider::{DeviceInfo, InputProvider, MockProvider, RawInputEvent};
+use crate::provider::{DeviceInfo, InputProvider, MockProvider, QueuedInputEvent, RawInputEvent};
 use crate::raw::TextInputEvent;
 use crate::types::ActionValue;
-use crate::{ControlId, DeviceId};
+use crate::{ControlId, ControlPathInterner, DeviceId};
 
 /// Emits one scripted batch of raw events on the first poll, then nothing.
 struct ScriptedProvider {
-    batches: Vec<Vec<RawInputEvent>>,
+    batches: Vec<Vec<QueuedInputEvent>>,
     devices: Vec<DeviceInfo>,
 }
 
 impl ScriptedProvider {
-    fn new(batches: Vec<Vec<RawInputEvent>>) -> Self {
+    fn new(batches: Vec<Vec<QueuedInputEvent>>) -> Self {
         Self {
             batches,
             devices: vec![DeviceInfo {
                 id: DeviceId(1),
-                device_type: "Keyboard",
+                layout: "Keyboard",
                 name: "Scripted".to_string(),
                 platform_user: None,
                 controls: Vec::new(),
@@ -34,11 +34,21 @@ impl ScriptedProvider {
 }
 
 impl InputProvider for ScriptedProvider {
-    fn poll(&mut self, events: &mut Vec<RawInputEvent>, _text_events: &mut Vec<TextInputEvent>) {
+    fn poll(
+        &mut self,
+        events: &mut Vec<RawInputEvent>,
+        _text_events: &mut Vec<TextInputEvent>,
+        controls: &mut ControlPathInterner,
+    ) {
         if self.batches.is_empty() {
             return;
         }
-        events.extend(self.batches.remove(0));
+        events.extend(
+            self.batches
+                .remove(0)
+                .into_iter()
+                .map(|event| event.intern(controls)),
+        );
     }
 
     fn devices(&self) -> &[DeviceInfo] {
@@ -50,10 +60,10 @@ impl InputProvider for ScriptedProvider {
     fn stop_haptics(&mut self, _device_id: DeviceId) {}
 }
 
-fn key_event(path: &str, down: bool) -> RawInputEvent {
-    RawInputEvent {
+fn key_event(path: &str, down: bool) -> QueuedInputEvent {
+    QueuedInputEvent {
         device_id: DeviceId(1),
-        control_path: path.to_string(),
+        control_path: path.to_owned().into(),
         value: ActionValue::Bool(down),
     }
 }
@@ -120,12 +130,12 @@ fn a_press_reads_down_for_exactly_one_frame_then_stays_held() {
 fn a_release_event_clears_the_held_set() {
     let mut input = InputResource::new();
     input.add_provider(Box::new(ScriptedProvider::new(vec![
-        vec![key_event("Keyboard/R", true)],
-        vec![key_event("Keyboard/R", false)],
+        vec![key_event("Keyboard/KeyR", true)],
+        vec![key_event("Keyboard/KeyR", false)],
     ])));
 
     input.poll_tick(1.0 / 60.0).unwrap();
-    let restart = ControlId(input.interner.intern("Keyboard/R"));
+    let restart = ControlId(input.interner.intern("Keyboard/KeyR"));
     assert!(input.raw_state.keyboard.is_held(restart));
 
     input.poll_tick(1.0 / 60.0).unwrap();
@@ -182,7 +192,7 @@ fn input_plugin_without_gamepad_keeps_keyboard_mouse_and_touch_polling() {
     let mut devices = MockProvider::with_keyboard_and_mouse().devices().to_vec();
     devices.push(DeviceInfo {
         id: DeviceId(2),
-        device_type: "TouchScreen",
+        layout: "TouchScreen",
         name: "Test touch".into(),
         platform_user: None,
         controls: Vec::new(),
@@ -197,14 +207,14 @@ fn input_plugin_without_gamepad_keeps_keyboard_mouse_and_touch_polling() {
         ),
         ("TouchScreen/Finger0/Phase", ActionValue::Axis(1.0)),
     ] {
-        provider.enqueue(RawInputEvent {
+        provider.enqueue(QueuedInputEvent {
             device_id: match path.split('/').next().unwrap() {
                 "Keyboard" => DeviceId(0),
                 "Mouse" => DeviceId(1),
                 "TouchScreen" => DeviceId(2),
                 _ => unreachable!("fixture uses only the declared layouts"),
             },
-            control_path: path.to_owned(),
+            control_path: path.to_owned().into(),
             value,
         });
     }

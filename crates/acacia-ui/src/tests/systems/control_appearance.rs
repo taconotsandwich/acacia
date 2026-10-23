@@ -67,7 +67,7 @@ input { appearance: none; width: 150px; height: 24px; }
         Some("hello")
     );
     assert!(!control_rects(&world, entity, input).is_empty());
-    key_frame(&mut world, [10.0, 10.0], &["LeftShift", "Home"]);
+    key_frame(&mut world, [10.0, 10.0], &["ShiftLeft", "Home"]);
     ui_paint_system(&mut world);
     let rects = control_rects(&world, entity, input);
     assert_eq!(rects.len(), 1, "a selection paints its highlight alone");

@@ -1,3 +1,7 @@
+// `#[controls]` expands to `::acacia_input::` paths, which this crate's own
+// tests use too.
+extern crate self as acacia_input;
+
 pub mod injection;
 // The action-map layer. Everything here reads or produces *actions*; none of
 // it is on the path from a provider event to `raw_state`, which is why a game
@@ -8,6 +12,8 @@ pub mod accessibility;
 pub mod config;
 #[cfg(feature = "action-maps")]
 pub mod context;
+#[cfg(feature = "action-maps")]
+mod controls;
 #[cfg(feature = "action-maps")]
 pub mod intent_log;
 #[cfg(feature = "action-maps")]
@@ -36,13 +42,17 @@ pub mod rebind;
 #[cfg(feature = "action-maps")]
 pub mod snapshot;
 
-pub use acacia_input_core::{control_path, cursor, hash, pointer, provider, raw, types};
+pub use acacia_input_core::{control_path, cursor, hash, layout, pointer, provider, raw, types};
 
+#[cfg(feature = "action-maps")]
+pub use acacia_input_macros::controls;
 #[cfg(feature = "action-maps")]
 pub use context::{
     ContextStack, InputBlocking, InputContext, InputContextDescriptor, InputContextError,
 };
-pub use control_path::{ActionId, ControlId, ControlPathInterner, DeviceId, MapId};
+pub use control_path::{ActionId, ControlId, ControlPathInterner, DeviceId, InputUser, MapId};
+#[cfg(feature = "action-maps")]
+pub use controls::{InputAction, InputActionMap, InputActionValue, InputMapFrame};
 pub use cursor::{CursorLockMode, CursorMode, CursorState};
 #[cfg(feature = "action-maps")]
 pub use intent_log::{ActionIntent, IntentLog};
@@ -54,9 +64,14 @@ pub use mapping::ActionMapSet;
 #[doc(hidden)]
 pub use plugin::ActionPhaseEvent;
 #[cfg(feature = "action-maps")]
-pub use plugin::{ActionEvent, InputActionEvent, InputUnpairedDeviceUse, SchemeChangedEvent};
+pub use plugin::{
+    ActionEvent, FixedInput, InputActionEvent, InputUnpairedDeviceUse, SchemeChangedEvent,
+};
 pub use plugin::{InputPlugin, InputPollError, InputResource, InputValueLocation};
-pub use provider::{InputProvider, InputProviderRegistry, RawInputEvent};
+pub use provider::{
+    InputProvider, InputProviderRegistry, InputResolution, ProviderActionEvent, QueuedInputEvent,
+    RawInputEvent,
+};
 #[cfg(feature = "action-maps")]
 pub use snapshot::{FrameActionState, FrameInput};
 pub use types::*;
@@ -78,10 +93,11 @@ pub use settings::InputSettings;
 mod tests;
 
 mod devices;
+pub mod layouts;
 #[cfg(feature = "action-maps")]
 pub mod users;
 #[cfg(feature = "action-maps")]
-pub use users::{InputUser, InputUserError};
+pub use users::InputUserError;
 
 #[cfg(feature = "action-maps")]
 pub use rebind::{BindingError, InputBindingSlot, InputCompositePart};
@@ -98,3 +114,5 @@ pub use rebind::InputOverrideIssue;
 #[cfg(feature = "action-maps")]
 #[doc(hidden)]
 pub mod fixed;
+#[cfg(feature = "action-maps")]
+pub use fixed::FixedButtonState;

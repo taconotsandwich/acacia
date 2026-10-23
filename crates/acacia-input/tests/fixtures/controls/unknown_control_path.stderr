@@ -1,0 +1,5 @@
+error: `Gamepad/Paddle` in Gameplay/Jump names no control a layout file declares
+ --> tests/fixtures/controls/unknown_control_path.rs:2:26
+  |
+2 | #[acacia_input::controls("UnknownControlPath.acaciadata")]
+  |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

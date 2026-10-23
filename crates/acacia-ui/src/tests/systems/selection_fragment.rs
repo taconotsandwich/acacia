@@ -19,7 +19,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 /// paint, which is the shortest way to a field with a run selected in it.
 fn select_back(world: &mut World, count: usize) {
     for _ in 0..count {
-        tap_keys(world, &["LeftShift"], &["ArrowLeft"]);
+        tap_keys(world, &["ShiftLeft"], &["ArrowLeft"]);
     }
     placeholder_frame(world);
 }

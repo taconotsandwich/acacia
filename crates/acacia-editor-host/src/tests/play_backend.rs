@@ -119,7 +119,7 @@ pub(crate) struct Pad {
 #[cfg(feature = "editor-package-acacia-input")]
 #[derive(Default)]
 pub(crate) struct PadState {
-    events: Vec<acacia_input::RawInputEvent>,
+    events: Vec<acacia_input::QueuedInputEvent>,
     devices: Vec<acacia_input::provider::DeviceInfo>,
 }
 
@@ -133,7 +133,7 @@ impl Pad {
             .devices
             .push(acacia_input::provider::DeviceInfo {
                 id: acacia_input::DeviceId(pad),
-                device_type: "Gamepad",
+                layout: "Gamepad",
                 name: format!("Pad {pad}"),
                 platform_user: None,
                 controls: Vec::new(),
@@ -161,9 +161,9 @@ impl Pad {
             .lock()
             .unwrap()
             .events
-            .push(acacia_input::RawInputEvent {
+            .push(acacia_input::QueuedInputEvent {
                 device_id: acacia_input::DeviceId(pad),
-                control_path: format!("Gamepad/{control}"),
+                control_path: format!("Gamepad/{control}").into(),
                 value,
             });
     }
@@ -175,9 +175,10 @@ impl acacia_input::InputProvider for Pad {
         &mut self,
         events: &mut Vec<acacia_input::RawInputEvent>,
         _text: &mut Vec<acacia_input::raw::TextInputEvent>,
+        controls: &mut acacia_input::ControlPathInterner,
     ) {
         let mut state = self.state.lock().unwrap();
-        events.append(&mut state.events);
+        events.extend(state.events.drain(..).map(|event| event.intern(controls)));
         self.polled.clone_from(&state.devices);
     }
 

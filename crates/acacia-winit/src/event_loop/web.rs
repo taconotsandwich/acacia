@@ -259,7 +259,7 @@ fn install_pointer_listener(
         if pointer.is_primary() {
             queue_input(
                 &input_queue,
-                "Mouse/Position".to_string(),
+                "Mouse/Position",
                 ActionValue::Vector2(position),
             );
             match dispatch {
@@ -323,7 +323,7 @@ fn install_pointer_listener(
                     previous_position,
                     pressure,
                     |control_path, value| {
-                        queue_input(&input_queue, control_path.to_string(), value);
+                        queue_input(&input_queue, control_path, value);
                     },
                 );
                 if kind.is_terminal() {
@@ -453,7 +453,7 @@ fn install_blur_listener(
                 position,
                 Some(0.0),
                 |control_path, value| {
-                    queue_input(&input_queue, control_path.to_string(), value);
+                    queue_input(&input_queue, control_path, value);
                 },
             );
         }

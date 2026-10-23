@@ -24,7 +24,7 @@ use acacia_gpu::{Extent3d, TextureStore, TextureUsages};
 use acacia_input_core::control_path::DeviceId;
 use acacia_input_core::cursor::CursorState;
 use acacia_input_core::pointer::PointerOperation;
-use acacia_input_core::provider::{PendingInputProviders, RawInputEvent};
+use acacia_input_core::provider::{PendingInputProviders, QueuedInputEvent};
 #[cfg(any(not(target_arch = "wasm32"), test))]
 use acacia_input_core::raw::touch::MAX_FINGERS;
 use acacia_input_core::types::ActionValue;
@@ -107,6 +107,12 @@ mod clipboard;
 mod input;
 #[cfg(any(target_os = "ios", test))]
 mod ios_scene;
+#[cfg(any(
+    target_os = "macos",
+    all(target_os = "linux", any(feature = "x11", feature = "wayland")),
+    test
+))]
+mod key_labels;
 mod menu;
 #[cfg(target_arch = "wasm32")]
 mod web;
@@ -294,6 +300,10 @@ struct AcaciaApp {
     /// page's update-only frames are timed from it.
     #[cfg(target_arch = "wasm32")]
     web_last_frame_start: Option<f64>,
+    /// The display server's key labels: X11 reads them again when a window
+    /// gains focus, and Wayland when the compositor sends a new keymap.
+    #[cfg(all(target_os = "linux", any(feature = "x11", feature = "wayland")))]
+    key_labels: Option<key_labels::linux::LinuxKeyLabels>,
 }
 
 #[cfg(feature = "accessibility")]

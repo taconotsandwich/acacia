@@ -4,7 +4,12 @@ struct PlatformUserProvider {
 }
 
 impl InputProvider for PlatformUserProvider {
-    fn poll(&mut self, _events: &mut Vec<RawInputEvent>, _text_events: &mut Vec<TextInputEvent>) {
+    fn poll(
+        &mut self,
+        _events: &mut Vec<RawInputEvent>,
+        _text_events: &mut Vec<TextInputEvent>,
+        _controls: &mut ControlPathInterner,
+    ) {
         if let Some(platform_user) = self.updates.pop_front() {
             self.devices[0].platform_user = platform_user;
         }
@@ -26,7 +31,7 @@ fn registry_refreshes_when_a_devices_platform_user_changes() {
     registry.add(Box::new(PlatformUserProvider {
         devices: vec![DeviceInfo {
             id: DeviceId(17),
-            device_type: "Gamepad",
+            layout: "Gamepad",
             name: "Test pad".into(),
             platform_user: None,
             controls: vec![ControlInfo::new("South", ControlBindingKind::Button)],
@@ -35,7 +40,7 @@ fn registry_refreshes_when_a_devices_platform_user_changes() {
     }));
 
     for platform_user in updates {
-        registry.poll(&mut Vec::new(), &mut Vec::new());
+        registry.poll(&mut Vec::new(), &mut Vec::new(), &mut ControlPathInterner::new());
         assert_eq!(registry.devices()[0].platform_user, platform_user);
         assert!(!registry.refresh_devices());
     }

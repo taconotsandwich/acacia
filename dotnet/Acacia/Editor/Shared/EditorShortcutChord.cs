@@ -76,9 +76,9 @@ namespace Acacia.Shared
                 case "left": case "arrowleft": case "right": case "arrowright":
                 case "comma": case ",": case "period": case ".": case "slash": case "/":
                 case "semicolon": case ";": case "quote": case "'":
-                case "leftbracket": case "[": case "rightbracket": case "]":
+                case "bracketleft": case "[": case "bracketright": case "]":
                 case "backslash": case "\\": case "minus": case "-":
-                case "equals": case "=": case "backquote": case "`":
+                case "equal": case "=": case "backquote": case "`":
                     return true;
                 default:
                     return false;

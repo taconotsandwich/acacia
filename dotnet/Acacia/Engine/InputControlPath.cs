@@ -2,14 +2,7 @@ namespace Acacia.Engine;
 
 internal static class InputControlPath
 {
-    internal static string Keyboard(Key key) => key switch
-    {
-        Key.ArrowUp => "ArrowUp",
-        Key.ArrowDown => "ArrowDown",
-        Key.ArrowLeft => "ArrowLeft",
-        Key.ArrowRight => "ArrowRight",
-        _ => DefinedName(key, nameof(key)),
-    };
+    internal static string Keyboard(Key key) => DefinedName(key, nameof(key));
 
     internal static string Mouse(MouseButton button) => button switch
     {

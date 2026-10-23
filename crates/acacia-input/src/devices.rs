@@ -1,5 +1,6 @@
 use crate::control_path::{ControlId, ControlPathInterner, DeviceId};
 use crate::hash::{HashMap, HashSet};
+use crate::layout::LayoutTable;
 use crate::plugin::process_raw_event;
 use crate::provider::{DeviceInfo, RawInputEvent};
 use crate::raw::{GamepadState, RawDeviceState};
@@ -25,11 +26,20 @@ pub(crate) struct PhysicalDevice {
     pub layouts: HashSet<String>,
     #[cfg(feature = "action-maps")]
     pub connection: u64,
+    /// Each usage the device fills, with the control that fills it.
+    #[cfg(feature = "action-maps")]
+    pub usages: HashMap<String, String>,
     sequence: HashMap<ControlId, u64>,
     last_event: u64,
 }
 
 impl PhysicalDevice {
+    fn add_layout(&mut self, layout: &str) {
+        if !self.layouts.contains(layout) {
+            self.layouts.insert(layout.to_owned());
+        }
+    }
+
     #[cfg(feature = "action-maps")]
     pub fn control_sequence(&self, path: &str, interner: &ControlPathInterner) -> u64 {
         let direct = interner
@@ -68,6 +78,27 @@ impl PhysicalDevice {
     }
 }
 
+/// The control that fills each usage of `layout`: the one the provider
+/// moves it to, else the one the layout gives it.
+#[cfg(feature = "action-maps")]
+pub(crate) fn usage_controls<'a>(
+    layouts: &LayoutTable,
+    layout: &str,
+    moved: impl Fn(&str) -> Option<&'a str>,
+) -> HashMap<String, String> {
+    let Some(layout) = layouts.get(layout) else {
+        return HashMap::default();
+    };
+    layout
+        .usages()
+        .into_iter()
+        .map(|(usage, control)| {
+            let path = moved(usage).map_or_else(|| control.path(), str::to_owned);
+            (usage.to_owned(), path)
+        })
+        .collect()
+}
+
 #[derive(Default)]
 pub(crate) struct PhysicalDevices {
     devices: HashMap<DeviceId, PhysicalDevice>,
@@ -100,6 +131,8 @@ impl PhysicalDevices {
                 layouts: HashSet::default(),
                 #[cfg(feature = "action-maps")]
                 connection: self.next_connection,
+                #[cfg(feature = "action-maps")]
+                usages: HashMap::default(),
                 sequence: HashMap::default(),
                 last_event: 0,
             }
@@ -115,12 +148,20 @@ impl PhysicalDevices {
         }
     }
 
-    pub fn register_virtual(&mut self, id: DeviceId, layout: &str) {
-        self.virtual_devices.insert(id);
+    /// Registers a virtual device; true the first time.
+    pub fn register_virtual(&mut self, id: DeviceId, layout: &str) -> bool {
         self.ensure(id).layouts.insert(layout.to_owned());
+        self.virtual_devices.insert(id)
     }
 
-    pub fn sync(&mut self, current: &[DeviceInfo]) {
+    #[cfg(feature = "action-maps")]
+    pub fn set_usages(&mut self, id: DeviceId, usages: HashMap<String, String>) {
+        if let Some(device) = self.devices.get_mut(&id) {
+            device.usages = usages;
+        }
+    }
+
+    pub fn sync(&mut self, current: &[DeviceInfo], layouts: &LayoutTable) {
         let unplugged = &mut self.unplugged_gamepads;
         self.devices.retain(|id, device| {
             if self.virtual_devices.contains(id) || current.iter().any(|info| info.id == *id) {
@@ -136,7 +177,14 @@ impl PhysicalDevices {
             .retain(|gamepad| !current.iter().any(|info| info.id == gamepad.device_id));
         for info in current {
             let device = self.ensure(info.id);
-            device.layouts.insert(info.device_type.to_owned());
+            match layouts.get(info.layout) {
+                Some(layout) => {
+                    for layout in layout.chain() {
+                        device.add_layout(layout.name());
+                    }
+                }
+                None => device.add_layout(info.layout),
+            }
         }
     }
 
@@ -147,7 +195,7 @@ impl PhysicalDevices {
         }
     }
 
-    pub fn process(&mut self, event: &RawInputEvent, interner: &mut ControlPathInterner) -> bool {
+    pub fn process(&mut self, event: &RawInputEvent, interner: &ControlPathInterner) -> bool {
         let Some(device) = self.devices.get_mut(&event.device_id) else {
             return false;
         };
@@ -156,9 +204,12 @@ impl PhysicalDevices {
             .checked_add(1)
             .expect("input event sequence exhausted");
         let sequence = self.sequence;
-        let control = ControlId(interner.intern(&event.control_path));
-        if let Some((layout, _)) = event.control_path.split_once('/') {
-            device.layouts.insert(layout.to_owned());
+        let control = event.control;
+        if let Some((layout, _)) = interner
+            .resolve(control.0)
+            .and_then(|path| path.split_once('/'))
+        {
+            device.add_layout(layout);
         }
         device.sequence.insert(control, sequence);
         device.last_event = sequence;
@@ -184,23 +235,17 @@ impl PhysicalDevices {
         self.devices.get_mut(&id)
     }
 
+    /// Each virtual device with each of its layouts.
     #[cfg(feature = "action-maps")]
-    pub fn virtual_devices(&self) -> Vec<DeviceInfo> {
+    pub fn virtual_devices(&self) -> impl Iterator<Item = (DeviceId, &'static str)> + '_ {
         self.iter()
             .filter(|(id, _)| self.virtual_devices.contains(id))
             .flat_map(|(id, device)| {
                 ["Keyboard", "Mouse"]
                     .into_iter()
                     .filter(move |layout| device.layouts.contains(*layout))
-                    .map(move |layout| DeviceInfo {
-                        id,
-                        device_type: layout,
-                        name: layout.to_owned(),
-                        platform_user: None,
-                        controls: Vec::new(),
-                    })
+                    .map(move |layout| (id, layout))
             })
-            .collect()
     }
 
     pub fn aggregate(&self, output: &mut RawDeviceState, interner: &ControlPathInterner) {
@@ -211,6 +256,7 @@ impl PhysicalDevices {
         let mouse_up = std::mem::take(&mut output.mouse.up_this_frame);
         let locked = output.mouse.locked;
         let visible = output.mouse.visible;
+        let mut old_gamepads = std::mem::take(&mut output.gamepads).into_iter();
         *output = RawDeviceState::new();
         output.keyboard = old_keyboard;
         output.keyboard.held.clear();
@@ -240,7 +286,6 @@ impl PhysicalDevices {
                 touch_sequence = device.last_event;
                 output.touch = raw.touch.clone();
             }
-            output.gamepads.extend(raw.gamepads.iter().cloned());
             for (control, value) in &raw.generic_controls {
                 let sequence = device.sequence.get(control).copied().unwrap_or_default();
                 if sequence >= generic_sequence.get(control).copied().unwrap_or_default() {
@@ -249,9 +294,20 @@ impl PhysicalDevices {
                 }
             }
         }
-        output
-            .gamepads
-            .extend(self.unplugged_gamepads.iter().cloned());
+        // Last poll's pads are refreshed in place, so a steady poll copies
+        // each pad into buffers it already owns instead of allocating.
+        output.gamepads = self
+            .iter()
+            .flat_map(|(_, device)| &device.raw.gamepads)
+            .chain(&self.unplugged_gamepads)
+            .map(|pad| match old_gamepads.next() {
+                Some(mut slot) => {
+                    slot.clone_from(pad);
+                    slot
+                }
+                None => pad.clone(),
+            })
+            .collect();
         output.gamepads.sort_by_key(|gamepad| gamepad.device_id.0);
         output
             .keyboard

@@ -41,7 +41,7 @@ type = "Vector2"
 [[maps.Gameplay.actions.Move.bindings]]
 scheme = "KeyboardMouse"
 composite = "Directions"
-parts = { up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "Keyboard/D" }
+parts = { up = "Keyboard/KeyW", down = "Keyboard/KeyS", left = "Keyboard/KeyA", right = "Keyboard/KeyD" }
 
 [[maps.Gameplay.actions.Move.bindings]]
 scheme = "Gamepad"
@@ -71,7 +71,7 @@ processors = ["Deadzone(0.15)", "Clamp(1.0)"]
     input
 }
 
-fn tick(input: &mut InputResource, events: Vec<RawInputEvent>) {
+fn tick(input: &mut InputResource, events: Vec<QueuedInputEvent>) {
     let mut provider = MockProvider::with_keyboard_and_mouse();
     for event in events {
         provider.enqueue(event);
@@ -91,9 +91,9 @@ fn spacebar_press_was_pressed_this_frame() {
 
     tick(
         &mut input,
-        vec![RawInputEvent {
+        vec![QueuedInputEvent {
             device_id: DeviceId(0),
-            control_path: "Keyboard/Space".to_string(),
+            control_path: "Keyboard/Space".into(),
             value: ActionValue::Bool(true),
         }],
     );
@@ -129,9 +129,9 @@ fn hold_and_release() {
     // Press
     tick(
         &mut input,
-        vec![RawInputEvent {
+        vec![QueuedInputEvent {
             device_id: DeviceId(0),
-            control_path: "Keyboard/Space".to_string(),
+            control_path: "Keyboard/Space".into(),
             value: ActionValue::Bool(true),
         }],
     );
@@ -158,9 +158,9 @@ fn hold_and_release() {
     // Release
     tick(
         &mut input,
-        vec![RawInputEvent {
+        vec![QueuedInputEvent {
             device_id: DeviceId(0),
-            control_path: "Keyboard/Space".to_string(),
+            control_path: "Keyboard/Space".into(),
             value: ActionValue::Bool(false),
         }],
     );
@@ -202,9 +202,9 @@ fn modal_context_blocks_gameplay() {
     // Press space - Gameplay context is blocked by the modal UI context
     tick(
         &mut input,
-        vec![RawInputEvent {
+        vec![QueuedInputEvent {
             device_id: DeviceId(0),
-            control_path: "Keyboard/Space".to_string(),
+            control_path: "Keyboard/Space".into(),
             value: ActionValue::Bool(true),
         }],
     );
@@ -223,17 +223,17 @@ fn modal_context_blocks_gameplay() {
     // Release and re-press
     tick(
         &mut input,
-        vec![RawInputEvent {
+        vec![QueuedInputEvent {
             device_id: DeviceId(0),
-            control_path: "Keyboard/Space".to_string(),
+            control_path: "Keyboard/Space".into(),
             value: ActionValue::Bool(false),
         }],
     );
     tick(
         &mut input,
-        vec![RawInputEvent {
+        vec![QueuedInputEvent {
             device_id: DeviceId(0),
-            control_path: "Keyboard/Space".to_string(),
+            control_path: "Keyboard/Space".into(),
             value: ActionValue::Bool(true),
         }],
     );
@@ -259,9 +259,9 @@ fn frame_input_round_trip() {
 
     tick(
         &mut input,
-        vec![RawInputEvent {
+        vec![QueuedInputEvent {
             device_id: DeviceId(0),
-            control_path: "Keyboard/Space".to_string(),
+            control_path: "Keyboard/Space".into(),
             value: ActionValue::Bool(true),
         }],
     );
@@ -299,26 +299,26 @@ fn intent_log_snapshot() {
     // Press, hold, release, press sequence
     tick(
         &mut input,
-        vec![RawInputEvent {
+        vec![QueuedInputEvent {
             device_id: DeviceId(0),
-            control_path: "Keyboard/Space".to_string(),
+            control_path: "Keyboard/Space".into(),
             value: ActionValue::Bool(true),
         }],
     );
     tick(&mut input, vec![]);
     tick(
         &mut input,
-        vec![RawInputEvent {
+        vec![QueuedInputEvent {
             device_id: DeviceId(0),
-            control_path: "Keyboard/Space".to_string(),
+            control_path: "Keyboard/Space".into(),
             value: ActionValue::Bool(false),
         }],
     );
     tick(
         &mut input,
-        vec![RawInputEvent {
+        vec![QueuedInputEvent {
             device_id: DeviceId(0),
-            control_path: "Keyboard/Space".to_string(),
+            control_path: "Keyboard/Space".into(),
             value: ActionValue::Bool(true),
         }],
     );
@@ -360,9 +360,9 @@ fn frame_input_snapshot() {
 
     tick(
         &mut input,
-        vec![RawInputEvent {
+        vec![QueuedInputEvent {
             device_id: DeviceId(0),
-            control_path: "Keyboard/Space".to_string(),
+            control_path: "Keyboard/Space".into(),
             value: ActionValue::Bool(true),
         }],
     );
@@ -493,9 +493,9 @@ fn input_fifo_ordering() {
     // Frame 1: press Space -> Started
     tick(
         &mut input,
-        vec![RawInputEvent {
+        vec![QueuedInputEvent {
             device_id: DeviceId(0),
-            control_path: "Keyboard/Space".to_string(),
+            control_path: "Keyboard/Space".into(),
             value: ActionValue::Bool(true),
         }],
     );
@@ -504,9 +504,9 @@ fn input_fifo_ordering() {
     // Frame 2: release Space -> Canceled
     tick(
         &mut input,
-        vec![RawInputEvent {
+        vec![QueuedInputEvent {
             device_id: DeviceId(0),
-            control_path: "Keyboard/Space".to_string(),
+            control_path: "Keyboard/Space".into(),
             value: ActionValue::Bool(false),
         }],
     );
@@ -515,9 +515,9 @@ fn input_fifo_ordering() {
     // Frame 3: press Space again -> Started
     tick(
         &mut input,
-        vec![RawInputEvent {
+        vec![QueuedInputEvent {
             device_id: DeviceId(0),
-            control_path: "Keyboard/Space".to_string(),
+            control_path: "Keyboard/Space".into(),
             value: ActionValue::Bool(true),
         }],
     );
@@ -556,7 +556,7 @@ fn independent_history_readers_each_observe_the_full_press() {
     let jump = input.action_maps.action_id("Gameplay/Jump").unwrap();
     tick(
         &mut input,
-        vec![RawInputEvent {
+        vec![QueuedInputEvent {
             device_id: DeviceId(0),
             control_path: "Keyboard/Space".into(),
             value: ActionValue::Bool(true),

@@ -12,9 +12,9 @@ fn poll_tick_rejects_unregistered_custom_provider_payload() {
         ],
     );
     let mut provider = custom_fixture_provider();
-    provider.enqueue(RawInputEvent {
+    provider.enqueue(QueuedInputEvent {
         device_id: DeviceId(7),
-        control_path: "XRController/Left/Joint".to_string(),
+        control_path: "XRController/Left/Joint".into(),
         value: ActionValue::custom(type_id, schema_hash, [1, 2, 3, 4]),
     });
     res.set_provider(Box::new(provider));
@@ -25,12 +25,13 @@ fn poll_tick_rejects_unregistered_custom_provider_payload() {
         res.rejected_events,
         vec![InputPollError::UnregisteredCustomValue {
             location: InputValueLocation::RawEvent {
-                control_path: "XRController/Left/Joint".to_string(),
+                control_path: "XRController/Left/Joint".into(),
             },
             type_id,
         }]
     );
-    assert!(res.interner.lookup("XRController/Left/Joint").is_none());
+    let joint = res.interner.lookup("XRController/Left/Joint").unwrap();
+    assert_eq!(res.raw_state.generic(crate::control_path::ControlId(joint)), None);
 }
 
 #[test]
@@ -40,9 +41,9 @@ fn poll_tick_accepts_registered_custom_provider_payload() {
     let type_id = crate::types::custom_value_type_id("HandJoint");
     let schema_hash = res.action_maps.custom_value_schema_hash(type_id);
     let mut provider = custom_fixture_provider();
-    provider.enqueue(RawInputEvent {
+    provider.enqueue(QueuedInputEvent {
         device_id: DeviceId(7),
-        control_path: "XRController/Left/Joint".to_string(),
+        control_path: "XRController/Left/Joint".into(),
         value: ActionValue::custom(type_id, schema_hash, [1, 2, 3, 4]),
     });
     res.set_provider(Box::new(provider));
@@ -87,9 +88,9 @@ path = "XRController/Left/Marker"
     let type_id = crate::types::custom_value_type_id("Marker");
     let schema_hash = res.action_maps.custom_value_schema_hash(type_id);
     let mut provider = custom_fixture_provider();
-    provider.enqueue(RawInputEvent {
+    provider.enqueue(QueuedInputEvent {
         device_id: DeviceId(7),
-        control_path: "XRController/Left/Marker".to_string(),
+        control_path: "XRController/Left/Marker".into(),
         value: ActionValue::custom(type_id, schema_hash, []),
     });
     res.set_provider(Box::new(provider));
@@ -114,9 +115,9 @@ fn poll_tick_rejects_wrong_schema_hash_custom_provider_payload() {
     let type_id = crate::types::custom_value_type_id("HandJoint");
     let expected_schema_hash = res.action_maps.custom_value_schema_hash(type_id);
     let mut provider = custom_fixture_provider();
-    provider.enqueue(RawInputEvent {
+    provider.enqueue(QueuedInputEvent {
         device_id: DeviceId(7),
-        control_path: "XRController/Left/Joint".to_string(),
+        control_path: "XRController/Left/Joint".into(),
         value: ActionValue::custom(type_id, 12345, [1, 2, 3, 4]),
     });
     res.set_provider(Box::new(provider));
@@ -127,7 +128,7 @@ fn poll_tick_rejects_wrong_schema_hash_custom_provider_payload() {
         res.rejected_events,
         vec![InputPollError::CustomValueSchemaHashMismatch {
             location: InputValueLocation::RawEvent {
-                control_path: "XRController/Left/Joint".to_string(),
+                control_path: "XRController/Left/Joint".into(),
             },
             value_type: "HandJoint".to_string(),
             type_id,
@@ -135,7 +136,8 @@ fn poll_tick_rejects_wrong_schema_hash_custom_provider_payload() {
             actual: 12345,
         }]
     );
-    assert!(res.interner.lookup("XRController/Left/Joint").is_none());
+    let joint = res.interner.lookup("XRController/Left/Joint").unwrap();
+    assert_eq!(res.raw_state.generic(crate::control_path::ControlId(joint)), None);
 }
 
 #[test]

@@ -108,10 +108,10 @@ pub fn text_and_clipboard(fixture: &mut Fixture) {
     fixture.assert_primary_untouched();
 
     fixture.tap("End");
-    fixture.key("LeftShift", true);
+    fixture.key("ShiftLeft", true);
     fixture.tap("Home");
-    fixture.key("LeftShift", false);
-    fixture.chord("C");
+    fixture.key("ShiftLeft", false);
+    fixture.chord("KeyC");
     let write = fixture
         .commands()
         .into_iter()
@@ -126,7 +126,7 @@ pub fn text_and_clipboard(fixture: &mut Fixture) {
         .expect("copy requests the selected text from the secondary window");
     reply(fixture, SECONDARY, write, WindowClipboardOutcome::Written);
     assert_eq!(fixture.text(), "候選");
-    fixture.chord("V");
+    fixture.chord("KeyV");
     let request = read_request(fixture);
     reply(
         fixture,
@@ -165,7 +165,7 @@ pub fn text_and_clipboard(fixture: &mut Fixture) {
     );
     assert_eq!(fixture.text(), "pasted");
 
-    fixture.chord("V");
+    fixture.chord("KeyV");
     let abandoned = read_request(fixture);
     fixture.frame(&[(SECONDARY, WindowEventKind::Focused(false))]);
     reply(
@@ -213,7 +213,7 @@ pub fn pointers(fixture: &mut Fixture) {
         let handle = fixture.handle(name);
         let at = fixture.physical_center(name);
         let pointer = WindowPointerId(id);
-        fixture.key("LeftSuper", true);
+        fixture.key("MetaLeft", true);
         fixture.frame(&[
             (SECONDARY, moved(pointer, kind, at)),
             (SECONDARY, button(pointer, kind, true)),
@@ -238,7 +238,7 @@ pub fn pointers(fixture: &mut Fixture) {
             [facts.window_x, facts.window_y],
             [at[0] / fixture.scale, at[1] / fixture.scale]
         );
-        fixture.key("LeftSuper", false);
+        fixture.key("MetaLeft", false);
         fixture.frame(&[(SECONDARY, button(pointer, kind, false))]);
         assert!(fixture
             .actions()

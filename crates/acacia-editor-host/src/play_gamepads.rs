@@ -10,11 +10,12 @@ use std::collections::BTreeMap;
 use acacia_editor::play::PlayGamepadValue;
 use acacia_editor::session::EditorSession;
 use acacia_input::raw::TextInputEvent;
-use acacia_input::{ActionValue, InputProvider, RawInputEvent};
+use acacia_input::{ActionValue, ControlPathInterner, InputProvider, RawInputEvent};
 
 pub struct PlayGamepads {
     provider: Box<dyn InputProvider>,
     events: Vec<RawInputEvent>,
+    controls: ControlPathInterner,
     text: Vec<TextInputEvent>,
     /// The buttons down and the axes off rest on each pad, so a pad that
     /// disconnects lets go of them in the game too.
@@ -26,6 +27,7 @@ impl PlayGamepads {
         Self {
             provider,
             events: Vec::new(),
+            controls: ControlPathInterner::new(),
             text: Vec::new(),
             held: BTreeMap::new(),
         }
@@ -45,11 +47,16 @@ impl PlayGamepads {
     /// Read what the pads did since the last call and forward it while Play
     /// runs. What they did outside Play is dropped, never held for later.
     pub fn forward(&mut self, session: &mut EditorSession) {
-        self.provider.poll(&mut self.events, &mut self.text);
+        self.provider
+            .poll(&mut self.events, &mut self.text, &mut self.controls);
         self.text.clear();
         let playing = session.play_session_state().is_active();
         for event in self.events.drain(..) {
-            let Some(control) = event.control_path.strip_prefix("Gamepad/") else {
+            let Some(control) = self
+                .controls
+                .resolve(event.control.0)
+                .and_then(|path| path.strip_prefix("Gamepad/"))
+            else {
                 continue;
             };
             let value = match event.value {

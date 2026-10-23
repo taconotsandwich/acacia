@@ -21,7 +21,7 @@ struct ObservedInput(Vec<Sample>);
 impl Resource for ObservedInput {}
 
 fn observe_input(input: Res<InputResource>, mut observed: ResMut<ObservedInput>) {
-    let key = ControlId(input.interner.lookup("Keyboard/A").unwrap());
+    let key = ControlId(input.interner.lookup("Keyboard/KeyA").unwrap());
     let mouse = ControlId(input.interner.lookup("Mouse/LeftButton").unwrap());
     let south = ControlId(input.interner.lookup("Gamepad/South").unwrap());
     let keyboard = &input.raw_state.keyboard;
@@ -60,7 +60,7 @@ fn play_input_edges_reach_game_systems_for_exactly_one_frame() {
         app.add_system(Phase::Update, observe_input);
     }
     backend
-        .send_input(PlayInput::Keys(vec!["A".into()]))
+        .send_input(PlayInput::Keys(vec!["KeyA".into()]))
         .unwrap();
     backend
         .send_input(PlayInput::Pointer {

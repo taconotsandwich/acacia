@@ -44,17 +44,17 @@ default = true
 type = "Vector2"
 [[maps.Gameplay.actions.Move.bindings]]
 composite = "Directions"
-parts = { up="Keyboard/W", down="Keyboard/S", left="Keyboard/A", right="Keyboard/D" }
+parts = { up="Keyboard/KeyW", down="Keyboard/KeyS", left="Keyboard/KeyA", right="Keyboard/KeyD" }
 "#,
     );
     let action = input.action_maps.maps["Gameplay"].actions["Move"].action_id;
     let primary = input.primary_user();
-    install_u4_override(&mut input, primary, action, "", 0, None, "Up", "Keyboard/I");
+    install_u4_override(&mut input, primary, action, "", 0, None, "Up", "Keyboard/KeyI");
     poll_button_events(
         &mut input,
         vec![
-            make_event("Keyboard/I", ActionValue::Bool(true)),
-            make_event("Keyboard/D", ActionValue::Bool(true)),
+            make_event("Keyboard/KeyI", ActionValue::Bool(true)),
+            make_event("Keyboard/KeyD", ActionValue::Bool(true)),
         ],
     );
     let [x, y] = input.primary().intent_log.current_value(action).as_vec2();
@@ -63,7 +63,7 @@ parts = { up="Keyboard/W", down="Keyboard/S", left="Keyboard/A", right="Keyboard
     assert!(
         matches!(&input.action_maps.maps["Gameplay"].bindings[&action][0].source,
         crate::mapping::BindingSource::Composite(crate::mapping::CompositeBinding::Directions { up, right, .. })
-        if up == "Keyboard/W" && right == "Keyboard/D")
+        if up == "Keyboard/KeyW" && right == "Keyboard/KeyD")
     );
 }
 

@@ -29,14 +29,14 @@ fn world_tools_follow_pointer_focus_and_ignore_text_fields() {
     run_until_idle(&mut app);
     let world = menus::point(&app, entity, "world-input", None);
     click_at(&mut app, world);
-    keys(&mut app, &[("E", true), ("E", false)]);
+    keys(&mut app, &[("KeyE", true), ("KeyE", false)]);
     assert_eq!(
         thread.handle().read().snapshot.active_tool,
         ToolId::from(BuiltinTool::Rotate)
     );
     let status = menus::point(&app, entity, "status", None);
     click_at(&mut app, status);
-    keys(&mut app, &[("R", true), ("R", false)]);
+    keys(&mut app, &[("KeyR", true), ("KeyR", false)]);
     assert_eq!(
         thread.handle().read().snapshot.active_tool,
         ToolId::from(BuiltinTool::Rotate),
@@ -49,16 +49,16 @@ fn world_tools_follow_pointer_focus_and_ignore_text_fields() {
         thread.handle().read().snapshot.active_tool,
         ToolId::from(BuiltinTool::Move)
     );
-    keys(&mut app, &[("R", true), ("R", false)]);
+    keys(&mut app, &[("KeyR", true), ("KeyR", false)]);
     assert_eq!(
         thread.handle().read().snapshot.active_tool,
         ToolId::from(BuiltinTool::Scale),
         "the tool pill takes no focus from the World View"
     );
-    keys(&mut app, &[("E", true), ("E", false)]);
+    keys(&mut app, &[("KeyE", true), ("KeyE", false)]);
     let filter = menus::point(&app, entity, "hierarchy-filter", None);
     click_at(&mut app, filter);
-    keys(&mut app, &[("R", true), ("R", false)]);
+    keys(&mut app, &[("KeyR", true), ("KeyR", false)]);
     assert_eq!(
         thread.handle().read().snapshot.active_tool,
         ToolId::from(BuiltinTool::Rotate)
@@ -96,7 +96,7 @@ fn world_tools_follow_pointer_focus_and_ignore_text_fields() {
         ]
     };
     click_at(&mut app, row);
-    keys(&mut app, &[("E", true), ("E", false)]);
+    keys(&mut app, &[("KeyE", true), ("KeyE", false)]);
     assert_eq!(
         thread.handle().read().snapshot.active_tool,
         ToolId::from(BuiltinTool::Rotate),
@@ -116,7 +116,7 @@ fn a_camera_drag_releases_held_keys_when_a_modal_opens_or_focus_leaves() {
         frames.begin_frame();
         frames.drive_pointer(PRIMARY_WINDOW_ID, world, &["RightButton"]);
         app.update();
-        keys(&mut app, &[("W", true)]);
+        keys(&mut app, &[("KeyW", true)]);
         assert!(thread
             .handle()
             .with_services(|services| services.viewport_input().borrow().fly_dir().z < 0.0)

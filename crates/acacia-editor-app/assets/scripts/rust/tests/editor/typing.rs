@@ -19,17 +19,17 @@ fn typing(text: &str) -> Vec<Report> {
     for letter in text.chars() {
         let key = match letter {
             ' ' => "Space".to_owned(),
-            letter => letter.to_ascii_uppercase().to_string(),
+            letter => format!("Key{}", letter.to_ascii_uppercase()),
         };
         let shifted = letter.is_ascii_uppercase();
         if shifted {
-            reports.push(Report::Down("LeftShift".to_owned()));
+            reports.push(Report::Down("ShiftLeft".to_owned()));
         }
         reports.push(Report::Text(letter.to_string()));
         reports.push(Report::Down(key.clone()));
         reports.push(Report::Up(key));
         if shifted {
-            reports.push(Report::Up("LeftShift".to_owned()));
+            reports.push(Report::Up("ShiftLeft".to_owned()));
         }
     }
     reports
@@ -116,7 +116,11 @@ fn typed(
 
 #[test]
 fn select_all_typed_between_letters_in_one_frame_takes_in_the_letters_before_it() {
-    let rest = [typing("bc"), chord(&[PRIMARY_MODIFIER], "A"), typing("x")];
+    let rest = [
+        typing("bc"),
+        chord(&[PRIMARY_MODIFIER], "KeyA"),
+        typing("x"),
+    ];
     for id in ["hierarchy-filter", "new-project-name"] {
         assert_eq!(typed_in(id, &[typing("a")], &rest), "x", "{id}");
     }

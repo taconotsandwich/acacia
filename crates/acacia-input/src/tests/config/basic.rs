@@ -28,7 +28,7 @@ type = "Button"
 [[maps.Gameplay.actions.Move.bindings]]
 scheme = "KeyboardMouse"
 composite = "Directions"
-parts = { up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "Keyboard/D" }
+parts = { up = "Keyboard/KeyW", down = "Keyboard/KeyS", left = "Keyboard/KeyA", right = "Keyboard/KeyD" }
 
 [[maps.Gameplay.actions.Move.bindings]]
 scheme = "Gamepad"
@@ -79,7 +79,7 @@ type = "Vector2"
 [[maps.Player.actions.Move.bindings]]
 scheme = "KeyboardMouse"
 composite = "Directions"
-parts = { up = "Keyboard/W", down = "Keyboard/S", left = "Keyboard/A", right = "Keyboard/D" }
+parts = { up = "Keyboard/KeyW", down = "Keyboard/KeyS", left = "Keyboard/KeyA", right = "Keyboard/KeyD" }
 "#;
     let config = InputConfig::from_asset_toml(toml).unwrap();
     let mut interner = ControlPathInterner::new();
@@ -108,8 +108,8 @@ type = "Axis"
 composite = "TwoKey"
 
 [maps.Player.actions.Lean.bindings.parts]
-negative = "Keyboard/Q"
-positive = "Keyboard/E"
+negative = "Keyboard/KeyQ"
+positive = "Keyboard/KeyE"
 "#;
     let config = InputConfig::from_asset_toml(toml).unwrap();
     let mut interner = ControlPathInterner::new();
@@ -121,8 +121,8 @@ positive = "Keyboard/E"
     assert_eq!(bindings.len(), 1);
     match &bindings[0].source {
         BindingSource::Composite(CompositeBinding::TwoKey { negative, positive }) => {
-            assert_eq!(negative, "Keyboard/Q");
-            assert_eq!(positive, "Keyboard/E");
+            assert_eq!(negative, "Keyboard/KeyQ");
+            assert_eq!(positive, "Keyboard/KeyE");
         }
         other => panic!("expected TwoKey composite, got {other:?}"),
     }
@@ -308,6 +308,25 @@ scheme = "KeyboardMouse"
 }
 
 #[test]
+fn binding_with_path_and_usage_is_a_config_error() {
+    let toml = r#"
+[maps.Menu.actions.Confirm]
+type = "Button"
+
+[[maps.Menu.actions.Confirm.bindings]]
+path = "Gamepad/South"
+usage = "Submit"
+"#;
+    let config = InputConfig::from_asset_toml(toml).unwrap();
+    let mut interner = ControlPathInterner::new();
+    let error = config.build(&mut interner).err().map(|error| error.to_string());
+    assert_eq!(
+        error.as_deref(),
+        Some("binding has more than one of path, usage and composite")
+    );
+}
+
+#[test]
 fn parse_passthrough_action_type() {
     let toml = r#"
 [maps.Debug.actions.AnyInput]
@@ -317,7 +336,7 @@ type = "PassThrough"
 path = "Keyboard/Space"
 
 [[maps.Debug.actions.AnyInput.bindings]]
-path = "Keyboard/W"
+path = "Keyboard/KeyW"
 "#;
     let config = InputConfig::from_asset_toml(toml).unwrap();
     let mut interner = ControlPathInterner::new();

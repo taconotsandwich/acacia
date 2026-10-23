@@ -91,7 +91,7 @@ fn passthrough_emits_no_started_or_canceled() {
 fn passthrough_inactive_bindings_do_not_fire() {
     let mut interner = ControlPathInterner::new();
     interner.intern("Keyboard/Space");
-    interner.intern("Keyboard/W");
+    interner.intern("Keyboard/KeyW");
 
     // Nothing pressed
     let raw = RawDeviceState::new();
@@ -123,7 +123,7 @@ fn passthrough_inactive_bindings_do_not_fire() {
             Binding {
                 id: None,
                 source: BindingSource::Simple {
-                    path: "Keyboard/W".to_string(),
+                    path: "Keyboard/KeyW".to_string(),
                 },
                 scheme: String::new(),
                 processors: vec![],

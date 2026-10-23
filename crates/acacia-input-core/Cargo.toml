@@ -4,9 +4,16 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[features]
+# Reading layout files from TOML text. The layout table itself needs no
+# parser, so a build that only reads raw controls leaves this off.
+layout-files = ["dep:toml"]
+
 [dependencies]
+acacia-core = { path = "../acacia-core", default-features = false }
 acacia-ecs = { path = "../acacia-ecs" }
 foldhash.workspace = true
 hashbrown.workspace = true
 serde.workspace = true
+toml = { workspace = true, optional = true, features = ["parse"] }
 xxhash-rust.workspace = true

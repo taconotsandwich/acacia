@@ -1477,6 +1477,7 @@ dependencies = [
  "acacia-binary",
  "acacia-ecs",
  "acacia-input-core",
+ "acacia-input-macros",
  "gilrs",
  "insta",
  "send_wrapper",
@@ -1486,16 +1487,30 @@ dependencies = [
  "thiserror 2.0.20",
  "toml",
  "tracing",
+ "trybuild",
 ]
 
 [[package]]
 name = "acacia-input-core"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
  "acacia-ecs",
  "foldhash 0.2.0",
  "hashbrown 0.17.1",
  "serde",
+ "toml",
+ "xxhash-rust",
+]
+
+[[package]]
+name = "acacia-input-macros"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.118",
+ "toml",
  "xxhash-rust",
 ]
 
@@ -3188,8 +3203,12 @@ dependencies = [
  "thiserror 2.0.20",
  "tracing",
  "wasm-bindgen",
+ "wayland-backend",
+ "wayland-client",
  "web-sys",
  "winit",
+ "x11-dl",
+ "xkbcommon-dl",
 ]
 
 [[package]]

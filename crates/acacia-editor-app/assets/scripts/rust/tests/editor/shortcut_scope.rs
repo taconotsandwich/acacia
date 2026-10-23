@@ -53,10 +53,10 @@ fn delete_and_backspace_delete_the_world_selection_anywhere_in_the_window() {
     viewport::keys(
         &mut app,
         &[
-            ("LeftShift", true),
+            ("ShiftLeft", true),
             ("Backspace", true),
             ("Backspace", false),
-            ("LeftShift", false),
+            ("ShiftLeft", false),
         ],
     );
     assert_eq!(node_count(&thread), before - 1, "Shift still deletes");

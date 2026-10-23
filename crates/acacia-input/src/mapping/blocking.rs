@@ -62,6 +62,8 @@ pub(crate) fn context_maps(
 pub(super) fn control_paths(source: &BindingSource) -> Vec<&str> {
     let paths: Vec<&str> = match source {
         BindingSource::Simple { path } => vec![path],
+        // A usage names its control per device, so it has no path here.
+        BindingSource::Usage { .. } => Vec::new(),
         BindingSource::Composite(composite) => match composite {
             CompositeBinding::TwoKey { negative, positive } => vec![negative, positive],
             CompositeBinding::Directions {

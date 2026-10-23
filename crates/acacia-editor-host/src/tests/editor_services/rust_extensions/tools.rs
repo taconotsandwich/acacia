@@ -74,7 +74,7 @@ fn rust_tools_run_in_the_viewport_and_retire_before_reload() {
     pointer(&services, WorldPointerPhase::Move);
     pointer(&services, WorldPointerPhase::Up);
     assert!(!services.active_extension_tool().1);
-    assert!(services.extension_tool_key("P", true, ToolModifiers::default()));
+    assert!(services.extension_tool_key("KeyP", true, ToolModifiers::default()));
     assert!(!services.extension_tool_key("UnknownKey", true, ToolModifiers::default()));
     services.draw_extension_tool();
     assert_eq!(
@@ -115,7 +115,7 @@ fn rust_tools_run_in_the_viewport_and_retire_before_reload() {
         &ToolId::from(BuiltinTool::Select)
     );
     activate(&services, "fixture.paint");
-    assert!(services.extension_tool_key("X", true, ToolModifiers::default()));
+    assert!(services.extension_tool_key("KeyX", true, ToolModifiers::default()));
     assert_eq!(
         services.session().borrow().active_tool(),
         &ToolId::from(BuiltinTool::Select)

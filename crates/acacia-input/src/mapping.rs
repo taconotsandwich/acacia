@@ -19,7 +19,14 @@ pub struct ActionDef {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum BindingSource {
-    Simple { path: String },
+    Simple {
+        path: String,
+    },
+    /// A role such as `Submit`, bound on each device to the control its
+    /// layout gives the role, or the control its provider moves it to.
+    Usage {
+        usage: String,
+    },
     Composite(CompositeBinding),
 }
 
@@ -94,6 +101,29 @@ pub struct ControlScheme {
     pub name: String,
     pub requires: Vec<String>,
     pub default: bool,
+}
+
+impl ControlScheme {
+    /// Whether a device of `layout` is one this scheme requires: a layout
+    /// fills a required one it is or extends.
+    pub(crate) fn takes(&self, layouts: &crate::layout::LayoutTable, layout: &str) -> bool {
+        self.requires
+            .iter()
+            .any(|required| layouts.is(layout, required))
+    }
+
+    /// Whether every layout this scheme requires has a device in `devices`.
+    pub(crate) fn is_connected(
+        &self,
+        layouts: &crate::layout::LayoutTable,
+        devices: &[(crate::DeviceId, &'static str)],
+    ) -> bool {
+        self.requires.iter().all(|required| {
+            devices
+                .iter()
+                .any(|(_, layout)| layouts.is(layout, required))
+        })
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -254,10 +284,12 @@ impl Default for ActionMapSet {
     }
 }
 
+mod cancel;
 mod resolve;
+pub(crate) use cancel::cancel_inactive_bindings;
 pub(crate) use resolve::neutral_value;
 pub use resolve::resolve_bindings;
-pub(crate) use resolve::{cancel_inactive_bindings, resolve_bindings_for_maps};
+pub(crate) use resolve::resolve_bindings_for_maps;
 
 mod blocking;
 pub(crate) use blocking::{context_maps, MapResolution};

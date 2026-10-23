@@ -1,16 +1,16 @@
 use std::sync::{Arc, Mutex};
 
 use crate::{
-    provider::{ControlInfo, DeviceInfo, InputProvider},
+    provider::{ControlInfo, DeviceInfo, InputProvider, QueuedInputEvent},
     raw::TextInputEvent,
-    ActionValue, ControlBindingKind, DeviceId, InputResource, RawInputEvent,
+    ActionValue, ControlBindingKind, ControlPathInterner, DeviceId, InputResource, RawInputEvent,
 };
 
 use super::pending::{PendingInput, PendingInputEvent};
 
 #[derive(Default)]
 struct QueuedFrame {
-    events: Vec<RawInputEvent>,
+    events: Vec<QueuedInputEvent>,
     text: Vec<TextInputEvent>,
     devices: Vec<DeviceInfo>,
 }
@@ -37,7 +37,7 @@ impl InputQueue {
         let previous_gamepads = frame
             .devices
             .iter()
-            .filter(|device| device.device_type == "Gamepad")
+            .filter(|device| device.layout == "Gamepad")
             .map(|device| device.id.0)
             .collect::<Vec<_>>();
         frame.devices = vec![device(u32::MAX, "Keyboard"), device(u32::MAX - 1, "Mouse")];
@@ -48,9 +48,9 @@ impl InputQueue {
             .gamepad_ids()
             .filter(|id| !previous_gamepads.contains(id))
         {
-            frame.events.push(RawInputEvent {
+            frame.events.push(QueuedInputEvent {
                 device_id: DeviceId(id),
-                control_path: "Gamepad/South".to_owned(),
+                control_path: "Gamepad/South".into(),
                 value: ActionValue::None,
             });
         }
@@ -60,7 +60,7 @@ impl InputQueue {
             let (device, path, value) = match event {
                 PendingInputEvent::Key { name, pressed } => (
                     u32::MAX,
-                    format!("Keyboard/{name}"),
+                    format!("Keyboard/{name}").into(),
                     ActionValue::Bool(*pressed),
                 ),
                 PendingInputEvent::Text(text) => {
@@ -71,13 +71,13 @@ impl InputQueue {
                     pointer = Some(*position);
                     (
                         u32::MAX - 1,
-                        "Mouse/Position".to_owned(),
+                        "Mouse/Position".into(),
                         ActionValue::Vector2(*position),
                     )
                 }
                 PendingInputEvent::MouseButton { name, pressed } => (
                     u32::MAX - 1,
-                    format!("Mouse/{name}"),
+                    format!("Mouse/{name}").into(),
                     ActionValue::Bool(*pressed),
                 ),
                 PendingInputEvent::Wheel(delta) => {
@@ -90,7 +90,7 @@ impl InputQueue {
                     pressed,
                 } => (
                     *device,
-                    format!("Gamepad/{name}"),
+                    format!("Gamepad/{name}").into(),
                     ActionValue::Bool(*pressed),
                 ),
                 PendingInputEvent::GamepadAxis {
@@ -99,20 +99,20 @@ impl InputQueue {
                     value,
                 } => (
                     *device,
-                    format!("Gamepad/{name}"),
+                    format!("Gamepad/{name}").into(),
                     ActionValue::Axis(*value),
                 ),
             };
-            frame.events.push(RawInputEvent {
+            frame.events.push(QueuedInputEvent {
                 device_id: DeviceId(device),
                 control_path: path,
                 value,
             });
         }
         if let Some(position) = pointer {
-            frame.events.push(RawInputEvent {
+            frame.events.push(QueuedInputEvent {
                 device_id: DeviceId(u32::MAX - 1),
-                control_path: "Mouse/Delta".to_owned(),
+                control_path: "Mouse/Delta".into(),
                 value: ActionValue::Vector2([
                     position[0] - previous_pointer[0],
                     position[1] - previous_pointer[1],
@@ -120,9 +120,9 @@ impl InputQueue {
             });
         }
         if wheel != [0.0, 0.0] {
-            frame.events.push(RawInputEvent {
+            frame.events.push(QueuedInputEvent {
                 device_id: DeviceId(u32::MAX - 1),
-                control_path: "Mouse/ScrollDelta".to_owned(),
+                control_path: "Mouse/ScrollDelta".into(),
                 value: ActionValue::Vector2(wheel),
             });
         }
@@ -130,9 +130,9 @@ impl InputQueue {
 }
 
 fn device(id: u32, kind: &'static str) -> DeviceInfo {
-    use super::controls::{GAMEPAD_AXES, GAMEPAD_BUTTONS, KEYS};
+    use super::controls::{GAMEPAD_AXES, GAMEPAD_BUTTONS};
     let mut controls = match kind {
-        "Keyboard" => KEYS
+        "Keyboard" => crate::raw::KEY_NAMES
             .iter()
             .map(|name| ControlInfo::new(name, ControlBindingKind::Button))
             .collect(),
@@ -166,7 +166,7 @@ fn device(id: u32, kind: &'static str) -> DeviceInfo {
     }
     DeviceInfo {
         id: DeviceId(id),
-        device_type: kind,
+        layout: kind,
         name: format!("Play {kind} {id}"),
         platform_user: None,
         controls,
@@ -179,13 +179,18 @@ struct QueuedInputProvider {
 }
 
 impl InputProvider for QueuedInputProvider {
-    fn poll(&mut self, events: &mut Vec<RawInputEvent>, text: &mut Vec<TextInputEvent>) {
+    fn poll(
+        &mut self,
+        events: &mut Vec<RawInputEvent>,
+        text: &mut Vec<TextInputEvent>,
+        controls: &mut ControlPathInterner,
+    ) {
         let mut frame = self
             .queue
             .0
             .lock()
             .unwrap_or_else(|error| error.into_inner());
-        events.append(&mut frame.events);
+        events.extend(frame.events.drain(..).map(|event| event.intern(controls)));
         text.append(&mut frame.text);
         self.devices.clone_from(&frame.devices);
     }

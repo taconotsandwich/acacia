@@ -28,7 +28,7 @@ fn user_test_devices() -> Vec<DeviceInfo> {
         .into_iter()
         .map(|id| DeviceInfo {
             id: DeviceId(id),
-            device_type: "Gamepad",
+            layout: "Gamepad",
             name: "Test pad".into(),
             platform_user: None,
             controls: Vec::new(),
@@ -39,9 +39,9 @@ fn user_test_devices() -> Vec<DeviceInfo> {
 fn users_poll(input: &mut InputResource, events: &[(u32, &str, ActionValue)]) {
     let mut provider = MockProvider::with_devices(user_test_devices());
     for (device, path, value) in events {
-        provider.enqueue(RawInputEvent {
+        provider.enqueue(QueuedInputEvent {
             device_id: DeviceId(*device),
-            control_path: (*path).into(),
+            control_path: (*path).to_owned().into(),
             value: value.clone(),
         });
     }
@@ -284,12 +284,12 @@ path = "Mouse/Delta"
     let mut input = crate::tests::resource_from_asset(&asset).unwrap();
     let mut provider = MockProvider::with_devices(vec![DeviceInfo {
         id: DeviceId(30),
-        device_type: "Mouse",
+        layout: "Mouse",
         name: "Test pointer".into(),
         platform_user: None,
         controls: Vec::new(),
     }]);
-    provider.enqueue(RawInputEvent {
+    provider.enqueue(QueuedInputEvent {
         device_id: DeviceId(30),
         control_path: "Mouse/Delta".into(),
         value: ActionValue::Vector2([3.0, 4.0]),

@@ -75,7 +75,7 @@ fn file_and_edit_items_declare_the_slint_shortcuts_and_rules() {
     let open_project = item(&app, "open-project").unwrap();
     assert_eq!(
         open_project.shortcut,
-        Some(WindowShortcut::new("Keyboard/O", true, true))
+        Some(WindowShortcut::new("Keyboard/KeyO", true, true))
     );
     assert_eq!(
         row_text(&app, entity, "menu-file", "open-project", "shortcut"),
@@ -226,6 +226,44 @@ fn managed_menu_shows_without_commands_and_create_ends_on_its_header() {
         labels(&menu(&app, "menu-node-create").unwrap()),
         ["Top level (no selection)"]
     );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// Menu shortcuts name keys by their W3C code (`Keyboard/KeyS`), and the
+/// row shows the short label a user reads ("S").
+#[test]
+fn menu_shortcut_labels_use_short_key_names() {
+    let primary = if cfg!(target_os = "macos") {
+        "Cmd"
+    } else {
+        "Ctrl"
+    };
+    let (mut app, thread, entity) = fixture();
+    run_until_idle(&mut app);
+    for (group, id, key, shift, label) in [
+        ("menu-file", "open-world", "Keyboard/KeyO", false, "O"),
+        ("menu-file", "save-as", "Keyboard/KeyS", true, "Shift+S"),
+        ("menu-edit", "undo", "Keyboard/KeyZ", false, "Z"),
+        (
+            "menu-edit",
+            "project-settings",
+            "Keyboard/Comma",
+            false,
+            ",",
+        ),
+    ] {
+        assert_eq!(
+            item(&app, id).unwrap().shortcut,
+            Some(WindowShortcut::new(key, true, shift)),
+            "{id}"
+        );
+        assert_eq!(
+            row_text(&app, entity, group, id, "shortcut"),
+            format!("{primary}+{label}"),
+            "{id}"
+        );
+    }
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

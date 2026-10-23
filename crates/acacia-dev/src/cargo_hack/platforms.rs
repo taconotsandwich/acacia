@@ -93,6 +93,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-image"
         | "acacia-input"
         | "acacia-input-core"
+        | "acacia-input-macros"
         | "acacia-light2d"
         | "acacia-light3d"
         | "acacia-lightbake"

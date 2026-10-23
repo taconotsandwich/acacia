@@ -1,12 +1,19 @@
 pub mod control_path;
 pub mod cursor;
 pub mod hash;
+pub mod key_labels;
+pub mod layout;
 pub mod pointer;
 pub mod provider;
 pub mod raw;
 pub mod types;
 
-pub use control_path::{ActionId, ControlId, ControlPathInterner, DeviceId, MapId};
+pub use control_path::{ActionId, ControlId, ControlPathInterner, DeviceId, InputUser, MapId};
 pub use cursor::{CursorLockMode, CursorMode, CursorState};
-pub use provider::{InputProvider, InputProviderRegistry, PendingInputProviders, RawInputEvent};
+pub use key_labels::KeyLabels;
+pub use layout::{LayoutError, LayoutFile, LayoutTable};
+pub use provider::{
+    InputProvider, InputProviderRegistry, InputResolution, PendingInputProviders,
+    ProviderActionEvent, QueuedInputEvent, RawInputEvent,
+};
 pub use types::*;

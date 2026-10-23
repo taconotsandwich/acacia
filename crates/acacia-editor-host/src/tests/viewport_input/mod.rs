@@ -5,12 +5,18 @@ mod tools;
 #[test]
 fn physical_controls_track_chords_and_release_without_generating_text() {
     let mut input = ViewportInput::default();
-    assert_eq!(input.game_control("LeftCtrl", true), vec!["LeftCtrl"]);
-    assert_eq!(input.game_control("W", true), vec!["LeftCtrl", "W"]);
-    assert_eq!(input.game_control("W", true), vec!["LeftCtrl", "W"]);
-    assert_eq!(input.game_control("LeftCtrl", false), vec!["W"]);
+    assert_eq!(input.game_control("ControlLeft", true), vec!["ControlLeft"]);
+    assert_eq!(
+        input.game_control("KeyW", true),
+        vec!["ControlLeft", "KeyW"]
+    );
+    assert_eq!(
+        input.game_control("KeyW", true),
+        vec!["ControlLeft", "KeyW"]
+    );
+    assert_eq!(input.game_control("ControlLeft", false), vec!["KeyW"]);
     assert_eq!(input.release_game_input(), Some([0.0, 0.0]));
-    assert!(input.game_control("W", false).is_empty());
+    assert!(input.game_control("KeyW", false).is_empty());
     assert_eq!(input.release_game_input(), None);
 }
 
@@ -18,7 +24,7 @@ fn physical_controls_track_chords_and_release_without_generating_text() {
 fn cancelled_camera_drag_does_not_retain_fly_keys_for_the_next_drag() {
     let mut input = ViewportInput::default();
     input.begin_camera_drag("right", false);
-    input.key("w", true);
+    input.key("KeyW", true);
     assert_ne!(input.fly_dir(), Vec3::ZERO);
     assert!(input.cancel_drag().is_none());
     input.begin_camera_drag("right", false);
@@ -39,19 +45,19 @@ fn inactive_game_pointer_does_not_latch_controls_for_later_play() {
 fn fly_keys_and_tool_shortcuts_follow_the_camera_drag_mode() {
     let mut input = ViewportInput::default();
     assert_eq!(
-        input.key("w", true),
+        input.key("KeyW", true),
         ViewportKeyAction::Tool(BuiltinTool::Move)
     );
     assert_eq!(input.fly_dir(), Vec3::ZERO);
     input.begin_camera_drag("right", false);
-    assert_eq!(input.key("E", true), ViewportKeyAction::None);
+    assert_eq!(input.key("KeyE", true), ViewportKeyAction::None);
     assert_eq!(input.fly_dir(), Vec3::new(0.0, 1.0, -1.0));
-    input.key("w", false);
+    input.key("KeyW", false);
     assert_eq!(input.fly_dir(), Vec3::Y);
     input.end_drag();
     assert_eq!(input.fly_dir(), Vec3::ZERO);
-    assert_eq!(input.key("F", true), ViewportKeyAction::Frame);
-    assert_eq!(input.key("f", false), ViewportKeyAction::None);
+    assert_eq!(input.key("KeyF", true), ViewportKeyAction::Frame);
+    assert_eq!(input.key("KeyF", false), ViewportKeyAction::None);
 }
 
 #[test]
@@ -81,10 +87,10 @@ fn camera_motion_seeds_each_drag_and_gizmo_commit_retains_its_original_target() 
 fn game_input_tracks_controls_independently_from_editor_navigation() {
     let mut input = ViewportInput::default();
     input.begin_camera_drag("right", false);
-    assert_eq!(input.game_control("W", true), vec!["W"]);
+    assert_eq!(input.game_control("KeyW", true), vec!["KeyW"]);
     assert_eq!(input.fly_dir(), Vec3::ZERO);
     input.game_control("Enter", true);
-    assert_eq!(input.game_control("W", false), vec!["Enter"]);
+    assert_eq!(input.game_control("KeyW", false), vec!["Enter"]);
     input.game_pointer("left", "down");
     assert_eq!(input.play_buttons(), &["LeftButton".to_string()]);
     assert!(input.game_pointer("left", "cancel").is_empty());
@@ -94,11 +100,11 @@ fn game_input_tracks_controls_independently_from_editor_navigation() {
 fn game_focus_loss_releases_both_device_states_once() {
     let mut input = ViewportInput::default();
     input.set_game_position(24.0, 36.0);
-    input.game_control("W", true);
+    input.game_control("KeyW", true);
     input.game_pointer("left", "down");
     assert_eq!(input.release_game_input(), Some([24.0, 36.0]));
     assert!(input.play_buttons().is_empty());
-    assert_eq!(input.game_control("S", true), vec!["S"]);
+    assert_eq!(input.game_control("KeyS", true), vec!["KeyS"]);
     assert_eq!(input.release_game_input(), Some([24.0, 36.0]));
     assert_eq!(input.release_game_input(), None);
 }

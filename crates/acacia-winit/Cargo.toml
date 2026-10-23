@@ -8,8 +8,8 @@ publish = false
 # W7: workspace-wide `server` feature gate. See
 # the design notes (ServerPlugins exclusion list).
 default = ["accessibility", "x11", "wayland", "wayland-decorations"]
-x11 = ["winit/x11", "copypasta/x11"]
-wayland = ["winit/wayland", "winit/wayland-dlopen", "copypasta/wayland", "copypasta/wayland-dlopen"]
+x11 = ["winit/x11", "copypasta/x11", "dep:x11-dl", "dep:xkbcommon-dl", "xkbcommon-dl/x11"]
+wayland = ["winit/wayland", "winit/wayland-dlopen", "copypasta/wayland", "copypasta/wayland-dlopen", "dep:wayland-backend", "dep:wayland-client", "dep:xkbcommon-dl"]
 wayland-decorations = ["wayland", "winit/wayland-csd-adwaita"]
 accessibility = ["dep:accesskit", "dep:accesskit_winit"]
 server = []
@@ -52,6 +52,13 @@ objc2-ui-kit = { version = "=0.2.2", default-features = false, features = ["UIRe
 # runs its bus tasks on, and the crate refuses to build without one of the two
 # it offers.
 accesskit_winit = { version = "=0.33.1", default-features = false, features = ["rwh_06", "accesskit_unix", "async-io"], optional = true }
+# Key labels come from the display server's keymap, read through
+# libxkbcommon. winit loads the same libraries at run time.
+x11-dl = { version = "=2.21.0", optional = true }
+xkbcommon-dl = { version = "=0.4.2", optional = true }
+# On Wayland the keymap comes over winit's own display, on a second queue.
+wayland-backend = { version = "=0.3.15", features = ["client_system"], optional = true }
+wayland-client = { version = "=0.31.14", optional = true }
 
 [target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
 copypasta = { version = "=0.10.2", default-features = false }
@@ -76,6 +83,7 @@ web-sys = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
+acacia-input-core = { path = "../acacia-input-core", default-features = false, features = ["layout-files"] }
 
 [[test]]
 name = "native_lifecycle"

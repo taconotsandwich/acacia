@@ -1,28 +1,32 @@
 #[test]
 fn invalid_event_does_not_drop_a_release_in_the_same_poll() {
     use crate::types::ActionPhase::Canceled;
-    let mut input = button_resource("Keyboard/W", "");
+    let mut input = button_resource("Keyboard/KeyW", "");
     let action = input.action_maps.action_id("Gameplay/Click").unwrap();
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/W", ActionValue::Bool(true))],
+        vec![make_event("Keyboard/KeyW", ActionValue::Bool(true))],
     );
     assert!(input.primary().intent_log.is_pressed(action));
 
     poll_button_events(
         &mut input,
         vec![
-            make_event("Keyboard/W", ActionValue::Bool(false)),
+            make_event("Keyboard/KeyW", ActionValue::Bool(false)),
             make_event("Gamepad/LeftStickX", ActionValue::Axis(f32::NAN)),
         ],
     );
 
-    let w = ControlId(input.interner.lookup("Keyboard/W").unwrap());
+    let w = ControlId(input.interner.lookup("Keyboard/KeyW").unwrap());
     assert!(!input.raw_state.keyboard.is_held(w), "W is released");
     assert!(!input.primary().intent_log.is_pressed(action));
     assert_eq!(button_phases(&input), vec![Canceled]);
     assert!(
-        input.raw_state.gamepads.is_empty(),
+        input
+            .raw_state
+            .gamepads
+            .iter()
+            .all(|pad| pad.axes.is_empty()),
         "the NaN axis event never reaches device state"
     );
 }
@@ -33,9 +37,9 @@ fn hold_completes_after_real_time_not_frame_count() {
     let mut app = App::new();
     app.add_resource(acacia_app::Time::new());
     app.add_resource(PendingInputProviders::default());
-    let mut input = button_resource("Keyboard/W", "interaction = \"Hold(0.5)\"");
+    let mut input = button_resource("Keyboard/KeyW", "interaction = \"Hold(0.5)\"");
     let mut provider = MockProvider::with_keyboard_and_mouse();
-    provider.enqueue(make_event("Keyboard/W", ActionValue::Bool(true)));
+    provider.enqueue(make_event("Keyboard/KeyW", ActionValue::Bool(true)));
     input.set_provider(Box::new(provider));
     app.add_resource(input);
     app.add_event::<InputUnpairedDeviceUse>();

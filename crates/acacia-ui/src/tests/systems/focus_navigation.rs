@@ -145,21 +145,21 @@ fn shift_tab_walks_that_order_backwards() {
     let promoted = node_index(&world, canvas, "#promoted");
 
     click_at(&mut world, AT_THREE);
-    tap_key(&mut world, &["LeftShift"], "Tab");
+    tap_key(&mut world, &["ShiftLeft"], "Tab");
     assert_eq!(
         focused(&world, canvas),
         Some(one),
         "shift-tab should move to the element written before this one"
     );
 
-    tap_key(&mut world, &["LeftShift"], "Tab");
+    tap_key(&mut world, &["ShiftLeft"], "Tab");
     assert_eq!(
         focused(&world, canvas),
         Some(promoted),
         "shift-tab should keep walking backwards"
     );
 
-    tap_key(&mut world, &["LeftShift"], "Tab");
+    tap_key(&mut world, &["ShiftLeft"], "Tab");
     assert_eq!(
         focused(&world, canvas),
         Some(three),
@@ -356,7 +356,7 @@ fn a_modal_scope_owns_both_walks() {
         "a walk bounded by a scope should never reach the page behind it"
     );
 
-    tap_key(&mut world, &["LeftShift"], "Tab");
+    tap_key(&mut world, &["ShiftLeft"], "Tab");
     assert_eq!(
         focused(&world, canvas),
         Some(ok),
@@ -465,7 +465,7 @@ fn tab_into_a_field_selects_its_whole_text() {
     tab_key(&mut world);
     assert_eq!(focused(&world, entity), Some(level));
 
-    tap_key(&mut world, &["LeftShift"], "Tab");
+    tap_key(&mut world, &["ShiftLeft"], "Tab");
     assert_eq!(focused(&world, entity), Some(field));
     assert_eq!(
         canvas(&world, entity).selection().range(),

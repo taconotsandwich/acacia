@@ -11,7 +11,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #save { width: 60px; height: 40px; }
 #quit { width: 60px; height: 40px; }
 #odd { width: 60px; height: 40px; }
-</style></head><body><div id="save" data-action="save" data-shortcut="ctrl+s"></div><div id="quit" data-action="quit" data-shortcut="Escape"></div><div id="odd" data-action="odd" data-shortcut="meta+s"></div></body></html>"#;
+</style></head><body><div id="save" data-action="save" data-shortcut="ctrl+KeyS"></div><div id="quit" data-action="quit" data-shortcut="Escape"></div><div id="odd" data-action="odd" data-shortcut="meta+KeyS"></div></body></html>"#;
 
 /// The same chord written twice, once around the other, with somewhere else to
 /// put focus so neither is near it.
@@ -20,7 +20,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; fl
 #outer { width: 200px; height: 40px; }
 #inner { width: 200px; height: 40px; }
 #elsewhere { width: 200px; height: 40px; }
-</style></head><body><div id="outer" data-action="outer" data-shortcut="ctrl+s"><div id="inner" focusable data-action="inner" data-shortcut="ctrl+s"></div></div><div id="elsewhere" focusable></div></body></html>"#;
+</style></head><body><div id="outer" data-action="outer" data-shortcut="ctrl+KeyS"><div id="inner" focusable data-action="inner" data-shortcut="ctrl+KeyS"></div></div><div id="elsewhere" focusable></div></body></html>"#;
 
 /// A dialog that is up from the start over a page that still has chords of its
 /// own: one the dialog also names, and one only the page names.
@@ -30,7 +30,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; fl
 #alone { width: 200px; height: 30px; }
 #dialog { width: 200px; height: 40px; }
 #ok { width: 200px; height: 40px; }
-</style></head><body><div id="page" data-action="page" data-shortcut="ctrl+s"></div><div id="alone" data-action="alone" data-shortcut="ctrl+p"></div><div id="dialog" focus-scope="modal"><div id="ok" focusable data-action="ok" data-shortcut="ctrl+s"></div></div></body></html>"#;
+</style></head><body><div id="page" data-action="page" data-shortcut="ctrl+KeyS"></div><div id="alone" data-action="alone" data-shortcut="ctrl+KeyP"></div><div id="dialog" focus-scope="modal"><div id="ok" focusable data-action="ok" data-shortcut="ctrl+KeyS"></div></div></body></html>"#;
 
 /// A field beside a bare-letter chord, so the same key is both something typed
 /// and something asked for.
@@ -38,7 +38,7 @@ const TYPED_KEYS: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #entry { width: 70px; height: 40px; }
 #letter { width: 70px; height: 40px; }
-</style></head><body><input id="entry" type="text" value="ab"></input><div id="letter" data-action="letter" data-shortcut="s"></div></body></html>"#;
+</style></head><body><input id="entry" type="text" value="ab"></input><div id="letter" data-action="letter" data-shortcut="KeyS"></div></body></html>"#;
 
 /// A slider beside an arrow-key chord, so the same key is both a step and
 /// something asked for.
@@ -54,7 +54,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #off { width: 60px; height: 40px; }
 #on { width: 60px; height: 40px; }
 #flip { width: 60px; height: 40px; }
-</style></head><body><button id="off" disabled data-action="off" data-shortcut="ctrl+s"></button><button id="on" data-action="on" data-shortcut="ctrl+d"></button><toggle id="flip" data-shortcut="ctrl+t"></toggle></body></html>"#;
+</style></head><body><button id="off" disabled data-action="off" data-shortcut="ctrl+KeyS"></button><button id="on" data-action="on" data-shortcut="ctrl+KeyD"></button><toggle id="flip" data-shortcut="ctrl+KeyT"></toggle></body></html>"#;
 
 /// Where the elements of the pages above sit.
 const AT_INNER: [f32; 2] = [100.0, 20.0];
@@ -114,14 +114,14 @@ fn a_chord_stands_for_the_command_the_element_named() {
     let (mut world, canvas) = navigation_world(COMMAND_PAGE);
     let save = node_index(&world, canvas, "#save");
 
-    hold_keys(&mut world, &["LeftCtrl"]);
+    hold_keys(&mut world, &["ControlLeft"]);
     assert_eq!(
         commands(&world),
         Vec::new(),
         "a modifier on its own is not a chord"
     );
 
-    hold_keys(&mut world, &["LeftCtrl", "S"]);
+    hold_keys(&mut world, &["ControlLeft", "KeyS"]);
     assert_eq!(
         commands(&world),
         vec![(canvas, save, acacia_ui_api::UiActionId::from_name("save"))],
@@ -133,13 +133,13 @@ fn a_chord_stands_for_the_command_the_element_named() {
 fn a_chord_holds_for_the_frame_the_key_went_down_and_no_longer() {
     let (mut world, _) = navigation_world(COMMAND_PAGE);
 
-    hold_keys(&mut world, &["LeftCtrl", "S"]);
+    hold_keys(&mut world, &["ControlLeft", "KeyS"]);
     assert!(
         command_action(&world).is_some(),
         "the frame the key went down should publish the command"
     );
 
-    hold_keys(&mut world, &["LeftCtrl", "S"]);
+    hold_keys(&mut world, &["ControlLeft", "KeyS"]);
     assert_eq!(
         command_action(&world),
         None,
@@ -151,15 +151,15 @@ fn a_chord_holds_for_the_frame_the_key_went_down_and_no_longer() {
 fn a_chord_is_the_modifiers_it_names_and_no_others() {
     let (mut world, _) = navigation_world(COMMAND_PAGE);
 
-    hold_keys(&mut world, &["LeftCtrl", "LeftShift"]);
-    hold_keys(&mut world, &["LeftCtrl", "LeftShift", "S"]);
+    hold_keys(&mut world, &["ControlLeft", "ShiftLeft"]);
+    hold_keys(&mut world, &["ControlLeft", "ShiftLeft", "KeyS"]);
     assert_eq!(
         command_action(&world),
         None,
         "a chord naming control should not be what control and shift press"
     );
 
-    hold_keys(&mut world, &["S"]);
+    hold_keys(&mut world, &["KeyS"]);
     assert_eq!(
         command_action(&world),
         None,
@@ -184,7 +184,7 @@ fn a_bare_key_is_a_chord_of_its_own() {
 fn a_chord_this_build_cannot_press_is_no_chord_at_all() {
     let (mut world, _) = navigation_world(COMMAND_PAGE);
 
-    hold_keys(&mut world, &["Meta", "S"]);
+    hold_keys(&mut world, &["Meta", "KeyS"]);
     assert_eq!(
         command_action(&world),
         None,
@@ -198,7 +198,7 @@ fn the_element_focus_is_on_answers_the_keys_before_a_chord_does() {
     let (mut world, canvas) = navigation_world(TYPED_KEYS);
     let letter = node_index(&world, canvas, "#letter");
 
-    hold_keys(&mut world, &["S"]);
+    hold_keys(&mut world, &["KeyS"]);
     assert_eq!(
         commands(&world),
         vec![(
@@ -211,7 +211,7 @@ fn the_element_focus_is_on_answers_the_keys_before_a_chord_does() {
 
     hold_keys(&mut world, &[]);
     click_at(&mut world, AT_ENTRY);
-    key_and_text(&mut world, "S", "s");
+    key_and_text(&mut world, "KeyS", "s");
     assert_eq!(
         command_action(&world),
         None,
@@ -252,7 +252,7 @@ fn a_chord_written_nearer_focus_is_the_one_the_keys_mean() {
     let inner = node_index(&world, canvas, "#inner");
 
     click_at(&mut world, AT_ELSEWHERE);
-    hold_keys(&mut world, &["LeftCtrl", "S"]);
+    hold_keys(&mut world, &["ControlLeft", "KeyS"]);
     assert_eq!(
         commands(&world),
         vec![(canvas, outer, acacia_ui_api::UiActionId::from_name("outer"))],
@@ -266,7 +266,7 @@ fn a_chord_written_nearer_focus_is_the_one_the_keys_mean() {
         Some(inner),
         "the press should have put focus on the inner element"
     );
-    hold_keys(&mut world, &["LeftCtrl", "S"]);
+    hold_keys(&mut world, &["ControlLeft", "KeyS"]);
     assert_eq!(
         commands(&world),
         vec![(canvas, inner, acacia_ui_api::UiActionId::from_name("inner"))],
@@ -279,15 +279,15 @@ fn a_modal_scope_owns_the_keys_while_it_is_up() {
     let (mut world, canvas) = navigation_world(MODAL_COMMANDS);
     let ok = node_index(&world, canvas, "#ok");
 
-    hold_keys(&mut world, &["LeftCtrl", "S"]);
+    hold_keys(&mut world, &["ControlLeft", "KeyS"]);
     assert_eq!(
         commands(&world),
         vec![(canvas, ok, acacia_ui_api::UiActionId::from_name("ok"))],
         "the chord inside the dialog should be the one the keys mean"
     );
 
-    hold_keys(&mut world, &["LeftCtrl"]);
-    hold_keys(&mut world, &["LeftCtrl", "P"]);
+    hold_keys(&mut world, &["ControlLeft"]);
+    hold_keys(&mut world, &["ControlLeft", "KeyP"]);
     assert_eq!(
         command_action(&world),
         None,
@@ -300,15 +300,15 @@ fn a_chord_inside_a_control_that_is_turned_off_is_not_there() {
     let (mut world, canvas) = navigation_world(OFF_COMMANDS);
     let on = node_index(&world, canvas, "#on");
 
-    hold_keys(&mut world, &["LeftCtrl", "S"]);
+    hold_keys(&mut world, &["ControlLeft", "KeyS"]);
     assert_eq!(
         command_action(&world),
         None,
         "a chord on a control that is off should stand for nothing"
     );
 
-    hold_keys(&mut world, &["LeftCtrl"]);
-    hold_keys(&mut world, &["LeftCtrl", "D"]);
+    hold_keys(&mut world, &["ControlLeft"]);
+    hold_keys(&mut world, &["ControlLeft", "KeyD"]);
     assert_eq!(
         commands(&world),
         vec![(canvas, on, acacia_ui_api::UiActionId::from_name("on"))],
@@ -321,7 +321,7 @@ fn a_chord_does_what_invoking_the_element_does() {
     let (mut world, canvas) = navigation_world(OFF_COMMANDS);
     let flip = node_index(&world, canvas, "#flip");
 
-    hold_keys(&mut world, &["LeftCtrl", "T"]);
+    hold_keys(&mut world, &["ControlLeft", "KeyT"]);
     assert_eq!(
         addressed(&world, UiActionKind::ValueChanged),
         vec![(canvas, flip)],
@@ -346,7 +346,7 @@ fn only_the_window_holding_the_keys_answers_a_chord() {
     world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
-    window_keys(&mut world, SECOND_WINDOW, &["LeftCtrl", "S"]);
+    window_keys(&mut world, SECOND_WINDOW, &["ControlLeft", "KeyS"]);
     route_frame(&mut world);
     assert_eq!(
         commands(&world),
@@ -368,7 +368,7 @@ fn one_press_means_one_command_however_many_canvases_the_window_holds() {
     settle_documents(&mut world);
     let save = node_index(&world, front, "#save");
 
-    hold_keys(&mut world, &["LeftCtrl", "S"]);
+    hold_keys(&mut world, &["ControlLeft", "KeyS"]);
     assert_eq!(
         commands(&world),
         vec![(front, save, acacia_ui_api::UiActionId::from_name("save"))],
@@ -385,20 +385,20 @@ fn one_press_means_one_command_however_many_canvases_the_window_holds() {
 #[test]
 fn meta_shortcuts_preserve_the_modifier_and_field_selection_owns_its_accelerator() {
     let select_chord = if cfg!(target_os = "macos") {
-        "Meta+A"
+        "Meta+KeyA"
     } else {
-        "Ctrl+A"
+        "Ctrl+KeyA"
     };
     let doc = format!(
-        r#"<html><head><style>html, body {{ margin: 0; }} input, button {{ width: 100px; height: 40px; }}</style></head><body><input id="f" value="text"><button id="select" data-shortcut="{select_chord}" data-action="unexpected"></button><button id="save" data-shortcut="Meta+S" data-action="save"></button></body></html>"#
+        r#"<html><head><style>html, body {{ margin: 0; }} input, button {{ width: 100px; height: 40px; }}</style></head><body><input id="f" value="text"><button id="select" data-shortcut="{select_chord}" data-action="unexpected"></button><button id="save" data-shortcut="Meta+KeyS" data-action="save"></button></body></html>"#
     );
     let (mut world, entity) = navigation_world(&doc);
     let field = node_index(&world, entity, "#f");
     click_at(&mut world, ON_FIELD);
-    hold_keys(&mut world, &[EDIT_ACCELERATOR, "A"]);
+    hold_keys(&mut world, &[EDIT_ACCELERATOR, "KeyA"]);
     assert_eq!(canvas(&world, entity).selection().range(), 0..4);
     assert!(commands(&world).is_empty());
-    hold_keys(&mut world, &["LeftSuper", "S"]);
+    hold_keys(&mut world, &["MetaLeft", "KeyS"]);
     assert_eq!(
         commands(&world),
         [(
@@ -425,10 +425,10 @@ fn a_released_chord_publishes_the_modifiers_held_at_its_key_press() {
     let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     for (key, pressed) in [
-        ("LeftCtrl", true),
-        ("S", true),
-        ("S", false),
-        ("LeftCtrl", false),
+        ("ControlLeft", true),
+        ("KeyS", true),
+        ("KeyS", false),
+        ("ControlLeft", false),
     ] {
         frames.ingest(&acacia_window::WindowEvent {
             id: PRIMARY_WINDOW_ID,

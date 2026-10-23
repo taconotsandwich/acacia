@@ -39,13 +39,14 @@ impl InputResource {
                 [position[0] - previous[0], position[1] - previous[1]],
             ),
         ] {
+            let control = ControlId(self.interner.intern(path));
             self.physical.process(
                 &RawInputEvent {
                     device_id: VIRTUAL_MOUSE,
-                    control_path: path.into(),
+                    control,
                     value: ActionValue::Vector2(value),
                 },
-                &mut self.interner,
+                &self.interner,
             );
             self.physical.aggregate(&mut self.raw_state, &self.interner);
         }
@@ -53,8 +54,15 @@ impl InputResource {
     }
 
     fn register_virtual_inputs(&mut self) {
-        self.physical.register_virtual(VIRTUAL_KEYBOARD, "Keyboard");
-        self.physical.register_virtual(VIRTUAL_MOUSE, "Mouse");
+        for (id, layout) in [(VIRTUAL_KEYBOARD, "Keyboard"), (VIRTUAL_MOUSE, "Mouse")] {
+            if self.physical.register_virtual(id, layout) {
+                #[cfg(feature = "action-maps")]
+                self.physical.set_usages(
+                    id,
+                    crate::devices::usage_controls(&self.layouts, layout, |_| None),
+                );
+            }
+        }
     }
 
     fn drive_buttons<S: AsRef<str>>(&mut self, device: DeviceId, layout: &str, buttons: &[S]) {
@@ -81,42 +89,32 @@ impl InputResource {
                 .filter(|id| !self.scratch.drive_desired_control_ids.contains(id))
                 .copied(),
         );
-        for id in self.scratch.drive_release_control_ids.drain(..) {
-            let path = self
-                .interner
-                .resolve(id.0)
-                .expect("held control was interned")
-                .to_owned();
+        for control in self.scratch.drive_release_control_ids.drain(..) {
             self.physical.process(
                 &RawInputEvent {
                     device_id: device,
-                    control_path: path,
+                    control,
                     value: ActionValue::Bool(false),
                 },
-                &mut self.interner,
+                &self.interner,
             );
             self.physical.aggregate(&mut self.raw_state, &self.interner);
         }
-        for id in self.scratch.drive_desired_control_ids.drain(..) {
+        for control in self.scratch.drive_desired_control_ids.drain(..) {
             if !self
                 .physical
                 .get(device)
                 .expect("virtual source is registered")
                 .raw_buttons(layout)
-                .contains(&id)
+                .contains(&control)
             {
-                let path = self
-                    .interner
-                    .resolve(id.0)
-                    .expect("desired control was interned")
-                    .to_owned();
                 self.physical.process(
                     &RawInputEvent {
                         device_id: device,
-                        control_path: path,
+                        control,
                         value: ActionValue::Bool(true),
                     },
-                    &mut self.interner,
+                    &self.interner,
                 );
                 self.physical.aggregate(&mut self.raw_state, &self.interner);
             }

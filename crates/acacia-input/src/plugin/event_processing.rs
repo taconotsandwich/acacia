@@ -1,25 +1,26 @@
 use super::*;
 
+/// The user's scheme: the scheme of the device it pressed last; else, once
+/// it has pressed, its current scheme while connected; else the default
+/// when connected; else the first declared scheme connected. A required
+/// layout matches the layouts that extend it.
 #[cfg(feature = "action-maps")]
 pub(super) fn detect_scheme(
     events: &[RawInputEvent],
+    interner: &ControlPathInterner,
     action_maps: &ActionMapSet,
+    layouts: &crate::layout::LayoutTable,
     active_scheme: Option<&str>,
-    devices: &[crate::provider::DeviceInfo],
+    devices: &[(DeviceId, &'static str)],
     scheme_used: bool,
 ) -> (Option<String>, bool) {
-    let available = |scheme: &&crate::mapping::ControlScheme| {
-        scheme.requires.iter().all(|required| {
-            devices
-                .iter()
-                .any(|device| device.device_type == required.as_str())
-        })
-    };
+    let available = |scheme: &&crate::mapping::ControlScheme| scheme.is_connected(layouts, devices);
+    let path = |event: &RawInputEvent| interner.resolve(event.control.0).unwrap_or_default();
     let is_press = |event: &RawInputEvent| {
         matches!(event.value, ActionValue::Bool(true))
-            || (event.control_path.starts_with("TouchScreen/Finger")
-                && event.control_path.ends_with("/Phase")
-                && matches!(event.value, ActionValue::Axis(value) if value == 1.0))
+            || (matches!(event.value, ActionValue::Axis(value) if value == 1.0)
+                && path(event).starts_with("TouchScreen/Finger")
+                && path(event).ends_with("/Phase"))
     };
     let has_press = scheme_used || events.iter().any(is_press);
     let presses = events
@@ -27,15 +28,16 @@ pub(super) fn detect_scheme(
         .rev()
         .filter(|event| is_press(event) || (has_press && event.value.as_bool()));
     for event in presses {
-        if let Some((layout, _)) = event.control_path.split_once('/') {
-            if let Some(scheme) = action_maps
-                .schemes
-                .iter()
-                .filter(available)
-                .find(|scheme| scheme.requires.iter().any(|required| required == layout))
-            {
-                return (Some(scheme.name.clone()), true);
-            }
+        let Some((_, layout)) = devices.iter().find(|(id, _)| *id == event.device_id) else {
+            continue;
+        };
+        if let Some(scheme) = action_maps
+            .schemes
+            .iter()
+            .filter(available)
+            .find(|scheme| scheme.takes(layouts, layout))
+        {
+            return (Some(scheme.name.clone()), true);
         }
     }
     let selected = action_maps
@@ -77,19 +79,15 @@ pub(super) fn apply_detected_scheme(
 pub fn process_raw_event(
     event: &RawInputEvent,
     raw_state: &mut RawDeviceState,
-    interner: &mut ControlPathInterner,
+    interner: &ControlPathInterner,
 ) {
-    let parts: Vec<&str> = event.control_path.splitn(2, '/').collect();
-    if parts.len() != 2 {
+    let Some((device_type, control_name)) = interner
+        .resolve(event.control.0)
+        .and_then(|path| path.split_once('/'))
+    else {
         return;
-    }
-    let (device_type, control_name) = (parts[0], parts[1]);
-    if device_type == "TextInput" {
-        raw_state.keyboard.push_text(control_name);
-        return;
-    }
-
-    let control_id = crate::control_path::ControlId(interner.intern(&event.control_path));
+    };
+    let control_id = event.control;
 
     match device_type {
         "Keyboard" => match &event.value {
@@ -156,8 +154,8 @@ pub fn process_raw_event(
 }
 
 fn process_touch_event(control_name: &str, value: &ActionValue, raw_state: &mut RawDeviceState) {
-    let sub_parts: Vec<&str> = control_name.splitn(2, '/').collect();
-    match sub_parts[0] {
+    let (segment, control) = control_name.split_once('/').unwrap_or((control_name, ""));
+    match segment {
         "TouchCount" => {
             if let ActionValue::Axis(value) = value {
                 raw_state.touch.touch_count = *value as u32;
@@ -174,7 +172,6 @@ fn process_touch_event(control_name: &str, value: &ActionValue, raw_state: &mut 
                 return;
             }
             let finger = &mut raw_state.touch.fingers[index];
-            let control = sub_parts.get(1).copied().unwrap_or("");
             match control {
                 "Position" => {
                     if let ActionValue::Vector2(value) = value {

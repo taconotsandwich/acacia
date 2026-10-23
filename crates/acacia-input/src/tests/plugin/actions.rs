@@ -155,19 +155,19 @@ fn process_raw_event_routes_multi_gamepad() {
     let mut raw = RawDeviceState::new();
     let mut interner = ControlPathInterner::new();
 
-    let event_a = RawInputEvent {
+    let event_a = QueuedInputEvent {
         device_id: DeviceId(10),
-        control_path: "Gamepad/South".to_string(),
+        control_path: "Gamepad/South".into(),
         value: ActionValue::Bool(true),
     };
-    let event_b = RawInputEvent {
+    let event_b = QueuedInputEvent {
         device_id: DeviceId(20),
-        control_path: "Gamepad/East".to_string(),
+        control_path: "Gamepad/East".into(),
         value: ActionValue::Bool(true),
     };
 
-    process_raw_event(&event_a, &mut raw, &mut interner);
-    process_raw_event(&event_b, &mut raw, &mut interner);
+    process_raw_event(&event_a.intern(&mut interner), &mut raw, &interner);
+    process_raw_event(&event_b.intern(&mut interner), &mut raw, &interner);
 
     assert_eq!(raw.gamepads.len(), 2);
     assert_eq!(raw.gamepads[0].device_id, DeviceId(10));
@@ -179,11 +179,7 @@ fn process_raw_event_routes_touch_radius() {
     let mut raw = RawDeviceState::new();
     let mut interner = ControlPathInterner::new();
 
-    process_raw_event(
-        &make_event("TouchScreen/Finger0/Radius", ActionValue::Axis(5.0)),
-        &mut raw,
-        &mut interner,
-    );
+    process_raw_event(&make_event("TouchScreen/Finger0/Radius", ActionValue::Axis(5.0)).intern(&mut interner), &mut raw, &interner);
 
     assert!((raw.touch.fingers[0].radius - 5.0).abs() < 1e-6);
 }
@@ -228,9 +224,9 @@ fn touch_simulation_mirrors_mouse_click() {
     let mut res = InputResource::new();
     res.simulate_touch = true;
     let mut mock = crate::provider::MockProvider::with_keyboard_and_mouse();
-    mock.enqueue(RawInputEvent {
+    mock.enqueue(QueuedInputEvent {
         device_id: DeviceId(1),
-        control_path: "Mouse/LeftButton".to_string(),
+        control_path: "Mouse/LeftButton".into(),
         value: ActionValue::Bool(true),
     });
     res.set_provider(Box::new(mock));
@@ -247,9 +243,9 @@ fn touch_simulation_rejects_mouse_left_alias() {
     let mut res = InputResource::new();
     res.simulate_touch = true;
     let mut mock = crate::provider::MockProvider::with_keyboard_and_mouse();
-    mock.enqueue(RawInputEvent {
+    mock.enqueue(QueuedInputEvent {
         device_id: DeviceId(1),
-        control_path: "Mouse/Left".to_string(),
+        control_path: "Mouse/Left".into(),
         value: ActionValue::Bool(true),
     });
     res.set_provider(Box::new(mock));

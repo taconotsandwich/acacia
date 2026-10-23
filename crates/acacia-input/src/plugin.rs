@@ -137,8 +137,9 @@ pub enum InputPollError {
 }
 
 pub struct KnownDevice {
-    pub device_type: &'static str,
+    pub layout: &'static str,
     pub name: String,
+    pub resolution: crate::provider::InputResolution,
 }
 
 pub struct InputResource {
@@ -159,6 +160,7 @@ pub struct InputResource {
     #[cfg(feature = "action-maps")]
     rebind_suppression: crate::rebind::suppression::RebindSuppression,
     physical: PhysicalDevices,
+    layouts: crate::layout::LayoutTable,
     #[cfg(feature = "action-maps")]
     pub action_maps: ActionMapSet,
     #[cfg(feature = "action-maps")]
@@ -197,6 +199,8 @@ struct InputScratch {
     synthetic_events: Vec<RawInputEvent>,
     #[cfg(feature = "action-maps")]
     current_device_ids: HashSet<DeviceId>,
+    #[cfg(feature = "action-maps")]
+    provider_actions: Vec<crate::provider::ProviderActionEvent>,
     drive_desired_control_ids: Vec<ControlId>,
     drive_release_control_ids: Vec<ControlId>,
 }
@@ -221,6 +225,7 @@ impl InputResource {
             #[cfg(feature = "action-maps")]
             rebind_suppression: crate::rebind::suppression::RebindSuppression::default(),
             physical: PhysicalDevices::default(),
+            layouts: crate::layouts::builtin_layouts(),
             #[cfg(feature = "action-maps")]
             action_maps: ActionMapSet::new(),
             #[cfg(feature = "action-maps")]
@@ -310,6 +315,22 @@ impl InputResource {
     pub fn add_provider(&mut self, provider: Box<dyn InputProvider>) {
         self.providers.add(provider);
     }
+
+    /// The device layouts: the built-in ones and any a provider added.
+    pub fn layouts(&self) -> &crate::layout::LayoutTable {
+        &self.layouts
+    }
+
+    /// Adds a provider's layout files. Add them before its devices connect:
+    /// a device takes its layout, and every layout that one extends, when it
+    /// connects.
+    pub fn add_layouts(
+        &mut self,
+        files: impl IntoIterator<Item = crate::layout::LayoutFile>,
+    ) -> Result<(), crate::layout::LayoutError> {
+        self.layouts = self.layouts.with(files)?;
+        Ok(())
+    }
 }
 
 impl Default for InputResource {
@@ -318,6 +339,8 @@ impl Default for InputResource {
     }
 }
 
+#[cfg(feature = "action-maps")]
+mod action_mode;
 mod drive;
 mod event_processing;
 #[cfg(feature = "action-maps")]
@@ -480,3 +503,8 @@ mod persistence;
 mod action_events;
 #[cfg(feature = "action-maps")]
 pub use action_events::{ActionEvent, InputActionEvent};
+
+#[cfg(feature = "action-maps")]
+mod fixed_input;
+#[cfg(feature = "action-maps")]
+pub use fixed_input::FixedInput;

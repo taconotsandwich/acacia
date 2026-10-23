@@ -2,10 +2,33 @@ use super::*;
 #[cfg(feature = "action-maps")]
 use crate::snapshot::FrameInput;
 
+/// Where a raw event's value came from, named by its control's path.
+fn raw_event_location(event: &RawInputEvent, interner: &ControlPathInterner) -> InputValueLocation {
+    InputValueLocation::RawEvent {
+        control_path: interner
+            .resolve(event.control.0)
+            .unwrap_or_default()
+            .to_owned(),
+    }
+}
+
 /// Rejects NaN and infinite components, which no control can report and which
 /// would otherwise poison every processor and interaction downstream.
-pub(super) fn validate_raw_event_finite(event: &RawInputEvent) -> Result<(), InputPollError> {
-    let finite = match &event.value {
+pub(super) fn validate_raw_event_finite(
+    event: &RawInputEvent,
+    interner: &ControlPathInterner,
+) -> Result<(), InputPollError> {
+    if is_finite(&event.value) {
+        Ok(())
+    } else {
+        Err(InputPollError::NonFiniteValue {
+            location: raw_event_location(event, interner),
+        })
+    }
+}
+
+fn is_finite(value: &ActionValue) -> bool {
+    match value {
         ActionValue::None | ActionValue::Bool(_) => true,
         ActionValue::Axis(value) => value.is_finite(),
         ActionValue::Vector2(value) => value.iter().all(|v| v.is_finite()),
@@ -18,24 +41,33 @@ pub(super) fn validate_raw_event_finite(event: &RawInputEvent) -> Result<(), Inp
         ActionValue::Custom {
             actuation_amount, ..
         } => actuation_amount.is_finite(),
-    };
-    if finite {
-        Ok(())
-    } else {
-        Err(InputPollError::NonFiniteValue {
-            location: InputValueLocation::RawEvent {
-                control_path: event.control_path.clone(),
-            },
-        })
     }
+}
+
+/// Rejects what an injected frame rejects, and non-finite values, which a
+/// provider can write.
+#[cfg(feature = "action-maps")]
+pub(super) fn validate_provider_action(
+    action_maps: &ActionMapSet,
+    event: &crate::provider::ProviderActionEvent,
+) -> Result<(), InputPollError> {
+    if !is_finite(&event.value) {
+        return Err(InputPollError::NonFiniteValue {
+            location: InputValueLocation::InjectedAction {
+                action_id: event.action,
+            },
+        });
+    }
+    validate_action_write(action_maps, event.action, &event.value)
 }
 
 #[cfg(feature = "action-maps")]
 pub(super) fn validate_raw_event_value(
     action_maps: &ActionMapSet,
     event: &RawInputEvent,
+    interner: &ControlPathInterner,
 ) -> Result<(), InputPollError> {
-    validate_raw_event_finite(event)?;
+    validate_raw_event_finite(event, interner)?;
     match &event.value {
         ActionValue::Custom {
             type_id,
@@ -45,9 +77,7 @@ pub(super) fn validate_raw_event_value(
             bytes,
         } => validate_custom_value(
             action_maps,
-            InputValueLocation::RawEvent {
-                control_path: event.control_path.clone(),
-            },
+            raw_event_location(event, interner),
             *type_id,
             *schema_hash,
             bytes,
@@ -72,25 +102,32 @@ pub(super) fn validate_frame_action(
     action_maps: &ActionMapSet,
     state: &crate::snapshot::FrameActionState,
 ) -> Result<(), InputPollError> {
-    let location = InputValueLocation::InjectedAction {
-        action_id: state.action_id,
-    };
+    validate_action_write(action_maps, state.action_id, &state.value)
+}
+
+#[cfg(feature = "action-maps")]
+fn validate_action_write(
+    action_maps: &ActionMapSet,
+    action_id: ActionId,
+    value: &ActionValue,
+) -> Result<(), InputPollError> {
+    let location = InputValueLocation::InjectedAction { action_id };
     if let ActionValue::Custom {
         type_id,
         schema_hash,
         actuated: _,
         actuation_amount: _,
         bytes,
-    } = &state.value
+    } = value
     {
         validate_custom_value(action_maps, location, *type_id, *schema_hash, bytes)?;
     }
-    if let Some(expected) = action_maps.action_value_type(state.action_id) {
-        if !action_maps.validate_action_value(expected, &state.value) {
+    if let Some(expected) = action_maps.action_value_type(action_id) {
+        if !action_maps.validate_action_value(expected, value) {
             return Err(InputPollError::InjectedActionValueTypeMismatch {
-                action_id: state.action_id,
+                action_id,
                 expected: expected.clone(),
-                actual: action_value_type(action_maps, &state.value),
+                actual: action_value_type(action_maps, value),
             });
         }
     }

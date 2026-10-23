@@ -20,7 +20,7 @@ fn inactive_tools_ignore_input_and_draw_nothing() {
         session
             .call(
                 "toolKey",
-                &json!({"key": "P", "pressed": true, "modifiers": {}})
+                &json!({"key": "KeyP", "pressed": true, "modifiers": {}})
             )
             .unwrap(),
         "ignored"
@@ -79,7 +79,7 @@ impl EditorTool for Paint {
         Ok(ToolResponse::Captured)
     }
     fn on_key(&mut self, event: &ToolKeyEvent) -> Result<ToolResponse, String> {
-        assert_eq!(event.key, Key::P);
+        assert_eq!(event.key, Key::KeyP);
         assert!(event.pressed);
         note("key")?;
         Ok(ToolResponse::Handled)
@@ -166,7 +166,7 @@ fn tool_instances_run_lifecycle_pointer_key_draw_and_availability() {
         session
             .call(
                 "toolKey",
-                &json!({"key": "P", "pressed": true, "modifiers": {}})
+                &json!({"key": "KeyP", "pressed": true, "modifiers": {}})
             )
             .unwrap(),
         "handled"

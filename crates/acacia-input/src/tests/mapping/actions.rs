@@ -129,10 +129,10 @@ fn gamepad_axis_resolved_correctly() {
 #[test]
 fn one_modifier_held_passes_binding_value() {
     let mut interner = ControlPathInterner::new();
-    interner.intern("Keyboard/LeftCtrl");
-    interner.intern("Keyboard/S");
-    let ctrl_id = interner.lookup("Keyboard/LeftCtrl").unwrap();
-    let s_id = interner.lookup("Keyboard/S").unwrap();
+    interner.intern("Keyboard/ControlLeft");
+    interner.intern("Keyboard/KeyS");
+    let ctrl_id = interner.lookup("Keyboard/ControlLeft").unwrap();
+    let s_id = interner.lookup("Keyboard/KeyS").unwrap();
 
     let mut raw = RawDeviceState::new();
     raw.keyboard.press(ControlId(ctrl_id));
@@ -140,8 +140,8 @@ fn one_modifier_held_passes_binding_value() {
 
     let value = resolve_composite(
         &CompositeBinding::OneModifier {
-            modifier: "Keyboard/LeftCtrl".to_string(),
-            binding: "Keyboard/S".to_string(),
+            modifier: "Keyboard/ControlLeft".to_string(),
+            binding: "Keyboard/KeyS".to_string(),
         },
         &raw,
         &interner,
@@ -152,17 +152,17 @@ fn one_modifier_held_passes_binding_value() {
 #[test]
 fn one_modifier_not_held_returns_zero() {
     let mut interner = ControlPathInterner::new();
-    interner.intern("Keyboard/LeftCtrl");
-    interner.intern("Keyboard/S");
-    let s_id = interner.lookup("Keyboard/S").unwrap();
+    interner.intern("Keyboard/ControlLeft");
+    interner.intern("Keyboard/KeyS");
+    let s_id = interner.lookup("Keyboard/KeyS").unwrap();
 
     let mut raw = RawDeviceState::new();
     raw.keyboard.press(ControlId(s_id));
 
     let value = resolve_composite(
         &CompositeBinding::OneModifier {
-            modifier: "Keyboard/LeftCtrl".to_string(),
-            binding: "Keyboard/S".to_string(),
+            modifier: "Keyboard/ControlLeft".to_string(),
+            binding: "Keyboard/KeyS".to_string(),
         },
         &raw,
         &interner,
@@ -173,12 +173,12 @@ fn one_modifier_not_held_returns_zero() {
 #[test]
 fn two_modifier_both_held_passes_binding_value() {
     let mut interner = ControlPathInterner::new();
-    interner.intern("Keyboard/LeftCtrl");
-    interner.intern("Keyboard/LeftShift");
-    interner.intern("Keyboard/S");
-    let ctrl_id = interner.lookup("Keyboard/LeftCtrl").unwrap();
-    let shift_id = interner.lookup("Keyboard/LeftShift").unwrap();
-    let s_id = interner.lookup("Keyboard/S").unwrap();
+    interner.intern("Keyboard/ControlLeft");
+    interner.intern("Keyboard/ShiftLeft");
+    interner.intern("Keyboard/KeyS");
+    let ctrl_id = interner.lookup("Keyboard/ControlLeft").unwrap();
+    let shift_id = interner.lookup("Keyboard/ShiftLeft").unwrap();
+    let s_id = interner.lookup("Keyboard/KeyS").unwrap();
 
     let mut raw = RawDeviceState::new();
     raw.keyboard.press(ControlId(ctrl_id));
@@ -187,9 +187,9 @@ fn two_modifier_both_held_passes_binding_value() {
 
     let value = resolve_composite(
         &CompositeBinding::TwoModifier {
-            modifier1: "Keyboard/LeftCtrl".to_string(),
-            modifier2: "Keyboard/LeftShift".to_string(),
-            binding: "Keyboard/S".to_string(),
+            modifier1: "Keyboard/ControlLeft".to_string(),
+            modifier2: "Keyboard/ShiftLeft".to_string(),
+            binding: "Keyboard/KeyS".to_string(),
         },
         &raw,
         &interner,
@@ -200,22 +200,22 @@ fn two_modifier_both_held_passes_binding_value() {
 #[test]
 fn two_modifier_only_one_held_returns_zero() {
     let mut interner = ControlPathInterner::new();
-    interner.intern("Keyboard/LeftCtrl");
-    interner.intern("Keyboard/LeftShift");
-    interner.intern("Keyboard/S");
-    let ctrl_id = interner.lookup("Keyboard/LeftCtrl").unwrap();
-    let s_id = interner.lookup("Keyboard/S").unwrap();
+    interner.intern("Keyboard/ControlLeft");
+    interner.intern("Keyboard/ShiftLeft");
+    interner.intern("Keyboard/KeyS");
+    let ctrl_id = interner.lookup("Keyboard/ControlLeft").unwrap();
+    let s_id = interner.lookup("Keyboard/KeyS").unwrap();
 
     let mut raw = RawDeviceState::new();
     raw.keyboard.press(ControlId(ctrl_id));
     raw.keyboard.press(ControlId(s_id));
-    // LeftShift not pressed
+    // ShiftLeft not pressed
 
     let value = resolve_composite(
         &CompositeBinding::TwoModifier {
-            modifier1: "Keyboard/LeftCtrl".to_string(),
-            modifier2: "Keyboard/LeftShift".to_string(),
-            binding: "Keyboard/S".to_string(),
+            modifier1: "Keyboard/ControlLeft".to_string(),
+            modifier2: "Keyboard/ShiftLeft".to_string(),
+            binding: "Keyboard/KeyS".to_string(),
         },
         &raw,
         &interner,
@@ -226,10 +226,10 @@ fn two_modifier_only_one_held_returns_zero() {
 #[test]
 fn modifier_priority_ctrl_s_fires_save_not_typing() {
     let mut interner = ControlPathInterner::new();
-    interner.intern("Keyboard/LeftCtrl");
-    interner.intern("Keyboard/S");
-    let ctrl_id = interner.lookup("Keyboard/LeftCtrl").unwrap();
-    let s_id = interner.lookup("Keyboard/S").unwrap();
+    interner.intern("Keyboard/ControlLeft");
+    interner.intern("Keyboard/KeyS");
+    let ctrl_id = interner.lookup("Keyboard/ControlLeft").unwrap();
+    let s_id = interner.lookup("Keyboard/KeyS").unwrap();
 
     let mut raw = RawDeviceState::new();
     raw.keyboard.press(ControlId(ctrl_id));
@@ -258,8 +258,8 @@ fn modifier_priority_ctrl_s_fires_save_not_typing() {
             Binding {
                 id: None,
                 source: BindingSource::Composite(CompositeBinding::OneModifier {
-                    modifier: "Keyboard/LeftCtrl".to_string(),
-                    binding: "Keyboard/S".to_string(),
+                    modifier: "Keyboard/ControlLeft".to_string(),
+                    binding: "Keyboard/KeyS".to_string(),
                 }),
                 scheme: String::new(),
                 processors: vec![],
@@ -268,7 +268,7 @@ fn modifier_priority_ctrl_s_fires_save_not_typing() {
             Binding {
                 id: None,
                 source: BindingSource::Simple {
-                    path: "Keyboard/S".to_string(),
+                    path: "Keyboard/KeyS".to_string(),
                 },
                 scheme: String::new(),
                 processors: vec![],
@@ -292,7 +292,7 @@ fn modifier_priority_ctrl_s_fires_save_not_typing() {
         vec![Binding {
             id: None,
             source: BindingSource::Simple {
-                path: "Keyboard/S".to_string(),
+                path: "Keyboard/KeyS".to_string(),
             },
             scheme: String::new(),
             processors: vec![],
@@ -334,8 +334,8 @@ fn modifier_priority_ctrl_s_fires_save_not_typing() {
 fn passthrough_fires_performed_for_each_active_binding() {
     let mut interner = ControlPathInterner::new();
     let space_id = interner.intern("Keyboard/Space");
-    let w_id = interner.intern("Keyboard/W");
-    interner.intern("Keyboard/E");
+    let w_id = interner.intern("Keyboard/KeyW");
+    interner.intern("Keyboard/KeyE");
 
     let mut raw = RawDeviceState::new();
     raw.keyboard.press(ControlId(space_id));
@@ -369,7 +369,7 @@ fn passthrough_fires_performed_for_each_active_binding() {
             Binding {
                 id: None,
                 source: BindingSource::Simple {
-                    path: "Keyboard/W".to_string(),
+                    path: "Keyboard/KeyW".to_string(),
                 },
                 scheme: String::new(),
                 processors: vec![],
@@ -378,7 +378,7 @@ fn passthrough_fires_performed_for_each_active_binding() {
             Binding {
                 id: None,
                 source: BindingSource::Simple {
-                    path: "Keyboard/E".to_string(),
+                    path: "Keyboard/KeyE".to_string(),
                 },
                 scheme: String::new(),
                 processors: vec![],

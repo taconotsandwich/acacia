@@ -179,9 +179,9 @@ fn bracket_and_digit_chords_read_as_their_characters_and_run_their_items() {
         })
         .collect();
     let (primary, held) = if cfg!(target_os = "macos") {
-        ("Cmd", "LeftSuper")
+        ("Cmd", "MetaLeft")
     } else {
-        ("Ctrl", "LeftCtrl")
+        ("Ctrl", "ControlLeft")
     };
     assert_eq!(
         labels,
@@ -198,8 +198,8 @@ fn bracket_and_digit_chords_read_as_their_characters_and_run_their_items() {
         &mut app,
         &[
             (held, true),
-            ("LeftBracket", true),
-            ("LeftBracket", false),
+            ("BracketLeft", true),
+            ("BracketLeft", false),
             (held, false),
         ],
     );
@@ -263,11 +263,11 @@ fn declared_shortcuts_replace_builtin_chords_and_report_once() {
     run_until_idle(&mut app);
     let before = shortcut_scope::node_count(&thread);
     let primary = if cfg!(target_os = "macos") {
-        "LeftSuper"
+        "MetaLeft"
     } else {
-        "LeftCtrl"
+        "ControlLeft"
     };
-    for key in ["D", "Z", "D"] {
+    for key in ["KeyD", "KeyZ", "KeyD"] {
         viewport::keys(
             &mut app,
             &[(primary, true), (key, true), (key, false), (primary, false)],

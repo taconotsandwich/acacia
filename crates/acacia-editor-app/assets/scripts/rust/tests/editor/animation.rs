@@ -77,10 +77,10 @@ fn type_value(app: &mut App, entity: acacia_core::Entity, id: &str, text: &str) 
     viewport::keys(
         app,
         &[
-            ("LeftShift", true),
+            ("ShiftLeft", true),
             ("Home", true),
             ("Home", false),
-            ("LeftShift", false),
+            ("ShiftLeft", false),
         ],
     );
     let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();

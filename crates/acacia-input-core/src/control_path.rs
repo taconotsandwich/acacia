@@ -25,6 +25,30 @@ impl MapId {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct DeviceId(pub u32);
 
+/// A player reading input. The default handle names no user.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct InputUser {
+    index_plus_one: u32,
+}
+
+impl InputUser {
+    /// The handle of the user at `index`; it names a live user only while
+    /// that user exists.
+    pub fn from_index(index: u32) -> Option<Self> {
+        index
+            .checked_add(1)
+            .map(|index_plus_one| Self { index_plus_one })
+    }
+
+    pub fn index(self) -> Option<u32> {
+        self.index_plus_one.checked_sub(1)
+    }
+
+    pub fn is_primary(self) -> bool {
+        self.index() == Some(0)
+    }
+}
+
 #[derive(Clone)]
 pub struct ControlPathInterner {
     map: HashMap<String, u32>,

@@ -63,7 +63,7 @@ fn textarea_enter_edits_and_control_enter_submits_the_multiline_value() {
     assert!(caret[1] > first_line);
     tap_keys(&mut world, &[], &["ArrowUp"]);
     assert_eq!(canvas(&world, entity).selection().caret(), 5);
-    tap_keys(&mut world, &["LeftCtrl"], &["Enter"]);
+    tap_keys(&mut world, &["ControlLeft"], &["Enter"]);
     assert_eq!(action_count(&world, cursor, UiActionKind::Submit), 1);
     assert_eq!(field_text(&world, entity, input), "first\nsecond");
 }
@@ -98,7 +98,7 @@ fn numeric_input_validates_drafts_steps_and_clamps_through_the_numeric_surface()
     assert_eq!(field_text(&world, entity, input), "2");
     redo(&mut world);
     assert_eq!(field_text(&world, entity, input), "2.5");
-    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["A"]);
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["KeyA"]);
     type_key(&mut world, "99");
     assert_eq!(field_text(&world, entity, input), "99");
     tap_keys(&mut world, &[], &["Enter"]);

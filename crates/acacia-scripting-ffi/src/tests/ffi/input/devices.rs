@@ -202,7 +202,7 @@ fn device_descriptors_report_custom_value_type_id() {
     input.set_provider(Box::new(StaticProvider {
         devices: vec![acacia_input::provider::DeviceInfo {
             id: DeviceId(7),
-            device_type: "XRController",
+            layout: "XRController",
             name: "XR Left".to_string(),
             platform_user: None,
             controls: vec![acacia_input::provider::ControlInfo::typed(
@@ -253,15 +253,13 @@ fn read_control_custom_provider_path_returns_tagged_value() {
     let mut world = setup_world_with_input();
     {
         let input = world.resource_mut::<InputResource>();
-        acacia_input::plugin::process_raw_event(
-            &RawInputEvent {
-                device_id: DeviceId(42),
-                control_path: "VRController/Left/Trigger".to_string(),
-                value: ActionValue::Axis(0.75),
-            },
-            &mut input.raw_state,
-            &mut input.interner,
-        );
+        let event = QueuedInputEvent {
+            device_id: DeviceId(42),
+            control_path: "VRController/Left/Trigger".into(),
+            value: ActionValue::Axis(0.75),
+        }
+        .intern(&mut input.interner);
+        acacia_input::plugin::process_raw_event(&event, &mut input.raw_state, &input.interner);
     }
     set_world_ptr(&mut world as *mut World);
 
@@ -298,15 +296,13 @@ fn read_control_custom_provider_path_returns_payload() {
         let input = world.resource_mut::<InputResource>();
         register_four_byte_custom_schema(input, "HandJoint");
         schema_hash = input.action_maps.custom_value_schema_hash(type_id);
-        acacia_input::plugin::process_raw_event(
-            &RawInputEvent {
-                device_id: DeviceId(42),
-                control_path: "XRController/Left/Joint".to_string(),
-                value: ActionValue::custom(type_id, schema_hash, [5, 6, 7, 8]),
-            },
-            &mut input.raw_state,
-            &mut input.interner,
-        );
+        let event = QueuedInputEvent {
+            device_id: DeviceId(42),
+            control_path: "XRController/Left/Joint".into(),
+            value: ActionValue::custom(type_id, schema_hash, [5, 6, 7, 8]),
+        }
+        .intern(&mut input.interner);
+        acacia_input::plugin::process_raw_event(&event, &mut input.raw_state, &input.interner);
     }
     set_world_ptr(&mut world as *mut World);
 
@@ -384,15 +380,13 @@ fn read_control_custom_distinguishes_empty_payload_from_missing_value() {
     clear_world_ptr();
     {
         let input = world.resource_mut::<InputResource>();
-        acacia_input::plugin::process_raw_event(
-            &RawInputEvent {
-                device_id: DeviceId(42),
-                control_path: "XRController/Left/Marker".to_string(),
-                value: ActionValue::custom(type_id, schema_hash, []),
-            },
-            &mut input.raw_state,
-            &mut input.interner,
-        );
+        let event = QueuedInputEvent {
+            device_id: DeviceId(42),
+            control_path: "XRController/Left/Marker".into(),
+            value: ActionValue::custom(type_id, schema_hash, []),
+        }
+        .intern(&mut input.interner);
+        acacia_input::plugin::process_raw_event(&event, &mut input.raw_state, &input.interner);
     }
     set_world_ptr(&mut world as *mut World);
 
@@ -419,15 +413,13 @@ fn read_control_custom_provider_path_returns_vector3() {
     let mut world = setup_world_with_input();
     {
         let input = world.resource_mut::<InputResource>();
-        acacia_input::plugin::process_raw_event(
-            &RawInputEvent {
-                device_id: DeviceId(42),
-                control_path: "XRController/Left/Velocity".to_string(),
-                value: ActionValue::Vector3([1.0, 2.0, 3.0]),
-            },
-            &mut input.raw_state,
-            &mut input.interner,
-        );
+        let event = QueuedInputEvent {
+            device_id: DeviceId(42),
+            control_path: "XRController/Left/Velocity".into(),
+            value: ActionValue::Vector3([1.0, 2.0, 3.0]),
+        }
+        .intern(&mut input.interner);
+        acacia_input::plugin::process_raw_event(&event, &mut input.raw_state, &input.interner);
     }
     set_world_ptr(&mut world as *mut World);
 
@@ -448,15 +440,13 @@ fn read_control_mouse_scroll_delta_uses_public_control_name() {
     let mut world = setup_world_with_input();
     {
         let input = world.resource_mut::<InputResource>();
-        acacia_input::plugin::process_raw_event(
-            &RawInputEvent {
-                device_id: DeviceId(1),
-                control_path: "Mouse/ScrollDelta".to_string(),
-                value: ActionValue::Vector2([0.0, 2.0]),
-            },
-            &mut input.raw_state,
-            &mut input.interner,
-        );
+        let event = QueuedInputEvent {
+            device_id: DeviceId(1),
+            control_path: "Mouse/ScrollDelta".into(),
+            value: ActionValue::Vector2([0.0, 2.0]),
+        }
+        .intern(&mut input.interner);
+        acacia_input::plugin::process_raw_event(&event, &mut input.raw_state, &input.interner);
     }
     set_world_ptr(&mut world as *mut World);
 

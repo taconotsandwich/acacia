@@ -53,6 +53,8 @@ pub struct TomlBinding {
     pub id: Option<String>,
     pub scheme: Option<String>,
     pub path: Option<String>,
+    /// A role such as `Submit`: the control each device gives it.
+    pub usage: Option<String>,
     pub composite: Option<String>,
     pub parts: Option<TomlCompositeParts>,
     #[serde(default)]
@@ -161,8 +163,10 @@ pub enum InputConfigError {
     ProcessorError(String),
     #[error("interaction parse error: {0}")]
     InteractionError(String),
-    #[error("binding has neither path nor composite")]
+    #[error("binding has none of path, usage and composite")]
     EmptyBinding,
+    #[error("binding has more than one of path, usage and composite")]
+    AmbiguousBinding,
     #[error("unknown custom input value type: {0}")]
     UnknownValueType(String),
     #[error("unknown field type in custom input value schema: {0}")]

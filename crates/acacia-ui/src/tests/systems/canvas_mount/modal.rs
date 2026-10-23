@@ -118,16 +118,16 @@ fn a_host_modal_keeps_the_chords_of_a_canvas_mounted_outside_it_from_answering()
     let panel = element(&world, host, "panel");
     let markup = CONTROLS_DOC.replace(
         r#"<div id="target"></div>"#,
-        r#"<div id="target" data-action="child-command" data-shortcut="ctrl+s"></div>"#,
+        r#"<div id="target" data-action="child-command" data-shortcut="ctrl+KeyS"></div>"#,
     );
     let child = mount_doc(&mut world, host, panel, &markup);
     let target = node_index(&world, child, "#target");
-    hold_keys(&mut world, &["LeftCtrl", "S"]);
+    hold_keys(&mut world, &["ControlLeft", "KeyS"]);
     assert_eq!(sent(&world, UiActionKind::Command), vec![(child, target)]);
     hold_keys(&mut world, &[]);
 
     open_host_modal(&mut world, host);
-    hold_keys(&mut world, &["LeftCtrl", "S"]);
+    hold_keys(&mut world, &["ControlLeft", "KeyS"]);
     assert_eq!(sent(&world, UiActionKind::Command), vec![]);
 }
 

@@ -49,6 +49,8 @@ impl AcaciaApp {
             web_frame_gate: Rc::new(Cell::new(false)),
             #[cfg(target_arch = "wasm32")]
             web_last_frame_start: None,
+            #[cfg(all(target_os = "linux", any(feature = "x11", feature = "wayland")))]
+            key_labels: None,
         }
     }
 
@@ -227,14 +229,14 @@ impl AcaciaApp {
     /// native touch contacts, which the web build routes through its own
     /// pointer listeners.
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-    fn push_input(&self, control_path: String, value: ActionValue) {
+    fn push_input(&self, control_path: &'static str, value: ActionValue) {
         if !self.input_enabled {
             return;
         }
         self.request_frame();
-        let event = RawInputEvent {
+        let event = QueuedInputEvent {
             device_id: DeviceId(0),
-            control_path,
+            control_path: control_path.into(),
             value,
         };
         self.input_queue

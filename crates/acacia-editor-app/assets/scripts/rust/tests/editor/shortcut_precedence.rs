@@ -44,14 +44,19 @@ fn a_declared_letter_claims_its_key_without_blocking_another_tool_key() {
     let world = menus::point(&app, entity, "world-input", None);
     click_at(&mut app, world);
     let before = thread.handle().read().snapshot.active_tool.clone();
-    viewport::keys(&mut app, &[("W", true), ("W", false)]);
+    viewport::keys(&mut app, &[("KeyW", true), ("KeyW", false)]);
     assert_eq!(thread.handle().read().snapshot.active_tool, before);
     assert!(notifications::toasts(&app, entity)
         .iter()
         .any(|toast| toast.0.contains("fixture.claim")));
     viewport::keys(
         &mut app,
-        &[("W", true), ("W", false), ("E", true), ("E", false)],
+        &[
+            ("KeyW", true),
+            ("KeyW", false),
+            ("KeyE", true),
+            ("KeyE", false),
+        ],
     );
     assert_eq!(
         thread.handle().read().snapshot.active_tool,
@@ -61,7 +66,7 @@ fn a_declared_letter_claims_its_key_without_blocking_another_tool_key() {
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, world, &["RightButton"]);
     app.update();
-    viewport::keys(&mut app, &[("W", true)]);
+    viewport::keys(&mut app, &[("KeyW", true)]);
     assert!(thread
         .handle()
         .with_services(|services| {
@@ -73,7 +78,7 @@ fn a_declared_letter_claims_its_key_without_blocking_another_tool_key() {
                 == 0.0
         })
         .unwrap());
-    viewport::keys(&mut app, &[("W", false)]);
+    viewport::keys(&mut app, &[("KeyW", false)]);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

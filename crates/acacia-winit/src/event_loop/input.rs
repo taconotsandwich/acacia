@@ -1,8 +1,12 @@
+use std::borrow::Cow;
 use std::sync::{Arc, Mutex};
 
-use acacia_input_core::control_path::DeviceId;
-use acacia_input_core::provider::{ControlInfo, DeviceInfo, InputProvider, RawInputEvent};
-use acacia_input_core::raw::{touch::MAX_FINGERS, TextInputEvent};
+use acacia_input_core::control_path::{ControlPathInterner, DeviceId};
+use acacia_input_core::key_labels::KeyLabels;
+use acacia_input_core::provider::{
+    ControlInfo, DeviceInfo, InputProvider, QueuedInputEvent, RawInputEvent,
+};
+use acacia_input_core::raw::{touch::MAX_FINGERS, TextInputEvent, KEY_NAMES};
 use acacia_input_core::types::{ActionValue, ControlBindingKind};
 use acacia_window::{
     WindowEventKind, WindowMouseButton, WindowPointerId, WindowPointerKind, WindowWheelPhase,
@@ -11,113 +15,238 @@ use acacia_window::{
 use winit::event::{MouseScrollDelta, TouchPhase};
 use winit::keyboard::{KeyCode, ModifiersState};
 
-const KEYBOARD_CONTROLS: &[(KeyCode, &str, &str)] = &[
-    (KeyCode::Space, "Space", "Space"),
-    (KeyCode::Enter, "Enter", "Enter"),
-    (KeyCode::Escape, "Escape", "Escape"),
-    (KeyCode::Tab, "Tab", "Tab"),
-    (KeyCode::Backspace, "Backspace", "Backspace"),
-    (KeyCode::ShiftLeft, "ShiftLeft", "LeftShift"),
-    (KeyCode::ShiftRight, "ShiftRight", "RightShift"),
-    (KeyCode::ControlLeft, "ControlLeft", "LeftCtrl"),
-    (KeyCode::ControlRight, "ControlRight", "RightCtrl"),
-    (KeyCode::AltLeft, "AltLeft", "LeftAlt"),
-    (KeyCode::AltRight, "AltRight", "RightAlt"),
-    (KeyCode::SuperLeft, "MetaLeft", "LeftSuper"),
-    (KeyCode::SuperRight, "MetaRight", "RightSuper"),
-    (KeyCode::ArrowUp, "ArrowUp", "ArrowUp"),
-    (KeyCode::ArrowDown, "ArrowDown", "ArrowDown"),
-    (KeyCode::ArrowLeft, "ArrowLeft", "ArrowLeft"),
-    (KeyCode::ArrowRight, "ArrowRight", "ArrowRight"),
-    (KeyCode::KeyA, "KeyA", "A"),
-    (KeyCode::KeyB, "KeyB", "B"),
-    (KeyCode::KeyC, "KeyC", "C"),
-    (KeyCode::KeyD, "KeyD", "D"),
-    (KeyCode::KeyE, "KeyE", "E"),
-    (KeyCode::KeyF, "KeyF", "F"),
-    (KeyCode::KeyG, "KeyG", "G"),
-    (KeyCode::KeyH, "KeyH", "H"),
-    (KeyCode::KeyI, "KeyI", "I"),
-    (KeyCode::KeyJ, "KeyJ", "J"),
-    (KeyCode::KeyK, "KeyK", "K"),
-    (KeyCode::KeyL, "KeyL", "L"),
-    (KeyCode::KeyM, "KeyM", "M"),
-    (KeyCode::KeyN, "KeyN", "N"),
-    (KeyCode::KeyO, "KeyO", "O"),
-    (KeyCode::KeyP, "KeyP", "P"),
-    (KeyCode::KeyQ, "KeyQ", "Q"),
-    (KeyCode::KeyR, "KeyR", "R"),
-    (KeyCode::KeyS, "KeyS", "S"),
-    (KeyCode::KeyT, "KeyT", "T"),
-    (KeyCode::KeyU, "KeyU", "U"),
-    (KeyCode::KeyV, "KeyV", "V"),
-    (KeyCode::KeyW, "KeyW", "W"),
-    (KeyCode::KeyX, "KeyX", "X"),
-    (KeyCode::KeyY, "KeyY", "Y"),
-    (KeyCode::KeyZ, "KeyZ", "Z"),
-    (KeyCode::Digit0, "Digit0", "Alpha0"),
-    (KeyCode::Digit1, "Digit1", "Alpha1"),
-    (KeyCode::Digit2, "Digit2", "Alpha2"),
-    (KeyCode::Digit3, "Digit3", "Alpha3"),
-    (KeyCode::Digit4, "Digit4", "Alpha4"),
-    (KeyCode::Digit5, "Digit5", "Alpha5"),
-    (KeyCode::Digit6, "Digit6", "Alpha6"),
-    (KeyCode::Digit7, "Digit7", "Alpha7"),
-    (KeyCode::Digit8, "Digit8", "Alpha8"),
-    (KeyCode::Digit9, "Digit9", "Alpha9"),
-    (KeyCode::F1, "F1", "F1"),
-    (KeyCode::F2, "F2", "F2"),
-    (KeyCode::F3, "F3", "F3"),
-    (KeyCode::F4, "F4", "F4"),
-    (KeyCode::F5, "F5", "F5"),
-    (KeyCode::F6, "F6", "F6"),
-    (KeyCode::F7, "F7", "F7"),
-    (KeyCode::F8, "F8", "F8"),
-    (KeyCode::F9, "F9", "F9"),
-    (KeyCode::F10, "F10", "F10"),
-    (KeyCode::F11, "F11", "F11"),
-    (KeyCode::F12, "F12", "F12"),
-    (KeyCode::Delete, "Delete", "Delete"),
-    (KeyCode::Home, "Home", "Home"),
-    (KeyCode::End, "End", "End"),
-    (KeyCode::PageUp, "PageUp", "PageUp"),
-    (KeyCode::PageDown, "PageDown", "PageDown"),
-    (KeyCode::Insert, "Insert", "Insert"),
-    (KeyCode::CapsLock, "CapsLock", "CapsLock"),
-    (KeyCode::Comma, "Comma", "Comma"),
-    (KeyCode::Period, "Period", "Period"),
-    (KeyCode::Slash, "Slash", "Slash"),
-    (KeyCode::Semicolon, "Semicolon", "Semicolon"),
-    (KeyCode::Quote, "Quote", "Quote"),
-    (KeyCode::BracketLeft, "BracketLeft", "LeftBracket"),
-    (KeyCode::BracketRight, "BracketRight", "RightBracket"),
-    (KeyCode::Backslash, "Backslash", "Backslash"),
-    (KeyCode::Minus, "Minus", "Minus"),
-    (KeyCode::Equal, "Equal", "Equals"),
-    (KeyCode::Backquote, "Backquote", "BackQuote"),
+/// Every key winit reports, at the position of its name in [`KEY_NAMES`].
+pub(super) const KEY_CODES: [KeyCode; KEY_NAMES.len()] = [
+    KeyCode::Backquote,
+    KeyCode::Backslash,
+    KeyCode::BracketLeft,
+    KeyCode::BracketRight,
+    KeyCode::Comma,
+    KeyCode::Digit0,
+    KeyCode::Digit1,
+    KeyCode::Digit2,
+    KeyCode::Digit3,
+    KeyCode::Digit4,
+    KeyCode::Digit5,
+    KeyCode::Digit6,
+    KeyCode::Digit7,
+    KeyCode::Digit8,
+    KeyCode::Digit9,
+    KeyCode::Equal,
+    KeyCode::IntlBackslash,
+    KeyCode::IntlRo,
+    KeyCode::IntlYen,
+    KeyCode::KeyA,
+    KeyCode::KeyB,
+    KeyCode::KeyC,
+    KeyCode::KeyD,
+    KeyCode::KeyE,
+    KeyCode::KeyF,
+    KeyCode::KeyG,
+    KeyCode::KeyH,
+    KeyCode::KeyI,
+    KeyCode::KeyJ,
+    KeyCode::KeyK,
+    KeyCode::KeyL,
+    KeyCode::KeyM,
+    KeyCode::KeyN,
+    KeyCode::KeyO,
+    KeyCode::KeyP,
+    KeyCode::KeyQ,
+    KeyCode::KeyR,
+    KeyCode::KeyS,
+    KeyCode::KeyT,
+    KeyCode::KeyU,
+    KeyCode::KeyV,
+    KeyCode::KeyW,
+    KeyCode::KeyX,
+    KeyCode::KeyY,
+    KeyCode::KeyZ,
+    KeyCode::Minus,
+    KeyCode::Period,
+    KeyCode::Quote,
+    KeyCode::Semicolon,
+    KeyCode::Slash,
+    KeyCode::AltLeft,
+    KeyCode::AltRight,
+    KeyCode::Backspace,
+    KeyCode::CapsLock,
+    KeyCode::ContextMenu,
+    KeyCode::ControlLeft,
+    KeyCode::ControlRight,
+    KeyCode::Enter,
+    KeyCode::SuperLeft,
+    KeyCode::SuperRight,
+    KeyCode::ShiftLeft,
+    KeyCode::ShiftRight,
+    KeyCode::Space,
+    KeyCode::Tab,
+    KeyCode::Convert,
+    KeyCode::KanaMode,
+    KeyCode::Lang1,
+    KeyCode::Lang2,
+    KeyCode::Lang3,
+    KeyCode::Lang4,
+    KeyCode::Lang5,
+    KeyCode::NonConvert,
+    KeyCode::Delete,
+    KeyCode::End,
+    KeyCode::Help,
+    KeyCode::Home,
+    KeyCode::Insert,
+    KeyCode::PageDown,
+    KeyCode::PageUp,
+    KeyCode::ArrowDown,
+    KeyCode::ArrowLeft,
+    KeyCode::ArrowRight,
+    KeyCode::ArrowUp,
+    KeyCode::NumLock,
+    KeyCode::Numpad0,
+    KeyCode::Numpad1,
+    KeyCode::Numpad2,
+    KeyCode::Numpad3,
+    KeyCode::Numpad4,
+    KeyCode::Numpad5,
+    KeyCode::Numpad6,
+    KeyCode::Numpad7,
+    KeyCode::Numpad8,
+    KeyCode::Numpad9,
+    KeyCode::NumpadAdd,
+    KeyCode::NumpadBackspace,
+    KeyCode::NumpadClear,
+    KeyCode::NumpadClearEntry,
+    KeyCode::NumpadComma,
+    KeyCode::NumpadDecimal,
+    KeyCode::NumpadDivide,
+    KeyCode::NumpadEnter,
+    KeyCode::NumpadEqual,
+    KeyCode::NumpadHash,
+    KeyCode::NumpadMemoryAdd,
+    KeyCode::NumpadMemoryClear,
+    KeyCode::NumpadMemoryRecall,
+    KeyCode::NumpadMemoryStore,
+    KeyCode::NumpadMemorySubtract,
+    KeyCode::NumpadMultiply,
+    KeyCode::NumpadParenLeft,
+    KeyCode::NumpadParenRight,
+    KeyCode::NumpadStar,
+    KeyCode::NumpadSubtract,
+    KeyCode::Escape,
+    KeyCode::Fn,
+    KeyCode::FnLock,
+    KeyCode::PrintScreen,
+    KeyCode::ScrollLock,
+    KeyCode::Pause,
+    KeyCode::BrowserBack,
+    KeyCode::BrowserFavorites,
+    KeyCode::BrowserForward,
+    KeyCode::BrowserHome,
+    KeyCode::BrowserRefresh,
+    KeyCode::BrowserSearch,
+    KeyCode::BrowserStop,
+    KeyCode::Eject,
+    KeyCode::LaunchApp1,
+    KeyCode::LaunchApp2,
+    KeyCode::LaunchMail,
+    KeyCode::MediaPlayPause,
+    KeyCode::MediaSelect,
+    KeyCode::MediaStop,
+    KeyCode::MediaTrackNext,
+    KeyCode::MediaTrackPrevious,
+    KeyCode::Power,
+    KeyCode::Sleep,
+    KeyCode::AudioVolumeDown,
+    KeyCode::AudioVolumeMute,
+    KeyCode::AudioVolumeUp,
+    KeyCode::WakeUp,
+    KeyCode::Meta,
+    KeyCode::Hyper,
+    KeyCode::Turbo,
+    KeyCode::Abort,
+    KeyCode::Resume,
+    KeyCode::Suspend,
+    KeyCode::Again,
+    KeyCode::Copy,
+    KeyCode::Cut,
+    KeyCode::Find,
+    KeyCode::Open,
+    KeyCode::Paste,
+    KeyCode::Props,
+    KeyCode::Select,
+    KeyCode::Undo,
+    KeyCode::Hiragana,
+    KeyCode::Katakana,
+    KeyCode::F1,
+    KeyCode::F2,
+    KeyCode::F3,
+    KeyCode::F4,
+    KeyCode::F5,
+    KeyCode::F6,
+    KeyCode::F7,
+    KeyCode::F8,
+    KeyCode::F9,
+    KeyCode::F10,
+    KeyCode::F11,
+    KeyCode::F12,
+    KeyCode::F13,
+    KeyCode::F14,
+    KeyCode::F15,
+    KeyCode::F16,
+    KeyCode::F17,
+    KeyCode::F18,
+    KeyCode::F19,
+    KeyCode::F20,
+    KeyCode::F21,
+    KeyCode::F22,
+    KeyCode::F23,
+    KeyCode::F24,
+    KeyCode::F25,
+    KeyCode::F26,
+    KeyCode::F27,
+    KeyCode::F28,
+    KeyCode::F29,
+    KeyCode::F30,
+    KeyCode::F31,
+    KeyCode::F32,
+    KeyCode::F33,
+    KeyCode::F34,
+    KeyCode::F35,
 ];
 
 /// An InputProvider backed by a shared queue that the winit event loop pushes into.
 pub struct WinitInputProvider {
     queue: SharedInputQueue,
     devices: Vec<DeviceInfo>,
+    key_labels: KeyLabels,
 }
 
 #[derive(Default)]
 pub(super) struct WinitInputQueue {
-    control_events: Vec<RawInputEvent>,
+    control_events: Vec<QueuedInputEvent>,
     text_events: Vec<TextInputEvent>,
+    /// Labels the platform backend read from a new keyboard layout, for
+    /// the provider's next poll.
+    key_labels: Option<KeyLabels>,
 }
 
 pub(super) type SharedInputQueue = Arc<Mutex<WinitInputQueue>>;
 
 impl WinitInputQueue {
-    pub(super) fn push_control(&mut self, event: RawInputEvent) {
+    pub(super) fn push_control(&mut self, event: QueuedInputEvent) {
         self.control_events.push(event);
     }
 
     pub(super) fn push_text(&mut self, event: TextInputEvent) {
         self.text_events.push(event);
+    }
+
+    #[cfg(any(
+        test,
+        target_os = "macos",
+        all(target_os = "linux", any(feature = "x11", feature = "wayland"))
+    ))]
+    pub(super) fn install_key_labels(&mut self, labels: KeyLabels) {
+        self.key_labels = Some(labels);
     }
 
     #[cfg(test)]
@@ -129,8 +258,13 @@ impl WinitInputQueue {
         &mut self,
         control_events: &mut Vec<RawInputEvent>,
         text_events: &mut Vec<TextInputEvent>,
+        controls: &mut ControlPathInterner,
     ) {
-        control_events.append(&mut self.control_events);
+        control_events.extend(
+            self.control_events
+                .drain(..)
+                .map(|event| event.intern(controls)),
+        );
         text_events.append(&mut self.text_events);
     }
 }
@@ -140,14 +274,14 @@ impl WinitInputProvider {
         let devices = vec![
             DeviceInfo {
                 id: DeviceId(0),
-                device_type: "Keyboard",
+                layout: "Keyboard",
                 name: "Keyboard".to_string(),
                 platform_user: None,
                 controls: keyboard_controls(),
             },
             DeviceInfo {
                 id: DeviceId(1),
-                device_type: "Mouse",
+                layout: "Mouse",
                 name: "Mouse".to_string(),
                 platform_user: None,
                 controls: vec![
@@ -166,25 +300,43 @@ impl WinitInputProvider {
                 ],
             },
         ];
-        Self { queue, devices }
+        Self {
+            queue,
+            devices,
+            key_labels: KeyLabels::default(),
+        }
     }
 }
 
 fn keyboard_controls() -> Vec<ControlInfo> {
-    KEYBOARD_CONTROLS
+    KEY_NAMES
         .iter()
-        .map(|(_, _, name)| ControlInfo::new(name, ControlBindingKind::Button))
+        .map(|name| ControlInfo::new(name, ControlBindingKind::Button))
         .collect()
 }
 
 impl InputProvider for WinitInputProvider {
-    fn poll(&mut self, events: &mut Vec<RawInputEvent>, text_events: &mut Vec<TextInputEvent>) {
+    fn poll(
+        &mut self,
+        events: &mut Vec<RawInputEvent>,
+        text_events: &mut Vec<TextInputEvent>,
+        controls: &mut ControlPathInterner,
+    ) {
         let mut queue = self.queue.lock().expect("input queue lock poisoned");
-        queue.drain_into(events, text_events);
+        if let Some(labels) = queue.key_labels.take() {
+            self.key_labels = labels;
+        }
+        queue.drain_into(events, text_events, controls);
     }
 
     fn devices(&self) -> &[DeviceInfo] {
         &self.devices
+    }
+
+    /// A key's label under the keyboard layout in use.
+    fn display_name(&self, _device_id: DeviceId, control: &str) -> Option<Cow<'_, str>> {
+        let key = control.strip_prefix("Keyboard/")?;
+        self.key_labels.label(key).map(Cow::Borrowed)
     }
 
     fn set_haptics(&mut self, _device_id: DeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
@@ -205,23 +357,21 @@ pub(super) fn pointer_button_name(button: i16) -> Option<&'static str> {
 
 #[cfg(target_arch = "wasm32")]
 pub(super) fn dom_key_code_to_control_name(code: &str) -> Option<&'static str> {
-    KEYBOARD_CONTROLS
-        .iter()
-        .find_map(|(_, dom_code, name)| (*dom_code == code).then_some(*name))
+    KEY_NAMES.iter().copied().find(|name| *name == code)
 }
 
 #[cfg(target_arch = "wasm32")]
 pub(super) fn queue_input(
     input_queue: &SharedInputQueue,
-    control_path: String,
+    control_path: impl Into<std::borrow::Cow<'static, str>>,
     value: ActionValue,
 ) {
     input_queue
         .lock()
         .expect("input queue lock poisoned")
-        .push_control(RawInputEvent {
+        .push_control(QueuedInputEvent {
             device_id: DeviceId(0),
-            control_path,
+            control_path: control_path.into(),
             value,
         });
 }
@@ -464,21 +614,10 @@ pub(super) fn is_text_input(text: &str) -> bool {
 }
 
 pub(super) fn keycode_to_control_name(key: KeyCode) -> &'static str {
-    KEYBOARD_CONTROLS
+    KEY_CODES
         .iter()
-        .find_map(|(mapped_key, _, name)| (*mapped_key == key).then_some(*name))
-        .unwrap_or("Unknown")
-}
-
-/// The W3C code of the key a `Keyboard/<name>` shortcut names, which a
-/// native menu writes its accelerator in: `Alpha1` is `Digit1`, and
-/// `LeftBracket` is `BracketLeft`.
-#[cfg(any(target_os = "macos", test))]
-pub(super) fn shortcut_key_code(key: &str) -> Option<&'static str> {
-    let name = key.strip_prefix("Keyboard/")?;
-    KEYBOARD_CONTROLS
-        .iter()
-        .find_map(|(_, code, control)| (*control == name).then_some(*code))
+        .position(|code| *code == key)
+        .map_or("Unknown", |index| KEY_NAMES[index])
 }
 
 #[cfg(test)]
@@ -486,5 +625,13 @@ pub(super) fn shortcut_key_code(key: &str) -> Option<&'static str> {
 mod keyboard_modifier_tests;
 
 #[cfg(test)]
-#[path = "../tests/event_loop/input/shortcut_key_codes.rs"]
-mod shortcut_key_codes;
+#[path = "../tests/event_loop/input/key_names.rs"]
+mod key_names;
+
+#[cfg(test)]
+#[path = "../tests/event_loop/input/builtin_layouts.rs"]
+mod builtin_layouts;
+
+#[cfg(test)]
+#[path = "../tests/event_loop/input/key_labels.rs"]
+mod key_labels;

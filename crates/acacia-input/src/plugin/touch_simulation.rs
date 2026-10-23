@@ -5,49 +5,34 @@ impl InputResource {
         if self.simulate_touch {
             self.scratch.synthetic_events.clear();
             for event in &self.scratch.events {
-                let touch_device = event.device_id;
-                match event.control_path.as_str() {
-                    "Mouse/Position" => {
-                        if let ActionValue::Vector2(v) = &event.value {
-                            self.scratch.synthetic_events.push(RawInputEvent {
-                                device_id: touch_device,
-                                control_path: "TouchScreen/Finger0/Position".to_string(),
-                                value: ActionValue::Vector2(*v),
-                            });
-                        }
-                    }
-                    "Mouse/Delta" => {
-                        if let ActionValue::Vector2(v) = &event.value {
-                            self.scratch.synthetic_events.push(RawInputEvent {
-                                device_id: touch_device,
-                                control_path: "TouchScreen/Finger0/Delta".to_string(),
-                                value: ActionValue::Vector2(*v),
-                            });
-                        }
-                    }
-                    "Mouse/LeftButton" => match &event.value {
-                        ActionValue::Bool(true) => {
-                            self.scratch.synthetic_events.push(RawInputEvent {
-                                device_id: touch_device,
-                                control_path: "TouchScreen/Finger0/Phase".to_string(),
-                                value: ActionValue::Axis(1.0), // Began
-                            });
-                            self.scratch.synthetic_events.push(RawInputEvent {
-                                device_id: touch_device,
-                                control_path: "TouchScreen/Finger0/Pressure".to_string(),
-                                value: ActionValue::Axis(1.0),
-                            });
-                        }
-                        ActionValue::Bool(false) => {
-                            self.scratch.synthetic_events.push(RawInputEvent {
-                                device_id: touch_device,
-                                control_path: "TouchScreen/Finger0/Phase".to_string(),
-                                value: ActionValue::Axis(4.0), // Ended
-                            });
-                        }
-                        _ => {}
-                    },
-                    _ => {}
+                let path = self.interner.resolve(event.control.0).unwrap_or_default();
+                let touches = match (path, &event.value) {
+                    ("Mouse/Position", ActionValue::Vector2(v)) => [
+                        Some(("TouchScreen/Finger0/Position", ActionValue::Vector2(*v))),
+                        None,
+                    ],
+                    ("Mouse/Delta", ActionValue::Vector2(v)) => [
+                        Some(("TouchScreen/Finger0/Delta", ActionValue::Vector2(*v))),
+                        None,
+                    ],
+                    ("Mouse/LeftButton", ActionValue::Bool(true)) => [
+                        // Began
+                        Some(("TouchScreen/Finger0/Phase", ActionValue::Axis(1.0))),
+                        Some(("TouchScreen/Finger0/Pressure", ActionValue::Axis(1.0))),
+                    ],
+                    ("Mouse/LeftButton", ActionValue::Bool(false)) => [
+                        // Ended
+                        Some(("TouchScreen/Finger0/Phase", ActionValue::Axis(4.0))),
+                        None,
+                    ],
+                    _ => [None, None],
+                };
+                for (path, value) in touches.into_iter().flatten() {
+                    self.scratch.synthetic_events.push(RawInputEvent {
+                        device_id: event.device_id,
+                        control: ControlId(self.interner.intern(path)),
+                        value,
+                    });
                 }
             }
             self.scratch

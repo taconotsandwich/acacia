@@ -5,13 +5,15 @@ use serde_json::json;
 #[test]
 fn chords_parse_to_a_control_and_print_in_one_spelling() {
     for (text, control, shown) in [
-        ("Ctrl+Shift+B", "Keyboard/B", "Ctrl+Shift+B"),
-        ("shift+cmd+b", "Keyboard/B", "Ctrl+Shift+B"),
+        ("Ctrl+Shift+B", "Keyboard/KeyB", "Ctrl+Shift+B"),
+        ("shift+cmd+b", "Keyboard/KeyB", "Ctrl+Shift+B"),
         ("Option+Left", "Keyboard/ArrowLeft", "Alt+Left"),
         ("F6", "Keyboard/F6", "F6"),
-        ("Ctrl+1", "Keyboard/Alpha1", "Ctrl+1"),
+        ("Ctrl+1", "Keyboard/Digit1", "Ctrl+1"),
         ("Tab", "Keyboard/Tab", "Tab"),
         ("Ctrl+ /", "Keyboard/Slash", "Ctrl+Slash"),
+        ("Ctrl+[", "Keyboard/BracketLeft", "Ctrl+BracketLeft"),
+        ("alt+equal", "Keyboard/Equal", "Alt+Equal"),
     ] {
         let chord = ShortcutChord::parse(text).unwrap();
         assert_eq!(chord.control_path(), control, "{text}");
@@ -31,6 +33,7 @@ fn chords_without_one_known_key_are_refused() {
         ("Ctrl+Cmd+B", "twice"),
         ("Ctrl+F13", "'F13' is not a key"),
         ("Ctrl+BB", "'BB' is not a key"),
+        ("Ctrl+LeftBracket", "'LeftBracket' is not a key"),
     ] {
         let error = ShortcutChord::parse(text).unwrap_err();
         assert!(error.contains(reason), "{text}: {error}");
