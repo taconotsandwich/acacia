@@ -69,7 +69,8 @@ pub use frame_descriptor::FrameDescriptor;
 pub use frame_handles::SharedFrameSlots;
 pub use input::{
     PlayComposition, PlayGamepadValue, PlayInput, PlayInputAction, PlayInputActionKey,
-    PlayInputContext, PlayInputDevice, PlayInputScheme, PlayInputState, PlayInputUser,
+    PlayInputContext, PlayInputDevice, PlayInputHandler, PlayInputScheme, PlayInputState,
+    PlayInputUser,
 };
 pub use input_diff::{PlayInputDiff, PlayInputMirror, PlayInputQuery, PlayInputTracker};
 pub use play_child::PlayChild;

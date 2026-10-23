@@ -111,6 +111,8 @@ pub(super) fn debug_state(session: &PlaySession) -> Result<PlayInputState, PlayE
                 "this play session has no input state (only scripted sessions expose input)",
             )
         })?;
+    let handlers =
+        acacia_runtime::managed_input_handlers(&session.app.world).map_err(PlayError::backend)?;
     let keyboard_down = sorted_control_names(
         input.raw_state.keyboard.down_this_frame.iter(),
         &input.interner,
@@ -138,7 +140,7 @@ pub(super) fn debug_state(session: &PlaySession) -> Result<PlayInputState, PlayE
         mouse_position: input.raw_state.mouse.position,
         mouse_delta: input.raw_state.mouse.delta,
         pending_events: session.pending_input.pending_event_count(),
-        ..debugger::state(&input)
+        ..debugger::state(&input, &handlers)
     })
 }
 

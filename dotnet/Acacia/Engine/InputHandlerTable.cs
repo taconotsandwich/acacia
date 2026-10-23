@@ -92,6 +92,30 @@ internal sealed class InputHandlerTable
         Insert(list, handler);
     }
 
+    internal IReadOnlyList<InputHandlerInfo> Snapshot()
+    {
+        var result = new List<InputHandlerInfo>();
+        foreach (var (key, list) in _entries.OrderBy(entry => entry.Key.User)
+                     .ThenBy(entry => entry.Key.Source).ThenBy(entry => entry.Key.Event))
+        {
+            if (key.Event == InputHandlerEvent.SchemeChanged)
+                continue;
+            foreach (InputHandler handler in list)
+            {
+                if (handler.Removed)
+                    continue;
+                AcaciaScript? owner = handler.Owner;
+                MethodInfo method = handler.Delegate.Method;
+                result.Add(new InputHandlerInfo(
+                    key.User, key.Source, key.Event.ToString(),
+                    owner?.GetType().FullName ?? "Session", handler.Order,
+                    $"{method.DeclaringType?.FullName}.{method.Name}",
+                    owner is null || (!owner.IsDestroyed && owner.IsLifecycleActive)));
+            }
+        }
+        return result.AsReadOnly();
+    }
+
     /// <summary>Adds a fixed-step handler, ordered as <see cref="Add"/> orders one event's handlers.</summary>
     internal void AddStep(InputStepHandler handler) => Insert(_steps, handler);
 

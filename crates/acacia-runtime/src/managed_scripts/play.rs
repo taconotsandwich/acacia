@@ -16,7 +16,7 @@ mod shutdown;
 pub use reload::{reload_managed_play, ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport};
 pub use shutdown::teardown_managed_play;
 
-#[cfg(feature = "project-tests")]
+#[cfg(any(not(target_arch = "wasm32"), feature = "project-tests"))]
 pub(super) use session::validate_managed_play_owner;
 pub(crate) use session::{
     activate_managed_play_generation, begin_managed_play_session,

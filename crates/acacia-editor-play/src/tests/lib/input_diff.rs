@@ -7,6 +7,7 @@ fn action(name: &str, value: &str) -> PlayInputAction {
         action: name.into(),
         phase: "Performed".into(),
         value: value.into(),
+        handlers: Vec::new(),
     }
 }
 
@@ -67,4 +68,40 @@ fn input_state_diff_reports_metadata_and_resets_stale_actions() {
     assert!(diff.state.is_some());
     mirror.apply(diff);
     assert_eq!(mirror.state(), &next);
+}
+
+#[test]
+fn input_state_diff_carries_subscription_changes_without_an_action_phase_change() {
+    let mut tracker = PlayInputTracker::default();
+    let mut mirror = PlayInputMirror::default();
+    let mut state = PlayInputState {
+        actions: vec![action("Jump", "false")],
+        ..Default::default()
+    };
+    mirror.apply(tracker.diff(PlayInputQuery::default(), state.clone()));
+    state.actions[0].handlers.push(crate::PlayInputHandler {
+        event: "Started".into(),
+        owner: "Player".into(),
+        execution_order: -5,
+        method: "Player.Jump".into(),
+        enabled: true,
+    });
+    let diff = tracker.diff(
+        PlayInputQuery {
+            since: mirror.revision(),
+        },
+        state.clone(),
+    );
+    assert_eq!(diff.actions, state.actions);
+    assert!(diff.state.is_none());
+    assert!(mirror.apply(diff));
+    state.actions[0].handlers.clear();
+    let diff = tracker.diff(
+        PlayInputQuery {
+            since: mirror.revision(),
+        },
+        state.clone(),
+    );
+    assert!(mirror.apply(diff));
+    assert_eq!(mirror.state(), &state);
 }

@@ -10,6 +10,9 @@ use crate::dispatch::ScriptDispatcher;
 mod assembly_lifecycle;
 #[path = "bridge/callback.rs"]
 mod callback;
+#[path = "bridge/input_handlers.rs"]
+mod input_handlers;
+pub use input_handlers::InputHandlerInfo;
 #[path = "bridge/managed_types.rs"]
 pub mod managed_types;
 #[path = "bridge/play_bridge.rs"]

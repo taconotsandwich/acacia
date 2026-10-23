@@ -166,6 +166,8 @@ acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
 acacia-ecs = { path = "../acacia-ecs" }
 thiserror.workspace = true
 tracing.workspace = true
+serde = { workspace = true }
+serde_json = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std"], optional = true }
@@ -174,7 +176,6 @@ libloading = { workspace = true, optional = true }
 [dev-dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
-serde_json.workspace = true
 acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }

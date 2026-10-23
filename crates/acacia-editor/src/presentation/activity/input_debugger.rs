@@ -76,6 +76,19 @@ pub fn input_debugger_rows(snapshot: &EditorPanelSnapshot) -> Vec<DebuggerRow> {
                 action.phase.clone(),
                 action.value.clone(),
             ));
+            for handler in &action.handlers {
+                rows.push(row(
+                    format!("  {}", handler.event),
+                    handler.method.clone(),
+                    if handler.enabled {
+                        "Enabled"
+                    } else {
+                        "Disabled"
+                    }
+                    .into(),
+                    format!("{} · order {}", handler.owner, handler.execution_order),
+                ));
+            }
         }
     }
     rows
@@ -90,3 +103,7 @@ fn row(section: String, label: String, value: String, detail: String) -> Debugge
         severity: "Info".into(),
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/presentation/input_debugger.rs"]
+mod tests;

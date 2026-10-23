@@ -4,7 +4,10 @@ use acacia_editor_play::{
 };
 use acacia_input::{InputProvider, InputResource};
 
-pub(super) fn state(input: &InputResource) -> PlayInputState {
+pub(super) fn state(
+    input: &InputResource,
+    handlers: &[acacia_runtime::InputHandlerInfo],
+) -> PlayInputState {
     let mut result = PlayInputState {
         schemes: input
             .action_maps
@@ -56,6 +59,19 @@ pub(super) fn state(input: &InputResource) -> PlayInputState {
                     action: action.name.clone(),
                     phase: format!("{:?}", state.intent_log.current_phase(action.action_id)),
                     value: format!("{:?}", state.intent_log.current_value(action.action_id)),
+                    handlers: handlers
+                        .iter()
+                        .filter(|handler| {
+                            handler.user_index == index && handler.action_id == action.action_id.0
+                        })
+                        .map(|handler| acacia_editor_play::PlayInputHandler {
+                            event: handler.event.clone(),
+                            owner: handler.owner.clone(),
+                            execution_order: handler.execution_order,
+                            method: handler.method.clone(),
+                            enabled: handler.enabled,
+                        })
+                        .collect(),
                 });
             }
         }

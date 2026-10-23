@@ -3,6 +3,10 @@ use acacia_app::App;
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 mod coreclr;
+#[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
+mod input_handlers;
+#[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
+pub use input_handlers::{managed_input_handlers, InputHandlerInfo};
 #[cfg(all(feature = "scripting", feature = "project-tests"))]
 mod testing;
 #[cfg(all(feature = "scripting", feature = "project-tests"))]

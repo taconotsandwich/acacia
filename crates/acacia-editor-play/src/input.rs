@@ -128,6 +128,16 @@ pub struct PlayInputAction {
     pub action: String,
     pub phase: String,
     pub value: String,
+    pub handlers: Vec<PlayInputHandler>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct PlayInputHandler {
+    pub event: String,
+    pub owner: String,
+    pub execution_order: i32,
+    pub method: String,
+    pub enabled: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]

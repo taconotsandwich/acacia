@@ -431,6 +431,7 @@ files = [
   "InputDevice.cs",
   "InputFixedStep.cs",
   "InputGuards.cs",
+  "InputHandlerInfo.cs",
   "InputHandlerTable.cs",
   "InputKeyHash.cs",
   "InputSession.cs",
@@ -443,6 +444,7 @@ files = [
   "IntentEntry.cs",
   "Keyboard.cs",
   "Mouse.cs",
+  "PlayModeRuntime.Input.cs",
   "SchemeChangedDispatcher.cs",
   "TextInputSession.cs",
 ]

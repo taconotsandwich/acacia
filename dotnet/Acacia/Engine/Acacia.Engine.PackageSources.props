@@ -375,6 +375,7 @@
     <Compile Include="InputDevice.cs" />
     <Compile Include="InputFixedStep.cs" />
     <Compile Include="InputGuards.cs" />
+    <Compile Include="InputHandlerInfo.cs" />
     <Compile Include="InputHandlerTable.cs" />
     <Compile Include="InputKeyHash.cs" />
     <Compile Include="InputSession.cs" />
@@ -387,6 +388,7 @@
     <Compile Include="IntentEntry.cs" />
     <Compile Include="Keyboard.cs" />
     <Compile Include="Mouse.cs" />
+    <Compile Include="PlayModeRuntime.Input.cs" />
     <Compile Include="SchemeChangedDispatcher.cs" />
     <Compile Include="TextInputSession.cs" />
   </ItemGroup>

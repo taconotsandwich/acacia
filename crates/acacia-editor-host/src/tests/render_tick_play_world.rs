@@ -310,6 +310,7 @@ fn input_debugger_fetches_visible_changes_and_clears_on_exit() {
             action: "Jump".into(),
             phase: "Performed".into(),
             value: "Bool(true)".into(),
+            handlers: Vec::new(),
         });
     }
     dock.select_panel(INPUT_DEBUGGER);
