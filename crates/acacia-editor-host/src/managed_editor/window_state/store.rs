@@ -16,12 +16,16 @@ struct Entry {
     payload: Vec<u8>,
 }
 
-pub(crate) fn read(location: &EditorWindowStateLocation) -> Result<(Value, Vec<String>), String> {
+/// The saved windows of one Rust `provider` (`Rust` or `Linked`).
+pub(crate) fn read(
+    location: &EditorWindowStateLocation,
+    provider: &str,
+) -> Result<(Value, Vec<String>), String> {
     let mut windows = vec![];
     let mut failures = vec![];
     for entry in read_entries(location)?
         .into_iter()
-        .filter(|entry| entry.provider == "Rust")
+        .filter(|entry| entry.provider == provider)
     {
         let result: Result<Value, String> = (|| {
             let mut reader = Reader(&entry.payload);
@@ -52,7 +56,13 @@ pub(crate) fn read(location: &EditorWindowStateLocation) -> Result<(Value, Vec<S
     Ok((json!({"windows": windows}), failures))
 }
 
-pub(crate) fn write(location: &EditorWindowStateLocation, capture: &Value) -> Result<(), String> {
+/// Replace the saved windows of one Rust `provider` with `capture`, keeping
+/// every other provider's.
+pub(crate) fn write(
+    location: &EditorWindowStateLocation,
+    provider: &str,
+    capture: &Value,
+) -> Result<(), String> {
     let previous = match std::fs::read(&location.file) {
         Ok(bytes) => decode_entries(location, &bytes).unwrap_or_default(),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => vec![],
@@ -60,7 +70,7 @@ pub(crate) fn write(location: &EditorWindowStateLocation, capture: &Value) -> Re
     };
     let mut entries: Vec<_> = previous
         .into_iter()
-        .filter(|entry| entry.provider != "Rust")
+        .filter(|entry| entry.provider != provider)
         .collect();
     for window in capture["windows"]
         .as_array()
@@ -83,7 +93,7 @@ pub(crate) fn write(location: &EditorWindowStateLocation, capture: &Value) -> Re
         blob(&mut payload, &fields)?;
         blob(&mut payload, &metadata)?;
         entries.push(Entry {
-            provider: "Rust".into(),
+            provider: provider.into(),
             id: id.into(),
             declaration: declaration.into(),
             type_name: declaration.into(),
@@ -192,7 +202,7 @@ fn write_entries(location: &EditorWindowStateLocation, entries: &[Entry]) -> Res
 }
 
 fn validate(entry: &Entry) -> Result<(), String> {
-    if !matches!(entry.provider.as_str(), "CoreClr" | "Rust") {
+    if !matches!(entry.provider.as_str(), "CoreClr" | "Rust" | "Linked") {
         return Err("Unknown window state provider".into());
     }
     for value in [&entry.id, &entry.declaration, &entry.type_name] {
@@ -205,7 +215,7 @@ fn validate(entry: &Entry) -> Result<(), String> {
             .id
             .strip_prefix(&format!("{}:", entry.declaration))
             .ok_or("Window instance does not belong to its declaration")?;
-        let valid = if entry.provider == "Rust" {
+        let valid = if entry.provider != "CoreClr" {
             suffix.parse::<u64>().is_ok_and(|value| value > 0)
         } else {
             suffix.len() == 32 && suffix.bytes().all(|value| value.is_ascii_hexdigit())

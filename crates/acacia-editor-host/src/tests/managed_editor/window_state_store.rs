@@ -22,13 +22,45 @@ fn provider_keys_preserve_foreign_payloads_even_when_instance_ids_match() {
     };
     write_entries(&location, std::slice::from_ref(&managed)).unwrap();
     let native = json!({"windows": [{"id": "same", "declarationId": "same", "fields": b"ARWF\x01\x00\x00\x00\x00\x00".to_vec(), "title": "Saved", "minSize": [240,120], "maxSize": [null,null], "unsaved": false, "updateInterval": {"secs": 0, "nanos": 100_000_000}}]});
-    write(&location, &native).unwrap();
+    write(&location, "Rust", &native).unwrap();
     let entries = read_entries(&location).unwrap();
     assert_eq!(entries.len(), 2);
     assert_eq!(entries[0], managed);
-    assert_eq!(read(&location).unwrap(), (native, vec![]));
-    write(&location, &json!({"windows": []})).unwrap();
+    assert_eq!(read(&location, "Rust").unwrap(), (native, vec![]));
+    write(&location, "Rust", &json!({"windows": []})).unwrap();
     assert_eq!(read_entries(&location).unwrap(), [managed]);
+}
+
+#[test]
+fn rust_providers_keep_their_own_windows_under_one_instance_id() {
+    let directory = tempfile::tempdir().unwrap();
+    let location = EditorWindowStateLocation {
+        project_identity: "project".into(),
+        ignore_saved_state: false,
+        file: directory
+            .path()
+            .join("window-state.bin")
+            .to_str()
+            .unwrap()
+            .into(),
+    };
+    let window = |title: &str| json!({"windows": [{"id": "panel:7", "declarationId": "panel", "fields": b"ARWF\x01\x00\x00\x00\x00\x00".to_vec(), "title": title, "minSize": [240,120], "maxSize": [null,null], "unsaved": false, "updateInterval": {"secs": 0, "nanos": 100_000_000}}]});
+    write(&location, "Rust", &window("Project")).unwrap();
+    write(&location, "Linked", &window("Package")).unwrap();
+    assert_eq!(
+        read(&location, "Rust").unwrap(),
+        (window("Project"), vec![])
+    );
+    assert_eq!(
+        read(&location, "Linked").unwrap(),
+        (window("Package"), vec![])
+    );
+    write(&location, "Linked", &json!({"windows": []})).unwrap();
+    assert_eq!(
+        read(&location, "Rust").unwrap(),
+        (window("Project"), vec![])
+    );
+    assert_eq!(read(&location, "Linked").unwrap().0, json!({"windows": []}));
 }
 
 #[test]
@@ -56,7 +88,7 @@ fn invalid_or_old_entries_are_ignored_once_without_loading_their_payload() {
             }],
         )
         .unwrap();
-        let (state, reports) = read(&location).unwrap();
+        let (state, reports) = read(&location, "Rust").unwrap();
         assert_eq!(state, json!({"windows": []}));
         assert_eq!(reports.len(), 1);
     }
@@ -114,7 +146,7 @@ fn a_failed_pending_write_preserves_the_previous_foreign_snapshot() {
     write_entries(&location, &[managed]).unwrap();
     let before = std::fs::read(&location.file).unwrap();
     std::fs::create_dir(format!("{}.pending", location.file)).unwrap();
-    assert!(write(&location, &json!({"windows": []})).is_err());
+    assert!(write(&location, "Rust", &json!({"windows": []})).is_err());
     assert_eq!(std::fs::read(&location.file).unwrap(), before);
 }
 
@@ -145,7 +177,7 @@ fn corrupt_rust_entry_metadata_is_ignored_before_it_reaches_plugin_startup() {
         }],
     )
     .unwrap();
-    let (state, reports) = read(&location).unwrap();
+    let (state, reports) = read(&location, "Rust").unwrap();
     assert_eq!(state, json!({"windows": []}));
     assert_eq!(reports.len(), 1);
 }

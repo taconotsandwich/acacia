@@ -1,0 +1,11 @@
+[package]
+name = "acacia-editor-build"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -67,7 +67,7 @@ internal sealed class EditorWindowStateStore
         for (int index = 0; index < count; index++)
         {
             string provider = reader.ReadString();
-            if (provider is not ("CoreClr" or "Rust")) throw new InvalidDataException("Unknown window state provider.");
+            if (provider is not ("CoreClr" or "Rust" or "Linked")) throw new InvalidDataException("Unknown window state provider.");
             string id = reader.ReadString();
             string declaration = reader.ReadString();
             string type = reader.ReadString();
@@ -138,7 +138,7 @@ internal sealed class EditorWindowStateStore
             id.Length > 4096 || declaration.Length > 4096 || type.Length > 4096)
             throw new InvalidDataException("Invalid window state identity.");
         if (id != declaration && (!id.StartsWith(declaration + ":", StringComparison.Ordinal) ||
-            !(provider == "Rust" ? ulong.TryParse(id.AsSpan(declaration.Length + 1), out ulong token) && token > 0 : Guid.TryParseExact(id.AsSpan(declaration.Length + 1), "N", out _))))
+            !(provider != "CoreClr" ? ulong.TryParse(id.AsSpan(declaration.Length + 1), out ulong token) && token > 0 : Guid.TryParseExact(id.AsSpan(declaration.Length + 1), "N", out _))))
             throw new InvalidDataException("Window instance id does not belong to its declaration.");
     }
 }

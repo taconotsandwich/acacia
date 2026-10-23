@@ -14,15 +14,16 @@ type DrawStartupGizmosFn = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) ->
 const MAX_RESULT_BYTES: i32 = 16 * 1024 * 1024;
 
 /// Runs gizmo batches in their owning editor session. The managed entry point
-/// is resolved on the first batch and kept; the Rust image owns its callbacks.
+/// is resolved on the first batch and kept; each Rust provider owns its
+/// callbacks.
 #[derive(Default)]
 pub struct EditorGizmoDrawing {
     entry: Option<(&'static CoreClrHost, PathBuf, DrawStartupGizmosFn)>,
-    rust: Option<Rc<acacia_editor_rs::LoadedEditorImage>>,
+    rust: Vec<super::RustEditor>,
 }
 
 impl EditorGizmoDrawing {
-    pub fn new(rust: Option<Rc<acacia_editor_rs::LoadedEditorImage>>) -> Self {
+    pub fn new(rust: Vec<super::RustEditor>) -> Self {
         Self { rust, entry: None }
     }
     fn entry(
@@ -84,16 +85,17 @@ impl GizmoDrawing for EditorGizmoDrawing {
     ) -> Result<GizmoBatchResult, String> {
         match provider {
             ExtensionProvider::CoreClr => self.run(batch).map_err(|error| error.to_string()),
-            ExtensionProvider::Rust => {
-                let image = self
+            provider => {
+                let editor = self
                     .rust
-                    .as_ref()
-                    .ok_or("No executable Rust editor image is loaded")?;
+                    .iter()
+                    .find(|editor| editor.provider() == provider)
+                    .ok_or("No executable Rust editor code draws these gizmos")?;
                 let request = serde_json::to_value(batch).map_err(|error| error.to_string())?;
                 // Both providers draw from authored data while the frame owns
                 // the session. Editor services cannot be reentered here.
                 let _detached = super::live_host::HostScope::detach();
-                serde_json::from_value(image.call("gizmos", request, None)?)
+                serde_json::from_value(editor.call("gizmos", request)?)
                     .map_err(|error| error.to_string())
             }
         }

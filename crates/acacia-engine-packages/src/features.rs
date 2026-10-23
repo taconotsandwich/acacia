@@ -62,18 +62,25 @@ pub fn cargo_feature_entries_for_package(
     id: &str,
 ) -> &'static [&'static str] {
     package_spec(id)
-        .map(|spec| match context {
-            CargoFeatureContext::Runtime => spec.runtime_feature_entries,
-            CargoFeatureContext::Import => spec.import_feature_entries,
-            CargoFeatureContext::Scripting => spec.scripting_feature_entries,
-            CargoFeatureContext::ScriptingFfi => spec.scripting_ffi_feature_entries,
-            CargoFeatureContext::Editor => spec.editor_feature_entries,
-            CargoFeatureContext::EditorManifest => spec.editor_manifest_feature_entries,
-            CargoFeatureContext::EditorRuntime => spec.editor_runtime_feature_entries,
-            CargoFeatureContext::EditorApp => spec.editor_app_feature_entries,
-            CargoFeatureContext::Facade => spec.facade_feature_entries,
-        })
+        .map(|spec| feature_entries_of(context, spec))
         .unwrap_or(&[])
+}
+
+fn feature_entries_of(
+    context: CargoFeatureContext,
+    spec: &EnginePackageSpec,
+) -> &'static [&'static str] {
+    match context {
+        CargoFeatureContext::Runtime => spec.runtime_feature_entries,
+        CargoFeatureContext::Import => spec.import_feature_entries,
+        CargoFeatureContext::Scripting => spec.scripting_feature_entries,
+        CargoFeatureContext::ScriptingFfi => spec.scripting_ffi_feature_entries,
+        CargoFeatureContext::Editor => spec.editor_feature_entries,
+        CargoFeatureContext::EditorManifest => spec.editor_manifest_feature_entries,
+        CargoFeatureContext::EditorRuntime => spec.editor_runtime_feature_entries,
+        CargoFeatureContext::EditorApp => spec.editor_app_feature_entries,
+        CargoFeatureContext::Facade => spec.facade_feature_entries,
+    }
 }
 
 pub fn generated_cargo_features_for_context(
@@ -116,9 +123,17 @@ pub fn generated_cargo_feature_entries_for_package(
     context: CargoFeatureContext,
     id: &str,
 ) -> Vec<String> {
-    let Some(spec) = package_spec(id) else {
-        return Vec::new();
-    };
+    package_spec(id)
+        .map(|spec| generated_cargo_feature_entries_for_spec(context, spec))
+        .unwrap_or_default()
+}
+
+/// A package's generated feature entries: its required packages' features,
+/// its own entries, and in the editor app, its editor crates.
+pub(crate) fn generated_cargo_feature_entries_for_spec(
+    context: CargoFeatureContext,
+    spec: &EnginePackageSpec,
+) -> Vec<String> {
     let mut entries = Vec::new();
     for required in package_requires_for_context(spec, context) {
         entries.extend(
@@ -128,11 +143,37 @@ pub fn generated_cargo_feature_entries_for_package(
         );
     }
     entries.extend(
-        cargo_feature_entries_for_package(context, spec.id)
+        feature_entries_of(context, spec)
             .iter()
             .map(|entry| (*entry).to_string()),
     );
+    if context == CargoFeatureContext::EditorApp {
+        entries.extend(
+            spec.editor_crates
+                .iter()
+                .map(|editor_crate| format!("dep:{editor_crate}")),
+        );
+    }
     dedupe_preserving_order(entries)
+}
+
+/// The plugin name a crate's editor extensions are declared under: its crate
+/// name as Rust spells it.
+pub fn editor_plugin_name(editor_crate: &str) -> String {
+    editor_crate.replace('-', "_")
+}
+
+/// The editor plugins of `packages`' editor crates, for the editor to run
+/// for a project that enables them.
+pub fn editor_plugins_for_packages<'a>(
+    packages: impl IntoIterator<Item = &'a str>,
+) -> BTreeSet<String> {
+    packages
+        .into_iter()
+        .filter_map(package_spec)
+        .flat_map(|spec| spec.editor_crates.iter())
+        .map(|editor_crate| editor_plugin_name(editor_crate))
+        .collect()
 }
 
 pub(crate) fn package_requires_for_context(

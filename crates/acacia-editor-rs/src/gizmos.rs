@@ -2,9 +2,7 @@ use std::cell::{Cell, RefCell};
 
 use acacia_script_rs::{
     __private::{encode_fields, AuthoredScriptFields, AuthoredValue},
-    editor::{
-        EditorDeclarationKind, GizmoInput, GizmoType, EDITOR_DECLARATIONS, EDITOR_GIZMO_CALLBACKS,
-    },
+    editor::{EditorDeclarationKind, GizmoInput, GizmoType, EDITOR_GIZMO_CALLBACKS},
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -174,24 +172,25 @@ struct Run {
     targets: Vec<usize>,
 }
 
-pub(crate) fn draw_batch(arguments: &Value) -> Result<Value, String> {
+pub(crate) fn draw_batch(
+    plugins: &crate::plugins::PluginScope,
+    arguments: &Value,
+) -> Result<Value, String> {
     let batch: Batch =
         serde_json::from_value(arguments.clone()).map_err(|error| error.to_string())?;
     let mut shapes = Vec::new();
     let mut errors = Vec::new();
     for run in batch.runs {
-        let declaration = EDITOR_DECLARATIONS
-            .iter()
-            .find_map(|entry| match entry.kind {
-                EditorDeclarationKind::GizmoDrawer(drawer)
-                    if drawer.component == batch.component
-                        && drawer.type_name == run.type_name
-                        && drawer.method == run.method =>
-                {
-                    Some((entry.plugin, drawer))
-                }
-                _ => None,
-            });
+        let declaration = plugins.declarations().find_map(|entry| match entry.kind {
+            EditorDeclarationKind::GizmoDrawer(drawer)
+                if drawer.component == batch.component
+                    && drawer.type_name == run.type_name
+                    && drawer.method == run.method =>
+            {
+                Some((entry.plugin, drawer))
+            }
+            _ => None,
+        });
         let callback = declaration.and_then(|(plugin, _)| {
             EDITOR_GIZMO_CALLBACKS.iter().find(|callback| {
                 callback.plugin == plugin

@@ -29,8 +29,8 @@ impl EditorServices {
             ExtensionProvider::CoreClr => {
                 managed_editor::tool_available(id).map_err(|error| error.to_string())
             }
-            ExtensionProvider::Rust => self
-                .call_rust_editor("toolAvailable", id.into())?
+            provider => self
+                .call_rust_editor(provider, "toolAvailable", id.into())?
                 .as_bool()
                 .ok_or_else(|| "The Rust editor tool returned an invalid availability".into()),
         }
@@ -43,8 +43,8 @@ impl EditorServices {
             ExtensionProvider::CoreClr => {
                 managed_editor::activate_tool(id).map_err(|error| error.to_string())
             }
-            ExtensionProvider::Rust => self
-                .call_rust_editor("activateTool", id.into())?
+            provider => self
+                .call_rust_editor(provider, "activateTool", id.into())?
                 .as_bool()
                 .ok_or_else(|| "The Rust editor tool returned an invalid activation result".into()),
         }
@@ -58,7 +58,7 @@ impl EditorServices {
         let provider = self.extension_invocations.borrow().tool(id)?;
         match provider {
             ExtensionProvider::CoreClr => managed_editor::tool_pointer(pointer).map_err(|error| error.to_string()),
-            ExtensionProvider::Rust => response(self.call_rust_editor("toolPointer", json!({
+            provider => response(self.call_rust_editor(provider, "toolPointer", json!({
                 "phase": match pointer.phase { ToolPointerPhase::Down => "down", ToolPointerPhase::Move => "move", ToolPointerPhase::Drag => "drag", ToolPointerPhase::Up => "up" },
                 "position": pointer.position, "rayOrigin": pointer.ray_origin, "rayDirection": pointer.ray_direction,
                 "viewProjection": pointer.view_projection, "viewSize": pointer.view_size,
@@ -79,7 +79,8 @@ impl EditorServices {
             ExtensionProvider::CoreClr => {
                 managed_editor::tool_key(key, pressed, keys).map_err(|error| error.to_string())
             }
-            ExtensionProvider::Rust => response(self.call_rust_editor(
+            provider => response(self.call_rust_editor(
+                provider,
                 "toolKey",
                 json!({"key": key, "pressed": pressed, "modifiers": modifiers(keys)}),
             )?),
@@ -96,9 +97,9 @@ impl EditorServices {
             ExtensionProvider::CoreClr => {
                 managed_editor::draw_tool(view).map_err(|error| error.to_string())
             }
-            ExtensionProvider::Rust => {
+            provider => {
                 let view = serde_json::to_value(view).map_err(|error| error.to_string())?;
-                serde_json::from_value(self.call_rust_editor("drawTool", view)?)
+                serde_json::from_value(self.call_rust_editor(provider, "drawTool", view)?)
                     .map_err(|error| format!("The Rust editor tool drew invalid shapes: {error}"))
             }
         }

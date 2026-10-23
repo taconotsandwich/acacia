@@ -83,6 +83,16 @@ pub fn declarations() -> Result<String, String> {
 mod session;
 #[cfg(feature = "plugin")]
 pub use session::EditorPluginSession;
+#[cfg(feature = "plugin")]
+mod linked;
+#[cfg(feature = "plugin")]
+pub use linked::LinkedEditorSession;
+mod linked_editors;
+pub use linked_editors::{LinkedEditors, PACKAGE_SCHEME};
+#[cfg(feature = "plugin")]
+mod package_assets;
+#[cfg(feature = "plugin")]
+mod plugins;
 
 #[doc(hidden)]
 pub mod __private {
@@ -97,6 +107,8 @@ pub mod __private {
         create_component_editor, create_field_drawer, FieldDrawerAttributeKey, InspectorFactory,
         InspectorFactoryKind, OneFieldDrawerPerAttributeAtThisLevel, EDITOR_INSPECTOR_FACTORIES,
     };
+    #[cfg(feature = "plugin")]
+    pub use crate::package_assets::{PackageAsset, EDITOR_PACKAGE_ASSETS};
     #[cfg(feature = "plugin")]
     pub use crate::panels::{
         create_overlay, create_settings_page, PanelFactory, EDITOR_PANEL_FACTORIES,

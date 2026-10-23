@@ -163,8 +163,8 @@ fn unloading_during_an_event_stops_the_remaining_old_handlers() {
 #[test]
 fn nested_contexts_restore_after_panics_and_are_unavailable_on_other_threads() {
     use std::rc::Rc;
-    let outer = EditorContext::new(Rc::new(|_| Ok("outer".into())));
-    let inner = EditorContext::new(Rc::new(|_| Ok("inner".into())));
+    let outer = EditorContext::scoped(Rc::new(|_| Ok("outer".into())), Default::default());
+    let inner = EditorContext::scoped(Rc::new(|_| Ok("inner".into())), Default::default());
     assert!(EditorContext::current().is_err());
     outer.with(|| {
         assert_eq!(
@@ -205,6 +205,7 @@ fn nested_contexts_restore_after_panics_and_are_unavailable_on_other_threads() {
 mod commands;
 mod gizmos;
 mod input;
+mod linked;
 mod processors;
 mod tools;
 mod windows;

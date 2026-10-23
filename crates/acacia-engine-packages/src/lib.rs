@@ -3,6 +3,7 @@ pub mod managed_sources;
 
 mod catalog;
 mod editor_build_plan;
+pub mod editor_crate_links;
 mod features;
 mod managed;
 mod manifest;
@@ -18,10 +19,11 @@ pub use editor_build_plan::{resolve_editor_build_plan, EditorBuildPlan};
 pub use features::{
     bundle_artifacts_for_packages, cargo_feature_entries_for_package, cargo_features_for_package,
     cargo_features_for_packages, editor_cargo_features_for_package,
-    editor_cargo_features_for_packages, generated_cargo_feature_entries_for_package,
-    generated_cargo_features_for_context, generated_default_cargo_features_for_context,
-    packages_enabled_by_cargo_features, runtime_cargo_features_for_package,
-    server_runtime_cargo_features_for_package, CargoFeatureContext, GeneratedCargoFeature,
+    editor_cargo_features_for_packages, editor_plugin_name, editor_plugins_for_packages,
+    generated_cargo_feature_entries_for_package, generated_cargo_features_for_context,
+    generated_default_cargo_features_for_context, packages_enabled_by_cargo_features,
+    runtime_cargo_features_for_package, server_runtime_cargo_features_for_package,
+    CargoFeatureContext, GeneratedCargoFeature,
 };
 pub use managed::{
     is_editor_managed_engine_assembly, managed_engine_package_define,

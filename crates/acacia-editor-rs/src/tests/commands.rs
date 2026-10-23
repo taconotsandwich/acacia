@@ -14,16 +14,19 @@ fn section_enable_wrapper_preserves_all_component_keys_and_scripts() {
         "script:Game.Actor",
     ] {
         let expected = key.to_string();
-        let context = EditorContext::new(Rc::new(move |request| {
-            let crate::native::HostRequest::Editor { api, arguments } = request else {
-                panic!("expected editor request");
-            };
-            assert_eq!(api, "Acacia.Editor.Inspection.Inspector.SetSectionEnabled");
-            assert_eq!(arguments["node"], "actor");
-            assert_eq!(arguments["section"], expected);
-            assert!(arguments["enabled"].is_boolean());
-            Ok(json!(null))
-        }));
+        let context = EditorContext::scoped(
+            Rc::new(move |request| {
+                let crate::native::HostRequest::Editor { api, arguments } = request else {
+                    panic!("expected editor request");
+                };
+                assert_eq!(api, "Acacia.Editor.Inspection.Inspector.SetSectionEnabled");
+                assert_eq!(arguments["node"], "actor");
+                assert_eq!(arguments["section"], expected);
+                assert!(arguments["enabled"].is_boolean());
+                Ok(json!(null))
+            }),
+            Default::default(),
+        );
         context.with(|| {
             context.set_section_enabled("actor", key, false).unwrap();
             context.set_section_enabled("actor", key, true).unwrap();

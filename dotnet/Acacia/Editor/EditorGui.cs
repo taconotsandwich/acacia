@@ -17,7 +17,7 @@ public class EditorGui
         this.repaint = repaint;
     }
 
-    /// <summary>The project-relative path of the loaded document, or null before <see cref="Load"/>.</summary>
+    /// <summary>The project-relative path or package URI of the loaded document, or null before <see cref="Load"/>.</summary>
     internal string? DocumentPath { get; private set; }
 
     /// <summary>The retained presentation of the loaded document on this surface's canvas.</summary>
@@ -28,20 +28,40 @@ public class EditorGui
     /// <summary>Binds the presentation of this surface's canvas once the editor mounts its document.</summary>
     internal void Present(UiPresentation canvasPresentation) => presentation = canvasPresentation;
 
-    /// <summary>Shows the HTML/CSS document at <paramref name="documentPath"/>, relative to the project root.</summary>
+    /// <summary>Shows the HTML/CSS document at <paramref name="documentPath"/>, relative to the project root or embedded in an engine package.</summary>
     public void Load(string documentPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(documentPath);
-        if (Path.IsPathRooted(documentPath)
-            || documentPath.Contains('\\')
-            || documentPath.Split('/').Any(segment => segment is "" or "." or ".."))
+        if (!IsRelativeDocumentPath(documentPath) && !IsPackageDocumentPath(documentPath))
         {
             throw new ArgumentException(
-                $"Editor UI document '{documentPath}' must be a project-relative path separated by '/'.",
+                $"Editor UI document '{documentPath}' must be a project-relative path or package://<package>/<path>, separated by '/'.",
                 nameof(documentPath));
         }
 
         DocumentPath = documentPath;
+    }
+
+    private static bool IsRelativeDocumentPath(string path) =>
+        !string.IsNullOrWhiteSpace(path)
+        && !Path.IsPathRooted(path)
+        && !path.Contains('\\')
+        && path.Split('/').All(segment => segment is not ("" or "." or ".."));
+
+    private static bool IsPackageDocumentPath(string path)
+    {
+        const string prefix = "package://";
+        if (!path.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        string asset = path[prefix.Length..];
+        int separator = asset.IndexOf('/');
+        return separator > 0
+            && asset[..separator].All(character =>
+                character is >= 'a' and <= 'z' or >= '0' and <= '9' or '-')
+            && IsRelativeDocumentPath(asset[(separator + 1)..]);
     }
 
     /// <summary>Runs <paramref name="handler"/> for each action of the element whose authored id is <paramref name="elementId"/>.</summary>

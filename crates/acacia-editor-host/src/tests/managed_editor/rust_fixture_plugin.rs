@@ -14,7 +14,7 @@ use acacia_script_rs::editor::*;
 /// `super::declaration_differential` declare the same plugin in C# and compare
 /// the two documents byte for byte; a value only one producer can express would
 /// make that comparison impossible rather than merely different.
-const FIXTURE_PLUGIN: &str = "acacia_editor_host_fixture";
+pub const FIXTURE_PLUGIN: &str = "acacia_editor_host_fixture";
 
 #[::acacia_script_rs::editor::linkme::distributed_slice(
     ::acacia_script_rs::editor::EDITOR_DECLARATIONS

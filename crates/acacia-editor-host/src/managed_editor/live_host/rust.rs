@@ -1,7 +1,10 @@
 use super::*;
+use crate::managed_editor::ExtensionProvider;
 use acacia_editor_protocol::EditorHostValue;
 use acacia_editor_rs::native::{GuiTarget, HostRequest, PresentationOperation};
 
+/// The project's Rust editor image calls the host through this exchange.
+///
 /// # Safety
 /// The caller supplies the readable request and separate writable response
 /// ranges, under the same two-phase exchange contract as the managed bridge.
@@ -14,11 +17,29 @@ pub(crate) unsafe extern "C" fn dispatch(
     RESPONSE.with(|response| {
         // SAFETY: exchange validates lengths and null pointers before using
         // the caller's ranges, catches panics and retains the owned response.
-        unsafe { response.exchange::<HostRequest>(request, length, output, capacity, execute) }
+        unsafe {
+            response.exchange::<HostRequest>(request, length, output, capacity, |request| {
+                execute(request, ExtensionProvider::Rust)
+            })
+        }
     })
 }
 
-fn execute(request: HostRequest) -> EditorHostResponse {
+/// The linked package editors call the host here, in process: the request
+/// and its result stay values, read as an image reads its exchanged response.
+pub(crate) fn linked_dispatch(request: HostRequest) -> Result<serde_json::Value, String> {
+    let response = serde_json::to_value(execute(request, ExtensionProvider::Linked))
+        .map_err(|error| error.to_string())?;
+    if !response["error"].is_null() {
+        return Err(response["error"]["message"]
+            .as_str()
+            .unwrap_or("Editor host failed")
+            .to_owned());
+    }
+    Ok(response["value"].clone())
+}
+
+fn execute(request: HostRequest, provider: ExtensionProvider) -> EditorHostResponse {
     let context = HOST.with(|host| host.borrow().clone());
     let Some((services, metrics)) = context.and_then(|context| {
         context
@@ -65,7 +86,7 @@ fn execute(request: HostRequest) -> EditorHostResponse {
             instance,
             canvas,
             operation,
-        } => presentation(&services, &owner, instance, canvas, operation),
+        } => presentation(&services, provider, &owner, instance, canvas, operation),
     };
     match result {
         Ok(value) => EditorHostResponse::success(Some(EditorHostValue::from_json(value))),
@@ -76,12 +97,14 @@ fn execute(request: HostRequest) -> EditorHostResponse {
 #[cfg(feature = "editor-package-acacia-ui")]
 fn presentation(
     services: &EditorServices,
+    provider: ExtensionProvider,
     owner: &GuiTarget,
     instance: u64,
     canvas: u64,
     operation: PresentationOperation,
 ) -> Result<serde_json::Value, String> {
     let owns = services.call_rust_editor(
+        provider,
         "guiOwns",
         serde_json::json!({"owner": owner, "instance": instance, "canvas": canvas}),
     )?;
@@ -109,6 +132,7 @@ fn presentation(
 #[cfg(not(feature = "editor-package-acacia-ui"))]
 fn presentation(
     _: &EditorServices,
+    _: ExtensionProvider,
     _: &GuiTarget,
     _: u64,
     _: u64,

@@ -35,6 +35,7 @@ fn broken_validator() -> bool {{ panic!("broken Rust validator") }}
             None,
             None,
             None,
+            &Default::default(),
             &|| services.retire_rust_editor_for_reload(),
         )
         .unwrap();

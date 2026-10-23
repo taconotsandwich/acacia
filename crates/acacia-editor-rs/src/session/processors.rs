@@ -1,5 +1,5 @@
 use super::{catch_callback, EditorPluginSession};
-use acacia_script_rs::editor::{EditorDeclarationKind, EDITOR_CALLBACKS, EDITOR_DECLARATIONS};
+use acacia_script_rs::editor::EditorDeclarationKind;
 use serde_json::{json, Value};
 
 impl EditorPluginSession {
@@ -17,8 +17,9 @@ impl EditorPluginSession {
     }
 
     fn processors(&self, kind: &str, arguments: &Value, stop: bool) -> Value {
-        let mut callbacks: Vec<_> = EDITOR_CALLBACKS.iter().filter(|callback|
-            callback.kind == kind && (kind == "assetPostprocess" || EDITOR_DECLARATIONS.iter().any(|entry|
+        let plugins = self.context.plugins();
+        let mut callbacks: Vec<_> = plugins.callbacks().filter(|callback|
+            callback.kind == kind && (kind == "assetPostprocess" || plugins.declarations().any(|entry|
                 entry.plugin == callback.plugin && matches!(entry.kind, EditorDeclarationKind::BuildProcessor(processor) if processor.type_name == callback.type_name)
             ))
         ).collect();

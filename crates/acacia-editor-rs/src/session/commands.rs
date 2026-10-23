@@ -1,16 +1,19 @@
-use acacia_script_rs::editor::{EditorDeclarationKind, EDITOR_CALLBACKS, EDITOR_DECLARATIONS};
+use acacia_script_rs::editor::EditorDeclarationKind;
 use serde_json::{json, Value};
 
 use super::{catch_callback, invoke_callback, EditorPluginSession};
+use crate::plugins::PluginScope;
 
 impl EditorPluginSession {
     pub(super) fn has_command(&self, id: &str) -> bool {
-        has_command(id)
+        has_command(self.context.plugins(), id)
     }
 
     pub(super) fn disabled_commands(&self) -> Value {
-        let mut validators: Vec<_> = EDITOR_CALLBACKS
-            .iter()
+        let mut validators: Vec<_> = self
+            .context
+            .plugins()
+            .callbacks()
             .filter(|callback| callback.kind == "validator")
             .collect();
         validators.sort_by_key(|callback| (callback.type_name, callback.method));
@@ -39,11 +42,11 @@ impl EditorPluginSession {
     }
 }
 
-fn has_command(id: &str) -> bool {
-    EDITOR_DECLARATIONS.iter().any(
+fn has_command(plugins: &PluginScope, id: &str) -> bool {
+    plugins.declarations().any(
         |entry| matches!(entry.kind, EditorDeclarationKind::Command(command) if command.id == id),
-    ) && EDITOR_CALLBACKS
-        .iter()
+    ) && plugins
+        .callbacks()
         .filter(|callback| {
             callback.kind == "command" && callback.type_name.is_empty() && callback.method == id
         })
@@ -51,12 +54,12 @@ fn has_command(id: &str) -> bool {
         == 1
 }
 
-pub(super) fn execute(context: &Value) -> Result<Value, String> {
+pub(super) fn execute(plugins: &PluginScope, context: &Value) -> Result<Value, String> {
     let id = context
         .as_str()
         .or_else(|| context["commandId"].as_str())
         .ok_or("Missing command id")?;
-    if !has_command(id) {
+    if !has_command(plugins, id) {
         return Err(format!("No executable Rust command handler for '{id}'"));
     }
     let arguments = if context.is_string() {
@@ -64,13 +67,18 @@ pub(super) fn execute(context: &Value) -> Result<Value, String> {
     } else {
         context.clone()
     };
-    invoke_callback("command", "", id, &arguments.to_string())?;
+    invoke_callback(plugins, "command", "", id, &arguments.to_string())?;
     Ok(Value::Null)
 }
 
-pub(crate) fn dispatch(route: &str, arguments: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn dispatch(
+    plugins: &PluginScope,
+    route: &str,
+    arguments: &Value,
+) -> Option<Result<Value, String>> {
     match route.strip_prefix("Acacia.Editor.Windows.EditorCommands.")? {
         "Execute" => Some(execute(
+            plugins,
             arguments
                 .get("context")
                 .filter(|context| context.is_object())
@@ -79,13 +87,16 @@ pub(crate) fn dispatch(route: &str, arguments: &Value) -> Option<Result<Value, S
         method @ ("GetRegisteredCommands"
         | "Search"
         | "GetRegisteredMenuItems"
-        | "GetRegisteredShortcuts") => Some(query(method, arguments)),
+        | "GetRegisteredShortcuts") => Some(query(plugins, method, arguments)),
         _ => None,
     }
 }
 
-fn query(method: &str, arguments: &Value) -> Result<Value, String> {
-    let mut document = acacia_script_rs::editor::document::declarations_from(&EDITOR_DECLARATIONS);
+fn query(plugins: &PluginScope, method: &str, arguments: &Value) -> Result<Value, String> {
+    let mut document = acacia_script_rs::editor::document::declarations_from(
+        &plugins.declaration_values(),
+        plugins.level(),
+    );
     let encoded = match method {
         "GetRegisteredMenuItems" => {
             document

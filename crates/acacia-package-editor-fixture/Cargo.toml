@@ -1,0 +1,15 @@
+[package]
+name = "acacia-package-editor-fixture"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# A package editor crate for the editor's tests: it embeds UI documents the
+# way an engine package's editor does.
+
+[dependencies]
+acacia-editor-rs = { path = "../acacia-editor-rs" }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
+
+[build-dependencies]
+acacia-editor-build = { path = "../acacia-editor-build" }

@@ -1,5 +1,6 @@
 use std::{
     cell::RefCell,
+    collections::BTreeSet,
     rc::{Rc, Weak},
 };
 
@@ -12,21 +13,110 @@ use crate::{
     builds::BuildStage,
     editor_events::{EditorCode, EditorEvent, PlayModeHook},
     import_watcher::ImportedAssetChanges,
-    managed_editor::ManagedEditorDeclarations,
+    managed_editor::{ExtensionProvider, ManagedEditorDeclarations, RustEditor},
 };
 
 impl EditorServices {
+    /// The running Rust code behind `provider`.
+    pub(crate) fn rust_editor(&self, provider: ExtensionProvider) -> Option<RustEditor> {
+        match provider {
+            ExtensionProvider::CoreClr => None,
+            ExtensionProvider::Rust => self.rust_editor.borrow().clone().map(RustEditor::Image),
+            ExtensionProvider::Linked => self
+                .linked_editor
+                .as_ref()
+                .filter(|linked| linked.is_running())
+                .map(|linked| RustEditor::Linked(Rc::clone(linked))),
+        }
+    }
+
+    /// The Rust providers with running code, package editors first.
+    pub(crate) fn rust_providers(&self) -> Vec<ExtensionProvider> {
+        ExtensionProvider::RUST
+            .into_iter()
+            .filter(|provider| self.rust_editor(*provider).is_some())
+            .collect()
+    }
+
     pub(crate) fn call_rust_editor(
         &self,
+        provider: ExtensionProvider,
         operation: &str,
         arguments: Value,
     ) -> Result<Value, String> {
-        let image = self
-            .rust_editor
-            .borrow()
-            .clone()
-            .ok_or("No Rust editor image is loaded")?;
-        image.call(operation, arguments, None)
+        let editor = self.rust_editor(provider).ok_or(match provider {
+            ExtensionProvider::Linked => "No package editor session is running",
+            _ => "No Rust editor image is loaded",
+        })?;
+        editor.call(operation, arguments)
+    }
+
+    /// What the package editors the open project runs declare, for the next
+    /// extension load. An editor that links no package editors runs none.
+    pub(super) fn linked_declarations(
+        &self,
+    ) -> Result<
+        crate::managed_editor::LinkedDeclarations,
+        crate::managed_editor::ManagedEditorLoadError,
+    > {
+        match &self.linked_editor {
+            Some(linked) => crate::managed_editor::LinkedDeclarations::of(
+                linked.as_ref(),
+                self.project_linked_plugins(linked.as_ref()),
+            ),
+            None => Ok(Default::default()),
+        }
+    }
+
+    /// The linked package editor plugins the open project runs: those of its
+    /// enabled packages that this editor links. A package editor this build
+    /// lacks is reported, and the project loads without it.
+    pub(super) fn project_linked_plugins(
+        &self,
+        linked: &dyn acacia_editor_rs::LinkedEditors,
+    ) -> BTreeSet<String> {
+        let Some(project) = self.project_root() else {
+            return BTreeSet::new();
+        };
+        let wanted = match crate::project_packages::editor_plugins_for_project(&project) {
+            Ok(plugins) => plugins,
+            Err(error) => {
+                self.report_rust_result(Err(format!(
+                    "The project's package editors are unavailable: {error}"
+                )));
+                return BTreeSet::new();
+            }
+        };
+        let (active, missing) = linked_plugins(wanted, &linked.plugins());
+        for plugin in missing {
+            self.session.borrow_mut().push_console_entry(
+                acacia_editor::state::ConsoleEntry::warn(
+                    format!(
+                        "The package editor '{plugin}' of an enabled package is not part of this editor build."
+                    ),
+                    "Rust editor extensions",
+                ),
+            );
+        }
+        active
+    }
+
+    /// The Rust code an install of `image` and the `linked` plugins runs,
+    /// before either has started.
+    pub(super) fn installed_rust_editors(
+        &self,
+        image: Option<&Rc<acacia_editor_rs::LoadedEditorImage>>,
+        linked: &BTreeSet<String>,
+    ) -> Vec<RustEditor> {
+        let linked = self
+            .linked_editor
+            .as_ref()
+            .filter(|_| !linked.is_empty())
+            .map(|editors| RustEditor::Linked(Rc::clone(editors)));
+        linked
+            .into_iter()
+            .chain(image.cloned().map(RustEditor::Image))
+            .collect()
     }
 
     pub(super) fn prepare_rust_editor(
@@ -59,15 +149,46 @@ impl EditorServices {
         Ok(Some(Rc::new(loaded)))
     }
 
+    /// Start the `linked` package editors, then the project's `image`, each
+    /// with the windows it last had.
     pub(super) fn replace_rust_editor(
         &self,
         image: Option<Rc<acacia_editor_rs::LoadedEditorImage>>,
+        linked: &BTreeSet<String>,
         saved: Option<crate::managed_editor::WindowStateRead>,
     ) {
         self.shutdown_rust_editor();
-        let reload = self.rust_window_reload.borrow_mut().take();
-        let state = self.restore_rust_window_state(reload, saved);
+        let same_project = self.refresh_rust_window_storage();
+        let mut reload = std::mem::take(&mut *self.rust_window_reload.borrow_mut());
+        if let Some(editors) = self.linked_editor.as_ref().filter(|_| !linked.is_empty()) {
+            let state = self.restore_rust_window_state(
+                ExtensionProvider::Linked,
+                same_project,
+                reload
+                    .remove(&ExtensionProvider::Linked)
+                    .unwrap_or_default(),
+                None,
+            );
+            // Set first: the windows it restores load their documents while
+            // it starts.
+            self.linked_plugins.borrow_mut().clone_from(linked);
+            let result = editors.initialize(
+                linked,
+                &state,
+                Box::new(crate::managed_editor::live_host::linked_dispatch),
+            );
+            if !editors.is_running() {
+                self.linked_plugins.borrow_mut().clear();
+            }
+            self.report_rust_result(result);
+        }
         if let Some(image) = image {
+            let state = self.restore_rust_window_state(
+                ExtensionProvider::Rust,
+                same_project,
+                reload.remove(&ExtensionProvider::Rust).unwrap_or_default(),
+                saved,
+            );
             *self.rust_editor.borrow_mut() = Some(Rc::clone(&image));
             // SAFETY: The process owns this callback for the entire editor
             // lifetime; it validates buffers and catches panics at the boundary.
@@ -81,38 +202,50 @@ impl EditorServices {
         }
     }
 
+    /// Stop the project's image, then the package editors, saving the
+    /// windows of each that a reload has not captured already.
     pub(super) fn shutdown_rust_editor(&self) {
-        let old = self.rust_editor.borrow().clone();
-        if let Some(old) = old {
-            if self.rust_window_reload.borrow().is_null() {
-                match old.call("windowCapture", Value::Null, None) {
+        for provider in self.rust_providers().into_iter().rev() {
+            let Some(editor) = self.rust_editor(provider) else {
+                continue;
+            };
+            if !self.rust_window_reload.borrow().contains_key(&provider) {
+                match editor.call("windowCapture", Value::Null) {
                     Ok(state) => {
                         self.report_rust_result(Ok(state["failures"].clone()));
-                        self.persist_rust_window_state(&state);
+                        self.persist_rust_window_state(provider, &state);
                     }
                     Err(error) => self.report_rust_result(Err(error)),
                 }
             }
-            self.report_rust_result(old.call("shutdown", Value::Null, None));
+            let stopped = match &editor {
+                RustEditor::Image(image) => image.call("shutdown", Value::Null, None),
+                RustEditor::Linked(linked) => Ok(linked.shutdown()),
+            };
+            self.report_rust_result(stopped);
         }
         self.rust_editor.borrow_mut().take();
+        self.linked_plugins.borrow_mut().clear();
     }
 
     pub(super) fn retire_rust_editor_for_reload(
         &self,
     ) -> Result<(), crate::managed_editor::ManagedEditorLoadError> {
-        let old = self.rust_editor.borrow().clone();
-        if let Some(old) = old {
-            let state = old
-                .call("windowCapture", Value::Null, None)
+        let providers = self.rust_providers();
+        if providers.is_empty() {
+            return Ok(());
+        }
+        for provider in providers {
+            let state = self
+                .call_rust_editor(provider, "windowCapture", Value::Null)
                 .map_err(crate::managed_editor::ManagedEditorLoadError::Project)?;
             self.report_rust_result(Ok(state["failures"].clone()));
-            self.persist_rust_window_state(&state);
-            *self.rust_window_reload.borrow_mut() = state;
-            self.editor_events.disconnect();
-            self.render.set_extension_gizmos(None);
-            self.shutdown_rust_editor();
+            self.persist_rust_window_state(provider, &state);
+            self.rust_window_reload.borrow_mut().insert(provider, state);
         }
+        self.editor_events.disconnect();
+        self.render.set_extension_gizmos(None);
+        self.shutdown_rust_editor();
         Ok(())
     }
 
@@ -128,10 +261,14 @@ impl EditorServices {
     pub(super) fn connect_extension_events(&self) {
         let code = ExtensionEditorCode {
             coreclr: self.extension_invocations.borrow().uses_coreclr(),
-            rust: self.rust_editor.borrow().clone(),
+            rust: self
+                .rust_providers()
+                .into_iter()
+                .filter_map(|provider| self.rust_editor(provider))
+                .collect(),
             session: Rc::downgrade(&self.session),
         };
-        if code.coreclr || code.rust.is_some() {
+        if code.coreclr || !code.rust.is_empty() {
             self.editor_events
                 .connect(Rc::new(code), &self.session.borrow());
         } else {
@@ -142,8 +279,19 @@ impl EditorServices {
 
 struct ExtensionEditorCode {
     coreclr: bool,
-    rust: Option<Rc<acacia_editor_rs::LoadedEditorImage>>,
+    /// The running Rust code, package editors first.
+    rust: Vec<RustEditor>,
     session: Weak<RefCell<acacia_editor::session::EditorSession>>,
+}
+
+/// Split the `wanted` plugins into those this editor links and those it lacks.
+fn linked_plugins(
+    wanted: BTreeSet<String>,
+    linked: &BTreeSet<&str>,
+) -> (BTreeSet<String>, BTreeSet<String>) {
+    wanted
+        .into_iter()
+        .partition(|plugin| linked.contains(plugin.as_str()))
 }
 
 fn strings(value: Result<Value, String>) -> Result<Vec<String>, String> {
@@ -151,11 +299,18 @@ fn strings(value: Result<Value, String>) -> Result<Vec<String>, String> {
 }
 
 impl ExtensionEditorCode {
-    fn rust(&self, operation: &str, arguments: Value) -> Result<Vec<String>, String> {
-        self.rust.as_ref().map_or_else(
-            || Ok(Vec::new()),
-            |image| strings(image.call(operation, arguments, None)),
-        )
+    fn rust(&self, operation: &str, arguments: &Value, stop_on_failure: bool) -> Vec<String> {
+        let mut failures = Vec::new();
+        for editor in &self.rust {
+            failures.extend(
+                strings(editor.call(operation, arguments.clone()))
+                    .unwrap_or_else(|error| vec![error]),
+            );
+            if stop_on_failure && !failures.is_empty() {
+                break;
+            }
+        }
+        failures
     }
 
     fn collect(
@@ -181,10 +336,7 @@ impl ExtensionEditorCode {
         if stop_on_failure && !values.is_empty() {
             return Ok(values);
         }
-        values.extend(
-            self.rust(operation, arguments)
-                .unwrap_or_else(|error| vec![error]),
-        );
+        values.extend(self.rust(operation, &arguments, stop_on_failure));
         Ok(values)
     }
 }
@@ -257,8 +409,8 @@ impl EditorCode for ExtensionEditorCode {
         if self.coreclr {
             disabled.extend(crate::editor_events::ManagedEditorCode.disabled_commands()?);
         }
-        if let Some(image) = &self.rust {
-            let state = image.call("disabledCommands", Value::Null, None)?;
+        for editor in &self.rust {
+            let state = editor.call("disabledCommands", Value::Null)?;
             let commands = strings(Ok(state["disabled"].clone()))?;
             let failures = strings(Ok(state["failures"].clone()))?;
             if let Some(session) = self.session.upgrade() {
@@ -327,3 +479,7 @@ impl EditorCode for ExtensionEditorCode {
 #[cfg(test)]
 #[path = "../tests/editor_services/rust_extensions.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/editor_services/linked_extensions.rs"]
+mod linked_tests;

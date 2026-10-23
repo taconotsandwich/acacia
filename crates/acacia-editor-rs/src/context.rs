@@ -129,6 +129,8 @@ pub struct EditorContext {
     windows: Rc<RefCell<std::rc::Weak<crate::window::Windows>>>,
     #[cfg(feature = "plugin")]
     panels: Rc<RefCell<std::rc::Weak<crate::panels::Panels>>>,
+    #[cfg(feature = "plugin")]
+    plugins: crate::plugins::PluginScope,
 }
 
 thread_local! {
@@ -165,7 +167,7 @@ impl EditorContext {
     pub fn invoke(&self, route: &str, arguments: Value) -> Result<Value, String> {
         self.check_active()?;
         #[cfg(feature = "plugin")]
-        if let Some(result) = crate::session::commands::dispatch(route, &arguments) {
+        if let Some(result) = crate::session::commands::dispatch(&self.plugins, route, &arguments) {
             return result;
         }
         #[cfg(feature = "plugin")]
@@ -194,13 +196,20 @@ impl EditorContext {
     }
 
     #[cfg(feature = "plugin")]
-    pub(crate) fn new(host: Host) -> Self {
+    pub(crate) fn scoped(host: Host, plugins: crate::plugins::PluginScope) -> Self {
         Self {
             events: EditorEvents::new(),
             host,
             windows: Default::default(),
             panels: Default::default(),
+            plugins,
         }
+    }
+
+    /// The plugins this context's session runs.
+    #[cfg(feature = "plugin")]
+    pub(crate) fn plugins(&self) -> &crate::plugins::PluginScope {
+        &self.plugins
     }
 
     #[cfg(feature = "plugin")]

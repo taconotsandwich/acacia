@@ -60,14 +60,18 @@ impl EditorServices {
     pub fn initialize_extensions(self: &Rc<Self>, strict: bool) -> Result<(), String> {
         let _host = self.extension_scope();
         let user_paths = self.dock.borrow().user_paths().cloned();
-        let loaded = match self.project_root() {
-            Some(project) => {
-                load_project_editor_declarations(&project, None, user_paths.as_ref(), &|| {
-                    self.retire_rust_editor_for_reload()
-                })
-            }
-            None => load_builtin_editor_declarations(),
-        };
+        let loaded = self
+            .linked_declarations()
+            .and_then(|linked| match self.project_root() {
+                Some(project) => load_project_editor_declarations(
+                    &project,
+                    None,
+                    user_paths.as_ref(),
+                    &linked,
+                    &|| self.retire_rust_editor_for_reload(),
+                ),
+                None => load_builtin_editor_declarations(&linked),
+            });
         let declarations = match loaded {
             Ok(declarations) => declarations,
             Err(error) if strict => return Err(error.to_string()),
@@ -76,7 +80,7 @@ impl EditorServices {
                     format!("Project editor extensions are unavailable: {error}. Rebuild the project's scripts or plugins to load its editor extensions."),
                     "scripting",
                 ));
-                match load_builtin_editor_declarations() {
+                match load_builtin_editor_declarations(&Default::default()) {
                     Ok(declarations) => declarations,
                     Err(error) => {
                         self.session.borrow_mut().push_console_entry(ConsoleEntry::error(
@@ -128,10 +132,14 @@ impl EditorServices {
             .ok_or_else(|| ManagedEditorLoadError::Project("No project is open".into()))?;
         let _host = self.extension_scope();
         let user_paths = self.dock.borrow().user_paths().cloned();
-        let declarations =
-            load_project_editor_declarations(&project, assembly, user_paths.as_ref(), &|| {
-                self.retire_rust_editor_for_reload()
-            })?;
+        let linked = self.linked_declarations()?;
+        let declarations = load_project_editor_declarations(
+            &project,
+            assembly,
+            user_paths.as_ref(),
+            &linked,
+            &|| self.retire_rust_editor_for_reload(),
+        )?;
         self.install_extensions(declarations)
             .map_err(ManagedEditorLoadError::Project)?;
         Ok(Some(manifest))
@@ -151,17 +159,15 @@ impl EditorServices {
     }
 
     pub fn install_extensions(&self, loaded: LoadedEditorDeclarations) -> Result<(), String> {
-        let rust_editor = self.prepare_rust_editor(loaded.rust_image.as_ref(), &loaded.document)?;
+        let rust_image = self.prepare_rust_editor(loaded.rust_image.as_ref(), &loaded.document)?;
         self.retire_rust_editor_for_reload()
             .map_err(|error| error.to_string())?;
         self.session
             .borrow_mut()
             .close_operation_scopes(0, "the editor extension code reloaded");
-        let result = apply_startup_component_editors(
-            &mut self.session.borrow_mut(),
-            &loaded,
-            rust_editor.as_ref(),
-        );
+        let rust = self.installed_rust_editors(rust_image.as_ref(), &loaded.linked_plugins);
+        let result =
+            apply_startup_component_editors(&mut self.session.borrow_mut(), &loaded, &rust);
         if !result.is_success() {
             return Err(result.message);
         }
@@ -209,13 +215,11 @@ impl EditorServices {
             .set_extension_gizmos(crate::render_coordinator::gizmos::ExtensionGizmos::new(
                 &declarations.gizmos,
                 loaded.invocations.gizmos(),
-                Box::new(crate::managed_editor::EditorGizmoDrawing::new(
-                    rust_editor.clone(),
-                )),
+                Box::new(crate::managed_editor::EditorGizmoDrawing::new(rust)),
             ));
         *self.managed_editor.borrow_mut() = declarations;
         *self.extension_invocations.borrow_mut() = loaded.invocations;
-        self.replace_rust_editor(rust_editor, loaded.window_state);
+        self.replace_rust_editor(rust_image, &loaded.linked_plugins, loaded.window_state);
         self.connect_extension_events();
         *self.extension_windows.borrow_mut() = Default::default();
         self.viewport_overlays.borrow_mut().reset_session();
@@ -241,10 +245,9 @@ impl EditorServices {
         }
         match self.extension_invocations.borrow().command(id)? {
             ExtensionProvider::CoreClr => Ok(()),
-            ExtensionProvider::Rust => {
-                let image = self.rust_editor.borrow().clone();
-                if let Some(image) = image {
-                    if image.call("hasCommand", id.into(), None)?.as_bool() == Some(true) {
+            provider => {
+                if let Some(editor) = self.rust_editor(provider) {
+                    if editor.call("hasCommand", id.into())?.as_bool() == Some(true) {
                         return Ok(());
                     }
                 }
@@ -275,7 +278,9 @@ impl EditorServices {
                 ExtensionProvider::CoreClr => {
                     crate::managed_editor::execute_command(id).map_err(|error| error.to_string())
                 }
-                ExtensionProvider::Rust => self.call_rust_editor("command", id.into()).map(|_| ()),
+                provider => self
+                    .call_rust_editor(provider, "command", id.into())
+                    .map(|_| ()),
             }
         };
         self.editor_events.invalidate_menu_state();
@@ -292,7 +297,7 @@ impl EditorServices {
         self.render.set_extension_gizmos(None);
         self.editor_events.disconnect();
         self.shutdown_rust_editor();
-        self.rust_window_reload.borrow_mut().take();
+        self.rust_window_reload.borrow_mut().clear();
         // The managed session deactivates its shown page as it stops.
         self.settings_pages.borrow_mut().reset_session();
         if self.extensions_active.replace(false)

@@ -1,13 +1,31 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_script_manifest::editor::DeclarationError;
 
 use super::ManagedEditorDeclarations;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ExtensionProvider {
+    /// The managed editor session.
     CoreClr,
+    /// The project's separately compiled Rust editor image.
     Rust,
+    /// The package editor crates linked into the editor.
+    Linked,
+}
+
+impl ExtensionProvider {
+    /// The Rust providers, package editors before the project's image.
+    pub const RUST: [Self; 2] = [Self::Linked, Self::Rust];
+
+    /// The provider name the window state file records.
+    pub(crate) fn state_name(self) -> &'static str {
+        match self {
+            Self::CoreClr => "CoreClr",
+            Self::Rust => "Rust",
+            Self::Linked => "Linked",
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -30,6 +48,8 @@ pub struct LoadedEditorDeclarations {
     pub document: ManagedEditorDeclarations,
     pub invocations: ExtensionInvocations,
     pub rust_image: Option<acacia_project::native_plugins::editor_image::EditorImage>,
+    /// The linked package editor plugins the session runs.
+    pub linked_plugins: BTreeSet<String>,
     pub(crate) window_state: Option<super::WindowStateRead>,
 }
 
@@ -76,23 +96,28 @@ impl LoadedEditorDeclarations {
             document,
             invocations,
             rust_image: None,
+            linked_plugins: BTreeSet::new(),
             window_state: None,
         }
     }
 
     /// Compose `other` after `self`. Identities both documents declare are
-    /// rejected before any route changes.
+    /// rejected before any route changes. A component editor or field drawer
+    /// target routes to the provider whose declaration has the higher level.
     pub fn append(
         &mut self,
         other: Self,
         producer: &str,
         other_producer: &str,
     ) -> Result<(), DeclarationError> {
+        let own_editors = self.document.component_editors.clone();
+        let own_drawers = self.document.field_drawers.clone();
         self.document
             .append(other.document, producer, other_producer)?;
         if other.rust_image.is_some() {
             self.rust_image = other.rust_image;
         }
+        self.linked_plugins.extend(other.linked_plugins);
         if other.window_state.is_some() {
             self.window_state = other.window_state;
         }
@@ -116,11 +141,29 @@ impl LoadedEditorDeclarations {
         for (id, provider) in other.invocations.tools {
             insert(&mut self.invocations.tools, &id, provider);
         }
-        for (id, provider) in other.invocations.component_editors {
-            insert(&mut self.invocations.component_editors, &id, provider);
+        // The composed document keeps one entry per target; it came from
+        // `other` exactly when `self` did not have it.
+        for (component_type, provider) in other.invocations.component_editors {
+            if self
+                .document
+                .component_editors
+                .iter()
+                .any(|entry| entry.component_type == component_type && !own_editors.contains(entry))
+            {
+                self.invocations
+                    .component_editors
+                    .insert(component_type, provider);
+            }
         }
-        for (id, provider) in other.invocations.field_drawers {
-            insert(&mut self.invocations.field_drawers, &id, provider);
+        for (attribute, provider) in other.invocations.field_drawers {
+            if self
+                .document
+                .field_drawers
+                .iter()
+                .any(|entry| entry.attribute == attribute && !own_drawers.contains(entry))
+            {
+                self.invocations.field_drawers.insert(attribute, provider);
+            }
         }
         Ok(())
     }
@@ -207,24 +250,34 @@ impl ExtensionInvocations {
         Ok(())
     }
 
-    pub fn component_editors(&self, rust_executable: bool) -> impl Iterator<Item = &str> {
+    /// The component editors whose provider can run: the managed session's,
+    /// and those of the `executable` Rust providers.
+    pub fn component_editors<'a>(
+        &'a self,
+        executable: &'a [ExtensionProvider],
+    ) -> impl Iterator<Item = &'a str> {
         self.component_editors
             .iter()
-            .filter(move |(_, provider)| {
-                matches!(provider, Ok(ExtensionProvider::CoreClr))
-                    || rust_executable && matches!(provider, Ok(ExtensionProvider::Rust))
-            })
+            .filter(move |(_, provider)| runs(provider, executable))
             .map(|(component_type, _)| component_type.as_str())
     }
 
-    pub fn field_drawers(&self, rust_executable: bool) -> impl Iterator<Item = &str> {
+    pub fn field_drawers<'a>(
+        &'a self,
+        executable: &'a [ExtensionProvider],
+    ) -> impl Iterator<Item = &'a str> {
         self.field_drawers
             .iter()
-            .filter(move |(_, provider)| {
-                matches!(provider, Ok(ExtensionProvider::CoreClr))
-                    || rust_executable && matches!(provider, Ok(ExtensionProvider::Rust))
-            })
+            .filter(move |(_, provider)| runs(provider, executable))
             .map(|(attribute, _)| attribute.as_str())
+    }
+}
+
+fn runs(provider: &Result<ExtensionProvider, String>, executable: &[ExtensionProvider]) -> bool {
+    match provider {
+        Ok(ExtensionProvider::CoreClr) => true,
+        Ok(provider) => executable.contains(provider),
+        Err(_) => false,
     }
 }
 

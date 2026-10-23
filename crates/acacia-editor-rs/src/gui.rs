@@ -111,15 +111,16 @@ impl<T: 'static> EditorGui<T> {
             last_error: Rc::new(Cell::new(None)),
         })
     }
+    /// Show the UI document at `path`: a project-relative path, or
+    /// `package://<package>/<path>` for a document an engine package's editor
+    /// embeds.
     pub fn load(&self, path: &str) -> Result<(), String> {
         self.owner.check()?;
-        if path.trim().is_empty()
-            || path.starts_with('/')
-            || path.contains('\\')
-            || path.split('/').any(|part| matches!(part, "" | "." | ".."))
+        if !crate::package_assets::is_relative_path(path)
+            && crate::package_assets::package_path(path).is_none()
         {
             return Err(
-                "Editor UI documents must use a project-relative path separated by '/'".into(),
+                "Editor UI documents must use a project-relative path or package://<package>/<path>, separated by '/'".into(),
             );
         }
         *self.state.document.borrow_mut() = Some(path.into());

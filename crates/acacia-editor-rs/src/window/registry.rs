@@ -57,13 +57,15 @@ pub(crate) struct Windows {
 impl Windows {
     pub(crate) fn new(context: EditorContext) -> Self {
         let mut registrations = BTreeMap::new();
+        let plugins = context.plugins();
         let declarations = acacia_script_rs::editor::document::declarations_from(
-            &acacia_script_rs::editor::EDITOR_DECLARATIONS,
+            &plugins.declaration_values(),
+            plugins.level(),
         );
         for descriptor in declarations.windows {
             let mut factories = EDITOR_WINDOW_FACTORIES
                 .iter()
-                .filter(|factory| factory.id == descriptor.id);
+                .filter(|factory| factory.id == descriptor.id && plugins.admits(factory.plugin));
             if let Some(factory) = factories.next() {
                 if factories.next().is_none() {
                     registrations.insert(

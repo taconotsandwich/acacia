@@ -1,9 +1,9 @@
 use std::{cell::Cell, rc::Rc};
 
-use acacia_script_rs::editor::{EditorDeclarationKind, EDITOR_CALLBACKS, EDITOR_DECLARATIONS};
+use acacia_script_rs::editor::EditorDeclarationKind;
 use serde_json::Value;
 
-use crate::{EditorContext, EditorEvent, EditorEventKind};
+use crate::{plugins::PluginScope, EditorContext, EditorEvent, EditorEventKind};
 
 pub(crate) mod commands;
 mod processors;
@@ -38,10 +38,18 @@ impl EditorPluginSession {
         })
     }
 
+    /// A session of every plugin in this binary over `host`.
     pub(crate) fn with_transport(
         host: impl Fn(crate::native::HostRequest) -> Result<Value, String> + 'static,
     ) -> Self {
-        let context = EditorContext::new(Rc::new(host));
+        Self::scoped(PluginScope::default(), host)
+    }
+
+    fn scoped(
+        plugins: PluginScope,
+        host: impl Fn(crate::native::HostRequest) -> Result<Value, String> + 'static,
+    ) -> Self {
+        let context = EditorContext::scoped(Rc::new(host), plugins);
         let windows = Rc::new(crate::window::Windows::new(context.clone()));
         context.set_windows(Rc::downgrade(&windows));
         let panels = Rc::new(crate::panels::Panels::new(context.clone()));
@@ -58,13 +66,40 @@ impl EditorPluginSession {
         }
     }
 
+    /// Builds a session of `plugins` over `host` and stages the saved window
+    /// state before any extension code runs. The owner publishes the session
+    /// before [`Self::start`], so host calls made while its hooks run can
+    /// reach it.
+    pub(crate) fn stage(
+        plugins: PluginScope,
+        host: impl Fn(crate::native::HostRequest) -> Result<Value, String> + 'static,
+        state: &Value,
+    ) -> Result<Rc<Self>, String> {
+        let session = Rc::new(Self::scoped(plugins, host));
+        session.call("windowStage", state)?;
+        Ok(session)
+    }
+
+    /// Runs the load hooks, restores and resumes windows, then enables tools.
+    /// Returns every failure they reported.
+    pub(crate) fn start(&self) -> Vec<String> {
+        let mut failures = self.run_hooks("codeLoaded");
+        failures.extend(reported(self.call("windowRestore", &Value::Null)));
+        failures.extend(self.run_hooks("codeInitializing"));
+        failures.extend(reported(self.call("windowResume", &Value::Null)));
+        failures.extend(self.enable_tools());
+        failures
+    }
+
     pub fn run_hooks(&self, kind: &str) -> Vec<String> {
         if !self.active.get() {
             return vec!["The Rust editor session has unloaded".into()];
         }
         self.context.with(|| {
-            let mut hooks: Vec<_> = EDITOR_DECLARATIONS
-                .iter()
+            let mut hooks: Vec<_> = self
+                .context
+                .plugins()
+                .declarations()
                 .filter_map(|entry| match entry.kind {
                     EditorDeclarationKind::Hook(hook) if hook.kind == kind => {
                         Some((entry.plugin, hook))
@@ -99,7 +134,7 @@ impl EditorPluginSession {
         if !self.active.get() {
             return Err("The Rust editor session has unloaded".into());
         }
-        invoke_callback(kind, type_name, method, arguments)
+        invoke_callback(self.context.plugins(), kind, type_name, method, arguments)
     }
 
     pub fn shutdown(&self) -> Vec<String> {
@@ -127,7 +162,7 @@ impl EditorPluginSession {
             "guiOwns" if arguments["owner"]["kind"] == "window" => self.windows.call("windowOwns", &serde_json::json!({"id": arguments["owner"]["id"], "instance": arguments["instance"], "canvas": arguments["canvas"]})),
             operation if operation.starts_with("overlay") || operation.starts_with("settings") || matches!(operation, "guiOwns" | "panelFailures") => self.panels.call(operation, arguments),
             operation if operation.starts_with("window") => self.windows.call(operation, arguments),
-            "gizmos" => crate::gizmos::draw_batch(arguments),
+            "gizmos" => crate::gizmos::draw_batch(self.context.plugins(), arguments),
             "hooks" => Ok(serde_json::json!(
                 self.run_hooks(arguments.as_str().ok_or("Missing hook kind")?)
             )),
@@ -154,7 +189,7 @@ impl EditorPluginSession {
             "hasCommand" => Ok(serde_json::json!(
                 self.has_command(arguments.as_str().ok_or("Missing command id")?)
             )),
-            "command" => commands::execute(arguments),
+            "command" => commands::execute(self.context.plugins(), arguments),
             "disabledCommands" => Ok(self.disabled_commands()),
             "hasTool" => Ok(serde_json::json!(self
                 .tools
@@ -178,17 +213,26 @@ impl EditorPluginSession {
         if !self.active.get() || self.stopping.get() {
             return vec!["The Rust editor session has unloaded".into()];
         }
-        self.context.with(|| self.tools.enable())
+        self.context
+            .with(|| self.tools.enable(self.context.plugins()))
+    }
+}
+
+fn reported(result: Result<Value, String>) -> Vec<String> {
+    match result {
+        Ok(value) => serde_json::from_value(value).unwrap_or_else(|error| vec![error.to_string()]),
+        Err(error) => vec![error],
     }
 }
 
 fn invoke_callback(
+    plugins: &PluginScope,
     kind: &str,
     type_name: &str,
     method: &str,
     arguments: &str,
 ) -> Result<String, String> {
-    let mut callbacks = EDITOR_CALLBACKS.iter().filter(|callback| {
+    let mut callbacks = plugins.callbacks().filter(|callback| {
         callback.kind == kind && callback.type_name == type_name && callback.method == method
     });
     let callback = callbacks

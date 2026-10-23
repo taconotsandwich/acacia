@@ -8,7 +8,7 @@ use crate::{editor_services::EditorServices, render_coordinator::tick::EditorSur
 use acacia_editor::host::EditorHost;
 use acacia_editor_protocol::{callback::CallbackResponse, EditorHostErrorKind, EditorHostResponse};
 mod rust;
-pub(crate) use rust::dispatch as rust_dispatch;
+pub(crate) use rust::{dispatch as rust_dispatch, linked_dispatch};
 
 #[derive(Clone)]
 struct HostContext {

@@ -1,18 +1,27 @@
 #[path = "rust_fixture_plugin.rs"]
 mod plugin;
 
+/// The fixture plugin's declaration document, as its play image emits it.
+/// This test binary also links a package editor fixture, so the document
+/// takes only the fixture plugin's entries.
 pub(super) fn document_json() -> String {
-    let dir = tempfile::tempdir().unwrap();
-    let artifact = dir.path().join("editor-declarations.json");
-    acacia_play_child::emit_editor_declarations(&artifact).unwrap();
-    std::fs::read_to_string(artifact).unwrap()
+    let entries: Vec<_> = acacia_script_rs::editor::EDITOR_DECLARATIONS
+        .iter()
+        .filter(|entry| entry.plugin == plugin::FIXTURE_PLUGIN)
+        .copied()
+        .collect();
+    acacia_script_rs::editor::document::declarations_json(
+        &entries,
+        acacia_script_manifest::editor::DeclarationLevel::Project,
+    )
+    .unwrap()
 }
 
 pub(super) fn declarations() -> super::ManagedEditorDeclarations {
     use super::DeclarationProducer;
     let dir = tempfile::tempdir().unwrap();
     let artifact = dir.path().join("editor-declarations.json");
-    acacia_play_child::emit_editor_declarations(&artifact).unwrap();
+    std::fs::write(&artifact, document_json()).unwrap();
     super::RustDeclarationProducer::new(artifact)
         .startup_declarations(None, None, &|_| Ok(()))
         .unwrap()
