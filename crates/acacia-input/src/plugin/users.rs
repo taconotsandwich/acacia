@@ -87,13 +87,21 @@ impl InputResource {
         {
             return Err(InputUserError::DisconnectedDevice);
         }
+        if self.users.owner(device).is_some_and(|owner| owner != user) {
+            self.providers.stop_haptics(device);
+        }
         self.users.pair(user, device)?;
         self.pair_platform_user_devices();
         Ok(())
     }
 
     pub fn unpair(&mut self, user: InputUser, device: DeviceId) -> Result<(), InputUserError> {
-        self.users.unpair(user, device)
+        let owned = self.users.owner(device) == Some(user);
+        self.users.unpair(user, device)?;
+        if owned {
+            self.providers.stop_haptics(device);
+        }
+        Ok(())
     }
 
     pub fn inject_frame_input(

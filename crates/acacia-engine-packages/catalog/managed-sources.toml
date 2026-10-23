@@ -451,6 +451,7 @@ files = [
   "InputTestHelpers.cs",
   "InputUsage.cs",
   "InputUser.cs",
+  "InputUserRumble.cs",
   "InputUsers.cs",
   "InputValue.cs",
   "InputValueType.cs",

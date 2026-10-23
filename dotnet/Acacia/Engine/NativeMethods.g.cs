@@ -11431,6 +11431,69 @@ internal static partial class NativeMethods
         }
     }
 
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_user_rumble")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_user_rumble_native(int user_index, float low, float high, double duration);
+
+    internal static StatusCode acacia_input_user_rumble(int user_index, float low, float high, double duration)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_user_rumble_native(user_index, low, high, duration);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_user_rumble_native(user_index, low, high, duration);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_user_rumble", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_user_stop_rumble")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_user_stop_rumble_native(int user_index);
+
+    internal static StatusCode acacia_input_user_stop_rumble(int user_index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_user_stop_rumble_native(user_index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_user_stop_rumble_native(user_index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_user_stop_rumble", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_test_world_haptics")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_input_test_world_haptics_native(IntPtr out_ptr, int capacity);
+
+    internal static int acacia_input_test_world_haptics(IntPtr out_ptr, int capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_test_world_haptics_native(out_ptr, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_test_world_haptics_native(out_ptr, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_test_world_haptics", __ffiStart);
+        }
+    }
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read the Joint3D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_get")]

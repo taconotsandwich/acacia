@@ -1,0 +1,38 @@
+use super::user_access::write_user;
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::StatusCode;
+
+#[no_mangle]
+pub extern "C" fn acacia_input_user_rumble(
+    user_index: i32,
+    low: f32,
+    high: f32,
+    duration: f64,
+) -> StatusCode {
+    let Ok(duration) = std::time::Duration::try_from_secs_f64(duration) else {
+        set_last_error("rumble duration must be finite and nonnegative");
+        return StatusCode::InvalidArgument;
+    };
+    write_user(user_index, |input, user| {
+        match input.rumble(user, low, high, duration) {
+            Ok(()) => StatusCode::Ok,
+            Err(error) => {
+                set_last_error(&error.to_string());
+                StatusCode::InvalidArgument
+            }
+        }
+    })
+    .unwrap_or_else(|status| status)
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_input_user_stop_rumble(user_index: i32) -> StatusCode {
+    write_user(user_index, |input, user| match input.stop_rumble(user) {
+        Ok(()) => StatusCode::Ok,
+        Err(error) => {
+            set_last_error(&error.to_string());
+            StatusCode::InvalidHandle
+        }
+    })
+    .unwrap_or_else(|status| status)
+}

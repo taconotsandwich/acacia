@@ -142,6 +142,18 @@ internal sealed class NativeInputWorld : IDisposable
         }
     }
 
+    internal unsafe string HapticCallsJson()
+    {
+        int count = NativeMethods.acacia_input_test_world_haptics(IntPtr.Zero, 0);
+        byte[] bytes = new byte[count];
+        fixed (byte* ptr = bytes)
+        {
+            if (NativeMethods.acacia_input_test_world_haptics((IntPtr)ptr, count) != count)
+                throw new InvalidOperationException("Haptics log changed while reading.");
+        }
+        return InputGuards.StrictUtf8.GetString(bytes);
+    }
+
     internal void AdvanceFrame()
     {
         StatusCode status = NativeMethods.acacia_input_test_world_advance_frame();

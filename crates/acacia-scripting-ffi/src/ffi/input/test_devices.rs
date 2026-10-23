@@ -4,7 +4,7 @@ use acacia_input::provider::{ControlInfo, DeviceInfo, MockProvider, PlatformUser
 use acacia_input::InputProvider;
 use acacia_input::{ActionValue, ControlBindingKind, DeviceId, InputResource, QueuedInputEvent};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::write_resource;
+use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 use acacia_scripting_core::StatusCode;
 use serde::Deserialize;
 use std::borrow::Cow;
@@ -134,6 +134,8 @@ pub unsafe extern "C" fn acacia_input_test_world_device_frame(
     let provider = DisplayProvider {
         inner: provider,
         metadata: frame.devices,
+        haptics: read_resource::<super::test_haptics::HapticLog, _>(Clone::clone)
+            .unwrap_or_default(),
     };
     write_resource::<InputResource, _>(|input| {
         if input.layouts().get("TestPad").is_none() {
@@ -156,6 +158,7 @@ pub unsafe extern "C" fn acacia_input_test_world_device_frame(
 struct DisplayProvider {
     inner: MockProvider,
     metadata: Vec<TestDevice>,
+    haptics: super::test_haptics::HapticLog,
 }
 
 impl DisplayProvider {
@@ -177,10 +180,10 @@ impl InputProvider for DisplayProvider {
         self.inner.devices()
     }
     fn set_haptics(&mut self, id: DeviceId, low: f32, high: f32, duration: f32) {
-        self.inner.set_haptics(id, low, high, duration);
+        self.haptics.start(id, low, high, duration);
     }
     fn stop_haptics(&mut self, id: DeviceId) {
-        self.inner.stop_haptics(id);
+        self.haptics.stop(id);
     }
     fn display_name(&self, id: DeviceId, control: &str) -> Option<Cow<'_, str>> {
         let device = self.metadata(id)?;

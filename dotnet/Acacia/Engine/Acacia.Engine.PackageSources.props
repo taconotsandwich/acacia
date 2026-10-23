@@ -395,6 +395,7 @@
     <Compile Include="InputTestHelpers.cs" />
     <Compile Include="InputUsage.cs" />
     <Compile Include="InputUser.cs" />
+    <Compile Include="InputUserRumble.cs" />
     <Compile Include="InputUsers.cs" />
     <Compile Include="InputValue.cs" />
     <Compile Include="InputValueType.cs" />

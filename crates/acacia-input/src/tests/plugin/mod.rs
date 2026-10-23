@@ -126,3 +126,5 @@ include!("action_event_sources.rs");
 include!("platform_users.rs");
 
 include!("fixed_input.rs");
+
+include!("haptics.rs");

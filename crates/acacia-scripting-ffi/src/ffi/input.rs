@@ -143,3 +143,8 @@ pub use rebinding::*;
 
 mod binding_display;
 pub use binding_display::*;
+
+mod haptics;
+pub use haptics::*;
+mod test_haptics;
+pub use test_haptics::acacia_input_test_world_haptics;

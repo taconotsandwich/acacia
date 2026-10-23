@@ -544,3 +544,8 @@ pub use action_events::{ActionEvent, InputActionEvent};
 mod fixed_input;
 #[cfg(feature = "action-maps")]
 pub use fixed_input::FixedInput;
+
+#[cfg(feature = "action-maps")]
+mod haptics;
+#[cfg(feature = "action-maps")]
+pub use haptics::InputRumbleError;

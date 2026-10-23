@@ -117,3 +117,6 @@ pub use rebind::InputOverrideIssue;
 pub mod fixed;
 #[cfg(feature = "action-maps")]
 pub use fixed::FixedButtonState;
+
+#[cfg(feature = "action-maps")]
+pub use plugin::InputRumbleError;
