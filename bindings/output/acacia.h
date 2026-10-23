@@ -2034,6 +2034,7 @@ int32_t acacia_input_paired_devices(int32_t user_index, uint32_t* out_ptr, int32
 uint64_t acacia_input_fixed_reader_create(int32_t user_index, uint64_t map_id);
 uint8_t acacia_input_fixed_reader_release(uint64_t reader);
 int32_t acacia_input_fixed_reader_sample(uint64_t reader, acacia_fixed_action_sample* out_ptr, int32_t out_capacity, uint8_t* payload_ptr, int32_t payload_capacity, uint32_t* out_tick, uint8_t* out_overrun, int32_t* out_payload_required);
+int32_t acacia_input_read_trace_with_payloads(int32_t user_index, uint64_t since, acacia_intent_entry* out_ptr, int32_t out_capacity, uint8_t* payload_ptr, int32_t payload_capacity, int32_t* out_payload_required);
 uint32_t acacia_input_intern_name(uint8_t kind, const uint8_t* text_ptr, int32_t text_len);
 int32_t acacia_input_interned_name(uint32_t id, uint8_t part, uint8_t* out_ptr, int32_t out_capacity);
 uint32_t acacia_input_layout_base(uint32_t id);

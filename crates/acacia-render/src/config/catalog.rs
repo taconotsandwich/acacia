@@ -403,6 +403,13 @@ fn allowed_fields(authored_type: &str) -> &'static [&'static str] {
             "current_frame_weight",
             "anti_flicker",
         ],
+        "AcaciaContactShadowFeature" => &[
+            "length",
+            "max_distance",
+            "steps",
+            "thickness",
+            "half_resolution",
+        ],
         "AcaciaBloomFeature" => &["threshold", "intensity", "scatter", "max_iterations"],
         "AcaciaColorGradingFeature" => &[
             "mode",
