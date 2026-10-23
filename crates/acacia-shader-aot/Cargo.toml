@@ -9,6 +9,9 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[features]
+gpu-timings = ["acacia-render/profiler-gpu"]
+
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }

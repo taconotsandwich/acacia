@@ -191,18 +191,26 @@ fn local_shadow_arrays_occlude_on_both_rendering_paths() {
         return;
     };
     for samples in [1, 4] {
-        for extra in [FORWARD, NO_EXTRA] {
+        for (extra, render_scale) in [
+            (FORWARD, 1.0),
+            (FORWARD, 0.5),
+            (NO_EXTRA, 1.0),
+            (NO_EXTRA, 0.5),
+        ] {
             for spot in [false, true] {
                 for layered in [false, true] {
                     let scene = |occluded| {
                         super::face_pixel(&gpu, samples, extra, white(), |app| {
+                            app.world
+                                .resource_mut::<acacia_render::RenderTargetSettings>()
+                                .render_scale = render_scale;
                             local_shadow_scene(app, spot, occluded, layered);
                         })
                     };
                     let lit = scene(false);
                     let shadowed = scene(true);
                     assert!(lit[1] >= shadowed[1].saturating_add(64),
-                        "samples={samples} spot={spot} layered={layered}: lit={lit:?}, shadowed={shadowed:?}");
+                        "samples={samples}, scale={render_scale} spot={spot} layered={layered}: lit={lit:?}, shadowed={shadowed:?}");
                 }
             }
         }
@@ -212,11 +220,15 @@ fn local_shadow_arrays_occlude_on_both_rendering_paths() {
 fn directional_shadow_pixel(
     gpu: &GpuDevice,
     samples: u32,
+    render_scale: f32,
     extra: Extra,
     diameter: f32,
     blocker_distance: Option<f32>,
 ) -> [u8; 4] {
     super::face_pixel(gpu, samples, extra, white(), |app| {
+        app.world
+            .resource_mut::<acacia_render::RenderTargetSettings>()
+            .render_scale = render_scale;
         let light = app.world.spawn();
         app.world.add_component(
             light,
@@ -254,20 +266,28 @@ fn a_larger_sun_softens_a_directional_shadow() {
         return;
     };
     for samples in [1, 4] {
-        for extra in [FORWARD, NO_EXTRA] {
-            let sharp = directional_shadow_pixel(&gpu, samples, extra, 0.0, Some(20.0));
-            let soft = directional_shadow_pixel(&gpu, samples, extra, 45.0, Some(20.0));
-            let close = directional_shadow_pixel(&gpu, samples, extra, 45.0, Some(6.0));
+        for (extra, render_scale) in [
+            (FORWARD, 1.0),
+            (FORWARD, 0.5),
+            (NO_EXTRA, 1.0),
+            (NO_EXTRA, 0.5),
+        ] {
+            let sharp =
+                directional_shadow_pixel(&gpu, samples, render_scale, extra, 0.0, Some(20.0));
+            let soft =
+                directional_shadow_pixel(&gpu, samples, render_scale, extra, 45.0, Some(20.0));
+            let close =
+                directional_shadow_pixel(&gpu, samples, render_scale, extra, 45.0, Some(8.0));
             assert_eq!(sharp[3], 255, "the sharp fixture must draw");
             assert_eq!(soft[3], 255, "the soft fixture must draw");
             assert_eq!(close[3], 255, "the close fixture must draw");
             assert!(
                 soft[1] >= sharp[1].saturating_add(32),
-                "samples={samples}: sharp={sharp:?}, soft={soft:?}"
+                "samples={samples}, scale={render_scale}: sharp={sharp:?}, soft={soft:?}"
             );
             assert!(
                 soft[1] >= close[1].saturating_add(16),
-                "samples={samples}: close={close:?}, far={soft:?}"
+                "samples={samples}, scale={render_scale}: close={close:?}, far={soft:?}"
             );
         }
     }
@@ -279,18 +299,24 @@ fn directional_pcss_keeps_an_unobstructed_plane_lit() {
         return;
     };
     for samples in [1, 4] {
-        for extra in [FORWARD, NO_EXTRA] {
-            let sharp = directional_shadow_pixel(&gpu, samples, extra, 0.0, None);
+        for (extra, render_scale) in [
+            (FORWARD, 1.0),
+            (FORWARD, 0.5),
+            (NO_EXTRA, 1.0),
+            (NO_EXTRA, 0.5),
+        ] {
+            let sharp = directional_shadow_pixel(&gpu, samples, render_scale, extra, 0.0, None);
             assert_eq!(sharp[3], 255);
             assert!(
                 sharp[1] >= 128,
                 "the unobstructed surface must be lit: {sharp:?}"
             );
             for diameter in [0.53, 5.0, 45.0] {
-                let soft = directional_shadow_pixel(&gpu, samples, extra, diameter, None);
+                let soft =
+                    directional_shadow_pixel(&gpu, samples, render_scale, extra, diameter, None);
                 assert_eq!(soft[3], 255);
                 assert!(sharp[1].abs_diff(soft[1]) <= 8,
-                    "samples={samples}, diameter={diameter}: unobstructed sharp={sharp:?}, soft={soft:?}");
+                    "samples={samples}, scale={render_scale}, diameter={diameter}: unobstructed sharp={sharp:?}, soft={soft:?}");
             }
         }
     }

@@ -26,6 +26,8 @@ use super::{
 
 mod lobes;
 mod occlusion;
+#[cfg(feature = "gpu-timings")]
+mod shadow_timings;
 
 /// The shaders of the screen-space and decal features.
 const POST3D: &[(&str, &[acacia_shader::ShaderVariantSet])] = &[(

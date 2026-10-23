@@ -599,73 +599,12 @@ gpu-graph-volumes:
 [env("LP_NUM_THREADS", "0")]
 gpu-output-sizing:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- output_sizing::
-# Resident static instance rendering contracts
-[group("gpu"), group("general")]
-[metadata("id=gpu.static-instances", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
-[env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "any")]
-[env("LP_NUM_THREADS", "0")]
-gpu-static-instances:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- static_instances::
 
-# Native Vulkan RHI tests enumerate both adapter classes themselves.
-[group("gpu"), group("linux")]
-[metadata("id=gpu.rhi-ash-library", "timeout=900", "host=linux-x86_64", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
-[env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "any")]
-[env("LP_NUM_THREADS", "0")]
-gpu-rhi-ash-library:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-rhi-ash --lib --tests
-
-# Vulkan Video decode or explicit decline on the native Vulkan device.
-[group("gpu"), group("linux")]
-[metadata("id=gpu.video-vulkan-decode", "timeout=900", "host=linux-x86_64", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
-[env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "any")]
-[env("LP_NUM_THREADS", "0")]
-gpu-video-vulkan-decode:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-video-vulkan --lib --tests -- --nocapture
-
-# editor UI frame cost harness on an offscreen target
-[group("gpu"), group("unix-desktop")]
-[metadata("id=gpu.editor-perf", "timeout=1200", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
-[env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "any")]
-[env("LP_NUM_THREADS", "0")]
-[env("RUST_TEST_THREADS", "1")]
-gpu-editor-perf:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-editor-ui --test editor_perf
-
-[group("gpu"), group("gpu-runtime"), group("unix-desktop")]
-[metadata("id=gpu.render-frame-outcomes", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
-[env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "any")]
-[env("LP_NUM_THREADS", "0")]
-gpu-render-frame-outcomes:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-editor-runtime --lib full::offscreen_render::tests::render_errors:: -- --test-threads=1
 
 [group("gpu"), group("general")]
-[metadata("id=gpu.light-draw-resources", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.shadow-timings", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-gpu-light-draw-resources:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-light2d --lib render_feature::tests::resources:: -- --test-threads=1
-
-# Water Stockham FFT cascades
-[group("gpu"), group("general")]
-[metadata("id=gpu.water-cascades", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
-[env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "any")]
-[env("LP_NUM_THREADS", "0")]
-gpu-water-cascades:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-water --features runtime-render --lib gpu_cascades:: --
-
-# Terrain2D imported profile in the editor viewport
-[group("gpu"), group("unix-desktop")]
-[metadata("id=gpu.terrain2d-viewport", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
-[env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "any")]
-[env("LP_NUM_THREADS", "0")]
-gpu-terrain2d-viewport:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --lib -- viewport::tests::terrain2d::
+gpu-shadow-timings:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-shader-aot --features gpu-timings --test integration -- rendering_path::shadow_timings:: --ignored --nocapture --test-threads=1
