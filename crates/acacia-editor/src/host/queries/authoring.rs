@@ -18,7 +18,11 @@ pub(in crate::host) fn answer(
         // neither arrives here.
         AuthoringRoute::AuthoringNavigationBake
         | AuthoringRoute::AuthoringEditorToolsSetActive
-        | AuthoringRoute::ViewportsViewportActiveTool => None,
+        | AuthoringRoute::ViewportsViewportActiveTool
+        | AuthoringRoute::ViewportsViewportSnapSettings
+        | AuthoringRoute::Terrain2DShapeToolGetState
+        | AuthoringRoute::Terrain2DShapeToolSetSelectedPoint
+        | AuthoringRoute::Terrain2DShapeToolSelectionChanged => None,
         AuthoringRoute::AuthoringShaderGraphCompile => Some(shader_graph_compile(request)),
         AuthoringRoute::AuthoringShapeOutlineCompute
         | AuthoringRoute::AuthoringShapeOutlineEvaluate

@@ -970,6 +970,7 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-script-manifest",
  "acacia-script-rs",
+ "acacia-terrain",
  "acacia-ui-api",
  "glam 0.33.7",
  "serde",

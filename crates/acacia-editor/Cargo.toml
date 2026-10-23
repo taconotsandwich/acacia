@@ -143,6 +143,7 @@ editor-package-acacia-rendering = [
 editor-package-acacia-rendering2d = [
     "editor-package-acacia-rendering",
     "acacia-import/acacia-rendering2d",
+    "acacia-ecs/dimension-2d",
 ]
 editor-package-acacia-rendering3d = [
     "editor-package-acacia-rendering",

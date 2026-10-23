@@ -118,4 +118,5 @@ internal enum EditorEventKind
     HierarchyChanged,
     ConsoleEntryReceived,
     ProfilerFrameReceived,
+    Terrain2DPointSelectionChanged,
 }

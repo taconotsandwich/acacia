@@ -74,7 +74,6 @@ managed_routes! {
     VIEWPORTS_VIEWPORT_MODE => "Acacia.Editor.Viewports.Viewport.Mode";
     VIEWPORTS_VIEWPORT_CAMERA => "Acacia.Editor.Viewports.Viewport.Camera";
     VIEWPORTS_VIEWPORT_TRANSFORM_SPACE => "Acacia.Editor.Viewports.Viewport.TransformSpace";
-    VIEWPORTS_VIEWPORT_SNAP_SETTINGS => "Acacia.Editor.Viewports.Viewport.SnapSettings";
     VIEWPORTS_VIEWPORT_OPTIONS => "Acacia.Editor.Viewports.Viewport.Options";
     VIEWPORTS_VIEWPORT_FRAME_SELECTION => "Acacia.Editor.Viewports.Viewport.FrameSelection";
     VIEWPORTS_VIEWPORT_FOCUS => "Acacia.Editor.Viewports.Viewport.Focus";

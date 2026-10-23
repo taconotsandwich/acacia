@@ -131,7 +131,7 @@ public sealed partial class EditorApiSurfaceTests
             ToolPointerPhase.Down,
             ToolModifiers.Shift,
             Vector2.One,
-            new Ray3D(Vector3.Zero, Vector3.UnitZ));
+            new Ray3D(Vector3.Zero, Vector3.UnitZ), Matrix4x4.Identity, new Vector2(256));
 
         Assert.Equal(ToolResponse.Ignored, tools.Pointer(down));
         Assert.True(tools.Activate("a"));

@@ -12,6 +12,7 @@ pub enum EditorEventKind {
     HierarchyChanged,
     WorldChanged,
     UndoChanged,
+    Terrain2DPointSelectionChanged,
     BuildStarted,
     BuildFinished,
     AssetsChanged,

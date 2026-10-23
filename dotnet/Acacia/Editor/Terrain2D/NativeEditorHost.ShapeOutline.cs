@@ -17,7 +17,7 @@ internal static partial class NativeEditorHostWire
             ["corner"] = EditorHostWireValue.Bool(point.Corner),
         });
 
-    private static ShapePoint ShapePointValue(EditorHostWireValue value)
+    internal static ShapePoint ShapePointValue(EditorHostWireValue value)
     {
         var fields = value.AsObject();
         var point = new ShapePoint(

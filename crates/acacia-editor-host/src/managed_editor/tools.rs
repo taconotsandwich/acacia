@@ -52,11 +52,18 @@ pub struct ToolPointer {
     pub position: [f32; 2],
     pub ray_origin: [f32; 3],
     pub ray_direction: [f32; 3],
+    pub view_projection: [f32; 16],
+    pub view_size: [f32; 2],
 }
 
 /// Called with the view and no output to draw and return the drawing's
 /// size, then with no view and a buffer to copy it.
 type DrawStartupToolFn = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32;
+
+#[cfg(feature = "editor-package-acacia-terrain2d")]
+mod terrain2d;
+#[cfg(feature = "editor-package-acacia-terrain2d")]
+pub(crate) use terrain2d::terrain_shape_tool;
 
 const MAX_DRAWING_BYTES: i32 = 16 * 1024 * 1024;
 
@@ -96,7 +103,10 @@ pub fn tool_pointer(pointer: &ToolPointer) -> Result<ToolResponse, ManagedEditor
     let [x, y] = pointer.position;
     let [ox, oy, oz] = pointer.ray_origin;
     let [dx, dy, dz] = pointer.ray_direction;
-    let values = [x, y, ox, oy, oz, dx, dy, dz];
+    let mut values = [0.0; 26];
+    values[..8].copy_from_slice(&[x, y, ox, oy, oz, dx, dy, dz]);
+    values[8..24].copy_from_slice(&pointer.view_projection);
+    values[24..].copy_from_slice(&pointer.view_size);
     let code = unsafe { send(phase, pointer.modifiers.bits(), values.as_ptr()) };
     editor.response(code)
 }

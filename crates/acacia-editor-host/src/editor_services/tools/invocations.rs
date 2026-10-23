@@ -61,6 +61,7 @@ impl EditorServices {
             ExtensionProvider::Rust => response(self.call_rust_editor("toolPointer", json!({
                 "phase": match pointer.phase { ToolPointerPhase::Down => "down", ToolPointerPhase::Move => "move", ToolPointerPhase::Drag => "drag", ToolPointerPhase::Up => "up" },
                 "position": pointer.position, "rayOrigin": pointer.ray_origin, "rayDirection": pointer.ray_direction,
+                "viewProjection": pointer.view_projection, "viewSize": pointer.view_size,
                 "modifiers": modifiers(pointer.modifiers),
             }))?),
         }

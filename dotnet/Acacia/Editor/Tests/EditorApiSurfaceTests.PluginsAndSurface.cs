@@ -127,8 +127,10 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal("UICanvas", Assert.Single(uiImage.Components).StableId);
         Assert.DoesNotContain(declarations.NodeCreations, creation =>
             creation.Components.Any(component => component.StableId == "UIElement"));
-        // The built-in tools belong to the editor; only plugins declare tools.
-        Assert.Empty(declarations.Tools);
+        var shape = Assert.Single(declarations.Tools, tool => tool.Id == "acacia.terrain2d.shape");
+        Assert.True(shape.Engine);
+        Assert.Equal("builtin:shape-edit", shape.Icon);
+        Assert.Equal("acacia.terrain.Terrain2D", shape.ComponentTarget);
     }
 
     [Fact]

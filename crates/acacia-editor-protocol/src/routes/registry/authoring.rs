@@ -111,6 +111,46 @@ route_group! {
         refresh: [],
         notes: ["Pure geometry using the same implementation as the runtime; no play session is needed."],
     }
+    TERRAIN2D_SHAPE_TOOL_GET_STATE => Terrain2DShapeToolGetState {
+        api: "Acacia.Editor.Authoring.Terrain2DShapeTool.GetState",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::Terrain2DShapeToolGetState)),
+        description: "Read the active Terrain2D shape tool and selected point indices.",
+        arguments: [
+
+        ],
+        result: "object: { active, selectedPoints }",
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-terrain2d")],
+        refresh: [],
+        notes: ["Requires the live editor's engine-shipped shape tool."],
+    }
+    TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT => Terrain2DShapeToolSetSelectedPoint {
+        api: "Acacia.Editor.Authoring.Terrain2DShapeTool.SetSelectedPoint",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::Terrain2DShapeToolSetSelectedPoint)),
+        description: "Edit one selected terrain point through the active tool and its undo scope.",
+        arguments: [
+            ("index", "u32", true, "Selected point index."),
+            ("point", "object", true, "ShapePoint in the shape's local space."),
+        ],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-terrain2d")],
+        refresh: [crate::routes::RefreshTarget::World, crate::routes::RefreshTarget::Inspector, crate::routes::RefreshTarget::Viewport, crate::routes::RefreshTarget::History],
+        notes: ["Requires the live editor's engine-shipped shape tool."],
+    }
+    TERRAIN2D_SHAPE_TOOL_SELECTION_CHANGED => Terrain2DShapeToolSelectionChanged {
+        api: "Acacia.Editor.Authoring.Terrain2DShapeTool.SelectionChanged",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::Terrain2DShapeToolSelectionChanged)),
+        description: "Queue a point-selection notification from the engine tool.",
+        arguments: [
+
+        ],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-terrain2d")],
+        refresh: [],
+        notes: ["Requires the live editor's engine-shipped shape tool."],
+    }
     AUTHORING_EDITOR_TOOLS_SET_ACTIVE => AuthoringEditorToolsSetActive {
         api: "Acacia.Editor.Authoring.EditorTools.SetActive",
         kind: Command,
@@ -123,6 +163,20 @@ route_group! {
         requirements: [],
         refresh: [crate::routes::RefreshTarget::Viewport, crate::routes::RefreshTarget::History],
         notes: ["Fails without changing the active tool when the id is unknown, or when the tool targets a component no selected node holds. A declared tool's OnActivated runs on the next editor frame."],
+    }
+    VIEWPORTS_VIEWPORT_SNAP_SETTINGS => ViewportsViewportSnapSettings {
+        api: "Acacia.Editor.Viewports.Viewport.SnapSettings",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::ViewportsViewportSnapSettings)),
+        description: "Read or set the world viewport's authoring snap settings for this editor session.",
+        arguments: [
+            ("id", "string", true, "World viewport id: world."),
+            ("value", "object", false, "SnapSettings: enabled, moveStep, rotateDegrees and scaleStep. Steps must be finite and positive."),
+        ],
+        result: "object SnapSettings",
+        requirements: [],
+        refresh: [crate::routes::RefreshTarget::Viewport],
+        notes: ["Snap preferences are session presentation state, not world edits or undo operations."],
     }
     VIEWPORTS_VIEWPORT_ACTIVE_TOOL => ViewportsViewportActiveTool {
         api: "Acacia.Editor.Viewports.Viewport.ActiveTool",

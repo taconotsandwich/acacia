@@ -153,11 +153,14 @@ fn consumers_import_wire_types_from_the_protocol_crate() {
                 .collect::<String>();
             let reexports_protocol = compact.starts_with("pubuseacacia_editor_protocol")
                 || (compact.starts_with("pub(") && compact.contains(")useacacia_editor_protocol"));
-            let build_data = compact.starts_with("pubuseacacia_editor_protocol::build::{")
+            // Public authoring values are shared with the SDK; wire envelopes
+            // remain available only through their canonical protocol owner.
+            let public_data = (compact.starts_with("pubuseacacia_editor_protocol::build::{")
+                || compact == "pubuseacacia_editor_protocol::viewport::SnapSettings;")
                 && !compact.contains('*')
                 && !contains_wire_type(&statement);
             assert!(
-                !reexports_protocol || build_data,
+                !reexports_protocol || public_data,
                 "{} re-exports the canonical protocol crate: {statement}",
                 path.display()
             );

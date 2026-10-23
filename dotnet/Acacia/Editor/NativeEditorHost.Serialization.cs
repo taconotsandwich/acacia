@@ -133,6 +133,13 @@ internal static partial class NativeEditorHostWire
             PropertyPath typed => EditorHostWireValue.String(typed.Value ?? string.Empty),
             ViewportId typed => EditorHostWireValue.String(typed.Value ?? string.Empty),
             ViewportTool typed => EditorHostWireValue.String(typed.Id ?? string.Empty),
+            SnapSettings typed => EditorHostWireValue.Object(new Dictionary<string, EditorHostWireValue>
+            {
+                ["enabled"] = EditorHostWireValue.Bool(typed.Enabled),
+                ["moveStep"] = EditorHostWireValue.F64(typed.MoveStep),
+                ["rotateDegrees"] = EditorHostWireValue.F64(typed.RotateDegrees),
+                ["scaleStep"] = EditorHostWireValue.F64(typed.ScaleStep),
+            }),
             PropertyValue typed => PropertyValueWireValue(typed, entities),
             EditorTransform3D typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)

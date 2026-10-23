@@ -13,9 +13,9 @@ use acacia_editor_protocol::routes::{
 };
 
 /// Every route spec declared across `ROUTE_GROUPS`.
-const TOTAL_ROUTES: usize = 175;
+const TOTAL_ROUTES: usize = 179;
 /// Routes reachable on the host surface (`Host` plus `Override` bindings).
-const HOST_BOUND_ROUTES: usize = 165;
+const HOST_BOUND_ROUTES: usize = 169;
 /// Routes reachable on the live surface (`Live` plus `Override` bindings).
 const LIVE_BOUND_ROUTES: usize = 12;
 /// Routes that only exist on the live surface (`Live` bindings).
@@ -25,25 +25,25 @@ const OVERRIDE_ROUTES: usize = 2;
 
 /// Host-bound routes per kind.
 const HOST_QUERY: usize = 52;
-const HOST_COMMAND: usize = 65;
-const HOST_COMMAND_VALUE: usize = 46;
+const HOST_COMMAND: usize = 67;
+const HOST_COMMAND_VALUE: usize = 48;
 const HOST_JOB: usize = 2;
 
 /// Every route per kind, live-only routes included.
 const TOTAL_QUERY: usize = 55;
-const TOTAL_COMMAND: usize = 65;
-const TOTAL_COMMAND_VALUE: usize = 53;
+const TOTAL_COMMAND: usize = 67;
+const TOTAL_COMMAND_VALUE: usize = 55;
 const TOTAL_JOB: usize = 2;
 
 /// Managed route ids carry no spec; `route_ids` chains them after the specs.
-const MANAGED_ROUTE_IDS: usize = 73;
+const MANAGED_ROUTE_IDS: usize = 72;
 const DECLARED_ROUTE_IDS: usize = TOTAL_ROUTES + MANAGED_ROUTE_IDS;
 
 /// `ROUTE_GROUPS` in declaration order, with the group size each one pins.
 const GROUP_LENGTHS: [(&str, usize); 15] = [
     ("headless", 3),
     ("application", 14),
-    ("authoring", 9),
+    ("authoring", 13),
     ("build", 8),
     ("packages", 2),
     ("world_document", 10),

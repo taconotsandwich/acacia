@@ -62,7 +62,7 @@ public abstract class EditorTool
     /// </summary>
     protected virtual ToolResponse OnPointer(in ToolPointerEvent e) => ToolResponse.Ignored;
 
-    /// <summary>A key in the focused world viewport. Escape is not offered: it deactivates the tool.</summary>
+    /// <summary>A key in the focused world viewport. Escape is offered before deactivation.</summary>
     protected virtual ToolResponse OnKey(in ToolKeyEvent e) => ToolResponse.Ignored;
 
     /// <summary>Draws the tool for the frame the world viewport is about to show.</summary>
@@ -137,6 +137,8 @@ public readonly record struct ToolPointerEvent(
     ToolPointerPhase Phase,
     ToolModifiers Modifiers,
     Vector2 Position,
-    Ray3D Ray);
+    Ray3D Ray,
+    Matrix4x4 ViewProjection,
+    Vector2 ViewSize);
 
 public readonly record struct ToolKeyEvent(Key Key, bool Pressed, ToolModifiers Modifiers);

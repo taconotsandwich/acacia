@@ -151,6 +151,7 @@ editor-package-acacia-rendering3d = [
 editor-package-acacia-persistence = ["acacia-editor-manifest?/editor-package-acacia-persistence"]
 editor-package-acacia-terrain2d = [
     "editor-package-acacia-rendering2d",
+    "acacia-editor?/editor-package-acacia-terrain2d",
     "dep:acacia-terrain",
     "acacia-terrain/render-2d",
     "acacia-editor-manifest?/editor-package-acacia-terrain2d",

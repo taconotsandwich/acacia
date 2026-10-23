@@ -4,8 +4,8 @@ assertion_line: 32
 expression: value
 ---
 {
-  "describedRouteCount": 175,
-  "registeredRouteCount": 175,
+  "describedRouteCount": 179,
+  "registeredRouteCount": 179,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
@@ -649,6 +649,61 @@ expression: value
       ]
     },
     {
+      "api": "Acacia.Editor.Authoring.Terrain2DShapeTool.GetState",
+      "arguments": [],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        "acacia-terrain2d"
+      ],
+      "result": "object: { active, selectedPoints }",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Terrain2DShapeTool.SetSelectedPoint",
+      "arguments": [
+        {
+          "name": "index",
+          "required": true,
+          "type": "u32"
+        },
+        {
+          "name": "point",
+          "required": true,
+          "type": "object"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "world",
+        "inspector",
+        "viewport",
+        "history"
+      ],
+      "requirements": [
+        "acacia-terrain2d"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Terrain2DShapeTool.SelectionChanged",
+      "arguments": [],
+      "kind": "command",
+      "refresh": [],
+      "requirements": [
+        "acacia-terrain2d"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
       "api": "Acacia.Editor.Authoring.EditorTools.SetActive",
       "arguments": [
         {
@@ -664,6 +719,30 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Viewports.Viewport.SnapSettings",
+      "arguments": [
+        {
+          "name": "id",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "value",
+          "required": false,
+          "type": "object"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "viewport"
+      ],
+      "requirements": [],
+      "result": "object SnapSettings",
       "surfaces": [
         "host"
       ]
@@ -2556,6 +2635,11 @@ expression: value
           "name": "node",
           "required": true,
           "type": "string NodeId"
+        },
+        {
+          "name": "worldSpace",
+          "required": false,
+          "type": "bool"
         }
       ],
       "kind": "query",

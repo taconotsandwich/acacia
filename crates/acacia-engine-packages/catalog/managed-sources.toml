@@ -1027,4 +1027,10 @@ files = [
 requirements = [["acacia-terrain2d"], ["acacia-rendering"], ["acacia-ui"]]
 files = [
   "Terrain2D/NativeEditorHost.ShapeOutline.cs",
+  "Terrain2D/EditorPluginBootstrap.Terrain2D.cs",
+  "Terrain2D/ShapePointValues.cs",
+  "Terrain2D/Terrain2DShapeTool.cs",
+  "Terrain2D/Terrain2DShapeTool.Pointer.cs",
+  "Terrain2D/Terrain2DShapeTool.Drawing.cs",
+  "Terrain2D/Terrain2DCreation.cs",
 ]

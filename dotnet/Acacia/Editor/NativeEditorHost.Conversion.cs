@@ -170,6 +170,14 @@ internal static partial class NativeEditorHostWire
             return EditorTransformValue3D(value);
         }
 
+        if (nonNullableExpectedType == typeof(SnapSettings))
+        {
+            var fields = value.AsObject();
+            return new SnapSettings(fields["enabled"].AsBool(),
+                (float)fields["moveStep"].AsF64(), (float)fields["rotateDegrees"].AsF64(),
+                (float)fields["scaleStep"].AsF64());
+        }
+
         if (nonNullableExpectedType == typeof(EditorTransform2D))
         {
             return EditorTransformValue2D(value);
