@@ -10,8 +10,10 @@
 //! - 10-16, every PBR variant: the environment parameters, then the
 //!   prefiltered cube, the BRDF LUT and the irradiance cube, each followed by
 //!   its sampler
+//! - 17, every PBR variant: the screen-space ambient occlusion, which
+//!   darkens the ambient light
 //! - 18-19, every PBR variant: the LTC table rect and disc lights are shaded
-//!   with (a `D2Array` of two layers) and its sampler; 17 is unused
+//!   with (a `D2Array` of two layers) and its sampler
 //!
 //! What the frame lacks is bound to placeholders the shaders never sample
 //! or that change nothing: zeroed shadow uniforms see every light
@@ -34,8 +36,9 @@ pub use inputs::LightingInputs;
 
 /// Textures the shadow maps take: the atlas, cascades, point cubes and spots.
 const SHADOW_TEXTURES: u32 = 4;
-/// Textures the environment takes: prefiltered, BRDF LUT and irradiance.
-const ENVIRONMENT_TEXTURES: u32 = 3;
+/// Textures the ambient light takes: the environment's prefiltered cube,
+/// BRDF LUT and irradiance cube, and the screen-space ambient occlusion.
+const AMBIENT_TEXTURES: u32 = 4;
 /// Textures the area lights take: the LTC table.
 const LTC_TEXTURES: u32 = 1;
 /// The graph buffers that hold the light clusters, in binding order.
@@ -63,7 +66,7 @@ impl LightingVariant {
     /// its lighting: shadowed when the device samples shadow maps and the
     /// shadow maps and ambient light fit in `texture_limit` with them.
     pub fn choose(shadow_maps_supported: bool, texture_limit: u32, other_textures: u32) -> Self {
-        let shadowed = other_textures + SHADOW_TEXTURES + ENVIRONMENT_TEXTURES + LTC_TEXTURES;
+        let shadowed = other_textures + SHADOW_TEXTURES + AMBIENT_TEXTURES + LTC_TEXTURES;
         if shadow_maps_supported && shadowed <= texture_limit {
             Self::Shadowed
         } else {
@@ -178,7 +181,9 @@ fn layout_entries(variant: LightingVariant) -> Vec<BindGroupLayoutEntry> {
             entry(14, filtering),
             entry(15, color(true, TextureViewDimension::Cube)),
             entry(16, filtering),
-            entry(18, color(TextureViewDimension::D2Array)),
+            // R32Float, which only some devices filter.
+            entry(17, color(false, TextureViewDimension::D2)),
+            entry(18, color(true, TextureViewDimension::D2Array)),
             entry(19, filtering),
         ]);
     }
@@ -276,6 +281,8 @@ pub struct LightingGroup {
     shadow_uniforms: Buffer,
     shadows: Option<ShadowPlaceholders>,
     environment: EnvironmentPlaceholders,
+    _unoccluded: Texture,
+    unoccluded: TextureView,
     ltc: ltc::LtcTable,
 }
 
@@ -326,6 +333,8 @@ impl LightingGroup {
             shadow_uniforms,
             shadows,
             environment: EnvironmentPlaceholders::new(gpu)?,
+            unoccluded: view(&unoccluded, TextureViewDimension::D2),
+            _unoccluded: unoccluded,
             ltc: ltc::LtcTable::new(gpu)?,
         })
     }
@@ -415,6 +424,7 @@ impl LightingGroup {
                 sampler_entry(14, brdf_lut.1),
                 view_entry(15, irradiance.0),
                 sampler_entry(16, irradiance.1),
+                view_entry(17, sources.occlusion.unwrap_or(&self.unoccluded)),
                 view_entry(18, &self.ltc.view),
                 sampler_entry(19, &self.ltc.sampler),
             ]);

@@ -185,4 +185,3 @@ fn shade_light(
 
     return base * (1.0 - fcc) + coat;
 }
-

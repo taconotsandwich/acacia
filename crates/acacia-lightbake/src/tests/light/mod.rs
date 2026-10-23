@@ -22,7 +22,7 @@ fn relative_error(estimate: f32, expected: f32) -> f32 {
 
 #[test]
 fn distance_attenuation_matches_the_renderer() {
-    // shaders/pbr/shading/direct.wgsl: saturate(1 - (d/r)^4)^2 / max(d^2, 1e-6).
+    // shaders/pbr/shading/punctual.wgsl: saturate(1 - (d/r)^4)^2 / max(d^2, 1e-6).
     assert_eq!(distance_attenuation(3.0, 0.0), 1.0);
     let expected = (1.0 - 0.5f32.powi(4)).powi(2) / 4.0;
     assert!((distance_attenuation(2.0, 4.0) - expected).abs() < 1e-7);
