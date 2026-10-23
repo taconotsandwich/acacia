@@ -39,7 +39,7 @@ namespace Acacia.SourceGenerator
             // The generated members an action's property or frame member would collide with.
             var reserved = new HashSet<string>(System.StringComparer.Ordinal)
             {
-                "Tick", "FixedStep", "_fixedStepInvoker", mapName + "Frame", "WriteRpc", "ReadRpc",
+                "Tick", "FixedStep", "_fixedStepInvoker", mapName.TrimStart('@') + "Frame", "WriteRpc", "ReadRpc",
             };
             var parameters = new HashSet<string>(System.StringComparer.Ordinal) { "tick" };
             foreach (InputActionInfo action in FrameOrder(actions))
@@ -98,7 +98,7 @@ namespace Acacia.SourceGenerator
         private static void EmitFixedStepFrame(StringBuilder sb, InputActionMapInfo asset, string mapName, List<InputActionInfo> actions)
         {
             List<InputActionInfo> ordered = FrameOrder(actions);
-            string frame = mapName + "Frame";
+            string frame = mapName.TrimStart('@') + "Frame";
             sb.AppendLine();
             sb.AppendLine($"        /// <summary>Handles one fixed step of the {XmlEscape(mapName)} map.</summary>");
             sb.AppendLine($"        public delegate void {frame}Handler(in {frame} frame);");
@@ -137,7 +137,7 @@ namespace Acacia.SourceGenerator
             string mapKey,
             List<InputActionInfo> actions)
         {
-            string frame = mapName + "Frame";
+            string frame = mapName.TrimStart('@') + "Frame";
             IEnumerable<string> reads = FrameOrder(actions)
                 .Select(action =>
                 {

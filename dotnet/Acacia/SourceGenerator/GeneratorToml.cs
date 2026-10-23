@@ -3,7 +3,7 @@ using System.Globalization;
 
 namespace Acacia.SourceGenerator
 {
-    internal static class GeneratorToml
+    internal static partial class GeneratorToml
     {
         internal static bool TryReadStringAssignment(string line, string key, out string? value)
         {

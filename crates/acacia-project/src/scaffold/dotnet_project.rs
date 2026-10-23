@@ -10,6 +10,8 @@ use super::templates::*;
 use super::EnginePaths;
 use super::ProjectError;
 
+mod input_sources;
+
 /// Project-relative path of the audio bus graph. It is the audio-bus
 /// generator's only input, and unlike the other descriptor sources it is one
 /// file rather than a tree, so both the props and the build name it directly.
@@ -221,46 +223,8 @@ pub fn generate_directory_build_props(
         )
     };
     let output_properties = output_build_properties(project_dir)?;
-    // The descriptor sources the Roslyn generators read. Authored assets live
-    // in `assets`; morph bindings are baked into the machine-local tree by the
-    // engine rather than authored; the audio mixer graph and the input
-    // settings are single files.
-    // Each reaches the compiler as `<AdditionalFiles>`, which is what makes the
-    // generated C# live in the IDE instead of waiting for a player build.
-    let project_asset_glob = xml_escape(
-        &project_dir
-            .join("assets")
-            .join("**")
-            .join("*.acaciadata")
-            .to_string_lossy(),
-    );
-    let morph_binding_glob = xml_escape(
-        &project_dir
-            .join(acacia_paths::PROJECT_MACHINE_LOCAL_DIR)
-            .join("bindings")
-            .join("morphs")
-            .join("**")
-            .join("*.acaciadata")
-            .to_string_lossy(),
-    );
-    let audio_mixer_config = project_dir.join(PROJECT_AUDIO_MIXER_CONFIG);
-    let audio_mixer_input = if packages.contains("acacia-audio") && audio_mixer_config.is_file() {
-        format!(
-            "\n    <AdditionalFiles Include=\"{}\" />",
-            xml_escape(&audio_mixer_config.to_string_lossy())
-        )
-    } else {
-        String::new()
-    };
-    let input_settings = project_dir.join(PROJECT_INPUT_SETTINGS);
-    let input_settings_input = if packages.contains("acacia-input") && input_settings.is_file() {
-        format!(
-            "\n    <AdditionalFiles Include=\"{}\" />",
-            xml_escape(&input_settings.to_string_lossy())
-        )
-    } else {
-        String::new()
-    };
+    let input_sources =
+        input_sources::additional_files(project_dir, packages, managed_project_references)?;
     let analyzer_section = match &paths.source_generator_dll {
         Some(p) => format!(
             "\n    <Analyzer Include=\"{}\" />",
@@ -503,8 +467,7 @@ pub fn generate_directory_build_props(
     <Reference Include="Acacia.Engine">
       <HintPath>{engine_path}</HintPath>
     </Reference>{analyzer_section}
-    <AdditionalFiles Include="{project_asset_glob}" />
-    <AdditionalFiles Include="{morph_binding_glob}" />{audio_mixer_input}{input_settings_input}
+{input_sources}
     <Using Include="System.Numerics" />
   </ItemGroup>{managed_project_reference_section}{weave_target}{import_target}{metadata_target}
 </Project>
