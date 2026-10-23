@@ -313,3 +313,24 @@ fn motion_blur_bounds_its_amount_radius_and_reconstruction_work() {
         );
     }
 }
+
+#[test]
+fn contact_rays_normalize_and_reject_invalid_settings() {
+    let descriptor = authored_feature_descriptor("AcaciaContactShadowFeature").unwrap();
+    let defaults = normalize_feature_settings(descriptor, &Table::new()).unwrap();
+    assert_eq!(defaults["steps"].as_integer(), Some(16));
+    assert_eq!(defaults["half_resolution"].as_bool(), Some(true));
+    for (key, value) in [
+        ("length", Value::Float(-1.0)),
+        ("max_distance", Value::Float(f64::INFINITY)),
+        ("thickness", Value::Float(-0.1)),
+        ("steps", Value::Integer(0)),
+        ("steps", Value::Integer(65)),
+    ] {
+        let settings = [(key.into(), value)].into_iter().collect();
+        assert!(
+            normalize_feature_settings(descriptor, &settings).is_err(),
+            "{key}"
+        );
+    }
+}

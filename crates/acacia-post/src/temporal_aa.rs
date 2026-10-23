@@ -30,7 +30,7 @@ use acacia_render::camera::{CurrentRenderCameraOutput, CurrentRenderView};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::motion::MOTION;
 use acacia_render::reactive::REACTIVE;
-use acacia_render::{CurrentViewHistory, RenderGraph, RenderTargetSettings, ResourceSizing};
+use acacia_render::{CurrentViewHistory, RenderGraph, RenderTargetSettings};
 use glam::{Mat4, Vec2, Vec3, Vec4};
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
@@ -218,9 +218,6 @@ pub(crate) fn resolve_params(
         history_valid: u32::from(history_valid),
         has_motion: u32::from(has_motion),
         has_reactive: u32::from(has_reactive),
-        output_texel_size: Vec2::ZERO,
-        upscale: 0,
-        _padding: 0,
     }
 }
 
@@ -357,8 +354,6 @@ fn add_resolve_pass(
 ) {
     let has_motion = params.has_motion != 0;
     let has_reactive = params.has_reactive != 0;
-    let (_, _, output_width, output_height) = graph.native_output_rect();
-    let upscale = graph.viewport_width() < output_width || graph.viewport_height() < output_height;
     graph.add_pass("temporal_resolve", move |builder| {
         let scene = builder.read_scene_color();
         builder.read(DEPTH);
@@ -371,15 +366,7 @@ fn add_resolve_pass(
         if previous.is_some() {
             builder.read(HISTORY);
         }
-        if upscale {
-            builder.write_color_sized(
-                TEMPORAL_HDR,
-                hdr_format,
-                ResourceSizing::OutputRelative(1.0),
-            );
-        } else {
-            builder.write_color_matching(TEMPORAL_HDR, hdr_format, &scene);
-        }
+        builder.write_color_matching(TEMPORAL_HDR, hdr_format, &scene);
         builder.publish_scene_color(TEMPORAL_HDR);
         builder.set_execute(move |context, resources| {
             let Some(package) = package.as_deref() else {
@@ -432,16 +419,8 @@ fn add_resolve_pass(
             let history = previous
                 .and_then(|previous| resources.textures.view(previous).ok())
                 .unwrap_or(scene_view);
-            let Ok(output) = resources.textures.texture(target) else {
-                return;
-            };
             let frame = TemporalAaParamsGpu {
                 texel_size: Vec2::new(1.0 / width.max(1) as f32, 1.0 / height.max(1) as f32),
-                output_texel_size: Vec2::new(
-                    1.0 / output.width().max(1) as f32,
-                    1.0 / output.height().max(1) as f32,
-                ),
-                upscale: u32::from(upscale),
                 ..params
             };
             let Ok(params) = params_buffer(gpu, &frame) else {

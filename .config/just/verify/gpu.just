@@ -287,14 +287,6 @@ gpu-motion-vectors:
 gpu-temporal-aa:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- temporal_aa::
 
-[group("gpu"), group("unix-desktop")]
-[metadata("id=gpu.temporal-upscale", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
-[env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "any")]
-[env("LP_NUM_THREADS", "0")]
-gpu-temporal-upscale:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- temporal_upscale::
-
 # Kept textures reaching the next frame of their camera view
 [group("gpu"), group("general")]
 [metadata("id=gpu.temporal-views", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
@@ -721,3 +713,20 @@ gpu-terrain2d-viewport:
 [env("LP_NUM_THREADS", "0")]
 gpu-runtime-camera2d-jobs:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-runtime --lib --no-default-features --features acacia-rendering2d -- tests::render_2d::runtime_2d_render_pipeline_draws_every_camera2d --exact
+
+[group("gpu"), group("unix-desktop")]
+[metadata("id=gpu.motion-blur", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-motion-blur:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- motion_blur::
+
+
+[group("gpu"), group("general")]
+[metadata("id=gpu.shadow-timings", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-shadow-timings:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-shader-aot --features gpu-timings --test integration -- rendering_path::shadow_timings:: --ignored --nocapture --test-threads=1

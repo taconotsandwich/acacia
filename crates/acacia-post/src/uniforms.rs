@@ -304,9 +304,6 @@ pub(crate) struct TemporalAaParamsGpu {
     pub(crate) history_valid: u32,
     pub(crate) has_motion: u32,
     pub(crate) has_reactive: u32,
-    pub(crate) output_texel_size: Vec2,
-    pub(crate) upscale: u32,
-    pub(crate) _padding: u32,
 }
 
 #[cfg(feature = "post3d")]

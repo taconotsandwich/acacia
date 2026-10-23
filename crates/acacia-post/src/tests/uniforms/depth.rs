@@ -161,11 +161,8 @@ fn every_temporal_aa_upload_byte_matches_wgsl() {
         history_valid: 1,
         has_motion: 1,
         has_reactive: 1,
-        output_texel_size: Vec2::new(0.25, 0.125),
-        upscale: 1,
-        _padding: 0,
     };
-    let mut expected = [0; 272];
+    let mut expected = [0; 256];
     layout::put_floats(
         &mut expected,
         0,
@@ -178,10 +175,9 @@ fn every_temporal_aa_upload_byte_matches_wgsl() {
         208,
         &[0.25, -0.5, 0.5, 0.25, 0.1, 0.2, 0.5, 2.0],
     );
-    for (offset, value) in [(240, 2u32), (244, 1), (248, 1), (252, 1), (264, 1)] {
+    for (offset, value) in [(240, 2u32), (244, 1), (248, 1), (252, 1)] {
         expected[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
     }
-    layout::put_floats(&mut expected, 256, &[0.25, 0.125]);
     assert_eq!(params.encode(), expected);
 }
 
@@ -297,9 +293,6 @@ mod shader_tests {
                     "history_valid",
                     "has_motion",
                     "has_reactive",
-                    "output_texel_size",
-                    "upscale",
-                    "_padding",
                 ]
                 .into_iter()
                 .enumerate()
