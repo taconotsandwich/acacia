@@ -2,7 +2,7 @@ using System.Collections.ObjectModel;
 namespace Acacia.Engine;
 
 /// <summary>Provides the action-first input API used by generated action maps.</summary>
-public static class Input
+public static partial class Input
 {
     /// <summary>
     /// Lists action event handlers by user, action and event, preserving the
@@ -50,10 +50,7 @@ public static class Input
                 if (id == uint.MaxValue)
                     throw new InvalidOperationException($"Input device id read failed at index {i}.");
 
-                string type = ReadDeviceString(id, NativeMethods.acacia_input_device_type);
-                string name = ReadDeviceString(id, NativeMethods.acacia_input_device_name);
-                var platformUser = new PlatformUserId(NativeMethods.acacia_input_device_platform_user(id));
-                devices.Add(new InputDevice(id, type, name, platformUser));
+                devices.Add(ReadDevice(id));
             }
             return new ReadOnlyCollection<InputDevice>(devices);
         }
@@ -110,7 +107,7 @@ public static class Input
 
     internal static IReadOnlyList<InputControl> ReadDeviceControls(InputDevice device)
     {
-        int count = NativeMethods.acacia_input_device_control_count(device.Id);
+        int count = NativeMethods.acacia_input_device_control_count(device.Id.Value);
         if (count < 0)
             throw new InvalidOperationException($"Input device '{device.Name}' control count read failed.");
         if (count == 0)
@@ -119,114 +116,18 @@ public static class Input
         var controls = new List<InputControl>(count);
         for (int i = 0; i < count; i++)
         {
-            string name = ReadDeviceControlString(device.Id, i);
+            var path = new InputControlPath(NativeMethods.acacia_input_device_control_path(device.Id.Value, i));
             InputValueKind valueKind =
-                ToInputValueKindStrict(NativeMethods.acacia_input_device_control_value_kind(device.Id, i));
+                ToInputValueKindStrict(NativeMethods.acacia_input_device_control_value_kind(device.Id.Value, i));
             InputControlBindingKind bindingKind =
-                ToInputControlBindingKindStrict(NativeMethods.acacia_input_device_control_binding_kind(device.Id, i));
-            ulong customTypeId = NativeMethods.acacia_input_device_control_value_type_id(device.Id, i);
-            ulong customSchemaHash = NativeMethods.acacia_input_device_control_value_schema_hash(device.Id, i);
+                ToInputControlBindingKindStrict(NativeMethods.acacia_input_device_control_binding_kind(device.Id.Value, i));
+            ulong customTypeId = NativeMethods.acacia_input_device_control_value_type_id(device.Id.Value, i);
+            ulong customSchemaHash = NativeMethods.acacia_input_device_control_value_schema_hash(device.Id.Value, i);
             if (valueKind == InputValueKind.Custom)
                 InputGuards.RequireCustomSchema(customTypeId, customSchemaHash, nameof(device));
-            controls.Add(new InputControl(device, name, valueKind, bindingKind, customTypeId, customSchemaHash));
+            controls.Add(new InputControl(device, path, valueKind, bindingKind, customTypeId, customSchemaHash));
         }
         return new ReadOnlyCollection<InputControl>(controls);
-    }
-
-    internal static unsafe InputValue ReadControlValue(
-        string path,
-        ulong expectedCustomTypeId = 0UL,
-        ulong expectedCustomSchemaHash = 0UL)
-    {
-        InputGuards.RequireActionPath(path, nameof(path));
-        byte[] bytes = InputGuards.StrictUtf8.GetBytes(path);
-        ControlValue value;
-        fixed (byte* ptr = bytes)
-        {
-            StatusCode status = NativeMethods.acacia_input_read_control((IntPtr)ptr, bytes.Length, (IntPtr)(&value));
-            if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe($"Input control '{path}' read failed", status));
-        }
-
-        InputGuards.RequireBoolByte(value.CustomActuated, nameof(value));
-        ulong customTypeId = value.CustomTypeId != 0UL ? value.CustomTypeId : expectedCustomTypeId;
-        ulong customSchemaHash = value.CustomSchemaHash != 0UL
-            ? value.CustomSchemaHash
-            : expectedCustomSchemaHash;
-        if (value.ValueType == 255)
-        {
-            if (customTypeId == 0UL || customSchemaHash == 0UL)
-                throw new InvalidOperationException($"Input control '{path}' custom schema is missing.");
-
-            if (!TryReadControlCustomPayload(path, customTypeId, customSchemaHash, out byte[] payload))
-                throw new InvalidOperationException($"Input control '{path}' custom payload read failed.");
-
-            return InputValue.FromNative(
-                value.ValueType,
-                value.ValueF0,
-                value.ValueF1,
-                value.ValueF2,
-                value.ValueF3,
-                value.ValueF4,
-                value.ValueF5,
-                value.ValueF6,
-                customTypeId,
-                customSchemaHash,
-                payload,
-                value.CustomActuated != 0);
-        }
-
-        return InputValue.FromNative(
-            value.ValueType,
-            value.ValueF0,
-            value.ValueF1,
-            value.ValueF2,
-            value.ValueF3,
-            value.ValueF4,
-            value.ValueF5,
-            value.ValueF6);
-    }
-
-    private static unsafe bool TryReadControlCustomPayload(
-        string path,
-        ulong customTypeId,
-        ulong customSchemaHash,
-        out byte[] payload)
-    {
-        payload = Array.Empty<byte>();
-        byte[] pathBytes = InputGuards.StrictUtf8.GetBytes(path);
-        fixed (byte* pathPtr = pathBytes)
-        {
-            int required = 0;
-            StatusCode status = NativeMethods.acacia_input_read_control_custom(
-                (IntPtr)pathPtr,
-                pathBytes.Length,
-                customTypeId,
-                customSchemaHash,
-                IntPtr.Zero,
-                0,
-                (IntPtr)(&required));
-            if (status != StatusCode.Ok)
-                return false;
-            if (required < 0)
-                return false;
-            if (required == 0)
-                return true;
-
-            payload = new byte[required];
-            fixed (byte* payloadPtr = payload)
-            {
-                status = NativeMethods.acacia_input_read_control_custom(
-                    (IntPtr)pathPtr,
-                    pathBytes.Length,
-                    customTypeId,
-                    customSchemaHash,
-                    (IntPtr)payloadPtr,
-                    payload.Length,
-                    (IntPtr)(&required));
-            }
-            return status == StatusCode.Ok && required >= 0 && required <= payload.Length;
-        }
     }
 
     private static InputValueKind ToInputValueKind(byte value)
@@ -290,21 +191,4 @@ public static class Input
         return InputGuards.StrictUtf8.GetString(buffer);
     }
 
-    private static unsafe string ReadDeviceControlString(uint deviceId, int controlIndex)
-    {
-        int length = NativeMethods.acacia_input_device_control_name(deviceId, controlIndex, IntPtr.Zero, 0);
-        if (length < 0)
-            throw new InvalidOperationException("Input device control name read failed.");
-        if (length == 0)
-            return string.Empty;
-
-        byte[] buffer = new byte[length];
-        fixed (byte* ptr = buffer)
-        {
-            int required = NativeMethods.acacia_input_device_control_name(deviceId, controlIndex, (IntPtr)ptr, buffer.Length);
-            if (required != buffer.Length)
-                throw new InvalidOperationException("Input device control name read failed.");
-        }
-        return InputGuards.StrictUtf8.GetString(buffer);
-    }
 }

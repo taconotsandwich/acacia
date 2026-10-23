@@ -350,6 +350,7 @@ impl Default for InputResource {
 
 #[cfg(feature = "action-maps")]
 mod action_mode;
+mod device_reads;
 mod drive;
 mod event_processing;
 #[cfg(feature = "action-maps")]

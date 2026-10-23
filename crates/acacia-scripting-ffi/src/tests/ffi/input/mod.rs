@@ -6,8 +6,7 @@ use acacia_input::{
 
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{
-    FfiActionEvent, FfiActionPhase, FfiBool, FfiControlValue, FfiGamepadModel, FfiIntentEntry,
-    FfiVec2, StatusCode,
+    FfiActionEvent, FfiActionPhase, FfiBool, FfiControlValue, FfiIntentEntry, FfiVec2, StatusCode,
 };
 
 use super::common::ffi_control_value_none;

@@ -18,24 +18,6 @@ pub fn action_phase_from_ffi(p: FfiActionPhase) -> acacia_input::ActionPhase {
     }
 }
 
-pub fn gamepad_model_to_ffi(m: acacia_input::GamepadModel) -> FfiGamepadModel {
-    match m {
-        acacia_input::GamepadModel::Xbox => FfiGamepadModel::XBOX,
-        acacia_input::GamepadModel::PlayStation => FfiGamepadModel::PLAY_STATION,
-        acacia_input::GamepadModel::Switch => FfiGamepadModel::SWITCH,
-        acacia_input::GamepadModel::Generic => FfiGamepadModel::GENERIC,
-    }
-}
-
-pub fn gamepad_model_from_ffi(m: FfiGamepadModel) -> acacia_input::GamepadModel {
-    match m {
-        FfiGamepadModel::XBOX => acacia_input::GamepadModel::Xbox,
-        FfiGamepadModel::PLAY_STATION => acacia_input::GamepadModel::PlayStation,
-        FfiGamepadModel::SWITCH => acacia_input::GamepadModel::Switch,
-        _ => acacia_input::GamepadModel::Generic,
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct FfiActionValueParts {
     pub value_type: u8,

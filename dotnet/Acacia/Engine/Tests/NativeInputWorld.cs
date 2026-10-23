@@ -120,6 +120,17 @@ internal sealed class NativeInputWorld : IDisposable
         }
     }
 
+    internal unsafe void DeviceFrame(string json)
+    {
+        byte[] bytes = InputGuards.StrictUtf8.GetBytes(json);
+        fixed (byte* ptr = bytes)
+        {
+            StatusCode status = NativeMethods.acacia_input_test_world_device_frame((IntPtr)ptr, bytes.Length);
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe("Input device frame failed", status));
+        }
+    }
+
     internal void AdvanceFrame()
     {
         StatusCode status = NativeMethods.acacia_input_test_world_advance_frame();

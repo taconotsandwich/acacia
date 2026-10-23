@@ -451,14 +451,6 @@ public enum GamepadStick : byte
     Right = 1,
 }
 
-public enum GamepadModel : byte
-{
-    Xbox = 0,
-    PlayStation = 1,
-    Switch = 2,
-    Generic = 3,
-}
-
 [StructLayout(LayoutKind.Sequential)]
 internal struct ActionEvent
 {

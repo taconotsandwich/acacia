@@ -312,26 +312,11 @@ public class InputValueTests
     }
 
     [Fact]
-    public void InputDevice_ImplicitControlInferenceRejectsUnknownControls()
-    {
-        var keyboard = new InputDevice(0, "Keyboard", "Keyboard", default);
-        InputControl space = keyboard.GetControl("Space");
-
-        Assert.Equal("Keyboard/Space", space.Path);
-        Assert.Equal(InputValueKind.Button, space.ValueKind);
-        Assert.Throws<InvalidOperationException>(() => keyboard.GetControl("Typo"));
-
-        var custom = new InputDevice(7, "VRController", "Controller", default);
-        InputControl explicitControl = custom.GetControl("Trigger", InputValueKind.Axis);
-        Assert.Equal(InputValueKind.Axis, explicitControl.ValueKind);
-    }
-
-    [Fact]
     public void InputControl_ButtonFrameQueriesRejectNonButtonControls()
     {
-        var mouse = new InputDevice(1, "Mouse", "Mouse", default);
-        InputControl position = mouse.GetControl("Position");
-
+        using var world = NativeInputWorld.Install();
+        world.DeviceFrame("""{"devices":[{"id":1,"layout":"Mouse","name":"Mouse"}]}""");
+        var position = Assert.Single(Input.Devices[0].Controls, control => control.Name == "Position");
         Assert.Throws<InvalidOperationException>(() => position.StartedThisFrame);
         Assert.Throws<InvalidOperationException>(() => position.CanceledThisFrame);
     }
@@ -339,17 +324,10 @@ public class InputValueTests
     [Fact]
     public void InputDevice_PlatformUserIsNoneUnlessTheProviderReportsOne()
     {
+        using var world = NativeInputWorld.Install();
+        world.DeviceFrame("""{"devices":[{"id":10,"layout":"Gamepad","name":"Pad"},{"id":11,"layout":"Gamepad","name":"Owned","platform_user":7}]}""");
         Assert.True(default(PlatformUserId).IsNone);
-        Assert.True(new InputDevice(10, "Gamepad", "Pad", default).PlatformUser.IsNone);
-
-        var device = new InputDevice(11, "Gamepad", "Pad", new PlatformUserId(7));
-        Assert.False(device.PlatformUser.IsNone);
-        Assert.Equal(new PlatformUserId(7), device.PlatformUser);
-    }
-
-    [Fact]
-    public void Gamepads_GetRejectsNegativeIndexBeforeNativeCall()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() => Gamepads.Get(-1));
+        Assert.True(Input.Devices[0].PlatformUser.IsNone);
+        Assert.Equal(new PlatformUserId(7), Input.Devices[1].PlatformUser);
     }
 }

@@ -92,14 +92,6 @@ pub use raw_mouse::{
     acacia_input_mouse_scroll_delta, acacia_input_mouse_visible,
 };
 
-mod raw_gamepad;
-
-pub use raw_gamepad::{
-    acacia_input_gamepad_axis, acacia_input_gamepad_count, acacia_input_gamepad_is_connected,
-    acacia_input_gamepad_is_down, acacia_input_gamepad_is_held, acacia_input_gamepad_is_up,
-    acacia_input_gamepad_model, acacia_input_gamepad_name,
-};
-
 mod cursor;
 
 pub use cursor::acacia_cursor_set_custom;
@@ -129,3 +121,10 @@ pub use fixed::{
     acacia_input_fixed_reader_create, acacia_input_fixed_reader_release,
     acacia_input_fixed_reader_sample,
 };
+
+mod names;
+pub use names::*;
+mod device_reads;
+pub use device_reads::*;
+mod test_devices;
+pub use test_devices::acacia_input_test_world_device_frame;

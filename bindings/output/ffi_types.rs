@@ -402,17 +402,6 @@ impl FfiGamepadStick {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FfiGamepadModel(pub u8);
-
-impl FfiGamepadModel {
-    pub const XBOX: Self = Self(0);
-    pub const PLAY_STATION: Self = Self(1);
-    pub const SWITCH: Self = Self(2);
-    pub const GENERIC: Self = Self(3);
-}
-
-#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiActionEvent {
     pub action_id: u64,

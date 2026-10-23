@@ -376,6 +376,8 @@
     <Compile Include="InputControlPath.cs" />
     <Compile Include="InputCursor.cs" />
     <Compile Include="InputDevice.cs" />
+    <Compile Include="InputDeviceLayout.cs" />
+    <Compile Include="InputDeviceReads.cs" />
     <Compile Include="InputFixedStep.cs" />
     <Compile Include="InputGuards.cs" />
     <Compile Include="InputHandlerInfo.cs" />
@@ -386,6 +388,7 @@
     <Compile Include="InputSettings.cs" />
     <Compile Include="InputStepSamples.cs" />
     <Compile Include="InputTestHelpers.cs" />
+    <Compile Include="InputUsage.cs" />
     <Compile Include="InputUser.cs" />
     <Compile Include="InputValue.cs" />
     <Compile Include="InputValueType.cs" />
