@@ -48,3 +48,27 @@ fn handler_rows_keep_subscription_order_below_the_action() {
     assert_eq!(rows[2].value, "Enabled");
     assert_eq!(rows[3].value, "Disabled");
 }
+
+#[test]
+fn trace_rows_show_event_time_device_value_and_timestamp() {
+    let mut snapshot = EditorSession::new().snapshot();
+    snapshot.play_input_state = Arc::new(PlayInputState {
+        trace: vec![crate::play::PlayInputTraceEntry {
+            user: 2,
+            map: "Gameplay".into(),
+            action: "Jump".into(),
+            phase: "Canceled".into(),
+            value: "Bool(false)".into(),
+            device: Some(9),
+            timestamp: 1.25,
+            ..Default::default()
+        }],
+        ..Default::default()
+    });
+    let rows = input_trace_rows(&snapshot);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].section, "User 2");
+    assert_eq!(rows[0].label, "Gameplay/Jump");
+    assert_eq!(rows[0].value, "Canceled");
+    assert_eq!(rows[0].detail, "1.250s · Device 9 · Bool(false)");
+}

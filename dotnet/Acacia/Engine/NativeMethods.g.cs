@@ -10963,6 +10963,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Read retained intents after a user-local sequence, oldest first, without consuming them. Returns the available count.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_read_trace_with_payloads")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_input_read_trace_with_payloads_native(int user_index, ulong since, IntPtr out_ptr, int out_capacity, IntPtr payload_ptr, int payload_capacity, IntPtr out_payload_required);
+
+    internal static int acacia_input_read_trace_with_payloads(int user_index, ulong since, IntPtr out_ptr, int out_capacity, IntPtr payload_ptr, int payload_capacity, IntPtr out_payload_required)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_read_trace_with_payloads_native(user_index, since, out_ptr, out_capacity, payload_ptr, payload_capacity, out_payload_required);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_read_trace_with_payloads_native(user_index, since, out_ptr, out_capacity, payload_ptr, payload_capacity, out_payload_required);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_read_trace_with_payloads", __ffiStart);
+        }
+    }
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read the Joint3D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_get")]

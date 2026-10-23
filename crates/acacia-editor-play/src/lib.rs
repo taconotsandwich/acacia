@@ -70,7 +70,7 @@ pub use frame_handles::SharedFrameSlots;
 pub use input::{
     PlayComposition, PlayGamepadValue, PlayInput, PlayInputAction, PlayInputActionKey,
     PlayInputContext, PlayInputDevice, PlayInputHandler, PlayInputScheme, PlayInputState,
-    PlayInputUser,
+    PlayInputTraceEntry, PlayInputUser,
 };
 pub use input_diff::{PlayInputDiff, PlayInputMirror, PlayInputQuery, PlayInputTracker};
 pub use play_child::PlayChild;

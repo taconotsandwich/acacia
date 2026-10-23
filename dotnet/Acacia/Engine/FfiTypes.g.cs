@@ -511,6 +511,9 @@ internal struct IntentEntry
     public int PayloadLen;
     public double Timestamp;
     public ulong Frame;
+    public ulong Sequence;
+    public uint DeviceId;
+    public byte HasDevice;
 }
 
 [StructLayout(LayoutKind.Sequential)]

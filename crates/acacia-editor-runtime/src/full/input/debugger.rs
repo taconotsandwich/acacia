@@ -51,6 +51,27 @@ pub(super) fn state(
                 })
                 .collect(),
         });
+        for intent in state.intent_log.read_trace(0) {
+            let named = input.action_maps.maps.values().find_map(|map| {
+                map.actions
+                    .values()
+                    .find(|action| action.action_id == intent.action_id)
+                    .map(|action| (map.name.clone(), action.name.clone()))
+            });
+            let (map, action) =
+                named.unwrap_or_else(|| (String::new(), intent.action_id.0.to_string()));
+            result.trace.push(acacia_editor_play::PlayInputTraceEntry {
+                user: index,
+                sequence: intent.sequence,
+                map,
+                action,
+                phase: format!("{:?}", intent.phase),
+                value: format!("{:?}", intent.value),
+                device: intent.device.map(|device| device.0),
+                timestamp: intent.timestamp,
+                frame: intent.frame,
+            });
+        }
         for map in input.action_maps.maps.values() {
             for action in map.actions.values() {
                 result.actions.push(PlayInputAction {
@@ -77,5 +98,11 @@ pub(super) fn state(
         }
     }
     result.actions.sort_by_key(PlayInputAction::key);
+    result.trace.sort_by(|left, right| {
+        left.timestamp
+            .total_cmp(&right.timestamp)
+            .then_with(|| left.user.cmp(&right.user))
+            .then_with(|| left.sequence.cmp(&right.sequence))
+    });
     result
 }

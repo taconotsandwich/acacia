@@ -103,7 +103,7 @@ fn ffi_action_event_size() {
 
 #[test]
 fn ffi_intent_entry_size() {
-    assert_eq!(mem::size_of::<FfiIntentEntry>(), 88);
+    assert_eq!(mem::size_of::<FfiIntentEntry>(), 104);
     assert_eq!(mem::align_of::<FfiIntentEntry>(), 8);
 }
 

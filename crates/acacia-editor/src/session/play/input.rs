@@ -8,6 +8,7 @@ pub(super) struct PlayInputView {
     mirror: PlayInputMirror,
     state: Arc<PlayInputState>,
     visible: bool,
+    trace_paused: bool,
     error: Option<String>,
 }
 
@@ -16,12 +17,21 @@ impl PlayInputView {
         self.mirror = PlayInputMirror::default();
         self.state = Arc::default();
         self.error = None;
+        self.trace_paused = false;
     }
 }
 
 impl EditorSession {
     pub fn set_play_input_view(&mut self, visible: bool) {
         self.play.input.visible = visible;
+    }
+
+    pub fn set_play_input_trace_paused(&mut self, paused: bool) {
+        self.play.input.trace_paused = paused;
+    }
+
+    pub fn play_input_trace_paused(&self) -> bool {
+        self.play.input.trace_paused
     }
 
     pub fn sync_play_input(&mut self) -> bool {
@@ -55,6 +65,7 @@ impl super::PlayDomain {
         let input = &mut self.input;
         match backend.input_state_since(PlayInputQuery {
             since: input.mirror.revision(),
+            trace: !input.trace_paused,
         }) {
             Ok(diff) => {
                 let recovered = input.error.take().is_some();

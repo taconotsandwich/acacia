@@ -43,6 +43,18 @@ public readonly struct InputUser : IEquatable<InputUser>
         return InputSession.Current.PushContext(Index, map, priority, blocking);
     }
 
+    /// <summary>
+    /// Copies retained intents after a user-local sequence, oldest first, without consuming them.
+    /// Returns the available count; at most destination.Length entries are written.
+    /// Retention is bounded, so slow readers can miss overwritten entries.
+    /// </summary>
+    public int ReadTrace(ulong since, Span<InputIntent> destination)
+    {
+        if (_slot <= 0)
+            throw new InvalidOperationException("Input user is default; take users from Input.");
+        return InputIntentReads.Trace(Index, since, destination);
+    }
+
     public bool Equals(InputUser other) => _slot == other._slot;
 
     public override bool Equals(object? obj) => obj is InputUser other && Equals(other);

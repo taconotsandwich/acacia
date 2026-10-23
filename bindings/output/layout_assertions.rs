@@ -214,7 +214,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiSchemeChange, previous_len) == 4);
     assert!(std::mem::offset_of!(FfiSchemeChange, current_offset) == 8);
     assert!(std::mem::offset_of!(FfiSchemeChange, current_len) == 12);
-    assert!(std::mem::size_of::<FfiIntentEntry>() == 88);
+    assert!(std::mem::size_of::<FfiIntentEntry>() == 104);
     assert!(std::mem::offset_of!(FfiIntentEntry, action_id) == 0);
     assert!(std::mem::offset_of!(FfiIntentEntry, phase) == 8);
     assert!(std::mem::offset_of!(FfiIntentEntry, value_type) == 9);
@@ -232,6 +232,9 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiIntentEntry, payload_len) == 64);
     assert!(std::mem::offset_of!(FfiIntentEntry, timestamp) == 72);
     assert!(std::mem::offset_of!(FfiIntentEntry, frame) == 80);
+    assert!(std::mem::offset_of!(FfiIntentEntry, sequence) == 88);
+    assert!(std::mem::offset_of!(FfiIntentEntry, device_id) == 96);
+    assert!(std::mem::offset_of!(FfiIntentEntry, has_device) == 100);
     assert!(std::mem::size_of::<FfiControlValue>() == 56);
     assert!(std::mem::offset_of!(FfiControlValue, value_type) == 0);
     assert!(std::mem::offset_of!(FfiControlValue, value_f0) == 4);

@@ -18,6 +18,12 @@ public readonly struct InputIntent
     /// <summary>The input frame number when this entry was recorded.</summary>
     public readonly ulong Frame;
 
+    /// <summary>User-local sequence; pass it to ReadTrace to read later entries.</summary>
+    public readonly ulong Sequence;
+
+    /// <summary>The event-time device, or null when an injected snapshot has no device.</summary>
+    public readonly uint? DeviceId;
+
     internal InputIntent(IntentEntry entry)
         : this(entry, ReadOnlySpan<byte>.Empty)
     {
@@ -26,6 +32,7 @@ public readonly struct InputIntent
     internal InputIntent(IntentEntry entry, ReadOnlySpan<byte> payloadBuffer)
     {
         InputGuards.RequireActionPhase(entry.Phase, nameof(entry));
+        InputGuards.RequireBoolByte(entry.HasDevice, nameof(entry));
         InputGuards.RequireBoolByte(entry.CustomActuated, nameof(entry));
         InputGuards.RequireFinite(entry.Timestamp, nameof(entry));
         if (entry.Timestamp < 0.0)
@@ -48,10 +55,14 @@ public readonly struct InputIntent
             entry.CustomActuated != 0);
         Timestamp = TimeSpan.FromSeconds(entry.Timestamp);
         Frame = entry.Frame;
+        Sequence = entry.Sequence;
+        DeviceId = entry.HasDevice != 0 ? entry.DeviceId : null;
     }
 
     private static ReadOnlySpan<byte> SlicePayload(ReadOnlySpan<byte> payloadBuffer, int offset, int length)
     {
+        if (offset == -1 && length == 0)
+            return ReadOnlySpan<byte>.Empty;
         if (offset < 0 || length < 0 || offset > payloadBuffer.Length || length > payloadBuffer.Length - offset)
             throw new ArgumentOutOfRangeException(nameof(length), length, "Input payload range is outside the provided buffer.");
         if (length == 0)

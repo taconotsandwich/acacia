@@ -12,6 +12,10 @@ pub struct ActionIntent {
     pub value: ActionValue,
     pub timestamp: f64,
     pub frame: u64,
+    /// Device that produced this entry; injected snapshots may have none.
+    pub device: Option<crate::DeviceId>,
+    /// Monotonic within one user's log; assigned by `IntentLog::push`.
+    pub sequence: u64,
 }
 
 impl Default for ActionIntent {
@@ -22,6 +26,8 @@ impl Default for ActionIntent {
             value: ActionValue::default(),
             timestamp: 0.0,
             frame: 0,
+            device: None,
+            sequence: 0,
         }
     }
 }
@@ -106,6 +112,7 @@ struct LiveActionValue {
 }
 
 pub struct IntentLog {
+    sequence: u64,
     sample_order: u64,
     action_devices: HashMap<ActionId, crate::DeviceId>,
     sample_deltas: crate::hash::HashSet<ActionId>,
@@ -121,6 +128,7 @@ impl IntentLog {
         Self {
             sample_deltas: crate::hash::HashSet::default(),
             sample_order: 0,
+            sequence: 0,
             action_devices: HashMap::default(),
             passthrough_values: HashMap::default(),
             live_values: HashMap::default(),
@@ -130,7 +138,12 @@ impl IntentLog {
         }
     }
 
-    pub fn push(&mut self, intent: ActionIntent) {
+    pub fn push(&mut self, mut intent: ActionIntent) {
+        self.sequence = self
+            .sequence
+            .checked_add(1)
+            .expect("input intent sequence exhausted");
+        intent.sequence = self.sequence;
         self.live_values.insert(
             intent.action_id,
             LiveActionValue {
@@ -249,6 +262,24 @@ impl IntentLog {
             }
         }
         (timestamp - phase_start_timestamp).max(0.0)
+    }
+
+    /// Retained intents after `since`, oldest first, without consuming them.
+    /// Per-action ring capacity bounds retention; slow readers may miss overwritten entries.
+    pub fn read_trace(&self, since: u64) -> Vec<ActionIntent> {
+        let mut entries: Vec<_> = self
+            .rings
+            .values()
+            .flat_map(IntentRing::iter)
+            .filter(|entry| entry.sequence > since)
+            .cloned()
+            .collect();
+        entries.sort_by_key(|entry| entry.sequence);
+        entries
+    }
+
+    pub(crate) fn preserve_sequence_from(&mut self, previous: &Self) {
+        self.sequence = previous.sequence;
     }
 
     pub fn read_history(

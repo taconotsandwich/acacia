@@ -7,6 +7,7 @@ fn make_intent(action_id: u64, phase: ActionPhase, timestamp: f64, frame: u64) -
         value: ActionValue::Bool(phase == ActionPhase::Started || phase == ActionPhase::Performed),
         timestamp,
         frame,
+        ..Default::default()
     }
 }
 
@@ -23,6 +24,7 @@ fn make_intent_value(
         value,
         timestamp,
         frame,
+        ..Default::default()
     }
 }
 
@@ -256,3 +258,5 @@ mod intent_log {
         assert!(log.read_history(ActionId(55), 1.0, 1.0).is_empty());
     }
 }
+
+mod trace;

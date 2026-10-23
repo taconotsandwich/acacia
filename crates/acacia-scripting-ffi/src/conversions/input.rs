@@ -149,6 +149,9 @@ pub fn intent_to_ffi_entry(i: &acacia_input::ActionIntent) -> FfiIntentEntry {
         payload_len: value.payload_len,
         timestamp: i.timestamp,
         frame: i.frame,
+        sequence: i.sequence,
+        device_id: i.device.map_or(0, |device| device.0),
+        has_device: u8::from(i.device.is_some()),
     }
 }
 

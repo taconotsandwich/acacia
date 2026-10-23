@@ -202,6 +202,7 @@ impl EditorState {
             play_text_input: None,
             play_input_state: Default::default(),
             play_input_error: None,
+            play_input_trace_paused: false,
             recent_projects: Vec::new(),
             player_window_size: {
                 let player = acacia_app::PlayerConfig::default();

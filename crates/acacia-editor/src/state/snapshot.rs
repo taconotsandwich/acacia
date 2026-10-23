@@ -144,6 +144,7 @@ pub struct EditorPanelSnapshot {
     pub play_text_input: Option<PlayTextInput>,
     pub play_input_state: std::sync::Arc<crate::play::PlayInputState>,
     pub play_input_error: Option<String>,
+    pub play_input_trace_paused: bool,
     /// The launcher's recent projects, newest first. Session-owned.
     pub recent_projects: Vec<RecentProjectEntry>,
     /// The window size the project's player settings give the built player,

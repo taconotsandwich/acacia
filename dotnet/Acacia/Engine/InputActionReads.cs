@@ -31,74 +31,8 @@ internal static class InputActionReads
     internal static int PressCount(int user, ulong actionId, TimeSpan window) =>
         checked((int)NativeMethods.acacia_input_press_count(user, actionId, InputGuards.RequireWindow(window, nameof(window))));
 
-    internal static int ReadHistory(int user, ulong actionId, Span<InputIntent> destination, TimeSpan window)
-    {
-        double windowSeconds = InputGuards.RequireWindow(window, nameof(window));
-        int payloadRequired = 0;
-        int count;
-        unsafe
-        {
-            count = NativeMethods.acacia_input_read_history_with_payloads(
-                user, actionId,
-                windowSeconds,
-                IntPtr.Zero,
-                0,
-                IntPtr.Zero,
-                0,
-                (IntPtr)(&payloadRequired));
-        }
-        if (count < 0)
-            throw new InvalidOperationException("Input action history read failed.");
-        if (payloadRequired < 0)
-            throw new InvalidOperationException("Input action history payload size read failed.");
-        if (count == 0 || destination.Length == 0)
-            return count;
-
-        int capacity = Math.Min(count, destination.Length);
-        IntentEntry[] entries = new IntentEntry[capacity];
-        byte[] payload = payloadRequired > 0 ? new byte[payloadRequired] : Array.Empty<byte>();
-        unsafe
-        {
-            fixed (IntentEntry* ptr = entries)
-            {
-                int readCount;
-                if (payload.Length > 0)
-                {
-                    fixed (byte* payloadPtr = payload)
-                    {
-                        readCount = NativeMethods.acacia_input_read_history_with_payloads(
-                            user, actionId,
-                            windowSeconds,
-                            (IntPtr)ptr,
-                            capacity,
-                            (IntPtr)payloadPtr,
-                            payload.Length,
-                            (IntPtr)(&payloadRequired));
-                    }
-                }
-                else
-                {
-                    readCount = NativeMethods.acacia_input_read_history_with_payloads(
-                        user, actionId,
-                        windowSeconds,
-                        (IntPtr)ptr,
-                        capacity,
-                        IntPtr.Zero,
-                        0,
-                        (IntPtr)(&payloadRequired));
-                }
-
-                if (readCount < 0)
-                    throw new InvalidOperationException("Input action history read failed.");
-                if (payloadRequired < 0 || payloadRequired > payload.Length)
-                    throw new InvalidOperationException("Input action history payload read failed.");
-            }
-        }
-
-        for (int i = 0; i < capacity; i++)
-            destination[i] = new InputIntent(entries[i], payload);
-        return count;
-    }
+    internal static int ReadHistory(int user, ulong actionId, Span<InputIntent> destination, TimeSpan window) =>
+        InputIntentReads.History(user, actionId, destination, InputGuards.RequireWindow(window, nameof(window)));
 
     internal static InputValue ReadValue(
         int user,

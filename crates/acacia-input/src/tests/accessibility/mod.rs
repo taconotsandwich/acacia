@@ -8,6 +8,7 @@ fn make_intent(action_id: u64, phase: ActionPhase) -> ActionIntent {
         value: ActionValue::Bool(phase == ActionPhase::Started || phase == ActionPhase::Performed),
         timestamp: 1.0,
         frame: 1,
+        ..Default::default()
     }
 }
 

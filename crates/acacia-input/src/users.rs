@@ -109,6 +109,7 @@ impl UserState {
     ) {
         self.rebind_operations.finish(RebindStatus::Canceled);
         let mut fresh = Self::new(capacity, accessibility);
+        fresh.intent_log.preserve_sequence_from(&self.intent_log);
         fresh.rebind_operations = std::mem::take(&mut self.rebind_operations);
         fresh.paired_devices = std::mem::take(&mut self.paired_devices);
         fresh.context_stack = std::mem::take(&mut self.context_stack);

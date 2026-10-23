@@ -21,7 +21,8 @@ mod action_history;
 pub use action_history::{
     acacia_input_get_phase, acacia_input_phase_duration, acacia_input_press_count,
     acacia_input_read_history, acacia_input_read_history_with_payloads,
-    acacia_input_was_performed_within, acacia_input_was_released_within,
+    acacia_input_read_trace_with_payloads, acacia_input_was_performed_within,
+    acacia_input_was_released_within,
 };
 
 mod control_reads;

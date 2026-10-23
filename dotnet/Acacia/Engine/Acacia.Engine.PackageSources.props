@@ -376,6 +376,7 @@
     <Compile Include="InputFixedStep.cs" />
     <Compile Include="InputGuards.cs" />
     <Compile Include="InputHandlerInfo.cs" />
+    <Compile Include="InputIntentReads.cs" />
     <Compile Include="InputHandlerTable.cs" />
     <Compile Include="InputKeyHash.cs" />
     <Compile Include="InputSession.cs" />

@@ -432,6 +432,7 @@ files = [
   "InputFixedStep.cs",
   "InputGuards.cs",
   "InputHandlerInfo.cs",
+  "InputIntentReads.cs",
   "InputHandlerTable.cs",
   "InputKeyHash.cs",
   "InputSession.cs",

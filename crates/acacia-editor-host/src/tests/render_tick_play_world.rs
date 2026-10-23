@@ -287,7 +287,7 @@ fn a_game_no_view_draws_still_logs_to_the_console() {
 fn input_debugger_fetches_visible_changes_and_clears_on_exit() {
     use acacia_editor::{
         panels::INPUT_DEBUGGER,
-        play::{PlayInputAction, PlayInputUser},
+        play::{PlayInputAction, PlayInputTraceEntry, PlayInputUser},
     };
     let backend = Looping::default();
     let input = Arc::clone(&backend.input);
@@ -333,11 +333,37 @@ fn input_debugger_fetches_visible_changes_and_clears_on_exit() {
         session.publish_snapshot().play_input_state.actions[0].value,
         "Bool(false)"
     );
+    input.lock().unwrap().trace.push(PlayInputTraceEntry {
+        sequence: 1,
+        phase: "Started".into(),
+        ..Default::default()
+    });
+    assert!(tick(&render, &mut session, &dock).play_input_changed);
+    assert_eq!(session.play_input_snapshot().trace.len(), 1);
+    session.set_play_input_trace_paused(true);
+    {
+        let mut input = input.lock().unwrap();
+        input.trace.push(PlayInputTraceEntry {
+            sequence: 2,
+            phase: "Canceled".into(),
+            ..Default::default()
+        });
+        input.actions[0].phase = "Canceled".into();
+    }
+    assert!(tick(&render, &mut session, &dock).play_input_changed);
+    assert_eq!(session.play_input_snapshot().trace.len(), 1);
+    assert_eq!(session.play_input_snapshot().actions[0].phase, "Canceled");
+    session.set_play_input_trace_paused(false);
+    assert!(tick(&render, &mut session, &dock).play_input_changed);
+    assert_eq!(session.play_input_snapshot().trace.len(), 2);
+    session.set_play_input_trace_paused(true);
     session.exit_play_mode().unwrap();
     assert!(session
         .publish_snapshot()
         .play_input_state
         .actions
         .is_empty());
+    assert!(session.play_input_snapshot().trace.is_empty());
+    assert!(!session.play_input_trace_paused());
     render.shutdown();
 }

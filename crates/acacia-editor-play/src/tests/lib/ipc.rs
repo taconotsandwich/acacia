@@ -604,7 +604,10 @@ fn frames_that_are_not_messages_fail_to_decode() {
 
 #[test]
 fn input_state_diffs_round_trip_over_the_play_wire() {
-    let query = crate::PlayInputQuery { since: 17 };
+    let query = crate::PlayInputQuery {
+        since: 17,
+        trace: true,
+    };
     match round_trip_request(Request::InputStateSince { query }) {
         Request::InputStateSince { query: carried } => assert_eq!(carried, query),
         other => panic!("expected an input query, got {other:?}"),

@@ -539,6 +539,7 @@ impl EditorSession {
         snapshot.play_text_input = self.play_text_input();
         snapshot.play_input_state = self.play_input_snapshot();
         snapshot.play_input_error = self.play_input_error().map(str::to_owned);
+        snapshot.play_input_trace_paused = self.play_input_trace_paused();
         snapshot.script_reload_locked = self.script_reload_locked();
         snapshot.console_collapse_enabled = self.console_collapse_enabled();
         snapshot.package_refresh_recovery_pending = self.package_refresh_recovery_pending();

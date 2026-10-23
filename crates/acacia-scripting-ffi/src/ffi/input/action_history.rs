@@ -158,33 +158,84 @@ pub unsafe extern "C" fn acacia_input_read_history_with_payloads(
         let history = user
             .intent_log
             .read_history(action_id, input.time, window_secs);
-        let payload_required = custom_payload_required(history.iter().map(|intent| &intent.value));
-        if !out_payload_required.is_null() {
-            unsafe { *out_payload_required = payload_required };
+        unsafe {
+            copy_intents(
+                &history,
+                out_ptr,
+                out_capacity,
+                payload_ptr,
+                payload_capacity,
+                out_payload_required,
+            )
         }
-
-        let count = history.len() as i32;
-        if out_ptr.is_null() || out_capacity == 0 {
-            return count;
-        }
-
-        let to_write = count.min(out_capacity) as usize;
-        let mut payload_cursor = 0i32;
-        for (i, intent) in history.iter().take(to_write).enumerate() {
-            let mut entry = crate::conversions::intent_to_ffi_entry(intent);
-            let (payload_offset, payload_len) = unsafe {
-                write_custom_payload(
-                    &intent.value,
-                    payload_ptr,
-                    payload_capacity,
-                    &mut payload_cursor,
-                )
-            };
-            entry.payload_offset = payload_offset;
-            entry.payload_len = payload_len;
-            unsafe { *out_ptr.add(i) = entry };
-        }
-        count
     })
     .unwrap_or(0)
+}
+
+/// # Safety
+/// Buffers must be writable for their capacities and the optional size output for one i32.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_input_read_trace_with_payloads(
+    user_index: i32,
+    since: u64,
+    out_ptr: *mut FfiIntentEntry,
+    out_capacity: i32,
+    payload_ptr: *mut u8,
+    payload_capacity: i32,
+    out_payload_required: *mut i32,
+) -> i32 {
+    if !out_payload_required.is_null() {
+        unsafe { *out_payload_required = 0 };
+    }
+    if out_capacity < 0 || payload_capacity < 0 {
+        return 0;
+    }
+    read_user(user_index, |_input, user| unsafe {
+        copy_intents(
+            &user.intent_log.read_trace(since),
+            out_ptr,
+            out_capacity,
+            payload_ptr,
+            payload_capacity,
+            out_payload_required,
+        )
+    })
+    .unwrap_or(0)
+}
+
+unsafe fn copy_intents(
+    history: &[acacia_input::ActionIntent],
+    out_ptr: *mut FfiIntentEntry,
+    out_capacity: i32,
+    payload_ptr: *mut u8,
+    payload_capacity: i32,
+    out_payload_required: *mut i32,
+) -> i32 {
+    let payload_required = custom_payload_required(history.iter().map(|intent| &intent.value));
+    if !out_payload_required.is_null() {
+        unsafe { *out_payload_required = payload_required };
+    }
+
+    let count = history.len() as i32;
+    if out_ptr.is_null() || out_capacity == 0 {
+        return count;
+    }
+
+    let to_write = count.min(out_capacity) as usize;
+    let mut payload_cursor = 0i32;
+    for (i, intent) in history.iter().take(to_write).enumerate() {
+        let mut entry = crate::conversions::intent_to_ffi_entry(intent);
+        let (payload_offset, payload_len) = unsafe {
+            write_custom_payload(
+                &intent.value,
+                payload_ptr,
+                payload_capacity,
+                &mut payload_cursor,
+            )
+        };
+        entry.payload_offset = payload_offset;
+        entry.payload_len = payload_len;
+        unsafe { *out_ptr.add(i) = entry };
+    }
+    count
 }

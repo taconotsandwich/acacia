@@ -94,6 +94,33 @@ pub fn input_debugger_rows(snapshot: &EditorPanelSnapshot) -> Vec<DebuggerRow> {
     rows
 }
 
+pub fn input_trace_rows(snapshot: &EditorPanelSnapshot) -> Vec<DebuggerRow> {
+    snapshot
+        .play_input_state
+        .trace
+        .iter()
+        .map(|entry| {
+            row(
+                format!("User {}", entry.user),
+                if entry.map.is_empty() {
+                    entry.action.clone()
+                } else {
+                    format!("{}/{}", entry.map, entry.action)
+                },
+                entry.phase.clone(),
+                format!(
+                    "{:.3}s · {} · {}",
+                    entry.timestamp,
+                    entry
+                        .device
+                        .map_or_else(|| "No device".into(), |id| format!("Device {id}")),
+                    entry.value
+                ),
+            )
+        })
+        .collect()
+}
+
 fn row(section: String, label: String, value: String, detail: String) -> DebuggerRow {
     DebuggerRow {
         section,

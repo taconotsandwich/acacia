@@ -26,6 +26,7 @@ fn input_state_diff_carries_only_changed_actions() {
     assert_eq!(mirror.state(), &state);
     let query = PlayInputQuery {
         since: mirror.revision(),
+        trace: false,
     };
     let unchanged = tracker.diff(query, state.clone());
     assert!(unchanged.is_empty());
@@ -40,6 +41,7 @@ fn input_state_diff_carries_only_changed_actions() {
     let removed = tracker.diff(
         PlayInputQuery {
             since: mirror.revision(),
+            trace: false,
         },
         state.clone(),
     );
@@ -89,6 +91,7 @@ fn input_state_diff_carries_subscription_changes_without_an_action_phase_change(
     let diff = tracker.diff(
         PlayInputQuery {
             since: mirror.revision(),
+            trace: false,
         },
         state.clone(),
     );
@@ -99,9 +102,130 @@ fn input_state_diff_carries_subscription_changes_without_an_action_phase_change(
     let diff = tracker.diff(
         PlayInputQuery {
             since: mirror.revision(),
+            trace: false,
         },
         state.clone(),
     );
     assert!(mirror.apply(diff));
     assert_eq!(mirror.state(), &state);
+}
+
+#[test]
+fn trace_pause_keeps_live_actions_current_and_resume_keeps_each_users_cursor() {
+    let event = |user, sequence| crate::PlayInputTraceEntry {
+        user,
+        sequence,
+        ..Default::default()
+    };
+    let mut tracker = PlayInputTracker::default();
+    let mut mirror = PlayInputMirror::default();
+    let mut state = PlayInputState {
+        actions: vec![action("Jump", "true")],
+        trace: vec![event(0, 1), event(1, 1)],
+        ..Default::default()
+    };
+    mirror.apply(tracker.diff(
+        PlayInputQuery {
+            trace: true,
+            ..Default::default()
+        },
+        state.clone(),
+    ));
+    assert_eq!(mirror.state().trace.len(), 2);
+    state.trace.push(event(0, 2));
+    state.actions[0].value = "false".into();
+    let paused = tracker.diff(
+        PlayInputQuery {
+            trace: false,
+            since: mirror.revision(),
+        },
+        state.clone(),
+    );
+    assert!(paused.trace.is_empty());
+    mirror.apply(paused);
+    assert_eq!(mirror.state().actions[0].value, "false");
+    assert_eq!(mirror.state().trace.len(), 2);
+    let resumed = tracker.diff(
+        PlayInputQuery {
+            trace: true,
+            since: mirror.revision(),
+        },
+        state.clone(),
+    );
+    assert_eq!(resumed.trace, [event(0, 2)]);
+    mirror.apply(resumed);
+    assert_eq!(mirror.state(), &state);
+    let same = tracker.diff(
+        PlayInputQuery {
+            trace: true,
+            since: mirror.revision(),
+        },
+        state.clone(),
+    );
+    assert!(same.is_empty());
+    let reset = tracker.diff(
+        PlayInputQuery {
+            trace: false,
+            since: 999,
+        },
+        state.clone(),
+    );
+    mirror.apply(reset);
+    assert_eq!(
+        mirror.state().trace.len(),
+        3,
+        "paused resync keeps displayed history"
+    );
+    let resumed = tracker.diff(
+        PlayInputQuery {
+            trace: true,
+            since: mirror.revision(),
+        },
+        state.clone(),
+    );
+    assert!(resumed.trace_reset);
+    mirror.apply(resumed);
+    assert_eq!(
+        mirror.state(),
+        &state,
+        "resync replaces history without duplicates"
+    );
+}
+
+#[test]
+fn trace_display_retains_only_its_newest_bounded_entries() {
+    let mut tracker = PlayInputTracker::default();
+    let mut mirror = PlayInputMirror::default();
+    let mut state = PlayInputState {
+        trace: (1..=600)
+            .map(|sequence| crate::PlayInputTraceEntry {
+                sequence,
+                ..Default::default()
+            })
+            .collect(),
+        ..Default::default()
+    };
+    mirror.apply(tracker.diff(
+        PlayInputQuery {
+            trace: true,
+            ..Default::default()
+        },
+        state.clone(),
+    ));
+    assert_eq!(mirror.state().trace.len(), 512);
+    assert_eq!(mirror.state().trace[0].sequence, 89);
+    state.trace.push(crate::PlayInputTraceEntry {
+        sequence: 601,
+        ..Default::default()
+    });
+    mirror.apply(tracker.diff(
+        PlayInputQuery {
+            trace: true,
+            since: mirror.revision(),
+        },
+        state,
+    ));
+    assert_eq!(mirror.state().trace.len(), 512);
+    assert_eq!(mirror.state().trace[0].sequence, 90);
+    assert_eq!(mirror.state().trace.last().unwrap().sequence, 601);
 }

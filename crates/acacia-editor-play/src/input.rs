@@ -88,6 +88,21 @@ pub struct PlayInputState {
     pub devices: Vec<PlayInputDevice>,
     pub users: Vec<PlayInputUser>,
     pub actions: Vec<PlayInputAction>,
+    pub trace: Vec<PlayInputTraceEntry>,
+}
+
+/// One retained transition; held Actuated callbacks are not intent-log entries.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+pub struct PlayInputTraceEntry {
+    pub user: u32,
+    pub sequence: u64,
+    pub map: String,
+    pub action: String,
+    pub phase: String,
+    pub value: String,
+    pub device: Option<u32>,
+    pub timestamp: f64,
+    pub frame: u64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
