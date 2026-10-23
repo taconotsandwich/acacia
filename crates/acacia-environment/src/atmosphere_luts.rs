@@ -340,3 +340,30 @@ fn write_sky_view(world: &World) -> Option<GpuSkyView> {
         }
     }
 }
+
+/// Resolve sunlight at the current camera, independently of whether the
+/// camera draws the sky. Reusing the CPU atmosphere model avoids readback
+/// and keeps the frame's shared lights in their authored units.
+pub(crate) fn prepare_atmosphere_lighting(world: &mut World) {
+    let transmission = world
+        .get_resource::<AtmosphereLuts>()
+        .and_then(|luts| {
+            let scene = luts.scene.as_ref()?;
+            let view = sky_view::sky_view(world, scene)?;
+            let medium = scene.medium();
+            Some(acacia_light3d::AtmosphereTransmittance {
+                lights: view.lights.map(|light| {
+                    medium
+                        .transmittance_to_top(view.radius, light.direction().y)
+                        .extend(0.0)
+                        .to_array()
+                }),
+            })
+        })
+        .unwrap_or_default();
+    world.insert_resource(transmission);
+}
+
+#[cfg(test)]
+#[path = "tests/atmosphere_lighting.rs"]
+mod lighting_tests;

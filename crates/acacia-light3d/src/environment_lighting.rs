@@ -32,3 +32,24 @@ pub struct EnvironmentLighting {
 }
 
 impl Resource for EnvironmentLighting {}
+
+/// Fraction of each atmosphere light reaching the current view. Values are
+/// dimensionless and do not contain exposure. A scene without an atmosphere
+/// leaves both lights unchanged. The environment prepares this for every
+/// output; lighting binds a snapshot for that output's passes.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct AtmosphereTransmittance {
+    /// Primary, then secondary; RGB transmittance and unused padding.
+    pub lights: [[f32; 4]; 2],
+}
+
+impl Default for AtmosphereTransmittance {
+    fn default() -> Self {
+        Self {
+            lights: [[1.0, 1.0, 1.0, 0.0]; 2],
+        }
+    }
+}
+
+impl Resource for AtmosphereTransmittance {}

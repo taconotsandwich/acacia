@@ -58,7 +58,7 @@ pub fn qualify(gpu: &GpuDevice) {
     }
 }
 
-fn library(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
+pub(super) fn library(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
     let registries = [
         (
             "acacia-material",

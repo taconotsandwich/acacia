@@ -59,7 +59,8 @@ fn blinn_phong_directional(
     shininess: f32,
 ) -> vec3<f32> {
     let light_dir = normalize(-light.direction_type.xyz);
-    let color = light.color_intensity.xyz * light.color_intensity.w;
+    let color = light.color_intensity.xyz * light.color_intensity.w
+            * atmosphere_light_transmittance(light.direction_type.w, light.params.z);
 
     // Diffuse
     let n_dot_l = max(dot(normal, light_dir), 0.0);
@@ -96,7 +97,8 @@ fn blinn_phong_point(
     }
 
     let light_dir = normalize(to_light);
-    let color = light.color_intensity.xyz * light.color_intensity.w;
+    let color = light.color_intensity.xyz * light.color_intensity.w
+            * atmosphere_light_transmittance(light.direction_type.w, light.params.z);
     let atten = attenuation(distance, range);
 
     // Diffuse
@@ -141,7 +143,8 @@ fn blinn_phong_spot(
         1.0,
     );
 
-    let color = light.color_intensity.xyz * light.color_intensity.w;
+    let color = light.color_intensity.xyz * light.color_intensity.w
+            * atmosphere_light_transmittance(light.direction_type.w, light.params.z);
     let atten = attenuation(distance, range) * spot_factor;
 
     // Diffuse

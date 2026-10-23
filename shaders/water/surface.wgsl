@@ -341,7 +341,8 @@ fn in_scatter(start: vec3<f32>, dir: vec3<f32>, along_ray: f32) -> vec3<f32> {
         if (abs(k) > 1e-4) {
             along = (exp(-entry) - exp(-exit)) / k;
         }
-        let irradiance = light.color_intensity.xyz * light.color_intensity.w * n_dot_l
+        let irradiance = light.color_intensity.xyz * light.color_intensity.w
+            * atmosphere_light_transmittance(light.direction_type.w, light.params.z) * n_dot_l
             * (1.0 - fresnel(n_dot_l)) / light_refracted;
         radiance = radiance + irradiance * albedo / (4.0 * PI) * along;
     }
@@ -534,7 +535,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         if (n_dot_l <= 0.0) {
             continue;
         }
-        let irradiance = light.color_intensity.xyz * light.color_intensity.w * attenuation * n_dot_l;
+        let irradiance = light.color_intensity.xyz * light.color_intensity.w
+            * atmosphere_light_transmittance(light.direction_type.w, light.params.z) * attenuation * n_dot_l;
         let half_dir = normalize(view_dir + light_dir);
         let n_dot_h = max(dot(normal, half_dir), 0.0);
         let specular = ggx_distribution(n_dot_h, alpha) * smith_visibility(n_dot_v, n_dot_l, alpha)

@@ -29,6 +29,10 @@ const PUBLIC_SHADER_IMPORTS: &[(&str, &str)] = &[
     (CAMERA_SHADER_IMPORT, CAMERA_SHADER_SOURCE),
     (SURFACE_SHADER_IMPORT, SURFACE_SHADER_SOURCE),
     (LIGHTING_SHADER_IMPORT, LIGHTING_SHADER_SOURCE),
+    (
+        "@acacia/render/environment.wgsl",
+        include_str!("../../../shaders/public/render/environment.wgsl"),
+    ),
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -48,6 +48,7 @@ impl Plugin for EnvironmentPlugin {
                 .world
                 .remove_resource::<RenderOutputPreparers>()
                 .unwrap_or_default();
+            preparers.register(&[], crate::atmosphere_luts::prepare_atmosphere_lighting);
             preparers.register(&["acacia::sky"], prepare_sky_view);
             app.world.insert_resource(preparers);
 

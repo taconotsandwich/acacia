@@ -60,7 +60,6 @@ impl GpuSkyLight {
         Self::new(self.direction.into(), self.illuminance.into())
     }
 
-    #[cfg(test)]
     pub(crate) fn direction(&self) -> Vec3 {
         Vec3::from_array(self.direction)
     }

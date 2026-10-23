@@ -82,3 +82,19 @@ fn native_device_draws_the_physical_sky() {
     };
     render3d::sky::physical::qualify(&gpu);
 }
+
+#[test]
+fn atmosphere_lights_are_tinted_at_each_view() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::transmittance::qualify(&gpu);
+}
+
+#[test]
+fn portable_atmosphere_lights_are_tinted_at_each_view() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::transmittance::qualify(&gpu);
+}

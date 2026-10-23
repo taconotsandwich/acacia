@@ -3167,6 +3167,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-gpu",
  "acacia-gpu-test-support",
+ "acacia-light3d",
  "acacia-material",
  "acacia-node",
  "acacia-physics3d",

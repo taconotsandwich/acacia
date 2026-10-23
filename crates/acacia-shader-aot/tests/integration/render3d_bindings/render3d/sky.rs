@@ -9,6 +9,7 @@ use glam::{Mat4, Vec3};
 
 pub mod physical;
 pub mod rays;
+pub mod transmittance;
 
 const SOURCE_SIZE: u32 = 32;
 const FACE_COLORS: [[u8; 4]; 6] = [

@@ -41,6 +41,10 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
                 include_str!("../../../shaders/light/types.wgsl"),
             ),
             (
+                "shaders/public/render/environment.wgsl",
+                include_str!("../../../shaders/public/render/environment.wgsl"),
+            ),
+            (
                 "shaders/light/data.wgsl",
                 include_str!("../../../shaders/light/data.wgsl"),
             ),
