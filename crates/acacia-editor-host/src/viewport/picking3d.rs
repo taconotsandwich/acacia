@@ -88,6 +88,31 @@ pub(super) fn ray_aabb(origin: Vec3, dir: Vec3, min: Vec3, max: Vec3) -> Option<
     }
 }
 
+/// The nearest painted cell of any active `Tilemap3D` along a world-space ray
+/// with a unit direction, as (distance, tilemap entity). The distance is in
+/// world units, like the mesh and canvas hits it is compared with.
+#[cfg(feature = "editor-package-acacia-tilemap3d")]
+pub(super) fn nearest_tilemap3d_hit(
+    world: &acacia_ecs::World,
+    origin: Vec3,
+    dir: Vec3,
+) -> Option<(f32, acacia_core::Entity)> {
+    use acacia_tilemap::tilemap3d::Tilemap3D;
+
+    let mut nearest: Option<(f32, acacia_core::Entity)> = None;
+    world.for_each_instance::<Tilemap3D>(acacia_ecs::Active, |entity, tilemap| {
+        let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
+            return;
+        };
+        if let Some(hit) = tilemap.raycast(origin, dir, f32::INFINITY, &transform) {
+            if nearest.is_none_or(|(best, _)| hit.distance < best) {
+                nearest = Some((hit.distance, entity));
+            }
+        }
+    });
+    nearest
+}
+
 /// Intersect a world-space ray with a world-space UI canvas in 3D. The canvas
 /// lives in local XY, centered at the transform origin, facing local +Z. Hits
 /// are double-sided so authoring selection works from either side.

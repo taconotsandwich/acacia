@@ -1,0 +1,366 @@
+using System.Numerics;
+using Acacia.Engine.Mathematics;
+
+namespace Acacia.Engine.Tilemap3D;
+
+/// <summary>A 3D grid of tiles drawn from a shared tileset, each cell turned
+/// to one of 24 orientations.</summary>
+/// <remarks>
+/// <para>
+/// Cell reads and writes use tile ids, with <c>-1</c> meaning "empty cell".
+/// Tiles live inside <see cref="CellBounds"/>: every cell outside reads as
+/// empty, and writing a tile outside grows the bounds to hold it. Runtime
+/// edits change the component only, never the tile data asset.
+/// </para>
+/// <para>
+/// Coordinate conversion and raycasts use the tilemap's global transform and
+/// <see cref="CellSize"/>, the same math the renderer and the collider
+/// generator use. Collision and property queries read the tileset, so they
+/// fail while it is still loading.
+/// </para>
+/// <para>
+/// During script dispatch writes land when the script's writes flush.
+/// <see cref="GetTile"/>, <see cref="CellHasCollision"/> and the settings
+/// read through the script's own pending writes; the bounds, the used cells,
+/// coordinate conversion and raycasts read the committed tilemap.
+/// </para>
+/// </remarks>
+public sealed partial class Tilemap3D : Component3D
+{
+    internal Tilemap3D(EntityRef entity)
+    {
+        Entity = entity;
+        if (entity.Inner.Bits != 0)
+            Transform3D = Transform3D.For(entity.Inner);
+    }
+
+    /// <summary>Return the entity's native Tilemap3D wrapper, throwing if absent.</summary>
+    public static Tilemap3D Of(EntityRef entity) =>
+        ComponentRegistry.TryGet<Tilemap3D>(entity.Inner, out var tilemap)
+            ? tilemap!
+            : throw new InvalidOperationException("Entity does not have a Tilemap3D component.");
+
+    /// <summary>The size of one cell in local units; every component above zero.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">A component is not finite or not above zero.</exception>
+    public unsafe Vector3 CellSize
+    {
+        get
+        {
+            Vec3 size;
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_cell_size(Entity.Inner, (IntPtr)(&size)));
+            return new Vector3(size.X, size.Y, size.Z);
+        }
+        set
+        {
+            RuntimeReferenceGuards.RequireFinite(value, nameof(value));
+            if (value.X <= 0f || value.Y <= 0f || value.Z <= 0f)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "Cell size components must be above zero.");
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_set_cell_size(Entity.Inner, CellValues.Ffi(value)));
+        }
+    }
+
+    /// <summary>Where a tile sits in its cell, as a fraction of the cell:
+    /// <c>(0.5, 0.5, 0.5)</c> is the centre.</summary>
+    /// <remarks>Moves where tiles are drawn, not the cell
+    /// <see cref="TileToWorld"/> returns.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException">A component is not finite.</exception>
+    public unsafe Vector3 TileAnchor
+    {
+        get
+        {
+            Vec3 anchor;
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_tile_anchor(Entity.Inner, (IntPtr)(&anchor)));
+            return new Vector3(anchor.X, anchor.Y, anchor.Z);
+        }
+        set
+        {
+            RuntimeReferenceGuards.RequireFinite(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_set_tile_anchor(Entity.Inner, CellValues.Ffi(value)));
+        }
+    }
+
+    /// <summary>Whether the tiles cast shadows, combined with each tile's own setting.</summary>
+    public unsafe bool CastShadows
+    {
+        get
+        {
+            byte cast;
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_cast_shadows(Entity.Inner, (IntPtr)(&cast)));
+            return cast != 0;
+        }
+        set => ThrowIfFailed(NativeMethods.acacia_tilemap3d_set_cast_shadows(Entity.Inner, value ? (byte)1 : (byte)0));
+    }
+
+    /// <summary>The cells the tilemap stores tiles for.</summary>
+    /// <remarks>
+    /// <see cref="SetTile"/> grows the bounds to hold a tile written outside
+    /// them; clearing a cell never shrinks them. During script dispatch this
+    /// reads the committed bounds.
+    /// </remarks>
+    public unsafe BoundsInt CellBounds
+    {
+        get
+        {
+            int* bounds = stackalloc int[6];
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_cell_bounds(Entity.Inner, (IntPtr)bounds));
+            return CellValues.Bounds(bounds);
+        }
+    }
+
+    /// <summary>Set the cell bounds, keeping the tiles inside both the old
+    /// and the new bounds and dropping the rest.</summary>
+    public void ResizeBounds(BoundsInt bounds) =>
+        ThrowIfFailed(NativeMethods.acacia_tilemap3d_resize_bounds(
+            Entity.Inner, bounds.Position.X, bounds.Position.Y, bounds.Position.Z,
+            bounds.Size.X, bounds.Size.Y, bounds.Size.Z));
+
+    /// <summary>Shrink <see cref="CellBounds"/> to the smallest box that
+    /// holds every tile, or to <c>default</c> (the empty box at the origin)
+    /// when no cell holds one.</summary>
+    public void CompressBounds() =>
+        ThrowIfFailed(NativeMethods.acacia_tilemap3d_compress_bounds(Entity.Inner));
+
+    /// <summary>The cell value, <see cref="TileCell3D.Empty"/> for an empty
+    /// cell or one outside <see cref="CellBounds"/>.</summary>
+    public unsafe TileCell3D GetTile(Vector3Int cell)
+    {
+        int tile;
+        byte orientation;
+        ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_tile(
+            Entity.Inner, cell.X, cell.Y, cell.Z, (IntPtr)(&tile), (IntPtr)(&orientation)));
+        return CellValues.Cell(tile, orientation);
+    }
+
+    /// <summary>Write the tile id turned to <paramref name="orientation"/> at
+    /// the cell; <c>-1</c> clears it.</summary>
+    /// <remarks>
+    /// A tile outside <see cref="CellBounds"/> grows the bounds to hold the
+    /// cell; clearing a cell outside them does nothing. The id is validated
+    /// against the loaded tileset.
+    /// </remarks>
+    public void SetTile(Vector3Int cell, int tileId, CellOrientation orientation = default)
+    {
+        CellValues.RequireTileId(tileId);
+        ThrowIfFailed(NativeMethods.acacia_tilemap3d_set_tile(
+            Entity.Inner, cell.X, cell.Y, cell.Z, tileId, (byte)orientation.Index));
+    }
+
+    /// <summary>Write one tile id and orientation to every cell of
+    /// <paramref name="area"/>; <c>-1</c> clears them.</summary>
+    /// <remarks>A tile grows <see cref="CellBounds"/> to hold the box and is
+    /// validated like <see cref="SetTile"/>.</remarks>
+    public void BoxFill(BoundsInt area, int tileId, CellOrientation orientation = default)
+    {
+        CellValues.RequireTileId(tileId);
+        ThrowIfFailed(NativeMethods.acacia_tilemap3d_box_fill(
+            Entity.Inner, area.Position.X, area.Position.Y, area.Position.Z,
+            area.Size.X, area.Size.Y, area.Size.Z, tileId, (byte)orientation.Index));
+    }
+
+    /// <summary>Empty every cell, keeping <see cref="CellBounds"/>.</summary>
+    public void ClearAllCells() =>
+        ThrowIfFailed(NativeMethods.acacia_tilemap3d_clear_all_cells(Entity.Inner));
+
+    /// <summary>How many cells hold a tile.</summary>
+    public unsafe int UsedCellCount
+    {
+        get
+        {
+            int count;
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_used_cell_count(Entity.Inner, (IntPtr)(&count)));
+            return count;
+        }
+    }
+
+    /// <summary>Replace <paramref name="results"/> with the cells that hold a tile.</summary>
+    public unsafe void GetUsedCells(List<Vector3Int> results)
+    {
+        ArgumentNullException.ThrowIfNull(results);
+        int count;
+        ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_used_cells(Entity.Inner, IntPtr.Zero, 0, (IntPtr)(&count)));
+        int[] cells = new int[count * 3];
+        fixed (int* ptr = cells)
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_used_cells(
+                Entity.Inner, (IntPtr)ptr, count, (IntPtr)(&count)));
+        CellValues.Fill(results, cells, count);
+    }
+
+    /// <summary>Replace <paramref name="results"/> with the cells that hold
+    /// <paramref name="tileId"/>.</summary>
+    public unsafe void GetUsedCellsByTile(int tileId, List<Vector3Int> results)
+    {
+        ThrowIfNegativeTileId(tileId);
+        ArgumentNullException.ThrowIfNull(results);
+        int count;
+        ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_used_cells_by_tile(
+            Entity.Inner, tileId, IntPtr.Zero, 0, (IntPtr)(&count)));
+        int[] cells = new int[count * 3];
+        fixed (int* ptr = cells)
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_used_cells_by_tile(
+                Entity.Inner, tileId, (IntPtr)ptr, count, (IntPtr)(&count)));
+        CellValues.Fill(results, cells, count);
+    }
+
+    /// <summary>Cell containing the world position.</summary>
+    /// <remarks>Cells outside <see cref="CellBounds"/> are returned, not clamped.</remarks>
+    public unsafe Vector3Int WorldToTile(Vector3 worldPosition)
+    {
+        RuntimeReferenceGuards.RequireFinite(worldPosition, nameof(worldPosition));
+        int* cell = stackalloc int[3];
+        ThrowIfFailed(NativeMethods.acacia_tilemap3d_world_to_tile(
+            Entity.Inner, CellValues.Ffi(worldPosition), (IntPtr)cell));
+        return new Vector3Int(cell[0], cell[1], cell[2]);
+    }
+
+    /// <summary>World-space centre of the cell, whatever <see cref="TileAnchor"/> is.</summary>
+    /// <remarks>Cells outside <see cref="CellBounds"/> are accepted.</remarks>
+    public unsafe Vector3 TileToWorld(Vector3Int tile)
+    {
+        Vec3 world;
+        ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_to_world(
+            Entity.Inner, tile.X, tile.Y, tile.Z, (IntPtr)(&world)));
+        return new Vector3(world.X, world.Y, world.Z);
+    }
+
+    /// <summary>Cell containing the position in the tilemap's local space.</summary>
+    public unsafe Vector3Int LocalToTile(Vector3 localPosition)
+    {
+        RuntimeReferenceGuards.RequireFinite(localPosition, nameof(localPosition));
+        int* cell = stackalloc int[3];
+        ThrowIfFailed(NativeMethods.acacia_tilemap3d_local_to_tile(
+            Entity.Inner, CellValues.Ffi(localPosition), (IntPtr)cell));
+        return new Vector3Int(cell[0], cell[1], cell[2]);
+    }
+
+    /// <summary>Centre of the cell in the tilemap's local space.</summary>
+    public unsafe Vector3 TileToLocal(Vector3Int tile)
+    {
+        Vec3 local;
+        ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_to_local(
+            Entity.Inner, tile.X, tile.Y, tile.Z, (IntPtr)(&local)));
+        return new Vector3(local.X, local.Y, local.Z);
+    }
+
+    /// <summary>Cast a world-space ray through the cells and find the first
+    /// cell that holds a tile no further than <paramref name="maxDistance"/>.</summary>
+    /// <remarks>Distances are in world units. A zero direction misses.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// The origin or direction is not finite, or <paramref name="maxDistance"/>
+    /// is NaN or negative.
+    /// </exception>
+    public unsafe bool Raycast(Vector3 worldOrigin, Vector3 worldDirection, float maxDistance, out CellHit hit)
+    {
+        CellValues.RequireRay(worldOrigin, worldDirection, maxDistance);
+        int* cell = stackalloc int[3];
+        int* normal = stackalloc int[3];
+        float distance;
+        int tile;
+        byte orientation;
+        byte found;
+        ThrowIfFailed(NativeMethods.acacia_tilemap3d_raycast(
+            Entity.Inner, CellValues.Ffi(worldOrigin), CellValues.Ffi(worldDirection), maxDistance,
+            (IntPtr)cell, (IntPtr)normal, (IntPtr)(&distance), (IntPtr)(&tile), (IntPtr)(&orientation), (IntPtr)(&found)));
+        hit = found != 0 ? CellValues.Hit(cell, normal, distance, tile, orientation) : default;
+        return found != 0;
+    }
+
+    /// <summary>Whether the cell holds a tile whose tileset definition has a collision shape.</summary>
+    public unsafe bool CellHasCollision(Vector3Int cell)
+    {
+        byte has;
+        ThrowIfFailed(NativeMethods.acacia_tilemap3d_cell_has_collision(
+            Entity.Inner, cell.X, cell.Y, cell.Z, (IntPtr)(&has)));
+        return has != 0;
+    }
+
+    /// <summary>Whether the tileset tile definition has a collision shape.</summary>
+    public unsafe bool TileHasCollision(int tileId)
+    {
+        ThrowIfNegativeTileId(tileId);
+        byte has;
+        ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_has_collision(Entity.Inner, tileId, (IntPtr)(&has)));
+        return has != 0;
+    }
+
+    /// <summary>Look up a boolean tile property. Missing key or type mismatch returns false.</summary>
+    public unsafe bool TryGetTileProperty(int tileId, string key, out bool value)
+    {
+        ThrowIfNegativeTileId(tileId);
+        byte[] keyBytes = RuntimeReferenceGuards.GetUtf8Bytes(key, nameof(key));
+        byte outValue;
+        byte found;
+        fixed (byte* keyPtr = keyBytes)
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_property_bool(
+                Entity.Inner, tileId, (IntPtr)keyPtr, keyBytes.Length, (IntPtr)(&outValue), (IntPtr)(&found)));
+        value = outValue != 0;
+        return found != 0;
+    }
+
+    /// <summary>Look up an integer tile property. Missing key or type mismatch returns false.</summary>
+    public unsafe bool TryGetTileProperty(int tileId, string key, out long value)
+    {
+        ThrowIfNegativeTileId(tileId);
+        byte[] keyBytes = RuntimeReferenceGuards.GetUtf8Bytes(key, nameof(key));
+        long outValue;
+        byte found;
+        fixed (byte* keyPtr = keyBytes)
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_property_i64(
+                Entity.Inner, tileId, (IntPtr)keyPtr, keyBytes.Length, (IntPtr)(&outValue), (IntPtr)(&found)));
+        value = outValue;
+        return found != 0;
+    }
+
+    /// <summary>Look up a float tile property. Missing key or type mismatch returns false.</summary>
+    public unsafe bool TryGetTileProperty(int tileId, string key, out double value)
+    {
+        ThrowIfNegativeTileId(tileId);
+        byte[] keyBytes = RuntimeReferenceGuards.GetUtf8Bytes(key, nameof(key));
+        double outValue;
+        byte found;
+        fixed (byte* keyPtr = keyBytes)
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_property_f64(
+                Entity.Inner, tileId, (IntPtr)keyPtr, keyBytes.Length, (IntPtr)(&outValue), (IntPtr)(&found)));
+        value = outValue;
+        return found != 0;
+    }
+
+    /// <summary>Look up a string tile property. Missing key or type mismatch returns false.</summary>
+    public unsafe bool TryGetTileProperty(int tileId, string key, out string value)
+    {
+        ThrowIfNegativeTileId(tileId);
+        byte[] keyBytes = RuntimeReferenceGuards.GetUtf8Bytes(key, nameof(key));
+        int length;
+        byte found;
+        byte* probe = stackalloc byte[256];
+        fixed (byte* keyPtr = keyBytes)
+        {
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_property_string(
+                Entity.Inner, tileId, (IntPtr)keyPtr, keyBytes.Length, (IntPtr)probe, 256, (IntPtr)(&length), (IntPtr)(&found)));
+            if (found == 0)
+            {
+                value = string.Empty;
+                return false;
+            }
+            if (length <= 256)
+            {
+                value = RuntimeReferenceGuards.GetUtf8String(new ReadOnlySpan<byte>(probe, length));
+                return true;
+            }
+            byte[] bytes = new byte[length];
+            fixed (byte* bufPtr = bytes)
+                ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_property_string(
+                    Entity.Inner, tileId, (IntPtr)keyPtr, keyBytes.Length, (IntPtr)bufPtr, bytes.Length, (IntPtr)(&length), (IntPtr)(&found)));
+            value = RuntimeReferenceGuards.GetUtf8String(bytes);
+            return true;
+        }
+    }
+
+    private static void ThrowIfNegativeTileId(int tileId)
+    {
+        if (tileId < 0)
+            throw new ArgumentOutOfRangeException(nameof(tileId), tileId, "Tile id must be a tileset index.");
+    }
+
+    private static void ThrowIfFailed(StatusCode status) =>
+        NativeErrors.ThrowIfFailed(status, "Native Tilemap3D call failed");
+}

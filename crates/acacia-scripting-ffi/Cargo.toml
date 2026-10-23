@@ -199,6 +199,11 @@ acacia-water = [
     "dep:acacia-water",
     "acacia-water/runtime",
 ]
+acacia-tilemap3d = [
+    "dimension-3d",
+    "dep:acacia-tilemap",
+    "acacia-tilemap/tilemap3d",
+]
 
 [dependencies]
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }

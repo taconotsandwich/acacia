@@ -658,6 +658,16 @@
     <Compile Include="Tilemap2D/Tilemap2D.cs" />
     <Compile Include="Enablement/Tilemap2D.g.cs" />
     <Compile Include="Tilemap2D/TilemapAssets.cs" />
+    <Compile Include="Tilemap2D/TileData.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D'))))">
+    <Compile Include="Tilemap3D/CellOrientation.cs" />
+    <Compile Include="Tilemap3D/CellValues.cs" />
+    <Compile Include="Tilemap3D/TileCell3D.cs" />
+    <Compile Include="Tilemap3D/TileData3D.cs" />
+    <Compile Include="Tilemap3D/Tilemap3D.cs" />
+    <Compile Include="Enablement/Tilemap3D.g.cs" />
+    <Compile Include="Tilemap3D/Tilemap3DAssets.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE'))))">
     <Compile Include="Timeline/AnimationOverrideBinder.cs" />

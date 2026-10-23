@@ -138,6 +138,8 @@ mod terrain2d_picking;
 mod texture_presentation;
 #[cfg(feature = "editor-package-acacia-tilemap")]
 mod tile_picking;
+#[cfg(feature = "editor-package-acacia-tilemap3d")]
+mod tilemap3d;
 mod tool_drawing;
 mod ui_selection;
 

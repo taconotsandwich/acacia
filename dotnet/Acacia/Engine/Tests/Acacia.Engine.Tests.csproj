@@ -46,6 +46,8 @@
     <None Update="Fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../../crates/acacia-ui-api/abi/manifest.txt"
           Link="Fixtures/ui-abi-manifest.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../../crates/acacia-tilemap/src/tests/fixtures/cell_orientations.txt"
+          Link="Fixtures/cell_orientations.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!--

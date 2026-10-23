@@ -771,6 +771,19 @@ files = [
   "Tilemap2D/Tilemap2D.cs",
   "Enablement/Tilemap2D.g.cs",
   "Tilemap2D/TilemapAssets.cs",
+  "Tilemap2D/TileData.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-tilemap3d"]]
+files = [
+  "Tilemap3D/CellOrientation.cs",
+  "Tilemap3D/CellValues.cs",
+  "Tilemap3D/TileCell3D.cs",
+  "Tilemap3D/TileData3D.cs",
+  "Tilemap3D/Tilemap3D.cs",
+  "Enablement/Tilemap3D.g.cs",
+  "Tilemap3D/Tilemap3DAssets.cs",
 ]
 
 [[projects.groups]]

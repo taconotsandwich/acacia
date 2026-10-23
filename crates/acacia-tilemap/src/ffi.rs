@@ -6,7 +6,8 @@
 //! [`Tileset`](crate::Tileset), and convert between world space and grid
 //! cells through the same projection math the renderer and the collider
 //! generator use. Tile ids cross the boundary as `i32` with `-1`
-//! meaning "empty cell".
+//! meaning "empty cell". The managed `TileData` codec decodes, edits and
+//! encodes `TileData` asset bytes through opaque handles.
 //!
 //! This crate owns the tilemap domain's `#[no_mangle] extern "C"` exports. The
 //! descriptors they are generated from live beside them in `api/tilemap.toml`,
@@ -17,6 +18,15 @@
 
 mod common;
 
+mod codec;
+pub use codec::{
+    acacia_tilemap_tile_data_compress_bounds, acacia_tilemap_tile_data_decode,
+    acacia_tilemap_tile_data_dispose, acacia_tilemap_tile_data_encode,
+    acacia_tilemap_tile_data_get_cell_bounds, acacia_tilemap_tile_data_get_tile,
+    acacia_tilemap_tile_data_new, acacia_tilemap_tile_data_resize_bounds,
+    acacia_tilemap_tile_data_set_tile,
+};
+
 mod cells;
 pub use cells::{
     acacia_tilemap_cell_has_collision, acacia_tilemap_compress_bounds,
@@ -25,6 +35,8 @@ pub use cells::{
 };
 
 mod properties;
+#[cfg(feature = "tilemap3d")]
+pub(crate) use properties::property_key;
 pub use properties::{
     acacia_tilemap_tile_property_bool, acacia_tilemap_tile_property_f64,
     acacia_tilemap_tile_property_i64, acacia_tilemap_tile_property_string,
@@ -43,6 +55,15 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_tilemap_get_tile,
         acacia_tilemap_resize_bounds,
         acacia_tilemap_set_tile,
+        acacia_tilemap_tile_data_compress_bounds,
+        acacia_tilemap_tile_data_decode,
+        acacia_tilemap_tile_data_dispose,
+        acacia_tilemap_tile_data_encode,
+        acacia_tilemap_tile_data_get_cell_bounds,
+        acacia_tilemap_tile_data_get_tile,
+        acacia_tilemap_tile_data_new,
+        acacia_tilemap_tile_data_resize_bounds,
+        acacia_tilemap_tile_data_set_tile,
         acacia_tilemap_tile_has_collision,
         acacia_tilemap_tile_property_bool,
         acacia_tilemap_tile_property_f64,

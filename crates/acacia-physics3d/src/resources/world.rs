@@ -94,7 +94,7 @@ impl PhysicsWorld3D {
         self.backend.remove_collider(entity);
     }
 
-    /// Remove every tracked body whose entity is not present in `alive`.
+    /// Remove every tracked body and collider whose entity is not in `alive`.
     pub fn cleanup_dead(&mut self, alive: &mut dyn Iterator<Item = Entity>) {
         self.backend.cleanup_dead(alive);
     }

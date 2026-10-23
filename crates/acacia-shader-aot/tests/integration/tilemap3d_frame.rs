@@ -1,0 +1,328 @@
+//! A Tilemap3D draws its chunks through the static instance batches: one
+//! unlit draw per (chunk, tile part), each cell turned by its orientation.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use acacia_app::{App, DefaultPlugins, FrameExecution};
+use acacia_core::{Asset, AssetId, Entity};
+use acacia_ecs::{GlobalTransform3D, RenderLayers};
+use acacia_gpu::{GpuDevice, TextureStore};
+use acacia_loader::{AssetServer, Handle, HandleState, MemoryProvider, TomlCatalog};
+use acacia_material::{DrawLists, MaterialStore, UnlitMaterial};
+use acacia_mesh::{Mesh, MeshLoader};
+use acacia_render::{camera::CameraClearMode, FrameTarget, FrameTargetDescriptor};
+use acacia_render3d::{Camera3D, MaterialId, Projection, StaticInstanceBatches};
+use acacia_shader::ShaderVariantCache;
+use acacia_shader_aot::ShaderBackend;
+use acacia_tilemap::tilemap3d::{
+    CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, TilePart3D,
+    Tilemap3D, TilemapPlugin3D, TilemapRenderPlugin3D, Tileset3D,
+};
+use glam::{Affine3A, IVec3, Quat, Vec3};
+
+const SIZE: u32 = 96;
+const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+const GREEN: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
+
+struct Scene {
+    app: App,
+    target: FrameTarget,
+    tilemap: Entity,
+}
+
+fn shader_library(gpu: &GpuDevice) -> ShaderVariantCache {
+    let backend = match gpu.backend().id {
+        acacia_gpu::BackendId::METAL => ShaderBackend::Metal,
+        acacia_gpu::BackendId::VULKAN => ShaderBackend::Ash,
+        acacia_gpu::BackendId::WGPU => ShaderBackend::Wgpu,
+        backend => panic!("unsupported renderer backend: {backend:?}"),
+    };
+    let shaders = acacia_shader_aot::build_shader_library(
+        &[
+            (
+                "acacia-material",
+                acacia_material::shader_registry::SHADER_VARIANT_SETS,
+            ),
+            (
+                "acacia-render3d",
+                acacia_render3d::shader_registry::VARIANT_SETS,
+            ),
+            (
+                "acacia-render",
+                acacia_render::shader_registry::VARIANT_SETS,
+            ),
+            (
+                "acacia-post",
+                acacia_post::shader_registry::SHARED_VARIANT_SETS,
+            ),
+            (
+                "acacia-post/post3d",
+                acacia_post::shader_registry::POST3D_VARIANT_SETS,
+            ),
+        ],
+        &[backend],
+    )
+    .unwrap();
+    ShaderVariantCache::new(Arc::new(shaders))
+}
+
+/// Serve the cube mesh at `id` and wait until it loads.
+fn load_cube(server: &mut AssetServer, id: AssetId) {
+    let bytes = acacia_mesh::encode_mesh(&acacia_mesh::cube_mesh());
+    let catalog = format!(
+        "schema = 1\n\n[[groups]]\nid = 1\nfile = \"meshes.bin\"\ncompression = \"none\"\n\n\
+         [[entries]]\nasset_id = \"{id}\"\ntype_name = \"{}\"\ncontent_group = 1\n\
+         offset = 0\ncompressed_size = {len}\nuncompressed_size = {len}\n\
+         dependencies = []\nkeys = [\"project://assets/cube.mesh\"]\n",
+        Mesh::TYPE_NAME,
+        len = bytes.len(),
+    );
+    let mut provider = MemoryProvider::new();
+    provider.insert(id, bytes);
+    server.register_loader(MeshLoader);
+    server.add_catalog(TomlCatalog::from_toml(&catalog).unwrap());
+    server.add_provider(provider);
+    let handle = server.load::<Mesh>(id);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while handle.state() == HandleState::Loading {
+        assert!(Instant::now() < deadline, "mesh load timed out");
+        server.process_dependencies();
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!(handle.state(), HandleState::Loaded, "{:?}", handle.error());
+}
+
+fn tile(id: u32, mesh: AssetId, material: AssetId, transform: Affine3A) -> TileDef3D {
+    TileDef3D {
+        id,
+        name: String::new(),
+        preview: AssetId::NIL,
+        parts: vec![TilePart3D {
+            mesh,
+            material,
+            transform,
+        }],
+        collision: TileCollision3D::None,
+        navigation: TileNavigationSource::None,
+        navigation_area: None,
+        cast_shadows: true,
+        properties: HashMap::new(),
+    }
+}
+
+impl Scene {
+    fn new(gpu: &GpuDevice) -> Self {
+        let mut app = App::new();
+        app.add_plugins(DefaultPlugins);
+        app.add_resource(shader_library(gpu));
+        acacia_gpu::GpuPlugin::insert_device(&mut app, gpu.clone());
+        app.add_plugin(acacia_render3d::RenderPlugin3D);
+        acacia_post::install_fullscreen_pipelines(&mut app.world);
+        app.add_plugin(acacia_material::UnlitPlugin);
+        app.add_plugin(TilemapPlugin3D);
+        app.add_plugin(TilemapRenderPlugin3D);
+        app.add_resource(acacia_render::ScreenSize {
+            width: SIZE,
+            height: SIZE,
+        });
+        app.world
+            .register_component::<GlobalTransform3D>("GlobalTransform3D");
+        app.world.register_component::<RenderLayers>("RenderLayers");
+        let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
+            .with_debug_readback()
+            .with_usage(acacia_gpu::TextureUsages::COPY_DST)
+            .create(gpu, app.world.resource_mut::<TextureStore>());
+        app.add_resource(target.clone());
+
+        // An orthographic camera on +Z looking at the origin: world x in
+        // [-3, 3] spans the 96 columns, 16 per unit.
+        let camera = app.world.spawn();
+        app.world.add_component(
+            camera,
+            Camera3D {
+                projection: Projection::Orthographic {
+                    left: -3.0,
+                    right: 3.0,
+                    bottom: -3.0,
+                    top: 3.0,
+                    near: 0.1,
+                    far: 20.0,
+                },
+                clear_mode: CameraClearMode::SolidColor,
+                clear_color: [0.0, 0.0, 0.0, 1.0],
+                ..Default::default()
+            },
+        );
+        app.world.add_component(
+            camera,
+            GlobalTransform3D {
+                position: Vec3::new(0.0, 0.0, 6.0),
+                rotation: Quat::from_rotation_y(std::f32::consts::PI),
+                scale: Vec3::ONE,
+            },
+        );
+
+        let cube = AssetId::new();
+        load_cube(app.world.resource_mut::<AssetServer>(), cube);
+        let (red, green) = (AssetId::new(), AssetId::new());
+        for (id, base_color) in [(red, RED), (green, GREEN)] {
+            app.world.resource_mut::<MaterialStore>().insert(
+                MaterialId(id),
+                UnlitMaterial {
+                    base_color,
+                    ..Default::default()
+                },
+            );
+        }
+        // Tile 0 fills the +X half of its cell, so a turn shows; tile 1
+        // fills the cell.
+        let half = Affine3A::from_scale_rotation_translation(
+            Vec3::new(0.5, 1.0, 1.0),
+            Quat::IDENTITY,
+            Vec3::new(0.25, 0.0, 0.0),
+        );
+        let tileset = Handle::new(AssetId::new());
+        tileset.set_loading();
+        tileset.set_loaded(
+            Tileset3D::new(vec![
+                tile(0, cube, red, half),
+                tile(1, cube, green, Affine3A::IDENTITY),
+            ])
+            .unwrap(),
+        );
+
+        let mut tilemap = Tilemap3D::new();
+        tilemap.set_tileset(tileset);
+        // Cells centred on y = 0 so the middle row crosses them.
+        tilemap.set_tile_anchor(Vec3::new(0.5, 0.0, 0.5)).unwrap();
+        let turned = CellOrientation::IDENTITY.rotate_y(2);
+        for (x, cell) in [
+            (0, TileCell3D::new(0, CellOrientation::IDENTITY)),
+            (1, TileCell3D::new(0, turned)),
+            (2, TileCell3D::new(1, CellOrientation::IDENTITY)),
+            (-3, TileCell3D::new(1, CellOrientation::IDENTITY)),
+        ] {
+            tilemap.set_tile(IVec3::new(x, 0, 0), cell).unwrap();
+        }
+        let entity = app.world.spawn();
+        app.world.add_component(entity, tilemap);
+        Self {
+            app,
+            target,
+            tilemap: entity,
+        }
+    }
+
+    fn render(&mut self, gpu: &GpuDevice) -> Vec<u8> {
+        {
+            let textures = self.app.world.resource::<TextureStore>();
+            gpu.write_texture(
+                acacia_gpu::api::TexelCopyTextureInfo {
+                    texture: textures.texture(self.target.texture).unwrap(),
+                    mip_level: 0,
+                    origin: Default::default(),
+                    aspect: acacia_gpu::api::TextureAspect::All,
+                },
+                &[255, 0, 255, 255].repeat((SIZE * SIZE) as usize),
+                acacia_gpu::api::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(SIZE * 4),
+                    rows_per_image: Some(SIZE),
+                },
+                acacia_gpu::api::Extent3d {
+                    width: SIZE,
+                    height: SIZE,
+                    depth_or_array_layers: 1,
+                },
+            )
+            .unwrap();
+        }
+        self.app.run_frame(FrameExecution::UpdateAndRender);
+        let textures = self.app.world.resource::<TextureStore>();
+        pollster::block_on(acacia_gpu::read_texture_rgba8(
+            gpu,
+            textures.texture(self.target.texture).unwrap(),
+            SIZE,
+            SIZE,
+        ))
+    }
+}
+
+fn pixel(pixels: &[u8], x: u32) -> [u8; 4] {
+    let index = ((SIZE / 2 * SIZE + x) * 4) as usize;
+    pixels[index..index + 4].try_into().unwrap()
+}
+
+/// `None` checks for the black clear colour, `Some(channel)` for that colour.
+fn assert_row(pixels: &[u8], expected: &[(u32, Option<usize>)]) {
+    let row: Vec<(u32, [u8; 4])> = (0..SIZE)
+        .map(|x| (x, pixel(pixels, x)))
+        .filter(|(_, color)| color[..3] != [0, 0, 0])
+        .collect();
+    for &(x, channel) in expected {
+        let got = pixel(pixels, x);
+        let ok = match channel {
+            None => got == [0, 0, 0, 255],
+            Some(channel) => {
+                got[channel] > 64
+                    && (0..3).all(|other| {
+                        other == channel || u16::from(got[channel]) > u16::from(got[other]) + 32
+                    })
+            }
+        };
+        assert!(
+            ok,
+            "column {x}: {got:?}, want {channel:?}; lit columns: {row:?}"
+        );
+    }
+}
+
+#[test]
+fn tilemap3d_floor_draws_its_tiles_with_orientation() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut scene = Scene::new(&gpu);
+    let pixels = scene.render(&gpu);
+    assert_eq!(
+        scene.app.world.resource::<DrawLists>().unlit.len(),
+        3,
+        "chunk 0 draws tile 0 and tile 1, chunk -1 draws tile 1"
+    );
+    assert_eq!(
+        scene
+            .app
+            .world
+            .resource::<StaticInstanceBatches>()
+            .pending_upload_count(),
+        0
+    );
+    // Cell 0 is red on its +X half (columns 56-64), the turned cell 1 on
+    // its -X half (64-72); cells 2 and -3 are green throughout.
+    let (red, green) = (Some(0), Some(1));
+    assert_row(
+        &pixels,
+        &[
+            (8, green),
+            (24, None),
+            (52, None),
+            (60, red),
+            (68, red),
+            (76, None),
+            (88, green),
+        ],
+    );
+
+    scene
+        .app
+        .world
+        .get_component_mut::<Tilemap3D>(scene.tilemap)
+        .unwrap()
+        .set_tile(IVec3::new(1, 0, 0), TileCell3D::EMPTY)
+        .unwrap();
+    let pixels = scene.render(&gpu);
+    assert_eq!(scene.app.world.resource::<DrawLists>().unlit.len(), 3);
+    assert_row(&pixels, &[(8, green), (60, red), (68, None), (88, green)]);
+}

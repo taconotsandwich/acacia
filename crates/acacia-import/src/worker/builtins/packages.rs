@@ -36,6 +36,8 @@ const PACKAGE_IMPORT_OBJ: &str = "acacia-import-obj";
 const PACKAGE_IMPORT_ASEPRITE: &str = "acacia-import-aseprite";
 #[cfg(feature = "acacia-terrain3d")]
 const PACKAGE_TERRAIN: &str = "acacia-terrain3d";
+#[cfg(feature = "acacia-tilemap3d")]
+const PACKAGE_TILEMAP3D: &str = "acacia-tilemap3d";
 #[cfg(feature = "acacia-ui")]
 const PACKAGE_UI: &str = "acacia-ui";
 #[cfg(feature = "acacia-video")]
@@ -68,6 +70,8 @@ pub(super) fn register_enabled_importers(
     register_tilemap_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-terrain3d")]
     register_terrain_importers(registry, &package_enabled);
+    #[cfg(feature = "acacia-tilemap3d")]
+    register_tilemap3d_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-ui")]
     register_ui_importers(registry, &package_enabled);
 
@@ -83,6 +87,7 @@ pub(super) fn register_enabled_importers(
         feature = "acacia-audio",
         feature = "acacia-video",
         feature = "acacia-terrain3d",
+        feature = "acacia-tilemap3d",
         feature = "acacia-ui",
         feature = "acacia-animation3d"
     )))]
@@ -256,6 +261,16 @@ fn register_terrain_importers(
 ) {
     if package_enabled(PACKAGE_TERRAIN) {
         registry.register_builtin(crate::terrain_data_importer::TerrainTileImporter);
+    }
+}
+
+#[cfg(feature = "acacia-tilemap3d")]
+fn register_tilemap3d_importers(
+    registry: &mut impl BuiltinImporterRegistry,
+    package_enabled: impl Fn(&str) -> bool,
+) {
+    if package_enabled(PACKAGE_TILEMAP3D) {
+        registry.register_builtin(crate::tile_data_3d_importer::TileData3DImporter);
     }
 }
 

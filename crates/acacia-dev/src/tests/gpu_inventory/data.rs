@@ -1,8 +1,9 @@
 const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
-    "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/shadow_timings.rs",
     "crates/acacia-shader-aot/tests/integration/msaa_depth/nearest_sample.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/occlusion.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/lobes.rs",
+    "crates/acacia-editor-host/src/tests/viewport/tilemap3d.rs",
+    "crates/acacia-shader-aot/tests/integration/tilemap3d_frame.rs",
     "crates/acacia-shader-aot/tests/integration/output_sizing.rs",
     "crates/acacia-shader-aot/tests/integration/graph_volumes.rs",
     "crates/acacia-shader-aot/tests/integration/capture_outputs.rs",
@@ -179,10 +180,11 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
 // of the abstraction, which takes an adapter of either class, or a mac and a
 // linux step for a backend test that picks its adapter class itself.
 const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
-    ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/shadow_timings.rs", &["gpu.shadow-timings"]),
     ("crates/acacia-shader-aot/tests/integration/msaa_depth/nearest_sample.rs", &["gpu.msaa-depth"]),
     ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/occlusion.rs", &["gpu.mixed-camera-jobs"]),
     ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/lobes.rs", &["gpu.mixed-camera-jobs"]),
+    ("crates/acacia-editor-host/src/tests/viewport/tilemap3d.rs", &["gpu.host-viewport-model"]),
+    ("crates/acacia-shader-aot/tests/integration/tilemap3d_frame.rs", &["gpu.tilemap3d"]),
     ("crates/acacia-shader-aot/tests/integration/output_sizing.rs", &["gpu.output-sizing"]),
     ("crates/acacia-shader-aot/tests/integration/graph_volumes.rs", &["gpu.graph-volumes"]),
     ("crates/acacia-shader-aot/tests/integration/capture_outputs.rs", &["gpu.capture-outputs"]),

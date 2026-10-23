@@ -1,0 +1,263 @@
+use glam::IVec3;
+
+use crate::bounds_int::BoundsInt;
+use crate::tilemap3d::{
+    chunk_cell, chunk_key, local_index, CellOrientation, TileCell3D, TileData3D,
+    TilemapBoundsError3D,
+};
+
+fn tile(id: u32) -> TileCell3D {
+    TileCell3D::new(id, CellOrientation::IDENTITY)
+}
+
+fn bounds(min: [i32; 3], size: [i32; 3]) -> BoundsInt {
+    BoundsInt::new(IVec3::from_array(min), IVec3::from_array(size))
+}
+
+#[test]
+fn tile_cell_3d_packs_the_tile_id_and_orientation() {
+    let turned = CellOrientation::new(23).unwrap();
+    let cell = TileCell3D::new(u32::MAX, turned);
+    assert_eq!(
+        (cell.tile_id(), cell.orientation()),
+        (Some(u32::MAX), turned)
+    );
+    let zero = TileCell3D::new(0, CellOrientation::IDENTITY);
+    assert!(!zero.is_empty());
+    assert_eq!(zero.tile_id(), Some(0));
+    assert!(TileCell3D::EMPTY.is_empty());
+    assert_eq!(TileCell3D::EMPTY.tile_id(), None);
+    assert_eq!(TileCell3D::EMPTY.orientation(), CellOrientation::IDENTITY);
+    assert_eq!(TileCell3D::default(), TileCell3D::EMPTY);
+}
+
+#[test]
+fn chunk_keys_and_local_indices_cover_negative_and_extreme_cells() {
+    let cases = [
+        (IVec3::ZERO, IVec3::ZERO, 0),
+        (IVec3::new(15, 0, 0), IVec3::ZERO, 15),
+        (IVec3::new(16, 0, 0), IVec3::X, 0),
+        (IVec3::new(0, 1, 0), IVec3::ZERO, 16),
+        (IVec3::new(0, 0, 1), IVec3::ZERO, 256),
+        (IVec3::NEG_ONE, IVec3::NEG_ONE, 4095),
+        (IVec3::new(-16, -17, 0), IVec3::new(-1, -2, 0), 15 * 16),
+    ];
+    for (cell, key, local) in cases {
+        assert_eq!((chunk_key(cell), local_index(cell)), (key, local), "{cell}");
+        assert_eq!(chunk_cell(key, local), cell);
+    }
+    for cell in [
+        IVec3::splat(i32::MIN),
+        IVec3::splat(i32::MAX),
+        IVec3::new(i32::MIN, 7, i32::MAX),
+    ] {
+        assert_eq!(chunk_cell(chunk_key(cell), local_index(cell)), cell);
+    }
+}
+
+#[test]
+fn set_tile_outside_bounds_grows_them() {
+    let mut data = TileData3D::new();
+    assert_eq!(data.cell_bounds(), BoundsInt::default());
+    assert_eq!(data.set_tile(IVec3::new(2, -1, 3), tile(7)), Ok(true));
+    assert_eq!(data.cell_bounds(), bounds([2, -1, 3], [1, 1, 1]));
+    assert_eq!(data.set_tile(IVec3::new(-1, 1, 0), tile(4)), Ok(true));
+    assert_eq!(data.cell_bounds(), bounds([-1, -1, 0], [4, 3, 4]));
+    assert_eq!(data.get_tile(IVec3::new(2, -1, 3)), tile(7));
+    assert_eq!(data.get_tile(IVec3::new(-1, 1, 0)), tile(4));
+    assert_eq!(data.get_tile(IVec3::new(0, 0, 0)), TileCell3D::EMPTY);
+    assert_eq!(data.get_tile(IVec3::new(90, 0, 0)), TileCell3D::EMPTY);
+    assert_eq!(data.used_cell_count(), 2);
+
+    let revision = data.revision();
+    assert_eq!(data.set_tile(IVec3::new(2, -1, 3), tile(7)), Ok(false));
+    assert_eq!(
+        data.set_tile(IVec3::new(50, 0, 0), TileCell3D::EMPTY),
+        Ok(false)
+    );
+    assert_eq!(data.revision(), revision);
+    assert_eq!(data.cell_bounds(), bounds([-1, -1, 0], [4, 3, 4]));
+
+    let turned = TileCell3D::new(7, CellOrientation::new(5).unwrap());
+    assert_eq!(data.set_tile(IVec3::new(2, -1, 3), turned), Ok(true));
+    assert!(data.revision() > revision);
+    assert_eq!(data.get_tile(IVec3::new(2, -1, 3)), turned);
+
+    let before = data.clone();
+    let far = IVec3::new(i32::MAX, 0, 0);
+    assert_eq!(
+        data.set_tile(far, tile(1)),
+        Err(TilemapBoundsError3D {
+            bounds: before.cell_bounds(),
+            cell: far
+        })
+    );
+    assert_eq!(data, before);
+    assert_eq!(data.revision(), before.revision());
+}
+
+#[test]
+fn resize_bounds_removes_cells_outside() {
+    let mut data = TileData3D::new();
+    for cell in [
+        IVec3::new(0, 0, 0),
+        IVec3::new(3, 0, 0),
+        IVec3::new(20, 0, 0),
+        IVec3::new(-5, 2, -9),
+    ] {
+        data.set_tile(cell, tile(1)).unwrap();
+    }
+    let chunks = data.chunk_keys().len();
+    assert_eq!(chunks, 3);
+
+    assert!(data.resize_bounds(bounds([1, 0, 0], [30, 1, 1])));
+    assert_eq!(data.cell_bounds(), bounds([1, 0, 0], [30, 1, 1]));
+    assert_eq!(data.used_cell_count(), 2);
+    assert_eq!(data.get_tile(IVec3::new(0, 0, 0)), TileCell3D::EMPTY);
+    assert_eq!(data.get_tile(IVec3::new(-5, 2, -9)), TileCell3D::EMPTY);
+    assert_eq!(data.get_tile(IVec3::new(3, 0, 0)), tile(1));
+    assert_eq!(data.get_tile(IVec3::new(20, 0, 0)), tile(1));
+    assert_eq!(
+        data.chunk_keys().len(),
+        chunks,
+        "resize keeps emptied chunks"
+    );
+    assert!(data.chunk(IVec3::new(-1, 0, -1)).unwrap().is_empty());
+    assert!(!data.resize_bounds(bounds([1, 0, 0], [30, 1, 1])));
+
+    assert!(data.resize_bounds(BoundsInt::default()));
+    assert_eq!(data.used_cell_count(), 0);
+    assert_eq!(data.used_cells().count(), 0);
+}
+
+#[test]
+fn compress_bounds_frees_empty_chunks() {
+    let mut data = TileData3D::new();
+    data.set_tile(IVec3::new(1, 2, 3), tile(1)).unwrap();
+    data.set_tile(IVec3::new(4, 2, 3), tile(2)).unwrap();
+    data.set_tile(IVec3::new(40, 0, 0), tile(3)).unwrap();
+    data.set_tile(IVec3::new(40, 0, 0), TileCell3D::EMPTY)
+        .unwrap();
+    assert_eq!(data.chunk_keys(), vec![IVec3::ZERO, IVec3::new(2, 0, 0)]);
+    assert_eq!(data.cell_bounds(), bounds([1, 0, 0], [40, 3, 4]));
+
+    assert!(data.compress_bounds());
+    assert_eq!(data.chunk_keys(), vec![IVec3::ZERO]);
+    assert_eq!(data.cell_bounds(), bounds([1, 2, 3], [4, 1, 1]));
+    assert_eq!(data.get_tile(IVec3::new(4, 2, 3)), tile(2));
+    assert!(!data.compress_bounds());
+
+    assert!(data.clear_all_cells());
+    assert!(!data.clear_all_cells());
+    assert_eq!(
+        data.chunk_keys(),
+        vec![IVec3::ZERO],
+        "clearing keeps chunks"
+    );
+    assert!(data.compress_bounds());
+    assert_eq!(data.cell_bounds(), BoundsInt::default());
+    assert!(data.chunk_keys().is_empty());
+}
+
+#[test]
+fn box_fill_sets_every_cell_and_clearing_stays_inside_the_bounds() {
+    let mut data = TileData3D::new();
+    let area = bounds([-1, 0, 14], [3, 2, 4]);
+    assert_eq!(data.box_fill(area, tile(9)), Ok(true));
+    assert_eq!(data.cell_bounds(), area);
+    assert_eq!(data.used_cell_count(), 24);
+    assert!(area.cells().all(|cell| data.get_tile(cell) == tile(9)));
+    assert_eq!(data.chunk_keys().len(), 4);
+    assert_eq!(data.box_fill(area, tile(9)), Ok(false));
+    assert_eq!(
+        data.box_fill(bounds([0, 0, 0], [5, 0, 5]), tile(1)),
+        Ok(false)
+    );
+
+    let revision = data.revision();
+    assert_eq!(
+        data.box_fill(bounds([100, 100, 100], [2, 2, 2]), TileCell3D::EMPTY),
+        Ok(false)
+    );
+    assert_eq!(data.revision(), revision);
+    assert_eq!(
+        data.box_fill(bounds([0, -5, -5], [50, 50, 50]), TileCell3D::EMPTY),
+        Ok(true)
+    );
+    assert_eq!(data.used_cell_count(), 8);
+    assert_eq!(data.cell_bounds(), area);
+
+    let before = data.clone();
+    let huge = BoundsInt::new(IVec3::splat(i32::MAX - 2), IVec3::splat(2));
+    assert!(data.box_fill(huge, tile(1)).is_err());
+    assert_eq!(data, before);
+}
+
+#[test]
+fn used_cells_run_chunk_by_chunk_in_key_order() {
+    let mut data = TileData3D::new();
+    let cells = [
+        (IVec3::new(17, 0, 0), 1),
+        (IVec3::new(-3, 0, 0), 2),
+        (IVec3::new(5, 1, 0), 1),
+        (IVec3::new(4, 0, 0), 3),
+    ];
+    for (cell, id) in cells {
+        data.set_tile(cell, tile(id)).unwrap();
+    }
+    let used: Vec<_> = data
+        .used_cells()
+        .map(|(cell, cell_tile)| (cell, cell_tile.tile_id()))
+        .collect();
+    assert_eq!(
+        used,
+        vec![
+            (IVec3::new(-3, 0, 0), Some(2)),
+            (IVec3::new(4, 0, 0), Some(3)),
+            (IVec3::new(5, 1, 0), Some(1)),
+            (IVec3::new(17, 0, 0), Some(1)),
+        ]
+    );
+    let ones: Vec<_> = data.used_cells_by_tile(1).collect();
+    assert_eq!(ones, vec![IVec3::new(5, 1, 0), IVec3::new(17, 0, 0)]);
+}
+
+#[test]
+fn chunk_revisions_mark_only_the_chunks_an_edit_touched() {
+    let mut data = TileData3D::new();
+    data.set_tile(IVec3::ZERO, tile(1)).unwrap();
+    data.set_tile(IVec3::new(16, 0, 0), tile(1)).unwrap();
+    let (a, b) = (IVec3::ZERO, IVec3::X);
+    let before = (
+        data.chunk(a).unwrap().revision(),
+        data.chunk(b).unwrap().revision(),
+    );
+
+    data.set_tile(IVec3::new(1, 0, 0), tile(2)).unwrap();
+    assert!(data.chunk(a).unwrap().revision() > before.0);
+    assert_eq!(data.chunk(b).unwrap().revision(), before.1);
+    assert_eq!(data.revision(), data.chunk(a).unwrap().revision());
+
+    data.resize_bounds(bounds([0, 0, 0], [16, 1, 1]));
+    assert!(data.chunk(b).unwrap().revision() > before.1);
+    assert!(data.chunk(b).unwrap().is_empty());
+}
+
+#[test]
+fn equality_ignores_revisions_and_empty_chunks() {
+    let mut edited = TileData3D::new();
+    edited.set_tile(IVec3::new(1, 1, 1), tile(5)).unwrap();
+    edited.set_tile(IVec3::new(40, 1, 1), tile(5)).unwrap();
+    edited
+        .set_tile(IVec3::new(40, 1, 1), TileCell3D::EMPTY)
+        .unwrap();
+    edited.resize_bounds(bounds([1, 1, 1], [1, 1, 1]));
+
+    let mut fresh = TileData3D::new();
+    fresh.set_tile(IVec3::new(1, 1, 1), tile(5)).unwrap();
+    assert_ne!(edited.revision(), fresh.revision());
+    assert_eq!(edited, fresh);
+    assert_eq!(fresh, edited);
+    fresh.set_tile(IVec3::new(1, 1, 1), tile(6)).unwrap();
+    assert_ne!(edited, fresh);
+}

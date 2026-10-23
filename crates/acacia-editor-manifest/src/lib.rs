@@ -55,6 +55,8 @@ use acacia_render2d::SpritePlugin;
 use acacia_render3d::RenderPlugin3D;
 #[cfg(feature = "editor-package-acacia-terrain3d")]
 use acacia_terrain::TerrainPlugin3D;
+#[cfg(feature = "editor-package-acacia-tilemap3d")]
+use acacia_tilemap::tilemap3d::TilemapPlugin3D;
 #[cfg(feature = "editor-package-acacia-tilemap")]
 use acacia_tilemap::TilemapPlugin;
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -106,6 +108,9 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // Heightmap terrain (Terrain).
     #[cfg(feature = "editor-package-acacia-terrain3d")]
     app.add_plugin(TerrainPlugin3D);
+    // 3D tilemaps (Tilemap3D).
+    #[cfg(feature = "editor-package-acacia-tilemap3d")]
+    app.add_plugin(TilemapPlugin3D);
     #[cfg(feature = "editor-package-acacia-navigation2d")]
     app.add_plugin(NavigationPlugin2D);
     #[cfg(feature = "editor-package-acacia-navigation3d")]
@@ -248,6 +253,10 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "TilemapHydrationState"
         | "TilemapColliderState"
         | "TilemapColliderChild" => "acacia-tilemap",
+
+        "Tilemap3D" | "Tilemap3DHydrationState" | "ChunkColliderState" | "ChunkColliderChild" => {
+            "acacia-tilemap3d"
+        }
 
         "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => {
             "acacia-lighting2d"

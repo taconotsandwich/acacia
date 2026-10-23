@@ -12,3 +12,9 @@ mod ffi;
 mod headless_asset_server;
 #[cfg(feature = "shader-authoring")]
 mod shader_parse;
+#[cfg(all(feature = "tilemap3d", feature = "authoring"))]
+mod tilemap3d;
+#[cfg(feature = "physics-3d")]
+mod tilemap3d_collision;
+#[cfg(all(feature = "ffi", feature = "tilemap3d"))]
+mod tilemap3d_ffi;

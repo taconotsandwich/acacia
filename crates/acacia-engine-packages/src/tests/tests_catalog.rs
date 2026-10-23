@@ -295,6 +295,7 @@ fn editor_profile_tomls_resolve_through_catalog() {
     assert!(!three_d.packages.contains("acacia-import-fbx"));
     assert!(!three_d.packages.contains("acacia-import-obj"));
     assert!(three_d.packages.contains("acacia-terrain3d"));
+    assert!(three_d.packages.contains("acacia-tilemap3d"));
     assert!(!three_d.packages.contains("acacia-rendering2d"));
     let two_d_leaks = three_d
         .packages

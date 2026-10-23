@@ -21,6 +21,8 @@ git ls-files -z --cached --others --exclude-standard | tr '\0' '\n' | sort -u |
             dotnet/Acacia/Engine/FfiTypes.g.cs | \
             dotnet/Acacia/Engine/NativeMethods.g.cs | dotnet/Acacia/Engine/UI/UiAbi.g.cs)
             continue ;;
+        dotnet/Acacia/Engine/ManagedComponentKinds.g.cs)
+            continue ;;
         justfile | */justfile | Justfile | */Justfile | pre-commit | */pre-commit) ;;
         *.rs | *.cs | *.slint | *.wgsl | *.h | *.sh) ;;
         *) continue ;;

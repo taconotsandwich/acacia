@@ -18,7 +18,7 @@ use acacia_loader::Handle;
 use glam::{IVec2, Vec2};
 
 use crate::rect_int::RectInt;
-use crate::tile_data::{TileCell, TileData, TileDataLenMismatch};
+use crate::tile_data::{TileCell, TileData, TileDataLenMismatch, TilemapBoundsError};
 use crate::tileset::Tileset;
 
 #[cfg(feature = "physics-2d")]
@@ -122,32 +122,6 @@ pub fn iso_local_to_grid(local: Vec2, tile_world_size: Vec2) -> Vec2 {
     )
 }
 
-/// Cell bounds a [`Tilemap2D`] cannot take.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TilemapBoundsError {
-    /// Growing `bounds` to hold `cell` overflows `i32`.
-    Overflow { bounds: RectInt, cell: IVec2 },
-    /// The dense cells of `bounds` cannot be allocated.
-    Allocation { bounds: RectInt },
-}
-
-impl std::fmt::Display for TilemapBoundsError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Overflow { bounds, cell } => write!(
-                f,
-                "cell ({}, {}) is too far from tilemap bounds {bounds} to grow them",
-                cell.x, cell.y
-            ),
-            Self::Allocation { bounds } => {
-                write!(f, "cannot allocate the cells of tilemap bounds {bounds}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for TilemapBoundsError {}
-
 /// Tilemap2D layer component. One entity per visual layer.
 ///
 /// The cells are dense inside [`Self::cell_bounds`] and grow with them:
@@ -161,10 +135,9 @@ pub struct Tilemap2D {
     /// cells are whatever the tilemap was built with, empty after loading a
     /// node.
     tile_data: Handle<TileData>,
-    bounds: RectInt,
-    /// Row-major cells inside `bounds`, x fastest: the cell at `cell` is
-    /// `tiles[bounds.index_of(cell)]`.
-    tiles: Vec<TileCell>,
+    /// The cell bounds and the row-major cells inside them; the tilemap
+    /// edits them as a [`TileData`] grid.
+    cells: TileData,
     pub sort_layer: u8,
     pub sort_order: i16,
     /// World-space projection mode (orthogonal grid vs. isometric diamond).
@@ -192,8 +165,8 @@ impl Tilemap2D {
         Self {
             tileset,
             tile_data,
-            bounds,
-            tiles: vec![TileCell::EMPTY; bounds.cell_count()],
+            cells: TileData::new(bounds, vec![TileCell::EMPTY; bounds.cell_count()])
+                .expect("one empty cell per bounds cell"),
             sort_layer,
             sort_order,
             projection: Projection::Orthogonal,
@@ -213,18 +186,10 @@ impl Tilemap2D {
         sort_order: i16,
         tiles: Vec<TileCell>,
     ) -> Result<Self, TileDataLenMismatch> {
-        let expected = bounds.cell_count();
-        if tiles.len() != expected {
-            return Err(TileDataLenMismatch {
-                expected,
-                actual: tiles.len(),
-            });
-        }
         Ok(Self {
             tileset,
             tile_data,
-            bounds,
-            tiles,
+            cells: TileData::new(bounds, tiles)?,
             sort_layer,
             sort_order,
             projection: Projection::Orthogonal,
@@ -250,12 +215,12 @@ impl Tilemap2D {
 
     /// The cells the tilemap stores. Every cell outside them is empty.
     pub fn cell_bounds(&self) -> RectInt {
-        self.bounds
+        self.cells.cell_bounds()
     }
 
     /// The cells inside [`Self::cell_bounds`], row-major, x fastest.
     pub fn tiles(&self) -> &[TileCell] {
-        &self.tiles
+        self.cells.tiles()
     }
 
     pub fn projection(&self) -> Projection {
@@ -297,8 +262,7 @@ impl Tilemap2D {
             return;
         }
         self.tile_data = tile_data;
-        self.bounds = RectInt::default();
-        self.tiles = Vec::new();
+        self.cells = TileData::default();
         self.bump_revision();
         #[cfg(feature = "physics-2d")]
         self.collision_dirty.mark_all(self.revision);
@@ -306,54 +270,41 @@ impl Tilemap2D {
 
     /// Number of cells inside [`Self::cell_bounds`].
     pub fn cell_count(&self) -> usize {
-        self.bounds.cell_count()
+        self.cell_bounds().cell_count()
     }
 
     /// True when the bounds hold no cell, so the tilemap draws nothing.
     pub fn is_empty(&self) -> bool {
-        self.bounds.is_empty()
+        self.cell_bounds().is_empty()
     }
 
     /// Index of `cell` in [`Self::tiles`], or `None` outside the bounds.
     pub fn linear_index(&self, cell: IVec2) -> Option<usize> {
-        self.bounds.index_of(cell)
+        self.cell_bounds().index_of(cell)
     }
 
     /// Tile at `cell`. Cells outside the bounds read as an empty cell.
     pub fn get_tile(&self, cell: IVec2) -> TileCell {
-        self.linear_index(cell)
-            .map_or(TileCell::EMPTY, |i| self.tiles[i])
+        self.cells.get_tile(cell)
     }
 
     /// Set the tile at `cell`. A tile outside the bounds grows them to hold
     /// it; clearing a cell outside them changes nothing. Fails only when the
     /// grown bounds cannot be held, see [`TilemapBoundsError`].
     pub fn set_tile(&mut self, cell: IVec2, tile: TileCell) -> Result<(), TilemapBoundsError> {
-        if self.linear_index(cell).is_none() {
-            if tile.is_empty() {
-                return Ok(());
-            }
-            let bounds = self
-                .bounds
-                .encapsulate(cell)
-                .ok_or(TilemapBoundsError::Overflow {
-                    bounds: self.bounds,
-                    cell,
-                })?;
-            self.resize_bounds(bounds)?;
+        #[cfg(feature = "physics-2d")]
+        let before = self.cell_bounds();
+        if !self.cells.set_tile(cell, tile)? {
+            return Ok(());
         }
-        let i = self
-            .linear_index(cell)
-            .expect("the bounds hold the cell after growing to it");
-        if self.tiles[i] != tile {
-            self.tiles[i] = tile;
-            self.bump_revision();
-            #[cfg(feature = "physics-2d")]
-            {
-                let local = (cell - self.bounds.min()).as_uvec2();
-                self.collision_dirty
-                    .mark_tile(local.x, local.y, self.revision);
-            }
+        self.bump_revision();
+        #[cfg(feature = "physics-2d")]
+        if self.cell_bounds() == before {
+            let local = (cell - before.min()).as_uvec2();
+            self.collision_dirty
+                .mark_tile(local.x, local.y, self.revision);
+        } else {
+            self.collision_dirty.mark_all(self.revision);
         }
         Ok(())
     }
@@ -362,19 +313,9 @@ impl Tilemap2D {
     /// dropping the cells outside the new ones. Fails, leaving the tilemap
     /// unchanged, when the new cells cannot be allocated.
     pub fn resize_bounds(&mut self, bounds: RectInt) -> Result<(), TilemapBoundsError> {
-        if bounds == self.bounds {
-            return Ok(());
+        if self.cells.resize_bounds(bounds)? {
+            self.bounds_changed();
         }
-        let mut tiles = Vec::new();
-        tiles
-            .try_reserve_exact(bounds.cell_count())
-            .map_err(|_| TilemapBoundsError::Allocation { bounds })?;
-        tiles.extend(bounds.cells().map(|cell| self.get_tile(cell)));
-        self.bounds = bounds;
-        self.tiles = tiles;
-        self.bump_revision();
-        #[cfg(feature = "physics-2d")]
-        self.collision_dirty.mark_all(self.revision);
         Ok(())
     }
 
@@ -382,27 +323,18 @@ impl Tilemap2D {
     /// to the empty rectangle at the origin when no cell holds one. Fails,
     /// leaving the tilemap unchanged, when the cells cannot be allocated.
     pub fn compress_bounds(&mut self) -> Result<(), TilemapBoundsError> {
-        let used = self
-            .bounds
-            .cells()
-            .zip(&self.tiles)
-            .filter(|(_, tile)| !tile.is_empty())
-            .fold(RectInt::default(), |used, (cell, _)| {
-                used.encapsulate(cell)
-                    .expect("a rectangle inside the bounds is representable")
-            });
-        self.resize_bounds(used)
+        if self.cells.compress_bounds()? {
+            self.bounds_changed();
+        }
+        Ok(())
     }
 
     /// Replace the bounds and cells with a freshly loaded [`TileData`]
     /// payload.
     pub fn apply_tile_data(&mut self, data: &TileData) {
-        if self.bounds != data.cell_bounds() || self.tiles != data.tiles() {
-            self.bounds = data.cell_bounds();
-            self.tiles = data.tiles().to_vec();
-            self.bump_revision();
-            #[cfg(feature = "physics-2d")]
-            self.collision_dirty.mark_all(self.revision);
+        if self.cells != *data {
+            self.cells = data.clone();
+            self.bounds_changed();
         }
     }
 
@@ -412,6 +344,13 @@ impl Tilemap2D {
         revision: u64,
     ) -> TilemapCollisionInvalidation {
         self.collision_dirty.since(revision)
+    }
+
+    /// Bookkeeping after the bounds or every cell may have changed.
+    fn bounds_changed(&mut self) {
+        self.bump_revision();
+        #[cfg(feature = "physics-2d")]
+        self.collision_dirty.mark_all(self.revision);
     }
 
     fn bump_revision(&mut self) {

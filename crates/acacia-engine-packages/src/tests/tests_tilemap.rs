@@ -42,3 +42,29 @@ fn tilemap_managed_server_features_are_data_only() {
     assert!(client_tilemap.contains(&"acacia-rendering2d".to_string()));
     assert!(client_tilemap.contains(&"acacia-tilemap/render".to_string()));
 }
+
+#[test]
+fn tilemap3d_package_requires_rendering3d_and_weakly_enables_physics3d() {
+    use CargoFeatureContext::{EditorManifest, Runtime};
+
+    let tilemap3d = package_spec("acacia-tilemap3d").unwrap();
+    assert_eq!(tilemap3d.requires, ["acacia-rendering3d"]);
+    assert!(!tilemap3d.managed_feature_inherits_requires);
+    assert_eq!(
+        server_runtime_cargo_features_for_package("acacia-tilemap3d"),
+        ["internal-server-tilemap3d"]
+    );
+
+    let client = generated_cargo_feature_entries_for_package(Runtime, "acacia-tilemap3d");
+    assert!(client.contains(&"acacia-rendering3d".to_string()));
+    assert!(client.contains(&"acacia-tilemap/render-3d".to_string()));
+
+    // Chunk colliders and navmesh sources build only where the physics and
+    // navigation packages are on, through weak forwards.
+    let physics = generated_cargo_feature_entries_for_package(Runtime, "acacia-physics3d");
+    assert!(physics.contains(&"acacia-tilemap?/physics-3d".to_string()));
+    let navigation = generated_cargo_feature_entries_for_package(Runtime, "acacia-navigation3d");
+    assert!(navigation.contains(&"acacia-tilemap?/navigation-3d".to_string()));
+    let manifest = generated_cargo_feature_entries_for_package(EditorManifest, "acacia-physics3d");
+    assert!(manifest.contains(&"acacia-tilemap?/physics-3d".to_string()));
+}

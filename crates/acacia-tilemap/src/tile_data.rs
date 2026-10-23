@@ -176,8 +176,40 @@ impl std::fmt::Display for TileDataLenMismatch {
 
 impl std::error::Error for TileDataLenMismatch {}
 
+/// Cell bounds a tile grid cannot take: a [`TileData`], or the
+/// [`Tilemap2D`](crate::Tilemap2D) that edits one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TilemapBoundsError {
+    /// Growing `bounds` to hold `cell` overflows `i32`.
+    Overflow { bounds: RectInt, cell: IVec2 },
+    /// The dense cells of `bounds` cannot be allocated.
+    Allocation { bounds: RectInt },
+}
+
+impl std::fmt::Display for TilemapBoundsError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Overflow { bounds, cell } => write!(
+                f,
+                "cell ({}, {}) is too far from tilemap bounds {bounds} to grow them",
+                cell.x, cell.y
+            ),
+            Self::Allocation { bounds } => {
+                write!(f, "cannot allocate the cells of tilemap bounds {bounds}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for TilemapBoundsError {}
+
 /// Decoded tile-grid data: cell bounds and the row-major cells inside them
 /// (x fastest), one per bounds cell.
+///
+/// It is also the grid a [`Tilemap2D`](crate::Tilemap2D) edits, and a
+/// script edits through the managed `TileData` codec: setting a tile
+/// outside the bounds grows them, and every cell outside them reads as
+/// empty.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "RawTileData", into = "RawTileData")]
 pub struct TileData {
@@ -280,7 +312,75 @@ impl TileData {
         &self.tiles
     }
 
-    #[cfg(any(feature = "authoring", test))]
+    /// Tile at `cell`. Cells outside the bounds read as an empty cell.
+    pub fn get_tile(&self, cell: IVec2) -> TileCell {
+        self.bounds
+            .index_of(cell)
+            .map_or(TileCell::EMPTY, |i| self.tiles[i])
+    }
+
+    /// Set the tile at `cell` and report whether the cell changed. A tile
+    /// outside the bounds grows them to hold it; clearing a cell outside
+    /// them changes nothing. Fails, leaving the data unchanged, only when
+    /// the grown bounds cannot be held.
+    pub fn set_tile(&mut self, cell: IVec2, tile: TileCell) -> Result<bool, TilemapBoundsError> {
+        if self.bounds.index_of(cell).is_none() {
+            if tile.is_empty() {
+                return Ok(false);
+            }
+            let bounds = self
+                .bounds
+                .encapsulate(cell)
+                .ok_or(TilemapBoundsError::Overflow {
+                    bounds: self.bounds,
+                    cell,
+                })?;
+            self.resize_bounds(bounds)?;
+        }
+        let i = self
+            .bounds
+            .index_of(cell)
+            .expect("the bounds hold the cell after growing to it");
+        let changed = self.tiles[i] != tile;
+        self.tiles[i] = tile;
+        Ok(changed)
+    }
+
+    /// Change the bounds to `bounds` and report whether they changed,
+    /// keeping the cells inside both and dropping the cells outside the new
+    /// ones. Fails, leaving the data unchanged, when the new cells cannot be
+    /// allocated.
+    pub fn resize_bounds(&mut self, bounds: RectInt) -> Result<bool, TilemapBoundsError> {
+        if bounds == self.bounds {
+            return Ok(false);
+        }
+        let mut tiles = Vec::new();
+        tiles
+            .try_reserve_exact(bounds.cell_count())
+            .map_err(|_| TilemapBoundsError::Allocation { bounds })?;
+        tiles.extend(bounds.cells().map(|cell| self.get_tile(cell)));
+        self.bounds = bounds;
+        self.tiles = tiles;
+        Ok(true)
+    }
+
+    /// Shrink the bounds to the smallest rectangle that holds every tile, or
+    /// to the empty rectangle at the origin when no cell holds one, and
+    /// report whether they changed.
+    pub fn compress_bounds(&mut self) -> Result<bool, TilemapBoundsError> {
+        let used = self
+            .bounds
+            .cells()
+            .zip(&self.tiles)
+            .filter(|(_, tile)| !tile.is_empty())
+            .fold(RectInt::default(), |used, (cell, _)| {
+                used.encapsulate(cell)
+                    .expect("a rectangle inside the bounds is representable")
+            });
+        self.resize_bounds(used)
+    }
+
+    #[cfg(any(feature = "authoring", feature = "ffi", test))]
     pub fn to_bytes(&self) -> Vec<u8> {
         typed_payload::encode(Self::TYPE_NAME, self)
     }

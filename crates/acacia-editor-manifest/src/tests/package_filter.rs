@@ -64,6 +64,34 @@ fn package_filtered_manifest_requires_explicit_terrain_package() {
 }
 
 #[test]
+fn package_filtered_manifest_requires_explicit_tilemap3d_package() {
+    use acacia_api_desc::FieldType;
+
+    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-rendering3d"]).unwrap();
+    let manifest = build_builtin_manifest_for_packages(&packages);
+
+    assert!(component_opt(&manifest, "Tilemap3D").is_none());
+
+    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-tilemap3d"]).unwrap();
+    let manifest = build_builtin_manifest_for_packages(&packages);
+
+    component(&manifest, "Camera3D");
+    assert!(component_opt(&manifest, "Tilemap2D").is_none());
+    let tilemap = component(&manifest, "Tilemap3D");
+    for (name, asset_type) in [
+        ("Tileset", "acacia.tilemap.tileset3d"),
+        ("TileData", "acacia.tilemap.tiledata3d"),
+    ] {
+        match &field(tilemap, name).ty {
+            FieldType::AssetRef {
+                asset_type: Some(reference),
+            } => assert_eq!(reference.key.as_str(), asset_type, "Tilemap3D.{name}"),
+            other => panic!("Tilemap3D.{name} should be a typed AssetRef, got {other:?}"),
+        }
+    }
+}
+
+#[test]
 fn package_filtered_manifest_requires_explicit_cloth_package() {
     let packages = acacia_engine_packages::resolve_engine_packages(["acacia-rendering3d"]).unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);

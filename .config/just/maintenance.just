@@ -261,8 +261,10 @@ warnings-runtime:
         --features acacia-test-runner/build \
         --features acacia-tilemap/ffi \
         --features acacia-tilemap/physics-2d \
+        --features acacia-tilemap/physics-3d \
         --features acacia-tilemap/render \
         --features acacia-tilemap/shader-authoring \
+        --features acacia-tilemap/tilemap3d \
         --features acacia-tween/dimension-3d \
         --features acacia-tween/ffi \
         --features acacia-tween/profiler \

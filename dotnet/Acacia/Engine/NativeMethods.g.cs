@@ -21525,6 +21525,1184 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Allocate an empty TileData (empty cell bounds at the origin). Returns an opaque handle; dispose with acacia_tilemap_tile_data_dispose.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_new")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial IntPtr acacia_tilemap_tile_data_new_native();
+
+    internal static IntPtr acacia_tilemap_tile_data_new()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_tile_data_new_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_tile_data_new_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_new", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Decode TileData asset bytes into a new opaque handle, or return null with the reason as the last error. Dispose with acacia_tilemap_tile_data_dispose.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_decode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial IntPtr acacia_tilemap_tile_data_decode_native(IntPtr bytes_ptr, int bytes_len);
+
+    internal static IntPtr acacia_tilemap_tile_data_decode(IntPtr bytes_ptr, int bytes_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_tile_data_decode_native(bytes_ptr, bytes_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_tile_data_decode_native(bytes_ptr, bytes_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_decode", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Free a TileData handle from acacia_tilemap_tile_data_new or acacia_tilemap_tile_data_decode. A null handle is a no-op.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_dispose")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial void acacia_tilemap_tile_data_dispose_native(IntPtr data);
+
+    internal static void acacia_tilemap_tile_data_dispose(IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_tilemap_tile_data_dispose_native(data);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_tilemap_tile_data_dispose_native(data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_dispose", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Encode a TileData handle as TileData asset bytes. out_len always receives the encoded length; the bytes are copied into out_buf only when buf_len is large enough.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_encode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap_tile_data_encode_native(IntPtr data, IntPtr out_buf, int buf_len, IntPtr out_len);
+
+    internal static StatusCode acacia_tilemap_tile_data_encode(IntPtr data, IntPtr out_buf, int buf_len, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_tile_data_encode_native(data, out_buf, buf_len, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_tile_data_encode_native(data, out_buf, buf_len, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_encode", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Read the cell bounds of a TileData handle: min cell and size.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_get_cell_bounds")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap_tile_data_get_cell_bounds_native(IntPtr data, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height);
+
+    internal static StatusCode acacia_tilemap_tile_data_get_cell_bounds(IntPtr data, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_tile_data_get_cell_bounds_native(data, out_x, out_y, out_width, out_height);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_tile_data_get_cell_bounds_native(data, out_x, out_y, out_width, out_height);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_get_cell_bounds", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Read the tile id at a cell of a TileData handle (-1 = empty, which every cell outside the bounds is).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_get_tile")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap_tile_data_get_tile_native(IntPtr data, int x, int y, IntPtr out_tile);
+
+    internal static StatusCode acacia_tilemap_tile_data_get_tile(IntPtr data, int x, int y, IntPtr out_tile)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_tile_data_get_tile_native(data, x, y, out_tile);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_tile_data_get_tile_native(data, x, y, out_tile);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_get_tile", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Write the tile id at a cell of a TileData handle (-1 clears) as an untransformed cell. A tile outside the bounds grows them; the id is not checked against a tileset.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_set_tile")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap_tile_data_set_tile_native(IntPtr data, int x, int y, int tile_id);
+
+    internal static StatusCode acacia_tilemap_tile_data_set_tile(IntPtr data, int x, int y, int tile_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_tile_data_set_tile_native(data, x, y, tile_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_tile_data_set_tile_native(data, x, y, tile_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_set_tile", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Resize the cell bounds of a TileData handle, keeping the tiles inside both the old and the new bounds and dropping the rest.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_resize_bounds")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap_tile_data_resize_bounds_native(IntPtr data, int x, int y, int width, int height);
+
+    internal static StatusCode acacia_tilemap_tile_data_resize_bounds(IntPtr data, int x, int y, int width, int height)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_tile_data_resize_bounds_native(data, x, y, width, height);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_tile_data_resize_bounds_native(data, x, y, width, height);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_resize_bounds", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Shrink the cell bounds of a TileData handle to the cells that hold a tile, or to empty bounds at the origin when none does.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_compress_bounds")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap_tile_data_compress_bounds_native(IntPtr data);
+
+    internal static StatusCode acacia_tilemap_tile_data_compress_bounds(IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_tile_data_compress_bounds_native(data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_tile_data_compress_bounds_native(data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_compress_bounds", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Read the cell bounds of an entity's Tilemap3D into six i32s: the min cell, then the size. During deferred dispatch this reads the committed bounds.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_get_cell_bounds")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_get_cell_bounds_native(Entity entity, IntPtr out_bounds);
+
+    internal static StatusCode acacia_tilemap3d_get_cell_bounds(Entity entity, IntPtr out_bounds)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_get_cell_bounds_native(entity, out_bounds);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_get_cell_bounds_native(entity, out_bounds);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_get_cell_bounds", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Resize the cell bounds of an entity's Tilemap3D, keeping the tiles inside both the old and the new bounds and dropping the rest. Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_resize_bounds")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_resize_bounds_native(Entity entity, int x, int y, int z, int width, int height, int depth);
+
+    internal static StatusCode acacia_tilemap3d_resize_bounds(Entity entity, int x, int y, int z, int width, int height, int depth)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_resize_bounds_native(entity, x, y, z, width, height, depth);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_resize_bounds_native(entity, x, y, z, width, height, depth);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_resize_bounds", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Shrink the cell bounds to the cells that hold a tile, or to empty bounds at the origin when none does. Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_compress_bounds")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_compress_bounds_native(Entity entity);
+
+    internal static StatusCode acacia_tilemap3d_compress_bounds(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_compress_bounds_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_compress_bounds_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_compress_bounds", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Read the cell value: the tile id (-1 = empty, which every cell outside the bounds is) and the orientation index. During deferred dispatch the calling script's own pending writes are visible.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_get_tile")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_get_tile_native(Entity entity, int x, int y, int z, IntPtr out_tile, IntPtr out_orientation);
+
+    internal static StatusCode acacia_tilemap3d_get_tile(Entity entity, int x, int y, int z, IntPtr out_tile, IntPtr out_orientation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_get_tile_native(entity, x, y, z, out_tile, out_orientation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_get_tile_native(entity, x, y, z, out_tile, out_orientation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_get_tile", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Write the tile id (-1 clears) turned to an orientation index below 24. A tile outside the bounds grows them; a real id is validated against the loaded tileset. Defers during script dispatch, with read-through via acacia_tilemap3d_get_tile.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_set_tile")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_set_tile_native(Entity entity, int x, int y, int z, int tile_id, byte orientation);
+
+    internal static StatusCode acacia_tilemap3d_set_tile(Entity entity, int x, int y, int z, int tile_id, byte orientation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_set_tile_native(entity, x, y, z, tile_id, orientation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_set_tile_native(entity, x, y, z, tile_id, orientation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_set_tile", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Write one tile id (-1 clears) and orientation to every cell of a box. A tile grows the bounds to hold the box. Validated and deferred like acacia_tilemap3d_set_tile.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_box_fill")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_box_fill_native(Entity entity, int x, int y, int z, int width, int height, int depth, int tile_id, byte orientation);
+
+    internal static StatusCode acacia_tilemap3d_box_fill(Entity entity, int x, int y, int z, int width, int height, int depth, int tile_id, byte orientation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_box_fill_native(entity, x, y, z, width, height, depth, tile_id, orientation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_box_fill_native(entity, x, y, z, width, height, depth, tile_id, orientation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_box_fill", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Empty every cell of an entity's Tilemap3D, keeping the bounds. Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_clear_all_cells")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_clear_all_cells_native(Entity entity);
+
+    internal static StatusCode acacia_tilemap3d_clear_all_cells(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_clear_all_cells_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_clear_all_cells_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_clear_all_cells", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Read how many cells hold a tile. During deferred dispatch this reads the committed cells.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_get_used_cell_count")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_get_used_cell_count_native(Entity entity, IntPtr out_count);
+
+    internal static StatusCode acacia_tilemap3d_get_used_cell_count(Entity entity, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_get_used_cell_count_native(entity, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_get_used_cell_count_native(entity, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_get_used_cell_count", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Read the cells that hold a tile as x, y, z triples. out_count always receives the count; the cells are copied only when capacity cells fit them all. During deferred dispatch this reads the committed cells.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_get_used_cells")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_get_used_cells_native(Entity entity, IntPtr out_cells, int capacity, IntPtr out_count);
+
+    internal static StatusCode acacia_tilemap3d_get_used_cells(Entity entity, IntPtr out_cells, int capacity, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_get_used_cells_native(entity, out_cells, capacity, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_get_used_cells_native(entity, out_cells, capacity, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_get_used_cells", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Read the cells that hold one tile id, like acacia_tilemap3d_get_used_cells.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_get_used_cells_by_tile")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_get_used_cells_by_tile_native(Entity entity, int tile_id, IntPtr out_cells, int capacity, IntPtr out_count);
+
+    internal static StatusCode acacia_tilemap3d_get_used_cells_by_tile(Entity entity, int tile_id, IntPtr out_cells, int capacity, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_get_used_cells_by_tile_native(entity, tile_id, out_cells, capacity, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_get_used_cells_by_tile_native(entity, tile_id, out_cells, capacity, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_get_used_cells_by_tile", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Read the cell size. During deferred dispatch the calling script's pending write is visible.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_get_cell_size")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_get_cell_size_native(Entity entity, IntPtr out_cell_size);
+
+    internal static StatusCode acacia_tilemap3d_get_cell_size(Entity entity, IntPtr out_cell_size)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_get_cell_size_native(entity, out_cell_size);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_get_cell_size_native(entity, out_cell_size);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_get_cell_size", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Set the cell size; every component must be finite and above zero. Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_set_cell_size")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_set_cell_size_native(Entity entity, Vec3 cell_size);
+
+    internal static StatusCode acacia_tilemap3d_set_cell_size(Entity entity, Vec3 cell_size)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_set_cell_size_native(entity, cell_size);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_set_cell_size_native(entity, cell_size);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_set_cell_size", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Read the tile anchor, a fraction of a cell. During deferred dispatch the calling script's pending write is visible.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_get_tile_anchor")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_get_tile_anchor_native(Entity entity, IntPtr out_tile_anchor);
+
+    internal static StatusCode acacia_tilemap3d_get_tile_anchor(Entity entity, IntPtr out_tile_anchor)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_get_tile_anchor_native(entity, out_tile_anchor);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_get_tile_anchor_native(entity, out_tile_anchor);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_get_tile_anchor", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Set the tile anchor, a finite fraction of a cell. Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_set_tile_anchor")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_set_tile_anchor_native(Entity entity, Vec3 tile_anchor);
+
+    internal static StatusCode acacia_tilemap3d_set_tile_anchor(Entity entity, Vec3 tile_anchor)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_set_tile_anchor_native(entity, tile_anchor);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_set_tile_anchor_native(entity, tile_anchor);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_set_tile_anchor", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Read whether the tiles cast shadows: 1 or 0. During deferred dispatch the calling script's pending write is visible.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_get_cast_shadows")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_get_cast_shadows_native(Entity entity, IntPtr out_cast_shadows);
+
+    internal static StatusCode acacia_tilemap3d_get_cast_shadows(Entity entity, IntPtr out_cast_shadows)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_get_cast_shadows_native(entity, out_cast_shadows);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_get_cast_shadows_native(entity, out_cast_shadows);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_get_cast_shadows", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Set whether the tiles cast shadows; nonzero is true. Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_set_cast_shadows")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_set_cast_shadows_native(Entity entity, byte cast_shadows);
+
+    internal static StatusCode acacia_tilemap3d_set_cast_shadows(Entity entity, byte cast_shadows)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_set_cast_shadows_native(entity, cast_shadows);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_set_cast_shadows_native(entity, cast_shadows);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_set_cast_shadows", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Whether the cell holds a tile whose tileset definition carries a collision shape. Sees the calling script's pending writes during deferred dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_cell_has_collision")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_cell_has_collision_native(Entity entity, int x, int y, int z, IntPtr out_has_collision);
+
+    internal static StatusCode acacia_tilemap3d_cell_has_collision(Entity entity, int x, int y, int z, IntPtr out_has_collision)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_cell_has_collision_native(entity, x, y, z, out_has_collision);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_cell_has_collision_native(entity, x, y, z, out_has_collision);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_cell_has_collision", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Whether a tileset tile definition carries a collision shape.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_has_collision")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_tile_has_collision_native(Entity entity, int tile_id, IntPtr out_has_collision);
+
+    internal static StatusCode acacia_tilemap3d_tile_has_collision(Entity entity, int tile_id, IntPtr out_has_collision)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_tile_has_collision_native(entity, tile_id, out_has_collision);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_tile_has_collision_native(entity, tile_id, out_has_collision);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_tile_has_collision", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Look up a boolean tile property. Missing key or non-boolean value sets out_found = 0 and still returns Ok.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_property_bool")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_tile_property_bool_native(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found);
+
+    internal static StatusCode acacia_tilemap3d_tile_property_bool(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_tile_property_bool_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_tile_property_bool_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_tile_property_bool", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Look up an integer tile property. Missing key or non-integer value sets out_found = 0 and still returns Ok.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_property_i64")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_tile_property_i64_native(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found);
+
+    internal static StatusCode acacia_tilemap3d_tile_property_i64(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_tile_property_i64_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_tile_property_i64_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_tile_property_i64", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Look up a float tile property. Missing key or non-float value sets out_found = 0 and still returns Ok.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_property_f64")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_tile_property_f64_native(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found);
+
+    internal static StatusCode acacia_tilemap3d_tile_property_f64(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_tile_property_f64_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_tile_property_f64_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_tile_property_f64", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Look up a string tile property. out_len always receives the UTF-8 byte length; the bytes are copied into out_buf only when buf_len is large enough. Missing key or non-string value sets out_found = 0 and still returns Ok.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_property_string")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_tile_property_string_native(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_buf, int buf_len, IntPtr out_len, IntPtr out_found);
+
+    internal static StatusCode acacia_tilemap3d_tile_property_string(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_buf, int buf_len, IntPtr out_len, IntPtr out_found)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_tile_property_string_native(entity, tile_id, key_ptr, key_len, out_buf, buf_len, out_len, out_found);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_tile_property_string_native(entity, tile_id, key_ptr, key_len, out_buf, buf_len, out_len, out_found);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_tile_property_string", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Convert a finite world position to the containing cell, three i32s, through the tilemap's global transform and cell size. Pure math: cells outside the bounds are returned.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_world_to_tile")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_world_to_tile_native(Entity entity, Vec3 world_position, IntPtr out_cell);
+
+    internal static StatusCode acacia_tilemap3d_world_to_tile(Entity entity, Vec3 world_position, IntPtr out_cell)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_world_to_tile_native(entity, world_position, out_cell);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_world_to_tile_native(entity, world_position, out_cell);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_world_to_tile", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Convert a cell to its world-space centre through the tilemap's global transform and cell size. Pure math: cells outside the bounds are accepted.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_to_world")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_tile_to_world_native(Entity entity, int x, int y, int z, IntPtr out_world_position);
+
+    internal static StatusCode acacia_tilemap3d_tile_to_world(Entity entity, int x, int y, int z, IntPtr out_world_position)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_tile_to_world_native(entity, x, y, z, out_world_position);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_tile_to_world_native(entity, x, y, z, out_world_position);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_tile_to_world", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Convert a finite position in the tilemap's local space to the containing cell, three i32s.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_local_to_tile")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_local_to_tile_native(Entity entity, Vec3 local_position, IntPtr out_cell);
+
+    internal static StatusCode acacia_tilemap3d_local_to_tile(Entity entity, Vec3 local_position, IntPtr out_cell)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_local_to_tile_native(entity, local_position, out_cell);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_local_to_tile_native(entity, local_position, out_cell);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_local_to_tile", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Convert a cell to its centre in the tilemap's local space.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_to_local")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_tile_to_local_native(Entity entity, int x, int y, int z, IntPtr out_local_position);
+
+    internal static StatusCode acacia_tilemap3d_tile_to_local(Entity entity, int x, int y, int z, IntPtr out_local_position)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_tile_to_local_native(entity, x, y, z, out_local_position);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_tile_to_local_native(entity, x, y, z, out_local_position);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_tile_to_local", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Cast a world-space ray through the cells, finding the first cell that holds a tile within max_distance. out_found = 0 on a miss; on a hit the cell and face normal (three i32s each), the distance and the cell value are written. During deferred dispatch this reads the committed cells.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_raycast")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_raycast_native(Entity entity, Vec3 origin, Vec3 direction, float max_distance, IntPtr out_cell, IntPtr out_normal, IntPtr out_distance, IntPtr out_tile, IntPtr out_orientation, IntPtr out_found);
+
+    internal static StatusCode acacia_tilemap3d_raycast(Entity entity, Vec3 origin, Vec3 direction, float max_distance, IntPtr out_cell, IntPtr out_normal, IntPtr out_distance, IntPtr out_tile, IntPtr out_orientation, IntPtr out_found)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_raycast_native(entity, origin, direction, max_distance, out_cell, out_normal, out_distance, out_tile, out_orientation, out_found);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_raycast_native(entity, origin, direction, max_distance, out_cell, out_normal, out_distance, out_tile, out_orientation, out_found);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_raycast", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Allocate an empty TileData3D (empty cell bounds at the origin). Returns an opaque handle; dispose with acacia_tilemap3d_tile_data_dispose.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_new")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial IntPtr acacia_tilemap3d_tile_data_new_native();
+
+    internal static IntPtr acacia_tilemap3d_tile_data_new()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_tile_data_new_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_tile_data_new_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap3d_tile_data_new", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Decode TileData3D asset bytes into a new opaque handle, or return null with the reason as the last error. Dispose with acacia_tilemap3d_tile_data_dispose.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_decode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial IntPtr acacia_tilemap3d_tile_data_decode_native(IntPtr bytes_ptr, int bytes_len);
+
+    internal static IntPtr acacia_tilemap3d_tile_data_decode(IntPtr bytes_ptr, int bytes_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_tile_data_decode_native(bytes_ptr, bytes_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_tile_data_decode_native(bytes_ptr, bytes_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap3d_tile_data_decode", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Free a TileData3D handle from acacia_tilemap3d_tile_data_new or acacia_tilemap3d_tile_data_decode. A null handle is a no-op.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_dispose")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial void acacia_tilemap3d_tile_data_dispose_native(IntPtr data);
+
+    internal static void acacia_tilemap3d_tile_data_dispose(IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_tilemap3d_tile_data_dispose_native(data);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_tilemap3d_tile_data_dispose_native(data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap3d_tile_data_dispose", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Encode a TileData3D handle as TileData3D asset bytes. out_len always receives the encoded length; the bytes are copied into out_buf only when buf_len is large enough.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_encode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_tile_data_encode_native(IntPtr data, IntPtr out_buf, int buf_len, IntPtr out_len);
+
+    internal static StatusCode acacia_tilemap3d_tile_data_encode(IntPtr data, IntPtr out_buf, int buf_len, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_tile_data_encode_native(data, out_buf, buf_len, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_tile_data_encode_native(data, out_buf, buf_len, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap3d_tile_data_encode", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Read the cell bounds of a TileData3D handle into six i32s: the min cell, then the size.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_get_cell_bounds")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_tile_data_get_cell_bounds_native(IntPtr data, IntPtr out_bounds);
+
+    internal static StatusCode acacia_tilemap3d_tile_data_get_cell_bounds(IntPtr data, IntPtr out_bounds)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_tile_data_get_cell_bounds_native(data, out_bounds);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_tile_data_get_cell_bounds_native(data, out_bounds);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap3d_tile_data_get_cell_bounds", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Read how many cells of a TileData3D handle hold a tile.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_get_used_cell_count")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_tile_data_get_used_cell_count_native(IntPtr data, IntPtr out_count);
+
+    internal static StatusCode acacia_tilemap3d_tile_data_get_used_cell_count(IntPtr data, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_tile_data_get_used_cell_count_native(data, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_tile_data_get_used_cell_count_native(data, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap3d_tile_data_get_used_cell_count", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Read the cells of a TileData3D handle that hold a tile as x, y, z triples. out_count always receives the count; the cells are copied only when capacity cells fit them all.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_get_used_cells")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_tile_data_get_used_cells_native(IntPtr data, IntPtr out_cells, int capacity, IntPtr out_count);
+
+    internal static StatusCode acacia_tilemap3d_tile_data_get_used_cells(IntPtr data, IntPtr out_cells, int capacity, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_tile_data_get_used_cells_native(data, out_cells, capacity, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_tile_data_get_used_cells_native(data, out_cells, capacity, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap3d_tile_data_get_used_cells", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Read the cell value of a TileData3D handle: the tile id (-1 = empty) and the orientation index.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_get_tile")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_tile_data_get_tile_native(IntPtr data, int x, int y, int z, IntPtr out_tile, IntPtr out_orientation);
+
+    internal static StatusCode acacia_tilemap3d_tile_data_get_tile(IntPtr data, int x, int y, int z, IntPtr out_tile, IntPtr out_orientation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_tile_data_get_tile_native(data, x, y, z, out_tile, out_orientation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_tile_data_get_tile_native(data, x, y, z, out_tile, out_orientation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap3d_tile_data_get_tile", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Write the tile id (-1 clears) and orientation index at a cell of a TileData3D handle. A tile outside the bounds grows them; the id is not checked against a tileset.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_set_tile")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_tile_data_set_tile_native(IntPtr data, int x, int y, int z, int tile_id, byte orientation);
+
+    internal static StatusCode acacia_tilemap3d_tile_data_set_tile(IntPtr data, int x, int y, int z, int tile_id, byte orientation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_tile_data_set_tile_native(data, x, y, z, tile_id, orientation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_tile_data_set_tile_native(data, x, y, z, tile_id, orientation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap3d_tile_data_set_tile", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Write one tile id (-1 clears) and orientation to every cell of a box of a TileData3D handle. A tile grows the bounds to hold the box.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_box_fill")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_tile_data_box_fill_native(IntPtr data, int x, int y, int z, int width, int height, int depth, int tile_id, byte orientation);
+
+    internal static StatusCode acacia_tilemap3d_tile_data_box_fill(IntPtr data, int x, int y, int z, int width, int height, int depth, int tile_id, byte orientation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_tile_data_box_fill_native(data, x, y, z, width, height, depth, tile_id, orientation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_tile_data_box_fill_native(data, x, y, z, width, height, depth, tile_id, orientation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap3d_tile_data_box_fill", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Resize the cell bounds of a TileData3D handle, keeping the tiles inside both the old and the new bounds and dropping the rest.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_resize_bounds")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_tile_data_resize_bounds_native(IntPtr data, int x, int y, int z, int width, int height, int depth);
+
+    internal static StatusCode acacia_tilemap3d_tile_data_resize_bounds(IntPtr data, int x, int y, int z, int width, int height, int depth)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_tile_data_resize_bounds_native(data, x, y, z, width, height, depth);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_tile_data_resize_bounds_native(data, x, y, z, width, height, depth);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap3d_tile_data_resize_bounds", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Shrink the cell bounds of a TileData3D handle to the cells that hold a tile, or to empty bounds at the origin when none does.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_compress_bounds")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_tile_data_compress_bounds_native(IntPtr data);
+
+    internal static StatusCode acacia_tilemap3d_tile_data_compress_bounds(IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_tile_data_compress_bounds_native(data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_tile_data_compress_bounds_native(data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap3d_tile_data_compress_bounds", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Cast a ray in the grid's local space, cells of cell_size, through a TileData3D handle, finding the first cell that holds a tile within max_distance. Writes like acacia_tilemap3d_raycast.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_raycast")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_tile_data_raycast_native(IntPtr data, Vec3 origin, Vec3 direction, Vec3 cell_size, float max_distance, IntPtr out_cell, IntPtr out_normal, IntPtr out_distance, IntPtr out_tile, IntPtr out_orientation, IntPtr out_found);
+
+    internal static StatusCode acacia_tilemap3d_tile_data_raycast(IntPtr data, Vec3 origin, Vec3 direction, Vec3 cell_size, float max_distance, IntPtr out_cell, IntPtr out_normal, IntPtr out_distance, IntPtr out_tile, IntPtr out_orientation, IntPtr out_found)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_tile_data_raycast_native(data, origin, direction, cell_size, max_distance, out_cell, out_normal, out_distance, out_tile, out_orientation, out_found);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_tile_data_raycast_native(data, origin, direction, cell_size, max_distance, out_cell, out_normal, out_distance, out_tile, out_orientation, out_found);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap3d_tile_data_raycast", __ffiStart);
+        }
+    }
+
+#endif
     /// <summary>Get the live frame delta in seconds.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_get_delta_time")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

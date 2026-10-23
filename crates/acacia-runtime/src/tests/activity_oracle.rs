@@ -50,6 +50,7 @@ fn oracle_config() -> RuntimeConfig {
         (cfg!(feature = "acacia-particles3d"), "acacia-particles3d"),
         (cfg!(feature = "acacia-post"), "acacia-post"),
         (cfg!(feature = "acacia-terrain3d"), "acacia-terrain3d"),
+        (cfg!(feature = "acacia-tilemap3d"), "acacia-tilemap3d"),
         (cfg!(feature = "acacia-tilemap"), "acacia-tilemap"),
         (cfg!(feature = "acacia-timeline"), "acacia-timeline"),
         (cfg!(feature = "acacia-tweening"), "acacia-tweening"),

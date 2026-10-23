@@ -1,0 +1,106 @@
+//! FFI exports for the `Tilemap3D` component and the `TileData3D` codec.
+//!
+//! Scripts read and write cells (`acacia_tilemap3d_get_tile` /
+//! `acacia_tilemap3d_set_tile`) and the cell bounds that grow with them,
+//! change the tilemap-wide settings, query collision and tile properties
+//! off the tilemap's loaded [`Tileset3D`](super::Tileset3D), and convert
+//! between cell, local and world space through the same math the renderer
+//! and the chunk colliders use. Cells cross the boundary as three `i32`s,
+//! tile ids as `i32` with `-1` meaning "empty cell", and orientations as
+//! their `u8` index. The managed `TileData3D` codec decodes, edits and
+//! encodes `TileData3D` asset bytes through opaque handles.
+//!
+//! The descriptors these exports are generated from live in
+//! `api/tilemap3d.toml`. The table below is the `tilemap3d` domain's side of
+//! the [`acacia_scripting_core::domain_ffi`] contract:
+//! `tests/integration/tilemap3d_ffi.rs` asserts it names every export this
+//! module declares.
+
+mod common;
+mod pending;
+
+mod cells;
+pub use cells::{
+    acacia_tilemap3d_box_fill, acacia_tilemap3d_clear_all_cells, acacia_tilemap3d_compress_bounds,
+    acacia_tilemap3d_get_cell_bounds, acacia_tilemap3d_get_tile,
+    acacia_tilemap3d_get_used_cell_count, acacia_tilemap3d_get_used_cells,
+    acacia_tilemap3d_get_used_cells_by_tile, acacia_tilemap3d_resize_bounds,
+    acacia_tilemap3d_set_tile,
+};
+
+mod codec;
+pub use codec::{
+    acacia_tilemap3d_tile_data_box_fill, acacia_tilemap3d_tile_data_compress_bounds,
+    acacia_tilemap3d_tile_data_decode, acacia_tilemap3d_tile_data_dispose,
+    acacia_tilemap3d_tile_data_encode, acacia_tilemap3d_tile_data_get_cell_bounds,
+    acacia_tilemap3d_tile_data_get_tile, acacia_tilemap3d_tile_data_get_used_cell_count,
+    acacia_tilemap3d_tile_data_get_used_cells, acacia_tilemap3d_tile_data_new,
+    acacia_tilemap3d_tile_data_raycast, acacia_tilemap3d_tile_data_resize_bounds,
+    acacia_tilemap3d_tile_data_set_tile,
+};
+
+mod coordinates;
+pub use coordinates::{
+    acacia_tilemap3d_local_to_tile, acacia_tilemap3d_raycast, acacia_tilemap3d_tile_to_local,
+    acacia_tilemap3d_tile_to_world, acacia_tilemap3d_world_to_tile,
+};
+
+mod properties;
+pub use properties::{
+    acacia_tilemap3d_cell_has_collision, acacia_tilemap3d_tile_has_collision,
+    acacia_tilemap3d_tile_property_bool, acacia_tilemap3d_tile_property_f64,
+    acacia_tilemap3d_tile_property_i64, acacia_tilemap3d_tile_property_string,
+};
+
+mod settings;
+pub use settings::{
+    acacia_tilemap3d_get_cast_shadows, acacia_tilemap3d_get_cell_size,
+    acacia_tilemap3d_get_tile_anchor, acacia_tilemap3d_set_cast_shadows,
+    acacia_tilemap3d_set_cell_size, acacia_tilemap3d_set_tile_anchor,
+};
+
+acacia_scripting_core::domain_ffi_exports! {
+    domain: "tilemap3d",
+    exports: [
+        acacia_tilemap3d_box_fill,
+        acacia_tilemap3d_cell_has_collision,
+        acacia_tilemap3d_clear_all_cells,
+        acacia_tilemap3d_compress_bounds,
+        acacia_tilemap3d_get_cast_shadows,
+        acacia_tilemap3d_get_cell_bounds,
+        acacia_tilemap3d_get_cell_size,
+        acacia_tilemap3d_get_tile,
+        acacia_tilemap3d_get_tile_anchor,
+        acacia_tilemap3d_get_used_cell_count,
+        acacia_tilemap3d_get_used_cells,
+        acacia_tilemap3d_get_used_cells_by_tile,
+        acacia_tilemap3d_local_to_tile,
+        acacia_tilemap3d_raycast,
+        acacia_tilemap3d_resize_bounds,
+        acacia_tilemap3d_set_cast_shadows,
+        acacia_tilemap3d_set_cell_size,
+        acacia_tilemap3d_set_tile,
+        acacia_tilemap3d_set_tile_anchor,
+        acacia_tilemap3d_tile_data_box_fill,
+        acacia_tilemap3d_tile_data_compress_bounds,
+        acacia_tilemap3d_tile_data_decode,
+        acacia_tilemap3d_tile_data_dispose,
+        acacia_tilemap3d_tile_data_encode,
+        acacia_tilemap3d_tile_data_get_cell_bounds,
+        acacia_tilemap3d_tile_data_get_tile,
+        acacia_tilemap3d_tile_data_get_used_cell_count,
+        acacia_tilemap3d_tile_data_get_used_cells,
+        acacia_tilemap3d_tile_data_new,
+        acacia_tilemap3d_tile_data_raycast,
+        acacia_tilemap3d_tile_data_resize_bounds,
+        acacia_tilemap3d_tile_data_set_tile,
+        acacia_tilemap3d_tile_has_collision,
+        acacia_tilemap3d_tile_property_bool,
+        acacia_tilemap3d_tile_property_f64,
+        acacia_tilemap3d_tile_property_i64,
+        acacia_tilemap3d_tile_property_string,
+        acacia_tilemap3d_tile_to_local,
+        acacia_tilemap3d_tile_to_world,
+        acacia_tilemap3d_world_to_tile,
+    ],
+}

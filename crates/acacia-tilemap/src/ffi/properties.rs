@@ -8,7 +8,7 @@ use super::common::{checked_tile_id, loaded_tileset, with_tilemap};
 /// # Safety
 ///
 /// `key_ptr` must point to at least `key_len` readable bytes.
-unsafe fn property_key(key_ptr: *const u8, key_len: i32) -> Result<String, StatusCode> {
+pub(crate) unsafe fn property_key(key_ptr: *const u8, key_len: i32) -> Result<String, StatusCode> {
     if key_ptr.is_null() {
         set_last_error("null property key pointer");
         return Err(StatusCode::InvalidArgument);

@@ -9,6 +9,8 @@ use acacia_render::RenderPipeline;
 use super::render2d;
 #[cfg(feature = "editor-package-acacia-tilemap")]
 use super::tilemap;
+#[cfg(feature = "editor-package-acacia-tilemap3d")]
+use super::tilemap3d;
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::ui;
 #[cfg(feature = "editor-package-acacia-video")]
@@ -63,6 +65,8 @@ pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
     super::navigation::add_plugin(&mut app);
     #[cfg(feature = "editor-package-acacia-tilemap")]
     tilemap::add_plugins(&mut app);
+    #[cfg(feature = "editor-package-acacia-tilemap3d")]
+    tilemap3d::add_plugins(&mut app);
     // Video playback for UI documents rendered in the World View.
     #[cfg(feature = "editor-package-acacia-video")]
     video::add_ui_plugin(&mut app);

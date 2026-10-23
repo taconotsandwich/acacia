@@ -31,6 +31,24 @@ shader-authoring = ["render", "acacia-shader/authoring"]
 # this feature when both 2D rendering and 2D physics are selected. Mirrors the
 # `acacia-render2d` crate's own `lighting-2d = ["dep:acacia-light2d"]` gate.
 physics-2d = ["dep:acacia-physics2d"]
+# The sparse, chunked 3D tile grid (`tilemap3d` module).
+tilemap3d = ["acacia-ecs/dimension-3d", "acacia-node/dimension-3d"]
+# The Tilemap3D authoring surface (the tileset and cell-data serializers
+# and the node serializer) without the 2D tilemap's render2d authoring.
+tilemap3d-authoring = [
+    "tilemap3d",
+    "acacia-api-desc/authoring",
+    "acacia-binary/authoring",
+    "acacia-node/authoring",
+]
+# Tilemap3D chunks drawn as render3d static instance batches.
+render-3d = ["tilemap3d", "dep:acacia-mesh", "dep:acacia-render3d", "dep:bytemuck"]
+# Tilemap3D chunk colliders, one physics3d trimesh per chunk. The tile
+# meshes give box bounds and mesh triangles, so it needs acacia-mesh too.
+physics-3d = ["tilemap3d", "dep:acacia-physics3d", "dep:acacia-mesh"]
+# Tilemap3D chunks as navmesh bake surfaces, from the tile collision
+# shapes or render meshes. A chunk left out of a bake is logged.
+navigation-3d = ["tilemap3d", "dep:acacia-mesh", "dep:acacia-navigation-core", "dep:tracing"]
 # The tilemap domain's C ABI for the managed bridge. Off for the plain rlib
 # consumers; acacia-runtime turns it on with the acacia-tilemap package so the
 # exports reach the program image the managed side resolves `acacia_ffi`
@@ -52,10 +70,14 @@ acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-mesh = { path = "../acacia-mesh", optional = true }
+acacia-navigation-core = { path = "../acacia-navigation-core", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-2d"] }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
+acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"] }
+acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 bytemuck = { workspace = true, optional = true }
@@ -74,6 +96,7 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 toml = { workspace = true, features = ["parse", "display"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier" }
+acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier" }
 criterion.workspace = true
 image.workspace = true
 proptest.workspace = true

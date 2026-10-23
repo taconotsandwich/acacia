@@ -72,7 +72,7 @@ pub trait PhysicsBackend3D: Send + Sync {
     /// Remove a collider without removing its parent body.
     fn remove_collider(&mut self, entity: Entity);
 
-    /// Remove every tracked body whose entity is not present in `alive`.
+    /// Remove every tracked body and collider whose entity is not in `alive`.
     fn cleanup_dead(&mut self, alive: &mut dyn Iterator<Item = Entity>);
 
     /// Whether a rigid body is tracked for the entity.

@@ -388,6 +388,29 @@ facade_features = ["acacia-terrain3d"]
 facade_feature_entries = ["dep:acacia-terrain-runtime", "acacia-terrain-runtime/render-3d"]
 
 [[packages]]
+id = "acacia-tilemap3d"
+display_name = "3D Tilemaps"
+description = "3D grids of mesh tiles in sparse chunks, mesh tilesets, instanced rendering, and optional chunk collision and navigation."
+kind = "optional"
+domain = "feature"
+server_runtime_features = ["internal-server-tilemap3d"]
+requires = ["acacia-rendering3d"]
+managed_feature_inherits_requires = false
+crates = ["acacia-tilemap"]
+runtime_features = ["acacia-tilemap3d"]
+editor_features = ["editor-package-acacia-tilemap3d"]
+runtime_feature_entries = ["dep:acacia-tilemap", "acacia-tilemap/render-3d", "acacia-script-cs?/acacia-tilemap3d"]
+import_feature_entries = ["dep:acacia-tilemap", "acacia-tilemap/tilemap3d-authoring"]
+scripting_feature_entries = ["dimension-3d", "acacia-scripting-ffi/acacia-tilemap3d"]
+scripting_ffi_feature_entries = ["dimension-3d", "dep:acacia-tilemap", "acacia-tilemap/tilemap3d"]
+editor_feature_entries = ["acacia-import/acacia-tilemap3d"]
+editor_manifest_feature_entries = ["dep:acacia-tilemap", "acacia-tilemap/tilemap3d-authoring"]
+editor_runtime_feature_entries = ["dep:acacia-tilemap", "acacia-runtime/acacia-tilemap3d", "acacia-editor?/editor-package-acacia-tilemap3d", "acacia-editor-manifest?/editor-package-acacia-tilemap3d", "acacia-editor-host?/editor-package-acacia-tilemap3d"]
+editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-tilemap3d", "acacia-editor-host/editor-package-acacia-tilemap3d", "acacia-editor-runtime/editor-package-acacia-tilemap3d"]
+facade_features = ["acacia-tilemap3d"]
+facade_feature_entries = ["dep:acacia-tilemap", "acacia-tilemap/render-3d"]
+
+[[packages]]
 id = "acacia-ui"
 display_name = "UI"
 description = "General-node UI documents, HTML/CSS layout, painting, and UI input routing."
@@ -507,15 +530,15 @@ crates = ["acacia-physics3d", "acacia-physics3d-rapier"]
 runtime_features = ["acacia-physics3d"]
 server_runtime_features = ["acacia-physics3d"]
 editor_features = ["editor-package-acacia-physics3d"]
-runtime_feature_entries = ["dep:acacia-physics3d", "dep:acacia-physics3d-rapier", "internal-physics", "dimension-3d", "acacia-animation3d?/physics", "acacia-script-cs?/acacia-physics3d", "acacia-vfx?/physics-3d", "acacia-terrain-runtime?/physics-3d", "acacia-water?/physics-3d"]
+runtime_feature_entries = ["dep:acacia-physics3d", "dep:acacia-physics3d-rapier", "internal-physics", "dimension-3d", "acacia-animation3d?/physics", "acacia-script-cs?/acacia-physics3d", "acacia-vfx?/physics-3d", "acacia-terrain-runtime?/physics-3d", "acacia-water?/physics-3d", "acacia-tilemap?/physics-3d"]
 scripting_feature_entries = ["acacia-scripting-ffi/acacia-physics3d"]
 scripting_ffi_feature_entries = ["dep:acacia-physics3d", "internal-physics", "dimension-3d", "acacia-vfx?/physics-3d"]
 editor_feature_entries = ["acacia-import/acacia-physics3d"]
-editor_manifest_feature_entries = ["dep:acacia-physics3d", "dep:acacia-physics3d-rapier", "acacia-physics3d/authoring", "acacia-vfx?/physics-3d", "acacia-terrain?/physics-3d", "acacia-water?/physics-3d"]
-editor_runtime_feature_entries = ["dep:acacia-physics3d", "dep:acacia-physics3d-rapier", "acacia-animation3d?/physics", "acacia-runtime/acacia-physics3d", "acacia-editor?/editor-package-acacia-physics3d", "acacia-editor-manifest?/editor-package-acacia-physics3d", "acacia-editor-host?/editor-package-acacia-physics3d"]
+editor_manifest_feature_entries = ["dep:acacia-physics3d", "dep:acacia-physics3d-rapier", "acacia-physics3d/authoring", "acacia-vfx?/physics-3d", "acacia-terrain?/physics-3d", "acacia-water?/physics-3d", "acacia-tilemap?/physics-3d"]
+editor_runtime_feature_entries = ["dep:acacia-physics3d", "dep:acacia-physics3d-rapier", "acacia-animation3d?/physics", "acacia-runtime/acacia-physics3d", "acacia-editor?/editor-package-acacia-physics3d", "acacia-editor-manifest?/editor-package-acacia-physics3d", "acacia-editor-host?/editor-package-acacia-physics3d", "acacia-tilemap?/physics-3d"]
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-physics3d", "acacia-editor-host/editor-package-acacia-physics3d", "acacia-editor-runtime/editor-package-acacia-physics3d"]
 facade_features = ["acacia-physics3d"]
-facade_feature_entries = ["dep:acacia-physics3d", "dep:acacia-physics3d-rapier", "acacia-app/dimension-3d", "acacia-ecs/dimension-3d", "acacia-node/dimension-3d", "acacia-audio?/dimension-3d", "acacia-net?/dimension-3d", "acacia-tween?/dimension-3d", "acacia-ui?/dimension-3d", "acacia-animation3d?/physics", "acacia-vfx?/physics-3d", "acacia-terrain-runtime?/physics-3d", "acacia-water?/physics-3d"]
+facade_feature_entries = ["dep:acacia-physics3d", "dep:acacia-physics3d-rapier", "acacia-app/dimension-3d", "acacia-ecs/dimension-3d", "acacia-node/dimension-3d", "acacia-audio?/dimension-3d", "acacia-net?/dimension-3d", "acacia-tween?/dimension-3d", "acacia-ui?/dimension-3d", "acacia-animation3d?/physics", "acacia-vfx?/physics-3d", "acacia-terrain-runtime?/physics-3d", "acacia-water?/physics-3d", "acacia-tilemap?/physics-3d"]
 
 [[packages]]
 id = "acacia-cloth"
@@ -673,7 +696,7 @@ crates = ["acacia-navigation-core", "acacia-navigation3d"]
 runtime_features = ["acacia-navigation3d"]
 server_runtime_features = ["acacia-navigation3d"]
 editor_features = ["editor-package-acacia-navigation3d"]
-runtime_feature_entries = ["internal-navigation", "dep:acacia-navigation3d", "dimension-3d", "acacia-script-cs?/acacia-navigation3d"]
+runtime_feature_entries = ["internal-navigation", "dep:acacia-navigation3d", "dimension-3d", "acacia-script-cs?/acacia-navigation3d", "acacia-tilemap?/navigation-3d"]
 scripting_feature_entries = ["acacia-scripting-ffi/acacia-navigation3d"]
 scripting_ffi_feature_entries = ["internal-navigation", "dep:acacia-navigation3d", "dimension-3d"]
 editor_feature_entries = ["acacia-import/acacia-navigation3d"]
@@ -681,7 +704,7 @@ editor_manifest_feature_entries = ["dep:acacia-navigation-core", "acacia-navigat
 editor_runtime_feature_entries = ["dep:acacia-navigation-core", "acacia-runtime/acacia-navigation3d", "acacia-editor?/editor-package-acacia-navigation3d", "acacia-editor-manifest?/editor-package-acacia-navigation3d", "acacia-editor-host?/editor-package-acacia-navigation3d"]
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-navigation3d", "acacia-editor-host/editor-package-acacia-navigation3d", "acacia-editor-runtime/editor-package-acacia-navigation3d"]
 facade_features = ["acacia-navigation3d"]
-facade_feature_entries = ["dep:acacia-navigation-core", "dep:acacia-navigation3d", "acacia-app/dimension-3d", "acacia-ecs/dimension-3d", "acacia-node/dimension-3d", "acacia-audio?/dimension-3d", "acacia-net?/dimension-3d", "acacia-tween?/dimension-3d", "acacia-ui?/dimension-3d"]
+facade_feature_entries = ["dep:acacia-navigation-core", "dep:acacia-navigation3d", "acacia-app/dimension-3d", "acacia-ecs/dimension-3d", "acacia-node/dimension-3d", "acacia-audio?/dimension-3d", "acacia-net?/dimension-3d", "acacia-tween?/dimension-3d", "acacia-ui?/dimension-3d", "acacia-tilemap?/navigation-3d"]
 
 [[packages]]
 id = "acacia-networking"

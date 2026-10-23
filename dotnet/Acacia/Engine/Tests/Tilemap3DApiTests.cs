@@ -1,0 +1,96 @@
+using System.Numerics;
+using System.Reflection;
+using Acacia.Engine.Mathematics;
+using Acacia.Engine.Tilemap3D;
+using TilemapComponent = Acacia.Engine.Tilemap3D.Tilemap3D;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+/// <summary>
+/// The managed Tilemap3D surface. The unit-test host has no world, so these
+/// cover the API shape and the validation that runs before the native call;
+/// the cell reads, writes, conversions and raycasts through a live world are
+/// covered by the Rust FFI tests in
+/// <c>crates/acacia-tilemap/tests/integration/tilemap3d_ffi.rs</c>.
+/// </summary>
+public class Tilemap3DApiTests
+{
+    private static TilemapComponent Detached() => new(new EntityRef(new Entity { Bits = 1 }));
+
+    private static Type[] ParameterTypes(string name) =>
+        typeof(TilemapComponent).GetMethod(name, BindingFlags.Public | BindingFlags.Instance)!
+            .GetParameters()
+            .Select(parameter => parameter.ParameterType)
+            .ToArray();
+
+    [Fact]
+    public void CellsAreAddressedByVector3IntAndReadAsTileCell3D()
+    {
+        Assert.Equal(new[] { typeof(Vector3Int) }, ParameterTypes(nameof(TilemapComponent.GetTile)));
+        Assert.Equal(typeof(TileCell3D), typeof(TilemapComponent).GetMethod(nameof(TilemapComponent.GetTile))!.ReturnType);
+        Assert.Equal(
+            new[] { typeof(Vector3Int), typeof(int), typeof(CellOrientation) },
+            ParameterTypes(nameof(TilemapComponent.SetTile)));
+        Assert.Equal(
+            new[] { typeof(BoundsInt), typeof(int), typeof(CellOrientation) },
+            ParameterTypes(nameof(TilemapComponent.BoxFill)));
+        Assert.Equal(new[] { typeof(Vector3Int) }, ParameterTypes(nameof(TilemapComponent.CellHasCollision)));
+        Assert.Equal(new[] { typeof(Vector3Int) }, ParameterTypes(nameof(TilemapComponent.TileToWorld)));
+        Assert.Equal(new[] { typeof(Vector3) }, ParameterTypes(nameof(TilemapComponent.WorldToTile)));
+        Assert.Equal(new[] { typeof(Vector3Int) }, ParameterTypes(nameof(TilemapComponent.TileToLocal)));
+        Assert.Equal(new[] { typeof(Vector3) }, ParameterTypes(nameof(TilemapComponent.LocalToTile)));
+        Assert.Null(typeof(TilemapComponent).GetMethod("GetCell"));
+        Assert.Null(typeof(TilemapComponent).GetMethod("WorldToCell"));
+    }
+
+    [Fact]
+    public void CellBoundsAreABoundsIntThatResizeBoundsSets()
+    {
+        PropertyInfo bounds = typeof(TilemapComponent).GetProperty(nameof(TilemapComponent.CellBounds))!;
+        Assert.Equal(typeof(BoundsInt), bounds.PropertyType);
+        Assert.False(bounds.CanWrite);
+        Assert.Equal(new[] { typeof(BoundsInt) }, ParameterTypes(nameof(TilemapComponent.ResizeBounds)));
+        Assert.Empty(ParameterTypes(nameof(TilemapComponent.CompressBounds)));
+        Assert.Empty(ParameterTypes(nameof(TilemapComponent.ClearAllCells)));
+    }
+
+    [Fact]
+    public void SettingsAreReadWriteProperties()
+    {
+        foreach (var (name, type) in new[]
+        {
+            (nameof(TilemapComponent.CellSize), typeof(Vector3)),
+            (nameof(TilemapComponent.TileAnchor), typeof(Vector3)),
+            (nameof(TilemapComponent.CastShadows), typeof(bool)),
+        })
+        {
+            PropertyInfo property = typeof(TilemapComponent).GetProperty(name)!;
+            Assert.Equal(type, property.PropertyType);
+            Assert.True(property.CanRead && property.CanWrite);
+        }
+    }
+
+    [Fact]
+    public void CallsRejectInvalidArgumentsBeforeNativeCall()
+    {
+        TilemapComponent tilemap = Detached();
+        var cell = new Vector3Int(0, 0, 0);
+        var box = new BoundsInt(cell, Vector3Int.One);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.SetTile(cell, -2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.BoxFill(box, -2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.TileHasCollision(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.GetUsedCellsByTile(-1, new List<Vector3Int>()));
+        Assert.Throws<ArgumentNullException>(() => tilemap.GetUsedCells(null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.WorldToTile(new Vector3(float.NaN, 0f, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.LocalToTile(new Vector3(0f, 0f, float.PositiveInfinity)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.CellSize = new Vector3(1f, 0f, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.CellSize = new Vector3(1f, float.NaN, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.TileAnchor = new Vector3(float.NegativeInfinity));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => tilemap.Raycast(Vector3.Zero, new Vector3(float.NaN), 1f, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => tilemap.Raycast(Vector3.Zero, Vector3.UnitX, -1f, out _));
+    }
+}

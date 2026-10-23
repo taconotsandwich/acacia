@@ -24,6 +24,9 @@ mod render3d;
 #[cfg(feature = "editor-package-acacia-tilemap")]
 #[path = "viewport_world/tilemap.rs"]
 mod tilemap;
+#[cfg(feature = "editor-package-acacia-tilemap3d")]
+#[path = "viewport_world/tilemap3d.rs"]
+mod tilemap3d;
 #[cfg(feature = "editor-package-acacia-ui")]
 #[path = "viewport_world/ui.rs"]
 mod ui;

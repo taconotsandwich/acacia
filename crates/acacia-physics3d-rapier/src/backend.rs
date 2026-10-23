@@ -212,6 +212,18 @@ impl RapierBackend3D {
             }
         }
 
+        // A child entity's collider hangs off its parent's body, so the body
+        // pass above leaves it behind when only the child is gone.
+        self.cleanup_tracked_entities
+            .extend(self.entity_to_collider.keys().copied());
+
+        while let Some(entity) = self.cleanup_tracked_entities.iter().next().copied() {
+            self.cleanup_tracked_entities.remove(&entity);
+            if !self.cleanup_live_entities.contains(&entity) {
+                self.remove_collider(entity);
+            }
+        }
+
         self.cleanup_live_entities.clear();
     }
 

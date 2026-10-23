@@ -90,6 +90,7 @@ internal enum ManagedComponentKind : uint
     Buoyancy = 79,
     Terrain2D = 80,
     ProbeVolume = 81,
+    Tilemap3D = 82,
 }
 
 internal enum NativeComponentCategory : uint
@@ -367,6 +368,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
         RegisterNativeKind<global::Acacia.Engine.Lighting3D.ProbeVolume>(ManagedComponentKind.ProbeVolume);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+        RegisterNativeKind<global::Acacia.Engine.Tilemap3D.Tilemap3D>(ManagedComponentKind.Tilemap3D);
 #endif
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
@@ -659,6 +663,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
             ManagedComponentKind.ProbeVolume => new global::Acacia.Engine.Lighting3D.ProbeVolume(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+            ManagedComponentKind.Tilemap3D => new global::Acacia.Engine.Tilemap3D.Tilemap3D(entityRef),
 #endif
             _ => null,
         };

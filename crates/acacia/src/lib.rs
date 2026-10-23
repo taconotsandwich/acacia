@@ -62,6 +62,8 @@ pub use acacia_render3d as rendering3d;
 pub use acacia_shader as shader;
 #[cfg(feature = "acacia-tilemap")]
 pub use acacia_tilemap as tilemap2d;
+#[cfg(feature = "acacia-tilemap3d")]
+pub use acacia_tilemap::tilemap3d;
 #[cfg(feature = "acacia-ui")]
 pub use acacia_ui as ui;
 #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]

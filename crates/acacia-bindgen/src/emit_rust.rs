@@ -310,6 +310,9 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     if name.starts_with("acacia_tween") {
         return Some("acacia-tweening");
     }
+    if name.starts_with("acacia_tilemap3d") {
+        return Some("acacia-tilemap3d");
+    }
     if name.starts_with("acacia_tilemap") {
         return Some("acacia-tilemap");
     }
