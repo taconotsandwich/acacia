@@ -304,6 +304,7 @@ impl RenderPipeline {
                 graph.resources[id.0 as usize].name.clone(),
             ));
         }
+        let mut scheduled = Vec::new();
         for entry in self.active_features() {
             if capture
                 && (!entry.feature.in_capture()
@@ -318,9 +319,13 @@ impl RenderPipeline {
             if entry.feature.draws_in_output(world)
                 && (once_per_frame || !entry.feature.draws_once_per_frame())
             {
-                entry.feature.build(graph, world);
+                scheduled.push(entry);
                 available.extend(entry.feature.produces());
             }
+        }
+        graph.scheduled_features = scheduled.iter().map(|entry| entry.id()).collect();
+        for entry in scheduled {
+            entry.feature.build(graph, world);
         }
     }
 

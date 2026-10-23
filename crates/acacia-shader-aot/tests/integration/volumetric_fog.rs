@@ -292,6 +292,41 @@ fn fog_app(
     let pixels = Arc::clone(&pipelines.pixels);
     app.add_resource(pipelines);
     app.add_resource(scene);
+    app.add_resource(acacia_post::AtmosphereApplyPipelines::default());
+    let mut buffers = app
+        .world
+        .remove_resource::<acacia_gpu::BufferStore>()
+        .unwrap();
+    let mut groups = app
+        .world
+        .remove_resource::<acacia_gpu::BindGroupStore>()
+        .unwrap();
+    let camera_buffer = acacia_material::CameraUniformBuffer::new(gpu, &mut buffers, &mut groups);
+    let view = camera().view_matrix(&GlobalTransform3D::identity());
+    let proj = camera().projection_matrix();
+    let view_proj = proj * view;
+    let uniforms = acacia_material::CameraUniforms {
+        view: view.to_cols_array_2d(),
+        proj: proj.to_cols_array_2d(),
+        view_proj: view_proj.to_cols_array_2d(),
+        inv_view_proj: view_proj.inverse().to_cols_array_2d(),
+        camera_position: [0.0; 3],
+        near: NEAR,
+        far: FAR,
+        _pad_before_vec3: [0.0; 3],
+        _padding: [0.0; 3],
+        pre_exposure: PRE_EXPOSURE,
+    };
+    gpu.write_buffer(
+        buffers.get(camera_buffer.buffer).unwrap(),
+        0,
+        bytemuck::bytes_of(&uniforms),
+    )
+    .unwrap();
+    app.add_resource(acacia_render3d::SceneCameraBuffer(camera_buffer.buffer));
+    app.add_resource(camera_buffer);
+    app.add_resource(buffers);
+    app.add_resource(groups);
     let light_handle = app.world.resource_mut::<acacia_gpu::BufferStore>().create(
         gpu,
         &acacia_gpu::BufferDescriptor {

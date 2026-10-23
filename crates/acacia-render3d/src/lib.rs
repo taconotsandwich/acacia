@@ -42,7 +42,9 @@ pub use camera_selection3d::{
 pub use camera_serde::register_camera_descriptor;
 pub use components::{BillboardRenderer, MaterialId, MeshFilter3D, MeshRenderer3D};
 pub use decal::{Decal, DecalChannels};
-pub use environment_passes::{EnvironmentPassBuilder, EnvironmentPasses, SkyEnvironmentUpdate};
+pub use environment_passes::{
+    EnvironmentPassBuilder, EnvironmentPasses, SceneCameraBuffer, SkyEnvironmentUpdate,
+};
 pub use exposure::{
     adapt_automatic_exposure, camera3d_exposure, camera3d_exposure_mode,
     camera3d_exposure_settings, project_exposure_mode, AutomaticExposure, CameraExposure,

@@ -30,6 +30,8 @@ impl Resource for FullscreenPipelineRes {}
 /// A world without a complete GPU context (headless tests) or with the resource
 /// already present is left untouched.
 pub fn install_fullscreen_pipelines(world: &mut World) {
+    #[cfg(feature = "post3d")]
+    crate::AtmosphereApplyPipelines::install(world);
     if world.get_resource::<FullscreenPipelineRes>().is_some() {
         return;
     }

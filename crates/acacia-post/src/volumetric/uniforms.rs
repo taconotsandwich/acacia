@@ -52,17 +52,6 @@ pub(super) struct IntegrateParamsGpu {
 
 const _: () = assert!(IntegrateParamsGpu::SHADER_SIZE.get() == 128);
 
-impl FroxelParamsGpu {
-    pub(super) fn encode(&self) -> [u8; Self::SHADER_SIZE.get() as usize] {
-        // Encase skips alignment gaps; clear them so uploads are deterministic.
-        let mut bytes = [0; Self::SHADER_SIZE.get() as usize];
-        encase::UniformBuffer::new(bytes.as_mut_slice())
-            .write(self)
-            .expect("fixed uniform buffer matches shader size");
-        bytes
-    }
-}
-
 impl VolumetricParamsGpu {
     pub(super) fn encode(&self) -> [u8; Self::SHADER_SIZE.get() as usize] {
         // Encase skips alignment gaps; clear them so uploads are deterministic.

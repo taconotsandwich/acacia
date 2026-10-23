@@ -193,8 +193,6 @@ impl acacia_render3d::EnvironmentPassBuilder for ProbePasses {
         });
     }
 
-    fn build_atmosphere(&self, _graph: &mut RenderGraph, _world: &World, _slices: u32) {}
-
     fn build_sky(&self, graph: &mut RenderGraph, _world: &World) -> bool {
         if self.sky {
             graph.add_pass("sky", |b| {

@@ -133,7 +133,10 @@ impl RenderFeature for SkyFeature {
             }
         }
         if let Some(passes) = passes {
-            passes.build_atmosphere(graph, world, self.aerial_slices);
+            passes.build_aerial(graph, world, self.aerial_slices);
+        }
+        if !graph.schedules_feature("acacia::scene_color_copy") {
+            acacia_post::build_atmosphere_apply(graph, world);
         }
     }
 }

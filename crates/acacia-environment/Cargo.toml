@@ -71,6 +71,7 @@ serde = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
+acacia-post = { path = "../acacia-post", features = ["shader-authoring"] }
 acacia-gpu = { path = "../acacia-gpu", features = ["wgpu-alternative"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-light3d = { path = "../acacia-light3d", features = ["shader-authoring"] }

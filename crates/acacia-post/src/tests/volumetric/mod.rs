@@ -118,11 +118,11 @@ fn volumetric_fogs_hdr_after_lighting_and_before_tonemap() {
         "{names:?}"
     );
     assert!(
-        at("volumetric_integrate") < at("volumetric_apply"),
+        at("volumetric_integrate") < at("atmosphere_apply"),
         "{names:?}"
     );
-    assert!(at("lighting") < at("volumetric_apply"), "{names:?}");
-    assert!(at("volumetric_apply") < at("tonemap"), "{names:?}");
+    assert!(at("lighting") < at("atmosphere_apply"), "{names:?}");
+    assert!(at("atmosphere_apply") < at("tonemap"), "{names:?}");
 }
 
 #[test]

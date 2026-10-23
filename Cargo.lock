@@ -1146,6 +1146,7 @@ dependencies = [
  "acacia-light3d",
  "acacia-material",
  "acacia-node",
+ "acacia-post",
  "acacia-render",
  "acacia-render3d",
  "acacia-scripting-core",

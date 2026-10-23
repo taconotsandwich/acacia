@@ -374,19 +374,10 @@ macro_rules! volumetric_build {
             Arc::clone(&shader_packages),
             self.integrate_params.clone(),
         );
-        let hdr_format = world
-            .get_resource::<RenderTargetSettings>()
-            .map(|settings| *settings)
-            .unwrap_or_default()
-            .hdr_format;
-        add_volumetric_apply_pass(
-            graph,
-            [grid_x, grid_y, grid_z],
-            hdr_format,
-            Arc::clone(&self.apply),
-            shader_packages,
-            self.apply_params.clone(),
-        );
+        if !graph.schedules_feature("acacia::sky")
+            && !graph.schedules_feature("acacia::scene_color_copy") {
+            crate::build_atmosphere_apply(graph, world);
+        }
     }
     };
 }

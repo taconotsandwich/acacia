@@ -47,7 +47,6 @@ fn every_volumetric_upload_byte_matches_wgsl() {
         );
         layout::put_floats(&mut expected, 192, &[0.5]);
         assert_eq!(params.encode(), expected);
-        assert_eq!(params.froxel.encode(), expected[..112]);
         let integrate = IntegrateParamsGpu {
             froxel: params.froxel,
             pre_exposure: seed + 2.0,

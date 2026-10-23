@@ -1,6 +1,6 @@
 //! Per-view atmosphere transport to finite distances along the camera rays.
 use std::collections::BTreeSet;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use acacia_ecs::World;
 use acacia_gpu::api::*;
@@ -19,7 +19,6 @@ pub(crate) const TRANSMITTANCE: &str = "atmosphere_aerial_transmittance";
 const SIDE: u32 = 32;
 
 pub(super) struct AerialGpu {
-    pub(super) apply: Mutex<Vec<Arc<super::apply::ApplyGpu>>>,
     pipeline: ComputePipeline,
     layout: BindGroupLayout,
     sampler: Sampler,
@@ -79,7 +78,6 @@ impl AerialGpu {
             ..Default::default()
         })?;
         Ok(Self {
-            apply: Mutex::default(),
             pipeline,
             layout,
             sampler,

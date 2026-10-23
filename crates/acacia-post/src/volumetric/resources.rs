@@ -39,7 +39,6 @@ struct VolumetricShaderPackages {
     scatter: Option<ShaderArtifactPackage>,
     scatter_clustered: Option<ShaderArtifactPackage>,
     integrate: Option<ShaderArtifactPackage>,
-    apply: Option<ShaderArtifactPackage>,
 }
 
 impl VolumetricShaderPackages {
@@ -55,7 +54,6 @@ impl VolumetricShaderPackages {
                 clustered,
             ),
             integrate: crate::shader_package::fixed(world, "volumetric_integrate"),
-            apply: crate::shader_package::fixed(world, "volumetric_apply"),
         }
     }
 

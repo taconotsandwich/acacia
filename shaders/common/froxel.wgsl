@@ -56,3 +56,17 @@ fn world_to_froxel(screen_uv: vec2<f32>, view_z: f32, params: FroxelParams) -> v
 fn froxel_linear_index(coord: vec3<u32>, grid_size: vec3<u32>) -> u32 {
     return coord.z * grid_size.x * grid_size.y + coord.y * grid_size.x + coord.x;
 }
+
+
+// Integrated fog texels lie at each logarithmic slice's far edge.
+fn sample_fog(volume: texture_3d<f32>, volume_sampler: sampler, uv: vec2<f32>,
+    view_depth: f32, near: f32, far: f32) -> vec4<f32> {
+    let slices = f32(textureDimensions(volume).z);
+    let first_edge = near * pow(far / near, 1.0 / slices);
+    let first = textureSampleLevel(volume, volume_sampler, vec3<f32>(uv, 0.5 / slices), 0.0);
+    if view_depth < first_edge {
+        return mix(vec4<f32>(0.0, 0.0, 0.0, 1.0), first, max(view_depth, 0.0) / first_edge);
+    }
+    let slice = log(view_depth / near) / log(far / near) * slices;
+    return textureSampleLevel(volume, volume_sampler, vec3<f32>(uv, clamp((slice - 0.5) / slices, 0.0, 1.0)), 0.0);
+}

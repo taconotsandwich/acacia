@@ -130,3 +130,19 @@ fn portable_aerial_perspective_follows_opaque_depth() {
     };
     render3d::sky::aerial::qualify(&gpu);
 }
+
+#[test]
+fn fog_reaches_sky_and_standalone_renderers() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::fog::qualify_sky(&gpu);
+}
+
+#[test]
+fn portable_fog_reaches_sky_and_standalone_renderers() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::fog::qualify_sky(&gpu);
+}
