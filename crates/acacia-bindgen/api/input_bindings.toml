@@ -1,0 +1,199 @@
+[[types]]
+name = "InputBindingKey"
+kind = "struct"
+generate_ffi = true
+fields = [
+    { name = "user_index", type = "i32" },
+    { name = "action_id", type = "u64" },
+    { name = "scheme_id", type = "u32" },
+    { name = "binding_id", type = "u32" },
+    { name = "index", type = "u32" },
+    { name = "part", type = "u8" },
+]
+
+[[types]]
+name = "InputBindingState"
+kind = "struct"
+generate_ffi = true
+fields = [
+    { name = "index", type = "u32" },
+    { name = "path", type = "u32" },
+    { name = "default_path", type = "u32" },
+    { name = "usage", type = "u32" },
+    { name = "action_name", type = "u32" },
+    { name = "display_name", type = "u32" },
+    { name = "overridden", type = "u8" },
+]
+
+[[types]]
+name = "InputOverrideSummary"
+kind = "struct"
+generate_ffi = true
+fields = [
+    { name = "toml", type = "u32" },
+    { name = "count", type = "i32" },
+    { name = "issues", type = "i32" },
+]
+
+[[types]]
+name = "InputBindingOverrideIssue"
+kind = "struct"
+generate_ffi = true
+fields = [
+    { name = "key", type = "u32" },
+    { name = "reason", type = "u32" },
+]
+
+[[types]]
+name = "InputRebindState"
+kind = "struct"
+generate_ffi = true
+fields = [
+    { name = "status", type = "u8" },
+    { name = "candidate", type = "u32" },
+    { name = "swapped", type = "InputBindingKey" },
+]
+
+[[functions]]
+name = "acacia_input_binding_count"
+returns = "i32"
+params = [
+    { name = "user_index", type = "i32" },
+    { name = "action_id", type = "u64" },
+    { name = "scheme_ptr", type = "*const u8" },
+    { name = "scheme_len", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_input_binding_resolve"
+returns = "StatusCode"
+params = [
+    { name = "user_index", type = "i32" },
+    { name = "action_id", type = "u64" },
+    { name = "scheme_ptr", type = "*const u8" },
+    { name = "scheme_len", type = "i32" },
+    { name = "index", type = "u32" },
+    { name = "part", type = "u8" },
+    { name = "out_key", type = "*mut InputBindingKey" },
+]
+
+[[functions]]
+name = "acacia_input_binding_get_state"
+returns = "StatusCode"
+params = [
+    { name = "key", type = "*const InputBindingKey" },
+    { name = "out_state", type = "*mut InputBindingState" },
+]
+
+[[functions]]
+name = "acacia_input_binding_override"
+returns = "StatusCode"
+params = [
+    { name = "key", type = "*const InputBindingKey" },
+    { name = "path", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_input_binding_reset"
+returns = "StatusCode"
+params = [
+    { name = "key", type = "*const InputBindingKey" },
+]
+
+[[functions]]
+name = "acacia_input_bindings_reset"
+returns = "StatusCode"
+params = [
+    { name = "user_index", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_input_binding_conflict"
+returns = "StatusCode"
+params = [
+    { name = "key", type = "*const InputBindingKey" },
+    { name = "path", type = "u32" },
+    { name = "out_key", type = "*mut InputBindingKey" },
+]
+
+[[functions]]
+name = "acacia_input_binding_overrides_save"
+returns = "StatusCode"
+params = [
+    { name = "user_index", type = "i32" },
+    { name = "out_summary", type = "*mut InputOverrideSummary" },
+    { name = "out_issues", type = "*mut InputBindingOverrideIssue" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_input_binding_overrides_parse"
+returns = "StatusCode"
+params = [
+    { name = "text_ptr", type = "*const u8" },
+    { name = "text_len", type = "i32" },
+    { name = "out_summary", type = "*mut InputOverrideSummary" },
+    { name = "out_issues", type = "*mut InputBindingOverrideIssue" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_input_binding_overrides_load"
+returns = "StatusCode"
+params = [
+    { name = "user_index", type = "i32" },
+    { name = "text_ptr", type = "*const u8" },
+    { name = "text_len", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_input_rebind_start"
+returns = "u64"
+params = [
+    { name = "key", type = "*const InputBindingKey" },
+    { name = "cancel_path", type = "u32" },
+    { name = "timeout", type = "f64" },
+    { name = "conflicts", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_input_rebind_get_state"
+returns = "u8"
+params = [
+    { name = "user_index", type = "i32" },
+    { name = "handle", type = "u64" },
+    { name = "out_state", type = "*mut InputRebindState" },
+]
+
+[[functions]]
+name = "acacia_input_rebind_cancel"
+returns = "u8"
+params = [
+    { name = "user_index", type = "i32" },
+    { name = "handle", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_input_device_display_name"
+returns = "u32"
+params = [
+    { name = "device_id", type = "u32" },
+    { name = "path", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_input_device_glyph"
+returns = "u8"
+params = [
+    { name = "device_id", type = "u32" },
+    { name = "path", type = "u32" },
+    { name = "out_glyph", type = "*mut u8" },
+]
+
+[[functions]]
+name = "acacia_input_binding_glyph"
+returns = "u8"
+params = [
+    { name = "key", type = "*const InputBindingKey" },
+    { name = "out_glyph", type = "*mut u8" },
+]

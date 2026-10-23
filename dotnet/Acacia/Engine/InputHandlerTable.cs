@@ -13,6 +13,7 @@ internal enum InputHandlerEvent : byte
     SchemeChanged,
     DeviceChanged,
     UnpairedDeviceUsed,
+    RebindFinished,
 }
 
 /// <summary>One subscribed handler: its delegate, its owner and its place in the run order.</summary>

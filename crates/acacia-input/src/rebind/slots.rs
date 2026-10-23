@@ -35,6 +35,13 @@ impl InputBindingSlot {
         &self.key.scheme
     }
 
+    pub fn binding_id(&self) -> Option<&str> {
+        match &self.key.binding {
+            BindingIdentity::Id(id) => Some(id),
+            BindingIdentity::Index(_) => None,
+        }
+    }
+
     pub fn part(&self) -> InputCompositePart {
         self.key.part
     }
@@ -138,7 +145,7 @@ pub(crate) fn find_binding_mut<'a>(
     bindings.get_mut(index)
 }
 
-fn bindings_for_action(maps: &ActionMapSet, action: ActionId) -> Option<&[Binding]> {
+pub(crate) fn bindings_for_action(maps: &ActionMapSet, action: ActionId) -> Option<&[Binding]> {
     maps.maps
         .values()
         .find_map(|map| {

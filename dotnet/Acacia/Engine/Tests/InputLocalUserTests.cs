@@ -220,12 +220,16 @@ public sealed class InputLocalUserTests : IDisposable
         Frame();
         InputDeviceEventDispatcher.DrainAndDispatch();
         for (int i = 0; i < 10; i++)
+        {
             SchemeChangedDispatcher.DrainAndDispatch();
+            InputRebindDispatcher.DrainAndDispatch();
+        }
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 100; i++)
         {
             InputDeviceEventDispatcher.DrainAndDispatch();
             SchemeChangedDispatcher.DrainAndDispatch();
+            InputRebindDispatcher.DrainAndDispatch();
         }
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }

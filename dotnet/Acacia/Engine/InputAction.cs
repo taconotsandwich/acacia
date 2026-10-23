@@ -38,7 +38,7 @@ public readonly struct InputAction : IEquatable<InputAction>
 /// One user's handle to an input action with an editor-declared value type.
 /// Handles come from generated controls and read by id, with no lookup.
 /// </summary>
-public readonly struct InputAction<T>
+public readonly partial struct InputAction<T>
 {
     private readonly InputUser _user;
     private readonly InputAction _action;

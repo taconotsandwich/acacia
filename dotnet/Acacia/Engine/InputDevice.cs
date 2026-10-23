@@ -7,7 +7,7 @@ public readonly record struct PlatformUserId(ulong Value)
     public bool IsNone => Value == 0;
 }
 
-public readonly struct InputDevice : IEquatable<InputDevice>
+public readonly partial struct InputDevice : IEquatable<InputDevice>
 {
     internal InputDevice(uint id, InputDeviceLayout layout, string name, PlatformUserId platformUser)
     {

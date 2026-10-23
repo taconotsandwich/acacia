@@ -1,11 +1,14 @@
 use super::helpers::decode_str;
 use acacia_input::layout::{LayoutFile, LayoutTable};
 use acacia_input::provider::{ControlInfo, DeviceInfo, MockProvider, PlatformUserId};
+use acacia_input::InputProvider;
 use acacia_input::{ActionValue, ControlBindingKind, DeviceId, InputResource, QueuedInputEvent};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource;
 use acacia_scripting_core::StatusCode;
 use serde::Deserialize;
+use std::borrow::Cow;
+use std::collections::HashMap;
 use std::sync::LazyLock;
 
 fn test_pad_layout() -> LayoutFile {
@@ -52,6 +55,14 @@ struct TestDevice {
     name: String,
     #[serde(default)]
     platform_user: u64,
+    #[serde(default)]
+    display_names: HashMap<String, String>,
+    #[serde(default)]
+    labels: HashMap<String, String>,
+    #[serde(default)]
+    glyphs: HashMap<String, acacia_core::AssetId>,
+    #[serde(default)]
+    usages: HashMap<String, String>,
 }
 #[derive(Deserialize)]
 struct TestEvent {
@@ -80,7 +91,7 @@ pub unsafe extern "C" fn acacia_input_test_world_device_frame(
         }
     };
     let mut devices = Vec::new();
-    for device in frame.devices {
+    for device in &frame.devices {
         let Some(layout) = LAYOUTS.get(&device.layout) else {
             return StatusCode::InvalidArgument;
         };
@@ -101,7 +112,7 @@ pub unsafe extern "C" fn acacia_input_test_world_device_frame(
         devices.push(DeviceInfo {
             id: DeviceId(device.id),
             layout: layout.name(),
-            name: device.name,
+            name: device.name.clone(),
             platform_user: PlatformUserId::new(device.platform_user),
             controls,
         });
@@ -120,6 +131,10 @@ pub unsafe extern "C" fn acacia_input_test_world_device_frame(
             value,
         });
     }
+    let provider = DisplayProvider {
+        inner: provider,
+        metadata: frame.devices,
+    };
     write_resource::<InputResource, _>(|input| {
         if input.layouts().get("TestPad").is_none() {
             input
@@ -136,4 +151,53 @@ pub unsafe extern "C" fn acacia_input_test_world_device_frame(
         }
     })
     .unwrap_or(StatusCode::InternalError)
+}
+
+struct DisplayProvider {
+    inner: MockProvider,
+    metadata: Vec<TestDevice>,
+}
+
+impl DisplayProvider {
+    fn metadata(&self, id: DeviceId) -> Option<&TestDevice> {
+        self.metadata.iter().find(|device| device.id == id.0)
+    }
+}
+
+impl InputProvider for DisplayProvider {
+    fn poll(
+        &mut self,
+        events: &mut Vec<acacia_input::RawInputEvent>,
+        text: &mut Vec<acacia_input::raw::TextInputEvent>,
+        controls: &mut acacia_input::ControlPathInterner,
+    ) {
+        self.inner.poll(events, text, controls);
+    }
+    fn devices(&self) -> &[DeviceInfo] {
+        self.inner.devices()
+    }
+    fn set_haptics(&mut self, id: DeviceId, low: f32, high: f32, duration: f32) {
+        self.inner.set_haptics(id, low, high, duration);
+    }
+    fn stop_haptics(&mut self, id: DeviceId) {
+        self.inner.stop_haptics(id);
+    }
+    fn display_name(&self, id: DeviceId, control: &str) -> Option<Cow<'_, str>> {
+        let device = self.metadata(id)?;
+        device
+            .display_names
+            .get(control)
+            .or_else(|| {
+                control
+                    .strip_prefix("Keyboard/")
+                    .and_then(|key| device.labels.get(key))
+            })
+            .map(|name| Cow::Borrowed(name.as_str()))
+    }
+    fn glyph(&self, id: DeviceId, control: &str) -> Option<acacia_core::AssetId> {
+        self.metadata(id)?.glyphs.get(control).copied()
+    }
+    fn usage_control(&self, id: DeviceId, usage: &str) -> Option<&str> {
+        self.metadata(id)?.usages.get(usage).map(String::as_str)
+    }
 }

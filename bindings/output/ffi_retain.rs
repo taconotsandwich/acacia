@@ -797,6 +797,28 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-input")]
         fn acacia_input_add_user();
         #[cfg(feature = "acacia-input")]
+        fn acacia_input_binding_conflict();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_binding_count();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_binding_get_state();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_binding_glyph();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_binding_override();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_binding_overrides_load();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_binding_overrides_parse();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_binding_overrides_save();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_binding_reset();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_binding_resolve();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_bindings_reset();
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_context_is_active();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_device_connected();
@@ -820,6 +842,10 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_input_device_control_value_type_id();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_device_count();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_device_display_name();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_device_glyph();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_device_id();
         #[cfg(feature = "acacia-input")]
@@ -927,7 +953,11 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-input")]
         fn acacia_input_read_history_with_payloads();
         #[cfg(feature = "acacia-input")]
-        fn acacia_input_read_trace_with_payloads();
+        fn acacia_input_rebind_cancel();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_rebind_get_state();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_rebind_start();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_remove_user();
         #[cfg(feature = "acacia-input")]
@@ -2978,6 +3008,28 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_add_user as *const () as usize);
     #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_binding_conflict as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_binding_count as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_binding_get_state as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_binding_glyph as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_binding_override as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_binding_overrides_load as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_binding_overrides_parse as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_binding_overrides_save as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_binding_reset as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_binding_resolve as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_bindings_reset as *const () as usize);
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_context_is_active as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_device_connected as *const () as usize);
@@ -3001,6 +3053,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_input_device_control_value_type_id as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_device_count as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_device_display_name as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_device_glyph as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_device_id as *const () as usize);
     #[cfg(feature = "acacia-input")]
@@ -3108,7 +3164,11 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_read_history_with_payloads as *const () as usize);
     #[cfg(feature = "acacia-input")]
-    black_box(acacia_input_read_trace_with_payloads as *const () as usize);
+    black_box(acacia_input_rebind_cancel as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_rebind_get_state as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_rebind_start as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_remove_user as *const () as usize);
     #[cfg(feature = "acacia-input")]

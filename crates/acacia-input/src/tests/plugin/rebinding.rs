@@ -402,3 +402,28 @@ fn asset_replacement_and_user_removal_cancel_active_operations() {
                 && event.status == crate::rebind::RebindStatus::Canceled)
     );
 }
+
+#[test]
+fn usage_slots_can_be_overridden_saved_and_reset() {
+    let mut input = u4_resource(r#"
+[maps.Gameplay]
+default=true
+[maps.Gameplay.actions.Accept]
+type="Button"
+[[maps.Gameplay.actions.Accept.bindings]]
+id="primary"
+usage="Submit"
+"#);
+    let action = input.action_maps.maps["Gameplay"].actions["Accept"].action_id;
+    let slot = input.binding_slot(input.primary_user(), action, "", 0,
+        crate::InputCompositePart::None).expect("usage is a binding slot");
+    assert_eq!(input.binding_default_path(&slot).unwrap(), "");
+    input.override_binding(&slot, "Keyboard/Enter").unwrap();
+    assert_eq!(input.binding_path(&slot).unwrap(), "Keyboard/Enter");
+    let saved = input.save_binding_overrides(input.primary_user()).unwrap();
+    assert!(saved.to_toml().contains("Gameplay/Accept@#primary"));
+    poll_button_events(&mut input, vec![make_event("Keyboard/Enter", ActionValue::Bool(true))]);
+    assert!(input.primary().intent_log.is_pressed(action));
+    input.reset_binding(&slot).unwrap();
+    assert!(!input.binding_is_overridden(&slot).unwrap());
+}

@@ -547,6 +547,52 @@ internal struct InputDeviceEvent
     public int NameLen;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct InputBindingKey
+{
+    public int UserIndex;
+    public ulong ActionId;
+    public uint SchemeId;
+    public uint BindingId;
+    public uint Index;
+    public byte Part;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct InputBindingState
+{
+    public uint Index;
+    public uint Path;
+    public uint DefaultPath;
+    public uint Usage;
+    public uint ActionName;
+    public uint DisplayName;
+    public byte Overridden;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct InputOverrideSummary
+{
+    public uint Toml;
+    public int Count;
+    public int Issues;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct InputBindingOverrideIssue
+{
+    public uint Key;
+    public uint Reason;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct InputRebindState
+{
+    public byte Status;
+    public uint Candidate;
+    public InputBindingKey Swapped;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 public enum JointType3D : byte
 {

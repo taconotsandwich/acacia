@@ -1,7 +1,7 @@
 namespace Acacia.Engine;
 
 /// <summary>A local player. Index 0 is the primary user, which always exists.</summary>
-public readonly struct InputUser : IEquatable<InputUser>
+public readonly partial struct InputUser : IEquatable<InputUser>
 {
     // The index plus one, so default(InputUser) names no user.
     private readonly int _slot;

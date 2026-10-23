@@ -12,6 +12,7 @@ public static class Keyboard
 public readonly struct KeyboardDevice
 {
     public InputDevice Device => Input.FirstDevice(InputLayouts.Keyboard);
+    public string DisplayName(Key key) => Device.DisplayName(InputControlPath.Of(key));
     private static readonly IReadOnlyDictionary<Key, byte[]> Names = Enum.GetValues<Key>().ToDictionary(key => key, key => Encoding.UTF8.GetBytes(key.ToString()));
     public bool IsAvailable => ReadNativeBool(NativeMethods.acacia_input_has_keyboard(), nameof(IsAvailable));
 

@@ -8,7 +8,7 @@ namespace Acacia.Engine;
 /// the session generation, so ending the session ends every one of them,
 /// whatever happened to the managed handles.
 /// </summary>
-internal sealed class InputSession
+internal sealed partial class InputSession
 {
     private bool _pushedContexts;
     private bool _beganText;
@@ -76,6 +76,7 @@ internal sealed class InputSession
         Current = new InputSession(ended.Generation + 1);
         ended.HasEnded = true;
         ended.Handlers.Clear();
+        ended.CancelRebinds();
         // Both run whatever the other reports; the first failure is the one thrown.
         string? failure = null;
         if (ended._beganText && NativeMethods.acacia_input_text_sessions_end(ended.Generation) != StatusCode.Ok)
