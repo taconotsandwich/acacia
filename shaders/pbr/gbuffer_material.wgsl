@@ -28,6 +28,9 @@ struct GBufferOutput {
     // alpha is the extension slab's T.
     @location(3) emissive: vec4<f32>,
     @location(4) model: vec4<u32>,
+#ifdef ALPHA_TO_COVERAGE
+    @builtin(sample_mask) coverage: u32,
+#endif
 };
 
 struct PbrMaterialUniforms {
@@ -338,8 +341,33 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
     );
 }
 
-fn alpha_discard(surface: PbrSurface) {
-    if (material.alpha_cutoff > 0.0 && surface.base_color.a < material.alpha_cutoff) {
+// The samples a surface covers: all of them, unless its material has an
+// alpha cutoff. A single-sampled surface under the cutoff is discarded.
+// Under ALPHA_TO_COVERAGE, a multisampled build, the alpha becomes coverage
+// instead: sharpened by its screen-space change so its edge spans about a
+// pixel, it covers sample i once it passes the radical inverse of i, which
+// is ceil(n * a) of n samples for every power-of-two n.
+fn alpha_coverage(surface: PbrSurface) -> u32 {
+    let alpha = surface.base_color.a;
+    if (material.alpha_cutoff <= 0.0) {
+        return 0xffffffffu;
+    }
+#ifdef ALPHA_TO_COVERAGE
+    let a = saturate((alpha - material.alpha_cutoff) / max(fwidth(alpha), 1e-4) + 0.5);
+    var mask = 0u;
+    for (var i = 0u; i < 16u; i++) {
+        if (a > ldexp(f32(reverseBits(i)), -32)) {
+            mask |= 1u << i;
+        }
+    }
+    if (mask == 0u) {
         discard;
     }
+    return mask;
+#else
+    if (alpha < material.alpha_cutoff) {
+        discard;
+    }
+    return 0xffffffffu;
+#endif
 }

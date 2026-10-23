@@ -15,7 +15,8 @@
 //!   `GPU_DRIVEN_INSTANCING`, `GPU_DRIVEN_INSTANCING`+`BINDLESS`.
 //! - `pbr/pipeline.rs` (`PbrPipelineRes::new`): baseline, `LOD_CROSSFADE`,
 //!   and the forward variants with shadow maps, `HAS_SHADOWS` and
-//!   `HAS_SHADOWS`+`LOD_CROSSFADE`.
+//!   `HAS_SHADOWS`+`LOD_CROSSFADE`; each also with `ALPHA_TO_COVERAGE`,
+//!   which a multisampled target builds.
 //! - `pbr/deferred.rs` (`DeferredLightingPipelineRes::new`): baseline, and
 //!   `HAS_SHADOWS` when the device samples shadow maps.
 //! - `stylized/pipeline.rs` (`StylizedPipelineRes::new`): baseline,
@@ -117,6 +118,10 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         &["LOD_CROSSFADE"],
         &["HAS_SHADOWS"],
         &["HAS_SHADOWS", "LOD_CROSSFADE"],
+        &["ALPHA_TO_COVERAGE"],
+        &["ALPHA_TO_COVERAGE", "LOD_CROSSFADE"],
+        &["ALPHA_TO_COVERAGE", "HAS_SHADOWS"],
+        &["ALPHA_TO_COVERAGE", "HAS_SHADOWS", "LOD_CROSSFADE"],
     ],
 };
 

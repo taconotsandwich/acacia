@@ -140,13 +140,16 @@ impl PbrPipelineRes {
 
         // The G-buffer pass and every unshadowed forward pipeline take the
         // plain modules; the shadowed lighting variant takes `HAS_SHADOWS`.
+        // A multisampled target turns alpha cutoffs into sample coverage in
+        // every module, `ALPHA_TO_COVERAGE`.
+        let coverage = (sample_count > 1).then_some("ALPHA_TO_COVERAGE");
         let module = |label: &'static str, defines: &[&str]| {
-            let package = if defines.is_empty() {
-                crate::shader_package::fixed(shaders, "pbr_gbuffer")?
-            } else {
-                let defines = defines.iter().map(|define| define.to_string()).collect();
-                crate::shader_package::variant(shaders, "pbr_gbuffer", defines)?
-            };
+            let defines = defines.iter().copied().chain(coverage);
+            let package = crate::shader_package::variant(
+                shaders,
+                "pbr_gbuffer",
+                defines.map(str::to_string).collect(),
+            )?;
             let module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
                 label: Some(label),
                 package: &package,

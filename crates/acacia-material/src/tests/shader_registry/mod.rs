@@ -119,6 +119,10 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
             &["LOD_CROSSFADE"],
             &["HAS_SHADOWS"],
             &["HAS_SHADOWS", "LOD_CROSSFADE"],
+            &["ALPHA_TO_COVERAGE"],
+            &["ALPHA_TO_COVERAGE", "LOD_CROSSFADE"],
+            &["ALPHA_TO_COVERAGE", "HAS_SHADOWS"],
+            &["ALPHA_TO_COVERAGE", "HAS_SHADOWS", "LOD_CROSSFADE"],
         ])
     );
     // pbr/deferred.rs `DeferredLightingPipelineRes::new`

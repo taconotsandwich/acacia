@@ -36,7 +36,10 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> GBuff
         surface.normal = -surface.normal;
         surface.clearcoat_normal = -surface.clearcoat_normal;
     }
-    alpha_discard(surface);
+    let coverage = alpha_coverage(surface);
+#ifdef ALPHA_TO_COVERAGE
+    out.coverage = coverage;
+#endif
 
     // Deferred surfaces have no specular lobe, so their F0 is grey.
     out.albedo = vec4<f32>(surface.base_color.rgb, encode_dielectric_f0(surface.specular_f0.r));
@@ -71,7 +74,28 @@ fn gbuffer_extension() -> u32 {
 struct DepthNormalOutput {
     @location(0) normal: vec4<f32>,
     @location(1) metallic_roughness: vec2<f32>,
+#ifdef ALPHA_TO_COVERAGE
+    @builtin(sample_mask) coverage: u32,
+#endif
 };
+
+// A forward pass's color, with the samples it covers in a multisampled
+// build, the ones the depth-normal prepass covered.
+struct ForwardOutput {
+    @location(0) color: vec4<f32>,
+#ifdef ALPHA_TO_COVERAGE
+    @builtin(sample_mask) coverage: u32,
+#endif
+};
+
+fn forward_output(color: vec4<f32>, coverage: u32) -> ForwardOutput {
+    var out: ForwardOutput;
+    out.color = color;
+#ifdef ALPHA_TO_COVERAGE
+    out.coverage = coverage;
+#endif
+    return out;
+}
 
 @fragment
 fn fs_depth_normal(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> DepthNormalOutput {
@@ -85,11 +109,14 @@ fn fs_depth_normal(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     if (material_double_sided() && !front_facing) {
         surface.normal = -surface.normal;
     }
-    alpha_discard(surface);
+    let coverage = alpha_coverage(surface);
 
     var out: DepthNormalOutput;
     out.normal = vec4<f32>(surface.normal, surface.occlusion);
     out.metallic_roughness = vec2<f32>(surface.metallic, surface.roughness);
+#ifdef ALPHA_TO_COVERAGE
+    out.coverage = coverage;
+#endif
     return out;
 }
 
@@ -101,7 +128,7 @@ fn screen_uv(world_position: vec3<f32>) -> vec2<f32> {
 }
 
 @fragment
-fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
+fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> ForwardOutput {
     let crossfade_factor: f32 = in.crossfade_factor;
 #ifdef LOD_CROSSFADE
     if (lod_dither_discard(in.clip_position.xy, crossfade_factor)) {
@@ -116,7 +143,7 @@ fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
         surface.normal = -surface.normal;
         surface.clearcoat_normal = -surface.clearcoat_normal;
     }
-    alpha_discard(surface);
+    let coverage = alpha_coverage(surface);
 
     let view_dir = normalize(camera.camera_position - in.world_position);
     // The screen-space ambient occlusion darkens the ambient light alone. A
@@ -125,9 +152,10 @@ fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     let color = shade_indirect(surface, view_dir) * occlusion
         + shade_direct(surface, in.clip_position.xy, in.world_position, view_dir);
 
-    // Light and emissive (in nits) take the camera's exposure, as the
-    // deferred lighting pass applies it.
-    return vec4<f32>((color + surface.emissive) * camera.pre_exposure, surface.base_color.a);
+    // Authored emissive is display-referred, so it undoes the camera's
+    // exposure as the deferred lighting pass does.
+    let emitted = color + surface.emissive * camera.inv_exposure;
+    return forward_output(vec4<f32>(emitted, surface.base_color.a), coverage);
 }
 
 // Scene-color snapshot bindings for the forward transmissive pass. The
@@ -155,7 +183,7 @@ struct SceneColorParams {
 // recursion: transmissive surfaces see the opaque world but not each other
 // (the accepted standard cut; Bevy's default does the same).
 @fragment
-fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
+fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> ForwardOutput {
     let crossfade_factor: f32 = in.crossfade_factor;
 #ifdef LOD_CROSSFADE
     if (lod_dither_discard(in.clip_position.xy, crossfade_factor)) {
@@ -167,7 +195,7 @@ fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
         surface.normal = -surface.normal;
         surface.clearcoat_normal = -surface.clearcoat_normal;
     }
-    alpha_discard(surface);
+    let coverage = alpha_coverage(surface);
 
     let view_dir = normalize(camera.camera_position - in.world_position);
 
@@ -213,11 +241,6 @@ fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     let fresnel = fresnel_schlick_color_f90(n_dot_v, surface_f0(surface), surface_f90(surface));
     let btdf = transmitted * surface.base_color.rgb * transmittance * (vec3<f32>(1.0) - fresnel);
 
-    // The snapshot holds light the camera has already exposed; the reflected
-    // light and emissive (in nits) take its exposure here.
-    let exposed = (color + surface.emissive) * camera.pre_exposure;
-    return vec4<f32>(
-        exposed + btdf * surface.transmission * (1.0 - surface.metallic),
-        surface.base_color.a,
-    );
+    let emitted = color + surface.emissive * camera.inv_exposure;
+    return forward_output(vec4<f32>(emitted, surface.base_color.a), coverage);
 }

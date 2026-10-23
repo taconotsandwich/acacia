@@ -8,8 +8,8 @@ use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{DirectionalLight3D, PointLight3D};
 use acacia_material::{
-    AdvancedRenderingConfig, AdvancedRenderingPlugin, MaterialStore, PbrMaterial, ShadingPath,
-    Specular,
+    AdvancedRenderingConfig, AdvancedRenderingPlugin, AlphaMode, MaterialStore, PbrMaterial,
+    ShadingPath, Specular,
 };
 use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{SsaoConfig, SsrConfig};
@@ -438,4 +438,115 @@ fn a_deferred_renderer_reflects_an_index_of_refraction_as_a_forward_one_does() {
     }
     // The G-buffer carries the F0, so the deferred renderer drew it there.
     assert_eq!(diamond().shading_path(), ShadingPath::Deferred);
+}
+
+// An alpha-cutoff edge under multisampling: the alpha turns into sample
+// coverage, so the edge where it crosses the cutoff blends as a triangle's
+// edge does, on every rendering path.
+
+/// A sheet glowing green at z = 20, wider than the Camera3D of the
+/// [`world_space_app`] sees, whose alpha rises from 0 at world x = -100 to 1
+/// at x = 100. Its cutoff of 0.3 ends it at x = -40, where the Camera3D sees
+/// the clear past it, beyond the box and the sprite.
+fn spawn_fading_sheet(app: &mut App) {
+    let mut mesh = cube_mesh();
+    mesh.colors = mesh
+        .positions
+        .iter()
+        .map(|position| [1.0, 1.0, 1.0, position[0] + 0.5])
+        .collect();
+    let material = MaterialId(AssetId::new());
+    app.world.resource_mut::<MaterialStore>().insert(
+        material,
+        PbrMaterial {
+            base_color: [0.0, 0.0, 0.0, 1.0],
+            emissive_color: [0.0, 1.0, 0.0],
+            alpha_mode: AlphaMode::Cutoff(0.3),
+            ..Default::default()
+        },
+    );
+    let sheet = app.world.spawn();
+    app.world.add_component(
+        sheet,
+        MeshFilter3D {
+            mesh: loaded(mesh),
+            lod_meshes: Vec::new(),
+        },
+    );
+    app.world.add_component(
+        sheet,
+        MeshRenderer3D {
+            material,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        sheet,
+        GlobalTransform3D {
+            position: Vec3::new(0.0, 0.0, 20.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::new(200.0, 200.0, 1.0),
+        },
+    );
+}
+
+/// The green of each pixel of the middle row the Camera3D of the
+/// [`world_space_app`] draws the sheet in, at `sample_count` samples per
+/// pixel, with what `extra` adds.
+fn fading_row_green(gpu: &GpuDevice, sample_count: u32, extra: Extra) -> Vec<u8> {
+    let (mut app, target, _, _) = world_space_app(gpu, sample_count, glowing_blue(), extra);
+    spawn_fading_sheet(&mut app);
+    let pixels = render(&mut app, &target, gpu);
+    (0..SIZE).map(|x| pixel(&pixels, x)[1]).collect()
+}
+
+/// Check that the sheet's edge, a step from the clear to the sheet's green at
+/// 1x, has a pixel between the two at 4x, and that the rest of the row stays.
+fn check_edge_blends(gpu: &GpuDevice, extra: Extra) {
+    let single = fading_row_green(gpu, 1, extra);
+    let clear = u16::from(*single.iter().min().unwrap());
+    let sheet = u16::from(*single.iter().max().unwrap());
+    let between = |green: &u8| (clear + 16..sheet.saturating_sub(16)).contains(&u16::from(*green));
+    let step = single
+        .windows(2)
+        .position(|pair| pair[0].abs_diff(pair[1]) > 64);
+    let Some(step) = step.filter(|_| !single.iter().any(between)) else {
+        panic!("at 1x the row's green is {single:?}, not one step from the clear to the sheet");
+    };
+    let multi = fading_row_green(gpu, 4, extra);
+    assert!(
+        multi.iter().any(between),
+        "at 4x the row's green is {multi:?}: nothing between {clear} and {sheet}"
+    );
+    for (x, (one, four)) in single.iter().zip(&multi).enumerate() {
+        let near_edge = x + 1 >= step && x <= step + 2;
+        assert!(
+            near_edge || one.abs_diff(*four) <= 2,
+            "at 4x pixel {x} away from the edge at {step} went from {one} to {four}"
+        );
+    }
+}
+
+#[test]
+fn a_deferred_renderer_blends_an_alpha_cutoff_edge_under_4x_multisampling() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    check_edge_blends(&gpu, NO_EXTRA);
+}
+
+#[test]
+fn a_forward_renderer_blends_an_alpha_cutoff_edge_under_4x_multisampling() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    check_edge_blends(&gpu, FORWARD);
+}
+
+#[test]
+fn a_forward_renderer_with_a_prepass_blends_an_alpha_cutoff_edge_under_4x_multisampling() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    check_edge_blends(&gpu, ADVANCED_FORWARD);
 }
