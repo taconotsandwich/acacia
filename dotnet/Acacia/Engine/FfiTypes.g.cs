@@ -535,6 +535,18 @@ internal struct FixedActionSample
     public int PayloadOffset;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct InputDeviceEvent
+{
+    public uint DeviceId;
+    public uint LayoutId;
+    public ulong PlatformUser;
+    public uint ControlId;
+    public byte Kind;
+    public int NameOffset;
+    public int NameLen;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 public enum JointType3D : byte
 {

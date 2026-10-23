@@ -144,6 +144,29 @@ impl UserRegistry {
         }
     }
 
+    pub(crate) fn end_play(&mut self) {
+        let mut primary = self.users[0].take().expect("primary user always exists");
+        let contexts = primary
+            .context_stack
+            .iter()
+            .map(|entry| entry.id)
+            .collect::<Vec<_>>();
+        for context in contexts {
+            primary.context_stack.pop(context);
+        }
+        primary.rebind_operations.clear();
+        let mut fresh = UserState::new(self.log_capacity, self.accessibility_config.clone());
+        fresh.context_stack = primary.context_stack;
+        fresh.rebind_operations = primary.rebind_operations;
+        for state in &mut self.users {
+            *state = None;
+        }
+        self.users[0] = Some(fresh);
+        self.primary_explicit = false;
+        self.ownership_epochs.clear();
+        self.released.clear();
+    }
+
     pub fn primary(&self) -> InputUser {
         InputUser::from_index(0).expect("primary user index is representable")
     }

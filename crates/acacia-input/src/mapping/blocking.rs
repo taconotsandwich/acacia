@@ -83,7 +83,7 @@ pub(super) fn control_paths(source: &BindingSource) -> Vec<&str> {
     let mut expanded = Vec::new();
     for path in paths {
         expanded.push(path);
-        if let Some(axes) = super::control::stick_axes(path) {
+        if let Some(axes) = crate::raw_control::stick_axes(path) {
             expanded.extend(axes);
         }
     }

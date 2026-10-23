@@ -14,7 +14,7 @@ impl InputResource {
         let value = self
             .device_raw_state(device)
             .map_or(ActionValue::None, |raw| {
-                crate::mapping::resolve_control_value(path, raw, &self.interner)
+                crate::raw_control::resolve_control_value(path, raw, &self.interner)
             });
         let kind = self
             .layouts

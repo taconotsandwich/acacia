@@ -143,7 +143,7 @@ impl InputResource {
                     )
                     .map(ActionValue::Vector2)
                     .unwrap_or_else(|| {
-                        crate::mapping::resolve_control_value(path, &device.raw, interner)
+                        crate::raw_control::resolve_control_value(path, &device.raw, interner)
                     });
                     !candidate_actuated(&previous)
                 });

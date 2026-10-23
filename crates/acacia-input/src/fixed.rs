@@ -29,6 +29,12 @@ pub(crate) struct FixedReaders {
     readers: HashMap<u64, FrameReader>,
 }
 
+impl FixedReaders {
+    pub(crate) fn clear(&mut self) {
+        self.readers.clear();
+    }
+}
+
 pub struct PreparedFixedFrame {
     pub frame: FixedFrameSample,
     reader: u64,

@@ -486,6 +486,18 @@ pub struct FfiFixedActionSample {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiInputDeviceEvent {
+    pub device_id: u32,
+    pub layout_id: u32,
+    pub platform_user: u64,
+    pub control_id: u32,
+    pub kind: u8,
+    pub name_offset: i32,
+    pub name_len: i32,
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiJointType3D(pub u8);
 

@@ -81,6 +81,18 @@ fn poll_tick_carries_a_provider_event_into_raw_state() {
     let space = ControlId(input.interner.intern("Keyboard/Space"));
     assert!(input.raw_state.keyboard.is_down(space));
     assert!(input.raw_state.keyboard.is_held(space));
+    assert_eq!(
+        input.device_control_value(DeviceId(1), space),
+        ActionValue::Bool(true)
+    );
+    assert_eq!(
+        crate::raw_control::resolve_control_value(
+            "Keyboard/Space",
+            &input.raw_state,
+            &input.interner
+        ),
+        ActionValue::Bool(true)
+    );
 }
 
 #[test]

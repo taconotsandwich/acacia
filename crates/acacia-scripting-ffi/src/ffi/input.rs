@@ -41,7 +41,7 @@ pub use device_inventory::{
 
 mod platform_users;
 
-pub use platform_users::acacia_input_device_platform_user;
+pub use platform_users::{acacia_input_device_platform_user, acacia_input_user_platform_user};
 
 mod schemes;
 
@@ -128,3 +128,6 @@ mod device_reads;
 pub use device_reads::*;
 mod test_devices;
 pub use test_devices::acacia_input_test_world_device_frame;
+
+mod device_events;
+pub use device_events::acacia_input_drain_device_events;

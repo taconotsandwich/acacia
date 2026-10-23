@@ -42,6 +42,12 @@ pub(crate) struct RebindOperations {
 }
 
 impl RebindOperations {
+    pub(crate) fn clear(&mut self) {
+        self.active = None;
+        self.records.clear();
+        self.finished.clear();
+    }
+
     pub fn begin(
         &mut self,
         slot: InputBindingSlot,

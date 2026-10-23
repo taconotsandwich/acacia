@@ -298,8 +298,9 @@ pub(crate) mod source;
 mod control;
 
 #[cfg(test)]
+use crate::raw_control::resolve_control_value;
+#[cfg(test)]
 use control::resolve_composite;
-pub use control::resolve_control_value;
 
 #[cfg(test)]
 #[path = "tests/mapping/mod.rs"]

@@ -40,10 +40,10 @@ public sealed class SchemeChangedDispatcherTests : IDisposable
             return;
         using NativeInputWorld world = InstallWorld("gamepad", "touch");
         var delivered = new List<string>();
-        SchemeChangedDispatcher.Register(change => delivered.Add(change.Current.Name));
+        SchemeChangedDispatcher.Register(Input.PrimaryUser, (in ControlSchemeChanged change) => delivered.Add(change.Current.Name));
 
-        Input.SetScheme(ControlScheme.FromName("gamepad"));
-        Input.SetScheme(ControlScheme.FromName("touch"));
+        world.SetScheme(Input.PrimaryUser, ControlScheme.FromName("gamepad"));
+        world.SetScheme(Input.PrimaryUser, ControlScheme.FromName("touch"));
 
         DrainNextFrame(world);
         DrainNextFrame(world);
@@ -59,9 +59,9 @@ public sealed class SchemeChangedDispatcherTests : IDisposable
         string longName = "scheme_" + new string('界', 200);
         using NativeInputWorld world = InstallWorld(longName);
         string? delivered = null;
-        SchemeChangedDispatcher.Register(change => delivered = change.Current.Name);
+        SchemeChangedDispatcher.Register(Input.PrimaryUser, (in ControlSchemeChanged change) => delivered = change.Current.Name);
 
-        Input.SetScheme(ControlScheme.FromName(longName));
+        world.SetScheme(Input.PrimaryUser, ControlScheme.FromName(longName));
 
         DrainNextFrame(world);
 
@@ -76,18 +76,18 @@ public sealed class SchemeChangedDispatcherTests : IDisposable
         using NativeInputWorld world = InstallWorld("gamepad", "touch");
         int selfRemovingCalls = 0;
         int otherCalls = 0;
-        Action<ControlSchemeChanged>? selfRemoving = null;
-        selfRemoving = _ =>
+        InputSchemeChangedHandler? selfRemoving = null;
+        selfRemoving = (in ControlSchemeChanged _) =>
         {
             selfRemovingCalls++;
-            SchemeChangedDispatcher.Unregister(selfRemoving!);
+            SchemeChangedDispatcher.Unregister(Input.PrimaryUser, selfRemoving!);
         };
-        SchemeChangedDispatcher.Register(selfRemoving);
-        SchemeChangedDispatcher.Register(_ => otherCalls++);
+        SchemeChangedDispatcher.Register(Input.PrimaryUser, selfRemoving);
+        SchemeChangedDispatcher.Register(Input.PrimaryUser, (in ControlSchemeChanged _) => otherCalls++);
 
-        Input.SetScheme(ControlScheme.FromName("gamepad"));
+        world.SetScheme(Input.PrimaryUser, ControlScheme.FromName("gamepad"));
         DrainNextFrame(world);
-        Input.SetScheme(ControlScheme.FromName("touch"));
+        world.SetScheme(Input.PrimaryUser, ControlScheme.FromName("touch"));
         DrainNextFrame(world);
 
         Assert.Equal(1, selfRemovingCalls);
@@ -102,17 +102,17 @@ public sealed class SchemeChangedDispatcherTests : IDisposable
         using NativeInputWorld world = InstallWorld("gamepad", "touch");
         int selfRemovingCalls = 0;
         var delivered = new List<string>();
-        Action<ControlSchemeChanged>? selfRemoving = null;
-        selfRemoving = _ =>
+        InputSchemeChangedHandler? selfRemoving = null;
+        selfRemoving = (in ControlSchemeChanged _) =>
         {
             selfRemovingCalls++;
-            SchemeChangedDispatcher.Unregister(selfRemoving!);
+            SchemeChangedDispatcher.Unregister(Input.PrimaryUser, selfRemoving!);
         };
-        SchemeChangedDispatcher.Register(selfRemoving);
-        SchemeChangedDispatcher.Register(change => delivered.Add(change.Current.Name));
+        SchemeChangedDispatcher.Register(Input.PrimaryUser, selfRemoving);
+        SchemeChangedDispatcher.Register(Input.PrimaryUser, (in ControlSchemeChanged change) => delivered.Add(change.Current.Name));
 
-        Input.SetScheme(ControlScheme.FromName("gamepad"));
-        Input.SetScheme(ControlScheme.FromName("touch"));
+        world.SetScheme(Input.PrimaryUser, ControlScheme.FromName("gamepad"));
+        world.SetScheme(Input.PrimaryUser, ControlScheme.FromName("touch"));
 
         DrainNextFrame(world);
 
@@ -127,10 +127,10 @@ public sealed class SchemeChangedDispatcherTests : IDisposable
             return;
         using NativeInputWorld world = InstallWorld("gamepad");
         InputSession.End();
-        Input.SetScheme(ControlScheme.FromName("gamepad"));
+        world.SetScheme(Input.PrimaryUser, ControlScheme.FromName("gamepad"));
         DrainNextFrame(world);
         int calls = 0;
-        SchemeChangedDispatcher.Register(_ => calls++);
+        SchemeChangedDispatcher.Register(Input.PrimaryUser, (in ControlSchemeChanged _) => calls++);
 
         DrainNextFrame(world);
 

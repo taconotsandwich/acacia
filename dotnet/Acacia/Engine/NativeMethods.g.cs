@@ -11051,6 +11051,50 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Drain connection and unpaired-use events after copying their complete descriptions.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_drain_device_events")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_input_drain_device_events_native(IntPtr out_ptr, int out_capacity, IntPtr utf8_ptr, int utf8_capacity, IntPtr out_utf8_required);
+
+    internal static int acacia_input_drain_device_events(IntPtr out_ptr, int out_capacity, IntPtr utf8_ptr, int utf8_capacity, IntPtr out_utf8_required)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_drain_device_events_native(out_ptr, out_capacity, utf8_ptr, utf8_capacity, out_utf8_required);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_drain_device_events_native(out_ptr, out_capacity, utf8_ptr, utf8_capacity, out_utf8_required);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_drain_device_events", __ffiStart);
+        }
+    }
+
+    /// <summary>Get the platform account of the user's paired devices.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_user_platform_user")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial ulong acacia_input_user_platform_user_native(int user_index);
+
+    internal static ulong acacia_input_user_platform_user(int user_index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_user_platform_user_native(user_index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_user_platform_user_native(user_index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_user_platform_user", __ffiStart);
+        }
+    }
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read the Joint3D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_get")]

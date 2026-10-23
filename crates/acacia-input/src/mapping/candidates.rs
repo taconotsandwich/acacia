@@ -1,13 +1,11 @@
 use super::blocking::control_paths;
-use super::control::{
-    masked_control_value, resolve_composite_with, resolve_control_value,
-    resolve_gamepad_control_value, stick_axes,
-};
+use super::control::{masked_control_value, resolve_composite_with};
 use super::{BindingSource, CompositeBinding};
 use crate::control_path::ControlPathInterner;
 use crate::devices::{PhysicalDevice, SourceAssignment, SourceDevice};
 use crate::hash::{HashMap, HashSet};
 use crate::raw::{GamepadState, RawDeviceState};
+use crate::raw_control::{resolve_control_value, resolve_gamepad_control_value, stick_axes};
 use crate::ActionValue;
 
 pub(crate) struct DeviceView<'a> {

@@ -29,9 +29,6 @@ public static partial class Input
     /// <summary>The primary local user. It always exists.</summary>
     public static InputUser PrimaryUser => new(0);
 
-    /// <summary>The currently active control scheme.</summary>
-    public static ControlScheme ActiveScheme => ControlScheme.FromName(ReadActiveScheme());
-
     /// <summary>Current devices reported by registered native input providers.</summary>
     public static IReadOnlyList<InputDevice> Devices
     {
@@ -63,47 +60,6 @@ public static partial class Input
     /// </summary>
     public static TextInputSession BeginTextInput(in TextInputOptions options) =>
         InputSession.Current.BeginText(options);
-
-    /// <summary>Fires when the active control scheme changes.</summary>
-    public static event Action<ControlSchemeChanged> SchemeChanged
-    {
-        add => SchemeChangedDispatcher.Register(value);
-        remove => SchemeChangedDispatcher.Unregister(value);
-    }
-
-    /// <summary>Programmatically sets the active control scheme.</summary>
-    public static void SetScheme(ControlScheme scheme)
-    {
-        InputGuards.RequireName(scheme.Name, nameof(scheme));
-        byte[] bytes = InputGuards.StrictUtf8.GetBytes(scheme.Name);
-        unsafe
-        {
-            fixed (byte* ptr = bytes)
-            {
-                StatusCode status = NativeMethods.acacia_input_set_scheme(0, (IntPtr)ptr, bytes.Length);
-                if (status != StatusCode.Ok)
-                    throw new InvalidOperationException(NativeErrors.Describe("Input scheme change failed", status));
-            }
-        }
-    }
-
-    private static unsafe string ReadActiveScheme()
-    {
-        int len = NativeMethods.acacia_input_active_scheme(0, IntPtr.Zero, 0);
-        if (len < 0)
-            throw new InvalidOperationException("Input active scheme read failed.");
-        if (len == 0)
-            return string.Empty;
-
-        byte[] bytes = new byte[len];
-        fixed (byte* ptr = bytes)
-        {
-            int required = NativeMethods.acacia_input_active_scheme(0, (IntPtr)ptr, bytes.Length);
-            if (required != bytes.Length)
-                throw new InvalidOperationException("Input active scheme read failed.");
-        }
-        return InputGuards.StrictUtf8.GetString(bytes);
-    }
 
     internal static IReadOnlyList<InputControl> ReadDeviceControls(InputDevice device)
     {
@@ -173,11 +129,11 @@ public static partial class Input
         return kind;
     }
 
-    private static unsafe string ReadDeviceString(uint deviceId, Func<uint, IntPtr, int, int> read)
+    internal static unsafe string ReadNativeString<T>(T deviceId, Func<T, IntPtr, int, int> read)
     {
         int length = read(deviceId, IntPtr.Zero, 0);
         if (length < 0)
-            throw new InvalidOperationException("Input device string read failed.");
+            throw new InvalidOperationException("Input string read failed.");
         if (length == 0)
             return string.Empty;
 
@@ -186,7 +142,7 @@ public static partial class Input
         {
             int required = read(deviceId, (IntPtr)ptr, buffer.Length);
             if (required != buffer.Length)
-                throw new InvalidOperationException("Input device string read failed.");
+                throw new InvalidOperationException("Input string read failed.");
         }
         return InputGuards.StrictUtf8.GetString(buffer);
     }

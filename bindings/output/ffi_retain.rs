@@ -833,6 +833,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-input")]
         fn acacia_input_device_user();
         #[cfg(feature = "acacia-input")]
+        fn acacia_input_drain_device_events();
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_drain_events();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_drain_events_with_payloads();
@@ -950,6 +952,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_input_user_indices();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_user_is_valid();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_user_platform_user();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_was_performed();
         #[cfg(feature = "acacia-input")]
@@ -3010,6 +3014,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_device_user as *const () as usize);
     #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_drain_device_events as *const () as usize);
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_drain_events as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_drain_events_with_payloads as *const () as usize);
@@ -3127,6 +3133,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_input_user_indices as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_user_is_valid as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_user_platform_user as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_was_performed as *const () as usize);
     #[cfg(feature = "acacia-input")]

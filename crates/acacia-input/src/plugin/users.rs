@@ -4,6 +4,29 @@ use crate::users::{InputUserError, UserState};
 use crate::{DeviceId, FrameInput, InputUser};
 
 impl InputResource {
+    /// Clears play-owned users, pairings and overrides when play ends, not on reload.
+    #[doc(hidden)]
+    pub fn end_play(&mut self) {
+        let devices = self
+            .users
+            .iter()
+            .flat_map(|(_, state)| state.paired_devices())
+            .collect::<Vec<_>>();
+        for device in devices {
+            self.providers.stop_haptics(device);
+        }
+        self.users.end_play();
+        self.scheme_event_cursor = self.frame;
+        self.fixed_readers.clear();
+        self.pending_rebind_finished.clear();
+        self.pending_unpaired_device_uses.clear();
+        self.pending_device_connected.clear();
+        self.pending_device_disconnected.clear();
+        self.rebind_suppression = Default::default();
+        self.gameplay_keys_blocked = false;
+        self.text_input_claimed = false;
+    }
+
     pub fn primary_user(&self) -> InputUser {
         self.users.primary()
     }

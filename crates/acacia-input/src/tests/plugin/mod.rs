@@ -58,6 +58,9 @@ fn input_poll_drains_pending_providers_without_replacing_existing_ones() {
     app.add_resource(PendingInputProviders(vec![Box::new(
         MockProvider::with_keyboard_and_mouse(),
     )]));
+    app.add_event::<DeviceConnectedEvent>();
+    app.add_event::<DeviceDisconnectedEvent>();
+    app.add_event::<SchemeChangedEvent>();
     app.add_event::<InputUnpairedDeviceUse>();
     app.add_event::<crate::InputRebindFinished>();
     app.add_event::<crate::ActionEvent>();

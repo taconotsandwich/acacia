@@ -16,6 +16,7 @@ public static partial class ScriptBridge
     public static void InvokeSwapEvents()
     {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
+        InputDeviceEventDispatcher.DrainAndDispatch();
         // Capture the prior frame before callbacks can enqueue new changes.
         SchemeChangedDispatcher.DrainAndDispatch();
 #endif

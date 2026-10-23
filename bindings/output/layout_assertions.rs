@@ -254,6 +254,14 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiFixedActionSample, press_count) == 12);
     assert!(std::mem::offset_of!(FfiFixedActionSample, value) == 16);
     assert!(std::mem::offset_of!(FfiFixedActionSample, payload_offset) == 72);
+    assert!(std::mem::size_of::<FfiInputDeviceEvent>() == 32);
+    assert!(std::mem::offset_of!(FfiInputDeviceEvent, device_id) == 0);
+    assert!(std::mem::offset_of!(FfiInputDeviceEvent, layout_id) == 4);
+    assert!(std::mem::offset_of!(FfiInputDeviceEvent, platform_user) == 8);
+    assert!(std::mem::offset_of!(FfiInputDeviceEvent, control_id) == 16);
+    assert!(std::mem::offset_of!(FfiInputDeviceEvent, kind) == 20);
+    assert!(std::mem::offset_of!(FfiInputDeviceEvent, name_offset) == 24);
+    assert!(std::mem::offset_of!(FfiInputDeviceEvent, name_len) == 28);
     assert!(std::mem::size_of::<FfiJoint>() == 80);
     assert!(std::mem::offset_of!(FfiJoint, connected_entity) == 0);
     assert!(std::mem::offset_of!(FfiJoint, joint_type) == 8);

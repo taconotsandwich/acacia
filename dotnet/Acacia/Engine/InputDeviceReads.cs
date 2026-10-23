@@ -4,7 +4,7 @@ public static partial class Input
 {
     internal static InputDevice ReadDevice(uint id) => new(id,
         new InputDeviceLayout(NativeMethods.acacia_input_device_layout(id)),
-        ReadDeviceString(id, NativeMethods.acacia_input_device_name),
+        ReadNativeString(id, NativeMethods.acacia_input_device_name),
         new PlatformUserId(NativeMethods.acacia_input_device_platform_user(id)));
 
     internal static InputDevice FirstDevice(InputDeviceLayout layout)

@@ -207,3 +207,5 @@ include!("platform_users.rs");
 mod availability;
 
 mod text_sessions;
+
+mod device_events;

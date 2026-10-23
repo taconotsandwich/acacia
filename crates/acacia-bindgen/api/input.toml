@@ -942,3 +942,37 @@ params = [
     { name = "json_len", type = "i32" },
 ]
 doc = "Set test provider devices and poll their queued values."
+
+[[types]]
+name = "InputDeviceEvent"
+kind = "struct"
+generate_ffi = true
+fields = [
+    { name = "device_id", type = "u32" },
+    { name = "layout_id", type = "u32" },
+    { name = "platform_user", type = "u64" },
+    { name = "control_id", type = "u32" },
+    { name = "kind", type = "u8" },
+    { name = "name_offset", type = "i32" },
+    { name = "name_len", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_input_drain_device_events"
+returns = "i32"
+params = [
+    { name = "out_ptr", type = "*mut InputDeviceEvent" },
+    { name = "out_capacity", type = "i32" },
+    { name = "utf8_ptr", type = "*mut u8" },
+    { name = "utf8_capacity", type = "i32" },
+    { name = "out_utf8_required", type = "*mut i32" },
+]
+doc = "Drain connection and unpaired-use events after copying their complete descriptions."
+
+[[functions]]
+name = "acacia_input_user_platform_user"
+returns = "u64"
+params = [
+    { name = "user_index", type = "i32" },
+]
+doc = "Get the platform account of the user's paired devices."

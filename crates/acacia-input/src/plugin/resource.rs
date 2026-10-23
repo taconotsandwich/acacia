@@ -113,12 +113,15 @@ impl InputResource {
                     device_id: *device_id,
                     device_type: known.layout.to_owned(),
                     device_name: known.name.clone(),
+                    platform_user: known.platform_user,
                 });
             false
         });
         self.physical.sync(devices, &self.layouts);
         for device in devices {
-            if self.known_devices.contains_key(&device.id) {
+            if let Some(known) = self.known_devices.get_mut(&device.id) {
+                known.name.clone_from(&device.name);
+                known.platform_user = device.platform_user;
                 continue;
             }
             #[cfg(feature = "action-maps")]
@@ -139,12 +142,14 @@ impl InputResource {
                 device_id: device.id,
                 device_type: device.layout.to_owned(),
                 device_name: device.name.clone(),
+                platform_user: device.platform_user,
             });
             self.known_devices.insert(
                 device.id,
                 KnownDevice {
                     layout: device.layout,
                     name: device.name.clone(),
+                    platform_user: device.platform_user,
                     resolution: self.providers.resolution(device.id),
                 },
             );

@@ -292,6 +292,9 @@ fn mouse_state_is_locked_after_the_lock_applies() {
     app.add_resource(acacia_app::Time::new());
     app.add_resource(InputResource::new());
     app.add_resource(PendingInputProviders::default());
+    app.add_event::<DeviceConnectedEvent>();
+    app.add_event::<DeviceDisconnectedEvent>();
+    app.add_event::<SchemeChangedEvent>();
     app.add_event::<InputUnpairedDeviceUse>();
     app.add_event::<crate::InputRebindFinished>();
     app.add_event::<crate::ActionEvent>();
@@ -351,6 +354,9 @@ fn rejected_poll_preserves_mouse_flags() {
     app.add_resource(acacia_app::Time::new());
     app.add_resource(input);
     app.add_resource(PendingInputProviders::default());
+    app.add_event::<DeviceConnectedEvent>();
+    app.add_event::<DeviceDisconnectedEvent>();
+    app.add_event::<SchemeChangedEvent>();
     app.add_event::<InputUnpairedDeviceUse>();
     app.add_event::<crate::InputRebindFinished>();
     app.add_event::<crate::ActionEvent>();
