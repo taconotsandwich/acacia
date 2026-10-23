@@ -319,3 +319,53 @@ fn the_feature_jitters_and_reads_motion_only_in_views_it_resolves() {
     assert!(!feature.in_capture());
     assert_eq!(feature.id(), TEMPORAL_AA);
 }
+
+#[test]
+fn temporal_resolve_requests_frames_until_it_settles_and_restarts_after_a_change() {
+    use acacia_render::RenderConvergence;
+    let mut store = ViewHistoryStore::default();
+    let mut pool = TexturePool::new();
+    let mut world = World::new();
+    render_view(&mut world, perspective_view());
+    let feature = TemporalAaFeature::new();
+    for frame in 0..256 {
+        let history = store.begin(game_view(), shape(), Some(perspective_view()), &mut pool);
+        let convergence = history.state().get_or_default::<RenderConvergence>();
+        world.insert_resource(history);
+        feature.build(&mut scene_graph(true, false), &world);
+        if frame == 0 {
+            assert!(
+                !convergence.is_converged(),
+                "a first resolve needs further frames"
+            );
+        }
+        if frame == 255 {
+            assert!(
+                convergence.is_converged(),
+                "a static view eventually settles"
+            );
+        }
+        store.keep(
+            game_view(),
+            vec![(TEMPORAL_HDR.to_owned(), TextureHandle::PLACEHOLDER)],
+            &mut pool,
+        );
+        store.end_frame(&mut pool);
+    }
+    store.invalidate_convergence();
+    let history = store.begin(game_view(), shape(), Some(perspective_view()), &mut pool);
+    let convergence = history.state().get_or_default::<RenderConvergence>();
+    world.insert_resource(history);
+    feature.build(&mut scene_graph(true, false), &world);
+    assert!(
+        !convergence.is_converged(),
+        "a scene edit restarts accumulation"
+    );
+
+    // With the feature absent on the next frame, its request must vanish.
+    store.begin(game_view(), shape(), Some(perspective_view()), &mut pool);
+    assert!(
+        convergence.is_converged(),
+        "an inactive effect leaves no stale request"
+    );
+}

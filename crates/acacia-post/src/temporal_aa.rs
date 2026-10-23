@@ -291,6 +291,34 @@ impl RenderFeature for TemporalAaFeature {
         if let Some(previous) = previous {
             graph.import_texture(HISTORY, previous);
         }
+        if let Some(history) = history.as_ref() {
+            let convergence = history
+                .state()
+                .get_or_default::<acacia_render::RenderConvergence>();
+            if previous.is_none() || (exposure_ratio - 1.0).abs() > 0.001 {
+                convergence.invalidate();
+            }
+            let (_, _, width, height) = graph.native_output_rect();
+            let phases = acacia_render::jitter::jitter_phase_count(
+                (graph.viewport_width(), graph.viewport_height()),
+                (width, height),
+            );
+            let weight = self.config.current_frame_weight.clamp(0.01, 1.0);
+            let samples = if weight >= 1.0 {
+                1.0
+            } else {
+                0.01_f64.ln() / (1.0 - f64::from(weight)).ln()
+            };
+            let frames = (samples * f64::from(phases)
+                / f64::from(acacia_render::jitter::JITTER_PHASES))
+            .ceil()
+            .max(f64::from(phases)) as u32;
+            let completed = convergence
+                .stable_frames()
+                .saturating_add(1)
+                .min(u64::from(u32::MAX)) as u32;
+            convergence.request_frames(frames.saturating_sub(completed));
+        }
         let params = resolve_params(
             self.config,
             &view,

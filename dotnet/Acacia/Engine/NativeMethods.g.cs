@@ -5401,6 +5401,30 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Read whether none of the camera's last rendered outputs requests further temporal frames.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_get_convergence")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_camera3d_get_convergence_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_camera3d_get_convergence(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_camera3d_get_convergence_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_camera3d_get_convergence_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera3d_get_convergence", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Read the entity's Camera2D component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera2d_get")]

@@ -21,5 +21,6 @@ mod cases {
     include!("deferred.rs");
     include!("lens.rs");
     include!("exposure.rs");
+    include!("convergence.rs");
     include!("effects.rs");
 }

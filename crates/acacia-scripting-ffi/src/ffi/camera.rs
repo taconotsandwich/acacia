@@ -480,6 +480,9 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
     })
 }
 
+mod convergence;
+pub use convergence::acacia_camera3d_get_convergence;
+
 mod component;
 pub use component::{
     acacia_camera3d_get, acacia_camera3d_get_culling_mask, acacia_camera3d_get_exposure_ev100,

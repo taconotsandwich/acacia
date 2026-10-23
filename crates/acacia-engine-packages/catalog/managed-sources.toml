@@ -712,6 +712,7 @@ requirements = [["acacia-rendering3d"]]
 files = [
   "Cameras3D/Camera3D.cs",
   "Cameras3D/Camera3D.Exposure.cs",
+  "Cameras3D/Camera3D.Rendering.cs",
   "Cameras3D/CameraEffects.cs",
   "Cameras3D/CameraLens.cs",
   "Cameras3D/EnvironmentEffects.cs",

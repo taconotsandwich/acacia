@@ -212,6 +212,10 @@ impl ViewHistoryStore {
         entry.view_projection = view_projection;
         entry.jitter = Vec2::ZERO;
         entry.rendered = true;
+        entry
+            .state
+            .get_or_default::<crate::RenderConvergence>()
+            .begin_frame(entry.frame_index > 0, view_projection);
         CurrentViewHistory {
             key,
             frame_index: entry.frame_index,
@@ -277,6 +281,24 @@ impl ViewHistoryStore {
     /// What the features of the view `key` hold for it.
     pub fn state(&self, key: &ViewKey) -> Option<&ViewState> {
         self.views.get(key).map(|entry| &entry.state)
+    }
+
+    /// Whether a last-rendered view requests more frames to converge.
+    pub fn needs_more_frames(&self) -> bool {
+        self.states().any(|(_, state)| {
+            state
+                .get::<crate::RenderConvergence>()
+                .is_some_and(|state| !state.is_converged())
+        })
+    }
+
+    /// Notify each view that scene content changed.
+    pub fn invalidate_convergence(&self) {
+        for (_, state) in self.states() {
+            state
+                .get_or_default::<crate::RenderConvergence>()
+                .invalidate();
+        }
     }
 
     /// Each view the store holds, with what its features hold for it.
