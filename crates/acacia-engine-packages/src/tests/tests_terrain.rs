@@ -19,7 +19,7 @@ fn dedicated_server_terrain_scripts_reach_terrain3d_without_render_crates() {
         "the client graph links none of {render_crates:?}, so this test cannot see render crates"
     );
     assert!(linked_features(&client, "acacia-script-cs").contains("acacia-terrain3d"));
-    assert!(linked_features(&client, "acacia-terrain").contains("runtime-render"));
+    assert!(linked_features(&client, "acacia-terrain").contains("render-3d"));
 
     let scripting = linked_features(&server, "acacia-script-cs");
     assert!(
@@ -29,7 +29,7 @@ fn dedicated_server_terrain_scripts_reach_terrain3d_without_render_crates() {
     assert!(linked_features(&server, "acacia-scripting-ffi").contains("acacia-terrain3d"));
     let terrain = linked_features(&server, "acacia-terrain");
     assert!(
-        terrain.contains("runtime") && !terrain.contains("runtime-render"),
+        terrain.contains("terrain3d") && !terrain.contains("render-3d"),
         "a dedicated server runs the CPU-only terrain runtime; acacia-terrain links {terrain:?}"
     );
     assert_eq!(

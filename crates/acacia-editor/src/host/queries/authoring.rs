@@ -18,8 +18,17 @@ pub(in crate::host) fn answer(
         // neither arrives here.
         AuthoringRoute::AuthoringNavigationBake
         | AuthoringRoute::AuthoringEditorToolsSetActive
-        | AuthoringRoute::ViewportsViewportActiveTool => None,
+        | AuthoringRoute::ViewportsViewportActiveTool
+        | AuthoringRoute::ViewportsViewportSnapSettings
+        | AuthoringRoute::Terrain2DShapeToolGetState
+        | AuthoringRoute::Terrain2DShapeToolSetSelectedPoint
+        | AuthoringRoute::Terrain2DShapeToolSelectionChanged => None,
         AuthoringRoute::AuthoringShaderGraphCompile => Some(shader_graph_compile(request)),
+        AuthoringRoute::AuthoringShapeOutlineCompute
+        | AuthoringRoute::AuthoringShapeOutlineEvaluate
+        | AuthoringRoute::AuthoringShapeOutlineFindNearest
+        | AuthoringRoute::AuthoringShapeOutlineSplit
+        | AuthoringRoute::AuthoringShapeOutlineIsClockwise => Some(shape_outline(route, request)),
     }
 }
 
@@ -124,4 +133,26 @@ fn unavailable(requirement: &str) -> EditorHostResponse {
         EditorHostErrorKind::MissingRoute,
         format!("This editor build does not include {requirement}."),
     )
+}
+
+#[cfg(feature = "editor-package-acacia-terrain2d")]
+#[path = "shape_outline.rs"]
+mod shape_outline;
+
+pub(in crate::host) fn shape_outline(
+    route: AuthoringRoute,
+    request: &EditorHostRequest,
+) -> EditorHostResponse {
+    #[cfg(feature = "editor-package-acacia-terrain2d")]
+    {
+        shape_outline::answer(route, request)
+    }
+    #[cfg(not(feature = "editor-package-acacia-terrain2d"))]
+    {
+        let _ = (route, request);
+        EditorHostResponse::error(
+            EditorHostErrorKind::MissingRoute,
+            "This editor build does not include engine package 'acacia-terrain2d'.",
+        )
+    }
 }

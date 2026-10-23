@@ -1,0 +1,74 @@
+use super::*;
+use crate::state::NodeDimension;
+use acacia_ecs::LocalTransform2D;
+use acacia_node::TransformData2D;
+use glam::Vec2;
+
+#[test]
+fn world_transform_2d_composes_runtime_transforms_and_stops_at_general_parents() {
+    for general in [false, true] {
+        let parent_transform = LocalTransform2D {
+            position: Vec2::new(2.0, 3.0),
+            rotation: 0.4,
+            scale: Vec2::new(2.0, -3.0),
+        };
+        let child_transform = LocalTransform2D {
+            position: Vec2::new(0.5, 0.2),
+            rotation: 0.8,
+            scale: Vec2::new(-0.7, 1.1),
+        };
+        let mut parent = Node::new_with_dimension(
+            "parent",
+            "Parent",
+            if general {
+                NodeDimension::General
+            } else {
+                NodeDimension::D2
+            },
+        );
+        if !general {
+            parent = parent.with_transform_2d(TransformData2D {
+                position: parent_transform.position.to_array(),
+                rotation: parent_transform.rotation,
+                scale: parent_transform.scale.to_array(),
+            });
+        }
+        let mut child = Node::new_with_dimension("child", "Child", NodeDimension::D2)
+            .with_transform_2d(TransformData2D {
+                position: child_transform.position.to_array(),
+                rotation: child_transform.rotation,
+                scale: child_transform.scale.to_array(),
+            });
+        child.parent_id = Some("parent".into());
+        let mut state = EditorState::default();
+        state.new_world_with_root("assets/shape.node", NodeDimension::D2);
+        state.set_nodes(vec![parent, child]);
+        let mut fixture = EditorFixture::with_session(EditorSession::from_state(state));
+        let request = EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetTransform2D")
+            .with_argument("node", "child".into())
+            .with_argument("worldSpace", true.into());
+        let response = fixture.dispatch(request);
+        assert!(response.is_success(), "{response:?}");
+        let value = response.value.unwrap();
+        let expected = if general {
+            child_transform.to_global()
+        } else {
+            parent_transform
+                .to_global()
+                .combined_with_local(&child_transform)
+        };
+        for (actual, expected) in f64_vec(&value, "position")
+            .into_iter()
+            .zip(expected.position.to_array())
+        {
+            assert!((actual - f64::from(expected)).abs() < 0.0001);
+        }
+        for (actual, expected) in f64_vec(&value, "scale")
+            .into_iter()
+            .zip(expected.scale.to_array())
+        {
+            assert!((actual - f64::from(expected)).abs() < 0.0001);
+        }
+        assert!((f64_field(&value, "rotation") - f64::from(expected.rotation)).abs() < 0.0001);
+    }
+}

@@ -49,6 +49,15 @@ impl DeclaredTools {
                     UiCollectionRow::new(tool.id.as_str())
                         .text("label", &tool.display_name)
                         .text(
+                            "builtin-icon",
+                            match &tool.icon {
+                                ToolIcon::Builtin(name) => name.as_str(),
+                                _ => "",
+                            },
+                        )
+                        .flag("builtin", matches!(tool.icon, ToolIcon::Builtin(_)))
+                        .flag("asset", !matches!(tool.icon, ToolIcon::Builtin(_)))
+                        .text(
                             "state",
                             if snapshot.active_tool == tool.id {
                                 "active"

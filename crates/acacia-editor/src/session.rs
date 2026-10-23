@@ -210,6 +210,8 @@ impl EditorCommandResult {
 #[derive(Debug)]
 pub struct EditorSession {
     presentation: crate::presentation::EditorPresentation,
+    /// Enabled and move/rotate/scale steps; None uses the editor defaults.
+    pub(crate) viewport_snapping: Option<(bool, [f32; 3])>,
     log_view: crate::presentation::activity::LogView,
     animation_view: crate::presentation::animation::AnimationView,
     timeline_view: crate::presentation::timeline::TimelineView,
@@ -244,6 +246,7 @@ impl Default for EditorSession {
         let mut session = Self {
             workspace,
             presentation: crate::presentation::EditorPresentation::default(),
+            viewport_snapping: None,
             log_view: crate::presentation::activity::LogView::default(),
             animation_view: crate::presentation::animation::AnimationView::default(),
             timeline_view: crate::presentation::timeline::TimelineView::default(),

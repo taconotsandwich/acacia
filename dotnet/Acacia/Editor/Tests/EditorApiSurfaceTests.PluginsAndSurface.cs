@@ -127,36 +127,25 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal("UICanvas", Assert.Single(uiImage.Components).StableId);
         Assert.DoesNotContain(declarations.NodeCreations, creation =>
             creation.Components.Any(component => component.StableId == "UIElement"));
-        // The built-in tools belong to the editor; only plugins declare tools.
-        Assert.Empty(declarations.Tools);
+        var shape = Assert.Single(declarations.Tools, tool => tool.Id == "acacia.terrain2d.shape");
+        Assert.True(shape.Engine);
+        Assert.Equal("builtin:shape-edit", shape.Icon);
+        Assert.Equal("acacia.terrain.Terrain2D", shape.ComponentTarget);
     }
 
     [Fact]
-    public void EditorPluginBootstrap_RegistersDefaultManagedMenuCommand()
+    public void EditorPluginBootstrap_RegistersEngineAssemblyMenuDeclaration()
     {
-        // Dogfood finding E23: the Managed menu was wired but had nothing
-        // registered, so it rendered permanently empty. Assert the default
-        // command both declares itself (menu content exists) and actually
-        // runs without throwing (it must work in a fresh project that has
-        // never run Build Scripts, since it only reads in-process registries).
-        var declarations = EditorPluginBootstrap.LoadStartupDeclarationsForTesting(Array.Empty<string>());
+        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(Array.Empty<string>());
+        var table = EditorDeclarationTable.Read(typeof(EditorDeclarationTable).Assembly);
+        Assert.NotNull(table);
 
-        var command = Assert.Single(
-            declarations.Commands, command => command.Id == "acacia.managed.show-info");
+        const string commandId = "menu:Managed/Show Managed Editor Info";
+        var command = Assert.Single(session.Declarations.Commands, command => command.Id == commandId);
         Assert.Equal("Managed", command.Category);
-        var menuItem = Assert.Single(
-            declarations.MenuItems, item => item.CommandId == "acacia.managed.show-info");
+        var menuItem = Assert.Single(session.Declarations.MenuItems, item => item.CommandId == commandId);
         Assert.Equal("Managed/Show Managed Editor Info", menuItem.Path);
-
-        var host = new NativeEditorHost(new RecordingTransport());
-        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
-        {
-            BuiltinEditorDeclarations.RegisterDefaults();
-
-            var exception = Record.Exception(() => EditorCommands.Execute("acacia.managed.show-info"));
-
-            Assert.Null(exception);
-        }
+        session.Invoke(() => EditorCommands.Execute(commandId));
     }
 
     [Fact]

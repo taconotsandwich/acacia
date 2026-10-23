@@ -104,6 +104,16 @@ fn dispatch_host(
         return host.dispatch_spec(&mut services.session().borrow_mut(), spec, request);
     }
     match route {
+        #[cfg(all(
+            feature = "editor-package-acacia-terrain2d",
+            feature = "editor-package-acacia-rendering",
+            feature = "editor-package-acacia-ui"
+        ))]
+        HostRoute::Authoring(
+            route @ (AuthoringRoute::Terrain2DShapeToolGetState
+            | AuthoringRoute::Terrain2DShapeToolSetSelectedPoint
+            | AuthoringRoute::Terrain2DShapeToolSelectionChanged),
+        ) => services.terrain_shape_tool_route(route, request),
         HostRoute::Authoring(AuthoringRoute::AuthoringEditorToolsSetActive) => {
             match request
                 .arguments

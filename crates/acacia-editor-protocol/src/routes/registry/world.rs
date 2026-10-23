@@ -191,6 +191,7 @@ route_group! {
         description: "Get a 2D world node transform.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
+            ("worldSpace", "bool", false, "Compose the 2D parent chain when true; local by default."),
         ],
         result: "object EditorTransform2D { position: vec2, rotation: f32, scale: vec2 }",
         requirements: [crate::routes::RouteRequirement::ActiveWorld],

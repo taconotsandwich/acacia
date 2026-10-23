@@ -151,6 +151,64 @@ pub(in crate::host) fn node_transform_2d(
         );
     }
     let transform = node.transform_2d.clone().unwrap_or_default();
+    let world_space = match request.arguments.get("worldSpace") {
+        None => false,
+        Some(EditorHostValue::Bool(value)) => *value,
+        Some(_) => {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                "worldSpace must be a bool".to_string(),
+            )
+        }
+    };
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
+    if world_space {
+        return EditorHostResponse::error(
+            EditorHostErrorKind::MissingRoute,
+            "World-space 2D transforms require acacia-rendering2d".to_string(),
+        );
+    }
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    let transform = if world_space {
+        let mut chain = vec![transform.clone()];
+        let mut parent = node.parent_id.as_deref();
+        let mut visited = std::collections::HashSet::from([node.id.as_str()]);
+        while let Some(id) = parent {
+            if !visited.insert(id) {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::State,
+                    "The node hierarchy contains a cycle".to_string(),
+                );
+            }
+            let Some(ancestor) = snapshot.nodes.iter().find(|node| node.id == id) else {
+                break;
+            };
+            if ancestor.dimension != NodeDimension::D2 {
+                break;
+            }
+            chain.push(ancestor.transform_2d.clone().unwrap_or_default());
+            parent = ancestor.parent_id.as_deref();
+        }
+        let mut locals = chain
+            .into_iter()
+            .rev()
+            .map(|local| acacia_ecs::LocalTransform2D {
+                position: local.position.into(),
+                rotation: local.rotation,
+                scale: local.scale.into(),
+            });
+        let mut global = locals.next().expect("the target is a 2D node").to_global();
+        for local in locals {
+            global = global.combined_with_local(&local);
+        }
+        TransformData2D {
+            position: global.position.to_array(),
+            rotation: global.rotation,
+            scale: global.scale.to_array(),
+        }
+    } else {
+        transform
+    };
     EditorHostResponse::success(Some(transform_2d_value(&transform)))
 }
 

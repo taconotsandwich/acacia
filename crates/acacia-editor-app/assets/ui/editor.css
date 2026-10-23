@@ -122,7 +122,8 @@ input.slider-input { position: absolute; left: 0; top: 0; width: 100%; height: 1
 .tool-pill button:hover { background-color: #181818; }
 .tool-pill button:active, .tool-pill button.active { background-color: #2b2b2b; }
 .tool-pill button:disabled { background-color: transparent; cursor: default; }
-.tool-pill img { width: 16px; height: 16px; pointer-events: none; }
+.tool-pill img, .tool-pill .asset-icon { width: 16px; height: 16px; pointer-events: none; }
+.tool-builtin-icon { background-image: url(project://assets/ui/icons/wrench-screwdriver.png); }
 #viewport-declared-tools { display: flex; flex-direction: row; gap: 1px; }
 .pill-divider { width: 1px; height: 16px; flex-shrink: 0; background-color: #343434; }
 #world-overlay { pointer-events: none; }

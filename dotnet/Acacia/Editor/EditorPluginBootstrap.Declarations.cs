@@ -78,7 +78,8 @@ public static partial class EditorPluginBootstrap
             TargetDimensionsKey(descriptor.Dimensions),
             descriptor.Icon,
             descriptor.Order,
-            descriptor.ComponentTarget);
+            descriptor.ComponentTarget,
+            descriptor.Engine);
 
     private static AssetActionDeclaration ToDto(AssetActionDescriptor descriptor) =>
         new(
@@ -229,7 +230,8 @@ internal sealed record EditorToolDeclaration(
     int Order,
     [property: System.Text.Json.Serialization.JsonIgnore(
         Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    string? ComponentTarget);
+    string? ComponentTarget,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Engine);
 
 internal sealed record AssetActionDeclaration(
     string Id,

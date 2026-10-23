@@ -91,6 +91,10 @@ internal static partial class NativeEditorHostWire
         }
 
         var nonNullableExpectedType = Nullable.GetUnderlyingType(expectedType) ?? expectedType;
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+        if (TryShapeOutlineValue(value, nonNullableExpectedType, out var outlineValue))
+            return outlineValue;
+#endif
         if (nonNullableExpectedType == typeof(string))
         {
             return value.AsString();
@@ -164,6 +168,14 @@ internal static partial class NativeEditorHostWire
         if (nonNullableExpectedType == typeof(EditorTransform3D))
         {
             return EditorTransformValue3D(value);
+        }
+
+        if (nonNullableExpectedType == typeof(SnapSettings))
+        {
+            var fields = value.AsObject();
+            return new SnapSettings(fields["enabled"].AsBool(),
+                (float)fields["moveStep"].AsF64(), (float)fields["rotateDegrees"].AsF64(),
+                (float)fields["scaleStep"].AsF64());
         }
 
         if (nonNullableExpectedType == typeof(EditorTransform2D))

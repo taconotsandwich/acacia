@@ -954,6 +954,7 @@ files = [
   "Properties/AssemblyInfo.cs",
   "Reflection.cs",
   "Shared/EditorShortcutChord.cs",
+  "Shared/EditorToolIcon.cs",
   "World.cs",
 ]
 
@@ -1014,4 +1015,22 @@ files = [
 requirements = [["acacia-rendering3d"], ["acacia-ui"]]
 files = [
   "ToolDrawContext.Mesh.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-terrain2d"]]
+files = [
+  "Terrain2D/EditorShapeOutlineQuery.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-terrain2d"], ["acacia-rendering"], ["acacia-ui"]]
+files = [
+  "Terrain2D/NativeEditorHost.ShapeOutline.cs",
+  "Terrain2D/EditorPluginBootstrap.Terrain2D.cs",
+  "Terrain2D/ShapePointValues.cs",
+  "Terrain2D/Terrain2DShapeTool.cs",
+  "Terrain2D/Terrain2DShapeTool.Pointer.cs",
+  "Terrain2D/Terrain2DShapeTool.Drawing.cs",
+  "Terrain2D/Terrain2DCreation.cs",
 ]

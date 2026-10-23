@@ -14,8 +14,8 @@ use crate::managed_editor::tests::declaration_differential::{
     build_fixture_assembly, managed_editor_dir, write, MANAGED_TEST_LOCK,
 };
 use crate::managed_editor::{
-    shutdown_startup_session, CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider,
-    LoadedEditorDeclarations, ToolModifiers,
+    CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
+    ToolModifiers,
 };
 use crate::viewport_contract::ToolShape;
 use crate::viewport_input::{WorldPointer, WorldPointerPhase};
@@ -100,10 +100,7 @@ impl Tools {
 
 impl Drop for Tools {
     fn drop(&mut self) {
-        let shutdown = shutdown_startup_session();
-        if !std::thread::panicking() {
-            shutdown.unwrap();
-        }
+        self.services.shutdown_with_host();
     }
 }
 
@@ -224,7 +221,7 @@ fn escape_and_focus_loss_deactivate_the_extension_tool() {
     tools.services.escape_world_view();
     assert_eq!(tools.active_tool(), select_tool());
     assert!(tools.services.sync_active_tool());
-    assert_eq!(tools.drain(), "drag:deactivated\n");
+    assert_eq!(tools.drain(), "drag:key:Escape:True\ndrag:deactivated\n");
 
     let claim = tools
         .services
@@ -307,4 +304,100 @@ fn component_tool_follows_selection() {
         .console_entries
         .iter()
         .any(|entry| entry.message.contains("so Select is active")));
+}
+
+#[test]
+fn captured_tool_retains_its_undo_scope_until_release() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let tools = Tools::install();
+    let target = tools.node("Original", &[]);
+    tools.select(&target);
+    assert!(tools.activate("fixture.tool.scope").is_success());
+    tools.services.sync_active_tool();
+    let clear = acacia_editor::host::EditorHost::new().dispatch(
+        &mut tools.services.session().borrow_mut(),
+        acacia_editor_protocol::EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Clear"),
+    );
+    assert!(clear.is_success(), "{clear:?}");
+    tools.pointer(WorldPointerPhase::Down);
+    assert_eq!(tools.services.session().borrow().operation_scope_depth(), 1);
+    tools.pointer(WorldPointerPhase::Move);
+    tools.pointer(WorldPointerPhase::Move);
+    assert_eq!(
+        tools
+            .services
+            .session()
+            .borrow()
+            .snapshot()
+            .selected_node_name,
+        "scoped 2"
+    );
+    tools.pointer(WorldPointerPhase::Up);
+    assert_eq!(tools.services.session().borrow().operation_scope_depth(), 0);
+    assert!(tools.services.session().borrow_mut().undo().is_success());
+    let snapshot = tools.services.session().borrow().snapshot();
+    assert_eq!(snapshot.selected_node_name, "Original");
+    assert!(!snapshot.can_undo);
+}
+
+#[test]
+fn captured_tool_scope_ends_when_focus_is_lost() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let tools = Tools::install();
+    let target = tools.node("Original", &[]);
+    tools.select(&target);
+    let claim = tools
+        .services
+        .claim_input(DockWindow::Main, InputContext::Viewport);
+    assert!(tools.activate("fixture.tool.scope").is_success());
+    tools.pointer(WorldPointerPhase::Down);
+    tools.pointer(WorldPointerPhase::Move);
+    assert_eq!(tools.services.session().borrow().operation_scope_depth(), 1);
+    tools.services.release_input(&DockWindow::Main, &claim);
+    tools.services.sync_active_tool();
+    assert_eq!(tools.services.session().borrow().operation_scope_depth(), 0);
+    assert!(tools.services.session().borrow_mut().undo().is_success());
+    assert_eq!(
+        tools
+            .services
+            .session()
+            .borrow()
+            .snapshot()
+            .selected_node_name,
+        "Original"
+    );
+}
+
+#[test]
+fn captured_tool_scope_ends_after_a_callback_failure() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let tools = Tools::install();
+    let target = tools.node("Original", &[]);
+    tools.select(&target);
+    assert!(tools.activate("fixture.tool.scope").is_success());
+    tools.pointer(WorldPointerPhase::Down);
+    tools.pointer(WorldPointerPhase::Move);
+    assert_eq!(tools.services.session().borrow().operation_scope_depth(), 1);
+    tools
+        .services
+        .extension_tool_key("Delete", true, ToolModifiers::default());
+    assert_eq!(tools.active_tool(), select_tool());
+    tools.services.sync_active_tool();
+    assert_eq!(tools.services.session().borrow().operation_scope_depth(), 0);
+    assert!(tools.services.session().borrow_mut().undo().is_success());
+    assert_eq!(
+        tools
+            .services
+            .session()
+            .borrow()
+            .snapshot()
+            .selected_node_name,
+        "Original"
+    );
 }

@@ -104,7 +104,11 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
         "AcaciaDepthOfFieldFeature" => Some(feature_schema(
             type_header,
             "AcaciaDepthOfFieldFeature",
-            vec![field("max_blur_radius", FieldType::F32)],
+            vec![defaulted(
+                "max_blur_radius",
+                FieldType::F32,
+                toml::Value::Float(0.015),
+            )],
         )),
         "AcaciaMotionBlurFeature" => Some(feature_schema(
             type_header,

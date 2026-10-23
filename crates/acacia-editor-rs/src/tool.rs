@@ -38,6 +38,8 @@ pub struct ToolPointerEvent {
     pub position: [f32; 2],
     pub ray_origin: [f32; 3],
     pub ray_direction: [f32; 3],
+    pub view_projection: [f32; 16],
+    pub view_size: [f32; 2],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

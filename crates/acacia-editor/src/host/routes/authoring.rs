@@ -1,4 +1,5 @@
 use crate::host::queries::authoring as authoring_queries;
+mod snap_settings;
 use crate::host::{command_response, string_arg};
 use crate::session::EditorSession;
 use acacia_editor_protocol::{routes::AuthoringRoute, EditorHostRequest, EditorHostResponse};
@@ -42,10 +43,24 @@ pub(in crate::host) fn dispatch(
         AuthoringRoute::AuthoringShaderGraphCompile => {
             authoring_queries::shader_graph_compile(request)
         }
+        AuthoringRoute::AuthoringShapeOutlineCompute
+        | AuthoringRoute::AuthoringShapeOutlineEvaluate
+        | AuthoringRoute::AuthoringShapeOutlineFindNearest
+        | AuthoringRoute::AuthoringShapeOutlineSplit
+        | AuthoringRoute::AuthoringShapeOutlineIsClockwise => {
+            authoring_queries::shape_outline(route, request)
+        }
+        AuthoringRoute::Terrain2DShapeToolGetState
+        | AuthoringRoute::Terrain2DShapeToolSetSelectedPoint
+        | AuthoringRoute::Terrain2DShapeToolSelectionChanged => EditorHostResponse::error(
+            acacia_editor_protocol::EditorHostErrorKind::State,
+            "The Terrain2D shape tool requires a live editor session",
+        ),
         AuthoringRoute::AuthoringEditorToolsSetActive => match string_arg(request, "tool") {
             Ok(tool) => command_response(host.activate_tool(&tool), None),
             Err(response) => response,
         },
+        AuthoringRoute::ViewportsViewportSnapSettings => snap_settings::dispatch(host, request),
         AuthoringRoute::ViewportsViewportActiveTool => {
             match acacia_editor_protocol::routes::viewport_active_tool_value(&request.arguments) {
                 Ok(None) => EditorHostResponse::success(Some(host.active_tool().as_str().into())),

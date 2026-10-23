@@ -139,6 +139,7 @@ impl EditorPluginSession {
                     Some("hierarchyChanged") => EditorEventKind::HierarchyChanged,
                     Some("worldChanged") => EditorEventKind::WorldChanged,
                     Some("undoChanged") => EditorEventKind::UndoChanged,
+                    Some("terrain2dPointSelectionChanged") => EditorEventKind::Terrain2DPointSelectionChanged,
                     Some("buildStarted") => EditorEventKind::BuildStarted,
                     Some("buildFinished") => EditorEventKind::BuildFinished,
                     Some("assetsChanged") => EditorEventKind::AssetsChanged,

@@ -47,7 +47,10 @@ pub use gizmos::{EditorGizmos, GizmoTarget};
 mod assets;
 #[cfg(feature = "plugin")]
 pub use assets::{AssetChangeEvent, AssetChangeKind, AssetChanges, AssetId, AssetPostprocessor};
+#[cfg(feature = "terrain2d")]
+pub mod terrain2d;
 mod tool;
+mod viewport;
 #[cfg(feature = "plugin")]
 pub use acacia_script_rs::editor::{asset_postprocessor, build_processor, editor_tool};
 pub use context::{EditorContext, EditorEvent, EditorEventKind, EditorEvents};
@@ -58,6 +61,7 @@ pub use tool::{
     EditorTool, Key, ToolDrawContext, ToolKeyEvent, ToolModifiers, ToolPointerEvent,
     ToolPointerPhase, ToolResponse,
 };
+pub use viewport::SnapSettings;
 
 pub mod native;
 

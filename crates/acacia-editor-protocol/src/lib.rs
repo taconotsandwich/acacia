@@ -6,6 +6,7 @@ pub mod build;
 pub mod callback;
 pub mod routes;
 pub mod startup;
+pub mod viewport;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum EditorHostValue {

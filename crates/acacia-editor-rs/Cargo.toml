@@ -6,10 +6,12 @@ publish = false
 
 [features]
 default = ["plugin"]
+terrain2d = ["dep:acacia-terrain"]
 plugin = ["dep:acacia-script-rs", "acacia-script-rs/plugin"]
 host = ["dep:acacia-dylib", "acacia-dylib/library"]
 
 [dependencies]
+acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain2d"], optional = true }
 acacia-core = { path = "../acacia-core", default-features = false }
 glam.workspace = true
 acacia-script-manifest = { path = "../acacia-script-manifest" }

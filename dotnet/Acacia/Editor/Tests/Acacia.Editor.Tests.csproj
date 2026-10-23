@@ -40,7 +40,7 @@
           Condition="'$(AcaciaSkipNativeBuild)' != 'true'">
     <Exec Command="cargo build -p acacia-import --bin acacia-import-worker --no-default-features --features import-worker-fixtures,acacia-core --target-dir &quot;$(AcaciaEditorCargoTargetRoot)&quot;"
           WorkingDirectory="$(AcaciaWorkspaceRoot)" />
-    <Exec Command="cargo build -p acacia-editor-cdylib --lib --no-default-features --features acacia-editor/editor-package-acacia-editor,acacia-editor/import-worker-fixtures --target-dir &quot;$(AcaciaEditorCargoTargetRoot)&quot;"
+    <Exec Command="cargo build -p acacia-editor-cdylib --lib --no-default-features --features acacia-editor/editor-package-acacia-editor,acacia-editor/editor-package-acacia-terrain2d,acacia-editor/import-worker-fixtures --target-dir &quot;$(AcaciaEditorCargoTargetRoot)&quot;"
           WorkingDirectory="$(AcaciaWorkspaceRoot)" />
   </Target>
   <Target Name="StageAcaciaEditorNativeLibrary"

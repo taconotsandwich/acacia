@@ -69,3 +69,40 @@ public sealed class UnavailableTool : EditorTool
 {
     public override bool IsAvailable() => Selection.Nodes.Count < 0;
 }
+
+[EditorTool("fixture.tool.scope", Name = "Scoped Drag", Icon = "assets/icons/drag.png")]
+public sealed class ScopedDragTool : EditorTool
+{
+    private Acacia.Editor.Undo.OperationScope? scope;
+    private int moves;
+
+    protected override ToolResponse OnPointer(in ToolPointerEvent e)
+    {
+        switch (e.Phase)
+        {
+            case ToolPointerPhase.Down:
+                scope = Acacia.Editor.Undo.EditorUndo.BeginOperationScope("Scoped drag");
+                return ToolResponse.Captured;
+            case ToolPointerPhase.Drag:
+                WorldNodes.Rename(Selection.Active!.Value, "scoped " + ++moves);
+                return ToolResponse.Handled;
+            case ToolPointerPhase.Up:
+                End();
+                return ToolResponse.Handled;
+            default:
+                return ToolResponse.Ignored;
+        }
+    }
+
+    protected override ToolResponse OnKey(in ToolKeyEvent e) =>
+        throw new System.InvalidOperationException("Captured gesture fixture failure.");
+
+    protected override void OnWillBeDeactivated() => End();
+
+    private void End()
+    {
+        var previous = scope;
+        scope = null;
+        previous?.Dispose();
+    }
+}

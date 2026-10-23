@@ -3,7 +3,7 @@ use std::ptr;
 mod window_state;
 pub use window_state::SavedWindow;
 
-pub const ABI_VERSION: u32 = 6;
+pub const ABI_VERSION: u32 = 7;
 
 use serde_json::Value;
 

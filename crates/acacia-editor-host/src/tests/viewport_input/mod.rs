@@ -1,5 +1,7 @@
 use super::*;
 mod play;
+#[cfg(feature = "editor-package-acacia-terrain2d")]
+mod terrain2d;
 mod tools;
 
 #[test]

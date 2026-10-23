@@ -9,6 +9,12 @@ use crate::render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST;
 use crate::viewport_contract::ToolShape;
 
 mod invocations;
+#[cfg(all(
+    feature = "editor-package-acacia-terrain2d",
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-ui"
+))]
+mod terrain2d;
 
 /// The declared tool its extension session was last told is active.
 #[derive(Default)]
@@ -18,6 +24,8 @@ pub(super) struct ExtensionTool {
     active: Option<String>,
     /// Whether the active tool holds the pointer until it is released.
     captured: bool,
+    /// Undo scopes opened by a captured gesture may span its callbacks.
+    operation_scope_depth: Option<usize>,
     /// What the active tool last drew.
     shapes: Vec<ToolShape>,
 }
@@ -98,6 +106,7 @@ impl EditorServices {
                 ));
             }
         }
+        self.finish_tool_operation_scope("the declared tool deactivated");
         self.set_tool_shapes(Vec::new());
         if let Some(id) = target {
             self.activate_extension_tool(&id);
@@ -188,6 +197,23 @@ impl EditorServices {
 
     pub(crate) fn set_tool_captured(&self, captured: bool) {
         self.extension_tool.borrow_mut().captured = captured;
+    }
+
+    pub(crate) fn begin_tool_operation_scope(&self, depth: usize) {
+        self.extension_tool.borrow_mut().operation_scope_depth = Some(depth);
+    }
+
+    pub(crate) fn finish_tool_operation_scope(&self, cause: &str) {
+        let depth = self
+            .extension_tool
+            .borrow_mut()
+            .operation_scope_depth
+            .take();
+        if let Some(depth) = depth {
+            self.session
+                .borrow_mut()
+                .close_operation_scopes(depth, cause);
+        }
     }
 
     /// A tool callback threw: report it and leave Select active.

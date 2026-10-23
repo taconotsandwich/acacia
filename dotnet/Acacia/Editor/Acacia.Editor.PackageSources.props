@@ -24,6 +24,7 @@
     <Compile Include="Properties/AssemblyInfo.cs" />
     <Compile Include="Reflection.cs" />
     <Compile Include="Shared/EditorShortcutChord.cs" />
+    <Compile Include="Shared/EditorToolIcon.cs" />
     <Compile Include="World.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE'))))">
@@ -75,5 +76,17 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))))">
     <Compile Include="ToolDrawContext.Mesh.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D'))))">
+    <Compile Include="Terrain2D/EditorShapeOutlineQuery.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))))">
+    <Compile Include="Terrain2D/NativeEditorHost.ShapeOutline.cs" />
+    <Compile Include="Terrain2D/EditorPluginBootstrap.Terrain2D.cs" />
+    <Compile Include="Terrain2D/ShapePointValues.cs" />
+    <Compile Include="Terrain2D/Terrain2DShapeTool.cs" />
+    <Compile Include="Terrain2D/Terrain2DShapeTool.Pointer.cs" />
+    <Compile Include="Terrain2D/Terrain2DShapeTool.Drawing.cs" />
+    <Compile Include="Terrain2D/Terrain2DCreation.cs" />
   </ItemGroup>
 </Project>

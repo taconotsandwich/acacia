@@ -67,6 +67,8 @@ pub enum EditorEvent {
     },
     /// A change was recorded, undone or redone.
     UndoChanged,
+    /// The active terrain tool changed its point selection.
+    Terrain2DPointSelectionChanged,
     /// A player build passed its build preprocessors.
     BuildStarted(PlayerBuild),
     /// A player build ended, and its build postprocessors ran.
@@ -89,6 +91,9 @@ impl EditorEvent {
                 "current": current,
             }),
             Self::UndoChanged => serde_json::json!({ "kind": "undoChanged" }),
+            Self::Terrain2DPointSelectionChanged => {
+                serde_json::json!({ "kind": "terrain2dPointSelectionChanged" })
+            }
             Self::BuildStarted(build) => {
                 serde_json::json!({ "kind": "buildStarted", "build": build.to_json() })
             }
@@ -364,6 +369,15 @@ impl EditorEvents {
             console.push_console_entry(ConsoleEntry::error(failure, "assets"));
         }
         self.raise_later(EditorEvent::AssetsChanged(changes));
+    }
+
+    #[cfg(all(
+        feature = "editor-package-acacia-terrain2d",
+        feature = "editor-package-acacia-rendering",
+        feature = "editor-package-acacia-ui"
+    ))]
+    pub(crate) fn terrain_point_selection_changed(&self) {
+        self.raise_later(EditorEvent::Terrain2DPointSelectionChanged);
     }
 
     fn raise_later(&self, event: EditorEvent) {

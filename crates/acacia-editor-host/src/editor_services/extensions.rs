@@ -14,6 +14,12 @@ pub(crate) struct ExtensionScope<'a> {
     _host: crate::managed_editor::live_host::HostScope,
 }
 
+impl ExtensionScope<'_> {
+    pub(crate) fn retain_operation_scopes(&mut self) {
+        self.operation_scope_depth = None;
+    }
+}
+
 impl Drop for ExtensionScope<'_> {
     fn drop(&mut self) {
         // Extension code reaches the session through this same cell, so it

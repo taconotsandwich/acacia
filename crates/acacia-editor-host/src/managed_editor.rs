@@ -27,6 +27,8 @@ pub use snapshots::{
     open_windows, settings_page, viewport_overlays, ManagedWindowContent, SettingsPageState,
     ViewportOverlayState, WindowClosePrompt,
 };
+#[cfg(feature = "editor-package-acacia-terrain2d")]
+pub(crate) use tools::terrain_shape_tool;
 pub use tools::{
     activate_tool, draw_tool, tool_available, tool_key, tool_pointer, ToolModifiers, ToolPointer,
     ToolPointerPhase, ToolResponse,

@@ -179,6 +179,9 @@ pub struct ComponentTypeDeclaration {
 #[serde(rename_all = "camelCase")]
 pub struct EditorToolDeclaration {
     pub id: String,
+    /// Set by the engine declaration producer, never by project registrations.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    pub engine: bool,
     pub display_name: String,
     #[serde(default)]
     pub dimensions: Vec<String>,
@@ -377,7 +380,17 @@ fn validate_declaration_values(
         }
     }
     for declaration in &declarations.tools {
-        if let Some(reason) = project_asset_path_error(&declaration.icon) {
+        let builtin = declaration.engine
+            && declaration
+                .icon
+                .strip_prefix("builtin:")
+                .is_some_and(|name| {
+                    !name.is_empty()
+                        && name
+                            .bytes()
+                            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+                });
+        if let Some(reason) = project_asset_path_error(&declaration.icon).filter(|_| !builtin) {
             return Err(DeclarationError::UnsupportedToolIcon {
                 id: declaration.id.clone(),
                 icon: declaration.icon.clone(),

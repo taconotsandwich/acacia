@@ -399,7 +399,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine();
             sb.AppendLine("namespace Acacia.Generated");
             sb.AppendLine("{");
-            sb.AppendLine("    internal sealed class EditorDeclarations : global::Acacia.Editor.EditorDeclarationSource");
+            sb.AppendLine("    file sealed class EditorDeclarations : global::Acacia.Editor.EditorDeclarationSource");
             sb.AppendLine("    {");
             sb.AppendLine("        public override void Declare(global::Acacia.Editor.EditorDeclarationTable table)");
             sb.AppendLine("        {");

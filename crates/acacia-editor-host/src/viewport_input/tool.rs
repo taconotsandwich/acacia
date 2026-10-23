@@ -98,16 +98,26 @@ impl EditorServices {
         };
         let [x, y] = pointer.buffer_position;
         let (ray_origin, ray_direction) = self.render().viewport_ray(x, y);
+        let view = self.render().viewport_tool_view();
         let event = ToolPointer {
             phase,
             modifiers: pointer.modifiers,
             position: pointer.position,
             ray_origin,
             ray_direction,
+            view_projection: view.view_projection,
+            view_size: view.size,
         };
+        let depth = self.session().borrow().operation_scope_depth();
         let response = {
-            let _scope = self.extension_scope();
-            self.invoke_tool_pointer(&id, &event)
+            let mut scope = self.extension_scope();
+            let response = self.invoke_tool_pointer(&id, &event);
+            if phase != ToolPointerPhase::Up
+                && (captured || matches!(response, Ok(ToolResponse::Captured)))
+            {
+                scope.retain_operation_scopes();
+            }
+            response
         };
         let response = match response {
             Ok(response) => response,
@@ -116,6 +126,12 @@ impl EditorServices {
                 return true;
             }
         };
+        if !captured && response == ToolResponse::Captured && phase != ToolPointerPhase::Up {
+            self.begin_tool_operation_scope(depth);
+        }
+        if phase == ToolPointerPhase::Up {
+            self.finish_tool_operation_scope("the declared tool released the pointer");
+        }
         self.set_tool_captured(match (phase, response) {
             (ToolPointerPhase::Up, _) => false,
             (_, ToolResponse::Captured) => true,
@@ -161,7 +177,8 @@ impl EditorServices {
 
     /// Escape in the world viewport: cancel the drag in progress and leave a
     /// declared tool for Select.
-    pub fn escape_world_view(&self) -> Option<EditorCommandResult> {
+    pub fn escape_world_view(self: &Rc<Self>) -> Option<EditorCommandResult> {
+        self.extension_tool_key("Escape", true, ToolModifiers::default());
         let result = self
             .viewport_input()
             .borrow_mut()
