@@ -206,3 +206,5 @@ include!("fixed.rs");
 include!("platform_users.rs");
 
 mod availability;
+
+mod text_sessions;

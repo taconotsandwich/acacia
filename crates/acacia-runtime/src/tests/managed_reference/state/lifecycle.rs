@@ -466,7 +466,7 @@ fn scheme_changes_dispatch_next_frame_in_order_before_action_callbacks() {
 
     let mut pending = acacia_input::injection::PendingInput::default();
     pending.queue_key("Space", true);
-    queue.queue(&pending, [0.0, 0.0]);
+    queue.queue(&pending, [0.0, 0.0], false);
     app.update();
     // The poll precedes the dispatch. Frame 1's Update changes arrive before
     // this frame's action; frame 2's poll and event-handler changes wait.
@@ -530,7 +530,7 @@ fn action_events_run_after_the_poll_and_before_update() {
 
     let mut pending = acacia_input::injection::PendingInput::default();
     pending.queue_key("Space", true);
-    queue.queue(&pending, [0.0, 0.0]);
+    queue.queue(&pending, [0.0, 0.0], false);
     app.update();
     // The press polled this frame reaches the handler in the same frame,
     // after the previous frame's Update and before this frame's.
@@ -603,7 +603,7 @@ fn fixed_step_runs_before_fixed_update_on_every_step() {
 
     let mut pending = acacia_input::injection::PendingInput::default();
     pending.queue_key("Space", true);
-    queue.queue(&pending, [0.0, 0.0]);
+    queue.queue(&pending, [0.0, 0.0], false);
     clock.advance(&mut app);
     app.update();
     // The press polled this frame reaches the first of its two steps only.

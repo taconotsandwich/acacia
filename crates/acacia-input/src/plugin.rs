@@ -178,6 +178,9 @@ pub struct InputResource {
     /// Whether the keyboard drives no action, while a text session types.
     #[cfg(feature = "action-maps")]
     gameplay_keys_blocked: bool,
+    /// Whether a text session holds the game's text input; injected text
+    /// reaches the keyboard only while one does.
+    text_input_claimed: bool,
     scratch: InputScratch,
 }
 
@@ -245,6 +248,7 @@ impl InputResource {
             simulate_touch: false,
             #[cfg(feature = "action-maps")]
             gameplay_keys_blocked: false,
+            text_input_claimed: false,
             scratch: InputScratch::default(),
         }
     }

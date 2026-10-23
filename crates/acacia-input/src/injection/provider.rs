@@ -30,7 +30,15 @@ impl InputQueue {
         queue
     }
 
-    pub fn queue(&self, pending: &PendingInput, previous_pointer: [f32; 2]) {
+    /// Queue `pending` as the next poll's input. Committed text is dropped
+    /// unless `text_input_claimed`, as a built game's window drops it while
+    /// the game's text input is off.
+    pub fn queue(
+        &self,
+        pending: &PendingInput,
+        previous_pointer: [f32; 2],
+        text_input_claimed: bool,
+    ) {
         let mut frame = self.0.lock().unwrap_or_else(|error| error.into_inner());
         frame.events.clear();
         frame.text.clear();
@@ -65,7 +73,9 @@ impl InputQueue {
                     ActionValue::Bool(*pressed),
                 ),
                 PendingInputEvent::Text(text) => {
-                    frame.text.push(TextInputEvent::Commit(text.clone()));
+                    if text_input_claimed {
+                        frame.text.push(TextInputEvent::Commit(text.clone()));
+                    }
                     continue;
                 }
                 PendingInputEvent::Pointer(position) => {

@@ -215,6 +215,20 @@ impl InputResource {
         self.gameplay_keys_blocked
     }
 
+    /// Say whether a text session holds the game's text input. A built game's
+    /// window gives gameplay no committed text while its text input is off,
+    /// so committed text injected by the editor or a test host is dropped
+    /// unless this is set.
+    pub fn set_text_input_claimed(&mut self, claimed: bool) {
+        self.text_input_claimed = claimed;
+    }
+
+    /// Whether a text session holds the game's text input; see
+    /// [`Self::set_text_input_claimed`].
+    pub fn text_input_claimed(&self) -> bool {
+        self.text_input_claimed
+    }
+
     #[cfg(feature = "action-maps")]
     fn resolve_users(&mut self, delta: f64, transitions_only: bool) {
         let handles = self.users().collect::<Vec<_>>();

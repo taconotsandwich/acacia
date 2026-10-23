@@ -198,7 +198,11 @@ impl PendingInput {
     }
 
     pub fn apply_to(&self, input: &InputResource, provider: &InputQueue) {
-        provider.queue(self, input.raw_state.mouse.position);
+        provider.queue(
+            self,
+            input.raw_state.mouse.position,
+            input.text_input_claimed(),
+        );
     }
 
     pub fn finish_frame(&mut self) {

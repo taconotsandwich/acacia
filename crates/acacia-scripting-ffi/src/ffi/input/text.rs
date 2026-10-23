@@ -3,8 +3,10 @@
 //! Each open session asks for text until it ends. While any is open the game
 //! claims the primary window's input method, composing at the newest
 //! session's candidate area, and while any that blocks gameplay keys is open
-//! the keyboard drives no action. Ending the script session that began them
-//! ends every one, so a forgotten `Dispose` cannot outlive play.
+//! the keyboard drives no action. Text the editor injects reaches gameplay
+//! only while one is open, as a built game's window gives it none otherwise.
+//! Ending the script session that began them ends every one, so a forgotten
+//! `Dispose` cannot outlive play.
 
 use super::helpers::write_str_to_buffer;
 use acacia_ecs::{Resource, World};
@@ -78,8 +80,9 @@ fn settle(world: &mut World) {
         .open
         .iter()
         .any(|session| session.blocks_gameplay_keys);
+    let claimed = !sessions.open.is_empty();
     #[cfg(feature = "internal-window")]
-    let claim = (!sessions.open.is_empty()).then(|| acacia_window::TextInputClaim {
+    let claim = claimed.then(|| acacia_window::TextInputClaim {
         candidate_area: sessions
             .open
             .last()
@@ -94,6 +97,7 @@ fn settle(world: &mut World) {
     drop(sessions);
     if let Some(input) = world.get_resource_mut::<InputResource>() {
         input.set_gameplay_keys_blocked(blocks);
+        input.set_text_input_claimed(claimed);
     }
     #[cfg(feature = "internal-window")]
     {

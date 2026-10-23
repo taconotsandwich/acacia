@@ -109,7 +109,11 @@ impl Host for ApplicationHost {
                 .map(|queue| queue.clone());
             if let Some(queue) = queue {
                 let input = app.world.resource::<acacia_input::InputResource>();
-                queue.queue(&self.pending, input.raw_state.mouse.position);
+                queue.queue(
+                    &self.pending,
+                    input.raw_state.mouse.position,
+                    input.text_input_claimed(),
+                );
             }
             #[cfg(feature = "window")]
             crate::input::report_frame(&mut app.world, &self.pending);
