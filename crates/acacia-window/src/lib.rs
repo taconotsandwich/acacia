@@ -152,6 +152,14 @@ pub enum WindowEventKind {
         pointer: WindowPointerId,
         ends_press: bool,
     },
+    /// Raw motion of the mouse, in the device's own units, as the platform
+    /// reports it apart from the cursor. The backend reports it only to the
+    /// focused window, and only while that window holds its cursor, where a
+    /// locked cursor reports no positions.
+    MouseMotion {
+        delta_x: f32,
+        delta_y: f32,
+    },
     /// Committed text or a composition change reported for this window.
     Text(WindowTextEvent),
     /// The platform's answer to one clipboard exchange this window asked for.

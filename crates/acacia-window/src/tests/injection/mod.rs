@@ -16,6 +16,8 @@ fn same_frame_click_and_key_tap_reach_window_consumers() {
     pending.queue_keyboard_text("hello");
     pending.queue_scroll([1.0, 2.0]);
     pending.queue_scroll([-0.5, 3.0]);
+    pending.queue_mouse_motion([2.0, -1.0]);
+    pending.queue_mouse_motion([0.5, 0.5]);
     let mut frames = WindowInputFrames::default();
     frames.begin_frame();
     for event in window_events(crate::PRIMARY_WINDOW_ID, pending.events()) {
@@ -34,6 +36,7 @@ fn same_frame_click_and_key_tap_reach_window_consumers() {
     assert!(!frame.is_key_held("Keyboard/Space"));
     assert_eq!(frame.committed_text(), "hello");
     assert_eq!(frame.wheel(), [0.5, 5.0]);
+    assert_eq!(pointer.motion(), [2.5, -0.5]);
 
     pending.finish_frame();
     frames.begin_frame();
@@ -44,6 +47,10 @@ fn same_frame_click_and_key_tap_reach_window_consumers() {
     assert!(frame.key_transitions().is_empty());
     assert!(frame.committed_text().is_empty());
     assert_eq!(frame.wheel(), [0.0, 0.0]);
+    assert_eq!(
+        frame.pointer(WindowPointerId::MOUSE).unwrap().motion(),
+        [0.0, 0.0]
+    );
     assert!(frame
         .pointer(WindowPointerId::MOUSE)
         .unwrap()

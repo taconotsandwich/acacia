@@ -258,6 +258,30 @@ pub(super) fn queue_scroll(_session: &mut PlaySession, _delta: [f32; 2]) -> Resu
 }
 
 #[cfg(feature = "editor-package-acacia-input")]
+pub(super) fn queue_mouse_motion(
+    session: &mut PlaySession,
+    delta: [f32; 2],
+) -> Result<(), PlayError> {
+    controls::validate_motion(&session.pending_input, delta).map_err(PlayError::backend)?;
+    ensure_input_resource(
+        session,
+        "this play session has no input state (only scripted sessions accept input)",
+    )?;
+    session.pending_input.queue_mouse_motion(delta);
+    Ok(())
+}
+
+#[cfg(not(feature = "editor-package-acacia-input"))]
+pub(super) fn queue_mouse_motion(
+    _session: &mut PlaySession,
+    _delta: [f32; 2],
+) -> Result<(), PlayError> {
+    Err(PlayError::backend(
+        "mouse motion injection is not available in this editor build profile",
+    ))
+}
+
+#[cfg(feature = "editor-package-acacia-input")]
 pub(super) fn queue_gamepad(
     session: &mut PlaySession,
     pad: u32,

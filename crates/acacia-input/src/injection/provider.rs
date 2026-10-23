@@ -56,6 +56,7 @@ impl InputQueue {
         }
         let mut pointer = None;
         let mut wheel = [0.0, 0.0];
+        let mut motion = None;
         for event in pending.events() {
             let (device, path, value) = match event {
                 PendingInputEvent::Key { name, pressed } => (
@@ -84,6 +85,11 @@ impl InputQueue {
                     wheel = [wheel[0] + delta[0], wheel[1] + delta[1]];
                     continue;
                 }
+                PendingInputEvent::Motion(delta) => {
+                    let [x, y] = motion.unwrap_or([0.0, 0.0]);
+                    motion = Some([x + delta[0], y + delta[1]]);
+                    continue;
+                }
                 PendingInputEvent::GamepadButton {
                     device,
                     name,
@@ -109,14 +115,21 @@ impl InputQueue {
                 value,
             });
         }
-        if let Some(position) = pointer {
-            frame.events.push(QueuedInputEvent {
-                device_id: DeviceId(u32::MAX - 1),
-                control_path: "Mouse/Delta".into(),
-                value: ActionValue::Vector2([
+        // Raw motion is what a held cursor reports, so a frame that has it
+        // moves by it alone; otherwise the pointer's move is the frame's delta.
+        let delta = motion.or_else(|| {
+            pointer.map(|position| {
+                [
                     position[0] - previous_pointer[0],
                     position[1] - previous_pointer[1],
-                ]),
+                ]
+            })
+        });
+        if let Some(delta) = delta {
+            frame.events.push(RawInputEvent {
+                device_id: DeviceId(u32::MAX - 1),
+                control_path: "Mouse/Delta".to_owned(),
+                value: ActionValue::Vector2(delta),
             });
         }
         if wheel != [0.0, 0.0] {

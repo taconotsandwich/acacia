@@ -310,6 +310,7 @@ fn injection_requests_round_trip() {
             value: PlayGamepadValue::Axis(-0.75),
         },
         PlayInput::Scroll { x: 0.0, y: -1.5 },
+        PlayInput::MouseMotion { x: 3.5, y: -2.0 },
         PlayInput::FreeCursor,
     ] {
         match round_trip_request(Request::Input(input.clone())) {

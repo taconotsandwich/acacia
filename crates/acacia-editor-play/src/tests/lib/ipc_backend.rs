@@ -133,6 +133,7 @@ fn label(request: &Request) -> String {
             format!("Input pointer {x},{y} {}", buttons.join("+"))
         }
         Request::Input(PlayInput::Scroll { x, y }) => format!("Input scroll {x},{y}"),
+        Request::Input(PlayInput::MouseMotion { x, y }) => format!("Input motion {x},{y}"),
         Request::Input(PlayInput::Gamepad {
             pad,
             control,

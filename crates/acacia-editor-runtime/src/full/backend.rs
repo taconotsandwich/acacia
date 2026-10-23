@@ -243,6 +243,7 @@ impl PlayModeBackend for RuntimePlayBackend {
                 input::queue_pointer_held(session, x, y, &buttons)
             }
             PlayInput::Scroll { x, y } => input::queue_scroll(session, [x, y]),
+            PlayInput::MouseMotion { x, y } => input::queue_mouse_motion(session, [x, y]),
             PlayInput::Gamepad {
                 pad,
                 control,

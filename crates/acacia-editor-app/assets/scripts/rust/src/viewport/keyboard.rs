@@ -105,7 +105,18 @@ impl Viewport {
             }
             _ => [0.0, 0.0],
         };
-        if keys.is_empty() && text.is_empty() && wheel == [0.0, 0.0] {
+        // A game holding the cursor reads the mouse's raw motion, which goes on
+        // where a locked cursor stays put, as a built game's window reads it.
+        let motion = if focus.view == View::Game
+            && self.game_cursor().is_some_and(|cursor| cursor.is_held())
+        {
+            frame
+                .pointer(WindowPointerId::MOUSE)
+                .map_or([0.0, 0.0], |pointer| pointer.motion())
+        } else {
+            [0.0, 0.0]
+        };
+        if keys.is_empty() && text.is_empty() && wheel == [0.0, 0.0] && motion == [0.0, 0.0] {
             return;
         }
         session.with_services(move |services| {
@@ -140,6 +151,9 @@ impl Viewport {
                 }
                 if wheel != [0.0, 0.0] {
                     let _ = session.send_play_scroll(wheel);
+                }
+                if motion != [0.0, 0.0] {
+                    let _ = session.send_play_mouse_motion(motion);
                 }
             } else {
                 for key in keys {

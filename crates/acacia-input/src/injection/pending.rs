@@ -17,6 +17,8 @@ pub enum PendingInputEvent {
         pressed: bool,
     },
     Wheel([f32; 2]),
+    /// Raw mouse motion, apart from the pointer: what a held cursor reports.
+    Motion([f32; 2]),
     GamepadButton {
         device: u32,
         name: String,
@@ -41,6 +43,7 @@ pub struct PendingInput {
     mouse_held: BTreeSet<String>,
     pointer_position: Option<[f32; 2]>,
     scroll: [f32; 2],
+    motion: [f32; 2],
     gamepads: BTreeMap<u32, PendingGamepad>,
     events: Vec<PendingInputEvent>,
 }
@@ -125,6 +128,17 @@ impl PendingInput {
         self.events.push(PendingInputEvent::Wheel(delta));
     }
 
+    pub fn motion_after(&self, delta: [f32; 2]) -> [f32; 2] {
+        [self.motion[0] + delta[0], self.motion[1] + delta[1]]
+    }
+
+    /// Raw mouse motion for this frame. It moves no pointer; the frame's
+    /// `Mouse/Delta` is the motion queued for it.
+    pub fn queue_mouse_motion(&mut self, delta: [f32; 2]) {
+        self.motion = self.motion_after(delta);
+        self.events.push(PendingInputEvent::Motion(delta));
+    }
+
     pub fn queue_gamepad_button(&mut self, device: u32, name: &str, pressed: bool) {
         let gamepad = self.gamepads.entry(device).or_default();
         let changed = if pressed {
@@ -190,6 +204,7 @@ impl PendingInput {
     pub fn finish_frame(&mut self) {
         self.events.clear();
         self.scroll = [0.0, 0.0];
+        self.motion = [0.0, 0.0];
     }
 }
 

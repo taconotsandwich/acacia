@@ -38,6 +38,10 @@ pub fn window_events(
                 delta_x: delta[0],
                 delta_y: delta[1],
             },
+            PendingInputEvent::Motion(delta) => WindowEventKind::MouseMotion {
+                delta_x: delta[0],
+                delta_y: delta[1],
+            },
             PendingInputEvent::GamepadButton { .. } | PendingInputEvent::GamepadAxis { .. } => {
                 return None
             }

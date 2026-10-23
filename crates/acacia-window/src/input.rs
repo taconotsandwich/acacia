@@ -310,6 +310,9 @@ impl WindowInputFrame {
                     left.leave(*ends_press, &mut self.pointer_sequence);
                 }
             }
+            WindowEventKind::MouseMotion { delta_x, delta_y } => self
+                .pointer_mut(WindowPointerId::MOUSE, WindowPointerKind::Mouse)
+                .add_motion([*delta_x, *delta_y]),
             WindowEventKind::Text(event) => {
                 self.text.ingest(event);
                 self.place_text();
@@ -398,6 +401,7 @@ fn carries_input_fact(kind: &WindowEventKind) -> bool {
         | WindowEventKind::PointerMoved { .. }
         | WindowEventKind::PointerWheel { .. }
         | WindowEventKind::PointerLeft { .. }
+        | WindowEventKind::MouseMotion { .. }
         | WindowEventKind::Text(_)
         | WindowEventKind::Clipboard(_) => true,
         WindowEventKind::Resized { .. }

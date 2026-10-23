@@ -122,6 +122,73 @@ fn a_forwarded_scroll_reaches_the_game_as_mouse_scroll_delta() {
     backend.exit().unwrap();
 }
 
+/// While the game holds the cursor the editor forwards the mouse's raw motion,
+/// and the game reads it as Mouse/Delta, as a built game reads a locked
+/// cursor's movement. The motion moves no cursor, and a frame without any
+/// takes the pointer's move as before.
+#[test]
+fn locked_cursor_motion_reaches_mouse_delta() {
+    let mut backend = input_backend();
+    let mouse = |backend: &RuntimePlayBackend| {
+        let mouse = &backend
+            .session
+            .as_ref()
+            .unwrap()
+            .app
+            .world
+            .resource::<InputResource>()
+            .raw_state
+            .mouse;
+        (mouse.position, mouse.delta)
+    };
+    let pointer = |x, y| PlayInput::Pointer {
+        x,
+        y,
+        buttons: Vec::new(),
+    };
+    backend.send_input(pointer(40.0, 30.0)).unwrap();
+    backend.step(1).unwrap();
+    backend
+        .send_input(PlayInput::MouseMotion { x: 3.0, y: -2.0 })
+        .unwrap();
+    backend
+        .send_input(PlayInput::MouseMotion { x: 1.5, y: 0.5 })
+        .unwrap();
+    backend.step(1).unwrap();
+    assert_eq!(
+        mouse(&backend),
+        ([40.0, 30.0], [4.5, -1.5]),
+        "a frame's motion adds up and moves no cursor"
+    );
+    backend.step(1).unwrap();
+    assert_eq!(mouse(&backend).1, [0.0, 0.0], "and lasts that frame only");
+
+    backend.send_input(pointer(50.0, 30.0)).unwrap();
+    backend
+        .send_input(PlayInput::MouseMotion { x: 2.0, y: 0.0 })
+        .unwrap();
+    backend.step(1).unwrap();
+    assert_eq!(
+        mouse(&backend),
+        ([50.0, 30.0], [2.0, 0.0]),
+        "the motion, not the pointer's move, is the frame's delta"
+    );
+    backend.send_input(pointer(60.0, 30.0)).unwrap();
+    backend.step(1).unwrap();
+    assert_eq!(
+        mouse(&backend).1,
+        [10.0, 0.0],
+        "a frame without motion takes the pointer's move"
+    );
+    assert!(backend
+        .send_input(PlayInput::MouseMotion {
+            x: f32::INFINITY,
+            y: 0.0
+        })
+        .is_err());
+    backend.exit().unwrap();
+}
+
 #[test]
 fn one_unknown_key_name_does_not_block_the_others() {
     let mut backend = input_backend();

@@ -468,6 +468,16 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
         _device_id: winit::event::DeviceId,
         event: winit::event::DeviceEvent,
     ) {
+        // Raw motion reaches the window that holds its cursor whether or not
+        // gameplay reads input here: an editor reads it there for its game.
+        let motion = self
+            .app
+            .world
+            .get_resource::<Windows>()
+            .and_then(|windows| crate::window_input::motion_window_event(&event, &windows));
+        if let Some(motion) = motion {
+            self.push_window_event(motion.id, motion.kind);
+        }
         if !self.input_enabled {
             return;
         }

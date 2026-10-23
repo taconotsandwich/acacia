@@ -24,6 +24,10 @@ pub enum PlayInput {
     /// The wheel moved by `(x, y)` this frame, the deltas the platform
     /// reported, which a built game reads as `Mouse/ScrollDelta`.
     Scroll { x: f32, y: f32 },
+    /// The mouse moved by `(x, y)` this frame while the game held the cursor:
+    /// the raw motion the platform reported, which a built game reads as
+    /// `Mouse/Delta` while a locked cursor stays put.
+    MouseMotion { x: f32, y: f32 },
     /// One control changed on the gamepad numbered `pad`: `control` is the
     /// bare name under `Gamepad/` (e.g. `"South"`, `"LeftStickX"`). The
     /// editor reads the pads and numbers them, since the session has no

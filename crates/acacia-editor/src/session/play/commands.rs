@@ -316,6 +316,15 @@ impl EditorSession {
         })
     }
 
+    /// Tell the game the mouse moved by `delta` this frame while it held the
+    /// cursor. Like the wheel, this reports nothing back to show.
+    pub fn send_play_mouse_motion(&mut self, delta: [f32; 2]) -> Result<(), String> {
+        self.play.send_input(PlayInput::MouseMotion {
+            x: delta[0],
+            y: delta[1],
+        })
+    }
+
     /// Free the game's cursor, as Shift+Escape in the Game View does. The
     /// game reads its cursor as free until it asks for another, so a game
     /// that locks it again on a click works as it does in a build.

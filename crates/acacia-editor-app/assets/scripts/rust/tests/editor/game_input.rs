@@ -6,7 +6,8 @@ use super::transport::{enter, held_cursor, project, Backend};
 use super::*;
 use acacia_editor::play::{PlayCursor, PlayCursorIcon, PlayCursorLock, PlayInput};
 use acacia_window::{
-    WindowCursorIcon, WindowInputFrames, WindowWheel, WindowWheelPhase, WindowWheelUnit,
+    WindowCursorIcon, WindowEvent, WindowEventKind, WindowInputFrames, WindowWheel,
+    WindowWheelPhase, WindowWheelUnit,
 };
 use std::sync::{Arc, Mutex};
 
@@ -73,6 +74,21 @@ impl Play {
                 delta: [0.0, lines],
             },
         );
+        run_until_idle(&mut self.app);
+    }
+
+    /// Move the mouse by `delta` as raw motion with its cursor at `at`, as the
+    /// platform reports the movement of a cursor the window holds.
+    fn motion(&mut self, at: [f32; 2], delta: [f32; 2]) {
+        let frames = self.app.world.resource_mut::<WindowInputFrames>();
+        frames.drive_pointer(PRIMARY_WINDOW_ID, at, &[]);
+        frames.ingest(&WindowEvent {
+            id: PRIMARY_WINDOW_ID,
+            kind: WindowEventKind::MouseMotion {
+                delta_x: delta[0],
+                delta_y: delta[1],
+            },
+        });
         run_until_idle(&mut self.app);
     }
 
@@ -520,6 +536,55 @@ fn the_games_cursor_icon_shows_over_the_focused_game_view() {
         play.icon(),
         WindowCursorIcon::Default,
         "a paused game gives the editor its arrow back"
+    );
+    play.finish();
+}
+
+fn motions(sent: Vec<PlayInput>) -> Vec<PlayInput> {
+    sent.into_iter()
+        .filter(|input| matches!(input, PlayInput::MouseMotion { .. }))
+        .collect()
+}
+
+/// While the game holds the cursor, the mouse's raw motion reaches the game,
+/// which reads it as a built game reads a locked cursor's movement. A free
+/// cursor moves the game by its positions, and a Game View without the
+/// keyboard sends nothing.
+#[test]
+fn raw_motion_reaches_the_game_while_it_holds_the_cursor() {
+    let backend = Backend::default();
+    let cursor = Arc::clone(&backend.cursor);
+    *cursor.lock().unwrap() = LOCKED;
+    let mut play = Play::with(backend);
+    play.step();
+    let game = play.point("game-input");
+    play.hover(game);
+    play.sent();
+    play.motion(game, [3.0, -2.0]);
+    assert_eq!(
+        motions(play.sent()),
+        [PlayInput::MouseMotion { x: 3.0, y: -2.0 }],
+        "the motion reaches the game once, as the platform reported it"
+    );
+
+    *cursor.lock().unwrap() = PlayCursor::FREE;
+    play.step();
+    play.sent();
+    play.motion(game, [3.0, -2.0]);
+    assert!(
+        motions(play.sent()).is_empty(),
+        "a free cursor sends no motion"
+    );
+
+    *cursor.lock().unwrap() = LOCKED;
+    play.step();
+    let status = play.point("status");
+    click_at(&mut play.app, status);
+    play.sent();
+    play.motion(game, [3.0, -2.0]);
+    assert!(
+        motions(play.sent()).is_empty(),
+        "a Game View without the keyboard keeps the motion from the game"
     );
     play.finish();
 }

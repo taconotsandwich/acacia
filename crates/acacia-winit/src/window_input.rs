@@ -12,12 +12,15 @@
 //! request, and the candidate rectangle it last asked for, and when in a frame
 //! the platform is told it.
 
+use acacia_app::CursorLockMode;
 use acacia_input_core::control_path::DeviceId;
 use acacia_input_core::provider::QueuedInputEvent;
 use acacia_input_core::raw::TextInputEvent;
 use acacia_input_core::types::ActionValue;
-use acacia_window::{WindowCandidateArea, WindowInputFrame, WindowPointerId, WindowTextEvent};
-use std::borrow::Cow;
+use acacia_window::{
+    WindowCandidateArea, WindowEvent, WindowEventKind, WindowInputFrame, WindowPointerId,
+    WindowTextEvent, Windows,
+};
 
 pub(crate) fn mouse_button(button: winit::event::MouseButton) -> acacia_window::WindowMouseButton {
     use acacia_window::WindowMouseButton;
@@ -42,6 +45,29 @@ pub(crate) fn adapt_device_motion(
         device_id: DeviceId(1),
         control_path: "Mouse/Delta".into(),
         value: ActionValue::Vector2([*x as f32, *y as f32]),
+    })
+}
+
+/// Raw mouse motion as an event of the window it belongs to: the focused one,
+/// while it holds its cursor. Motion has no window of its own, and a free
+/// cursor reports its movement as positions, so no other window takes it.
+pub(crate) fn motion_window_event(
+    event: &winit::event::DeviceEvent,
+    windows: &Windows,
+) -> Option<WindowEvent> {
+    let winit::event::DeviceEvent::MouseMotion { delta: (x, y) } = event else {
+        return None;
+    };
+    let window = windows
+        .states
+        .values()
+        .find(|state| state.focused && state.cursor_grab != CursorLockMode::None)?;
+    Some(WindowEvent {
+        id: window.id,
+        kind: WindowEventKind::MouseMotion {
+            delta_x: *x as f32,
+            delta_y: *y as f32,
+        },
     })
 }
 
