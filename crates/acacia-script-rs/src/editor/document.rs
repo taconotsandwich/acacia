@@ -193,6 +193,7 @@ fn node_creation_of(creation: &EditorNodeCreation) -> NodeCreationDeclaration {
 
 fn tool_of(tool: &EditorTool) -> EditorToolDeclaration {
     EditorToolDeclaration {
+        engine: false,
         id: tool.id.to_string(),
         display_name: tool.display_name.to_string(),
         dimensions: strings_of(tool.dimensions),

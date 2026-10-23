@@ -164,7 +164,7 @@ fn builtin_tool_ids_round_trip_and_declared_tools_are_listed() {
     );
     assert_eq!(
         snapshot.tools.get("move").unwrap().icon,
-        ToolIcon::Builtin("move"),
+        ToolIcon::Builtin("move".into()),
         "built-in tools keep their built-in icon ids"
     );
     let warnings: Vec<&str> = snapshot

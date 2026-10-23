@@ -34,3 +34,8 @@
 .asset-icon.signal { background-image: url(project://assets/ui/icons/signal.png); }
 .asset-icon.pencil-square { background-image: url(project://assets/ui/icons/pencil-square.png); }
 .asset-icon.link { background-image: url(project://assets/ui/icons/link.png); }
+.asset-icon.shape-edit { background-image: url(project://assets/ui/icons/pencil-square.png); }
+.asset-icon.select { background-image: url(project://assets/ui/icons/cursor-arrow-rays.png); }
+.asset-icon.move { background-image: url(project://assets/ui/icons/arrows-pointing-out.png); }
+.asset-icon.rotate { background-image: url(project://assets/ui/icons/arrow-path.png); }
+.asset-icon.scale { background-image: url(project://assets/ui/icons/arrows-pointing-out.png); }

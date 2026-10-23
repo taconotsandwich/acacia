@@ -954,6 +954,7 @@ files = [
   "Properties/AssemblyInfo.cs",
   "Reflection.cs",
   "Shared/EditorShortcutChord.cs",
+  "Shared/EditorToolIcon.cs",
   "World.cs",
 ]
 

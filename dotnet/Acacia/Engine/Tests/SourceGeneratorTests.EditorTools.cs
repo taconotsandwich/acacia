@@ -4,6 +4,29 @@ namespace Acacia.Engine.Tests;
 
 public partial class SourceGeneratorTests
 {
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void EditorTools_BuiltinIconRequiresTheEngineAssembly(bool engine)
+    {
+        const string source = """
+            using Acacia.Editor.Authoring;
+            [EditorTool("acacia.shape", Icon = "builtin:shape-edit")]
+            public sealed class ShapeTool : EditorTool { }
+            """;
+        EditorFixture fixture = RunEditorGenerator(source, engine);
+        if (engine)
+        {
+            Assert.Empty(fixture.Errors);
+            Assert.Contains("EditorDeclarations.g.cs", fixture.GeneratedFiles);
+        }
+        else
+        {
+            Assert.Contains(fixture.Errors, diagnostic =>
+                diagnostic.Id == "ACACIA701" && diagnostic.GetMessage().Contains("assets/"));
+        }
+    }
     [Fact]
     public void EditorTools_AreListedById_WithTheirDescriptorAndFactory()
     {

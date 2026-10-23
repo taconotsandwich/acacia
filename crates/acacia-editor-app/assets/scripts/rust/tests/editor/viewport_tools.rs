@@ -158,3 +158,46 @@ fn declared_tools_follow_builtins_in_order_with_project_icons() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn engine_tool_uses_a_shipped_icon_without_a_project_thumbnail() {
+    let temp = tempfile::tempdir().unwrap();
+    manifest(temp.path(), &[]);
+    let mut state = EditorState::default();
+    state.set_project("Tools", temp.path().to_string_lossy(), "Loaded");
+    state.new_world("assets/worlds/main.acacia");
+    let mut session = EditorSession::from_state(state);
+    let declarations = serde_json::from_str(
+        r#"{"tools":[{"id":"acacia.shape","displayName":"Shape","icon":"builtin:shape-edit","order":0,"engine":true}]}"#,
+    ).unwrap();
+    acacia_editor_host::managed_editor::apply_declared_tools(&mut session, &declarations);
+    let (mut app, thread, entity) = service_fixture_with(session);
+    run_until_idle(&mut app);
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let tools = document.element_handle("viewport-declared-tools").unwrap();
+    let item = |local: &str| {
+        document
+            .collection_item_handle(
+                tools,
+                &acacia_ui::UiSelectionKey::Text("acacia.shape".into()),
+                local,
+            )
+            .unwrap()
+    };
+    let icon = item("declared-tool-builtin-icon");
+    let image = item("declared-tool-icon");
+    assert!(document.is_visible_at(document.resolve(icon).unwrap()));
+    assert!(!document.is_visible_at(document.resolve(image).unwrap()));
+    let button = item("declared-tool");
+    drop(store);
+    component_icons::assert_icon(&app, entity, icon, "shape-edit", 16.0);
+    assert!(app
+        .world
+        .resource::<acacia_editor_ui::thumbnails::EditorThumbnails>()
+        .targets
+        .iter()
+        .all(|target| target.container != button));
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

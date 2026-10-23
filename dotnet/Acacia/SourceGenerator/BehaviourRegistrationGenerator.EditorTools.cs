@@ -108,7 +108,9 @@ namespace Acacia.SourceGenerator
                 error = "the tool dimensions must name General, D2 or D3.";
             if (error is null && icon.Length == 0)
                 error = "the tool needs an Icon, a project asset path such as assets/icons/tool.png.";
-            if (error is null && ProjectAssetPathError(icon) is string iconError)
+            bool builtinIcon = SymbolEqualityComparer.Default.Equals(compilation.Assembly, toolBase.ContainingAssembly)
+                && Acacia.Shared.EditorToolIcon.IsBuiltin(icon);
+            if (error is null && !builtinIcon && ProjectAssetPathError(icon) is string iconError)
                 error = $"icon '{icon}' is not a project asset path: {iconError}.";
             if (error is null && !toolIds.Add(id!))
                 error = $"editor tool id '{id}' is already declared in this assembly.";

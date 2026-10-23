@@ -10,6 +10,29 @@ namespace Acacia.Editor.Tests;
 
 public sealed partial class EditorApiSurfaceTests
 {
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ToolBuiltinIcon_RequiresTheEngineDeclarationAssembly(bool engine)
+    {
+        var assembly = engine ? typeof(EditorDeclarationTable).Assembly : typeof(DeclaredTool).Assembly;
+        var table = EditorDeclarationTable.Read(assembly)!;
+        table.Tool(
+            new EditorToolDescriptor("acacia.tests.builtin-icon", "Shape", EditorTargetDimensions.D2, "builtin:shape-edit", 0),
+            () => new UndeclaredTool());
+        using var scope = EditorApi.InstallNativeHost(new RecordingTransport());
+        if (engine)
+        {
+            table.Register();
+            Assert.Equal("builtin:shape-edit",
+                Assert.Single(EditorTools.GetRegisteredTools(), tool => tool.Id == "acacia.tests.builtin-icon").Icon);
+        }
+        else
+        {
+            Assert.Contains("assets/", Assert.Throws<ArgumentException>(() => table.Register()).Message);
+        }
+    }
     [Fact]
     public void ToolDrawContext_WritesEachShapeAndMeasuresPixels()
     {

@@ -351,3 +351,25 @@ fn tool_icon_must_be_a_project_asset_path() {
         );
     }
 }
+
+#[test]
+fn builtin_tool_icon_requires_engine_origin() {
+    for (engine, icon, accepted) in [
+        (true, "builtin:shape-edit", true),
+        (false, "builtin:shape-edit", false),
+        (true, "builtin:", false),
+        (true, "builtin:../shape", false),
+        (true, "builtin:shape edit", false),
+        (true, "assets/icons/shape.png", true),
+    ] {
+        let document = json!({"tools":[{
+            "id":"acacia.shape", "displayName":"Shape", "icon":icon, "order":0, "engine":engine
+        }]})
+        .to_string();
+        assert_eq!(
+            parse_declarations(&document).is_ok(),
+            accepted,
+            "{document}"
+        );
+    }
+}

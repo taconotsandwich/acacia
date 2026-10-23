@@ -84,7 +84,7 @@ impl From<BuiltinTool> for ToolId {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ToolIcon {
     /// One of the editor's own icons, by id.
-    Builtin(&'static str),
+    Builtin(String),
     /// An image in the project, by asset path, as a script icon is given.
     Asset(String),
     /// The default tool icon, for a declared icon the project does not have.
@@ -105,17 +105,22 @@ pub struct ToolEntry {
 }
 
 impl ToolEntry {
-    /// A tool a plugin declares, with its icon's project asset path.
+    /// A validated declaration, with a project asset path or engine builtin icon.
     pub fn declared(
         id: impl Into<String>,
         display_name: impl Into<String>,
         icon: impl Into<String>,
         order: i32,
     ) -> Self {
+        let icon = icon.into();
+        let icon = match icon.strip_prefix("builtin:") {
+            Some(name) => ToolIcon::Builtin(name.to_owned()),
+            None => ToolIcon::Asset(icon),
+        };
         Self {
             id: ToolId::new(id),
             display_name: display_name.into(),
-            icon: ToolIcon::Asset(icon.into()),
+            icon,
             order,
             dimensions: Vec::new(),
             component_target: None,
@@ -141,7 +146,7 @@ impl ToolEntry {
         Self {
             id: tool.into(),
             display_name: tool.display_name().to_string(),
-            icon: ToolIcon::Builtin(tool.id()),
+            icon: ToolIcon::Builtin(tool.id().to_owned()),
             order: tool.order(),
             dimensions: Vec::new(),
             component_target: None,

@@ -485,17 +485,20 @@ public partial class SourceGeneratorTests
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACACIA701");
     }
 
-    private static EditorFixture RunEditorGenerator(string userCode)
+    private static EditorFixture RunEditorGenerator(string userCode, bool engine = false)
     {
         byte[] editorImage = EmitImage(
             "Acacia.Editor",
             CSharpSyntaxTree.ParseText(FakeEditorSource),
             CoreReferencesWithoutEngine());
         List<MetadataReference> references = PlatformReferences().ToList();
-        references.Add(MetadataReference.CreateFromImage(editorImage));
+        if (!engine)
+            references.Add(MetadataReference.CreateFromImage(editorImage));
         CSharpCompilation compilation = CSharpCompilation.Create(
-            "EditorDeclarationFixture",
-            new[] { CSharpSyntaxTree.ParseText(userCode) },
+            engine ? "Acacia.Editor" : "EditorDeclarationFixture",
+            engine
+                ? new[] { CSharpSyntaxTree.ParseText(FakeEditorSource), CSharpSyntaxTree.ParseText(userCode) }
+                : new[] { CSharpSyntaxTree.ParseText(userCode) },
             references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
 

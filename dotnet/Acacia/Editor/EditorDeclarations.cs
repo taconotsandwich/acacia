@@ -161,8 +161,11 @@ public sealed class EditorDeclarationTable
     private readonly List<EditorBuildProcessorEntry> buildProcessors = new();
     private readonly List<EditorAssetPostprocessorEntry> assetPostprocessors = new();
 
-    private EditorDeclarationTable()
+    private readonly bool engine;
+
+    private EditorDeclarationTable(bool engine)
     {
+        this.engine = engine;
     }
 
     internal IReadOnlyList<EditorHookEntry> Hooks => hooks;
@@ -279,7 +282,7 @@ public sealed class EditorDeclarationTable
 
     /// <summary>An <see cref="EditorTool"/> subclass declared with <see cref="EditorToolAttribute"/>.</summary>
     public void Tool(EditorToolDescriptor descriptor, Func<EditorTool> create) =>
-        tools.Add(new EditorToolEntry(descriptor, create));
+        tools.Add(new EditorToolEntry(descriptor with { Engine = engine }, create));
 
     public void Importer(AssetImporterDescriptor descriptor, Func<AssetImporter> create) =>
         importers.Add(new AssetImporterEntry(descriptor, create));
@@ -336,7 +339,7 @@ public sealed class EditorDeclarationTable
                 $"Editor declaration source '{attribute.Source.FullName}' does not derive from EditorDeclarationSource.");
         }
 
-        var table = new EditorDeclarationTable();
+        var table = new EditorDeclarationTable(assembly == typeof(EditorDeclarationTable).Assembly);
         source.Declare(table);
         return table;
     }

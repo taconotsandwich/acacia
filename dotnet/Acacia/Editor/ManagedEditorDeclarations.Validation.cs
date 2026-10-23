@@ -89,7 +89,8 @@ internal sealed partial class ManagedEditorDeclarationHost
         }
 
         ValidateDimensions(descriptor.Dimensions);
-        ValidateProjectAssetPath(descriptor.Icon, "editor tool icon");
+        if (!descriptor.Engine || !Acacia.Shared.EditorToolIcon.IsBuiltin(descriptor.Icon))
+            ValidateProjectAssetPath(descriptor.Icon, "editor tool icon");
         if (descriptor.ComponentTarget is not null)
         {
             RequireText(descriptor.ComponentTarget, "editor tool component target");
