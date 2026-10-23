@@ -1690,6 +1690,7 @@ dependencies = [
  "acacia-shader",
  "acacia-ui-paint",
  "acacia-wgsl-minify",
+ "acacia-zone",
  "bytemuck",
  "glam 0.33.7",
  "half",

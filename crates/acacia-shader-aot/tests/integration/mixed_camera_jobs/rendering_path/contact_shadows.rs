@@ -9,6 +9,7 @@ struct Scene {
     half: bool,
     local: bool,
     secondary: bool,
+    zone_length: Option<f32>,
 }
 
 fn contact_pixel(
@@ -103,6 +104,22 @@ fn contact_pixel(
     if transparent {
         shadow_occluder(&mut app, FACE - Vec3::Z * 4.1, 8.0);
     }
+    if let Some(length) = scene.zone_length {
+        acacia_zone::install(&mut app.world);
+        let zone = app.world.spawn();
+        app.world.add_component(
+            zone,
+            acacia_zone::Zone3D {
+                profile: loaded(acacia_zone::ZoneProfile::new().with(
+                    acacia_material::ContactShadowOverride {
+                        length: acacia_zone::ZoneValue::set(length),
+                        ..Default::default()
+                    },
+                )),
+                ..Default::default()
+            },
+        );
+    }
     if blocker {
         shadow_occluder(&mut app, FACE + Vec3::new(-0.8, 0.0, 0.8), 0.8);
     }
@@ -127,6 +144,7 @@ fn contact_masks_shadow_without_maps_on_both_paths() {
                             half,
                             local,
                             secondary: false,
+                            zone_length: None,
                         };
                         let lit = contact_pixel(&gpu, scene, false, true, false);
                         let contact = contact_pixel(&gpu, scene, true, true, false);
@@ -160,6 +178,7 @@ fn transparent_receivers_do_not_sample_opaque_contact_masks() {
             half: false,
             local: false,
             secondary: false,
+            zone_length: None,
         };
         let lit = contact_pixel(&gpu, scene, false, true, true);
         let contact = contact_pixel(&gpu, scene, true, true, true);
@@ -181,6 +200,7 @@ fn a_contact_bit_occludes_only_its_own_light() {
             half: false,
             local: false,
             secondary: true,
+            zone_length: None,
         };
         let lit = contact_pixel(&gpu, scene, false, true, false);
         let contact = contact_pixel(&gpu, scene, true, true, false);
@@ -192,5 +212,48 @@ fn a_contact_bit_occludes_only_its_own_light() {
             lit[1].abs_diff(contact[1]) <= 4,
             "green light must stay open: {lit:?} -> {contact:?}"
         );
+    }
+}
+
+#[test]
+fn zone_length_changes_the_contact_compute_for_each_view() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for path in [0, 2] {
+        let scene = Scene {
+            path,
+            samples: 1,
+            scale: 1.0,
+            half: false,
+            local: false,
+            secondary: false,
+            zone_length: None,
+        };
+        let lit = contact_pixel(&gpu, scene, false, true, false);
+        let contact = contact_pixel(&gpu, scene, true, true, false);
+        let disabled = contact_pixel(
+            &gpu,
+            Scene {
+                zone_length: Some(0.0),
+                ..scene
+            },
+            true,
+            true,
+            false,
+        );
+        let enabled = contact_pixel(
+            &gpu,
+            Scene {
+                zone_length: Some(3.0),
+                ..scene
+            },
+            true,
+            true,
+            false,
+        );
+        assert_eq!(disabled, lit, "zero zone length on path {path}");
+        assert_eq!(enabled, contact, "restored zone length on path {path}");
+        assert!(disabled[1] >= enabled[1].saturating_add(32));
     }
 }

@@ -9,9 +9,11 @@ use crate::light_buffer::LightBuffer3D;
 
 mod config;
 mod gpu;
+mod zone;
 
 pub use config::ContactShadowConfig;
 use gpu::{ContactPipeline, PipelineKey};
+pub use zone::ContactShadowOverride;
 
 pub(crate) const CONTACT_SHADOW_MASK: &str = "contact_shadow_mask";
 
@@ -79,8 +81,8 @@ impl RenderFeature for ContactShadowFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(CONTACT_SHADOW_MASK.into())]
     }
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
-        let config = self.config;
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        let config = self.config_for_view(world);
         let pipeline = Arc::clone(&self.pipeline);
         let scale = if config.half_resolution { 0.5 } else { 1.0 };
         graph.add_compute_pass("contact_shadows", move |b| {
@@ -173,3 +175,7 @@ fn graph_view<'a>(res: &'a RenderResources<'_>, name: &str) -> Option<&'a api::T
     let handle = res.allocations.texture_handle(id)?;
     res.textures.view(handle).ok()
 }
+
+#[cfg(test)]
+#[path = "tests/contact_shadows.rs"]
+mod tests;

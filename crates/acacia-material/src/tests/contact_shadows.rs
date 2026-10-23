@@ -1,0 +1,120 @@
+use super::*;
+use crate::ContactShadowOverride;
+use acacia_app::App;
+use acacia_core::AssetId;
+use acacia_ecs::GlobalTransform3D;
+use acacia_loader::AssetServer;
+use acacia_render::{CurrentRenderZones, ZonePoint};
+use acacia_zone::{Zone3D, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D, ZoneValue};
+use glam::Vec3;
+
+#[test]
+fn each_view_blends_contact_lengths_without_changing_renderer_sampling() {
+    let mut app = App::new();
+    app.add_plugin(crate::UnlitPlugin);
+    acacia_zone::install(&mut app.world);
+    assert!(app
+        .world
+        .resource::<ZoneOverrideRegistry>()
+        .parameters::<ContactShadowOverride>()
+        .is_some());
+    let values = ContactShadowOverride {
+        length: ZoneValue::set(2.5),
+        max_distance: ZoneValue::set(10.0),
+        thickness: ZoneValue::set(0.3),
+    };
+    let document = ZoneProfile::new().with(values);
+    let bytes = acacia_binary::binary_value::encode(&document.to_value().unwrap());
+    let profile = app
+        .world
+        .resource::<AssetServer>()
+        .load_from_bytes::<ZoneProfile>(AssetId::new(), &bytes);
+    assert_eq!(
+        profile
+            .get()
+            .unwrap()
+            .get::<ContactShadowOverride>()
+            .unwrap(),
+        &values
+    );
+    let entity = app.world.spawn();
+    app.world.add_component(
+        entity,
+        Zone3D {
+            shape: ZoneShape3D::Box,
+            box_size: Vec3::splat(2.0),
+            layers: 1,
+            weight: 0.5,
+            profile,
+            ..Default::default()
+        },
+    );
+    app.world
+        .add_component(entity, GlobalTransform3D::identity());
+    let base = ContactShadowConfig {
+        steps: 33,
+        half_resolution: false,
+        ..Default::default()
+    };
+    let feature = ContactShadowFeature::with_config(base);
+    for (point, layers, expected) in [
+        (Vec3::ZERO, 1, [1.5, 30.0, 0.2]),
+        (Vec3::splat(10.0), 1, [0.5, 50.0, 0.1]),
+        (Vec3::ZERO, 2, [0.5, 50.0, 0.1]),
+        (Vec3::ZERO, 1, [1.5, 30.0, 0.2]),
+    ] {
+        app.world.insert_resource(CurrentRenderZones {
+            point: ZonePoint::Point3D(point),
+            layers,
+        });
+        let actual = feature.config_for_view(&app.world);
+        for (value, expected) in [actual.length, actual.max_distance, actual.thickness]
+            .into_iter()
+            .zip(expected)
+        {
+            assert!((value - expected).abs() < 1e-6);
+        }
+        assert_eq!(actual.steps, 33);
+        assert!(!actual.half_resolution);
+        assert_eq!(*feature.config(), base);
+    }
+    app.world.remove_resource::<CurrentRenderZones>();
+    assert_eq!(feature.config_for_view(&app.world), base);
+}
+
+#[test]
+fn inherited_contact_parameters_keep_the_renderer_value() {
+    let mut app = App::new();
+    app.add_plugin(crate::UnlitPlugin);
+    acacia_zone::install(&mut app.world);
+    let profile = ZoneProfile::new().with(ContactShadowOverride {
+        length: ZoneValue::set(0.0),
+        ..Default::default()
+    });
+    let bytes = acacia_binary::binary_value::encode(&profile.to_value().unwrap());
+    let profile = app
+        .world
+        .resource::<AssetServer>()
+        .load_from_bytes::<ZoneProfile>(AssetId::new(), &bytes);
+    let entity = app.world.spawn();
+    app.world.add_component(
+        entity,
+        Zone3D {
+            profile,
+            ..Default::default()
+        },
+    );
+    app.world.insert_resource(CurrentRenderZones {
+        point: ZonePoint::Point3D(Vec3::ZERO),
+        layers: 1,
+    });
+    let feature = ContactShadowFeature::with_config(ContactShadowConfig {
+        max_distance: 17.0,
+        thickness: 0.7,
+        ..Default::default()
+    });
+    let actual = feature.config_for_view(&app.world);
+    assert_eq!(actual.length, 0.0);
+    assert_eq!(actual.max_distance, 17.0);
+    assert_eq!(actual.thickness, 0.7);
+}
