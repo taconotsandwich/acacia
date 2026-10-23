@@ -603,6 +603,7 @@ dependencies = [
  "acacia-validation",
  "cargo_metadata",
  "clap",
+ "half",
  "libc",
  "roxmltree 0.21.1",
  "serde",

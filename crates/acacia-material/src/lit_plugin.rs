@@ -7,7 +7,7 @@ use acacia_light3d::{
     ShadowState, SpotLight3D,
 };
 use acacia_render::RenderPipeline;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
 use crate::gpu_driven_lit::{build_gpu_driven_lit_batches, GpuDrivenLitConfig, LitGpuCullFeature};
 use crate::light_buffer::{
@@ -86,26 +86,27 @@ fn atmosphere_role(role: AtmosphereLight) -> u32 {
     }
 }
 
-/// An area light facing the transform's +Z, with `half_x` spanning its local
-/// +X axis and `half_y` its local +Y axis.
+/// An area light facing the transform's +Z, with `half_extents.x` spanning
+/// its local +X axis and `half_extents.y` its local +Y axis, lighting
+/// nothing farther than `range` from its centre.
 fn area_light(
     light_type: f32,
     transform: &GlobalTransform3D,
     color: Vec3,
     luminance: f32,
-    half_x: f32,
-    half_y: f32,
+    half_extents: Vec2,
+    range: f32,
     params: [u32; 4],
 ) -> GpuLight3D {
     let pos = transform.position;
     let normal = transform.rotation * Vec3::Z;
-    let axis_x = transform.rotation * Vec3::X * half_x;
+    let axis_x = transform.rotation * Vec3::X * half_extents.x;
     GpuLight3D {
-        position_range: [pos.x, pos.y, pos.z, 0.0],
+        position_range: [pos.x, pos.y, pos.z, range],
         direction_type: [normal.x, normal.y, normal.z, light_type],
         color_intensity: [color.x, color.y, color.z, luminance],
         spot_angles: [0.0; 4],
-        shape: [axis_x.x, axis_x.y, axis_x.z, half_y],
+        shape: [axis_x.x, axis_x.y, axis_x.z, half_extents.y],
         params,
     }
 }
@@ -223,8 +224,8 @@ pub fn prepare_lights(
                 transform,
                 light.color,
                 light.luminance(),
-                light.size.x * 0.5,
-                light.size.y * 0.5,
+                light.size * 0.5,
+                light.range(),
                 light_params(light.casts_shadows, light.contact_shadows, 0),
             )
             .without_shadow(),
@@ -240,8 +241,8 @@ pub fn prepare_lights(
                 transform,
                 light.color,
                 light.luminance(),
-                light.radius,
-                light.radius,
+                Vec2::splat(light.radius),
+                light.range(),
                 light_params(light.casts_shadows, light.contact_shadows, 0),
             )
             .without_shadow(),

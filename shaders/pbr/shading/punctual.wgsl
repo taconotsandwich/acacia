@@ -1,4 +1,9 @@
-// Per-light PBR shading shared by mesh and terrain passes.
+// pbr/shading/punctual.wgsl - Light one scene light reflects off a PBR
+// surface. direct.wgsl sums it over the lights reaching a pixel, and
+// forward terrain over its own light buffer. The root declares
+// GpuLight3D, and a HAS_SHADOWS variant the shadow maps. A light's source
+// size (shape.w) widens its base and clearcoat highlights; anisotropic
+// and sheen highlights stay point sized.
 #import "../brdf.wgsl"
 #import "surface.wgsl"
 #import "hair.wgsl"
@@ -28,7 +33,7 @@ fn shade_light(
     view_dir: vec3<f32>,
 ) -> vec3<f32> {
     let light_type = light.direction_type.w;
-    // Rect and disc lights are not shaded yet.
+    // area.wgsl shades rect and disc lights; forward terrain leaves them out.
     if (light_type > 2.5) {
         return vec3<f32>(0.0);
     }
@@ -43,14 +48,19 @@ fn shade_light(
 
     var light_dir: vec3<f32>;
     var attenuation: f32 = 1.0;
+    // The sine of the angle the light's source spans around light_dir: of
+    // the sun's angular radius, or a sphere's radius over its distance.
+    var source_sin: f32;
 
     if (light_type < 0.5) {
         light_dir = normalize(-light.direction_type.xyz);
+        source_sin = sin(light.shape.w);
     } else {
         let to_light = light.position_range.xyz - world_pos;
         let dist = length(to_light);
         light_dir = to_light / max(dist, EPSILON);
         attenuation = distance_attenuation(dist, light.position_range.w);
+        source_sin = saturate(light.shape.w / max(dist, EPSILON));
 
         if (light_type > 1.5) {
             let cos_angle = dot(-light_dir, normalize(light.direction_type.xyz));
@@ -88,7 +98,8 @@ fn shade_light(
     // in the 1/(4 NoV NoL) denominator, so no extra divide is applied. Isotropic
     // materials keep `surface.anisotropy == 0` (the flag never wrote the field,
     // or the tangent frame was degenerate) and take the standard Cook-Torrance
-    // path bit-for-bit.
+    // path, with D averaged over the light's source; F and G stay at its
+    // centre.
     var specular: vec3<f32>;
     if (surface.anisotropy != 0.0) {
         let alpha = surface.roughness * surface.roughness;
@@ -112,7 +123,7 @@ fn shade_light(
         );
         specular = da * va * f;
     } else {
-        let d = distribution_ggx(n_dot_h, surface.roughness);
+        let d = distribution_ggx_source(n_dot_h, h_dot_v, surface.roughness, source_sin);
         let g = geometry_smith(n_dot_v, n_dot_l, surface.roughness);
         specular = d * f * g / max(4.0 * n_dot_v * n_dot_l, EPSILON);
     }
@@ -159,18 +170,18 @@ fn shade_light(
     }
 
     // Clearcoat: a thin dielectric coat over the base (Filament model). Fixed
-    // F0 = 0.04 (IOR ~1.5), D_GGX with the coat roughness, V_Kelemen. The coat
-    // uses its own normal for D and NoL. Energy conservation attenuates the
-    // base layer by the coat Fresnel `Fcc`, then adds the coat lobe on top.
+    // F0 = 0.04 (IOR ~1.5), D_GGX with the coat roughness over the light's
+    // source, V_Kelemen. The coat uses its own normal for D and NoL. Energy
+    // conservation attenuates the base layer by the coat Fresnel `Fcc`, then
+    // adds the coat lobe on top.
     let coat_n_dot_h = max(dot(surface.clearcoat_normal, half_vec), 0.0);
     let coat_l_dot_h = max(dot(light_dir, half_vec), 0.0);
     let coat_roughness = max(surface.clearcoat_roughness, 0.04);
     let fcc = fresnel_schlick_f90(coat_l_dot_h, 0.04, 1.0) * surface.clearcoat;
-    let dc = distribution_ggx(coat_n_dot_h, coat_roughness);
+    let dc = distribution_ggx_source(coat_n_dot_h, h_dot_v, coat_roughness, source_sin);
     let vc = v_kelemen(coat_l_dot_h);
     let coat_specular = dc * vc * fcc;
     let coat = vec3<f32>(coat_specular) * light_color * attenuation * coat_n_dot_l;
 
     return base * (1.0 - fcc) + coat;
 }
-

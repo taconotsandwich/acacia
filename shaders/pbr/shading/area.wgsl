@@ -253,7 +253,7 @@ fn shade_area_light(
     let kd = (vec3<f32>(1.0) - fresnel_schlick_color_f90(n_dot_v, f0, f90))
         * (1.0 - surface.metallic) * (1.0 - surface.transmission);
     let diffuse = kd * surface.base_color.rgb
-        * area_form_factor(light, world_pos, ltc_frame(surface_diffuse_normal(surface), view_dir));
+        * area_form_factor(light, world_pos, ltc_frame(normal, view_dir));
     let base = (diffuse + specular) * luminance;
     if (surface.clearcoat <= 0.0) {
         return base;

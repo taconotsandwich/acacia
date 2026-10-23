@@ -23,7 +23,7 @@ pub mod shader_registry;
 pub mod shadow;
 pub mod units;
 
-pub use area::{DiscLight, RectLight};
+pub use area::{DiscLight, RectLight, AREA_LIGHT_CUTOFF_LUX};
 pub use bake_profile::LightingBakeProfile;
 pub use components::{AtmosphereLight, DirectionalLight3D, PointLight3D, SpotLight3D};
 pub use ibl_brdf_lut::{IblBrdfLut, BRDF_LUT_SIZE};

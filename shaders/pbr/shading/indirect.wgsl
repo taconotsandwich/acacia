@@ -116,7 +116,7 @@ fn shade_indirect(surface: PbrSurface, view_dir: vec3<f32>) -> vec3<f32> {
 
         return (ibl_diffuse + ibl_specular) * surface.occlusion * ibl_params.intensity;
     }
-    return vec3<f32>(0.03) * surface.base_color.rgb * surface.occlusion * reflected_diffuse;
+    return flat_ambient(surface);
 }
 
 // Strands scatter the ambient light that reaches the side of them facing

@@ -2,8 +2,8 @@
 // surface from the G-buffer and shades it through pbr/shading, as forward
 // PBR does.
 #import "../common/math.wgsl"
-#import "../common/screen_uv.wgsl"
 #import "../common/uniforms.wgsl"
+#import "../common/screen_uv.wgsl"
 #import "../light/types.wgsl"
 #import "brdf.wgsl"
 #import "../fullscreen.wgsl"
@@ -64,6 +64,9 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     // The screen-space ambient occlusion darkens the ambient light alone.
     let ambient = shade_indirect(surface, view_dir) * screen_occlusion(in.uv);
 
+    // `hdr` holds cd/m² × pre_exposure: direct and probe light take the
+    // camera's exposure here, while the G-buffer already holds emissive in
+    // nits × pre_exposure.
     let direct = shade_direct(surface, in.position.xy, world_pos, view_dir);
     let color = (ambient + direct) * camera.pre_exposure + surface.emissive;
 

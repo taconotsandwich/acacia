@@ -119,6 +119,13 @@ fn surface_f0(surface: PbrSurface) -> vec3<f32> {
     return mix(surface.specular_f0, surface.base_color.rgb, surface.metallic);
 }
 
+// The flat ambient a surface reflects while no environment is bound. The
+// transmitted fraction of the dielectric diffuse is not reflected.
+fn flat_ambient(surface: PbrSurface) -> vec3<f32> {
+    return vec3<f32>(0.03) * surface.base_color.rgb * surface.occlusion
+        * (1.0 - surface.transmission);
+}
+
 // Grazing reflectance: the specular lobe strength, reaching 1 for metals.
 // Without the specular lobe this is exactly 1.
 fn surface_f90(surface: PbrSurface) -> f32 {

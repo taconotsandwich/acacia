@@ -6,9 +6,10 @@ const LIGHT_PARAM_NONE: u32 = 0xffffffffu;
 
 // Lighting ABI revision 2 (96 bytes). Types: 0 directional, 1 point,
 // 2 spot, 3 rect, 4 disc. Rect and disc lights face direction_type.xyz,
-// have range 0 and carry luminance (nits) in color_intensity.w.
+// reach as far as their power lights a surface with 0.1 lux, and carry
+// luminance (nits) in color_intensity.w.
 struct GpuLight3D {
-    position_range:  vec4<f32>,   // xyz = position, w = range (0 for directional and area)
+    position_range:  vec4<f32>,   // xyz = position, w = range (0 for directional)
     direction_type:  vec4<f32>,   // xyz = direction (area: normal), w = type
     color_intensity: vec4<f32>,   // xyz = color (linear), w = intensity
     spot_angles:     vec4<f32>,   // x = cos(inner), y = cos(outer), z = first shadow slot, w = slot count

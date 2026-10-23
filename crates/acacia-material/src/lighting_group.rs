@@ -14,9 +14,6 @@
 //!   darkens the ambient light
 //! - 18-19, every PBR variant: the LTC table rect and disc lights are shaded
 //!   with (a `D2Array` of two layers) and its sampler
-//! - 20: the current view's atmosphere-light transmittance
-//! - 21, shadowed PBR: nearest depth sampler for PCSS blocker search
-//! - 22, every PBR variant: per-light contact-shadow mask
 //!
 //! What the frame lacks is bound to placeholders the shaders never sample
 //! or that change nothing: zeroed shadow uniforms see every light
@@ -33,13 +30,15 @@ use acacia_light3d::shadow::ShadowBuffer;
 use acacia_light3d::{IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv, PREFILTER_MIP_COUNT};
 
 mod inputs;
+mod ltc;
 
 pub use inputs::LightingInputs;
 
 /// Textures the shadow maps take: the atlas, cascades, point cubes and spots.
 const SHADOW_TEXTURES: u32 = 4;
-/// Environment textures, ambient occlusion and the contact-shadow mask.
-const PBR_TEXTURES: u32 = 5;
+/// Textures the ambient light takes: the environment's prefiltered cube,
+/// BRDF LUT and irradiance cube, and the screen-space ambient occlusion.
+const AMBIENT_TEXTURES: u32 = 4;
 /// Textures the area lights take: the LTC table.
 const LTC_TEXTURES: u32 = 1;
 /// The graph buffers that hold the light clusters, in binding order.
@@ -67,7 +66,7 @@ impl LightingVariant {
     /// its lighting: shadowed when the device samples shadow maps and the
     /// shadow maps and ambient light fit in `texture_limit` with them.
     pub fn choose(shadow_maps_supported: bool, texture_limit: u32, other_textures: u32) -> Self {
-        let shadowed = other_textures + SHADOW_TEXTURES + PBR_TEXTURES + LTC_TEXTURES;
+        let shadowed = other_textures + SHADOW_TEXTURES + AMBIENT_TEXTURES + LTC_TEXTURES;
         if shadow_maps_supported && shadowed <= texture_limit {
             Self::Shadowed
         } else {
@@ -184,6 +183,8 @@ fn layout_entries(variant: LightingVariant) -> Vec<BindGroupLayoutEntry> {
             entry(16, filtering),
             // R32Float, which only some devices filter.
             entry(17, color(false, TextureViewDimension::D2)),
+            entry(18, color(true, TextureViewDimension::D2Array)),
+            entry(19, filtering),
         ]);
     }
     entries.push(entry(20, buffer(BufferBindingType::Uniform)));
@@ -272,8 +273,8 @@ struct EnvironmentPlaceholders {
     sampler: Sampler,
 }
 
-/// The lighting layouts and the placeholders bound where a frame has no
-/// clusters, shadow maps or environment.
+/// The lighting layouts, the LTC table, and the placeholders bound where a
+/// frame has no clusters, shadow maps or environment.
 pub struct LightingGroup {
     pub layouts: LightingLayouts,
     clusters: [Buffer; 3],
@@ -283,8 +284,6 @@ pub struct LightingGroup {
     _unoccluded: Texture,
     unoccluded: TextureView,
     ltc: ltc::LtcTable,
-    _no_contacts: Texture,
-    no_contacts: TextureView,
 }
 
 impl Resource for LightingGroup {}
@@ -337,8 +336,6 @@ impl LightingGroup {
             unoccluded: view(&unoccluded, TextureViewDimension::D2),
             _unoccluded: unoccluded,
             ltc: ltc::LtcTable::new(gpu)?,
-            no_contacts: view(&no_contacts, TextureViewDimension::D2),
-            _no_contacts: no_contacts,
         })
     }
 
@@ -430,7 +427,6 @@ impl LightingGroup {
                 view_entry(17, sources.occlusion.unwrap_or(&self.unoccluded)),
                 view_entry(18, &self.ltc.view),
                 sampler_entry(19, &self.ltc.sampler),
-                view_entry(22, sources.contact_mask.unwrap_or(&self.no_contacts)),
             ]);
         }
 

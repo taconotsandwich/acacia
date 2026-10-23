@@ -1,5 +1,5 @@
 //! The analytic lights, in the renderer's units and with its falloff
-//! (`shaders/pbr/shading/direct.wgsl`), so baked bounce light agrees with the
+//! (`shaders/pbr/shading/punctual.wgsl`), so baked bounce light agrees with the
 //! direct light the renderer shades.
 
 use std::f32::consts::PI;

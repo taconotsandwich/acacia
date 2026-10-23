@@ -56,6 +56,66 @@ fn area_light_luminance_follows_flux_and_emitting_area() {
 }
 
 #[test]
+fn area_light_range_ends_where_the_light_falls_under_the_cutoff() {
+    use std::f32::consts::PI;
+    let reach = (300.0 / (PI * AREA_LIGHT_CUTOFF_LUX)).sqrt();
+    let rect = RectLight {
+        intensity: 300.0,
+        size: glam::Vec2::new(1.0, 0.5),
+        ..Default::default()
+    };
+    assert!((rect.range() - (reach + 0.5 * 1.25f32.sqrt())).abs() < 1e-4);
+    let disc = DiscLight {
+        intensity: 300.0,
+        radius: 0.4,
+        ..Default::default()
+    };
+    assert!((disc.range() - (reach + 0.4)).abs() < 1e-4);
+    // A disc lights the point on its axis at distance d with
+    // P / (pi (r^2 + d^2)): just under the cutoff at its range.
+    let on_axis = 300.0 / (PI * (0.4f32.powi(2) + disc.range().powi(2)));
+    assert!(
+        on_axis <= AREA_LIGHT_CUTOFF_LUX && on_axis > 0.9 * AREA_LIGHT_CUTOFF_LUX,
+        "{on_axis} lux at the range"
+    );
+    // Four times the power reaches twice as far past the extent.
+    let brighter = DiscLight {
+        intensity: 1200.0,
+        ..disc.clone()
+    };
+    assert!((brighter.range() - (2.0 * reach + 0.4)).abs() < 1e-3);
+    // A light that emits nothing reaches nothing.
+    for dark in [
+        RectLight {
+            intensity: 0.0,
+            ..rect.clone()
+        },
+        RectLight {
+            intensity: f32::NAN,
+            ..rect.clone()
+        },
+        RectLight {
+            size: glam::Vec2::new(0.0, 1.0),
+            ..rect.clone()
+        },
+    ] {
+        assert_eq!(dark.range(), 0.0, "{dark:?}");
+    }
+    for dark in [
+        DiscLight {
+            intensity: -1.0,
+            ..disc.clone()
+        },
+        DiscLight {
+            radius: 0.0,
+            ..disc.clone()
+        },
+    ] {
+        assert_eq!(dark.range(), 0.0, "{dark:?}");
+    }
+}
+
+#[test]
 fn area_light_shapes_and_settings_round_trip_through_node_descriptors() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
