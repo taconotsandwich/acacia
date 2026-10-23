@@ -13,6 +13,8 @@ fields = [
 name = "acacia_input_provider_create"
 returns = "u64"
 params = [
+ { name = "resolution", type = "u8" },
+ { name = "panel", type = "*const u8" },
 ]
 
 [[functions]]
@@ -94,4 +96,42 @@ returns = "StatusCode"
 params = [
  { name = "data", type = "*const u8" },
  { name = "length", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_input_provider_write_action"
+returns = "StatusCode"
+params = [
+ { name = "context", type = "u64" },
+ { name = "user", type = "i32" },
+ { name = "action", type = "u64" },
+ { name = "value", type = "*const ControlValue" },
+ { name = "payload", type = "*const u8" },
+]
+
+[[functions]]
+name = "acacia_input_provider_take_maps"
+returns = "i32"
+params = [
+ { name = "context", type = "u64" },
+ { name = "out_user", type = "*mut i32" },
+ { name = "out_maps", type = "*mut u64" },
+ { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_input_provider_map_name"
+returns = "i32"
+params = [
+ { name = "map", type = "u64" },
+ { name = "buffer", type = "*mut u8" },
+ { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_input_open_binding_panel"
+returns = "StatusCode"
+params = [
+ { name = "user", type = "i32" },
+ { name = "out_opened", type = "*mut u8" },
 ]

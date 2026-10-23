@@ -74,7 +74,7 @@ pub(crate) fn resolve_bindings_for_maps(
     active_scheme: Option<&str>,
     device_views: &[DeviceView<'_>],
     maps: &[MapResolution],
-    provided: &HashMap<ActionId, ActionValue>,
+    provided: &HashMap<ActionId, crate::users::ProvidedAction>,
     raw_state: &RawDeviceState,
     interner: &ControlPathInterner,
     intent_log: &mut IntentLog,
@@ -114,7 +114,7 @@ fn resolve_bindings_impl<'a>(
     active_scheme: Option<&str>,
     active_map_names: impl IntoIterator<Item = (&'a str, &'a HashSet<String>)>,
     device_views: Option<&[DeviceView<'_>]>,
-    provided: &HashMap<ActionId, ActionValue>,
+    provided: &HashMap<ActionId, crate::users::ProvidedAction>,
     raw_state: &RawDeviceState,
     interner: &ControlPathInterner,
     intent_log: &mut IntentLog,
@@ -152,10 +152,8 @@ fn resolve_bindings_impl<'a>(
             }
 
             // An action-mode provider's value competes with the bindings,
-            // as one more binding would. Pass-through actions take none.
-            let provided = (action_def.action_type != ActionType::PassThrough)
-                .then(|| provided.get(&action_id))
-                .flatten();
+            // as one more binding would.
+            let provided = provided.get(&action_id).map(|provided| &provided.value);
             let Some(binding_list) = map
                 .bindings
                 .get(&action_id)
@@ -272,6 +270,7 @@ fn resolve_bindings_impl<'a>(
                     action_id,
                     &action_def.value_type,
                     &matching_bindings,
+                    provided,
                     binding_list,
                     &controls,
                     intent_log,
@@ -401,6 +400,7 @@ fn resolve_passthrough(
     action_id: ActionId,
     value_type: &ActionValueType,
     bindings: &[&Binding],
+    provided: Option<&ActionValue>,
     all_bindings: &[Binding],
     controls: &ControlValues<'_>,
     intent_log: &mut IntentLog,
@@ -415,6 +415,28 @@ fn resolve_passthrough(
     let mut current_values = HashMap::default();
     let mut sources = Vec::new();
     let mut live_value = ActionValue::None;
+    let mut record_sample = |key, processed: ActionValue, device| {
+        if preferred_value(&processed, &live_value) || matches!(live_value, ActionValue::None) {
+            live_value = processed.clone();
+        }
+        let changed = previous_values.get(&key).map_or_else(
+            || processed != neutral_value(&processed),
+            |before| *before != processed,
+        );
+        current_values.insert(key, processed.clone());
+        if changed {
+            let intent = ActionIntent {
+                action_id,
+                phase: ActionPhase::Performed,
+                value: processed,
+                timestamp: current_time,
+                frame: current_frame,
+            };
+            for transformed in accessibility.transform(intent, current_time) {
+                record_intent(transformed, device, intent_log, pending_action_events);
+            }
+        }
+    };
     for binding in bindings {
         let index = all_bindings
             .iter()
@@ -430,38 +452,23 @@ fn resolve_passthrough(
                 continue;
             }
             let now_active = is_active(&processed);
-            if preferred_value(&processed, &live_value) || matches!(live_value, ActionValue::None) {
-                live_value = processed.clone();
-            }
             let sample = capture_source(index, &input, &binding.source, frame_delta);
-            let key = sample.key();
-            let changed = previous_values.get(&key).map_or_else(
-                || processed != neutral_value(&processed),
-                |before| *before != processed,
+            record_sample(
+                sample.key(),
+                processed,
+                input.source_device(controls, now_active),
             );
-            current_values.insert(key, processed.clone());
-            if changed {
-                let intent = ActionIntent {
-                    action_id,
-                    phase: ActionPhase::Performed,
-                    value: processed,
-                    timestamp: current_time,
-                    frame: current_frame,
-                    ..Default::default()
-                };
-                for transformed in accessibility.transform(intent, current_time) {
-                    record_intent(
-                        transformed,
-                        input.source_device(controls, now_active),
-                        intent_log,
-                        pending_action_events,
-                    );
-                }
-            }
             if now_active {
                 sources.push(sample);
             }
         }
+    }
+    if let Some(value) = provided {
+        record_sample(
+            super::source::BindingSourceKey::Provider,
+            value.clone(),
+            None,
+        );
     }
     let retained = evaluate_sources(
         action_maps,

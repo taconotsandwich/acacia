@@ -34,6 +34,11 @@ pub(crate) struct UserScratch {
     pub active_maps: Vec<MapResolution>,
 }
 
+pub(crate) struct ProvidedAction {
+    pub value: ActionValue,
+    pub devices: Vec<DeviceId>,
+}
+
 pub struct UserState {
     pub(crate) paired_devices: HashSet<DeviceId>,
     pub intent_log: IntentLog,
@@ -53,7 +58,7 @@ pub struct UserState {
     pub pending_action_events: Vec<ActionPhaseEvent>,
     pub last_rebind_status: Option<RebindStatus>,
     /// The values action-mode providers wrote, by action.
-    pub(crate) provider_actions: HashMap<ActionId, ActionValue>,
+    pub(crate) provider_actions: HashMap<ActionId, ProvidedAction>,
     /// The devices and active maps last reported to the providers.
     pub(crate) reported_maps: Option<(Vec<DeviceId>, Vec<MapId>)>,
     pub(crate) scratch: UserScratch,

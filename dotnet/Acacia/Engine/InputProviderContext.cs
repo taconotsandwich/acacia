@@ -24,9 +24,13 @@ public sealed partial class InputProviderContext
     private bool _closed;
     private readonly ulong _handle;
 
-    internal InputProviderContext()
+    private readonly InputResolution _resolution;
+
+    internal InputProviderContext(InputResolution resolution)
     {
-        _handle = NativeMethods.acacia_input_provider_create();
+        if (!Enum.IsDefined(resolution)) throw new ArgumentOutOfRangeException(nameof(resolution));
+        _resolution = resolution;
+        _handle = NativeMethods.acacia_input_provider_create((byte)resolution, InputProviderRuntime.PanelCallback);
         if (_handle == 0) throw new InvalidOperationException("Input provider could not start.");
         Events = new InputEventWriter(this);
     }
@@ -87,7 +91,11 @@ public sealed partial class InputProviderContext
     internal unsafe void Flush()
     {
         RequireMain();
-        lock (_gate) (_pending, _ready) = (_ready, _pending);
+        lock (_gate)
+        {
+            (_pending, _ready) = (_ready, _pending);
+            (_pendingActions, _readyActions) = (_readyActions, _pendingActions);
+        }
         try
         {
             foreach (var write in _ready)
@@ -96,8 +104,9 @@ public sealed partial class InputProviderContext
                 var value = InputEventWriter.NativeValue(write.Value);
                 Check(NativeMethods.acacia_input_provider_write(_handle, write.Device.Id.Value, write.Path.Id, (IntPtr)(&value)));
             }
+            FlushActions();
         }
-        finally { _ready.Clear(); }
+        finally { _ready.Clear(); _readyActions.Clear(); }
     }
 
     internal void Close()
@@ -107,6 +116,8 @@ public sealed partial class InputProviderContext
             if (_closed) return;
             _closed = true;
             _pending.Clear();
+            _pendingActions.Clear();
+            _readyActions.Clear();
             _devices.Clear();
             _snapshot = Array.Empty<DeviceState>();
         }

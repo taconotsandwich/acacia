@@ -3,7 +3,7 @@ use super::names::name;
 use super::provider_state::lock;
 use super::providers::stream;
 use acacia_input::provider::InputProvider;
-use acacia_input::{ActionValue, ControlId, DeviceId, InputResource, RawInputEvent};
+use acacia_input::{ControlId, DeviceId, InputResource, RawInputEvent};
 use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::{FfiControlValue, StatusCode};
 
@@ -71,30 +71,9 @@ pub unsafe extern "C" fn acacia_input_provider_write(
     if value.value_type != kind.ffi_kind() {
         return StatusCode::InvalidArgument;
     }
-    let values = [
-        value.value_f0,
-        value.value_f1,
-        value.value_f2,
-        value.value_f3,
-        value.value_f4,
-        value.value_f5,
-        value.value_f6,
-    ];
-    if !values.iter().all(|value| value.is_finite()) {
+    let Some(value) = (unsafe { super::provider_actions::decode_value(value, std::ptr::null()) })
+    else {
         return StatusCode::InvalidArgument;
-    }
-    let [x, y, z, a, b, c, d] = values;
-    let value = match value.value_type {
-        1 if x == 0.0 || x == 1.0 => ActionValue::Bool(x != 0.0),
-        2 => ActionValue::Axis(x),
-        3 => ActionValue::Vector2([x, y]),
-        4 => ActionValue::Vector3([x, y, z]),
-        5 => ActionValue::Quaternion([x, y, z, a]),
-        6 => ActionValue::Pose {
-            position: [x, y, z],
-            rotation: [a, b, c, d],
-        },
-        _ => return StatusCode::InvalidArgument,
     };
     lock(&shared).events.push(RawInputEvent {
         device_id: DeviceId(device),

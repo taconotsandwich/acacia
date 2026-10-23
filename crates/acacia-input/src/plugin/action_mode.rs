@@ -5,14 +5,22 @@ use crate::users::InputUserError;
 use crate::{DeviceId, InputUser};
 
 impl InputResource {
-    /// Opens the binding panel of a provider that one of the user's devices
-    /// comes from, such as Steam Input's. False when no provider has one.
-    pub fn open_binding_panel(&mut self, user: InputUser) -> Result<bool, InputUserError> {
+    /// Prepares the user's provider panels. Open the returned operation after
+    /// releasing the input resource borrow; callbacks may reenter input.
+    pub fn binding_panel(
+        &mut self,
+        user: InputUser,
+    ) -> Result<Option<crate::provider::InputBindingPanel>, InputUserError> {
         if self.users.get(user).is_none() {
             return Err(InputUserError::InvalidUser);
         }
         let devices = self.user_device_ids(user);
-        Ok(self.providers.open_binding_panel(user, &devices))
+        Ok(self.providers.binding_panel(user, &devices))
+    }
+
+    /// Whether a user currently reads this device, including primary-user fallback.
+    pub fn device_is_eligible(&self, user: InputUser, device: DeviceId) -> bool {
+        self.users.eligible(user, device)
     }
 
     /// Whether bindings read the device: false for a device whose provider
@@ -50,20 +58,42 @@ impl InputResource {
                 );
                 continue;
             }
-            if let Some(state) = self.users.get_mut(event.user) {
-                let value = self.action_maps.normalize_action_value(event.value);
-                state.provider_actions.insert(event.action, value);
+            let devices = event
+                .devices
+                .into_iter()
+                .filter(|device| {
+                    self.known_devices
+                        .get(device)
+                        .is_some_and(|known| known.resolution == InputResolution::Actions)
+                        && self.users.eligible(event.user, *device)
+                })
+                .collect::<Vec<_>>();
+            if !devices.is_empty() {
+                if let Some(state) = self.users.get_mut(event.user) {
+                    let value = self.action_maps.normalize_action_value(event.value);
+                    state.provider_actions.insert(
+                        event.action,
+                        crate::users::ProvidedAction { value, devices },
+                    );
+                }
             }
         }
         let handles = self.users().collect::<Vec<_>>();
         for handle in handles {
-            let takes_actions = self.known_devices.iter().any(|(id, known)| {
-                known.resolution == InputResolution::Actions && self.users.eligible(handle, *id)
+            let eligible = self
+                .known_devices
+                .iter()
+                .filter_map(|(id, known)| {
+                    (known.resolution == InputResolution::Actions
+                        && self.users.eligible(handle, *id))
+                    .then_some(*id)
+                })
+                .collect::<crate::hash::HashSet<_>>();
+            let state = self.users.get_mut(handle).expect("allocated user is valid");
+            state.provider_actions.retain(|_, provided| {
+                provided.devices.retain(|device| eligible.contains(device));
+                !provided.devices.is_empty()
             });
-            if !takes_actions {
-                let state = self.users.get_mut(handle).expect("allocated user is valid");
-                state.provider_actions.clear();
-            }
         }
     }
 

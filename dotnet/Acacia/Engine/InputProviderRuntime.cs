@@ -12,7 +12,7 @@ public static partial class InputProviderRegistration
     }
 }
 
-internal static class InputProviderRuntime
+internal static partial class InputProviderRuntime
 {
     private sealed class Entry(Type type, Func<InputDeviceProvider> factory)
     {
@@ -57,7 +57,9 @@ internal static class InputProviderRuntime
         {
             var provider = entry.Factory() ?? throw new InvalidOperationException("Input provider factory returned null.");
             if (!s_active || !Entries.Contains(entry)) return;
-            var context = new InputProviderContext();
+            var resolution = provider.Resolution;
+            if (!s_active || !Entries.Contains(entry)) return;
+            var context = new InputProviderContext(resolution);
             entry.Provider = provider;
             entry.Context = context;
             try { provider.Start(context); }
@@ -87,7 +89,11 @@ internal static class InputProviderRuntime
                 provider.Poll();
                 if (context.IsClosed) continue;
                 context.RefreshDisplay(provider);
-                if (!context.IsClosed) context.Flush();
+            }
+            foreach (var entry in snapshot)
+            {
+                if (!s_active) break;
+                if (entry.Context is { IsClosed: false } context) context.Flush();
             }
         }
         finally { s_polling = false; }

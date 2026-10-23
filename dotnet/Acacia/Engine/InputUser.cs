@@ -55,6 +55,14 @@ public readonly partial struct InputUser : IEquatable<InputUser>
         }
     }
 
+    public unsafe bool OpenBindingPanel()
+    {
+        byte opened = 0;
+        var status = NativeMethods.acacia_input_open_binding_panel(RequireIndex(), (IntPtr)(&opened));
+        if (status != StatusCode.Ok) throw new InvalidOperationException(NativeErrors.Describe("Input binding panel failed", status));
+        return opened != 0;
+    }
+
     public void Pair(InputDevice device) => ChangePair(device, true);
     public void Unpair(InputDevice device) => ChangePair(device, false);
 

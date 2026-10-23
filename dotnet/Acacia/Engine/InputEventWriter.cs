@@ -11,6 +11,8 @@ public sealed class InputEventWriter
     public void Write(InputDevice device, InputControlPath control, Vector2 value) => Write(device, control, InputValue.FromVector2(value));
     public void Write(InputDevice device, InputControlPath control, InputValue value) => _context.Queue(device, control, value);
 
+    public void WriteAction(InputUser user, InputAction action, InputValue value) => _context.QueueAction(user, action, value);
+
     internal static ControlValue NativeValue(InputValue value)
     {
         ControlValue native = new() { ValueType = (byte)value.Kind };
@@ -27,6 +29,11 @@ public sealed class InputEventWriter
             case InputValueKind.Pose:
                 var p = value.Pose; native.ValueF0 = p.Position.X; native.ValueF1 = p.Position.Y; native.ValueF2 = p.Position.Z;
                 native.ValueF3 = p.Rotation.X; native.ValueF4 = p.Rotation.Y; native.ValueF5 = p.Rotation.Z; native.ValueF6 = p.Rotation.W; break;
+            case InputValueKind.Custom:
+                native.CustomTypeId = value.CustomTypeId; native.CustomSchemaHash = value.CustomSchemaHash;
+                native.CustomActuated = value.IsActuated ? (byte)1 : (byte)0;
+                value.TryGetCustom(value.CustomTypeId, value.CustomSchemaHash, out var payload);
+                native.PayloadLen = payload.Length; break;
             default: throw new ArgumentException("The value is not a declared device control type.", nameof(value));
         }
         return native;

@@ -74,6 +74,7 @@ impl InputResource {
         for device in removed.paired_devices() {
             self.providers.stop_haptics(device);
         }
+        self.providers.active_maps_changed(user, &[], &[]);
         Ok(())
     }
 

@@ -1,5 +1,6 @@
 use super::helpers::decode_str;
 use super::names::name;
+use super::provider_session::{PanelCallback, Session, SessionState};
 use super::provider_state::{lock, ManagedDevice, Metadata, Providers, Shared, Stream};
 use acacia_input::provider::{ControlInfo, DeviceInfo, InputProvider, PlatformUserId};
 use acacia_input::{ActionValueType, ControlBindingKind, DeviceId, InputResource};
@@ -16,14 +17,32 @@ static NEXT_DEVICE: AtomicU32 = AtomicU32::new(u32::MAX - 2);
 
 pub(super) fn stream(context: u64, device: u32) -> Option<Shared> {
     read_resource::<Providers, _>(|providers| {
-        providers.contexts.get(&context)?.get(&device).cloned()
+        providers
+            .contexts
+            .get(&context)?
+            .devices
+            .get(&device)
+            .cloned()
     })
     .ok()
     .flatten()
 }
 
+/// # Safety
+/// A non-null callback has the PanelCallback signature and remains callable
+/// until this context closes. It is invoked only outside world borrows.
 #[no_mangle]
-pub extern "C" fn acacia_input_provider_create() -> u64 {
+pub unsafe extern "C" fn acacia_input_provider_create(resolution: u8, panel: *const u8) -> u64 {
+    let resolution = match resolution {
+        0 => acacia_input::InputResolution::Bindings,
+        1 => acacia_input::InputResolution::Actions,
+        _ => return 0,
+    };
+    let panel = if panel.is_null() {
+        None
+    } else {
+        Some(unsafe { std::mem::transmute::<*const u8, PanelCallback>(panel) })
+    };
     write_world(|world| {
         if world.get_resource::<InputResource>().is_none() {
             return 0;
@@ -36,10 +55,17 @@ pub extern "C" fn acacia_input_provider_create() -> u64 {
         else {
             return 0;
         };
-        world
-            .resource_mut::<Providers>()
-            .contexts
-            .insert(id, HashMap::new());
+        world.resource_mut::<Providers>().contexts.insert(
+            id,
+            Session {
+                devices: HashMap::new(),
+                state: Arc::new(Mutex::new(SessionState {
+                    resolution,
+                    panel,
+                    ..Default::default()
+                })),
+            },
+        );
         id
     })
     .unwrap_or(0)
@@ -51,12 +77,19 @@ pub extern "C" fn acacia_input_provider_close(context: u64) -> StatusCode {
         let Some(providers) = world.get_resource_mut::<Providers>() else {
             return StatusCode::InvalidHandle;
         };
-        let Some(devices) = providers.contexts.remove(&context) else {
+        let Some(session) = providers.contexts.remove(&context) else {
             return StatusCode::InvalidHandle;
         };
 
+        {
+            let mut state = lock(&session.state);
+            state.closed = true;
+            state.actions.clear();
+            state.maps.clear();
+            state.reported.clear();
+        }
         let input = world.resource_mut::<InputResource>();
-        for device in devices.keys() {
+        for device in session.devices.keys() {
             input.providers.remove(DeviceId(*device));
         }
         StatusCode::Ok
@@ -88,6 +121,9 @@ pub unsafe extern "C" fn acacia_input_provider_add_device(
         {
             return StatusCode::InvalidHandle;
         }
+        let session = world.resource::<Providers>().contexts[&context]
+            .state
+            .clone();
         let input = world.resource_mut::<InputResource>();
         let Some(layout) = name(input, layout_id).and_then(|name| input.layouts().get(name)) else {
             return StatusCode::InvalidArgument;
@@ -133,6 +169,8 @@ pub unsafe extern "C" fn acacia_input_provider_add_device(
             }],
             stream: shared.clone(),
             metadata: Metadata::default(),
+            session,
+            context,
         }));
 
         world
@@ -140,6 +178,7 @@ pub unsafe extern "C" fn acacia_input_provider_add_device(
             .contexts
             .get_mut(&context)
             .expect("validated provider")
+            .devices
             .insert(device, shared);
         unsafe {
             out_device.write(device);
@@ -158,7 +197,7 @@ pub extern "C" fn acacia_input_provider_remove_device(context: u64, device: u32)
         if providers
             .contexts
             .get_mut(&context)
-            .and_then(|devices| devices.remove(&device))
+            .and_then(|session| session.devices.remove(&device))
             .is_none()
         {
             return StatusCode::InvalidHandle;

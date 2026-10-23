@@ -2033,7 +2033,7 @@ uint8_t acacia_input_binding_glyph(const acacia_input_binding_key* key, uint8_t*
 acacia_status_code acacia_input_user_rumble(int32_t user_index, float low, float high, double duration);
 acacia_status_code acacia_input_user_stop_rumble(int32_t user_index);
 int32_t acacia_input_test_world_haptics(uint8_t* out_ptr, int32_t capacity);
-uint64_t acacia_input_provider_create(void);
+uint64_t acacia_input_provider_create(uint8_t resolution, const uint8_t* panel);
 acacia_status_code acacia_input_provider_close(uint64_t context);
 acacia_status_code acacia_input_provider_add_device(uint64_t context, uint32_t layout_id, const uint8_t* name_ptr, int32_t name_len, uint64_t platform_user, uint32_t* out_device);
 acacia_status_code acacia_input_provider_remove_device(uint64_t context, uint32_t device);
@@ -2043,6 +2043,10 @@ acacia_status_code acacia_input_provider_usage(uint64_t context, uint32_t device
 uint8_t acacia_input_provider_take_rumble(uint64_t context, uint32_t device, acacia_input_provider_rumble* out_rumble);
 acacia_status_code acacia_input_test_world_poll_providers(void);
 acacia_status_code acacia_input_provider_layouts(const uint8_t* data, int32_t length);
+acacia_status_code acacia_input_provider_write_action(uint64_t context, int32_t user, uint64_t action, const acacia_control_value* value, const uint8_t* payload);
+int32_t acacia_input_provider_take_maps(uint64_t context, int32_t* out_user, uint64_t* out_maps, int32_t capacity);
+int32_t acacia_input_provider_map_name(uint64_t map, uint8_t* buffer, int32_t capacity);
+acacia_status_code acacia_input_open_binding_panel(int32_t user, uint8_t* out_opened);
 uint8_t acacia_input_touchscreen_available(void);
 int32_t acacia_input_touch_count(void);
 uint8_t acacia_input_get_touch(int32_t index, acacia_input_touch* out_touch);
