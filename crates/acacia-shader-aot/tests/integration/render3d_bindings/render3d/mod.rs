@@ -212,5 +212,6 @@ pub fn qualify(gpu: &GpuDevice) {
     deferred::optional_lighting_groups_render(&fixture);
     sky::visible_and_ibl_rotation_agree(&fixture);
     sky::sky_is_drawn_in_pre_exposed_luminance(&fixture);
+    sky::rays::cubemap_sky_follows_each_pixel_ray(&fixture);
     culling::culled_instances_draw_through_the_compact_group(fixture);
 }

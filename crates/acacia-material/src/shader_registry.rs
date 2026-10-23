@@ -231,6 +231,7 @@ pub const SKYBOX: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/uniforms.wgsl"),
         include_pair!("shaders/sky/rotation.wgsl"),
         include_pair!("shaders/public/render/camera.wgsl"),
+        include_pair!("shaders/common/view_ray.wgsl"),
     ],
     define_sets: &[&[]],
 };

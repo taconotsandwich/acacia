@@ -5,10 +5,11 @@ use acacia_light3d::{IblDiffuseIrradiance, IblPrefilteredEnv};
 use acacia_material::{CameraUniforms, SkyboxPipelineRes};
 use acacia_render::RenderTargetSettings;
 use glam::camera::rh::proj::directx::perspective;
-use glam::camera::rh::view::look_at_mat4;
+use glam::camera::rh::view::look_to_mat4;
 use glam::{Mat4, Vec3};
 
 pub mod physical;
+pub mod rays;
 
 const SOURCE_SIZE: u32 = 32;
 const FACE_COLORS: [[u8; 4]; 6] = [
@@ -158,6 +159,11 @@ impl VisibleTarget {
     }
 
     fn draw(&self, gpu: &GpuDevice, sky: &SkyboxPipelineRes, camera: &api::BindGroup) -> [f32; 3] {
+        self.render(gpu, sky, camera);
+        self.center(gpu)
+    }
+
+    fn render(&self, gpu: &GpuDevice, sky: &SkyboxPipelineRes, camera: &api::BindGroup) {
         let output = self.color.create_view(&Default::default());
         let color = self
             .multisampled
@@ -196,7 +202,6 @@ impl VisibleTarget {
             pass.draw(0..3, 0..1);
         }
         gpu.submit(encoder.finish()).unwrap();
-        self.center(gpu)
     }
 
     /// The colour at the centre of the target, which is opaque.
@@ -254,8 +259,15 @@ impl VisibleTarget {
     }
 }
 
-fn camera_group(fixture: &Fixture, pre_exposure: f32) -> (api::Buffer, api::BindGroup) {
-    let view = look_at_mat4(Vec3::ZERO, Vec3::NEG_Z, Vec3::Y);
+/// A camera at `eye` looking along `forward`, 90 degrees across vertically at
+/// the target's 4:3.
+fn camera_group(
+    fixture: &Fixture,
+    eye: Vec3,
+    forward: Vec3,
+    pre_exposure: f32,
+) -> (api::Buffer, api::BindGroup) {
+    let view = look_to_mat4(eye, forward, Vec3::Y);
     let projection = perspective(std::f32::consts::FRAC_PI_2, 4.0 / 3.0, 0.1, 100.0);
     let view_projection = projection * view;
     let uniforms = CameraUniforms {
@@ -263,7 +275,7 @@ fn camera_group(fixture: &Fixture, pre_exposure: f32) -> (api::Buffer, api::Bind
         proj: projection.to_cols_array_2d(),
         view_proj: view_projection.to_cols_array_2d(),
         inv_view_proj: view_projection.inverse().to_cols_array_2d(),
-        camera_position: [0.0; 3],
+        camera_position: eye.to_array(),
         near: 0.1,
         far: 100.0,
         frame_index: 0,
@@ -367,7 +379,7 @@ pub fn visible_and_ibl_rotation_agree(fixture: &Fixture) {
         .groups
         .get_layout(fixture.init.camera_ub.layout)
         .unwrap();
-    let (_camera_buffer, camera) = camera_group(fixture, 1.0);
+    let (_camera_buffer, camera) = camera_group(fixture, Vec3::ZERO, Vec3::NEG_Z, 1.0);
     let forward = Vec3::NEG_Z;
     let initial_face = cube_face(forward);
     let rotated_face = cube_face(inverse_yaw(forward, 90.0));
@@ -500,7 +512,7 @@ pub fn sky_is_drawn_in_pre_exposed_luminance(fixture: &Fixture) {
         .groups
         .get_layout(fixture.init.camera_ub.layout)
         .unwrap();
-    let (_camera_buffer, camera) = camera_group(fixture, 0.25);
+    let (_camera_buffer, camera) = camera_group(fixture, Vec3::ZERO, Vec3::NEG_Z, 0.25);
     let face = cube_face(Vec3::NEG_Z);
     for samples in [1, 4] {
         for scale in [1.0, 0.75] {

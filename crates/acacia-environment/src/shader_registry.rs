@@ -32,6 +32,10 @@ const PHYSICAL_SKY_INCLUDES: &[(&str, &str)] = &[
         "shaders/public/render/camera.wgsl",
         include_str!("../../../shaders/public/render/camera.wgsl"),
     ),
+    (
+        "shaders/common/view_ray.wgsl",
+        include_str!("../../../shaders/common/view_ray.wgsl"),
+    ),
 ];
 
 pub const VARIANT_SETS: &[ShaderVariantSet] = &[

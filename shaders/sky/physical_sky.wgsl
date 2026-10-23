@@ -8,6 +8,7 @@
 
 #import "atmosphere.wgsl"
 #import "../common/uniforms.wgsl"
+#import "../common/view_ray.wgsl"
 
 @group(1) @binding(0) var<uniform> atmosphere: Atmosphere;
 @group(1) @binding(1) var<uniform> view: SkyView;
@@ -24,26 +25,13 @@ struct SkyOutput {
     @location(0) direction: vec3<f32>,
 };
 
-// The world direction through `ndc`, from the projection and the view's
-// rotation alone. Unprojecting through `inv_view_proj` loses the direction
-// to the camera's position, degrees of it some kilometres up, and to the
-// near-degenerate depth rows of the projection: the view-space ray is the
-// one direction both screen rows of the projection map to `ndc`, the cross
-// product of the two, turned to look down -z as views do.
-fn view_ray(ndc: vec2<f32>) -> vec3<f32> {
-    let p = transpose(camera.proj);
-    let ray = cross(p[0].xyz - ndc.x * p[3].xyz, p[1].xyz - ndc.y * p[3].xyz);
-    let rotation = mat3x3<f32>(camera.view[0].xyz, camera.view[1].xyz, camera.view[2].xyz);
-    return transpose(rotation) * select(ray, -ray, ray.z > 0.0);
-}
-
 @vertex
 fn vs_main(@builtin(vertex_index) vertex_index: u32) -> SkyOutput {
     let x = f32(i32(vertex_index & 1u) * 4 - 1);
     let y = f32(i32(vertex_index & 2u) * 2 - 1);
     var out: SkyOutput;
     out.position = vec4<f32>(x, y, 1.0, 1.0);
-    out.direction = view_ray(vec2<f32>(x, y));
+    out.direction = view_ray(vec2<f32>(x, y), camera.proj, camera.view);
     return out;
 }
 
