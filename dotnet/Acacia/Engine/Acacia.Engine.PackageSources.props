@@ -106,6 +106,7 @@
     <Compile Include="MarshalHelper.cs" />
     <Compile Include="Mathematics/AcaciaMath.cs" />
     <Compile Include="Mathematics/Bounds3D.cs" />
+    <Compile Include="Mathematics/BoundsInt.cs" />
     <Compile Include="Mathematics/Color.cs" />
     <Compile Include="Mathematics/Color32.cs" />
     <Compile Include="Mathematics/RangeInt.cs" />
@@ -113,6 +114,7 @@
     <Compile Include="Mathematics/Rect.cs" />
     <Compile Include="Mathematics/RectInt.cs" />
     <Compile Include="Mathematics/Vector2Int.cs" />
+    <Compile Include="Mathematics/Vector3Int.cs" />
     <Compile Include="NativeComponentCache.cs" />
     <Compile Include="NativeEntry.cs" />
     <Compile Include="NativeErrors.cs" />
