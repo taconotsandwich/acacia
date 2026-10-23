@@ -1,7 +1,9 @@
 //! The environment the scene is lit by: the sky drawn behind it, captured
 //! into a cube in the frame graph and filtered there into the image-based
 //! lighting the scene's materials read, an [`IblPrefilteredEnv`] and an
-//! [`IblDiffuseIrradiance`], with the [`IblBrdfLut`] they are read with.
+//! [`IblDiffuseIrradiance`], with the [`IblBrdfLut`] they are read with. Its
+//! irradiance is projected to spherical harmonics there too, which the
+//! [`EnvironmentLighting`] holds with the cube.
 //!
 //! The sky captured is the one drawn: the scene's atmosphere unless the
 //! scene authors a cubemap sky, and otherwise the enabled, loaded skybox. A
@@ -10,6 +12,7 @@
 //! capture updates them in place.
 
 mod gpu;
+mod sh;
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -17,7 +20,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{BindGroup, TextureViewDescriptor, TextureViewDimension};
 use acacia_gpu::{GpuDevice, GpuDeviceId, TextureHandle, TextureStore};
-use acacia_light3d::{IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv};
+use acacia_light3d::{EnvironmentLighting, IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv};
 use acacia_render::RenderGraph;
 use acacia_render3d::skybox::Skybox;
 use acacia_render3d::{AuthoredSkyCubemap, SkyEnvironmentUpdate};
@@ -39,9 +42,9 @@ pub(crate) struct EnvironmentCapture {
     written: Option<CaptureKey>,
     /// Whether the scene has a sky to capture this frame.
     active: bool,
-    /// Whether the world's prefiltered environment and irradiance are the
+    /// The captures the world's lighting has held, while the world holds the
     /// capture's.
-    inserted: bool,
+    inserted: Option<u64>,
     /// What the cube holds, stored by the pass that captures it.
     captured: Arc<Mutex<Option<CaptureKey>>>,
     /// Counts the captures the frame graph ran.
@@ -91,6 +94,8 @@ struct Lighting {
     brdf: Option<IblBrdfLut>,
     /// The capture's targets to insert, once a capture ran.
     insert: Option<(IblPrefilteredEnv, IblDiffuseIrradiance)>,
+    /// The sky's lighting to insert, after each capture.
+    environment: Option<EnvironmentLighting>,
     /// Whether to take the capture's targets out of the world.
     remove: bool,
 }
@@ -119,7 +124,7 @@ impl EnvironmentCapture {
             return Ok(());
         };
         if self.device != Some(gpu.id()) {
-            lighting.remove = self.inserted;
+            lighting.remove = self.inserted.is_some();
             *self = Self {
                 device: Some(gpu.id()),
                 ..Self::default()
@@ -128,7 +133,7 @@ impl EnvironmentCapture {
         let source = source(world, &textures);
         self.active = source.is_some();
         let Some(source) = source else {
-            lighting.remove |= std::mem::take(&mut self.inserted);
+            lighting.remove |= self.inserted.take().is_some();
             return Ok(());
         };
         if self.gpu.is_none() {
@@ -166,9 +171,17 @@ impl EnvironmentCapture {
             }
             self.written = Some(key);
         }
-        if !self.inserted && self.count.load(Ordering::Acquire) > 0 {
-            lighting.insert = Some((capture.prefiltered.clone(), capture.irradiance.clone()));
-            self.inserted = true;
+        let count = self.count.load(Ordering::Acquire);
+        if count > 0 && self.inserted != Some(count) {
+            if self.inserted.is_none() {
+                lighting.insert = Some((capture.prefiltered.clone(), capture.irradiance.clone()));
+            }
+            lighting.environment = Some(EnvironmentLighting {
+                cube: capture.prefiltered.clone(),
+                sh: capture.sh.coefficients.clone(),
+                version: count,
+            });
+            self.inserted = Some(count);
         }
         Ok(())
     }
@@ -333,8 +346,8 @@ fn source(world: &World, textures: &TextureStore) -> Option<Source> {
 }
 
 /// Point the capture at the scene's sky before the frame renders, and hand
-/// the world's lighting the capture's targets once a capture ran, or take
-/// them back when the scene has no sky.
+/// the world's lighting the capture's targets once a capture ran, with the
+/// count of captures run, or take them back when the scene has no sky.
 pub(crate) fn prepare_environment_capture(world: &mut World) {
     let Some(mut capture) = world.remove_resource::<EnvironmentCapture>() else {
         return;
@@ -347,6 +360,7 @@ pub(crate) fn prepare_environment_capture(world: &mut World) {
     if lighting.remove {
         world.remove_resource::<IblPrefilteredEnv>();
         world.remove_resource::<IblDiffuseIrradiance>();
+        world.remove_resource::<EnvironmentLighting>();
     }
     if let Some(brdf) = lighting.brdf {
         world.insert_resource(brdf);
@@ -354,5 +368,8 @@ pub(crate) fn prepare_environment_capture(world: &mut World) {
     if let Some((prefiltered, irradiance)) = lighting.insert {
         world.insert_resource(prefiltered);
         world.insert_resource(irradiance);
+    }
+    if let Some(environment) = lighting.environment {
+        world.insert_resource(environment);
     }
 }

@@ -1,8 +1,9 @@
 //! The atmosphere's lookup tables, built on the GPU by the passes the
-//! environment hands the sky feature, and the sky captured after them,
-//! against the CPU model.
+//! environment hands the sky feature, and the sky captured after them and
+//! projected to its irradiance, against the CPU model.
 
 mod capture;
+mod capture_sh;
 mod reference;
 mod sky;
 mod sky_view;
@@ -369,4 +370,36 @@ fn cubemap_capture_holds_the_sky_drawn() {
         return;
     };
     capture::check_cubemap_capture(&gpu);
+}
+
+#[test]
+fn portable_atmosphere_capture_projects_to_sh_irradiance() {
+    let Some(gpu) = portable_gpu() else {
+        return;
+    };
+    capture_sh::check_atmosphere_sh(&gpu);
+}
+
+#[test]
+fn atmosphere_capture_projects_to_sh_irradiance() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    capture_sh::check_atmosphere_sh(&gpu);
+}
+
+#[test]
+fn portable_cubemap_capture_projects_to_sh_irradiance() {
+    let Some(gpu) = portable_gpu() else {
+        return;
+    };
+    capture_sh::check_cubemap_sh(&gpu);
+}
+
+#[test]
+fn cubemap_capture_projects_to_sh_irradiance() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    capture_sh::check_cubemap_sh(&gpu);
 }

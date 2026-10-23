@@ -1,5 +1,5 @@
 //! The capture's pipelines, its cube and the image-based lighting it is
-//! filtered into, made once for a device.
+//! filtered and projected into, made once for a device.
 
 use std::collections::BTreeSet;
 
@@ -11,6 +11,7 @@ use acacia_light3d::{
 };
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
+use super::sh::ShProjection;
 use crate::atmosphere_luts::{GpuSkyView, LutGpu};
 
 /// The texels across each face of the captured cube: those of the
@@ -59,6 +60,7 @@ pub(super) struct CaptureGpu {
     targets: IblFilterTargets,
     pub(super) prefiltered: IblPrefilteredEnv,
     pub(super) irradiance: IblDiffuseIrradiance,
+    pub(super) sh: ShProjection,
 }
 
 impl CaptureGpu {
@@ -132,15 +134,23 @@ impl CaptureGpu {
         let irradiance = IblDiffuseIrradiance::new_empty(gpu)?;
         let filter = IblFilter::new(gpu, library)?;
         let targets = filter.targets(gpu, &cube_view, &prefiltered, &irradiance)?;
+        let sh = ShProjection::new(gpu, library, &cube)?;
         let capture = Self {
             atmosphere: capture_pipeline(
                 gpu,
                 library,
                 "sky_capture_atmosphere",
+                "cs_main",
                 &atmosphere_layout,
             )?,
             atmosphere_layout,
-            cubemap: capture_pipeline(gpu, library, "sky_capture_cubemap", &cubemap_layout)?,
+            cubemap: capture_pipeline(
+                gpu,
+                library,
+                "sky_capture_cubemap",
+                "cs_main",
+                &cubemap_layout,
+            )?,
             cubemap_layout,
             view: uniform_buffer(
                 gpu,
@@ -161,6 +171,7 @@ impl CaptureGpu {
             targets,
             prefiltered,
             irradiance,
+            sh,
         };
         Ok((capture, IblBrdfLut::new(gpu, library)?))
     }
@@ -251,7 +262,7 @@ impl CaptureGpu {
     }
 
     /// Record the capture of the sky `group` reads into the cube, then its
-    /// filtering into the image-based lighting.
+    /// filtering into the image-based lighting and its projection.
     pub(super) fn dispatch(
         &self,
         pass: &mut ComputePass<'_>,
@@ -266,6 +277,7 @@ impl CaptureGpu {
         let groups = CAPTURE_SIZE.div_ceil(WORKGROUP_SIZE);
         pass.dispatch_workgroups(groups, groups, 6);
         self.filter.dispatch(pass, &self.targets);
+        self.sh.dispatch(pass);
     }
 }
 
@@ -303,7 +315,7 @@ fn texture_entry(binding: u32, view_dimension: TextureViewDimension) -> BindGrou
     }
 }
 
-fn sampler_entry(binding: u32) -> BindGroupLayoutEntry {
+pub(super) fn sampler_entry(binding: u32) -> BindGroupLayoutEntry {
     BindGroupLayoutEntry {
         binding,
         visibility: ShaderStages::COMPUTE,
@@ -326,10 +338,13 @@ fn faces_entry(binding: u32) -> BindGroupLayoutEntry {
     }
 }
 
-fn capture_pipeline(
+/// The pipeline of `entry_point` in the shader set `name`, reading one group
+/// of `layout`.
+pub(super) fn capture_pipeline(
     gpu: &GpuDevice,
     library: &ShaderLibrary,
     name: &str,
+    entry_point: &str,
     layout: &BindGroupLayout,
 ) -> Result<ComputePipeline, ShaderError> {
     let module = gpu.create_shader_module(&ShaderModuleDescriptor {
@@ -345,7 +360,7 @@ fn capture_pipeline(
         label: Some(name),
         layout: Some(&pipeline_layout),
         module: &module,
-        entry_point: Some("cs_main"),
+        entry_point: Some(entry_point),
         compilation_options: PipelineCompilationOptions::default(),
         cache: None,
     })?)

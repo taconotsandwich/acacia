@@ -28,7 +28,7 @@ use crate::environment_capture::EnvironmentCapture;
 use crate::{Atmosphere, SkyCubemap};
 
 /// The texels across each face of the captured cube.
-const SIZE: u32 = PREFILTER_BASE_SIZE;
+pub(super) const SIZE: u32 = PREFILTER_BASE_SIZE;
 /// The columns and rows compared on each face: both edges, the quarters,
 /// and both sides of the middle, where the side faces cross the horizon.
 const SAMPLED: [u32; 8] = [0, 21, 42, 63, 64, 85, 106, 127];
@@ -66,7 +66,7 @@ const IRRADIANCE_TOLERANCE: f32 = 0.007;
 
 /// One colour per face of the turned sky, from +X to -Z, each channel lit
 /// so that no texel is held to the error floor.
-const FACES: [[u8; 4]; 6] = [
+pub(super) const FACES: [[u8; 4]; 6] = [
     [255, 40, 40, 255],
     [40, 255, 40, 255],
     [40, 40, 255, 255],
@@ -75,7 +75,7 @@ const FACES: [[u8; 4]; 6] = [
     [255, 40, 255, 255],
 ];
 /// The large sky's first mip and its second, which the capture reads.
-const SKY: [u8; 4] = [200, 150, 100, 255];
+pub(super) const SKY: [u8; 4] = [200, 150, 100, 255];
 const MIP_SKY: [u8; 4] = [60, 120, 240, 255];
 
 /// The direction through the centre of texel `(x, y)` of `face` of a cube
@@ -96,11 +96,11 @@ fn texel_direction(face: u32, x: u32, y: u32, size: u32) -> Vec3 {
 
 /// The direction texel `(x, y)` of the captured cube points in, its faces
 /// stacked one above the other from +X to -Z as they are read back.
-fn cube_direction(x: u32, y: u32) -> Vec3 {
+pub(super) fn cube_direction(x: u32, y: u32) -> Vec3 {
     texel_direction(y / SIZE, x, y % SIZE, SIZE)
 }
 
-fn cube_size(size: u32) -> Extent3d {
+pub(super) fn cube_size(size: u32) -> Extent3d {
     Extent3d {
         width: size,
         height: size,
@@ -109,7 +109,7 @@ fn cube_size(size: u32) -> Extent3d {
 }
 
 /// The cube the capture stored the sky into, before its filtering.
-fn read_capture(app: &App, gpu: &GpuDevice) -> Vec<Vec3> {
+pub(super) fn read_capture(app: &App, gpu: &GpuDevice) -> Vec<Vec3> {
     let cube = app
         .world
         .resource::<EnvironmentCapture>()
@@ -313,7 +313,12 @@ pub(super) fn check_atmosphere_capture(gpu: &GpuDevice) {
 
 /// A cubemap sky in the world's store, `size` texels across: mip `mip` of
 /// face `face` all `colors[mip][face]`.
-fn cubemap(app: &mut App, gpu: &GpuDevice, size: u32, colors: &[[[u8; 4]; 6]]) -> TextureHandle {
+pub(super) fn cubemap(
+    app: &mut App,
+    gpu: &GpuDevice,
+    size: u32,
+    colors: &[[[u8; 4]; 6]],
+) -> TextureHandle {
     let textures = app.world.resource_mut::<TextureStore>();
     let handle = textures.create(
         gpu,

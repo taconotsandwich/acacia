@@ -45,6 +45,15 @@ const PHYSICAL_SKY_INCLUDES: &[(&str, &str)] = &[
 const CAPTURE_ATMOSPHERE_INCLUDES: &[(&str, &str)] =
     &[ATMOSPHERE, CONSTANTS, SKY_LUMINANCE, CUBE_FACE];
 
+const CAPTURE_SH_INCLUDES: &[(&str, &str)] = &[
+    CONSTANTS,
+    CUBE_FACE,
+    (
+        "shaders/common/sh_l2.wgsl",
+        include_str!("../../../shaders/common/sh_l2.wgsl"),
+    ),
+];
+
 const CAPTURE_CUBEMAP_INCLUDES: &[(&str, &str)] = &[
     (
         "shaders/sky/rotation.wgsl",
@@ -95,6 +104,13 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
         root_path: "shaders/sky/capture_cubemap.wgsl",
         root_source: include_str!("../../../shaders/sky/capture_cubemap.wgsl"),
         includes: CAPTURE_CUBEMAP_INCLUDES,
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "sky_capture_sh",
+        root_path: "shaders/sky/capture_sh.wgsl",
+        root_source: include_str!("../../../shaders/sky/capture_sh.wgsl"),
+        includes: CAPTURE_SH_INCLUDES,
         define_sets: &[&[]],
     },
 ];

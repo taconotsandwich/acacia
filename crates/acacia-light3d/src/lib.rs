@@ -9,6 +9,7 @@
 mod area;
 mod bake_profile;
 pub mod components;
+mod environment_lighting;
 pub mod ibl_brdf_lut;
 pub mod ibl_filter;
 pub mod ibl_irradiance;
@@ -27,6 +28,7 @@ pub mod units;
 pub use area::{DiscLight, RectLight, AREA_LIGHT_CUTOFF_LUX};
 pub use bake_profile::LightingBakeProfile;
 pub use components::{AtmosphereLight, DirectionalLight3D, PointLight3D, SpotLight3D};
+pub use environment_lighting::{EnvironmentLighting, ENVIRONMENT_SH_COEFFICIENTS};
 pub use ibl_brdf_lut::{IblBrdfLut, BRDF_LUT_SIZE};
 pub use ibl_filter::{IblFilter, IblFilterTargets};
 pub use ibl_irradiance::{IblDiffuseIrradiance, IRRADIANCE_FACE_SIZE};
