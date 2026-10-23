@@ -222,6 +222,10 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "DirectionalLight3D"
         | "PointLight3D"
         | "SpotLight3D"
+        | "RectLight"
+        | "DiscLight"
+        | "ReflectionProbe"
+        | "ProbeVolume"
         | "LodGroup"
         | "LodIndex"
         | "LodCrossfade" => "acacia-rendering3d",
