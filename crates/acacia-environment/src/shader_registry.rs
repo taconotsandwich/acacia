@@ -63,7 +63,32 @@ const CAPTURE_CUBEMAP_INCLUDES: &[(&str, &str)] = &[
     CUBE_FACE,
 ];
 
+const AERIAL_INCLUDES: &[(&str, &str)] = &[
+    ATMOSPHERE,
+    CONSTANTS,
+    SKY_LUMINANCE,
+    (
+        "shaders/public/render/camera.wgsl",
+        include_str!("../../../shaders/public/render/camera.wgsl"),
+    ),
+    (
+        "shaders/common/view_ray.wgsl",
+        include_str!("../../../shaders/common/view_ray.wgsl"),
+    ),
+    (
+        "shaders/common/screen_uv.wgsl",
+        include_str!("../../../shaders/common/screen_uv.wgsl"),
+    ),
+];
+
 pub const VARIANT_SETS: &[ShaderVariantSet] = &[
+    ShaderVariantSet {
+        name: "sky_aerial_volume",
+        root_path: "shaders/sky/aerial_volume.wgsl",
+        root_source: include_str!("../../../shaders/sky/aerial_volume.wgsl"),
+        includes: AERIAL_INCLUDES,
+        define_sets: &[&[]],
+    },
     ShaderVariantSet {
         name: "sky_transmittance_lut",
         root_path: "shaders/sky/transmittance_lut.wgsl",

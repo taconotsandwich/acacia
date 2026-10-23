@@ -11,20 +11,27 @@
 const SKY_LUMINANCE_STEPS: u32 = 30u;
 const SKY_LUMINANCE_STEP_OFFSET: f32 = 0.3;
 
-fn atmosphere_sky_luminance(
+struct AtmosphereTransport {
+    luminance: vec3<f32>,
+    transmittance: vec3<f32>,
+};
+
+fn atmosphere_transport(
     a: Atmosphere,
     view: SkyView,
     transmittance_lut: texture_2d<f32>,
     multiscattering_lut: texture_2d<f32>,
     lut_sampler: sampler,
     direction: vec3<f32>,
-) -> vec3<f32> {
+    max_distance: f32,
+) -> AtmosphereTransport {
     let r = view.radius;
     let mu = direction.y;
     var ray_length = atmosphere_distance_to_top(a, r, mu);
     if atmosphere_ray_hits_ground(a, r, mu) {
         ray_length = atmosphere_distance_to_ground(a, r, mu);
     }
+    ray_length = min(ray_length, max(max_distance, 0.0));
     var phases: array<vec2<f32>, 2>;
     for (var light = 0u; light < 2u; light++) {
         let cos_theta = dot(direction, view.lights[light].direction);
@@ -67,5 +74,17 @@ fn atmosphere_sky_luminance(
             source, medium.extinction, step_transmittance, dt);
         throughput *= step_transmittance;
     }
-    return luminance;
+    return AtmosphereTransport(luminance, throughput);
+}
+
+fn atmosphere_sky_luminance(
+    a: Atmosphere,
+    view: SkyView,
+    transmittance_lut: texture_2d<f32>,
+    multiscattering_lut: texture_2d<f32>,
+    lut_sampler: sampler,
+    direction: vec3<f32>,
+) -> vec3<f32> {
+    return atmosphere_transport(a, view, transmittance_lut, multiscattering_lut,
+        lut_sampler, direction, 1.0e30).luminance;
 }

@@ -78,6 +78,7 @@ impl From<&AtmosphereMedium> for GpuAtmosphere {
 /// device. The sky-view table belongs to each view's graph; its inputs are
 /// written for each view before the view's graph is built.
 pub(crate) struct LutGpu {
+    pub(super) aerial: super::aerial::AerialGpu,
     pub(crate) transmittance: TextureHandle,
     pub(crate) multiscattering: TextureHandle,
     pub(crate) params: Buffer,
@@ -194,6 +195,7 @@ impl LutGpu {
         })?;
 
         Ok(Self {
+            aerial: super::aerial::AerialGpu::new(gpu, library)?,
             transmittance,
             multiscattering,
             transmittance_pipeline: lut_pipeline(

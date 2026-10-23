@@ -5,6 +5,7 @@
 //! direction, in its own graph, and draws its physical sky behind its scene,
 //! and the environment capture lights the scene with the same sky.
 
+mod aerial;
 mod gpu;
 mod sky;
 mod sky_view;
@@ -216,6 +217,10 @@ impl EnvironmentPassBuilder for AtmospherePasses {
             build.add_passes(graph);
         }
         crate::environment_capture::add_capture(graph, world, update);
+    }
+
+    fn build_aerial(&self, graph: &mut RenderGraph, world: &World, slices: u32) -> bool {
+        aerial::build(graph, world, slices)
     }
 
     /// The sky-view table, for a view whose sky is the atmosphere's: the

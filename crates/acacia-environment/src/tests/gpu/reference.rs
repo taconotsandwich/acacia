@@ -175,6 +175,26 @@ pub(super) fn sky_luminance(
     multiscattering_size: [u32; 2],
     direction: Vec3,
 ) -> Vec3 {
+    segment(
+        medium,
+        view,
+        multiscattering,
+        multiscattering_size,
+        direction,
+        f32::INFINITY,
+    )
+    .0
+}
+
+/// Finite-distance transport through the same medium as the visible sky.
+pub(super) fn segment(
+    medium: &AtmosphereMedium,
+    view: &GpuSkyView,
+    multiscattering: &[Vec3],
+    multiscattering_size: [u32; 2],
+    direction: Vec3,
+    max_distance: f32,
+) -> (Vec3, Vec3) {
     let r = view.radius;
     let mu = direction.y;
     let ray_length = if medium.ray_hits_ground(r, mu) {
@@ -182,6 +202,7 @@ pub(super) fn sky_luminance(
     } else {
         medium.distance_to_top(r, mu)
     };
+    let ray_length = ray_length.min(max_distance.max(0.0));
     let origin = Vec3::new(0.0, r, 0.0);
     let thickness = medium.thickness();
 
@@ -217,5 +238,5 @@ pub(super) fn sky_luminance(
         luminance += throughput * integrate_step(source, sample.extinction, step_transmittance, dt);
         throughput *= step_transmittance;
     }
-    luminance.min(Vec3::splat(HALF_MAX))
+    (luminance.min(Vec3::splat(HALF_MAX)), throughput)
 }

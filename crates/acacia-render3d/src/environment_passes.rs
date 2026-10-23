@@ -25,6 +25,10 @@ pub trait EnvironmentPassBuilder: Send + Sync + 'static {
     /// [`RenderFeature::build`](acacia_render::RenderFeature::build).
     fn build_view(&self, graph: &mut RenderGraph, world: &World);
 
+    /// Build this view's finite-distance atmosphere radiance and RGB
+    /// transmission volumes. The caller must consume or retain both outputs.
+    fn build_aerial(&self, graph: &mut RenderGraph, world: &World, slices: u32) -> bool;
+
     /// Add the pass named `sky` that draws the sky of the view being
     /// rendered behind its scene, after [`Self::build_view`], when the
     /// environment draws that sky, and say whether it did. When it does not,

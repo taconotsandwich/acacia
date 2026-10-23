@@ -2,6 +2,7 @@
 //! environment hands the sky feature, and the sky captured after them and
 //! projected to its irradiance, against the CPU model.
 
+mod aerial;
 mod capture;
 mod capture_sh;
 mod reference;
@@ -402,4 +403,20 @@ fn cubemap_capture_projects_to_sh_irradiance() {
         return;
     };
     capture_sh::check_cubemap_sh(&gpu);
+}
+
+#[test]
+fn aerial_volume_matches_finite_atmosphere_transport() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    aerial::qualify(&gpu);
+}
+
+#[test]
+fn portable_aerial_volume_matches_finite_atmosphere_transport() {
+    let Some(gpu) = portable_gpu() else {
+        return;
+    };
+    aerial::qualify(&gpu);
 }

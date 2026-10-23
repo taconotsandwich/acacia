@@ -141,12 +141,13 @@ fn environment_selects_its_atmosphere_tables_sky_and_capture_without_other_draw_
             "sky_capture_atmosphere",
             "sky_capture_cubemap",
             "sky_capture_sh",
+            "sky_aerial_volume",
             "sky_multiscattering_lut",
             "sky_transmittance_lut",
             "sky_view_lut"
         ])
     );
-    assert_eq!(variant_count(&registries), 7);
+    assert_eq!(variant_count(&registries), 8);
 }
 
 #[test]
