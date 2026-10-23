@@ -98,8 +98,8 @@ pub use material_shader::{
     MATERIAL_SHADER_SCHEMA,
 };
 pub use pbr::{
-    Anisotropy, Clearcoat, DeferredLightingPipelineRes, Hair, PbrMaterial, PbrMaterialUniforms,
-    PbrPipelineRes, ShadingModel, ShadingPath, Sheen, Specular, Transmission,
+    Anisotropy, Clearcoat, DeferredLightingPipelineRes, Eye, Hair, PbrMaterial,
+    PbrMaterialUniforms, PbrPipelineRes, ShadingModel, ShadingPath, Sheen, Specular, Transmission,
 };
 pub use pbr_features::{
     DeferredLightingFeature, ForwardOpaquePbrFeature, ForwardTransmissiveFeature, GBufferFeature,

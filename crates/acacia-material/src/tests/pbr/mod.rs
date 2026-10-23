@@ -35,7 +35,7 @@ fn default_is_white_pbr() {
 
 #[test]
 fn uniforms_layout_size() {
-    assert_eq!(std::mem::size_of::<PbrMaterialUniforms>(), 192);
+    assert_eq!(std::mem::size_of::<PbrMaterialUniforms>(), 208);
     assert_eq!(std::mem::align_of::<PbrMaterialUniforms>(), 4);
 }
 
@@ -174,6 +174,9 @@ fn render_flags_invalidate_the_uniform_signature() {
     assert_ne!(mat.gpu_signature_for_textures(&textures), original);
     mat.double_sided = false;
     mat.shading_model = crate::ShadingModel::Hair;
+    assert_ne!(mat.gpu_signature_for_textures(&textures), original);
+    mat.shading_model = crate::ShadingModel::Standard;
+    mat.iris_depth = 0.3;
     assert_ne!(mat.gpu_signature_for_textures(&textures), original);
 }
 
@@ -333,4 +336,26 @@ fn a_hair_surface_draws_deferred_with_its_strands_and_no_lobes() {
         [u.hair_specular, u.hair_shift, u.hair_scatter],
         [0.25, -0.05, 0.75]
     );
+}
+
+#[test]
+fn an_eye_surface_draws_deferred_with_its_cornea_and_no_lobes() {
+    use crate::material::{MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION};
+    use crate::{Eye, ShadingModel, ShadingPath};
+    let mut eye = PbrMaterial {
+        lobe_flags: MATERIAL_FLAG_SPECULAR | MATERIAL_FLAG_TRANSMISSION,
+        shading_model: ShadingModel::Eye,
+        ..Default::default()
+    };
+    let defaults = eye.eye();
+    assert_eq!([defaults.cornea_ior, defaults.iris_depth], [1.376, 0.0]);
+    eye.set_eye(Eye {
+        cornea_ior: 1.4,
+        iris_depth: 0.3,
+    });
+    assert_eq!(eye.shading_path(), ShadingPath::Deferred);
+    let u = eye.to_uniforms();
+    assert_eq!(u.texture_flags[1], 0);
+    assert_eq!(u.shading_model, ShadingModel::Eye as u32);
+    assert_eq!([u.cornea_ior, u.iris_depth], [1.4, 0.3]);
 }

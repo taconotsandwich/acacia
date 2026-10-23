@@ -1,5 +1,5 @@
 use super::*;
-use crate::{Hair, ShadingModel};
+use crate::{Eye, Hair, ShadingModel};
 
 #[derive(Deserialize)]
 struct PbrMaterialDef {
@@ -81,9 +81,10 @@ struct PbrMaterialDef {
     #[serde(default)]
     anisotropy_rotation: f32,
     anisotropy_texture: Option<String>,
-    // The shading model, "standard" when absent or "hair". A Hair surface
-    // runs its strands along the anisotropy direction and has no extension
-    // lobes.
+    // The shading model, "standard" when absent, "hair" or "eye". A Hair
+    // surface runs its strands along the anisotropy direction, an Eye one
+    // refracts through its cornea onto the iris the coat textures lay out;
+    // neither has extension lobes.
     #[serde(default)]
     shading_model: String,
     #[serde(default = "default_hair_specular")]
@@ -92,6 +93,10 @@ struct PbrMaterialDef {
     hair_shift: f32,
     #[serde(default)]
     hair_scatter: f32,
+    #[serde(default = "default_cornea_ior")]
+    cornea_ior: f32,
+    #[serde(default)]
+    iris_depth: f32,
     #[serde(default)]
     base_color_sampler: TextureSampler,
     #[serde(default)]
@@ -122,10 +127,15 @@ fn default_hair_shift() -> f32 {
     Hair::default().shift
 }
 
+fn default_cornea_ior() -> f32 {
+    Eye::default().cornea_ior
+}
+
 fn parse_shading_model(s: &str) -> Result<ShadingModel, AssetError> {
     match s {
         "" | "standard" => Ok(ShadingModel::Standard),
         "hair" => Ok(ShadingModel::Hair),
+        "eye" => Ok(ShadingModel::Eye),
         _ => Err(AssetError::Deserialize(format!(
             "unknown shading_model: {s}"
         ))),
@@ -260,6 +270,8 @@ impl AssetLoader for PbrMaterialLoader {
             hair_specular: def.hair_specular.clamp(0.0, 1.0),
             hair_shift: def.hair_shift,
             hair_scatter: def.hair_scatter.clamp(0.0, 1.0),
+            cornea_ior: def.cornea_ior.max(1.0),
+            iris_depth: def.iris_depth.max(0.0),
             samplers: [
                 def.base_color_sampler,
                 def.normal_sampler,

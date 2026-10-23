@@ -11,6 +11,10 @@
 // A Hair surface (model 1) carries no extension: its slab holds the strand
 // specular in E0, the scatter in E1 and the shift in T, and the normal
 // target holds its strand direction in place of the normal.
+//
+// An Eye surface (model 2) carries no extension either: its slab holds the
+// iris normal in E0-E1 and the iris mask in E2, and the normal target its
+// cornea's normal.
 #import "../common/constants.wgsl"
 #import "shading/surface.wgsl"
 
@@ -88,12 +92,16 @@ fn decode_direction8(encoded: vec2<u32>) -> vec3<f32> {
     return decode_octahedral(vec2<f32>(decode_snorm8(encoded.x), decode_snorm8(encoded.y)));
 }
 
-// The slab of `surface`: a Hair one's strands, or a Standard one carrying
-// `extension`.
+// The slab of `surface`: a Hair one's strands, an Eye one's iris, or a
+// Standard one carrying `extension`.
 fn encode_gbuffer_slab(surface: PbrSurface, extension: u32) -> GBufferSlab {
     if surface.model == SHADING_MODEL_HAIR {
         let strands = vec2<u32>(encode_unorm8(surface.hair_specular), encode_unorm8(surface.hair_scatter));
         return GBufferSlab(vec4<u32>(SHADING_MODEL_HAIR, strands, 0u), surface.hair_shift);
+    }
+    if surface.model == SHADING_MODEL_EYE {
+        let iris = encode_direction8(surface.clearcoat_normal);
+        return GBufferSlab(vec4<u32>(SHADING_MODEL_EYE, iris, encode_unorm8(surface.iris_mask)), 0.0);
     }
     let header = extension << 2u;
     if extension == GBUFFER_EXTENSION_COAT {
@@ -128,6 +136,12 @@ fn decode_gbuffer_slab(surface: PbrSurface, model: vec4<u32>, t: f32) -> PbrSurf
         decoded.hair_specular = decode_unorm8(model.g);
         decoded.hair_scatter = decode_unorm8(model.b);
         decoded.hair_shift = t;
+        return decoded;
+    }
+    if (model.r & 3u) == SHADING_MODEL_EYE {
+        decoded.model = SHADING_MODEL_EYE;
+        decoded.clearcoat_normal = decode_direction8(model.gb);
+        decoded.iris_mask = decode_unorm8(model.a);
         return decoded;
     }
     let extension = (model.r >> 2u) & 3u;

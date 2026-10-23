@@ -583,3 +583,12 @@ fields = [
     { name = "Shift", native = "hair_shift", kind = "float", default = 0.035 },
     { name = "Scatter", native = "hair_scatter", kind = "float", default = 0 },
 ]
+
+[[material_slots]]
+id = 21
+name = "Eye"
+group = true
+fields = [
+    { name = "CorneaIor", native = "cornea_ior", kind = "float", default = 1.376 },
+    { name = "IrisDepth", native = "iris_depth", kind = "float", default = 0 },
+]

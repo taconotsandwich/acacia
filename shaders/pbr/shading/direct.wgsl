@@ -130,6 +130,13 @@ fn shade_light(
     // Base layer radiance (Cook-Torrance). `n_dot_l` clamps the back hemisphere
     // to zero, so a coat-only lit fragment contributes nothing here.
     var base = (diffuse + specular) * light_color * attenuation * n_dot_l;
+    // An Eye's iris takes the diffuse light along its own normal, under the
+    // cornea's reflection. Its coat normal is the iris normal, so the light
+    // reaching neither the cornea nor the iris has returned above.
+    if (surface.model == SHADING_MODEL_EYE) {
+        let iris_n_dot_l = max(dot(surface_diffuse_normal(surface), light_dir), 0.0);
+        base = (diffuse * iris_n_dot_l + specular * n_dot_l) * light_color * attenuation;
+    }
 
     // Sheen lobe (Charlie D + Ashikhmin V, Filament / glTF KHR_materials_sheen)
     // over the base layer, for cloth and fabric. It uses the base surface normal

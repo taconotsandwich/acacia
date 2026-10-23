@@ -26,7 +26,7 @@ mod parameters {
     include!("../../../bindings/output/pbr_parameters.rs");
 }
 pub use parameters::{
-    Anisotropy, Clearcoat, Hair, ShadingModel, ShadingPath, Sheen, Specular, Transmission,
+    Anisotropy, Clearcoat, Eye, Hair, ShadingModel, ShadingPath, Sheen, Specular, Transmission,
 };
 #[cfg(feature = "shader-authoring")]
 mod shader_sources;
@@ -68,7 +68,9 @@ pub struct PbrMaterial {
     pub clearcoat: f32,
     pub clearcoat_roughness: f32,
     /// Packed coat texture: strength in R and roughness in G; missing inputs
-    /// are one. The coat normal has its own map.
+    /// are one. The coat normal has its own map. An Eye surface reads them
+    /// as its iris instead: the mask in R, the depth in G, and the iris
+    /// normal.
     pub clearcoat_texture: Option<Handle<Texture>>,
     pub clearcoat_normal_texture: Option<Handle<Texture>>,
     /// Sheen lobe (Charlie distribution + Ashikhmin visibility, following the
@@ -133,7 +135,10 @@ pub struct PbrMaterial {
     /// the anisotropy direction, which its rotation and texture set (the
     /// hair flow), with Marschner's lobes as Karis fits them, and leaves
     /// every extension lobe at rest. A Hair surface draws deferred on a
-    /// deferred renderer.
+    /// deferred renderer. `Eye` refracts the view through a cornea onto an
+    /// iris below it, which the coat textures lay out, and shades the iris
+    /// with its own normal under the cornea's reflection; it also draws
+    /// deferred.
     pub shading_model: ShadingModel,
     /// Hair strands: `hair_specular` scales the reflection off the cuticle
     /// (0.5 leaves it as fitted), `hair_shift` tilts the cuticle scales
@@ -142,6 +147,12 @@ pub struct PbrMaterial {
     pub hair_specular: f32,
     pub hair_shift: f32,
     pub hair_scatter: f32,
+    /// The eye: `cornea_ior` bends the view into the cornea and sets its
+    /// reflectance in place of `ior`, and `iris_depth` is how far the iris
+    /// lies below the cornea, in texture coordinates, scaled by the depth
+    /// the coat texture holds. A depth of 0 leaves the iris on the surface.
+    pub cornea_ior: f32,
+    pub iris_depth: f32,
     /// Active material-extension lobe bits (subset of `MATERIAL_LOBE_FLAGS`).
     /// Zero for a plain metallic-roughness material, which keeps the deferred
     /// G-buffer routing and byte-identical output. A specular or transmission
@@ -289,6 +300,8 @@ impl Material for PbrMaterial {
                 self.hair_specular,
                 self.hair_shift,
                 self.hair_scatter,
+                self.cornea_ior,
+                self.iris_depth,
             ],
         )
         .with_material_flags(
@@ -415,6 +428,7 @@ impl Default for PbrMaterial {
         let anisotropy = Anisotropy::default();
         let transmission = Transmission::default();
         let hair = Hair::default();
+        let eye = Eye::default();
         Self {
             base_color: [1.0, 1.0, 1.0, 1.0],
             metallic: 0.0,
@@ -456,6 +470,8 @@ impl Default for PbrMaterial {
             hair_specular: hair.specular,
             hair_shift: hair.shift,
             hair_scatter: hair.scatter,
+            cornea_ior: eye.cornea_ior,
+            iris_depth: eye.iris_depth,
             lobe_flags: 0,
             samplers: [TextureSampler::default(); PBR_TEXTURE_SLOT_COUNT],
         }

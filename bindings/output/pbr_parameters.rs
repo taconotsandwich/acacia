@@ -15,6 +15,7 @@ pub enum ShadingModel {
     #[default]
     Standard = 0,
     Hair = 1,
+    Eye = 2,
 }
 
 impl ShadingModel {
@@ -22,6 +23,7 @@ impl ShadingModel {
         match value {
             0 => Some(Self::Standard),
             1 => Some(Self::Hair),
+            2 => Some(Self::Eye),
             _ => None,
         }
     }
@@ -133,6 +135,21 @@ impl Default for Hair {
             specular: 0.5,
             shift: 0.035,
             scatter: 0.0,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Eye {
+    pub cornea_ior: f32,
+    pub iris_depth: f32,
+}
+
+impl Default for Eye {
+    fn default() -> Self {
+        Self {
+            cornea_ior: 1.376,
+            iris_depth: 0.0,
         }
     }
 }
@@ -253,6 +270,18 @@ impl super::PbrMaterial {
         self.hair_specular = value.specular;
         self.hair_shift = value.shift;
         self.hair_scatter = value.scatter;
+    }
+
+    pub fn eye(&self) -> Eye {
+        Eye {
+            cornea_ior: self.cornea_ior,
+            iris_depth: self.iris_depth,
+        }
+    }
+
+    pub fn set_eye(&mut self, value: Eye) {
+        self.cornea_ior = value.cornea_ior;
+        self.iris_depth = value.iris_depth;
     }
 
     pub fn shading_path(&self) -> ShadingPath {

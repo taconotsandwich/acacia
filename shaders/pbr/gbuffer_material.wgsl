@@ -72,6 +72,10 @@ struct PbrMaterialUniforms {
     hair_specular:        f32,
     hair_shift:           f32,
     hair_scatter:         f32,
+    // The cornea and iris only an Eye surface reads.
+    cornea_ior:           f32,
+    iris_depth:           f32,
+    _eye_pad:             vec2<f32>,
 };
 
 @group(3) @binding(0) var<uniform> material: PbrMaterialUniforms;
@@ -163,19 +167,52 @@ fn clearcoat_normal_from_map(in: VertexOutput, uv: vec2<f32>) -> vec3<f32> {
     );
 }
 
+// How far in texture coordinates the view through a cornea of `normal`
+// moves on its way down to an iris `depth` below it: refracted into the
+// cornea, it runs `depth` down and so much along the surface.
+fn iris_offset(in: VertexOutput, normal: vec3<f32>, depth: f32) -> vec2<f32> {
+    let view = normalize(camera.camera_position - in.world_position);
+    let basis = uv_tangent_basis(in);
+    if (!basis.valid || depth <= 0.0 || dot(view, normal) <= 0.0) {
+        return vec2<f32>(0.0);
+    }
+    let refracted = refract(-view, normal, 1.0 / max(material.cornea_ior, 1.0));
+    let down = max(-dot(refracted, normal), 1e-2);
+    return depth * vec2<f32>(dot(refracted, basis.t), dot(refracted, basis.b)) / down;
+}
+
 fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
     let uv = surface_uv(in);
-
-    var base = material.base_color;
-    if (has_texture(PBR_TEXTURE_BASE_COLOR)) {
-        base = base * textureSample(albedo_texture, albedo_sampler, uv);
-    }
-    base = base * in.color;
 
     var normal = normalize(in.world_normal);
     if (has_texture(PBR_TEXTURE_NORMAL)) {
         normal = normal_from_map(in, uv);
     }
+
+    // An Eye is a cornea, whose normal the normal map holds, over an iris:
+    // the coat texture holds the iris mask in R and its depth in G, both
+    // one when it is missing. Where the mask is set, the view refracts
+    // through the cornea onto the iris, which holds the color and its own
+    // normal there.
+    let eye = material.shading_model == SHADING_MODEL_EYE;
+    var iris_mask = 0.0;
+    var color_uv = uv;
+    if (eye) {
+        iris_mask = 1.0;
+        var depth = 1.0;
+        if (has_texture(PBR_TEXTURE_CLEARCOAT)) {
+            let iris = textureSample(clearcoat_texture, mr_sampler, uv);
+            iris_mask = iris.r;
+            depth = iris.g;
+        }
+        color_uv = uv + iris_mask * iris_offset(in, normal, material.iris_depth * depth);
+    }
+
+    var base = material.base_color;
+    if (has_texture(PBR_TEXTURE_BASE_COLOR)) {
+        base = base * textureSample(albedo_texture, albedo_sampler, color_uv);
+    }
+    base = base * in.color;
 
     var metallic = material.metallic;
     var roughness = material.roughness;
@@ -217,6 +254,9 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
             clearcoat_normal = clearcoat_normal_from_map(in, uv);
         }
     }
+    if (eye && has_texture(PBR_TEXTURE_CLEARCOAT_NORMAL)) {
+        clearcoat_normal = clearcoat_normal_from_map(in, color_uv);
+    }
 
     // Sheen lobe. Gated on the material flag so a sheen-free material never
     // samples the sheen textures and leaves these fields at rest. glTF
@@ -240,8 +280,9 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
     // the G-buffer carries. The strength and tint are gated on the material
     // flag, so materials without the lobe keep F90 at 1. The combined map
     // carries the F0 tint in RGB and the strength in A. Per the KHR spec the
-    // strength scales both F0 and the grazing reflectance F90.
-    var specular_f0 = vec3<f32>(f0_from_ior(material.ior));
+    // strength scales both F0 and the grazing reflectance F90. An Eye's
+    // cornea reflects as it refracts.
+    var specular_f0 = vec3<f32>(f0_from_ior(select(material.ior, material.cornea_ior, eye)));
     var specular_f90 = 1.0;
     if ((material.texture_flags.y & MATERIAL_SPECULAR) != 0u) {
         var f0_tint = material.specular_color;
@@ -338,6 +379,7 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         saturate(material.hair_specular),
         material.hair_shift,
         saturate(material.hair_scatter),
+        saturate(iris_mask),
     );
 }
 

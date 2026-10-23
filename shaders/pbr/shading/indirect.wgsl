@@ -102,11 +102,12 @@ fn shade_indirect(surface: PbrSurface, view_dir: vec3<f32>) -> vec3<f32> {
         // surface normal direction. The cube already stores E/PI, so the
         // Lambertian outgoing radiance is just irradiance * albedo with the
         // energy-conserving (1 - F) factor. The cube has one mip; its level is
-        // explicit so the deferred pass can shade after a discard.
+        // explicit so the deferred pass can shade after a discard. An Eye's
+        // iris gathers it along its own normal.
         let diffuse_irradiance = textureSampleLevel(
             ibl_irradiance,
             ibl_irradiance_sampler,
-            normal,
+            surface_diffuse_normal(surface),
             0.0,
         ).rgb;
         let f_ibl = fresnel_schlick_color_f90(n_dot_v, f0, f90);

@@ -55,6 +55,11 @@ pub struct PbrMaterialUniforms {
     pub hair_specular: f32,
     pub hair_shift: f32,
     pub hair_scatter: f32,
+    // slot 12 (bytes 192..208): the cornea and iris only an Eye surface
+    // reads.
+    pub cornea_ior: f32,
+    pub iris_depth: f32,
+    pub _eye_pad: [f32; 2],
 }
 
 impl PbrMaterial {
@@ -76,10 +81,10 @@ impl PbrMaterial {
         } else {
             0
         };
-        // A Hair surface runs no extension lobe branch.
+        // A Hair or Eye surface runs no extension lobe branch.
         let lobe_flags = match self.shading_model {
             ShadingModel::Standard => self.lobe_flags & crate::material::MATERIAL_LOBE_FLAGS,
-            ShadingModel::Hair => 0,
+            ShadingModel::Hair | ShadingModel::Eye => 0,
         };
         let material_flags = double_sided_flag | lobe_flags;
         PbrMaterialUniforms {
@@ -133,6 +138,9 @@ impl PbrMaterial {
             hair_specular: self.hair_specular,
             hair_shift: self.hair_shift,
             hair_scatter: self.hair_scatter,
+            cornea_ior: self.cornea_ior,
+            iris_depth: self.iris_depth,
+            _eye_pad: [0.0; 2],
         }
     }
 
@@ -181,6 +189,9 @@ impl PbrMaterial {
             hair_specular: 0.0,
             hair_shift: 0.0,
             hair_scatter: 0.0,
+            cornea_ior: 0.0,
+            iris_depth: 0.0,
+            _eye_pad: [0.0; 2],
         }
     }
 }

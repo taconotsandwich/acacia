@@ -200,7 +200,7 @@ impl MaterialPassInfo {
 }
 
 /// The most scalar parameters a material signature holds.
-const SIGNATURE_VALUES: usize = 40;
+const SIGNATURE_VALUES: usize = 42;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MaterialGpuSignature {
@@ -210,9 +210,10 @@ pub struct MaterialGpuSignature {
     textures: MaterialTextureSignature,
     material_flags: u32,
     // Change-detection payload of the material's scalar parameters. PBR
-    // fills the most: its 36 surface and lobe scalars, the shading model
-    // and the three hair scalars. `new` refuses a longer list, so an edit
-    // to a parameter past the end cannot skip the bind group rebuild.
+    // fills the most: its 36 surface and lobe scalars, the shading model,
+    // the three hair scalars and the two eye scalars. `new` refuses a
+    // longer list, so an edit to a parameter past the end cannot skip the
+    // bind group rebuild.
     pub values: [u32; SIGNATURE_VALUES],
 }
 

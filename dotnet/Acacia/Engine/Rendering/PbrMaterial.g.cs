@@ -365,4 +365,24 @@ public sealed partial class PbrMaterial
         }
     }
 
+    public Eye Eye
+    {
+        get
+        {
+            uint[] words = ReadWords(21, 2);
+            return new Eye
+            {
+                CorneaIor = ReadFloat(words, 0),
+                IrisDepth = ReadFloat(words, 1),
+            };
+        }
+        set
+        {
+            uint[] words = new uint[2];
+            WriteFloat(words, 0, value.CorneaIor);
+            WriteFloat(words, 1, value.IrisDepth);
+            WriteWords(21, words);
+        }
+    }
+
 }

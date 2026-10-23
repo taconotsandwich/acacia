@@ -207,8 +207,8 @@ pub(super) fn lighting_depth_stencil(
     }
 }
 
-// Compile-time size assertion (must match WGSL layout: 192 bytes).
+// Compile-time size assertion (must match WGSL layout: 208 bytes).
 // 96-byte metallic-roughness core + an 80-byte lobe block (five 16-byte
-// std140 slots) + the 16-byte shading model slot, in lockstep with
-// `pbr/gbuffer_material.wgsl`.
-const _: () = assert!(std::mem::size_of::<PbrMaterialUniforms>() == 192);
+// std140 slots) + the 16-byte shading model slot + the 16-byte eye slot, in
+// lockstep with `pbr/gbuffer_material.wgsl`.
+const _: () = assert!(std::mem::size_of::<PbrMaterialUniforms>() == 208);

@@ -9,7 +9,7 @@ const PATHS: [&str; 4] = [
     "ForwardTransmissive",
     "Transparent",
 ];
-const MODELS: [&str; 2] = ["Standard", "Hair"];
+const MODELS: [&str; 3] = ["Standard", "Hair", "Eye"];
 
 fn snake(name: &str) -> String {
     let mut result = String::new();

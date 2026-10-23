@@ -1,16 +1,28 @@
 //! The one extension lobe or the shading model the G-buffer holds,
 //! lighting a surface on a deferred renderer as a forward renderer lights
-//! it.
+//! it. An Eye also refracts the view through its cornea onto the iris below
+//! it, which its own normal shades.
+
+use std::f32::consts::PI;
 
 use acacia_app::App;
+use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::GpuDevice;
-use acacia_light3d::PointLight3D;
-use acacia_material::{Anisotropy, Clearcoat, Hair, PbrMaterial, ShadingModel, ShadingPath, Sheen};
-use glam::Vec3;
+use acacia_image::{ImageFormat, Texture};
+use acacia_light3d::{DirectionalLight3D, PointLight3D};
+use acacia_material::{
+    Anisotropy, Clearcoat, Eye, Hair, MaterialStore, PbrMaterial, ShadingModel, ShadingPath, Sheen,
+};
+use acacia_mesh::primitives::cube_mesh;
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
+use glam::{Quat, Vec3};
 
 use super::super::NO_EXTRA;
-use super::{face_pixel, glossy_black, lamp, sun, FACE, FORWARD};
+use super::{
+    face_pixel, glossy_black, lamp, loaded, pixel, render, sun, world_space_app, Extra, FACE,
+    FORWARD, SIZE,
+};
 
 /// Check that the lobe or shading model of `material`, which brightens or
 /// darkens the green of the middle of the face lit by `lights` by 16 levels
@@ -158,4 +170,213 @@ fn a_deferred_renderer_shades_hair_under_the_sun_as_a_forward_one_does() {
     };
     let (standard, hair) = blond_hair();
     check_deferred_as_forward(&gpu, standard, hair, sun);
+}
+
+/// A texture of `width` texels in one row, the texel at `x` of `texel(x)`.
+fn row_texture(width: u32, texel: impl Fn(u32) -> [u8; 4]) -> Texture {
+    Texture {
+        width,
+        height: 1,
+        format: ImageFormat::Rgba8,
+        data: (0..width).flat_map(texel).collect(),
+        mips: Vec::new(),
+    }
+}
+
+/// A rough sheet of `model`, white across the middle 0.45 of its width and
+/// black past it, with a cornea of `cornea_ior` over an iris 0.3 of the
+/// sheet's width below it.
+fn banded(model: ShadingModel, cornea_ior: f32) -> PbrMaterial {
+    let band = row_texture(256, |x| {
+        let u = (x as f32 + 0.5) / 256.0;
+        let level = if (u - 0.5).abs() < 0.225 { 255 } else { 0 };
+        [level, level, level, 255]
+    });
+    let mut material = PbrMaterial {
+        base_color: [1.0; 4],
+        roughness: 1.0,
+        albedo_texture: Some(loaded(band)),
+        shading_model: model,
+        ..Default::default()
+    };
+    material.set_eye(Eye {
+        cornea_ior,
+        iris_depth: 0.3,
+    });
+    material
+}
+
+/// A sheet of `material` at z = 20, 200 units wide, wider than the Camera3D
+/// of the [`world_space_app`] sees, hiding the box and the sprite. The
+/// Camera3D sees its middle row 1.6 units to a pixel, up to 30 degrees off
+/// its normal at the sides.
+fn spawn_sheet(app: &mut App, material: PbrMaterial) {
+    let id = MaterialId(AssetId::new());
+    app.world
+        .resource_mut::<MaterialStore>()
+        .insert(id, material);
+    let sheet = app.world.spawn();
+    app.world.add_component(
+        sheet,
+        MeshFilter3D {
+            mesh: loaded(cube_mesh()),
+            lod_meshes: Vec::new(),
+        },
+    );
+    app.world.add_component(
+        sheet,
+        MeshRenderer3D {
+            material: id,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        sheet,
+        GlobalTransform3D {
+            position: Vec3::new(0.0, 0.0, 20.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::new(200.0, 200.0, 1.0),
+        },
+    );
+}
+
+/// A sun of 2 lux shining straight down onto the sheet.
+fn overhead_sun(app: &mut App) {
+    let sun = app.world.spawn();
+    app.world.add_component(
+        sun,
+        DirectionalLight3D {
+            intensity: 2.0,
+            casts_shadows: false,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        sun,
+        GlobalTransform3D {
+            rotation: Quat::from_rotation_y(PI),
+            ..Default::default()
+        },
+    );
+}
+
+/// The green of each pixel of the middle row the Camera3D of the
+/// [`world_space_app`] with what `extra` adds draws the sheet of `material`
+/// in under the [`overhead_sun`].
+fn row_green(gpu: &GpuDevice, extra: Extra, material: PbrMaterial) -> Vec<u8> {
+    let (mut app, target, camera3d, _) = world_space_app(gpu, 1, PbrMaterial::default(), extra);
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .exposure
+        .ev100 = 0.0;
+    spawn_sheet(&mut app, material);
+    overhead_sun(&mut app);
+    let pixels = render(&mut app, &target, gpu);
+    (0..SIZE).map(|x| pixel(&pixels, x)[1]).collect()
+}
+
+/// The first and last pixel of the white band of `row`, brighter than half
+/// its brightest.
+fn band(row: &[u8]) -> (usize, usize) {
+    let brightest = *row.iter().max().unwrap();
+    assert!(brightest >= 64, "the sun leaves the band dark: {row:?}");
+    let lit = |green: &u8| *green > brightest / 2;
+    (
+        row.iter().position(lit).unwrap(),
+        row.iter().rposition(lit).unwrap(),
+    )
+}
+
+fn width((first, last): (usize, usize)) -> usize {
+    last + 1 - first
+}
+
+/// The view enters the cornea and runs on, bent toward its normal, down to
+/// the iris, where it lands further out from the middle than it entered.
+/// The band, drawn on the iris, so narrows from both sides: by about 18
+/// pixels at the cornea's 1.376, by about 4 less through a cornea of air,
+/// which bends nothing.
+#[test]
+fn an_eye_refracts_the_view_through_its_cornea_onto_its_iris() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let surface = band(&row_green(
+        &gpu,
+        FORWARD,
+        banded(ShadingModel::Standard, 1.376),
+    ));
+    let eye = banded(ShadingModel::Eye, 1.376);
+    let forward = row_green(&gpu, FORWARD, eye.clone());
+    let refracted = band(&forward);
+    let straight = band(&row_green(&gpu, FORWARD, banded(ShadingModel::Eye, 1.0)));
+    assert!(
+        refracted.0 > surface.0 && refracted.1 < surface.1,
+        "the band spans {refracted:?} through the cornea, {surface:?} on the surface"
+    );
+    assert!(
+        width(surface) >= width(refracted) + 8,
+        "the band spans {refracted:?} through the cornea, {surface:?} on the surface"
+    );
+    assert!(
+        width(refracted) >= width(straight) + 2,
+        "the band spans {refracted:?} through the cornea, {straight:?} through air"
+    );
+    let deferred = row_green(&gpu, NO_EXTRA, eye.clone());
+    assert!(
+        deferred
+            .iter()
+            .zip(&forward)
+            .all(|(d, f)| d.abs_diff(*f) <= 8),
+        "got {deferred:?} deferred, want {forward:?} as forward"
+    );
+    assert_eq!(eye.shading_path(), ShadingPath::Deferred);
+}
+
+/// One texel of `rgba`.
+fn texel(rgba: [u8; 4]) -> Texture {
+    row_texture(1, |_| rgba)
+}
+
+/// A rough grey Eye, and the same Eye whose iris normal its coat normal
+/// texture tilts 60 degrees along the face's tangent, which halves the
+/// light the [`lamp`] in front of the face gives the iris.
+fn tilted_iris() -> (PbrMaterial, PbrMaterial) {
+    let plain = PbrMaterial {
+        base_color: [0.5, 0.5, 0.5, 1.0],
+        roughness: 1.0,
+        shading_model: ShadingModel::Eye,
+        ..Default::default()
+    };
+    let tilted = PbrMaterial {
+        clearcoat_normal_texture: Some(loaded(texel([238, 128, 191, 255]))),
+        ..plain.clone()
+    };
+    (plain, tilted)
+}
+
+#[test]
+fn a_deferred_renderer_shades_an_iris_normal_as_a_forward_one_does() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (plain, tilted) = tilted_iris();
+    check_deferred_as_forward(&gpu, plain.clone(), tilted.clone(), lamp);
+    // Where the coat texture clears the iris mask, the cornea shows no iris
+    // and the tilt shades nothing.
+    let irisless = PbrMaterial {
+        clearcoat_texture: Some(loaded(texel([0, 255, 0, 255]))),
+        ..tilted
+    };
+    for sample_count in [1, 4] {
+        for extra in [FORWARD, NO_EXTRA] {
+            let want = face_pixel(&gpu, sample_count, extra, plain.clone(), lamp);
+            let got = face_pixel(&gpu, sample_count, extra, irisless.clone(), lamp);
+            assert!(
+                got.iter().zip(want).all(|(g, w)| g.abs_diff(w) <= 2),
+                "at {sample_count}x the tilt past the mask shows {got:?}, without it {want:?}"
+            );
+        }
+    }
 }

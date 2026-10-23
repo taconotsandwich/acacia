@@ -5,6 +5,7 @@
 // `shading_model` hold them.
 const SHADING_MODEL_STANDARD: u32 = 0u;
 const SHADING_MODEL_HAIR: u32 = 1u;
+const SHADING_MODEL_EYE: u32 = 2u;
 
 struct PbrSurface {
     base_color: vec4<f32>,
@@ -52,6 +53,10 @@ struct PbrSurface {
     hair_specular:       f32,
     hair_shift:          f32,
     hair_scatter:        f32,
+    // An Eye surface is a cornea over an iris: `normal` is the cornea's,
+    // which reflects, and where `iris_mask` is set the diffuse light
+    // reaches the iris along `clearcoat_normal`, its coat lobe at rest.
+    iris_mask:           f32,
 };
 
 // A Standard surface with every extension lobe at rest: no coat (its
@@ -90,7 +95,21 @@ fn pbr_surface_base(
         0.0,
         0.0,
         0.0,
+        0.0,
     );
+}
+
+// The normal the diffuse light of `surface` reaches it along: an Eye's iris
+// normal where its mask is set, its normal everywhere else.
+fn surface_diffuse_normal(surface: PbrSurface) -> vec3<f32> {
+    if surface.model != SHADING_MODEL_EYE {
+        return surface.normal;
+    }
+    let blended = mix(surface.normal, surface.clearcoat_normal, surface.iris_mask);
+    if dot(blended, blended) < 1e-8 {
+        return surface.normal;
+    }
+    return normalize(blended);
 }
 
 // Normal-incidence reflectance: the dielectric specular lobe, tinted toward

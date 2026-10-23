@@ -23,6 +23,7 @@ pub(crate) fn slot_word_count(slot: u8, writing: bool) -> Option<usize> {
         18 => Some(1),
         19 => Some(1),
         20 => Some(3),
+        21 => Some(2),
         _ => None,
     }
 }
@@ -115,6 +116,10 @@ pub(crate) fn read_slot(mat: &acacia_material::PbrMaterial, slot: u8, words: &mu
             words[0] = mat.hair_specular.to_bits();
             words[1] = mat.hair_shift.to_bits();
             words[2] = mat.hair_scatter.to_bits();
+        }
+        21 => {
+            words[0] = mat.cornea_ior.to_bits();
+            words[1] = mat.iris_depth.to_bits();
         }
         _ => unreachable!(),
     }
@@ -209,6 +214,12 @@ pub(crate) fn write_slot(mat: &mut acacia_material::PbrMaterial, slot: u8, words
                 specular: f32::from_bits(words[0]),
                 shift: f32::from_bits(words[1]),
                 scatter: f32::from_bits(words[2]),
+            });
+        }
+        21 => {
+            mat.set_eye(acacia_material::Eye {
+                cornea_ior: f32::from_bits(words[0]),
+                iris_depth: f32::from_bits(words[1]),
             });
         }
         _ => return false,

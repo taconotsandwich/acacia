@@ -15,6 +15,8 @@ public sealed class PbrLobeApiTests
     [InlineData("Hair", "Specular", 0.5f)]
     [InlineData("Hair", "Shift", 0.035f)]
     [InlineData("Hair", "Scatter", 0f)]
+    [InlineData("Eye", "CorneaIor", 1.376f)]
+    [InlineData("Eye", "IrisDepth", 0f)]
     public void LobeParametersKeepTheirDefaultsAndRoundTrip(string lobe, string member, float expected)
     {
         PropertyInfo? property = typeof(PbrMaterial).GetProperty(lobe);
@@ -39,7 +41,7 @@ public sealed class PbrLobeApiTests
     }
 
     [Fact]
-    public void ShadingModelIsAWritableEnumOfStandardAndHair()
+    public void ShadingModelIsAWritableEnumOfStandardHairAndEye()
     {
         PropertyInfo? property = typeof(PbrMaterial).GetProperty("ShadingModel");
         Assert.NotNull(property);
@@ -47,5 +49,6 @@ public sealed class PbrLobeApiTests
         Assert.True(property.CanRead && property.CanWrite);
         Assert.Equal(0, (int)ShadingModel.Standard);
         Assert.Equal(1, (int)ShadingModel.Hair);
+        Assert.Equal(2, (int)ShadingModel.Eye);
     }
 }
