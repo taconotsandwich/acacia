@@ -85,6 +85,8 @@ mod import_inspection;
 mod import_settings;
 #[path = "project/input_assets.rs"]
 mod input_assets;
+#[path = "project/input_settings.rs"]
+mod input_settings;
 #[path = "project/journal.rs"]
 mod journal;
 #[path = "project/lifecycle.rs"]
@@ -187,6 +189,7 @@ pub use graph::create_shader_graph_asset;
 #[cfg(feature = "editor-package-acacia-graph")]
 pub(crate) use graph::{commit_graph_edit_journaled, open_graph_asset_source};
 pub use input_assets::{rename_input_journaled, InputRenameTarget};
+pub(crate) use input_settings::declared_control_schemes;
 use journal::{AssetFileMove, AssetFileRewrite};
 pub use journal::{AssetFilesystemOperation, SettingsFileRewrite};
 pub use lifecycle::{

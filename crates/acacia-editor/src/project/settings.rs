@@ -59,6 +59,9 @@ pub fn set_project_setting_journaled(
     if category_key == "collision" && field_part.starts_with("presets[") {
         return super::collision_settings::edit_preset(state, field_part, value);
     }
+    if category_key == "input" && field_part.starts_with("schemes[") {
+        return super::input_settings::edit_control_scheme(state, field_part, value);
+    }
 
     // Resolve the category schema from the injected list. Cloning the field def
     // releases the immutable borrow on `state` so the recorder can borrow it
