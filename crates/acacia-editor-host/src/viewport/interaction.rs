@@ -11,6 +11,8 @@ use glam::Vec3;
 use super::camera::EditorCamera;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::picking2d;
+#[cfg(feature = "editor-package-acacia-tilemap3d")]
+use super::picking3d::nearest_tilemap3d_hit;
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::picking3d::ray_canvas3d_world;
 use super::picking3d::{camera_ray_through_pixel, ray_aabb_world};
@@ -30,12 +32,14 @@ impl ViewportRenderer {
     ///
     /// The 2D view draws its 2D layer over the 3D world, so the layer's
     /// topmost sprite, tilemap or canvas wins there; below it, and in the 3D
-    /// view, the ray through the pixel picks the nearest mesh bounds, world
-    /// canvas or, in the 3D view, sprite quad on the z = 0 plane.
+    /// view, the ray through the pixel picks the nearest mesh bounds, painted
+    /// `Tilemap3D` cell, world canvas or, in the 3D view, sprite quad on the
+    /// z = 0 plane.
     ///
     /// This is the left-click selection path: the shell maps the returned id
     /// straight to `World.Selection.Set`. No GPU is required: it reads world
-    /// transforms and mesh bounds, so it works on the headless/no-adapter path.
+    /// transforms, mesh bounds and tilemap cells, so it works on the
+    /// headless/no-adapter path.
     pub fn pick_node_at(&self, x: f32, y: f32) -> Option<String> {
         let view_2d = self.editor_2d_view_active();
         if view_2d {
@@ -77,6 +81,13 @@ impl ViewportRenderer {
                 if nearest.is_none_or(|(best, _)| t < best) {
                     nearest = Some((t, entity));
                 }
+            }
+        }
+
+        #[cfg(feature = "editor-package-acacia-tilemap3d")]
+        if let Some((t, entity)) = nearest_tilemap3d_hit(&self.app.world, origin, dir) {
+            if nearest.is_none_or(|(best, _)| t < best) {
+                nearest = Some((t, entity));
             }
         }
 

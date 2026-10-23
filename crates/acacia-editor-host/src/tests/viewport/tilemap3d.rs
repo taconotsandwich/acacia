@@ -1,10 +1,11 @@
 use super::asset_hydration::{
     configure_import_store, material_artifact, record_import_output, DEFAULT_UNLIT_ACACIADATA,
 };
+use super::scene_view_picking::spawn_cube_node;
 use super::*;
 use acacia_core::Asset;
 use acacia_render3d::StaticInstanceBatches;
-use acacia_tilemap::tilemap3d::{CellOrientation, TileCell3D, TileData3D, Tileset3D};
+use acacia_tilemap::tilemap3d::{CellOrientation, TileCell3D, TileData3D, Tilemap3D, Tileset3D};
 use glam::IVec3;
 use std::time::{Duration, Instant};
 
@@ -119,5 +120,73 @@ fn viewport_world_draws_a_tilemap3d_from_the_project_import_store() {
         (status.loading, status.failed, status.missing),
         (0, 0, 0),
         "a capture waits on the tilemap's assets and finds them loaded"
+    );
+}
+
+/// A Tilemap3D node of 0.2-unit cells painted at `cells`. Its cell (0, 0, 0)
+/// is centred on the origin, where the default editor camera's centre ray
+/// meets the world.
+fn spawn_tilemap3d_node(r: &mut ViewportRenderer, cells: &[IVec3]) -> Entity {
+    let mut tilemap = Tilemap3D::new();
+    tilemap.set_cell_size(Vec3::splat(0.2)).unwrap();
+    for &cell in cells {
+        tilemap
+            .set_tile(cell, TileCell3D::new(1, CellOrientation::IDENTITY))
+            .unwrap();
+    }
+    let entity = r.app.world.spawn();
+    r.app.world.add_component(entity, tilemap);
+    r.app.world.add_component(entity, at(Vec3::splat(-0.1)));
+    r.entity_to_node.insert(entity, "tilemap".to_string());
+    entity
+}
+
+#[test]
+fn clicking_a_painted_cell_selects_the_tilemap3d_node() {
+    let mut r = ViewportRenderer::new(256, 256);
+    r.set_view_mode(ViewportViewMode::D3);
+    let tilemap = spawn_tilemap3d_node(&mut r, &[IVec3::ZERO, IVec3::new(2, 0, 0)]);
+
+    assert_eq!(r.pick_node_at(128.0, 128.0).as_deref(), Some("tilemap"));
+    assert_eq!(r.pick_node_at(2.0, 2.0), None);
+
+    r.app
+        .world
+        .get_component_mut::<Tilemap3D>(tilemap)
+        .unwrap()
+        .set_tile(IVec3::ZERO, TileCell3D::EMPTY)
+        .unwrap();
+    assert_eq!(
+        r.pick_node_at(128.0, 128.0),
+        None,
+        "the centre ray passes the erased cell and misses (2, 0, 0)"
+    );
+}
+
+#[test]
+fn the_nearest_of_a_mesh_and_a_tile_wins() {
+    let mut r = ViewportRenderer::new(256, 256);
+    r.set_view_mode(ViewportViewMode::D3);
+    spawn_tilemap3d_node(&mut r, &[IVec3::ZERO]);
+    let cube = spawn_cube_node(&mut r, "cube", Vec3::splat(-0.5), 0.2);
+
+    assert_eq!(
+        r.pick_node_at(128.0, 128.0).as_deref(),
+        Some("tilemap"),
+        "the cell lies between the camera and the cube"
+    );
+
+    r.app.world.add_component(
+        cube,
+        GlobalTransform3D {
+            position: Vec3::splat(0.4),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::splat(0.2),
+        },
+    );
+    assert_eq!(
+        r.pick_node_at(128.0, 128.0).as_deref(),
+        Some("cube"),
+        "the cube lies between the camera and the cell"
     );
 }
