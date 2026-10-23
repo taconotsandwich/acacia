@@ -177,7 +177,7 @@ public sealed partial class Camera3D : Component3D
     }
 
     /// <summary>
-    /// Shutter time in seconds. It drives exposure only in <see cref="Acacia.Engine.ExposureMode.Physical"/>,
+    /// Shutter time in seconds. It drives exposure only in <c>ExposureMode.Physical</c>,
     /// and a frame cuts it to the frame interval.
     /// </summary>
     public float ShutterTime
@@ -190,7 +190,7 @@ public sealed partial class Camera3D : Component3D
         }
     }
 
-    /// <summary>Sensor sensitivity (ISO). It drives exposure only in <see cref="Acacia.Engine.ExposureMode.Physical"/>.</summary>
+    /// <summary>Sensor sensitivity (ISO). It drives exposure only in <c>ExposureMode.Physical</c>.</summary>
     public float Iso
     {
         get { unsafe { return ReadNativeCamera().Iso; } }
@@ -210,7 +210,7 @@ public sealed partial class Camera3D : Component3D
         get { unsafe { return (CameraEffects)ReadNativeCamera().Effects; } }
         set
         {
-            if ((value & ~CameraEffects.DepthOfField) != 0)
+            if ((value & ~(CameraEffects.DepthOfField | CameraEffects.MotionBlur)) != 0)
                 throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown CameraEffects flag value.");
             unsafe { var data = ReadNativeCamera(); data.Effects = (byte)value; WriteNativeCamera(data); }
         }

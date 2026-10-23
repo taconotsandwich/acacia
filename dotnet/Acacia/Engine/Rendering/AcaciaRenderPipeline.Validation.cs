@@ -327,6 +327,11 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Transparent, AcaciaRenderFeatureIds.TemporalAntiAliasing, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Ssr, AcaciaRenderFeatureIds.TemporalAntiAliasing, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.DepthOfField, AcaciaRenderFeatureIds.TemporalAntiAliasing, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.TemporalAntiAliasing, AcaciaRenderFeatureIds.MotionBlur, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Transparent, AcaciaRenderFeatureIds.MotionBlur, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.DepthOfField, AcaciaRenderFeatureIds.MotionBlur, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.MotionBlur, AcaciaRenderFeatureIds.Bloom, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.MotionBlur, AcaciaRenderFeatureIds.Tonemap, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.TemporalAntiAliasing, AcaciaRenderFeatureIds.Bloom, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.TemporalAntiAliasing, AcaciaRenderFeatureIds.Tonemap, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.DeferredLighting, AcaciaRenderFeatureIds.Sky, diagnostics);

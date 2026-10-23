@@ -1,0 +1,165 @@
+use acacia_app::App;
+use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_gpu::GpuDevice;
+use acacia_post::{MotionBlurConfig, MotionBlurFeature};
+use acacia_render::config::insert_feature_in_canonical_order;
+use acacia_render::{FrameTarget, RenderPipeline};
+use acacia_render3d::{Camera3D, CameraEffects, MeshFilter3D, MeshRenderer3D};
+use glam::Vec2;
+
+use super::mixed_camera_jobs::jitter::look_orthographically;
+use super::mixed_camera_jobs::{composed_mixed_app, pixel, render, Pixel};
+use super::motion_vectors::{covering, spawn_cube, unlit_blue};
+
+struct BlurView {
+    app: App,
+    target: FrameTarget,
+    camera: Entity,
+    cube: Entity,
+}
+
+impl BlurView {
+    fn new(gpu: &GpuDevice, samples: u32, amount: f32) -> Self {
+        let (mut app, target, camera) = composed_mixed_app(gpu, false, &[], true, samples);
+        look_orthographically(&mut app, camera);
+        app.world.register_component::<MeshFilter3D>("MeshFilter3D");
+        app.world
+            .register_component::<MeshRenderer3D>("MeshRenderer3D");
+        app.world
+            .get_component_mut::<Camera3D>(camera)
+            .unwrap()
+            .effects = CameraEffects::MOTION_BLUR;
+        let cube = spawn_cube(&mut app, unlit_blue(), Vec2::new(8.0, 24.0));
+        spawn_cube(&mut app, unlit_blue(), Vec2::new(44.0, 24.0));
+        let pipeline = app.world.resource_mut::<RenderPipeline>();
+        pipeline.set_feature_enabled("acacia::anti_aliasing", false);
+        pipeline.set_feature_enabled("acacia::bloom", false);
+        insert_feature_in_canonical_order(
+            pipeline,
+            Box::new(MotionBlurFeature::with_config(MotionBlurConfig {
+                amount,
+                max_blur_radius: 0.1,
+                sample_count: 24,
+            })),
+        );
+        Self {
+            app,
+            target,
+            camera,
+            cube,
+        }
+    }
+
+    fn frame(&mut self, gpu: &GpuDevice) -> Vec<u8> {
+        render(&mut self.app, &self.target, gpu)
+    }
+
+    fn move_cube(&mut self, x: f32) {
+        *self
+            .app
+            .world
+            .get_component_mut::<GlobalTransform3D>(self.cube)
+            .unwrap() = covering(Vec2::new(x, 24.0));
+    }
+}
+
+#[test]
+fn movement_blurs_only_while_the_camera_opts_in_and_the_object_moves() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for samples in [1, 4] {
+        let mut view = BlurView::new(&gpu, samples, 1.0);
+        let first = view.frame(&gpu);
+        assert!(Pixel::Reddish.matches(pixel(&first, 7)));
+        assert!(Pixel::Bluish.matches(pixel(&first, 8)));
+        view.move_cube(16.0);
+        let moving = view.frame(&gpu);
+        let trail = pixel(&moving, 15);
+        assert!(
+            trail[0] >= 48 && trail[2] >= 24,
+            "moving edge at {samples}x: {trail:?}"
+        );
+        assert!(
+            Pixel::Bluish.matches(pixel(&moving, 50)),
+            "the static object stays sharp"
+        );
+        let stopped = view.frame(&gpu);
+        assert!(Pixel::Reddish.matches(pixel(&stopped, 15)));
+        assert!(Pixel::Bluish.matches(pixel(&stopped, 16)));
+        view.app
+            .world
+            .get_component_mut::<Camera3D>(view.camera)
+            .unwrap()
+            .effects = CameraEffects::NONE;
+        view.move_cube(24.0);
+        let disabled = view.frame(&gpu);
+        assert!(Pixel::Reddish.matches(pixel(&disabled, 23)));
+        assert!(Pixel::Bluish.matches(pixel(&disabled, 24)));
+    }
+}
+
+#[test]
+fn zero_amount_keeps_a_moving_edge_sharp_whatever_the_shutter_time() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut view = BlurView::new(&gpu, 1, 0.0);
+    view.frame(&gpu);
+    view.app
+        .world
+        .get_component_mut::<Camera3D>(view.camera)
+        .unwrap()
+        .shutter_time = 1.0;
+    view.move_cube(16.0);
+    let moving = view.frame(&gpu);
+    assert!(Pixel::Reddish.matches(pixel(&moving, 15)));
+    assert!(Pixel::Bluish.matches(pixel(&moving, 16)));
+}
+
+#[test]
+fn camera_movement_blurs_static_objects() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut view = BlurView::new(&gpu, 1, 1.0);
+    view.move_cube(16.0);
+    view.frame(&gpu);
+    view.app
+        .world
+        .get_component_mut::<GlobalTransform3D>(view.camera)
+        .unwrap()
+        .position
+        .x += 8.0;
+    let moving = view.frame(&gpu);
+    let edge = pixel(&moving, 24);
+    assert!(
+        edge[0] >= 48 && edge[2] >= 24,
+        "camera-motion edge: {edge:?}"
+    );
+    let stopped = view.frame(&gpu);
+    assert!(Pixel::Reddish.matches(pixel(&stopped, 24)));
+}
+
+#[test]
+fn physical_shutter_setting_does_not_control_blur_amount() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let trails = [0.00001, 1.0].map(|shutter_time| {
+        let mut view = BlurView::new(&gpu, 1, 1.0);
+        view.app
+            .world
+            .get_component_mut::<Camera3D>(view.camera)
+            .unwrap()
+            .shutter_time = shutter_time;
+        view.frame(&gpu);
+        view.move_cube(16.0);
+        pixel(&view.frame(&gpu), 15)
+    });
+    assert_eq!(
+        trails[0], trails[1],
+        "fixed exposure leaves blur independent of shutter"
+    );
+    assert!(trails[0][2] >= 24);
+}

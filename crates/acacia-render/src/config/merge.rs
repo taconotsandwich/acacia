@@ -67,6 +67,7 @@ pub(crate) fn canonical_feature_rank(id: &str) -> Option<u32> {
         "acacia::world_sprites" => 120,
         "acacia::exposure" => 125,
         "acacia::temporal_aa" => 127,
+        "acacia::motion_blur" => 128,
         "acacia::bloom" => 130,
         "acacia::color_grading" => 140,
         "acacia::tonemap" => 150,

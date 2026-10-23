@@ -17,6 +17,8 @@ pub mod exposure;
 pub mod fullscreen;
 #[cfg(feature = "post3d")]
 pub mod hiz;
+#[cfg(feature = "post3d")]
+pub mod motion_blur;
 pub mod pipeline_cache;
 mod shader_package;
 #[cfg(feature = "shader-authoring")]
@@ -59,6 +61,8 @@ pub use exposure::{
 pub use fullscreen::{install_fullscreen_pipelines, FullscreenPipelineRes};
 #[cfg(feature = "post3d")]
 pub use hiz::{HiZBuildFeature, HiZConfig};
+#[cfg(feature = "post3d")]
+pub use motion_blur::{MotionBlurConfig, MotionBlurFeature};
 #[cfg(feature = "post3d")]
 pub use ssao::SsaoFeature;
 #[cfg(feature = "post3d")]

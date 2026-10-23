@@ -185,6 +185,41 @@ fn every_temporal_aa_upload_byte_matches_wgsl() {
     assert_eq!(params.encode(), expected);
 }
 
+#[test]
+fn every_motion_blur_upload_byte_matches_wgsl() {
+    let params = MotionBlurParamsGpu {
+        inv_view_proj: matrix(1.0),
+        unjittered_view_proj: matrix(17.0),
+        prev_view_proj: matrix(33.0),
+        camera_position: glam::Vec3::new(1.0, 2.0, 3.0),
+        perspective: 1,
+        view_size: Vec2::new(64.0, 32.0),
+        jitter_uv: Vec2::new(0.25, -0.5),
+        amount: 0.5,
+        max_radius: 0.1,
+        sample_count: 24,
+        has_motion: 1,
+        has_reactive: 1,
+        tile_size: 4,
+        near: 0.1,
+        far: 1000.0,
+    };
+    let mut expected = [0; 256];
+    layout::put_floats(
+        &mut expected,
+        0,
+        &std::array::from_fn::<_, 48, _>(|i| i as f32 + 1.0),
+    );
+    layout::put_floats(&mut expected, 192, &[1.0, 2.0, 3.0]);
+    expected[204..208].copy_from_slice(&1u32.to_le_bytes());
+    layout::put_floats(&mut expected, 208, &[64.0, 32.0, 0.25, -0.5, 0.5, 0.1]);
+    for (offset, value) in [(232, 24u32), (236, 1), (240, 1), (244, 4)] {
+        expected[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+    }
+    layout::put_floats(&mut expected, 248, &[0.1, 1000.0]);
+    assert_eq!(params.encode(), expected);
+}
+
 #[cfg(feature = "shader-authoring")]
 mod shader_tests {
     use super::*;
@@ -216,6 +251,31 @@ mod shader_tests {
                 .into_iter()
                 .enumerate()
                 .map(|(i, name)| (name, DepthOfFieldParamsGpu::METADATA.offset(i)))
+                .collect(),
+            },
+            layout::Layout {
+                name: "MotionBlurParams",
+                size: MotionBlurParamsGpu::SHADER_SIZE.get(),
+                fields: [
+                    "inv_view_proj",
+                    "unjittered_view_proj",
+                    "prev_view_proj",
+                    "camera_position",
+                    "perspective",
+                    "view_size",
+                    "jitter_uv",
+                    "amount",
+                    "max_radius",
+                    "sample_count",
+                    "has_motion",
+                    "has_reactive",
+                    "tile_size",
+                    "near",
+                    "far",
+                ]
+                .into_iter()
+                .enumerate()
+                .map(|(i, name)| (name, MotionBlurParamsGpu::METADATA.offset(i)))
                 .collect(),
             },
             layout::Layout {
@@ -335,6 +395,7 @@ mod shader_tests {
         layout::registered_struct("hiz_build", "HiZParams")
             + &layout::registered_struct("depth_of_field", "DepthOfFieldParams")
             + &layout::registered_struct("temporal_aa", "TemporalAaParams")
+            + &layout::registered_struct("motion_blur", "MotionBlurParams")
             + &layout::registered_struct("exposure_histogram", "HistogramParams")
             + &layout::registered_struct("ssao_f32", "SsaoParams")
             + &layout::registered_struct("ssr_f32", "SsrParams")

@@ -373,7 +373,7 @@ fn check_rows(probed: &[u8], want: impl Fn(u32) -> Option<Vec2>, case: &str) {
 
 /// Spawn a cube in `material`, 16 pixels square, its top left corner at
 /// `min`.
-fn spawn_cube(app: &mut App, material: impl Material, min: Vec2) -> Entity {
+pub(super) fn spawn_cube(app: &mut App, material: impl Material, min: Vec2) -> Entity {
     let id = MaterialId(AssetId::new());
     app.world
         .resource_mut::<MaterialStore>()
@@ -401,7 +401,7 @@ fn spawn_cube(app: &mut App, material: impl Material, min: Vec2) -> Entity {
 /// pixels from the game view's, lies in the world `look_orthographically`
 /// sees: world x is pixel x - 32 and world y is 32 - pixel y, and the unit
 /// cube is centred on its position.
-fn covering(min: Vec2) -> GlobalTransform3D {
+pub(super) fn covering(min: Vec2) -> GlobalTransform3D {
     let half = SIZE as f32 / 2.0;
     let centre = min + Vec2::splat(8.0);
     GlobalTransform3D {
@@ -411,7 +411,7 @@ fn covering(min: Vec2) -> GlobalTransform3D {
     }
 }
 
-fn unlit_blue() -> UnlitMaterial {
+pub(super) fn unlit_blue() -> UnlitMaterial {
     UnlitMaterial {
         base_color: [0.0, 0.0, 1.0, 1.0],
         ..Default::default()

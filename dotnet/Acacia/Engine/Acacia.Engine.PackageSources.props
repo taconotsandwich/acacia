@@ -643,8 +643,6 @@
     <Compile Include="Rendering/StylizedMaterial.cs" />
     <Compile Include="Rendering/UnlitMaterial.cs" />
     <Compile Include="Rendering3D/AcaciaMotionBlurFeature.cs" />
-    <Compile Include="Rendering3D/AcaciaContactShadowFeature.cs" />
-    <Compile Include="Rendering3D/ContactShadowOverride.cs" />
     <Compile Include="Rendering3D/AcaciaRenderPipeline.BuiltInFeatures3D.cs" />
     <Compile Include="Rendering3D/AcaciaRenderPipeline.RendererTypes3D.cs" />
     <Compile Include="Rendering3D/BillboardRenderer.cs" />

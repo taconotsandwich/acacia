@@ -224,6 +224,7 @@ public partial class ProjectSettingsTests
             new AcaciaHizFeature(),
             new AcaciaSsrFeature(),
             new AcaciaDepthOfFieldFeature(),
+            new AcaciaMotionBlurFeature(),
             new AcaciaTemporalAntiAliasingFeature(),
             new AcaciaBloomFeature(),
             new AcaciaColorGradingFeature(),
@@ -259,6 +260,7 @@ public partial class ProjectSettingsTests
                 AcaciaRenderFeatureIds.HizBuild,
                 AcaciaRenderFeatureIds.Ssr,
                 AcaciaRenderFeatureIds.DepthOfField,
+                AcaciaRenderFeatureIds.MotionBlur,
                 AcaciaRenderFeatureIds.TemporalAntiAliasing,
                 AcaciaRenderFeatureIds.Bloom,
                 AcaciaRenderFeatureIds.ColorGrading,
@@ -288,6 +290,7 @@ public partial class ProjectSettingsTests
         Assert.True(new AcaciaDeferredLightingFeature().IsNativeBacked);
         Assert.True(new AcaciaSkyFeature().IsNativeBacked);
         Assert.True(new AcaciaDepthOfFieldFeature().IsNativeBacked);
+        Assert.True(new AcaciaMotionBlurFeature().IsNativeBacked);
         Assert.True(new AcaciaTemporalAntiAliasingFeature().IsNativeBacked);
         Assert.True(new AcaciaBloomFeature().IsNativeBacked);
         Assert.True(new AcaciaColorGradingFeature().IsNativeBacked);
@@ -338,6 +341,7 @@ public partial class ProjectSettingsTests
             AcaciaRenderFeatureIdValues.DeferredLighting,
             AcaciaRenderFeatureIdValues.Sky,
             AcaciaRenderFeatureIdValues.DepthOfField,
+            AcaciaRenderFeatureIdValues.MotionBlur,
             AcaciaRenderFeatureIdValues.TemporalAntiAliasing,
             AcaciaRenderFeatureIdValues.Bloom,
             AcaciaRenderFeatureIdValues.ColorGrading,
@@ -540,4 +544,34 @@ public partial class ProjectSettingsTests
             : AssetId.Parse(id);
         Assert.Equal(0, DataBridge.CacheDataAsset(assetId, TestDataPayload.Encode(toml)));
     }
+    [Fact]
+    public void MotionBlur_AuthorsItsAmountAndRejectsInvalidSettings()
+    {
+        DataBridge.ClearCache();
+        var opaqueId = AssetId.New();
+        var blurId = AssetId.New();
+        var tonemapId = AssetId.New();
+        var compositeId = AssetId.New();
+        LoadDataAsset(opaqueId.ToString(), "type = \"AcaciaOpaqueFeature\"");
+        LoadDataAsset(blurId.ToString(), "type = \"AcaciaMotionBlurFeature\"\namount = 0.75\nmax_blur_radius = 0.04\nsample_count = 24");
+        LoadDataAsset(tonemapId.ToString(), "type = \"AcaciaTonemapFeature\"");
+        LoadDataAsset(compositeId.ToString(), "type = \"AcaciaCompositeFeature\"");
+        var renderer = new AcaciaRendererAsset3D
+        {
+            rendering_path = AcaciaRendererPath.Forward,
+            feature_assets = new[] { opaqueId.ToString(), blurId.ToString(), tonemapId.ToString(), compositeId.ToString() },
+        };
+        Assert.Empty(renderer.Validate());
+        var config = TestDataPayload.DecodeTable(renderer.ToPipelineConfigPayload());
+        var settings = TestDataPayload.Table(TestDataPayload.Feature(config, "acacia::motion_blur"), "settings");
+        Assert.Equal(0.75, Assert.IsType<double>(settings["amount"]), 5);
+        Assert.Equal(0.04, Assert.IsType<double>(settings["max_blur_radius"]), 5);
+        Assert.Equal(24L, Assert.IsType<long>(settings["sample_count"]));
+        var invalid = new AcaciaMotionBlurFeature { Amount = -0.1f, MaxBlurRadius = 0.2f, SampleCount = 2 };
+        var diagnostics = new List<AcaciaRenderPipelineDiagnostic>();
+        invalid.ValidateSettings(blurId.ToString(), diagnostics);
+        Assert.Equal(3, diagnostics.Count);
+        Assert.All(diagnostics, diagnostic => Assert.Equal("ACRP120", diagnostic.Code));
+    }
+
 }

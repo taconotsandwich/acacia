@@ -8,6 +8,7 @@ mod kept_passes;
 mod lighting;
 mod mixed_camera_jobs;
 mod mixed_camera_ui;
+mod motion_blur;
 mod motion_vectors;
 mod msaa_depth;
 mod render2d_camera_jobs;

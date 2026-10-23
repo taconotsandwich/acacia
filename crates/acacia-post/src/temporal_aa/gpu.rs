@@ -121,7 +121,7 @@ fn bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
 
 /// The sampled view of the graph texture `name`, resolved when it is drawn
 /// multisampled, and its size.
-pub(super) fn texture_view<'r>(
+pub(crate) fn texture_view<'r>(
     resources: &'r RenderResources<'_>,
     name: &str,
 ) -> Option<(&'r TextureView, (u32, u32))> {
@@ -134,7 +134,7 @@ pub(super) fn texture_view<'r>(
 
 /// A view of only the depth of the graph depth texture `name`, which a
 /// depth-and-stencil format needs to be sampled.
-pub(super) fn depth_view(resources: &RenderResources<'_>, name: &str) -> Option<TextureView> {
+pub(crate) fn depth_view(resources: &RenderResources<'_>, name: &str) -> Option<TextureView> {
     let id = resources.resource_names.get(name)?;
     let handle = resources.allocations.texture_handle(*id)?;
     let texture = resources.textures.texture(handle).ok()?;

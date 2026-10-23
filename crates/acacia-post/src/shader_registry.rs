@@ -84,6 +84,7 @@ const VOLUMETRIC_APPLY: &str = include_str!(concat!(
     env!("OUT_DIR"),
     "/shaders/post/volumetric_apply.wgsl"
 ));
+const MOTION_BLUR: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/motion_blur.wgsl"));
 const TEMPORAL_AA: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/temporal_aa.wgsl"));
 const COMMON_MOTION: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/motion.wgsl"));
 const PUBLIC_RENDER_CAMERA: &str = include_str!(concat!(
@@ -275,6 +276,17 @@ const VOLUMETRIC_APPLY_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     ],
     define_sets: &[&[]],
 };
+const MOTION_BLUR_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "motion_blur",
+    root_path: "shaders/post/motion_blur.wgsl",
+    root_source: MOTION_BLUR,
+    includes: &[
+        ("shaders/common/motion.wgsl", COMMON_MOTION),
+        ("shaders/public/render/camera.wgsl", PUBLIC_RENDER_CAMERA),
+    ],
+    define_sets: &[&[]],
+};
+
 const TEMPORAL_AA_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "temporal_aa",
     root_path: "shaders/post/temporal_aa.wgsl",
@@ -344,6 +356,7 @@ pub const POST3D_VARIANT_SETS: &[ShaderVariantSet] = &[
     VOLUMETRIC_SCATTER_VARIANTS,
     VOLUMETRIC_INTEGRATE_VARIANTS,
     VOLUMETRIC_APPLY_VARIANTS,
+    MOTION_BLUR_VARIANTS,
     TEMPORAL_AA_VARIANTS,
     SSAO_F16_VARIANTS,
     SSAO_F32_VARIANTS,
@@ -371,6 +384,7 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
     VOLUMETRIC_SCATTER_VARIANTS,
     VOLUMETRIC_INTEGRATE_VARIANTS,
     VOLUMETRIC_APPLY_VARIANTS,
+    MOTION_BLUR_VARIANTS,
     TEMPORAL_AA_VARIANTS,
     BLOOM_F16_VARIANTS,
     BLOOM_F32_VARIANTS,

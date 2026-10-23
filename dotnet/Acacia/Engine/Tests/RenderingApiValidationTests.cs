@@ -335,7 +335,7 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(
             () => camera.ExposureMetering = (ExposureMetering)255);
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => camera.Effects = (CameraEffects)2);
+            () => camera.Effects = (CameraEffects)4);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => camera.Effects = CameraEffects.DepthOfField | (CameraEffects)128);
     }

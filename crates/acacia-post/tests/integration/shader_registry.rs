@@ -32,9 +32,9 @@ fn find_set(name: &str) -> &'static ShaderVariantSet {
 #[test]
 fn every_registered_variant_validates() {
     let variants = compose_all();
-    // 16 static modules + the composite's output encoding (1) + scatter (2)
+    // 17 static modules + the composite's output encoding (1) + scatter (2)
     // + integrate (1) + apply (1) + 6 prelude forms.
-    assert_eq!(variants.len(), 27);
+    assert_eq!(variants.len(), 28);
 }
 
 #[test]

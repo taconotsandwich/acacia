@@ -20,7 +20,7 @@
 //! marks in [`REACTIVE`], drawn without the jitter and without motion,
 //! take that share of themselves from this frame's own texel.
 
-mod gpu;
+pub(crate) mod gpu;
 
 use std::sync::{Arc, Mutex, PoisonError};
 

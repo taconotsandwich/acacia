@@ -110,6 +110,7 @@ internal static class AcaciaRenderFeatureIdValues
     internal const string HizBuild = "acacia::hiz_build";
     internal const string Ssr = "acacia::ssr";
     internal const string DepthOfField = "acacia::depth_of_field";
+    internal const string MotionBlur = "acacia::motion_blur";
     internal const string TemporalAntiAliasing = "acacia::temporal_aa";
     internal const string Bloom = "acacia::bloom";
     internal const string ColorGrading = "acacia::color_grading";
@@ -142,6 +143,7 @@ public static class AcaciaRenderFeatureIds
     internal static AcaciaRenderFeatureId HizBuild { get; } = new(AcaciaRenderFeatureIdValues.HizBuild);
     internal static AcaciaRenderFeatureId Ssr { get; } = new(AcaciaRenderFeatureIdValues.Ssr);
     public static AcaciaRenderFeatureId DepthOfField { get; } = new(AcaciaRenderFeatureIdValues.DepthOfField);
+    public static AcaciaRenderFeatureId MotionBlur { get; } = new(AcaciaRenderFeatureIdValues.MotionBlur);
     public static AcaciaRenderFeatureId TemporalAntiAliasing { get; } = new(AcaciaRenderFeatureIdValues.TemporalAntiAliasing);
     public static AcaciaRenderFeatureId Bloom { get; } = new(AcaciaRenderFeatureIdValues.Bloom);
     public static AcaciaRenderFeatureId ColorGrading { get; } = new(AcaciaRenderFeatureIdValues.ColorGrading);

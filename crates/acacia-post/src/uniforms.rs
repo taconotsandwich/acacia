@@ -320,6 +320,37 @@ impl TemporalAaParamsGpu {
     }
 }
 
+#[cfg(feature = "post3d")]
+#[derive(Clone, Copy, Debug, PartialEq, encase::ShaderType)]
+pub(crate) struct MotionBlurParamsGpu {
+    pub(crate) inv_view_proj: Mat4,
+    pub(crate) unjittered_view_proj: Mat4,
+    pub(crate) prev_view_proj: Mat4,
+    pub(crate) camera_position: Vec3,
+    pub(crate) perspective: u32,
+    pub(crate) view_size: Vec2,
+    pub(crate) jitter_uv: Vec2,
+    pub(crate) amount: f32,
+    pub(crate) max_radius: f32,
+    pub(crate) sample_count: u32,
+    pub(crate) has_motion: u32,
+    pub(crate) has_reactive: u32,
+    pub(crate) tile_size: u32,
+    pub(crate) near: f32,
+    pub(crate) far: f32,
+}
+
+#[cfg(feature = "post3d")]
+impl MotionBlurParamsGpu {
+    pub(crate) fn encode(&self) -> [u8; Self::SHADER_SIZE.get() as usize] {
+        let mut bytes = [0; Self::SHADER_SIZE.get() as usize];
+        encase::UniformBuffer::new(bytes.as_mut_slice())
+            .write(self)
+            .expect("fixed uniform buffer matches shader size");
+        bytes
+    }
+}
+
 #[cfg(test)]
 #[path = "tests/uniforms/mod.rs"]
 mod tests;

@@ -66,6 +66,7 @@ public abstract partial class AcaciaRendererAsset {
             AcaciaRenderFeatureIdValues.HizBuild => true,
             AcaciaRenderFeatureIdValues.Ssr => true,
             AcaciaRenderFeatureIdValues.DepthOfField => true,
+            AcaciaRenderFeatureIdValues.MotionBlur => true,
             AcaciaRenderFeatureIdValues.TemporalAntiAliasing => true,
             AcaciaRenderFeatureIdValues.Bloom => true,
             AcaciaRenderFeatureIdValues.ColorGrading => true,
@@ -98,6 +99,7 @@ public abstract partial class AcaciaRendererAsset {
             AcaciaRenderFeatureIdValues.DeferredLighting => true,
             AcaciaRenderFeatureIdValues.Sky => true,
             AcaciaRenderFeatureIdValues.DepthOfField => true,
+            AcaciaRenderFeatureIdValues.MotionBlur => true,
             AcaciaRenderFeatureIdValues.TemporalAntiAliasing => true,
             AcaciaRenderFeatureIdValues.Bloom => true,
             AcaciaRenderFeatureIdValues.ColorGrading => true,
@@ -174,7 +176,7 @@ public abstract partial class AcaciaRendererAsset {
                 new PipelineSlot(PipelineSlotKind.Color, "depth_linear"),
                 new PipelineSlot(PipelineSlotKind.Color, "metallic_roughness"),
             },
-            AcaciaRenderFeatureIdValues.DepthOfField => new[]
+            AcaciaRenderFeatureIdValues.DepthOfField or AcaciaRenderFeatureIdValues.MotionBlur => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "hdr"),
                 new PipelineSlot(PipelineSlotKind.Depth, "depth"),

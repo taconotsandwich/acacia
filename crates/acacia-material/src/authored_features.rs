@@ -10,8 +10,8 @@
 //! themselves from `acacia-post`.
 
 use acacia_post::{
-    DepthCopyFeature, DepthOfFieldConfig, DepthOfFieldFeature, SsaoConfig, SsaoFeature,
-    TemporalAaConfig, TemporalAaFeature, TemporalAaQuality,
+    DepthCopyFeature, DepthOfFieldConfig, DepthOfFieldFeature, MotionBlurConfig, MotionBlurFeature,
+    SsaoConfig, SsaoFeature, TemporalAaConfig, TemporalAaFeature, TemporalAaQuality,
 };
 use acacia_render::config::settings::{
     setting_f32, setting_f32_in_range, setting_u32, setting_u32_at_least,
@@ -95,6 +95,24 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
                 )?,
             },
         )))
+    });
+    registry.register("acacia::motion_blur", |settings, _context| {
+        let defaults = MotionBlurConfig::default();
+        let sample_count = setting_u32(settings, "sample_count", defaults.sample_count)?;
+        if !(4..=64).contains(&sample_count) {
+            return Err("setting \"sample_count\" must be between 4 and 64".to_owned());
+        }
+        Ok(Box::new(MotionBlurFeature::with_config(MotionBlurConfig {
+            amount: setting_f32_in_range(settings, "amount", defaults.amount, 0.0, 1.0)?,
+            max_blur_radius: setting_f32_in_range(
+                settings,
+                "max_blur_radius",
+                defaults.max_blur_radius,
+                0.0,
+                0.1,
+            )?,
+            sample_count,
+        })))
     });
     registry.register("acacia::temporal_aa", |settings, _context| {
         let defaults = TemporalAaConfig::default();
