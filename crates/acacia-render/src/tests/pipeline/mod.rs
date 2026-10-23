@@ -1,5 +1,6 @@
 use super::*;
 
+mod on_demand;
 mod rendering_path;
 
 struct TestFeature {

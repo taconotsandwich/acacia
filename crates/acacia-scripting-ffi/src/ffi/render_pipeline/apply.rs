@@ -1,5 +1,5 @@
 use acacia_render::config::RenderFeatureConstructorRegistry;
-use acacia_render::PipelineConfig;
+use acacia_render::{PipelineConfig, RenderPipeline};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::StatusCode;
@@ -42,7 +42,10 @@ pub unsafe extern "C" fn acacia_render_pipeline_apply_config(
                 );
                 return StatusCode::InvalidArgument;
             };
-            match build_pipeline_from_config(&config, |id, settings, context| {
+            let previous = world
+                .get_resource::<RenderPipeline>()
+                .map(|pipeline| pipeline.clone());
+            match build_pipeline_from_config(&config, previous, |id, settings, context| {
                 registry.construct(id, settings, context)
             }) {
                 Ok(built) => built,

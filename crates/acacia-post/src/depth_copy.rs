@@ -9,7 +9,7 @@ use acacia_gpu::api::{
     TextureViewDescriptor, TextureViewDimension,
 };
 use acacia_gpu::{ShaderStages, StorageTextureAccess, TextureFormat};
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
+use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 
 /// Copies the depth buffer's NDC depth into a sampleable `R32Float` texture.
@@ -22,12 +22,6 @@ pub struct DepthCopyFeature;
 impl RenderFeature for DepthCopyFeature {
     fn id(&self) -> &'static str {
         "acacia::depth_copy"
-    }
-
-    // Its consumers also read the G-buffer normal, which only the deferred
-    // path writes.
-    fn rendering_paths(&self) -> RenderingPaths {
-        RenderingPaths::only(RenderingPath::Deferred)
     }
 
     fn name(&self) -> &str {

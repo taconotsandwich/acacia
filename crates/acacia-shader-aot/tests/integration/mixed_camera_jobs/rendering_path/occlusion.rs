@@ -13,7 +13,7 @@ use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
 use glam::{Quat, Vec3};
 
 use super::super::{loaded, pixel, render, world_space_app, Extra, NO_EXTRA};
-use super::{white, FACE, POST3D};
+use super::{author, white, FACE, FORWARD, POST3D};
 
 /// The screen-space ambient occlusion alone, its radius 1 unit, which
 /// reaches up the wall from the crease but not from the open.
@@ -29,6 +29,16 @@ const SSAO: Extra = Extra {
                 ..Default::default()
             },
         ));
+    },
+};
+
+/// The [`SSAO`] on a forward renderer, which draws the depth and normals it
+/// reads in a prepass.
+const FORWARD_SSAO: Extra = Extra {
+    registries: POST3D,
+    setup: |app| {
+        (SSAO.setup)(app);
+        author(app, 0, &[]);
     },
 };
 
@@ -94,17 +104,15 @@ fn near(a: [u8; 4], b: [u8; 4], tolerance: u8) -> bool {
     a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= tolerance)
 }
 
-#[test]
-fn a_deferred_renderer_darkens_the_ambient_light_in_a_crease_by_its_ssao() {
-    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
-        return;
-    };
-    let [crease, open] = crease_and_open(&gpu, NO_EXTRA);
+/// Check that the screen-space ambient occlusion `with` adds to what
+/// `without` adds darkens the crease and leaves the open as it was.
+fn check_darkens_the_crease(gpu: &GpuDevice, without: Extra, with: Extra) {
+    let [crease, open] = crease_and_open(gpu, without);
     assert!(
         near(crease, open, 2),
         "without SSAO got {crease:?} in the crease, want {open:?} as in the open"
     );
-    let [occluded, unoccluded] = crease_and_open(&gpu, SSAO);
+    let [occluded, unoccluded] = crease_and_open(gpu, with);
     assert!(
         near(unoccluded, open, 4),
         "with SSAO got {unoccluded:?} in the open, want {open:?} as without"
@@ -113,4 +121,20 @@ fn a_deferred_renderer_darkens_the_ambient_light_in_a_crease_by_its_ssao() {
         occluded[1].saturating_add(8) <= unoccluded[1],
         "with SSAO got {occluded:?} in the crease, want darker than {unoccluded:?} in the open"
     );
+}
+
+#[test]
+fn a_deferred_renderer_darkens_the_ambient_light_in_a_crease_by_its_ssao() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    check_darkens_the_crease(&gpu, NO_EXTRA, SSAO);
+}
+
+#[test]
+fn a_forward_renderer_darkens_the_ambient_light_in_a_crease_by_its_ssao() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    check_darkens_the_crease(&gpu, FORWARD, FORWARD_SSAO);
 }

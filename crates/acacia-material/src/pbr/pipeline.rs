@@ -52,6 +52,11 @@ pub struct PbrPipelineRes {
     pub forward_transmissive_pipeline_double_sided: acacia_gpu::api::RenderPipeline,
     /// Double-sided variant of [`Self::forward_transmissive_pipeline_crossfade`].
     pub forward_transmissive_pipeline_crossfade_double_sided: acacia_gpu::api::RenderPipeline,
+    /// The depth-normal prepass of the forward paths, with the G-buffer
+    /// pipeline layout and `fs_depth_normal`, writing the depth, normal and
+    /// metallic-roughness: back-face culled, then crossfade, double-sided,
+    /// and crossfade double-sided.
+    depth_normal_pipelines: [acacia_gpu::api::RenderPipeline; 4],
     pub camera_bg_layout: BindGroupLayoutHandle,
     pub lighting: LightingLayouts,
     /// The lighting group the forward-opaque and transparent pipelines bind.
@@ -273,7 +278,7 @@ impl PbrPipelineRes {
                     module: &acacia_gpu::api::ShaderModule,
                     entry_point: &str,
                     targets: &[Option<acacia_gpu::api::ColorTargetState>],
-                    depth_write: bool,
+                    depth: (bool, acacia_gpu::api::CompareFunction),
                     cull_mode: Option<acacia_gpu::api::Face>| {
             gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
                 label: Some(label),
@@ -298,8 +303,8 @@ impl PbrPipelineRes {
                 },
                 depth_stencil: Some(acacia_gpu::api::DepthStencilState {
                     format: depth_format,
-                    depth_write_enabled: Some(depth_write),
-                    depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
+                    depth_write_enabled: Some(depth.0),
+                    depth_compare: Some(depth.1),
                     stencil: acacia_gpu::api::StencilState::default(),
                     bias: acacia_gpu::api::DepthBiasState::default(),
                 }),
@@ -312,13 +317,14 @@ impl PbrPipelineRes {
             })
         };
         // Each family in its four variants: back-face culled and
-        // double-sided, each without and with `LOD_CROSSFADE`.
+        // double-sided, each without and with `LOD_CROSSFADE`. `depth` is
+        // whether it writes the depth, and the test.
         let family = |label: &str,
                       layout: &acacia_gpu::api::PipelineLayout,
                       [module, crossfade]: [&acacia_gpu::api::ShaderModule; 2],
                       entry_point: &str,
                       targets: &[Option<acacia_gpu::api::ColorTargetState>],
-                      depth_write: bool| {
+                      depth: (bool, acacia_gpu::api::CompareFunction)| {
             let back = Some(acacia_gpu::api::Face::Back);
             let variant = |suffix: &str, module, cull_mode| {
                 let label = format!("{label}{suffix}");
@@ -328,7 +334,7 @@ impl PbrPipelineRes {
                     module,
                     entry_point,
                     targets,
-                    depth_write,
+                    depth,
                     cull_mode,
                 )
             };
@@ -367,6 +373,12 @@ impl PbrPipelineRes {
         // occlude later passes exactly like forward-opaque draws. Extension
         // lobes are uniform-flag-driven, not new pipeline permutations.
         let composite = [color(hdr_format, None, acacia_gpu::api::ColorWrites::COLOR)];
+        // normal, metallic-roughness, as the G-buffer lays them out
+        let depth_normal_targets = [
+            color(acacia_gpu::api::TextureFormat::Rgba16Float, None, all),
+            color(acacia_gpu::api::TextureFormat::Rg8Unorm, None, all),
+        ];
+        let less = acacia_gpu::api::CompareFunction::Less;
 
         let [gbuffer, gbuffer_fade, gbuffer_two_sided, gbuffer_fade_two_sided] = family(
             "pbr_gbuffer_opaque",
@@ -374,7 +386,7 @@ impl PbrPipelineRes {
             [&plain[0], &plain[1]],
             "fs_main",
             &gbuffer_targets,
-            true,
+            (true, less),
         )?;
         let [blend, blend_fade, blend_two_sided, blend_fade_two_sided] = family(
             "pbr_forward_transparent",
@@ -382,15 +394,16 @@ impl PbrPipelineRes {
             modules(forward_lighting),
             "fs_forward_main",
             &blended,
-            false,
+            (false, less),
         )?;
+        // Equal passes, for the geometry the depth-normal prepass drew first.
         let [forward, forward_fade, forward_two_sided, forward_fade_two_sided] = family(
             "pbr_forward_opaque",
             &transparent_pipeline_layout,
             modules(forward_lighting),
             "fs_forward_main",
             &composite,
-            true,
+            (true, acacia_gpu::api::CompareFunction::LessEqual),
         )?;
         let [glass, glass_fade, glass_two_sided, glass_fade_two_sided] = family(
             "pbr_forward_transmissive",
@@ -398,7 +411,15 @@ impl PbrPipelineRes {
             modules(transmissive_lighting),
             "fs_transmissive",
             &composite,
-            true,
+            (true, less),
+        )?;
+        let depth_normal_pipelines = family(
+            "pbr_depth_normal",
+            &pipeline_layout,
+            [&plain[0], &plain[1]],
+            "fs_depth_normal",
+            &depth_normal_targets,
+            (true, less),
         )?;
 
         let storage_package = crate::shader_package::variant(
@@ -435,6 +456,7 @@ impl PbrPipelineRes {
             forward_transmissive_pipeline_crossfade: glass_fade,
             forward_transmissive_pipeline_double_sided: glass_two_sided,
             forward_transmissive_pipeline_crossfade_double_sided: glass_fade_two_sided,
+            depth_normal_pipelines,
             camera_bg_layout: layouts.camera_bg_layout,
             lighting: layouts.lighting,
             forward_lighting,
@@ -445,6 +467,80 @@ impl PbrPipelineRes {
             empty_bg,
             target,
         })
+    }
+
+    /// Return the opaque (gbuffer) pipeline for a draw. `crossfade` selects the
+    /// `LOD_CROSSFADE` shader variant; `double_sided` selects the cull-disabled
+    /// variant so back faces of double-sided materials are rasterized.
+    pub fn opaque_pipeline(
+        &self,
+        crossfade: bool,
+        double_sided: bool,
+    ) -> &acacia_gpu::api::RenderPipeline {
+        match (crossfade, double_sided) {
+            (false, false) => &self.opaque_pipeline,
+            (true, false) => &self.opaque_pipeline_crossfade,
+            (false, true) => &self.opaque_pipeline_double_sided,
+            (true, true) => &self.opaque_pipeline_crossfade_double_sided,
+        }
+    }
+
+    /// Return the transparent (forward) pipeline. See [`Self::opaque_pipeline`]
+    /// for the `crossfade` / `double_sided` flag semantics.
+    pub fn transparent_pipeline(
+        &self,
+        crossfade: bool,
+        double_sided: bool,
+    ) -> &acacia_gpu::api::RenderPipeline {
+        match (crossfade, double_sided) {
+            (false, false) => &self.transparent_pipeline,
+            (true, false) => &self.transparent_pipeline_crossfade,
+            (false, true) => &self.transparent_pipeline_double_sided,
+            (true, true) => &self.transparent_pipeline_crossfade_double_sided,
+        }
+    }
+
+    /// Return the forward-opaque pipeline for an extension-lobe PBR draw. See
+    /// [`Self::opaque_pipeline`] for the `crossfade` / `double_sided` flag
+    /// semantics.
+    pub fn forward_opaque_pipeline(
+        &self,
+        crossfade: bool,
+        double_sided: bool,
+    ) -> &acacia_gpu::api::RenderPipeline {
+        match (crossfade, double_sided) {
+            (false, false) => &self.forward_opaque_pipeline,
+            (true, false) => &self.forward_opaque_pipeline_crossfade,
+            (false, true) => &self.forward_opaque_pipeline_double_sided,
+            (true, true) => &self.forward_opaque_pipeline_crossfade_double_sided,
+        }
+    }
+
+    /// Return the forward-transmissive pipeline for a transmission-lobe PBR
+    /// draw. See [`Self::opaque_pipeline`] for the `crossfade` /
+    /// `double_sided` flag semantics.
+    pub fn forward_transmissive_pipeline(
+        &self,
+        crossfade: bool,
+        double_sided: bool,
+    ) -> &acacia_gpu::api::RenderPipeline {
+        match (crossfade, double_sided) {
+            (false, false) => &self.forward_transmissive_pipeline,
+            (true, false) => &self.forward_transmissive_pipeline_crossfade,
+            (false, true) => &self.forward_transmissive_pipeline_double_sided,
+            (true, true) => &self.forward_transmissive_pipeline_crossfade_double_sided,
+        }
+    }
+
+    /// Return the depth-normal prepass pipeline for a draw. See
+    /// [`Self::opaque_pipeline`] for the `crossfade` / `double_sided` flag
+    /// semantics.
+    pub(crate) fn depth_normal_pipeline(
+        &self,
+        crossfade: bool,
+        double_sided: bool,
+    ) -> &acacia_gpu::api::RenderPipeline {
+        &self.depth_normal_pipelines[usize::from(crossfade) + 2 * usize::from(double_sided)]
     }
 }
 

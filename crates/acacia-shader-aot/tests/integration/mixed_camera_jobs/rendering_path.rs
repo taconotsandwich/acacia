@@ -178,12 +178,28 @@ fn a_forward_plus_renderer_draws_pbr_beside_its_clustered_lights() {
 }
 
 #[test]
-fn a_forward_renderer_draws_without_the_features_that_read_the_g_buffer() {
+fn a_forward_renderer_draws_the_screen_space_features_from_its_prepass() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    // The emissive box looks the same without them.
-    check_same_as(&gpu, ADVANCED_FORWARD, NO_EXTRA);
+    let drawn = enabled_ids(&gpu, ADVANCED_FORWARD);
+    for id in [
+        "acacia::depth_normal_prepass",
+        "acacia::depth_copy",
+        "acacia::ssao",
+        "acacia::ssr",
+    ] {
+        assert!(drawn.contains(&id), "{id} not drawn on forward: {drawn:?}");
+    }
+    for id in [
+        "acacia::gbuffer",
+        "acacia::decals",
+        "acacia::deferred_lighting",
+    ] {
+        assert!(!drawn.contains(&id), "{id} drawn on forward: {drawn:?}");
+    }
+    // The emissive box looks as it does with them on the deferred path.
+    check_same_as(&gpu, ADVANCED_FORWARD, ADVANCED);
 }
 
 #[test]

@@ -47,6 +47,41 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> GBuff
     return out;
 }
 
+// The normal and metallic-roughness of the depth-normal prepass, laid out
+// as the G-buffer lays them out, for the screen-space effects of the
+// forward paths.
+struct DepthNormalOutput {
+    @location(0) normal: vec4<f32>,
+    @location(1) metallic_roughness: vec2<f32>,
+};
+
+@fragment
+fn fs_depth_normal(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> DepthNormalOutput {
+    let crossfade_factor: f32 = in.crossfade_factor;
+#ifdef LOD_CROSSFADE
+    if (lod_dither_discard(in.clip_position.xy, crossfade_factor)) {
+        discard;
+    }
+#endif
+    var surface = sample_pbr_surface(in);
+    if (material_double_sided() && !front_facing) {
+        surface.normal = -surface.normal;
+    }
+    alpha_discard(surface);
+
+    var out: DepthNormalOutput;
+    out.normal = vec4<f32>(surface.normal, surface.occlusion);
+    out.metallic_roughness = vec2<f32>(surface.metallic, surface.roughness);
+    return out;
+}
+
+// The position on the screen, with y down, that `world_position` projects to.
+fn screen_uv(world_position: vec3<f32>) -> vec2<f32> {
+    let clip = camera.view_proj * vec4<f32>(world_position, 1.0);
+    let ndc = clip.xy / max(clip.w, EPSILON);
+    return vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+}
+
 @fragment
 fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
     let crossfade_factor: f32 = in.crossfade_factor;
@@ -66,7 +101,10 @@ fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     alpha_discard(surface);
 
     let view_dir = normalize(camera.camera_position - in.world_position);
-    let color = shade_indirect(surface, view_dir)
+    // The screen-space ambient occlusion darkens the ambient light alone. A
+    // pass that does not read it binds a texel of 1.
+    let occlusion = screen_occlusion(screen_uv(in.world_position));
+    let color = shade_indirect(surface, view_dir) * occlusion
         + shade_direct(surface, in.clip_position.xy, in.world_position, view_dir);
 
     // Light and emissive (in nits) take the camera's exposure, as the
@@ -132,9 +170,7 @@ fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     let ior = max(material.ior, 1.0);
     let refracted = refract(-view_dir, surface.normal, 1.0 / ior);
     let exit_position = in.world_position + refracted * surface.thickness;
-    let exit_clip = camera.view_proj * vec4<f32>(exit_position, 1.0);
-    let exit_ndc = exit_clip.xy / max(exit_clip.w, EPSILON);
-    let scene_uv = vec2<f32>(exit_ndc.x * 0.5 + 0.5, 0.5 - exit_ndc.y * 0.5);
+    let scene_uv = screen_uv(exit_position);
 
     // Rougher transmission reads a blurrier pyramid mip (the snapshot's
     // box-filtered chain stands in for GGX transmission roughness).

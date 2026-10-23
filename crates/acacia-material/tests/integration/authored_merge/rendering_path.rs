@@ -52,7 +52,7 @@ fn a_forward_renderer_reports_only_the_deferred_features_it_turns_on() {
 rendering_path = 0
 
 [[features]]
-id = "acacia::ssao"
+id = "acacia::decals"
 enabled = true
 
 [[features]]
@@ -66,12 +66,12 @@ enabled = true
     // did not ask for them.
     assert_eq!(dropped.len(), 1, "{dropped:?}");
     assert!(
-        dropped[0].contains("\"acacia::ssao\"") && dropped[0].contains("Forward"),
+        dropped[0].contains("\"acacia::decals\"") && dropped[0].contains("Forward"),
         "{dropped:?}"
     );
     let enabled = enabled_ids(&world);
     assert!(enabled.contains(&"acacia::bloom"));
-    assert!(!enabled.contains(&"acacia::ssao"));
+    assert!(!enabled.contains(&"acacia::decals"));
 }
 
 #[test]

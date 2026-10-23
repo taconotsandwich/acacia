@@ -34,7 +34,8 @@ use crate::loader::{
 };
 use crate::material::MaterialStore;
 use crate::pbr_features::{
-    DeferredLightingFeature, ForwardOpaquePbrFeature, ForwardTransmissiveFeature, GBufferFeature,
+    DeferredLightingFeature, DepthNormalPrepassFeature, ForwardOpaquePbrFeature,
+    ForwardTransmissiveFeature, GBufferFeature,
 };
 use crate::project_material::{
     prepare_authored_material_gpu, AuthoredMaterialGpuStore, AuthoredMaterialOverrideStore,
@@ -123,6 +124,11 @@ impl Plugin for UnlitPlugin {
         // Every lit pass after it shades the lights its pixel's cluster lists.
         pipeline.add_feature(Box::new(LightClustersFeature::new()));
         pipeline.add_feature(Box::new(GBufferFeature));
+        // The forward paths' stand-in for the G-buffer the screen-space
+        // features read, drawn only while one draws. It precedes the depth
+        // copy and SSAO, which the advanced plugin inserts before deferred
+        // lighting.
+        pipeline.add_feature(Box::new(DepthNormalPrepassFeature));
         pipeline.add_feature(Box::new(DeferredLightingFeature));
         // Frustum-only multi-batch GPU cull for the unlit forward pass. Adds the
         // `gpu_cull` passes only when `BuildGpuDrivenUnlitBatches` published an

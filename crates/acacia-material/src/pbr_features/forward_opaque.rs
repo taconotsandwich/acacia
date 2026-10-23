@@ -9,7 +9,9 @@ use super::*;
 /// transparent passes.
 ///
 /// Plain metallic-roughness PBR reaches this pass only on a rendering path
-/// without the G-buffer, where it draws `DrawLists::gbuffer` too. Otherwise
+/// without the G-buffer, where it draws `DrawLists::gbuffer` too, testing
+/// equal against the depth the depth-normal prepass drew when one did, and
+/// its ambient light darkened by the SSAO that prepass fed. Otherwise
 /// only materials whose pass mask carries `FORWARD_PBR` are collected into
 /// `DrawLists::forward_pbr` for it. Because those lists are separate from
 /// `unlit`/`lit`, these draws are also excluded from the GPU-driven bindless
@@ -59,7 +61,14 @@ impl RenderFeature for ForwardOpaquePbrFeature {
             // StoreOp::Store), so the forward-opaque pipeline's depth_write draws
             // depth-test against the deferred geometry and record their own depth.
             b.read_depth("depth");
-            let lighting = LightingInputs::read(b);
+            // The depth-normal prepass drew every surface of both lists, so
+            // the occlusion it fed covers them; on the deferred path the
+            // G-buffer holds none of the forward list.
+            let lighting = if draws_gbuffer_list {
+                LightingInputs::read_occluded(b)
+            } else {
+                LightingInputs::read(b)
+            };
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(pipeline_res) = world.get_resource::<PbrPipelineRes>() else {
                     tracing::warn!("forward_opaque_pbr: PbrPipelineRes missing");

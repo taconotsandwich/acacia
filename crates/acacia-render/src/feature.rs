@@ -151,6 +151,14 @@ pub trait RenderFeature: Send + Sync + 'static {
     fn required_by(&self) -> RenderingPaths {
         RenderingPaths::NONE
     }
+
+    /// Whether this feature draws only for the features after it: only
+    /// while a later feature the pipeline draws requires a slot it
+    /// produces that no feature drawn before that one produces. A prepass
+    /// is one, drawn for the effects that read what it makes.
+    fn drawn_on_demand(&self) -> bool {
+        false
+    }
 }
 
 /// Read-only metadata about a feature, for editor UI.

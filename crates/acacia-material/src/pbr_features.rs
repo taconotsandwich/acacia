@@ -13,11 +13,13 @@ use crate::pbr::{DeferredLightingPipelineRes, PbrPipelineRes};
 use crate::scene_color::{SceneColorTarget, SCENE_COLOR_READY};
 
 mod deferred;
+mod depth_normal;
 mod forward_opaque;
 mod gbuffer;
 mod transmissive;
 
 pub use deferred::DeferredLightingFeature;
+pub(crate) use depth_normal::DepthNormalPrepassFeature;
 pub use forward_opaque::ForwardOpaquePbrFeature;
 pub use gbuffer::GBufferFeature;
 pub use transmissive::ForwardTransmissiveFeature;
