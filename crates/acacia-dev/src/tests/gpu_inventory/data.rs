@@ -139,7 +139,6 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-shader-aot/tests/integration/render3d_bindings.rs",
     "crates/acacia-shader-aot/tests/integration/render3d_lights.rs",
     "crates/acacia-shader-aot/tests/integration/temporal_aa.rs",
-    "crates/acacia-shader-aot/tests/integration/temporal_upscale.rs",
     "crates/acacia-shader-aot/tests/integration/temporal_views.rs",
     "crates/acacia-shader-aot/tests/integration/terrain2d.rs",
     "crates/acacia-shader-aot/tests/integration/auto_exposure.rs",
@@ -369,7 +368,6 @@ const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-shader-aot/tests/integration/motion_blur.rs", &["gpu.motion-blur"]),
     ("crates/acacia-shader-aot/tests/integration/motion_vectors.rs", &["gpu.motion-vectors"]),
     ("crates/acacia-shader-aot/tests/integration/temporal_aa.rs", &["gpu.temporal-aa"]),
-    ("crates/acacia-shader-aot/tests/integration/temporal_upscale.rs", &["gpu.temporal-upscale"]),
     ("crates/acacia-shader-aot/tests/integration/msaa_depth.rs", &["gpu.msaa-depth"]),
     ("crates/acacia-shader-aot/tests/integration/render2d_camera_jobs.rs", &["gpu.render2d-camera-jobs"]),
     (

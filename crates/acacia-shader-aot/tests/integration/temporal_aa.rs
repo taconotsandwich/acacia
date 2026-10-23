@@ -87,7 +87,7 @@ type Row = Vec<[f32; 3]>;
 
 /// The mixed app's Camera3D looking orthographically at quads, one world
 /// unit to a pixel, with the filters that blur edges off.
-pub(super) struct TemporalView {
+struct TemporalView {
     app: App,
     target: FrameTarget,
     camera3d: Entity,
@@ -97,7 +97,7 @@ pub(super) struct TemporalView {
 }
 
 impl TemporalView {
-    pub(super) fn new(gpu: &GpuDevice, samples: u32, scale: f32) -> Self {
+    fn new(gpu: &GpuDevice, samples: u32, scale: f32) -> Self {
         let (mut app, target, camera3d) = composed_mixed_app(gpu, false, &[], true, samples);
         app.world
             .resource_mut::<RenderTargetSettings>()
@@ -124,7 +124,7 @@ impl TemporalView {
         }
     }
 
-    pub(super) fn resolve_temporally(&mut self) {
+    fn resolve_temporally(&mut self) {
         insert_feature_in_canonical_order(
             self.app.world.resource_mut::<RenderPipeline>(),
             Box::new(TemporalAaFeature::new()),
@@ -132,7 +132,7 @@ impl TemporalView {
     }
 
     /// Render a frame and read its checked row back.
-    pub(super) fn frame(&mut self, gpu: &GpuDevice) -> Row {
+    fn frame(&mut self, gpu: &GpuDevice) -> Row {
         let pixels = render(&mut self.app, &self.target, gpu);
         (0..SIZE)
             .map(|column| {
@@ -142,7 +142,7 @@ impl TemporalView {
             .collect()
     }
 
-    pub(super) fn frames(&mut self, gpu: &GpuDevice, count: usize) -> Vec<Row> {
+    fn frames(&mut self, gpu: &GpuDevice, count: usize) -> Vec<Row> {
         (0..count).map(|_| self.frame(gpu)).collect()
     }
 
@@ -168,7 +168,7 @@ impl TemporalView {
 
     /// Spawn a quad in `material` at depth `z` whose left edge falls `left`
     /// pixels from the view's, and which covers the view right of it.
-    pub(super) fn spawn_quad(&mut self, material: impl Material, left: f32, z: f32) -> Entity {
+    fn spawn_quad(&mut self, material: impl Material, left: f32, z: f32) -> Entity {
         let id = MaterialId(AssetId::new());
         self.app
             .world
@@ -522,5 +522,63 @@ fn srgb_to_linear(byte: u8) -> f32 {
         encoded / 12.92
     } else {
         ((encoded + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+#[test]
+fn temporal_aa_keeps_render_resolution_when_the_output_is_larger() {
+    use acacia_render::{RenderFeature, RenderGraph};
+    use std::sync::{Arc, Mutex};
+    struct ResolveSize(Arc<Mutex<Vec<(u32, u32)>>>);
+    impl RenderFeature for ResolveSize {
+        fn id(&self) -> &'static str {
+            "test::temporal_resolve_size"
+        }
+        fn name(&self) -> &str {
+            "Temporal resolve size"
+        }
+        fn build(&self, graph: &mut RenderGraph, _world: &acacia_ecs::World) {
+            let sizes = Arc::clone(&self.0);
+            graph.add_compute_pass("temporal_size_probe", |builder| {
+                builder.read(acacia_post::temporal_aa::TEMPORAL_HDR);
+                builder.keep();
+                builder.set_compute_execute(move |_, resources| {
+                    let id = resources.resource_names[acacia_post::temporal_aa::TEMPORAL_HDR];
+                    let handle = resources.allocations.texture_handle(id).unwrap();
+                    let texture = resources.textures.texture(handle).unwrap();
+                    sizes
+                        .lock()
+                        .unwrap()
+                        .push((texture.width(), texture.height()));
+                });
+            });
+        }
+    }
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for (samples, scale) in CONFIGS {
+        let mut view = TemporalView::new(&gpu, samples, scale);
+        view.resolve_temporally();
+        let sizes = Arc::new(Mutex::new(Vec::new()));
+        {
+            let pipeline = view.app.world.resource_mut::<RenderPipeline>();
+            let index = pipeline.feature_index("acacia::temporal_aa").unwrap() + 1;
+            pipeline.insert_feature(index, Box::new(ResolveSize(Arc::clone(&sizes))));
+        }
+        for _ in 0..3 {
+            assert_eq!(
+                view.frame(&gpu).len(),
+                SIZE as usize,
+                "the final output stays native"
+            );
+        }
+        let render_size = (SIZE as f32 * scale).round() as u32;
+        assert_eq!(
+            *sizes.lock().unwrap(),
+            vec![(render_size, render_size); 3],
+            "TAA resolves at the render extent, including continued history: {}",
+            view.config
+        );
     }
 }

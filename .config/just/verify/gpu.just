@@ -287,14 +287,6 @@ gpu-motion-vectors:
 gpu-temporal-aa:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- temporal_aa::
 
-[group("gpu"), group("unix-desktop")]
-[metadata("id=gpu.temporal-upscale", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
-[env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "any")]
-[env("LP_NUM_THREADS", "0")]
-gpu-temporal-upscale:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- temporal_upscale::
-
 # Kept textures reaching the next frame of their camera view
 [group("gpu"), group("general")]
 [metadata("id=gpu.temporal-views", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
