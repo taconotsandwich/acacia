@@ -55,6 +55,10 @@ inspect *args:
 external-texture:
     @cargo run --quiet -p acacia-dev -- external-texture
 
+# Fit the LTC table the PBR shaders shade rect and disc lights with.
+ltc-table:
+    @cargo run --quiet -p acacia-dev -- ltc-table
+
 kani *args:
     @cargo run --quiet -p acacia-dev -- kani "$@"
 

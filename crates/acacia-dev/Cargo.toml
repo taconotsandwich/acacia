@@ -21,6 +21,7 @@ acacia-shader = { path = "../acacia-shader", default-features = false }
 acacia-validation = { path = "../acacia-validation" }
 cargo_metadata = { workspace = true }
 clap = { workspace = true }
+half.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

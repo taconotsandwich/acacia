@@ -37,6 +37,7 @@ mod git_source_files;
 mod import_artifacts;
 mod inspect;
 mod kani;
+mod ltc;
 mod managed_contract;
 mod miri;
 mod mutants;
@@ -129,6 +130,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         ),
         "_inspect-one" => inspect::inspect_one(args),
         "kani" => kani::run(args),
+        "ltc-table" => ltc::ltc_table(args),
         "miri" => miri::miri(args),
         "mutants" => mutants::mutants(args),
         "nostd-host-probe" => nostd_host_probe::nostd_host_probe(args),
