@@ -126,7 +126,7 @@ fn shade_light(
     // (no independent sheen normal). Scalar energy compensation, no DFG LUT: the
     // base layer is attenuated by `1 - max(sheen_color) * E(NoV, roughness)`
     // with a cheap analytic E (see `sheen_directional_albedo`), then the sheen
-    // radiance is added on top. A black tint (deferred / sheen-free path) skips
+    // radiance is added on top. A black tint (a sheen-free surface) skips
     // the whole term and leaves the base untouched.
     let sheen_max = max(surface.sheen_color.r, max(surface.sheen_color.g, surface.sheen_color.b));
     if (sheen_max > 0.0) {

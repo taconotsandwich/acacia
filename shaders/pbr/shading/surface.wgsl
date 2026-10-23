@@ -8,15 +8,15 @@ struct PbrSurface {
     roughness:  f32,
     occlusion:  f32,
     emissive:   vec3<f32>,
-    // Clearcoat lobe. `clearcoat` is the coat strength (0 = no coat, so the
-    // deferred path leaves these at rest). `clearcoat_normal` defaults to the
-    // geometric normal and is only perturbed by an authored coat normal map.
+    // Clearcoat lobe. `clearcoat` is the coat strength (0 = no coat, which
+    // leaves these at rest). `clearcoat_normal` defaults to the geometric
+    // normal and is only perturbed by an authored coat normal map.
     clearcoat:           f32,
     clearcoat_roughness: f32,
     clearcoat_normal:    vec3<f32>,
-    // Sheen lobe. `sheen_color` is the sheen tint (black = no sheen, so the
-    // deferred path leaves these at rest). `sheen_roughness` controls the
-    // Charlie lobe width.
+    // Sheen lobe. `sheen_color` is the sheen tint (black = no sheen, which
+    // leaves these at rest). `sheen_roughness` controls the Charlie lobe
+    // width.
     sheen_color:         vec3<f32>,
     sheen_roughness:     f32,
     // Specular lobe (KHR_materials_specular + KHR_materials_ior).
@@ -33,7 +33,7 @@ struct PbrSurface {
     transmission:        f32,
     thickness:           f32,
     // Anisotropy (KHR_materials_anisotropy). `anisotropy` is the signed
-    // strength in [-1, 1] (0 = isotropic, so the deferred/standard path is
+    // strength in [-1, 1] (0 = isotropic, so the standard path is
     // unchanged). `aniso_t` is the world-space anisotropy tangent direction,
     // already rotated and Gram-Schmidt orthogonalized against the shading
     // normal; it rests at (0,0,0) when the frame is isotropic or degenerate.
@@ -44,7 +44,8 @@ struct PbrSurface {
 // A surface with every extension lobe at rest: no coat (its normal is the
 // base normal), no sheen, an untinted dielectric reflectance of
 // `dielectric_f0` with F90 at 1, no transmission and no anisotropy. The
-// deferred pass rebuilds its surfaces this way.
+// deferred pass rebuilds its surfaces this way, then adds the one extension
+// its G-buffer slab holds.
 fn pbr_surface_base(
     base_color: vec4<f32>,
     normal: vec3<f32>,

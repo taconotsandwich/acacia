@@ -7,9 +7,27 @@
 // the extension in bits 2-3, the profile in bits 4-7) and the extension's
 // E0-E2 in g, b and a. Terrain writes the same values from literals in its
 // own fragment shader.
+#import "../common/constants.wgsl"
+#import "shading/surface.wgsl"
 
 // The Standard model with no extension: the header and slab are all zero.
 const GBUFFER_MODEL_STANDARD: vec4<u32> = vec4<u32>(0u);
+
+// The extension a Standard surface carries in its slab, at most one:
+// - a coat holds its strength in E0, its normal in E1-E2 and its roughness
+//   in T;
+// - a sheen holds its color in E0-E2 and its roughness in T;
+// - an anisotropy holds its signed strength in E0 and its tangent in E1-E2.
+const GBUFFER_EXTENSION_NONE: u32 = 0u;
+const GBUFFER_EXTENSION_COAT: u32 = 1u;
+const GBUFFER_EXTENSION_SHEEN: u32 = 2u;
+const GBUFFER_EXTENSION_ANISOTROPY: u32 = 3u;
+
+// The model target and emissive alpha of one surface.
+struct GBufferSlab {
+    model: vec4<u32>,
+    t: f32,
+};
 
 // The dielectric F0 is stored as its square root, so that the default 0.04
 // is exactly 51/255 and the brighter dielectrics keep a step of their own.
@@ -19,4 +37,99 @@ fn encode_dielectric_f0(f0: f32) -> f32 {
 
 fn decode_dielectric_f0(encoded: f32) -> f32 {
     return encoded * encoded;
+}
+
+fn encode_unorm8(x: f32) -> u32 {
+    return u32(round(clamp(x, 0.0, 1.0) * 255.0));
+}
+
+fn decode_unorm8(x: u32) -> f32 {
+    return f32(x) / 255.0;
+}
+
+// A signed byte centred on 128, so that 0 and +-1 are exact.
+fn encode_snorm8(x: f32) -> u32 {
+    return u32(round(clamp(x, -1.0, 1.0) * 127.0) + 128.0);
+}
+
+fn decode_snorm8(x: u32) -> f32 {
+    return clamp((f32(x) - 128.0) / 127.0, -1.0, 1.0);
+}
+
+// A direction folded onto the octahedron, in [-1, 1] squared. The zero
+// direction folds to the middle.
+fn encode_octahedral(direction: vec3<f32>) -> vec2<f32> {
+    let p = direction.xy / max(abs(direction.x) + abs(direction.y) + abs(direction.z), EPSILON);
+    if direction.z >= 0.0 {
+        return p;
+    }
+    let signs = select(vec2<f32>(-1.0), vec2<f32>(1.0), p >= vec2<f32>(0.0));
+    return (vec2<f32>(1.0) - abs(p.yx)) * signs;
+}
+
+fn decode_octahedral(encoded: vec2<f32>) -> vec3<f32> {
+    var direction = vec3<f32>(encoded, 1.0 - abs(encoded.x) - abs(encoded.y));
+    let fold = max(-direction.z, 0.0);
+    direction.x = direction.x + select(fold, -fold, direction.x >= 0.0);
+    direction.y = direction.y + select(fold, -fold, direction.y >= 0.0);
+    return normalize(direction);
+}
+
+fn encode_direction8(direction: vec3<f32>) -> vec2<u32> {
+    let folded = encode_octahedral(direction);
+    return vec2<u32>(encode_snorm8(folded.x), encode_snorm8(folded.y));
+}
+
+fn decode_direction8(encoded: vec2<u32>) -> vec3<f32> {
+    return decode_octahedral(vec2<f32>(decode_snorm8(encoded.x), decode_snorm8(encoded.y)));
+}
+
+// The slab of a Standard `surface` carrying `extension`.
+fn encode_gbuffer_slab(surface: PbrSurface, extension: u32) -> GBufferSlab {
+    let header = extension << 2u;
+    if extension == GBUFFER_EXTENSION_COAT {
+        let normal = encode_direction8(surface.clearcoat_normal);
+        return GBufferSlab(
+            vec4<u32>(header, encode_unorm8(surface.clearcoat), normal),
+            surface.clearcoat_roughness,
+        );
+    }
+    if extension == GBUFFER_EXTENSION_SHEEN {
+        let color = surface.sheen_color;
+        return GBufferSlab(
+            vec4<u32>(header, encode_unorm8(color.r), encode_unorm8(color.g), encode_unorm8(color.b)),
+            surface.sheen_roughness,
+        );
+    }
+    if extension == GBUFFER_EXTENSION_ANISOTROPY {
+        let tangent = encode_direction8(surface.aniso_t);
+        return GBufferSlab(vec4<u32>(header, encode_snorm8(surface.anisotropy), tangent), 0.0);
+    }
+    return GBufferSlab(GBUFFER_MODEL_STANDARD, 0.0);
+}
+
+// `surface`, rebuilt with its lobes at rest, with the extension of the
+// `model` target and emissive alpha `t` it was drawn with.
+fn decode_gbuffer_slab(surface: PbrSurface, model: vec4<u32>, t: f32) -> PbrSurface {
+    var decoded = surface;
+    let extension = (model.r >> 2u) & 3u;
+    if extension == GBUFFER_EXTENSION_COAT {
+        decoded.clearcoat = decode_unorm8(model.g);
+        decoded.clearcoat_normal = decode_direction8(model.ba);
+        decoded.clearcoat_roughness = t;
+    } else if extension == GBUFFER_EXTENSION_SHEEN {
+        decoded.sheen_color = vec3<f32>(decode_unorm8(model.g), decode_unorm8(model.b), decode_unorm8(model.a));
+        decoded.sheen_roughness = t;
+    } else if extension == GBUFFER_EXTENSION_ANISOTROPY {
+        // The tangent lies in the plane of the stored normal, which the
+        // eight bits of each only nearly keep.
+        let tangent = decode_direction8(model.ba);
+        let in_plane = tangent - surface.normal * dot(surface.normal, tangent);
+        let length_in_plane = length(in_plane);
+        if length_in_plane > 1e-4 {
+            decoded.anisotropy = decode_snorm8(model.g);
+            decoded.aniso_t = in_plane / length_in_plane;
+        }
+    }
+    return decoded;
 }

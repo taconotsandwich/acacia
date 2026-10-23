@@ -189,12 +189,13 @@ fn grouped_parameters_keep_defaults_and_follow_the_renderer_path() {
     });
     assert_eq!(mat.clearcoat().factor, 0.8);
     assert_eq!(mat.clearcoat_roughness, 0.2);
-    assert_eq!(mat.shading_path(), ShadingPath::ForwardOpaque);
+    assert_eq!(mat.shading_path(), ShadingPath::Deferred);
     mat.set_sheen(Sheen {
         color: [0.2, 0.4, 0.6],
         roughness: 0.7,
         ..Default::default()
     });
+    assert_eq!(mat.shading_path(), ShadingPath::ForwardOpaque);
     mat.set_specular(Specular {
         factor: 0.9,
         ior: 1.4,
@@ -224,6 +225,37 @@ fn grouped_parameters_keep_defaults_and_follow_the_renderer_path() {
     assert_eq!(mat.shading_path(), ShadingPath::Deferred);
     mat.alpha_mode = AlphaMode::Blend;
     assert_eq!(mat.shading_path(), ShadingPath::Transparent);
+}
+
+#[test]
+fn the_g_buffer_holds_one_slab_lobe_and_more_go_forward() {
+    use crate::material::{
+        MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_SHEEN,
+        MATERIAL_FLAG_SPECULAR,
+    };
+    use crate::ShadingPath;
+    let path = |lobe_flags| {
+        PbrMaterial {
+            lobe_flags,
+            ..Default::default()
+        }
+        .shading_path()
+    };
+    let slab = [
+        MATERIAL_FLAG_CLEARCOAT,
+        MATERIAL_FLAG_SHEEN,
+        MATERIAL_FLAG_ANISOTROPY,
+    ];
+    for lobe in slab {
+        assert_eq!(path(lobe), ShadingPath::Deferred, "lobe {lobe:#x}");
+        let tinted = lobe | MATERIAL_FLAG_SPECULAR;
+        assert_eq!(path(tinted), ShadingPath::ForwardOpaque, "{tinted:#x}");
+        for other in slab.into_iter().filter(|other| *other != lobe) {
+            let both = lobe | other;
+            assert_eq!(path(both), ShadingPath::ForwardOpaque, "{both:#x}");
+        }
+    }
+    assert_eq!(path(MATERIAL_FLAG_SPECULAR), ShadingPath::ForwardOpaque);
 }
 
 #[test]

@@ -24,10 +24,9 @@ pub struct PbrMaterialUniforms {
     // --- Material-extension lobe block (bytes 96..176) ----------------------
     //
     // Five std140 16-byte slots holding the KHR PBR extension parameters that
-    // the forward-extended lobe passes (clearcoat, sheen, transmission/volume,
-    // specular, anisotropy) consume. `fs_main` (deferred G-buffer) never reads
-    // past `texture_flags`, so filling these leaves the deferred output
-    // byte-identical. The lobe shader branches that consume them are gated on
+    // the lobe passes (clearcoat, sheen, transmission/volume, specular,
+    // anisotropy) consume; the G-buffer pass reads the one extension its
+    // slab holds. The lobe shader branches that consume them are gated on
     // the `texture_flags.y` lobe bits, so authored-neutral values here never
     // change the shading of materials without the corresponding lobe.
     //

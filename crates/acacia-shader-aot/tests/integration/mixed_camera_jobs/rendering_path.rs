@@ -24,6 +24,7 @@ use super::{
     NO_EXTRA, SIZE,
 };
 
+mod lobes;
 mod occlusion;
 
 /// The shaders of the screen-space and decal features.

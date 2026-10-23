@@ -17,6 +17,9 @@
 @group(2) @binding(3) var gbuffer_emissive: texture_2d<f32>;
 @group(2) @binding(4) var gbuffer_sampler: sampler;
 @group(2) @binding(5) var gbuffer_depth: texture_depth_2d;
+// The shading model header and extension slab, under multisampling the
+// value of each pixel's nearest sample.
+@group(2) @binding(6) var gbuffer_model: texture_2d<u32>;
 
 // Optional: Volumetric lighting - G-buffer inputs
 #ifdef HAS_VOLUMETRICS
@@ -40,6 +43,7 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     let normal_sample = textureSample(gbuffer_normal, gbuffer_sampler, in.uv);
     let mr = textureSample(gbuffer_metallic_roughness, gbuffer_sampler, in.uv).rg;
     let emissive_sample = textureSample(gbuffer_emissive, gbuffer_sampler, in.uv);
+    let model = textureLoad(gbuffer_model, vec2<i32>(in.position.xy), 0);
     // The far plane holds no surface, and `hdr` keeps the clear there. A
     // multisampled pass also depth tests the triangle against each sample,
     // so its edges keep the clear where their samples saw none. Nothing
@@ -47,8 +51,7 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     if depth >= 1.0 {
         discard;
     }
-    // The extension lobes rest until the lighting reads the model target.
-    let surface = pbr_surface_base(
+    let base = pbr_surface_base(
         vec4<f32>(albedo.rgb, 1.0),
         normalize(normal_sample.rgb),
         mr.r,
@@ -57,6 +60,7 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
         emissive_sample.rgb,
         decode_dielectric_f0(albedo.a),
     );
+    let surface = decode_gbuffer_slab(base, model, emissive_sample.a);
 
     let world_pos = reconstruct_world_position(in.uv, depth, camera.inv_view_proj);
     let view_dir = normalize(camera.camera_position - world_pos);

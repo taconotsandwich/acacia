@@ -62,7 +62,7 @@ pub struct PbrMaterial {
     /// layer with a fixed F0 = 0.04. `clearcoat` is the coat strength (0 = no
     /// coat, the glTF-neutral default) and `clearcoat_roughness` is the coat's
     /// perceptual roughness. Authoring a coat sets `MATERIAL_FLAG_CLEARCOAT` in
-    /// `lobe_flags`, which routes the opaque draw to the forward path.
+    /// `lobe_flags`; the G-buffer holds a coat alone.
     pub clearcoat: f32,
     pub clearcoat_roughness: f32,
     /// Packed coat texture: strength in R and roughness in G; missing inputs
@@ -74,8 +74,8 @@ pub struct PbrMaterial {
     /// lobe for cloth and fabric. `sheen_color` is the RGB sheen tint (default
     /// black = disabled, the glTF-neutral default) and `sheen_roughness` is the
     /// sheen lobe's perceptual roughness. Authoring a sheen (any color component
-    /// `> 0` or a sheen color texture) sets `MATERIAL_FLAG_SHEEN` in `lobe_flags`,
-    /// which routes the opaque draw to the forward path.
+    /// `> 0` or a sheen color texture) sets `MATERIAL_FLAG_SHEEN` in `lobe_flags`;
+    /// the G-buffer holds a sheen alone.
     pub sheen_color: [f32; 3],
     pub sheen_roughness: f32,
     /// Packed sheen tint in RGB (sRGB), roughness in A (linear).
@@ -121,17 +121,19 @@ pub struct PbrMaterial {
     /// `anisotropy_rotation` (radians) rotates the anisotropy direction within
     /// the tangent plane. `anisotropy_texture` supplies a per-texel direction
     /// (RG) and strength multiplier (B). Authoring a non-zero strength or a
-    /// texture sets `MATERIAL_FLAG_ANISOTROPY` in `lobe_flags`, routing the
-    /// opaque draw to the forward-extended path; a rotation alone (strength 0,
-    /// no texture) stays isotropic and keeps deferred routing.
+    /// texture sets `MATERIAL_FLAG_ANISOTROPY` in `lobe_flags`, which the
+    /// G-buffer holds alone; a rotation alone (strength 0, no texture) stays
+    /// isotropic.
     pub anisotropy_strength: f32,
     pub anisotropy_rotation: f32,
     pub anisotropy_texture: Option<Handle<Texture>>,
     /// Active material-extension lobe bits (subset of `MATERIAL_LOBE_FLAGS`).
     /// Zero for a plain metallic-roughness material, which keeps the deferred
-    /// G-buffer routing and byte-identical output. Any lobe bit set here routes
-    /// the opaque draw to the forward-extended path and is OR'd into the
-    /// shader's `texture_flags.y` word so the corresponding lobe branch runs.
+    /// G-buffer routing and byte-identical output. A specular or transmission
+    /// bit, or more than one of the clearcoat, sheen and anisotropy bits,
+    /// routes the opaque draw to the forward-extended path. Every bit is OR'd
+    /// into the shader's `texture_flags.y` word so the corresponding lobe
+    /// branch runs.
     /// The loader sets these bits from authored extension parameters and
     /// textures.
     pub lobe_flags: u32,
@@ -161,8 +163,11 @@ impl Material for PbrMaterial {
     fn double_sided(&self) -> bool {
         self.double_sided
     }
-    fn has_extension_lobes(&self) -> bool {
-        self.lobe_flags & crate::material::MATERIAL_LOBE_FLAGS != 0
+    fn has_forward_lobes(&self) -> bool {
+        use crate::material::{MATERIAL_LOBE_FLAGS, MATERIAL_SLAB_LOBE_FLAGS};
+        let lobes = self.lobe_flags & MATERIAL_LOBE_FLAGS;
+        let slab = lobes & MATERIAL_SLAB_LOBE_FLAGS;
+        lobes != slab || slab.count_ones() > 1
     }
     fn has_transmission(&self) -> bool {
         self.lobe_flags & crate::material::MATERIAL_FLAG_TRANSMISSION != 0

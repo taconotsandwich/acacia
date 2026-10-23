@@ -189,10 +189,10 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         emissive = emissive * textureSample(emissive_texture, emissive_sampler, uv).rgb;
     }
 
-    // Clearcoat lobe. Gated on the material flag so the deferred path (flag
-    // clear) never samples the coat textures and leaves these fields at rest,
-    // keeping the G-buffer output byte-identical. The coat normal defaults to
-    // the geometric normal, independent of any base normal map.
+    // Clearcoat lobe. Gated on the material flag so a coat-free material
+    // never samples the coat textures and leaves these fields at rest. The
+    // coat normal defaults to the geometric normal, independent of any base
+    // normal map.
     var clearcoat = 0.0;
     var clearcoat_roughness = 0.0;
     var clearcoat_normal = normalize(in.world_normal);
@@ -210,11 +210,10 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         }
     }
 
-    // Sheen lobe. Gated on the material flag so the deferred path (flag clear)
-    // never samples the sheen textures and leaves these fields at rest, keeping
-    // the G-buffer output byte-identical. glTF KHR_materials_sheen packs the
-    // sheen tint in the color texture's RGB and the sheen roughness in the
-    // roughness texture's A channel.
+    // Sheen lobe. Gated on the material flag so a sheen-free material never
+    // samples the sheen textures and leaves these fields at rest. glTF
+    // KHR_materials_sheen packs the sheen tint in the color texture's RGB and
+    // the sheen roughness in the roughness texture's A channel.
     var sheen_color = vec3<f32>(0.0);
     var sheen_roughness = 0.0;
     if ((material.texture_flags.y & MATERIAL_SHEEN) != 0u) {

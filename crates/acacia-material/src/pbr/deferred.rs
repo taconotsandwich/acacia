@@ -14,7 +14,7 @@ pub struct DeferredLightingPipelineRes {
     pub pipeline: acacia_gpu::api::RenderPipeline,
     /// The lighting group variant the pipeline binds at group 1.
     pub variant: LightingVariant,
-    /// The G-buffer textures, sampler and depth (group 2).
+    /// The G-buffer textures, sampler, depth and model target (group 2).
     pub gbuffer_bg_layout: acacia_gpu::api::BindGroupLayout,
     /// The layouts the pipeline was built with, kept to rebuild it.
     pub layouts: ForwardPipelineLayouts,
@@ -26,9 +26,9 @@ pub struct DeferredLightingPipelineRes {
 
 impl Resource for DeferredLightingPipelineRes {}
 
-/// Textures the deferred pass samples besides the lighting group: four
+/// Textures the deferred pass samples besides the lighting group: five
 /// G-buffer targets and the depth.
-const GBUFFER_TEXTURES: u32 = 5;
+const GBUFFER_TEXTURES: u32 = 6;
 
 impl DeferredLightingPipelineRes {
     pub fn new(
@@ -72,6 +72,17 @@ impl DeferredLightingPipelineRes {
                         visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
                         ty: acacia_gpu::api::BindingType::Texture {
                             sample_type: acacia_gpu::api::TextureSampleType::Depth,
+                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    // 6: the model target, which names each pixel's extension
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 6,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Texture {
+                            sample_type: acacia_gpu::api::TextureSampleType::Uint,
                             view_dimension: acacia_gpu::api::TextureViewDimension::D2,
                             multisampled: false,
                         },

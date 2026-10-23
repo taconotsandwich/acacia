@@ -34,6 +34,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> GBuff
     // materials leave the flag off, so this branch never runs for them.
     if (material_double_sided() && !front_facing) {
         surface.normal = -surface.normal;
+        surface.clearcoat_normal = -surface.clearcoat_normal;
     }
     alpha_discard(surface);
 
@@ -41,10 +42,25 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> GBuff
     out.albedo = vec4<f32>(surface.base_color.rgb, encode_dielectric_f0(surface.specular_f0.r));
     out.normal = vec4<f32>(surface.normal, surface.occlusion);
     out.metallic_roughness = vec2<f32>(surface.metallic, surface.roughness);
-    // A Standard surface has no extension, so its slab is zero.
-    out.emissive = vec4<f32>(surface.emissive, 0.0);
-    out.model = GBUFFER_MODEL_STANDARD;
+    let slab = encode_gbuffer_slab(surface, gbuffer_extension());
+    out.emissive = vec4<f32>(surface.emissive, slab.t);
+    out.model = slab.model;
     return out;
+}
+
+// The one extension the material routed to the G-buffer may carry.
+fn gbuffer_extension() -> u32 {
+    let lobes = material.texture_flags.y;
+    if (lobes & MATERIAL_CLEARCOAT) != 0u {
+        return GBUFFER_EXTENSION_COAT;
+    }
+    if (lobes & MATERIAL_SHEEN) != 0u {
+        return GBUFFER_EXTENSION_SHEEN;
+    }
+    if (lobes & MATERIAL_ANISOTROPY) != 0u {
+        return GBUFFER_EXTENSION_ANISOTROPY;
+    }
+    return GBUFFER_EXTENSION_NONE;
 }
 
 // The normal and metallic-roughness of the depth-normal prepass, laid out

@@ -1,8 +1,8 @@
 use super::*;
 
 /// Forward-extended opaque PBR pass. Draws opaque metallic-roughness materials
-/// that declare one or more shading-extension lobes (clearcoat, sheen,
-/// transmission, specular, anisotropy). Registered after `DeferredLightingFeature`
+/// whose shading-extension lobes the G-buffer cannot hold: a specular lobe,
+/// or more than one of clearcoat, sheen and anisotropy. Registered after `DeferredLightingFeature`
 /// so its output composites over the deferred lighting result in `hdr`; it reads
 /// the G-buffer `depth` (loaded, then stored) so its depth-tested, depth-writing
 /// draws interleave correctly with the deferred geometry and the later skybox /

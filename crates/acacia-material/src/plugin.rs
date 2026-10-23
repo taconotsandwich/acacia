@@ -141,9 +141,9 @@ impl Plugin for UnlitPlugin {
         // Forward-extended opaque PBR pass. Registered after deferred lighting
         // and the opaque forward pass so its lobe shading composites over the
         // deferred `hdr` result, and before the skybox / transparent passes so
-        // its depth-written geometry occludes them. Materials without extension
-        // lobes never route here, so a scene with none produces a byte-identical
-        // graph (the pass runs empty and returns immediately).
+        // its depth-written geometry occludes them. On the deferred path only
+        // materials with more lobes than the G-buffer holds route here; with
+        // none the pass runs empty and returns immediately.
         pipeline.add_feature(Box::new(ForwardOpaquePbrFeature));
         pipeline.add_feature(Box::new(SkyFeature::default()));
         // Scene-color snapshot + forward transmissive pass. The snapshot

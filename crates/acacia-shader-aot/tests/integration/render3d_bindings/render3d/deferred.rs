@@ -47,12 +47,34 @@ fn surface_depth(gpu: &GpuDevice) -> api::TextureView {
     depth
 }
 
+/// A model target over the target holding the Standard model with no
+/// extension, all zero as a new texture is.
+fn standard_model(gpu: &GpuDevice) -> api::TextureView {
+    gpu.create_texture(&api::TextureDescriptor {
+        label: Some("deferred_fixture_model"),
+        size: api::Extent3d {
+            width: geometry::SIZE,
+            height: geometry::SIZE,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: api::TextureDimension::D2,
+        format: api::TextureFormat::Rgba8Uint,
+        usage: api::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+    })
+    .unwrap()
+    .create_view(&Default::default())
+}
+
 fn gbuffer_group(
     fixture: &Fixture,
     inputs: &[api::TextureView; 4],
     depth: &api::TextureView,
 ) -> api::BindGroup {
     let sampler = fixture.samplers.get(fixture.init.material_sampler).unwrap();
+    let model = standard_model(&fixture.gpu);
     let mut entries: Vec<_> = inputs
         .iter()
         .enumerate()
@@ -68,6 +90,10 @@ fn gbuffer_group(
     entries.push(api::BindGroupEntry {
         binding: 5,
         resource: api::BindingResource::TextureView(depth),
+    });
+    entries.push(api::BindGroupEntry {
+        binding: 6,
+        resource: api::BindingResource::TextureView(&model),
     });
     fixture
         .gpu

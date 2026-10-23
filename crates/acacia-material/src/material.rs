@@ -88,13 +88,19 @@ pub const MATERIAL_FLAG_ANISOTROPY: u32 = 1 << 5;
 
 /// Union of every material-extension lobe bit (clearcoat, sheen, transmission,
 /// specular, anisotropy). Excludes `MATERIAL_FLAG_DOUBLE_SIDED`, which is a
-/// rasterizer flag, not a shading lobe. A PBR material with any of these bits
-/// set routes to the forward-extended opaque path instead of the G-buffer.
+/// rasterizer flag, not a shading lobe. A PBR material with more of these
+/// bits set than [`MATERIAL_SLAB_LOBE_FLAGS`] allows routes to the
+/// forward-extended opaque path instead of the G-buffer.
 pub const MATERIAL_LOBE_FLAGS: u32 = MATERIAL_FLAG_CLEARCOAT
     | MATERIAL_FLAG_SHEEN
     | MATERIAL_FLAG_TRANSMISSION
     | MATERIAL_FLAG_SPECULAR
     | MATERIAL_FLAG_ANISOTROPY;
+
+/// The lobes the G-buffer's extension slab holds, one per surface: a PBR
+/// material with exactly one of them and no other lobe stays deferred.
+pub(crate) const MATERIAL_SLAB_LOBE_FLAGS: u32 =
+    MATERIAL_FLAG_CLEARCOAT | MATERIAL_FLAG_SHEEN | MATERIAL_FLAG_ANISOTROPY;
 
 /// Explicit render-pass participation bitset for a material.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -108,8 +114,9 @@ impl MaterialPassMask {
     pub const GBUFFER: Self = Self(1 << 3);
     pub const TRANSPARENT: Self = Self(1 << 4);
     /// Forward-extended opaque PBR pass. A metallic-roughness opaque material
-    /// declaring one or more extension lobes routes here instead of `GBUFFER`,
-    /// so its lobe shading composites forward over the deferred lighting result.
+    /// declaring lobes the G-buffer cannot hold routes here instead of
+    /// `GBUFFER`, so its lobe shading composites forward over the deferred
+    /// lighting result.
     pub const FORWARD_PBR: Self = Self(1 << 5);
     /// Forward transmissive pass. A PBR material with a transmission lobe
     /// routes here instead of `FORWARD_PBR`: it renders after the scene-color
@@ -147,7 +154,7 @@ impl MaterialPassInfo {
 
     /// Routing for a built-in material, accounting for extension lobes.
     ///
-    /// When `has_extension_lobes` is true, an *opaque* PBR material routes to
+    /// When `has_forward_lobes` is true, an *opaque* PBR material routes to
     /// the forward-extended opaque path (`FORWARD_PBR`) instead of the deferred
     /// `GBUFFER`. When `has_transmission` is also true, the transmission lobe
     /// wins and the material routes to `FORWARD_TRANSMISSIVE` instead, which
@@ -161,7 +168,7 @@ impl MaterialPassInfo {
     pub fn for_builtin_with_lobes(
         pipeline: MaterialPipelineKind,
         alpha_mode: AlphaMode,
-        has_extension_lobes: bool,
+        has_forward_lobes: bool,
         has_transmission: bool,
     ) -> Self {
         let opaque_depth = MaterialPassMask::DEPTH.union(MaterialPassMask::SHADOW);
@@ -178,7 +185,7 @@ impl MaterialPassInfo {
             (MaterialPipelineKind::Pbr, _) if has_transmission => {
                 opaque_depth.union(MaterialPassMask::FORWARD_TRANSMISSIVE)
             }
-            (MaterialPipelineKind::Pbr, _) if has_extension_lobes => {
+            (MaterialPipelineKind::Pbr, _) if has_forward_lobes => {
                 opaque_depth.union(MaterialPassMask::FORWARD_PBR)
             }
             (MaterialPipelineKind::Pbr, _) => opaque_depth.union(MaterialPassMask::GBUFFER),
@@ -322,17 +329,18 @@ pub trait Material: Send + Sync + 'static {
         }
     }
 
-    /// Whether this material declares one or more forward-extended shading
-    /// lobes (clearcoat, sheen, transmission, specular, anisotropy). Materials
-    /// without extensions leave this `false`, so their routing is unchanged; a
-    /// PBR material overrides it to consult its lobe flags, which promotes an
-    /// opaque draw from the deferred G-buffer path to the forward-extended path.
-    fn has_extension_lobes(&self) -> bool {
+    /// Whether this material declares shading lobes the G-buffer cannot
+    /// hold: a specular lobe, a transmission, or more than one of clearcoat,
+    /// sheen and anisotropy. Materials without extensions leave this
+    /// `false`, so their routing is unchanged; a PBR material overrides it
+    /// to consult its lobe flags, which promotes an opaque draw from the
+    /// deferred G-buffer path to the forward-extended path.
+    fn has_forward_lobes(&self) -> bool {
         false
     }
 
     /// Whether this material declares a transmission lobe. Takes precedence
-    /// over `has_extension_lobes` in routing: a transmissive material renders
+    /// over `has_forward_lobes` in routing: a transmissive material renders
     /// in the forward transmissive pass (after the scene-color snapshot)
     /// rather than the forward-extended opaque pass, and its other lobes shade
     /// there.
@@ -344,7 +352,7 @@ pub trait Material: Send + Sync + 'static {
         MaterialPassInfo::for_builtin_with_lobes(
             self.pipeline_kind(),
             self.alpha_mode(),
-            self.has_extension_lobes(),
+            self.has_forward_lobes(),
             self.has_transmission(),
         )
     }
