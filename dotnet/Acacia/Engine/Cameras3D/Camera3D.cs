@@ -177,7 +177,7 @@ public sealed partial class Camera3D : Component3D
     }
 
     /// <summary>
-    /// Shutter time in seconds. It drives exposure only in <see cref="Acacia.Engine.ExposureMode.Physical"/>,
+    /// Shutter time in seconds. It drives exposure only in <see cref="global::Acacia.Engine.ExposureMode.Physical"/>,
     /// and a frame cuts it to the frame interval.
     /// </summary>
     public float ShutterTime
@@ -190,7 +190,7 @@ public sealed partial class Camera3D : Component3D
         }
     }
 
-    /// <summary>Sensor sensitivity (ISO). It drives exposure only in <see cref="Acacia.Engine.ExposureMode.Physical"/>.</summary>
+    /// <summary>Sensor sensitivity (ISO). It drives exposure only in <see cref="global::Acacia.Engine.ExposureMode.Physical"/>.</summary>
     public float Iso
     {
         get { unsafe { return ReadNativeCamera().Iso; } }

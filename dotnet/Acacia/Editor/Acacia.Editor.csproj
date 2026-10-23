@@ -14,5 +14,8 @@
   <Import Project="Acacia.Editor.PackageSources.props" />
   <ItemGroup>
     <ProjectReference Include="../Engine/Acacia.Engine.csproj" />
+    <ProjectReference Include="../SourceGenerator/Acacia.SourceGenerator.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

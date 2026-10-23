@@ -169,18 +169,6 @@ public static class BuiltinEditorDeclarations
             "photo",
             130,
             new ComponentTypeRef("UICanvas", "UICanvas"));
-
-        EditorCommands.Register(
-            new CommandDescriptor(
-                "acacia.managed.show-info",
-                "Show Managed Editor Info",
-                "Managed",
-                "Prints the currently registered managed editor commands and node-creation entries to the console."),
-            ShowManagedEditorInfo);
-        EditorCommands.RegisterMenuItem(new MenuItemDescriptor(
-            "Managed/Show Managed Editor Info",
-            "acacia.managed.show-info",
-            0));
     }
 
     // Default Managed-menu content (dogfood finding E23): the extensibility
@@ -189,7 +177,8 @@ public static class BuiltinEditorDeclarations
     // command is fully self-contained (queries the same in-process
     // registries RegisterDefaults populates) so it always succeeds, including
     // in a fresh project that has never run Build Scripts.
-    private static void ShowManagedEditorInfo(CommandContext context)
+    [MenuItem("Managed/Show Managed Editor Info")]
+    private static void ShowManagedEditorInfo()
     {
         var commandCount = EditorCommands.GetRegisteredCommands().Count;
         var nodeEntryCount = EditorCreateMenu.GetNodeEntries().Count;
