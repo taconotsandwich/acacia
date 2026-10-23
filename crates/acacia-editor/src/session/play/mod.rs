@@ -4,12 +4,13 @@ use std::sync::Arc;
 use acacia_node::NodeData;
 
 use crate::play::{
-    PlayCursor, PlayModeBackend, PlayRunMode, PlaySessionState, PlayUiCanvasSnapshot, PlayViewport,
+    PlayModeBackend, PlayRunMode, PlaySessionState, PlayUiCanvasSnapshot, PlayViewport,
 };
 
 mod commands;
 mod domain;
 mod frames;
+mod game_window;
 mod hierarchy;
 mod live_edits;
 mod running_node;
@@ -53,8 +54,8 @@ pub(super) struct PlayDomain {
     world: world::PlayWorld,
     /// The frame the game last reported it reached.
     frame: u64,
-    /// The cursor the game last asked its window for.
-    cursor: PlayCursor,
+    /// What the game last asked its window for.
+    game_window: game_window::GameWindow,
     /// The rings the backend presents its frames into, or `None` while it
     /// presents none and the Game View shows nothing of Play.
     frames: Option<frames::PlayFrames>,

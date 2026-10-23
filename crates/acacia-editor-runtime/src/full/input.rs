@@ -203,6 +203,47 @@ pub(super) fn queue_keyboard_text(
     ))
 }
 
+/// Queue one step of a composition. A preedit's selection is a byte range on
+/// character boundaries inside its text, as a platform reports one.
+#[cfg(feature = "editor-package-acacia-input")]
+pub(super) fn queue_composition(
+    session: &mut PlaySession,
+    step: &acacia_editor_play::PlayComposition,
+) -> Result<(), PlayError> {
+    use acacia_editor_play::PlayComposition;
+    ensure_input_resource(
+        session,
+        "this play session has no input state (only scripted sessions accept text input)",
+    )?;
+    match step {
+        PlayComposition::Started => session.pending_input.queue_composition_started(),
+        PlayComposition::Updated { text, selection } => {
+            if let Some((start, end)) = *selection {
+                if start > end || !text.is_char_boundary(start) || !text.is_char_boundary(end) {
+                    return Err(PlayError::backend(format!(
+                        "composition selection {start}..{end} is not a range of {text:?}"
+                    )));
+                }
+            }
+            session
+                .pending_input
+                .queue_composition_updated(text, *selection);
+        }
+        PlayComposition::Ended => session.pending_input.queue_composition_ended(),
+    }
+    Ok(())
+}
+
+#[cfg(not(feature = "editor-package-acacia-input"))]
+pub(super) fn queue_composition(
+    _session: &mut PlaySession,
+    _step: &acacia_editor_play::PlayComposition,
+) -> Result<(), PlayError> {
+    Err(PlayError::backend(
+        "text input injection is not available in this editor build profile",
+    ))
+}
+
 #[cfg(feature = "editor-package-acacia-input")]
 pub(super) fn queue_pointer_held(
     session: &mut PlaySession,

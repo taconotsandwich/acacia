@@ -2,8 +2,9 @@ use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::{script, ScriptCtx, Update};
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId};
-use acacia_window::{WindowCommands, WindowInputFrames, WindowMenus, Windows};
+use acacia_window::{TextInputClaims, WindowCommands, WindowInputFrames, WindowMenus, Windows};
 use dock::EditorDock;
+use game_text::GameTextInput;
 use platform::EditorPlatform;
 use profiler::EditorProfiler;
 use surfaces::{EditorSurfaces, SurfaceKind, SurfaceTarget};
@@ -30,6 +31,7 @@ pub mod dock;
 mod elements;
 mod extension_keys;
 mod follow_up;
+pub mod game_text;
 mod graph;
 mod hierarchy;
 mod inspector;
@@ -66,7 +68,8 @@ pub mod workflow;
         UiPresentationSnapshot,
         EditorProfiler,
         Windows,
-        WindowInputFrames
+        WindowInputFrames,
+        TextInputClaims
     ),
     resource_write(
         UiPresentationCommands,
@@ -77,7 +80,8 @@ pub mod workflow;
         EditorThumbnails,
         EditorAuthoring,
         WindowMenus,
-        WindowCommands
+        WindowCommands,
+        GameTextInput
     ),
     event_read(UiActionEvent)
 ))]
@@ -263,12 +267,16 @@ impl Update for EditorShell {
         if let Some(window) = window {
             changed |= self.poll_native_context(cx, &session, window);
         }
-        let text_focused = window
-            .and_then(|window| {
-                cx.resource::<acacia_window::Windows>()
-                    .and_then(|windows| windows.get(window).map(|state| state.text_input_enabled))
+        // A field of the editor's has the keyboard only while the UI claims
+        // the window's text input: the game in a Game View that has the
+        // keyboard may claim it too, and leaves the editor its shortcuts.
+        let text_focused = window.is_some_and(|window| {
+            cx.resource::<TextInputClaims>().is_some_and(|claims| {
+                claims
+                    .get(window, acacia_window::TextInputOwner::Ui)
+                    .is_some()
             })
-            .unwrap_or(false);
+        });
         changed |= self.menu_text_focused != text_focused;
         self.menu_text_focused = text_focused;
         changed |= self.observe_panel_focus(cx, window);
@@ -525,6 +533,14 @@ impl Update for EditorShell {
         }
         if let Some(mut commands) = cx.resource_mut::<WindowCommands>() {
             self.viewport.hold_cursor(&session, &mut commands);
+        }
+        let game_text = self.viewport.game_text_input(
+            &session,
+            cx.resource::<UiPresentationSnapshot>().as_deref(),
+            cx.resource::<Windows>().as_deref(),
+        );
+        if let Some(mut text) = cx.resource_mut::<GameTextInput>() {
+            text.set(game_text);
         }
         // Read once this frame's events have edited the dialog's draft: the
         // draft read before them would put the text from before this frame's

@@ -4,9 +4,10 @@ use std::sync::Arc;
 
 use crate::{
     play::{
-        frame_ring::FrameRing, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError,
-        PlayGamepadValue, PlayInput, PlayInputState, PlayLog, PlayLogLevel, PlayModeBackend,
-        PlaySessionState, PlayViewport, PlayWorldView, RenderedFrame, ScriptReloadResult,
+        frame_ring::FrameRing, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayComposition,
+        PlayCursor, PlayError, PlayGamepadValue, PlayInput, PlayInputState, PlayLog, PlayLogLevel,
+        PlayModeBackend, PlaySessionState, PlayTextInput, PlayViewport, PlayWorldView,
+        RenderedFrame, ScriptReloadResult,
     },
     session::{EditorCommandResult, EditorRefreshHint, EditorSession},
     state::{ConsoleEntry, ConsoleLevel, EditorPanelSnapshot},
@@ -155,6 +156,13 @@ impl EditorSession {
     /// the Game View holds for it while it has the keyboard.
     pub fn play_cursor(&self) -> Option<PlayCursor> {
         self.play.cursor()
+    }
+
+    /// Whether the game takes text, and where it composes, while the game
+    /// runs, which the Game View asks of its window for it while it has the
+    /// keyboard.
+    pub fn play_text_input(&self) -> Option<PlayTextInput> {
+        self.play.text_input()
     }
 
     /// The camera a session that draws its own frames draws with, as it
@@ -323,6 +331,13 @@ impl EditorSession {
             x: delta[0],
             y: delta[1],
         })
+    }
+
+    /// Tell the game the input method composed in the Game View. A
+    /// composition changes with every key, so this reports nothing back to
+    /// show.
+    pub fn send_play_composition(&mut self, step: PlayComposition) -> Result<(), String> {
+        self.play.send_input(PlayInput::Composition(step))
     }
 
     /// Free the game's cursor, as Shift+Escape in the Game View does. The

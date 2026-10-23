@@ -11,6 +11,7 @@ pub(crate) mod game_view;
 mod keyboard;
 pub(crate) mod overlays;
 mod pointer;
+mod text_input;
 pub(crate) mod toolbar;
 
 #[derive(Clone, Copy, PartialEq, Eq)]

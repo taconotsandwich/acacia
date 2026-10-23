@@ -167,6 +167,15 @@ impl PlayModeBackend for RuntimePlayBackend {
             })
     }
 
+    #[cfg(feature = "editor-package-acacia-window")]
+    fn text_input(&self) -> acacia_editor_play::PlayTextInput {
+        self.session
+            .as_ref()
+            .map_or_else(acacia_editor_play::PlayTextInput::default, |session| {
+                super::text_input::requested(&session.app.world)
+            })
+    }
+
     fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
         self.ensure_drivable()?;
         let session = self.session.as_ref().ok_or(PlayError::NotActive)?;
@@ -244,6 +253,7 @@ impl PlayModeBackend for RuntimePlayBackend {
             }
             PlayInput::Scroll { x, y } => input::queue_scroll(session, [x, y]),
             PlayInput::MouseMotion { x, y } => input::queue_mouse_motion(session, [x, y]),
+            PlayInput::Composition(step) => input::queue_composition(session, &step),
             PlayInput::Gamepad {
                 pad,
                 control,

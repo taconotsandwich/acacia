@@ -17,6 +17,9 @@ mod scaled;
 #[path = "game_input_navigation.rs"]
 mod navigation;
 
+#[path = "game_input_text.rs"]
+mod text;
+
 /// Play running in a project, with its Game View shown and focused, as
 /// entering Play leaves it.
 struct Play {

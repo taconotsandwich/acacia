@@ -134,6 +134,7 @@ fn label(request: &Request) -> String {
         }
         Request::Input(PlayInput::Scroll { x, y }) => format!("Input scroll {x},{y}"),
         Request::Input(PlayInput::MouseMotion { x, y }) => format!("Input motion {x},{y}"),
+        Request::Input(PlayInput::Composition(step)) => format!("Input composition {step:?}"),
         Request::Input(PlayInput::Gamepad {
             pad,
             control,

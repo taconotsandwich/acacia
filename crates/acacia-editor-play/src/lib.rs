@@ -50,6 +50,10 @@ mod cursor;
 // What the editor feeds a session as input, keys to gamepads.
 mod input;
 
+// Whether the game takes text travels like its cursor, and the Game View
+// opens the editor window's input method for it.
+mod text_input;
+
 // The running world travels to the editor as what changed since the editor
 // last heard, and only while one of its panels shows it.
 mod world_diff;
@@ -57,8 +61,9 @@ mod world_diff;
 pub use cursor::{PlayCursor, PlayCursorIcon, PlayCursorLock};
 pub use frame_descriptor::FrameDescriptor;
 pub use frame_handles::SharedFrameSlots;
-pub use input::{PlayGamepadValue, PlayInput, PlayInputState};
+pub use input::{PlayComposition, PlayGamepadValue, PlayInput, PlayInputState};
 pub use play_child::PlayChild;
+pub use text_input::PlayTextInput;
 pub use world_diff::{
     PlayWorldDiff, PlayWorldMirror, PlayWorldQuery, PlayWorldTracker, PlayWorldView,
 };
@@ -232,6 +237,9 @@ pub struct PlayProgress {
     /// The cursor the game asks its window for, when it changed since the
     /// last poll.
     pub cursor: Option<PlayCursor>,
+    /// The text input the game asks its window for, when it changed since
+    /// the last poll.
+    pub text_input: Option<PlayTextInput>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -429,6 +437,11 @@ pub trait PlayModeBackend: std::fmt::Debug {
     /// The cursor the game asks its window for.
     fn cursor(&self) -> PlayCursor {
         PlayCursor::default()
+    }
+
+    /// The text input the game asks its window for.
+    fn text_input(&self) -> PlayTextInput {
+        PlayTextInput::default()
     }
 
     fn input_state(&self) -> Result<PlayInputState, PlayError> {

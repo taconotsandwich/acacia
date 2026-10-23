@@ -21,9 +21,9 @@ use acacia_node::{NodeData, NodeFile};
 
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError, PlayInput, PlayInputState,
-    PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
-    PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult,
-    SharedFrameSlots,
+    PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayTextInput,
+    PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget,
+    RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
 
 /// The step a fresh backend is recorded as, so a transcript shows where one
@@ -189,6 +189,12 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         let cursor = self.backend.cursor();
         self.note("cursor()".to_owned(), format!("{cursor:?}"));
         cursor
+    }
+
+    fn text_input(&self) -> PlayTextInput {
+        let text_input = self.backend.text_input();
+        self.note("text_input()".to_owned(), format!("{text_input:?}"));
+        text_input
     }
 
     fn input_state(&self) -> Result<PlayInputState, PlayError> {

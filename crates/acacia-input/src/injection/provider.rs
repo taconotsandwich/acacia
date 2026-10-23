@@ -30,9 +30,11 @@ impl InputQueue {
         queue
     }
 
-    /// Queue `pending` as the next poll's input. Committed text is dropped
-    /// unless `text_input_claimed`, as a built game's window drops it while
-    /// the game's text input is off.
+    /// Queue `pending` as the next poll's input. Committed text, and a
+    /// composition's start and preedit, are dropped unless
+    /// `text_input_claimed`, as a built game's window gets none of them while
+    /// the game's text input is off. A composition's end always passes, as a
+    /// platform always reports one.
     pub fn queue(
         &self,
         pending: &PendingInput,
@@ -76,6 +78,25 @@ impl InputQueue {
                     if text_input_claimed {
                         frame.text.push(TextInputEvent::Commit(text.clone()));
                     }
+                    continue;
+                }
+                PendingInputEvent::CompositionStarted => {
+                    if text_input_claimed {
+                        frame.text.push(TextInputEvent::CompositionEnabled);
+                    }
+                    continue;
+                }
+                PendingInputEvent::CompositionUpdated { text, selection } => {
+                    if text_input_claimed {
+                        frame.text.push(TextInputEvent::Preedit {
+                            text: text.clone(),
+                            selection: *selection,
+                        });
+                    }
+                    continue;
+                }
+                PendingInputEvent::CompositionEnded => {
+                    frame.text.push(TextInputEvent::CompositionDisabled);
                     continue;
                 }
                 PendingInputEvent::Pointer(position) => {

@@ -536,6 +536,7 @@ impl EditorSession {
         // session-owned fact a query reads has to travel with it.
         snapshot.play_session_state = self.play_session_state();
         snapshot.play_cursor = self.play_cursor();
+        snapshot.play_text_input = self.play_text_input();
         snapshot.script_reload_locked = self.script_reload_locked();
         snapshot.console_collapse_enabled = self.console_collapse_enabled();
         snapshot.package_refresh_recovery_pending = self.package_refresh_recovery_pending();

@@ -28,6 +28,10 @@ pub enum PlayInput {
     /// the raw motion the platform reported, which a built game reads as
     /// `Mouse/Delta` while a locked cursor stays put.
     MouseMotion { x: f32, y: f32 },
+    /// The input method composed in the Game View while the game takes text,
+    /// as a built game's window reports its composition. The game reads it
+    /// through `TextInputSession.Composition`.
+    Composition(PlayComposition),
     /// One control changed on the gamepad numbered `pad`: `control` is the
     /// bare name under `Gamepad/` (e.g. `"South"`, `"LeftStickX"`). The
     /// editor reads the pads and numbers them, since the session has no
@@ -42,6 +46,21 @@ pub enum PlayInput {
     /// and the game reads it so until it asks for another, as a built game
     /// reads a cursor the platform freed.
     FreeCursor,
+}
+
+/// One step of a composition, as the platform reported it.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+pub enum PlayComposition {
+    /// The input method opened a composition.
+    Started,
+    /// The uncommitted preedit changed. `selection` is a byte range inside
+    /// `text`.
+    Updated {
+        text: String,
+        selection: Option<(usize, usize)>,
+    },
+    /// The composition ended without committing what it still held.
+    Ended,
 }
 
 /// What a gamepad control did.

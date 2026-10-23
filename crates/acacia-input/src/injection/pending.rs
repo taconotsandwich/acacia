@@ -11,6 +11,16 @@ pub enum PendingInputEvent {
         pressed: bool,
     },
     Text(String),
+    /// The input method opened a composition.
+    CompositionStarted,
+    /// The composition's uncommitted preedit changed. `selection` is a byte
+    /// range inside `text`.
+    CompositionUpdated {
+        text: String,
+        selection: Option<(usize, usize)>,
+    },
+    /// The composition ended without committing what it still held.
+    CompositionEnded,
     Pointer([f32; 2]),
     MouseButton {
         name: String,
@@ -77,6 +87,26 @@ impl PendingInput {
         if !text.is_empty() {
             self.events.push(PendingInputEvent::Text(text.to_owned()));
         }
+    }
+
+    /// The input method opened a composition, as a platform reports it
+    /// before the first preedit.
+    pub fn queue_composition_started(&mut self) {
+        self.events.push(PendingInputEvent::CompositionStarted);
+    }
+
+    /// The composition's preedit is now `text`, with `selection` a byte range
+    /// inside it. The caller checks the range.
+    pub fn queue_composition_updated(&mut self, text: &str, selection: Option<(usize, usize)>) {
+        self.events.push(PendingInputEvent::CompositionUpdated {
+            text: text.to_owned(),
+            selection,
+        });
+    }
+
+    /// The composition ended without committing what it still held.
+    pub fn queue_composition_ended(&mut self) {
+        self.events.push(PendingInputEvent::CompositionEnded);
     }
 
     pub fn queue_pointer_held(&mut self, position: [f32; 2], buttons: &[String]) {

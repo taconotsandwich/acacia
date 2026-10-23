@@ -95,6 +95,42 @@ fn injected_commit_is_dropped_when_text_input_is_disabled() {
     assert!(input.raw_state.keyboard.is_down(space), "keys still arrive");
 }
 
+/// A built game's window reports a composition only while its text input
+/// is on, and always reports one ending, so injected composition reaches the
+/// keyboard the same way.
+#[test]
+fn injected_composition_reaches_the_keyboard_only_while_text_input_is_claimed() {
+    let mut input = InputResource::new();
+    let provider = InputQueue::install(&mut input);
+    let mut pending = PendingInput::default();
+    pending.queue_composition_started();
+    pending.queue_composition_updated("ni", Some((2, 2)));
+    apply(&mut pending, &mut input, &provider);
+    assert_eq!(
+        input.raw_state.keyboard.composition(),
+        &crate::raw::TextComposition::default(),
+        "no text input, no composition"
+    );
+
+    input.set_text_input_claimed(true);
+    pending.queue_composition_started();
+    pending.queue_composition_updated("ni", Some((2, 2)));
+    apply(&mut pending, &mut input, &provider);
+    let composition = input.raw_state.keyboard.composition();
+    assert!(composition.enabled);
+    assert_eq!(composition.preedit, "ni");
+    assert_eq!(composition.selection, Some((2, 2)));
+
+    input.set_text_input_claimed(false);
+    pending.queue_composition_ended();
+    apply(&mut pending, &mut input, &provider);
+    assert_eq!(
+        input.raw_state.keyboard.composition(),
+        &crate::raw::TextComposition::default(),
+        "a composition ends even after the text input is released"
+    );
+}
+
 #[test]
 fn queued_provider_uses_the_normal_application_poll_once_per_frame() {
     let mut app = acacia_app::App::new();

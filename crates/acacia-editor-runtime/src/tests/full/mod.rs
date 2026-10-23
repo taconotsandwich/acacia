@@ -35,6 +35,8 @@ mod package_parity;
 mod present;
 mod preview_lifecycle;
 mod stepping;
+#[cfg(feature = "editor-package-acacia-window")]
+mod text_input;
 #[cfg(all(
     feature = "editor-package-acacia-rendering",
     feature = "editor-package-acacia-ui"

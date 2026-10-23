@@ -49,6 +49,8 @@ mod script_reload;
 mod session;
 #[cfg(feature = "project-tests")]
 mod testing;
+#[cfg(feature = "editor-package-acacia-window")]
+mod text_input;
 mod ui_bridge;
 mod world_node;
 
