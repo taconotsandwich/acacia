@@ -55,4 +55,3 @@ internal static partial class NativeEditorHostWire
         return true;
     }
 }
-
