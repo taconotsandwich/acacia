@@ -1,6 +1,5 @@
-//! Frames that draw what the frame before drew: the per-frame data the
-//! engine's passes hand the GPU is already in the buffers it reads, so such
-//! frames write nothing.
+//! Still scenes reuse their object and light data. Temporal camera uniforms
+//! still advance each frame, independently of that scene data.
 
 use acacia_ecs::World;
 use acacia_gpu::test_helpers::{gpu_test_graphics_config, validate_gpu_test_adapter};

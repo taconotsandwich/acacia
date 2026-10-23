@@ -12,7 +12,7 @@ use acacia_vfx::{
 };
 use glam::{Vec3, Vec4};
 
-use super::{counting_device, frame_writes, BufferWrites};
+use super::{counting_device, frame_writes};
 use crate::mixed_camera_jobs::{bare_mixed_app_with, pixel, render, Pixel};
 
 const FRAMES: usize = 8;
@@ -95,7 +95,7 @@ fn step(app: &mut App, dt: f32) {
 /// The writes of the still frames of a [`vfx_app`] whose camera sees
 /// particles that do not change, or no particles: a few frames spawn them,
 /// then time stops.
-fn still_frame_writes(gpu: &GpuDevice, particles: bool) -> Vec<BufferWrites> {
+fn still_frame_writes(gpu: &GpuDevice, particles: bool) -> Vec<(u64, u64)> {
     let (mut app, _) = vfx_app(gpu);
     if particles {
         spawn_emitter(&mut app, 0.0, false);
@@ -104,7 +104,10 @@ fn still_frame_writes(gpu: &GpuDevice, particles: bool) -> Vec<BufferWrites> {
         step(&mut app, DT);
     }
     let written = frame_writes(gpu, FRAMES, || step(&mut app, 0.0));
-    written[STILL_FROM..].to_vec()
+    written[STILL_FROM..]
+        .iter()
+        .map(|writes| writes.total())
+        .collect()
 }
 
 #[test]
@@ -115,10 +118,11 @@ fn still_frames_write_no_particle_view_instances_or_draws() {
     let gpu = counting_device();
     let bare = still_frame_writes(&gpu, false);
     let drawn = still_frame_writes(&gpu, true);
-    // A frame with no particles streams nothing, and a still camera that sees
-    // the particles the frame before drew finds its view, their instances and
-    // their draw uniforms in place.
-    assert_eq!(bare, vec![BufferWrites::default(); FRAMES - STILL_FROM]);
+    // Temporal camera uniforms change even in a still scene: PreRender and
+    // output preparation each upload them. Drawing the particles adds no
+    // writes for their unchanged view, instances or draw uniforms.
+    let camera_bytes = 2 * std::mem::size_of::<acacia_material::CameraUniforms>() as u64;
+    assert_eq!(bare, vec![(2, camera_bytes); FRAMES - STILL_FROM]);
     assert_eq!(drawn, bare);
 }
 
@@ -159,6 +163,11 @@ fn gpu_steps_collision_and_spawn_records_use_direct_writes() {
         return;
     }
     let gpu = counting_device();
+    let (mut camera_app, _) = vfx_app(&gpu);
+    for _ in 0..4 {
+        step(&mut camera_app, DT);
+    }
+    let camera_writes = frame_writes(&gpu, FRAMES, || step(&mut camera_app, DT));
     let (mut app, _) = vfx_app(&gpu);
     acacia_vfx::unstable::set_gpu_particle_readback(&mut app.world, false);
     let emitter = spawn_emitter(&mut app, 0.0, true);
@@ -177,14 +186,22 @@ fn gpu_steps_collision_and_spawn_records_use_direct_writes() {
         !particles.is_empty(),
         "the upload regression must run live kernels"
     );
-    for frame in &written[STILL_FROM..] {
+    for (frame, camera) in written[STILL_FROM..]
+        .iter()
+        .zip(&camera_writes[STILL_FROM..])
+    {
         assert!(
-            frame.total().0 >= 3,
+            frame.total().0 >= camera.total().0 + 3,
             "step ring, collision and spawn records: {written:?}"
         );
         if gpu.backend().id != acacia_gpu::BackendId::WGPU {
-            assert_eq!(frame.staged, (0, 0), "{written:?}");
-            assert!(frame.direct.0 >= 3, "{written:?}");
+            // Temporal camera uploads may be staged; particle records add
+            // only direct writes to the camera-only frame.
+            assert_eq!(
+                frame.staged, camera.staged,
+                "{written:?}; camera {camera_writes:?}"
+            );
+            assert!(frame.direct.0 >= camera.direct.0 + 3, "{written:?}");
         }
     }
 }
