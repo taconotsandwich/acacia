@@ -47,7 +47,7 @@ pub use reflection::{
 pub use reflection_data::ReflectionProbeData;
 pub use shadow::{
     compute_cascade_splits, compute_cascade_view_proj, CascadeData, LightShadowSlots, ShadowAtlas,
-    ShadowBuffer, ShadowConfig, ShadowState, MAX_CASCADES,
+    ShadowBuffer, ShadowConfig, ShadowFilter, ShadowState, MAX_CASCADES,
 };
 pub use units::{luminous_intensity, luminous_power};
 

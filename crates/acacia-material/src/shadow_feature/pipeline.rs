@@ -380,7 +380,7 @@ impl ShadowDepthPipelineRes {
             local_shadow_count: state.local_shadows.len().min(MAX_LOCAL_SHADOW_SLOTS) as u32,
             bias: config.depth_bias,
             normal_bias: config.normal_bias,
-            filter_radius: config.filter_radius,
+            filter_mode: config.filter as u32,
             use_cascade_array: use_cascade_array as u32,
             _padding: [0; 2],
             local_light_vp: [[[0.0; 4]; 4]; MAX_LOCAL_SHADOW_SLOTS],

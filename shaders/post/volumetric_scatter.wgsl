@@ -39,7 +39,7 @@ struct ShadowUniforms {
     local_shadow_count: u32,
     bias:               f32,
     normal_bias:        f32,
-    filter_radius:      u32,
+    filter_mode:      u32,
     _padding0:          u32,
     _padding1:          u32,
     _padding2:          u32,

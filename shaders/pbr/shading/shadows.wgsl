@@ -12,7 +12,7 @@ fn shadow_visibility(light: GpuLight3D, world_pos: vec3<f32>, view_depth: f32, n
     let light_type = light.direction_type.w;
     if (light_type < 0.5) {
         if (light.spot_angles.z >= 0.0) {
-            return sample_shadow(world_pos, view_depth, normal);
+            return sample_shadow(world_pos, view_depth, normal, light.shape.w);
         }
         return 1.0;
     }

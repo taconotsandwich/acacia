@@ -12,6 +12,7 @@
 //!   its sampler
 //! - 17, every PBR variant: the screen-space ambient occlusion, which
 //!   darkens the ambient light
+//! - 18, shadowed PBR: nearest depth sampler for PCSS blocker search
 //!
 //! What the frame lacks is bound to placeholders the shaders never sample
 //! or that change nothing: zeroed shadow uniforms see every light
@@ -180,6 +181,12 @@ fn layout_entries(variant: LightingVariant) -> Vec<BindGroupLayoutEntry> {
             entry(17, color(false, TextureViewDimension::D2)),
         ]);
     }
+    if variant.shadowed() {
+        entries.push(entry(
+            18,
+            BindingType::Sampler(SamplerBindingType::NonFiltering),
+        ));
+    }
     entries
 }
 
@@ -236,6 +243,7 @@ struct ShadowPlaceholders {
     _cubes: Texture,
     cube_array: TextureView,
     comparison: Sampler,
+    depth: Sampler,
 }
 
 struct EnvironmentPlaceholders {
@@ -352,6 +360,7 @@ impl LightingGroup {
                 view_entry(7, shadows.point_cubes.unwrap_or(&placeholders.cube_array)),
                 view_entry(8, shadows.spots.unwrap_or(&placeholders.array)),
                 sampler_entry(9, &placeholders.comparison),
+                sampler_entry(18, &placeholders.depth),
             ]);
         }
 
@@ -405,6 +414,10 @@ impl ShadowPlaceholders {
             cube_array: view(&cubes, TextureViewDimension::CubeArray),
             _single: single,
             _cubes: cubes,
+            depth: gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
+                label: Some("shadow_depth_sampler"),
+                ..Default::default()
+            })?,
             comparison: gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
                 label: Some("shadow_comparison_sampler"),
                 compare: Some(acacia_gpu::api::CompareFunction::LessEqual),

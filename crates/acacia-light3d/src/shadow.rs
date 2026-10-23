@@ -66,6 +66,16 @@ pub enum ShadowQuality {
     Ultra,
 }
 
+/// Filtering used by directional and local shadow maps.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[repr(u32)]
+pub enum ShadowFilter {
+    Hard = 0,
+    #[default]
+    Pcf = 1,
+    Pcss = 2,
+}
+
 /// Configuration for cascaded shadow mapping.
 #[derive(Debug, Clone)]
 pub struct ShadowConfig {
@@ -83,8 +93,8 @@ pub struct ShadowConfig {
     pub slope_bias: f32,
     /// World-space receiver normal offset used when sampling shadows.
     pub normal_bias: f32,
-    /// PCF filter radius in texels. Zero means one comparison sample.
-    pub filter_radius: u32,
+    /// Hard comparisons, fixed Poisson PCF, or source-size PCSS.
+    pub filter: ShadowFilter,
     /// Blend factor between logarithmic and uniform cascade splits.
     /// 0.0 = fully uniform, 1.0 = fully logarithmic.
     pub cascade_split_lambda: f32,
@@ -100,7 +110,7 @@ impl Default for ShadowConfig {
             depth_bias: 0.005,
             slope_bias: 1.5,
             normal_bias: 0.02,
-            filter_radius: 1,
+            filter: ShadowFilter::Pcf,
             cascade_split_lambda: 0.5,
         }
     }
@@ -225,7 +235,7 @@ pub struct ShadowBuffer {
     pub local_shadow_count: u32,
     pub bias: f32,
     pub normal_bias: f32,
-    pub filter_radius: u32,
+    pub filter_mode: u32,
     /// When `1`, directional cascades live in the `shadow_cascades`
     /// `texture_depth_2d_array` (one cascade per array layer, multiview path).
     /// When `0`, cascades are tiled into the `shadow_atlas` `texture_depth_2d`

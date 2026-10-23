@@ -1,5 +1,7 @@
 #[cfg(feature = "acacia-rendering3d")]
-use acacia_light3d::shadow::{ShadowConfig, ShadowQuality};
+use acacia_light3d::shadow::{ShadowConfig, ShadowFilter, ShadowQuality};
+#[cfg(feature = "acacia-rendering3d")]
+use acacia_material::SkyboxCubemapConfig;
 use acacia_render::config::{
     authored_rendering_path, carry_over_features, is_2d_renderer_config, shape_for_rendering_path,
     validate_authored_pipeline_order, validate_renderer_asset_type, RendererContext,
@@ -81,7 +83,16 @@ fn shadow_config_from_settings(settings: &acacia_binary::Table) -> Result<Shadow
         depth_bias: setting_non_negative_f32(settings, "depth_bias", defaults.depth_bias)?,
         slope_bias: setting_non_negative_f32(settings, "slope_bias", defaults.slope_bias)?,
         normal_bias: setting_non_negative_f32(settings, "normal_bias", defaults.normal_bias)?,
-        filter_radius: setting_u32(settings, "filter_radius", defaults.filter_radius)?.min(2),
+        filter: match setting_u32(settings, "filter", defaults.filter as u32)? {
+            0 => ShadowFilter::Hard,
+            1 => ShadowFilter::Pcf,
+            2 => ShadowFilter::Pcss,
+            value => {
+                return Err(format!(
+                    "setting \"filter\" must be 0 (Hard), 1 (Pcf), or 2 (Pcss), got {value}"
+                ))
+            }
+        },
         cascade_split_lambda: setting_f32_in_range(
             settings,
             "cascade_split_lambda",

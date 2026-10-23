@@ -345,7 +345,7 @@ public partial class ProjectSettingsTests
         var tonemapId = AssetId.New();
         LoadDataAsset(
             shadowId.ToString(),
-            "type = \"AcaciaShadowFeature\"\natlas_size = 4096\ncascade_count = 3\nmax_distance = 250.0\ndepth_bias = 0.01\nslope_bias = 0.02\nnormal_bias = 0.03\nfilter_radius = 2\ncascade_split_lambda = 0.75\nquality = 2");
+            "type = \"AcaciaShadowFeature\"\natlas_size = 4096\ncascade_count = 3\nmax_distance = 250.0\ndepth_bias = 0.01\nslope_bias = 0.02\nnormal_bias = 0.03\nfilter = 2\ncascade_split_lambda = 0.75\nquality = 2");
         LoadDataAsset(
             tonemapId.ToString(),
             "type = \"AcaciaTonemapFeature\"\ncontrast = 1.2\norder = 1");
@@ -362,6 +362,7 @@ public partial class ProjectSettingsTests
             TestDataPayload.Feature(config, "acacia::tonemap"),
             "settings");
         Assert.Equal(4096L, shadow["atlas_size"]);
+        Assert.Equal(2L, shadow["filter"]);
         Assert.Equal(3L, shadow["cascade_count"]);
         Assert.Equal(250.0, Assert.IsType<double>(shadow["max_distance"]), 5);
         Assert.Equal(0.01, Assert.IsType<double>(shadow["depth_bias"]), 5);

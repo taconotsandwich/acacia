@@ -1,4 +1,4 @@
-// Shadow data - the lighting group (group 1) at bindings 4-9
+// Shadow data - the lighting group (group 1) at bindings 4-9 and 18
 #ifdef HAS_SHADOWS
 struct ShadowUniforms {
     light_vp:           array<mat4x4<f32>, 4>,
@@ -8,7 +8,7 @@ struct ShadowUniforms {
     local_shadow_count: u32,
     bias:               f32,
     normal_bias:        f32,
-    filter_radius:      u32,
+    filter_mode:      u32,
     // 1 = directional cascades live in `shadow_cascades` (one per array layer,
     // multiview path); 0 = cascades are tiled into `shadow_atlas` (fallback).
     use_cascade_array:  u32,
@@ -29,129 +29,114 @@ struct ShadowUniforms {
 // Persistent spot maps; local_uv_rects[slot].x is the spot's array layer.
 @group(1) @binding(8) var shadow_spot_array: texture_depth_2d_array;
 @group(1) @binding(9) var shadow_sampler: sampler_comparison;
+@group(1) @binding(18) var shadow_depth_sampler: sampler;
 
-// Shadow maps have one mip. Explicit-level comparisons also allow the
-// per-fragment projection and light branches without implicit derivatives.
-fn sample_projected_shadow(light_clip: vec4<f32>, uv_rect: vec4<f32>) -> f32 {
-    if light_clip.w <= 0.0 {
-        return 1.0;
+// A fixed disk keeps filtering stable as the camera and frame index change.
+const SHADOW_DISK = array<vec2<f32>, 16>(
+    vec2<f32>(-0.9420, -0.3991), vec2<f32>(0.9456, -0.7689),
+    vec2<f32>(-0.0942, -0.9294), vec2<f32>(0.3450, 0.2939),
+    vec2<f32>(-0.9159, 0.4577), vec2<f32>(-0.8154, -0.8791),
+    vec2<f32>(-0.3828, 0.2768), vec2<f32>(0.9748, 0.7565),
+    vec2<f32>(0.4432, -0.9751), vec2<f32>(0.5374, -0.4737),
+    vec2<f32>(-0.2650, -0.4189), vec2<f32>(0.7919, 0.1909),
+    vec2<f32>(-0.2419, 0.9971), vec2<f32>(-0.8141, 0.9144),
+    vec2<f32>(0.1998, 0.7864), vec2<f32>(0.1438, -0.1410),
+);
+
+fn cascade_texel(layer: u32) -> vec2<f32> {
+    if shadow_uniforms.use_cascade_array != 0u {
+        return 1.0 / vec2<f32>(textureDimensions(shadow_cascades));
     }
-
-    let light_ndc = light_clip.xyz / light_clip.w;
-    if light_ndc.z < 0.0 || light_ndc.z > 1.0 {
-        return 1.0;
-    }
-
-    let local_uv = vec2<f32>(
-        light_ndc.x * 0.5 + 0.5,
-        -light_ndc.y * 0.5 + 0.5,
-    );
-
-    if local_uv.x < 0.0 || local_uv.x > 1.0 || local_uv.y < 0.0 || local_uv.y > 1.0 {
-        return 1.0;
-    }
-
-    let atlas_uv = uv_rect.xy + local_uv * uv_rect.zw;
-    let compare_depth = light_ndc.z - shadow_uniforms.bias;
-    let atlas_size = vec2<f32>(textureDimensions(shadow_atlas));
-    let texel = 1.0 / atlas_size;
-    let radius = min(shadow_uniforms.filter_radius, 2u);
-    if radius == 0u {
-        return textureSampleCompareLevel(shadow_atlas, shadow_sampler, atlas_uv, compare_depth);
-    }
-
-    var total = 0.0;
-    var count = 0.0;
-    let signed_radius = i32(radius);
-    for (var y = -signed_radius; y <= signed_radius; y = y + 1) {
-        for (var x = -signed_radius; x <= signed_radius; x = x + 1) {
-            total = total + textureSampleCompareLevel(
-                shadow_atlas,
-                shadow_sampler,
-                atlas_uv + vec2<f32>(f32(x), f32(y)) * texel,
-                compare_depth,
-            );
-            count = count + 1.0;
-        }
-    }
-    return total / max(count, 1.0);
+    return 1.0 / (vec2<f32>(textureDimensions(shadow_atlas)) *
+        shadow_uniforms.cascade_uv_rects[layer].zw);
 }
 
-// PCF-sample a directional cascade stored at array layer `layer` of the
-// `shadow_cascades` depth array. The full layer is the cascade (no atlas tile
-// remap), so the light-space NDC maps directly to the layer's UV.
-fn sample_cascade_layer(light_clip: vec4<f32>, layer: u32) -> f32 {
-    if light_clip.w <= 0.0 {
-        return 1.0;
-    }
+// Clamp every tap to its own map, including the half-texel comparison footprint.
+fn cascade_uv(uv: vec2<f32>, layer: u32) -> vec2<f32> {
+    let half_texel = cascade_texel(layer) * 0.5;
+    return clamp(uv, half_texel, 1.0 - half_texel);
+}
 
-    let light_ndc = light_clip.xyz / light_clip.w;
-    if light_ndc.z < 0.0 || light_ndc.z > 1.0 {
-        return 1.0;
+fn cascade_depth(uv: vec2<f32>, layer: u32) -> f32 {
+    let local_uv = cascade_uv(uv, layer);
+    if shadow_uniforms.use_cascade_array != 0u {
+        return textureSampleLevel(shadow_cascades, shadow_depth_sampler, local_uv, i32(layer), 0);
     }
+    let rect = shadow_uniforms.cascade_uv_rects[layer];
+    return textureSampleLevel(shadow_atlas, shadow_depth_sampler, rect.xy + local_uv * rect.zw, 0);
+}
 
-    let layer_uv = vec2<f32>(
-        light_ndc.x * 0.5 + 0.5,
-        -light_ndc.y * 0.5 + 0.5,
-    );
-
-    if layer_uv.x < 0.0 || layer_uv.x > 1.0 || layer_uv.y < 0.0 || layer_uv.y > 1.0 {
-        return 1.0;
+fn cascade_compare(uv: vec2<f32>, layer: u32, depth: f32) -> f32 {
+    let local_uv = cascade_uv(uv, layer);
+    if shadow_uniforms.use_cascade_array != 0u {
+        return textureSampleCompareLevel(shadow_cascades, shadow_sampler, local_uv, layer, depth);
     }
-
-    let compare_depth = light_ndc.z - shadow_uniforms.bias;
-    let layer_dim = vec2<f32>(textureDimensions(shadow_cascades).xy);
-    let texel = 1.0 / layer_dim;
-    let radius = min(shadow_uniforms.filter_radius, 2u);
-    if radius == 0u {
-        return textureSampleCompareLevel(shadow_cascades, shadow_sampler, layer_uv, layer, compare_depth);
-    }
-
-    var total = 0.0;
-    var count = 0.0;
-    let signed_radius = i32(radius);
-    for (var y = -signed_radius; y <= signed_radius; y = y + 1) {
-        for (var x = -signed_radius; x <= signed_radius; x = x + 1) {
-            total = total + textureSampleCompareLevel(
-                shadow_cascades,
-                shadow_sampler,
-                layer_uv + vec2<f32>(f32(x), f32(y)) * texel,
-                layer,
-                compare_depth,
-            );
-            count = count + 1.0;
-        }
-    }
-    return total / max(count, 1.0);
+    let rect = shadow_uniforms.cascade_uv_rects[layer];
+    return textureSampleCompareLevel(shadow_atlas, shadow_sampler,
+        rect.xy + local_uv * rect.zw, depth);
 }
 
 fn shadow_sample_position(world_pos: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
     return world_pos + normalize(normal) * shadow_uniforms.normal_bias;
 }
 
-fn sample_shadow(world_pos: vec3<f32>, view_depth: f32, normal: vec3<f32>) -> f32 {
+fn sample_shadow(world_pos: vec3<f32>, view_depth: f32, normal: vec3<f32>, angular_radius: f32) -> f32 {
     if shadow_uniforms.cascade_count == 0u {
         return 1.0;
     }
-
-    // Select cascade based on view-space depth
-    var cascade_idx = 0u;
+    var layer = 0u;
     for (var i = 0u; i < shadow_uniforms.cascade_count; i = i + 1u) {
         if view_depth > shadow_uniforms.split_depths[i] {
-            cascade_idx = i + 1u;
+            layer = i + 1u;
         }
     }
-    cascade_idx = min(cascade_idx, shadow_uniforms.cascade_count - 1u);
-
-    // Project world position into light space
-    let sample_pos = shadow_sample_position(world_pos, normal);
-    let light_clip = shadow_uniforms.light_vp[cascade_idx] * vec4<f32>(sample_pos, 1.0);
-    if shadow_uniforms.use_cascade_array != 0u {
-        // Multiview path: each cascade occupies a full array layer.
-        return sample_cascade_layer(light_clip, cascade_idx);
+    layer = min(layer, shadow_uniforms.cascade_count - 1u);
+    let vp = shadow_uniforms.light_vp[layer];
+    let clip = vp * vec4<f32>(shadow_sample_position(world_pos, normal), 1.0);
+    let ndc = clip.xyz / clip.w;
+    let uv = vec2<f32>(ndc.x * 0.5 + 0.5, -ndc.y * 0.5 + 0.5);
+    if clip.w <= 0.0 || ndc.z < 0.0 || ndc.z > 1.0 || any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) {
+        return 1.0;
     }
-    // Fallback path: cascades are tiled into the 2D shadow atlas.
-    return sample_projected_shadow(light_clip, shadow_uniforms.cascade_uv_rects[cascade_idx]);
+    let depth = ndc.z - shadow_uniforms.bias;
+    if shadow_uniforms.filter_mode == 0u || (shadow_uniforms.filter_mode == 2u && angular_radius <= 0.0) {
+        return select(0.0, 1.0, depth <= cascade_depth(uv, layer));
+    }
+
+    var radius = 2.0 * cascade_texel(layer);
+    if shadow_uniforms.filter_mode == 2u {
+        // Orthographic VP rows convert normalized depth and UV back to metres.
+        let world_depth = 1.0 / max(length(vec3<f32>(vp[0].z, vp[1].z, vp[2].z)), 0.000001);
+        let world_to_uv = 0.5 * vec2<f32>(
+            length(vec3<f32>(vp[0].x, vp[1].x, vp[2].x)),
+            length(vec3<f32>(vp[0].y, vp[1].y, vp[2].y)));
+        let source_slope = tan(clamp(angular_radius, 0.0, 1.55));
+        let search = min(vec2<f32>(0.5), max(radius, source_slope * max(depth, 0.0) * world_depth * world_to_uv));
+        var blocker_sum = 0.0;
+        var blockers = 0.0;
+        let center = cascade_depth(uv, layer);
+        if center < depth {
+            blocker_sum = center;
+            blockers = 1.0;
+        }
+        for (var i = 0u; i < 16u; i = i + 1u) {
+            let blocker = cascade_depth(uv + SHADOW_DISK[i] * search, layer);
+            if blocker < depth {
+                blocker_sum = blocker_sum + blocker;
+                blockers = blockers + 1.0;
+            }
+        }
+        if blockers == 0.0 {
+            return 1.0;
+        }
+        let separation = max(depth - blocker_sum / blockers, 0.0) * world_depth;
+        radius = min(vec2<f32>(0.5), source_slope * separation * world_to_uv);
+    }
+    var visibility = 0.0;
+    for (var i = 0u; i < 16u; i = i + 1u) {
+        visibility = visibility + cascade_compare(uv + SHADOW_DISK[i] * radius, layer, depth);
+    }
+    return visibility / 16.0;
 }
 
 fn shadow_slot_start(light: GpuLight3D) -> u32 {
@@ -191,7 +176,7 @@ fn point_cube_compare_depth(local_dir: vec3<f32>, range: f32) -> f32 {
 // the sample direction along two tangents to the dominant axis, matching the
 // atlas path's screen-space-equivalent filter footprint.
 fn sample_point_cube(dir: vec3<f32>, array_index: u32, compare_depth: f32) -> f32 {
-    let radius = min(shadow_uniforms.filter_radius, 2u);
+    let radius = select(1u, 0u, shadow_uniforms.filter_mode == 0u);
     if radius == 0u {
         return textureSampleCompareLevel(
             shadow_point_cubes,
@@ -269,7 +254,7 @@ fn sample_spot_layer(light_clip: vec4<f32>, layer: u32) -> f32 {
     let compare_depth = light_ndc.z - shadow_uniforms.bias;
     let layer_dim = vec2<f32>(textureDimensions(shadow_spot_array).xy);
     let texel = 1.0 / layer_dim;
-    let radius = min(shadow_uniforms.filter_radius, 2u);
+    let radius = select(1u, 0u, shadow_uniforms.filter_mode == 0u);
     if radius == 0u {
         return textureSampleCompareLevel(shadow_spot_array, shadow_sampler, layer_uv, layer, compare_depth);
     }

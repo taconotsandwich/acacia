@@ -262,7 +262,7 @@ pub(crate) fn normalize_feature_settings(
             insert_non_negative_f32(&mut settings, source, "depth_bias", 0.005)?;
             insert_non_negative_f32(&mut settings, source, "slope_bias", 1.5)?;
             insert_non_negative_f32(&mut settings, source, "normal_bias", 0.02)?;
-            insert_u32(&mut settings, source, "filter_radius", 1, 0, 2)?;
+            insert_enum(&mut settings, source, "filter", 1, &[0, 1, 2])?;
             insert_f32_range(&mut settings, source, "cascade_split_lambda", 0.5, 0.0, 1.0)?;
             insert_enum(&mut settings, source, "quality", 1, &[0, 1, 2, 3])?;
         }
@@ -338,7 +338,7 @@ fn allowed_fields(authored_type: &str) -> &'static [&'static str] {
             "depth_bias",
             "slope_bias",
             "normal_bias",
-            "filter_radius",
+            "filter",
             "cascade_split_lambda",
             "quality",
         ],

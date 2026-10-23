@@ -42,6 +42,6 @@ fn each_variant_declares_its_bindings() {
     );
     assert_eq!(
         bindings(LightingVariant::Shadowed),
-        (0..=17).collect::<Vec<_>>()
+        (0..=18).collect::<Vec<_>>()
     );
 }

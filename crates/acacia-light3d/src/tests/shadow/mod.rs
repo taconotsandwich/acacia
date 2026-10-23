@@ -10,7 +10,7 @@ fn shadow_config_defaults() {
     assert_eq!(config.depth_bias, 0.005);
     assert_eq!(config.slope_bias, 1.5);
     assert_eq!(config.normal_bias, 0.02);
-    assert_eq!(config.filter_radius, 1);
+    assert_eq!(config.filter, ShadowFilter::Pcf);
     assert_eq!(config.cascade_split_lambda, 0.5);
 }
 
@@ -185,7 +185,7 @@ fn shadow_buffer_is_zeroed() {
     assert_eq!(buf.local_shadow_count, 0);
     assert_eq!(buf.bias, 0.0);
     assert_eq!(buf.normal_bias, 0.0);
-    assert_eq!(buf.filter_radius, 0);
+    assert_eq!(buf.filter_mode, 0);
     assert_eq!(buf.use_cascade_array, 0);
 }
 

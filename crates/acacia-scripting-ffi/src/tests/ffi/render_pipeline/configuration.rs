@@ -8,7 +8,7 @@ fn apply_config_applies_shadow_and_tonemap_settings() {
 [[features]]
 id = "acacia::shadow_csm"
 enabled = true
-settings = { atlas_size = 4096, cascade_count = 3, max_distance = 250.0, depth_bias = 0.01, slope_bias = 0.02, normal_bias = 0.03, filter_radius = 2, cascade_split_lambda = 0.75, quality = 2 }
+settings = { atlas_size = 4096, cascade_count = 3, max_distance = 250.0, depth_bias = 0.01, slope_bias = 0.02, normal_bias = 0.03, filter = 2, cascade_split_lambda = 0.75, quality = 2 }
 
 [[features]]
 id = "acacia::opaque_unlit"
@@ -36,7 +36,7 @@ settings = { contrast = 1.2 }
     assert_eq!(shadow_config.depth_bias, 0.01);
     assert_eq!(shadow_config.slope_bias, 0.02);
     assert_eq!(shadow_config.normal_bias, 0.03);
-    assert_eq!(shadow_config.filter_radius, 2);
+    assert_eq!(shadow_config.filter, acacia_light3d::shadow::ShadowFilter::Pcss);
     assert_eq!(shadow_config.cascade_split_lambda, 0.75);
     assert_eq!(shadow_config.quality, ShadowQuality::High);
 

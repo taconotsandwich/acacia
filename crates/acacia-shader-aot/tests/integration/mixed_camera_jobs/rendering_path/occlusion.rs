@@ -208,3 +208,90 @@ fn local_shadow_arrays_occlude_on_both_rendering_paths() {
         }
     }
 }
+
+fn directional_shadow_pixel(
+    gpu: &GpuDevice,
+    samples: u32,
+    extra: Extra,
+    diameter: f32,
+    blocker_distance: Option<f32>,
+) -> [u8; 4] {
+    super::face_pixel(gpu, samples, extra, white(), |app| {
+        let light = app.world.spawn();
+        app.world.add_component(
+            light,
+            acacia_light3d::DirectionalLight3D {
+                intensity: 2.0,
+                angular_diameter: diameter,
+                casts_shadows: true,
+                ..Default::default()
+            },
+        );
+        app.world.add_component(
+            light,
+            GlobalTransform3D {
+                rotation: Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4),
+                ..Default::default()
+            },
+        );
+        let config = app
+            .world
+            .resource_mut::<acacia_light3d::shadow::ShadowConfig>();
+        config.filter = acacia_light3d::shadow::ShadowFilter::Pcss;
+        config.depth_bias = 0.0001;
+        if blocker_distance.is_none() {
+            config.max_distance = 200.0;
+        }
+        if let Some(distance) = blocker_distance {
+            super::shadow_occluder(app, FACE + Vec3::new(-distance, 0.0, distance), 8.0);
+        }
+    })
+}
+
+#[test]
+fn a_larger_sun_softens_a_directional_shadow() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for samples in [1, 4] {
+        for extra in [FORWARD, NO_EXTRA] {
+            let sharp = directional_shadow_pixel(&gpu, samples, extra, 0.0, Some(20.0));
+            let soft = directional_shadow_pixel(&gpu, samples, extra, 45.0, Some(20.0));
+            let close = directional_shadow_pixel(&gpu, samples, extra, 45.0, Some(6.0));
+            assert_eq!(sharp[3], 255, "the sharp fixture must draw");
+            assert_eq!(soft[3], 255, "the soft fixture must draw");
+            assert_eq!(close[3], 255, "the close fixture must draw");
+            assert!(
+                soft[1] >= sharp[1].saturating_add(32),
+                "samples={samples}: sharp={sharp:?}, soft={soft:?}"
+            );
+            assert!(
+                soft[1] >= close[1].saturating_add(16),
+                "samples={samples}: close={close:?}, far={soft:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn directional_pcss_keeps_an_unobstructed_plane_lit() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for samples in [1, 4] {
+        for extra in [FORWARD, NO_EXTRA] {
+            let sharp = directional_shadow_pixel(&gpu, samples, extra, 0.0, None);
+            assert_eq!(sharp[3], 255);
+            assert!(
+                sharp[1] >= 128,
+                "the unobstructed surface must be lit: {sharp:?}"
+            );
+            for diameter in [0.53, 5.0, 45.0] {
+                let soft = directional_shadow_pixel(&gpu, samples, extra, diameter, None);
+                assert_eq!(soft[3], 255);
+                assert!(sharp[1].abs_diff(soft[1]) <= 8,
+                    "samples={samples}, diameter={diameter}: unobstructed sharp={sharp:?}, soft={soft:?}");
+            }
+        }
+    }
+}
