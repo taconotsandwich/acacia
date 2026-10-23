@@ -260,3 +260,20 @@ fn process_raw_event_routes_mouse_scroll() {
 
     assert_eq!(raw.mouse.scroll_delta, [0.0, 1.0]);
 }
+
+#[test]
+fn primary_touch_keeps_contact_order_and_slot_identity() {
+    let mut raw = RawDeviceState::new();
+    let mut interner = ControlPathInterner::new();
+    for (path, value) in [
+        ("TouchScreen/Finger3/Position", ActionValue::Vector2([10.0, 20.0])),
+        ("TouchScreen/Finger3/Phase", ActionValue::Axis(1.0)),
+        ("TouchScreen/Finger0/Position", ActionValue::Vector2([90.0, 80.0])),
+        ("TouchScreen/Finger0/Phase", ActionValue::Axis(1.0)),
+    ] {
+        let event = make_event(path, value).intern(&mut interner);
+        process_raw_event(&event, &mut raw, &interner);
+    }
+    assert_eq!(raw.touch.primary_position(), [10.0, 20.0]);
+    assert_eq!(raw.touch.fingers[3].id, 3);
+}

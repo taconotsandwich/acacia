@@ -148,3 +148,6 @@ mod haptics;
 pub use haptics::*;
 mod test_haptics;
 pub use test_haptics::acacia_input_test_world_haptics;
+
+mod touch;
+pub use touch::*;

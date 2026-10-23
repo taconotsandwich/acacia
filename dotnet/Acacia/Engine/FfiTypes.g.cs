@@ -593,6 +593,19 @@ internal struct InputRebindState
     public InputBindingKey Swapped;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct InputTouch
+{
+    public int FingerId;
+    public byte Phase;
+    public float PositionX;
+    public float PositionY;
+    public float DeltaX;
+    public float DeltaY;
+    public float Pressure;
+    public float Radius;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 public enum JointType3D : byte
 {

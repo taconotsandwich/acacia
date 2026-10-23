@@ -1,0 +1,32 @@
+[[types]]
+name = "InputTouch"
+kind = "struct"
+generate_ffi = true
+fields = [
+    { name = "finger_id", type = "i32" },
+    { name = "phase", type = "u8" },
+    { name = "position_x", type = "f32" },
+    { name = "position_y", type = "f32" },
+    { name = "delta_x", type = "f32" },
+    { name = "delta_y", type = "f32" },
+    { name = "pressure", type = "f32" },
+    { name = "radius", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_input_touchscreen_available"
+returns = "u8"
+params = []
+
+[[functions]]
+name = "acacia_input_touch_count"
+returns = "i32"
+params = []
+
+[[functions]]
+name = "acacia_input_get_touch"
+returns = "u8"
+params = [
+    { name = "index", type = "i32" },
+    { name = "out_touch", type = "*mut InputTouch" },
+]

@@ -461,6 +461,7 @@ files = [
   "PlayModeRuntime.Input.cs",
   "SchemeChangedDispatcher.cs",
   "TextInputSession.cs",
+  "Touchscreen.cs",
 ]
 
 [[projects.groups]]

@@ -405,6 +405,7 @@
     <Compile Include="PlayModeRuntime.Input.cs" />
     <Compile Include="SchemeChangedDispatcher.cs" />
     <Compile Include="TextInputSession.cs" />
+    <Compile Include="Touchscreen.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D'))))">
     <Compile Include="Lighting2D/AmbientLight2D.cs" />

@@ -544,6 +544,19 @@ pub struct FfiInputRebindState {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiInputTouch {
+    pub finger_id: i32,
+    pub phase: u8,
+    pub position_x: f32,
+    pub position_y: f32,
+    pub delta_x: f32,
+    pub delta_y: f32,
+    pub pressure: f32,
+    pub radius: f32,
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiJointType3D(pub u8);
 

@@ -881,6 +881,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-input")]
         fn acacia_input_get_phase();
         #[cfg(feature = "acacia-input")]
+        fn acacia_input_get_touch();
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_get_value();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_get_value_bool();
@@ -976,6 +978,10 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_input_text_session_set_candidate_area();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_text_sessions_end();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_touch_count();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_touchscreen_available();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_unpair_device();
         #[cfg(feature = "acacia-input")]
@@ -3098,6 +3104,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_get_phase as *const () as usize);
     #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_get_touch as *const () as usize);
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_get_value as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_get_value_bool as *const () as usize);
@@ -3193,6 +3201,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_input_text_session_set_candidate_area as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_text_sessions_end as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_touch_count as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_touchscreen_available as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_unpair_device as *const () as usize);
     #[cfg(feature = "acacia-input")]

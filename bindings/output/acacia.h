@@ -57,6 +57,7 @@ typedef struct acacia_input_binding_state acacia_input_binding_state;
 typedef struct acacia_input_override_summary acacia_input_override_summary;
 typedef struct acacia_input_binding_override_issue acacia_input_binding_override_issue;
 typedef struct acacia_input_rebind_state acacia_input_rebind_state;
+typedef struct acacia_input_touch acacia_input_touch;
 typedef struct acacia_joint acacia_joint;
 typedef struct acacia_joint2_d acacia_joint2_d;
 typedef struct acacia_light acacia_light;
@@ -896,6 +897,17 @@ struct acacia_input_rebind_state {
     uint8_t status;
     uint32_t candidate;
     acacia_input_binding_key swapped;
+};
+
+struct acacia_input_touch {
+    int32_t finger_id;
+    uint8_t phase;
+    float position_x;
+    float position_y;
+    float delta_x;
+    float delta_y;
+    float pressure;
+    float radius;
 };
 
 struct acacia_light2_d {
@@ -2013,6 +2025,9 @@ uint8_t acacia_input_binding_glyph(const acacia_input_binding_key* key, uint8_t*
 acacia_status_code acacia_input_user_rumble(int32_t user_index, float low, float high, double duration);
 acacia_status_code acacia_input_user_stop_rumble(int32_t user_index);
 int32_t acacia_input_test_world_haptics(uint8_t* out_ptr, int32_t capacity);
+uint8_t acacia_input_touchscreen_available(void);
+int32_t acacia_input_touch_count(void);
+uint8_t acacia_input_get_touch(int32_t index, acacia_input_touch* out_touch);
 acacia_status_code acacia_joint_get(acacia_entity entity, acacia_joint* out);
 acacia_status_code acacia_joint_set(acacia_entity entity, const acacia_joint* data);
 acacia_status_code acacia_joint_remove(acacia_entity entity);

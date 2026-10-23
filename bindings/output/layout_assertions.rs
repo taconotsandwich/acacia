@@ -288,6 +288,15 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiInputRebindState, status) == 0);
     assert!(std::mem::offset_of!(FfiInputRebindState, candidate) == 4);
     assert!(std::mem::offset_of!(FfiInputRebindState, swapped) == 8);
+    assert!(std::mem::size_of::<FfiInputTouch>() == 32);
+    assert!(std::mem::offset_of!(FfiInputTouch, finger_id) == 0);
+    assert!(std::mem::offset_of!(FfiInputTouch, phase) == 4);
+    assert!(std::mem::offset_of!(FfiInputTouch, position_x) == 8);
+    assert!(std::mem::offset_of!(FfiInputTouch, position_y) == 12);
+    assert!(std::mem::offset_of!(FfiInputTouch, delta_x) == 16);
+    assert!(std::mem::offset_of!(FfiInputTouch, delta_y) == 20);
+    assert!(std::mem::offset_of!(FfiInputTouch, pressure) == 24);
+    assert!(std::mem::offset_of!(FfiInputTouch, radius) == 28);
     assert!(std::mem::size_of::<FfiJoint>() == 80);
     assert!(std::mem::offset_of!(FfiJoint, connected_entity) == 0);
     assert!(std::mem::offset_of!(FfiJoint, joint_type) == 8);

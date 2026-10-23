@@ -11,6 +11,12 @@ pub enum TouchPhase {
     Canceled,
 }
 
+impl TouchPhase {
+    pub fn is_active(self) -> bool {
+        matches!(self, Self::Began | Self::Moved | Self::Stationary)
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct FingerState {
     pub id: u32,
@@ -38,6 +44,7 @@ impl Default for FingerState {
 pub struct TouchState {
     pub fingers: [FingerState; MAX_FINGERS],
     pub touch_count: u32,
+    contact_order: [usize; MAX_FINGERS],
 }
 
 impl TouchState {
@@ -45,6 +52,7 @@ impl TouchState {
         Self {
             fingers: [FingerState::default(); MAX_FINGERS],
             touch_count: 0,
+            contact_order: core::array::from_fn(|slot| slot),
         }
     }
 
@@ -59,15 +67,38 @@ impl TouchState {
         }
     }
 
+    /// Active contacts in the order they began, independent of reused slots.
+    pub fn active_touches(&self) -> impl Iterator<Item = &FingerState> {
+        self.contact_order.iter().filter_map(|&slot| {
+            let finger = &self.fingers[slot];
+            finger.phase.is_active().then_some(finger)
+        })
+    }
+
+    /// Updates a contact slot; an out-of-range slot is ignored.
+    pub fn set_phase(&mut self, slot: usize, phase: TouchPhase) {
+        let Some(finger) = self.fingers.get_mut(slot) else {
+            return;
+        };
+        if !finger.phase.is_active() && phase.is_active() {
+            let position = self
+                .contact_order
+                .iter()
+                .position(|&index| index == slot)
+                .expect("each finger slot occurs once");
+            self.contact_order[position..].rotate_left(1);
+        }
+        finger.id = slot as u32;
+        finger.phase = phase;
+        if phase == TouchPhase::Began {
+            finger.delta = [0.0; 2];
+        }
+        self.touch_count = self.active_touches().count() as u32;
+    }
+
     pub fn primary_position(&self) -> [f32; 2] {
-        self.fingers
-            .iter()
-            .find(|finger| {
-                matches!(
-                    finger.phase,
-                    TouchPhase::Began | TouchPhase::Moved | TouchPhase::Stationary
-                )
-            })
+        self.active_touches()
+            .next()
             .map_or([0.0, 0.0], |finger| finger.position)
     }
 }
