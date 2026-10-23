@@ -464,6 +464,9 @@ pub struct FfiIntentEntry {
     pub payload_len: i32,
     pub timestamp: f64,
     pub frame: u64,
+    pub sequence: u64,
+    pub device_id: u32,
+    pub has_device: u8,
 }
 
 #[repr(C)]

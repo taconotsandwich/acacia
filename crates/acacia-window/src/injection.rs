@@ -17,6 +17,18 @@ pub fn window_events(
             PendingInputEvent::Text(text) => {
                 WindowEventKind::Text(WindowTextEvent::Committed(text.clone()))
             }
+            PendingInputEvent::CompositionStarted => {
+                WindowEventKind::Text(WindowTextEvent::CompositionStarted)
+            }
+            PendingInputEvent::CompositionUpdated { text, selection } => {
+                WindowEventKind::Text(WindowTextEvent::CompositionUpdated {
+                    text: text.clone(),
+                    selection: *selection,
+                })
+            }
+            PendingInputEvent::CompositionEnded => {
+                WindowEventKind::Text(WindowTextEvent::CompositionEnded)
+            }
             PendingInputEvent::Pointer(position) => WindowEventKind::PointerMoved {
                 pointer: WindowPointerId::MOUSE,
                 kind: WindowPointerKind::Mouse,
@@ -35,6 +47,10 @@ pub fn window_events(
                 kind: WindowPointerKind::Mouse,
                 unit: WindowWheelUnit::Lines,
                 phase: WindowWheelPhase::Moved,
+                delta_x: delta[0],
+                delta_y: delta[1],
+            },
+            PendingInputEvent::Motion(delta) => WindowEventKind::MouseMotion {
                 delta_x: delta[0],
                 delta_y: delta[1],
             },

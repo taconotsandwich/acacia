@@ -38,6 +38,15 @@ internal static partial class ScriptDispatchPacket
                     nameof(ScriptBridge.InvokeSwapEvents),
                     0,
                     SwapEventsCallback);
+            case ScriptDispatchControlKind.InputFixedStep:
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
+                return InvokeManagedEntry(
+                    nameof(ScriptBridge.InvokeInputFixedStep),
+                    0,
+                    InputFixedStepCallback);
+#else
+                throw new InvalidDataException("Input fixed-step dispatch is unavailable in this managed build.");
+#endif
             case ScriptDispatchControlKind.EntityDestroyed:
                 ScriptBridge.InvokeEntityDestroyed(control.ContextEntityBits);
                 return null;

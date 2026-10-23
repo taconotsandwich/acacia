@@ -76,6 +76,12 @@ impl InputResource {
         self.fixed_readers.readers.remove(&reader).is_some()
     }
 
+    /// Whether any fixed reader is allocated, so a fixed step has someone to sample for.
+    #[doc(hidden)]
+    pub fn has_fixed_readers(&self) -> bool {
+        !self.fixed_readers.readers.is_empty()
+    }
+
     #[doc(hidden)]
     pub fn prepare_fixed_frame(
         &self,

@@ -15,7 +15,7 @@ use acacia_editor_play::frame_handles::FrameHandleReceiver;
 use acacia_editor_play::ipc::{Request, Response};
 use acacia_editor_play::{
     PlayCursor, PlayError, PlayInput, PlayLog, PlayLogLevel, PlayModeBackend, PlayProgress,
-    PlayRunMode, PlayWorldQuery,
+    PlayRunMode, PlayTextInput, PlayWorldQuery,
 };
 
 use crate::protocol;
@@ -35,6 +35,9 @@ pub(crate) struct PlayLoop {
     /// The cursor the last poll reported, so a poll reports it only when it
     /// changed. A session starts from the free cursor the editor assumes.
     cursor: PlayCursor,
+    /// The text input the last poll reported, so a poll reports it only when
+    /// it changed. A session starts taking no text, as the editor assumes.
+    text_input: PlayTextInput,
     /// When the next tick is due, while the game runs.
     next_tick: Option<Instant>,
     /// The channel the editor hands slot memories over, when it gave one.
@@ -72,11 +75,14 @@ impl PlayLoop {
                     self.runtime_error = None;
                     self.camera_status = None;
                     self.cursor = PlayCursor::default();
+                    self.text_input = PlayTextInput::default();
                 }
                 // A reload may start the game over, so the editor starts over
-                // from the free cursor too and hears the game's again.
+                // from the free cursor and no text input too, and hears the
+                // game's again.
                 if matches!(request, Request::ReloadScripts { .. }) {
                     self.cursor = PlayCursor::default();
+                    self.text_input = PlayTextInput::default();
                 }
                 // The editor freed the game's cursor itself, so it knows the
                 // game's window holds the free one, in the shape it had, and
@@ -172,6 +178,11 @@ impl PlayLoop {
             self.cursor = cursor;
             cursor
         });
+        let text_input = backend.text_input();
+        let text_input = (text_input != self.text_input).then(|| {
+            self.text_input = text_input;
+            text_input
+        });
         PlayProgress {
             frame: self.frame,
             logs: std::mem::take(&mut self.logs),
@@ -179,6 +190,7 @@ impl PlayLoop {
             world,
             camera_status,
             cursor,
+            text_input,
         }
     }
 }

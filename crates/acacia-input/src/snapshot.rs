@@ -85,6 +85,7 @@ pub fn inject(frame_input: &FrameInput, intent_log: &mut IntentLog) {
             value: state.value.clone(),
             timestamp: frame_input.timestamp,
             frame: frame_input.frame,
+            ..Default::default()
         });
         let value = if state.phase == ActionPhase::Canceled {
             crate::mapping::neutral_value(&state.value)

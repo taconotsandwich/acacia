@@ -42,6 +42,7 @@ pub struct EditorFrameUpdate {
     /// The running world the session holds changed without a step, for a
     /// panel that came to show it.
     pub play_world_changed: bool,
+    pub play_input_changed: bool,
 }
 
 impl RenderCoordinator {
@@ -66,6 +67,8 @@ impl RenderCoordinator {
         let viewport_visible = dock.is_viewport_visible();
         let game_view_visible = dock.is_game_view_visible();
         let profiler_visible = dock.is_profiler_visible();
+        let input_visible = dock.is_panel_visible(acacia_editor::panels::INPUT_DEBUGGER);
+        session.set_play_input_view(input_visible);
         // The engine's profiler config is the one record of whether frames are
         // captured; a profiler that records nothing has none to follow, and a
         // hidden scene view draws no frames worth following.
@@ -84,7 +87,12 @@ impl RenderCoordinator {
         // A game on a loop of its own runs whether or not a view draws it,
         // and only a poll brings what it logs and the error it stops on to
         // the Console.
-        if stepping && (viewport_visible || game_view_visible || session.play_has_own_loop()) {
+        if stepping
+            && (viewport_visible
+                || game_view_visible
+                || input_visible
+                || session.play_has_own_loop())
+        {
             let current = session.play_viewport();
             let viewport = shared_game_view_surface.map(|surface| surface.play_viewport(current));
             if let Err(error) = session.step_play_at(1, viewport) {
@@ -104,6 +112,7 @@ impl RenderCoordinator {
                 Err(error) => step_error = Some(error),
             }
         }
+        let play_input_changed = session.sync_play_input();
         let live_frame = session.play_live_frame();
         // A failed step may have stopped the child. Rendering must use the
         // resulting session state to restore authoring content this same tick.
@@ -166,6 +175,7 @@ impl RenderCoordinator {
             play_state,
             profiler,
             play_world_changed,
+            play_input_changed,
         }
     }
 }

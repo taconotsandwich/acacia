@@ -433,7 +433,7 @@ public partial class SourceGeneratorTests
     }
 
     [Fact]
-    public void InputActionsGenerator_EmitsCachedTypedActionHandles()
+    public void InputActionsGenerator_EmitsUserScopedHandlesWithConstantIds()
     {
         const string asset = """
 type = "InputActionMapAsset"
@@ -469,10 +469,15 @@ type = "PassThrough"
         GeneratedSourceResult generated = Assert.Single(result.GeneratedSources);
         string source = generated.SourceText.ToString();
 
-        Assert.Contains("private static readonly InputAction<bool> s_Jump = global::Acacia.Engine.Input.ResolveAction(\"Gameplay/Jump\", InputTypes.Button);", source);
-        Assert.Contains("public InputAction<bool> Jump => s_Jump;", source);
-        Assert.Contains("private static readonly InputAction<Vector2> s_Move = global::Acacia.Engine.Input.ResolveAction(\"Gameplay/Move\", InputTypes.Vector2);", source);
-        Assert.Contains("private static readonly InputAction<InputValue> s_Any = global::Acacia.Engine.Input.ResolveAction(\"Gameplay/Any\", InputTypes.Value);", source);
+        string Handle(string type, string path, string descriptor) =>
+            $"HandleAccess<{type}>.Create(_user, 0x{XxHash64.Hash(Encoding.UTF8.GetBytes(path)):X16}UL, \"{path}\", {descriptor});";
+        Assert.Contains("For(InputUser user) => new ", source);
+        Assert.Contains("public GameplayActions Gameplay => new GameplayActions(_user);", source);
+        Assert.Contains("public InputAction<bool> Jump =>", source);
+        Assert.Contains(Handle("bool", "Gameplay/Jump", "InputTypes.Button"), source);
+        Assert.Contains(Handle("Vector2", "Gameplay/Move", "InputTypes.Vector2"), source);
+        Assert.Contains(Handle("InputValue", "Gameplay/Any", "InputTypes.Value"), source);
+        Assert.DoesNotContain("ResolveAction", source);
         Assert.DoesNotContain("InputButtonAction", source);
         Assert.DoesNotContain("InputVector2Action", source);
     }
@@ -532,7 +537,10 @@ value = "HandJoint"
         Assert.Contains($"value.TryGetCustom({typeId}UL, {schemaHash}UL", source);
         Assert.Contains(", 29, TryReadHandJoint);", source);
         Assert.Contains("memory.Length != 29", source);
-        Assert.Contains("private static readonly InputAction<HandJoint> s_LeftIndexTip = global::Acacia.Engine.Input.ResolveAction(\"XR/LeftIndexTip\", ValueTypes.HandJoint);", source);
+        ulong leftIndexTip = XxHash64.Hash(Encoding.UTF8.GetBytes("XR/LeftIndexTip"));
+        Assert.Contains(
+            $"HandleAccess<HandJoint>.Create(_user, 0x{leftIndexTip:X16}UL, \"XR/LeftIndexTip\", ValueTypes.HandJoint);",
+            source);
     }
 
     [Fact]

@@ -15,6 +15,8 @@ namespace Acacia.SourceGenerator
                     return "seq<" + field.ElementKind!.Value.ToString().ToLowerInvariant() + ">";
                 case NetFieldKind.OptionValue:
                     return "option<" + field.ElementKind!.Value.ToString().ToLowerInvariant() + ">";
+                case NetFieldKind.InputFrame:
+                    return "frame<" + field.LayoutHash.ToString("x16") + ">";
                 default:
                     return field.Kind.ToString().ToLowerInvariant();
             }
@@ -63,7 +65,7 @@ namespace Acacia.SourceGenerator
                         RpcParameterInfo parameter = method.Parameters[index];
                         string local = "__arg" + index;
                         sb.AppendLine($"                {parameter.CodeType} {local} = default!;");
-                        sb.AppendLine("                " + EmitDecodeStatement("__reader", local, parameter.Classification, ""));
+                        sb.AppendLine("                " + EmitDecodeStatement("__reader", local, parameter.Classification!, ""));
                     }
                     sb.AppendLine("                if (__reader.Remaining != 0) throw new global::System.InvalidOperationException(\"RPC payload has trailing bytes.\");");
                     var args = method.Parameters.Select((_, index) => "__arg" + index).ToList();
@@ -86,7 +88,7 @@ namespace Acacia.SourceGenerator
                     sb.AppendLine("    {");
                     sb.AppendLine("        var __writer = new global::Acacia.Engine.Networking.PostcardWriter(64);");
                     foreach (RpcParameterInfo parameter in method.Parameters)
-                        sb.AppendLine("        " + EmitEncodeStatement("__writer", "@" + parameter.Name, parameter.Classification, ""));
+                        sb.AppendLine("        " + EmitEncodeStatement("__writer", "@" + parameter.Name, parameter.Classification!, ""));
                     string target = server ? "null" : method.RpcTargetExpression == null
                         ? "global::Acacia.Engine.RpcTarget.All" : "global::" + method.RpcTargetExpression;
                     sb.AppendLine($"        global::Acacia.Engine.Networking.Network.SendScriptRpc(this, 0x{method.DispatchId:X16}UL, {target}, {(server ? "default" : "__recipient")}, __writer.ToArray());");

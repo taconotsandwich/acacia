@@ -346,3 +346,28 @@ fn a_frame_keeps_every_wheel_report_in_order_with_its_phase() {
     frames.begin_frame();
     assert!(mouse(&frames, PRIMARY_WINDOW_ID).wheels().is_empty());
 }
+
+fn motion(id: WindowId, delta_x: f32, delta_y: f32) -> WindowEvent {
+    WindowEvent {
+        id,
+        kind: WindowEventKind::MouseMotion { delta_x, delta_y },
+    }
+}
+
+/// Raw motion adds up over the frame and lasts it only. It moves no cursor:
+/// a locked cursor stays where it was, so its position and delta stay put.
+#[test]
+fn mouse_motion_adds_up_over_the_frame_and_moves_no_cursor() {
+    let mut frames = frames_with(&[moved(PRIMARY_WINDOW_ID, 10.0, 20.0)]);
+    frames.begin_frame();
+    frames.ingest(&motion(PRIMARY_WINDOW_ID, 3.0, -2.0));
+    frames.ingest(&motion(PRIMARY_WINDOW_ID, 1.5, 0.5));
+    let mouse_now = mouse(&frames, PRIMARY_WINDOW_ID);
+    assert_eq!(mouse_now.motion(), [4.5, -1.5]);
+    assert_eq!(mouse_now.position(), [10.0, 20.0]);
+    assert_eq!(mouse_now.delta(), [0.0, 0.0]);
+    assert!(!mouse_now.moved());
+
+    frames.begin_frame();
+    assert_eq!(mouse(&frames, PRIMARY_WINDOW_ID).motion(), [0.0, 0.0]);
+}

@@ -11,6 +11,8 @@ public partial class InputSubscriberScript : AcaciaScript, IAwake
     public void Awake()
     {
         AwakeCount++;
-        Input.ResolveAction("Gameplay/Jump", InputValueKind.Button).OnStarted(_ => JumpStarts++);
+        JumpControls.For(Input.PrimaryUser).Gameplay.Jump.Started += OnJumpStarted;
     }
+
+    private void OnJumpStarted(in InputActionContext<bool> context) => JumpStarts++;
 }

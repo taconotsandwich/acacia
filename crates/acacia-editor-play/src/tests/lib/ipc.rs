@@ -10,10 +10,10 @@ use acacia_node::NodeFile;
 use crate::backend_contract::{minimal_node, minimal_world, ROOT_NODE_NAME, WORLD_NAME};
 use crate::ipc::{decode, encode, Request, RequestEnvelope, Response, ResponseEnvelope};
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayCursorIcon, PlayCursorLock,
-    PlayError, PlayGamepadValue, PlayInput, PlayInputState, PlayLog, PlayLogLevel, PlayProgress,
-    PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame, ScriptReloadMode,
-    ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayComposition, PlayCursor, PlayCursorIcon,
+    PlayCursorLock, PlayError, PlayGamepadValue, PlayInput, PlayInputState, PlayLog, PlayLogLevel,
+    PlayProgress, PlayStepResult, PlayTextInput, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame,
+    ScriptReloadMode, ScriptReloadResult,
 };
 
 const REQUEST_ID: u64 = 41;
@@ -178,6 +178,7 @@ fn input_state() -> PlayInputState {
         mouse_position: [12.5, 24.0],
         mouse_delta: [-1.5, 0.25],
         pending_events: 7,
+        ..Default::default()
     }
 }
 
@@ -310,6 +311,13 @@ fn injection_requests_round_trip() {
             value: PlayGamepadValue::Axis(-0.75),
         },
         PlayInput::Scroll { x: 0.0, y: -1.5 },
+        PlayInput::MouseMotion { x: 3.5, y: -2.0 },
+        PlayInput::Composition(PlayComposition::Started),
+        PlayInput::Composition(PlayComposition::Updated {
+            text: "にほ".to_owned(),
+            selection: Some((0, 3)),
+        }),
+        PlayInput::Composition(PlayComposition::Ended),
         PlayInput::FreeCursor,
     ] {
         match round_trip_request(Request::Input(input.clone())) {
@@ -485,6 +493,23 @@ fn observation_responses_round_trip() {
         ),
         other => panic!("expected progress, got {other:?}"),
     }
+
+    let text_input = PlayTextInput {
+        enabled: true,
+        candidate_area: Some([0.25, 0.5, 0.125, 0.0625]),
+    };
+    let progress = PlayProgress {
+        text_input: Some(text_input),
+        ..PlayProgress::default()
+    };
+    match round_trip_response(Response::Progress(Ok(progress))) {
+        Response::Progress(Ok(decoded)) => assert_eq!(
+            decoded.text_input,
+            Some(text_input),
+            "whether the game takes text, and where it composes, reaches the editor"
+        ),
+        other => panic!("expected progress, got {other:?}"),
+    }
 }
 
 #[test]
@@ -574,5 +599,22 @@ fn frames_that_are_not_messages_fail_to_decode() {
             decode::<RequestEnvelope>(frame).is_err(),
             "{frame:?} must not decode as a request"
         );
+    }
+}
+
+#[test]
+fn input_state_diffs_round_trip_over_the_play_wire() {
+    let query = crate::PlayInputQuery {
+        since: 17,
+        trace: true,
+    };
+    match round_trip_request(Request::InputStateSince { query }) {
+        Request::InputStateSince { query: carried } => assert_eq!(carried, query),
+        other => panic!("expected an input query, got {other:?}"),
+    }
+    let diff = crate::PlayInputDiff::whole(query, input_state());
+    match round_trip_response(Response::InputDiff(Ok(diff.clone()))) {
+        Response::InputDiff(Ok(carried)) => assert_eq!(carried, diff),
+        other => panic!("expected an input diff, got {other:?}"),
     }
 }

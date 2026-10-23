@@ -28,6 +28,7 @@ fn capture_started_action() {
         value: ActionValue::Bool(true),
         timestamp: 1.0,
         frame: 10,
+        ..Default::default()
     });
 
     let fi = capture(&log, &[action_id], 10, 1.0);
@@ -57,6 +58,7 @@ fn capture_performed_action() {
         value: ActionValue::Bool(true),
         timestamp: 1.0,
         frame: 5,
+        ..Default::default()
     });
     log.push(ActionIntent {
         action_id,
@@ -64,6 +66,7 @@ fn capture_performed_action() {
         value: ActionValue::Bool(true),
         timestamp: 2.0,
         frame: 6,
+        ..Default::default()
     });
 
     let fi = capture(&log, &[action_id], 6, 2.0);
@@ -80,6 +83,7 @@ fn capture_canceled_action() {
         value: ActionValue::Bool(true),
         timestamp: 1.0,
         frame: 5,
+        ..Default::default()
     });
     log.push(ActionIntent {
         action_id,
@@ -87,6 +91,7 @@ fn capture_canceled_action() {
         value: ActionValue::Bool(false),
         timestamp: 2.0,
         frame: 6,
+        ..Default::default()
     });
 
     let fi = capture(&log, &[action_id], 6, 2.0);
@@ -146,6 +151,7 @@ fn round_trip_capture_serialize_inject_query() {
         value: ActionValue::Axis(0.8),
         timestamp: 5.0,
         frame: 100,
+        ..Default::default()
     });
 
     let fi = capture(&log, &[action_id], 100, 5.0);
@@ -170,6 +176,7 @@ fn held_button_has_no_phase_entry_after_the_press_frame() {
             value: ActionValue::Bool(true),
             timestamp: 0.1,
             frame: 1,
+            ..Default::default()
         });
     }
     let frame = capture(&log, &[action], 2, 0.2);

@@ -1,7 +1,9 @@
 use super::common::{action_value_to_ffi_control_value, write_custom_payload};
 use super::user_access::write_user;
 use acacia_input::{InputResource, MapId};
+use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{write_resource, write_world};
+use acacia_scripting_core::ffi::time::acacia_time_get_fixed_tick_count;
 use acacia_scripting_core::{FfiBool, FfiFixedActionSample};
 
 #[no_mangle]
@@ -9,7 +11,10 @@ pub extern "C" fn acacia_input_fixed_reader_create(user_index: i32, map_id: u64)
     write_user(user_index, |input, user| {
         input
             .allocate_fixed_reader(user, MapId(map_id))
-            .unwrap_or(0)
+            .unwrap_or_else(|error| {
+                set_last_error(&error.to_string());
+                0
+            })
     })
     .unwrap_or(0)
 }
@@ -46,10 +51,10 @@ pub unsafe extern "C" fn acacia_input_fixed_reader_sample(
     if out_capacity < 0 || payload_capacity < 0 {
         return -1;
     }
+    // The tick C# reads as Time.FixedTickCount, truncated to the 32-bit input
+    // sequence: zero before the first fixed step or without a fixed clock.
+    let tick = acacia_time_get_fixed_tick_count() as u32;
     write_world(|world| {
-        let tick = world
-            .get_resource::<acacia_ecs::FixedTimestep>()?
-            .tick_count as u32;
         let input = world.get_resource_mut::<InputResource>()?;
         let prepared = input.prepare_fixed_frame(reader, tick).ok()?;
         let count = i32::try_from(prepared.frame.actions.len()).ok()?;

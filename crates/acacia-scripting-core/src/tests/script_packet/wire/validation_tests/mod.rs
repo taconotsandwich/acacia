@@ -78,6 +78,8 @@ fn all_status_opcode_encoding_and_flag_values_are_frozen() {
     assert_eq!(u16::from(ScriptDispatchControl::Trigger2D), 11);
     assert_eq!(u16::from(ScriptDispatchControl::EntityDestroyed), 12);
     assert_eq!(u16::from(ScriptDispatchControl::BindAttachment), 13);
+    assert_eq!(u16::from(ScriptDispatchControl::InvokeMethod), 17);
+    assert_eq!(u16::from(ScriptDispatchControl::InputFixedStep), 18);
     assert_eq!(PACKET_KNOWN_FLAGS, 0x000f);
 }
 

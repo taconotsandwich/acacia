@@ -167,10 +167,29 @@ impl PlayModeBackend for RuntimePlayBackend {
             })
     }
 
+    #[cfg(feature = "editor-package-acacia-window")]
+    fn text_input(&self) -> acacia_editor_play::PlayTextInput {
+        self.session
+            .as_ref()
+            .map_or_else(acacia_editor_play::PlayTextInput::default, |session| {
+                super::text_input::requested(&session.app.world)
+            })
+    }
+
     fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
         self.ensure_drivable()?;
         let session = self.session.as_ref().ok_or(PlayError::NotActive)?;
         ui_bridge::canvas_snapshots(session)
+    }
+
+    fn input_state_since(
+        &mut self,
+        query: acacia_editor_play::PlayInputQuery,
+    ) -> Result<acacia_editor_play::PlayInputDiff, PlayError> {
+        self.ensure_drivable()?;
+        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+        let state = input::debug_state(session)?;
+        Ok(session.sent_input.diff(query, state))
     }
 
     fn input_state(&self) -> Result<PlayInputState, PlayError> {
@@ -243,6 +262,8 @@ impl PlayModeBackend for RuntimePlayBackend {
                 input::queue_pointer_held(session, x, y, &buttons)
             }
             PlayInput::Scroll { x, y } => input::queue_scroll(session, [x, y]),
+            PlayInput::MouseMotion { x, y } => input::queue_mouse_motion(session, [x, y]),
+            PlayInput::Composition(step) => input::queue_composition(session, &step),
             PlayInput::Gamepad {
                 pad,
                 control,

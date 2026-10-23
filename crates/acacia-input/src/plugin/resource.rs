@@ -199,6 +199,36 @@ impl InputResource {
         self.report_active_maps();
     }
 
+    /// Make the keyboard drive no action, or drive them again. While blocked,
+    /// every keyboard-bound action reads as released from the next poll on,
+    /// as if no keyboard were connected, but the keyboard itself still reads:
+    /// its keys, its text and its composition. A text session blocks it so
+    /// typing into a chat box does not also move the player.
+    #[cfg(feature = "action-maps")]
+    pub fn set_gameplay_keys_blocked(&mut self, blocked: bool) {
+        self.gameplay_keys_blocked = blocked;
+    }
+
+    /// Whether the keyboard drives no action; see [`Self::set_gameplay_keys_blocked`].
+    #[cfg(feature = "action-maps")]
+    pub fn gameplay_keys_blocked(&self) -> bool {
+        self.gameplay_keys_blocked
+    }
+
+    /// Say whether a text session holds the game's text input. A built game's
+    /// window gives gameplay no committed text while its text input is off,
+    /// so committed text injected by the editor or a test host is dropped
+    /// unless this is set.
+    pub fn set_text_input_claimed(&mut self, claimed: bool) {
+        self.text_input_claimed = claimed;
+    }
+
+    /// Whether a text session holds the game's text input; see
+    /// [`Self::set_text_input_claimed`].
+    pub fn text_input_claimed(&self) -> bool {
+        self.text_input_claimed
+    }
+
     #[cfg(feature = "action-maps")]
     fn resolve_users(&mut self, delta: f64, transitions_only: bool) {
         let handles = self.users().collect::<Vec<_>>();
@@ -207,6 +237,9 @@ impl InputResource {
                 .physical
                 .iter()
                 .filter(|(id, _)| self.users.eligible(handle, *id) && self.binds(*id))
+                .filter(|(_, state)| {
+                    !(self.gameplay_keys_blocked && state.layouts.contains("Keyboard"))
+                })
                 .map(|(id, state)| DeviceView {
                     key: crate::devices::SourceDevice {
                         id,

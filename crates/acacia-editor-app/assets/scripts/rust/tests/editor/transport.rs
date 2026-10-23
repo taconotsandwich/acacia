@@ -2,7 +2,7 @@ use super::*;
 use acacia_editor::{
     play::{
         PlayCursor, PlayCursorLock, PlayError, PlayInput, PlayModeBackend, PlaySessionState,
-        PlayStepResult, PlayViewport,
+        PlayStepResult, PlayTextInput, PlayViewport,
     },
     session::EditorSession,
     state::EditorState,
@@ -22,6 +22,8 @@ pub(super) struct Backend {
     broken: Arc<AtomicBool>,
     /// The cursor the game asks its window for.
     pub(super) cursor: Arc<Mutex<PlayCursor>>,
+    /// The text input the game asks its window for.
+    pub(super) text_input: Arc<Mutex<PlayTextInput>>,
     /// The input the editor sent the game, in order.
     pub(super) inputs: Arc<Mutex<Vec<PlayInput>>>,
     pub(super) pending_input: Arc<Mutex<acacia_input::injection::PendingInput>>,
@@ -68,6 +70,10 @@ impl PlayModeBackend for Backend {
 
     fn cursor(&self) -> PlayCursor {
         *self.cursor.lock().unwrap()
+    }
+
+    fn text_input(&self) -> PlayTextInput {
+        *self.text_input.lock().unwrap()
     }
 
     fn send_input(&mut self, input: PlayInput) -> Result<(), PlayError> {

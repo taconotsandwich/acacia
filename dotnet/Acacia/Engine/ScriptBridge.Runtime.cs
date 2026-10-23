@@ -42,6 +42,11 @@ public static partial class ScriptBridge
         ContinuationScheduler.Tick();
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
+    /// <summary>Runs the input <c>FixedStep</c> handlers for one fixed step, before its <c>IFixedUpdate</c>.</summary>
+    public static void InvokeInputFixedStep() => InputFixedStep.Dispatch();
+#endif
+
     /// <summary>
     /// Register a native plugin library path so native imports can resolve it.
     /// Called from Rust after a plugin dylib is loaded.

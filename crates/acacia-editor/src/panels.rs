@@ -15,6 +15,7 @@ pub const INSPECTOR: &str = "inspector";
 pub const ASSETS: &str = "assets";
 pub const LOG: &str = "log";
 pub const DEBUGGER: &str = "debugger";
+pub const INPUT_DEBUGGER: &str = "input-debugger";
 pub const PROFILER: &str = "profiler";
 pub const TIMELINE: &str = "timeline";
 pub const ANIMATION: &str = "animation";
@@ -170,6 +171,16 @@ pub static PANELS: &[PanelDescriptor] = &[
             EditorRefreshHint::Project,
             EditorRefreshHint::Jobs,
         ],
+    },
+    PanelDescriptor {
+        id: INPUT_DEBUGGER,
+        title: "Input Debugger",
+        short_title: "Input",
+        role: PanelRole::Tool,
+        region: PanelRegion::Bottom,
+        closable: true,
+        owner: PanelOwner::ProjectPackage("acacia-input"),
+        refresh: &[],
     },
     PanelDescriptor {
         id: PROFILER,

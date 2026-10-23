@@ -21,7 +21,8 @@ mod action_history;
 pub use action_history::{
     acacia_input_get_phase, acacia_input_phase_duration, acacia_input_press_count,
     acacia_input_read_history, acacia_input_read_history_with_payloads,
-    acacia_input_was_performed_within, acacia_input_was_released_within,
+    acacia_input_read_trace_with_payloads, acacia_input_was_performed_within,
+    acacia_input_was_released_within,
 };
 
 mod control_reads;
@@ -58,14 +59,17 @@ pub use system::{
 mod contexts;
 
 pub use contexts::{
-    acacia_input_pop_context, acacia_input_pop_session_contexts, acacia_input_push_context,
+    acacia_input_context_is_active, acacia_input_pop_context, acacia_input_pop_session_contexts,
+    acacia_input_push_context,
 };
 
 mod test_world;
 
 pub use test_world::{
     acacia_input_test_world_advance_frame, acacia_input_test_world_declare_scheme,
-    acacia_input_test_world_inject_button, acacia_input_test_world_install,
+    acacia_input_test_world_hold_keys, acacia_input_test_world_inject_button,
+    acacia_input_test_world_install, acacia_input_test_world_load_actions,
+    acacia_input_test_world_step_fixed, acacia_input_test_world_text,
     acacia_input_test_world_uninstall,
 };
 
@@ -99,6 +103,13 @@ pub use raw_gamepad::{
 mod cursor;
 
 pub use cursor::acacia_cursor_set_custom;
+
+mod text;
+
+pub use text::{
+    acacia_input_text_composition, acacia_input_text_session_begin, acacia_input_text_session_end,
+    acacia_input_text_session_set_candidate_area, acacia_input_text_sessions_end,
+};
 
 // ---------------------------------------------------------------------------
 // Tests

@@ -184,6 +184,7 @@ impl PlayDomain {
 
     pub(super) fn reset_world(&mut self) {
         self.world.reset();
+        self.input.reset();
     }
 
     /// The whole running world with its UI canvases, read now, for a

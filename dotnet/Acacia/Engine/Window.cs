@@ -338,12 +338,11 @@ public sealed class Window
         }
     }
 
-    /// <summary>Whether committed text input is enabled for this window.</summary>
-    public bool TextInputEnabled
-    {
-        get => ReadBoolByte(NativeMethods.acacia_window_is_text_input_enabled_by_id(Id.Value), nameof(TextInputEnabled));
-        set => ThrowIfFailed(NativeMethods.acacia_window_set_text_input_enabled_by_id(Id.Value, value ? (byte)1 : (byte)0), "failed to set window text input state");
-    }
+    /// <summary>
+    /// Whether the window takes text: on while a UI field in it has focus or,
+    /// for the main window, while a script's <c>TextInputSession</c> is open.
+    /// </summary>
+    public bool TextInputEnabled => ReadBoolByte(NativeMethods.acacia_window_is_text_input_enabled_by_id(Id.Value), nameof(TextInputEnabled));
 
     /// <summary>Requests that the backend closes the window.</summary>
     public void RequestClose()

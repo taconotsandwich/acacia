@@ -255,7 +255,7 @@ impl SessionState {
             now,
         );
         // A panel that came to show the running world read it from the session.
-        changed |= render.play_world_changed;
+        changed |= render.play_world_changed || render.play_input_changed;
         // A dead play backend has already stopped. Finish its hooks while the
         // old editor code is still loaded, before any background reload.
         changed |= services.play_presentation().restore_tab_after_play();

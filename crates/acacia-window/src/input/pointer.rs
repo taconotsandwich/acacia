@@ -207,6 +207,8 @@ pub struct WindowPointer {
     buttons: WindowMouseButtons,
     transitions: Vec<WindowButtonTransition>,
     wheels: Vec<WindowWheel>,
+    /// Raw device motion over this frame, added up.
+    motion: [f32; 2],
     moved: bool,
     outside: bool,
     /// The held press left the window. Cleared when the press ends.
@@ -227,6 +229,7 @@ impl WindowPointer {
             buttons: WindowMouseButtons::EMPTY,
             transitions: Vec::new(),
             wheels: Vec::new(),
+            motion: [0.0, 0.0],
             moved: false,
             outside: false,
             left_while_held: false,
@@ -358,13 +361,26 @@ impl WindowPointer {
         })
     }
 
+    /// Raw device motion over this frame, every report added together. A
+    /// mouse reports it while its window holds the cursor, so it goes on
+    /// where a locked cursor stays put. It moves no cursor: [`Self::position`]
+    /// and [`Self::delta`] stay where the pointer was reported.
+    pub fn motion(&self) -> [f32; 2] {
+        self.motion
+    }
+
     pub(super) fn push_wheel(&mut self, wheel: WindowWheel) {
         self.wheels.push(wheel);
+    }
+
+    pub(super) fn add_motion(&mut self, delta: [f32; 2]) {
+        self.motion = [self.motion[0] + delta[0], self.motion[1] + delta[1]];
     }
 
     pub(super) fn begin_frame(&mut self) {
         self.transitions.clear();
         self.wheels.clear();
+        self.motion = [0.0, 0.0];
         self.moved = false;
         self.frame_start = self.sample();
     }

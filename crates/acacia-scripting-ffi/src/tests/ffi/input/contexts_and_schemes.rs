@@ -101,6 +101,21 @@ fn pop_session_contexts_pops_that_session_for_every_user() {
 }
 
 #[test]
+fn context_is_active_until_popped_or_its_session_ends() {
+    let mut world = setup_world_with_input();
+    set_world_ptr(&mut world as *mut World);
+    let popped = push_session_context(0, b"menu", 1);
+    let ended = push_session_context(0, b"hud", 2);
+    assert_eq!(acacia_input_context_is_active(0, popped), FfiBool::TRUE);
+    assert_eq!(acacia_input_context_is_active(1, popped), FfiBool::FALSE);
+    assert_eq!(acacia_input_pop_context(0, popped), StatusCode::Ok);
+    assert_eq!(acacia_input_context_is_active(0, popped), FfiBool::FALSE);
+    assert_eq!(acacia_input_pop_session_contexts(2), StatusCode::Ok);
+    assert_eq!(acacia_input_context_is_active(0, ended), FfiBool::FALSE);
+    clear_world_ptr();
+}
+
+#[test]
 fn pop_session_contexts_no_world_returns_error() {
     clear_world_ptr();
     assert_eq!(

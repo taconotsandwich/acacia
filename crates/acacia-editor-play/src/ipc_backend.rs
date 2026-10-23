@@ -287,6 +287,16 @@ impl PlayModeBackend for IpcPlayBackend {
         None
     }
 
+    fn input_state_since(
+        &mut self,
+        query: crate::PlayInputQuery,
+    ) -> Result<crate::PlayInputDiff, PlayError> {
+        match self.call(Request::InputStateSince { query })? {
+            Response::InputDiff(result) => result,
+            other => Err(mismatch("InputDiff", &other)),
+        }
+    }
+
     fn input_state(&self) -> Result<PlayInputState, PlayError> {
         match self.call(Request::InputState)? {
             Response::InputState(result) => result,
@@ -480,6 +490,7 @@ fn variant_name(response: &Response) -> &'static str {
         Response::NodeIds(_) => "NodeIds",
         Response::CameraStatus(_) => "CameraStatus",
         Response::InputState(_) => "InputState",
+        Response::InputDiff(_) => "InputDiff",
         Response::RenderFrame(_) => "RenderFrame",
         Response::BakeNavmesh(_) => "BakeNavmesh",
         Response::ReloadScripts(_) => "ReloadScripts",

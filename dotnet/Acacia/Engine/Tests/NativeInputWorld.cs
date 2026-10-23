@@ -18,7 +18,13 @@ internal sealed class NativeInputWorld : IDisposable
         "acacia_input_pop_context",
         "acacia_input_test_world_inject_button",
         "acacia_input_test_world_declare_scheme",
-        "acacia_input_test_world_advance_frame");
+        "acacia_input_test_world_advance_frame",
+        "acacia_input_test_world_load_actions",
+        "acacia_input_test_world_hold_keys",
+        "acacia_input_test_world_step_fixed",
+        "acacia_input_test_world_text",
+        "acacia_input_fixed_reader_create",
+        "acacia_input_text_session_begin");
 
     internal static NativeInputWorld Install()
     {
@@ -38,9 +44,9 @@ internal sealed class NativeInputWorld : IDisposable
             throw new InvalidOperationException("The input test world was not uninstalled.");
     }
 
-    internal void InjectButton(ulong actionId, ActionPhase phase)
+    internal void InjectButton(int userIndex, ulong actionId, ActionPhase phase)
     {
-        StatusCode status = NativeMethods.acacia_input_test_world_inject_button(actionId, phase);
+        StatusCode status = NativeMethods.acacia_input_test_world_inject_button(userIndex, actionId, phase);
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Input test frame injection failed", status));
     }
@@ -53,6 +59,64 @@ internal sealed class NativeInputWorld : IDisposable
             StatusCode status = NativeMethods.acacia_input_test_world_declare_scheme((IntPtr)ptr, bytes.Length);
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Input test scheme declaration failed", status));
+        }
+    }
+
+    /// <summary>Loads an input asset, written as JSON, as the test world's only asset.</summary>
+    internal unsafe void LoadActions(string json)
+    {
+        byte[] bytes = InputGuards.StrictUtf8.GetBytes(json);
+        fixed (byte* ptr = bytes)
+        {
+            StatusCode status = NativeMethods.acacia_input_test_world_load_actions((IntPtr)ptr, bytes.Length);
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe("Input test asset load failed", status));
+        }
+    }
+
+    /// <summary>Holds exactly <paramref name="keys"/> (keyboard control names) for one input frame.</summary>
+    internal unsafe void HoldKeys(params string[] keys)
+    {
+        byte[] bytes = InputGuards.StrictUtf8.GetBytes(string.Join('\n', keys));
+        fixed (byte* ptr = bytes)
+        {
+            StatusCode status = NativeMethods.acacia_input_test_world_hold_keys((IntPtr)ptr, bytes.Length);
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe("Input test key frame failed", status));
+        }
+    }
+
+    /// <summary>Runs one fixed step: the fixed clock ticks, then every <c>FixedStep</c> handler runs.</summary>
+    internal void StepFixed()
+    {
+        StatusCode status = NativeMethods.acacia_input_test_world_step_fixed();
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Input test fixed step failed", status));
+        InputFixedStep.Dispatch();
+    }
+
+    /// <summary>What the platform reports about text, in the current input frame.</summary>
+    internal enum TextFact
+    {
+        CompositionEnabled = 0,
+        Preedit = 1,
+        Commit = 2,
+        CompositionDisabled = 3,
+    }
+
+    /// <summary>
+    /// Reports <paramref name="fact"/> to the keyboard in the current input frame;
+    /// <paramref name="selection"/> is the UTF-8 byte range a preedit selects.
+    /// </summary>
+    internal unsafe void Text(TextFact fact, string text = "", (int Start, int End)? selection = null)
+    {
+        byte[] bytes = InputGuards.StrictUtf8.GetBytes(text);
+        (int start, int end) = selection ?? (-1, -1);
+        fixed (byte* ptr = bytes)
+        {
+            StatusCode status = NativeMethods.acacia_input_test_world_text((int)fact, (IntPtr)ptr, bytes.Length, start, end);
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe("Input test text fact failed", status));
         }
     }
 

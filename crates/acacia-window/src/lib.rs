@@ -14,6 +14,7 @@ mod menu;
 mod native;
 mod preparation;
 mod text;
+mod text_claims;
 
 #[cfg(feature = "input-injection")]
 pub mod injection;
@@ -43,6 +44,7 @@ pub use menu::{
 pub use native::{NativeWindow, NativeWindowHandle, NativeWindowHandles};
 pub use preparation::WindowPreparation;
 pub use text::{WindowCandidateArea, WindowComposition, WindowTextEvent};
+pub use text_claims::{claim_text_input, TextInputClaim, TextInputClaims, TextInputOwner};
 
 // W7: demonstrator for the workspace-wide `server` Cargo feature
 // (the design notes Build and Deployment). acacia-window is
@@ -149,6 +151,14 @@ pub enum WindowEventKind {
     PointerLeft {
         pointer: WindowPointerId,
         ends_press: bool,
+    },
+    /// Raw motion of the mouse, in the device's own units, as the platform
+    /// reports it apart from the cursor. The backend reports it only to the
+    /// focused window, and only while that window holds its cursor, where a
+    /// locked cursor reports no positions.
+    MouseMotion {
+        delta_x: f32,
+        delta_y: f32,
     },
     /// Committed text or a composition change reported for this window.
     Text(WindowTextEvent),

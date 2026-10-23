@@ -8,9 +8,10 @@ public class InputDispatcherPlayExitTests
     public void InputResetDropsCallbacksWithoutDispatchingThem()
     {
         int hits = 0;
-        InputCallbackDispatcher.Register(1, (_, _) => hits++);
+        void Count(in InputActionContext<bool> context) => hits++;
+        new InputAction<bool>(Input.PrimaryUser, 1, "Gameplay/Jump", InputTypes.Button).Started += Count;
 
-        InputCallbackDispatcher.ResetForPlayExit();
+        InputSession.End();
         InputCallbackDispatcher.DrainAndDispatch();
 
         Assert.Equal(0, hits);
@@ -22,26 +23,10 @@ public class InputDispatcherPlayExitTests
         int hits = 0;
         SchemeChangedDispatcher.Register(_ => hits++);
 
-        SchemeChangedDispatcher.ResetForPlayExit();
+        InputSession.End();
         SchemeChangedDispatcher.DrainAndDispatch();
 
         Assert.Equal(0, hits);
-    }
-
-    [Fact]
-    public void InputResetDropsWorldScopedActionIds()
-    {
-        Input.CacheActionForTests(
-            "Gameplay/Jump",
-            77,
-            InputValueKind.Button,
-            0,
-            0);
-
-        Assert.Equal(1, Input.CachedActionCountForTests);
-        Input.ResetForPlayExit();
-
-        Assert.Equal(0, Input.CachedActionCountForTests);
     }
 
     [Fact]
@@ -53,14 +38,14 @@ public class InputDispatcherPlayExitTests
         try
         {
             var gameplay = new InputActionMap(1, "Gameplay");
-            using InputContext menu = Input.PushContext(new InputContextOptions { Name = "Menu", Map = gameplay });
-            using InputContext hud = Input.PushContext(new InputContextOptions { Name = "Hud", Priority = 5, Map = gameplay });
+            InputContext menu = Input.PrimaryUser.PushContext(gameplay);
+            InputContext hud = Input.PrimaryUser.PushContext(gameplay, priority: 5);
 
             // reload_managed_play invokes the same managed exit before reattaching scripts.
             Assert.Equal(0, PlayModeRuntime.InvokeExit());
 
-            Assert.False(menu.IsValid);
-            Assert.False(hud.IsValid);
+            Assert.False(menu.IsActive);
+            Assert.False(hud.IsActive);
             Assert.Equal(StatusCode.InvalidArgument, NativeMethods.acacia_input_pop_context(0, menu.Id));
             Assert.Equal(StatusCode.InvalidArgument, NativeMethods.acacia_input_pop_context(0, hud.Id));
         }

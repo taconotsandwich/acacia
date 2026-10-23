@@ -233,6 +233,7 @@ acacia-editor-test-support = { path = "../acacia-editor-test-support" }
 acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["import-worker-fixtures"] }
 acacia-import-protocol = { path = "../acacia-import-protocol" }
+acacia-input = { path = "../acacia-input", default-features = false, features = ["authoring"] }
 insta.workspace = true
 tempfile.workspace = true
 

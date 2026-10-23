@@ -346,6 +346,7 @@ pub fn fixture_with(
     install_ui(&mut app);
     app.add_exclusive_system(acacia_ecs::Phase::EarlyUpdate, receive_session_presentation);
     acacia_editor_ui::managed_windows::install(&mut app);
+    acacia_editor_ui::game_text::install(&mut app);
     let primary = WindowState {
         width: 1280,
         height: 720,
@@ -360,6 +361,9 @@ pub fn fixture_with(
     NativeScriptHost::expose_resource::<WindowCommands>(&mut app).unwrap();
     app.add_resource(acacia_window::WindowInputFrames::default());
     NativeScriptHost::expose_resource::<acacia_window::WindowInputFrames>(&mut app).unwrap();
+    NativeScriptHost::expose_resource::<acacia_window::TextInputClaims>(&mut app).unwrap();
+    NativeScriptHost::expose_resource::<acacia_editor_ui::game_text::GameTextInput>(&mut app)
+        .unwrap();
     app.add_resource(acacia_input::InputResource::new());
     app.add_resource(thread.handle());
     app.add_resource(acacia_editor_ui::authoring::EditorAuthoring::default());

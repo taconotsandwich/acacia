@@ -13,7 +13,7 @@ public sealed class InputActionContextTests
     [InlineData(InputValueKind.Pose)]
     public void BuiltInCallbackAcceptsTheNativeEmptyPayloadSentinel(InputValueKind kind)
     {
-        InputAction action = new("Gameplay/Value", kind);
+        InputAction action = new(1UL, "Gameplay/Value", kind);
         foreach (ActionPhase phase in new[] { ActionPhase.Started, ActionPhase.Performed, ActionPhase.Canceled })
         {
             ActionEvent evt = new()
@@ -41,7 +41,7 @@ public sealed class InputActionContextTests
     [InlineData(1, 2)]
     public void NonemptyPayloadStillRequiresAValidRange(int offset, int length)
     {
-        InputAction action = new("Gameplay/Jump", InputValueKind.Button);
+        InputAction action = new(1UL, "Gameplay/Jump", InputValueKind.Button);
         ActionEvent evt = new()
         {
             Phase = ActionPhase.Started,

@@ -99,6 +99,7 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
     app.add_resource(acacia_editor_ui::thumbnails::EditorThumbnails::default());
     app.add_resource(acacia_editor_ui::workflow::EditorWorkflow::default());
     app.add_resource(acacia_editor_ui::profiler::EditorProfiler::default());
+    acacia_editor_ui::game_text::install(app);
     native_windows::install(app);
     native_dialogs::install(app);
     surfaces::install(app);
@@ -113,5 +114,7 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
     NativeScriptHost::expose_resource::<acacia_editor_ui::platform::EditorPlatform>(app)?;
     NativeScriptHost::expose_resource::<acacia_editor_ui::surfaces::EditorSurfaces>(app)?;
     NativeScriptHost::expose_resource::<acacia_window::WindowInputFrames>(app)?;
+    NativeScriptHost::expose_resource::<acacia_window::TextInputClaims>(app)?;
+    NativeScriptHost::expose_resource::<acacia_editor_ui::game_text::GameTextInput>(app)?;
     NativeScriptHost::expose_resource::<acacia_editor_ui::workflow::EditorWorkflow>(app)
 }

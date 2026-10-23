@@ -13,7 +13,7 @@ use crate::processor::apply_chain;
 use crate::raw::RawDeviceState;
 
 pub(super) fn record_intent(
-    intent: ActionIntent,
+    mut intent: ActionIntent,
     device: Option<crate::DeviceId>,
     intent_log: &mut IntentLog,
     events: &mut Vec<ActionPhaseEvent>,
@@ -27,6 +27,7 @@ pub(super) fn record_intent(
         timestamp: intent.timestamp,
         frame: intent.frame,
     });
+    intent.device = device;
     intent_log.push(intent);
 }
 
@@ -333,6 +334,7 @@ fn resolve_bindings_impl<'a>(
                     value: processed.clone(),
                     timestamp: current_time,
                     frame: current_frame,
+                    ..Default::default()
                 };
                 for transformed in accessibility.transform(intent, current_time) {
                     let performed = (perform_on_start && transformed.phase == ActionPhase::Started)
@@ -445,6 +447,7 @@ fn resolve_passthrough(
                     value: processed,
                     timestamp: current_time,
                     frame: current_frame,
+                    ..Default::default()
                 };
                 for transformed in accessibility.transform(intent, current_time) {
                     record_intent(

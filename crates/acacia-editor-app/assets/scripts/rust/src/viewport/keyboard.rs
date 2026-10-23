@@ -1,7 +1,8 @@
 use super::*;
+use acacia_editor::play::PlayComposition;
 use acacia_editor_host::managed_editor::ToolModifiers;
 use acacia_editor_host::viewport_input::{frame_selection, ViewportKeyAction};
-use acacia_window::{WindowId, WindowInputFrames, WindowPointerId, Windows};
+use acacia_window::{WindowId, WindowInputFrames, WindowPointerId, WindowTextEvent, Windows};
 
 impl Viewport {
     /// Runs the keys of the focused view, and the wheel over a view.
@@ -89,7 +90,13 @@ impl Viewport {
             })
             .cloned()
             .collect::<Vec<_>>();
-        let text = frame.committed_text().to_owned();
+        // The game takes the window's text as the platform reported it:
+        // what it committed and what it composes, in the order it came.
+        let text = if focus.view == View::Game {
+            frame.text_events().to_vec()
+        } else {
+            Vec::new()
+        };
         // The wheel over the focused Game View reaches the game, as a built
         // game's window takes it, with the deltas the platform reported.
         let wheel = match self.hovered {
@@ -105,7 +112,18 @@ impl Viewport {
             }
             _ => [0.0, 0.0],
         };
-        if keys.is_empty() && text.is_empty() && wheel == [0.0, 0.0] {
+        // A game holding the cursor reads the mouse's raw motion, which goes on
+        // where a locked cursor stays put, as a built game's window reads it.
+        let motion = if focus.view == View::Game
+            && self.game_cursor().is_some_and(|cursor| cursor.is_held())
+        {
+            frame
+                .pointer(WindowPointerId::MOUSE)
+                .map_or([0.0, 0.0], |pointer| pointer.motion())
+        } else {
+            [0.0, 0.0]
+        };
+        if keys.is_empty() && text.is_empty() && wheel == [0.0, 0.0] && motion == [0.0, 0.0] {
             return;
         }
         session.with_services(move |services| {
@@ -135,11 +153,24 @@ impl Viewport {
                     let held = input.game_control(control, key.pressed);
                     let _ = session.send_play_input(&held);
                 }
-                if !text.is_empty() {
-                    let _ = session.send_play_text(&text);
+                for event in text {
+                    let _ = match event {
+                        WindowTextEvent::Committed(text) => session.send_play_text(&text).map(drop),
+                        WindowTextEvent::CompositionStarted => {
+                            session.send_play_composition(PlayComposition::Started)
+                        }
+                        WindowTextEvent::CompositionUpdated { text, selection } => session
+                            .send_play_composition(PlayComposition::Updated { text, selection }),
+                        WindowTextEvent::CompositionEnded => {
+                            session.send_play_composition(PlayComposition::Ended)
+                        }
+                    };
                 }
                 if wheel != [0.0, 0.0] {
                     let _ = session.send_play_scroll(wheel);
+                }
+                if motion != [0.0, 0.0] {
+                    let _ = session.send_play_mouse_motion(motion);
                 }
             } else {
                 for key in keys {

@@ -126,6 +126,7 @@ fn is_pressed_with_intent() {
                 value: ActionValue::Bool(true),
                 timestamp: 0.1,
                 frame: 1,
+                ..Default::default()
             });
     }
     set_world_ptr(&mut world as *mut World);
@@ -176,6 +177,7 @@ fn get_value_with_axis_intent() {
                 value: ActionValue::Axis(0.75),
                 timestamp: 0.1,
                 frame: 1,
+                ..Default::default()
             });
     }
     set_world_ptr(&mut world as *mut World);
@@ -260,6 +262,7 @@ fn get_value_tagged_reads_pose_value() {
                 },
                 timestamp: 0.1,
                 frame: 1,
+                ..Default::default()
             });
     }
     set_world_ptr(&mut world as *mut World);
@@ -296,6 +299,7 @@ fn get_value_custom_reads_matching_payload() {
                 value: ActionValue::custom(type_id, schema_hash, [1, 2, 3, 4]),
                 timestamp: 0.1,
                 frame: 1,
+                ..Default::default()
             });
     }
     set_world_ptr(&mut world as *mut World);
@@ -371,6 +375,7 @@ fn get_value_custom_distinguishes_empty_payload_from_missing_value() {
                 value: ActionValue::custom(type_id, schema_hash, []),
                 timestamp: 0.1,
                 frame: 1,
+                ..Default::default()
             });
     }
     set_world_ptr(&mut world as *mut World);
@@ -464,6 +469,8 @@ fn read_history_with_payloads_copies_custom_payload() {
                 value: ActionValue::custom(type_id, schema_hash, [9, 8, 7, 6]),
                 timestamp: 0.1,
                 frame: 1,
+                device: Some(DeviceId(u32::MAX)),
+                ..Default::default()
             });
     }
     set_world_ptr(&mut world as *mut World);
@@ -503,6 +510,9 @@ fn read_history_with_payloads_copies_custom_payload() {
         payload_len: 0,
         timestamp: 0.0,
         frame: 0,
+        sequence: 0,
+        device_id: 0,
+        has_device: 0,
     };
     let mut payload = [0u8; 4];
     let count = unsafe {
@@ -526,6 +536,16 @@ fn read_history_with_payloads_copies_custom_payload() {
     assert_eq!(entry.payload_len, 4);
     assert_eq!(payload, [9, 8, 7, 6]);
 
+    let count = unsafe { acacia_input_read_trace_with_payloads(0, 0, &mut entry, 1,
+        payload.as_mut_ptr(), 4, &mut payload_required) };
+    assert_eq!(count, 1);
+    assert_eq!(entry.sequence, 1);
+    assert_eq!(entry.has_device, 1);
+    assert_eq!(entry.device_id, u32::MAX);
+    assert_eq!(payload, [9, 8, 7, 6]);
+    assert_eq!(unsafe { acacia_input_read_trace_with_payloads(0, entry.sequence,
+        std::ptr::null_mut(), 0, std::ptr::null_mut(), 0, &mut payload_required) }, 0);
+    assert_eq!(payload_required, 0);
     clear_world_ptr();
 }
 

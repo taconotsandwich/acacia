@@ -178,6 +178,9 @@ fn fixed_readers_are_independent_and_report_history_overrun() {
     assert!(!u8_read(&mut input, &mut second, jump, 64).overrun);
     assert!(input.release_fixed_reader(first));
     assert!(!input.release_fixed_reader(first));
+    assert!(input.has_fixed_readers());
+    assert!(input.release_fixed_reader(second));
+    assert!(!input.has_fixed_readers());
 }
 
 #[test]

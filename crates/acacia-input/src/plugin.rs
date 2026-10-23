@@ -175,6 +175,12 @@ pub struct InputResource {
     pub(crate) fixed_readers: crate::fixed::FixedReaders,
     #[cfg(feature = "action-maps")]
     pub simulate_touch: bool,
+    /// Whether the keyboard drives no action, while a text session types.
+    #[cfg(feature = "action-maps")]
+    gameplay_keys_blocked: bool,
+    /// Whether a text session holds the game's text input; injected text
+    /// reaches the keyboard only while one does.
+    text_input_claimed: bool,
     scratch: InputScratch,
 }
 
@@ -240,6 +246,9 @@ impl InputResource {
             fixed_readers: crate::fixed::FixedReaders::default(),
             #[cfg(feature = "action-maps")]
             simulate_touch: false,
+            #[cfg(feature = "action-maps")]
+            gameplay_keys_blocked: false,
+            text_input_claimed: false,
             scratch: InputScratch::default(),
         }
     }

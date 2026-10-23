@@ -91,6 +91,13 @@ pub fn validate_scroll(pending: &PendingInput, delta: [f32; 2]) -> Result<(), St
     validate_finite(pending.scroll_after(delta), "accumulated scroll delta")
 }
 
+/// A mouse motion `pending` can take: finite, and still finite once added to
+/// what this frame already moved.
+pub fn validate_motion(pending: &PendingInput, delta: [f32; 2]) -> Result<(), String> {
+    validate_finite(delta, "mouse motion")?;
+    validate_finite(pending.motion_after(delta), "accumulated mouse motion")
+}
+
 pub fn validate_pointer(
     pending: &PendingInput,
     input: Option<&InputResource>,

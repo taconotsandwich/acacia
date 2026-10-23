@@ -1,5 +1,8 @@
 use acacia_editor_play::{PlayError, PlayInputState};
 
+#[cfg(feature = "editor-package-acacia-input")]
+mod debugger;
+
 use super::session::PlaySession;
 
 #[cfg(all(feature = "project-tests", feature = "editor-package-acacia-input"))]
@@ -108,6 +111,8 @@ pub(super) fn debug_state(session: &PlaySession) -> Result<PlayInputState, PlayE
                 "this play session has no input state (only scripted sessions expose input)",
             )
         })?;
+    let handlers =
+        acacia_runtime::managed_input_handlers(&session.app.world).map_err(PlayError::backend)?;
     let keyboard_down = sorted_control_names(
         input.raw_state.keyboard.down_this_frame.iter(),
         &input.interner,
@@ -135,6 +140,7 @@ pub(super) fn debug_state(session: &PlaySession) -> Result<PlayInputState, PlayE
         mouse_position: input.raw_state.mouse.position,
         mouse_delta: input.raw_state.mouse.delta,
         pending_events: session.pending_input.pending_event_count(),
+        ..debugger::state(&input, &handlers)
     })
 }
 
@@ -203,6 +209,47 @@ pub(super) fn queue_keyboard_text(
     ))
 }
 
+/// Queue one step of a composition. A preedit's selection is a byte range on
+/// character boundaries inside its text, as a platform reports one.
+#[cfg(feature = "editor-package-acacia-input")]
+pub(super) fn queue_composition(
+    session: &mut PlaySession,
+    step: &acacia_editor_play::PlayComposition,
+) -> Result<(), PlayError> {
+    use acacia_editor_play::PlayComposition;
+    ensure_input_resource(
+        session,
+        "this play session has no input state (only scripted sessions accept text input)",
+    )?;
+    match step {
+        PlayComposition::Started => session.pending_input.queue_composition_started(),
+        PlayComposition::Updated { text, selection } => {
+            if let Some((start, end)) = *selection {
+                if start > end || !text.is_char_boundary(start) || !text.is_char_boundary(end) {
+                    return Err(PlayError::backend(format!(
+                        "composition selection {start}..{end} is not a range of {text:?}"
+                    )));
+                }
+            }
+            session
+                .pending_input
+                .queue_composition_updated(text, *selection);
+        }
+        PlayComposition::Ended => session.pending_input.queue_composition_ended(),
+    }
+    Ok(())
+}
+
+#[cfg(not(feature = "editor-package-acacia-input"))]
+pub(super) fn queue_composition(
+    _session: &mut PlaySession,
+    _step: &acacia_editor_play::PlayComposition,
+) -> Result<(), PlayError> {
+    Err(PlayError::backend(
+        "text input injection is not available in this editor build profile",
+    ))
+}
+
 #[cfg(feature = "editor-package-acacia-input")]
 pub(super) fn queue_pointer_held(
     session: &mut PlaySession,
@@ -254,6 +301,30 @@ pub(super) fn queue_scroll(session: &mut PlaySession, delta: [f32; 2]) -> Result
 pub(super) fn queue_scroll(_session: &mut PlaySession, _delta: [f32; 2]) -> Result<(), PlayError> {
     Err(PlayError::backend(
         "scroll injection is not available in this editor build profile",
+    ))
+}
+
+#[cfg(feature = "editor-package-acacia-input")]
+pub(super) fn queue_mouse_motion(
+    session: &mut PlaySession,
+    delta: [f32; 2],
+) -> Result<(), PlayError> {
+    controls::validate_motion(&session.pending_input, delta).map_err(PlayError::backend)?;
+    ensure_input_resource(
+        session,
+        "this play session has no input state (only scripted sessions accept input)",
+    )?;
+    session.pending_input.queue_mouse_motion(delta);
+    Ok(())
+}
+
+#[cfg(not(feature = "editor-package-acacia-input"))]
+pub(super) fn queue_mouse_motion(
+    _session: &mut PlaySession,
+    _delta: [f32; 2],
+) -> Result<(), PlayError> {
+    Err(PlayError::backend(
+        "mouse motion injection is not available in this editor build profile",
     ))
 }
 

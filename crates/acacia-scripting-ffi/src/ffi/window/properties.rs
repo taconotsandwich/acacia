@@ -241,25 +241,6 @@ pub extern "C" fn acacia_window_is_text_input_enabled_by_id(window_id: u64) -> u
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_window_set_text_input_enabled_by_id(
-    window_id: u64,
-    enabled: u8,
-) -> StatusCode {
-    let enabled = match bool_from_u8(enabled, "text input enabled") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    update_state_and_queue_by_id(
-        window_id,
-        |state| state.text_input_enabled = enabled,
-        WindowCommand::SetTextInputEnabled {
-            id: WindowId(window_id),
-            enabled,
-        },
-    )
-}
-
-#[no_mangle]
 pub extern "C" fn acacia_window_request_close_by_id(window_id: u64) -> StatusCode {
     update_state_and_queue_by_id(
         window_id,

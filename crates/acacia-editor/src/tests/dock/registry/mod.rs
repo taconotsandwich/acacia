@@ -122,6 +122,7 @@ fn default_tree_keeps_timeline_bottom_and_inspector_right() {
             ASSETS.to_string(),
             panels::LOG.to_string(),
             DEBUGGER.to_string(),
+            panels::INPUT_DEBUGGER.to_string(),
             PROFILER.to_string(),
             TIMELINE.to_string(),
             ANIMATION.to_string(),

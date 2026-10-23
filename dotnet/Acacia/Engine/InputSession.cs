@@ -1,66 +1,88 @@
 namespace Acacia.Engine;
 
 /// <summary>
-/// The input state owned by the running scripts. Native contexts pushed through
-/// <see cref="Input.PushContext"/> are tagged with the session generation, so
-/// ending the session pops every one of them, whatever happened to the managed
-/// handles.
+/// The input state owned by the running scripts: the handler table of every
+/// input event, the native contexts pushed through
+/// <see cref="InputUser.PushContext"/> and the text sessions begun through
+/// <see cref="Input.BeginTextInput"/>. Those native objects are tagged with
+/// the session generation, so ending the session ends every one of them,
+/// whatever happened to the managed handles.
 /// </summary>
 internal sealed class InputSession
 {
     private bool _pushedContexts;
+    private bool _beganText;
 
     private InputSession(ulong generation) => Generation = generation;
 
     /// <summary>The session the running scripts use.</summary>
     internal static InputSession Current { get; private set; } = new(1);
 
-    /// <summary>Tags every context this session pushes; never zero.</summary>
+    /// <summary>Tags every context and text session this session opens; never zero.</summary>
     internal ulong Generation { get; }
 
     /// <summary>Whether <see cref="End"/> already ended this session.</summary>
     internal bool HasEnded { get; private set; }
 
-    internal InputContext PushContext(int userIndex, InputContextOptions options)
+    /// <summary>The handlers of every input event this session's scripts subscribed.</summary>
+    internal InputHandlerTable Handlers { get; } = new();
+
+    internal InputContext PushContext(int userIndex, InputActionMap map, int priority, InputBlocking blocking)
     {
-        byte[] nameBytes = InputGuards.StrictUtf8.GetBytes(options.Name);
-        byte[] mapBytes = InputGuards.StrictUtf8.GetBytes(options.Map.Name);
+        // The native context's name is only for diagnostics; the map names it.
+        byte[] mapBytes = InputGuards.StrictUtf8.GetBytes(map.Name);
 
         unsafe
         {
-            fixed (byte* namePtr = nameBytes)
             fixed (byte* mapPtr = mapBytes)
             {
                 uint id = NativeMethods.acacia_input_push_context(
-                    userIndex, (IntPtr)namePtr, nameBytes.Length,
-                    options.Priority,
+                    userIndex, (IntPtr)mapPtr, mapBytes.Length,
+                    priority,
                     (IntPtr)mapPtr, mapBytes.Length,
-                    (byte)options.Blocking,
+                    (byte)blocking,
                     Generation);
                 if (id == uint.MaxValue)
                     throw new InvalidOperationException(NativeErrors.Describe("Input context push failed"));
                 _pushedContexts = true;
-                return new InputContext(userIndex, id, this);
+                return new InputContext(this, userIndex, id, map);
             }
         }
     }
 
+    internal TextInputSession BeginText(in TextInputOptions options)
+    {
+        Mathematics.Rect area = options.CandidateArea;
+        bool hasArea = area != default;
+        ulong handle = NativeMethods.acacia_input_text_session_begin(
+            Generation,
+            area.X, area.Y, area.Width, area.Height,
+            hasArea ? (byte)1 : (byte)0,
+            options.BlockGameplayKeys ? (byte)1 : (byte)0);
+        if (handle == 0)
+            throw new InvalidOperationException(NativeErrors.Describe("Text input session begin failed"));
+        _beganText = true;
+        return new TextInputSession(this, handle);
+    }
+
     /// <summary>
-    /// Ends the current session: pops the contexts its scripts pushed and begins
-    /// the next session. Runs at play exit and on every gameplay assembly reload.
+    /// Ends the current session: drops its handlers, pops the contexts its
+    /// scripts pushed, ends the text sessions they began and begins the next
+    /// session. Runs at play exit and on every gameplay assembly reload.
     /// </summary>
     internal static void End()
     {
         InputSession ended = Current;
         Current = new InputSession(ended.Generation + 1);
         ended.HasEnded = true;
-        Input.ResetForPlayExit();
-        InputCallbackDispatcher.ResetForPlayExit();
-        SchemeChangedDispatcher.ResetForPlayExit();
-        if (!ended._pushedContexts)
-            return;
-        StatusCode status = NativeMethods.acacia_input_pop_session_contexts(ended.Generation);
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Input session context pop failed"));
+        ended.Handlers.Clear();
+        // Both run whatever the other reports; the first failure is the one thrown.
+        string? failure = null;
+        if (ended._beganText && NativeMethods.acacia_input_text_sessions_end(ended.Generation) != StatusCode.Ok)
+            failure = NativeErrors.Describe("Input session text input end failed");
+        if (ended._pushedContexts && NativeMethods.acacia_input_pop_session_contexts(ended.Generation) != StatusCode.Ok)
+            failure ??= NativeErrors.Describe("Input session context pop failed");
+        if (failure != null)
+            throw new InvalidOperationException(failure);
     }
 }

@@ -1,0 +1,13 @@
+# The schemes the scheme lifecycle test installs natively, so the generated
+# ControlSchemes name them.
+type = "InputSettings"
+
+[input.schemes.keyboard_mouse]
+requires = ["Keyboard"]
+default = true
+
+[input.schemes.gamepad]
+requires = ["Keyboard"]
+
+[input.schemes.touch]
+requires = ["Keyboard"]

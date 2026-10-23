@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use crate::play::frame_ring::FrameRing;
 use crate::play::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError, PlayInput, PlayInputState,
-    PlayLog, PlayLogLevel, PlayModeBackend, PlayRunMode, PlaySessionState, PlayViewport,
-    RenderedFrame, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
+    PlayLogLevel, PlayModeBackend, PlayRunMode, PlaySessionState, PlayViewport, RenderedFrame,
+    ScriptReloadResult,
 };
 
 use super::frames::{FrameSharing, FrameSlotExporter, PlayFrames};
@@ -104,7 +104,7 @@ impl PlayDomain {
         self.own_loop = None;
         self.frames = None;
         self.frame = 0;
-        self.cursor = PlayCursor::default();
+        self.game_window = Default::default();
         self.viewport_sent = false;
         self.reset_world();
         let backend = self
@@ -246,13 +246,6 @@ impl PlayDomain {
         self.own_loop.is_some()
     }
 
-    /// The cursor the game asks its window for, while the game runs. A
-    /// paused game gives the editor its cursor back until it resumes, as
-    /// Unity's paused Game View does.
-    pub(super) fn cursor(&self) -> Option<PlayCursor> {
-        (self.session_state == PlaySessionState::Playing).then_some(self.cursor)
-    }
-
     /// The size a session that draws its own frames draws them at, while it
     /// is active.
     pub(super) fn frame_size(&self) -> Option<(u32, u32)> {
@@ -310,9 +303,7 @@ impl PlayDomain {
             match backend.poll(query) {
                 Ok(progress) => {
                     self.frame = progress.frame;
-                    if let Some(cursor) = progress.cursor {
-                        self.cursor = cursor;
-                    }
+                    self.game_window.report(&progress);
                     let outcome = progress
                         .runtime_error
                         .map_or(Ok(()), |error| Err(PlayError::backend(error)));
@@ -329,10 +320,10 @@ impl PlayDomain {
             match backend.step(frames) {
                 Ok(result) => {
                     self.frame = result.frame;
-                    // A backend with a loop of its own reports its cursor in
-                    // its polls, as it changes.
+                    // A backend with a loop of its own reports what its game
+                    // asks its window for in its polls, as it changes.
                     if self.own_loop.is_none() {
-                        self.cursor = backend.cursor();
+                        self.game_window.read(&**backend);
                     }
                     let world = query.map(|query| {
                         backend
@@ -456,18 +447,6 @@ impl PlayDomain {
             .map_err(|error| format!("Send input failed: {error}"))
     }
 
-    /// Free the game's cursor. The game's window holds the free one from
-    /// now on, in the shape it had, so the editor knows it without waiting
-    /// for the game to say.
-    pub(super) fn free_cursor(&mut self) -> Result<(), String> {
-        self.send_input(PlayInput::FreeCursor)?;
-        self.cursor = PlayCursor {
-            icon: self.cursor.icon,
-            ..PlayCursor::FREE
-        };
-        Ok(())
-    }
-
     pub(super) fn require_backend(&self) -> Result<(), String> {
         self.backend().map(|_| ())
     }
@@ -555,9 +534,9 @@ impl PlayDomain {
         self.unlink_ring();
         // A reload may restart the session, which then holds neither the
         // Game View's size nor a record of the world it sent, and the game
-        // asks for its cursor again.
+        // asks for its cursor and its text input again.
         self.viewport_sent = false;
-        self.cursor = PlayCursor::default();
+        self.game_window = Default::default();
         self.reset_world();
         result
     }

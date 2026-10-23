@@ -12,7 +12,7 @@ use super::{
 };
 #[cfg(feature = "editor-package-acacia-graph")]
 use crate::graph_authoring::{GraphEditorSnapshot, GraphNodeCreateOption};
-use crate::play::{PlayCursor, PlaySessionState};
+use crate::play::{PlayCursor, PlaySessionState, PlayTextInput};
 use crate::recent::RecentProjectEntry;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -139,6 +139,12 @@ pub struct EditorPanelSnapshot {
     /// The cursor the running game asks its window for, or `None` while no
     /// game runs. Session-owned.
     pub play_cursor: Option<PlayCursor>,
+    /// Whether the running game takes text, and where it composes, or `None`
+    /// while no game runs. Session-owned.
+    pub play_text_input: Option<PlayTextInput>,
+    pub play_input_state: std::sync::Arc<crate::play::PlayInputState>,
+    pub play_input_error: Option<String>,
+    pub play_input_trace_paused: bool,
     /// The launcher's recent projects, newest first. Session-owned.
     pub recent_projects: Vec<RecentProjectEntry>,
     /// The window size the project's player settings give the built player,

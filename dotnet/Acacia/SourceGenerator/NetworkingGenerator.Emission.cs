@@ -347,6 +347,8 @@ namespace Acacia.SourceGenerator
                     return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); {writer}.WriteF32(__v.Z); {writer}.WriteF32(__v.W); }}";
                 case NetFieldKind.Quaternion:
                     return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); {writer}.WriteF32(__v.Z); {writer}.WriteF32(__v.W); }}";
+                case NetFieldKind.InputFrame:
+                    return $"{lhs}.WriteRpc(ref {writer});";
                 default:
                     return "/* unsupported field kind: " + field.Kind + " */";
             }

@@ -51,6 +51,8 @@ mod graphs;
 mod hierarchy_view;
 #[path = "session/import_diagnostics.rs"]
 mod import_diagnostics;
+#[path = "session/input_assets.rs"]
+mod input_assets;
 #[path = "session/jobs.rs"]
 mod jobs;
 #[path = "session/node_assets.rs"]
@@ -505,6 +507,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::AssetPathExists(_)
         | EditorProjectError::NotEditableUiDocument(_)
         | EditorProjectError::NotEditableCssStylesheet(_)
+        | EditorProjectError::NotEditableInputAsset(_)
         | EditorProjectError::NotEditableNodeAsset(_)
         | EditorProjectError::NotEditableMaterial(_)
         | EditorProjectError::NotEditableAnimationClip(_)
@@ -533,6 +536,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::InvalidTimelineFieldValue { .. }
         | EditorProjectError::InvalidTimelineEdit(_)
         | EditorProjectError::InvalidAnimationClipEdit(_)
+        | EditorProjectError::InvalidInputRename(_)
         | EditorProjectError::InvalidSettingFieldKey(_)
         | EditorProjectError::UnknownSettingsCategory(_)
         | EditorProjectError::UnknownSettingsField { .. }

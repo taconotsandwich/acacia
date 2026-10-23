@@ -331,3 +331,35 @@ fn push_beyond_sixty_four_contexts_returns_an_error() {
     );
     assert_eq!(contexts.len(), 64);
 }
+
+#[test]
+fn text_capture_releases_keyboard_actions_but_not_the_keyboard() {
+    let mut input = blocking_resource("Keyboard/Enter");
+    let jump = input.action_maps.action_id("Gameplay/Jump").unwrap();
+    let movement = input.action_maps.action_id("Gameplay/Move").unwrap();
+    let space = ControlId(input.interner.intern("Keyboard/Space"));
+    input.drive_keyboard_held(&["Space", "KeyD"]);
+    input.resolve_current_raw_state(0.125);
+    assert!(input.primary().intent_log.is_pressed(jump));
+
+    input.set_gameplay_keys_blocked(true);
+    input.drive_keyboard_held(&["Space", "KeyD"]);
+    input.resolve_current_raw_state(0.125);
+    assert!(
+        !input.primary().intent_log.is_pressed(jump),
+        "a held key drives no action while text is typed"
+    );
+    assert_eq!(
+        input.primary().intent_log.current_value(movement),
+        ActionValue::Vector2([0.0, 0.0])
+    );
+    assert!(
+        input.raw_state.keyboard.is_held(space),
+        "the keyboard itself still reads, for the text box"
+    );
+
+    input.set_gameplay_keys_blocked(false);
+    input.drive_keyboard_held(&["Space", "KeyD"]);
+    input.resolve_current_raw_state(0.125);
+    assert!(input.primary().intent_log.is_pressed(jump));
+}

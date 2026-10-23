@@ -122,6 +122,7 @@ fn label(request: &Request) -> String {
         Request::Snapshot => "Snapshot".to_owned(),
         Request::UiCanvasSnapshots => "UiCanvasSnapshots".to_owned(),
         Request::InputState => "InputState".to_owned(),
+        Request::InputStateSince { query } => format!("InputStateSince {query:?}"),
         Request::SendCommand {
             script,
             field,
@@ -133,6 +134,8 @@ fn label(request: &Request) -> String {
             format!("Input pointer {x},{y} {}", buttons.join("+"))
         }
         Request::Input(PlayInput::Scroll { x, y }) => format!("Input scroll {x},{y}"),
+        Request::Input(PlayInput::MouseMotion { x, y }) => format!("Input motion {x},{y}"),
+        Request::Input(PlayInput::Composition(step)) => format!("Input composition {step:?}"),
         Request::Input(PlayInput::Gamepad {
             pad,
             control,
@@ -220,6 +223,10 @@ fn answer_well(id: u64, request: &Request) -> Option<ResponseEnvelope> {
             ..PlayWorldDiff::default()
         })),
         Request::CameraStatus => Response::CameraStatus(Some("Camera3D".to_owned())),
+        Request::InputStateSince { query } => Response::InputDiff(Ok(crate::PlayInputDiff::whole(
+            *query,
+            PlayInputState::default(),
+        ))),
         Request::InputState => Response::InputState(Ok(PlayInputState {
             pending_events: 7,
             ..PlayInputState::default()

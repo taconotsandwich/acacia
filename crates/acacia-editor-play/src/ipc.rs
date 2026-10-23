@@ -109,6 +109,9 @@ pub enum Request {
     },
     CameraStatus,
     InputState,
+    InputStateSince {
+        query: crate::PlayInputQuery,
+    },
     SendCommand {
         script: String,
         field: String,
@@ -184,6 +187,7 @@ pub enum Response {
     NodeIds(Result<Vec<uuid::Uuid>, PlayError>),
     CameraStatus(Option<String>),
     InputState(Result<PlayInputState, PlayError>),
+    InputDiff(Result<crate::PlayInputDiff, PlayError>),
     RenderFrame(Result<RenderedFrame, PlayError>),
     BakeNavmesh(Result<NavBakeReport, PlayError>),
     ReloadScripts(Result<ScriptReloadResult, PlayError>),

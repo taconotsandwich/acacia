@@ -38,6 +38,10 @@ mod editing;
 mod extensions;
 #[path = "import_diagnostics.rs"]
 mod import_diagnostics;
+#[path = "input_assets.rs"]
+mod input_assets;
+#[path = "input_settings.rs"]
+mod input_settings;
 #[path = "jobs_assets.rs"]
 mod jobs_assets;
 #[path = "jobs_build.rs"]

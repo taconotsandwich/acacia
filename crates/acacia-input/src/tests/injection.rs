@@ -70,6 +70,7 @@ fn pending_play_input_keeps_fast_keyboard_tap_in_one_frame() {
 fn pending_play_input_applies_text_for_one_frame() {
     let mut input = InputResource::new();
     let provider = InputQueue::install(&mut input);
+    input.set_text_input_claimed(true);
     let mut pending = PendingInput::default();
     pending.queue_keyboard_text("Hero");
     apply(&mut pending, &mut input, &provider);
@@ -77,6 +78,57 @@ fn pending_play_input_applies_text_for_one_frame() {
     assert_eq!(pending.pending_event_count(), 0);
     apply(&mut pending, &mut input, &provider);
     assert_eq!(input.raw_state.keyboard.text_this_frame(), "");
+}
+
+/// A built game gives gameplay no committed text while its text input is off,
+/// so text the editor injects is dropped the same way. Keys still arrive.
+#[test]
+fn injected_commit_is_dropped_when_text_input_is_disabled() {
+    let mut input = InputResource::new();
+    let provider = InputQueue::install(&mut input);
+    let mut pending = PendingInput::default();
+    pending.queue_keyboard_text("Hero");
+    pending.queue_key("Space", true);
+    apply(&mut pending, &mut input, &provider);
+    assert_eq!(input.raw_state.keyboard.text_this_frame(), "");
+    let space = ControlId(input.interner.lookup("Keyboard/Space").unwrap());
+    assert!(input.raw_state.keyboard.is_down(space), "keys still arrive");
+}
+
+/// A built game's window reports a composition only while its text input
+/// is on, and always reports one ending, so injected composition reaches the
+/// keyboard the same way.
+#[test]
+fn injected_composition_reaches_the_keyboard_only_while_text_input_is_claimed() {
+    let mut input = InputResource::new();
+    let provider = InputQueue::install(&mut input);
+    let mut pending = PendingInput::default();
+    pending.queue_composition_started();
+    pending.queue_composition_updated("ni", Some((2, 2)));
+    apply(&mut pending, &mut input, &provider);
+    assert_eq!(
+        input.raw_state.keyboard.composition(),
+        &crate::raw::TextComposition::default(),
+        "no text input, no composition"
+    );
+
+    input.set_text_input_claimed(true);
+    pending.queue_composition_started();
+    pending.queue_composition_updated("ni", Some((2, 2)));
+    apply(&mut pending, &mut input, &provider);
+    let composition = input.raw_state.keyboard.composition();
+    assert!(composition.enabled);
+    assert_eq!(composition.preedit, "ni");
+    assert_eq!(composition.selection, Some((2, 2)));
+
+    input.set_text_input_claimed(false);
+    pending.queue_composition_ended();
+    apply(&mut pending, &mut input, &provider);
+    assert_eq!(
+        input.raw_state.keyboard.composition(),
+        &crate::raw::TextComposition::default(),
+        "a composition ends even after the text input is released"
+    );
 }
 
 #[test]

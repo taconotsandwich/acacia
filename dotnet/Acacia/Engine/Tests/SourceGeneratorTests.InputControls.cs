@@ -74,6 +74,14 @@ internal static class Consumer
     private static Compilation RunInputActionsGenerator(
         string rootNamespace,
         string consumerSource,
+        params InMemoryAdditionalText[] assets) =>
+        RunInputActionsGenerator(rootNamespace, consumerSource, out _, assets);
+
+    /// Runs the input generator over <paramref name="assets"/>; <paramref name="generatorDiagnostics"/> holds what it reported.
+    private static Compilation RunInputActionsGenerator(
+        string rootNamespace,
+        string consumerSource,
+        out ImmutableArray<Diagnostic> generatorDiagnostics,
         params InMemoryAdditionalText[] assets)
     {
         CSharpCompilation compilation = CSharpCompilation.Create(
@@ -93,6 +101,7 @@ internal static class Consumer
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         Assert.DoesNotContain(output.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        generatorDiagnostics = diagnostics;
         return output;
     }
 }

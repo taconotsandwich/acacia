@@ -61,6 +61,8 @@ fn accepted_commands_use_normal_polling_and_release_controls_on_cleanup() {
     let mut world = acacia_ecs::World::new();
     let mut input = InputResource::new();
     let provider = InputQueue::install(&mut input);
+    // Typed text reaches gameplay while a text session holds text input.
+    input.set_text_input_claimed(true);
     world.insert_resource(input);
     let mut pending = PendingInput::default();
     for command in [

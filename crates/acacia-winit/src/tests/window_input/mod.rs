@@ -528,6 +528,59 @@ fn device_motion_produces_mouse_delta_while_locked() {
     .is_none());
 }
 
+/// Raw motion has no window of its own. It goes to the window with focus, as
+/// the pointer's other input does, and only while that window holds its
+/// cursor: a free cursor reports its movement as positions.
+#[test]
+fn device_motion_reaches_the_focused_window_while_it_holds_the_cursor() {
+    let mut windows = acacia_window::Windows::default();
+    windows.insert(acacia_window::WindowState {
+        id: SECONDARY,
+        focused: true,
+        cursor_grab: acacia_app::CursorLockMode::Locked,
+        ..Default::default()
+    });
+    let motion = winit::event::DeviceEvent::MouseMotion { delta: (3.5, -2.0) };
+    assert_eq!(
+        motion_window_event(&motion, &windows),
+        Some(WindowEvent {
+            id: SECONDARY,
+            kind: WindowEventKind::MouseMotion {
+                delta_x: 3.5,
+                delta_y: -2.0,
+            },
+        }),
+        "the focused window holding its cursor takes the motion"
+    );
+
+    windows.get_mut(SECONDARY).unwrap().cursor_grab = acacia_app::CursorLockMode::None;
+    assert_eq!(
+        motion_window_event(&motion, &windows),
+        None,
+        "a free cursor moves by its positions"
+    );
+
+    let focused = windows.get_mut(SECONDARY).unwrap();
+    focused.cursor_grab = acacia_app::CursorLockMode::Confined;
+    focused.focused = false;
+    assert_eq!(
+        motion_window_event(&motion, &windows),
+        None,
+        "a window without focus takes none"
+    );
+
+    windows.get_mut(SECONDARY).unwrap().focused = true;
+    assert_eq!(
+        motion_window_event(
+            &winit::event::DeviceEvent::MouseWheel {
+                delta: winit::event::MouseScrollDelta::LineDelta(0.0, 1.0),
+            },
+            &windows
+        ),
+        None
+    );
+}
+
 #[test]
 fn back_button_produces_mouse_button4() {
     for (native, path) in [

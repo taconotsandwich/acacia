@@ -1,11 +1,37 @@
 namespace Acacia.Engine;
 
+/// <summary>One handler of <see cref="Input.SchemeChanged"/>.</summary>
+internal sealed class SchemeChangedSubscription : InputHandler
+{
+    internal SchemeChangedSubscription(Action<ControlSchemeChanged> callback)
+        : base(callback) => Callback = callback;
+
+    internal Action<ControlSchemeChanged> Callback { get; }
+
+    internal override Delegate Delegate => Callback;
+}
+
+/// <summary>Delivers the scheme changes of the previous frame to the session's scheme handlers.</summary>
 internal static class SchemeChangedDispatcher
 {
-    private static readonly List<Action<ControlSchemeChanged>> _callbacks = new();
-    internal static void Register(Action<ControlSchemeChanged> callback) => _callbacks.Add(callback);
-    internal static void Unregister(Action<ControlSchemeChanged> callback) => _callbacks.Remove(callback);
-    internal static void ResetForPlayExit() => _callbacks.Clear();
+    // The scheme is global for now: its handlers sit under user 0, source 0.
+    private const int SchemeUser = 0;
+    private const ulong SchemeSource = 0UL;
+
+    internal static void Register(Action<ControlSchemeChanged>? callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        InputSession.Current.Handlers.Add(
+            SchemeUser, SchemeSource, InputHandlerEvent.SchemeChanged, new SchemeChangedSubscription(callback));
+    }
+
+    /// <summary>Removes the last subscription of <paramref name="callback"/>; a null callback is a no-op, as for any event.</summary>
+    internal static void Unregister(Action<ControlSchemeChanged>? callback)
+    {
+        if (callback is null)
+            return;
+        InputSession.Current.Handlers.Remove(SchemeUser, SchemeSource, InputHandlerEvent.SchemeChanged, callback);
+    }
 
     internal static unsafe void DrainAndDispatch()
     {
@@ -30,18 +56,27 @@ internal static class SchemeChangedDispatcher
             SchemeChange record = records[index];
             string previous = InputGuards.StrictUtf8.GetString(utf8, record.PreviousOffset, record.PreviousLen);
             string current = InputGuards.StrictUtf8.GetString(utf8, record.CurrentOffset, record.CurrentLen);
-            changes[index] = new ControlSchemeChanged(new ControlScheme(previous), new ControlScheme(current));
+            changes[index] = new ControlSchemeChanged(ControlScheme.FromName(previous), ControlScheme.FromName(current));
         }
         DispatchBatch(changes);
     }
 
     internal static void DispatchBatch(ReadOnlySpan<ControlSchemeChanged> changes)
     {
+        InputHandlerTable table = InputSession.Current.Handlers;
         foreach (ControlSchemeChanged change in changes)
         {
-            Action<ControlSchemeChanged>[] callbacks = _callbacks.ToArray();
-            foreach (Action<ControlSchemeChanged> callback in callbacks)
-                if (_callbacks.Contains(callback)) callback(change);
+            var invoker = new SchemeInvoker(change);
+            table.Dispatch(SchemeUser, SchemeSource, InputHandlerEvent.SchemeChanged, ref invoker);
         }
+    }
+
+    private readonly struct SchemeInvoker : IInputHandlerInvoker
+    {
+        private readonly ControlSchemeChanged _change;
+
+        internal SchemeInvoker(ControlSchemeChanged change) => _change = change;
+
+        public void Invoke(InputHandler handler) => ((SchemeChangedSubscription)handler).Callback(_change);
     }
 }

@@ -1,0 +1,176 @@
+using System.Text;
+using Acacia.Engine.Mathematics;
+using Acacia.SourceGenerator;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+/// Text sessions driven through the test world's keyboard: the platform's
+/// composition and commits reach the session, the session holds the main
+/// window's text input, and a blocking session keeps the keyboard from
+/// driving actions.
+public sealed class TextInputSessionTests
+{
+    private const string Gameplay =
+        """{"maps":{"Gameplay":{"actions":{"Jump":{"type":"Button","bindings":[{"path":"Keyboard/Space"}]}}}}}""";
+
+    private static readonly ulong JumpId = XxHash64.Hash(Encoding.UTF8.GetBytes("Gameplay/Jump"));
+
+    private static bool IsAvailable =>
+        NativeInputWorld.IsAvailable
+        && NativeFfiFixture.IsAvailable("window-text-input", "acacia_window_is_text_input_enabled_by_id");
+
+    [Fact]
+    public void PreeditIsVisibleToTheSession()
+    {
+        if (!IsAvailable)
+            return;
+
+        Run(world =>
+        {
+            using TextInputSession session = Input.BeginTextInput(new TextInputOptions(new Rect(10f, 20f, 2f, 16f)));
+            Assert.False(session.IsComposing);
+
+            world.Text(NativeInputWorld.TextFact.CompositionEnabled);
+            // "日本" is six UTF-8 bytes; the platform selects the second character.
+            world.Text(NativeInputWorld.TextFact.Preedit, "日本", (3, 6));
+            Assert.True(session.IsComposing);
+            Assert.Equal("日本", session.Composition);
+            Assert.Equal(new Range(1, 2), session.CompositionSelection);
+            Assert.Equal(string.Empty, session.CommittedThisFrame);
+
+            world.Text(NativeInputWorld.TextFact.Preedit, "日本語");
+            Assert.Equal(new Range(3, 3), session.CompositionSelection);
+
+            world.Text(NativeInputWorld.TextFact.Commit, "日本語");
+            Assert.False(session.IsComposing);
+            Assert.Equal(string.Empty, session.Composition);
+            Assert.Equal("日本語", session.CommittedThisFrame);
+
+            world.HoldKeys();
+            Assert.Equal(string.Empty, session.CommittedThisFrame);
+        });
+    }
+
+    [Fact]
+    public void SessionsHoldTheMainWindowsTextInputUntilTheLastEnds()
+    {
+        if (!IsAvailable)
+            return;
+
+        Run(_ =>
+        {
+            Assert.False(Window.Main.TextInputEnabled);
+            TextInputSession first = Input.BeginTextInput(new TextInputOptions(default, BlockGameplayKeys: false));
+            TextInputSession second = Input.BeginTextInput(new TextInputOptions(new Rect(4f, 8f, 1f, 12f)));
+            Assert.True(Window.Main.TextInputEnabled);
+
+            first.Dispose();
+            first.Dispose();
+            Assert.False(first.IsActive);
+            Assert.True(second.IsActive);
+            Assert.True(Window.Main.TextInputEnabled);
+
+            second.SetCandidateArea(default);
+            second.Dispose();
+            Assert.False(Window.Main.TextInputEnabled);
+            Assert.Throws<InvalidOperationException>(() => second.SetCandidateArea(new Rect(0f, 0f, 1f, 1f)));
+        });
+    }
+
+    [Fact]
+    public void EndingTheScriptSessionEndsItsTextSessions()
+    {
+        if (!IsAvailable)
+            return;
+
+        Run(world =>
+        {
+            TextInputSession session = Input.BeginTextInput(new TextInputOptions(default));
+            world.Text(NativeInputWorld.TextFact.Commit, "a");
+
+            InputSession.End();
+
+            Assert.False(session.IsActive);
+            Assert.False(Window.Main.TextInputEnabled);
+            Assert.Equal(string.Empty, session.CommittedThisFrame);
+            session.Dispose();
+        });
+    }
+
+    [Fact]
+    public void BlockingSessionKeepsTheKeyboardFromActionsButNotFromReads()
+    {
+        if (!IsAvailable)
+            return;
+
+        Run(world =>
+        {
+            world.HoldKeys("Space");
+            Assert.True(JumpIsPressed());
+
+            TextInputSession session = Input.BeginTextInput(new TextInputOptions(default));
+            world.HoldKeys("Space");
+            Assert.False(JumpIsPressed());
+            Assert.True(Keyboard.Current.IsPressed(Key.Space));
+
+            session.Dispose();
+            world.HoldKeys("Space");
+            Assert.True(JumpIsPressed());
+        });
+    }
+
+    [Fact]
+    public void SessionThatDoesNotBlockLeavesActionsAlone()
+    {
+        if (!IsAvailable)
+            return;
+
+        Run(world =>
+        {
+            using TextInputSession session = Input.BeginTextInput(new TextInputOptions(default, BlockGameplayKeys: false));
+            world.HoldKeys("Space");
+            Assert.True(JumpIsPressed());
+        });
+    }
+
+    [Fact]
+    public void CandidateAreaMustBeFinite()
+    {
+        if (!IsAvailable)
+            return;
+
+        Run(_ =>
+        {
+            Assert.Throws<InvalidOperationException>(
+                () => Input.BeginTextInput(new TextInputOptions(new Rect(float.NaN, 0f, 1f, 1f))));
+            using TextInputSession session = Input.BeginTextInput(new TextInputOptions(default));
+            Assert.Throws<InvalidOperationException>(
+                () => session.SetCandidateArea(new Rect(0f, float.PositiveInfinity, 1f, 1f)));
+            Assert.True(session.IsActive);
+        });
+    }
+
+    private static bool JumpIsPressed()
+    {
+        byte pressed = NativeMethods.acacia_input_is_pressed(0, JumpId);
+        InputGuards.RequireBoolByte(pressed, nameof(pressed));
+        return pressed != 0;
+    }
+
+    private static void Run(Action<NativeInputWorld> body)
+    {
+        using NativeInputWorld world = NativeInputWorld.Install();
+        world.LoadActions(Gameplay);
+        _ = Input.PrimaryUser.PushContext(new InputActionMap(XxHash64.Hash(Encoding.UTF8.GetBytes("Gameplay")), "Gameplay"));
+        try
+        {
+            body(world);
+        }
+        finally
+        {
+            // Ends every text session and pops every context while the world is installed.
+            InputSession.End();
+        }
+    }
+}

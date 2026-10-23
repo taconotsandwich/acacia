@@ -213,6 +213,25 @@ pub fn script_application_signal(world: &mut World, control: ScriptDispatchContr
 /// managed work, so it runs even when no individual script implements a
 /// lifecycle callback.
 pub fn script_swap_events(world: &mut World) {
+    dispatch_global_control(world, ScriptDispatchControl::PumpEvents);
+}
+
+/// Run the managed `FixedStep` input handlers once per fixed step, before the
+/// managed fixed updates. Each handler holds a fixed reader, so a world
+/// without readers has no handler and sends nothing.
+#[cfg(feature = "acacia-input")]
+pub(crate) fn script_input_fixed_step(world: &mut World) {
+    if !world
+        .get_resource::<acacia_input::InputResource>()
+        .as_deref()
+        .is_some_and(acacia_input::InputResource::has_fixed_readers)
+    {
+        return;
+    }
+    dispatch_global_control(world, ScriptDispatchControl::InputFixedStep);
+}
+
+fn dispatch_global_control(world: &mut World, control: ScriptDispatchControl) {
     if world
         .resource::<ScriptDispatcher>()
         .dispatch_packet
@@ -228,12 +247,7 @@ pub fn script_swap_events(world: &mut World) {
         command_guard = ScriptCommandCommitGuard::enter();
         let _deferred_guard = DeferredDispatchGuard::enter(world);
         bail_if_managed_dispatch_failed(world);
-        dispatch_controls(
-            world,
-            &[DispatchControlBatch::Empty(
-                ScriptDispatchControl::PumpEvents,
-            )],
-        );
+        dispatch_controls(world, &[DispatchControlBatch::Empty(control)]);
         bail_if_managed_dispatch_failed(world);
     }
     flush_script_commands(world);

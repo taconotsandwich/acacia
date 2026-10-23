@@ -134,6 +134,13 @@ impl Activity {
             return None;
         }
         match id {
+            "input-trace-pause" => Some(
+                session
+                    .with_session(|session| {
+                        session.set_play_input_trace_paused(!session.play_input_trace_paused());
+                    })
+                    .ok_or_else(|| SESSION_THREAD_CLOSED.to_owned()),
+            ),
             "log-clear" => Some(
                 session
                     .command(|session| session.clear_console())
@@ -302,6 +309,46 @@ impl Activity {
             );
             true
         });
+        use acacia_editor::presentation::activity::{
+            input_debugger_rows, input_debugger_status, input_trace_rows,
+        };
+        text(
+            commands,
+            document,
+            "input-debugger-status",
+            &input_debugger_status(snapshot),
+        );
+        text(
+            commands,
+            document,
+            "input-trace-pause-label",
+            if snapshot.play_input_trace_paused {
+                "Resume trace"
+            } else {
+                "Pause trace"
+            },
+        );
+        for (collection, rows) in [
+            ("input-debugger", input_debugger_rows(snapshot)),
+            ("input-trace", input_trace_rows(snapshot)),
+        ] {
+            collections.publish(
+                commands,
+                document,
+                collection,
+                rows.into_iter()
+                    .enumerate()
+                    .map(|(index, row)| {
+                        UiCollectionRow::new(index.to_string())
+                            .text("scope", row.section)
+                            .text("label", row.label)
+                            .text("value", row.value)
+                            .text("detail", row.detail)
+                            .text("class", row.severity)
+                    })
+                    .collect(),
+            );
+        }
         let debugger = debugger_rows(snapshot);
         flag(commands, document, "has-debugger", !debugger.is_empty());
         flag(commands, document, "no-debugger", debugger.is_empty());

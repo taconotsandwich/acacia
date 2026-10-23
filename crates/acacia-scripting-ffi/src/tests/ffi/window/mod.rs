@@ -131,10 +131,6 @@ fn window_setters_update_state_and_queue_backend_commands() {
         StatusCode::Ok
     );
     assert_eq!(
-        acacia_window_set_text_input_enabled_by_id(PRIMARY_WINDOW_ID.0, 1),
-        StatusCode::Ok
-    );
-    assert_eq!(
         acacia_window_request_close_by_id(PRIMARY_WINDOW_ID.0),
         StatusCode::Ok
     );
@@ -149,11 +145,6 @@ fn window_setters_update_state_and_queue_backend_commands() {
     // Queue acceptance is not evidence that the OS applied the request.
     assert!(state.cursor_visible);
     assert_eq!(state.cursor_grab, CursorLockMode::None);
-    assert!(state.text_input_enabled);
-    assert_eq!(
-        acacia_window_is_text_input_enabled_by_id(PRIMARY_WINDOW_ID.0),
-        1
-    );
     assert!(state.close_requested);
     let windows = world.resource::<Windows>();
     let primary = windows.primary().unwrap();
@@ -162,7 +153,7 @@ fn window_setters_update_state_and_queue_backend_commands() {
     assert!(primary.close_requested);
     assert!(primary.cursor_visible);
     assert_eq!(primary.cursor_grab, CursorLockMode::None);
-    assert_eq!(world.resource::<WindowCommands>().queue.len(), 9);
+    assert_eq!(world.resource::<WindowCommands>().queue.len(), 8);
 
     clear_world_ptr();
 }

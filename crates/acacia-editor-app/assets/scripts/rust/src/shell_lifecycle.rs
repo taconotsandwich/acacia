@@ -72,6 +72,9 @@ impl acacia_script_rs::OnDisable for EditorShell {
             if let Some(mut commands) = cx.resource_mut::<WindowCommands>() {
                 self.viewport.hold_cursor(&session, &mut commands);
             }
+            if let Some(mut text) = cx.resource_mut::<crate::game_text::GameTextInput>() {
+                text.set(None);
+            }
         }
     }
 }

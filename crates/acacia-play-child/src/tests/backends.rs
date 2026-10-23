@@ -123,6 +123,8 @@ impl PlayModeBackend for RecordingBackend {
                 format!("send_pointer({x}, {y}, {})", buttons.join("+"))
             }
             PlayInput::Scroll { x, y } => format!("send_scroll({x}, {y})"),
+            PlayInput::MouseMotion { x, y } => format!("send_mouse_motion({x}, {y})"),
+            PlayInput::Composition(step) => format!("send_composition({step:?})"),
             PlayInput::Gamepad {
                 pad,
                 control,

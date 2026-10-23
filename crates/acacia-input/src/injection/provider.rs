@@ -30,7 +30,17 @@ impl InputQueue {
         queue
     }
 
-    pub fn queue(&self, pending: &PendingInput, previous_pointer: [f32; 2]) {
+    /// Queue `pending` as the next poll's input. Committed text, and a
+    /// composition's start and preedit, are dropped unless
+    /// `text_input_claimed`, as a built game's window gets none of them while
+    /// the game's text input is off. A composition's end always passes, as a
+    /// platform always reports one.
+    pub fn queue(
+        &self,
+        pending: &PendingInput,
+        previous_pointer: [f32; 2],
+        text_input_claimed: bool,
+    ) {
         let mut frame = self.0.lock().unwrap_or_else(|error| error.into_inner());
         frame.events.clear();
         frame.text.clear();
@@ -56,6 +66,7 @@ impl InputQueue {
         }
         let mut pointer = None;
         let mut wheel = [0.0, 0.0];
+        let mut motion = None;
         for event in pending.events() {
             let (device, path, value) = match event {
                 PendingInputEvent::Key { name, pressed } => (
@@ -64,7 +75,28 @@ impl InputQueue {
                     ActionValue::Bool(*pressed),
                 ),
                 PendingInputEvent::Text(text) => {
-                    frame.text.push(TextInputEvent::Commit(text.clone()));
+                    if text_input_claimed {
+                        frame.text.push(TextInputEvent::Commit(text.clone()));
+                    }
+                    continue;
+                }
+                PendingInputEvent::CompositionStarted => {
+                    if text_input_claimed {
+                        frame.text.push(TextInputEvent::CompositionEnabled);
+                    }
+                    continue;
+                }
+                PendingInputEvent::CompositionUpdated { text, selection } => {
+                    if text_input_claimed {
+                        frame.text.push(TextInputEvent::Preedit {
+                            text: text.clone(),
+                            selection: *selection,
+                        });
+                    }
+                    continue;
+                }
+                PendingInputEvent::CompositionEnded => {
+                    frame.text.push(TextInputEvent::CompositionDisabled);
                     continue;
                 }
                 PendingInputEvent::Pointer(position) => {
@@ -82,6 +114,11 @@ impl InputQueue {
                 ),
                 PendingInputEvent::Wheel(delta) => {
                     wheel = [wheel[0] + delta[0], wheel[1] + delta[1]];
+                    continue;
+                }
+                PendingInputEvent::Motion(delta) => {
+                    let [x, y] = motion.unwrap_or([0.0, 0.0]);
+                    motion = Some([x + delta[0], y + delta[1]]);
                     continue;
                 }
                 PendingInputEvent::GamepadButton {
@@ -109,14 +146,21 @@ impl InputQueue {
                 value,
             });
         }
-        if let Some(position) = pointer {
+        // Raw motion is what a held cursor reports, so a frame that has it
+        // moves by it alone; otherwise the pointer's move is the frame's delta.
+        let delta = motion.or_else(|| {
+            pointer.map(|position| {
+                [
+                    position[0] - previous_pointer[0],
+                    position[1] - previous_pointer[1],
+                ]
+            })
+        });
+        if let Some(delta) = delta {
             frame.events.push(QueuedInputEvent {
                 device_id: DeviceId(u32::MAX - 1),
                 control_path: "Mouse/Delta".into(),
-                value: ActionValue::Vector2([
-                    position[0] - previous_pointer[0],
-                    position[1] - previous_pointer[1],
-                ]),
+                value: ActionValue::Vector2(delta),
             });
         }
         if wheel != [0.0, 0.0] {

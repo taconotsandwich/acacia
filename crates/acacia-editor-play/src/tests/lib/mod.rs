@@ -6,6 +6,7 @@ mod backend_contract_suite;
 mod backend_equivalence;
 mod frame_handles;
 mod frame_ring;
+mod input_diff;
 mod ipc;
 mod ipc_backend;
 mod play_child;

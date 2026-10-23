@@ -11,12 +11,24 @@ pub enum PendingInputEvent {
         pressed: bool,
     },
     Text(String),
+    /// The input method opened a composition.
+    CompositionStarted,
+    /// The composition's uncommitted preedit changed. `selection` is a byte
+    /// range inside `text`.
+    CompositionUpdated {
+        text: String,
+        selection: Option<(usize, usize)>,
+    },
+    /// The composition ended without committing what it still held.
+    CompositionEnded,
     Pointer([f32; 2]),
     MouseButton {
         name: String,
         pressed: bool,
     },
     Wheel([f32; 2]),
+    /// Raw mouse motion, apart from the pointer: what a held cursor reports.
+    Motion([f32; 2]),
     GamepadButton {
         device: u32,
         name: String,
@@ -41,6 +53,7 @@ pub struct PendingInput {
     mouse_held: BTreeSet<String>,
     pointer_position: Option<[f32; 2]>,
     scroll: [f32; 2],
+    motion: [f32; 2],
     gamepads: BTreeMap<u32, PendingGamepad>,
     events: Vec<PendingInputEvent>,
 }
@@ -74,6 +87,26 @@ impl PendingInput {
         if !text.is_empty() {
             self.events.push(PendingInputEvent::Text(text.to_owned()));
         }
+    }
+
+    /// The input method opened a composition, as a platform reports it
+    /// before the first preedit.
+    pub fn queue_composition_started(&mut self) {
+        self.events.push(PendingInputEvent::CompositionStarted);
+    }
+
+    /// The composition's preedit is now `text`, with `selection` a byte range
+    /// inside it. The caller checks the range.
+    pub fn queue_composition_updated(&mut self, text: &str, selection: Option<(usize, usize)>) {
+        self.events.push(PendingInputEvent::CompositionUpdated {
+            text: text.to_owned(),
+            selection,
+        });
+    }
+
+    /// The composition ended without committing what it still held.
+    pub fn queue_composition_ended(&mut self) {
+        self.events.push(PendingInputEvent::CompositionEnded);
     }
 
     pub fn queue_pointer_held(&mut self, position: [f32; 2], buttons: &[String]) {
@@ -123,6 +156,17 @@ impl PendingInput {
     pub fn queue_scroll(&mut self, delta: [f32; 2]) {
         self.scroll = self.scroll_after(delta);
         self.events.push(PendingInputEvent::Wheel(delta));
+    }
+
+    pub fn motion_after(&self, delta: [f32; 2]) -> [f32; 2] {
+        [self.motion[0] + delta[0], self.motion[1] + delta[1]]
+    }
+
+    /// Raw mouse motion for this frame. It moves no pointer; the frame's
+    /// `Mouse/Delta` is the motion queued for it.
+    pub fn queue_mouse_motion(&mut self, delta: [f32; 2]) {
+        self.motion = self.motion_after(delta);
+        self.events.push(PendingInputEvent::Motion(delta));
     }
 
     pub fn queue_gamepad_button(&mut self, device: u32, name: &str, pressed: bool) {
@@ -184,12 +228,17 @@ impl PendingInput {
     }
 
     pub fn apply_to(&self, input: &InputResource, provider: &InputQueue) {
-        provider.queue(self, input.raw_state.mouse.position);
+        provider.queue(
+            self,
+            input.raw_state.mouse.position,
+            input.text_input_claimed(),
+        );
     }
 
     pub fn finish_frame(&mut self) {
         self.events.clear();
         self.scroll = [0.0, 0.0];
+        self.motion = [0.0, 0.0];
     }
 }
 

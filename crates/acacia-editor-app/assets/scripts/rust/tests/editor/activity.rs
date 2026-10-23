@@ -343,3 +343,24 @@ fn the_entry_the_log_selects_on_its_own_is_lit() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn input_debugger_panel_mounts_with_its_stopped_state() {
+    let (mut app, thread, canvas) = fixture();
+    show(&mut app, "input-debugger");
+    let panel = source(&app, canvas, "input-debugger-panel");
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(canvas).unwrap();
+    assert!(acacia_ui::presentation_visible(document, panel.element).unwrap());
+    drop(store);
+    assert!(rows(&app, canvas, "input-debugger").is_empty());
+    assert!(rows(&app, canvas, "input-trace").is_empty());
+    let pause = source(&app, canvas, "input-trace-pause");
+    finish_field(&mut app, canvas, pause, UiActionKind::Command);
+    assert!(thread.handle().read().snapshot.play_input_trace_paused);
+    let resume = source(&app, canvas, "input-trace-pause");
+    finish_field(&mut app, canvas, resume, UiActionKind::Command);
+    assert!(!thread.handle().read().snapshot.play_input_trace_paused);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

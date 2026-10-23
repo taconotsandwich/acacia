@@ -90,6 +90,10 @@ fn commands_reach_normal_gameplay_polling_with_edges_and_held_state() {
     let mut app = App::new();
     app.add_plugins(acacia_app::DefaultPlugins);
     app.add_plugin(acacia_input::InputPlugin);
+    // Typed text reaches gameplay while a text session holds text input.
+    app.world
+        .resource_mut::<InputResource>()
+        .set_text_input_claimed(true);
     let samples = Arc::new(Mutex::new(Vec::new()));
     let captured = samples.clone();
     app.add_system(

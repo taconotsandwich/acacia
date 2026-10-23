@@ -58,6 +58,10 @@ fn play_input_edges_reach_game_systems_for_exactly_one_frame() {
         let app = &mut backend.session.as_mut().unwrap().app;
         app.add_resource(ObservedInput::default());
         app.add_system(Phase::Update, observe_input);
+        // Typed text reaches the game while a text session holds text input.
+        app.world
+            .resource_mut::<InputResource>()
+            .set_text_input_claimed(true);
     }
     backend
         .send_input(PlayInput::Keys(vec!["KeyA".into()]))

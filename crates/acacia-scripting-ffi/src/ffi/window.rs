@@ -212,8 +212,7 @@ pub use properties::{
     acacia_window_is_vsync_enabled_by_id, acacia_window_request_close_by_id,
     acacia_window_set_cursor_lock_mode_by_id, acacia_window_set_cursor_visible_by_id,
     acacia_window_set_mode_by_id, acacia_window_set_resizable_by_id, acacia_window_set_size_by_id,
-    acacia_window_set_text_input_enabled_by_id, acacia_window_set_title_by_id,
-    acacia_window_set_vsync_by_id,
+    acacia_window_set_title_by_id, acacia_window_set_vsync_by_id,
 };
 
 #[cfg(test)]
