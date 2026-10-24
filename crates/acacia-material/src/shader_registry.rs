@@ -228,7 +228,10 @@ pub const CONTACT_SHADOWS: ShaderVariantSet = ShaderVariantSet {
     root_source: embedded!("shaders/light/contact_shadows.wgsl"),
     includes: &[
         include_pair!("shaders/common/uniforms.wgsl"),
+        include_pair!("shaders/public/render/camera.wgsl"),
         include_pair!("shaders/light/types.wgsl"),
+        include_pair!("shaders/light/data.wgsl"),
+        include_pair!("shaders/public/render/environment.wgsl"),
     ],
     define_sets: &[&[]],
 };
