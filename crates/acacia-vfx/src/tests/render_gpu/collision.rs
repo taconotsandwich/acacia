@@ -5,7 +5,7 @@ use acacia_render::feature::RenderFeature;
 fn depth_collision_keeps_depth_copy_in_compiled_graph() {
     let mut graph = RenderGraph::new(64, 64);
     graph.add_pass("geometry", |b| {
-        b.write_color("emissive", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
         b.write_color("color", acacia_gpu::TextureFormat::Rgba8Unorm);
     });
     acacia_post::DepthCopyFeature.build(&mut graph, &World::new());
