@@ -183,7 +183,7 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             color_g: light.color.y,
             color_b: light.color.z,
             intensity: light.intensity,
-            range: 0.0,
+            range: light.range(),
             inner_angle: 0.0,
             outer_angle: 0.0,
             casts_shadows: u8::from(light.casts_shadows),
@@ -205,7 +205,7 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             color_g: light.color.y,
             color_b: light.color.z,
             intensity: light.intensity,
-            range: 0.0,
+            range: light.range(),
             inner_angle: 0.0,
             outer_angle: 0.0,
             casts_shadows: u8::from(light.casts_shadows),
@@ -367,11 +367,19 @@ pub unsafe extern "C" fn acacia_light_set(entity: FfiEntity, data: *const FfiLig
     if let Err(status) = validate_light(&ffi_light) {
         return status;
     }
-    ffi_light.luminance = match ffi_light.light_type {
-        FfiLightType::RECT => rect_light(&ffi_light).luminance(),
-        FfiLightType::DISC => disc_light(&ffi_light).luminance(),
-        _ => 0.0,
-    };
+    match ffi_light.light_type {
+        FfiLightType::RECT => {
+            let light = rect_light(&ffi_light);
+            ffi_light.luminance = light.luminance();
+            ffi_light.range = light.range();
+        }
+        FfiLightType::DISC => {
+            let light = disc_light(&ffi_light);
+            ffi_light.luminance = light.luminance();
+            ffi_light.range = light.range();
+        }
+        _ => ffi_light.luminance = 0.0,
+    }
 
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = acacia_core::Entity::from(entity);

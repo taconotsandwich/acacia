@@ -7,6 +7,34 @@ namespace Acacia.Engine.Tests;
 public class AreaLightApiTests
 {
     [Fact]
+    public void AreaRangeGettersPropagateNativeReadErrors()
+    {
+        if (!NativeFfiFixture.IsAvailable(
+                "lighting3d.area-range",
+                "acacia_test_world_install", "acacia_test_world_uninstall",
+                "acacia_entity_create", "acacia_light_get",
+                "acacia_get_last_error", "acacia_clear_error"))
+            return;
+
+        ulong worldHandle = NativeMethods.acacia_test_world_install();
+        Assert.NotEqual(0ul, worldHandle);
+        try
+        {
+            var entity = new EntityRef(NativeMethods.acacia_entity_create());
+            var rect = new RectLight(entity);
+            var disc = new DiscLight(entity);
+            var rectError = Assert.Throws<InvalidOperationException>(() => { _ = rect.Range; });
+            var discError = Assert.Throws<InvalidOperationException>(() => { _ = disc.Range; });
+            Assert.Contains("entity has no Light component", rectError.Message);
+            Assert.Contains("entity has no Light component", discError.Message);
+        }
+        finally
+        {
+            Assert.NotEqual((byte)0, NativeMethods.acacia_test_world_uninstall(worldHandle));
+        }
+    }
+
+    [Fact]
     public void RectLightRejectsInvalidShapeAndFluxBeforeNativeCall()
     {
         var light = new RectLight(new EntityRef(new Entity { Bits = 1 }));
