@@ -49,6 +49,8 @@ mod assets;
 pub use assets::{AssetChangeEvent, AssetChangeKind, AssetChanges, AssetId, AssetPostprocessor};
 #[cfg(feature = "terrain2d")]
 pub mod terrain2d;
+#[cfg(feature = "tilemap3d")]
+pub mod tilemap3d;
 mod tool;
 mod viewport;
 #[cfg(feature = "plugin")]
@@ -58,8 +60,8 @@ pub use serde_json::{json, Value};
 #[cfg(feature = "plugin")]
 pub use tool::{DeclaredEditorTool, EditorTools};
 pub use tool::{
-    EditorTool, Key, ToolDrawContext, ToolKeyEvent, ToolModifiers, ToolPointerEvent,
-    ToolPointerPhase, ToolResponse,
+    EditorTool, Key, ToolDrawContext, ToolKeyEvent, ToolModifiers, ToolPointerButton,
+    ToolPointerEvent, ToolPointerPhase, ToolResponse,
 };
 pub use viewport::SnapSettings;
 

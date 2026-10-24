@@ -178,6 +178,9 @@ editor-package-acacia-water = [
 editor-package-acacia-tilemap3d = [
     "editor-package-acacia-rendering3d",
     "acacia-import/acacia-tilemap3d",
+    "dep:acacia-tilemap",
+    "acacia-tilemap/tilemap3d",
+    "dep:acacia-loader",
 ]
 
 [dependencies]
@@ -198,6 +201,8 @@ acacia-fs = { path = "../acacia-fs" }
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false }
 acacia-input = { path = "../acacia-input", default-features = false }
+acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "console", "scripting"] }

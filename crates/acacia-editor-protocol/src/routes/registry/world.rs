@@ -219,6 +219,7 @@ route_group! {
         description: "Get a 3D world node transform.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
+            ("worldSpace", "bool", false, "Compose the 3D parent chain when true; local by default."),
         ],
         result: "object EditorTransform3D { position: vec3, rotation: quat, scale: vec3 }",
         requirements: [crate::routes::RouteRequirement::ActiveWorld],

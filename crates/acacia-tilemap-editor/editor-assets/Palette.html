@@ -1,0 +1,10 @@
+<html>
+<head><link rel="stylesheet" href="Palette.css"></head>
+<body id="tilemap-palette">
+  <ui-template name="tile"><button id="tile" class="tile" data-item-key="$key" data-bind-class="$item.selected"><img data-bind-image="$item.preview" data-bind-visible="$item.has-preview"><label data-bind-text="$item.name"></label></button></ui-template>
+  <input id="tile-search" placeholder="Search tiles">
+  <div class="row"><button id="mode-paint">Paint</button><button id="mode-erase">Erase</button><button id="mode-pick">Pick</button></div>
+  <div class="row"><label>Floor</label><button id="floor-PositiveX">X</button><button id="floor-PositiveY">Y</button><button id="floor-PositiveZ">Z</button><input id="floor-level" type="number" value="0" step="1"></div>
+  <div id="tiles" class="tiles" data-items="tiles" data-item-template="tile"></div>
+</body>
+</html>

@@ -135,6 +135,7 @@ members = [
     "crates/acacia-physics2d",
     "crates/acacia-physics2d-rapier",
     "crates/acacia-tilemap",
+    "crates/acacia-tilemap-editor",
     "crates/acacia-light2d",
     "crates/acacia-collections",
     "crates/acacia-navigation-core",

@@ -19,6 +19,7 @@ acacia-runtime = { path = "../acacia-runtime", default-features = false, feature
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false }
+acacia-tilemap-editor = { path = "../acacia-tilemap-editor", optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false }
 acacia-app = { path = "../acacia-app", features = ["authoring", "profiler-gpu"] }
@@ -330,6 +331,7 @@ editor-package-acacia-tilemap3d = [
     "acacia-editor?/editor-package-acacia-tilemap3d",
     "acacia-editor-host/editor-package-acacia-tilemap3d",
     "acacia-editor-runtime/editor-package-acacia-tilemap3d",
+    "dep:acacia-tilemap-editor",
 ]
 
 [target.'cfg(target_os = "linux")'.dependencies]

@@ -510,4 +510,16 @@ route_group! {
         refresh: [],
         notes: [],
     }
+
+    ASSETS_TILESET3D_GET_TILES => AssetsTileset3DGetTiles {
+        api: "Acacia.Editor.Assets.Tileset3D.GetTiles",
+        kind: Query,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsTileset3DGetTiles)),
+        description: "JSON tiles with validated mesh parts.",
+        arguments: [("id", "string", true, "Imported tileset asset id.")],
+        result: "string",
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
+        refresh: [],
+        notes: ["Uses the engine Tilemap3D implementation."],
+    }
 }

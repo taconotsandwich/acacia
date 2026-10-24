@@ -1,0 +1,171 @@
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
+use acacia_tilemap::tilemap3d::{CellOrientation, TileCell3D, TileData3D};
+use acacia_tilemap::BoundsInt;
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+#[derive(Deserialize)]
+struct Request {
+    bytes: Option<String>,
+    operation: Operation,
+}
+
+#[derive(Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+enum Operation {
+    New,
+    Decode,
+    Bounds,
+    Count,
+    Get {
+        cell: [i32; 3],
+    },
+    Set {
+        cell: [i32; 3],
+        tile: i32,
+        orientation: u8,
+    },
+    Fill {
+        position: [i32; 3],
+        size: [i32; 3],
+        tile: i32,
+        orientation: u8,
+    },
+    Cells,
+    Resize {
+        position: [i32; 3],
+        size: [i32; 3],
+    },
+    Compress,
+    Raycast {
+        origin: [f32; 3],
+        direction: [f32; 3],
+        cell_size: [f32; 3],
+        distance: Option<f32>,
+    },
+}
+
+pub(super) fn answer(request: &EditorHostRequest) -> EditorHostResponse {
+    let result = crate::host::string_arg(request, "request").and_then(|text| {
+        execute(&text).map_err(|error| {
+            EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error)
+        })
+    });
+    match result {
+        Ok(value) => EditorHostResponse::success(Some(value.to_string().into())),
+        Err(response) => response,
+    }
+}
+
+fn execute(text: &str) -> Result<Value, String> {
+    let request: Request = serde_json::from_str(text).map_err(|error| error.to_string())?;
+    let mut data = match request.bytes {
+        Some(bytes) => {
+            TileData3D::from_bytes(&BASE64.decode(bytes).map_err(|error| error.to_string())?)
+                .map_err(|error| error.to_string())?
+        }
+        None if matches!(request.operation, Operation::New) => TileData3D::new(),
+        None => return Err("TileData3D operations require encoded bytes".into()),
+    };
+    let result = match request.operation {
+        Operation::New | Operation::Decode => None,
+        Operation::Bounds => {
+            let area = data.cell_bounds();
+            Some(json!({"position": area.position().to_array(), "size": area.size().to_array()}))
+        }
+        Operation::Count => Some(json!(data.used_cell_count())),
+        Operation::Get { cell } => Some(cell_value(data.get_tile(cell.into()))?),
+        Operation::Set {
+            cell,
+            tile,
+            orientation,
+        } => {
+            data.set_tile(cell.into(), tile_value(tile, orientation)?)
+                .map_err(|error| error.to_string())?;
+            None
+        }
+        Operation::Fill {
+            position,
+            size,
+            tile,
+            orientation,
+        } => {
+            data.box_fill(bounds(position, size)?, tile_value(tile, orientation)?)
+                .map_err(|error| error.to_string())?;
+            None
+        }
+        Operation::Cells => Some(json!(data
+            .used_cells()
+            .map(|(cell, _)| cell.to_array())
+            .collect::<Vec<_>>())),
+        Operation::Resize { position, size } => {
+            data.resize_bounds(bounds(position, size)?);
+            None
+        }
+        Operation::Compress => {
+            data.compress_bounds();
+            None
+        }
+        Operation::Raycast {
+            origin,
+            direction,
+            cell_size,
+            distance,
+        } => {
+            if origin
+                .into_iter()
+                .chain(direction)
+                .chain(cell_size)
+                .any(|v| !v.is_finite())
+                || distance.is_some_and(|v| !v.is_finite() || v < 0.0)
+            {
+                return Err("Ray inputs must be finite and distance nonnegative".into());
+            }
+            Some(
+                match data.raycast(
+                    origin.into(),
+                    direction.into(),
+                    cell_size.into(),
+                    distance.unwrap_or(f32::INFINITY),
+                ) {
+                    Some(hit) => json!({
+                        "cell": hit.cell.to_array(), "normal": hit.normal.to_array(),
+                        "distance": hit.distance, "value": cell_value(hit.value)?,
+                    }),
+                    None => Value::Null,
+                },
+            )
+        }
+    };
+    Ok(result.unwrap_or_else(|| json!(BASE64.encode(data.to_bytes()))))
+}
+
+fn bounds(position: [i32; 3], size: [i32; 3]) -> Result<BoundsInt, String> {
+    BoundsInt::try_new(position.into(), size.into())
+        .ok_or_else(|| "Cell bounds are not representable".into())
+}
+
+fn tile_value(tile: i32, orientation: u8) -> Result<TileCell3D, String> {
+    let orientation = CellOrientation::new(orientation).ok_or("Invalid cell orientation")?;
+    match tile {
+        -1 => Ok(TileCell3D::EMPTY),
+        0.. => Ok(TileCell3D::new(tile as u32, orientation)),
+        _ => Err("Tile ids must be nonnegative or -1".into()),
+    }
+}
+
+fn cell_value(cell: TileCell3D) -> Result<Value, String> {
+    let tile = cell
+        .tile_id()
+        .map(i32::try_from)
+        .transpose()
+        .map_err(|_| "Tile id exceeds the managed range")?
+        .unwrap_or(-1);
+    Ok(json!({"tile": tile, "orientation": cell.orientation().index()}))
+}

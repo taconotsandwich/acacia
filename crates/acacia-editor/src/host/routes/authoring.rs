@@ -28,6 +28,7 @@ pub(in crate::host) fn dispatch(
     request: &EditorHostRequest,
 ) -> EditorHostResponse {
     match route {
+        AuthoringRoute::Tilemap3DTileDataQuery => authoring_queries::tile_data_query(request),
         #[cfg(any(
             feature = "editor-package-acacia-navigation2d",
             feature = "editor-package-acacia-navigation3d"
@@ -55,6 +56,12 @@ pub(in crate::host) fn dispatch(
         | AuthoringRoute::Terrain2DShapeToolSelectionChanged => EditorHostResponse::error(
             acacia_editor_protocol::EditorHostErrorKind::State,
             "The Terrain2D shape tool requires a live editor session",
+        ),
+        AuthoringRoute::Tilemap3DBrushGetState
+        | AuthoringRoute::Tilemap3DBrushSetState
+        | AuthoringRoute::Tilemap3DBrushChanged => EditorHostResponse::error(
+            acacia_editor_protocol::EditorHostErrorKind::State,
+            "The Tilemap3D brush requires a live editor session",
         ),
         AuthoringRoute::AuthoringEditorToolsSetActive => match string_arg(request, "tool") {
             Ok(tool) => command_response(host.activate_tool(&tool), None),

@@ -55,6 +55,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-target-device-runner"
         | "acacia-terrain-import"
         | "acacia-test-runner"
+        | "acacia-tilemap-editor"
         | "acacia-ufbx"
         | "acacia-ui-compiler"
         | "acacia-validation"

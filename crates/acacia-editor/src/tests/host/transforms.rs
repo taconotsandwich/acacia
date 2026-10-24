@@ -477,3 +477,79 @@ fn host_create_node_edge_failure_says_create_and_hides_transient_id() {
         .iter()
         .any(|node| node.parent_id.as_deref() == Some(parent_id.as_str())));
 }
+
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+#[test]
+fn host_get_transform_3d_world_space_composes_the_parent_chain() {
+    let temp = tempfile::tempdir().unwrap();
+    let (session, _) = EditorSession::create_project(temp.path().join("project"), None).unwrap();
+    let mut host = EditorFixture::with_session(session);
+    let parent = create_top_level_node(&mut host, "3d");
+    let child = host
+        .dispatch(
+            EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+                "options",
+                object([
+                    ("parent", parent.clone().into()),
+                    ("dimension", "3d".into()),
+                ]),
+            ),
+        )
+        .value
+        .unwrap()
+        .as_str()
+        .unwrap()
+        .to_string();
+    let half = std::f64::consts::FRAC_PI_4;
+    for (node, position, rotation, scale) in [
+        (
+            &parent,
+            [10.0, 20.0, 30.0],
+            [0.0, 0.0, half.sin(), half.cos()],
+            [2.0, 3.0, 4.0],
+        ),
+        (
+            &child,
+            [1.0, 2.0, 3.0],
+            [0.0, 0.0, 0.0, 1.0],
+            [5.0, 6.0, 7.0],
+        ),
+    ] {
+        let result = host.dispatch(
+            EditorHostRequest::new("Acacia.Editor.World.WorldNodes.SetTransform3D")
+                .with_argument("node", node.clone().into())
+                .with_argument(
+                    "transform",
+                    transform_3d_argument(position, rotation, scale),
+                ),
+        );
+        assert!(result.is_success(), "{result:?}");
+    }
+    for (world_space, position, scale) in [
+        (false, [1.0, 2.0, 3.0], [5.0, 6.0, 7.0]),
+        (true, [4.0, 22.0, 42.0], [10.0, 18.0, 28.0]),
+    ] {
+        let result = host.dispatch(
+            EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetTransform3D")
+                .with_argument("node", child.clone().into())
+                .with_argument("worldSpace", world_space.into()),
+        );
+        let value = result.value.expect("3D transform");
+        for (field, expected) in [("position", position), ("scale", scale)] {
+            for (actual, expected) in f64_vec(&value, field).into_iter().zip(expected) {
+                assert!(
+                    (actual - expected).abs() < 1.0e-4,
+                    "{field}: {actual} != {expected}"
+                );
+            }
+        }
+        let rotation = f64_vec(&value, "rotation");
+        let expected = if world_space {
+            vec![0.0, 0.0, half.sin(), half.cos()]
+        } else {
+            vec![0.0, 0.0, 0.0, 1.0]
+        };
+        let dot: f64 = rotation.into_iter().zip(expected).map(|(a, b)| a * b).sum();
+        assert!((dot.abs() - 1.0).abs() < 1.0e-4);
+    }
+}

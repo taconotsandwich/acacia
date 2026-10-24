@@ -159,6 +159,7 @@ editor-package-acacia-terrain2d = [
 editor-package-acacia-terrain3d = ["acacia-editor-manifest?/editor-package-acacia-terrain3d"]
 editor-package-acacia-tilemap3d = [
     "editor-package-acacia-rendering3d",
+    "acacia-editor?/editor-package-acacia-tilemap3d",
     "dep:acacia-tilemap",
     "acacia-tilemap/render-3d",
     "acacia-editor-manifest?/editor-package-acacia-tilemap3d",

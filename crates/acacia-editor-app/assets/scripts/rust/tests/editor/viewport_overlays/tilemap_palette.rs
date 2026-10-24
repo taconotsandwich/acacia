@@ -1,0 +1,366 @@
+use super::*;
+extern crate acacia_tilemap_editor;
+
+use acacia_editor::host::EditorHost;
+use acacia_editor::state::NodeDimension;
+use acacia_editor_host::{
+    editor_services::{EditorServiceInputs, EditorServices},
+    render_coordinator::VisibleRenderers,
+    viewport_contract::ViewportRenderer,
+};
+use acacia_editor_protocol::{routes::api, EditorHostRequest};
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use serde_json::{json, Value};
+use std::{cell::RefCell, rc::Rc};
+
+const PALETTE: &str = "acacia.tilemap3d.palette";
+const BODY: &str = "tilemap-palette";
+const TOOL: &str = "acacia.tilemap3d.paint";
+const INITIALIZE: &str = r#"
+using Acacia.Editor;
+using Acacia.Engine.Tilemap3D;
+public static class PaletteFixture {
+    [OnCodeInitializing] public static void Initialize() {
+        var brush = Tilemap3DBrush.Current;
+        brush.TileId = 7;
+        brush.Orientation = CellOrientation.Identity;
+        brush.Mode = Tilemap3DPaintMode.Paint;
+        brush.FloorAxis = CellAxis.PositiveY;
+        brush.FloorLevel = 0;
+    }
+}
+"#;
+
+fn write(session: &mut EditorSession, path: &str, bytes: &[u8]) -> String {
+    let response = EditorHost.dispatch(
+        session,
+        EditorHostRequest::new(api::ASSETS_EDITOR_ASSETS_WRITE_BYTES)
+            .with_argument("path", path.into())
+            .with_argument("bytes", BASE64.encode(bytes).into())
+            .with_argument("undoLabel", "Palette fixture".into()),
+    );
+    assert!(response.is_success(), "{response:?}");
+    response.value.unwrap().as_str().unwrap().to_string()
+}
+
+fn palette_editor() -> (
+    [tempfile::TempDir; 2],
+    App,
+    SessionThread,
+    acacia_core::Entity,
+) {
+    let project = tempfile::tempdir().unwrap();
+    let build = tempfile::tempdir().unwrap();
+    let assembly = build_fixture_assembly(
+        &managed_editor_dir(),
+        build.path(),
+        &[("PaletteFixture.cs", INITIALIZE)],
+    );
+    let (mut session, _) =
+        EditorSession::create_project(project.path().join("project"), Some("sample-core".into()))
+            .unwrap();
+    let response = EditorHost.dispatch(
+        &mut session,
+        EditorHostRequest::new(api::PACKAGES_ENGINE_PACKAGES_SET_ENABLED).with_argument(
+            "enabled",
+            acacia_editor_protocol::EditorHostValue::List(vec![
+                "acacia-tilemap3d".into(),
+                "acacia-ui".into(),
+            ]),
+        ),
+    );
+    assert!(response.is_success(), "{response:?}");
+    session.set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
+    assert!(session
+        .new_world(Some("assets/palette.acacia".into()))
+        .is_success());
+    let (result, node) =
+        session.create_node_with_preset("Tiles", &["Tilemap3D"], NodeDimension::D3);
+    assert!(result.is_success(), "{result:?}");
+    let node = node.unwrap();
+    let mesh = write(
+        &mut session,
+        "assets/palette.mesh",
+        &acacia_mesh::encode_mesh(&acacia_mesh::primitives::cube_mesh()),
+    );
+    let material = write(&mut session, "assets/palette-material.acaciadata", b"type = \"acacia.material.unlitmaterial\"\nbase_color = [1.0,1.0,1.0,1.0]\nalpha_mode = \"opaque\"\n");
+    let mut tileset = String::from("type = \"acacia.tilemap.tileset3d\"\n");
+    for id in 7..=30 {
+        let name = if id == 30 {
+            "Ramp".to_string()
+        } else {
+            format!("Tile {id}")
+        };
+        tileset.push_str(&format!("[[tiles]]\nid = {id}\nname = \"{name}\"\n[[tiles.parts]]\nmesh = \"{mesh}\"\nmaterial = \"{material}\"\n"));
+    }
+    let tileset = write(
+        &mut session,
+        "assets/palette-tiles.acaciadata",
+        tileset.as_bytes(),
+    );
+    let request: EditorHostRequest = serde_json::from_value(json!({
+        "api": api::INSPECTION_INSPECTOR_SET_VALUE,
+        "arguments": {"node": node, "componentType": {"stableId": "acacia.tilemap.Tilemap3D", "displayName": "Tilemap 3D"}, "path": "Tileset", "value": {"kind": "Asset", "assetValue": tileset}}
+    })).unwrap();
+    assert!(EditorHost.dispatch(&mut session, request).is_success());
+    assert!(session.save_world().is_success());
+    assert!(session.select_node(&node).is_success());
+    let thread = SessionThread::spawn_services(move || {
+        let (_, logs) = acacia_console::LogCollector::channel();
+        EditorServices::new(EditorServiceInputs {
+            session: Rc::new(RefCell::new(session)),
+            managed_editor: Default::default(),
+            dock: acacia_editor::dock::controller::DockState::new(),
+            renderers: VisibleRenderers {
+                viewport: ViewportRenderer::new_without_gpu(256, 256),
+                asset_preview: ViewportRenderer::new_without_gpu(1, 1),
+                game_view: ViewportRenderer::new_without_gpu(1, 1),
+            },
+            thumbnail_renderer: ViewportRenderer::new_without_gpu(1, 1),
+            logs,
+        })
+        .map(|services| {
+            services.with_linked_editors(Rc::new(acacia_editor_rs::LinkedEditorSession::default()))
+        })
+    })
+    .unwrap();
+    thread
+        .handle()
+        .with_services(move |services| {
+            services
+                .reload_extensions(Some(&assembly))
+                .map(|_| ())
+                .map_err(|error| error.to_string())
+        })
+        .unwrap()
+        .unwrap();
+    assert!(thread
+        .handle()
+        .command(|session| session.activate_tool(TOOL))
+        .unwrap()
+        .is_success());
+    thread
+        .handle()
+        .with_services(|services| {
+            services.sync_active_tool();
+            services.sync_viewport_overlays();
+        })
+        .unwrap();
+    let (mut app, thread, entity) = fixture_from(thread);
+    // chrome::install enforces this primary-window minimum.
+    {
+        let window = app.world.resource_mut::<Windows>().primary_mut().unwrap();
+        window.width = 1100;
+        window.height = 720;
+    }
+    {
+        let window = app.world.resource_mut::<WindowState>();
+        window.width = 1100;
+        window.height = 720;
+    }
+    window_focus(&mut app, true);
+    pointer_frame(&mut app, [0.0, 0.0], false);
+    carry_declarations(&mut app, &thread);
+    assert!(thread
+        .handle()
+        .dispatch(EditorHostRequest::new(api::UNDO_EDITOR_UNDO_CLEAR))
+        .is_success());
+    ([project, build], app, thread, entity)
+}
+
+fn brush(thread: &SessionThread) -> Value {
+    let response = thread
+        .handle()
+        .dispatch(EditorHostRequest::new(api::TILEMAP3D_BRUSH_GET_STATE));
+    assert!(response.is_success(), "{response:?}");
+    serde_json::to_value(response.value.unwrap()).unwrap()
+}
+
+fn row(app: &App, tile: i64) -> Option<UiElementRect> {
+    let store = app.world.resource::<UiDocumentStore>();
+    let (_, document) = store
+        .iter()
+        .find(|(_, document)| document.element_handle(BODY).is_some())
+        .unwrap();
+    let view = document.element_handle("tiles").unwrap();
+    let button = document.collection_item_handle(view, &UiSelectionKey::Integer(tile), "tile")?;
+    Some(acacia_ui::presentation_element_rect(&app.world, document, button).unwrap())
+}
+
+fn center(rect: UiElementRect) -> [f32; 2] {
+    [
+        rect.x + rect.width.get() / 2.0,
+        rect.y + rect.height.get() / 2.0,
+    ]
+}
+fn inside(inner: UiElementRect, outer: UiElementRect) -> bool {
+    inner.width.get() > 0.0
+        && inner.height.get() > 0.0
+        && inner.x >= outer.x - 0.1
+        && inner.y >= outer.y - 0.1
+        && inner.x + inner.width.get() <= outer.x + outer.width.get() + 0.1
+        && inner.y + inner.height.get() <= outer.y + outer.height.get() + 0.1
+}
+fn click(app: &mut App, control: &str) {
+    let rect = content_rect(app, BODY, control).1;
+    click_at(app, center(rect));
+}
+
+fn assert_no_history(thread: &SessionThread, stage: &str) {
+    let view = thread.handle().read();
+    assert!(
+        !view.snapshot.can_undo,
+        "{stage}: unexpected undo {}",
+        view.snapshot.undo_label
+    );
+}
+
+#[test]
+fn mounted_palette_fits_and_edits_the_brush_at_the_minimum_window_size() {
+    let _turn = managed_session_turn();
+    let (_dirs, mut app, thread, entity) = palette_editor();
+    let (shown, panel) = panel_for(&app, entity, PALETTE);
+    assert!(shown);
+    assert_eq!(
+        (7..=30).filter(|tile| row(&app, *tile).is_some()).count(),
+        24,
+        "Mounted must hydrate the actual collection"
+    );
+    for control in [
+        "tile-search",
+        "mode-paint",
+        "mode-erase",
+        "mode-pick",
+        "floor-PositiveX",
+        "floor-PositiveY",
+        "floor-PositiveZ",
+        "floor-level",
+        "tiles",
+    ] {
+        let rect = content_rect(&app, BODY, control).1;
+        assert!(
+            inside(rect, panel),
+            "{control} {rect:?} escapes actual panel {panel:?}"
+        );
+    }
+    let world = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        acacia_ui::presentation_element_rect(
+            &app.world,
+            document,
+            document.element_handle("world-input").unwrap(),
+        )
+        .unwrap()
+    };
+    assert!(
+        inside(panel, world),
+        "panel {panel:?} escapes minimum-window viewport {world:?}"
+    );
+    assert_no_history(&thread, "after mount, before input");
+    click(&mut app, "mode-erase");
+    assert_eq!(brush(&thread)["mode"], 1);
+    click(&mut app, "mode-pick");
+    assert_eq!(brush(&thread)["mode"], 2);
+    click(&mut app, "mode-paint");
+    assert_eq!(brush(&thread)["mode"], 0);
+    assert_no_history(&thread, "after mode controls");
+    click(&mut app, "floor-PositiveX");
+    assert_eq!(brush(&thread)["floorAxis"], 2);
+    click(&mut app, "floor-PositiveZ");
+    assert_eq!(brush(&thread)["floorAxis"], 4);
+    click(&mut app, "floor-PositiveY");
+    assert_eq!(brush(&thread)["floorAxis"], 0);
+    assert_no_history(&thread, "after axis controls");
+    click(&mut app, "floor-level");
+    field_focus::retype(&mut app, "3");
+    viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
+    assert_eq!(brush(&thread)["floorLevel"], 3);
+    assert_no_history(&thread, "after floor level");
+    let grid = content_rect(&app, BODY, "tiles").1;
+    assert!(
+        !inside(row(&app, 30).unwrap(), grid),
+        "fixture must require real scrolling"
+    );
+    {
+        let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+        frames.begin_frame();
+        frames.drive_pointer(PRIMARY_WINDOW_ID, center(grid), &[]);
+        frames.drive_wheel(
+            PRIMARY_WINDOW_ID,
+            acacia_window::WindowWheel {
+                unit: acacia_window::WindowWheelUnit::Lines,
+                phase: acacia_window::WindowWheelPhase::Moved,
+                delta: [0.0, -1000.0],
+            },
+        );
+    }
+    host_frame(&mut app);
+    run_until_idle(&mut app);
+    let last = row(&app, 30).unwrap();
+    assert!(
+        inside(last, grid),
+        "real wheel must reveal last tile: {last:?} in {grid:?}"
+    );
+    click_at(&mut app, center(last));
+    assert_eq!(brush(&thread)["tileId"], 30);
+    assert_eq!(active_tool(&thread).as_str(), TOOL);
+    assert_no_history(&thread, "after scroll and tile selection");
+    click(&mut app, "tile-search");
+    field_focus::retype(&mut app, "rAm");
+    assert_eq!(
+        (7..=30).filter(|tile| row(&app, *tile).is_some()).count(),
+        1
+    );
+    let found = row(&app, 30).unwrap();
+    assert!(
+        inside(found, grid),
+        "filtered row {found:?} must be visible in {grid:?}"
+    );
+    click_at(&mut app, center(found));
+    assert_eq!(brush(&thread)["tileId"], 30);
+    assert_eq!(brush(&thread)["orientation"], 0);
+    assert_no_history(&thread, "after filtering and selection");
+    let old_canvas = content_rect(&app, BODY, "tile-search").0;
+    thread
+        .handle()
+        .with_services(|services| {
+            assert!(services.activate_tool("select").is_success());
+            services.sync_active_tool();
+            services.sync_viewport_overlays();
+        })
+        .unwrap();
+    carry_declarations(&mut app, &thread);
+    assert!(!panel_for(&app, entity, PALETTE).0);
+    thread
+        .handle()
+        .with_services(|services| {
+            services
+                .reload_extensions(None)
+                .map(|_| ())
+                .map_err(|error| error.to_string())
+        })
+        .unwrap()
+        .unwrap();
+    carry_declarations(&mut app, &thread);
+    assert!(
+        app.world
+            .resource::<UiDocumentStore>()
+            .get(old_canvas)
+            .is_none(),
+        "retiring the overlay must unmount its old document"
+    );
+    assert!(
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .console_entries
+            .iter()
+            .all(|entry| !entry.message.contains("failed")
+                && !entry.message.contains("InvalidEntity")),
+        "normal deactivation and retirement must not report lifecycle failures"
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

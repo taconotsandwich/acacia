@@ -8,7 +8,7 @@ fn inactive_tools_ignore_input_and_draw_nothing() {
             .call(
                 "toolPointer",
                 &json!({
-                    "phase": "down", "position": [2.0, 3.0],
+                    "phase": "down", "button": "primary", "position": [2.0, 3.0],
                     "rayOrigin": [0.0, 0.0, 1.0], "rayDirection": [0.0, 0.0, -1.0],
                     "viewProjection": glam::Mat4::IDENTITY.to_cols_array(), "viewSize": [256.0, 256.0],
                     "modifiers": {}
@@ -156,7 +156,7 @@ fn tool_instances_run_lifecycle_pointer_key_draw_and_availability() {
             .call(
                 "toolPointer",
                 &json!({
-                    "phase": "down", "position": [2.0, 3.0], "rayOrigin": [0.0, 0.0, 1.0],
+                    "phase": "down", "button": "primary", "position": [2.0, 3.0], "rayOrigin": [0.0, 0.0, 1.0],
                     "rayDirection": [0.0, 0.0, -1.0], "modifiers": {"control": true},
                     "viewProjection": glam::Mat4::IDENTITY.to_cols_array(), "viewSize": [256.0, 256.0]
                 })

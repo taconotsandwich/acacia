@@ -13,6 +13,7 @@ pub enum EditorEventKind {
     WorldChanged,
     UndoChanged,
     Terrain2DPointSelectionChanged,
+    Tilemap3DBrushChanged,
     BuildStarted,
     BuildFinished,
     AssetsChanged,

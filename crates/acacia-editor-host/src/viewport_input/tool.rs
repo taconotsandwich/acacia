@@ -1,3 +1,4 @@
+use acacia_editor_protocol::viewport::ToolPointerButton;
 use std::rc::Rc;
 
 use super::ViewportPointer;
@@ -45,7 +46,7 @@ impl EditorServices {
     /// Route a world-viewport pointer event: to the active declared tool
     /// first, then, when it ignores the event, to selection, the gizmo and
     /// the camera. A tool that captured the pointer gets every event until
-    /// the primary button is released.
+    /// the captured button is released.
     pub fn world_pointer(
         self: &Rc<Self>,
         pointer: WorldPointer<'_>,
@@ -81,19 +82,28 @@ impl EditorServices {
     /// Whether the active declared tool took `pointer`.
     fn offer_tool_pointer(self: &Rc<Self>, pointer: &WorldPointer<'_>) -> bool {
         self.sync_active_tool();
-        let (id, captured) = self.active_extension_tool();
+        let (id, captured_button) = self.active_extension_tool();
+        let captured = captured_button.is_some();
         let Some(id) = id else {
             return false;
         };
-        let primary = pointer.button == "left" && !pointer.modifiers.alt;
+        let pressed_button = match pointer.button {
+            "left" => ToolPointerButton::Primary,
+            "right" => ToolPointerButton::Secondary,
+            "middle" => ToolPointerButton::Middle,
+            _ => ToolPointerButton::None,
+        };
+        let offered = pressed_button != ToolPointerButton::None && !pointer.modifiers.alt;
         let phase = match pointer.phase {
             WorldPointerPhase::Move if captured => ToolPointerPhase::Drag,
-            WorldPointerPhase::Up if captured && pointer.button == "left" => ToolPointerPhase::Up,
+            WorldPointerPhase::Up if captured_button == Some(pressed_button) => {
+                ToolPointerPhase::Up
+            }
             _ if captured => return true,
             _ if self.viewport_input().borrow().drag_mode().is_some() => return false,
-            WorldPointerPhase::Down if primary => ToolPointerPhase::Down,
+            WorldPointerPhase::Down if offered => ToolPointerPhase::Down,
             WorldPointerPhase::Move => ToolPointerPhase::Move,
-            WorldPointerPhase::Up if primary => ToolPointerPhase::Up,
+            WorldPointerPhase::Up if offered => ToolPointerPhase::Up,
             _ => return false,
         };
         let [x, y] = pointer.buffer_position;
@@ -101,6 +111,7 @@ impl EditorServices {
         let view = self.render().viewport_tool_view();
         let event = ToolPointer {
             phase,
+            button: captured_button.unwrap_or(pressed_button),
             modifiers: pointer.modifiers,
             position: pointer.position,
             ray_origin,
@@ -133,9 +144,9 @@ impl EditorServices {
             self.finish_tool_operation_scope("the declared tool released the pointer");
         }
         self.set_tool_captured(match (phase, response) {
-            (ToolPointerPhase::Up, _) => false,
-            (_, ToolResponse::Captured) => true,
-            _ => captured,
+            (ToolPointerPhase::Up, _) => None,
+            (_, ToolResponse::Captured) => Some(event.button),
+            _ => captured_button,
         });
         if response == ToolResponse::Ignored {
             return captured;

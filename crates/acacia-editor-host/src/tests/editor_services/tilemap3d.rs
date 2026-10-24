@@ -1,0 +1,550 @@
+use acacia_editor_protocol::viewport::ToolPointerButton;
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use acacia_core::AssetId;
+use acacia_editor::host::EditorHost;
+use acacia_editor::session::EditorSession;
+use acacia_editor::state::NodeDimension;
+use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
+use acacia_tilemap::tilemap3d::{CellAxis, CellOrientation, TileData3D};
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use glam::{IVec3, Mat4};
+use serde_json::{json, Value};
+
+use crate::editor_services::{EditorServiceInputs, EditorServices};
+use crate::managed_editor::tests::declaration_differential::{
+    build_fixture_assembly, managed_editor_dir, MANAGED_TEST_LOCK,
+};
+use crate::managed_editor::{
+    CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
+    ToolModifiers, ToolPointer, ToolPointerPhase, ToolResponse,
+};
+use crate::render_coordinator::VisibleRenderers;
+use crate::viewport_contract::ViewportRenderer;
+
+const TOOL: &str = "acacia.tilemap3d.paint";
+const RESET_BRUSH: &str = r#"
+using Acacia.Editor;
+using Acacia.Engine.Tilemap3D;
+public static class TilemapToolFixture {
+    [OnCodeInitializing] public static void Initialize() {
+        var brush = Tilemap3DBrush.Current;
+        brush.TileId = 7;
+        brush.Orientation = CellOrientation.Identity;
+        brush.Mode = Tilemap3DPaintMode.Paint;
+        brush.FloorAxis = CellAxis.PositiveY;
+        brush.FloorLevel = 0;
+    }
+}
+"#;
+
+fn request(api: &str, arguments: Value) -> EditorHostRequest {
+    serde_json::from_value(json!({"api": api, "arguments": arguments})).unwrap()
+}
+
+fn dispatch(session: &mut EditorSession, api: &str, arguments: Value) -> EditorHostResponse {
+    let result = EditorHost::new().dispatch(session, request(api, arguments));
+    assert!(result.is_success(), "{api}: {result:?}");
+    result
+}
+
+struct TileTools {
+    services: Rc<EditorServices>,
+    node: String,
+    project: std::path::PathBuf,
+    _directory: tempfile::TempDir,
+}
+
+impl TileTools {
+    fn new(existing_data: bool) -> Self {
+        let directory = tempfile::tempdir().unwrap();
+        let assembly = build_fixture_assembly(&managed_editor_dir(), directory.path(), RESET_BRUSH);
+        let project = directory.path().join("project");
+        let (mut session, _) =
+            EditorSession::create_project(&project, Some("sample-core".into())).unwrap();
+        dispatch(
+            &mut session,
+            "Acacia.Editor.Packages.EnginePackages.SetEnabled",
+            json!({"enabled": ["acacia-tilemap3d", "acacia-ui"]}),
+        );
+        session.set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
+        assert!(session
+            .new_world(Some("assets/tiles.acacia".into()))
+            .is_success());
+        let (result, node) =
+            session.create_node_with_preset("Tilemap", &["Tilemap3D"], NodeDimension::D3);
+        assert!(result.is_success(), "{result:?}");
+        let node = node.unwrap();
+        let mesh = dispatch(&mut session, "Acacia.Editor.Assets.EditorAssets.WriteBytes", json!({
+            "path": "assets/cube.mesh", "bytes": BASE64.encode(acacia_mesh::encode_mesh(&acacia_mesh::primitives::cube_mesh())), "undoLabel": "Create mesh"
+        })).value.unwrap().as_str().unwrap().to_string();
+        let material = dispatch(&mut session, "Acacia.Editor.Assets.EditorAssets.WriteBytes", json!({
+            "path": "assets/material.acaciadata", "bytes": BASE64.encode(b"type = \"acacia.material.unlitmaterial\"\nbase_color = [1.0, 1.0, 1.0, 1.0]\nalpha_mode = \"opaque\"\n"), "undoLabel": "Create material"
+        })).value.unwrap().as_str().unwrap().to_string();
+        let source = format!(
+            "type = \"acacia.tilemap.tileset3d\"\n[[tiles]]\nid = 7\nname = \"Floor\"\n[[tiles.parts]]\nmesh = \"{}\"\nmaterial = \"{}\"\n",
+            mesh, material);
+        let tileset = dispatch(&mut session, "Acacia.Editor.Assets.EditorAssets.WriteBytes", json!({
+            "path": "assets/tiles.acaciadata", "bytes": BASE64.encode(source.as_bytes()), "undoLabel": "Create tileset"
+        })).value.unwrap().as_str().unwrap().to_string();
+        Self::set(&mut session, &node, "Tileset", &tileset);
+        if existing_data {
+            let data = dispatch(&mut session, "Acacia.Editor.Assets.EditorAssets.WriteBytes", json!({
+                "path": "assets/cells.tile-data-3d", "bytes": BASE64.encode(TileData3D::new().to_bytes()), "undoLabel": "Create data"
+            })).value.unwrap().as_str().unwrap().to_string();
+            Self::set(&mut session, &node, "TileData", &data);
+        }
+        assert!(session.save_world().is_success());
+        assert!(session.select_node(&node).is_success());
+        let (_, logs) = acacia_console::LogCollector::channel();
+        let services = Rc::new(
+            EditorServices::new(EditorServiceInputs {
+                session: Rc::new(RefCell::new(session)),
+                managed_editor: Default::default(),
+                dock: acacia_editor::dock::controller::DockState::new(),
+                renderers: VisibleRenderers {
+                    viewport: ViewportRenderer::new_without_gpu(256, 256),
+                    asset_preview: ViewportRenderer::new_without_gpu(1, 1),
+                    game_view: ViewportRenderer::new_without_gpu(1, 1),
+                },
+                thumbnail_renderer: ViewportRenderer::new_without_gpu(1, 1),
+                logs,
+            })
+            .unwrap(),
+        );
+        {
+            let _scope = services.extension_scope();
+            let document = CoreClrDeclarationProducer
+                .startup_declarations(Some(&assembly), None, &|_| Ok(()))
+                .unwrap();
+            services
+                .install_extensions(LoadedEditorDeclarations::from_provider(
+                    document,
+                    ExtensionProvider::CoreClr,
+                ))
+                .unwrap();
+        }
+        assert!(services
+            .session()
+            .borrow_mut()
+            .select_node(&node)
+            .is_success());
+        let activated = services.session().borrow_mut().activate_tool(TOOL);
+        assert!(
+            activated.is_success(),
+            "{activated:?}; tools={:?}",
+            services.session().borrow().snapshot().tools
+        );
+        services.sync_active_tool();
+        assert_eq!(
+            services.session().borrow().active_tool().as_str(),
+            TOOL,
+            "{:?}",
+            services.session().borrow().snapshot().console_entries
+        );
+        dispatch(
+            &mut services.session().borrow_mut(),
+            "Acacia.Editor.Undo.EditorUndo.Clear",
+            json!({}),
+        );
+        Self {
+            services,
+            node,
+            project,
+            _directory: directory,
+        }
+    }
+
+    fn set(session: &mut EditorSession, node: &str, field: &str, id: &str) {
+        dispatch(
+            session,
+            "Acacia.Editor.Inspection.Inspector.SetValue",
+            json!({
+                "node": node, "componentType": {"stableId": "acacia.tilemap.Tilemap3D", "displayName": "Tilemap 3D"},
+                "path": field, "value": {"kind": "Asset", "assetValue": id}
+            }),
+        );
+    }
+
+    fn data_id(&self) -> String {
+        let snapshot = self.services.session().borrow().snapshot();
+        let node = snapshot
+            .nodes
+            .iter()
+            .find(|node| node.id == self.node)
+            .unwrap();
+        node.components["Tilemap3D"].as_table().unwrap()["TileData"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    }
+
+    fn data(&self) -> TileData3D {
+        let id = self.data_id();
+        let response = dispatch(
+            &mut self.services.session().borrow_mut(),
+            "Acacia.Editor.Assets.EditorAssets.ReadBytes",
+            json!({"id": id}),
+        );
+        TileData3D::from_bytes(
+            &BASE64
+                .decode(response.value.unwrap().as_str().unwrap())
+                .unwrap(),
+        )
+        .unwrap()
+    }
+
+    fn pointer(&self, phase: ToolPointerPhase, x: f32, button: ToolPointerButton) -> ToolResponse {
+        self.pointer_ray(phase, [x, 10.0, 0.25], [0.0, -1.0, 0.0], button)
+    }
+
+    fn pointer_ray(
+        &self,
+        phase: ToolPointerPhase,
+        origin: [f32; 3],
+        direction: [f32; 3],
+        button: ToolPointerButton,
+    ) -> ToolResponse {
+        let _scope = self.services.extension_scope();
+        self.services
+            .invoke_tool_pointer(
+                TOOL,
+                &ToolPointer {
+                    phase,
+                    button,
+                    modifiers: ToolModifiers::default(),
+                    position: [0.0; 2],
+                    ray_origin: origin,
+                    ray_direction: direction,
+                    view_projection: Mat4::IDENTITY.to_cols_array(),
+                    view_size: [256.0; 2],
+                },
+            )
+            .unwrap()
+    }
+
+    fn brush(&self, state: Option<Value>) -> Value {
+        let _scope = self.services.extension_scope();
+        let (api, arguments) = match state {
+            Some(state) => (
+                "Acacia.Editor.Authoring.Tilemap3DBrush.SetState",
+                json!({"state": state}),
+            ),
+            None => ("Acacia.Editor.Authoring.Tilemap3DBrush.GetState", json!({})),
+        };
+        let result = self.services.dispatch(
+            &EditorHost::new(),
+            crate::render_coordinator::tick::EditorSurfaceMetrics {
+                world: None,
+                asset_preview: None,
+                game_view: None,
+            },
+            &request(api, arguments),
+        );
+        assert!(result.is_success(), "{result:?}");
+        serde_json::to_value(result.value.unwrap()).unwrap()
+    }
+
+    fn history(&self, api: &str) {
+        dispatch(&mut self.services.session().borrow_mut(), api, json!({}));
+        let _scope = self.services.extension_scope();
+        self.services.deliver_editor_events();
+    }
+}
+
+impl Drop for TileTools {
+    fn drop(&mut self) {
+        self.services.shutdown_with_host();
+    }
+}
+
+#[test]
+fn paint_stroke_writes_on_release_and_undo_reloads_the_previous_cells() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let tools = TileTools::new(true);
+    assert_eq!(
+        tools.pointer(ToolPointerPhase::Down, 0.25, ToolPointerButton::Primary),
+        ToolResponse::Captured
+    );
+    tools.pointer(ToolPointerPhase::Drag, 1.25, ToolPointerButton::Primary);
+    assert_eq!(tools.data().used_cell_count(), 0);
+    assert!(!tools.services.session().borrow().snapshot().can_undo);
+    tools.pointer(ToolPointerPhase::Up, 1.25, ToolPointerButton::Primary);
+    assert_eq!(tools.data().used_cell_count(), 2);
+    tools.services.draw_extension_tool();
+    assert_eq!(
+        tools
+            .services
+            .extension_tool_shapes()
+            .iter()
+            .filter(|shape| matches!(shape, crate::viewport_contract::ToolShape::Mesh { .. }))
+            .count(),
+        2,
+        "stroke ghosts remain until reimport reloads the tool"
+    );
+    assert_eq!(tools.data().get_tile(IVec3::ZERO).tile_id(), Some(7));
+    tools.history("Acacia.Editor.Undo.EditorUndo.Undo");
+    assert_eq!(tools.data().used_cell_count(), 0);
+    assert!(!tools.services.session().borrow().snapshot().can_undo);
+    tools.pointer(ToolPointerPhase::Down, 2.25, ToolPointerButton::Primary);
+    tools.pointer(ToolPointerPhase::Up, 2.25, ToolPointerButton::Primary);
+    assert_eq!(tools.data().used_cell_count(), 1);
+    assert_eq!(
+        tools.data().get_tile(IVec3::new(2, 0, 0)).tile_id(),
+        Some(7)
+    );
+}
+
+#[test]
+fn missing_data_create_assign_and_paint_undo_together() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let tools = TileTools::new(false);
+    tools.pointer(ToolPointerPhase::Down, 0.25, ToolPointerButton::Primary);
+    assert_eq!(tools.data_id(), AssetId::NIL.to_string());
+    tools.pointer(ToolPointerPhase::Up, 0.25, ToolPointerButton::Primary);
+    let id = tools.data_id();
+    let snapshot = tools.services.session().borrow().snapshot();
+    let path = &snapshot
+        .assets
+        .iter()
+        .find(|asset| asset.id == id)
+        .unwrap()
+        .path;
+    let file = tools.project.join(path);
+    assert!(file.is_file());
+    assert_eq!(tools.data().used_cell_count(), 1);
+    tools.history("Acacia.Editor.Undo.EditorUndo.Undo");
+    assert_eq!(tools.data_id(), AssetId::NIL.to_string());
+    assert!(!file.exists());
+    assert!(!tools.services.session().borrow().snapshot().can_undo);
+    tools.history("Acacia.Editor.Undo.EditorUndo.Redo");
+    assert_eq!(tools.data_id(), id);
+    assert_eq!(
+        tools.data().get_tile(IVec3::ZERO).orientation(),
+        CellOrientation::IDENTITY
+    );
+}
+
+#[test]
+fn escape_and_deactivation_cancel_a_stroke_without_an_asset_write() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let tools = TileTools::new(true);
+    tools.pointer(ToolPointerPhase::Down, 0.25, ToolPointerButton::Primary);
+    tools
+        .services
+        .extension_tool_key("Escape", true, ToolModifiers::default());
+    tools.pointer(ToolPointerPhase::Up, 0.25, ToolPointerButton::Primary);
+    assert_eq!(tools.data().used_cell_count(), 0);
+    assert!(!tools.services.session().borrow().snapshot().can_undo);
+    tools.pointer(ToolPointerPhase::Down, 0.25, ToolPointerButton::Primary);
+    tools.services.escape_world_view();
+    tools.services.sync_active_tool();
+    assert_eq!(tools.data().used_cell_count(), 0);
+    assert!(!tools.services.session().borrow().snapshot().can_undo);
+}
+
+#[test]
+fn brush_routes_share_typed_state_and_emit_only_real_change_notifications() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let tools = TileTools::new(true);
+    let recorder = crate::editor_events::tests::Recorder::new(tools.services.session());
+    tools
+        .services
+        .editor_events
+        .connect(recorder.clone(), &tools.services.session().borrow());
+    let _scope = tools.services.extension_scope();
+    let route = |api: &str, arguments: Value| {
+        tools.services.dispatch(
+            &EditorHost::new(),
+            crate::render_coordinator::tick::EditorSurfaceMetrics {
+                world: None,
+                asset_preview: None,
+                game_view: None,
+            },
+            &request(api, arguments),
+        )
+    };
+    let state =
+        json!({"tileId": 7, "orientation": 17, "mode": 1, "floorAxis": 4, "floorLevel": -3});
+    let changed = route(
+        "Acacia.Editor.Authoring.Tilemap3DBrush.SetState",
+        json!({"state": state}),
+    );
+    assert!(changed.is_success(), "{changed:?}");
+    assert_eq!(serde_json::to_value(changed.value.unwrap()).unwrap(), state);
+    tools.services.deliver_pending_editor_events();
+    assert_eq!(
+        recorder
+            .take()
+            .iter()
+            .filter(|event| event.contains("tilemap3dBrushChanged"))
+            .count(),
+        1
+    );
+    assert!(route(
+        "Acacia.Editor.Authoring.Tilemap3DBrush.SetState",
+        json!({"state": state})
+    )
+    .is_success());
+    tools.services.deliver_pending_editor_events();
+    assert!(recorder.take().is_empty());
+    let mut invalid = state.clone();
+    invalid["orientation"] = json!(24);
+    assert!(!route(
+        "Acacia.Editor.Authoring.Tilemap3DBrush.SetState",
+        json!({"state": invalid})
+    )
+    .is_success());
+    tools.services.deliver_pending_editor_events();
+    assert!(recorder.take().is_empty());
+    let observed = route("Acacia.Editor.Authoring.Tilemap3DBrush.GetState", json!({}));
+    assert!(observed.is_success(), "{observed:?}");
+    assert_eq!(
+        serde_json::to_value(observed.value.unwrap()).unwrap(),
+        state
+    );
+}
+
+#[test]
+fn clearing_existing_tile_data_uses_the_same_absent_reference_before_paint() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let tools = TileTools::new(true);
+    let previous = tools.data_id();
+    TileTools::set(
+        &mut tools.services.session().borrow_mut(),
+        &tools.node,
+        "TileData",
+        "",
+    );
+    {
+        let _scope = tools.services.extension_scope();
+        tools.services.deliver_editor_events();
+    }
+    tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
+    assert_eq!(tools.data_id(), "");
+    assert_eq!(
+        tools.pointer(ToolPointerPhase::Down, 2.25, ToolPointerButton::Primary),
+        ToolResponse::Captured
+    );
+    tools.pointer(ToolPointerPhase::Up, 2.25, ToolPointerButton::Primary);
+    assert_ne!(tools.data_id(), previous);
+    assert_eq!(
+        tools.data().get_tile(IVec3::new(2, 0, 0)).tile_id(),
+        Some(7)
+    );
+    tools.history("Acacia.Editor.Undo.EditorUndo.Undo");
+    assert_eq!(tools.data_id(), "");
+    assert!(!tools.services.session().borrow().snapshot().can_undo);
+    assert_eq!(
+        tools.pointer(ToolPointerPhase::Down, 0.25, ToolPointerButton::Primary),
+        ToolResponse::Captured
+    );
+    tools
+        .services
+        .extension_tool_key("Escape", true, ToolModifiers::default());
+    tools.history("Acacia.Editor.Undo.EditorUndo.Redo");
+    assert_eq!(tools.data().used_cell_count(), 1);
+}
+
+#[test]
+fn hit_face_paint_right_drag_erase_and_pick_share_the_committed_cells() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let tools = TileTools::new(true);
+    tools.pointer(ToolPointerPhase::Down, 0.25, ToolPointerButton::Primary);
+    tools.pointer(ToolPointerPhase::Up, 0.25, ToolPointerButton::Primary);
+    let mut brush = tools.brush(None);
+    brush["orientation"] = json!(17);
+    tools.brush(Some(brush.clone()));
+    tools.pointer(ToolPointerPhase::Down, 0.25, ToolPointerButton::Primary);
+    tools.pointer(ToolPointerPhase::Up, 0.25, ToolPointerButton::Primary);
+    assert_eq!(tools.data().used_cell_count(), 2);
+    assert_eq!(
+        tools.data().get_tile(IVec3::Y).orientation(),
+        CellOrientation::new(17).unwrap()
+    );
+    brush["mode"] = json!(2);
+    brush["orientation"] = json!(5);
+    tools.brush(Some(brush));
+    assert_eq!(
+        tools.pointer(ToolPointerPhase::Down, 0.25, ToolPointerButton::Primary),
+        ToolResponse::Handled
+    );
+    let mut picked = tools.brush(None);
+    assert_eq!(picked["tileId"], 7);
+    assert_eq!(picked["orientation"], 17);
+    picked["mode"] = json!(0);
+    tools.brush(Some(picked));
+    assert_eq!(
+        tools.pointer(ToolPointerPhase::Down, 0.25, ToolPointerButton::Secondary),
+        ToolResponse::Captured
+    );
+    tools.pointer(ToolPointerPhase::Drag, 0.25, ToolPointerButton::Secondary);
+    assert_eq!(tools.data().used_cell_count(), 2);
+    tools.pointer(ToolPointerPhase::Up, 0.25, ToolPointerButton::Secondary);
+    assert_eq!(tools.data().used_cell_count(), 1);
+    assert_eq!(tools.data().get_tile(IVec3::ZERO).tile_id(), Some(7));
+    tools.history("Acacia.Editor.Undo.EditorUndo.Undo");
+    assert_eq!(tools.data().used_cell_count(), 2);
+    tools.history("Acacia.Editor.Undo.EditorUndo.Undo");
+    assert_eq!(tools.data().used_cell_count(), 1, "pick adds no undo entry");
+    tools.history("Acacia.Editor.Undo.EditorUndo.Undo");
+    assert_eq!(tools.data().used_cell_count(), 0);
+    assert!(!tools.services.session().borrow().snapshot().can_undo);
+}
+
+#[test]
+fn transformed_rays_target_local_cells_and_the_selected_floor_axis() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let tools = TileTools::new(true);
+    let half = std::f64::consts::FRAC_PI_4;
+    dispatch(
+        &mut tools.services.session().borrow_mut(),
+        "Acacia.Editor.World.WorldNodes.SetTransform3D",
+        json!({
+            "node": tools.node,
+            "transform": {"position": [10.0,20.0,30.0], "rotation": [0.0,0.0,half.sin(),half.cos()], "scale": [2.0,3.0,4.0]}
+        }),
+    );
+    tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
+    for phase in [ToolPointerPhase::Down, ToolPointerPhase::Up] {
+        tools.pointer_ray(
+            phase,
+            [-20.0, 20.5, 31.0],
+            [1.0, 0.0, 0.0],
+            ToolPointerButton::Primary,
+        );
+    }
+    assert_eq!(tools.data().get_tile(IVec3::ZERO).tile_id(), Some(7));
+    let mut brush = tools.brush(None);
+    brush["floorAxis"] = json!(CellAxis::PositiveX as u8);
+    brush["floorLevel"] = json!(-2);
+    tools.brush(Some(brush));
+    for phase in [ToolPointerPhase::Down, ToolPointerPhase::Up] {
+        tools.pointer_ray(
+            phase,
+            [9.25, 40.0, 39.0],
+            [0.0, -1.0, 0.0],
+            ToolPointerButton::Primary,
+        );
+    }
+    assert_eq!(
+        tools.data().get_tile(IVec3::new(-2, 0, 2)).tile_id(),
+        Some(7)
+    );
+    assert_eq!(tools.data().used_cell_count(), 2);
+}

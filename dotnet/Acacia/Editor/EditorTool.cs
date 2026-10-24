@@ -55,7 +55,7 @@ public abstract class EditorTool
     }
 
     /// <summary>
-    /// The primary button's pointer in the world viewport. Return
+    /// The pointer in the world viewport, with the initiating button on captured drags. Return
     /// <see cref="ToolResponse.Captured"/> on <see cref="ToolPointerPhase.Down"/>
     /// to receive <see cref="ToolPointerPhase.Drag"/> and the release;
     /// <see cref="ToolResponse.Ignored"/> leaves the event to the editor.
@@ -133,8 +133,17 @@ public enum ToolModifiers
 /// A pointer event in the world viewport: the position in the viewport panel
 /// and the world ray under it.
 /// </summary>
+public enum ToolPointerButton
+{
+    None,
+    Primary,
+    Secondary,
+    Middle,
+}
+
 public readonly record struct ToolPointerEvent(
     ToolPointerPhase Phase,
+    ToolPointerButton Button,
     ToolModifiers Modifiers,
     Vector2 Position,
     Ray3D Ray,

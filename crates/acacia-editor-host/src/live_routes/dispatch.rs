@@ -114,6 +114,16 @@ fn dispatch_host(
             | AuthoringRoute::Terrain2DShapeToolSetSelectedPoint
             | AuthoringRoute::Terrain2DShapeToolSelectionChanged),
         ) => services.terrain_shape_tool_route(route, request),
+        #[cfg(all(
+            feature = "editor-package-acacia-tilemap3d",
+            feature = "editor-package-acacia-rendering",
+            feature = "editor-package-acacia-ui"
+        ))]
+        HostRoute::Authoring(
+            route @ (AuthoringRoute::Tilemap3DBrushGetState
+            | AuthoringRoute::Tilemap3DBrushSetState
+            | AuthoringRoute::Tilemap3DBrushChanged),
+        ) => services.tilemap_brush_route(route, request),
         HostRoute::Authoring(AuthoringRoute::AuthoringEditorToolsSetActive) => {
             match request
                 .arguments

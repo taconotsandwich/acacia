@@ -9,6 +9,8 @@ public sealed partial class Terrain2DShapeTool
 {
     protected override ToolResponse OnPointer(in ToolPointerEvent e)
     {
+        if (e.Phase != ToolPointerPhase.Move && e.Button != ToolPointerButton.Primary)
+            return ToolResponse.Ignored;
         pointer = e;
         if (node is null || !invertible || !TryLocal(e, out var local))
             return ToolResponse.Ignored;

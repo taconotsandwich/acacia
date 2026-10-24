@@ -192,4 +192,52 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Viewport, crate::routes::RefreshTarget::History],
         notes: ["Refuses unknown tools and tools unavailable for the current selection. Live activation also checks dimensions and IsAvailable before changing tools."],
     }
+
+    TILEMAP3D_TILE_DATA_QUERY => Tilemap3DTileDataQuery {
+        api: "Acacia.Editor.Authoring.TileData3D.Query",
+        kind: Query,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::Tilemap3DTileDataQuery)),
+        description: "Encoded JSON operation result.",
+        arguments: [("request", "string", true, "Encoded bytes and typed operation.")],
+        result: "string",
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
+        refresh: [],
+        notes: ["Uses the engine Tilemap3D implementation."],
+    }
+
+    TILEMAP3D_BRUSH_GET_STATE => Tilemap3DBrushGetState {
+        api: "Acacia.Editor.Authoring.Tilemap3DBrush.GetState",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::Tilemap3DBrushGetState)),
+        description: "object: shared brush state.",
+        arguments: [],
+        result: "object: shared brush state",
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
+        refresh: [],
+        notes: ["The engine paint tool and both language facades share one session brush."],
+    }
+
+    TILEMAP3D_BRUSH_SET_STATE => Tilemap3DBrushSetState {
+        api: "Acacia.Editor.Authoring.Tilemap3DBrush.SetState",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::Tilemap3DBrushSetState)),
+        description: "object: updated shared brush state.",
+        arguments: [("state", "object", true, "Typed tile, orientation, mode and floor state.")],
+        result: "object: updated shared brush state",
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
+        refresh: [],
+        notes: ["The engine paint tool and both language facades share one session brush."],
+    }
+
+    TILEMAP3D_BRUSH_CHANGED => Tilemap3DBrushChanged {
+        api: "Acacia.Editor.Authoring.Tilemap3DBrush.Changed",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::Tilemap3DBrushChanged)),
+        description: "Queue a brush-state notification from the engine paint tool.",
+        arguments: [],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
+        refresh: [],
+        notes: ["The engine paint tool and both language facades share one session brush."],
+    }
 }
