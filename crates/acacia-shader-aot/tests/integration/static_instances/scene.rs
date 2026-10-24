@@ -180,7 +180,7 @@ impl Scene {
     pub(super) fn path(&mut self, path: i64) {
         let features = if path == 1 {
             vec![acacia_render::config::FeatureConfig {
-                id: "acacia::forward_plus_lighting".to_string(),
+                id: "acacia::light_clusters".to_string(),
                 enabled: true,
                 settings: acacia_binary::Table::new(),
             }]

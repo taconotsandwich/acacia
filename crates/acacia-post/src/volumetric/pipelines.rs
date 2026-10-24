@@ -69,6 +69,8 @@ struct VolumetricScatterPipeline {
     pipeline: ComputePipeline,
     /// A 1x1 depth texture bound when the frame has no shadow atlas.
     no_shadow_atlas: TextureView,
+    no_shadow_array: TextureView,
+    no_shadow_cubes: TextureView,
     /// Zeroed shadow uniforms bound when the world has none.
     no_shadow_uniforms: Buffer,
     shadow_sampler: Sampler,
@@ -112,27 +114,45 @@ impl VolumetricScatterPipeline {
             entries.push(compute_buffer_entry(7, storage_read));
             entries.push(compute_buffer_entry(8, storage_read));
         }
+        for (binding, dimension) in [
+            (9, TextureViewDimension::D2Array),
+            (10, TextureViewDimension::CubeArray),
+            (11, TextureViewDimension::D2Array),
+        ] {
+            entries.push(BindGroupLayoutEntry {
+                binding,
+                visibility: ShaderStages::COMPUTE,
+                ty: BindingType::Texture {
+                    sample_type: TextureSampleType::Depth,
+                    view_dimension: dimension,
+                    multisampled: false,
+                },
+                count: None,
+            });
+        }
         let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: Some("volumetric_scatter_bgl"),
             entries: &entries,
         })?;
         let pipeline = volumetric_compute_pipeline(gpu, "volumetric_scatter", &layout, package)?;
-        let no_shadow_atlas = gpu
-            .create_texture(&TextureDescriptor {
-                label: Some("volumetric_scatter_no_shadow_atlas"),
-                size: Extent3d {
-                    width: 1,
-                    height: 1,
-                    depth_or_array_layers: 1,
-                },
+        let fallback = |dimension, layers| -> Result<TextureView, GpuError> {
+            Ok(gpu.create_texture(&TextureDescriptor {
+                label: Some("volumetric_scatter_no_shadow"),
+                size: Extent3d { width: 1, height: 1, depth_or_array_layers: layers },
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: TextureDimension::D2,
                 format: TextureFormat::Depth32Float,
                 usage: TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
-            })?
-            .create_view(&TextureViewDescriptor::default());
+            })?.create_view(&TextureViewDescriptor {
+                dimension: Some(dimension),
+                ..Default::default()
+            }))
+        };
+        let no_shadow_atlas = fallback(TextureViewDimension::D2, 1)?;
+        let no_shadow_array = fallback(TextureViewDimension::D2Array, 1)?;
+        let no_shadow_cubes = fallback(TextureViewDimension::CubeArray, 6)?;
         let no_shadow_uniforms = gpu.create_buffer_init(&BufferInitDescriptor {
             label: Some("volumetric_scatter_no_shadow_uniforms"),
             contents: &[0u8; SHADOW_UNIFORMS_BYTES],
@@ -149,6 +169,8 @@ impl VolumetricScatterPipeline {
             layout,
             pipeline,
             no_shadow_atlas,
+            no_shadow_array,
+            no_shadow_cubes,
             no_shadow_uniforms,
             shadow_sampler,
         })

@@ -30,12 +30,6 @@ mod occlusion;
 #[cfg(feature = "gpu-timings")]
 mod shadow_timings;
 
-/// The shaders of the screen-space and decal features.
-const POST3D: &[(&str, &[acacia_shader::ShaderVariantSet])] = &[(
-    "acacia-post/post3d",
-    acacia_post::shader_registry::POST3D_VARIANT_SETS,
-)];
-
 /// Apply an authored 3D renderer naming `path` and turning on `features`.
 fn author(app: &mut App, path: i64, features: &[&str]) {
     let config = PipelineConfig {
@@ -473,6 +467,7 @@ fn spawn_fading_sheet(app: &mut App) {
         PbrMaterial {
             base_color: [0.0, 0.0, 0.0, 1.0],
             emissive_color: [0.0, 1.0, 0.0],
+            emissive_strength: 1.0 / super::emissive::default_pre_exposure(),
             alpha_mode: AlphaMode::Cutoff(0.3),
             ..Default::default()
         },

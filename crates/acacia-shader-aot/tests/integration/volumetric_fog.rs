@@ -28,6 +28,7 @@ use super::render2d_frame::shader_backend;
 
 mod builds;
 mod pipelines;
+mod shadows;
 use pipelines::{fog_pipelines, FogPipelines, TEST_SHADERS};
 
 const SIZE: u32 = 64;
@@ -93,6 +94,7 @@ impl RenderFeature for LightsFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
+        shadows::build(graph, world);
         let bytes = light_buffer(world.resource::<FogScene>().light);
         graph.add_compute_pass("fog_lights", |builder| {
             builder.write_buffer(

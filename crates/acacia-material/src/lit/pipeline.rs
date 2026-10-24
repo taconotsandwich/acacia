@@ -46,7 +46,7 @@ pub struct LitPipelineRes {
     pub bindless_textures_bgl: Option<acacia_gpu::api::BindGroupLayout>,
     /// The targets the pipelines above draw into.
     pub target: PipelineTarget,
-    static_pipelines: [acacia_gpu::api::RenderPipeline; 4],
+    static_pipelines: [acacia_gpu::api::RenderPipeline; 2],
 }
 
 impl Resource for LitPipelineRes {}
@@ -222,21 +222,16 @@ impl LitPipelineRes {
             false,
         )?;
 
-        let make_static_module = |forward_plus: bool| {
-            let mut defines = BTreeSet::from(["STORAGE_INSTANCES".to_string()]);
-            if forward_plus {
-                defines.insert("FORWARD_PLUS".to_string());
-            }
-            let package = crate::shader_package::variant(shaders, "lit_forward", defines)?;
-            Ok::<_, ShaderError>(gpu.create_shader_module(
-                &acacia_gpu::api::ShaderModuleDescriptor {
-                    label: Some("lit_static_instances"),
-                    package: &package,
-                },
-            )?)
-        };
-        let storage_module = make_static_module(false)?;
-        let forward_plus_storage_module = make_static_module(true)?;
+        let package = crate::shader_package::variant(
+            shaders,
+            "lit_forward",
+            BTreeSet::from(["STORAGE_INSTANCES".to_string()]),
+        )?;
+        let storage_module =
+            gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+                label: Some("lit_static_instances"),
+                package: &package,
+            })?;
         let static_pipelines = [
             make_pipeline(
                 "lit_static_opaque",
@@ -249,20 +244,6 @@ impl LitPipelineRes {
                 "lit_static_cutoff",
                 &storage_module,
                 &pipeline_layout,
-                None,
-                true,
-            )?,
-            make_pipeline(
-                "lit_forward_plus_static_opaque",
-                &forward_plus_storage_module,
-                &forward_plus_pipeline_layout,
-                None,
-                true,
-            )?,
-            make_pipeline(
-                "lit_forward_plus_static_cutoff",
-                &forward_plus_storage_module,
-                &forward_plus_pipeline_layout,
                 None,
                 true,
             )?,
@@ -380,14 +361,13 @@ impl LitPipelineRes {
     pub(crate) fn static_pipeline_for(
         &self,
         alpha_mode: AlphaMode,
-        forward_plus: bool,
     ) -> Option<&acacia_gpu::api::RenderPipeline> {
         let alpha = match alpha_mode {
             AlphaMode::Opaque => 0,
             AlphaMode::Cutoff(_) => 1,
             AlphaMode::Blend => return None,
         };
-        Some(&self.static_pipelines[usize::from(forward_plus) * 2 + alpha])
+        Some(&self.static_pipelines[alpha])
     }
 
     pub fn pipeline_for(&self, alpha_mode: AlphaMode) -> &acacia_gpu::api::RenderPipeline {

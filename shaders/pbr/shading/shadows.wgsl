@@ -25,7 +25,7 @@ fn shadow_map_visibility(light: GpuLight3D, world_pos: vec3<f32>, view_depth: f3
 #endif
 }
 
-@group(1) @binding(19) var contact_shadow_mask: texture_2d<u32>;
+@group(1) @binding(22) var contact_shadow_mask: texture_2d<u32>;
 
 fn shadow_visibility(light: GpuLight3D, world_pos: vec3<f32>, view_depth: f32, normal: vec3<f32>) -> f32 {
     let mapped = shadow_map_visibility(light, world_pos, view_depth, normal);

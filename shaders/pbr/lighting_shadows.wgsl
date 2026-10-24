@@ -29,7 +29,7 @@ struct ShadowUniforms {
 // Persistent spot maps; local_uv_rects[slot].x is the spot's array layer.
 @group(1) @binding(8) var shadow_spot_array: texture_depth_2d_array;
 @group(1) @binding(9) var shadow_sampler: sampler_comparison;
-@group(1) @binding(18) var shadow_depth_sampler: sampler;
+@group(1) @binding(21) var shadow_depth_sampler: sampler;
 
 // A fixed disk keeps filtering stable as the camera and frame index change.
 const SHADOW_DISK = array<vec2<f32>, 16>(

@@ -20,8 +20,6 @@ pub struct DeferredLightingPipelineRes {
     pub layouts: ForwardPipelineLayouts,
     /// The targets the pipeline draws into.
     pub target: PipelineTarget,
-    /// The IBL parameters the IBL variants read.
-    pub(crate) ibl_params: acacia_gpu::StreamedBuffer,
 }
 
 impl Resource for DeferredLightingPipelineRes {}

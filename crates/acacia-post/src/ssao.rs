@@ -17,7 +17,9 @@ use acacia_gpu::api::{
     PipelineLayoutDescriptor, ShaderModuleDescriptor, StorageTextureAccess, TextureSampleType,
     TextureView, TextureViewDescriptor, TextureViewDimension,
 };
-use acacia_gpu::{GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages};
+use acacia_gpu::{
+    BufferUsages, GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages, StreamedBuffer,
+};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::render_camera3d;

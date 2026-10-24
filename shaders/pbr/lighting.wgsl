@@ -2,6 +2,7 @@
 // surface from the G-buffer and shades it through pbr/shading, as forward
 // PBR does.
 #import "../common/math.wgsl"
+#import "../common/screen_uv.wgsl"
 #import "../common/uniforms.wgsl"
 #import "../light/types.wgsl"
 #import "brdf.wgsl"
@@ -21,11 +22,6 @@
 // value of each pixel's nearest sample.
 @group(2) @binding(6) var gbuffer_model: texture_2d<u32>;
 
-// Optional: Volumetric lighting - G-buffer inputs
-#ifdef HAS_VOLUMETRICS
-@group(2) @binding(8) var volumetric_texture: texture_2d<f32>;
-@group(2) @binding(9) var volumetric_sampler: sampler;
-#endif
 
 #import "shading/direct.wgsl"
 #import "shading/indirect.wgsl"
@@ -68,17 +64,8 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     // The screen-space ambient occlusion darkens the ambient light alone.
     let ambient = shade_indirect(surface, view_dir) * screen_occlusion(in.uv);
 
-    // Direct light is luminance, while probe irradiance must remain exposure-sensitive
-    // until environments declare a unit; only authored emissive is display-referred.
     let direct = shade_direct(surface, in.position.xy, world_pos, view_dir);
-    var color = ambient + direct + surface.emissive * camera.inv_exposure;
-
-#ifdef HAS_VOLUMETRICS
-    let vol = textureSampleLevel(volumetric_texture, volumetric_sampler, in.uv, 0.0);
-
-    // Inscattered light is additive, transmittance is multiplicative
-    color = color * (1.0 - vol.a) + vol.rgb;
-#endif
+    let color = (ambient + direct) * camera.pre_exposure + surface.emissive;
 
     return vec4<f32>(color, 1.0);
 }

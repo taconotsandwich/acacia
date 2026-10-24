@@ -114,7 +114,16 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                 pass.set_scissor_rect(0, 0, point_cube_resolution, point_cube_resolution);
                 pass.set_bind_group(0, &cube_vp_bg, &[]);
                 // One draw per caster, broadcast across the light's six faces.
-                draw_shadow_casters(pass, &draw_lists, res, indirect_args);
+                draw_shadow_casters(
+                    pass,
+                    &draw_lists,
+                    res,
+                    indirect_args,
+                    (
+                        cube_pipeline,
+                        shadow_pipeline.static_point_cube_pipeline.as_ref().unwrap(),
+                    ),
+                );
             });
         });
     }
@@ -193,7 +202,16 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                 pass.set_scissor_rect(0, 0, spot_array_resolution, spot_array_resolution);
                 pass.set_bind_group(0, &spot_vp_bg, &[]);
                 // One draw per caster, broadcast across the window's spot layers.
-                draw_shadow_casters(pass, &draw_lists, res, indirect_args);
+                draw_shadow_casters(
+                    pass,
+                    &draw_lists,
+                    res,
+                    indirect_args,
+                    (
+                        spot_pipeline,
+                        shadow_pipeline.static_spot_pipeline.as_ref().unwrap(),
+                    ),
+                );
             });
         });
     }
@@ -263,7 +281,13 @@ fn build_layer(graph: &mut RenderGraph, shadow: LocalShadowData) {
             pass.set_viewport(0.0, 0.0, resolution as f32, resolution as f32, 0.0, 1.0);
             pass.set_scissor_rect(0, 0, resolution, resolution);
             pass.set_bind_group(0, &group, &[]);
-            draw_shadow_casters(pass, &draw_lists, res, indirect_args_buffer(world, res));
+            draw_shadow_casters(
+                pass,
+                &draw_lists,
+                res,
+                indirect_args_buffer(world, res),
+                (&pipeline.pipeline, &pipeline.static_pipeline),
+            );
         });
     });
 }

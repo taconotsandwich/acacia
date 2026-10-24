@@ -86,7 +86,13 @@ impl RenderFeature for GBufferFeature {
                     .iter()
                     .map(|cmd| (cmd, MaterialPassMask::GBUFFER));
                 draw_pbr(pass, world, res, draws, |cmd| {
-                    pipeline_res.opaque_pipeline(cmd.crossfade, cmd.double_sided)
+                    if cmd.instances.is_some() {
+                        pipeline_res
+                            .static_pipeline_for(cmd.alpha_mode, false, cmd.double_sided)
+                            .expect("opaque static instance draw")
+                    } else {
+                        pipeline_res.opaque_pipeline(cmd.crossfade, cmd.double_sided)
+                    }
                 });
             });
         });

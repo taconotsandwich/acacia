@@ -20,7 +20,7 @@ use acacia_render3d::{indirect_draw_config_from_settings, IndirectDrawFeature};
 
 use crate::{
     DecalFeature, DeferredLightingFeature, GBufferFeature, LightClustersConfig,
-    LightClustersFeature, OpaqueUnlitFeature, ShadowFeature, SkyboxFeature, TransparentFeature,
+    LightClustersFeature, OpaqueUnlitFeature, ShadowFeature, SkyFeature, TransparentFeature,
 };
 
 /// Register every `acacia-rendering3d` catalog feature's constructor into `registry`.

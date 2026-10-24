@@ -141,9 +141,6 @@ const GBUFFER: [[u8; 4]; 4] = [
     [0, 0, 0, 0],
 ];
 
-/// The NDC depth of the [`GBUFFER`] surface.
-const DEPTH: f32 = 128.0 / 255.0;
-
 /// A directional, a point and a spot light, none shadowed. The deferred pass
 /// rebuilds the sampled pixel's position mirrored in y from where forward
 /// rasterizes it, so the point and spot lights sit straight above the pixel

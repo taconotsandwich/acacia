@@ -1,4 +1,7 @@
-include!("gpu_inventory_sources.rs");
+include!("gpu_inventory/data.rs");
+
+#[path = "gpu_inventory/hosts.rs"]
+mod gpu_hosts;
 
 #[test]
 fn gpu_probe_test_source_inventory_is_derived_and_exact() {

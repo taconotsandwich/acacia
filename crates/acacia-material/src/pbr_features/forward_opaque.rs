@@ -118,7 +118,13 @@ impl RenderFeature for ForwardOpaquePbrFeature {
                             .map(|cmd| (cmd, MaterialPassMask::GBUFFER)),
                     );
                 draw_pbr(pass, world, res, draws, |cmd| {
-                    pipeline_res.forward_opaque_pipeline(cmd.crossfade, cmd.double_sided)
+                    if cmd.instances.is_some() {
+                        pipeline_res
+                            .static_pipeline_for(cmd.alpha_mode, true, cmd.double_sided)
+                            .expect("opaque static instance draw")
+                    } else {
+                        pipeline_res.forward_opaque_pipeline(cmd.crossfade, cmd.double_sided)
+                    }
                 });
             });
         });

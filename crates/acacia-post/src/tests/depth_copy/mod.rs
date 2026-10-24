@@ -4,7 +4,7 @@ use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::PipelineSlot;
 
 #[test]
-fn depth_copy_requires_the_depth_buffer() {
+fn depth_copy_requires_scene_depth() {
     let feature = DepthCopyFeature;
     let requires = feature.requires();
     assert_eq!(requires.len(), 1);
@@ -32,7 +32,7 @@ fn depth_copy_builds_compute_pass() {
     let mut graph = RenderGraph::new(1920, 1080);
     let world = World::new();
 
-    // Provide the depth that depth_copy reads
+    // Provide the depth input that depth_copy reads
     graph.add_pass("gbuffer", |b| {
         b.write_depth("depth", TextureFormat::Depth32Float);
     });

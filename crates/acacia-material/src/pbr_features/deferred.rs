@@ -1,5 +1,7 @@
 use super::*;
 
+mod gbuffer;
+
 /// Fullscreen deferred lighting pass with Cook-Torrance BRDF. Reads the
 /// gbuffer textures and produces an HDR color output.
 pub struct DeferredLightingFeature;
@@ -37,7 +39,6 @@ impl RenderFeature for DeferredLightingFeature {
             PipelineSlot::Buffer("light_buffer".into()),
             // Optional: PipelineSlot::Color("ao_blurred") -- from SSAO, read
             // through the lighting group
-            // Optional: PipelineSlot::Color("volumetric_result") -- from Volumetrics
         ]
     }
 
@@ -46,9 +47,6 @@ impl RenderFeature for DeferredLightingFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        if !graph.has_resource("depth_linear") {
-            acacia_post::DepthCopyFeature.build(graph, world);
-        }
         let hdr_format = world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)
@@ -69,12 +67,6 @@ impl RenderFeature for DeferredLightingFeature {
             b.read("depth");
             if multisampled {
                 b.read_depth("depth");
-            }
-
-            // Optional: Volumetric lighting
-            let has_volumetrics = b.has_resource("volumetric_result");
-            if has_volumetrics {
-                b.read("volumetric_result");
             }
 
             // The SSAO, when on, darkens the ambient light.
@@ -98,129 +90,8 @@ impl RenderFeature for DeferredLightingFeature {
                     return;
                 };
 
-                let Some(&albedo_id) = res.resource_names.get("albedo") else {
-                    return;
-                };
-                let Some(&normal_id) = res.resource_names.get("normal") else {
-                    return;
-                };
-                let Some(&mr_id) = res.resource_names.get("metallic_roughness") else {
-                    return;
-                };
-                let Some(&emissive_id) = res.resource_names.get("emissive") else {
-                    return;
-                };
-                let Some(&depth_id) = res.resource_names.get("depth") else {
-                    return;
-                };
-                let Some(&model_id) = res.resource_names.get("model") else {
-                    return;
-                };
-
-                let Some(albedo_handle) = res.allocations.texture_handle(albedo_id) else {
-                    return;
-                };
-                let Some(normal_handle) = res.allocations.texture_handle(normal_id) else {
-                    return;
-                };
-                let Some(mr_handle) = res.allocations.texture_handle(mr_id) else {
-                    return;
-                };
-                let Some(emissive_handle) = res.allocations.texture_handle(emissive_id) else {
-                    return;
-                };
-                let Some(depth_handle) = res.allocations.texture_handle(depth_id) else {
-                    return;
-                };
-                let Some(model_handle) = res.allocations.texture_handle(model_id) else {
-                    return;
-                };
-
-                let Ok(albedo_view) = res.textures.view(albedo_handle) else {
-                    return;
-                };
-                let Ok(normal_view) = res.textures.view(normal_handle) else {
-                    return;
-                };
-                let Ok(mr_view) = res.textures.view(mr_handle) else {
-                    return;
-                };
-                let Ok(emissive_view) = res.textures.view(emissive_handle) else {
-                    return;
-                };
-                let Ok(model_view) = res.textures.view(model_handle) else {
-                    return;
-                };
-                let Ok(depth_texture) = res.textures.texture(depth_handle) else {
-                    return;
-                };
-                let depth_view =
-                    depth_texture.create_view(&acacia_gpu::api::TextureViewDescriptor {
-                        label: Some("gbuffer_depth_view"),
-                        aspect: acacia_gpu::api::TextureAspect::DepthOnly,
-                        ..Default::default()
-                    });
-
-                let Ok(sampler) = res.gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
-                    label: Some("gbuffer_sampler"),
-                    mag_filter: acacia_gpu::api::FilterMode::Nearest,
-                    min_filter: acacia_gpu::api::FilterMode::Nearest,
-                    ..Default::default()
-                }) else {
-                    tracing::warn!("deferred_lighting: gbuffer sampler creation failed");
-                    return;
-                };
-
-                let Ok(gbuffer_bg) =
-                    res.gpu
-                        .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                            label: Some("gbuffer_textures"),
-                            layout: &pipeline_res.gbuffer_bg_layout,
-                            entries: &[
-                                acacia_gpu::api::BindGroupEntry {
-                                    binding: 0,
-                                    resource: acacia_gpu::api::BindingResource::TextureView(
-                                        albedo_view,
-                                    ),
-                                },
-                                acacia_gpu::api::BindGroupEntry {
-                                    binding: 1,
-                                    resource: acacia_gpu::api::BindingResource::TextureView(
-                                        normal_view,
-                                    ),
-                                },
-                                acacia_gpu::api::BindGroupEntry {
-                                    binding: 2,
-                                    resource: acacia_gpu::api::BindingResource::TextureView(
-                                        mr_view,
-                                    ),
-                                },
-                                acacia_gpu::api::BindGroupEntry {
-                                    binding: 3,
-                                    resource: acacia_gpu::api::BindingResource::TextureView(
-                                        emissive_view,
-                                    ),
-                                },
-                                acacia_gpu::api::BindGroupEntry {
-                                    binding: 4,
-                                    resource: acacia_gpu::api::BindingResource::Sampler(&sampler),
-                                },
-                                acacia_gpu::api::BindGroupEntry {
-                                    binding: 5,
-                                    resource: acacia_gpu::api::BindingResource::TextureView(
-                                        &depth_view,
-                                    ),
-                                },
-                                acacia_gpu::api::BindGroupEntry {
-                                    binding: 6,
-                                    resource: acacia_gpu::api::BindingResource::TextureView(
-                                        model_view,
-                                    ),
-                                },
-                            ],
-                        })
-                else {
-                    tracing::warn!("deferred_lighting: gbuffer bind group creation failed");
+                let Some(gbuffer_bg) = gbuffer::bind(res, &pipeline_res.gbuffer_bg_layout) else {
+                    tracing::warn!("deferred_lighting: G-buffer binding failed");
                     return;
                 };
 

@@ -27,11 +27,7 @@ fn contact_pixel(
     } else {
         white()
     };
-    let extra = Extra {
-        registries: POST3D,
-        setup: |_| {},
-    };
-    let (mut app, target, camera, _) = world_space_app(gpu, scene.samples, material, extra);
+    let (mut app, target, camera, _) = world_space_app(gpu, scene.samples, material, NO_EXTRA);
     app.add_plugin(AdvancedRenderingPlugin::with_config(
         AdvancedRenderingConfig {
             contact_shadows: Some(ContactShadowConfig {

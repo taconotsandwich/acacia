@@ -421,8 +421,17 @@ impl OpaqueUnlitFeature {
                             if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
                                 continue;
                             }
-                            let target_pipeline = lit_pipeline
-                                .pipeline_for_with_crossfade(cmd.alpha_mode, cmd.crossfade);
+                            let target_pipeline = if cmd.instances.is_some() {
+                                let Some(pipeline) =
+                                    lit_pipeline.static_pipeline_for(cmd.alpha_mode)
+                                else {
+                                    continue;
+                                };
+                                pipeline
+                            } else {
+                                lit_pipeline
+                                    .pipeline_for_with_crossfade(cmd.alpha_mode, cmd.crossfade)
+                            };
                             let target_ptr =
                                 target_pipeline as *const acacia_gpu::api::RenderPipeline;
                             let need_switch = current_pipeline

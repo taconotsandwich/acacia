@@ -119,13 +119,11 @@ macro_rules! volumetric_build {
         let scatter_clustered = Arc::clone(&self.scatter_clustered);
         graph.add_compute_pass("volumetric_scatter", |b| {
             b.read_buffer("light_buffer");
-            // Optional: a shadow atlas produced by the shadow-CSM pass. When
-            // present we sample it per froxel cell to produce real god-ray
-            // silhouettes; otherwise the pass falls back to an unconditional
-            // accumulation (the shader's `shadow_enabled` flag is 0.0).
-            let has_shadow_atlas = b.has_resource("shadow_atlas");
-            if has_shadow_atlas {
-                b.read("shadow_atlas");
+            // Read the maps imported for this output, including the local
+            // arrays rendered once in the frame graph.
+            let shadow_names = ["shadow_atlas", "shadow_cascades", "shadow_point_cubes", "shadow_spot_array"];
+            for name in shadow_names {
+                if b.has_resource(name) { b.read(name); }
             }
             if clustered {
                 b.read_buffer("volumetric_cluster_params");
@@ -204,26 +202,29 @@ macro_rules! volumetric_build {
                 let view = active_camera_view(world);
                 let inv_view = view.inverse();
 
-                // Resolve the shadow atlas + shadow uniform buffer. Both must
-                // be available to enable shadow sampling; otherwise we bind a
-                // 1×1 dummy depth texture + a zeroed uniform buffer so the
-                // shader pipeline layout stays constant, and we flag
-                // `shadow_enabled = 0.0` so the shader skips the comparison.
-                let shadow_atlas_view = if has_shadow_atlas {
-                    res.resource_names
-                        .get("shadow_atlas")
-                        .and_then(|&id| res.allocations.texture_handle(id))
-                        .and_then(|handle| res.textures.view(handle).ok())
-                } else {
-                    None
+                let shadow_view = |name: &str, dimension| {
+                    let id = *res.resource_names.get(name)?;
+                    let handle = res.allocations.texture_handle(id)?;
+                    let texture = res.textures.texture(handle).ok()?;
+                    Some(texture.create_view(&TextureViewDescriptor {
+                        label: Some("volumetric_shadow_view"),
+                        dimension: Some(dimension),
+                        ..Default::default()
+                    }))
                 };
+                let shadow_atlas_view = shadow_view("shadow_atlas", TextureViewDimension::D2);
+                let cascade_view = shadow_view("shadow_cascades", TextureViewDimension::D2Array);
+                let point_view = shadow_view("shadow_point_cubes", TextureViewDimension::CubeArray);
+                let spot_view = shadow_view("shadow_spot_array", TextureViewDimension::D2Array);
                 let shadow_uniform_handle = world
                     .get_resource::<ShadowUniformBuffer>()
                     .map(|res| res.buffer);
                 let shadow_uniform_buffer =
                     shadow_uniform_handle.and_then(|handle| res.buffers.get(handle).ok());
 
-                let shadow_enabled = shadow_atlas_view.is_some() && shadow_uniform_buffer.is_some();
+                let shadow_enabled = shadow_uniform_buffer.is_some()
+                    && (shadow_atlas_view.is_some() || cascade_view.is_some()
+                        || point_view.is_some() || spot_view.is_some());
 
                 let params = VolumetricParamsGpu {
                     froxel: FroxelParamsGpu {
@@ -261,112 +262,11 @@ macro_rules! volumetric_build {
                     return;
                 };
 
-                let atlas_view_ref = shadow_atlas_view.unwrap_or(&pipeline.no_shadow_atlas);
+                let atlas_view_ref = shadow_atlas_view.as_ref().unwrap_or(&pipeline.no_shadow_atlas);
                 let shadow_uniform_binding = match shadow_uniform_buffer {
                     Some(buf) => buf.as_entire_binding(),
                     None => pipeline.no_shadow_uniforms.as_entire_binding(),
                 };
-
-                // Base bindings 0..5 (params, lights, froxel grid, shadow atlas,
-                // shadow sampler, shadow uniforms). Bindings 6..8 (light
-                // cluster buffers) are appended only for the clustered variant so
-                // the layout matches the compiled shader exactly.
-                let storage_read = BindingType::Buffer {
-                    ty: BufferBindingType::Storage { read_only: true },
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                };
-                let mut layout_entries = vec![
-                    // binding 0: VolumetricParams uniform
-                    BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: ShaderStages::COMPUTE,
-                        ty: BindingType::Buffer {
-                            ty: BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                    // binding 1: LightBuffer3D storage (read)
-                    BindGroupLayoutEntry {
-                        binding: 1,
-                        visibility: ShaderStages::COMPUTE,
-                        ty: storage_read,
-                        count: None,
-                    },
-                    // binding 2: froxel_grid storage (read_write)
-                    BindGroupLayoutEntry {
-                        binding: 2,
-                        visibility: ShaderStages::COMPUTE,
-                        ty: BindingType::Buffer {
-                            ty: BufferBindingType::Storage { read_only: false },
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                    // binding 3: shadow_atlas depth texture
-                    BindGroupLayoutEntry {
-                        binding: 3,
-                        visibility: ShaderStages::COMPUTE,
-                        ty: BindingType::Texture {
-                            sample_type: TextureSampleType::Depth,
-                            view_dimension: TextureViewDimension::D2,
-                            multisampled: false,
-                        },
-                        count: None,
-                    },
-                    // binding 4: shadow_sampler (comparison)
-                    BindGroupLayoutEntry {
-                        binding: 4,
-                        visibility: ShaderStages::COMPUTE,
-                        ty: BindingType::Sampler(SamplerBindingType::Comparison),
-                        count: None,
-                    },
-                    // binding 5: shadow_uniforms (matches `ShadowBuffer`)
-                    BindGroupLayoutEntry {
-                        binding: 5,
-                        visibility: ShaderStages::COMPUTE,
-                        ty: BindingType::Buffer {
-                            ty: BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                ];
-                if clustered_active {
-                    // binding 6: light_cluster_params (uniform copy from prepass)
-                    layout_entries.push(BindGroupLayoutEntry {
-                        binding: 6,
-                        visibility: ShaderStages::COMPUTE,
-                        ty: BindingType::Buffer {
-                            ty: BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    });
-                    // bindings 7/8: light_clusters / light_cluster_indices (storage)
-                    for binding in 7u32..=8 {
-                        layout_entries.push(BindGroupLayoutEntry {
-                            binding,
-                            visibility: ShaderStages::COMPUTE,
-                            ty: storage_read,
-                            count: None,
-                        });
-                    }
-                }
-                let Ok(bind_group_layout) =
-                    device.create_bind_group_layout(&BindGroupLayoutDescriptor {
-                        label: Some("volumetric_scatter_bgl"),
-                        entries: &layout_entries,
-                    })
-                else {
-                    return;
-                };
-
                 let mut bind_group_entries = vec![
                     BindGroupEntry {
                         binding: 0,
@@ -393,6 +293,16 @@ macro_rules! volumetric_build {
                         resource: shadow_uniform_binding,
                     },
                 ];
+                for (binding, view) in [
+                    (9, cascade_view.as_ref().unwrap_or(&pipeline.no_shadow_array)),
+                    (10, point_view.as_ref().unwrap_or(&pipeline.no_shadow_cubes)),
+                    (11, spot_view.as_ref().unwrap_or(&pipeline.no_shadow_array)),
+                ] {
+                    bind_group_entries.push(BindGroupEntry {
+                        binding,
+                        resource: BindingResource::TextureView(view),
+                    });
+                }
                 if let Some((fp_params, fp_clusters, fp_indices)) = cluster_buffers {
                     bind_group_entries.push(BindGroupEntry {
                         binding: 6,

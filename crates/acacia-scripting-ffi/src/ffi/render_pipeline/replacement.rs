@@ -4,9 +4,7 @@ use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, SamplerCache, TextureSt
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_light3d::shadow::{ShadowConfig, ShadowUniformBuffer};
 #[cfg(feature = "acacia-rendering3d")]
-use acacia_material::{
-    DefaultMaterialBindGroups, MaterialBindGroupStore, ShadowDepthPipelineRes, SkyboxCubemapConfig,
-};
+use acacia_material::{DefaultMaterialBindGroups, MaterialBindGroupStore, ShadowDepthPipelineRes};
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_render::RenderTargetSettings;
 #[cfg(feature = "acacia-rendering3d")]

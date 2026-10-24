@@ -285,6 +285,11 @@ pub(crate) fn normalize_feature_settings(
                 u32::MAX,
             )?;
         }
+        "AcaciaVolumetricFeature" => {
+            insert_u32(&mut settings, source, "grid_width", 160, 1, 256)?;
+            insert_u32(&mut settings, source, "grid_height", 90, 1, 256)?;
+            insert_u32(&mut settings, source, "depth_slices", 64, 1, 256)?;
+        }
         "AcaciaContactShadowFeature" => {
             insert_non_negative_f32(&mut settings, source, "length", 0.5)?;
             insert_non_negative_f32(&mut settings, source, "max_distance", 50.0)?;
@@ -358,6 +363,14 @@ fn allowed_fields(authored_type: &str) -> &'static [&'static str] {
         ],
         "AcaciaLightClustersFeature" => &["tile_size", "cluster_count_z", "max_lights_per_cluster"],
         "AcaciaSsaoFeature" => &["radius", "bias", "sample_count"],
+        "AcaciaDepthOfFieldFeature" => &["max_blur_radius"],
+        "AcaciaMotionBlurFeature" => &["amount", "max_blur_radius", "sample_count"],
+        "AcaciaTemporalAntiAliasingFeature" => &[
+            "quality",
+            "sharpness",
+            "current_frame_weight",
+            "anti_flicker",
+        ],
         "AcaciaContactShadowFeature" => &[
             "length",
             "max_distance",

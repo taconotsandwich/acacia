@@ -1,6 +1,5 @@
 #import "../light/data.wgsl"
-#import "../pbr/shading/direct.wgsl"
-#import "../pbr/shading/indirect.wgsl"
+#import "../pbr/shading/punctual.wgsl"
 #import "terrain_common.wgsl"
 #import "terrain_vertex.wgsl"
 #import "terrain_fragment.wgsl"
@@ -17,10 +16,13 @@ fn fs_forward_main(in: VertexOutput) -> @location(0) vec4<f32> {
         max(sampled.metallic_roughness.y, 0.04),
         sampled.normal.a,
         vec3<f32>(0.0),
+        0.04,
     );
     let view_dir = normalize(view.camera_world.xyz - in.world_position);
-    let color = shade_indirect(surface, view_dir)
-        + shade_direct(surface, in.world_position, view_dir);
+    var color = vec3<f32>(0.03) * surface.base_color.rgb * surface.occlusion;
+    for (var i = 0u; i < light_buffer.count; i = i + 1u) {
+        color += shade_light(surface, light_buffer.lights[i], in.world_position, 0.0, view_dir);
+    }
     // Light (in nits) takes the drawing camera's exposure, as mesh
     // forward lighting does.
     return vec4<f32>(color * frame.pre_exposure, surface.base_color.a);

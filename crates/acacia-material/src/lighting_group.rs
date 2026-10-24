@@ -12,8 +12,11 @@
 //!   its sampler
 //! - 17, every PBR variant: the screen-space ambient occlusion, which
 //!   darkens the ambient light
-//! - 18, shadowed PBR: nearest depth sampler for PCSS blocker search
-//! - 19, every PBR variant: per-light contact-shadow mask
+//! - 18-19, every PBR variant: the LTC table rect and disc lights are shaded
+//!   with (a `D2Array` of two layers) and its sampler
+//! - 20: the current view's atmosphere-light transmittance
+//! - 21, shadowed PBR: nearest depth sampler for PCSS blocker search
+//! - 22, every PBR variant: per-light contact-shadow mask
 //!
 //! What the frame lacks is bound to placeholders the shaders never sample
 //! or that change nothing: zeroed shadow uniforms see every light
@@ -37,6 +40,8 @@ pub use inputs::LightingInputs;
 const SHADOW_TEXTURES: u32 = 4;
 /// Environment textures, ambient occlusion and the contact-shadow mask.
 const PBR_TEXTURES: u32 = 5;
+/// Textures the area lights take: the LTC table.
+const LTC_TEXTURES: u32 = 1;
 /// The graph buffers that hold the light clusters, in binding order.
 const CLUSTER_BUFFERS: [&str; 3] = [
     "light_cluster_params",
@@ -62,7 +67,7 @@ impl LightingVariant {
     /// its lighting: shadowed when the device samples shadow maps and the
     /// shadow maps and ambient light fit in `texture_limit` with them.
     pub fn choose(shadow_maps_supported: bool, texture_limit: u32, other_textures: u32) -> Self {
-        let shadowed = other_textures + SHADOW_TEXTURES + PBR_TEXTURES;
+        let shadowed = other_textures + SHADOW_TEXTURES + PBR_TEXTURES + LTC_TEXTURES;
         if shadow_maps_supported && shadowed <= texture_limit {
             Self::Shadowed
         } else {
@@ -181,15 +186,16 @@ fn layout_entries(variant: LightingVariant) -> Vec<BindGroupLayoutEntry> {
             entry(17, color(false, TextureViewDimension::D2)),
         ]);
     }
+    entries.push(entry(20, buffer(BufferBindingType::Uniform)));
     if variant.shadowed() {
         entries.push(entry(
-            18,
+            21,
             BindingType::Sampler(SamplerBindingType::NonFiltering),
         ));
     }
     if variant.lit_by_environment() {
         entries.push(entry(
-            19,
+            22,
             texture(
                 acacia_gpu::api::TextureSampleType::Uint,
                 TextureViewDimension::D2,
@@ -233,6 +239,7 @@ pub struct LightingSources<'a> {
     /// The screen-space ambient occlusion: an R32Float view where 1 is
     /// unoccluded, of any size, since it is sampled by screen position.
     pub occlusion: Option<&'a TextureView>,
+    pub atmosphere_transmittance: AtmosphereTransmittance,
     /// Per-light R32Uint contact mask; zero means unobstructed.
     pub contact_mask: Option<&'a TextureView>,
 }
@@ -275,6 +282,7 @@ pub struct LightingGroup {
     environment: EnvironmentPlaceholders,
     _unoccluded: Texture,
     unoccluded: TextureView,
+    ltc: ltc::LtcTable,
     _no_contacts: Texture,
     no_contacts: TextureView,
 }
@@ -328,6 +336,7 @@ impl LightingGroup {
             environment: EnvironmentPlaceholders::new(gpu)?,
             unoccluded: view(&unoccluded, TextureViewDimension::D2),
             _unoccluded: unoccluded,
+            ltc: ltc::LtcTable::new(gpu)?,
             no_contacts: view(&no_contacts, TextureViewDimension::D2),
             _no_contacts: no_contacts,
         })
@@ -386,7 +395,7 @@ impl LightingGroup {
                 view_entry(7, shadows.point_cubes.unwrap_or(&placeholders.cube_array)),
                 view_entry(8, shadows.spots.unwrap_or(&placeholders.array)),
                 sampler_entry(9, &placeholders.comparison),
-                sampler_entry(18, &placeholders.depth),
+                sampler_entry(21, &placeholders.depth),
             ]);
         }
 
@@ -419,7 +428,9 @@ impl LightingGroup {
                 view_entry(15, irradiance.0),
                 sampler_entry(16, irradiance.1),
                 view_entry(17, sources.occlusion.unwrap_or(&self.unoccluded)),
-                view_entry(19, sources.contact_mask.unwrap_or(&self.no_contacts)),
+                view_entry(18, &self.ltc.view),
+                sampler_entry(19, &self.ltc.sampler),
+                view_entry(22, sources.contact_mask.unwrap_or(&self.no_contacts)),
             ]);
         }
 

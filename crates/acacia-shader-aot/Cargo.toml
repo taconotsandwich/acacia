@@ -52,7 +52,7 @@ sha2.workspace = true
 tempfile.workspace = true
 
 [dev-dependencies]
-acacia-zone = { path = "../acacia-zone", features = ["dimension-3d"] }
+half.workspace = true
 acacia-asset = { path = "../acacia-asset" }
 acacia-import-support = { path = "../acacia-import-support", features = ["texture"] }
 acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
@@ -73,5 +73,5 @@ acacia-ui-paint = { path = "../acacia-ui-paint", features = ["dimension-2d", "di
 acacia-ui-text = { path = "../acacia-ui-text" }
 acacia-water = { path = "../acacia-water", features = ["runtime-render", "shader-authoring"] }
 acacia-window = { path = "../acacia-window" }
-acacia-zone = { path = "../acacia-zone" }
+acacia-zone = { path = "../acacia-zone", features = ["dimension-3d"] }
 glam.workspace = true

@@ -48,7 +48,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> GBuff
     out.normal = vec4<f32>(select(surface.normal, surface.aniso_t, hair), surface.occlusion);
     out.metallic_roughness = vec2<f32>(surface.metallic, surface.roughness);
     let slab = encode_gbuffer_slab(surface, gbuffer_extension());
-    out.emissive = vec4<f32>(surface.emissive, slab.t);
+    out.emissive = vec4<f32>(surface.emissive * camera.pre_exposure, slab.t);
     out.model = slab.model;
     return out;
 }
@@ -152,10 +152,12 @@ fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     let color = shade_indirect(surface, view_dir) * occlusion
         + shade_direct(surface, in.clip_position.xy, in.world_position, view_dir);
 
-    // Authored emissive is display-referred, so it undoes the camera's
-    // exposure as the deferred lighting pass does.
-    let emitted = color + surface.emissive * camera.inv_exposure;
-    return forward_output(vec4<f32>(emitted, surface.base_color.a), coverage);
+    // Light and emissive (in nits) take the camera's exposure, as the
+    // deferred lighting pass applies it.
+    return forward_output(
+        vec4<f32>((color + surface.emissive) * camera.pre_exposure, surface.base_color.a),
+        coverage,
+    );
 }
 
 // Scene-color snapshot bindings for the forward transmissive pass. The
@@ -241,6 +243,14 @@ fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     let fresnel = fresnel_schlick_color_f90(n_dot_v, surface_f0(surface), surface_f90(surface));
     let btdf = transmitted * surface.base_color.rgb * transmittance * (vec3<f32>(1.0) - fresnel);
 
-    let emitted = color + surface.emissive * camera.inv_exposure;
-    return forward_output(vec4<f32>(emitted, surface.base_color.a), coverage);
+    // The snapshot holds light the camera has already exposed; the reflected
+    // light and emissive (in nits) take its exposure here.
+    let exposed = (color + surface.emissive) * camera.pre_exposure;
+    return forward_output(
+        vec4<f32>(
+            exposed + btdf * surface.transmission * (1.0 - surface.metallic),
+            surface.base_color.a,
+        ),
+        coverage,
+    );
 }

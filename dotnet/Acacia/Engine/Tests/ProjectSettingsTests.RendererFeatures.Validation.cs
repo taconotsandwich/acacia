@@ -217,6 +217,7 @@ public partial class ProjectSettingsTests
             new AcaciaDepthCopyFeature(),
             new AcaciaDecalFeature(),
             new AcaciaSsaoFeature(),
+            new AcaciaVolumetricFeature(),
             new AcaciaContactShadowFeature(),
             new AcaciaDeferredLightingFeature(),
             new AcaciaSkyFeature(),
@@ -250,6 +251,7 @@ public partial class ProjectSettingsTests
                 AcaciaRenderFeatureIds.DepthCopy,
                 AcaciaRenderFeatureIds.Decals,
                 AcaciaRenderFeatureIds.Ssao,
+                AcaciaRenderFeatureIds.Volumetric,
                 AcaciaRenderFeatureIds.ContactShadows,
                 AcaciaRenderFeatureIds.DeferredLighting,
                 AcaciaRenderFeatureIds.Sky,
@@ -279,6 +281,7 @@ public partial class ProjectSettingsTests
         Assert.True(new AcaciaDepthCopyFeature().IsNativeBacked);
         Assert.True(new AcaciaDecalFeature().IsNativeBacked);
         Assert.True(new AcaciaSsaoFeature().IsNativeBacked);
+        Assert.True(new AcaciaVolumetricFeature().IsNativeBacked);
         Assert.True(new AcaciaContactShadowFeature().IsNativeBacked);
         Assert.True(new AcaciaDeferredLightingFeature().IsNativeBacked);
         Assert.True(new AcaciaSkyFeature().IsNativeBacked);

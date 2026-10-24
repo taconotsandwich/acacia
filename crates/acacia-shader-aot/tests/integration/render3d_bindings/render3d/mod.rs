@@ -158,6 +158,7 @@ impl Fixture {
                     shadows: Default::default(),
                     environment: None,
                     occlusion: None,
+                    atmosphere_transmittance: Default::default(),
                     contact_mask: None,
                 },
             )
@@ -185,6 +186,7 @@ impl Fixture {
             shadows: Default::default(),
             environment: None,
             occlusion: None,
+            atmosphere_transmittance: Default::default(),
             contact_mask: None,
         }
     }

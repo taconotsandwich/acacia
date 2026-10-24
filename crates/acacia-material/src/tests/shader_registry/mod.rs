@@ -98,6 +98,7 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
         as_sets(&[
             &[],
             &["LOD_CROSSFADE"],
+            &["STORAGE_INSTANCES"],
             &["BINDLESS", "GPU_DRIVEN_INSTANCING"],
         ])
     );
@@ -117,12 +118,16 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
         as_sets(&[
             &[],
             &["LOD_CROSSFADE"],
+            &["STORAGE_INSTANCES"],
             &["HAS_SHADOWS"],
             &["HAS_SHADOWS", "LOD_CROSSFADE"],
+            &["HAS_SHADOWS", "STORAGE_INSTANCES"],
             &["ALPHA_TO_COVERAGE"],
             &["ALPHA_TO_COVERAGE", "LOD_CROSSFADE"],
             &["ALPHA_TO_COVERAGE", "HAS_SHADOWS"],
             &["ALPHA_TO_COVERAGE", "HAS_SHADOWS", "LOD_CROSSFADE"],
+            &["ALPHA_TO_COVERAGE", "STORAGE_INSTANCES"],
+            &["ALPHA_TO_COVERAGE", "HAS_SHADOWS", "STORAGE_INSTANCES"],
         ])
     );
     // pbr/deferred.rs `DeferredLightingPipelineRes::new`

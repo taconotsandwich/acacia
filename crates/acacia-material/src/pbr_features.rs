@@ -88,7 +88,7 @@ fn draw_pbr<'a, 'p>(
                 1,
             );
         } else {
-            pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
+            pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, cmd.instance_range());
         }
     }
 }

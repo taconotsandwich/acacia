@@ -712,6 +712,7 @@ files = [
   "Rendering/ProjectMaterial.cs",
   "Rendering/StylizedMaterial.cs",
   "Rendering/UnlitMaterial.cs",
+  "Rendering3D/AcaciaMotionBlurFeature.cs",
   "Rendering3D/AcaciaContactShadowFeature.cs",
   "Rendering3D/ContactShadowOverride.cs",
   "Rendering3D/AcaciaRenderPipeline.BuiltInFeatures3D.cs",

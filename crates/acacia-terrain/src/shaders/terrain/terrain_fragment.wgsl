@@ -60,7 +60,8 @@ struct GBufferOutput {
     @location(0) albedo: vec4<f32>,
     @location(1) normal: vec4<f32>,
     @location(2) metallic_roughness: vec2<f32>,
-    @location(3) model: vec4<u32>,
+    @location(3) emissive: vec4<f32>,
+    @location(4) model: vec4<u32>,
 };
 
 // The encoded dielectric F0 of 0.04, which terrain layers do not author.
@@ -383,6 +384,7 @@ fn terrain_surface(in: VertexOutput) -> GBufferOutput {
     // that read the G-buffer take as it is.
     out.normal = vec4<f32>(world_normal, 1.0);
     out.metallic_roughness = vec2<f32>(metallic, roughness);
+    out.emissive = vec4<f32>(0.0, 0.0, 0.0, 0.0);
     out.model = GBUFFER_MODEL_STANDARD;
 
     // No layers configured: render debug grey so the missing material

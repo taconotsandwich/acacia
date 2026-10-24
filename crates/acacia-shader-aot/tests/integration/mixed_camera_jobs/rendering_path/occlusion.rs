@@ -13,12 +13,12 @@ use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
 use glam::{Quat, Vec3};
 
 use super::super::{loaded, pixel, render, world_space_app, Extra, NO_EXTRA};
-use super::{author, white, FACE, FORWARD, POST3D};
+use super::{author, white, FACE, FORWARD};
 
 /// The screen-space ambient occlusion alone, its radius 1 unit, which
 /// reaches up the wall from the crease but not from the open.
 const SSAO: Extra = Extra {
-    registries: POST3D,
+    registries: &[],
     setup: |app| {
         app.add_plugin(AdvancedRenderingPlugin::with_config(
             AdvancedRenderingConfig {
@@ -35,7 +35,7 @@ const SSAO: Extra = Extra {
 /// The [`SSAO`] on a forward renderer, which draws the depth and normals it
 /// reads in a prepass.
 const FORWARD_SSAO: Extra = Extra {
-    registries: POST3D,
+    registries: &[],
     setup: |app| {
         (SSAO.setup)(app);
         author(app, 0, &[]);

@@ -14,7 +14,7 @@ use super::{shadow_occluder, white, FACE};
 fn scene(gpu: &GpuDevice, contact: bool) -> (App, Entity) {
     let extra = if contact {
         super::super::Extra {
-            registries: super::POST3D,
+            registries: &[],
             setup: |app| {
                 app.add_plugin(acacia_material::AdvancedRenderingPlugin::with_config(
                     acacia_material::AdvancedRenderingConfig {

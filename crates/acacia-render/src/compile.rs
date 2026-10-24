@@ -223,6 +223,7 @@ impl RenderGraph {
             pass.depth_output.hash(&mut hasher);
             pass.reads.hash(&mut hasher);
             pass.sampled.hash(&mut hasher);
+            pass.kept.hash(&mut hasher);
             pass.buffer_writes.hash(&mut hasher);
             pass.buffer_reads.hash(&mut hasher);
         }

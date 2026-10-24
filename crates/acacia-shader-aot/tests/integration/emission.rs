@@ -342,7 +342,6 @@ fn depth_copy_reflection_carries_storage_texture_format() {
         src.ty,
         BindingType::SampledTexture {
             sample_type: TextureSampleType::Depth,
-
             view_dimension: TextureViewDimension::D2,
             multisampled: false,
         },

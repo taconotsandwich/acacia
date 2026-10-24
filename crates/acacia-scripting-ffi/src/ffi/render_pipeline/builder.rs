@@ -1,7 +1,5 @@
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_light3d::shadow::{ShadowConfig, ShadowFilter, ShadowQuality};
-#[cfg(feature = "acacia-rendering3d")]
-use acacia_material::SkyboxCubemapConfig;
 use acacia_render::config::{
     authored_rendering_path, carry_over_features, is_2d_renderer_config, shape_for_rendering_path,
     validate_authored_pipeline_order, validate_renderer_asset_type, RendererContext,

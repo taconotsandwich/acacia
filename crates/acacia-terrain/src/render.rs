@@ -67,6 +67,8 @@ pub mod resources {
     pub const NORMAL: &str = "normal";
     /// Metallic/roughness attachment (RG8).
     pub const METALLIC_ROUGHNESS: &str = "metallic_roughness";
+    /// Emissive attachment (RGBA16F).
+    pub const EMISSIVE: &str = "emissive";
     /// Shading model attachment (RGBA8 unsigned).
     pub const MODEL: &str = "model";
     /// Shared depth target.
@@ -107,6 +109,7 @@ impl RenderFeature for TerrainGBufferFeature {
             PipelineSlot::Color(resources::ALBEDO.into()),
             PipelineSlot::Color(resources::NORMAL.into()),
             PipelineSlot::Color(resources::METALLIC_ROUGHNESS.into()),
+            PipelineSlot::Color(resources::EMISSIVE.into()),
             PipelineSlot::Color(resources::MODEL.into()),
             PipelineSlot::Depth(resources::DEPTH.into()),
         ]
@@ -128,17 +131,12 @@ impl RenderFeature for TerrainGBufferFeature {
                 resources::METALLIC_ROUGHNESS,
                 targets.metallic_roughness_format,
             );
+            b.write_color(resources::EMISSIVE, targets.emissive_format);
             b.write_color(resources::MODEL, targets.model_format);
-            // Compose with `acacia-material::GBufferFeature`: read
-            // the existing depth target if it has already been
-            // written, otherwise create it. Either way, terrain
-            // draws contribute depth via the pipeline's
-            // `depth_write_enabled = true`.
-            if depth_already_present {
-                b.read_depth(resources::DEPTH);
-            } else {
-                b.write_depth(resources::DEPTH, depth_format);
-            }
+            // Over what `acacia-material::GBufferFeature` drew when it ran
+            // first, each target loading it, so the passes that read the
+            // G-buffer and its depth see both.
+            b.write_depth(resources::DEPTH, depth_format);
             b.set_execute_with_world(|ctx, world, res| {
                 let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
                     return;

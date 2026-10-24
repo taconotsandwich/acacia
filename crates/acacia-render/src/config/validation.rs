@@ -57,7 +57,7 @@ pub fn validate_authored_pipeline_order(config: &PipelineConfig) -> Result<(), S
         ("acacia::shadow_csm", "acacia::opaque_unlit"),
         ("acacia::light_clusters", "acacia::deferred_lighting"),
         ("acacia::light_clusters", "acacia::opaque_unlit"),
-        ("acacia::opaque_unlit", "acacia::skybox"),
+        ("acacia::opaque_unlit", "acacia::sky"),
         ("acacia::opaque_unlit", "acacia::tonemap"),
         ("acacia::sky", "acacia::tonemap"),
         ("acacia::opaque_unlit", "acacia::transparent"),

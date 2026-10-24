@@ -163,7 +163,29 @@ impl WaterGpuFields {
             .map(|camera| camera.bind_group);
         let lights = world
             .get_resource::<LightBuffer3D>()
-            .map(|lights| lights.bind_group);
+            .zip(world.get_resource::<LightingGroup>())
+            .and_then(|(lights, group)| {
+                group
+                    .create_bind_group(
+                        resources.gpu,
+                        resources.bind_groups,
+                        LightingVariant::Lights,
+                        &LightingSources {
+                            lights: resources.buffers.get(lights.buffer).ok()?,
+                            clusters: None,
+                            shadows: Default::default(),
+                            environment: None,
+                            occlusion: None,
+                            contact_mask: None,
+                            atmosphere_transmittance: world
+                                .get_resource::<acacia_light3d::AtmosphereTransmittance>()
+                                .map(|value| *value)
+                                .unwrap_or_default(),
+                        },
+                    )
+                    .map_err(|error| tracing::error!("water lighting binding failed: {error}"))
+                    .ok()
+            });
         let (Some(camera), Some(lights)) = (camera, lights) else {
             return;
         };

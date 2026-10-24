@@ -91,7 +91,11 @@ impl RenderFeature for DepthNormalPrepassFeature {
                             .map(|cmd| (cmd, MaterialPassMask::FORWARD_PBR)),
                     );
                 draw_pbr(pass, world, res, draws, |cmd| {
-                    pipeline_res.depth_normal_pipeline(cmd.crossfade, cmd.double_sided)
+                    if cmd.instances.is_some() {
+                        pipeline_res.static_depth_normal_pipeline(cmd.double_sided)
+                    } else {
+                        pipeline_res.depth_normal_pipeline(cmd.crossfade, cmd.double_sided)
+                    }
                 });
             });
         });
