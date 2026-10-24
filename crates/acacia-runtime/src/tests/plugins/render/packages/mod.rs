@@ -17,12 +17,13 @@ fn the_post_package_lets_zone_profiles_hold_the_looks_of_its_effects() {
         .expect("the post package registers its zone overrides");
     let mut types = registry.type_names().collect::<Vec<_>>();
     types.sort_unstable();
-    assert_eq!(
-        types,
-        [
-            "acacia.post.Bloom",
-            "acacia.post.ColorGrading",
-            "acacia.post.Tonemap"
-        ]
-    );
+    let mut expected = vec![
+        "acacia.post.Bloom",
+        "acacia.post.ColorGrading",
+        "acacia.post.Tonemap",
+    ];
+    #[cfg(feature = "acacia-rendering3d")]
+    expected.extend(["acacia.post.DepthOfField", "acacia.post.MotionBlur"]);
+    expected.sort_unstable();
+    assert_eq!(types, expected);
 }

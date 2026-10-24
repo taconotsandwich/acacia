@@ -1,0 +1,158 @@
+use super::*;
+use crate::{DepthOfFieldFeature, MotionBlurFeature};
+use acacia_gpu::TexturePool;
+use acacia_render::camera::{CurrentRenderCamera, CurrentRenderView};
+use acacia_render::{
+    CameraSourceKind, FrameTargetKind, ViewHistoryStore, ViewKey, ViewShape, ViewTarget,
+};
+use acacia_render3d::{Camera3D, CameraEffects};
+
+fn camera_world(effects: CameraEffects) -> World {
+    let mut world = zoned_world();
+    world.register_component::<Camera3D>("Camera3D");
+    let camera = world.spawn();
+    world.add_component(
+        camera,
+        Camera3D {
+            effects,
+            ..Camera3D::default()
+        },
+    );
+    world.insert_resource(CurrentRenderCamera {
+        entity: Some(camera),
+        is_main: true,
+        target_texture: None,
+        kind: Some(CameraSourceKind::Camera3D),
+        culling_mask: u32::MAX,
+    });
+    let projection = glam::camera::rh::proj::directx::perspective(1.0, 1.0, 0.1, 100.0);
+    world.insert_resource(CurrentRenderView::new(
+        Some(camera),
+        acacia_render::camera::RenderViewSpace::World3D,
+        projection,
+        Quat::IDENTITY,
+        None,
+    ));
+    let mut store = ViewHistoryStore::default();
+    let mut pool = TexturePool::new();
+    let key = ViewKey {
+        camera: Some(camera),
+        kind: Some(CameraSourceKind::Camera3D),
+        target: ViewTarget::Frame(FrameTargetKind::GameView),
+    };
+    let shape = ViewShape {
+        render_size: (64, 64),
+        output_size: (64, 64),
+        renderer: None,
+    };
+    store.begin(key, shape, Some(projection), &mut pool);
+    world.insert_resource(store.begin(key, shape, Some(projection), &mut pool));
+    world
+}
+
+fn effect_passes(world: &World) -> (bool, bool) {
+    let mut graph = RenderGraph::new(64, 64);
+    graph.add_pass("opaque", |b| {
+        b.write_color("hdr", HDR);
+        b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
+    });
+    DepthOfFieldFeature::new().build(&mut graph, world);
+    MotionBlurFeature::new().build(&mut graph, world);
+    let names = acacia_render::debug::pass_names(&graph);
+    (
+        names.contains(&"dof_setup"),
+        names.contains(&"motion_blur_color"),
+    )
+}
+
+fn profile(enabled: bool) -> ZoneProfile {
+    ZoneProfile::new()
+        .with(DepthOfFieldOverride {
+            enabled: ZoneValue::set(enabled),
+            ..Default::default()
+        })
+        .with(MotionBlurOverride {
+            enabled: ZoneValue::set(enabled),
+            ..Default::default()
+        })
+}
+
+#[test]
+fn zones_enable_camera_effects_only_for_views_in_their_layers() {
+    let mut world = camera_world(CameraEffects::NONE);
+    spawn_zone(&mut world, profile(true), 1.0);
+    view_at(&mut world, ZonePoint::Point3D(Vec3::ZERO), 1);
+    assert_eq!(effect_passes(&world), (true, true));
+    view_at(&mut world, ZonePoint::Point3D(Vec3::ZERO), 2);
+    assert_eq!(effect_passes(&world), (false, false));
+    view_at(&mut world, ZonePoint::Point3D(Vec3::splat(20.0)), 1);
+    assert_eq!(effect_passes(&world), (false, false));
+}
+
+#[test]
+fn zones_disable_camera_effects_at_half_weight_without_changing_the_camera() {
+    let mut world = camera_world(CameraEffects::ALL);
+    spawn_zone(&mut world, profile(false), 0.5);
+    view_at(&mut world, ZonePoint::Point3D(Vec3::ZERO), 1);
+    assert_eq!(effect_passes(&world), (false, false));
+    world.remove_resource::<CurrentRenderZones>();
+    assert_eq!(effect_passes(&world), (true, true));
+}
+
+#[test]
+fn camera_effect_settings_blend_and_never_exceed_the_renderers_radius_budget() {
+    let mut world = camera_world(CameraEffects::ALL);
+    spawn_zone(
+        &mut world,
+        ZoneProfile::new()
+            .with(DepthOfFieldOverride {
+                max_blur_radius: ZoneValue::set(0.005),
+                ..Default::default()
+            })
+            .with(MotionBlurOverride {
+                amount: ZoneValue::set(0.1),
+                max_blur_radius: ZoneValue::set(0.01),
+                ..Default::default()
+            }),
+        0.5,
+    );
+    view_at(&mut world, ZonePoint::Point3D(Vec3::ZERO), 1);
+    let dof = crate::dof::current_lens_params(&world, 0.015).unwrap();
+    assert!((dof.max_radius - 0.01).abs() < 1e-6);
+    let blur = crate::motion_blur::current_params(
+        &world,
+        &RenderGraph::new(64, 64),
+        crate::MotionBlurConfig {
+            sample_count: 32,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!((blur.amount - 0.3).abs() < 1e-6);
+    assert!((blur.max_radius - 0.03).abs() < 1e-6);
+    assert_eq!(blur.sample_count, 32);
+    assert_eq!(
+        crate::dof::current_lens_params(&world, 0.001)
+            .unwrap()
+            .max_radius,
+        0.001
+    );
+    assert!(crate::dof::current_lens_params(&world, 0.0).is_none());
+    assert!(crate::motion_blur::current_params(
+        &world,
+        &RenderGraph::new(64, 64),
+        crate::MotionBlurConfig {
+            max_blur_radius: 0.0,
+            ..Default::default()
+        }
+    )
+    .is_none());
+}
+
+#[test]
+fn camera_effect_zones_keep_camera_defaults_below_half_weight() {
+    let mut world = camera_world(CameraEffects::ALL);
+    spawn_zone(&mut world, profile(false), 0.49);
+    view_at(&mut world, ZonePoint::Point3D(Vec3::ZERO), 1);
+    assert_eq!(effect_passes(&world), (true, true));
+}

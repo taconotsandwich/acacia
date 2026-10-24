@@ -103,23 +103,21 @@ impl Pass {
     }
 }
 
-fn current_params(
+pub(crate) fn current_params(
     world: &World,
     graph: &RenderGraph,
     config: MotionBlurConfig,
 ) -> Option<MotionBlurParamsGpu> {
-    if !config.amount.is_finite()
-        || config.amount <= 0.0
-        || !config.max_blur_radius.is_finite()
-        || config.max_blur_radius <= 0.0
-    {
-        return None;
-    }
     let camera = world.get_resource::<CurrentRenderCamera>()?.entity?;
     let camera = world.get_component::<Camera3D>(camera)?;
-    if !camera.effects.contains(CameraEffects::MOTION_BLUR) {
-        return None;
-    }
+    let config = crate::zone::in_view(
+        world,
+        crate::MotionBlurOverride::inherit(
+            camera.effects.contains(CameraEffects::MOTION_BLUR),
+            config,
+        ),
+    )
+    .applied_to(config)?;
     let history = world.get_resource::<CurrentViewHistory>()?;
     if !history.is_valid() {
         return None;

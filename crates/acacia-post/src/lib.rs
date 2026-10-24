@@ -91,6 +91,8 @@ pub use volumetric::VolumetricFeature;
 #[cfg(feature = "post3d")]
 pub use volumetric_config::VolumetricConfig;
 pub use zone::{register_zone_overrides, BloomOverride, ColorGradingOverride, TonemapOverride};
+#[cfg(feature = "post3d")]
+pub use zone::{DepthOfFieldOverride, MotionBlurOverride};
 
 mod uniforms;
 

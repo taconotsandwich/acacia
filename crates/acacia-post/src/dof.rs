@@ -164,10 +164,23 @@ fn gather_corner_angle(blade_rotation: f32) -> f32 {
 
 /// The lens of the camera being rendered, when it is a 3D camera that draws
 /// depth of field.
-fn current_lens_params(world: &World, max_blur_radius: f32) -> Option<DepthOfFieldParamsGpu> {
+pub(crate) fn current_lens_params(
+    world: &World,
+    max_blur_radius: f32,
+) -> Option<DepthOfFieldParamsGpu> {
     let entity = world.get_resource::<CurrentRenderCamera>()?.entity?;
-    let camera = world.get_component::<Camera3D>(entity)?;
-    lens_params(&camera, max_blur_radius)
+    let mut camera = world.get_component::<Camera3D>(entity)?.clone();
+    let base = DepthOfFieldConfig { max_blur_radius };
+    let settings = crate::zone::in_view(
+        world,
+        crate::DepthOfFieldOverride::inherit(
+            camera.effects.contains(CameraEffects::DEPTH_OF_FIELD),
+            base,
+        ),
+    )
+    .applied_to(base)?;
+    camera.effects.set(CameraEffects::DEPTH_OF_FIELD, true);
+    lens_params(&camera, settings.max_blur_radius)
 }
 
 impl RenderFeature for DepthOfFieldFeature {
