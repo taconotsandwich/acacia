@@ -384,6 +384,22 @@ pub fn thumbnail_light_node(parent: AssetId) -> NodeData {
         "intensity".to_string(),
         acacia_binary::Value::Float(140000.0),
     );
+    light.insert(
+        "casts_shadows".to_string(),
+        acacia_binary::Value::Boolean(true),
+    );
+    light.insert(
+        "contact_shadows".to_string(),
+        acacia_binary::Value::Boolean(false),
+    );
+    light.insert(
+        "angular_diameter".to_string(),
+        acacia_binary::Value::Float(0.53),
+    );
+    light.insert(
+        "shadow_resolution".to_string(),
+        acacia_binary::Value::Integer(1024),
+    );
     let mut components = acacia_binary::Table::new();
     components.insert(
         "DirectionalLight3D".to_string(),
