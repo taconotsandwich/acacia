@@ -26,22 +26,33 @@ struct MotionOutput {
 };
 
 @vertex
-fn vs_main(@location(0) position: vec3<f32>, @builtin(instance_index) index: u32) -> MotionOutput {
+fn vs_main(
+    @location(0) position: vec3<f32>,
+#ifdef GPU_DRIVEN_INSTANCING
+    @builtin(instance_index) index: u32,
+#else
+    @location(1) previous_position: vec3<f32>,
+#endif
+) -> MotionOutput {
     var out: MotionOutput;
 #ifdef GPU_DRIVEN_INSTANCING
     let instance = instances[visible_indices[index]];
     let m = instance.model_matrix;
     let previous = instance.previous_model_matrix;
+    let previous_position = position;
+    out.moving = select(0u, 1u, any(m[0] != previous[0]) || any(m[1] != previous[1])
+        || any(m[2] != previous[2]) || any(m[3] != previous[3]));
 #else
     let m = model.current;
     let previous = model.previous;
+    // CPU collection selects moving draws; every covered primitive participates,
+    // including triangles whose provoking vertex did not deform.
+    out.moving = 1u;
 #endif
-    out.moving = select(0u, 1u, any(m[0] != previous[0]) || any(m[1] != previous[1])
-        || any(m[2] != previous[2]) || any(m[3] != previous[3]));
     let world_pos = m * vec4<f32>(position, 1.0);
     out.clip_position = camera.view_proj * world_pos;
     out.current_clip = camera.unjittered_view_proj * world_pos;
-    out.previous_clip = camera.prev_view_proj * (previous * vec4<f32>(position, 1.0));
+    out.previous_clip = camera.prev_view_proj * (previous * vec4<f32>(previous_position, 1.0));
     return out;
 }
 

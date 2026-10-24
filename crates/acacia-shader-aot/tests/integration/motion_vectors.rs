@@ -572,3 +572,6 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
         assert_eq!(still[start + 2], 0, "stopped instance must reserve zero");
     }
 }
+
+#[path = "motion_vectors/skinned.rs"]
+mod skinned;

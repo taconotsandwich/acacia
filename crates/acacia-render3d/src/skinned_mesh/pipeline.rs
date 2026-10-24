@@ -30,6 +30,7 @@ impl SkinnedMeshDeformerGpu {
                 storage_layout_entry(0, true),
                 storage_layout_entry(1, true),
                 storage_layout_entry(2, false),
+                storage_layout_entry(4, false),
                 BindGroupLayoutEntry {
                     binding: 3,
                     visibility: ShaderStages::COMPUTE,
@@ -65,6 +66,7 @@ impl SkinnedMeshDeformerGpu {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn create_bind_group(
         &self,
         gpu: &GpuDevice,
@@ -72,6 +74,7 @@ impl SkinnedMeshDeformerGpu {
         base_vertices: BufferHandle,
         deformation_inputs: BufferHandle,
         output_vertices: BufferHandle,
+        previous_vertices: BufferHandle,
         params: BufferHandle,
     ) -> Result<BindGroup, GpuError> {
         gpu.create_bind_group(&BindGroupDescriptor {
@@ -81,6 +84,7 @@ impl SkinnedMeshDeformerGpu {
                 buffer_entry(0, buffers.get(base_vertices)?),
                 buffer_entry(1, buffers.get(deformation_inputs)?),
                 buffer_entry(2, buffers.get(output_vertices)?),
+                buffer_entry(4, buffers.get(previous_vertices)?),
                 buffer_entry(3, buffers.get(params)?),
             ],
         })

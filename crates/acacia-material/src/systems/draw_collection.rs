@@ -239,6 +239,7 @@ pub fn collect_draw_lists(
                     bounds_radius,
                     material_bind_groups: prepared.material_bind_groups,
                     model_bind_group,
+                    previous_vertex_buffer: None,
                     moving,
                     alpha_mode: prepared.alpha_mode,
                     pipeline_kind: prepared.pipeline_kind,
@@ -281,6 +282,7 @@ pub fn collect_draw_lists(
         }
     }
     if let Some(mut skinned_gpu_store) = skinned_gpu_store {
+        skinned_gpu_store.begin_frame();
         for (entity, transform, mesh_filter, renderer, skinned_renderer, crossfade) in
             skinned_renderables.iter()
         {
@@ -356,7 +358,8 @@ pub fn collect_draw_lists(
                 default_materials.model_layout,
                 &model_matrix,
             );
-            let moving = model_bind_groups.is_moving(entity);
+            let previous_vertex_buffer = skinned_gpu_store.previous_vertices(entity);
+            let moving = model_bind_groups.is_moving(entity) || previous_vertex_buffer.is_some();
             live_entities.insert(entity);
             live_materials.insert(renderer.material);
 
@@ -383,6 +386,7 @@ pub fn collect_draw_lists(
                         bounds_radius,
                         material_bind_groups: prepared.material_bind_groups,
                         model_bind_group,
+                        previous_vertex_buffer,
                         moving,
                         alpha_mode: prepared.alpha_mode,
                         pipeline_kind: prepared.pipeline_kind,

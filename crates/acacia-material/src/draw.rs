@@ -49,8 +49,9 @@ pub struct DrawCommand {
     pub bounds_radius: f32,
     pub material_bind_groups: MaterialPassBindGroups,
     pub model_bind_group: BindGroupHandle,
-    /// True when the entity's model matrix differs from the one it was drawn
-    /// with the frame before, so the object motion pass draws it.
+    /// Previous deformed vertices for this frame, when the geometry moved.
+    pub previous_vertex_buffer: Option<BufferHandle>,
+    /// True when the entity's model matrix or deformation changed this frame.
     pub moving: bool,
     pub alpha_mode: AlphaMode,
     pub pipeline_kind: MaterialPipelineKind,
