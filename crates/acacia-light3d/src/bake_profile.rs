@@ -12,6 +12,7 @@ pub struct LightingBakeProfile {
     pub seed: u64,
     pub lightmap_texels_per_unit: u32,
     pub lightmap_max_size: u32,
+    pub denoise_lightmaps: bool,
 }
 
 impl Default for LightingBakeProfile {
@@ -22,6 +23,7 @@ impl Default for LightingBakeProfile {
             seed: 0,
             lightmap_texels_per_unit: 16,
             lightmap_max_size: 1024,
+            denoise_lightmaps: true,
         }
     }
 }

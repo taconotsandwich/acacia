@@ -210,3 +210,81 @@ fn invalid_uvs_and_overlapping_charts_fail_before_tracing() {
 
 #[path = "lightmaps_saved.rs"]
 mod saved;
+
+#[test]
+fn a_low_sample_lightmap_smooths_noise_on_a_flat_surface() {
+    let mut app = bake_app();
+    let entity = target(&mut app.world, mesh(), 1.0);
+    let nodes = HashMap::from([(entity, Uuid::from_u128(3))]);
+    let mut scene = BakeScene::new();
+    let material = scene
+        .add_material(crate::BakeMaterial {
+            albedo: Vec3::ZERO,
+            emission: Vec3::splat(10.0),
+            two_sided: true,
+        })
+        .unwrap();
+    let points = [
+        Vec3::new(1.0, -10000.0, -10000.0),
+        Vec3::new(1.0, 10000.0, -10000.0),
+        Vec3::new(1.0, 10000.0, 10000.0),
+        Vec3::new(1.0, -10000.0, 10000.0),
+    ];
+    scene
+        .add_mesh(&points, &[0, 1, 2, 0, 2, 3], Affine3A::IDENTITY, material)
+        .unwrap();
+    let profile = LightingBakeProfile {
+        samples: 8,
+        bounces: 0,
+        lightmap_texels_per_unit: 12,
+        seed: 17,
+        ..Default::default()
+    };
+    let maps = bake(
+        &app.world,
+        &nodes,
+        Path::new("room.acacia"),
+        &scene,
+        &profile,
+    )
+    .unwrap();
+    let error = |data: &LightmapData| {
+        (0..144)
+            .map(|index| {
+                let sample = data.sample(index).unwrap();
+                ((sample.l0 + sample.l1[2]).x - 5.0).powi(2)
+            })
+            .sum::<f32>()
+            / 144.0
+    };
+    let filtered_error = error(&maps[0].data);
+    let raw = bake(
+        &app.world,
+        &nodes,
+        Path::new("room.acacia"),
+        &scene,
+        &LightingBakeProfile {
+            denoise_lightmaps: false,
+            ..profile
+        },
+    )
+    .unwrap();
+    let raw_error = error(&raw[0].data);
+    eprintln!("flat-surface radiance MSE: raw={raw_error}, denoised={filtered_error}");
+    assert!(
+        filtered_error < 0.5,
+        "flat-surface mean squared radiance error: {filtered_error}"
+    );
+    assert!(filtered_error < raw_error * 0.25);
+    assert_eq!(
+        maps,
+        bake(
+            &app.world,
+            &nodes,
+            Path::new("room.acacia"),
+            &scene,
+            &profile
+        )
+        .unwrap()
+    );
+}

@@ -8,6 +8,7 @@
 //! light of the probes around them.
 
 mod gather;
+mod lightmap_denoise;
 mod lightmap_raster;
 mod lightmaps;
 mod load;

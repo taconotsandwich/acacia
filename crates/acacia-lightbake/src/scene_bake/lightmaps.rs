@@ -69,7 +69,7 @@ pub(super) fn bake(
             .collect();
         let irradiance = bake_probes(&static_scene, &backend, &positions, &settings);
         let mut irradiance = irradiance.iter();
-        let samples: Vec<ProbeVolumeSample> = surface
+        let mut samples: Vec<ProbeVolumeSample> = surface
             .iter()
             .map(|surface| {
                 if surface.is_some() {
@@ -79,6 +79,9 @@ pub(super) fn bake(
                 }
             })
             .collect();
+        if profile.denoise_lightmaps {
+            super::lightmap_denoise::denoise([side, side], &surface, &mut samples);
+        }
         let data = LightmapData::from_samples([side, side], &samples).map_err(error)?;
         baked.push(BakedLightmap {
             node,
