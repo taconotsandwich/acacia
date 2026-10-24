@@ -1065,6 +1065,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_light_set();
         #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_lightmap_data_bytes();
+        #[cfg(feature = "acacia-rendering3d")]
         fn acacia_line_renderer3d_get_position();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_line_renderer3d_set_alignment();
@@ -3323,6 +3325,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_light_get as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_light_set as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_lightmap_data_bytes as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_line_renderer3d_get_position as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]

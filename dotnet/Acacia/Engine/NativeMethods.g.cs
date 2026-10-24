@@ -12203,6 +12203,29 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_lightmap_data_bytes")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_lightmap_data_bytes_native(ulong handle, IntPtr out_ptr, int out_len);
+
+    internal static int acacia_lightmap_data_bytes(ulong handle, IntPtr out_ptr, int out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_lightmap_data_bytes_native(handle, out_ptr, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_lightmap_data_bytes_native(handle, out_ptr, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_lightmap_data_bytes", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Set the number of points in the LineRenderer3D component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_point_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

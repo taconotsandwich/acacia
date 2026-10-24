@@ -185,6 +185,8 @@ pub struct PendingMeshRenderer {
     pub sort_order: Option<u16>,
     pub sort_layer: Option<u8>,
     pub casts_shadows: Option<u8>,
+    pub global_illumination: Option<u8>,
+    pub lightmap_scale: Option<f32>,
     pub color: Option<[f32; 4]>,
 }
 

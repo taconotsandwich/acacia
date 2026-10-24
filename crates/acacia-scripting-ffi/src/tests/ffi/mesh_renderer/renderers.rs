@@ -11,6 +11,8 @@
             sort_order: 42,
             sort_layer: 3,
             casts_shadows: 1,
+            global_illumination: 1,
+            lightmap_scale: 2.5,
         };
 
         let status = unsafe { acacia_mesh_renderer_set(entity, &mr as *const FfiMeshRenderer) };
@@ -21,6 +23,8 @@
             sort_order: 0,
             sort_layer: 0,
             casts_shadows: 0,
+            global_illumination: 1,
+            lightmap_scale: 2.5,
         };
         let status = unsafe { acacia_mesh_renderer_get(entity, &mut out as *mut FfiMeshRenderer) };
         assert_eq!(status, StatusCode::Ok);
@@ -28,6 +32,8 @@
         assert_eq!(out.sort_layer, 3);
         assert_eq!(out.sort_order, 42);
         assert_eq!(out.casts_shadows, 1);
+        assert_eq!(out.global_illumination, 1);
+        assert_eq!(out.lightmap_scale, 2.5);
 
         clear_world_ptr();
     }
@@ -49,6 +55,8 @@
             sort_order: 9,
             sort_layer: 2,
             casts_shadows: 0,
+            global_illumination: 1,
+            lightmap_scale: 2.5,
         };
 
         enter_deferred();
@@ -62,6 +70,8 @@
             sort_order: 0,
             sort_layer: 0,
             casts_shadows: 0,
+            global_illumination: 1,
+            lightmap_scale: 2.5,
         };
         let status = unsafe { acacia_mesh_renderer_get(entity, &mut out as *mut FfiMeshRenderer) };
         assert_eq!(status, StatusCode::Ok);
@@ -75,6 +85,8 @@
         let live = world.get_component::<MeshRenderer3D>(e).unwrap();
         assert_eq!(*live.material.0.uuid().as_bytes(), *material.as_bytes());
         assert_eq!(live.sort_order, 9);
+        assert_eq!(live.global_illumination, acacia_render3d::GlobalIllumination::Lightmap);
+        assert_eq!(live.lightmap_scale, 2.5);
 
         clear_world_ptr();
     }
@@ -90,6 +102,8 @@
             sort_order: 0,
             sort_layer: 0,
             casts_shadows: 0,
+            global_illumination: 1,
+            lightmap_scale: 2.5,
         };
         let status = unsafe { acacia_mesh_renderer_get(entity, &mut out as *mut FfiMeshRenderer) };
         assert_eq!(status, StatusCode::ComponentNotFound);
@@ -108,6 +122,8 @@
             sort_order: 0,
             sort_layer: 0,
             casts_shadows: 2,
+            global_illumination: 1,
+            lightmap_scale: 2.5,
         };
 
         assert_eq!(
@@ -250,3 +266,20 @@
 
         clear_world_ptr();
     }
+
+
+#[test]
+fn mesh_renderer_rejects_invalid_gi_before_mutation() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+    let entity = acacia_entity_create();
+    for (global_illumination, lightmap_scale) in [(2, 1.0), (0, 0.0), (1, -1.0), (1, f32::NAN), (1, f32::INFINITY)] {
+        let value = FfiMeshRenderer {
+            material: [0; 16], sort_order: 0, sort_layer: 0, casts_shadows: 1,
+            global_illumination, lightmap_scale,
+        };
+        assert_eq!(unsafe { acacia_mesh_renderer_set(entity, &value) }, StatusCode::InvalidArgument);
+    }
+    assert!(world.get_component::<MeshRenderer3D>(entity.into()).is_none());
+    clear_world_ptr();
+}

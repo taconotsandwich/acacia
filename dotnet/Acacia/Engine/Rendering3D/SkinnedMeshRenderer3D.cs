@@ -64,6 +64,32 @@ public sealed partial class SkinnedMeshRenderer3D : Renderer3D
         }
     }
 
+    public GlobalIllumination GlobalIllumination
+    {
+        get => ReadRendererData().GlobalIllumination;
+        set
+        {
+            if (value != GlobalIllumination.ProbeVolumes && value != GlobalIllumination.Lightmap)
+                throw new ArgumentOutOfRangeException(nameof(value));
+            FfiMeshRenderer data = ReadRendererData();
+            data.GlobalIllumination = value;
+            WriteRendererData(data);
+        }
+    }
+
+    public float LightmapScale
+    {
+        get => ReadRendererData().LightmapScale;
+        set
+        {
+            if (!float.IsFinite(value) || value <= 0)
+                throw new ArgumentOutOfRangeException(nameof(value));
+            FfiMeshRenderer data = ReadRendererData();
+            data.LightmapScale = value;
+            WriteRendererData(data);
+        }
+    }
+
     /// <summary>Coarse draw ordering layer. Higher layers render after lower layers.</summary>
     public byte SortingLayer
     {

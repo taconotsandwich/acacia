@@ -40,6 +40,9 @@ pub use camera_selection3d::{
     main_camera3d, render_camera3d, select_main_camera3d, ExclusiveCamera3D,
 };
 pub use camera_serde::register_camera_descriptor;
+mod global_illumination;
+pub use global_illumination::GlobalIllumination;
+
 pub use components::{BillboardRenderer, MaterialId, MeshFilter3D, MeshRenderer3D};
 pub use decal::{Decal, DecalChannels};
 pub use environment_passes::{

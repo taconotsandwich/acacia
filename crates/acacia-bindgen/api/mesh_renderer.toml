@@ -8,6 +8,14 @@ fields = [
 ]
 
 [[types]]
+name = "GlobalIllumination"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["ProbeVolumes", "Lightmap"]
+
+[[types]]
 name = "MeshRenderer"
 kind = "struct"
 generate_ffi = true
@@ -17,6 +25,8 @@ fields = [
     { name = "sort_order", type = "u16" },
     { name = "sort_layer", type = "u8" },
     { name = "casts_shadows", type = "u8" },
+    { name = "lightmap_scale", type = "f32" },
+    { name = "global_illumination", type = "GlobalIllumination" },
 ]
 
 [[types]]

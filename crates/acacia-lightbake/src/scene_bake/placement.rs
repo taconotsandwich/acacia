@@ -195,6 +195,11 @@ pub(crate) fn dilate(counts: [u32; 3], samples: &mut [ProbeVolumeSample]) {
                 let source = &samples[neighbour];
                 weight += share;
                 fill.l0 += source.l0 * share;
+                for (coefficient, source) in
+                    fill.sky_visibility.iter_mut().zip(source.sky_visibility)
+                {
+                    *coefficient += source * share;
+                }
                 for (l1, source) in fill.l1.iter_mut().zip(source.l1) {
                     *l1 += source * share;
                 }
@@ -210,6 +215,7 @@ pub(crate) fn dilate(counts: [u32; 3], samples: &mut [ProbeVolumeSample]) {
             let sample = &mut samples[index];
             sample.l0 = fill.l0 / weight;
             sample.l1 = fill.l1.map(|l1| l1 / weight);
+            sample.sky_visibility = fill.sky_visibility.map(|coefficient| coefficient / weight);
             lit[index] = true;
         }
     }

@@ -27,6 +27,32 @@ public sealed partial class MeshRenderer3D : Renderer3D
         }
     }
 
+    public GlobalIllumination GlobalIllumination
+    {
+        get => ReadData().GlobalIllumination;
+        set
+        {
+            if (value != GlobalIllumination.ProbeVolumes && value != GlobalIllumination.Lightmap)
+                throw new ArgumentOutOfRangeException(nameof(value));
+            FfiMeshRenderer data = ReadData();
+            data.GlobalIllumination = value;
+            WriteData(data);
+        }
+    }
+
+    public float LightmapScale
+    {
+        get => ReadData().LightmapScale;
+        set
+        {
+            if (!float.IsFinite(value) || value <= 0)
+                throw new ArgumentOutOfRangeException(nameof(value));
+            FfiMeshRenderer data = ReadData();
+            data.LightmapScale = value;
+            WriteData(data);
+        }
+    }
+
     /// <summary>Coarse draw ordering layer. Higher layers render after lower layers.</summary>
     public byte SortingLayer
     {
@@ -79,6 +105,8 @@ public sealed partial class MeshRenderer3D : Renderer3D
             SortOrder = sortingOrder,
             SortLayer = sortingLayer,
             CastsShadows = castShadows ? (byte)1 : (byte)0,
+            GlobalIllumination = GlobalIllumination.ProbeVolumes,
+            LightmapScale = 1.0f,
         };
 
         unsafe

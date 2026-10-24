@@ -24,6 +24,7 @@ fn volume(counts: [u32; 3], priority: i32, id: f32) -> (ProbeVolume, ProbeVolume
             ProbeVolumeSample {
                 l0: value(0.0),
                 l1: [value(1.0), value(2.0), value(3.0)],
+                sky_visibility: [value(4.0).x; 4],
                 validity: 1.0,
             }
         })
@@ -52,7 +53,7 @@ fn texel(atlas: &ProbeVolumeAtlas, [x, y, z]: [u32; 3]) -> f32 {
 }
 
 #[test]
-fn atlas_stacks_volumes_by_priority_in_four_slabs() {
+fn atlas_stacks_volumes_by_priority_in_coefficient_slabs() {
     let low = volume([2, 2, 2], 0, 1.0);
     let high = volume([3, 2, 3], 5, 2.0);
     let atlas = ProbeVolumeAtlas::pack(&[
@@ -61,7 +62,7 @@ fn atlas_stacks_volumes_by_priority_in_four_slabs() {
     ])
     .unwrap();
     // Width and height fit the largest volume; each slab holds 3 + 2 layers.
-    assert_eq!(atlas.extent(), [3, 2, 20]);
+    assert_eq!(atlas.extent(), [6, 2, 20]);
     let table = atlas.table();
     assert_eq!((table.count, table.slab_depth), (2, 5));
     assert_eq!(table.volumes[0].counts_offset, [3, 2, 3, 0]);
@@ -70,6 +71,7 @@ fn atlas_stacks_volumes_by_priority_in_four_slabs() {
     // High: probe (2, 1, 2) is 2 + 3 * (1 + 2 * 2) = 17.
     assert_eq!(texel(&atlas, [2, 1, 2]), 268.0);
     assert_eq!(texel(&atlas, [2, 1, 3 * 5 + 2]), 271.0);
+    assert_eq!(texel(&atlas, [5, 1, 2]), 272.0);
     // Low: probe (1, 1, 1) is 7, at z offset 3 in every slab.
     assert_eq!(texel(&atlas, [1, 1, 3 + 1]), 128.0);
     assert_eq!(texel(&atlas, [1, 1, 5 + 3 + 1]), 129.0);
@@ -131,7 +133,15 @@ fn atlas_rejects_too_many_invalid_or_mismatched_volumes() {
 fn an_empty_atlas_still_binds_one_texel_per_block() {
     let atlas = ProbeVolumeAtlas::pack(&[]).unwrap();
     assert_eq!(atlas, ProbeVolumeAtlas::empty());
-    assert_eq!(atlas.extent(), [1, 1, 4]);
+    assert_eq!(atlas.extent(), [2, 1, 4]);
     assert_eq!(atlas.table().count, 0);
     assert!(atlas.rgba16_float().iter().all(|&channel| channel == 0));
+}
+
+#[test]
+fn maximum_probe_volumes_fit_portable_texture_dimensions() {
+    let pair = volume([2, 2, 64], 0, 0.0);
+    let entries = vec![entry(Vec3::ZERO, Quat::IDENTITY, &pair); MAX_PROBE_VOLUMES];
+    let atlas = ProbeVolumeAtlas::pack(&entries).unwrap();
+    assert_eq!(atlas.extent(), [4, 2, 2048]);
 }

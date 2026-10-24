@@ -220,7 +220,7 @@ fn rgb([r, g, b, _]: [f32; 4]) -> Vec3 {
 }
 
 /// Every active instance of `T` with a value read from it, in entity order.
-fn instances<T: 'static, V>(world: &World, read: impl Fn(&T) -> V) -> Vec<(Entity, V)> {
+pub(super) fn instances<T: 'static, V>(world: &World, read: impl Fn(&T) -> V) -> Vec<(Entity, V)> {
     let mut found = Vec::new();
     world.for_each_instance::<T>(Active, |entity, component| {
         found.push((entity, read(component)));
@@ -229,7 +229,7 @@ fn instances<T: 'static, V>(world: &World, read: impl Fn(&T) -> V) -> Vec<(Entit
     found
 }
 
-fn global(world: &World, entity: Entity) -> GlobalTransform3D {
+pub(super) fn global(world: &World, entity: Entity) -> GlobalTransform3D {
     world
         .get_component::<GlobalTransform3D>(entity)
         .map_or_else(GlobalTransform3D::identity, |transform| *transform)

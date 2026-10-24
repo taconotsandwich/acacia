@@ -784,6 +784,14 @@ internal struct FfiMeshFilter
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+public enum GlobalIllumination : byte
+{
+    ProbeVolumes = 0,
+    Lightmap = 1,
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiMeshRenderer
 {
@@ -791,6 +799,8 @@ internal struct FfiMeshRenderer
     public ushort SortOrder;
     public byte SortLayer;
     public byte CastsShadows;
+    public float LightmapScale;
+    public GlobalIllumination GlobalIllumination;
 }
 
 #endif

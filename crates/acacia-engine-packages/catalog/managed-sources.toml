@@ -730,6 +730,7 @@ files = [
   "Enablement/ReflectionProbe.g.cs",
   "Lighting3D/ProbeVolume.cs",
   "Lighting3D/ProbeVolumeData.cs",
+  "Lighting3D/LightmapData.cs",
   "Lighting3D/LightingBakeProfile.cs",
   "Enablement/ProbeVolume.g.cs",
   "Lighting3D/RectLight.cs",

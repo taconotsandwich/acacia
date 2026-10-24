@@ -236,6 +236,7 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
         | "FfiLight"
         | "FfiMeshFilter"
         | "FfiMeshRenderer"
+        | "GlobalIllumination"
         | "FfiSkinInfluence"
         | "FfiDecal"
         | "FfiBillboardRenderer" => Some("acacia-rendering3d"),

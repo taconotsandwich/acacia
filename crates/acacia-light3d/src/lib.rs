@@ -14,6 +14,7 @@ pub mod ibl_brdf_lut;
 pub mod ibl_filter;
 pub mod ibl_irradiance;
 pub mod ibl_prefilter;
+mod lightmap_data;
 pub mod node_descriptors;
 mod probe_atlas;
 mod probe_volume;
@@ -36,13 +37,14 @@ pub use ibl_brdf_lut::{IblBrdfLut, BRDF_LUT_SIZE};
 pub use ibl_filter::{IblFilter, IblFilterTargets};
 pub use ibl_irradiance::{IblDiffuseIrradiance, IRRADIANCE_FACE_SIZE};
 pub use ibl_prefilter::{IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};
+pub use lightmap_data::{LightmapData, LIGHTMAP_COEFFICIENT_LAYERS, MAX_LIGHTMAP_SIZE};
 pub use node_descriptors::{
     register_directional_light_descriptor, register_point_light_descriptor,
     register_spot_light_descriptor,
 };
 pub use probe_atlas::{
     GpuProbeVolume, GpuProbeVolumeTable, ProbeVolumeAtlas, ProbeVolumeAtlasEntry,
-    ProbeVolumeAtlasError, ProbeVolumeAtlasGpu, MAX_PROBE_VOLUMES,
+    ProbeVolumeAtlasError, ProbeVolumeAtlasGpu, MAX_PROBE_VOLUMES, PROBE_VOLUME_IRRADIANCE_SLABS,
 };
 pub use probe_volume::{
     register_probe_volume_descriptor, ProbeVolume, ProbeVolumeMode, MAX_PROBES_PER_AXIS,
@@ -93,6 +95,9 @@ impl Plugin for LightPlugin3D {
         app.world
             .resource_mut::<acacia_loader::AssetServer>()
             .register_loader(probe_volume_data::ProbeVolumeDataLoader);
+        app.world
+            .resource_mut::<acacia_loader::AssetServer>()
+            .register_loader(lightmap_data::LightmapDataLoader);
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
             register_directional_light_descriptor(registry);
             register_point_light_descriptor(registry);

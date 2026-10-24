@@ -53,12 +53,12 @@ fn bake_lighting_writes_each_volume_beside_the_scene() {
         .path()
         .join("scenes/room.lighting.acaciadata/probes/00000000-0000-0000-0000-000000000010.probes");
     let bytes = fs::read(written).unwrap();
-    // A 3 x 2 x 2 grid of probes, four Rgba16Float texels each.
+    // A 3 x 2 x 2 grid of probes, five Rgba16Float texels each.
     assert_eq!(
         &bytes[..20],
-        b"APRV\x01\0\0\0\x03\0\0\0\x02\0\0\0\x02\0\0\0"
+        b"APRV\x02\0\0\0\x03\0\0\0\x02\0\0\0\x02\0\0\0"
     );
-    assert_eq!(bytes.len(), 20 + 12 * 4 * 4 * 2);
+    assert_eq!(bytes.len(), 20 + 12 * 5 * 4 * 2);
 }
 
 #[test]

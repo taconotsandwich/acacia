@@ -10,4 +10,7 @@ public class LightingBakeProfile : AcaciaData
     public uint bounces = 3;
 
     public ulong seed = 0;
+    public uint lightmap_texels_per_unit = 16;
+    public uint lightmap_max_size = 1024;
+    public bool denoise_lightmaps = true;
 }

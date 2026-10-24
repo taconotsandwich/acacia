@@ -226,6 +226,10 @@ struct acacia_mesh_filter {
     acacia_asset_ref_t mesh;
 };
 
+typedef uint8_t acacia_global_illumination;
+#define ACACIA_GLOBAL_ILLUMINATION_PROBE_VOLUMES 0
+#define ACACIA_GLOBAL_ILLUMINATION_LIGHTMAP 1
+
 typedef uint8_t acacia_probe_volume_mode;
 #define ACACIA_PROBE_VOLUME_MODE_BAKED 0
 
@@ -347,6 +351,8 @@ struct acacia_mesh_renderer {
     uint16_t sort_order;
     uint8_t sort_layer;
     uint8_t casts_shadows;
+    float lightmap_scale;
+    acacia_global_illumination global_illumination;
 };
 
 struct acacia_skin_influence {
@@ -2073,6 +2079,7 @@ int32_t acacia_layer_get_name(uint8_t domain, int32_t layer, uint8_t* out_buf, i
 acacia_status_code acacia_collision_preset_get(const uint8_t* ptr, int32_t len, uint32_t* membership, uint32_t* mask);
 acacia_status_code acacia_light_get(acacia_entity entity, acacia_light* out);
 acacia_status_code acacia_light_set(acacia_entity entity, const acacia_light* data);
+int32_t acacia_lightmap_data_bytes(uint64_t handle, uint8_t* out_ptr, int32_t out_len);
 acacia_status_code acacia_line_renderer3d_set_point_count(acacia_entity entity, int32_t count);
 acacia_status_code acacia_line_renderer3d_set_position(acacia_entity entity, int32_t index, float x, float y, float z);
 acacia_status_code acacia_line_renderer3d_get_position(acacia_entity entity, int32_t index, float* out_x, float* out_y, float* out_z);
