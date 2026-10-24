@@ -198,3 +198,19 @@ fn portable_atmosphere_zones_reach_each_rendering_path() {
     };
     render3d::sky::transmittance::qualify_zones(&gpu);
 }
+
+#[test]
+fn clouds_cover_the_sky_without_covering_foreground() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::clouds::qualify(&gpu);
+}
+
+#[test]
+fn portable_clouds_cover_the_sky_without_covering_foreground() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::clouds::qualify(&gpu);
+}

@@ -8,6 +8,7 @@ use crate::VolumetricClouds;
 #[derive(Default)]
 pub(crate) struct CloudNoiseState {
     pub(crate) textures: Option<[api::Texture; 2]>,
+    device: Option<acacia_gpu::GpuDeviceId>,
 }
 
 impl Resource for CloudNoiseState {}
@@ -57,6 +58,13 @@ pub(crate) fn prepare_cloud_noise(
     gpu: Option<Res<'_, GpuDevice>>,
     mut state: ResMut<'_, CloudNoiseState>,
 ) {
+    let Some(gpu) = gpu else {
+        return;
+    };
+    if state.device != Some(gpu.id()) {
+        state.textures = None;
+        state.device = Some(gpu.id());
+    }
     if state.textures.is_some()
         || !clouds
             .iter()
@@ -64,9 +72,6 @@ pub(crate) fn prepare_cloud_noise(
     {
         return;
     }
-    let Some(gpu) = gpu else {
-        return;
-    };
     let base = upload_volume(&gpu, BASE_SIZE, &volume(BASE_SIZE, false));
     let detail = upload_volume(&gpu, DETAIL_SIZE, &volume(DETAIL_SIZE, true));
     match (base, detail) {

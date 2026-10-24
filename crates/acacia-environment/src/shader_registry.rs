@@ -81,7 +81,42 @@ const AERIAL_INCLUDES: &[(&str, &str)] = &[
     ),
 ];
 
+const CLOUD_INCLUDES: &[(&str, &str)] = &[
+    ATMOSPHERE,
+    CONSTANTS,
+    (
+        "shaders/clouds/march.wgsl",
+        include_str!("../../../shaders/clouds/march.wgsl"),
+    ),
+    (
+        "shaders/public/render/camera.wgsl",
+        include_str!("../../../shaders/public/render/camera.wgsl"),
+    ),
+    (
+        "shaders/common/view_ray.wgsl",
+        include_str!("../../../shaders/common/view_ray.wgsl"),
+    ),
+    (
+        "shaders/common/screen_uv.wgsl",
+        include_str!("../../../shaders/common/screen_uv.wgsl"),
+    ),
+];
+
 pub const VARIANT_SETS: &[ShaderVariantSet] = &[
+    ShaderVariantSet {
+        name: "cloud_view",
+        root_path: "shaders/clouds/view.wgsl",
+        root_source: include_str!("../../../shaders/clouds/view.wgsl"),
+        includes: CLOUD_INCLUDES,
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "cloud_composite",
+        root_path: "shaders/clouds/composite.wgsl",
+        root_source: include_str!("../../../shaders/clouds/composite.wgsl"),
+        includes: &[FULLSCREEN],
+        define_sets: &[&[]],
+    },
     ShaderVariantSet {
         name: "sky_aerial_volume",
         root_path: "shaders/sky/aerial_volume.wgsl",

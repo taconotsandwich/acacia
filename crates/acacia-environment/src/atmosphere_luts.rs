@@ -29,9 +29,8 @@ pub(crate) use gpu::SKY_VIEW_SIZE;
 #[cfg(test)]
 pub(crate) use gpu::{MULTISCATTERING_SIZE, TRANSMITTANCE_SIZE};
 use sky::SkyGpu;
-#[cfg(test)]
-pub(crate) use sky_view::GpuSkyLight;
 pub(crate) use sky_view::GpuSkyView;
+pub(crate) use sky_view::{atmosphere_lights, GpuSkyLight};
 
 /// The frame graph's names for the tables.
 pub(crate) const TRANSMITTANCE_LUT: &str = "atmosphere_transmittance_lut";
@@ -255,6 +254,14 @@ impl EnvironmentPassBuilder for AtmospherePasses {
         crate::environment_capture::add_capture(graph, world, update);
     }
 
+    fn build_clouds(&self, graph: &mut RenderGraph, world: &World) {
+        crate::cloud_render::build_march(graph, world);
+    }
+
+    fn composite_clouds(&self, graph: &mut RenderGraph, world: &World) {
+        crate::cloud_render::build_composite(graph, world);
+    }
+
     fn build_aerial(&self, graph: &mut RenderGraph, world: &World, slices: u32) -> bool {
         aerial::build(graph, world, slices)
     }
@@ -448,3 +455,7 @@ pub(crate) fn prepare_atmosphere_lighting(world: &mut World) {
 #[cfg(test)]
 #[path = "tests/atmosphere_lighting.rs"]
 mod lighting_tests;
+
+pub(crate) fn view_atmosphere(world: &World) -> Option<Atmosphere> {
+    world.get_resource::<AtmosphereLuts>()?.view_scene.clone()
+}

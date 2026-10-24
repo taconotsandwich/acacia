@@ -43,6 +43,8 @@ runtime-render = [
     "runtime",
     "acacia-ecs/dimension-3d",
     "dep:acacia-light3d",
+    "dep:acacia-image",
+    "dep:acacia-loader",
     "dep:acacia-material",
     "dep:acacia-render",
     "dep:acacia-render3d",
@@ -59,6 +61,8 @@ acacia-app = { path = "../acacia-app", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-gpu = { path = "../acacia-gpu", optional = true }
+acacia-image = { path = "../acacia-image", optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-material = { path = "../acacia-material", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }

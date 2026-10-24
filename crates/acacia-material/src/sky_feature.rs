@@ -123,6 +123,9 @@ impl RenderFeature for SkyFeature {
         let passes = world
             .get_resource::<EnvironmentPasses>()
             .map(|passes| Arc::clone(&passes.0));
+        if let Some(passes) = &passes {
+            passes.build_clouds(graph, world);
+        }
         if draws_sky {
             let physical = passes.as_ref().is_some_and(|passes| {
                 passes.build_view(graph, world);
@@ -133,6 +136,7 @@ impl RenderFeature for SkyFeature {
             }
         }
         if let Some(passes) = passes {
+            passes.composite_clouds(graph, world);
             passes.build_aerial(graph, world, self.aerial_slices);
         }
         if !graph.schedules_feature("acacia::scene_color_copy") {

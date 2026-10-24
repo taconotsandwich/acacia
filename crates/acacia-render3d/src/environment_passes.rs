@@ -34,6 +34,12 @@ pub trait EnvironmentPassBuilder: Send + Sync + 'static {
     /// environment draws that sky, and say whether it did. When it does not,
     /// the sky feature draws its cubemap sky.
     fn build_sky(&self, graph: &mut RenderGraph, world: &World) -> bool;
+
+    /// March the available cloud layer for this view.
+    fn build_clouds(&self, graph: &mut RenderGraph, world: &World);
+
+    /// Compose the marched cloud transport after the view background.
+    fn composite_clouds(&self, graph: &mut RenderGraph, world: &World);
 }
 
 /// When a pipeline that draws a sky captures the environment its scene is

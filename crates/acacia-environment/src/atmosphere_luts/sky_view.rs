@@ -64,7 +64,6 @@ impl GpuSkyLight {
         Vec3::from_array(self.direction)
     }
 
-    #[cfg(test)]
     pub(crate) fn illuminance(&self) -> Vec3 {
         Vec3::from_array(self.illuminance)
     }
@@ -141,7 +140,7 @@ fn view_radius(atmosphere: &Atmosphere, y: f32) -> Option<f32> {
 /// The atmosphere's lights: of the enabled directional lights with finite
 /// values, the lowest entity of each atmosphere role, the primary first,
 /// each with its disc. A role no light takes stays dark.
-fn atmosphere_lights(world: &World, pre_exposure: f32) -> [GpuSkyLight; 2] {
+pub(crate) fn atmosphere_lights(world: &World, pre_exposure: f32) -> [GpuSkyLight; 2] {
     let mut slots: [Option<(Entity, GpuSkyLight)>; 2] = [None, None];
     world.query_each::<(Entity, &DirectionalLight3D, &GlobalTransform3D), Active, ()>(
         |(entity, light, transform)| {

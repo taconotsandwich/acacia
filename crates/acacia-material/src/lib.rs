@@ -54,9 +54,10 @@ pub use diffusion_profile::{
     DIFFUSION_PROFILE_SLOTS,
 };
 pub use draw::{
-    create_model_bind_group, create_model_bind_group_layout, AuthoredDrawCommand, BindlessDraw,
-    DefaultMaterialBindGroups, DrawCommand, DrawLists, GpuDrivenDraw, MaterialBindGroupStore,
-    MaterialPassBindGroups, ModelBindGroupStore, MultiBatchDraw,
+    create_model_bind_group, create_model_bind_group_layout, upload_image_texture,
+    AuthoredDrawCommand, BindlessDraw, DefaultMaterialBindGroups, DrawCommand, DrawLists,
+    GpuDrivenDraw, MaterialBindGroupStore, MaterialPassBindGroups, ModelBindGroupStore,
+    MultiBatchDraw, UploadColorSpace,
 };
 pub use features::{OpaqueUnlitFeature, TransparentFeature};
 pub use gpu_driven_lit::{

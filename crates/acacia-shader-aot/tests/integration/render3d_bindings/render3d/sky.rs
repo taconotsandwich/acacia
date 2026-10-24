@@ -8,6 +8,7 @@ use glam::camera::rh::view::look_to_mat4;
 use glam::{Mat4, Vec3};
 
 pub mod aerial;
+pub mod clouds;
 pub mod fog;
 pub mod physical;
 pub mod rays;

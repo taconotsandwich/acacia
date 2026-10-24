@@ -6,6 +6,7 @@ mod aerial;
 mod aerial_apply;
 mod capture;
 mod capture_sh;
+mod clouds;
 mod reference;
 mod sky;
 mod sky_view;
@@ -23,7 +24,7 @@ use acacia_render::RenderGraph;
 use acacia_render3d::{EnvironmentPasses, SkyEnvironmentUpdate};
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::{build_shader_library, player_shader_registries, ShaderBackend};
-use glam::Vec3;
+use glam::{Vec3, Vec4};
 
 use crate::atmosphere_luts::{AtmosphereLuts, MULTISCATTERING_SIZE, TRANSMITTANCE_SIZE};
 use crate::{Atmosphere, AtmosphereMedium, EnvironmentPlugin};
@@ -132,6 +133,18 @@ fn read_table(app: &App, gpu: &GpuDevice, handle: TextureHandle, size: Extent3d)
 /// The RGB of each texel of `mip_level` of a half-float texture, `size` at
 /// that mip, row by row and layer by layer.
 fn read_texture(gpu: &GpuDevice, texture: &Texture, mip_level: u32, size: Extent3d) -> Vec<Vec3> {
+    read_texture_rgba(gpu, texture, mip_level, size)
+        .into_iter()
+        .map(Vec4::truncate)
+        .collect()
+}
+
+fn read_texture_rgba(
+    gpu: &GpuDevice,
+    texture: &Texture,
+    mip_level: u32,
+    size: Extent3d,
+) -> Vec<Vec4> {
     let texel_bytes = 8;
     let row_bytes = (size.width * texel_bytes).div_ceil(256) * 256;
     let staging = gpu
@@ -170,9 +183,9 @@ fn read_texture(gpu: &GpuDevice, texture: &Texture, mip_level: u32, size: Extent
                 .0
         })
         .map(|texel| {
-            let [r, g, b, _] = bytemuck::cast::<[u8; 8], [u16; 4]>(*texel)
+            let [r, g, b, a] = bytemuck::cast::<[u8; 8], [u16; 4]>(*texel)
                 .map(|bits| half::f16::from_bits(bits).to_f32());
-            Vec3::new(r, g, b)
+            Vec4::new(r, g, b, a)
         })
         .collect()
 }
@@ -452,4 +465,20 @@ fn portable_atmosphere_zones_keep_views_and_capture_independent() {
         return;
     };
     sky_view::check_zoned_views(&gpu);
+}
+
+#[test]
+fn clouds_obey_transport_weather_wind_and_lifecycle() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    clouds::qualify(&gpu);
+}
+
+#[test]
+fn portable_clouds_obey_transport_weather_wind_and_lifecycle() {
+    let Some(gpu) = portable_gpu() else {
+        return;
+    };
+    clouds::qualify(&gpu);
 }
