@@ -10,6 +10,8 @@ pub struct LightingBakeProfile {
     /// The most diffuse reflections a path takes.
     pub bounces: u32,
     pub seed: u64,
+    pub lightmap_texels_per_unit: u32,
+    pub lightmap_max_size: u32,
 }
 
 impl Default for LightingBakeProfile {
@@ -18,6 +20,8 @@ impl Default for LightingBakeProfile {
             samples: 256,
             bounces: 3,
             seed: 0,
+            lightmap_texels_per_unit: 16,
+            lightmap_max_size: 1024,
         }
     }
 }
@@ -29,5 +33,7 @@ impl LightingBakeProfile {
     /// Whether the profile traces at least one path per probe.
     pub fn is_valid(&self) -> bool {
         self.samples > 0
+            && self.lightmap_texels_per_unit > 0
+            && (1..=crate::MAX_LIGHTMAP_SIZE).contains(&self.lightmap_max_size)
     }
 }

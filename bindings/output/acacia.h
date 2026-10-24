@@ -2079,6 +2079,7 @@ int32_t acacia_layer_get_name(uint8_t domain, int32_t layer, uint8_t* out_buf, i
 acacia_status_code acacia_collision_preset_get(const uint8_t* ptr, int32_t len, uint32_t* membership, uint32_t* mask);
 acacia_status_code acacia_light_get(acacia_entity entity, acacia_light* out);
 acacia_status_code acacia_light_set(acacia_entity entity, const acacia_light* data);
+int32_t acacia_lightmap_data_bytes(uint64_t handle, uint8_t* out_ptr, int32_t out_len);
 acacia_status_code acacia_line_renderer3d_set_point_count(acacia_entity entity, int32_t count);
 acacia_status_code acacia_line_renderer3d_set_position(acacia_entity entity, int32_t index, float x, float y, float z);
 acacia_status_code acacia_line_renderer3d_get_position(acacia_entity entity, int32_t index, float* out_x, float* out_y, float* out_z);

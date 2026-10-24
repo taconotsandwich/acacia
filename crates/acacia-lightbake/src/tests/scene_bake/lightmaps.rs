@@ -1,0 +1,212 @@
+use super::*;
+use crate::scene_bake::load::bake_app;
+use crate::scene_bake::tests::wall;
+use acacia_core::AssetId;
+use acacia_ecs::GlobalTransform3D;
+use acacia_loader::Handle;
+use acacia_mesh::Mesh;
+use glam::{Quat, Vec2};
+
+fn mesh() -> Mesh {
+    let mut mesh = acacia_mesh::plane_mesh();
+    mesh.positions = vec![
+        [-0.5, -0.5, 0.0],
+        [0.5, -0.5, 0.0],
+        [0.5, 0.5, 0.0],
+        [-0.5, 0.5, 0.0],
+    ];
+    mesh.normals = vec![[0.0, 0.0, 1.0]; 4];
+    mesh.uv_sets = vec![
+        vec![[0.0, 0.0]; 4],
+        vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+    ];
+    mesh.indices = vec![0, 1, 2, 0, 2, 3];
+    mesh
+}
+
+fn target(world: &mut World, mesh: Mesh, scale: f32) -> Entity {
+    let entity = world.spawn();
+    let handle = Handle::new(AssetId::new());
+    handle.set_loading();
+    assert!(handle.set_loaded(mesh));
+    world.add_component(
+        entity,
+        MeshFilter3D {
+            mesh: handle,
+            lod_meshes: Vec::new(),
+        },
+    );
+    world.add_component(
+        entity,
+        MeshRenderer3D {
+            global_illumination: GlobalIllumination::Lightmap,
+            lightmap_scale: scale,
+            ..Default::default()
+        },
+    );
+    entity
+}
+
+#[test]
+fn lightmap_raster_uses_uv1_world_transforms_and_density() {
+    let mesh = mesh();
+    let transform = Affine3A::from_scale_rotation_translation(
+        Vec3::new(2.0, 3.0, 1.0),
+        Quat::from_rotation_y(0.5),
+        Vec3::new(4.0, 2.0, 1.0),
+    );
+    assert_eq!(
+        lightmap_raster::resolution(&mesh, Affine3A::IDENTITY, 4.0, 64),
+        Ok(4)
+    );
+    assert_eq!(
+        lightmap_raster::resolution(&mesh, Affine3A::IDENTITY, 8.0, 64),
+        Ok(8)
+    );
+    assert_eq!(lightmap_raster::resolution(&mesh, transform, 4.0, 8), Ok(8));
+    let texels = lightmap_raster::rasterize(&mesh, transform, 4).unwrap();
+    for y in 0..4 {
+        for x in 0..4 {
+            let texel = texels[y * 4 + x].unwrap();
+            let local = Vec3::new(
+                (x as f32 + 0.5) / 4.0 - 0.5,
+                (y as f32 + 0.5) / 4.0 - 0.5,
+                0.0,
+            );
+            assert!(texel.position.distance(transform.transform_point3(local)) < 1e-5);
+            assert!(texel.normal.distance(Quat::from_rotation_y(0.5) * Vec3::Z) < 1e-5);
+        }
+    }
+}
+
+#[test]
+fn directional_lightmaps_preserve_emission_direction_coverage_and_output() {
+    let mut app = bake_app();
+    let mut mesh = mesh();
+    for uv in &mut mesh.uv_sets[1] {
+        uv[0] *= 0.5;
+    }
+    let entity = target(&mut app.world, mesh, 1.0);
+    let node = Uuid::from_u128(0x123);
+    let nodes = HashMap::from([(entity, node)]);
+    let mut scene = BakeScene::new();
+    wall(&mut scene, 1.0, 10000.0, 10.0);
+    let profile = LightingBakeProfile {
+        samples: 2048,
+        bounces: 0,
+        lightmap_texels_per_unit: 3,
+        ..Default::default()
+    };
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("room.acacia");
+    let maps = bake(&app.world, &nodes, &path, &scene, &profile).unwrap();
+    assert_eq!(maps.len(), 1);
+    assert_eq!(maps[0].data.size(), [5, 5]);
+    assert_eq!(maps[0].path, LightmapData::baked_path(&path, node));
+    let mut covered = 0;
+    let mut empty = 0;
+    for i in 0..25 {
+        let value = maps[0].data.sample(i).unwrap();
+        if value.validity == 0.0 {
+            empty += 1;
+            assert_eq!(value.l0, Vec3::ZERO);
+            assert_eq!(value.l1, [Vec3::ZERO; 3]);
+        } else {
+            covered += 1;
+            let facing = value.l0 + value.l1[2];
+            let away = value.l0 - value.l1[2];
+            assert!(facing.distance(Vec3::splat(10.0)) < 0.2, "{value:?}");
+            assert!(away.length() < 0.2, "{value:?}");
+        }
+    }
+    assert!(covered > 0 && empty > 0);
+    let finished = super::super::SceneBake {
+        volumes: Vec::new(),
+        lightmaps: maps.clone(),
+        warnings: Vec::new(),
+    };
+    finished.write().unwrap();
+    assert_eq!(
+        LightmapData::decode(&std::fs::read(&maps[0].path).unwrap()).unwrap(),
+        maps[0].data
+    );
+    assert_eq!(
+        bake(&app.world, &nodes, &path, &scene, &profile).unwrap(),
+        maps
+    );
+}
+
+#[test]
+fn analytic_lights_do_not_bake_direct_diffuse_and_disabled_targets_are_skipped() {
+    let mut app = bake_app();
+    let entity = target(&mut app.world, mesh(), 1.0);
+    app.world
+        .add_component(entity, GlobalTransform3D::default());
+    let nodes = HashMap::from([(entity, Uuid::from_u128(1))]);
+    let mut scene = BakeScene::new();
+    scene.lights.push(crate::BakeLight::Directional {
+        direction: Vec3::NEG_Z,
+        color: Vec3::ONE,
+        illuminance: 1000.0,
+        angular_diameter: 0.0,
+    });
+    let profile = LightingBakeProfile {
+        samples: 64,
+        lightmap_texels_per_unit: 2,
+        ..Default::default()
+    };
+    let maps = bake(
+        &app.world,
+        &nodes,
+        Path::new("room.acacia"),
+        &scene,
+        &profile,
+    )
+    .unwrap();
+    assert!(maps[0]
+        .data
+        .rgba16_float()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .all(|texel| texel[..3] == [0, 0, 0]));
+    app.world
+        .set_component_enabled::<MeshRenderer3D>(entity, false);
+    assert!(bake(
+        &app.world,
+        &nodes,
+        Path::new("room.acacia"),
+        &scene,
+        &profile
+    )
+    .unwrap()
+    .is_empty());
+}
+
+#[test]
+fn invalid_uvs_and_overlapping_charts_fail_before_tracing() {
+    let mut bad = mesh();
+    bad.uv_sets.truncate(1);
+    assert!(lightmap_raster::resolution(&bad, Affine3A::IDENTITY, 1.0, 16).is_err());
+    bad = mesh();
+    bad.uv_sets[1][0] = [f32::NAN, 0.0];
+    assert!(lightmap_raster::resolution(&bad, Affine3A::IDENTITY, 1.0, 16).is_err());
+    bad = mesh();
+    bad.uv_sets[1] = vec![Vec2::ZERO.to_array(); 4];
+    assert!(lightmap_raster::resolution(&bad, Affine3A::IDENTITY, 1.0, 16).is_err());
+    bad = mesh();
+    bad.positions
+        .extend(bad.positions.clone().iter().map(|p| [p[0], p[1], 1.0]));
+    bad.normals.extend([[0.0, 0.0, 1.0]; 4]);
+    for uv in &mut bad.uv_sets {
+        uv.extend(uv.clone());
+    }
+    bad.indices.extend([4, 5, 6, 4, 6, 7]);
+    assert_eq!(
+        lightmap_raster::rasterize(&bad, Affine3A::IDENTITY, 4).unwrap_err(),
+        "lightmap UV charts overlap"
+    );
+}
+
+#[path = "lightmaps_saved.rs"]
+mod saved;

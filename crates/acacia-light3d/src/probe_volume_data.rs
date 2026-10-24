@@ -152,7 +152,7 @@ impl ProbeVolumeData {
     }
 }
 
-fn encode_channel(value: f32) -> u16 {
+pub(crate) fn encode_channel(value: f32) -> u16 {
     let value = if value.is_nan() { 0.0 } else { value };
     f16::from_f32(value.clamp(f16::MIN.into(), f16::MAX.into())).to_bits()
 }

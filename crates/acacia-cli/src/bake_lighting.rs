@@ -24,12 +24,15 @@ pub fn cmd_bake_lighting(
     for warning in &bake.warnings {
         eprintln!("warning: {warning}");
     }
-    if bake.volumes.is_empty() {
-        eprintln!("warning: the scene has no enabled probe volumes; nothing was baked");
+    if bake.volumes.is_empty() && bake.lightmaps.is_empty() {
+        eprintln!("warning: the scene has no enabled probe volumes or lightmap targets; nothing was baked");
     }
     bake.write()?;
     for volume in &bake.volumes {
         println!("{}", volume.path.display());
+    }
+    for lightmap in &bake.lightmaps {
+        println!("{}", lightmap.path.display());
     }
     Ok(())
 }

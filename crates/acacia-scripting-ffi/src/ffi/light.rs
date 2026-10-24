@@ -1,4 +1,6 @@
 mod component;
+mod lightmap;
+pub use lightmap::acacia_lightmap_data_bytes;
 mod probe_volume;
 mod reflection;
 pub use component::{acacia_light_get, acacia_light_set};

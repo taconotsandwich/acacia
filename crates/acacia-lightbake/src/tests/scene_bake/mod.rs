@@ -190,6 +190,7 @@ fn profiles_parse_with_defaults_and_reject_bad_documents() {
             samples: 64,
             bounces: 3,
             seed: 9,
+            ..Default::default()
         }
     );
     for invalid in [
@@ -359,6 +360,7 @@ fn probes_above_an_emissive_floor_see_it_below_them() {
         samples: 1024,
         bounces: 0,
         seed: 3,
+        ..Default::default()
     };
     let baked = bake_volumes(&scene, std::slice::from_ref(&volume), &profile);
     assert_eq!(baked.len(), 1);
@@ -412,6 +414,7 @@ fn probes_in_walls_move_out_or_take_the_light_around_them() {
         samples: 256,
         bounces: 0,
         seed: 5,
+        ..Default::default()
     };
     let (_, data) = &bake_volumes(&scene, &[volume], &profile)[0];
     assert_eq!(data.counts(), [5, 2, 2]);
@@ -535,4 +538,32 @@ fn baked_static_indirect_does_not_freeze_the_sky() {
     }];
     let baked = bake_volumes(&scene, &volumes, &LightingBakeProfile::default());
     assert_eq!(baked[0].1.sample(0).unwrap().l0, Vec3::ZERO);
+}
+
+#[test]
+fn an_authored_lightmap_target_without_a_mesh_stops_the_saved_scene_bake() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("room.acacia");
+    let source = SCENE
+        .split("[node.components.ProbeVolume]")
+        .next()
+        .unwrap()
+        .to_owned()
+        + r#"[node.components.MeshRenderer3D]
+GlobalIllumination = "Lightmap"
+LightmapScale = 1.0
+"#;
+    std::fs::write(&path, source).unwrap();
+    let result = bake_scene_lighting(
+        folder.path(),
+        &path,
+        &LightingBakeProfile {
+            samples: 4,
+            ..Default::default()
+        },
+    );
+    assert!(
+        result.is_err(),
+        "a selected lightmap target must produce a lightmap or an actionable error, got {result:?}"
+    );
 }

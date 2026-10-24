@@ -626,6 +626,7 @@
     <Compile Include="Enablement/ReflectionProbe.g.cs" />
     <Compile Include="Lighting3D/ProbeVolume.cs" />
     <Compile Include="Lighting3D/ProbeVolumeData.cs" />
+    <Compile Include="Lighting3D/LightmapData.cs" />
     <Compile Include="Lighting3D/LightingBakeProfile.cs" />
     <Compile Include="Enablement/ProbeVolume.g.cs" />
     <Compile Include="Lighting3D/RectLight.cs" />

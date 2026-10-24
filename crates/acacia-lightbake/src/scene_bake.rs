@@ -8,6 +8,8 @@
 //! light of the probes around them.
 
 mod gather;
+mod lightmap_raster;
+mod lightmaps;
 mod load;
 mod placement;
 mod sky_visibility;
@@ -16,7 +18,9 @@ use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use acacia_light3d::{LightingBakeProfile, ProbeVolumeData, ProbeVolumeSample, MAX_PROBE_VOLUMES};
+use acacia_light3d::{
+    LightingBakeProfile, LightmapData, ProbeVolumeData, ProbeVolumeSample, MAX_PROBE_VOLUMES,
+};
 use glam::Vec3;
 use uuid::Uuid;
 
@@ -32,10 +36,18 @@ pub struct BakedProbeVolume {
     pub data: ProbeVolumeData,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct BakedLightmap {
+    pub node: Uuid,
+    pub path: PathBuf,
+    pub data: LightmapData,
+}
+
 /// A finished bake, not yet written.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SceneBake {
     pub volumes: Vec<BakedProbeVolume>,
+    pub lightmaps: Vec<BakedLightmap>,
     /// Scene content the bake skipped, one sentence each.
     pub warnings: Vec<String>,
 }
@@ -48,6 +60,12 @@ impl SceneBake {
                 std::fs::create_dir_all(parent)?;
             }
             std::fs::write(&volume.path, volume.data.encode())?;
+        }
+        for lightmap in &self.lightmaps {
+            if let Some(parent) = lightmap.path.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::write(&lightmap.path, lightmap.data.encode())?;
         }
         Ok(())
     }
@@ -71,7 +89,9 @@ pub enum SceneBakeError {
 impl fmt::Display for SceneBakeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidProfile => f.write_str("the lighting bake profile traces no samples"),
+            Self::InvalidProfile => {
+                f.write_str("the lighting bake profile has invalid samples or lightmap resolution")
+            }
             Self::Read { path, error } => write!(f, "failed to read {}: {error}", path.display()),
             Self::Load(error) => f.write_str(error),
             Self::MissingMesh { node } => write!(
@@ -102,7 +122,7 @@ pub fn parse_lighting_bake_profile(source: &str) -> Result<LightingBakeProfile, 
         .try_into()
         .map_err(|error: toml::de::Error| error.to_string())?;
     if !profile.is_valid() {
-        return Err("a lighting bake profile needs at least one sample".to_string());
+        return Err("a lighting bake profile needs positive samples and texel density, with lightmap size from 1 to 2048".to_string());
     }
     Ok(profile)
 }
@@ -139,8 +159,16 @@ pub fn bake_scene_lighting(
             data,
         })
         .collect();
+    let lightmaps = lightmaps::bake(
+        &loaded.app.world,
+        &loaded.nodes,
+        scene,
+        &bake_scene,
+        profile,
+    )?;
     Ok(SceneBake {
         volumes,
+        lightmaps,
         warnings: loaded.warnings,
     })
 }
