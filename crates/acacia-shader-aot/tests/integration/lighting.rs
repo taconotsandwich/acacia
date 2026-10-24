@@ -3,3 +3,23 @@
 
 mod direct;
 mod indirect;
+
+/// An explicit uniform sky for fixtures that exercise visibility or occlusion.
+pub(crate) fn uniform_sky(
+    gpu: &acacia_gpu::GpuDevice,
+    irradiance: f32,
+) -> acacia_light3d::EnvironmentLighting {
+    let mut coefficients = [[0.0f32; 4]; 9];
+    coefficients[0] = [irradiance, irradiance, irradiance, 0.0];
+    acacia_light3d::EnvironmentLighting {
+        cube: acacia_light3d::IblPrefilteredEnv::new_empty(gpu).unwrap(),
+        sh: gpu
+            .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+                label: Some("uniform fixture sky"),
+                contents: bytemuck::cast_slice(&coefficients),
+                usage: acacia_gpu::BufferUsages::UNIFORM,
+            })
+            .unwrap(),
+        version: 1,
+    }
+}

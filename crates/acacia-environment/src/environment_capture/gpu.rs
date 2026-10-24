@@ -6,8 +6,7 @@ use std::collections::BTreeSet;
 use acacia_gpu::api::*;
 use acacia_gpu::{GpuDevice, GpuError, TextureStore};
 use acacia_light3d::{
-    IblBrdfLut, IblDiffuseIrradiance, IblFilter, IblFilterTargets, IblPrefilteredEnv,
-    PREFILTER_BASE_SIZE,
+    IblBrdfLut, IblFilter, IblFilterTargets, IblPrefilteredEnv, PREFILTER_BASE_SIZE,
 };
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
@@ -64,10 +63,7 @@ pub(super) struct CaptureGpu {
     filter: IblFilter,
     targets: IblFilterTargets,
     pub(super) prefiltered: IblPrefilteredEnv,
-    projection: ShProjection,
-    pub(super) sh: ShTarget,
-    pub(super) clear_sh: ShTarget,
-    pub(super) clouds: CloudCapture,
+    pub(super) sh: ShProjection,
 }
 
 impl CaptureGpu {
@@ -124,13 +120,9 @@ impl CaptureGpu {
             ..Default::default()
         });
         let prefiltered = IblPrefilteredEnv::new_empty(gpu)?;
-        let irradiance = IblDiffuseIrradiance::new_empty(gpu)?;
         let filter = IblFilter::new(gpu, library)?;
         let targets = filter.targets(gpu, &cube_view, &prefiltered)?;
-        let projection = ShProjection::new(gpu, library)?;
-        let sh = projection.target(gpu, &cube)?;
-        let clear_sh = projection.target(gpu, &clear)?;
-        let clouds = CloudCapture::new(gpu, library, &clear_faces, &faces, &projection.nearest)?;
+        let sh = ShProjection::new(gpu, library, &cube)?;
         let capture = Self {
             atmosphere: capture_pipeline(
                 gpu,
@@ -175,7 +167,6 @@ impl CaptureGpu {
             filter,
             targets,
             prefiltered,
-            irradiance,
             sh,
             clear_sh,
             projection,

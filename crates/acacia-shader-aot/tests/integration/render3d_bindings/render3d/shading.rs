@@ -4,7 +4,7 @@
 use super::*;
 use acacia_gpu::BindGroupHandle;
 use acacia_material::material::MATERIAL_FLAG_TRANSMISSION;
-use acacia_material::{GpuLight3D, PbrMaterial, SceneColorTarget};
+use acacia_material::{Environment, GpuLight3D, PbrMaterial, SceneColorTarget};
 use geometry::{Target, SIZE};
 
 /// The model and material groups drawing `material` on the fixture triangle.
@@ -55,16 +55,16 @@ fn draw_pbr(
 
 /// The camera group and the forward lighting group, which forward PBR
 /// reads as groups 0 and 1.
-fn forward_scene(fixture: &Fixture) -> (api::BindGroup, api::BindGroup) {
+fn forward_scene<'a>(
+    fixture: &'a Fixture,
+    sources: &LightingSources<'_>,
+) -> (&'a api::BindGroup, api::BindGroup) {
     let camera = fixture
         .init
         .camera_ub
         .transparent_bind_group(&fixture.gpu, &fixture.buffers, &fixture.groups)
         .unwrap();
-    let lighting = fixture.lighting(
-        fixture.init.pbr_pipeline.forward_lighting,
-        &fixture.light_sources(),
-    );
+    let lighting = fixture.lighting(fixture.init.pbr_pipeline.forward_lighting, sources);
     (camera, lighting)
 }
 
@@ -79,7 +79,16 @@ pub fn blended_glass_reflects_the_ambient_transmissive_glass_does(fixture: &mut 
         ..Default::default()
     };
     let groups = pbr_groups(fixture, &glass);
-    let (camera, lighting) = forward_scene(fixture);
+    let sky = crate::lighting::uniform_sky(&fixture.gpu, 0.03);
+    let sources = LightingSources {
+        environment: Some(Environment {
+            prefiltered: &sky.cube,
+            brdf_lut: None,
+            irradiance: &sky.sh,
+        }),
+        ..fixture.light_sources()
+    };
+    let (camera, lighting) = forward_scene(fixture, &sources);
     let blended = draw_pbr(
         fixture,
         fixture.init.pbr_pipeline.transparent_pipeline(false, false),
@@ -108,10 +117,7 @@ pub fn blended_glass_reflects_the_ambient_transmissive_glass_does(fixture: &mut 
             None,
         )
         .unwrap();
-    let lighting = fixture.lighting(
-        fixture.init.pbr_pipeline.transmissive_lighting,
-        &fixture.light_sources(),
-    );
+    let lighting = fixture.lighting(fixture.init.pbr_pipeline.transmissive_lighting, &sources);
     let transmissive = draw_pbr(
         fixture,
         fixture
@@ -221,14 +227,13 @@ fn near(a: [u8; 4], b: [u8; 4]) -> bool {
 }
 
 /// The surface of [`GBUFFER`] under [`three_lights`] shades to the same
-/// pixel deferred and forward, within one step of rounding, and the deferred
-/// pixel stays the one the pass gave before the shared include.
+/// pixel deferred and forward, within one step of rounding, with no sky.
 pub fn deferred_and_forward_pbr_light_a_surface_alike(fixture: &mut Fixture) {
     upload(fixture, &three_lights());
     let groups = surface_groups(fixture);
     let [deferred, forward] = shade(fixture, groups, &fixture.light_sources());
     assert!(
-        near(deferred, [119, 84, 54, 255]),
+        near(deferred, [112, 80, 51, 255]),
         "the deferred pass shades the surface {deferred:?}"
     );
     assert!(

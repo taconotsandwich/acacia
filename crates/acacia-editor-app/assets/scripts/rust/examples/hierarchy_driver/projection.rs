@@ -18,7 +18,6 @@ pub(super) struct WorldMetadata {
     id: String,
     name: String,
     format_version: u32,
-    ambient_color_bits: [u32; 3],
     setting_keys: Vec<String>,
 }
 
@@ -28,7 +27,6 @@ impl WorldMetadata {
             id: file.header.id.to_string(),
             name: file.header.name.clone(),
             format_version: file.header.format_version,
-            ambient_color_bits: bits3(file.header.settings.ambient_color),
             setting_keys: file.header.settings.extra.keys().cloned().collect(),
         }
     }
@@ -48,7 +46,6 @@ pub(super) fn project_state(
             id: metadata.id.clone(),
             name: metadata.name.clone(),
             format_version: metadata.format_version,
-            ambient_color_bits: metadata.ambient_color_bits,
             setting_keys: metadata.setting_keys.clone(),
             nodes,
         },

@@ -66,6 +66,8 @@ pub const LIT_FORWARD: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/light/data.wgsl"),
         include_pair!("shaders/light/clusters.wgsl"),
         include_pair!("shaders/light/cluster_types.wgsl"),
+        include_pair!("shaders/pbr/shading/sky.wgsl"),
+        include_pair!("shaders/common/sh_l2.wgsl"),
     ],
     define_sets: &[
         &[],
@@ -127,6 +129,8 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/pbr/shading/punctual.wgsl"),
         include_pair!("shaders/pbr/shading/area.wgsl"),
         include_pair!("shaders/pbr/shading/indirect.wgsl"),
+        include_pair!("shaders/pbr/shading/sky.wgsl"),
+        include_pair!("shaders/common/sh_l2.wgsl"),
         include_pair!("shaders/light/types.wgsl"),
         include_pair!("shaders/public/render/environment.wgsl"),
         include_pair!("shaders/light/data.wgsl"),
@@ -177,6 +181,8 @@ pub const PBR_DEFERRED_LIGHTING: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/pbr/shading/punctual.wgsl"),
         include_pair!("shaders/pbr/shading/area.wgsl"),
         include_pair!("shaders/pbr/shading/indirect.wgsl"),
+        include_pair!("shaders/pbr/shading/sky.wgsl"),
+        include_pair!("shaders/common/sh_l2.wgsl"),
         include_pair!("shaders/fullscreen.wgsl"),
     ],
     define_sets: &[

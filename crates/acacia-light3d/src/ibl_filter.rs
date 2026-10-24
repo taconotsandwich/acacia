@@ -1,9 +1,8 @@
 //! The filter that turns an environment cube into image-based lighting: the
-//! prefiltered specular mips of an [`IblPrefilteredEnv`] and the diffuse
-//! irradiance of an [`IblDiffuseIrradiance`].
+//! prefiltered specular mips of an [`IblPrefilteredEnv`].
 //!
 //! The pipelines and the uniforms of each mip are made once; the bind
-//! groups for one source and its two targets are made once more
+//! groups for one source and its target are made once more
 //! ([`IblFilter::targets`]); each filtering then only records dispatches into
 //! a compute pass of the caller's ([`IblFilter::dispatch`]), so it runs in
 //! the frame graph after whatever fills the source.
@@ -24,17 +23,13 @@ use acacia_gpu::{
 };
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
-use crate::{
-    IblDiffuseIrradiance, IblPrefilteredEnv, IRRADIANCE_FACE_SIZE, PREFILTER_BASE_SIZE,
-    PREFILTER_MIP_COUNT,
-};
+use crate::{IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};
 
 /// The texels across each side of the filters' workgroups.
 const WORKGROUP_SIZE: u32 = 8;
 
 /// One filter dispatch's uniforms. Matches `PrefilterParams` in
-/// `shaders/ibl/prefilter_env.wgsl` and, without the roughness,
-/// `IrradianceParams` in `shaders/ibl/irradiance.wgsl`.
+/// `shaders/ibl/prefilter_env.wgsl`.
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct FilterParams {
@@ -44,26 +39,23 @@ struct FilterParams {
     _pad: [f32; 2],
 }
 
-/// The prefilter and irradiance pipelines and their uniforms, made once for
+/// The prefilter pipeline and its uniforms, made once for
 /// a device.
 #[derive(Clone)]
 pub struct IblFilter {
     layout: BindGroupLayout,
     prefilter: ComputePipeline,
-    irradiance: ComputePipeline,
     /// Samples the source cube.
     sampler: Sampler,
     /// The prefilter's uniforms, mip by mip.
     prefilter_params: Vec<Buffer>,
-    irradiance_params: Buffer,
 }
 
-/// The bind groups that filter one source cube into one pair of targets.
+/// The bind groups that filter one source cube into its mip chain.
 #[derive(Clone)]
 pub struct IblFilterTargets {
     /// One per prefiltered mip.
     prefilter: Vec<BindGroup>,
-    irradiance: BindGroup,
 }
 
 impl IblFilter {
@@ -95,13 +87,6 @@ impl IblFilter {
             .collect::<Result<_, _>>()?;
         Ok(Self {
             prefilter: pipeline(gpu, shaders, &layout, "ibl_prefilter_env")?,
-            irradiance: pipeline(gpu, shaders, &layout, "ibl_irradiance")?,
-            irradiance_params: params_buffer(
-                gpu,
-                "ibl_irradiance_params",
-                IRRADIANCE_FACE_SIZE,
-                0.0,
-            )?,
             prefilter_params,
             layout,
             sampler,
@@ -109,13 +94,12 @@ impl IblFilter {
     }
 
     /// The bind groups that filter `source`, a cube view, into
-    /// `prefiltered` and `irradiance`.
+    /// `prefiltered`.
     pub fn targets(
         &self,
         gpu: &GpuDevice,
         source: &TextureView,
         prefiltered: &IblPrefilteredEnv,
-        irradiance: &IblDiffuseIrradiance,
     ) -> Result<IblFilterTargets, GpuError> {
         let prefilter = self
             .prefilter_params
@@ -126,15 +110,11 @@ impl IblFilter {
                 self.group(gpu, source, &target, params)
             })
             .collect::<Result<_, _>>()?;
-        let target = face_layers(&irradiance.texture, 0);
-        Ok(IblFilterTargets {
-            prefilter,
-            irradiance: self.group(gpu, source, &target, &self.irradiance_params)?,
-        })
+        Ok(IblFilterTargets { prefilter })
     }
 
     /// Record the filtering of `targets`' source into its targets: every
-    /// prefiltered mip, then the irradiance.
+    /// prefiltered mip.
     pub fn dispatch(&self, pass: &mut ComputePass<'_>, targets: &IblFilterTargets) {
         pass.set_pipeline(&self.prefilter);
         for (group, mip) in targets.prefilter.iter().zip(0..) {
@@ -142,10 +122,6 @@ impl IblFilter {
             let groups = prefilter_size(mip).div_ceil(WORKGROUP_SIZE);
             pass.dispatch_workgroups(groups, groups, 6);
         }
-        pass.set_pipeline(&self.irradiance);
-        pass.set_bind_group(0, &targets.irradiance, &[]);
-        let groups = IRRADIANCE_FACE_SIZE.div_ceil(WORKGROUP_SIZE);
-        pass.dispatch_workgroups(groups, groups, 6);
     }
 
     fn group(

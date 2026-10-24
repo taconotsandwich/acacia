@@ -24,7 +24,6 @@ const CUBE_FACE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/c
 const IBL_BRDF_LUT: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ibl/brdf_lut.wgsl"));
 const IBL_PREFILTER_ENV: &str =
     include_str!(concat!(env!("OUT_DIR"), "/shaders/ibl/prefilter_env.wgsl"));
-const IBL_IRRADIANCE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ibl/irradiance.wgsl"));
 
 pub const IBL_BRDF_LUT_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ibl_brdf_lut",
@@ -42,17 +41,5 @@ pub const IBL_PREFILTER_ENV_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     define_sets: &[&[]],
 };
 
-pub const IBL_IRRADIANCE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
-    name: "ibl_irradiance",
-    root_path: "shaders/ibl/irradiance.wgsl",
-    root_source: IBL_IRRADIANCE,
-    includes: &[("shaders/common/cube_face.wgsl", CUBE_FACE)],
-    define_sets: &[&[]],
-};
-
 /// Every shader variant set acacia-light3d can feed to the GPU.
-pub const VARIANT_SETS: &[ShaderVariantSet] = &[
-    IBL_BRDF_LUT_VARIANTS,
-    IBL_PREFILTER_ENV_VARIANTS,
-    IBL_IRRADIANCE_VARIANTS,
-];
+pub const VARIANT_SETS: &[ShaderVariantSet] = &[IBL_BRDF_LUT_VARIANTS, IBL_PREFILTER_ENV_VARIANTS];

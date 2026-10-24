@@ -5,7 +5,7 @@ use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::test_helpers::{gpu_test_graphics_config, try_init_gpu};
 use acacia_gpu::{GpuDevice, GraphicsFeatures};
-use acacia_light3d::{DirectionalLight3D, IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv};
+use acacia_light3d::{DirectionalLight3D, EnvironmentLighting, IblBrdfLut, IblPrefilteredEnv};
 use acacia_material::{
     AdvancedRenderingConfig, AdvancedRenderingPlugin, MaterialStore, PbrMaterial,
 };
@@ -95,9 +95,18 @@ fn deferred_app(gpu: &GpuDevice, lit: bool) -> App {
     let brdf = IblBrdfLut::new(gpu, &shaders).expect("build the BRDF table");
     app.world.insert_resource(brdf);
     let prefiltered = IblPrefilteredEnv::new_empty(gpu).expect("make the prefiltered cube");
-    app.world.insert_resource(prefiltered);
-    let irradiance = IblDiffuseIrradiance::new_empty(gpu).expect("make the irradiance cube");
-    app.world.insert_resource(irradiance);
+    let sh = gpu
+        .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+            label: Some("streaming sky SH"),
+            contents: bytemuck::cast_slice(&[[0.0f32; 4]; 9]),
+            usage: acacia_gpu::BufferUsages::UNIFORM,
+        })
+        .unwrap();
+    app.world.insert_resource(EnvironmentLighting {
+        cube: prefiltered,
+        sh,
+        version: 1,
+    });
     app
 }
 

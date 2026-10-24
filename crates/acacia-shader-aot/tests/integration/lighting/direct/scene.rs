@@ -27,17 +27,17 @@ use super::probe::{ClusterProbe, Frame, PixelProbe, Probe, PROBE_SHADERS};
 use crate::render2d_frame::{loaded, shader_backend};
 
 /// The game view's width and height; `hdr` is this times the render scale.
-pub(super) const SIZE: u32 = 64;
+pub(in crate::lighting) const SIZE: u32 = 64;
 
 /// One way to draw the scene.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Config {
-    pub(super) path: RenderingPath,
-    pub(super) samples: u32,
-    pub(super) scale: f32,
+pub(in crate::lighting) struct Config {
+    pub(in crate::lighting) path: RenderingPath,
+    pub(in crate::lighting) samples: u32,
+    pub(in crate::lighting) scale: f32,
     /// Whether every lit pass shades only the lights its cluster lists, as
     /// the pipeline draws by default, or every light at every pixel.
-    pub(super) clustered: bool,
+    pub(in crate::lighting) clustered: bool,
 }
 
 impl fmt::Display for Config {
@@ -55,7 +55,7 @@ impl fmt::Display for Config {
 
 /// Forward and deferred, at 1 and 4 samples, at render scale 1 and 0.5,
 /// through the light clusters.
-pub(super) fn configs() -> impl Iterator<Item = Config> {
+pub(in crate::lighting) fn configs() -> impl Iterator<Item = Config> {
     [RenderingPath::Forward, RenderingPath::Deferred]
         .into_iter()
         .flat_map(|path| {
@@ -71,7 +71,7 @@ pub(super) fn configs() -> impl Iterator<Item = Config> {
 }
 
 /// The renderer's shaders and the probes'.
-pub(super) fn shader_library(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
+pub(in crate::lighting) fn shader_library(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
     let registries = [
         (
             "acacia-material",
@@ -94,6 +94,10 @@ pub(super) fn shader_library(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
             acacia_post::shader_registry::POST3D_VARIANT_SETS,
         ),
         ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
+        (
+            "acacia-light3d",
+            acacia_light3d::shader_registry::VARIANT_SETS,
+        ),
         ("lighting-direct-test", PROBE_SHADERS),
     ];
     Arc::new(build_shader_library(&registries, &[shader_backend(gpu)]).unwrap())
@@ -128,7 +132,7 @@ fn camera() -> (Camera3D, GlobalTransform3D) {
 /// The camera's ray through the point (`x`, `y`) of a `width` x `height`
 /// `hdr`, in pixels from its top left: where it leaves the camera's plane,
 /// and how far it runs per metre of depth in front of the camera.
-pub(super) fn view_ray(x: f32, y: f32, width: u32, height: u32) -> (Vec3, Vec3) {
+pub(in crate::lighting) fn view_ray(x: f32, y: f32, width: u32, height: u32) -> (Vec3, Vec3) {
     let (camera, transform) = camera();
     let inverse: Mat4 = (camera.projection_matrix() * camera.view_matrix(&transform)).inverse();
     let ndc_x = x / width as f32 * 2.0 - 1.0;
@@ -142,18 +146,18 @@ pub(super) fn view_ray(x: f32, y: f32, width: u32, height: u32) -> (Vec3, Vec3) 
 
 /// Where the camera sees the wall through the centre of pixel (`x`, `y`) of
 /// a `width` x `height` `hdr`, counted from the top left.
-pub(super) fn wall_point(x: u32, y: u32, width: u32, height: u32) -> Vec3 {
+pub(in crate::lighting) fn wall_point(x: u32, y: u32, width: u32, height: u32) -> Vec3 {
     let (origin, step) = view_ray(x as f32 + 0.5, y as f32 + 0.5, width, height);
     origin + step * eye().z
 }
 
 /// Where the camera looks from.
-pub(super) fn eye() -> Vec3 {
+pub(in crate::lighting) fn eye() -> Vec3 {
     camera().1.position
 }
 
 /// A wall in front of a camera, drawn with one [`Config`].
-pub(super) struct LitScene {
+pub(in crate::lighting) struct LitScene {
     gpu: GpuDevice,
     app: App,
     probe: Probe,
@@ -163,7 +167,11 @@ pub(super) struct LitScene {
 }
 
 impl LitScene {
-    pub(super) fn new(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, config: Config) -> Self {
+    pub(in crate::lighting) fn new(
+        gpu: &GpuDevice,
+        shaders: &Arc<ShaderLibrary>,
+        config: Config,
+    ) -> Self {
         let mut app = App::new();
         app.add_plugins(DefaultPlugins);
         app.add_resource(ShaderVariantCache::new(shaders.clone()));
@@ -240,8 +248,12 @@ impl LitScene {
         }
     }
 
+    pub(in crate::lighting) fn world_mut(&mut self) -> &mut acacia_ecs::World {
+        &mut self.app.world
+    }
+
     /// Draw the wall in `material` from the next frame on.
-    pub(super) fn paint(&mut self, material: PbrMaterial) {
+    pub(in crate::lighting) fn paint(&mut self, material: PbrMaterial) {
         let id = MaterialId(AssetId::new());
         self.app
             .world
@@ -254,7 +266,7 @@ impl LitScene {
             .material = id;
     }
 
-    pub(super) fn spawn<L: Send + Sync + 'static>(
+    pub(in crate::lighting) fn spawn<L: Send + Sync + 'static>(
         &mut self,
         light: L,
         transform: GlobalTransform3D,
@@ -265,20 +277,11 @@ impl LitScene {
         entity
     }
 
-    pub(super) fn despawn(&mut self, entity: Entity) {
+    pub(in crate::lighting) fn despawn(&mut self, entity: Entity) {
         assert!(self.app.world.despawn(entity));
     }
 
-    pub(super) fn expose(&mut self, ev100: f32) {
-        self.app
-            .world
-            .get_component_mut::<Camera3D>(self.camera)
-            .unwrap()
-            .exposure
-            .ev100 = ev100;
-    }
-
-    pub(super) fn render(&mut self) -> Frame {
+    pub(in crate::lighting) fn render(&mut self) -> Frame {
         self.app.run_frame(FrameExecution::UpdateAndRender);
         self.gpu.poll_wait().unwrap();
         self.probe.frame(&self.gpu, self.clustered)

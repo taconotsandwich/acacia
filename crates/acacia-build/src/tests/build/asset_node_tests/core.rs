@@ -274,7 +274,6 @@ name = "complex-tree"
 format_version = 1
 
 [node_file.settings]
-ambient_color = [0.2, 0.2, 0.3]
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -336,7 +335,6 @@ intensity = 50.0
     let bin_data = std::fs::read(&bin_path).unwrap();
     let roundtrip = acacia_node::binary::read_binary(&bin_data).unwrap();
     assert_eq!(roundtrip.header.name, "complex-tree");
-    assert_eq!(roundtrip.header.settings.ambient_color, [0.2, 0.2, 0.3]);
     assert_eq!(roundtrip.nodes.len(), 3);
 
     assert_eq!(roundtrip.nodes[0].name, "environment".into());

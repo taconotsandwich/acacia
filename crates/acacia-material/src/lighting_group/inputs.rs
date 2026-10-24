@@ -2,7 +2,7 @@
 
 use acacia_ecs::World;
 use acacia_gpu::api::{BindGroup, Texture, TextureViewDimension};
-use acacia_light3d::{IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv};
+use acacia_light3d::{EnvironmentLighting, IblBrdfLut};
 use acacia_render::{PassBuilder, RenderResources};
 
 use super::{
@@ -149,21 +149,13 @@ impl LightingInputs {
             .filter(|_| atlas.is_some())
             .and_then(|pipeline| res.buffers.get(pipeline.shadow_uniform_buffer).ok());
 
-        let prefiltered = world.get_resource::<IblPrefilteredEnv>();
+        let sky = world.get_resource::<EnvironmentLighting>();
         let brdf_lut = world.get_resource::<IblBrdfLut>();
-        let irradiance = world.get_resource::<IblDiffuseIrradiance>();
-        let environment = match (
-            prefiltered.as_deref(),
-            brdf_lut.as_deref(),
-            irradiance.as_deref(),
-        ) {
-            (Some(prefiltered), Some(brdf_lut), Some(irradiance)) => Some(Environment {
-                prefiltered,
-                brdf_lut,
-                irradiance,
-            }),
-            _ => None,
-        };
+        let environment = sky.as_deref().map(|sky| Environment {
+            prefiltered: &sky.cube,
+            brdf_lut: brdf_lut.as_deref(),
+            irradiance: &sky.sh,
+        });
 
         let sources = LightingSources {
             lights,
