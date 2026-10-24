@@ -32,9 +32,8 @@ fn bytes_a_copy_already_holds_are_not_written_again() {
             .unwrap();
         gpu.poll_wait().unwrap();
     }
-    // With buffer use untracked every copy looks busy, so each of the copies
-    // is made and written once before the last one is kept.
-    assert_eq!(writes, if tracked(&gpu) { 1 } else { COPIES });
+    // Identical data stays read-only even when the last use is still busy.
+    assert_eq!(writes, 1);
 
     let buffer = streamed
         .write(&gpu, &[9; 40], |buffer, bytes| {
@@ -171,13 +170,11 @@ fn a_copy_keeps_its_bind_group_until_it_grows() {
         gpu.poll_wait().unwrap();
     }
     let still = gpu.transfer_statistics().since(before);
-    // With buffer use untracked every copy looks busy, so each of the copies
-    // is made, written and bound once before the last one is kept.
-    let copies = if tracked(&gpu) { 1 } else { COPIES as u64 };
+    // Read-only reuse keeps the same copy and binding on every backend.
     let writes = |counted: crate::TransferStatistics| {
         counted.direct_buffer_writes + counted.staged_buffer_writes
     };
-    assert_eq!(writes(still), copies, "{still:?}");
+    assert_eq!(writes(still), 1, "{still:?}");
     if tracked(&gpu) {
         assert_eq!(still.staged_buffer_writes, 0, "{still:?}");
     }
@@ -186,5 +183,5 @@ fn a_copy_keeps_its_bind_group_until_it_grows() {
     streamed.upload_bound(&gpu, &[9; 64], &mut bind).unwrap();
     let grown = gpu.transfer_statistics().since(before);
     assert_eq!(writes(grown), 1, "{grown:?}");
-    assert_eq!(made, copies + 1);
+    assert_eq!(made, 2);
 }

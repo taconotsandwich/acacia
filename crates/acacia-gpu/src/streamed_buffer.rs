@@ -135,8 +135,11 @@ impl StreamedBuffer {
         let mut copies = self.copies.lock().unwrap_or_else(PoisonError::into_inner);
         let copies = match &mut *copies {
             Some((device, copies)) if *device == gpu.id() => {
-                let next = copies.iter().count();
-                copies.advance(|copy| gpu.buffer_idle(&copy.buffer), || create(next))?;
+                // Identical bytes remain read-only while earlier submissions use them.
+                if copies.current_mut().contents != bytes {
+                    let next = copies.iter().count();
+                    copies.advance(|copy| gpu.buffer_idle(&copy.buffer), || create(next))?;
+                }
                 copies
             }
             slot => {
