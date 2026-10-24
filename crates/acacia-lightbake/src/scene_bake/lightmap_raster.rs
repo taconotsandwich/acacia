@@ -5,6 +5,8 @@ use glam::{Affine3A, Vec2, Vec3};
 pub(super) struct SurfaceTexel {
     pub position: Vec3,
     pub normal: Vec3,
+    /// World displacement for one lightmap texel along U and V.
+    pub world_step: [Vec3; 2],
 }
 
 pub(super) fn resolution(
@@ -89,6 +91,15 @@ pub(super) fn rasterize(
         if denominator.abs() < 1e-12 {
             continue;
         }
+        let world_edge1 = positions[1] - positions[0];
+        let world_edge2 = positions[2] - positions[0];
+        let world_step = [
+            (world_edge1 * edge2.y - world_edge2 * edge1.y) / denominator / side as f32,
+            (world_edge2 * edge1.x - world_edge1 * edge2.x) / denominator / side as f32,
+        ];
+        if world_step.iter().any(|step| !step.is_finite()) {
+            return Err("lightmap UV footprint must be finite");
+        }
         let min = (uv[0].min(uv[1]).min(uv[2]) * side as f32)
             .floor()
             .max(Vec2::ZERO);
@@ -115,7 +126,11 @@ pub(super) fn rasterize(
                 }) {
                     return Err("lightmap UV charts overlap");
                 }
-                *texel = Some(SurfaceTexel { position, normal });
+                *texel = Some(SurfaceTexel {
+                    position,
+                    normal,
+                    world_step,
+                });
             }
         }
     }

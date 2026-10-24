@@ -21,23 +21,6 @@ pub(super) fn denoise(
                 let Some(center) = surface[index] else {
                     continue;
                 };
-                let mut spacing = f32::INFINITY;
-                for (nx, ny) in [
-                    (x.saturating_sub(1), y),
-                    ((x + 1).min(width - 1), y),
-                    (x, y.saturating_sub(1)),
-                    (x, (y + 1).min(height - 1)),
-                ] {
-                    if let Some(other) = surface[ny * width + nx] {
-                        let distance = center.position.distance_squared(other.position);
-                        if distance > 1e-12 && center.normal.dot(other.normal) > 0.9 {
-                            spacing = spacing.min(distance);
-                        }
-                    }
-                }
-                if !spacing.is_finite() {
-                    continue;
-                }
                 let mut weight = 0.0;
                 let mut l0 = Vec3::ZERO;
                 let mut l1 = [Vec3::ZERO; 3];
@@ -49,7 +32,19 @@ pub(super) fn denoise(
                             continue;
                         };
                         let normal = center.normal.dot(other.normal).max(0.0).powi(32);
-                        let distance = center.position.distance_squared(other.position) / spacing;
+                        let du = nx as f32 - x as f32;
+                        let dv = ny as f32 - y as f32;
+                        // Use the raster footprint, never a possibly unrelated chart neighbor.
+                        let footprint = (center.world_step[0] * du + center.world_step[1] * dv)
+                            .length_squared();
+                        let distance = if at == index {
+                            0.0
+                        } else if footprint > 0.0 && footprint.is_finite() {
+                            center.position.distance_squared(other.position) / footprint
+                                * (du * du + dv * dv)
+                        } else {
+                            continue;
+                        };
                         let light = luminance(guides[at].l0);
                         let sigma = 0.25 * center_light.max(light).max(0.1);
                         let radiance = (-0.5 * ((light - center_light) / sigma).powi(2)).exp();
