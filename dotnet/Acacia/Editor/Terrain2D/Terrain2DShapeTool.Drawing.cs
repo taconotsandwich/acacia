@@ -35,9 +35,9 @@ public sealed partial class Terrain2DShapeTool
         }
         var mode = e.Key switch
         {
-            Acacia.Engine.Key.Alpha1 => ShapeTangentMode.Linear,
-            Acacia.Engine.Key.Alpha2 => ShapeTangentMode.Continuous,
-            Acacia.Engine.Key.Alpha3 => ShapeTangentMode.Broken,
+            Acacia.Engine.Key.Digit1 => ShapeTangentMode.Linear,
+            Acacia.Engine.Key.Digit2 => ShapeTangentMode.Continuous,
+            Acacia.Engine.Key.Digit3 => ShapeTangentMode.Broken,
             _ => (ShapeTangentMode?)null,
         };
         if (mode is null)
