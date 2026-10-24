@@ -37,6 +37,9 @@ pub enum VirtualResourceDesc {
     ImportedTexture {
         handle: TextureHandle,
     },
+    ImportedBuffer {
+        buffer: std::sync::Arc<crate::PersistentBuffer>,
+    },
 }
 
 /// A virtual resource in the render graph. Tracks its description,

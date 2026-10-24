@@ -91,8 +91,7 @@ impl LightingInputs {
         let lights = res.buffers.get(light_buffer.buffer).ok()?;
         let graph_buffer = |name: &str| {
             let id = *res.resource_names.get(name)?;
-            let handle = res.allocations.buffer_handle(id)?;
-            res.buffers.get(handle).ok()
+            res.allocations.buffer(id, res.buffers)
         };
         let clusters = if self.clusters {
             match CLUSTER_BUFFERS.map(graph_buffer) {

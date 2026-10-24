@@ -69,8 +69,7 @@ macro_rules! volumetric_build {
                     let Some(src) = res
                         .resource_names
                         .get("light_cluster_params")
-                        .and_then(|&id| res.allocations.buffer_handle(id))
-                        .and_then(|h| res.buffers.get(h).ok())
+                        .and_then(|&id| res.allocations.buffer(id, res.buffers))
                     else {
                         tracing::warn!("volumetric_cluster_params: source params unavailable");
                         return;

@@ -15,6 +15,9 @@ use acacia_render3d::render_camera3d;
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::light_buffer::{LightBuffer3D, MAX_LIGHTS_3D};
 
+mod parameters;
+use parameters::ClusterParameters;
+
 const WORKGROUP_SIZE: u32 = 64;
 
 #[derive(Debug, Clone)]
@@ -65,6 +68,7 @@ pub struct LightClusterGpu {
 pub struct LightClustersFeature {
     config: LightClustersConfig,
     pipeline: Arc<ClusterPipelineCache>,
+    parameters: Arc<ClusterParameters>,
 }
 
 impl LightClustersFeature {
@@ -72,6 +76,7 @@ impl LightClustersFeature {
         Self {
             config: LightClustersConfig::default(),
             pipeline: Arc::default(),
+            parameters: Arc::default(),
         }
     }
 
@@ -79,6 +84,7 @@ impl LightClustersFeature {
         Self {
             config: sanitize_config(config),
             pipeline: Arc::default(),
+            parameters: Arc::default(),
         }
     }
 
@@ -173,13 +179,14 @@ impl RenderFeature for LightClustersFeature {
         let indices_size = u64::from(cluster_count)
             .saturating_mul(u64::from(self.config.max_lights_per_cluster))
             .saturating_mul(std::mem::size_of::<u32>() as u64);
+        let parameters = world
+            .get_resource::<acacia_render::CurrentViewHistory>()
+            .map(|history| history.state().get_or_default::<ClusterParameters>())
+            .unwrap_or_else(|| Arc::clone(&self.parameters));
+        graph.import_buffer("light_cluster_params", parameters.buffer(params));
         let pipeline_cache = Arc::clone(&self.pipeline);
         graph.add_compute_pass("light_clusters", |b| {
-            b.write_buffer(
-                "light_cluster_params",
-                acacia_gpu::api::BufferUsages::STORAGE | acacia_gpu::api::BufferUsages::COPY_DST,
-                std::mem::size_of::<LightClusterParamsGpu>() as u64,
-            );
+            b.read_buffer("light_cluster_params");
             b.write_buffer(
                 "light_clusters",
                 acacia_gpu::api::BufferUsages::STORAGE,
@@ -209,7 +216,7 @@ impl RenderFeature for LightClustersFeature {
                 let Some(&indices_id) = res.resource_names.get("light_cluster_indices") else {
                     return;
                 };
-                let Some(params_handle) = res.allocations.buffer_handle(params_id) else {
+                let Some(params_buffer) = res.allocations.buffer(params_id, res.buffers) else {
                     return;
                 };
                 let Some(clusters_handle) = res.allocations.buffer_handle(clusters_id) else {
@@ -232,16 +239,12 @@ impl RenderFeature for LightClustersFeature {
                 let Ok(light_bg) = res.bind_groups.get_group(light_buffer.bind_group) else {
                     return;
                 };
-                let Ok(params_buffer) = res.buffers.get(params_handle) else {
-                    return;
-                };
                 let Ok(clusters_buffer) = res.buffers.get(clusters_handle) else {
                     return;
                 };
                 let Ok(indices_buffer) = res.buffers.get(indices_handle) else {
                     return;
                 };
-                ctx.write_buffer(params_buffer, 0, bytemuck::bytes_of(&params));
 
                 let key = ClusterPipelineKey {
                     device: res.gpu.id(),

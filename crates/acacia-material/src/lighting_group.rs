@@ -32,13 +32,14 @@ use acacia_gpu::{BindGroupLayoutHandle, BindGroupStore, GpuDevice, GpuError};
 use acacia_light3d::shadow::ShadowBuffer;
 use acacia_light3d::{
     AtmosphereTransmittance, IblBrdfLut, IblPrefilteredEnv, ENVIRONMENT_SH_COEFFICIENTS,
-    PREFILTER_MIP_COUNT,
 };
 
 mod inputs;
 mod ltc;
 
 pub use inputs::LightingInputs;
+mod parameters;
+use parameters::LightingParameters;
 
 /// Textures the shadow maps take: the atlas, cascades, point cubes and spots.
 const SHADOW_TEXTURES: u32 = 4;
@@ -249,15 +250,6 @@ pub struct LightingSources<'a> {
     pub contact_mask: Option<&'a TextureView>,
 }
 
-/// Mirrors `IblParams` in `shaders/pbr/shading/indirect.wgsl`.
-#[repr(C)]
-#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct IblParamsGpu {
-    mip_max: f32,
-    enabled: u32,
-    _pad: [u32; 2],
-}
-
 struct ShadowPlaceholders {
     _single: Texture,
     atlas: TextureView,
@@ -285,6 +277,7 @@ pub struct LightingGroup {
     shadows: Option<ShadowPlaceholders>,
     environment: EnvironmentPlaceholders,
     sky_irradiance: Buffer,
+    parameters: LightingParameters,
     _unoccluded: Texture,
     unoccluded: TextureView,
     ltc: ltc::LtcTable,
@@ -335,6 +328,7 @@ impl LightingGroup {
         )?;
         Ok(Self {
             layouts,
+            parameters: LightingParameters::new(gpu)?,
             clusters,
             shadow_uniforms,
             shadows,
@@ -361,27 +355,14 @@ impl LightingGroup {
         sources: &LightingSources<'_>,
     ) -> Result<BindGroup, GpuError> {
         let layout = bind_groups.get_layout(self.layouts.layout(variant))?;
-        let transmittance = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
-            label: Some("lighting_atmosphere_transmittance"),
-            contents: bytemuck::bytes_of(&sources.atmosphere_transmittance),
-            usage: acacia_gpu::api::BufferUsages::UNIFORM,
-        })?;
+        let transmittance = self
+            .parameters
+            .transmittance(gpu, sources.atmosphere_transmittance)?;
         let environment = sources.environment;
-        let environment_params = if variant.lit_by_environment() {
-            Some(
-                gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
-                    label: Some("lighting_environment_params"),
-                    contents: bytemuck::bytes_of(&IblParamsGpu {
-                        mip_max: (PREFILTER_MIP_COUNT - 1) as f32,
-                        enabled: u32::from(environment.is_some_and(|env| env.brdf_lut.is_some())),
-                        _pad: [0; 2],
-                    }),
-                    usage: acacia_gpu::api::BufferUsages::UNIFORM,
-                })?,
-            )
-        } else {
-            None
-        };
+        let environment_params = variant.lit_by_environment().then(|| {
+            &self.parameters.environment
+                [usize::from(environment.is_some_and(|env| env.brdf_lut.is_some()))]
+        });
         let [params, clusters, indices] =
             sources
                 .clusters
@@ -418,7 +399,7 @@ impl LightingGroup {
             ]);
         }
 
-        if let Some(environment_params) = environment_params.as_ref() {
+        if let Some(environment_params) = environment_params {
             let placeholders = &self.environment;
             let prefiltered = environment
                 .map_or((&placeholders.cube, &placeholders.sampler), |env| {

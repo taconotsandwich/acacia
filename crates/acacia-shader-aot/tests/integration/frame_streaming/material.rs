@@ -132,3 +132,127 @@ fn still_deferred_frames_write_no_decal_shadow_or_ibl_data() {
     // the bare one.
     assert_eq!(lit, bare);
 }
+
+#[test]
+fn unchanged_lighting_bindings_and_cluster_parameters_write_nothing() {
+    use acacia_gpu::{BindGroupStore, BufferStore};
+    use acacia_material::{
+        LightBuffer3D, LightClustersFeature, LightingGroup, LightingSources, LightingVariant,
+        ShadowMaps,
+    };
+    use acacia_render::{RenderFeature, RenderGraph};
+
+    if try_init_gpu().is_none() {
+        return;
+    }
+    let gpu = super::counting_device();
+    let mut app = deferred_app(&gpu, false);
+    app.run_frame(FrameExecution::UpdateAndRender);
+    gpu.poll_wait().unwrap();
+    let bindings = {
+        let groups = app.world.resource::<BindGroupStore>();
+        let buffers = app.world.resource::<BufferStore>();
+        let lights = app.world.resource::<LightBuffer3D>();
+        let lighting = app.world.resource::<LightingGroup>();
+        let sources = LightingSources {
+            lights: buffers.get(lights.buffer).unwrap(),
+            clusters: None,
+            shadows: ShadowMaps::default(),
+            environment: None,
+            occlusion: None,
+            atmosphere_transmittance: Default::default(),
+        };
+        [LightingVariant::Lights, LightingVariant::Unshadowed].map(|variant| {
+            let bind = || {
+                lighting
+                    .create_bind_group(&gpu, &groups, variant, &sources)
+                    .unwrap();
+            };
+            bind();
+            frame_writes(&gpu, 4, bind)
+                .into_iter()
+                .map(BufferWrites::total)
+                .collect::<Vec<_>>()
+        })
+    };
+    let mut frames = super::Frames {
+        buffers: std::mem::take(&mut *app.world.resource_mut::<BufferStore>()),
+        bind_groups: std::mem::take(&mut *app.world.resource_mut::<BindGroupStore>()),
+        ..Default::default()
+    };
+    let feature = LightClustersFeature::new();
+    let mut draw = || {
+        let mut graph = RenderGraph::frame_scoped(64, 64);
+        feature.build(&mut graph, &app.world);
+        assert!(graph.try_set_output("light_cluster_params").is_ok());
+        assert!(graph.try_set_output("light_clusters").is_ok());
+        assert!(graph.try_set_output("light_cluster_indices").is_ok());
+        frames.execute(&gpu, &mut graph, &app.world);
+    };
+    draw();
+    let clusters = frame_writes(&gpu, 4, draw)
+        .into_iter()
+        .map(BufferWrites::total)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        (bindings, clusters),
+        ([vec![(0, 0); 4], vec![(0, 0); 4]], vec![(0, 0); 4]),
+        "unchanged Lights, PBR and cluster parameters reuse their buffers"
+    );
+}
+
+#[test]
+fn rebuilt_clusters_retain_each_graphs_parameter_snapshot() {
+    use acacia_gpu::{BindGroupStore, BufferStore};
+    use acacia_material::{LightClusterParamsGpu, LightClustersFeature};
+    use acacia_render::{RenderFeature, RenderGraph};
+    use std::sync::{Arc, Mutex};
+
+    if try_init_gpu().is_none() {
+        return;
+    }
+    let gpu = super::counting_device();
+    let mut app = deferred_app(&gpu, false);
+    app.run_frame(FrameExecution::UpdateAndRender);
+    let mut frames = super::Frames {
+        buffers: std::mem::take(&mut *app.world.resource_mut::<BufferStore>()),
+        bind_groups: std::mem::take(&mut *app.world.resource_mut::<BindGroupStore>()),
+        ..Default::default()
+    };
+    let feature = LightClustersFeature::new();
+    let captured = Arc::new(Mutex::new(Vec::new()));
+    let graphs = [64, 128].map(|width| {
+        let mut graph = RenderGraph::frame_scoped(width, 64);
+        feature.build(&mut graph, &app.world);
+        let captured = Arc::clone(&captured);
+        graph.add_compute_pass("inspect_cluster_parameters", |b| {
+            b.read_buffer("light_cluster_params");
+            b.set_compute_execute(move |_, res| {
+                let id = res.resource_names["light_cluster_params"];
+                captured
+                    .lock()
+                    .unwrap()
+                    .push(res.allocations.buffer(id, res.buffers).unwrap().clone());
+            });
+        });
+        graph
+    });
+    for mut graph in graphs {
+        frames.execute(&gpu, &mut graph, &app.world);
+    }
+    let captured = captured.lock().unwrap();
+    for (buffer, expected) in captured.iter().zip([64, 128]) {
+        let bytes = pollster::block_on(gpu.read_buffer(
+            buffer,
+            0..std::mem::size_of::<LightClusterParamsGpu>() as u64,
+            None,
+        ))
+        .unwrap();
+        let params: LightClusterParamsGpu = bytemuck::pod_read_unaligned(&bytes);
+        assert_eq!(
+            params.viewport_width, expected,
+            "building and executing another view preserves this graph's immutable parameters"
+        );
+    }
+    assert_eq!(captured.len(), 2);
+}

@@ -217,6 +217,36 @@ impl RenderGraph {
         Ok(id)
     }
 
+    /// Import immutable data whose GPU allocation is retained across graphs.
+    pub fn import_buffer(
+        &mut self,
+        name: &str,
+        buffer: Arc<crate::PersistentBuffer>,
+    ) -> VirtualResourceId {
+        self.try_import_buffer(name, buffer)
+            .unwrap_or_else(|_| panic!("duplicate resource name: \"{name}\""))
+    }
+
+    pub fn try_import_buffer(
+        &mut self,
+        name: &str,
+        buffer: Arc<crate::PersistentBuffer>,
+    ) -> Result<VirtualResourceId, RenderGraphError> {
+        if self.resource_names.contains_key(name) {
+            return Err(RenderGraphError::DuplicateResource(name.to_string()));
+        }
+        let id = VirtualResourceId(self.resources.len() as u32);
+        self.resources.push(VirtualResource {
+            name: name.to_string(),
+            desc: VirtualResourceDesc::ImportedBuffer { buffer },
+            writer: None,
+            writers: Vec::new(),
+            readers: Vec::new(),
+        });
+        self.resource_names.insert(name.to_string(), id);
+        Ok(id)
+    }
+
     /// Declare which resource is the final output of the graph (typically the swapchain).
     pub fn set_output(&mut self, name: &str) {
         self.try_set_output(name)

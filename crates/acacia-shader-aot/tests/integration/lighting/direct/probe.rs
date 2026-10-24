@@ -391,13 +391,15 @@ impl RenderFeature for ClusterProbe {
             builder.set_compute_execute(move |context, resources| {
                 let params = resources
                     .allocations
-                    .buffer_handle(resources.resource_names["light_cluster_params"])
+                    .buffer(
+                        resources.resource_names["light_cluster_params"],
+                        resources.buffers,
+                    )
                     .unwrap();
                 let clusters = resources
                     .allocations
                     .buffer_handle(resources.resource_names["light_clusters"])
                     .unwrap();
-                let params = resources.buffers.get(params).unwrap();
                 let clusters = resources.buffers.get(clusters).unwrap();
                 let bind_group = resources
                     .gpu

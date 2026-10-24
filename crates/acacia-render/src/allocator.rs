@@ -14,7 +14,7 @@ use crate::pass::PassKind;
 use crate::resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 
 /// A physical GPU resource backing a virtual resource.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub enum PhysicalResource {
     Texture {
         sampled: TextureHandle,
@@ -26,6 +26,7 @@ pub enum PhysicalResource {
     },
     Buffer(BufferHandle),
     Imported(TextureHandle),
+    ImportedBuffer(acacia_gpu::api::Buffer),
 }
 
 /// Maps virtual resource IDs to their allocated physical resources.
@@ -160,6 +161,9 @@ impl ResourceAllocations {
                 VirtualResourceDesc::ImportedTexture { handle } => {
                     PhysicalResource::Imported(*handle)
                 }
+                VirtualResourceDesc::ImportedBuffer { buffer } => {
+                    PhysicalResource::ImportedBuffer(buffer.allocate(gpu)?)
+                }
             };
             map.insert(res_id, physical);
         }
@@ -178,15 +182,30 @@ impl ResourceAllocations {
             PhysicalResource::Texture { sampled, .. } | PhysicalResource::Imported(sampled) => {
                 Some(*sampled)
             }
-            PhysicalResource::Buffer(_) => None,
+            PhysicalResource::Buffer(_) | PhysicalResource::ImportedBuffer(_) => None,
         }
     }
 
-    /// Get the buffer handle for a virtual resource, if it's a buffer.
+    /// Get the store handle of a graph-owned buffer. Imported buffers use [`Self::buffer`].
     pub fn buffer_handle(&self, id: VirtualResourceId) -> Option<BufferHandle> {
         match self.get(id)? {
             PhysicalResource::Buffer(h) => Some(*h),
-            PhysicalResource::Texture { .. } | PhysicalResource::Imported(_) => None,
+            PhysicalResource::Texture { .. }
+            | PhysicalResource::Imported(_)
+            | PhysicalResource::ImportedBuffer(_) => None,
+        }
+    }
+
+    /// Resolve either a graph-owned or imported buffer.
+    pub fn buffer<'a>(
+        &'a self,
+        id: VirtualResourceId,
+        buffers: &'a BufferStore,
+    ) -> Option<&'a acacia_gpu::api::Buffer> {
+        match self.get(id)? {
+            PhysicalResource::Buffer(handle) => buffers.get(*handle).ok(),
+            PhysicalResource::ImportedBuffer(buffer) => Some(buffer),
+            _ => None,
         }
     }
 
@@ -199,7 +218,7 @@ impl ResourceAllocations {
                 ..
             } => Some(attachment.unwrap_or(*sampled)),
             PhysicalResource::Imported(h) => Some(*h),
-            PhysicalResource::Buffer(_) => None,
+            PhysicalResource::Buffer(_) | PhysicalResource::ImportedBuffer(_) => None,
         }
     }
 
@@ -214,7 +233,8 @@ impl ResourceAllocations {
             } => Some(*sampled),
             PhysicalResource::Texture { .. }
             | PhysicalResource::Imported(_)
-            | PhysicalResource::Buffer(_) => None,
+            | PhysicalResource::Buffer(_)
+            | PhysicalResource::ImportedBuffer(_) => None,
         }
     }
 
@@ -231,7 +251,7 @@ impl ResourceAllocations {
             sampled,
             attachment,
             ..
-        } = *self.map.get(&id)?
+        } = self.map.get(&id)?.clone()
         else {
             return None;
         };
@@ -259,8 +279,8 @@ impl ResourceAllocations {
                 PhysicalResource::Buffer(handle) => {
                     buffer_pool.release(handle);
                 }
-                PhysicalResource::Imported(_) => {
-                    // Imported textures are not owned by the graph
+                PhysicalResource::Imported(_) | PhysicalResource::ImportedBuffer(_) => {
+                    // Imported resources are not returned to graph pools.
                 }
             }
         }
@@ -309,7 +329,7 @@ fn resolve_size(
                     let texture = textures.texture(*handle)?;
                     Ok(relative(texture.width(), texture.height(), *scale))
                 }
-                VirtualResourceDesc::Buffer { .. } => {
+                VirtualResourceDesc::Buffer { .. } | VirtualResourceDesc::ImportedBuffer { .. } => {
                     Err(RenderGraphError::ResourceNotTexture(resource.name.clone()))
                 }
             }
