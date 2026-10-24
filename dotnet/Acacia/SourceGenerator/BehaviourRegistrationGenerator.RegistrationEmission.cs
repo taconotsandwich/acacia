@@ -38,6 +38,7 @@ namespace Acacia.SourceGenerator
         private static ReferencedModuleScan ScanReferencedModules(Compilation compilation)
         {
             INamedTypeSymbol? acaciaScript = compilation.GetTypeByMetadataName("Acacia.Engine.AcaciaScript");
+            INamedTypeSymbol? inputProvider = compilation.GetTypeByMetadataName("Acacia.Engine.InputDeviceProvider");
             List<string> facades = new List<string>();
             List<string> unwoven = new List<string>();
 
@@ -71,7 +72,8 @@ namespace Acacia.SourceGenerator
                     continue;
                 }
 
-                if (acaciaScript != null && ContainsAcaciaScript(asm.GlobalNamespace, acaciaScript))
+                if ((acaciaScript != null && ContainsConcreteSubclass(asm.GlobalNamespace, acaciaScript)) ||
+                    (inputProvider != null && ContainsConcreteSubclass(asm.GlobalNamespace, inputProvider)))
                 {
                     unwoven.Add(asm.Name);
                 }
@@ -130,22 +132,22 @@ namespace Acacia.SourceGenerator
             return null;
         }
 
-        private static bool ContainsAcaciaScript(INamespaceSymbol ns, INamedTypeSymbol acaciaScript)
+        private static bool ContainsConcreteSubclass(INamespaceSymbol ns, INamedTypeSymbol acaciaScript)
         {
             foreach (INamedTypeSymbol type in ns.GetTypeMembers())
             {
-                if (TypeOrNestedInheritsAcaciaScript(type, acaciaScript))
+                if (TypeOrNestedIsConcreteSubclass(type, acaciaScript))
                     return true;
             }
             foreach (INamespaceSymbol child in ns.GetNamespaceMembers())
             {
-                if (ContainsAcaciaScript(child, acaciaScript))
+                if (ContainsConcreteSubclass(child, acaciaScript))
                     return true;
             }
             return false;
         }
 
-        private static bool TypeOrNestedInheritsAcaciaScript(INamedTypeSymbol type, INamedTypeSymbol acaciaScript)
+        private static bool TypeOrNestedIsConcreteSubclass(INamedTypeSymbol type, INamedTypeSymbol acaciaScript)
         {
             if (type.TypeKind == TypeKind.Class && !type.IsAbstract)
             {
@@ -157,7 +159,7 @@ namespace Acacia.SourceGenerator
             }
             foreach (INamedTypeSymbol nested in type.GetTypeMembers())
             {
-                if (TypeOrNestedInheritsAcaciaScript(nested, acaciaScript))
+                if (TypeOrNestedIsConcreteSubclass(nested, acaciaScript))
                     return true;
             }
             return false;
@@ -387,6 +389,13 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("                }");
             sb.AppendLine("                GeneratedScriptSerializer.Register();");
             AppendModuleCalls("                ", "RegisterSerializers");
+            sb.AppendLine("                GeneratedInputProviderRegistration.RegisterLayouts();");
+            AppendModuleCalls("                ", "RegisterInputLayouts");
+            sb.AppendLine("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT");
+            sb.AppendLine("                InputProviderRegistration.FinishRegistration();");
+            sb.AppendLine("#endif");
+            sb.AppendLine("                GeneratedInputProviderRegistration.RegisterAll();");
+            AppendModuleCalls("                ", "RegisterInputProviders");
             sb.AppendLine("                return 0;");
             sb.AppendLine("            }");
             sb.AppendLine("            catch (System.Exception ex)");
@@ -413,6 +422,13 @@ namespace Acacia.SourceGenerator
             AppendModuleCalls("                ", "RegisterData");
             sb.AppendLine("                GeneratedScriptSerializer.Register();");
             AppendModuleCalls("                ", "RegisterSerializers");
+            sb.AppendLine("                GeneratedInputProviderRegistration.RegisterLayouts();");
+            AppendModuleCalls("                ", "RegisterInputLayouts");
+            sb.AppendLine("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT");
+            sb.AppendLine("                InputProviderRegistration.FinishRegistration();");
+            sb.AppendLine("#endif");
+            sb.AppendLine("                GeneratedInputProviderRegistration.RegisterAll();");
+            AppendModuleCalls("                ", "RegisterInputProviders");
             sb.AppendLine("                return 0;");
             sb.AppendLine("            }");
             sb.AppendLine("            catch (System.Exception ex)");
@@ -432,6 +448,13 @@ namespace Acacia.SourceGenerator
             AppendModuleCalls("            ", "RegisterScriptFactoriesManagedOnly");
             sb.AppendLine("            GeneratedScriptSerializer.Register();");
             AppendModuleCalls("            ", "RegisterSerializers");
+            sb.AppendLine("            GeneratedInputProviderRegistration.RegisterLayouts();");
+            AppendModuleCalls("            ", "RegisterInputLayouts");
+            sb.AppendLine("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT");
+            sb.AppendLine("            InputProviderRegistration.FinishRegistration();");
+            sb.AppendLine("#endif");
+            sb.AppendLine("            GeneratedInputProviderRegistration.RegisterAll();");
+            AppendModuleCalls("            ", "RegisterInputProviders");
             sb.AppendLine("        }");
             sb.AppendLine("    }");
             sb.AppendLine("}");

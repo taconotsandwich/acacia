@@ -11,6 +11,7 @@ public static class Mouse
 /// <summary>A mouse device handle.</summary>
 public readonly struct MouseDevice
 {
+    public InputDevice Device => Input.FirstDevice(InputLayouts.Mouse);
     public bool IsAvailable => ReadNativeBool(NativeMethods.acacia_input_has_mouse(), nameof(IsAvailable));
 
     public bool StartedThisFrame(MouseButton button) => ReadButton(button, NativeMethods.acacia_input_mouse_is_down);
@@ -21,7 +22,16 @@ public readonly struct MouseDevice
 
     private static unsafe bool ReadButton(MouseButton button, Func<IntPtr, int, byte> query)
     {
-        byte[] bytes = InputGuards.StrictUtf8.GetBytes(InputControlPath.Mouse(button));
+        EnumGuards.ThrowIfUndefined(button, nameof(button));
+        ReadOnlySpan<byte> bytes = button switch
+        {
+            MouseButton.Left => "LeftButton"u8,
+            MouseButton.Right => "RightButton"u8,
+            MouseButton.Middle => "MiddleButton"u8,
+            MouseButton.Back => "Button4"u8,
+            MouseButton.Forward => "Button5"u8,
+            _ => throw new ArgumentOutOfRangeException(nameof(button)),
+        };
         fixed (byte* ptr = bytes)
         {
             byte value = query((IntPtr)ptr, bytes.Length);

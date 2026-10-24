@@ -39,3 +39,7 @@ fn managed_fixed_time_tracks_the_authoritative_ecs_timestep() {
     );
     assert_eq!(app.world.resource::<FixedDeltaObserved>().0, fixed_delta);
 }
+
+#[cfg(feature = "acacia-input")]
+#[path = "input_providers.rs"]
+mod input_providers;

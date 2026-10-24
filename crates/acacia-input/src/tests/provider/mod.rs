@@ -119,7 +119,7 @@ impl ChangingDeviceProvider {
         Self {
             devices: vec![DeviceInfo {
                 id: DeviceId(10),
-                layout: "Keyboard",
+                layout: "Keyboard".into(),
                 name: "Keyboard".to_string(),
                 platform_user: None,
                 controls: vec![ControlInfo::new("Space", ControlBindingKind::Button)],
@@ -142,7 +142,7 @@ impl InputProvider for ChangingDeviceProvider {
         self.changed = true;
         self.devices.push(DeviceInfo {
             id: DeviceId(11),
-            layout: "Mouse",
+            layout: "Mouse".into(),
             name: "Mouse".to_string(),
             platform_user: None,
             controls: vec![ControlInfo::new("LeftButton", ControlBindingKind::Button)],
@@ -262,7 +262,7 @@ actuation = { field = "Tracked", equals = true }
     let schema_hash = action_maps.custom_value_schema_hash(type_id);
     let devices = vec![DeviceInfo {
         id: DeviceId(7),
-        layout: "XRController",
+        layout: "XRController".into(),
         name: "XR Left".to_string(),
         platform_user: None,
         controls: vec![ControlInfo::typed(
@@ -380,7 +380,7 @@ actuation = { field = "Value", mode = "non_default" }
 fn descriptor_conformance_reports_duplicate_controls_deterministically() {
     let devices = vec![DeviceInfo {
         id: DeviceId(3),
-        layout: "Keyboard",
+        layout: "Keyboard".into(),
         name: "Keyboard".to_string(),
         platform_user: None,
         controls: vec![
@@ -400,7 +400,7 @@ fn descriptor_conformance_reports_duplicate_controls_deterministically() {
 fn descriptor_conformance_reports_invalid_paths_and_missing_scheme_devices() {
     let devices = vec![DeviceInfo {
         id: DeviceId(4),
-        layout: "",
+        layout: "".into(),
         name: "Broken".to_string(),
         platform_user: None,
         controls: vec![ControlInfo::new("Left//Trigger", ControlBindingKind::Axis)],
@@ -430,7 +430,7 @@ fn descriptor_conformance_reports_invalid_paths_and_missing_scheme_devices() {
 fn event_conformance_reports_undeclared_controls_and_wrong_value_kinds() {
     let devices = vec![DeviceInfo {
         id: DeviceId(1),
-        layout: "Mouse",
+        layout: "Mouse".into(),
         name: "Mouse".to_string(),
         platform_user: None,
         controls: vec![ControlInfo::new("Delta", ControlBindingKind::Vector2)],

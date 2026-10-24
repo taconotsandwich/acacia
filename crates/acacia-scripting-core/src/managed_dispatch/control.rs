@@ -359,6 +359,7 @@ fn control_layout(
                     | ScriptDispatchControl::EndFrame
                     | ScriptDispatchControl::PumpEvents
                     | ScriptDispatchControl::InputFixedStep
+                    | ScriptDispatchControl::InputProviders
             ));
             (*kind, 0, 0, 0, 0, 0)
         }

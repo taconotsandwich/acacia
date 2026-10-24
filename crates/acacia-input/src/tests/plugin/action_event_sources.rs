@@ -1,7 +1,7 @@
 fn u9_mixed_provider(with_pad: bool, events: &[(u32, &str, bool)]) -> MockProvider {
     let mut devices = vec![DeviceInfo {
         id: DeviceId(0),
-        layout: "Keyboard",
+        layout: "Keyboard".into(),
         name: "Test keyboard".into(),
         platform_user: None,
         controls: Vec::new(),
@@ -9,7 +9,7 @@ fn u9_mixed_provider(with_pad: bool, events: &[(u32, &str, bool)]) -> MockProvid
     if with_pad {
         devices.push(DeviceInfo {
             id: DeviceId(10),
-            layout: "Gamepad",
+            layout: "Gamepad".into(),
             name: "Test pad".into(),
             platform_user: None,
             controls: Vec::new(),

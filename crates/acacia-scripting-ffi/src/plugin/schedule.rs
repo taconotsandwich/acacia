@@ -30,6 +30,16 @@ pub(super) fn install_script_schedule(app: &mut App) {
 
     #[cfg(feature = "acacia-input")]
     {
+        app.add_exclusive_system_to_set(
+            Phase::EarlyUpdate,
+            "script_input_providers",
+            crate::systems::sequential::script_input_providers,
+        );
+        app.schedule.configure_set_order(
+            Phase::EarlyUpdate,
+            "script_input_providers",
+            "input_poll",
+        );
         // InputPlugin orders its poll before this pump, so action callbacks
         // run after the poll and before Update. Scheme changes still reach
         // the next frame's dispatch: the drain takes only earlier frames.

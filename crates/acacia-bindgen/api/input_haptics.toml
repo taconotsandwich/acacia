@@ -1,0 +1,22 @@
+[[functions]]
+name = "acacia_input_user_rumble"
+returns = "StatusCode"
+params = [
+    { name = "user_index", type = "i32" },
+    { name = "low", type = "f32" },
+    { name = "high", type = "f32" },
+    { name = "duration", type = "f64" },
+]
+
+[[functions]]
+name = "acacia_input_user_stop_rumble"
+returns = "StatusCode"
+params = [{ name = "user_index", type = "i32" }]
+
+[[functions]]
+name = "acacia_input_test_world_haptics"
+returns = "i32"
+params = [
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]

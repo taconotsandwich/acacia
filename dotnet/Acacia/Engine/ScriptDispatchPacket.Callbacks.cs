@@ -38,6 +38,12 @@ internal static partial class ScriptDispatchPacket
                     nameof(ScriptBridge.InvokeSwapEvents),
                     0,
                     SwapEventsCallback);
+            case ScriptDispatchControlKind.InputProviders:
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
+                return InvokeManagedEntry(nameof(ScriptBridge.InvokeInputProviders), 0, InputProvidersCallback);
+#else
+                throw new InvalidDataException("Input provider dispatch is unavailable in this managed build.");
+#endif
             case ScriptDispatchControlKind.InputFixedStep:
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
                 return InvokeManagedEntry(

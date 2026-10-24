@@ -95,7 +95,7 @@ internal static class Consumer
         };
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[] { new InputActionsGenerator().AsSourceGenerator() },
-            additionalTexts: ImmutableArray<AdditionalText>.CastUp(assets.ToImmutableArray()),
+            additionalTexts: ImmutableArray<AdditionalText>.CastUp(assets.Append(new InMemoryAdditionalText("/engine/layouts/Keyboard.toml", DiagnosticKeyboardLayout)).ToImmutableArray()),
             optionsProvider: new TestAnalyzerConfigOptionsProvider(options));
         driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation output, out var diagnostics);
 

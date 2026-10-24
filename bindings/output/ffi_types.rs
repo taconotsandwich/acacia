@@ -402,17 +402,6 @@ impl FfiGamepadStick {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FfiGamepadModel(pub u8);
-
-impl FfiGamepadModel {
-    pub const XBOX: Self = Self(0);
-    pub const PLAY_STATION: Self = Self(1);
-    pub const SWITCH: Self = Self(2);
-    pub const GENERIC: Self = Self(3);
-}
-
-#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiActionEvent {
     pub action_id: u64,
@@ -488,12 +477,92 @@ pub struct FfiControlValue {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiInputBindingKey {
+    pub user_index: i32,
+    pub action_id: u64,
+    pub scheme_id: u32,
+    pub binding_id: u32,
+    pub index: u32,
+    pub part: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiInputBindingState {
+    pub index: u32,
+    pub path: u32,
+    pub default_path: u32,
+    pub usage: u32,
+    pub action_name: u32,
+    pub display_name: u32,
+    pub overridden: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiInputOverrideSummary {
+    pub toml: u32,
+    pub count: i32,
+    pub issues: i32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiInputBindingOverrideIssue {
+    pub key: u32,
+    pub reason: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiInputRebindState {
+    pub status: u8,
+    pub candidate: u32,
+    pub swapped: FfiInputBindingKey,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiInputProviderRumble {
+    pub device_id: u32,
+    pub low: f32,
+    pub high: f32,
+    pub duration: f64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiFixedActionSample {
     pub action_id: u64,
     pub button_flags: u8,
     pub press_count: u32,
     pub value: FfiControlValue,
     pub payload_offset: i32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiInputDeviceEvent {
+    pub device_id: u32,
+    pub layout_id: u32,
+    pub platform_user: u64,
+    pub control_id: u32,
+    pub kind: u8,
+    pub name_offset: i32,
+    pub name_len: i32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiInputTouch {
+    pub finger_id: i32,
+    pub phase: u8,
+    pub position_x: f32,
+    pub position_y: f32,
+    pub delta_x: f32,
+    pub delta_y: f32,
+    pub pressure: f32,
+    pub radius: f32,
 }
 
 #[repr(C)]

@@ -11,6 +11,9 @@ internal enum InputHandlerEvent : byte
     Canceled,
     Actuated,
     SchemeChanged,
+    DeviceChanged,
+    UnpairedDeviceUsed,
+    RebindFinished,
 }
 
 /// <summary>One subscribed handler: its delegate, its owner and its place in the run order.</summary>
@@ -86,7 +89,7 @@ internal sealed class InputHandlerTable
         {
             list = new List<InputHandler>();
             _entries[key] = list;
-            if (kind != InputHandlerEvent.SchemeChanged)
+            if (IsAction(kind))
                 _actionEntryCounts[user] = _actionEntryCounts.GetValueOrDefault(user) + 1;
         }
         Insert(list, handler);
@@ -284,7 +287,7 @@ internal sealed class InputHandlerTable
     private void RemoveEntry((int User, ulong Source, InputHandlerEvent Event) key)
     {
         _entries.Remove(key);
-        if (key.Event == InputHandlerEvent.SchemeChanged)
+        if (!IsAction(key.Event))
             return;
         int remaining = _actionEntryCounts[key.User] - 1;
         if (remaining == 0)
@@ -292,6 +295,10 @@ internal sealed class InputHandlerTable
         else
             _actionEntryCounts[key.User] = remaining;
     }
+
+    private static bool IsAction(InputHandlerEvent kind) =>
+        kind is InputHandlerEvent.Started or InputHandlerEvent.Performed
+            or InputHandlerEvent.Canceled or InputHandlerEvent.Actuated;
 
     private struct StepInvoker : IInputHandlerInvoker
     {

@@ -54,7 +54,7 @@ namespace Acacia.SourceGenerator
                     string mapName = SanitizeIdentifier(kvp.Key);
                     if (FixedStepBlocker(asset, mapName, kvp.Value) == null)
                     {
-                        frames.Add(new InputFrameType(ns, controls, mapName + "Frame", FrameLayoutHash(asset, kvp.Value)));
+                        frames.Add(new InputFrameType(ns, controls, mapName.TrimStart('@') + "Frame", FrameLayoutHash(asset, kvp.Value)));
                     }
                 }
             }

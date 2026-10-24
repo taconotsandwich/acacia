@@ -11,7 +11,7 @@ impl InputResource {
             return;
         };
         let path = self.interner.resolve(event.control.0).unwrap_or_default();
-        if crate::mapping::resolve_control_value(path, &device.raw, &self.interner).as_bool() {
+        if crate::raw_control::resolve_control_value(path, &device.raw, &self.interner).as_bool() {
             return;
         }
         self.pending_unpaired_device_uses

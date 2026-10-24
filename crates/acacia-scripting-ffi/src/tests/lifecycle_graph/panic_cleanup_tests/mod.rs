@@ -10,7 +10,8 @@ use acacia_scripting_core::managed_dispatch::{dispatch_or_defer_controls, Dispat
 use acacia_scripting_core::script_commands::{self, CoreCommand};
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_packet::{
-    Opcode, PacketHeader, PacketStatus, PacketView, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+    DispatchControlRecord, Opcode, PacketHeader, PacketStatus, PacketView, ScriptDispatchControl,
+    PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
 };
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::{
@@ -23,7 +24,7 @@ const TYPE_ID: ScriptTypeId = ScriptTypeId(0xace5);
 static ENQUEUE_ONCE: AtomicBool = AtomicBool::new(false);
 static CALLBACK_FAILED: AtomicBool = AtomicBool::new(false);
 static TARGET_BITS: AtomicU64 = AtomicU64::new(0);
-static CONTROL_CROSSINGS: AtomicUsize = AtomicUsize::new(0);
+static STALE_CONTROL_CROSSINGS: AtomicUsize = AtomicUsize::new(0);
 
 #[derive(Default)]
 struct StaleWorldCommandRuns(usize);
@@ -37,7 +38,19 @@ unsafe extern "C" fn enqueue_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
         Err(_) => return u32::from(PacketStatus::InvalidPacket),
     };
     if request.opcode == Opcode::DispatchControl {
-        CONTROL_CROSSINGS.fetch_add(1, Ordering::AcqRel);
+        let view = PacketView::decode_request(packet).expect("validated packet");
+        for control in view
+            .records::<DispatchControlRecord>(
+                request.records_offset,
+                request.record_count,
+                "controls",
+            )
+            .unwrap()
+        {
+            if control.control == ScriptDispatchControl::EntityDestroyed {
+                STALE_CONTROL_CROSSINGS.fetch_add(1, Ordering::AcqRel);
+            }
+        }
     }
     if request.opcode == Opcode::DispatchPhase
         && ENQUEUE_ONCE.swap(false, Ordering::AcqRel)
@@ -92,7 +105,7 @@ fn write_ok_response(packet: &mut [u8], request: PacketHeader) -> u32 {
 fn schedule_panic_discards_every_script_queue_before_the_next_run() {
     ENQUEUE_ONCE.store(true, Ordering::Release);
     CALLBACK_FAILED.store(false, Ordering::Release);
-    CONTROL_CROSSINGS.store(0, Ordering::Release);
+    STALE_CONTROL_CROSSINGS.store(0, Ordering::Release);
 
     let mut app = App::new();
     app.add_plugin(crate::ScriptingPlugin);
@@ -144,7 +157,7 @@ fn schedule_panic_discards_every_script_queue_before_the_next_run() {
 
     assert!(app.world.is_alive(target));
     assert_eq!(app.world.resource::<StaleWorldCommandRuns>().0, 0);
-    assert_eq!(CONTROL_CROSSINGS.load(Ordering::Acquire), 2);
+    assert_eq!(STALE_CONTROL_CROSSINGS.load(Ordering::Acquire), 0);
 }
 
 fn attach_fixed_script(app: &mut App) {

@@ -72,6 +72,9 @@ public static partial class PlayModeRuntime
 
     private static void BeginManagedPlaySubsystems()
     {
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
+        InputProviderRuntime.BeginGeneration();
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
         AcaciaHttp.BeginPlayGeneration();
 #endif

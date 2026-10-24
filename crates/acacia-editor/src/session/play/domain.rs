@@ -4,9 +4,8 @@ use std::sync::Arc;
 
 use crate::play::frame_ring::FrameRing;
 use crate::play::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
-    PlayLogLevel, PlayModeBackend, PlayRunMode, PlaySessionState, PlayViewport, RenderedFrame,
-    ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayLog, PlayLogLevel, PlayModeBackend,
+    PlayRunMode, PlaySessionState, PlayViewport, RenderedFrame, ScriptReloadResult,
 };
 
 use super::frames::{FrameSharing, FrameSlotExporter, PlayFrames};
@@ -37,13 +36,13 @@ impl PlayDomain {
             .is_some_and(|backend| backend.is_active())
     }
 
-    fn backend(&self) -> Result<&(dyn PlayModeBackend + Send), String> {
+    pub(super) fn backend(&self) -> Result<&(dyn PlayModeBackend + Send), String> {
         self.backend
             .as_deref()
             .ok_or_else(|| "No play backend is installed.".to_string())
     }
 
-    fn backend_mut(&mut self) -> Result<&mut (dyn PlayModeBackend + Send + '_), String> {
+    pub(super) fn backend_mut(&mut self) -> Result<&mut (dyn PlayModeBackend + Send + '_), String> {
         match self.backend.as_deref_mut() {
             Some(backend) => Ok(backend),
             None => Err("No play backend is installed.".to_string()),
@@ -101,6 +100,7 @@ impl PlayDomain {
         project_root: &Path,
     ) -> Result<Vec<PlayLog>, PlayError> {
         self.session_state = PlaySessionState::Starting;
+        self.key_labels_sent = false;
         self.own_loop = None;
         self.frames = None;
         self.frame = 0;
@@ -136,6 +136,10 @@ impl PlayDomain {
                 outcome = backend.enter(world, project_root);
             }
         }
+        let outcome = outcome.and_then(|result| {
+            self.send_key_labels()?;
+            Ok(result)
+        });
         let result = match self.finish_step(outcome, PlaySessionState::Playing) {
             Ok(result) => result,
             Err(error) => {
@@ -293,7 +297,7 @@ impl PlayDomain {
                 return (Vec::new(), Err(error.to_string()));
             }
         };
-        if let Err(error) = self.sync_loop() {
+        if let Err(error) = self.send_key_labels().and_then(|()| self.sync_loop()) {
             return (Vec::new(), Err(format!("Play failed: {error}")));
         }
         self.session_state = PlaySessionState::Stepping;
@@ -419,13 +423,6 @@ impl PlayDomain {
             .map_err(|error| format!("Play snapshot failed: {error}"))
     }
 
-    pub(super) fn input_state(&self) -> Result<PlayInputState, String> {
-        let backend = self.backend()?;
-        backend
-            .input_state()
-            .map_err(|error| format!("Game view input state failed: {error}"))
-    }
-
     pub(super) fn send_command(
         &mut self,
         script: &str,
@@ -438,13 +435,6 @@ impl PlayDomain {
             .map_err(|error| format!("Send command failed: {error}"))?;
         self.world_may_change();
         Ok(())
-    }
-
-    pub(super) fn send_input(&mut self, input: PlayInput) -> Result<(), String> {
-        let backend = self.backend_mut()?;
-        backend
-            .send_input(input)
-            .map_err(|error| format!("Send input failed: {error}"))
     }
 
     pub(super) fn require_backend(&self) -> Result<(), String> {
@@ -520,6 +510,14 @@ impl PlayDomain {
         if !backend.scripts_loaded() {
             return Err("the active play session has no loaded managed scripts".to_string());
         }
+        // A restarted child must receive its input metadata before it can
+        // poll its first frame. The reload restores the backend's current mode.
+        if self.own_loop == Some(PlayRunMode::Running) {
+            backend
+                .set_run_mode(PlayRunMode::Paused)
+                .map_err(|error| error.to_string())?;
+            self.own_loop = Some(PlayRunMode::Paused);
+        }
         // A reload may restart the session in a new process, which maps the
         // ring by its path, so it gets a ring whose file stays until the
         // reload is done.
@@ -538,6 +536,12 @@ impl PlayDomain {
         self.viewport_sent = false;
         self.game_window = Default::default();
         self.reset_world();
+        self.key_labels_sent = false;
+        if result.is_ok() {
+            self.send_key_labels()
+                .and_then(|()| self.sync_loop())
+                .map_err(|error| error.to_string())?;
+        }
         result
     }
 

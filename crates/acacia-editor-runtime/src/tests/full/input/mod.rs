@@ -285,3 +285,60 @@ fn forwarded_composition_reaches_the_games_keyboard() {
     );
     backend.exit().unwrap();
 }
+
+#[test]
+fn play_child_key_display_name_uses_the_editor_labels() {
+    use acacia_input::InputProvider;
+    let mut backend = input_backend();
+    let label = |backend: &RuntimePlayBackend, key: &str| {
+        let input = backend
+            .session
+            .as_ref()
+            .unwrap()
+            .app
+            .world
+            .resource::<InputResource>();
+        input
+            .providers
+            .display_name(DeviceId(u32::MAX), &format!("Keyboard/{key}"))
+            .map(|label| label.into_owned())
+    };
+    let message = PlayInput::KeyLabels(vec![
+        ("KeyW".into(), "Z".into()),
+        ("Digit2".into(), "é".into()),
+    ]);
+    let encoded = serde_json::to_vec(&message).unwrap();
+    backend
+        .send_input(serde_json::from_slice(&encoded).unwrap())
+        .unwrap();
+    backend.step(1).unwrap();
+    assert_eq!(label(&backend, "KeyW").as_deref(), Some("Z"));
+    assert_eq!(label(&backend, "Digit2").as_deref(), Some("é"));
+    assert_eq!(label(&backend, "KeyQ").as_deref(), Some("Q"));
+    backend.step(1).unwrap();
+    assert_eq!(label(&backend, "KeyW").as_deref(), Some("Z"));
+    backend
+        .send_input(PlayInput::KeyLabels(vec![("KeyQ".into(), "A".into())]))
+        .unwrap();
+    backend.step(1).unwrap();
+    assert_eq!(label(&backend, "KeyW").as_deref(), Some("W"));
+    assert_eq!(label(&backend, "KeyQ").as_deref(), Some("A"));
+    assert!(backend
+        .send_input(PlayInput::KeyLabels(vec![
+            ("KeyW".into(), "invalid batch".into()),
+            ("UnknownKey".into(), "?".into()),
+        ]))
+        .is_err());
+    backend.step(1).unwrap();
+    assert_eq!(label(&backend, "KeyW").as_deref(), Some("W"));
+    assert_eq!(label(&backend, "KeyQ").as_deref(), Some("A"));
+    backend
+        .send_input(PlayInput::Keys(vec!["KeyW".into()]))
+        .unwrap();
+    backend.step(1).unwrap();
+    assert!(debug_state(backend.session.as_ref().unwrap())
+        .unwrap()
+        .keyboard_held
+        .contains(&"Keyboard/KeyW".into()));
+    backend.exit().unwrap();
+}

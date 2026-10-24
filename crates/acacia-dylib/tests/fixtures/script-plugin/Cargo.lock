@@ -110,6 +110,7 @@ dependencies = [
  "acacia-binary",
  "acacia-ecs",
  "acacia-input-core",
+ "acacia-input-macros",
  "serde",
  "smallvec",
  "thiserror",
@@ -121,10 +122,23 @@ dependencies = [
 name = "acacia-input-core"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
  "acacia-ecs",
  "foldhash",
  "hashbrown",
  "serde",
+ "toml",
+ "xxhash-rust",
+]
+
+[[package]]
+name = "acacia-input-macros"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.118",
+ "toml",
  "xxhash-rust",
 ]
 

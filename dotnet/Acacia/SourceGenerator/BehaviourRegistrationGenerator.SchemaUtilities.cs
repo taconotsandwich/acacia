@@ -95,7 +95,7 @@ namespace Acacia.SourceGenerator
             return sb.ToString();
         }
 
-        private static string JsonString(string value)
+        internal static string JsonString(string value)
         {
             StringBuilder sb = new StringBuilder(value.Length + 2);
             sb.Append('"');

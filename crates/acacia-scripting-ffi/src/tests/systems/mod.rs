@@ -222,7 +222,8 @@ fn mock_dispatch_controls(view: &PacketView<'_>) -> WireResult<()> {
             | ScriptDispatchControl::Trigger2D
             | ScriptDispatchControl::EntityDestroyed
             | ScriptDispatchControl::InvokeMethod
-            | ScriptDispatchControl::InputFixedStep => {}
+            | ScriptDispatchControl::InputFixedStep
+            | ScriptDispatchControl::InputProviders => {}
             ScriptDispatchControl::BindAttachment => {
                 view.records::<DispatchAttachmentEntry>(
                     control.entries_offset,

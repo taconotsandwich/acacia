@@ -8,6 +8,19 @@ pub struct InputRebind {
     pub(crate) id: u64,
 }
 
+impl InputRebind {
+    pub fn user(self) -> InputUser {
+        self.user
+    }
+    pub fn id(self) -> u64 {
+        self.id
+    }
+    #[doc(hidden)]
+    pub fn from_raw(user: InputUser, id: u64) -> Self {
+        Self { user, id }
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct InputRebindOptions {
     pub cancel_with: Option<String>,
@@ -42,6 +55,12 @@ pub(crate) struct RebindOperations {
 }
 
 impl RebindOperations {
+    pub(crate) fn clear(&mut self) {
+        self.active = None;
+        self.records.clear();
+        self.finished.clear();
+    }
+
     pub fn begin(
         &mut self,
         slot: InputBindingSlot,

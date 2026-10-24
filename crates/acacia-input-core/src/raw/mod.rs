@@ -4,7 +4,7 @@ pub mod keys;
 pub mod mouse;
 pub mod touch;
 
-use crate::hash::HashMap;
+use crate::hash::{HashMap, HashSet};
 
 use crate::control_path::{ControlId, DeviceId};
 use crate::types::ActionValue;
@@ -23,6 +23,8 @@ pub struct RawDeviceState {
     pub gamepads: Vec<GamepadState>,
     pub touch: TouchState,
     pub generic_controls: HashMap<ControlId, ActionValue>,
+    pub generic_started: HashSet<ControlId>,
+    pub generic_canceled: HashSet<ControlId>,
 }
 
 impl RawDeviceState {
@@ -33,6 +35,8 @@ impl RawDeviceState {
             gamepads: Vec::new(),
             touch: TouchState::new(),
             generic_controls: HashMap::default(),
+            generic_started: HashSet::default(),
+            generic_canceled: HashSet::default(),
         }
     }
 
@@ -62,6 +66,8 @@ impl RawDeviceState {
     }
 
     pub fn begin_frame(&mut self) {
+        self.generic_started.clear();
+        self.generic_canceled.clear();
         self.keyboard.begin_frame();
         self.mouse.begin_frame();
         for gamepad in &mut self.gamepads {
@@ -71,6 +77,17 @@ impl RawDeviceState {
     }
 
     pub fn set_generic(&mut self, id: ControlId, value: ActionValue) {
+        let before = self
+            .generic_controls
+            .get(&id)
+            .is_some_and(ActionValue::as_bool);
+        let after = value.as_bool();
+        if after && !before {
+            self.generic_started.insert(id);
+        }
+        if before && !after {
+            self.generic_canceled.insert(id);
+        }
         self.generic_controls.insert(id, value);
     }
 

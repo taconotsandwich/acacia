@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace Acacia.SourceGenerator
 {
@@ -20,12 +21,12 @@ namespace Acacia.SourceGenerator
             if (valueType.Fields.Count > 0)
             {
                 string parameters = string.Join(", ", valueType.Fields.Select(
-                    f => FieldTypeToManagedType(f.Type) + " " + ToParameterName(f.Name)));
+                    f => FieldTypeToManagedType(f.Type) + " @" + ToParameterName(f.Name)));
                 sb.AppendLine($"            public {typeName}({parameters})");
                 sb.AppendLine("            {");
                 foreach (InputValueFieldInfo field in valueType.Fields)
                 {
-                    sb.AppendLine($"                {SanitizeIdentifier(field.Name)} = {ToParameterName(field.Name)};");
+                    sb.AppendLine($"                {SanitizeIdentifier(field.Name)} = @{ToParameterName(field.Name)};");
                 }
                 sb.AppendLine("            }");
                 sb.AppendLine();
@@ -50,7 +51,7 @@ namespace Acacia.SourceGenerator
                 string schemaHash = SchemaHashLiteral(valueType);
                 int payloadSize = CustomValueSize(valueType);
                 sb.AppendLine($"            public static InputValueType<{typeName}> {typeName} {{ get; }} =");
-                sb.AppendLine($"                InputValueType<{typeName}>.Custom(\"{EscapeString(valueType.Name)}\", {typeId}, {schemaHash}, {payloadSize}, TryRead{typeName});");
+                sb.AppendLine($"                InputValueType<{typeName}>.Custom(\"{EscapeString(valueType.Name)}\", {typeId}, {schemaHash}, {payloadSize}, TryRead{typeName.TrimStart('@')});");
                 sb.AppendLine();
             }
 
@@ -75,7 +76,7 @@ namespace Acacia.SourceGenerator
             string typeId = TypeIdLiteral(valueType.Name);
             string schemaHash = SchemaHashLiteral(valueType);
             int size = CustomValueSize(valueType);
-            sb.AppendLine($"            private static bool TryRead{typeName}(InputValue value, out {typeName} result)");
+            sb.AppendLine($"            private static bool TryRead{typeName.TrimStart('@')}(InputValue value, out {typeName} result)");
             sb.AppendLine("            {");
             if (size > 0)
             {
@@ -98,7 +99,7 @@ namespace Acacia.SourceGenerator
             var argumentNames = new List<string>();
             foreach (InputValueFieldInfo field in valueType.Fields)
             {
-                string variableName = ToParameterName(field.Name);
+                string variableName = "@" + ToParameterName(field.Name);
                 argumentNames.Add(variableName);
                 EmitFieldRead(sb, field.Type, variableName, offset);
                 offset += FieldSize(field.Type);
@@ -293,7 +294,7 @@ namespace Acacia.SourceGenerator
 
         private static string ToParameterName(string name)
         {
-            string identifier = SanitizeIdentifier(name);
+            string identifier = SanitizeIdentifier(name).TrimStart('@');
             if (identifier.Length == 0)
             {
                 return "_";
@@ -301,7 +302,7 @@ namespace Acacia.SourceGenerator
             return char.ToLowerInvariant(identifier[0]) + identifier.Substring(1);
         }
 
-        private static string SanitizeIdentifier(string value)
+        internal static string SanitizeIdentifier(string value)
         {
             if (string.IsNullOrEmpty(value))
             {
@@ -323,7 +324,10 @@ namespace Acacia.SourceGenerator
                 sb.Insert(0, '_');
             }
 
-            return sb.ToString();
+            string identifier = sb.ToString();
+            return SyntaxFacts.GetKeywordKind(identifier) != SyntaxKind.None
+                || SyntaxFacts.GetContextualKeywordKind(identifier) != SyntaxKind.None
+                ? "@" + identifier : identifier;
         }
 
         private static string EscapeString(string value)

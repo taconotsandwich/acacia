@@ -181,7 +181,7 @@ impl<K: Copy + Eq + Hash> Pads<K> {
         self.models.insert(device_id, model);
         self.devices.push(DeviceInfo {
             id: device_id,
-            layout: "Gamepad",
+            layout: "Gamepad".into(),
             name,
             platform_user: None,
             controls: gamepad_controls(),

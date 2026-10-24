@@ -91,11 +91,6 @@ fn ffi_action_phase_size() {
 }
 
 #[test]
-fn ffi_gamepad_model_size() {
-    assert_eq!(mem::size_of::<FfiGamepadModel>(), 1);
-}
-
-#[test]
 fn ffi_action_event_size() {
     assert_eq!(mem::size_of::<FfiActionEvent>(), 88);
     assert_eq!(mem::align_of::<FfiActionEvent>(), 8);

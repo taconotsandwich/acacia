@@ -16,8 +16,11 @@ public static partial class ScriptBridge
     public static void InvokeSwapEvents()
     {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
+        InputDeviceEventDispatcher.DrainAndDispatch();
         // Capture the prior frame before callbacks can enqueue new changes.
         SchemeChangedDispatcher.DrainAndDispatch();
+        InputRebindDispatcher.DrainAndDispatch();
+        InputProviderRuntime.DispatchMaps();
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
         AudioEventDispatcher.DrainAndDispatch();
@@ -45,6 +48,7 @@ public static partial class ScriptBridge
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
     /// <summary>Runs the input <c>FixedStep</c> handlers for one fixed step, before its <c>IFixedUpdate</c>.</summary>
     public static void InvokeInputFixedStep() => InputFixedStep.Dispatch();
+    public static void InvokeInputProviders() => InputProviderRuntime.Poll();
 #endif
 
     /// <summary>

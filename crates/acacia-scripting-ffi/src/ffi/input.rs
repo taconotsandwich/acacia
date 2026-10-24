@@ -1,3 +1,13 @@
+mod provider_layouts;
+pub use provider_layouts::*;
+mod provider_actions;
+mod provider_session;
+pub use provider_actions::*;
+mod provider_state;
+mod provider_writes;
+mod providers;
+pub use provider_writes::*;
+pub use providers::*;
 mod common;
 mod helpers;
 
@@ -41,7 +51,7 @@ pub use device_inventory::{
 
 mod platform_users;
 
-pub use platform_users::acacia_input_device_platform_user;
+pub use platform_users::{acacia_input_device_platform_user, acacia_input_user_platform_user};
 
 mod schemes;
 
@@ -92,14 +102,6 @@ pub use raw_mouse::{
     acacia_input_mouse_scroll_delta, acacia_input_mouse_visible,
 };
 
-mod raw_gamepad;
-
-pub use raw_gamepad::{
-    acacia_input_gamepad_axis, acacia_input_gamepad_count, acacia_input_gamepad_is_connected,
-    acacia_input_gamepad_is_down, acacia_input_gamepad_is_held, acacia_input_gamepad_is_up,
-    acacia_input_gamepad_model, acacia_input_gamepad_name,
-};
-
 mod cursor;
 
 pub use cursor::acacia_cursor_set_custom;
@@ -129,3 +131,33 @@ pub use fixed::{
     acacia_input_fixed_reader_create, acacia_input_fixed_reader_release,
     acacia_input_fixed_reader_sample,
 };
+
+mod names;
+pub use names::*;
+mod device_reads;
+pub use device_reads::*;
+mod test_devices;
+pub use test_devices::acacia_input_test_world_device_frame;
+
+mod device_events;
+pub use device_events::acacia_input_drain_device_events;
+
+mod bindings;
+pub use bindings::*;
+
+mod binding_overrides;
+pub use binding_overrides::*;
+
+mod rebinding;
+pub use rebinding::*;
+
+mod binding_display;
+pub use binding_display::*;
+
+mod haptics;
+pub use haptics::*;
+mod test_haptics;
+pub use test_haptics::acacia_input_test_world_haptics;
+
+mod touch;
+pub use touch::*;

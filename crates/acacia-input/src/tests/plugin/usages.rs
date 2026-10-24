@@ -43,7 +43,7 @@ usage = "Submit"
             [100, 101]
                 .map(|id| DeviceInfo {
                     id: DeviceId(id),
-                    layout: "Gamepad",
+                    layout: "Gamepad".into(),
                     name: format!("Pad {id}"),
                     platform_user: None,
                     controls: Vec::new(),

@@ -4,6 +4,29 @@ use crate::users::{InputUserError, UserState};
 use crate::{DeviceId, FrameInput, InputUser};
 
 impl InputResource {
+    /// Clears play-owned users, pairings and overrides when play ends, not on reload.
+    #[doc(hidden)]
+    pub fn end_play(&mut self) {
+        let devices = self
+            .users
+            .iter()
+            .flat_map(|(_, state)| state.paired_devices())
+            .collect::<Vec<_>>();
+        for device in devices {
+            self.providers.stop_haptics(device);
+        }
+        self.users.end_play();
+        self.scheme_event_cursor = self.frame;
+        self.fixed_readers.clear();
+        self.pending_rebind_finished.clear();
+        self.pending_unpaired_device_uses.clear();
+        self.pending_device_connected.clear();
+        self.pending_device_disconnected.clear();
+        self.rebind_suppression = Default::default();
+        self.gameplay_keys_blocked = false;
+        self.text_input_claimed = false;
+    }
+
     pub fn primary_user(&self) -> InputUser {
         self.users.primary()
     }
@@ -51,6 +74,7 @@ impl InputResource {
         for device in removed.paired_devices() {
             self.providers.stop_haptics(device);
         }
+        self.providers.active_maps_changed(user, &[], &[]);
         Ok(())
     }
 
@@ -64,13 +88,21 @@ impl InputResource {
         {
             return Err(InputUserError::DisconnectedDevice);
         }
+        if self.users.owner(device).is_some_and(|owner| owner != user) {
+            self.providers.stop_haptics(device);
+        }
         self.users.pair(user, device)?;
         self.pair_platform_user_devices();
         Ok(())
     }
 
     pub fn unpair(&mut self, user: InputUser, device: DeviceId) -> Result<(), InputUserError> {
-        self.users.unpair(user, device)
+        let owned = self.users.owner(device) == Some(user);
+        self.users.unpair(user, device)?;
+        if owned {
+            self.providers.stop_haptics(device);
+        }
+        Ok(())
     }
 
     pub fn inject_frame_input(
@@ -118,17 +150,20 @@ impl InputResource {
     }
 
     /// Each device the user may use, with its layout.
-    pub(super) fn scheme_devices(&self, handle: InputUser) -> Vec<(DeviceId, &'static str)> {
+    pub(super) fn scheme_devices(
+        &self,
+        handle: InputUser,
+    ) -> Vec<(DeviceId, std::borrow::Cow<'static, str>)> {
         let mut devices = self
             .providers
             .devices()
             .iter()
             .filter(|device| self.users.eligible(handle, device.id))
-            .map(|device| (device.id, device.layout))
+            .map(|device| (device.id, device.layout.clone()))
             .collect::<Vec<_>>();
         for (id, layout) in self.physical.virtual_devices() {
             if self.users.eligible(handle, id) && !devices.iter().any(|(known, _)| *known == id) {
-                devices.push((id, layout));
+                devices.push((id, layout.into()));
             }
         }
         devices

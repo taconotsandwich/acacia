@@ -21,7 +21,7 @@ public class InputDispatcherPlayExitTests
     public void SchemeResetDropsCallbacksWithoutDispatchingThem()
     {
         int hits = 0;
-        SchemeChangedDispatcher.Register(_ => hits++);
+        SchemeChangedDispatcher.Register(Input.PrimaryUser, (in ControlSchemeChanged _) => hits++);
 
         InputSession.End();
         SchemeChangedDispatcher.DrainAndDispatch();

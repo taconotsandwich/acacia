@@ -1,10 +1,92 @@
 use super::InputResource;
 use crate::rebind::parts;
-use crate::rebind::slots::{find_binding, BindingSlotKey};
+use crate::rebind::slots::{bindings_for_action, find_binding, BindingIdentity, BindingSlotKey};
 use crate::rebind::{BindingError, InputBindingSlot, InputCompositePart};
 use crate::{ActionId, InputUser};
 
 impl InputResource {
+    pub fn binding_count(
+        &self,
+        user: InputUser,
+        action: ActionId,
+        scheme: &str,
+    ) -> Result<usize, BindingError> {
+        self.user(user)?;
+        Ok(bindings_for_action(&self.action_maps, action)
+            .ok_or(BindingError::InvalidSlot)?
+            .iter()
+            .filter(|binding| binding.scheme == scheme)
+            .count())
+    }
+
+    pub fn binding_slot_by_id(
+        &self,
+        user: InputUser,
+        action: ActionId,
+        scheme: &str,
+        id: &str,
+        part: InputCompositePart,
+    ) -> Result<InputBindingSlot, BindingError> {
+        let slot = InputBindingSlot {
+            user,
+            key: BindingSlotKey {
+                action,
+                scheme: scheme.to_owned(),
+                binding: BindingIdentity::Id(id.to_owned()),
+                part,
+            },
+        };
+        self.binding_default_path(&slot)?;
+        Ok(slot)
+    }
+
+    pub fn binding_usage(&self, slot: &InputBindingSlot) -> Result<Option<&str>, BindingError> {
+        self.binding_default_path(slot)?;
+        Ok(
+            match &find_binding(&self.action_maps, &slot.key)
+                .ok_or(BindingError::InvalidSlot)?
+                .source
+            {
+                crate::mapping::BindingSource::Usage { usage } => Some(usage),
+                _ => None,
+            },
+        )
+    }
+
+    fn binding_devices(
+        &self,
+        slot: &InputBindingSlot,
+    ) -> Vec<(crate::DeviceId, std::borrow::Cow<'static, str>)> {
+        let mut devices = self.scheme_devices(slot.user());
+        devices.retain(|(id, layout)| {
+            self.binds(*id)
+                && (slot.scheme().is_empty()
+                    || self
+                        .action_maps
+                        .schemes
+                        .iter()
+                        .find(|scheme| scheme.name == slot.scheme())
+                        .is_some_and(|scheme| scheme.takes(&self.layouts, layout)))
+        });
+        devices.sort_by_key(|(id, _)| id.0);
+        devices
+    }
+
+    pub fn binding_device(
+        &self,
+        slot: &InputBindingSlot,
+    ) -> Result<Option<crate::DeviceId>, BindingError> {
+        let path = self.binding_path(slot)?;
+        let Some((layout, _)) = path.split_once('/') else {
+            return Ok(None);
+        };
+        Ok(self
+            .binding_devices(slot)
+            .into_iter()
+            .find(|(_, actual)| self.layouts.is(actual, layout))
+            .map(|(id, _)| id))
+    }
+
     pub fn binding_slot(
         &self,
         user: InputUser,
@@ -37,7 +119,15 @@ impl InputResource {
     }
 
     pub fn binding_path(&self, slot: &InputBindingSlot) -> Result<&str, BindingError> {
-        let default = self.binding_default_path(slot)?;
+        let authored = self.binding_default_path(slot)?;
+        let default = if let Some(usage) = self.binding_usage(slot)? {
+            self.binding_devices(slot)
+                .into_iter()
+                .find_map(|(id, _)| self.physical.get(id)?.usages.get(usage).map(String::as_str))
+                .unwrap_or("")
+        } else {
+            authored
+        };
         let state = self.user(slot.user)?;
         Ok(state
             .binding_overrides

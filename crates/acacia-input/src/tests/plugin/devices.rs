@@ -30,7 +30,7 @@ fn test_input_devices() -> Vec<DeviceInfo> {
     ] {
         devices.push(DeviceInfo {
             id: DeviceId(id),
-            layout,
+            layout: layout.into(),
             name: layout.into(),
             platform_user: None,
             controls: Vec::new(),
@@ -42,7 +42,7 @@ fn test_input_devices() -> Vec<DeviceInfo> {
 fn custom_fixture_provider() -> MockProvider {
     MockProvider::with_devices(vec![DeviceInfo {
         id: DeviceId(7),
-        layout: "XRController",
+        layout: "XRController".into(),
         name: "Test custom input".into(),
         platform_user: None,
         controls: Vec::new(),
@@ -124,7 +124,7 @@ fn named_gamepad_provider() -> NamedGamepadProvider {
 fn named_pad_provider(layout: &'static str) -> NamedGamepadProvider {
     NamedGamepadProvider(MockProvider::with_devices(vec![DeviceInfo {
         id: DeviceId(100),
-        layout,
+        layout: layout.into(),
         name: "Test pad".to_string(),
         platform_user: None,
         controls: Vec::new(),
@@ -292,6 +292,9 @@ fn mouse_state_is_locked_after_the_lock_applies() {
     app.add_resource(acacia_app::Time::new());
     app.add_resource(InputResource::new());
     app.add_resource(PendingInputProviders::default());
+    app.add_event::<DeviceConnectedEvent>();
+    app.add_event::<DeviceDisconnectedEvent>();
+    app.add_event::<SchemeChangedEvent>();
     app.add_event::<InputUnpairedDeviceUse>();
     app.add_event::<crate::InputRebindFinished>();
     app.add_event::<crate::ActionEvent>();
@@ -351,6 +354,9 @@ fn rejected_poll_preserves_mouse_flags() {
     app.add_resource(acacia_app::Time::new());
     app.add_resource(input);
     app.add_resource(PendingInputProviders::default());
+    app.add_event::<DeviceConnectedEvent>();
+    app.add_event::<DeviceDisconnectedEvent>();
+    app.add_event::<SchemeChangedEvent>();
     app.add_event::<InputUnpairedDeviceUse>();
     app.add_event::<crate::InputRebindFinished>();
     app.add_event::<crate::ActionEvent>();

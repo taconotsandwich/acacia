@@ -72,6 +72,7 @@ pub use presentation::forward_presentation;
 pub use presentation::{
     EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, OverlayCanvasMap,
 };
+mod key_labels;
 mod submit;
 mod thumbnails;
 pub use thumbnails::{AssetThumbnails, WantedThumbnails};

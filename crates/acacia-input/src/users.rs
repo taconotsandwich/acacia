@@ -34,6 +34,11 @@ pub(crate) struct UserScratch {
     pub active_maps: Vec<MapResolution>,
 }
 
+pub(crate) struct ProvidedAction {
+    pub value: ActionValue,
+    pub devices: Vec<DeviceId>,
+}
+
 pub struct UserState {
     pub(crate) paired_devices: HashSet<DeviceId>,
     pub intent_log: IntentLog,
@@ -53,7 +58,7 @@ pub struct UserState {
     pub pending_action_events: Vec<ActionPhaseEvent>,
     pub last_rebind_status: Option<RebindStatus>,
     /// The values action-mode providers wrote, by action.
-    pub(crate) provider_actions: HashMap<ActionId, ActionValue>,
+    pub(crate) provider_actions: HashMap<ActionId, ProvidedAction>,
     /// The devices and active maps last reported to the providers.
     pub(crate) reported_maps: Option<(Vec<DeviceId>, Vec<MapId>)>,
     pub(crate) scratch: UserScratch,
@@ -142,6 +147,29 @@ impl UserRegistry {
             log_capacity: capacity,
             accessibility_config: accessibility,
         }
+    }
+
+    pub(crate) fn end_play(&mut self) {
+        let mut primary = self.users[0].take().expect("primary user always exists");
+        let contexts = primary
+            .context_stack
+            .iter()
+            .map(|entry| entry.id)
+            .collect::<Vec<_>>();
+        for context in contexts {
+            primary.context_stack.pop(context);
+        }
+        primary.rebind_operations.clear();
+        let mut fresh = UserState::new(self.log_capacity, self.accessibility_config.clone());
+        fresh.context_stack = primary.context_stack;
+        fresh.rebind_operations = primary.rebind_operations;
+        for state in &mut self.users {
+            *state = None;
+        }
+        self.users[0] = Some(fresh);
+        self.primary_explicit = false;
+        self.ownership_epochs.clear();
+        self.released.clear();
     }
 
     pub fn primary(&self) -> InputUser {

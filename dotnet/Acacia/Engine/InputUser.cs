@@ -1,7 +1,7 @@
 namespace Acacia.Engine;
 
 /// <summary>A local player. Index 0 is the primary user, which always exists.</summary>
-public readonly struct InputUser : IEquatable<InputUser>
+public readonly partial struct InputUser : IEquatable<InputUser>
 {
     // The index plus one, so default(InputUser) names no user.
     private readonly int _slot;
@@ -26,6 +26,60 @@ public readonly struct InputUser : IEquatable<InputUser>
 
     /// <summary>Whether this is the primary user.</summary>
     public bool IsPrimary => _slot == 1;
+
+    public PlatformUserId PlatformUser => new(NativeMethods.acacia_input_user_platform_user(RequireIndex()));
+
+    public ControlScheme Scheme => ControlScheme.FromName(
+        Input.ReadNativeString(RequireIndex(), NativeMethods.acacia_input_active_scheme));
+
+    public event InputSchemeChangedHandler SchemeChanged
+    {
+        add => SchemeChangedDispatcher.Register(new InputUser(RequireIndex()), value);
+        remove => SchemeChangedDispatcher.Unregister(this, value);
+    }
+
+    public unsafe IReadOnlyList<InputDevice> PairedDevices
+    {
+        get
+        {
+            int index = RequireIndex();
+            int count = NativeMethods.acacia_input_paired_devices(index, IntPtr.Zero, 0);
+            if (count <= 0) return Array.Empty<InputDevice>();
+            uint[] ids = new uint[count];
+            fixed (uint* ptr = ids)
+            {
+                if (NativeMethods.acacia_input_paired_devices(index, (IntPtr)ptr, count) != count)
+                    throw new InvalidOperationException("Paired input devices changed while reading.");
+            }
+            return Array.AsReadOnly(Array.ConvertAll(ids, Input.ReadDevice));
+        }
+    }
+
+    public unsafe bool OpenBindingPanel()
+    {
+        byte opened = 0;
+        var status = NativeMethods.acacia_input_open_binding_panel(RequireIndex(), (IntPtr)(&opened));
+        if (status != StatusCode.Ok) throw new InvalidOperationException(NativeErrors.Describe("Input binding panel failed", status));
+        return opened != 0;
+    }
+
+    public void Pair(InputDevice device) => ChangePair(device, true);
+    public void Unpair(InputDevice device) => ChangePair(device, false);
+
+    private void ChangePair(InputDevice device, bool pair)
+    {
+        int index = RequireIndex();
+        if (!device.Layout.IsValid)
+            throw new ArgumentException("Input device is default.", nameof(device));
+        StatusCode status = pair
+            ? NativeMethods.acacia_input_pair_device(index, device.Id.Value)
+            : NativeMethods.acacia_input_unpair_device(index, device.Id.Value);
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Input device pairing change failed", status));
+    }
+
+    private int RequireIndex() => _slot > 0 ? Index
+        : throw new InvalidOperationException("Input user is default; take users from Input.");
 
     /// <summary>
     /// Activates <paramref name="map"/> for this user until the returned context is popped or the

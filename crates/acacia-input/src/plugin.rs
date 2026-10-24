@@ -10,6 +10,7 @@ use crate::devices::PhysicalDevices;
 #[cfg(feature = "action-maps")]
 use crate::users::UserRegistry;
 use acacia_app::{App, Plugin};
+use acacia_ecs::system::param::EventWriter;
 use acacia_ecs::{Event, Phase, Resource};
 
 #[cfg(feature = "action-maps")]
@@ -38,6 +39,7 @@ pub struct DeviceConnectedEvent {
     pub device_id: DeviceId,
     pub device_type: String,
     pub device_name: String,
+    pub platform_user: Option<crate::provider::PlatformUserId>,
 }
 impl Event for DeviceConnectedEvent {}
 
@@ -46,6 +48,7 @@ pub struct DeviceDisconnectedEvent {
     pub device_id: DeviceId,
     pub device_type: String,
     pub device_name: String,
+    pub platform_user: Option<crate::provider::PlatformUserId>,
 }
 impl Event for DeviceDisconnectedEvent {}
 
@@ -137,8 +140,9 @@ pub enum InputPollError {
 }
 
 pub struct KnownDevice {
-    pub layout: &'static str,
+    pub layout: std::borrow::Cow<'static, str>,
     pub name: String,
+    pub platform_user: Option<crate::provider::PlatformUserId>,
     pub resolution: crate::provider::InputResolution,
 }
 
@@ -157,6 +161,9 @@ pub struct InputResource {
     pub pending_unpaired_device_uses: Vec<InputUnpairedDeviceUse>,
     #[cfg(feature = "action-maps")]
     pending_rebind_finished: Vec<crate::InputRebindFinished>,
+    /// First scheme-change frame not yet published to the Rust event queue.
+    #[cfg(feature = "action-maps")]
+    scheme_event_cursor: u64,
     #[cfg(feature = "action-maps")]
     rebind_suppression: crate::rebind::suppression::RebindSuppression,
     physical: PhysicalDevices,
@@ -228,6 +235,8 @@ impl InputResource {
             pending_unpaired_device_uses: Vec::new(),
             #[cfg(feature = "action-maps")]
             pending_rebind_finished: Vec::new(),
+            #[cfg(feature = "action-maps")]
+            scheme_event_cursor: 0,
             #[cfg(feature = "action-maps")]
             rebind_suppression: crate::rebind::suppression::RebindSuppression::default(),
             physical: PhysicalDevices::default(),
@@ -350,6 +359,7 @@ impl Default for InputResource {
 
 #[cfg(feature = "action-maps")]
 mod action_mode;
+mod device_reads;
 mod drive;
 mod event_processing;
 #[cfg(feature = "action-maps")]
@@ -374,15 +384,17 @@ pub fn input_poll(
     mut pending: acacia_ecs::system::param::ResMut<PendingInputProviders>,
     time: acacia_ecs::system::param::Res<acacia_app::Time>,
     cursor: Option<acacia_ecs::system::param::Res<crate::cursor::CursorState>>,
-    #[cfg(feature = "action-maps")] mut unpaired_uses: acacia_ecs::system::param::EventWriter<
-        InputUnpairedDeviceUse,
-    >,
-    #[cfg(feature = "action-maps")] mut rebind_finished: acacia_ecs::system::param::EventWriter<
-        crate::InputRebindFinished,
-    >,
-    #[cfg(feature = "action-maps")] mut action_events: acacia_ecs::system::param::EventWriter<
-        ActionEvent,
-    >,
+    (mut connected, mut disconnected): (
+        EventWriter<DeviceConnectedEvent>,
+        EventWriter<DeviceDisconnectedEvent>,
+    ),
+    #[cfg(feature = "action-maps")]
+    (mut unpaired_uses, mut rebind_finished, mut action_events, mut scheme_changes): (
+        EventWriter<InputUnpairedDeviceUse>,
+        EventWriter<crate::InputRebindFinished>,
+        EventWriter<ActionEvent>,
+        EventWriter<SchemeChangedEvent>,
+    ),
 ) {
     if !pending.0.is_empty() {
         for provider in pending.0.drain(..) {
@@ -393,12 +405,27 @@ pub fn input_poll(
         tracing::warn!(?error, "Input poll rejected malformed input");
         return;
     }
+    // Publish a copy: managed dispatch independently consumes the pending batch.
+    for event in &input.pending_device_disconnected {
+        disconnected.send_current(event.clone());
+    }
+    for event in &input.pending_device_connected {
+        connected.send_current(event.clone());
+    }
     if let Some(cursor) = cursor.filter(|cursor| !cursor.dirty) {
         input.raw_state.mouse.locked = cursor.lock_mode != crate::cursor::CursorLockMode::None;
         input.raw_state.mouse.visible = cursor.visible;
     }
     #[cfg(feature = "action-maps")]
     {
+        for (_, state) in input.users.iter() {
+            for event in &state.pending_scheme_changes {
+                if event.frame >= input.scheme_event_cursor && event.frame < input.frame {
+                    scheme_changes.send_current(event.clone());
+                }
+            }
+        }
+        input.scheme_event_cursor = input.frame;
         action_events::publish_action_events(&input, &mut action_events);
         for event in &input.pending_unpaired_device_uses {
             unpaired_uses.send_current(*event);
@@ -517,3 +544,8 @@ pub use action_events::{ActionEvent, InputActionEvent};
 mod fixed_input;
 #[cfg(feature = "action-maps")]
 pub use fixed_input::FixedInput;
+
+#[cfg(feature = "action-maps")]
+mod haptics;
+#[cfg(feature = "action-maps")]
+pub use haptics::InputRumbleError;

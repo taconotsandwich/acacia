@@ -1,0 +1,246 @@
+use super::helpers::decode_str;
+use super::names::name;
+use super::provider_session::{PanelCallback, Session, SessionState};
+use super::provider_state::{lock, ManagedDevice, Metadata, Providers, Shared, Stream};
+use acacia_input::provider::{ControlInfo, DeviceInfo, InputProvider, PlatformUserId};
+use acacia_input::{ActionValueType, ControlBindingKind, DeviceId, InputResource};
+use acacia_scripting_core::ffi::access::{read_resource, write_world};
+use acacia_scripting_core::{FfiInputProviderRumble, StatusCode};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+
+static NEXT_CONTEXT: AtomicU64 = AtomicU64::new(1);
+// Descend below the two reserved play-injection devices; platform devices
+// use their own stable identities. Never recycle a managed device identity.
+static NEXT_DEVICE: AtomicU32 = AtomicU32::new(u32::MAX - 2);
+
+pub(super) fn stream(context: u64, device: u32) -> Option<Shared> {
+    read_resource::<Providers, _>(|providers| {
+        providers
+            .contexts
+            .get(&context)?
+            .devices
+            .get(&device)
+            .cloned()
+    })
+    .ok()
+    .flatten()
+}
+
+/// # Safety
+/// A non-null callback has the PanelCallback signature and remains callable
+/// until this context closes. It is invoked only outside world borrows.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_input_provider_create(resolution: u8, panel: *const u8) -> u64 {
+    let resolution = match resolution {
+        0 => acacia_input::InputResolution::Bindings,
+        1 => acacia_input::InputResolution::Actions,
+        _ => return 0,
+    };
+    let panel = if panel.is_null() {
+        None
+    } else {
+        Some(unsafe { std::mem::transmute::<*const u8, PanelCallback>(panel) })
+    };
+    write_world(|world| {
+        if world.get_resource::<InputResource>().is_none() {
+            return 0;
+        }
+        if world.get_resource::<Providers>().is_none() {
+            world.insert_resource(Providers::default());
+        }
+        let Ok(id) =
+            NEXT_CONTEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+        else {
+            return 0;
+        };
+        world.resource_mut::<Providers>().contexts.insert(
+            id,
+            Session {
+                devices: HashMap::new(),
+                state: Arc::new(Mutex::new(SessionState {
+                    resolution,
+                    panel,
+                    ..Default::default()
+                })),
+            },
+        );
+        id
+    })
+    .unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_input_provider_close(context: u64) -> StatusCode {
+    write_world(|world| {
+        let Some(providers) = world.get_resource_mut::<Providers>() else {
+            return StatusCode::InvalidHandle;
+        };
+        let Some(session) = providers.contexts.remove(&context) else {
+            return StatusCode::InvalidHandle;
+        };
+
+        {
+            let mut state = lock(&session.state);
+            state.closed = true;
+            state.actions.clear();
+            state.maps.clear();
+            state.reported.clear();
+        }
+        let input = world.resource_mut::<InputResource>();
+        for device in session.devices.keys() {
+            input.providers.remove(DeviceId(*device));
+        }
+        StatusCode::Ok
+    })
+    .unwrap_or(StatusCode::InternalError)
+}
+
+/// # Safety
+/// `name_ptr` points to `name_len` valid UTF-8 bytes; `out_device` is writable.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_input_provider_add_device(
+    context: u64,
+    layout_id: u32,
+    name_ptr: *const u8,
+    name_len: i32,
+    platform_user: u64,
+    out_device: *mut u32,
+) -> StatusCode {
+    let Some(display_name) = (unsafe { decode_str(name_ptr, name_len) }) else {
+        return StatusCode::InvalidArgument;
+    };
+    if out_device.is_null() {
+        return StatusCode::InvalidArgument;
+    }
+    write_world(|world| {
+        if !world
+            .get_resource::<Providers>()
+            .is_some_and(|p| p.contexts.contains_key(&context))
+        {
+            return StatusCode::InvalidHandle;
+        }
+        let session = world.resource::<Providers>().contexts[&context]
+            .state
+            .clone();
+        let input = world.resource_mut::<InputResource>();
+        let Some(layout) = name(input, layout_id).and_then(|name| input.layouts().get(name)) else {
+            return StatusCode::InvalidArgument;
+        };
+        let controls = layout
+            .controls()
+            .into_iter()
+            .map(|resolved| {
+                let value = resolved.control.value.value_type();
+                let binding = match value {
+                    ActionValueType::Button => ControlBindingKind::Button,
+                    ActionValueType::Axis => ControlBindingKind::Axis,
+                    ActionValueType::Vector2 => ControlBindingKind::Vector2,
+                    _ => ControlBindingKind::None,
+                };
+                ControlInfo::typed(resolved.control.name.clone(), binding, value)
+            })
+            .collect();
+        let layout_name = layout.name().to_owned();
+        let device = loop {
+            let Ok(id) = NEXT_DEVICE.try_update(Ordering::Relaxed, Ordering::Relaxed, |id| {
+                id.checked_sub(1).filter(|id| *id > 1)
+            }) else {
+                return StatusCode::InvalidHandle;
+            };
+            if !input
+                .providers
+                .devices()
+                .iter()
+                .any(|device| device.id.0 == id)
+            {
+                break id;
+            }
+        };
+        let shared = Arc::new(Mutex::new(Stream::default()));
+        input.add_provider(Box::new(ManagedDevice {
+            devices: vec![DeviceInfo {
+                id: DeviceId(device),
+                layout: layout_name.into(),
+                name: display_name.to_owned(),
+                platform_user: PlatformUserId::new(platform_user),
+                controls,
+            }],
+            stream: shared.clone(),
+            metadata: Metadata::default(),
+            session,
+            context,
+        }));
+
+        world
+            .resource_mut::<Providers>()
+            .contexts
+            .get_mut(&context)
+            .expect("validated provider")
+            .devices
+            .insert(device, shared);
+        unsafe {
+            out_device.write(device);
+        }
+        StatusCode::Ok
+    })
+    .unwrap_or(StatusCode::InternalError)
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_input_provider_remove_device(context: u64, device: u32) -> StatusCode {
+    write_world(|world| {
+        let Some(providers) = world.get_resource_mut::<Providers>() else {
+            return StatusCode::InvalidHandle;
+        };
+        if providers
+            .contexts
+            .get_mut(&context)
+            .and_then(|session| session.devices.remove(&device))
+            .is_none()
+        {
+            return StatusCode::InvalidHandle;
+        }
+
+        world
+            .resource_mut::<InputResource>()
+            .providers
+            .remove(DeviceId(device));
+        StatusCode::Ok
+    })
+    .unwrap_or(StatusCode::InternalError)
+}
+
+/// # Safety
+/// `out_rumble` is writable when non-null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_input_provider_take_rumble(
+    context: u64,
+    device: u32,
+    out_rumble: *mut FfiInputProviderRumble,
+) -> u8 {
+    if out_rumble.is_null() {
+        return 0;
+    }
+    let Some(shared) = stream(context, device) else {
+        return 0;
+    };
+    let Some(rumble) = lock(&shared).rumbles.pop_front() else {
+        return 0;
+    };
+    unsafe {
+        out_rumble.write(rumble);
+    }
+    1
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_input_test_world_poll_providers() -> StatusCode {
+    acacia_scripting_core::ffi::access::write_resource::<InputResource, _>(|input| {
+        input
+            .poll_tick(1.0 / 60.0)
+            .map_or(StatusCode::InvalidArgument, |()| StatusCode::Ok)
+    })
+    .unwrap_or(StatusCode::InternalError)
+}

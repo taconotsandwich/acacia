@@ -4,7 +4,7 @@ use super::*;
 fn mapped_gilrs_controls_are_declared_with_matching_value_kinds() {
     let device = DeviceInfo {
         id: DeviceId(100),
-        layout: "Gamepad",
+        layout: "Gamepad".into(),
         name: "Gamepad".to_string(),
         platform_user: None,
         controls: gamepad_controls(),
@@ -12,7 +12,7 @@ fn mapped_gilrs_controls_are_declared_with_matching_value_kinds() {
     let controls = device
         .controls
         .iter()
-        .map(|control| (control.name, control.binding_kind))
+        .map(|control| (control.name.as_ref(), control.binding_kind))
         .collect::<std::collections::HashMap<_, _>>();
 
     for button in [
@@ -172,7 +172,7 @@ fn builtin_pad_is_a_gamepad_layout_device() {
     let pad = &pads.devices[0];
     let layouts = crate::layouts::builtin_layouts();
     let layout = layouts
-        .get(pad.layout)
+        .get(&pad.layout)
         .expect("the pad names a built-in layout");
 
     assert!(layout.is("Gamepad"));

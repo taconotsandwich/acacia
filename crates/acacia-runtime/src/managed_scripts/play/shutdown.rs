@@ -234,6 +234,10 @@ fn discard_managed_play_gameplay(world: &mut acacia_ecs::World) -> Result<usize,
 fn complete_managed_play_shutdown(world: &mut acacia_ecs::World) -> Result<(), String> {
     acacia_scripting_core::managed_dispatch::reset_managed_dispatch_after_play_exit(world);
     finish_managed_play_shutdown(world)?;
+    #[cfg(feature = "acacia-input")]
+    if let Some(input) = world.get_resource_mut::<acacia_input::InputResource>() {
+        input.end_play();
+    }
     remove_managed_play_resources(world);
     Ok(())
 }

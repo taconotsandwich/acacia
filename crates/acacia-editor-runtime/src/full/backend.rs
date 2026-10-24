@@ -256,6 +256,7 @@ impl PlayModeBackend for RuntimePlayBackend {
         self.ensure_drivable()?;
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
         match play_input {
+            PlayInput::KeyLabels(labels) => input::set_key_labels(session, labels),
             PlayInput::Keys(keys) => input::queue_keyboard_held(session, &keys),
             PlayInput::Text(text) => input::queue_keyboard_text(session, &text),
             PlayInput::Pointer { x, y, buttons } => {

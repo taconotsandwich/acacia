@@ -451,14 +451,6 @@ public enum GamepadStick : byte
     Right = 1,
 }
 
-public enum GamepadModel : byte
-{
-    Xbox = 0,
-    PlayStation = 1,
-    Switch = 2,
-    Generic = 3,
-}
-
 [StructLayout(LayoutKind.Sequential)]
 internal struct ActionEvent
 {
@@ -534,6 +526,61 @@ internal struct ControlValue
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct InputBindingKey
+{
+    public int UserIndex;
+    public ulong ActionId;
+    public uint SchemeId;
+    public uint BindingId;
+    public uint Index;
+    public byte Part;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct InputBindingState
+{
+    public uint Index;
+    public uint Path;
+    public uint DefaultPath;
+    public uint Usage;
+    public uint ActionName;
+    public uint DisplayName;
+    public byte Overridden;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct InputOverrideSummary
+{
+    public uint Toml;
+    public int Count;
+    public int Issues;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct InputBindingOverrideIssue
+{
+    public uint Key;
+    public uint Reason;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct InputRebindState
+{
+    public byte Status;
+    public uint Candidate;
+    public InputBindingKey Swapped;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct InputProviderRumble
+{
+    public uint DeviceId;
+    public float Low;
+    public float High;
+    public double Duration;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FixedActionSample
 {
     public ulong ActionId;
@@ -541,6 +588,31 @@ internal struct FixedActionSample
     public uint PressCount;
     public ControlValue Value;
     public int PayloadOffset;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct InputDeviceEvent
+{
+    public uint DeviceId;
+    public uint LayoutId;
+    public ulong PlatformUser;
+    public uint ControlId;
+    public byte Kind;
+    public int NameOffset;
+    public int NameLen;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct InputTouch
+{
+    public int FingerId;
+    public byte Phase;
+    public float PositionX;
+    public float PositionY;
+    public float DeltaX;
+    public float DeltaY;
+    public float Pressure;
+    public float Radius;
 }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D

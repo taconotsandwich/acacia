@@ -133,7 +133,7 @@ impl Pad {
             .devices
             .push(acacia_input::provider::DeviceInfo {
                 id: acacia_input::DeviceId(pad),
-                layout: "Gamepad",
+                layout: "Gamepad".into(),
                 name: format!("Pad {pad}"),
                 platform_user: None,
                 controls: Vec::new(),

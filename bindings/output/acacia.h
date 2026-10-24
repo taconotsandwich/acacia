@@ -50,7 +50,15 @@ typedef struct acacia_action_event acacia_action_event;
 typedef struct acacia_scheme_change acacia_scheme_change;
 typedef struct acacia_intent_entry acacia_intent_entry;
 typedef struct acacia_control_value acacia_control_value;
+typedef struct acacia_input_binding_key acacia_input_binding_key;
+typedef struct acacia_input_binding_state acacia_input_binding_state;
+typedef struct acacia_input_override_summary acacia_input_override_summary;
+typedef struct acacia_input_binding_override_issue acacia_input_binding_override_issue;
+typedef struct acacia_input_rebind_state acacia_input_rebind_state;
+typedef struct acacia_input_provider_rumble acacia_input_provider_rumble;
 typedef struct acacia_fixed_action_sample acacia_fixed_action_sample;
+typedef struct acacia_input_device_event acacia_input_device_event;
+typedef struct acacia_input_touch acacia_input_touch;
 typedef struct acacia_joint acacia_joint;
 typedef struct acacia_joint2_d acacia_joint2_d;
 typedef struct acacia_light acacia_light;
@@ -173,12 +181,6 @@ typedef uint8_t acacia_input_blocking;
 typedef uint8_t acacia_gamepad_stick;
 #define ACACIA_GAMEPAD_STICK_LEFT 0
 #define ACACIA_GAMEPAD_STICK_RIGHT 1
-
-typedef uint8_t acacia_gamepad_model;
-#define ACACIA_GAMEPAD_MODEL_XBOX 0
-#define ACACIA_GAMEPAD_MODEL_PLAY_STATION 1
-#define ACACIA_GAMEPAD_MODEL_SWITCH 2
-#define ACACIA_GAMEPAD_MODEL_GENERIC 3
 
 typedef uint8_t acacia_joint_type3_d;
 #define ACACIA_JOINT_TYPE3_D_FIXED 0
@@ -397,6 +399,28 @@ struct acacia_spatial_handle {
 struct acacia_bvh_handle {
     uint32_t index;
     uint32_t generation;
+};
+
+struct acacia_input_binding_state {
+    uint32_t index;
+    uint32_t path;
+    uint32_t default_path;
+    uint32_t usage;
+    uint32_t action_name;
+    uint32_t display_name;
+    uint8_t overridden;
+};
+
+struct acacia_input_binding_override_issue {
+    uint32_t key;
+    uint32_t reason;
+};
+
+struct acacia_input_provider_rumble {
+    uint32_t device_id;
+    float low;
+    float high;
+    double duration;
 };
 
 struct acacia_light {
@@ -844,12 +868,54 @@ struct acacia_control_value {
     int32_t payload_len;
 };
 
+struct acacia_input_binding_key {
+    int32_t user_index;
+    uint64_t action_id;
+    uint32_t scheme_id;
+    uint32_t binding_id;
+    uint32_t index;
+    uint8_t part;
+};
+
+struct acacia_input_override_summary {
+    uint32_t toml;
+    int32_t count;
+    int32_t issues;
+};
+
+struct acacia_input_rebind_state {
+    uint8_t status;
+    uint32_t candidate;
+    acacia_input_binding_key swapped;
+};
+
 struct acacia_fixed_action_sample {
     uint64_t action_id;
     uint8_t button_flags;
     uint32_t press_count;
     acacia_control_value value;
     int32_t payload_offset;
+};
+
+struct acacia_input_device_event {
+    uint32_t device_id;
+    uint32_t layout_id;
+    uint64_t platform_user;
+    uint32_t control_id;
+    uint8_t kind;
+    int32_t name_offset;
+    int32_t name_len;
+};
+
+struct acacia_input_touch {
+    int32_t finger_id;
+    uint8_t phase;
+    float position_x;
+    float position_y;
+    float delta_x;
+    float delta_y;
+    float pressure;
+    float radius;
 };
 
 struct acacia_light2_d {
@@ -1896,14 +1962,39 @@ acacia_status_code acacia_input_mouse_delta(acacia_vec2* out);
 acacia_status_code acacia_input_mouse_scroll_delta(acacia_vec2* out);
 uint8_t acacia_input_mouse_locked(void);
 uint8_t acacia_input_mouse_visible(void);
-int32_t acacia_input_gamepad_count(void);
-uint8_t acacia_input_gamepad_is_connected(int32_t index);
-int32_t acacia_input_gamepad_name(int32_t index, uint8_t* out_ptr, int32_t out_capacity);
-acacia_gamepad_model acacia_input_gamepad_model(int32_t index);
-uint8_t acacia_input_gamepad_is_down(int32_t index, const uint8_t* button_ptr, int32_t button_len);
-uint8_t acacia_input_gamepad_is_held(int32_t index, const uint8_t* button_ptr, int32_t button_len);
-uint8_t acacia_input_gamepad_is_up(int32_t index, const uint8_t* button_ptr, int32_t button_len);
-float acacia_input_gamepad_axis(int32_t index, const uint8_t* axis_ptr, int32_t axis_len);
+int32_t acacia_input_binding_count(int32_t user_index, uint64_t action_id, const uint8_t* scheme_ptr, int32_t scheme_len);
+acacia_status_code acacia_input_binding_resolve(int32_t user_index, uint64_t action_id, const uint8_t* scheme_ptr, int32_t scheme_len, uint32_t index, uint8_t part, acacia_input_binding_key* out_key);
+acacia_status_code acacia_input_binding_get_state(const acacia_input_binding_key* key, acacia_input_binding_state* out_state);
+acacia_status_code acacia_input_binding_override(const acacia_input_binding_key* key, uint32_t path);
+acacia_status_code acacia_input_binding_reset(const acacia_input_binding_key* key);
+acacia_status_code acacia_input_bindings_reset(int32_t user_index);
+acacia_status_code acacia_input_binding_conflict(const acacia_input_binding_key* key, uint32_t path, acacia_input_binding_key* out_key);
+acacia_status_code acacia_input_binding_overrides_save(int32_t user_index, acacia_input_override_summary* out_summary, acacia_input_binding_override_issue* out_issues, int32_t capacity);
+acacia_status_code acacia_input_binding_overrides_parse(const uint8_t* text_ptr, int32_t text_len, acacia_input_override_summary* out_summary, acacia_input_binding_override_issue* out_issues, int32_t capacity);
+acacia_status_code acacia_input_binding_overrides_load(int32_t user_index, const uint8_t* text_ptr, int32_t text_len);
+uint64_t acacia_input_rebind_start(const acacia_input_binding_key* key, uint32_t cancel_path, double timeout, uint8_t conflicts);
+uint8_t acacia_input_rebind_get_state(int32_t user_index, uint64_t handle, acacia_input_rebind_state* out_state);
+uint8_t acacia_input_rebind_cancel(int32_t user_index, uint64_t handle);
+uint32_t acacia_input_device_display_name(uint32_t device_id, uint32_t path);
+uint8_t acacia_input_device_glyph(uint32_t device_id, uint32_t path, uint8_t* out_glyph);
+uint8_t acacia_input_binding_glyph(const acacia_input_binding_key* key, uint8_t* out_glyph);
+acacia_status_code acacia_input_user_rumble(int32_t user_index, float low, float high, double duration);
+acacia_status_code acacia_input_user_stop_rumble(int32_t user_index);
+int32_t acacia_input_test_world_haptics(uint8_t* out_ptr, int32_t capacity);
+uint64_t acacia_input_provider_create(uint8_t resolution, const uint8_t* panel);
+acacia_status_code acacia_input_provider_close(uint64_t context);
+acacia_status_code acacia_input_provider_add_device(uint64_t context, uint32_t layout_id, const uint8_t* name_ptr, int32_t name_len, uint64_t platform_user, uint32_t* out_device);
+acacia_status_code acacia_input_provider_remove_device(uint64_t context, uint32_t device);
+acacia_status_code acacia_input_provider_write(uint64_t context, uint32_t device, uint32_t path, const acacia_control_value* value);
+acacia_status_code acacia_input_provider_display(uint64_t context, uint32_t device, uint32_t path, const uint8_t* label, int32_t label_len, const uint8_t* glyph);
+acacia_status_code acacia_input_provider_usage(uint64_t context, uint32_t device, uint32_t usage, uint32_t path);
+uint8_t acacia_input_provider_take_rumble(uint64_t context, uint32_t device, acacia_input_provider_rumble* out_rumble);
+acacia_status_code acacia_input_test_world_poll_providers(void);
+acacia_status_code acacia_input_provider_layouts(const uint8_t* data, int32_t length);
+acacia_status_code acacia_input_provider_write_action(uint64_t context, int32_t user, uint64_t action, const acacia_control_value* value, const uint8_t* payload);
+int32_t acacia_input_provider_take_maps(uint64_t context, int32_t* out_user, uint64_t* out_maps, int32_t capacity);
+int32_t acacia_input_provider_map_name(uint64_t map, uint8_t* buffer, int32_t capacity);
+acacia_status_code acacia_input_open_binding_panel(int32_t user, uint8_t* out_opened);
 int32_t acacia_input_device_count(void);
 uint32_t acacia_input_device_id(int32_t index);
 int32_t acacia_input_device_type(uint32_t device_id, uint8_t* out_ptr, int32_t out_capacity);
@@ -1942,7 +2033,6 @@ int32_t acacia_input_paired_devices(int32_t user_index, uint32_t* out_ptr, int32
 uint64_t acacia_input_fixed_reader_create(int32_t user_index, uint64_t map_id);
 uint8_t acacia_input_fixed_reader_release(uint64_t reader);
 int32_t acacia_input_fixed_reader_sample(uint64_t reader, acacia_fixed_action_sample* out_ptr, int32_t out_capacity, uint8_t* payload_ptr, int32_t payload_capacity, uint32_t* out_tick, uint8_t* out_overrun, int32_t* out_payload_required);
-int32_t acacia_input_read_trace_with_payloads(int32_t user_index, uint64_t since, acacia_intent_entry* out_ptr, int32_t out_capacity, uint8_t* payload_ptr, int32_t payload_capacity, int32_t* out_payload_required);
 uint32_t acacia_input_intern_name(uint8_t kind, const uint8_t* text_ptr, int32_t text_len);
 int32_t acacia_input_interned_name(uint32_t id, uint8_t part, uint8_t* out_ptr, int32_t out_capacity);
 uint32_t acacia_input_layout_base(uint32_t id);
@@ -1957,6 +2047,9 @@ acacia_status_code acacia_input_read_device_control(uint32_t device, uint32_t co
 acacia_status_code acacia_input_test_world_device_frame(const uint8_t* json_ptr, int32_t json_len);
 int32_t acacia_input_drain_device_events(acacia_input_device_event* out_ptr, int32_t out_capacity, uint8_t* utf8_ptr, int32_t utf8_capacity, int32_t* out_utf8_required);
 uint64_t acacia_input_user_platform_user(int32_t user_index);
+uint8_t acacia_input_touchscreen_available(void);
+int32_t acacia_input_touch_count(void);
+uint8_t acacia_input_get_touch(int32_t index, acacia_input_touch* out_touch);
 acacia_status_code acacia_joint_get(acacia_entity entity, acacia_joint* out);
 acacia_status_code acacia_joint_set(acacia_entity entity, const acacia_joint* data);
 acacia_status_code acacia_joint_remove(acacia_entity entity);

@@ -15,7 +15,6 @@ namespace Acacia.SourceGenerator
     public partial class InputActionsGenerator
     {
         private const string InputSettingsPath = "settings/project/input.acaciadata";
-        private const string SchemesTablePrefix = "input.schemes.";
 
         private static void RegisterControlSchemes(
             IncrementalGeneratorInitializationContext context,
@@ -55,61 +54,24 @@ namespace Acacia.SourceGenerator
         private static IReadOnlyList<ControlSchemeInfo> ParseControlSchemes(string? toml)
         {
             var schemes = new List<ControlSchemeInfo>();
-            if (toml == null)
+            if (toml == null) return schemes;
+            try
             {
-                return schemes;
-            }
-
-            ControlSchemeInfo? current = null;
-            foreach (string line in toml.Split('\n'))
-            {
-                string trimmed = line.Trim();
-                if (GeneratorToml.TryReadTableHeader(trimmed, out string? header, out bool isArrayElement))
+                foreach (var entry in GeneratorToml.Parse(toml).Table("input").Table("schemes"))
                 {
-                    current = !isArrayElement && TryReadSchemeName(header!, out string name)
-                        ? new ControlSchemeInfo(name)
-                        : null;
-                    if (current != null)
+                    TomlTable table = RequireTable(entry.Value, entry.Key);
+                    schemes.Add(new ControlSchemeInfo(entry.Key)
                     {
-                        schemes.Add(current);
-                    }
-                    continue;
+                        IsDefault = table.TryGetValue("default", out object? value) && value is bool flag && flag,
+                    });
                 }
-
-                if (current != null && GeneratorToml.TryReadBoolAssignment(trimmed, "default", out bool isDefault))
-                {
-                    current.IsDefault = isDefault;
-                }
+            }
+            catch (FormatException)
+            {
+                // The input source output reports the error with the settings path.
+                schemes.Clear();
             }
             return schemes;
-        }
-
-        /// <summary>
-        /// The scheme a `[input.schemes.&lt;key&gt;]` header declares, with a bare or a
-        /// quoted key. Deeper tables under a scheme declare no scheme.
-        /// </summary>
-        private static bool TryReadSchemeName(string header, out string name)
-        {
-            name = string.Empty;
-            if (!header.StartsWith(SchemesTablePrefix, StringComparison.Ordinal))
-            {
-                return false;
-            }
-
-            string key = header.Substring(SchemesTablePrefix.Length).Trim();
-            if (key.Length >= 2 && key[0] == '"')
-            {
-                if (key.IndexOf('"', 1) != key.Length - 1)
-                {
-                    return false;
-                }
-                name = key.Substring(1, key.Length - 2);
-            }
-            else if (key.IndexOf('.') < 0)
-            {
-                name = key;
-            }
-            return name.Length > 0;
         }
 
         private static string BuildControlSchemes(IReadOnlyList<ControlSchemeInfo> schemes, string ns)

@@ -17,6 +17,9 @@ pub enum InputCompositePart {
 pub(crate) fn path(source: &BindingSource, part: InputCompositePart) -> Option<&str> {
     use InputCompositePart as Part;
 
+    if matches!((source, part), (BindingSource::Usage { .. }, Part::None)) {
+        return Some("");
+    }
     let path = match (source, part) {
         (BindingSource::Simple { path }, Part::None) => path,
         (BindingSource::Composite(CompositeBinding::Directions { up, .. }), Part::Up) => up,
@@ -59,6 +62,12 @@ pub(crate) fn replace_path(
 ) -> Result<(), String> {
     use InputCompositePart as Part;
 
+    if matches!((&*source, part), (BindingSource::Usage { .. }, Part::None)) {
+        *source = BindingSource::Simple {
+            path: new_path.to_owned(),
+        };
+        return Ok(());
+    }
     let target = match (source, part) {
         (BindingSource::Simple { path }, Part::None) => path,
         (BindingSource::Composite(CompositeBinding::Directions { up, .. }), Part::Up) => up,
@@ -99,9 +108,7 @@ pub(crate) fn parts(source: &BindingSource) -> &'static [InputCompositePart] {
     use InputCompositePart as Part;
 
     match source {
-        BindingSource::Simple { .. } => &[Part::None],
-        // A usage slot has no path to override yet.
-        BindingSource::Usage { .. } => &[],
+        BindingSource::Simple { .. } | BindingSource::Usage { .. } => &[Part::None],
         BindingSource::Composite(CompositeBinding::Directions { .. }) => {
             &[Part::Up, Part::Down, Part::Left, Part::Right]
         }

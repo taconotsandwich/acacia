@@ -495,3 +495,51 @@ fn new_project_declares_three_schemes_and_lists_input_settings_as_an_additional_
     let (_, props) = scaffold("no-input-schemes", &["acacia-script-cs"]);
     assert!(!props.contains("input.acaciadata"));
 }
+
+#[test]
+fn input_generator_receives_builtin_and_referenced_provider_layouts() {
+    check_input_layout_sources(false);
+}
+
+#[test]
+fn relative_provider_layout_is_resolved_from_the_project() {
+    check_input_layout_sources(true);
+}
+
+fn check_input_layout_sources(relative: bool) {
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("game");
+    std::fs::create_dir_all(&project).unwrap();
+    let provider = dir.path().join("provider/Provider.csproj");
+    let layout = provider.parent().unwrap().join("layouts/SpecialPad.toml");
+    std::fs::create_dir_all(layout.parent().unwrap()).unwrap();
+    std::fs::write(&provider, "<Project />").unwrap();
+    std::fs::write(&layout, "name = \"SpecialPad\"\ncontrols = []\n").unwrap();
+    let paths = EnginePaths {
+        engine_dll: dir.path().join("Acacia.Engine.dll"),
+        source_generator_dll: None,
+        weaver_dll: None,
+    };
+    let packages =
+        acacia_engine_packages::resolve_engine_packages(["acacia-input", "acacia-script-cs"])
+            .unwrap();
+    generate_directory_build_props(&project, &paths, &packages, None, &[if relative { PathBuf::from("../provider/Provider.csproj") } else { provider }]).unwrap();
+    let props = std::fs::read_to_string(project.join("Directory.Build.props")).unwrap();
+    assert!(props.contains(&format!(
+        "<AdditionalFiles Include=\"{}\" />",
+        layout.canonicalize().unwrap().display()
+    )));
+    assert!(props.contains("<CompilerVisibleProperty Include=\"MSBuildProjectDirectory\" />"));
+    assert!(props.contains("<AdditionalFiles Include=\"$(MSBuildProjectDirectory)/layouts/**/*.toml\" Exclude=\"@(AdditionalFiles)\" />"));
+    let layouts = acacia_paths::project_cache_dir(&project).join("input/layouts");
+    for name in ["Keyboard", "Mouse", "Gamepad", "TouchScreen"] {
+        let path = layouts.join(format!("{name}.toml"));
+        let source = std::fs::read_to_string(&path).expect("built-in layout is available to Roslyn");
+        let document = source.parse::<toml_edit::DocumentMut>().unwrap();
+        assert_eq!(document["name"].as_str(), Some(name));
+        assert!(props.contains(&format!(
+            "<AdditionalFiles Include=\"{}\" />",
+            path.display()
+        )));
+    }
+}

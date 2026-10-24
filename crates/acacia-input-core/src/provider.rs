@@ -34,6 +34,21 @@ impl QueuedInputEvent {
     }
 }
 
+/// An owned panel operation. Prepare it while accessing input, then open it
+/// after releasing that borrow so a platform callback may reenter the engine.
+/// Operations stay on their originating thread and run at most once.
+pub struct InputBindingPanel(Box<dyn FnOnce() -> bool>);
+
+impl InputBindingPanel {
+    pub fn new(open: impl FnOnce() -> bool + 'static) -> Self {
+        Self(Box::new(open))
+    }
+
+    pub fn open(self) -> bool {
+        (self.0)()
+    }
+}
+
 /// How a device's controls become actions.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum InputResolution {
@@ -50,6 +65,9 @@ pub enum InputResolution {
 /// until the provider writes the action again.
 #[derive(Clone)]
 pub struct ProviderActionEvent {
+    /// The provider's devices that supplied this value. The value expires
+    /// when none remain connected and eligible for the user.
+    pub devices: Vec<DeviceId>,
     pub user: InputUser,
     pub action: ActionId,
     pub value: ActionValue,
@@ -57,27 +75,27 @@ pub struct ProviderActionEvent {
 
 #[derive(Clone)]
 pub struct ControlInfo {
-    pub name: &'static str,
+    pub name: Cow<'static, str>,
     pub binding_kind: ControlBindingKind,
     pub value_type: ActionValueType,
 }
 
 impl ControlInfo {
-    pub fn new(name: &'static str, binding_kind: ControlBindingKind) -> Self {
+    pub fn new(name: impl Into<Cow<'static, str>>, binding_kind: ControlBindingKind) -> Self {
         Self {
-            name,
+            name: name.into(),
             binding_kind,
             value_type: ActionValueType::from_binding_kind(binding_kind),
         }
     }
 
     pub fn typed(
-        name: &'static str,
+        name: impl Into<Cow<'static, str>>,
         binding_kind: ControlBindingKind,
         value_type: ActionValueType,
     ) -> Self {
         Self {
-            name,
+            name: name.into(),
             binding_kind,
             value_type,
         }
@@ -106,7 +124,7 @@ impl PlatformUserId {
 #[derive(Clone)]
 pub struct DeviceInfo {
     pub id: DeviceId,
-    pub layout: &'static str,
+    pub layout: Cow<'static, str>,
     pub name: String,
     pub platform_user: Option<PlatformUserId>,
     pub controls: Vec<ControlInfo>,
@@ -162,10 +180,14 @@ pub trait InputProvider: Send + Sync {
     /// reads, changed. Every provider hears it; one in action mode turns on
     /// the matching action sets on those of the devices it owns.
     fn active_maps_changed(&mut self, _user: InputUser, _devices: &[DeviceId], _maps: &[MapId]) {}
-    /// Opens the provider's own binding panel for the user, who reads
-    /// `devices`. False when the provider has none.
-    fn open_binding_panel(&mut self, _user: InputUser, _devices: &[DeviceId]) -> bool {
-        false
+    /// Prepares the provider's panel for a user who reads `devices`.
+    /// The owned operation must not borrow the provider or input resource.
+    fn binding_panel(
+        &mut self,
+        _user: InputUser,
+        _devices: &[DeviceId],
+    ) -> Option<InputBindingPanel> {
+        None
     }
 }
 
@@ -198,6 +220,20 @@ impl InputProviderRegistry {
         self.providers.clear();
         self.providers.push(provider);
         self.refresh_devices();
+    }
+
+    /// Removes the provider that owns `device`, including all its devices.
+    pub fn remove(&mut self, device: DeviceId) -> bool {
+        let Some(index) = self
+            .providers
+            .iter()
+            .position(|provider| owns(provider.as_ref(), device))
+        else {
+            return false;
+        };
+        self.providers.remove(index);
+        self.refresh_devices();
+        true
     }
 
     pub fn clear(&mut self) {
@@ -341,11 +377,19 @@ impl InputProvider for InputProviderRegistry {
         }
     }
 
-    /// The first provider that opens a panel opens it.
-    fn open_binding_panel(&mut self, user: InputUser, devices: &[DeviceId]) -> bool {
-        self.providers
+    fn binding_panel(
+        &mut self,
+        user: InputUser,
+        devices: &[DeviceId],
+    ) -> Option<InputBindingPanel> {
+        let panels = self
+            .providers
             .iter_mut()
-            .any(|provider| provider.open_binding_panel(user, devices))
+            .filter_map(|provider| provider.binding_panel(user, devices))
+            .collect::<Vec<_>>();
+        (!panels.is_empty()).then(|| {
+            InputBindingPanel::new(move || panels.into_iter().any(InputBindingPanel::open))
+        })
     }
 }
 
@@ -403,7 +447,7 @@ impl MockProvider {
     pub fn with_keyboard_and_mouse() -> Self {
         let keyboard = DeviceInfo {
             id: DeviceId(0),
-            layout: "Keyboard",
+            layout: "Keyboard".into(),
             name: "Keyboard".to_string(),
             platform_user: None,
             controls: vec![
@@ -419,7 +463,7 @@ impl MockProvider {
 
         let mouse = DeviceInfo {
             id: DeviceId(1),
-            layout: "Mouse",
+            layout: "Mouse".into(),
             name: "Mouse".to_string(),
             platform_user: None,
             controls: vec![

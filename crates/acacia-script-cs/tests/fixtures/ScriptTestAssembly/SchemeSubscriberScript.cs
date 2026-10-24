@@ -2,9 +2,7 @@ using Acacia.Engine;
 
 namespace ScriptTestAssembly;
 
-public readonly struct SchemeChangeSignal { }
-
-public partial class SchemeSubscriberScript : AcaciaScript, IAwake, IUpdate, IHandle<SchemeChangeSignal>
+public partial class SchemeSubscriberScript : AcaciaScript, IAwake, IUpdate
 {
     public int Trace;
     public int UpdateCount;
@@ -13,11 +11,7 @@ public partial class SchemeSubscriberScript : AcaciaScript, IAwake, IUpdate, IHa
 
     public void Awake()
     {
-        Input.SchemeChanged += change => Record(
-            change.Current == ControlSchemes.Gamepad ? 1
-            : change.Current == ControlSchemes.Touch ? 2
-            : change.Current == ControlSchemes.KeyboardMouse ? 3
-            : 9);
+        Input.PrimaryUser.SchemeChanged += RecordScheme;
         InputAction<bool> jump = JumpControls.For(Input.PrimaryUser).Gameplay.Jump;
         jump.Started += RecordAction;
         jump.Performed += RecordAction;
@@ -38,16 +32,11 @@ public partial class SchemeSubscriberScript : AcaciaScript, IAwake, IUpdate, IHa
         Trace = _trace;
     }
 
-    public void Handle(SchemeChangeSignal _) => Input.SetScheme(ControlSchemes.Gamepad);
+    private void RecordScheme(in ControlSchemeChanged change) => Record(
+        change.Current == ControlSchemes.Gamepad ? 1
+        : change.Current == ControlSchemes.Touch ? 2
+        : change.Current == ControlSchemes.KeyboardMouse ? 3
+        : 9);
 
-    public void Update()
-    {
-        UpdateCount++;
-        if (UpdateCount == 1)
-        {
-            Input.SetScheme(ControlSchemes.Gamepad);
-            Input.SetScheme(ControlSchemes.Touch);
-            Events.Send(new SchemeChangeSignal());
-        }
-    }
+    public void Update() => UpdateCount++;
 }

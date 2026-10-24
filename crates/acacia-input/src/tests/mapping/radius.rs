@@ -4,7 +4,7 @@ fn finger_radius_is_bindable() {
     let interner = crate::control_path::ControlPathInterner::new();
     raw.touch.fingers[2].radius = 6.5;
     assert_eq!(
-        crate::mapping::resolve_control_value("TouchScreen/Finger2/Radius", &raw, &interner),
+        crate::raw_control::resolve_control_value("TouchScreen/Finger2/Radius", &raw, &interner),
         crate::types::ActionValue::Axis(6.5)
     );
 }

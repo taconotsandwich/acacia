@@ -231,6 +231,11 @@ pub(crate) fn script_input_fixed_step(world: &mut World) {
     dispatch_global_control(world, ScriptDispatchControl::InputFixedStep);
 }
 
+#[cfg(feature = "acacia-input")]
+pub(crate) fn script_input_providers(world: &mut World) {
+    dispatch_global_control(world, ScriptDispatchControl::InputProviders);
+}
+
 fn dispatch_global_control(world: &mut World, control: ScriptDispatchControl) {
     if world
         .resource::<ScriptDispatcher>()

@@ -53,7 +53,7 @@ pub unsafe extern "C" fn acacia_input_device_type(
         else {
             return 0;
         };
-        unsafe { write_str_to_buffer(device.layout, out_ptr, out_capacity) }
+        unsafe { write_str_to_buffer(&device.layout, out_ptr, out_capacity) }
     })
     .unwrap_or(0)
 }
@@ -124,7 +124,7 @@ pub unsafe extern "C" fn acacia_input_device_control_name(
         let Some(control) = device.controls.get(control_index as usize) else {
             return 0;
         };
-        unsafe { write_str_to_buffer(control.name, out_ptr, out_capacity) }
+        unsafe { write_str_to_buffer(&control.name, out_ptr, out_capacity) }
     })
     .unwrap_or(0)
 }

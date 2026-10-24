@@ -1,6 +1,7 @@
 /// What a test provider was handed, and what it hands over at the next poll.
 #[derive(Default)]
 struct ProviderLog {
+    devices: Vec<DeviceId>,
     controls: Vec<QueuedInputEvent>,
     actions: Vec<crate::provider::ProviderActionEvent>,
     reports: Vec<(crate::InputUser, Vec<DeviceId>, Vec<crate::MapId>)>,
@@ -52,13 +53,14 @@ impl crate::provider::InputProvider for ModeProvider {
             .push((user, devices.to_vec(), maps.to_vec()));
     }
 
-    fn open_binding_panel(&mut self, user: crate::InputUser, devices: &[DeviceId]) -> bool {
+    fn binding_panel(&mut self, user: crate::InputUser, devices: &[DeviceId]) -> Option<crate::provider::InputBindingPanel> {
         let opens = self.resolution == crate::provider::InputResolution::Actions
             && devices.iter().any(|device| self.devices[0].id == *device);
-        if opens {
-            self.log.lock().unwrap().panels.push(user);
-        }
-        opens
+        let log = self.log.clone();
+        opens.then(|| crate::provider::InputBindingPanel::new(move || {
+            log.lock().unwrap().panels.push(user);
+            true
+        }))
     }
 }
 
@@ -67,10 +69,11 @@ fn mode_provider(
     resolution: crate::provider::InputResolution,
 ) -> (Box<ModeProvider>, SharedProviderLog) {
     let log = SharedProviderLog::default();
+    log.lock().unwrap().devices.push(DeviceId(id));
     let provider = ModeProvider {
         devices: vec![DeviceInfo {
             id: DeviceId(id),
-            layout: "Gamepad",
+            layout: "Gamepad".into(),
             name: "Test pad".into(),
             platform_user: None,
             controls: Vec::new(),
@@ -100,10 +103,10 @@ fn write_control(log: &SharedProviderLog, device: u32, path: &'static str, value
 }
 
 fn write_action(log: &SharedProviderLog, user: crate::InputUser, action: crate::ActionId, value: ActionValue) {
-    log.lock()
-        .unwrap()
-        .actions
-        .push(crate::provider::ProviderActionEvent {
+    let mut log = log.lock().unwrap();
+    let devices = log.devices.clone();
+    log.actions.push(crate::provider::ProviderActionEvent {
+            devices,
             user,
             action,
             value,
@@ -141,8 +144,10 @@ fn action_mode_provider_writes_actions_and_bindings_are_skipped() {
     input.poll_tick(0.125).unwrap();
     assert!(!input.user(first).unwrap().intent_log.is_pressed(fire));
 
-    assert_eq!(input.open_binding_panel(first), Ok(true));
-    assert_eq!(input.open_binding_panel(second), Ok(false));
+    let panel = input.binding_panel(first).unwrap().unwrap();
+    assert!(steam.lock().unwrap().panels.is_empty(), "preparation does not open the panel");
+    assert!(panel.open());
+    assert!(input.binding_panel(second).unwrap().is_none());
     assert_eq!(steam.lock().unwrap().panels, [first]);
 }
 

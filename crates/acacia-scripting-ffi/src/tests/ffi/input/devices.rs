@@ -74,51 +74,6 @@ fn mouse_visible_no_world_returns_true() {
     assert_eq!(acacia_input_mouse_visible(), FfiBool::TRUE);
 }
 
-// --- gamepad ---
-
-#[test]
-fn gamepad_count_no_world_returns_zero() {
-    clear_world_ptr();
-    assert_eq!(acacia_input_gamepad_count(), 0);
-}
-
-#[test]
-fn gamepad_is_connected_negative_index_returns_false() {
-    assert_eq!(acacia_input_gamepad_is_connected(-1), FfiBool::FALSE);
-}
-
-#[test]
-fn gamepad_is_connected_no_world_returns_false() {
-    clear_world_ptr();
-    assert_eq!(acacia_input_gamepad_is_connected(0), FfiBool::FALSE);
-}
-
-#[test]
-fn gamepad_name_no_world_returns_zero() {
-    clear_world_ptr();
-    let len = unsafe { acacia_input_gamepad_name(0, std::ptr::null_mut(), 0) };
-    assert_eq!(len, 0);
-}
-
-#[test]
-fn gamepad_model_negative_index_returns_generic() {
-    assert_eq!(acacia_input_gamepad_model(-1), FfiGamepadModel::GENERIC);
-}
-
-#[test]
-fn gamepad_is_down_negative_index_returns_false() {
-    let btn = b"South";
-    let result = unsafe { acacia_input_gamepad_is_down(-1, btn.as_ptr(), btn.len() as i32) };
-    assert_eq!(result, FfiBool::FALSE);
-}
-
-#[test]
-fn gamepad_axis_negative_index_returns_zero() {
-    let axis = b"LeftStickX";
-    let result = unsafe { acacia_input_gamepad_axis(-1, axis.as_ptr(), axis.len() as i32) };
-    assert_eq!(result, 0.0);
-}
-
 // --- system ---
 
 #[test]
@@ -202,7 +157,7 @@ fn device_descriptors_report_custom_value_type_id() {
     input.set_provider(Box::new(StaticProvider {
         devices: vec![acacia_input::provider::DeviceInfo {
             id: DeviceId(7),
-            layout: "XRController",
+            layout: "XRController".into(),
             name: "XR Left".to_string(),
             platform_user: None,
             controls: vec![acacia_input::provider::ControlInfo::typed(

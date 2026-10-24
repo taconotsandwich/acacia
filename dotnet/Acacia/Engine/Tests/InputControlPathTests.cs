@@ -18,6 +18,7 @@ public sealed class InputControlPathTests
     [InlineData(Key.Backquote, "Backquote")]
     public void Keyboard_PunctuationKeys_MatchBackendControlNames(Key key, string expected)
     {
-        Assert.Equal(expected, InputControlPath.Keyboard(key));
+        using var world = NativeInputWorld.Install();
+        Assert.Equal("Keyboard/" + expected, InputControlPath.Of(key).ToString());
     }
 }

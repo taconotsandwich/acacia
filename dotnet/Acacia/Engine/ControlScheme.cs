@@ -43,4 +43,4 @@ public readonly struct ControlScheme : IEquatable<ControlScheme>
 }
 
 /// <summary>Describes a control scheme change.</summary>
-public readonly record struct ControlSchemeChanged(ControlScheme Previous, ControlScheme Current);
+public readonly record struct ControlSchemeChanged(InputUser User, ControlScheme Previous, ControlScheme Current);

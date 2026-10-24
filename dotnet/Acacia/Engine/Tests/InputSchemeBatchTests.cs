@@ -20,21 +20,21 @@ public sealed class InputSchemeBatchTests
     {
         InputSession.End();
         var calls = new List<string>();
-        Action<ControlSchemeChanged> first = null!;
-        first = change =>
+        InputSchemeChangedHandler first = null!;
+        first = (in ControlSchemeChanged change) =>
         {
             calls.Add("first:" + change.Current.Name);
-            SchemeChangedDispatcher.Unregister(first);
+            SchemeChangedDispatcher.Unregister(Input.PrimaryUser, first);
         };
-        Action<ControlSchemeChanged> second = change => calls.Add("second:" + change.Current.Name);
-        SchemeChangedDispatcher.Register(first);
-        SchemeChangedDispatcher.Register(second);
+        InputSchemeChangedHandler second = (in ControlSchemeChanged change) => calls.Add("second:" + change.Current.Name);
+        SchemeChangedDispatcher.Register(Input.PrimaryUser, first);
+        SchemeChangedDispatcher.Register(Input.PrimaryUser, second);
         try
         {
             SchemeChangedDispatcher.DispatchBatch(new[]
             {
-                new ControlSchemeChanged(ControlScheme.None, ControlScheme.FromName("KeyboardMouse")),
-                new ControlSchemeChanged(ControlScheme.FromName("KeyboardMouse"), ControlScheme.FromName("Gamepad")),
+                new ControlSchemeChanged(Input.PrimaryUser, ControlScheme.None, ControlScheme.FromName("KeyboardMouse")),
+                new ControlSchemeChanged(Input.PrimaryUser, ControlScheme.FromName("KeyboardMouse"), ControlScheme.FromName("Gamepad")),
             });
             Assert.Equal(new[] { "first:KeyboardMouse", "second:KeyboardMouse", "second:Gamepad" }, calls);
         }

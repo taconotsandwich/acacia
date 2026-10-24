@@ -23,6 +23,7 @@
   <!-- The input generator's sources: JumpControls and ControlSchemes. -->
   <ItemGroup>
     <AdditionalFiles Include="Input/JumpControls.acaciadata" />
+    <AdditionalFiles Include="../../../../acacia-input/layouts/*.toml" />
     <AdditionalFiles Include="settings/project/input.acaciadata" />
   </ItemGroup>
   <ItemGroup>

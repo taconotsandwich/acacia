@@ -40,3 +40,5 @@ ACACIA601 | Acacia.Testing | Error | Invalid project test declaration
 ACACIA701 | Acacia.Editor | Error | Invalid editor declaration
 ACACIA702 | Acacia.Editor | Error | Unsupported editor window state
 ACACIA801 | Acacia.Input | Info | Input map has no FixedStep event
+ACACIA802 | Acacia.Input | Error | Invalid input asset
+ACACIA803 | Acacia.Input | Error | Input provider cannot be constructed

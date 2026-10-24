@@ -120,6 +120,46 @@ internal sealed class NativeInputWorld : IDisposable
         }
     }
 
+    internal unsafe void DeviceFrame(string json)
+    {
+        byte[] bytes = InputGuards.StrictUtf8.GetBytes(json);
+        fixed (byte* ptr = bytes)
+        {
+            StatusCode status = NativeMethods.acacia_input_test_world_device_frame((IntPtr)ptr, bytes.Length);
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe("Input device frame failed", status));
+        }
+    }
+
+    internal unsafe void SetScheme(InputUser user, ControlScheme scheme)
+    {
+        byte[] bytes = InputGuards.StrictUtf8.GetBytes(scheme.Name);
+        fixed (byte* ptr = bytes)
+        {
+            StatusCode status = NativeMethods.acacia_input_set_scheme(user.Index, (IntPtr)ptr, bytes.Length);
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe("Test scheme change failed", status));
+        }
+    }
+
+    internal unsafe string HapticCallsJson()
+    {
+        int count = NativeMethods.acacia_input_test_world_haptics(IntPtr.Zero, 0);
+        byte[] bytes = new byte[count];
+        fixed (byte* ptr = bytes)
+        {
+            if (NativeMethods.acacia_input_test_world_haptics((IntPtr)ptr, count) != count)
+                throw new InvalidOperationException("Haptics log changed while reading.");
+        }
+        return InputGuards.StrictUtf8.GetString(bytes);
+    }
+
+    internal void PollProviders()
+    {
+        StatusCode status = NativeMethods.acacia_input_test_world_poll_providers();
+        if (status != StatusCode.Ok) throw new InvalidOperationException(NativeErrors.Describe("Provider poll failed", status));
+    }
+
     internal void AdvanceFrame()
     {
         StatusCode status = NativeMethods.acacia_input_test_world_advance_frame();

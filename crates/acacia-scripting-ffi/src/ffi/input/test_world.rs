@@ -19,6 +19,7 @@ use acacia_scripting_core::{FfiActionPhase, StatusCode};
 pub extern "C" fn acacia_input_test_world_install() -> u64 {
     let mut world = Box::new(World::new());
     world.insert_resource(InputResource::new());
+    world.insert_resource(super::test_haptics::HapticLog::default());
     world.insert_resource(acacia_ecs::FixedTimestep::new());
     let ptr = Box::into_raw(world);
     if !set_world_ptr(ptr) {

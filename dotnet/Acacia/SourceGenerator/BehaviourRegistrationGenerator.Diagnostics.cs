@@ -488,6 +488,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            global::Acacia.Engine.GeneratedReferenceFactoryRegistration.RegisterAll();");
             sb.AppendLine("        }");
             sb.AppendLine();
+            sb.AppendLine("        public static void RegisterInputLayouts() => global::Acacia.Engine.GeneratedInputProviderRegistration.RegisterLayouts();");
+            sb.AppendLine("        public static void RegisterInputProviders() => global::Acacia.Engine.GeneratedInputProviderRegistration.RegisterAll();");
             sb.AppendLine("        public static void RegisterData()");
             sb.AppendLine("        {");
             sb.AppendLine("            global::Acacia.Engine.DataRegistration.RegisterAll();");

@@ -3,6 +3,7 @@
 // after the asset file, in the asset's `namespace` or the project namespace.
 // The project's control schemes come from its input settings (.Schemes.cs).
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -16,285 +17,47 @@ namespace Acacia.SourceGenerator
     {
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
-            IncrementalValuesProvider<InputActionMapInfo?> provider =
-                context.AdditionalTextsProvider
-                    .Where(static f => f.Path.EndsWith(".acaciadata"))
-                    .Select(static (file, ct) =>
-                    {
-                        string? text = file.GetText(ct)?.ToString();
-                        if (text == null) return null;
-                        return ParseInputActionMap(file.Path, text);
-                    })
-                    .Where(static info => info != null);
+            var provider = context.AdditionalTextsProvider
+                .Where(static file => file.Path.EndsWith(".acaciadata", StringComparison.OrdinalIgnoreCase) || IsLayoutFile(file.Path))
+                .Select(static (file, ct) => ReadInputSource(file.Path, file.GetText(ct)?.ToString() ?? ""));
 
-            // An asset without a `namespace` key lands in the project's own
-            // namespace, which MSBuild surfaces as build_property.RootNamespace.
-            IncrementalValueProvider<string> namespaceProvider =
-                context.AnalyzerConfigOptionsProvider.Select(
-                    static (options, _) => GeneratorNaming.ProjectNamespace(options));
-
+            IncrementalValueProvider<string> namespaceProvider = context.AnalyzerConfigOptionsProvider
+                .Select(static (options, _) => GeneratorNaming.ProjectNamespace(options));
             RegisterControlSchemes(context, namespaceProvider);
 
             context.RegisterSourceOutput(provider.Collect().Combine(namespaceProvider), static (spc, input) =>
             {
-                var hintNames = new HashSet<string>();
-                foreach (InputActionMapInfo? asset in input.Left.OrderBy(a => a!.Path, System.StringComparer.Ordinal))
+                var sources = input.Left.OrderBy(source => source.Path, StringComparer.Ordinal).ToArray();
+                var catalog = new InputCatalog();
+                foreach (InputSource source in sources)
                 {
-                    if (asset == null)
+                    if (source.Error != null) ReportInputError(spc, source, source.Error);
+                    try { catalog.Add(source); }
+                    catch (FormatException error) { ReportInputError(spc, source, error.Message); }
+                }
+                var hintNames = new HashSet<string>();
+                foreach (InputSource source in sources)
+                {
+                    if (source.Root == null) continue;
+                    try
                     {
-                        continue;
+                        InputActionMapInfo? asset = ParseInputActionMap(source.Path, source.Root);
+                        if (asset == null) continue;
+                        ValidateInputAsset(asset, source.Root, catalog);
+                        string ns = asset.Namespace ?? input.Right;
+                        string typeName = SanitizeIdentifier(asset.Name);
+                        string hintName = ns + "." + typeName + ".g.cs";
+                        for (int i = 2; !hintNames.Add(hintName); i++)
+                            hintName = ns + "." + typeName + "." + i + ".g.cs";
+                        spc.AddSource(hintName, SourceText.From(BuildControls(asset, ns, typeName), Encoding.UTF8));
+                        ReportFixedStepDiagnostics(spc, asset);
                     }
-
-                    string ns = asset.Namespace ?? input.Right;
-                    string typeName = SanitizeIdentifier(asset.Name);
-                    // Two assets that claim one type name still both emit, so the
-                    // compiler names the duplicate type instead of the generator failing.
-                    string hintName = ns + "." + typeName + ".g.cs";
-                    for (int i = 2; !hintNames.Add(hintName); i++)
+                    catch (FormatException error)
                     {
-                        hintName = ns + "." + typeName + "." + i + ".g.cs";
+                        ReportInputError(spc, source, error.Message);
                     }
-                    spc.AddSource(hintName, SourceText.From(BuildControls(asset, ns, typeName), Encoding.UTF8));
-                    ReportFixedStepDiagnostics(spc, asset);
                 }
             });
-        }
-
-        internal static InputActionMapInfo? ParseInputActionMap(string path, string toml)
-        {
-            string? typeName = null;
-            foreach (string line in toml.Split('\n'))
-            {
-                string trimmed = line.Trim();
-                if (GeneratorToml.TryReadStringAssignment(trimmed, "type", out string? value))
-                {
-                    typeName = value;
-                    break;
-                }
-            }
-
-            if (typeName != "InputActionMapAsset") return null;
-
-            var actionMaps = new Dictionary<string, List<InputActionInfo>>();
-            var mapKeys = new Dictionary<string, string>();
-            bool readingMap = false;
-            // True only inside an action's own table: keys under its
-            // [[...bindings]] tables, such as a binding's `id`, are not the action's.
-            bool readingAction = false;
-            var valueTypes = new Dictionary<string, InputValueTypeInfo>();
-            string? currentMap = null;
-            string? currentAction = null;
-            string? currentActionType = null;
-            string? currentActionValue = null;
-            string? currentActionId = null;
-            string? currentValueType = null;
-            string? assetNamespace = null;
-            bool inRootTable = true;
-
-            void FlushAction()
-            {
-                if (currentMap == null || currentAction == null)
-                {
-                    return;
-                }
-
-                string actionType = currentActionType ?? "PassThrough";
-                string valueType = currentActionValue ?? currentActionType ?? "None";
-                if (!actionMaps.TryGetValue(currentMap, out List<InputActionInfo>? list))
-                {
-                    list = new List<InputActionInfo>();
-                    actionMaps[currentMap] = list;
-                }
-                list.Add(new InputActionInfo(currentAction, actionType, valueType, currentActionId));
-
-                currentAction = null;
-                currentActionType = null;
-                currentActionValue = null;
-                currentActionId = null;
-            }
-
-            foreach (string line in toml.Split('\n'))
-            {
-                string trimmed = line.Trim();
-                if (trimmed.StartsWith("["))
-                {
-                    readingMap = false;
-                    readingAction = false;
-                }
-
-                if (trimmed.StartsWith("["))
-                {
-                    inRootTable = false;
-                }
-                else if (inRootTable)
-                {
-                    if (GeneratorToml.TryReadStringAssignment(trimmed, "namespace", out string? declaredNamespace)
-                        && declaredNamespace != null)
-                    {
-                        assetNamespace = GeneratorNaming.SanitizeNamespace(declaredNamespace);
-                    }
-                    continue;
-                }
-
-                if (trimmed.StartsWith("[maps.") && !trimmed.StartsWith("[["))
-                {
-                    FlushAction();
-                    currentValueType = null;
-
-                    string inner = trimmed.TrimStart('[').TrimEnd(']').Trim();
-                    string[] parts = inner.Split('.');
-                    if (parts.Length == 2 && parts[0] == "maps")
-                    {
-                        currentMap = parts[1];
-                        currentAction = null;
-                        readingMap = true;
-                        if (!actionMaps.ContainsKey(currentMap))
-                            actionMaps[currentMap] = new List<InputActionInfo>();
-                    }
-                    else if (parts.Length == 4 &&
-                        parts[0] == "maps" &&
-                        parts[2] == "actions")
-                    {
-                        currentMap = parts[1];
-                        currentAction = parts[3];
-                        currentActionType = null;
-                        currentActionValue = null;
-                        currentActionId = null;
-                        readingAction = true;
-                    }
-                    else
-                    {
-                        currentAction = null;
-                    }
-                    continue;
-                }
-
-                if (trimmed.StartsWith("[valueTypes.") && !trimmed.StartsWith("[["))
-                {
-                    FlushAction();
-
-                    string inner = trimmed.TrimStart('[').TrimEnd(']').Trim();
-                    string[] parts = inner.Split('.');
-                    currentValueType = parts.Length == 2 ? parts[1] : null;
-                    if (currentValueType != null && !valueTypes.ContainsKey(currentValueType))
-                    {
-                        valueTypes[currentValueType] = new InputValueTypeInfo(currentValueType);
-                    }
-                    continue;
-                }
-
-                if (trimmed.StartsWith("[") && !trimmed.StartsWith("[["))
-                {
-                    FlushAction();
-                    currentValueType = null;
-                    continue;
-                }
-
-                if (readingMap && currentMap != null &&
-                    GeneratorToml.TryReadStringAssignment(trimmed, "id", out string? mapKey))
-                {
-                    mapKeys[currentMap] = mapKey!;
-                    continue;
-                }
-
-                if (readingAction && currentAction != null && currentMap != null)
-                {
-                    if (GeneratorToml.TryReadStringAssignment(trimmed, "type", out string? actionType))
-                    {
-                        currentActionType = actionType;
-                    }
-                    else if (GeneratorToml.TryReadStringAssignment(trimmed, "value", out string? valueType))
-                    {
-                        currentActionValue = valueType;
-                    }
-                    else if (GeneratorToml.TryReadStringAssignment(trimmed, "id", out string? actionKey))
-                    {
-                        currentActionId = actionKey;
-                    }
-                    continue;
-                }
-
-                if (currentValueType != null && valueTypes.TryGetValue(currentValueType, out InputValueTypeInfo? info))
-                {
-                    foreach (InputValueFieldInfo field in ParseInlineFields(trimmed))
-                    {
-                        info.AddField(field);
-                    }
-                }
-            }
-
-            FlushAction();
-
-            if (actionMaps.Count == 0) return null;
-            return new InputActionMapInfo(
-                path,
-                System.IO.Path.GetFileNameWithoutExtension(path),
-                assetNamespace,
-                actionMaps,
-                mapKeys,
-                valueTypes.Values.ToList());
-        }
-
-        private static IEnumerable<InputValueFieldInfo> ParseInlineFields(string line)
-        {
-            int offset = 0;
-            while (offset < line.Length)
-            {
-                int start = line.IndexOf('{', offset);
-                if (start < 0)
-                {
-                    yield break;
-                }
-
-                int end = line.IndexOf('}', start + 1);
-                if (end < 0)
-                {
-                    yield break;
-                }
-
-                string body = line.Substring(start + 1, end - start - 1);
-                if (TryReadInlineString(body, "name", out string? name) &&
-                    TryReadInlineString(body, "type", out string? type) &&
-                    name != null &&
-                    type != null)
-                {
-                    yield return new InputValueFieldInfo(name, type);
-                }
-
-                offset = end + 1;
-            }
-        }
-
-        private static bool TryReadInlineString(string body, string key, out string? value)
-        {
-            value = null;
-            string token = key + " ";
-            int keyIndex = body.IndexOf(token);
-            if (keyIndex < 0)
-            {
-                token = key + "=";
-                keyIndex = body.IndexOf(token);
-                if (keyIndex < 0)
-                {
-                    return false;
-                }
-            }
-
-            int equals = body.IndexOf('=', keyIndex);
-            if (equals < 0)
-            {
-                return false;
-            }
-
-            int q1 = body.IndexOf('"', equals + 1);
-            int q2 = q1 >= 0 ? body.IndexOf('"', q1 + 1) : -1;
-            if (q1 < 0 || q2 <= q1)
-            {
-                return false;
-            }
-
-            value = body.Substring(q1 + 1, q2 - q1 - 1);
-            return true;
         }
 
         private static string BuildControls(InputActionMapInfo asset, string ns, string typeName)
@@ -364,7 +127,7 @@ namespace Acacia.SourceGenerator
             foreach (var kvp in maps)
             {
                 string mapName = SanitizeIdentifier(kvp.Key);
-                string mapStruct = mapName + "Actions";
+                string mapStruct = mapName.TrimStart('@') + "Actions";
                 string mapKey = asset.MapKeys.TryGetValue(kvp.Key, out string? key) ? key : kvp.Key;
                 bool fixedStep = FixedStepBlocker(asset, mapName, kvp.Value) == null;
                 sb.AppendLine();

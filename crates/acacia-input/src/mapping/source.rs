@@ -16,14 +16,17 @@ pub(crate) struct BindingSample {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub(crate) struct BindingSourceKey {
-    pub index: usize,
-    pub devices: Vec<SourceAssignment>,
+pub(crate) enum BindingSourceKey {
+    Binding {
+        index: usize,
+        devices: Vec<SourceAssignment>,
+    },
+    Provider,
 }
 
 impl BindingSample {
     pub fn key(&self) -> BindingSourceKey {
-        BindingSourceKey {
+        BindingSourceKey::Binding {
             index: self.index,
             devices: self.devices.clone(),
         }

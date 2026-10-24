@@ -11,7 +11,7 @@ pub(super) fn detect_scheme(
     action_maps: &ActionMapSet,
     layouts: &crate::layout::LayoutTable,
     active_scheme: Option<&str>,
-    devices: &[(DeviceId, &'static str)],
+    devices: &[(DeviceId, std::borrow::Cow<'static, str>)],
     scheme_used: bool,
 ) -> (Option<String>, bool) {
     let available = |scheme: &&crate::mapping::ControlScheme| scheme.is_connected(layouts, devices);
@@ -171,6 +171,21 @@ fn process_touch_event(control_name: &str, value: &ActionValue, raw_state: &mut 
             if index >= crate::raw::touch::MAX_FINGERS {
                 return;
             }
+            if control == "Phase" {
+                if let ActionValue::Axis(value) = value {
+                    use crate::raw::touch::TouchPhase;
+                    let phase = match *value as i32 {
+                        1 => TouchPhase::Began,
+                        2 => TouchPhase::Moved,
+                        3 => TouchPhase::Stationary,
+                        4 => TouchPhase::Ended,
+                        5 => TouchPhase::Canceled,
+                        _ => TouchPhase::None,
+                    };
+                    raw_state.touch.set_phase(index, phase);
+                }
+                return;
+            }
             let finger = &mut raw_state.touch.fingers[index];
             match control {
                 "Position" => {
@@ -189,22 +204,6 @@ fn process_touch_event(control_name: &str, value: &ActionValue, raw_state: &mut 
                         finger.pressure = *value;
                     }
                 }
-                "Phase" => {
-                    if let ActionValue::Axis(value) = value {
-                        finger.phase = match *value as i32 {
-                            1 => crate::raw::touch::TouchPhase::Began,
-                            2 => crate::raw::touch::TouchPhase::Moved,
-                            3 => crate::raw::touch::TouchPhase::Stationary,
-                            4 => crate::raw::touch::TouchPhase::Ended,
-                            5 => crate::raw::touch::TouchPhase::Canceled,
-                            _ => crate::raw::touch::TouchPhase::None,
-                        };
-                        if finger.phase == crate::raw::touch::TouchPhase::Began {
-                            finger.delta = [0.0; 2];
-                        }
-                        update_touch_count(&mut raw_state.touch);
-                    }
-                }
                 "Radius" => {
                     if let ActionValue::Axis(value) = value {
                         finger.radius = *value;
@@ -214,19 +213,4 @@ fn process_touch_event(control_name: &str, value: &ActionValue, raw_state: &mut 
             }
         }
     }
-}
-
-fn update_touch_count(touch: &mut crate::raw::touch::TouchState) {
-    touch.touch_count = touch
-        .fingers
-        .iter()
-        .filter(|finger| {
-            matches!(
-                finger.phase,
-                crate::raw::touch::TouchPhase::Began
-                    | crate::raw::touch::TouchPhase::Moved
-                    | crate::raw::touch::TouchPhase::Stationary
-            )
-        })
-        .count() as u32;
 }

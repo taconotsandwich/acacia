@@ -111,24 +111,32 @@ impl InputResource {
             self.pending_device_disconnected
                 .push(DeviceDisconnectedEvent {
                     device_id: *device_id,
-                    device_type: known.layout.to_owned(),
+                    device_type: known.layout.to_string(),
                     device_name: known.name.clone(),
+                    platform_user: known.platform_user,
                 });
             false
         });
         self.physical.sync(devices, &self.layouts);
         for device in devices {
-            if self.known_devices.contains_key(&device.id) {
+            if let Some(known) = self.known_devices.get_mut(&device.id) {
+                known.name.clone_from(&device.name);
+                known.platform_user = device.platform_user;
+                #[cfg(feature = "action-maps")]
+                self.physical
+                    .refresh_usages(device.id, &self.layouts, &device.layout, |usage| {
+                        self.providers.usage_control(device.id, usage)
+                    });
                 continue;
             }
             #[cfg(feature = "action-maps")]
             self.physical.set_usages(
                 device.id,
-                crate::devices::usage_controls(&self.layouts, device.layout, |usage| {
+                crate::devices::usage_controls(&self.layouts, &device.layout, |usage| {
                     self.providers.usage_control(device.id, usage)
                 }),
             );
-            if self.layouts.is(device.layout, "Gamepad") {
+            if self.layouts.is(&device.layout, "Gamepad") {
                 self.physical.connect_gamepad(
                     device.id,
                     device.name.clone(),
@@ -137,14 +145,16 @@ impl InputResource {
             }
             self.pending_device_connected.push(DeviceConnectedEvent {
                 device_id: device.id,
-                device_type: device.layout.to_owned(),
+                device_type: device.layout.to_string(),
                 device_name: device.name.clone(),
+                platform_user: device.platform_user,
             });
             self.known_devices.insert(
                 device.id,
                 KnownDevice {
-                    layout: device.layout,
+                    layout: device.layout.clone(),
                     name: device.name.clone(),
+                    platform_user: device.platform_user,
                     resolution: self.providers.resolution(device.id),
                 },
             );

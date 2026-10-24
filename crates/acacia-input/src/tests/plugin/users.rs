@@ -28,7 +28,7 @@ fn user_test_devices() -> Vec<DeviceInfo> {
         .into_iter()
         .map(|id| DeviceInfo {
             id: DeviceId(id),
-            layout: "Gamepad",
+            layout: "Gamepad".into(),
             name: "Test pad".into(),
             platform_user: None,
             controls: Vec::new(),
@@ -284,7 +284,7 @@ path = "Mouse/Delta"
     let mut input = crate::tests::resource_from_asset(&asset).unwrap();
     let mut provider = MockProvider::with_devices(vec![DeviceInfo {
         id: DeviceId(30),
-        layout: "Mouse",
+        layout: "Mouse".into(),
         name: "Test pointer".into(),
         platform_user: None,
         controls: Vec::new(),
@@ -360,4 +360,37 @@ fn settings_reload_keeps_each_users_contexts_pairings_and_overrides() {
     assert!(state.snapshot_history.is_empty());
     assert!(state.pending_action_events.is_empty());
     assert!(!state.rebind.is_active());
+}
+
+#[test]
+fn play_exit_clears_user_state_without_reusing_handles() {
+    let mut input = users_fixture();
+    let primary = input.primary_user();
+    let joined = input.add_user().unwrap();
+    input.pair(primary, DeviceId(10)).unwrap();
+    input.pair(joined, DeviceId(20)).unwrap();
+    let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
+    let map = input.action_maps.maps["Gameplay"].map_id;
+    let slot = input.binding_slot(primary, fire, "", 0, crate::InputCompositePart::None).unwrap();
+    input.override_binding(&slot, "Gamepad/East").unwrap();
+    let rebind = input.start_rebind(&slot, Default::default()).unwrap();
+    let reader = input.allocate_fixed_reader(primary, map).unwrap();
+    let context = input.primary_mut().context_stack.push(crate::InputContextDescriptor {
+        name: "Menu".into(), map: "Menu".into(), priority: 5, blocking: crate::InputBlocking::All,
+    }).unwrap();
+
+    input.end_play();
+    assert_eq!(input.users().collect::<Vec<_>>(), vec![primary]);
+    assert!(input.user(joined).is_err());
+    assert!(input.primary().paired_devices().next().is_none());
+    assert!(input.primary().context_stack.is_empty());
+    assert!(!input.primary().rebind.is_active());
+    assert_eq!(input.binding_path(&slot).unwrap(), "Gamepad/South");
+    assert!(input.rebind_status(rebind).is_none());
+    assert!(input.prepare_fixed_frame(reader, 0).is_err());
+    assert!(input.add_user().unwrap().index() > joined.index());
+    assert_ne!(input.start_rebind(&slot, Default::default()).unwrap(), rebind);
+    assert_ne!(input.allocate_fixed_reader(primary, map).unwrap(), reader);
+    let fresh = input.primary_mut().context_stack.push(context.descriptor).unwrap();
+    assert_ne!(fresh.id, context.id);
 }

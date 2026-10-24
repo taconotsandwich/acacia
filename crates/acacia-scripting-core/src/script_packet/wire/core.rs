@@ -193,7 +193,8 @@ wire_enum! {
         ApplicationFocusGained = 15,
         ApplicationFocusLost = 16,
         InvokeMethod = 17,
-        InputFixedStep = 18
+        InputFixedStep = 18,
+        InputProviders = 19
     }
     field = "dispatch control"
 }
