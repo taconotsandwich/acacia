@@ -27,5 +27,8 @@ fn fs_forward_main(in: VertexOutput) -> @location(0) vec4<f32> {
     }
     // Light (in nits) takes the drawing camera's exposure, as mesh
     // forward lighting does.
-    return vec4<f32>(color * frame.pre_exposure, surface.base_color.a);
+    return vec4<f32>(
+        min(color * frame.pre_exposure, vec3<f32>(HALF_MAX)),
+        surface.base_color.a,
+    );
 }

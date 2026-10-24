@@ -159,6 +159,7 @@ pub(super) struct LitScene {
     probe: Probe,
     clustered: bool,
     wall: Entity,
+    camera: Entity,
 }
 
 impl LitScene {
@@ -234,6 +235,7 @@ impl LitScene {
             app,
             probe,
             clustered: config.clustered,
+            camera: entity,
             wall,
         }
     }
@@ -265,6 +267,15 @@ impl LitScene {
 
     pub(super) fn despawn(&mut self, entity: Entity) {
         assert!(self.app.world.despawn(entity));
+    }
+
+    pub(super) fn expose(&mut self, ev100: f32) {
+        self.app
+            .world
+            .get_component_mut::<Camera3D>(self.camera)
+            .unwrap()
+            .exposure
+            .ev100 = ev100;
     }
 
     pub(super) fn render(&mut self) -> Frame {

@@ -261,9 +261,8 @@ fn sized_lights_shade_pbr_surfaces_as_the_light_over_their_disc() {
     compare(&gpu, &round(), &[rough, glossy, POLISHED_METAL], SIZED);
 }
 
-/// The sphere light shrunk to a point, on the finishes rough enough that
-/// GGX's floor on its denominator, EPSILON in `distribution_ggx`, leaves
-/// the peak alone: below roughness 0.18 it caps a point highlight.
+/// The sphere light shrunk to a point, including a polished metal whose
+/// narrow highlight was formerly flattened by the denominator floor.
 #[test]
 fn point_lights_keep_the_point_highlight() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
@@ -278,5 +277,110 @@ fn point_lights_keep_the_point_highlight() {
         },
         ..sphere
     };
-    compare(&gpu, &[point], &FINISHES, POINT);
+    compare(
+        &gpu,
+        &[point],
+        &[FINISHES[0], FINISHES[1], POLISHED_METAL],
+        POINT,
+    );
+}
+
+/// Align the light's mirror direction with one fully covered pixel. This
+/// resolves even the minimum-roughness peak without spatial averaging.
+fn peak_bulb(width: u32, height: u32, power: f32) -> Bulb {
+    let point = wall_point(width / 2, height / 2, width, height);
+    let view = (eye() - point).normalize();
+    let direction = Vec3::new(-view.x, -view.y, view.z);
+    Bulb {
+        name: "point highlight",
+        kind: Kind::Sphere { power, radius: 0.0 },
+        color: Vec3::ONE,
+        transform: placed(point + direction, Quat::IDENTITY),
+    }
+}
+
+#[test]
+fn very_glossy_point_highlights_match_the_unclipped_reference() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let shaders = shader_library(&gpu);
+    let mut failures = Vec::new();
+    for config in configs() {
+        let mut scene = LitScene::new(&gpu, &shaders, config);
+        // Exact 8-bit values avoid roughness quantization differences;
+        // 0.04 exercises the shared minimum on both paths.
+        for roughness in [0.04, 20.0 / 255.0, 32.0 / 255.0, 0.2] {
+            let mut material = POLISHED_METAL.material();
+            material.roughness = roughness;
+            scene.paint(material);
+            let unlit = scene.render();
+            let (x, y) = (unlit.width / 2, unlit.height / 2);
+            let bulb = peak_bulb(unlit.width, unlit.height, 1.0);
+            let light = bulb.spawn(&mut scene);
+            let lit = scene.render();
+            scene.despawn(light);
+            let mut surface = POLISHED_METAL.surface();
+            surface.roughness = f64::from(roughness);
+            let point = wall_point(x, y, lit.width, lit.height).as_dvec3();
+            let view = (eye().as_dvec3() - point).normalize();
+            let want = reflected(&bulb.source(point), &surface, DVec3::Z, view);
+            let got = super::compare::direct(&lit, &unlit, x, y).as_dvec3();
+            let relative = ((got - want) / want).abs().max_element();
+            println!("{config}, roughness {roughness:.6}: peak {got}, reference {want}, relative {relative:.6}");
+            if !got.is_finite() || relative > 0.02 {
+                failures.push(format!(
+                    "{config}, roughness {roughness}: {got}, want {want}"
+                ));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn point_highlights_saturate_only_after_camera_pre_exposure() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let shaders = shader_library(&gpu);
+    let mut failures = Vec::new();
+    for config in configs() {
+        let mut scene = LitScene::new(&gpu, &shaders, config);
+        for roughness in [0.04, 0.2] {
+            let mut material = POLISHED_METAL.material();
+            material.roughness = roughness;
+            scene.paint(material);
+            for ev100 in [0.0, 20.0] {
+                scene.expose(ev100);
+                let unlit = scene.render();
+                let (x, y) = (unlit.width / 2, unlit.height / 2);
+                let bulb = peak_bulb(unlit.width, unlit.height, 10_000_000.0);
+                let light = bulb.spawn(&mut scene);
+                let lit = scene.render();
+                scene.despawn(light);
+                let mut surface = POLISHED_METAL.surface();
+                surface.roughness = f64::from(roughness);
+                let point = wall_point(x, y, lit.width, lit.height).as_dvec3();
+                let view = (eye().as_dvec3() - point).normalize();
+                let radiance = reflected(&bulb.source(point), &surface, DVec3::Z, view);
+                let exposed = radiance * f64::from(lit.pre_exposure) + unlit.pixel(x, y).as_dvec3();
+                if ev100 == 0.0 {
+                    assert!(exposed.min_element() > 65504.0);
+                } else {
+                    assert!(exposed.max_element() < 65504.0);
+                }
+                let want = exposed.min(DVec3::splat(65504.0));
+                let got = lit.pixel(x, y).as_dvec3();
+                let finite =
+                    (0..lit.height).all(|y| (0..lit.width).all(|x| lit.pixel(x, y).is_finite()));
+                let relative = ((got - want) / want).abs().max_element();
+                println!("{config}, roughness {roughness}, EV {ev100}, pre-exposure {}: HDR {got}, reference {want}, all finite {finite}", lit.pre_exposure);
+                if !finite || !got.is_finite() || relative > 0.02 {
+                    failures.push(format!("{config}, roughness {roughness}, EV {ev100}: {got}, want {want}, finite {finite}"));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

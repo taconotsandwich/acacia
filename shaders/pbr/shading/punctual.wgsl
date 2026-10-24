@@ -123,7 +123,7 @@ fn shade_light(
         );
         specular = da * va * f;
     } else {
-        let d = distribution_ggx_source(n_dot_h, h_dot_v, surface.roughness, source_sin);
+        let d = distribution_ggx_source(normal, half_vec, h_dot_v, surface.roughness, source_sin);
         let g = geometry_smith(n_dot_v, n_dot_l, surface.roughness);
         specular = d * f * g / max(4.0 * n_dot_v * n_dot_l, EPSILON);
     }
@@ -174,11 +174,10 @@ fn shade_light(
     // source, V_Kelemen. The coat uses its own normal for D and NoL. Energy
     // conservation attenuates the base layer by the coat Fresnel `Fcc`, then
     // adds the coat lobe on top.
-    let coat_n_dot_h = max(dot(surface.clearcoat_normal, half_vec), 0.0);
     let coat_l_dot_h = max(dot(light_dir, half_vec), 0.0);
     let coat_roughness = max(surface.clearcoat_roughness, 0.04);
     let fcc = fresnel_schlick_f90(coat_l_dot_h, 0.04, 1.0) * surface.clearcoat;
-    let dc = distribution_ggx_source(coat_n_dot_h, h_dot_v, coat_roughness, source_sin);
+    let dc = distribution_ggx_source(surface.clearcoat_normal, half_vec, h_dot_v, coat_roughness, source_sin);
     let vc = v_kelemen(coat_l_dot_h);
     let coat_specular = dc * vc * fcc;
     let coat = vec3<f32>(coat_specular) * light_color * attenuation * coat_n_dot_l;

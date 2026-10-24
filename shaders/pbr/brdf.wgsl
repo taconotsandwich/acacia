@@ -1,11 +1,16 @@
 // pbr/brdf.wgsl - Cook-Torrance BRDF functions for PBR lighting
 #import "../common/math.wgsl"
 
-fn distribution_ggx(n_dot_h: f32, roughness: f32) -> f32 {
+fn distribution_ggx(n_dot_h: f32, sin2_h: f32, roughness: f32) -> f32 {
     let a = roughness * roughness;
     let a2 = a * a;
-    let denom = n_dot_h * n_dot_h * (a2 - 1.0) + 1.0;
-    return a2 / (PI * max(denom * denom, EPSILON));
+    let cos_h = clamp(n_dot_h, 0.0, 1.0);
+    let cos2 = cos_h * cos_h;
+    // Keep the small angular term and a2 without subtracting from 1.
+    // EPSILON would flatten every peak below roughness 0.18; this floor
+    // guards the singular limit at zero roughness.
+    let denom = sin2_h + a2 * cos2;
+    return a2 / (PI * max(denom * denom, 1e-30));
 }
 
 // GGX averaged over the directions a round light source fills, for a
@@ -22,16 +27,26 @@ fn distribution_ggx(n_dot_h: f32, roughness: f32) -> f32 {
 // radius r2, is the point-to-disc form factor (1 - x / q) / 2, with
 // x = c2 + a2 - r2 and q = sqrt(x^2 + 4 r2 a2). Over the disc's area and
 // NoH^4 that is the average D. Each branch keeps clear of cancellation.
-fn distribution_ggx_source(n_dot_h: f32, v_dot_h: f32, roughness: f32, source_sin: f32) -> f32 {
+fn distribution_ggx_source(
+    normal: vec3<f32>,
+    half_vec: vec3<f32>,
+    v_dot_h: f32,
+    roughness: f32,
+    source_sin: f32,
+) -> f32 {
+    let n_dot_h = clamp(dot(normal, half_vec), 0.0, 1.0);
+    // A normalized half vector can round NoH one ulp below 1 at the peak.
+    // The cross product preserves sin²(theta) there, where 1 - NoH² loses it.
+    let cross_nh = cross(normal, half_vec);
+    let sin2 = dot(cross_nh, cross_nh);
     if (source_sin <= 0.0) {
-        return distribution_ggx(n_dot_h, roughness);
+        return distribution_ggx(n_dot_h, sin2, roughness);
     }
     let a = roughness * roughness;
     let a2 = a * a;
     let cos_h = clamp(n_dot_h, 1e-4, 1.0);
     let cos2 = cos_h * cos_h;
     let cos4 = cos2 * cos2;
-    let sin2 = 1.0 - cos2;
     let c2 = sin2 / cos2;
     let t = source_sin / (2.0 * sqrt(max(v_dot_h, 1e-4)));
     let edge = cos_h + t * sqrt(sin2);
