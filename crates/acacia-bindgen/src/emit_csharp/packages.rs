@@ -151,7 +151,9 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         | "RopeJoint3D"
         | "SpringJoint3D" => Some("acacia-physics3d"),
         "Cloth" => Some("acacia-cloth"),
-        "Atmosphere" | "SkyCubemap" | "VolumetricClouds" => Some("acacia-environment3d"),
+        "Atmosphere" | "SkyCubemap" | "VolumetricClouds" | "VolumetricFog" => {
+            Some("acacia-environment3d")
+        }
         "Camera3D"
         | "DirectionalLight3D"
         | "PointLight3D"
@@ -296,7 +298,8 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
         | "FfiAtmosphereMedium"
         | "FfiMediumSample"
         | "FfiSkyCubemap"
-        | "FfiVolumetricClouds" => Some("acacia-environment3d"),
+        | "FfiVolumetricClouds"
+        | "FfiVolumetricFog" => Some("acacia-environment3d"),
         "FfiTerrainSettings" | "FfiTerrainPhysics" => Some("acacia-terrain3d"),
         "FfiWaterSurface" | "FfiWaterSample" | "FfiBuoyancy" => Some("acacia-water"),
         "HandleState"

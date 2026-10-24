@@ -174,6 +174,14 @@ impl acacia_render3d::EnvironmentPassBuilder for ProbePasses {
         });
     }
 
+    fn build_clouds(&self, _graph: &mut RenderGraph, _world: &World) {}
+
+    fn composite_clouds(&self, _graph: &mut RenderGraph, _world: &World) {}
+
+    fn build_aerial(&self, _graph: &mut RenderGraph, _world: &World, _slices: u32) -> bool {
+        false
+    }
+
     fn build_view(&self, graph: &mut RenderGraph, _world: &World) {
         if !self.sky {
             return;

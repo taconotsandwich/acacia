@@ -1,5 +1,4 @@
 use super::*;
-use crate::ibl_build::IblBuildState;
 use acacia_core::AssetId;
 use acacia_image::ImageFormat;
 
@@ -142,15 +141,10 @@ fn stale_owned_sky(world: &mut World, sky: SkyCubemapSource) {
         enabled: true,
         ..Default::default()
     });
-    world.insert_resource(IblBuildState {
-        built_for: Some(TextureHandle::PLACEHOLDER),
-        build_count: 3,
-        built_rotation: 0.0,
-    });
 }
 
 #[test]
-fn removing_a_scene_sky_disables_its_old_draw_and_ibl_source() {
+fn removing_a_scene_sky_disables_its_old_draw() {
     for authored in [Some(AuthoredSkyCubemap(None)), None] {
         let mut world = World::new();
         stale_owned_sky(&mut world, sky(1.0));
@@ -161,14 +155,11 @@ fn removing_a_scene_sky_disables_its_old_draw_and_ibl_source() {
         load_skybox_cubemap(&mut world);
 
         assert!(!skybox_enabled(&world));
-        let ibl = world.resource::<IblBuildState>();
-        assert_eq!(ibl.built_for, None);
-        assert_eq!(ibl.build_count, 3);
     }
 }
 
 #[test]
-fn selecting_a_sky_without_loaded_faces_clears_the_previous_sky_and_ibl() {
+fn selecting_a_sky_without_loaded_faces_clears_the_previous_sky() {
     let mut world = World::new();
     stale_owned_sky(&mut world, sky(1.0));
     world.insert_resource(AuthoredSkyCubemap(Some(sky(2.0))));
@@ -176,11 +167,10 @@ fn selecting_a_sky_without_loaded_faces_clears_the_previous_sky_and_ibl() {
     load_skybox_cubemap(&mut world);
 
     assert!(!skybox_enabled(&world));
-    assert_eq!(world.resource::<IblBuildState>().built_for, None);
 }
 
 #[test]
-fn a_failed_face_does_not_keep_the_previous_sky_draw_or_ibl() {
+fn a_failed_face_does_not_keep_the_previous_sky_draw() {
     let selected = sky(1.0);
     let handles = selected.faces.map(Handle::<Texture>::new);
     assert!(handles[0].set_loading());
@@ -197,7 +187,6 @@ fn a_failed_face_does_not_keep_the_previous_sky_draw_or_ibl() {
     load_skybox_cubemap(&mut world);
 
     assert!(!skybox_enabled(&world));
-    assert_eq!(world.resource::<IblBuildState>().built_for, None);
 }
 
 #[test]
@@ -240,15 +229,13 @@ fn unchanged_rejected_payloads_are_reused_but_equal_bytes_in_a_new_arc_are_reche
     });
 
     load_skybox_cubemap(&mut world);
-    world.insert_resource(IblBuildState {
-        built_for: Some(TextureHandle::PLACEHOLDER),
-        build_count: 3,
-        built_rotation: 0.0,
+    world.insert_resource(Skybox {
+        enabled: true,
+        ..Default::default()
     });
     load_skybox_cubemap(&mut world);
-    assert_eq!(
-        world.resource::<IblBuildState>().built_for,
-        Some(TextureHandle::PLACEHOLDER),
+    assert!(
+        skybox_enabled(&world),
         "unchanged rejected images must not repeat invalidation",
     );
 
@@ -258,9 +245,8 @@ fn unchanged_rejected_payloads_are_reused_but_equal_bytes_in_a_new_arc_are_reche
     assert!(!std::sync::Arc::ptr_eq(&original, &replacement));
     load_skybox_cubemap(&mut world);
 
-    assert_eq!(
-        world.resource::<IblBuildState>().built_for,
-        None,
+    assert!(
+        !skybox_enabled(&world),
         "a new payload Arc must invalidate the processed images even when bytes match",
     );
 }

@@ -55,10 +55,11 @@ fn draw_pbr(
 
 /// The camera group and the forward lighting group, which forward PBR
 /// reads as groups 0 and 1.
-fn forward_scene(fixture: &Fixture) -> (&api::BindGroup, api::BindGroup) {
+fn forward_scene(fixture: &Fixture) -> (api::BindGroup, api::BindGroup) {
     let camera = fixture
-        .groups
-        .get_group(fixture.init.camera_ub.bind_group)
+        .init
+        .camera_ub
+        .transparent_bind_group(&fixture.gpu, &fixture.buffers, &fixture.groups)
         .unwrap();
     let lighting = fixture.lighting(
         fixture.init.pbr_pipeline.forward_lighting,
@@ -82,7 +83,7 @@ pub fn blended_glass_reflects_the_ambient_transmissive_glass_does(fixture: &mut 
     let blended = draw_pbr(
         fixture,
         fixture.init.pbr_pipeline.transparent_pipeline(false, false),
-        [camera, &lighting],
+        [&camera, &lighting],
         groups,
     );
 
@@ -102,7 +103,9 @@ pub fn blended_glass_reflects_the_ambient_transmissive_glass_does(fixture: &mut 
         .fragment_bind_group(
             gpu,
             &fixture.init.pbr_pipeline.scene_color_bg_layout,
-            fixture.buffers.get(fixture.init.camera_ub.buffer).unwrap(),
+            &fixture.init.camera_ub,
+            &fixture.buffers,
+            None,
         )
         .unwrap();
     let lighting = fixture.lighting(

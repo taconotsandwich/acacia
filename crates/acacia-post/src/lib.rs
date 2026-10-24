@@ -4,6 +4,10 @@
 //! anti-aliasing sit behind the `post3d` feature.
 
 pub mod anti_aliasing;
+#[cfg(feature = "post3d")]
+pub mod atmosphere_apply;
+#[cfg(feature = "post3d")]
+pub use atmosphere_apply::{build_atmosphere_apply, AtmosphereApplyPipelines};
 mod authored_features;
 pub mod bloom;
 pub mod color_grading;

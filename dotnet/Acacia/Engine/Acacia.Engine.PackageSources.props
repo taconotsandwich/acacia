@@ -360,6 +360,8 @@
     <Compile Include="Environments/SkyCubemap.cs" />
     <Compile Include="Enablement/SkyCubemap.g.cs" />
     <Compile Include="Environments/VolumetricClouds.cs" />
+    <Compile Include="Environments/VolumetricFog.cs" />
+    <Compile Include="Enablement/VolumetricFog.g.cs" />
     <Compile Include="Enablement/VolumetricClouds.g.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_INPUT'))))">
@@ -646,6 +648,7 @@
     <Compile Include="Rendering3D/AcaciaContactShadowFeature.cs" />
     <Compile Include="Rendering3D/ContactShadowOverride.cs" />
     <Compile Include="Rendering3D/AcaciaRenderPipeline.BuiltInFeatures3D.cs" />
+    <Compile Include="Rendering3D/AcaciaVolumetricFeature.cs" />
     <Compile Include="Rendering3D/AcaciaRenderPipeline.RendererTypes3D.cs" />
     <Compile Include="Rendering3D/BillboardRenderer.cs" />
     <Compile Include="Rendering3D/Decal.cs" />

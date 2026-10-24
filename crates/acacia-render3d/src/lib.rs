@@ -9,6 +9,9 @@ pub mod camera_selection3d;
 pub mod camera_serde;
 pub mod components;
 pub mod decal;
+pub mod environment_passes;
+mod volumetric_medium;
+pub use volumetric_medium::VolumetricMedium;
 pub mod exposure;
 pub mod gpu_cull;
 pub mod gpu_mesh;
@@ -39,6 +42,9 @@ pub use camera_selection3d::{
 pub use camera_serde::register_camera_descriptor;
 pub use components::{BillboardRenderer, MaterialId, MeshFilter3D, MeshRenderer3D};
 pub use decal::{Decal, DecalChannels};
+pub use environment_passes::{
+    EnvironmentPassBuilder, EnvironmentPasses, SceneCameraBuffer, SkyEnvironmentUpdate,
+};
 pub use exposure::{
     adapt_automatic_exposure, camera3d_exposure, camera3d_exposure_mode,
     camera3d_exposure_settings, project_exposure_mode, AutomaticExposure, CameraExposure,

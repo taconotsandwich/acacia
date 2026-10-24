@@ -1,7 +1,6 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 
-use crate::ibl_build::{build_ibl_from_skybox, IblBuildState};
 use crate::skybox_load::{load_skybox_cubemap, SkyboxLoadState};
 
 /// PBR rendering plugin. Registers PBR-specific resources and systems.
@@ -22,21 +21,11 @@ impl Plugin for PbrPlugin {
         // Skybox cubemap: load the six face images of the cubemap sky the
         // scene authors (AuthoredSkyCubemap, written by the environment
         // before the frame), assemble the cube texture, and populate the
-        // Skybox resource. Registered before the IBL build so a freshly
-        // loaded cubemap is convolved the same frame.
+        // Skybox resource. The environment captures the sky the scene is
+        // lit by, this one included, into the image-based lighting.
         app.add_resource(SkyboxLoadState::default());
         app.schedule
             .add_exclusive_system(Phase::PreRender, load_skybox_cubemap);
-
-        // Image-based lighting: build the BRDF LUT, prefiltered specular
-        // cube, and diffuse irradiance cube from the active skybox so the
-        // PBR passes light with the environment. The build is
-        // change-detected against the skybox handle (see IblBuildState),
-        // so the expensive GPU convolutions run only when the skybox first
-        // appears or is reloaded, not every frame.
-        app.add_resource(IblBuildState::default());
-        app.schedule
-            .add_exclusive_system(Phase::PreRender, build_ibl_from_skybox);
     }
 }
 

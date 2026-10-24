@@ -19,12 +19,12 @@ fn compute_buffer_entry(binding: u32, ty: BufferBindingType) -> BindGroupLayoutE
 fn volumetric_compute_pipeline(
     gpu: &GpuDevice,
     label: &str,
-    layout: &BindGroupLayout,
+    layouts: &[Option<&BindGroupLayout>],
     package: &ShaderArtifactPackage,
 ) -> Result<ComputePipeline, GpuError> {
     let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some(label),
-        bind_group_layouts: &[Some(layout)],
+        bind_group_layouts: layouts,
         immediate_size: 0,
     })?;
     let module = gpu.create_shader_module(&ShaderModuleDescriptor {
@@ -57,7 +57,7 @@ impl VolumetricClusterParamsPipeline {
             ],
         })?;
         let pipeline =
-            volumetric_compute_pipeline(gpu, "volumetric_cluster_params", &layout, package)?;
+            volumetric_compute_pipeline(gpu, "volumetric_cluster_params", &[Some(&layout)], package)?;
         Ok(Self { layout, pipeline })
     }
 }
@@ -66,6 +66,8 @@ impl VolumetricClusterParamsPipeline {
 /// with what it binds in place of missing shadows.
 struct VolumetricScatterPipeline {
     layout: BindGroupLayout,
+    environment_layout: BindGroupLayout,
+    no_sky: Buffer,
     pipeline: ComputePipeline,
     /// A 1x1 depth texture bound when the frame has no shadow atlas.
     no_shadow_atlas: TextureView,
@@ -134,7 +136,20 @@ impl VolumetricScatterPipeline {
             label: Some("volumetric_scatter_bgl"),
             entries: &entries,
         })?;
-        let pipeline = volumetric_compute_pipeline(gpu, "volumetric_scatter", &layout, package)?;
+        let environment_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
+            label: Some("volumetric_environment"),
+            entries: &[
+                compute_buffer_entry(20, BufferBindingType::Uniform),
+                compute_buffer_entry(18, BufferBindingType::Uniform),
+            ],
+        })?;
+        let no_sky = gpu.create_buffer_init(&BufferInitDescriptor {
+            label: Some("volumetric_no_sky"),
+            contents: &[0; acacia_light3d::ENVIRONMENT_SH_COEFFICIENTS * 16],
+            usage: BufferUsages::UNIFORM,
+        })?;
+        let pipeline = volumetric_compute_pipeline(gpu, "volumetric_scatter",
+            &[Some(&layout), Some(&environment_layout)], package)?;
         let fallback = |dimension, layers| -> Result<TextureView, GpuError> {
             Ok(gpu.create_texture(&TextureDescriptor {
                 label: Some("volumetric_scatter_no_shadow"),
@@ -168,6 +183,8 @@ impl VolumetricScatterPipeline {
         Ok(Self {
             layout,
             pipeline,
+            environment_layout,
+            no_sky,
             no_shadow_atlas,
             no_shadow_array,
             no_shadow_cubes,
@@ -202,7 +219,7 @@ impl VolumetricIntegratePipeline {
                 },
             ],
         })?;
-        let pipeline = volumetric_compute_pipeline(gpu, "volumetric_integrate", &layout, package)?;
+        let pipeline = volumetric_compute_pipeline(gpu, "volumetric_integrate", &[Some(&layout)], package)?;
         Ok(Self { layout, pipeline })
     }
 }

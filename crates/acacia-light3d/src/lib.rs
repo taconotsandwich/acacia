@@ -9,7 +9,9 @@
 mod area;
 mod bake_profile;
 pub mod components;
+mod environment_lighting;
 pub mod ibl_brdf_lut;
+pub mod ibl_filter;
 pub mod ibl_irradiance;
 pub mod ibl_prefilter;
 pub mod node_descriptors;
@@ -18,6 +20,7 @@ mod probe_volume;
 mod probe_volume_data;
 mod reflection;
 mod reflection_data;
+mod scene_light_buffer;
 #[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
 pub mod shadow;
@@ -26,7 +29,11 @@ pub mod units;
 pub use area::{DiscLight, RectLight, AREA_LIGHT_CUTOFF_LUX};
 pub use bake_profile::LightingBakeProfile;
 pub use components::{AtmosphereLight, DirectionalLight3D, PointLight3D, SpotLight3D};
+pub use environment_lighting::{
+    AtmosphereTransmittance, EnvironmentLighting, ENVIRONMENT_SH_COEFFICIENTS,
+};
 pub use ibl_brdf_lut::{IblBrdfLut, BRDF_LUT_SIZE};
+pub use ibl_filter::{IblFilter, IblFilterTargets};
 pub use ibl_irradiance::{IblDiffuseIrradiance, IRRADIANCE_FACE_SIZE};
 pub use ibl_prefilter::{IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};
 pub use node_descriptors::{
@@ -45,6 +52,7 @@ pub use reflection::{
     ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeUpdate,
 };
 pub use reflection_data::ReflectionProbeData;
+pub use scene_light_buffer::SceneLightBuffer;
 pub use shadow::{
     compute_cascade_splits, compute_cascade_view_proj, CascadeData, LightShadowSlots, ShadowAtlas,
     ShadowBuffer, ShadowConfig, ShadowFilter, ShadowState, MAX_CASCADES,

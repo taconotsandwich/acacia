@@ -10,20 +10,24 @@ use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 
-/// Helper: provide a light_buffer resource that VolumetricFeature expects.
-fn provide_light_buffer(graph: &mut RenderGraph) {
-    graph.add_compute_pass("light_cull", |b| {
-        b.write_buffer("light_buffer", acacia_gpu::BufferUsages::STORAGE, 65536);
+fn fog_world() -> World {
+    let mut world = World::new();
+    world.insert_resource(acacia_light3d::SceneLightBuffer(
+        acacia_gpu::BufferHandle::PLACEHOLDER,
+    ));
+    world.insert_resource(acacia_render3d::VolumetricMedium {
+        density: 0.02,
+        scattering: 0.5,
+        absorption: 0.1,
+        anisotropy: 0.0,
     });
+    world
 }
 
 #[test]
 fn full_advanced_pipeline_compiles() {
     let mut graph = RenderGraph::new(1920, 1080);
-    let world = World::new();
-
-    // Provide light_buffer for volumetrics
-    provide_light_buffer(&mut graph);
+    let world = fog_world();
 
     // Build features in pipeline order
     GBufferFeature.build(&mut graph, &world);
@@ -55,7 +59,7 @@ fn full_advanced_pipeline_compiles() {
         .iter()
         .position(|&n| n == "deferred_lighting")
         .unwrap();
-    let fog_pos = names.iter().position(|&n| n == "volumetric_apply").unwrap();
+    let fog_pos = names.iter().position(|&n| n == "atmosphere_apply").unwrap();
     let tonemap_pos = names.iter().position(|&n| n == "tonemap").unwrap();
     let composite_pos = names.iter().position(|&n| n == "composite").unwrap();
 
@@ -69,9 +73,9 @@ fn full_advanced_pipeline_compiles() {
     assert!(decals_pos < lighting_pos, "decals before deferred_lighting");
     assert!(
         lighting_pos < fog_pos,
-        "deferred_lighting before volumetric_apply"
+        "deferred_lighting before atmosphere_apply"
     );
-    assert!(fog_pos < tonemap_pos, "volumetric_apply before tonemap");
+    assert!(fog_pos < tonemap_pos, "atmosphere_apply before tonemap");
     assert!(tonemap_pos < composite_pos, "tonemap before composite");
 }
 
@@ -123,16 +127,13 @@ fn pipeline_without_volumetrics_eliminates_volumetric_passes() {
 
     assert!(!names.contains(&"volumetric_scatter"));
     assert!(!names.contains(&"volumetric_integrate"));
-    assert!(!names.contains(&"volumetric_apply"));
+    assert!(!names.contains(&"atmosphere_apply"));
 }
 
 #[test]
 fn render_graph_pass_order_snapshot() {
     let mut graph = RenderGraph::new(1920, 1080);
-    let world = World::new();
-
-    // Provide light_buffer for volumetrics
-    provide_light_buffer(&mut graph);
+    let world = fog_world();
 
     GBufferFeature.build(&mut graph, &world);
     DepthCopyFeature.build(&mut graph, &world);
@@ -156,4 +157,65 @@ fn render_graph_pass_order_snapshot() {
         names.len() >= 8,
         "should have at least 8 passes, got: {names:?}"
     );
+}
+
+#[test]
+fn media_composition_follows_the_scene_color_snapshot() {
+    use acacia_material::{ForwardTransmissiveFeature, SceneColorCopyFeature, SkyFeature};
+    use acacia_render::camera::CurrentRenderCameraOutput;
+    use acacia_render::{CameraClearMode, EnvironmentEffects, RenderPipeline};
+
+    for sky in [true, false] {
+        for snapshot in [true, false] {
+            let mut world = fog_world();
+            world.insert_resource(CurrentRenderCameraOutput {
+                clear_mode: CameraClearMode::Sky,
+                clears_color: true,
+                clears_depth: true,
+                draws_sky: true,
+                environment_effects: EnvironmentEffects::ALL,
+                pre_exposure: 1.0,
+                capture: false,
+                motion_vectors: false,
+                jitters: false,
+            });
+            let mut pipeline = RenderPipeline::new();
+            pipeline.add_feature(Box::new(GBufferFeature));
+            pipeline.add_feature(Box::new(DepthCopyFeature));
+            pipeline.add_feature(Box::new(DeferredLightingFeature));
+            pipeline.add_feature(Box::new(VolumetricFeature::new()));
+            pipeline.add_feature_enabled(Box::new(SkyFeature::default()), sky);
+            pipeline.add_feature_enabled(Box::new(SceneColorCopyFeature), snapshot);
+            pipeline.add_feature_enabled(Box::new(ForwardTransmissiveFeature), snapshot);
+            let mut graph = RenderGraph::frame_scoped(32, 32);
+            pipeline.build_graph(&mut graph, &world);
+            let compiled = graph.compile().expect("media graph");
+            let names = compiled_pass_names(&graph, &compiled);
+            let at = |name| names.iter().position(|&value| value == name).unwrap();
+            assert_eq!(
+                names
+                    .iter()
+                    .filter(|&&name| name == "atmosphere_apply")
+                    .count(),
+                1,
+                "{names:?}"
+            );
+            if sky {
+                assert!(
+                    at("sky") < at("atmosphere_apply"),
+                    "sky must be fogged: {names:?}"
+                );
+            }
+            if snapshot {
+                assert!(
+                    at("scene_color_copy") < at("atmosphere_apply"),
+                    "snapshot must precede media: {names:?}"
+                );
+                assert!(
+                    at("atmosphere_apply") < at("forward_transmissive"),
+                    "media must precede glass: {names:?}"
+                );
+            }
+        }
+    }
 }

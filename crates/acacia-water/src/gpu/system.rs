@@ -5,7 +5,9 @@ use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform3D, Resource, World};
 use acacia_gpu::api::{BindGroupLayout, CommandEncoderDescriptor, ComputePass, RenderPass};
 use acacia_gpu::{BindGroupStore, GpuDevice, GpuDeviceId, GpuError};
-use acacia_material::{CameraUniformBuffer, LightBuffer3D};
+use acacia_material::{
+    CameraUniformBuffer, LightBuffer3D, LightingGroup, LightingSources, LightingVariant,
+};
 use acacia_render::{RenderResources, RenderTargetSettings};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 use glam::Vec3;
@@ -189,10 +191,7 @@ impl WaterGpuFields {
         let (Some(camera), Some(lights)) = (camera, lights) else {
             return;
         };
-        let (Ok(camera), Ok(lights)) = (
-            resources.bind_groups.get_group(camera),
-            resources.bind_groups.get_group(lights),
-        ) else {
+        let Ok(camera) = resources.bind_groups.get_group(camera) else {
             return;
         };
         let scene = match scene.bind(resources) {
@@ -207,14 +206,14 @@ impl WaterGpuFields {
             .values()
             .map(|placed| &placed.binding.group)
             .collect();
-        pipeline.draw(pass, [camera, lights, &scene], &surfaces);
+        pipeline.draw(pass, [camera, &lights, &scene], &surfaces);
     }
 }
 
 /// The layouts the water reads the view's camera and lights by.
 fn view_layouts(world: &World) -> Option<[BindGroupLayout; 2]> {
     let camera = world.get_resource::<CameraUniformBuffer>()?.layout;
-    let lights = world.get_resource::<LightBuffer3D>()?.bind_group_layout;
+    let lights = world.get_resource::<LightingGroup>()?.layouts.lights;
     let store = world.get_resource::<BindGroupStore>()?;
     Some([
         store.get_layout(camera).ok()?.clone(),

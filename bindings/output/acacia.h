@@ -46,6 +46,7 @@ typedef struct acacia_capsule_collider2_d acacia_capsule_collider2_d;
 typedef struct acacia_ffi_atmosphere acacia_ffi_atmosphere;
 typedef struct acacia_ffi_sky_cubemap acacia_ffi_sky_cubemap;
 typedef struct acacia_ffi_volumetric_clouds acacia_ffi_volumetric_clouds;
+typedef struct acacia_ffi_volumetric_fog acacia_ffi_volumetric_fog;
 typedef struct acacia_action_event acacia_action_event;
 typedef struct acacia_scheme_change acacia_scheme_change;
 typedef struct acacia_intent_entry acacia_intent_entry;
@@ -309,6 +310,13 @@ struct acacia_ffi_sky_cubemap {
     acacia_asset_ref_t negative_z;
     float luminance;
     float rotation;
+};
+
+struct acacia_ffi_volumetric_fog {
+    float density;
+    float scattering;
+    float absorption;
+    float anisotropy;
 };
 
 struct acacia_b_vec3 {
@@ -1911,6 +1919,8 @@ acacia_status_code acacia_environment_sky_cubemap_get(acacia_entity entity, acac
 acacia_status_code acacia_environment_sky_cubemap_set(acacia_entity entity, const acacia_ffi_sky_cubemap* data);
 acacia_status_code acacia_environment_clouds_get(acacia_entity entity, acacia_ffi_volumetric_clouds* out_data);
 acacia_status_code acacia_environment_clouds_set(acacia_entity entity, const acacia_ffi_volumetric_clouds* data);
+acacia_status_code acacia_environment_fog_get(acacia_entity entity, acacia_ffi_volumetric_fog* out_data);
+acacia_status_code acacia_environment_fog_set(acacia_entity entity, const acacia_ffi_volumetric_fog* data);
 int32_t acacia_get_last_error(uint8_t* buf, int32_t buf_len);
 void acacia_clear_error(void);
 acacia_entity acacia_find_entity_by_name(const uint8_t* name_ptr, int32_t name_len);

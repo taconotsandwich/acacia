@@ -119,6 +119,7 @@ fn all_render_capabilities_cover_the_whole_validation_corpus_once() {
         "acacia-ui",
         "acacia-particles2d",
         "acacia-particles3d",
+        "acacia-environment3d",
         "acacia-water",
     ]);
     let selected_count: usize = registries.iter().map(|(_, sets)| sets.len()).sum();
@@ -128,6 +129,28 @@ fn all_render_capabilities_cover_the_whole_validation_corpus_once() {
         .sum();
     assert_eq!(set_names(&registries), set_names(ENGINE_SHADER_REGISTRIES));
     assert_eq!(selected_count, corpus_count);
+}
+
+#[test]
+fn environment_selects_its_atmosphere_tables_sky_and_capture_without_other_draw_shaders() {
+    let registries = player_shader_registries(&["acacia-environment3d"]);
+    assert_eq!(
+        set_names(&registries),
+        BTreeSet::from([
+            "cloud_capture",
+            "cloud_composite",
+            "cloud_view",
+            "physical_sky",
+            "sky_capture_atmosphere",
+            "sky_capture_cubemap",
+            "sky_capture_sh",
+            "sky_aerial_volume",
+            "sky_multiscattering_lut",
+            "sky_transmittance_lut",
+            "sky_view_lut"
+        ])
+    );
+    assert_eq!(variant_count(&registries), 11);
 }
 
 #[test]

@@ -95,3 +95,24 @@ fn temporal_aa_takes_its_authored_settings_in_range() {
     assert!(construct("current_frame_weight", acacia_binary::Value::Float(0.0)).is_err());
     assert!(construct("anti_flicker", acacia_binary::Value::Float(-0.5)).is_err());
 }
+
+#[test]
+fn volumetric_constructor_accepts_quality_and_rejects_scene_content() {
+    let mut registry = RenderFeatureConstructorRegistry::new();
+    register_authored_feature_constructors(&mut registry);
+    let settings = Table::from([("depth_slices".into(), acacia_binary::Value::Integer(40))]);
+    assert!(registry
+        .construct("acacia::volumetric", &settings, RendererContext::Renderer3D)
+        .is_ok());
+    for (field, value) in [
+        ("density", 1),
+        ("anisotropy", 0),
+        ("depth_slices", 0),
+        ("grid_width", 257),
+    ] {
+        let settings = Table::from([(field.into(), acacia_binary::Value::Integer(value))]);
+        assert!(registry
+            .construct("acacia::volumetric", &settings, RendererContext::Renderer3D)
+            .is_err());
+    }
+}

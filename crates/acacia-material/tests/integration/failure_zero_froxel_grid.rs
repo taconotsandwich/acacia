@@ -47,7 +47,7 @@ fn zero_grid_volumetric_feature_declares_no_pass() {
     ] {
         let mut graph = lit_scene();
         let before = graph.pass_count();
-        volumetrics(grid_size).build(&mut graph, &World::new());
+        volumetrics(grid_size).build(&mut graph, &fog_world());
         assert_eq!(graph.pass_count(), before, "grid {grid_size}");
     }
 }
@@ -55,7 +55,7 @@ fn zero_grid_volumetric_feature_declares_no_pass() {
 #[test]
 fn zero_grid_frame_compiles_without_fog() {
     let mut graph = lit_scene();
-    volumetrics(UVec3::ZERO).build(&mut graph, &World::new());
+    volumetrics(UVec3::ZERO).build(&mut graph, &fog_world());
     graph.add_pass("tonemap", |b| {
         b.read("hdr");
         b.write_color("final_out", TextureFormat::Rgba8Unorm);
@@ -75,4 +75,18 @@ fn zero_grid_frame_compiles_without_fog() {
         !names.iter().any(|name| name.starts_with("volumetric")),
         "{names:?}"
     );
+}
+
+fn fog_world() -> World {
+    let mut world = World::new();
+    world.insert_resource(acacia_light3d::SceneLightBuffer(
+        acacia_gpu::BufferHandle::PLACEHOLDER,
+    ));
+    world.insert_resource(acacia_render3d::VolumetricMedium {
+        density: 0.02,
+        scattering: 0.5,
+        absorption: 0.1,
+        anisotropy: 0.0,
+    });
+    world
 }

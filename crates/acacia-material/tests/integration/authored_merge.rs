@@ -169,7 +169,7 @@ enabled = true
 }
 
 #[test]
-fn additive_removed_volumetric_feature_is_loud_error() {
+fn additive_inserts_volumetric_after_opaque_before_sky() {
     let mut world = world_with_baseline();
     let before = pipeline_ids(&world);
 
@@ -182,8 +182,13 @@ id = "acacia::volumetric"
 enabled = true
 "#,
     );
-    assert!(apply_authored_pipeline(&mut world, &config).is_err());
-    assert_eq!(pipeline_ids(&world), before);
+    apply_authored_pipeline(&mut world, &config).expect("fog is an authored feature");
+    let after = pipeline_ids(&world);
+    assert_eq!(after.len(), before.len() + 1);
+    let fog = position(&after, "acacia::volumetric");
+    assert!(position(&after, "acacia::opaque_unlit") < fog);
+    assert!(position(&after, "acacia::deferred_lighting") < fog);
+    assert!(fog < position(&after, "acacia::sky"));
 }
 
 #[test]

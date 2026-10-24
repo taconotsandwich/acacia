@@ -2,12 +2,13 @@ use acacia_gpu::{GpuDevice, TextureHandle, TextureStore};
 use acacia_image::{ImageFormat, Texture};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) enum UploadColorSpace {
+pub enum UploadColorSpace {
     Srgb,
     Linear,
 }
 
-pub(super) fn upload_image_texture(
+/// Upload a complete image asset in its intended sampling color space.
+pub fn upload_image_texture(
     gpu: &GpuDevice,
     textures: &mut TextureStore,
     image: &Texture,

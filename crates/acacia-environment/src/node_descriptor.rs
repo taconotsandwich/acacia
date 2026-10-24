@@ -1,7 +1,7 @@
 use acacia_api_desc as desc;
 use acacia_node::NodeComponentRegistry;
 
-use crate::{Atmosphere, SkyCubemap, VolumetricClouds};
+use crate::{Atmosphere, SkyCubemap, VolumetricClouds, VolumetricFog};
 
 /// Register the authoring descriptor of [`Atmosphere`], once.
 pub fn register_atmosphere_descriptor(registry: &mut NodeComponentRegistry) {
@@ -118,6 +118,29 @@ pub fn register_clouds_descriptor(registry: &mut NodeComponentRegistry) {
         "VolumetricClouds",
         descriptor,
     );
+}
+
+/// Register the scene fog's authoring fields.
+pub fn register_fog_descriptor(registry: &mut NodeComponentRegistry) {
+    if registry.get_by_name("VolumetricFog").is_some() {
+        return;
+    }
+    let mut descriptor = desc::component_descriptor!(
+        desc::DescriptorKey::new("acacia.environment.VolumetricFog").unwrap(),
+        "VolumetricFog",
+        "Volumetric Fog",
+        desc::ComponentCategory::Rendering,
+        desc::ComponentClassification::authoring(),
+        desc::ComponentDimension::Requires3D,
+    );
+    descriptor.fields = vec![
+        desc::field_descriptor!("density", "Density", desc::FieldType::F32),
+        desc::field_descriptor!("scattering", "Scattering", desc::FieldType::F32),
+        desc::field_descriptor!("absorption", "Absorption", desc::FieldType::F32),
+        desc::field_descriptor!("anisotropy", "Anisotropy", desc::FieldType::F32),
+    ];
+    registry
+        .register_with_default_component_descriptor::<VolumetricFog>("VolumetricFog", descriptor);
 }
 
 #[cfg(test)]

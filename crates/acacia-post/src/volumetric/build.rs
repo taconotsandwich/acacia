@@ -7,12 +7,15 @@ macro_rules! volumetric_build {
 
         // The fog lands in the lit scene, so it needs the lights, `hdr` and
         // the depth each pixel sees.
-        if !["light_buffer", "hdr", "depth"]
+        if !["hdr", "depth"]
             .into_iter()
             .all(|name| graph.has_resource(name))
         {
             return;
         }
+
+        let Some(light_buffer_handle) = world.get_resource::<acacia_light3d::SceneLightBuffer>()
+            .map(|lights| lights.0) else { return; };
 
         let grid_x = self.config.grid_size.x;
         let grid_y = self.config.grid_size.y;
@@ -24,9 +27,13 @@ macro_rules! volumetric_build {
 
         let vw = graph.viewport_width();
         let vh = graph.viewport_height();
-        let density = self.config.density;
-        let scattering = self.config.scattering;
-        let absorption = self.config.absorption;
+        let medium = world.get_resource::<acacia_render3d::VolumetricMedium>()
+            .map(|medium| *medium).unwrap_or_default();
+        if medium.density <= 0.0 { return; }
+        let density = medium.density;
+        let scattering = medium.scattering;
+        let absorption = medium.absorption;
+        let anisotropy = medium.anisotropy;
         let grid_cells = u64::from(grid_x) * u64::from(grid_y) * u64::from(grid_z);
         let buffer_size = grid_cells * BYTES_PER_CELL;
         let shader_packages = Arc::new(VolumetricShaderPackages::from_world(world));
@@ -118,7 +125,6 @@ macro_rules! volumetric_build {
         let scatter = Arc::clone(&self.scatter);
         let scatter_clustered = Arc::clone(&self.scatter_clustered);
         graph.add_compute_pass("volumetric_scatter", |b| {
-            b.read_buffer("light_buffer");
             // Read the maps imported for this output, including the local
             // arrays rendered once in the frame graph.
             let shadow_names = ["shadow_atlas", "shadow_cascades", "shadow_point_cubes", "shadow_spot_array"];
@@ -132,23 +138,15 @@ macro_rules! volumetric_build {
             }
             b.write_buffer("froxel_grid", acacia_gpu::BufferUsages::STORAGE, buffer_size);
             b.set_compute_execute_with_world(move |ctx, world, res| {
-                let Some(&lb_id) = res.resource_names.get("light_buffer") else {
-                    tracing::warn!("volumetric_scatter: light_buffer resource not found");
-                    return;
-                };
                 let Some(&fg_id) = res.resource_names.get("froxel_grid") else {
                     tracing::warn!("volumetric_scatter: froxel_grid resource not found");
-                    return;
-                };
-                let Some(lb_handle) = res.allocations.buffer_handle(lb_id) else {
-                    tracing::warn!("volumetric_scatter: light_buffer handle missing");
                     return;
                 };
                 let Some(fg_handle) = res.allocations.buffer_handle(fg_id) else {
                     tracing::warn!("volumetric_scatter: froxel_grid handle missing");
                     return;
                 };
-                let Ok(light_buffer) = res.buffers.get(lb_handle) else {
+                let Ok(light_buffer) = res.buffers.get(light_buffer_handle) else {
                     tracing::warn!("volumetric_scatter: light buffer lookup failed");
                     return;
                 };
@@ -240,6 +238,7 @@ macro_rules! volumetric_build {
                     scattering,
                     absorption,
                     shadow_enabled: if shadow_enabled { 1.0 } else { 0.0 },
+                    anisotropy,
                 };
                 let Ok(params_buffer) = scatter_params.write(device, &params.encode(), |buffer, bytes| {
                     ctx.write_buffer(buffer, 0, bytes);
@@ -262,6 +261,29 @@ macro_rules! volumetric_build {
                     return;
                 };
 
+                let transmission = world
+                    .get_resource::<acacia_light3d::AtmosphereTransmittance>()
+                    .map(|value| *value).unwrap_or_default();
+                let transmission_bytes: Vec<u8> = transmission.lights.iter().flatten()
+                    .flat_map(|value| value.to_le_bytes()).collect();
+                let transmission_buffer = match device.create_buffer_init(&BufferInitDescriptor {
+                    label: Some("volumetric_atmosphere_transmittance"),
+                    contents: &transmission_bytes,
+                    usage: BufferUsages::UNIFORM,
+                }) {
+                    Ok(buffer) => buffer,
+                    Err(error) => { tracing::error!("volumetric transmission: {error}"); return; }
+                };
+                let sky = world.get_resource::<acacia_light3d::EnvironmentLighting>();
+                let sh = sky.as_ref().map_or(&pipeline.no_sky, |sky| &sky.sh);
+                let Ok(environment) = device.create_bind_group(&BindGroupDescriptor {
+                    label: Some("volumetric_environment"),
+                    layout: &pipeline.environment_layout,
+                    entries: &[
+                        BindGroupEntry { binding: 20, resource: transmission_buffer.as_entire_binding() },
+                        BindGroupEntry { binding: 18, resource: sh.as_entire_binding() },
+                    ],
+                }) else { return; };
                 let atlas_view_ref = shadow_atlas_view.as_ref().unwrap_or(&pipeline.no_shadow_atlas);
                 let shadow_uniform_binding = match shadow_uniform_buffer {
                     Some(buf) => buf.as_entire_binding(),
@@ -332,6 +354,7 @@ macro_rules! volumetric_build {
                 let pass = ctx.pass();
                 pass.set_pipeline(&pipeline.pipeline);
                 pass.set_bind_group(0, &bind_group, &[]);
+                pass.set_bind_group(1, &environment, &[]);
                 pass.dispatch_workgroups(wg_x, wg_y, wg_z);
 
                 tracing::trace!(
@@ -349,19 +372,10 @@ macro_rules! volumetric_build {
             Arc::clone(&shader_packages),
             self.integrate_params.clone(),
         );
-        let hdr_format = world
-            .get_resource::<RenderTargetSettings>()
-            .map(|settings| *settings)
-            .unwrap_or_default()
-            .hdr_format;
-        add_volumetric_apply_pass(
-            graph,
-            [grid_x, grid_y, grid_z],
-            hdr_format,
-            Arc::clone(&self.apply),
-            shader_packages,
-            self.apply_params.clone(),
-        );
+        if !graph.schedules_feature("acacia::sky")
+            && !graph.schedules_feature("acacia::scene_color_copy") {
+            crate::build_atmosphere_apply(graph, world);
+        }
     }
     };
 }

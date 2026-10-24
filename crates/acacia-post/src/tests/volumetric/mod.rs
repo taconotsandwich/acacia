@@ -102,7 +102,7 @@ fn volumetric_runs_on_every_rendering_path() {
 #[test]
 fn volumetric_fogs_hdr_after_lighting_and_before_tonemap() {
     let mut graph = scene_graph(ALL_INPUTS);
-    VolumetricFeature::new().build(&mut graph, &World::new());
+    VolumetricFeature::new().build(&mut graph, &fog_world());
     finish(&mut graph);
 
     let compiled = graph.compile().expect("graph should compile");
@@ -118,11 +118,11 @@ fn volumetric_fogs_hdr_after_lighting_and_before_tonemap() {
         "{names:?}"
     );
     assert!(
-        at("volumetric_integrate") < at("volumetric_apply"),
+        at("volumetric_integrate") < at("atmosphere_apply"),
         "{names:?}"
     );
-    assert!(at("lighting") < at("volumetric_apply"), "{names:?}");
-    assert!(at("volumetric_apply") < at("tonemap"), "{names:?}");
+    assert!(at("lighting") < at("atmosphere_apply"), "{names:?}");
+    assert!(at("atmosphere_apply") < at("tonemap"), "{names:?}");
 }
 
 #[test]
@@ -135,7 +135,11 @@ fn volumetric_builds_nothing_without_each_input() {
         };
         let mut graph = scene_graph(inputs);
         let before = graph.pass_count();
-        VolumetricFeature::new().build(&mut graph, &World::new());
+        let mut world = fog_world();
+        if !inputs.lights {
+            world.remove_resource::<acacia_light3d::SceneLightBuffer>();
+        }
+        VolumetricFeature::new().build(&mut graph, &world);
         assert_eq!(graph.pass_count(), before, "missing input {missing}");
     }
 }
@@ -145,7 +149,7 @@ fn volumetric_builds_nothing_for_an_empty_grid() {
     for feature in [grid(0, 90, 64), grid(160, 0, 64), grid(160, 90, 0)] {
         let mut graph = scene_graph(ALL_INPUTS);
         let before = graph.pass_count();
-        feature.build(&mut graph, &World::new());
+        feature.build(&mut graph, &fog_world());
         assert_eq!(graph.pass_count(), before);
     }
 }
@@ -178,8 +182,8 @@ fn gpu_uniform_layouts_match_wgsl() {
     // Compile-time assertions are above; these runtime asserts pin the
     // intent in case the const_asserts are ever removed.
     assert_eq!(FroxelParamsGpu::SHADER_SIZE.get(), 112);
-    // FroxelParams (112) + inv_view mat4x4 (64) + 4 trailing f32 (16) = 192
-    assert_eq!(VolumetricParamsGpu::SHADER_SIZE.get(), 192);
+    // FroxelParams (112) + inv_view (64) + five scalars, rounded to 16 = 208
+    assert_eq!(VolumetricParamsGpu::SHADER_SIZE.get(), 208);
     // FroxelParams (112) + pre_exposure and 3 pad f32 (16) = 128
     assert_eq!(IntegrateParamsGpu::SHADER_SIZE.get(), 128);
 }
@@ -195,7 +199,7 @@ fn cameras_without_fog_do_not_build_volumetric_passes() {
         EnvironmentEffects::SKY,
         EnvironmentEffects::NONE,
     ] {
-        let mut world = World::new();
+        let mut world = fog_world();
         world.insert_resource(CurrentRenderCameraOutput {
             clear_mode: CameraClearMode::Sky,
             clears_color: true,
@@ -218,4 +222,28 @@ fn cameras_without_fog_do_not_build_volumetric_passes() {
         };
         assert_eq!(graph.pass_count(), before + fog_passes);
     }
+}
+
+fn fog_world() -> World {
+    let mut world = World::new();
+    world.insert_resource(acacia_light3d::SceneLightBuffer(
+        acacia_gpu::BufferHandle::PLACEHOLDER,
+    ));
+    world.insert_resource(acacia_render3d::VolumetricMedium {
+        density: 0.02,
+        scattering: 0.5,
+        absorption: 0.1,
+        anisotropy: 0.0,
+    });
+    world
+}
+
+#[test]
+fn absent_scene_medium_adds_no_fog_passes() {
+    let mut graph = scene_graph(ALL_INPUTS);
+    let before = graph.pass_count();
+    let mut world = fog_world();
+    world.remove_resource::<acacia_render3d::VolumetricMedium>();
+    VolumetricFeature::new().build(&mut graph, &world);
+    assert_eq!(graph.pass_count(), before);
 }

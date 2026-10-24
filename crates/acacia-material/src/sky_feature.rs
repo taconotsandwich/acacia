@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use acacia_ecs::{Resource, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::camera::CurrentRenderCameraOutput;
@@ -5,31 +7,11 @@ use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::RenderTargetSettings;
 use acacia_render3d::skybox::Skybox;
+use acacia_render3d::{EnvironmentPasses, SkyEnvironmentUpdate};
 use acacia_shader::{ShaderError, ShaderLibrary};
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::retarget::PipelineTarget;
-
-/// Cubemap skybox rendered at the far plane as a fullscreen triangle.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-#[repr(u32)]
-pub enum SkyEnvironmentUpdate {
-    #[default]
-    OnChange,
-    EveryFrame,
-}
-
-impl TryFrom<u32> for SkyEnvironmentUpdate {
-    type Error = &'static str;
-
-    fn try_from(value: u32) -> Result<Self, Self::Error> {
-        match value {
-            0 => Ok(Self::OnChange),
-            1 => Ok(Self::EveryFrame),
-            _ => Err("environment_update must be OnChange or EveryFrame"),
-        }
-    }
-}
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[repr(u32)]
@@ -103,7 +85,7 @@ impl RenderFeature for SkyFeature {
     }
 
     fn description(&self) -> &str {
-        "Cubemap skybox rendered at the far plane"
+        "The scene's sky behind its geometry: its atmosphere or a cubemap"
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
@@ -117,19 +99,54 @@ impl RenderFeature for SkyFeature {
         vec![PipelineSlot::Color("hdr".into())]
     }
 
+    /// The environment's shared work (the atmosphere's lookup tables and
+    /// the capture of the environment the scene is lit by) runs in the
+    /// frame graph of every pipeline that draws a sky.
+    fn build_frame(&self, graph: &mut RenderGraph, world: &World) {
+        let passes = world
+            .get_resource::<EnvironmentPasses>()
+            .map(|passes| Arc::clone(&passes.0));
+        if let Some(passes) = passes {
+            passes.build_frame(graph, world, self.environment_update);
+        }
+    }
+
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        if !world
+        let draws_sky = world
             .get_resource::<CurrentRenderCameraOutput>()
             .is_some_and(|output| {
                 output.draws_sky
                     && output
                         .environment_effects
                         .contains(acacia_render::EnvironmentEffects::SKY)
-            })
-        {
-            return;
+            });
+        let passes = world
+            .get_resource::<EnvironmentPasses>()
+            .map(|passes| Arc::clone(&passes.0));
+        if let Some(passes) = &passes {
+            passes.build_clouds(graph, world);
         }
+        if draws_sky {
+            let physical = passes.as_ref().is_some_and(|passes| {
+                passes.build_view(graph, world);
+                passes.build_sky(graph, world)
+            });
+            if !physical {
+                Self::build_cubemap(graph, world);
+            }
+        }
+        if let Some(passes) = passes {
+            passes.composite_clouds(graph, world);
+            passes.build_aerial(graph, world, self.aerial_slices);
+        }
+        if !graph.schedules_feature("acacia::scene_color_copy") {
+            acacia_post::build_atmosphere_apply(graph, world);
+        }
+    }
+}
 
+impl SkyFeature {
+    fn build_cubemap(graph: &mut RenderGraph, world: &World) {
         let hdr_format = world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)

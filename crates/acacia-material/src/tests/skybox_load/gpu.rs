@@ -35,8 +35,6 @@ fn check_scene_sky_teardown(gpu: &GpuDevice) {
 
         let mut world = World::new();
         world.insert_resource(textures);
-        world.insert_resource(IblPrefilteredEnv::new_empty(gpu).unwrap());
-        world.insert_resource(IblDiffuseIrradiance::new_empty(gpu).unwrap());
         world.insert_resource(SkyboxLoadState {
             applied_for: Some(sky(1.0)),
             built_cubemap: Some(cubemap),
@@ -46,11 +44,6 @@ fn check_scene_sky_teardown(gpu: &GpuDevice) {
             cubemap,
             enabled: true,
             rotation: 0.0,
-            ..Default::default()
-        });
-        world.insert_resource(IblBuildState {
-            built_for: Some(cubemap),
-            build_count: 3,
             ..Default::default()
         });
         if let Some(authored) = authored {
@@ -86,12 +79,6 @@ fn check_scene_sky_teardown(gpu: &GpuDevice) {
         assert!(!skybox.enabled);
         assert_eq!(skybox.cubemap, TextureHandle::PLACEHOLDER);
         drop(skybox);
-        assert!(world.get_resource::<IblPrefilteredEnv>().is_none());
-        assert!(world.get_resource::<IblDiffuseIrradiance>().is_none());
-        let ibl = world.resource::<IblBuildState>();
-        assert_eq!(ibl.built_for, None);
-        assert_eq!(ibl.build_count, 3);
-        drop(ibl);
         let state = world.resource::<SkyboxLoadState>();
         assert_eq!(state.applied_for, None);
         assert_eq!(state.built_cubemap, None);
@@ -100,7 +87,7 @@ fn check_scene_sky_teardown(gpu: &GpuDevice) {
 }
 
 #[test]
-fn portable_scene_sky_teardown_releases_its_cubemap_and_derived_lighting() {
+fn portable_scene_sky_teardown_releases_its_cubemap() {
     let Some(gpu) = acacia_gpu_test_support::gpu_or_skip(GpuDevice::new_with_backend_factory(
         None,
         &acacia_gpu_test_support::gpu_test_graphics_config(),
@@ -113,7 +100,7 @@ fn portable_scene_sky_teardown_releases_its_cubemap_and_derived_lighting() {
 }
 
 #[test]
-fn scene_sky_teardown_releases_its_cubemap_and_derived_lighting() {
+fn scene_sky_teardown_releases_its_cubemap() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };

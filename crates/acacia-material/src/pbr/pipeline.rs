@@ -58,6 +58,7 @@ pub struct PbrPipelineRes {
     /// and crossfade double-sided.
     depth_normal_pipelines: [acacia_gpu::api::RenderPipeline; 4],
     pub camera_bg_layout: BindGroupLayoutHandle,
+    pub media_camera_bg_layout: BindGroupLayoutHandle,
     pub lighting: LightingLayouts,
     /// The lighting group the forward-opaque and transparent pipelines bind.
     pub forward_lighting: LightingVariant,
@@ -110,6 +111,7 @@ impl PbrPipelineRes {
     ) -> Result<Self, ShaderError> {
         let layouts = ForwardPipelineLayouts {
             camera_bg_layout: self.camera_bg_layout,
+            media_camera_bg_layout: self.media_camera_bg_layout,
             lighting: self.lighting,
             model_bg_layout: self.model_bg_layout,
         };
@@ -205,7 +207,7 @@ impl PbrPipelineRes {
             material: material_layout,
         }
         .create(gpu, "pbr_gbuffer_pipeline")?;
-        let transparent_pipeline_layout = crate::binding_layouts::GeometryLayouts {
+        let forward_pipeline_layout = crate::binding_layouts::GeometryLayouts {
             camera: camera_layout,
             scene: bind_groups.get_layout(layouts.lighting.layout(forward_lighting))?,
             model: model_layout,
@@ -220,52 +222,52 @@ impl PbrPipelineRes {
         // and the lighting group's (three, or seven when shadowed) beside
         // it, within the device's sampled-texture limit by
         // `LightingLayouts::variant`.
+        let mut scene_color_entries = vec![
+            acacia_gpu::api::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: acacia_gpu::api::ShaderStages::VERTEX
+                    | acacia_gpu::api::ShaderStages::FRAGMENT,
+                ty: acacia_gpu::api::BindingType::Buffer {
+                    ty: acacia_gpu::api::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            acacia_gpu::api::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                ty: acacia_gpu::api::BindingType::Texture {
+                    sample_type: acacia_gpu::api::TextureSampleType::Float { filterable: true },
+                    view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            acacia_gpu::api::BindGroupLayoutEntry {
+                binding: 2,
+                visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                ty: acacia_gpu::api::BindingType::Sampler(
+                    acacia_gpu::api::SamplerBindingType::Filtering,
+                ),
+                count: None,
+            },
+            acacia_gpu::api::BindGroupLayoutEntry {
+                binding: 3,
+                visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                ty: acacia_gpu::api::BindingType::Buffer {
+                    ty: acacia_gpu::api::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+        ];
+        scene_color_entries.extend(crate::vertex_media::entries().into_iter().skip(1));
         let scene_color_bg_layout =
             gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
                 label: Some("pbr_scene_color_bgl"),
-                entries: &[
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: acacia_gpu::api::ShaderStages::VERTEX
-                            | acacia_gpu::api::ShaderStages::FRAGMENT,
-                        ty: acacia_gpu::api::BindingType::Buffer {
-                            ty: acacia_gpu::api::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 1,
-                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                        ty: acacia_gpu::api::BindingType::Texture {
-                            sample_type: acacia_gpu::api::TextureSampleType::Float {
-                                filterable: true,
-                            },
-                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
-                            multisampled: false,
-                        },
-                        count: None,
-                    },
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 2,
-                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                        ty: acacia_gpu::api::BindingType::Sampler(
-                            acacia_gpu::api::SamplerBindingType::Filtering,
-                        ),
-                        count: None,
-                    },
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 3,
-                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                        ty: acacia_gpu::api::BindingType::Buffer {
-                            ty: acacia_gpu::api::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                ],
+                entries: &scene_color_entries,
             })?;
         let transmissive_pipeline_layout = crate::binding_layouts::GeometryLayouts {
             camera: &scene_color_bg_layout,
@@ -274,6 +276,15 @@ impl PbrPipelineRes {
             material: material_layout,
         }
         .create(gpu, "pbr_forward_transmissive_pipeline")?;
+
+        let media_camera = bind_groups.get_layout(layouts.media_camera_bg_layout)?;
+        let transparent_pipeline_layout = crate::binding_layouts::GeometryLayouts {
+            camera: media_camera,
+            scene: bind_groups.get_layout(layouts.lighting.layout(forward_lighting))?,
+            model: model_layout,
+            material: material_layout,
+        }
+        .create(gpu, "pbr transparent vertex media")?;
 
         let vertex_layout = SurfaceVertex::layout();
         let make = |label: &str,
@@ -288,7 +299,11 @@ impl PbrPipelineRes {
                 layout: Some(layout),
                 vertex: acacia_gpu::api::VertexState {
                     module,
-                    entry_point: Some("vs_main"),
+                    entry_point: Some(if !depth.0 || entry_point == "fs_transmissive" {
+                        "vs_media"
+                    } else {
+                        "vs_main"
+                    }),
                     buffers: std::slice::from_ref(&vertex_layout),
                     compilation_options: Default::default(),
                 },
@@ -402,7 +417,7 @@ impl PbrPipelineRes {
         // Equal passes, for the geometry the depth-normal prepass drew first.
         let [forward, forward_fade, forward_two_sided, forward_fade_two_sided] = family(
             "pbr_forward_opaque",
-            &transparent_pipeline_layout,
+            &forward_pipeline_layout,
             modules(forward_lighting),
             "fs_forward_main",
             &composite,
@@ -457,7 +472,7 @@ impl PbrPipelineRes {
             )?,
             make(
                 "pbr_static_forward",
-                &transparent_pipeline_layout,
+                &forward_pipeline_layout,
                 storage_forward,
                 "fs_forward_main",
                 &composite,
@@ -466,7 +481,7 @@ impl PbrPipelineRes {
             )?,
             make(
                 "pbr_static_forward_double_sided",
-                &transparent_pipeline_layout,
+                &forward_pipeline_layout,
                 storage_forward,
                 "fs_forward_main",
                 &composite,
@@ -513,6 +528,7 @@ impl PbrPipelineRes {
             forward_transmissive_pipeline_crossfade_double_sided: glass_fade_two_sided,
             depth_normal_pipelines,
             camera_bg_layout: layouts.camera_bg_layout,
+            media_camera_bg_layout: layouts.media_camera_bg_layout,
             lighting: layouts.lighting,
             forward_lighting,
             transmissive_lighting,

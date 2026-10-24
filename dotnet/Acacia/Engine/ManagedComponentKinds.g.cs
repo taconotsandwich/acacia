@@ -91,6 +91,7 @@ internal enum ManagedComponentKind : uint
     Terrain2D = 80,
     ProbeVolume = 81,
     Tilemap3D = 82,
+    VolumetricFog = 83,
 }
 
 internal enum NativeComponentCategory : uint
@@ -371,6 +372,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
         RegisterNativeKind<global::Acacia.Engine.Tilemap3D.Tilemap3D>(ManagedComponentKind.Tilemap3D);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+        RegisterNativeKind<global::Acacia.Engine.Environments.VolumetricFog>(ManagedComponentKind.VolumetricFog);
 #endif
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
@@ -666,6 +670,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
             ManagedComponentKind.Tilemap3D => new global::Acacia.Engine.Tilemap3D.Tilemap3D(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+            ManagedComponentKind.VolumetricFog => new global::Acacia.Engine.Environments.VolumetricFog(entityRef),
 #endif
             _ => null,
         };

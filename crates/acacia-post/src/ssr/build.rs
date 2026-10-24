@@ -210,8 +210,8 @@ macro_rules! ssr_build {
                 let (proj, inv_proj, inv_view, view) = active_camera_view_projection(world);
                 // Resolve the env-map cubemap. Priority is:
                 //   1. The IBL prefiltered specular cube (mip-mapped,
-                //      roughness-driven sampling). This is the
-                //      preferred source once IBL is set up.
+                //      roughness-driven sampling), the sky the scene is
+                //      lit by, already in cd/m^2.
                 //   2. The scene's `Skybox` cubemap (raw, mip 0 only).
                 //   3. A neutral-grey 1x1x6 fallback so the shader can
                 //      always sample group-0 binding 6.
@@ -227,9 +227,6 @@ macro_rules! ssr_build {
                     // already spans the full mip chain so
                     // `textureSampleLevel(view, sampler, dir, lod)`
                     // picks the right roughness band on the GPU side.
-                    if let Some((_, intensity, _)) = skybox_state {
-                        env_intensity = intensity;
-                    }
                     env_mip_max = (PREFILTER_MIP_COUNT - 1) as f32;
                     prefilter.texture.create_view(&TextureViewDescriptor {
                         label: Some("ssr_env_prefilter_view"),

@@ -117,6 +117,13 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
         registry: ("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS),
     },
     PlayerShaderGroup {
+        requirements: &[&["acacia-environment3d"]],
+        registry: (
+            "acacia-environment",
+            crate::environment_registry::VARIANT_SETS,
+        ),
+    },
+    PlayerShaderGroup {
         requirements: &[&["acacia-water"]],
         registry: ("acacia-water", crate::water_registry::VARIANT_SETS),
     },

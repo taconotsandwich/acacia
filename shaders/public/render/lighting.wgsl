@@ -1,6 +1,8 @@
 // Stable project lighting ABI. The storage layout matches Acacia's prepared
 // forward light buffer; helpers keep its representation out of authored code.
 
+#import "environment.wgsl"
+
 const ACACIA_LIGHTING_ABI_REVISION: u32 = 2u;
 const ACACIA_MAX_FORWARD_LIGHTS: u32 = 256u;
 
@@ -47,7 +49,8 @@ fn acacia_primary_directional_light() -> AcaciaDirectionalLightSample {
         let light = acacia_light_buffer.lights[0u];
         sample.direction = normalize(-light.direction_type.xyz);
         sample.weight = 1.0;
-        sample.color = light.color_intensity.xyz;
+        sample.color = light.color_intensity.xyz
+            * atmosphere_light_transmittance(light.direction_type.w, light.params.z);
         sample.intensity = light.color_intensity.w;
     }
     return sample;

@@ -7,7 +7,7 @@
 //! 2. `"volumetric_integrate"` – integrates each froxel column front to back
 //!    into `"volumetric_volume"`, a grid-sized Rgba16Float volume texture whose
 //!    slice z holds the fog from the eye to that slice's far edge.
-//! 3. `"volumetric_apply"` – samples the volume at each pixel's depth and
+//! 3. `"atmosphere_apply"` – samples the volume at each pixel's depth and
 //!    blends the fog over the lit scene in `"hdr"`.
 
 use std::sync::Arc;
@@ -16,23 +16,20 @@ use acacia_ecs::World;
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
     BindGroupLayoutEntry, BindingResource, BindingType, Buffer, BufferBindingType,
-    BufferInitDescriptor, ColorTargetState, ComputePipeline, ComputePipelineDescriptor, FilterMode,
-    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline,
-    RenderPipelineDescriptor, Sampler, SamplerBindingType, SamplerDescriptor,
-    ShaderModuleDescriptor, StorageTextureAccess, TextureDescriptor, TextureSampleType,
-    TextureView, TextureViewDescriptor, TextureViewDimension, VertexState,
+    BufferInitDescriptor, ComputePipeline, ComputePipelineDescriptor, FilterMode,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, Sampler, SamplerBindingType,
+    SamplerDescriptor, ShaderModuleDescriptor, StorageTextureAccess, TextureDescriptor,
+    TextureSampleType, TextureView, TextureViewDescriptor, TextureViewDimension,
 };
 use acacia_gpu::{
-    BlendComponent, BlendFactor, BlendOperation, BlendState, BufferUsages, ColorWrites,
-    CompareFunction, Extent3d, GpuDevice, GpuError, MultisampleState, PrimitiveState,
-    PrimitiveTopology, ShaderArtifactPackage, ShaderStages, StreamedBuffer, TextureDimension,
-    TextureFormat, TextureUsages,
+    BufferUsages, CompareFunction, Extent3d, GpuDevice, GpuError, ShaderArtifactPackage,
+    ShaderStages, StreamedBuffer, TextureDimension, TextureFormat, TextureUsages,
 };
 use acacia_light3d::shadow::ShadowUniformBuffer;
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
-use acacia_render::{RenderTargetSettings, ResourceSizing};
+use acacia_render::ResourceSizing;
 use acacia_render3d::render_camera3d;
 use glam::{Mat4, UVec3, Vec2};
 
@@ -52,13 +49,11 @@ pub struct VolumetricFeature {
     // Each frame's parameters stream into retained copies.
     scatter_params: StreamedBuffer,
     integrate_params: StreamedBuffer,
-    apply_params: StreamedBuffer,
     // Each pipeline is built on the first frame that needs it.
     cluster_params: Arc<PostPipelineCell<VolumetricClusterParamsPipeline>>,
     scatter: Arc<PostPipelineCell<VolumetricScatterPipeline>>,
     scatter_clustered: Arc<PostPipelineCell<VolumetricScatterPipeline>>,
     integrate: Arc<PostPipelineCell<VolumetricIntegratePipeline>>,
-    apply: Arc<PostPipelineCell<VolumetricApplyPipeline>>,
 }
 
 impl VolumetricFeature {
@@ -72,12 +67,10 @@ impl VolumetricFeature {
             config,
             scatter_params: uniform("volumetric_scatter_params"),
             integrate_params: uniform("volumetric_integrate_params"),
-            apply_params: uniform("volumetric_apply_params"),
             cluster_params: PostPipelineCell::new(),
             scatter: PostPipelineCell::new(),
             scatter_clustered: PostPipelineCell::new(),
             integrate: PostPipelineCell::new(),
-            apply: PostPipelineCell::new(),
         }
     }
 }
@@ -91,7 +84,6 @@ impl Default for VolumetricFeature {
 include!("volumetric/resources.rs");
 include!("volumetric/pipelines.rs");
 include!("volumetric/integrate.rs");
-include!("volumetric/apply.rs");
 include!("volumetric/build.rs");
 
 impl RenderFeature for VolumetricFeature {

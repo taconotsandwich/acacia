@@ -4,17 +4,25 @@ use acacia_node::NodeComponentRegistry;
 use crate::node_descriptor::{
     register_atmosphere_descriptor, register_clouds_descriptor, register_sky_cubemap_descriptor,
 };
-use crate::{Atmosphere, SkyCubemap, VolumetricClouds};
+use crate::{Atmosphere, SkyCubemap, VolumetricClouds, VolumetricFog};
 
 /// Registers the environment components with the world and, when the app
 /// loads nodes, their authoring descriptors. With the renderer behind it,
 /// it also hands the scene's cubemap sky to the renderer before each frame
-/// renders.
+/// renders, builds the atmosphere's lookup tables in the frame graph of each
+/// pipeline that draws a sky, then captures the sky the scene is lit by
+/// there, and builds the sky-view table in the graph of each view that draws
+/// one.
 pub struct EnvironmentPlugin;
 
 impl Plugin for EnvironmentPlugin {
     fn build(&self, app: &mut App) {
         app.world.register_component::<Atmosphere>("Atmosphere");
+        acacia_zone::register_zone_override::<crate::atmosphere_zone::AtmosphereOverride>(
+            &mut app.world,
+        );
+        app.world
+            .register_component::<VolumetricFog>("VolumetricFog");
         app.world.register_component::<SkyCubemap>("SkyCubemap");
         app.world
             .register_component::<VolumetricClouds>("VolumetricClouds");
@@ -22,16 +30,43 @@ impl Plugin for EnvironmentPlugin {
             register_atmosphere_descriptor(registry);
             register_sky_cubemap_descriptor(registry);
             register_clouds_descriptor(registry);
+            crate::node_descriptor::register_fog_descriptor(registry);
         }
         #[cfg(feature = "runtime-render")]
         {
-            use acacia_render3d::AuthoredSkyCubemap;
+            use std::sync::Arc;
 
+            use acacia_render::RenderOutputPreparers;
+            use acacia_render3d::{AuthoredSkyCubemap, EnvironmentPasses};
+
+            use crate::atmosphere_luts::{
+                prepare_atmosphere_luts, prepare_sky_view, AtmosphereLuts, AtmospherePasses,
+            };
+            use crate::environment_capture::{prepare_environment_capture, EnvironmentCapture};
+
+            app.add_resource(AtmosphereLuts::default());
+            app.add_resource(acacia_render3d::VolumetricMedium::default());
+            app.add_system(acacia_ecs::Phase::PreRender, crate::fog_render::prepare_fog);
+            app.add_resource(EnvironmentPasses(Arc::new(AtmospherePasses)));
+            app.add_exclusive_system(acacia_ecs::Phase::PreRender, prepare_atmosphere_luts);
             app.add_resource(crate::cloud_noise_upload::CloudNoiseState::default());
+            app.add_resource(crate::cloud_render::CloudRender::default());
             app.add_system(
                 acacia_ecs::Phase::PreRender,
                 crate::cloud_noise_upload::prepare_cloud_noise,
             );
+
+            // Exclusive, so it runs after the tables' system in the phase.
+            app.add_resource(EnvironmentCapture::default());
+            app.add_exclusive_system(acacia_ecs::Phase::PreRender, prepare_environment_capture);
+            let mut preparers = app
+                .world
+                .remove_resource::<RenderOutputPreparers>()
+                .unwrap_or_default();
+            preparers.register(&[], crate::atmosphere_luts::prepare_atmosphere_lighting);
+            preparers.register(&["acacia::sky"], prepare_sky_view);
+            preparers.register(&["acacia::sky"], crate::cloud_render::prepare);
+            app.world.insert_resource(preparers);
 
             if app.world.get_resource::<AuthoredSkyCubemap>().is_none() {
                 app.world.insert_resource(AuthoredSkyCubemap::default());

@@ -19,7 +19,10 @@ fn shade_direct(
     let list = light_list(frag_xy, view_depth);
     var radiance = vec3<f32>(0.0);
     for (var i = 0u; i < list.count; i = i + 1u) {
-        let light = light_buffer.lights[light_list_light(list, i)];
+        var light = light_buffer.lights[light_list_light(list, i)];
+        light.color_intensity = vec4<f32>(light.color_intensity.rgb
+            * atmosphere_light_transmittance(light.direction_type.w, light.params.z),
+            light.color_intensity.w);
         if (light.direction_type.w > 2.5) {
             radiance = radiance + shade_area_light(surface, light, world_pos, view_dir);
         } else {

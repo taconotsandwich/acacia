@@ -66,3 +66,151 @@ fn native_device_draws_water() {
     };
     render3d::water::qualify(&gpu);
 }
+
+#[test]
+fn wgpu_device_draws_the_physical_sky() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::physical::qualify(&gpu);
+}
+
+#[test]
+fn native_device_draws_the_physical_sky() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::physical::qualify(&gpu);
+}
+
+#[test]
+fn atmosphere_lights_are_tinted_at_each_view() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::transmittance::qualify(&gpu);
+}
+
+#[test]
+fn portable_atmosphere_lights_are_tinted_at_each_view() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::transmittance::qualify(&gpu);
+}
+
+#[test]
+fn full_frame_fog_lights_both_rendering_paths() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::fog::qualify(&gpu);
+}
+
+#[test]
+fn portable_full_frame_fog_lights_both_rendering_paths() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::fog::qualify(&gpu);
+}
+
+#[test]
+fn aerial_perspective_follows_opaque_depth() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::aerial::qualify(&gpu, false);
+}
+
+#[test]
+fn portable_aerial_perspective_follows_opaque_depth() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::aerial::qualify(&gpu, false);
+}
+
+#[test]
+fn fog_reaches_sky_and_standalone_renderers() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::fog::qualify_sky(&gpu, false);
+}
+
+#[test]
+fn portable_fog_reaches_sky_and_standalone_renderers() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::fog::qualify_sky(&gpu, false);
+}
+
+#[test]
+fn transparent_surfaces_receive_media_at_vertex_depth() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::aerial::qualify(&gpu, true);
+    render3d::sky::fog::qualify_sky(&gpu, true);
+}
+
+#[test]
+fn portable_transparent_surfaces_receive_media_at_vertex_depth() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::aerial::qualify(&gpu, true);
+    render3d::sky::fog::qualify_sky(&gpu, true);
+}
+
+#[test]
+fn transmissive_surfaces_receive_media_at_vertex_depth() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::aerial::qualify_glass(&gpu);
+    render3d::sky::fog::qualify_glass(&gpu);
+}
+
+#[test]
+fn portable_transmissive_surfaces_receive_media_at_vertex_depth() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::aerial::qualify_glass(&gpu);
+    render3d::sky::fog::qualify_glass(&gpu);
+}
+
+#[test]
+fn atmosphere_zones_reach_each_rendering_path() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::transmittance::qualify_zones(&gpu);
+}
+
+#[test]
+fn portable_atmosphere_zones_reach_each_rendering_path() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::transmittance::qualify_zones(&gpu);
+}
+
+#[test]
+fn clouds_cover_the_sky_without_covering_foreground() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::clouds::qualify(&gpu);
+}
+
+#[test]
+fn portable_clouds_cover_the_sky_without_covering_foreground() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::clouds::qualify(&gpu);
+}

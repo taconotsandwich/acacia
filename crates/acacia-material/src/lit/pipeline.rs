@@ -19,6 +19,7 @@ pub struct LitPipelineRes {
     /// Crossfade-enabled variant of [`Self::blend_pipeline`].
     pub blend_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
     pub camera_bg_layout: BindGroupLayoutHandle,
+    pub media_camera_bg_layout: BindGroupLayoutHandle,
     /// Every lit pipeline binds the lights variant of the lighting group and
     /// shades the lights its pixel's cluster lists.
     pub lighting: LightingLayouts,
@@ -82,6 +83,7 @@ impl LitPipelineRes {
     ) -> Result<Self, ShaderError> {
         let layouts = ForwardPipelineLayouts {
             camera_bg_layout: self.camera_bg_layout,
+            media_camera_bg_layout: self.media_camera_bg_layout,
             lighting: self.lighting,
             model_bg_layout: self.model_bg_layout,
         };
@@ -138,6 +140,15 @@ impl LitPipelineRes {
         }
         .create(gpu, "lit_pipeline")?;
 
+        let media_camera = bind_groups.get_layout(layouts.media_camera_bg_layout)?;
+        let media_layout = crate::binding_layouts::GeometryLayouts {
+            camera: media_camera,
+            scene: light_layout,
+            model: model_layout,
+            material: material_layout,
+        }
+        .create(gpu, "transparent vertex media")?;
+
         let vertex_layout = SurfaceVertex::layout();
 
         let make_pipeline =
@@ -149,10 +160,18 @@ impl LitPipelineRes {
              -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
                 gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
                     label: Some(label),
-                    layout: Some(layout),
+                    layout: Some(if blend.is_some() {
+                        &media_layout
+                    } else {
+                        layout
+                    }),
                     vertex: acacia_gpu::api::VertexState {
                         module,
-                        entry_point: Some("vs_main"),
+                        entry_point: Some(if blend.is_some() {
+                            "vs_media"
+                        } else {
+                            "vs_main"
+                        }),
                         buffers: std::slice::from_ref(&vertex_layout),
                         compilation_options: Default::default(),
                     },
@@ -348,6 +367,7 @@ impl LitPipelineRes {
             cutoff_pipeline_crossfade,
             blend_pipeline_crossfade,
             camera_bg_layout: layouts.camera_bg_layout,
+            media_camera_bg_layout: layouts.media_camera_bg_layout,
             lighting: layouts.lighting,
             model_bg_layout: layouts.model_bg_layout,
             material_bg_layout,

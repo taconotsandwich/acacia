@@ -10,6 +10,7 @@ authoring = [
     "runtime",
     "acacia-api-desc/authoring",
     "acacia-node/authoring",
+    "acacia-zone/authoring",
 ]
 # The components that author the environment, their node descriptors and the
 # plugin that registers both. The CPU atmosphere model stays outside it, so a
@@ -21,6 +22,7 @@ runtime = [
     "dep:acacia-app",
     "dep:acacia-node",
     "dep:serde",
+    "dep:acacia-zone",
 ]
 # The environment domain's C ABI for the managed bridge. acacia-runtime turns
 # it on with the acacia-environment3d package so the exports reach the program
@@ -32,14 +34,26 @@ ffi = [
     "dep:uuid",
 ]
 # What the renderer takes from the scene: the cubemap sky a scene authors
-# reaches the 3D renderer through this tier, so a gpu-free build of the
-# components stays free of the render crates.
+# reaches the 3D renderer through this tier, and the atmosphere's lookup
+# tables are built on the GPU in it, lit by the scene's atmosphere lights,
+# the physical sky is drawn with the material crate's camera uniforms, and
+# the sky is captured into the image-based lighting of the light crate, so a
+# gpu-free build of the components stays free of the render crates.
 runtime-render = [
     "runtime",
+    "acacia-ecs/dimension-3d",
+    "dep:acacia-light3d",
+    "dep:acacia-image",
+    "dep:acacia-loader",
+    "dep:acacia-material",
+    "dep:acacia-render",
     "dep:acacia-render3d",
     "dep:acacia-gpu",
+    "dep:acacia-shader",
+    "dep:bytemuck",
     "dep:tracing",
 ]
+shader-authoring = ["dep:acacia-shader", "acacia-shader/authoring"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
@@ -47,17 +61,30 @@ acacia-app = { path = "../acacia-app", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-gpu = { path = "../acacia-gpu", optional = true }
+acacia-image = { path = "../acacia-image", optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
+acacia-light3d = { path = "../acacia-light3d", optional = true }
+acacia-material = { path = "../acacia-material", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
+acacia-render = { path = "../acacia-render", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
+acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
+acacia-zone = { path = "../acacia-zone", default-features = false, features = ["dimension-3d"], optional = true }
+bytemuck = { workspace = true, optional = true }
 glam.workspace = true
 tracing = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-post = { path = "../acacia-post", features = ["shader-authoring"] }
 acacia-gpu = { path = "../acacia-gpu", features = ["wgpu-alternative"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
+acacia-light3d = { path = "../acacia-light3d", features = ["shader-authoring"] }
+acacia-shader-aot = { path = "../acacia-shader-aot" }
+half.workspace = true
 pollster.workspace = true
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 serde_json.workspace = true

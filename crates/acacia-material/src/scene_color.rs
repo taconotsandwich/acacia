@@ -287,16 +287,16 @@ impl SceneColorTarget {
         &self,
         gpu: &GpuDevice,
         layout: &acacia_gpu::api::BindGroupLayout,
-        camera: &acacia_gpu::api::Buffer,
+        camera: &crate::CameraUniformBuffer,
+        buffers: &acacia_gpu::BufferStore,
+        media_views: Option<&[acacia_gpu::api::TextureView; 3]>,
     ) -> Result<acacia_gpu::api::BindGroup, acacia_gpu::GpuError> {
-        gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-            label: Some("scene_color_fragment_bg"),
+        camera.media.bind_views(
+            gpu,
+            buffers.get(camera.buffer)?,
             layout,
-            entries: &[
-                acacia_gpu::api::BindGroupEntry {
-                    binding: 0,
-                    resource: camera.as_entire_binding(),
-                },
+            media_views,
+            &[
                 acacia_gpu::api::BindGroupEntry {
                     binding: 1,
                     resource: acacia_gpu::api::BindingResource::TextureView(&self.full_view),
@@ -310,7 +310,7 @@ impl SceneColorTarget {
                     resource: self.params_buffer.as_entire_binding(),
                 },
             ],
-        })
+        )
     }
 
     /// Record the full pyramid build (mip-0 seed from `hdr_view`, then the
@@ -443,7 +443,7 @@ impl RenderFeature for SceneColorCopyFeature {
         vec![PipelineSlot::Buffer(SCENE_COLOR_READY.into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
         graph.add_compute_pass("scene_color_copy", |b| {
             b.read("hdr");
             b.write_buffer(SCENE_COLOR_READY, acacia_gpu::api::BufferUsages::STORAGE, 4);
@@ -503,6 +503,7 @@ impl RenderFeature for SceneColorCopyFeature {
                 );
             });
         });
+        acacia_post::build_atmosphere_apply(graph, world);
     }
 }
 

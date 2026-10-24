@@ -25,8 +25,8 @@ pub(super) struct FroxelParamsGpu {
 const _: () = assert!(FroxelParamsGpu::SHADER_SIZE.get() == 112);
 
 /// GPU-side `VolumetricParams` matching `volumetric_scatter.wgsl`.
-/// FroxelParams (112) + inv_view mat4x4 (64) + 4 trailing f32 scalars (16) =
-/// 192 bytes. `shadow_enabled` is a 0.0/1.0 float so the shader can branch
+/// FroxelParams (112) + inv_view mat4x4 (64) + 5 trailing f32 scalars,
+/// padded to 208 bytes. `shadow_enabled` is a 0.0/1.0 float so the shader can branch
 /// without exposing a bool through the uniform interface.
 #[derive(Clone, Copy, encase::ShaderType)]
 pub(super) struct VolumetricParamsGpu {
@@ -36,9 +36,10 @@ pub(super) struct VolumetricParamsGpu {
     pub(super) scattering: f32,
     pub(super) absorption: f32,
     pub(super) shadow_enabled: f32,
+    pub(super) anisotropy: f32,
 }
 
-const _: () = assert!(VolumetricParamsGpu::SHADER_SIZE.get() == 192);
+const _: () = assert!(VolumetricParamsGpu::SHADER_SIZE.get() == 208);
 
 /// GPU-side `IntegrateParams` matching `volumetric_integrate.wgsl`:
 /// FroxelParams (112) + `pre_exposure` f32 at 112, padded to 128 bytes.
@@ -50,17 +51,6 @@ pub(super) struct IntegrateParamsGpu {
 }
 
 const _: () = assert!(IntegrateParamsGpu::SHADER_SIZE.get() == 128);
-
-impl FroxelParamsGpu {
-    pub(super) fn encode(&self) -> [u8; Self::SHADER_SIZE.get() as usize] {
-        // Encase skips alignment gaps; clear them so uploads are deterministic.
-        let mut bytes = [0; Self::SHADER_SIZE.get() as usize];
-        encase::UniformBuffer::new(bytes.as_mut_slice())
-            .write(self)
-            .expect("fixed uniform buffer matches shader size");
-        bytes
-    }
-}
 
 impl VolumetricParamsGpu {
     pub(super) fn encode(&self) -> [u8; Self::SHADER_SIZE.get() as usize] {

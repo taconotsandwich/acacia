@@ -103,6 +103,7 @@ internal static class AcaciaRenderFeatureIdValues
     internal const string GBuffer = "acacia::gbuffer";
     internal const string DepthCopy = "acacia::depth_copy";
     internal const string Decals = "acacia::decals";
+    internal const string Volumetric = "acacia::volumetric";
     internal const string Ssao = "acacia::ssao";
     internal const string ContactShadows = "acacia::contact_shadows";
     internal const string DeferredLighting = "acacia::deferred_lighting";
@@ -136,6 +137,7 @@ public static class AcaciaRenderFeatureIds
     public static AcaciaRenderFeatureId GBuffer { get; } = new(AcaciaRenderFeatureIdValues.GBuffer);
     public static AcaciaRenderFeatureId DepthCopy { get; } = new(AcaciaRenderFeatureIdValues.DepthCopy);
     public static AcaciaRenderFeatureId Decals { get; } = new(AcaciaRenderFeatureIdValues.Decals);
+    public static AcaciaRenderFeatureId Volumetric { get; } = new(AcaciaRenderFeatureIdValues.Volumetric);
     public static AcaciaRenderFeatureId Ssao { get; } = new(AcaciaRenderFeatureIdValues.Ssao);
     public static AcaciaRenderFeatureId ContactShadows { get; } = new(AcaciaRenderFeatureIdValues.ContactShadows);
     public static AcaciaRenderFeatureId DeferredLighting { get; } = new(AcaciaRenderFeatureIdValues.DeferredLighting);

@@ -1,6 +1,9 @@
 // post/volumetric_scatter.wgsl - Scatter light contributions into froxel grid
 #import "../common/constants.wgsl"
 #import "../common/froxel.wgsl"
+#import "../common/sh_l2.wgsl"
+#import "../public/render/environment.wgsl"
+#import "../light/data.wgsl"
 
 struct VolumetricParams {
     froxel: FroxelParams,
@@ -9,25 +12,11 @@ struct VolumetricParams {
     scattering: f32,
     absorption: f32,
     shadow_enabled: f32,
+    anisotropy: f32,
 };
 
-// Light data (same layout as deferred lighting pass)
-struct GpuLight3D {
-    position_range:  vec4<f32>,
-    direction_type:  vec4<f32>,
-    color_intensity: vec4<f32>,
-    spot_angles:     vec4<f32>,
-    shape:           vec4<f32>,
-    params:          vec4<u32>,
-};
-
-struct LightBuffer3D {
-    count: u32,
-    _pad0: u32,
-    _pad1: u32,
-    _pad2: u32,
-    lights: array<GpuLight3D, 256>,
-};
+struct SkyIrradiance { coefficients: array<vec4<f32>, 9>, };
+@group(1) @binding(18) var<uniform> sky_irradiance: SkyIrradiance;
 
 // Shadow uniforms mirror lighting_shadows.wgsl and acacia_light3d::shadow::ShadowBuffer.
 struct ShadowUniforms {
@@ -218,7 +207,8 @@ fn scatter_light(light: GpuLight3D, world_pos: vec3<f32>, view_depth: f32, shado
     if light_type > 2.5 {
         return vec3<f32>(0.0);
     }
-    let light_color = light.color_intensity.xyz * light.color_intensity.w;
+    let light_color = light.color_intensity.xyz * light.color_intensity.w
+        * atmosphere_light_transmittance(light_type, light.params.z);
 
     var light_dir: vec3<f32>;
     var attenuation: f32 = 1.0;
@@ -260,8 +250,10 @@ fn scatter_light(light: GpuLight3D, world_pos: vec3<f32>, view_depth: f32, shado
         }
     }
 
-    // Simple isotropic phase function (g=0 for uniform fog)
-    let phase = henyey_greenstein(0.0, 0.0); // 1/(4*PI) for isotropic
+    // Incoming and outgoing propagation directions both oppose these rays.
+    let eye = params.inv_view[3].xyz / params.inv_view[3].w;
+    let view_ray = normalize(world_pos - eye);
+    let phase = henyey_greenstein(dot(light_dir, view_ray), params.anisotropy);
 
     return light_color * attenuation * visibility * phase * params.scattering * params.density;
 }
@@ -279,7 +271,9 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let world_pos = world_pos4.xyz / world_pos4.w;
     let idx = froxel_linear_index(gid, grid_size);
 
-    var inscatter = vec3<f32>(0.0);
+    let view_ray = normalize((params.inv_view * vec4<f32>(view_pos, 0.0)).xyz);
+    var inscatter = sh_l2_phase(sky_irradiance.coefficients, view_ray, params.anisotropy)
+        * params.scattering * params.density;
     let extinction = params.absorption + params.scattering;
     let shadows_on = params.shadow_enabled > 0.5;
 

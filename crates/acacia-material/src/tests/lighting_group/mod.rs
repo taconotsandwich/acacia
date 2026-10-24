@@ -35,7 +35,7 @@ fn each_variant_declares_its_bindings() {
             .map(|entry| entry.binding)
             .collect::<Vec<_>>()
     };
-    assert_eq!(bindings(LightingVariant::Lights), [0, 1, 2, 3]);
+    assert_eq!(bindings(LightingVariant::Lights), [0, 1, 2, 3, 20]);
     assert_eq!(
         bindings(LightingVariant::Unshadowed),
         [0, 1, 2, 3, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22]

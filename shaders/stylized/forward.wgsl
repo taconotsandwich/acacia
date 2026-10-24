@@ -119,7 +119,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let light_dir = normalize(-scene_light.direction_type.xyz);
         n_dot_l = dot(normal, light_dir) * 0.5 + 0.5;
         light_color = clamp(
-            scene_light.color_intensity.xyz * scene_light.color_intensity.w,
+            scene_light.color_intensity.xyz * scene_light.color_intensity.w
+                * atmosphere_light_transmittance(scene_light.direction_type.w, scene_light.params.z),
             vec3<f32>(0.0),
             vec3<f32>(1.0),
         );
@@ -170,5 +171,5 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     }
 
     // Stylized shading is display-referred, written as authored.
-    return vec4<f32>(color, base.a);
+    return apply_vertex_media(in, vec4<f32>(color, base.a));
 }

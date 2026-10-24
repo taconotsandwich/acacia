@@ -74,6 +74,14 @@ pub(super) fn exists(
                 .get_component::<acacia_terrain::terrain2d::Terrain2D>(entity)
                 .is_some()
         ),
+        83 => gated_component_exists!(
+            83,
+            feature = "acacia-environment3d",
+            acacia_environment::VolumetricFog,
+            world
+                .get_component::<acacia_environment::VolumetricFog>(entity)
+                .is_some()
+        ),
         _ => None,
     }
 }

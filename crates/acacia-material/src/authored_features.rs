@@ -139,6 +139,24 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
             )?,
         })))
     });
+    registry.register("acacia::volumetric", |settings, _context| {
+        for key in settings.keys() {
+            if !["grid_width", "grid_height", "depth_slices"].contains(&key.as_str()) {
+                return Err(format!("unknown volumetric quality setting {key}"));
+            }
+        }
+        use acacia_render::config::settings::setting_u32_in_range;
+        Ok(Box::new(acacia_post::VolumetricFeature::with_config(
+            acacia_post::VolumetricConfig {
+                grid_size: glam::UVec3::new(
+                    setting_u32_in_range(settings, "grid_width", 160, 1, 256)?,
+                    setting_u32_in_range(settings, "grid_height", 90, 1, 256)?,
+                    setting_u32_in_range(settings, "depth_slices", 64, 1, 256)?,
+                ),
+                enabled: true,
+            },
+        )))
+    });
     registry.register("acacia::sky", |settings, _context| {
         Ok(Box::new(SkyFeature::from_settings(settings)?))
     });

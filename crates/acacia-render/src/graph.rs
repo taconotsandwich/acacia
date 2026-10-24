@@ -61,6 +61,7 @@ pub(crate) enum ColorStart {
 /// declared inputs/outputs, rebuilt each frame.
 pub struct RenderGraph {
     pub(crate) passes: Vec<PassDescriptor>,
+    pub(crate) scheduled_features: Vec<&'static str>,
     pub(crate) resources: Vec<VirtualResource>,
     pub(crate) resource_names: HashMap<String, VirtualResourceId>,
     pub(crate) output: Option<VirtualResourceId>,
@@ -96,6 +97,7 @@ impl RenderGraph {
     pub fn new(viewport_width: u32, viewport_height: u32) -> Self {
         Self {
             passes: Vec::new(),
+            scheduled_features: Vec::new(),
             resources: Vec::new(),
             resource_names: HashMap::new(),
             output: None,
@@ -234,6 +236,7 @@ impl RenderGraph {
     /// Reset the graph for a new frame. Clears all passes, resources, and callbacks.
     pub fn clear(&mut self) {
         self.passes.clear();
+        self.scheduled_features.clear();
         self.resources.clear();
         self.resource_names.clear();
         self.output = None;
@@ -435,6 +438,11 @@ impl RenderGraph {
     /// Whether depth attachments clear when first written.
     pub fn clear_depth(&self) -> bool {
         self.clear_depth
+    }
+
+    /// Whether a feature will build passes for this particular output.
+    pub fn schedules_feature(&self, id: &str) -> bool {
+        self.scheduled_features.contains(&id)
     }
 
     pub fn pass_count(&self) -> usize {

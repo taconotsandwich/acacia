@@ -30,7 +30,10 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{BindGroupLayoutHandle, BindGroupStore, GpuDevice, GpuError};
 use acacia_light3d::shadow::ShadowBuffer;
-use acacia_light3d::{IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv, PREFILTER_MIP_COUNT};
+use acacia_light3d::{
+    AtmosphereTransmittance, IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv,
+    PREFILTER_MIP_COUNT,
+};
 
 mod inputs;
 mod ltc;
@@ -228,7 +231,6 @@ pub struct Environment<'a> {
     pub prefiltered: &'a IblPrefilteredEnv,
     pub brdf_lut: &'a IblBrdfLut,
     pub irradiance: &'a IblDiffuseIrradiance,
-    pub intensity: f32,
 }
 
 /// What a lighting group binds.
@@ -252,9 +254,8 @@ pub struct LightingSources<'a> {
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct IblParamsGpu {
     mip_max: f32,
-    intensity: f32,
     enabled: u32,
-    _pad: u32,
+    _pad: [u32; 2],
 }
 
 struct ShadowPlaceholders {
@@ -354,6 +355,11 @@ impl LightingGroup {
         sources: &LightingSources<'_>,
     ) -> Result<BindGroup, GpuError> {
         let layout = bind_groups.get_layout(self.layouts.layout(variant))?;
+        let transmittance = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+            label: Some("lighting_atmosphere_transmittance"),
+            contents: bytemuck::bytes_of(&sources.atmosphere_transmittance),
+            usage: acacia_gpu::api::BufferUsages::UNIFORM,
+        })?;
         let environment = sources.environment;
         let environment_params = if variant.lit_by_environment() {
             Some(
@@ -361,9 +367,8 @@ impl LightingGroup {
                     label: Some("lighting_environment_params"),
                     contents: bytemuck::bytes_of(&IblParamsGpu {
                         mip_max: (PREFILTER_MIP_COUNT - 1) as f32,
-                        intensity: environment.map_or(0.0, |environment| environment.intensity),
                         enabled: u32::from(environment.is_some()),
-                        _pad: 0,
+                        _pad: [0; 2],
                     }),
                     usage: acacia_gpu::api::BufferUsages::UNIFORM,
                 })?,
@@ -380,6 +385,7 @@ impl LightingGroup {
             buffer_entry(1, params),
             buffer_entry(2, clusters),
             buffer_entry(3, indices),
+            buffer_entry(20, &transmittance),
         ];
 
         let shadows = sources.shadows;

@@ -80,9 +80,9 @@ const VOLUMETRIC_INTEGRATE: &str = include_str!(concat!(
     env!("OUT_DIR"),
     "/shaders/post/volumetric_integrate.wgsl"
 ));
-const VOLUMETRIC_APPLY: &str = include_str!(concat!(
+const ATMOSPHERE_APPLY: &str = include_str!(concat!(
     env!("OUT_DIR"),
-    "/shaders/post/volumetric_apply.wgsl"
+    "/shaders/post/atmosphere_apply.wgsl"
 ));
 const MOTION_BLUR: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/motion_blur.wgsl"));
 const TEMPORAL_AA: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/temporal_aa.wgsl"));
@@ -250,6 +250,18 @@ const VOLUMETRIC_SCATTER_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     root_path: "shaders/post/volumetric_scatter.wgsl",
     root_source: VOLUMETRIC_SCATTER,
     includes: &[
+        (
+            "shaders/common/sh_l2.wgsl",
+            include_str!("../../../shaders/common/sh_l2.wgsl"),
+        ),
+        (
+            "shaders/public/render/environment.wgsl",
+            include_str!("../../../shaders/public/render/environment.wgsl"),
+        ),
+        (
+            "shaders/light/data.wgsl",
+            include_str!("../../../shaders/light/data.wgsl"),
+        ),
         ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
         ("shaders/common/froxel.wgsl", COMMON_FROXEL),
         ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
@@ -266,15 +278,36 @@ const VOLUMETRIC_INTEGRATE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     ],
     define_sets: &[&[]],
 };
-const VOLUMETRIC_APPLY_VARIANTS: ShaderVariantSet = ShaderVariantSet {
-    name: "volumetric_apply",
-    root_path: "shaders/post/volumetric_apply.wgsl",
-    root_source: VOLUMETRIC_APPLY,
+const ATMOSPHERE_APPLY_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "atmosphere_apply",
+    root_path: "shaders/post/atmosphere_apply.wgsl",
+    root_source: ATMOSPHERE_APPLY,
     includes: &[
-        ("shaders/common/froxel.wgsl", COMMON_FROXEL),
-        ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
+        (
+            "shaders/fullscreen.wgsl",
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/fullscreen.wgsl")),
+        ),
+        (
+            "shaders/public/render/camera.wgsl",
+            include_str!(concat!(
+                env!("OUT_DIR"),
+                "/shaders/public/render/camera.wgsl"
+            )),
+        ),
+        (
+            "shaders/common/aerial.wgsl",
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/aerial.wgsl")),
+        ),
+        (
+            "shaders/common/froxel.wgsl",
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/froxel.wgsl")),
+        ),
+        (
+            "shaders/common/screen_uv.wgsl",
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/screen_uv.wgsl")),
+        ),
     ],
-    define_sets: &[&[]],
+    define_sets: &[&["ATMOSPHERE"], &["FOG"], &["ATMOSPHERE", "FOG"]],
 };
 const MOTION_BLUR_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "motion_blur",
@@ -355,7 +388,7 @@ pub const POST3D_VARIANT_SETS: &[ShaderVariantSet] = &[
     VOLUMETRIC_CLUSTER_PARAMS_VARIANTS,
     VOLUMETRIC_SCATTER_VARIANTS,
     VOLUMETRIC_INTEGRATE_VARIANTS,
-    VOLUMETRIC_APPLY_VARIANTS,
+    ATMOSPHERE_APPLY_VARIANTS,
     MOTION_BLUR_VARIANTS,
     TEMPORAL_AA_VARIANTS,
     SSAO_F16_VARIANTS,
@@ -383,7 +416,7 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
     VOLUMETRIC_CLUSTER_PARAMS_VARIANTS,
     VOLUMETRIC_SCATTER_VARIANTS,
     VOLUMETRIC_INTEGRATE_VARIANTS,
-    VOLUMETRIC_APPLY_VARIANTS,
+    ATMOSPHERE_APPLY_VARIANTS,
     MOTION_BLUR_VARIANTS,
     TEMPORAL_AA_VARIANTS,
     BLOOM_F16_VARIANTS,

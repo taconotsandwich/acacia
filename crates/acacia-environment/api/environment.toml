@@ -101,3 +101,32 @@ params = [
     { name = "data", type = "*const FfiVolumetricClouds" },
 ]
 doc = "Validate and replace the VolumetricClouds component of an entity atomically."
+
+[[types]]
+name = "FfiVolumetricFog"
+kind = "struct"
+fields = [
+    { name = "density", type = "f32" },
+    { name = "scattering", type = "f32" },
+    { name = "absorption", type = "f32" },
+    { name = "anisotropy", type = "f32" },
+]
+doc = "Homogeneous fog: density multiplier, per-metre scattering and absorption, and HG asymmetry."
+
+[[functions]]
+name = "acacia_environment_fog_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_data", type = "*mut FfiVolumetricFog", web_single_value = true },
+]
+doc = "Read an entity's VolumetricFog component."
+
+[[functions]]
+name = "acacia_environment_fog_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const FfiVolumetricFog" },
+]
+doc = "Validate and atomically replace an entity's VolumetricFog component."

@@ -72,6 +72,7 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-ui-paint = { path = "../acacia-ui-paint", features = ["dimension-2d", "dimension-3d"] }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["shader-authoring", "render-3d"] }
 acacia-ui-text = { path = "../acacia-ui-text" }
+acacia-environment = { path = "../acacia-environment", features = ["runtime-render", "shader-authoring"] }
 acacia-water = { path = "../acacia-water", features = ["runtime-render", "shader-authoring"] }
 acacia-window = { path = "../acacia-window" }
 acacia-zone = { path = "../acacia-zone", features = ["dimension-3d"] }

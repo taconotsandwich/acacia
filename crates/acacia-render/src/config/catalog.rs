@@ -97,6 +97,13 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
         true,
     ),
     descriptor(
+        "AcaciaVolumetricFeature",
+        "acacia::volumetric",
+        RENDERER_3D,
+        PKG_RENDER3D,
+        true,
+    ),
+    descriptor(
         "AcaciaSsaoFeature",
         "acacia::ssao",
         RENDERER_3D,
@@ -394,6 +401,7 @@ fn allowed_fields(authored_type: &str) -> &'static [&'static str] {
             "quality",
         ],
         "AcaciaLightClustersFeature" => &["tile_size", "cluster_count_z", "max_lights_per_cluster"],
+        "AcaciaVolumetricFeature" => &["grid_width", "grid_height", "depth_slices"],
         "AcaciaSsaoFeature" => &["radius", "bias", "sample_count"],
         "AcaciaDepthOfFieldFeature" => &["max_blur_radius"],
         "AcaciaMotionBlurFeature" => &["amount", "max_blur_radius", "sample_count"],

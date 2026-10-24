@@ -403,10 +403,13 @@ impl UnlitPlugin {
         };
 
         // Insert pipeline resources
+        acacia_post::AtmosphereApplyPipelines::install(world);
+        world.insert_resource(acacia_render3d::SceneCameraBuffer(init.camera_ub.buffer));
         world.insert_resource(init.camera_ub);
         world.insert_resource(init.unlit_pipeline);
         world.insert_resource(init.lit_pipeline);
         world.insert_resource(init.draw_lists);
+        world.insert_resource(acacia_light3d::SceneLightBuffer(init.light_buffer.buffer));
         world.insert_resource(init.light_buffer);
         world.insert_resource(init.lighting_group);
         world.insert_resource(init.instance_gpu_buffer);

@@ -343,6 +343,7 @@ public partial class ProjectSettingsTests
             AcaciaRenderFeatureIdValues.DepthOfField,
             AcaciaRenderFeatureIdValues.MotionBlur,
             AcaciaRenderFeatureIdValues.TemporalAntiAliasing,
+            AcaciaRenderFeatureIdValues.Volumetric,
             AcaciaRenderFeatureIdValues.Bloom,
             AcaciaRenderFeatureIdValues.ColorGrading,
             AcaciaRenderFeatureIdValues.AntiAliasing,

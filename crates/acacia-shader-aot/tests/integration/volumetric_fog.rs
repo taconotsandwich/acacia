@@ -27,6 +27,7 @@ use glam::{UVec3, Vec3, Vec4};
 use super::render2d_frame::shader_backend;
 
 mod builds;
+mod lighting;
 mod pipelines;
 mod shadows;
 use pipelines::{fog_pipelines, FogPipelines, TEST_SHADERS};
@@ -77,44 +78,6 @@ struct FogScene {
 
 impl Resource for FogScene {}
 
-/// The scene lights, uploaded to the `light_buffer` the fog scatters.
-struct LightsFeature;
-
-impl RenderFeature for LightsFeature {
-    fn id(&self) -> &'static str {
-        "test::volumetric_fog_lights"
-    }
-
-    fn name(&self) -> &str {
-        "Volumetric fog lights"
-    }
-
-    fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Buffer("light_buffer".into())]
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        shadows::build(graph, world);
-        let bytes = light_buffer(world.resource::<FogScene>().light);
-        graph.add_compute_pass("fog_lights", |builder| {
-            builder.write_buffer(
-                "light_buffer",
-                BufferUsages::STORAGE | BufferUsages::COPY_DST,
-                LIGHT_BUFFER_BYTES as u64,
-            );
-            builder.set_compute_execute(move |context, resources| {
-                let buffer = resources
-                    .resource_names
-                    .get("light_buffer")
-                    .and_then(|&id| resources.allocations.buffer_handle(id))
-                    .and_then(|handle| resources.buffers.get(handle).ok())
-                    .expect("the light buffer");
-                context.write_buffer(buffer, 0, &bytes);
-            });
-        });
-    }
-}
-
 /// Draws the [`FogScene`] colour, pre-exposed as the renderer pre-exposes
 /// light, into `hdr` with its depths, so at more than one sample `hdr` and
 /// `depth` are multisampled.
@@ -137,6 +100,7 @@ impl RenderFeature for SceneFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
+        shadows::build(graph, world);
         let pipelines = world.resource::<FogPipelines>().clone();
         let scene = *world.resource::<FogScene>();
         let settings = *world.resource::<RenderTargetSettings>();
@@ -290,9 +254,6 @@ fn ndc_depth(view_depth: f32) -> f32 {
 fn fog() -> VolumetricConfig {
     VolumetricConfig {
         grid_size: UVec3::new(32, 32, 32),
-        density: DENSITY,
-        scattering: SCATTERING,
-        absorption: ABSORPTION,
         enabled: true,
     }
 }
@@ -314,6 +275,7 @@ fn fog_app(
     shaders: &Arc<ShaderLibrary>,
     sample_count: u32,
     scene: FogScene,
+    config: VolumetricConfig,
 ) -> (App, Arc<Buffer>) {
     let mut app = App::new();
     app.add_resource(ShaderVariantCache::new(shaders.clone()));
@@ -331,10 +293,64 @@ fn fog_app(
     let pixels = Arc::clone(&pipelines.pixels);
     app.add_resource(pipelines);
     app.add_resource(scene);
+    app.add_resource(acacia_post::AtmosphereApplyPipelines::default());
+    let mut buffers = app
+        .world
+        .remove_resource::<acacia_gpu::BufferStore>()
+        .unwrap();
+    let mut groups = app
+        .world
+        .remove_resource::<acacia_gpu::BindGroupStore>()
+        .unwrap();
+    let camera_buffer = acacia_material::CameraUniformBuffer::new(gpu, &mut buffers, &mut groups);
+    let view = camera().view_matrix(&GlobalTransform3D::identity());
+    let proj = camera().projection_matrix();
+    let view_proj = proj * view;
+    let uniforms = acacia_material::CameraUniforms {
+        view: view.to_cols_array_2d(),
+        proj: proj.to_cols_array_2d(),
+        view_proj: view_proj.to_cols_array_2d(),
+        inv_view_proj: view_proj.inverse().to_cols_array_2d(),
+        camera_position: [0.0; 3],
+        near: NEAR,
+        far: FAR,
+        frame_index: 0,
+        _pad_before_vec3: [0.0; 2],
+        _padding: [0.0; 3],
+        pre_exposure: PRE_EXPOSURE,
+        unjittered_view_proj: view_proj.to_cols_array_2d(),
+        prev_view_proj: view_proj.to_cols_array_2d(),
+        jitter: [0.0; 2],
+        prev_jitter: [0.0; 2],
+    };
+    gpu.write_buffer(
+        buffers.get(camera_buffer.buffer).unwrap(),
+        0,
+        bytemuck::bytes_of(&uniforms),
+    )
+    .unwrap();
+    app.add_resource(acacia_render3d::SceneCameraBuffer(camera_buffer.buffer));
+    app.add_resource(camera_buffer);
+    app.add_resource(buffers);
+    app.add_resource(groups);
+    let light_handle = app.world.resource_mut::<acacia_gpu::BufferStore>().create(
+        gpu,
+        &acacia_gpu::BufferDescriptor {
+            label: "fog_scene_lights",
+            size: LIGHT_BUFFER_BYTES as u64,
+            usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
+        },
+    );
+    app.add_resource(acacia_light3d::SceneLightBuffer(light_handle));
+    app.add_resource(acacia_render3d::VolumetricMedium {
+        density: DENSITY,
+        scattering: SCATTERING,
+        absorption: ABSORPTION,
+        anisotropy: 0.0,
+    });
     let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(LightsFeature));
     pipeline.add_feature(Box::new(SceneFeature));
-    pipeline.add_feature(Box::new(VolumetricFeature::with_config(fog())));
+    pipeline.add_feature(Box::new(VolumetricFeature::with_config(config)));
     pipeline.add_feature(Box::new(ProbeFeature));
     app.add_resource(pipeline);
     let target = FrameTargetDescriptor::new(
@@ -363,6 +379,22 @@ fn fog_app(
 /// Runs one frame of `app` and returns the resolved `hdr` pixels its probe
 /// read, row by row from the top.
 fn run_frame(gpu: &GpuDevice, app: &mut App, pixels: &Buffer) -> Vec<[f32; 4]> {
+    let mut lights = light_buffer(app.world.resource::<FogScene>().light);
+    let role = app
+        .world
+        .get_resource::<lighting::FogLightRole>()
+        .map_or(0, |role| role.0);
+    lights[104..108].copy_from_slice(&role.to_le_bytes());
+    let handle = app.world.resource::<acacia_light3d::SceneLightBuffer>().0;
+    gpu.write_buffer(
+        app.world
+            .resource::<acacia_gpu::BufferStore>()
+            .get(handle)
+            .unwrap(),
+        0,
+        &lights,
+    )
+    .unwrap();
     app.run_frame(FrameExecution::RenderOnly);
     gpu.poll_wait().unwrap();
     let bytes = pollster::block_on(gpu.read_buffer(pixels, 0..PIXEL_BYTES, None)).unwrap();
@@ -387,7 +419,7 @@ fn render(
     sample_count: u32,
     scene: FogScene,
 ) -> Vec<[f32; 4]> {
-    let (mut app, pixels) = fog_app(gpu, shaders, sample_count, scene);
+    let (mut app, pixels) = fog_app(gpu, shaders, sample_count, scene, fog());
     run_frame(gpu, &mut app, &pixels)
 }
 

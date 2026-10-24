@@ -430,6 +430,17 @@ internal struct FfiVolumetricClouds
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiVolumetricFog
+{
+    public float Density;
+    public float Scattering;
+    public float Absorption;
+    public float Anisotropy;
+}
+
+#endif
 public enum ActionPhase : byte
 {
     Waiting = 0,

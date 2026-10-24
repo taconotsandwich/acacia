@@ -7,6 +7,8 @@ const INV_PI: f32 = 0.31830988618379067154;
 
 const EPSILON: f32 = 1e-6;
 const FLT_MAX: f32 = 3.402823466e+38;
+// The largest finite half float: what an Rgba16Float target holds.
+const HALF_MAX: f32 = 65504.0;
 
 const SQRT2: f32 = 1.41421356237309504880;
 const INV_SQRT2: f32 = 0.70710678118654752440;
