@@ -128,6 +128,7 @@ fn label(request: &Request) -> String {
             field,
             value,
         } => format!("SendCommand {script}.{field}={value}"),
+        Request::Input(PlayInput::KeyLabels(labels)) => format!("Input key labels {labels:?}"),
         Request::Input(PlayInput::Keys(keys)) => format!("Input keys {}", keys.join("+")),
         Request::Input(PlayInput::Text(text)) => format!("Input text {text}"),
         Request::Input(PlayInput::Pointer { x, y, buttons }) => {
@@ -343,6 +344,12 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
         ]))
         .expect("forwarded keys must be queued");
     backend
+        .send_input(PlayInput::KeyLabels(vec![
+            ("KeyW".into(), "Z".into()),
+            ("Digit2".into(), "é".into()),
+        ]))
+        .expect("forwarded labels must be queued");
+    backend
         .send_input(PlayInput::Text("hello".to_owned()))
         .expect("forwarded text must be queued");
     backend
@@ -427,6 +434,7 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
             "8 InputState",
             "9 SendCommand Chess.move=e2e4",
             "- Input keys Space+ArrowLeft",
+            "- Input key labels [(\"KeyW\", \"Z\"), (\"Digit2\", \"é\")]",
             "- Input text hello",
             "- Input pointer 4.5,8.25 LeftButton",
             "10 RenderFrame BackendContractWorld from /projects/demo at 64x32 to /frames/one.png",

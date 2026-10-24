@@ -263,6 +263,14 @@ impl EditorSession {
         ))
     }
 
+    /// Cache platform labels while stopped; send changed labels to the live child.
+    pub fn set_play_key_labels(&mut self, labels: Vec<(String, String)>) -> Result<(), String> {
+        for (key, _) in &labels {
+            acacia_input::injection::controls::validate_key(key)?;
+        }
+        self.play.set_key_labels(labels)
+    }
+
     pub fn send_play_input(&mut self, keys: &[String]) -> Result<EditorCommandResult, String> {
         for key in keys {
             acacia_input::injection::controls::validate_key(key)?;

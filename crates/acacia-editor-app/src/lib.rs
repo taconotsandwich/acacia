@@ -91,7 +91,9 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
         }
         Ok(())
     });
-    control::install(app, arguments.serve, &control_project)?;
+    control::install(app, arguments.serve)?;
+    #[cfg(feature = "editor-package-acacia-input")]
+    acacia_editor_host::play_key_labels::install(app);
     chrome::install(app);
     app.add_resource(acacia_editor_ui::authoring::EditorAuthoring::default());
     NativeScriptHost::expose_resource::<acacia_editor_ui::authoring::EditorAuthoring>(app)?;

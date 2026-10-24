@@ -117,6 +117,7 @@ impl PlayModeBackend for RecordingBackend {
 
     fn send_input(&mut self, input: PlayInput) -> Result<(), PlayError> {
         self.record(match input {
+            PlayInput::KeyLabels(labels) => format!("key_labels({})", labels.len()),
             PlayInput::Keys(keys) => format!("send_input({})", keys.join("+")),
             PlayInput::Text(text) => format!("send_text({text})"),
             PlayInput::Pointer { x, y, buttons } => {

@@ -51,6 +51,8 @@ pub(super) struct PlayDomain {
     /// Whether the session holds `viewport` already, so an unchanged one is
     /// not sent again.
     viewport_sent: bool,
+    key_labels: Option<Vec<(String, String)>>,
+    key_labels_sent: bool,
     /// The editor's copy of the running world.
     world: world::PlayWorld,
     input: input::PlayInputView,

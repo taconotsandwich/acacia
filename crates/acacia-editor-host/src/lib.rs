@@ -51,6 +51,11 @@ pub mod play_builds;
     feature = "editor-package-acacia-input"
 ))]
 pub mod play_gamepads;
+#[cfg(all(
+    feature = "editor-package-acacia-editor",
+    feature = "editor-package-acacia-input"
+))]
+pub mod play_key_labels;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod play_presentation;
 #[cfg(feature = "editor-package-acacia-editor")]

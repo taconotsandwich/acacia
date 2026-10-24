@@ -33,6 +33,24 @@ pub(super) use acacia_input::injection::PendingInput;
 #[cfg(feature = "editor-package-acacia-input")]
 use acacia_input::injection::{controls, InputQueue};
 
+pub(super) fn set_key_labels(
+    session: &mut PlaySession,
+    labels: Vec<(String, String)>,
+) -> Result<(), PlayError> {
+    #[cfg(feature = "editor-package-acacia-input")]
+    {
+        for (key, _) in &labels {
+            controls::validate_key(key).map_err(PlayError::backend)?;
+        }
+        if let Some(queue) = session.app.world.get_resource::<InputQueue>() {
+            queue.set_key_labels(labels);
+        }
+    }
+    #[cfg(not(feature = "editor-package-acacia-input"))]
+    let _ = (session, labels);
+    Ok(())
+}
+
 #[cfg(feature = "editor-package-acacia-input")]
 pub(super) fn install_input_resource(app: &mut acacia_app::App) {
     if app.world.get_resource::<InputQueue>().is_some() {

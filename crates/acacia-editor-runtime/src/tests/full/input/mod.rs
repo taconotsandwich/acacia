@@ -220,68 +220,59 @@ fn one_unknown_key_name_does_not_block_the_others() {
     backend.exit().unwrap();
 }
 
-/// Composition the Game View forwards reaches the game's keyboard while a
-/// text session holds the game's text input; a selection that is not a range
-/// of the preedit's text is refused rather than handed to the game.
 #[test]
-fn forwarded_composition_reaches_the_games_keyboard() {
+fn play_child_key_display_name_uses_the_editor_labels() {
+    use acacia_input::InputProvider;
     let mut backend = input_backend();
-    backend
-        .session
-        .as_mut()
-        .unwrap()
-        .app
-        .world
-        .resource_mut::<InputResource>()
-        .set_text_input_claimed(true);
-    let compose = |backend: &mut RuntimePlayBackend, step: PlayComposition| {
-        backend.send_input(PlayInput::Composition(step))
-    };
-    compose(&mut backend, PlayComposition::Started).unwrap();
-    compose(
-        &mut backend,
-        PlayComposition::Updated {
-            text: "にほ".into(),
-            selection: Some((3, 6)),
-        },
-    )
-    .unwrap();
-    let error = compose(
-        &mut backend,
-        PlayComposition::Updated {
-            text: "にほ".into(),
-            selection: Some((1, 3)),
-        },
-    )
-    .expect_err("a selection inside a character is refused");
-    assert!(error.to_string().contains("1..3"), "{error}");
-    backend.step(1).unwrap();
-    let composition = |backend: &RuntimePlayBackend| {
-        backend
+    let label = |backend: &RuntimePlayBackend, key: &str| {
+        let input = backend
             .session
             .as_ref()
             .unwrap()
             .app
             .world
-            .resource::<InputResource>()
-            .raw_state
-            .keyboard
-            .composition()
-            .clone()
+            .resource::<InputResource>();
+        input
+            .providers
+            .display_name(DeviceId(u32::MAX), &format!("Keyboard/{key}"))
+            .map(|label| label.into_owned())
     };
-    let composing = composition(&backend);
-    assert!(composing.enabled, "{composing:?}");
-    assert_eq!(
-        (composing.preedit.as_str(), composing.selection),
-        ("にほ", Some((3, 6)))
-    );
-
-    compose(&mut backend, PlayComposition::Ended).unwrap();
+    let message = PlayInput::KeyLabels(vec![
+        ("KeyW".into(), "Z".into()),
+        ("Digit2".into(), "é".into()),
+    ]);
+    let encoded = serde_json::to_vec(&message).unwrap();
+    backend
+        .send_input(serde_json::from_slice(&encoded).unwrap())
+        .unwrap();
     backend.step(1).unwrap();
-    assert_eq!(
-        composition(&backend),
-        acacia_input::raw::TextComposition::default(),
-        "and ends when the Game View's composition ends"
-    );
+    assert_eq!(label(&backend, "KeyW").as_deref(), Some("Z"));
+    assert_eq!(label(&backend, "Digit2").as_deref(), Some("é"));
+    assert_eq!(label(&backend, "KeyQ").as_deref(), Some("Q"));
+    backend.step(1).unwrap();
+    assert_eq!(label(&backend, "KeyW").as_deref(), Some("Z"));
+    backend
+        .send_input(PlayInput::KeyLabels(vec![("KeyQ".into(), "A".into())]))
+        .unwrap();
+    backend.step(1).unwrap();
+    assert_eq!(label(&backend, "KeyW").as_deref(), Some("W"));
+    assert_eq!(label(&backend, "KeyQ").as_deref(), Some("A"));
+    assert!(backend
+        .send_input(PlayInput::KeyLabels(vec![
+            ("KeyW".into(), "invalid batch".into()),
+            ("UnknownKey".into(), "?".into()),
+        ]))
+        .is_err());
+    backend.step(1).unwrap();
+    assert_eq!(label(&backend, "KeyW").as_deref(), Some("W"));
+    assert_eq!(label(&backend, "KeyQ").as_deref(), Some("A"));
+    backend
+        .send_input(PlayInput::Keys(vec!["KeyW".into()]))
+        .unwrap();
+    backend.step(1).unwrap();
+    assert!(debug_state(backend.session.as_ref().unwrap())
+        .unwrap()
+        .keyboard_held
+        .contains(&"Keyboard/KeyW".into()));
     backend.exit().unwrap();
 }

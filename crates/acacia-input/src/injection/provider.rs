@@ -1,3 +1,4 @@
+use acacia_input_core::KeyLabels;
 use std::sync::{Arc, Mutex};
 
 use crate::{
@@ -10,6 +11,7 @@ use super::pending::{PendingInput, PendingInputEvent};
 
 #[derive(Default)]
 struct QueuedFrame {
+    key_labels: Option<KeyLabels>,
     events: Vec<QueuedInputEvent>,
     text: Vec<TextInputEvent>,
     devices: Vec<DeviceInfo>,
@@ -21,11 +23,20 @@ pub struct InputQueue(Arc<Mutex<QueuedFrame>>);
 impl acacia_ecs::Resource for InputQueue {}
 
 impl InputQueue {
+    /// Replace the injected keyboard's display labels at its next poll.
+    pub fn set_key_labels(&self, labels: Vec<(String, String)>) {
+        self.0
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .key_labels = Some(KeyLabels::new(labels));
+    }
+
     pub fn install(input: &mut InputResource) -> Self {
         let queue = Self::default();
         input.add_provider(Box::new(QueuedInputProvider {
             queue: queue.clone(),
             devices: Vec::new(),
+            key_labels: KeyLabels::default(),
         }));
         queue
     }
@@ -218,6 +229,7 @@ fn device(id: u32, kind: &'static str) -> DeviceInfo {
 }
 
 struct QueuedInputProvider {
+    key_labels: KeyLabels,
     queue: InputQueue,
     devices: Vec<DeviceInfo>,
 }
@@ -237,10 +249,22 @@ impl InputProvider for QueuedInputProvider {
         events.extend(frame.events.drain(..).map(|event| event.intern(controls)));
         text.append(&mut frame.text);
         self.devices.clone_from(&frame.devices);
+        if let Some(labels) = frame.key_labels.take() {
+            self.key_labels = labels;
+        }
     }
 
     fn devices(&self) -> &[DeviceInfo] {
         &self.devices
+    }
+
+    fn display_name(&self, device: DeviceId, control: &str) -> Option<std::borrow::Cow<'_, str>> {
+        if device != DeviceId(u32::MAX) {
+            return None;
+        }
+        self.key_labels
+            .label(control.strip_prefix("Keyboard/")?)
+            .map(std::borrow::Cow::Borrowed)
     }
 
     fn set_haptics(&mut self, _device: DeviceId, _low: f32, _high: f32, _duration: f32) {}

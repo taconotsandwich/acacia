@@ -10,6 +10,9 @@ pub enum PlayInput {
     /// `"ArrowLeft"`, `"A"`) matching the engine's `Key` enum. Empty releases
     /// all keys.
     Keys(Vec<String>),
+    /// The complete keyboard layout label table, by physical key name.
+    /// Replaces earlier labels; omitted keys use the built-in US labels.
+    KeyLabels(Vec<(String, String)>),
     /// Text inserted into the keyboard, read through a script's
     /// `TextInputSession.CommittedThisFrame` rather than as physical key names,
     /// so text-entry UI and held-key controls stay independent.
