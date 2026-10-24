@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn area_lights_round_trip_shape_and_compute_read_only_luminance() {
+fn area_lights_round_trip_shape_and_compute_read_only_values() {
     let mut world = setup_world();
     world.register_component::<acacia_light3d::RectLight>("RectLight");
     world.register_component::<acacia_light3d::DiscLight>("DiscLight");
@@ -17,7 +17,7 @@ fn area_lights_round_trip_shape_and_compute_read_only_luminance() {
             color_g: 0.8,
             color_b: 0.6,
             intensity: power,
-            range: 0.0,
+            range: 999.0,
             inner_angle: 0.0,
             outer_angle: 0.0,
             casts_shadows: 0,
@@ -31,6 +31,23 @@ fn area_lights_round_trip_shape_and_compute_read_only_luminance() {
             luminance: 999.0,
             atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
         };
+        let expected_range = |data: &FfiLight| {
+            if kind == FfiLightType::RECT {
+                acacia_light3d::RectLight {
+                    intensity: data.intensity,
+                    size: glam::Vec2::new(data.size_x, data.size_y),
+                    ..Default::default()
+                }
+                .range()
+            } else {
+                acacia_light3d::DiscLight {
+                    intensity: data.intensity,
+                    radius: data.radius,
+                    ..Default::default()
+                }
+                .range()
+            }
+        };
         assert_eq!(unsafe { acacia_light_set(entity, &data) }, StatusCode::Ok);
         let mut read = data;
         assert_eq!(
@@ -40,6 +57,8 @@ fn area_lights_round_trip_shape_and_compute_read_only_luminance() {
         assert_eq!(read.light_type, kind);
         assert_eq!(read.intensity, power);
         assert!((read.luminance - 100.0).abs() < 1e-4);
+        assert!(expected_range(&data) > 0.0);
+        assert_eq!(read.range, expected_range(&data));
         assert_eq!(read.casts_shadows, 0);
         assert_eq!(read.contact_shadows, 1);
         assert_eq!(read.shadow_resolution, 512);
@@ -92,6 +111,32 @@ fn area_lights_round_trip_shape_and_compute_read_only_luminance() {
             "deferred setters expose the new luminance: {}",
             read.luminance
         );
+        assert_eq!(read.range, expected_range(&changed));
+        let resized = FfiLight {
+            size_x: 4.0,
+            size_y: 6.0,
+            radius: 3.0,
+            ..changed
+        };
+        assert_eq!(
+            unsafe { acacia_light_set(entity, &resized) },
+            StatusCode::Ok
+        );
+        assert_eq!(
+            unsafe { acacia_light_get(entity, &mut read) },
+            StatusCode::Ok
+        );
+        assert_eq!(read.range, expected_range(&resized));
+        let dark = FfiLight {
+            intensity: 0.0,
+            ..resized
+        };
+        assert_eq!(unsafe { acacia_light_set(entity, &dark) }, StatusCode::Ok);
+        assert_eq!(
+            unsafe { acacia_light_get(entity, &mut read) },
+            StatusCode::Ok
+        );
+        assert_eq!(read.range, 0.0);
         end_script_overlay();
         exit_deferred();
         let _ = crate::domain_commands::take_domain_commands();

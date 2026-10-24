@@ -70,6 +70,8 @@ public sealed partial class RectLight : Component3D
         }
     }
 
+    public float Range { get { unsafe { return ReadData().Range; } } }
+
     public float Luminance { get { unsafe { return ReadData().Luminance; } } }
 
     private static void ThrowIfFailed(StatusCode status)
