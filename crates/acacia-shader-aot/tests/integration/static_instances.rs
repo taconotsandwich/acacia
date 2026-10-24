@@ -143,6 +143,9 @@ fn lit_static_batch_draws_every_instance() {
     let mut scene = Scene::new(&gpu);
     scene
         .app
+        .add_resource(crate::lighting::uniform_sky(&gpu, 0.03));
+    scene
+        .app
         .world
         .get_component_mut::<Camera3D>(scene.camera)
         .unwrap()
