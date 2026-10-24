@@ -19,15 +19,14 @@ use acacia_render::context::RenderResources;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::MultiviewSupport;
-use acacia_render3d::{dispatch_indirect_draws, IndirectDrawBuffer, RenderPassDispatcher};
 use acacia_render3d::{Camera3D, ExclusiveCamera3D};
 use glam::{Mat4, Vec3, Vec4};
 
-use crate::draw::DrawLists;
 use crate::light_buffer::MAX_LIGHTS_3D;
 use crate::material::MaterialPassMask;
 use crate::upload_snapshot::UploadSnapshot;
 
+mod casters;
 mod local_maps;
 mod local_passes;
 mod output;
@@ -35,6 +34,8 @@ mod pipeline;
 mod prepare;
 mod render;
 
+use casters::draw_shadow_casters;
+pub use casters::ShadowCasters;
 pub(crate) use local_maps::LocalShadowMaps;
 pub(crate) use output::prepare_shadow_output;
 pub use pipeline::ShadowDepthPipelineRes;

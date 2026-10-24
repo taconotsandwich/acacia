@@ -70,17 +70,16 @@ impl RenderFeature for ShadowFeature {
                     else {
                         return;
                     };
-                    let Some(draw_lists) = world.get_resource::<DrawLists>() else {
+                    let Some(casters) = world.get_resource::<ShadowCasters>() else {
                         return;
                     };
                     let Some(cascade_pipeline) = shadow_pipeline.cascade_pipeline.as_ref() else {
                         return;
                     };
-                    if shadow_state.cascades.is_empty() || draw_lists_empty(&draw_lists) {
+                    if shadow_state.cascades.is_empty() || casters.is_empty() {
                         return;
                     }
 
-                    let indirect_args = indirect_args_buffer(world, res);
                     let Ok(cascade_vp_buf) = res.buffers.get(shadow_pipeline.cascade_vp_buffer)
                     else {
                         return;
@@ -110,13 +109,16 @@ impl RenderFeature for ShadowFeature {
                     // One draw per caster, broadcast across all cascade layers.
                     draw_shadow_casters(
                         pass,
-                        &draw_lists,
+                        &casters,
                         res,
-                        indirect_args,
                         (
                             cascade_pipeline,
                             shadow_pipeline.static_cascade_pipeline.as_ref().unwrap(),
                         ),
+                        shadow_state
+                            .cascades
+                            .iter()
+                            .map(|cascade| cascade.view_proj),
                     );
                 });
             });
@@ -142,10 +144,9 @@ impl RenderFeature for ShadowFeature {
                 let Some(shadow_pipeline) = world.get_resource::<ShadowDepthPipelineRes>() else {
                     return;
                 };
-                let Some(draw_lists) = world.get_resource::<DrawLists>() else {
+                let Some(casters) = world.get_resource::<ShadowCasters>() else {
                     return;
                 };
-                let indirect_args = indirect_args_buffer(world, res);
 
                 // Cascades only tile the atlas in the fallback (non-multiview)
                 // path; otherwise they live in the `shadow_cascades` array.
@@ -155,7 +156,7 @@ impl RenderFeature for ShadowFeature {
                     &shadow_state.cascades
                 };
 
-                if cascade_tiles.is_empty() || draw_lists_empty(&draw_lists) {
+                if cascade_tiles.is_empty() || casters.is_empty() {
                     return;
                 }
 
@@ -201,97 +202,13 @@ impl RenderFeature for ShadowFeature {
                     pass.set_bind_group(0, &light_vp_bg, &[]);
                     draw_shadow_casters(
                         pass,
-                        &draw_lists,
+                        &casters,
                         res,
-                        indirect_args,
                         (&shadow_pipeline.pipeline, &shadow_pipeline.static_pipeline),
+                        [vp],
                     );
                 }
             });
         });
-    }
-}
-
-/// Whether the draw lists contain no geometry across all opaque sources.
-pub(super) fn draw_lists_empty(draw_lists: &DrawLists) -> bool {
-    draw_lists.gbuffer.is_empty()
-        && draw_lists.unlit.is_empty()
-        && draw_lists.lit.is_empty()
-        && draw_lists.stylized.is_empty()
-        && draw_lists.forward_pbr.is_empty()
-}
-
-/// Resolve the GPU-driven indirect draw buffer, if any is bound this frame.
-pub(super) fn indirect_args_buffer<'a>(
-    world: &World,
-    res: &'a RenderResources<'_>,
-) -> Option<&'a acacia_gpu::api::Buffer> {
-    if !res.gpu.supports_multi_draw_indirect() {
-        return None;
-    }
-
-    world
-        .get_resource::<IndirectDrawBuffer>()
-        .and_then(|indirect| indirect.gpu_buffer())
-        .and_then(|handle| res.buffers.get(handle).ok())
-}
-
-/// Draw every shadow-casting command once. The caller sets the pipeline,
-/// viewport, and group-0 view-projection binding; this binds the per-draw model
-/// (group 1) and issues the indexed draw. In a multiview pass the single draw is
-/// broadcast across all cascade layers.
-pub(super) fn draw_shadow_casters(
-    pass: &mut acacia_gpu::api::RenderPass<'_>,
-    draw_lists: &DrawLists,
-    res: &RenderResources<'_>,
-    indirect_args: Option<&acacia_gpu::api::Buffer>,
-    pipelines: (
-        &acacia_gpu::api::RenderPipeline,
-        &acacia_gpu::api::RenderPipeline,
-    ),
-) {
-    for cmd in draw_lists
-        .gbuffer
-        .iter()
-        .chain(draw_lists.unlit.iter())
-        .chain(draw_lists.lit.iter())
-        .chain(draw_lists.stylized.iter())
-        .chain(draw_lists.forward_pbr.iter())
-    {
-        if !cmd.casts_shadows || !cmd.material_passes.contains(MaterialPassMask::SHADOW) {
-            continue;
-        }
-        pass.set_pipeline(if cmd.instances.is_some() {
-            pipelines.1
-        } else {
-            pipelines.0
-        });
-        let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {
-            continue;
-        };
-        pass.set_bind_group(1, model_bg, &[]);
-
-        let vertex_buffer = cmd.vertex_buffer();
-        let Ok(vb) = res.buffers.get(vertex_buffer) else {
-            continue;
-        };
-        pass.set_vertex_buffer(0, vb.slice(..));
-
-        let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
-            continue;
-        };
-        pass.set_index_buffer(ib.slice(..), acacia_gpu::api::IndexFormat::Uint32);
-
-        if let (Some(indirect_buffer), Some(offset)) = (indirect_args, cmd.indirect_args_offset) {
-            let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
-            dispatch_indirect_draws(
-                &mut dispatcher,
-                res.gpu.supports_multi_draw_indirect(),
-                offset,
-                1,
-            );
-        } else {
-            pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, cmd.instance_range());
-        }
     }
 }

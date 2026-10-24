@@ -537,6 +537,7 @@ pub(super) fn collect_draw_lists_for_camera(
                     material_store: Some(&material_store),
                     authored_materials: Some(&authored_materials),
                     defaults: &default_materials,
+                    shadows: None,
                 },
                 &mut live_materials,
             );

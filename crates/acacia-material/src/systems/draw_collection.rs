@@ -34,8 +34,8 @@ pub fn prepare_camera_uniforms(world: &mut acacia_ecs::World) {
     queue_camera_uniforms(world, &uniforms);
 }
 
-/// Runs in PreRender after frustum culling. Iterates visible entities, checks
-/// material type, and builds sorted draw lists for each pass.
+/// Runs in PreRender after frustum culling. Collects frame-wide shadow
+/// geometry and keeps the camera draw lists restricted to visible entities.
 ///
 /// Routes known material types to their draw lists. Entities without a loaded
 /// mesh, GPU mesh, or known material are skipped.
@@ -72,12 +72,17 @@ pub fn collect_draw_lists(
         Query<'_, (Entity, Option<&RenderLayers>), Active>,
         Option<Res<'_, ExclusiveCamera3D>>,
     ),
-    mut draw_lists: ResMut<DrawLists>,
+    draw_resources: (
+        ResMut<DrawLists>,
+        ResMut<crate::shadow_feature::ShadowCasters>,
+    ),
     gpu_resources: CollectDrawGpuResources<'_>,
     scene_resources: CollectDrawSceneResources<'_>,
 ) {
     let (cameras, owners, exclusive) = view_resources;
+    let (mut draw_lists, mut shadow_casters) = draw_resources;
     draw_lists.clear();
+    shadow_casters.clear();
     let (
         gpu,
         buffers,
@@ -145,7 +150,7 @@ pub fn collect_draw_lists(
         if skinned_renderer.is_some() {
             continue;
         }
-        if !visibility.test(entity.index()) {
+        if !visibility.test(entity.index()) && !renderer.casts_shadows {
             continue;
         }
 
@@ -245,9 +250,15 @@ pub fn collect_draw_lists(
                     double_sided: prepared.double_sided,
                     instances: None,
                 };
-                push_draw_command(&mut draw_lists, command, prepared.list);
+                shadow_casters.capture(&command);
+                if visibility.test(entity.index()) {
+                    push_draw_command(&mut draw_lists, command, prepared.list);
+                }
             }
             PreparedRendererMaterial::Authored(prepared) => {
+                if !visibility.test(entity.index()) {
+                    continue;
+                }
                 push_authored_draws(
                     &mut draw_lists,
                     prepared,
@@ -273,7 +284,7 @@ pub fn collect_draw_lists(
         for (entity, transform, mesh_filter, renderer, skinned_renderer, crossfade) in
             skinned_renderables.iter()
         {
-            if !visibility.test(entity.index()) {
+            if !visibility.test(entity.index()) && !renderer.casts_shadows {
                 continue;
             }
 
@@ -383,9 +394,15 @@ pub fn collect_draw_lists(
                         double_sided: prepared.double_sided,
                         instances: None,
                     };
-                    push_draw_command(&mut draw_lists, command, prepared.list);
+                    shadow_casters.capture(&command);
+                    if visibility.test(entity.index()) {
+                        push_draw_command(&mut draw_lists, command, prepared.list);
+                    }
                 }
                 PreparedRendererMaterial::Authored(prepared) => {
+                    if !visibility.test(entity.index()) {
+                        continue;
+                    }
                     push_authored_draws(
                         &mut draw_lists,
                         prepared,
@@ -417,6 +434,7 @@ pub fn collect_draw_lists(
         let frustum = camera
             .as_ref()
             .map(|(_, camera, transform)| camera.frustum(transform));
+        let shadow_owners = owners.iter().map(|(entity, _)| entity).collect();
         let owners = owners
             .iter()
             .filter_map(|(entity, layers)| {
@@ -448,6 +466,10 @@ pub fn collect_draw_lists(
                 material_store: material_store.as_deref(),
                 authored_materials: authored_materials.as_deref(),
                 defaults: &default_materials,
+                shadows: Some(static_instance_draws::ShadowCollection {
+                    owners: &shadow_owners,
+                    casters: &mut shadow_casters,
+                }),
             },
             &mut live_materials,
         );
