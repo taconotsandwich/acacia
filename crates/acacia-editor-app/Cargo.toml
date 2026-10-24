@@ -17,6 +17,7 @@ required-features = [
 acacia-editor-ui = { path = "assets/scripts/rust" }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["application", "scripting-rs", "acacia-ui"] }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
+acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false }
@@ -209,6 +210,7 @@ editor-package-acacia-collections = [
 editor-package-acacia-editor = [
     "editor-package-acacia-ui",
     "dep:acacia-editor",
+    "dep:acacia-editor-rs",
     "acacia-editor-host/editor-package-acacia-editor",
     "acacia-editor-runtime/editor-package-acacia-editor",
 ]

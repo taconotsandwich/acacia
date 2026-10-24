@@ -5,18 +5,21 @@ use std::rc::Rc;
 
 #[test]
 fn editor_context_reports_game_view_key_validation_errors() {
-    let context = EditorContext::new(Rc::new(|request| {
-        let HostRequest::Editor {
-            api: route,
-            arguments,
-        } = request
-        else {
-            panic!("expected an editor request");
-        };
-        assert_eq!(route, api::GAME_VIEW_SEND_INPUT);
-        assert_eq!(arguments, json!({"keys": ["KeyA"]}));
-        Err("game view key input failed: unknown keyboard control 'KeyA'".into())
-    }));
+    let context = EditorContext::scoped(
+        Rc::new(|request| {
+            let HostRequest::Editor {
+                api: route,
+                arguments,
+            } = request
+            else {
+                panic!("expected an editor request");
+            };
+            assert_eq!(route, api::GAME_VIEW_SEND_INPUT);
+            assert_eq!(arguments, json!({"keys": ["KeyA"]}));
+            Err("game view key input failed: unknown keyboard control 'KeyA'".into())
+        }),
+        Default::default(),
+    );
     context.with(|| {
         let error = EditorContext::current()
             .unwrap()

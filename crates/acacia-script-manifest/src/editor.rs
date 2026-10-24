@@ -1,9 +1,11 @@
-use std::{borrow::Cow, collections::BTreeMap};
-
 use serde::{Deserialize, Serialize};
 
+mod identities;
+mod levels;
 mod shortcut;
 
+use identities::validate_declaration_identities;
+pub use levels::DeclarationLevel;
 pub use shortcut::ShortcutChord;
 
 /// One editor startup declaration document.
@@ -54,6 +56,9 @@ pub struct ManagedEditorDeclarations {
 }
 
 impl ManagedEditorDeclarations {
+    /// Compose `other` after this document. A name either declares is
+    /// rejected before anything changes; a component editor or field drawer
+    /// for one target is chosen by its [`DeclarationLevel`].
     pub fn append(
         &mut self,
         other: Self,
@@ -62,7 +67,26 @@ impl ManagedEditorDeclarations {
     ) -> Result<(), DeclarationError> {
         validate_declaration_values(self)?;
         validate_declaration_values(&other)?;
-        validate_declaration_identities([(self as &Self, producer), (&other, other_producer)])?;
+        validate_declarations_as(self, producer)?;
+        validate_declarations_as(&other, other_producer)?;
+        validate_declaration_identities(
+            [(self as &Self, producer), (&other, other_producer)],
+            false,
+        )?;
+        let component_editors = levels::merged(
+            &self.component_editors,
+            other.component_editors,
+            producer,
+            other_producer,
+        )?;
+        let field_drawers = levels::merged(
+            &self.field_drawers,
+            other.field_drawers,
+            producer,
+            other_producer,
+        )?;
+        self.component_editors = component_editors;
+        self.field_drawers = field_drawers;
         self.windows.extend(other.windows);
         self.commands.extend(other.commands);
         self.menu_items.extend(other.menu_items);
@@ -73,8 +97,6 @@ impl ManagedEditorDeclarations {
         self.asset_preview_providers
             .extend(other.asset_preview_providers);
         self.overlays.extend(other.overlays);
-        self.component_editors.extend(other.component_editors);
-        self.field_drawers.extend(other.field_drawers);
         self.build_processors.extend(other.build_processors);
         self.asset_postprocessors.extend(other.asset_postprocessors);
         self.hooks.extend(other.hooks);
@@ -294,6 +316,8 @@ pub struct ComponentEditorDeclaration {
     pub component_type: String,
     /// The editor's full type name.
     pub editor_type: String,
+    /// The level of the code that declares it.
+    pub level: DeclarationLevel,
 }
 
 /// The `FieldDrawer` that draws the fields carrying one inspector attribute:
@@ -305,6 +329,8 @@ pub struct FieldDrawerDeclaration {
     pub attribute: String,
     /// The drawer's full type name.
     pub drawer_type: String,
+    /// The level of the code that declares it.
+    pub level: DeclarationLevel,
 }
 
 /// Decode one startup declaration document. Every declaration producer -- the
@@ -320,7 +346,16 @@ pub fn validate_declarations(
     declarations: &ManagedEditorDeclarations,
 ) -> Result<(), DeclarationError> {
     validate_declaration_values(declarations)?;
-    validate_declaration_identities([(declarations, "startup document")])
+    validate_declarations_as(declarations, "startup document")
+}
+
+/// One producer declares each name, component editor target and field drawer
+/// target once.
+fn validate_declarations_as(
+    declarations: &ManagedEditorDeclarations,
+    producer: &str,
+) -> Result<(), DeclarationError> {
+    validate_declaration_identities([(declarations, producer)], true)
 }
 
 fn validate_declaration_values(
@@ -435,130 +470,6 @@ fn project_asset_path_error(path: &str) -> Option<&'static str> {
         return Some("it must name a file without empty, . or .. segments");
     }
     None
-}
-
-fn validate_declaration_identities<'a>(
-    documents: impl IntoIterator<Item = (&'a ManagedEditorDeclarations, &'a str)>,
-) -> Result<(), DeclarationError> {
-    let mut owners = BTreeMap::new();
-    for (declarations, producer) in documents {
-        for (kind, id) in declaration_identities(declarations) {
-            if let Some(first_producer) = owners.insert((kind, id.clone()), producer) {
-                return Err(DeclarationError::DuplicateIdentity {
-                    kind,
-                    id: id.to_string(),
-                    first_producer: first_producer.to_string(),
-                    second_producer: producer.to_string(),
-                });
-            }
-        }
-    }
-    Ok(())
-}
-
-fn declaration_identities(
-    declarations: &ManagedEditorDeclarations,
-) -> impl Iterator<Item = (&'static str, Cow<'_, str>)> {
-    declarations
-        .windows
-        .iter()
-        .map(|entry| ("window", entry.id.as_str()))
-        .chain(
-            declarations
-                .commands
-                .iter()
-                .map(|entry| ("command", entry.id.as_str())),
-        )
-        .chain(
-            declarations
-                .menu_items
-                .iter()
-                .map(|entry| ("menu item", entry.path.as_str())),
-        )
-        .chain(
-            declarations
-                .shortcuts
-                .iter()
-                .map(|entry| ("shortcut command", entry.command_id.as_str())),
-        )
-        .map(|(kind, id)| (kind, Cow::Borrowed(id)))
-        .chain(
-            declarations
-                .shortcuts
-                .iter()
-                .map(|entry| ("shortcut chord", chord_identity(entry))),
-        )
-        .chain(
-            declarations
-                .node_creations
-                .iter()
-                .map(|entry| ("node creation", Cow::Borrowed(entry.id.as_str()))),
-        )
-        .chain(
-            declarations
-                .tools
-                .iter()
-                .map(|entry| ("tool", Cow::Borrowed(entry.id.as_str()))),
-        )
-        .chain(
-            declarations
-                .asset_actions
-                .iter()
-                .map(|entry| ("asset action", Cow::Borrowed(entry.id.as_str()))),
-        )
-        .chain(
-            declarations
-                .asset_preview_providers
-                .iter()
-                .map(|entry| ("asset preview provider", Cow::Borrowed(entry.id.as_str()))),
-        )
-        .chain(
-            declarations
-                .overlays
-                .iter()
-                .map(|entry| ("overlay", Cow::Borrowed(entry.id.as_str()))),
-        )
-        .chain(declarations.component_editors.iter().map(|entry| {
-            (
-                "component editor",
-                Cow::Borrowed(entry.component_type.as_str()),
-            )
-        }))
-        .chain(
-            declarations
-                .field_drawers
-                .iter()
-                .map(|entry| ("field drawer", Cow::Borrowed(entry.attribute.as_str()))),
-        )
-        .chain(
-            declarations
-                .build_processors
-                .iter()
-                .map(|entry| ("build processor", Cow::Borrowed(entry.type_name.as_str()))),
-        )
-        .chain(declarations.asset_postprocessors.iter().map(|entry| {
-            (
-                "asset postprocessor",
-                Cow::Borrowed(entry.type_name.as_str()),
-            )
-        }))
-        .chain(
-            declarations
-                .settings_pages
-                .iter()
-                .map(|entry| ("settings page", Cow::Borrowed(entry.path.as_str()))),
-        )
-}
-
-/// Two spellings of one chord are one chord, and the same chord in two
-/// windows is two shortcuts.
-fn chord_identity(declaration: &ShortcutDeclaration) -> Cow<'_, str> {
-    let chord = ShortcutChord::parse(&declaration.shortcut)
-        .map_or_else(|_| declaration.shortcut.clone(), |chord| chord.to_string());
-    match &declaration.context {
-        Some(window) => Cow::Owned(format!("{chord} in {window}")),
-        None => Cow::Owned(chord),
-    }
 }
 
 #[derive(Debug, thiserror::Error)]

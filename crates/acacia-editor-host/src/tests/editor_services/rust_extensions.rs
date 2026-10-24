@@ -97,6 +97,7 @@ impl Fixture {
             None,
             None,
             None,
+            &Default::default(),
             &|| services.retire_rust_editor_for_reload(),
         )
         .unwrap();
@@ -117,6 +118,7 @@ fn a_separate_rust_editor_image_runs_hooks_events_services_and_reload() {
         None,
         None,
         None,
+        &Default::default(),
         &|| Ok(()),
     )
     .unwrap();
@@ -169,6 +171,7 @@ fn a_separate_rust_editor_image_runs_hooks_events_services_and_reload() {
         None,
         None,
         None,
+        &Default::default(),
         &|| panic!("An invalid candidate retired the old session"),
     )
     .is_err());

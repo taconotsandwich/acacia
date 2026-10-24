@@ -22,13 +22,13 @@ internal enum ComponentEditorLevel
 /// </summary>
 internal sealed partial class ComponentEditorRegistry
 {
-    private readonly IReadOnlyDictionary<string, ComponentEditorEntry> entries;
-    private readonly IReadOnlyDictionary<string, FieldDrawerEntry> drawers;
+    private readonly IReadOnlyDictionary<string, Chosen<ComponentEditorEntry>> entries;
+    private readonly IReadOnlyDictionary<string, Chosen<FieldDrawerEntry>> drawers;
     private readonly Dictionary<string, ComponentEditor> created = new(StringComparer.Ordinal);
 
     private ComponentEditorRegistry(
-        IReadOnlyDictionary<string, ComponentEditorEntry> entries,
-        IReadOnlyDictionary<string, FieldDrawerEntry> drawers)
+        IReadOnlyDictionary<string, Chosen<ComponentEditorEntry>> entries,
+        IReadOnlyDictionary<string, Chosen<FieldDrawerEntry>> drawers)
     {
         this.entries = entries;
         this.drawers = drawers;
@@ -56,17 +56,30 @@ internal sealed partial class ComponentEditorRegistry
                 "draw",
                 "one FieldDrawer per attribute type may be declared there."));
 
+    /// <summary>
+    /// The chosen editors with their levels, so the host can choose again
+    /// between them and the editors of other providers.
+    /// </summary>
     public IReadOnlyList<ComponentEditorDeclaration> Declarations =>
         entries.Values
-            .OrderBy(entry => entry.ComponentType, StringComparer.Ordinal)
-            .Select(entry => new ComponentEditorDeclaration(entry.ComponentType, entry.EditorType))
+            .OrderBy(chosen => chosen.Entry.ComponentType, StringComparer.Ordinal)
+            .Select(chosen => new ComponentEditorDeclaration(
+                chosen.Entry.ComponentType,
+                chosen.Entry.EditorType,
+                LevelName(chosen.Level)))
             .ToArray();
 
     public IReadOnlyList<FieldDrawerDeclaration> FieldDrawerDeclarations =>
         drawers.Values
-            .OrderBy(entry => entry.Attribute, StringComparer.Ordinal)
-            .Select(entry => new FieldDrawerDeclaration(entry.Attribute, entry.DrawerType))
+            .OrderBy(chosen => chosen.Entry.Attribute, StringComparer.Ordinal)
+            .Select(chosen => new FieldDrawerDeclaration(
+                chosen.Entry.Attribute,
+                chosen.Entry.DrawerType,
+                LevelName(chosen.Level)))
             .ToArray();
+
+    /// <summary>The level's name in the declaration document.</summary>
+    private static string LevelName(ComponentEditorLevel level) => level.ToString().ToLowerInvariant();
 
     public ComponentEditorReply Run(ComponentEditorRequest request)
     {
@@ -82,7 +95,7 @@ internal sealed partial class ComponentEditorRegistry
 
         if (!created.TryGetValue(componentType, out var editor))
         {
-            editor = entry.Create();
+            editor = entry.Entry.Create();
             created.Add(componentType, editor);
         }
 
@@ -91,17 +104,17 @@ internal sealed partial class ComponentEditorRegistry
 
     private FieldDrawer Drawer(string attribute) =>
         drawers.TryGetValue(attribute, out var entry)
-            ? entry.Create()
+            ? entry.Entry.Create()
             : throw new InvalidOperationException($"No field drawer draws '{attribute}'.");
 
-    private static Dictionary<string, TEntry> Choose<TEntry>(
+    private static Dictionary<string, Chosen<TEntry>> Choose<TEntry>(
         IEnumerable<(ComponentEditorLevel Level, string Assembly, IReadOnlyList<TEntry> Entries)> sources,
         Func<TEntry, string> key,
         Func<TEntry, string> type,
         string verb,
         string rule)
     {
-        var chosen = new Dictionary<string, TEntry>(StringComparer.Ordinal);
+        var chosen = new Dictionary<string, Chosen<TEntry>>(StringComparer.Ordinal);
         var declared = sources.SelectMany(source =>
             source.Entries.Select(entry => (source.Level, source.Assembly, Entry: entry)));
         foreach (var group in declared.GroupBy(declaration => key(declaration.Entry), StringComparer.Ordinal))
@@ -117,19 +130,30 @@ internal sealed partial class ComponentEditorRegistry
                     $"{names} both {verb} '{group.Key}' at the {level.ToString().ToLowerInvariant()} level; {rule}");
             }
 
-            chosen.Add(group.Key, winners[0].Entry);
+            chosen.Add(group.Key, new Chosen<TEntry>(level, winners[0].Entry));
         }
 
         return chosen;
     }
+
+    /// <summary>The entry a level chose, with that level.</summary>
+    private readonly record struct Chosen<TEntry>(ComponentEditorLevel Level, TEntry Entry);
 }
 
-/// <summary>The <c>ComponentEditor&lt;T&gt;</c> a session uses for one component type, by descriptor key.</summary>
+/// <summary>
+/// The <c>ComponentEditor&lt;T&gt;</c> a session uses for one component type, by descriptor key,
+/// and the level (<c>engine</c>, <c>package</c> or <c>project</c>) that declares it.
+/// </summary>
 internal sealed record ComponentEditorDeclaration(
     string ComponentType,
-    string EditorType);
+    string EditorType,
+    string Level);
 
-/// <summary>The <see cref="FieldDrawer"/> a session uses for one inspector attribute, by descriptor key.</summary>
+/// <summary>
+/// The <see cref="FieldDrawer"/> a session uses for one inspector attribute, by descriptor key,
+/// and the level (<c>engine</c>, <c>package</c> or <c>project</c>) that declares it.
+/// </summary>
 internal sealed record FieldDrawerDeclaration(
     string Attribute,
-    string DrawerType);
+    string DrawerType,
+    string Level);

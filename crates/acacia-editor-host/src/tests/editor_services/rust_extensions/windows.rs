@@ -71,6 +71,7 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
             None,
             None,
             None,
+            &Default::default(),
             &|| panic!("invalid declarations retired the window")
         )
         .is_err());
@@ -207,6 +208,7 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
             None,
             None,
             None,
+            &Default::default(),
             &|| services.retire_rust_editor_for_reload(),
         );
         assert!(rejected

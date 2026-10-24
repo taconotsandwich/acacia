@@ -1,0 +1,83 @@
+use std::{cell::RefCell, collections::BTreeSet, rc::Rc};
+
+use serde_json::{json, Value};
+
+use crate::{native::HostRequest, plugins::PluginScope, EditorPluginSession, LinkedEditors};
+
+/// Runs the editor extensions linked into the editor itself, such as package
+/// editor crates, inside the editor's process. It keeps the lifecycle a loaded
+/// editor image has, but operations reach the session directly and host
+/// requests reach the editor as values, with no byte exchange in between.
+///
+/// Every linked plugin is compiled in; a session runs only the plugins it is
+/// started with, so a project sees the editors of the packages it enables.
+#[derive(Default)]
+pub struct LinkedEditorSession {
+    session: RefCell<Option<Rc<EditorPluginSession>>>,
+}
+
+impl LinkedEditors for LinkedEditorSession {
+    fn plugins(&self) -> BTreeSet<&'static str> {
+        crate::plugins::linked_plugins()
+    }
+
+    fn declarations(&self, plugins: &BTreeSet<String>) -> Result<Value, String> {
+        let scope = PluginScope::only(plugins);
+        let json = acacia_script_rs::editor::document::declarations_json(
+            &scope.declaration_values(),
+            scope.level(),
+        )
+        .map_err(|error| error.to_string())?;
+        serde_json::from_str(&json).map_err(|error| error.to_string())
+    }
+
+    fn initialize(
+        &self,
+        plugins: &BTreeSet<String>,
+        state: &Value,
+        host: Box<dyn Fn(HostRequest) -> Result<Value, String>>,
+    ) -> Result<Value, String> {
+        if self.session.borrow().is_some() {
+            return Err("The linked Rust editor session is already initialized".into());
+        }
+        let session = EditorPluginSession::stage(PluginScope::only(plugins), host, state)?;
+        *self.session.borrow_mut() = Some(Rc::clone(&session));
+        Ok(json!(session.start()))
+    }
+
+    fn is_running(&self) -> bool {
+        self.session.borrow().is_some()
+    }
+
+    /// The session is released from the cell first, so an extension that
+    /// calls back into the editor can re-enter.
+    fn call(&self, operation: &str, arguments: &Value) -> Result<Value, String> {
+        let session = self
+            .session
+            .borrow()
+            .clone()
+            .ok_or("No linked Rust editor session is running")?;
+        session.call(operation, arguments)
+    }
+
+    fn package_asset(
+        &self,
+        plugins: &BTreeSet<String>,
+        uri: &str,
+    ) -> Result<&'static [u8], String> {
+        crate::package_assets::find(&PluginScope::only(plugins), uri)
+    }
+
+    fn shutdown(&self) -> Value {
+        let session = self.session.borrow().clone();
+        let failures = session.map_or_else(Vec::new, |session| session.shutdown());
+        self.session.borrow_mut().take();
+        json!(failures)
+    }
+}
+
+impl Drop for LinkedEditorSession {
+    fn drop(&mut self) {
+        let _ = self.shutdown();
+    }
+}

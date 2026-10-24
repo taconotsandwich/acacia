@@ -119,7 +119,7 @@ public sealed partial class EditorApiSurfaceTests
                 (ComponentEditorLevel.Project, "Project", [Entry("b", "ProjectB")]),
             });
         Assert.Equal(
-            new[] { new FieldDrawerDeclaration("a", "EngineA"), new FieldDrawerDeclaration("b", "ProjectB") },
+            new[] { new FieldDrawerDeclaration("a", "EngineA", "engine"), new FieldDrawerDeclaration("b", "ProjectB", "project") },
             registry.FieldDrawerDeclarations);
         Assert.Empty(registry.Declarations);
 

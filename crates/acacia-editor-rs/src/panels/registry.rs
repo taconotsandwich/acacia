@@ -28,7 +28,10 @@ impl Panels {
     pub fn new(context: EditorContext) -> Self {
         let mut overlays = BTreeMap::new();
         let mut pages = BTreeMap::new();
-        for entry in ordered_declarations(&EDITOR_DECLARATIONS) {
+        for entry in ordered_declarations(&EDITOR_DECLARATIONS)
+            .into_iter()
+            .filter(|entry| context.plugins().admits(entry.plugin))
+        {
             let create = EDITOR_PANEL_FACTORIES
                 .iter()
                 .find(|factory| std::ptr::eq(factory.declaration, entry))

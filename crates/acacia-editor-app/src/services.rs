@@ -53,7 +53,9 @@ pub fn create(
         renderers,
         thumbnail_renderer,
         logs,
-    })?;
+    })?
+    // The editor crates of the packages this editor links run in its process.
+    .with_linked_editors(Rc::new(acacia_editor_rs::LinkedEditorSession::default()));
     // The play child opens no devices, so the editor reads the pads for it.
     #[cfg(feature = "editor-package-acacia-input")]
     if let Some(gamepads) = acacia_editor_host::play_gamepads::PlayGamepads::system() {

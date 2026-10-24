@@ -1,4 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+};
 
 use acacia_engine_packages::{
     parse_editor_package_build_manifest_v1, EditorPackageBuildManifest, EDITOR_BUILD_MANIFEST_FILE,
@@ -53,6 +56,19 @@ fn startup_editor_package_manifest_path(executable: &Path) -> Option<PathBuf> {
             .resources_dir()
             .join(EDITOR_BUILD_MANIFEST_FILE),
     )
+}
+
+/// The editor plugins of the packages a project enables, with the packages
+/// they require.
+pub fn editor_plugins_for_project(project_root: &Path) -> Result<BTreeSet<String>, String> {
+    let project_manifest = ProjectManifest::load(project_root)
+        .map_err(|err| format!("load project manifest at {}: {err}", project_root.display()))?;
+    let packages = project_manifest
+        .resolve_engine_packages()
+        .map_err(|err| format!("resolve project engine packages: {err}"))?;
+    Ok(acacia_engine_packages::editor_plugins_for_packages(
+        packages.enabled().iter().map(String::as_str),
+    ))
 }
 
 pub fn missing_editor_packages_for_project(

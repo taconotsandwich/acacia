@@ -134,7 +134,10 @@ pub(crate) fn services_for_session(
             thumbnail_renderer: ViewportRenderer::new(1, 1),
             logs,
         })
-        .unwrap(),
+        .unwrap()
+        .with_linked_editors(std::rc::Rc::new(
+            acacia_editor_rs::LinkedEditorSession::default(),
+        )),
     )
 }
 

@@ -7,7 +7,7 @@ use super::{
 
 use acacia_script_manifest::editor::{
     AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration,
-    ComponentEditorDeclaration, ComponentTypeDeclaration, EditorHookDeclaration,
+    ComponentEditorDeclaration, ComponentTypeDeclaration, DeclarationLevel, EditorHookDeclaration,
     EditorOverlayDeclaration, EditorSettingsPageDeclaration, EditorToolDeclaration,
     EditorWindowDeclaration, GizmoDrawerDeclaration, ManagedEditorDeclarations,
     ManagedTypeDeclaration, MenuItemDeclaration, NodeCreationDeclaration, ShortcutDeclaration,
@@ -15,23 +15,31 @@ use acacia_script_manifest::editor::{
 };
 use alloc::borrow::Cow;
 
-/// Render the editor extensions linked into this project image.
+/// Render the editor extensions linked into this project image: a project's
+/// own, at the project level.
 pub fn editor_declarations_json() -> Result<String, serde_json::Error> {
-    declarations_json(&EDITOR_DECLARATIONS)
+    declarations_json(&EDITOR_DECLARATIONS, DeclarationLevel::Project)
 }
 
-/// Encode `entries` as the startup declaration document.
-pub fn declarations_json(entries: &[EditorDeclaration]) -> Result<String, serde_json::Error> {
-    serde_json::to_string(&declarations_from(entries))
+/// Encode `entries`, declared at `level`, as the startup declaration document.
+pub fn declarations_json(
+    entries: &[EditorDeclaration],
+    level: DeclarationLevel,
+) -> Result<String, serde_json::Error> {
+    serde_json::to_string(&declarations_from(entries, level))
 }
 
-/// Group `entries` into declaration lists, in a stable order.
+/// Group `entries`, declared at `level`, into declaration lists, in a stable
+/// order.
 ///
 /// The entries are sorted once, by [`ordering_key`], and then appended in that
 /// order; because the key leads with the kind, each list comes out sorted by
 /// the rest of the key without a second pass. Hooks then take the run order:
 /// by hook kind and `order`, ties kept in that name order.
-pub fn declarations_from(entries: &[EditorDeclaration]) -> ManagedEditorDeclarations {
+pub fn declarations_from(
+    entries: &[EditorDeclaration],
+    level: DeclarationLevel,
+) -> ManagedEditorDeclarations {
     let sorted = ordered_declarations(entries);
 
     let mut document = ManagedEditorDeclarations::default();
@@ -59,13 +67,16 @@ pub fn declarations_from(entries: &[EditorDeclaration]) -> ManagedEditorDeclarat
             }
             EditorDeclarationKind::Overlay(overlay) => document.overlays.push(overlay_of(overlay)),
             EditorDeclarationKind::ComponentEditor(editor) => {
-                document.component_editors.push(component_editor_of(editor));
+                document
+                    .component_editors
+                    .push(component_editor_of(editor, level));
             }
             EditorDeclarationKind::FieldDrawer(drawer) => {
                 document.field_drawers.push(
                     acacia_script_manifest::editor::FieldDrawerDeclaration {
                         attribute: crate::inspector_attribute_key(drawer.attribute),
                         drawer_type: drawer.drawer_type.into(),
+                        level,
                     },
                 );
             }
@@ -234,10 +245,14 @@ fn overlay_of(overlay: &EditorOverlay) -> EditorOverlayDeclaration {
     }
 }
 
-fn component_editor_of(editor: &EditorComponentEditor) -> ComponentEditorDeclaration {
+fn component_editor_of(
+    editor: &EditorComponentEditor,
+    level: DeclarationLevel,
+) -> ComponentEditorDeclaration {
     ComponentEditorDeclaration {
         component_type: editor.component_type.to_string(),
         editor_type: editor.editor_type.to_string(),
+        level,
     }
 }
 

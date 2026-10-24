@@ -53,14 +53,13 @@ impl EditorServices {
     pub fn sync_component_editor_guis(self: &Rc<Self>) {
         let sections = self.session.borrow().component_editor_sections();
         let mut layouts = std::collections::BTreeMap::new();
-        for provider in [ExtensionProvider::CoreClr, ExtensionProvider::Rust] {
-            let active = match provider {
-                ExtensionProvider::CoreClr => self.extension_invocations.borrow().uses_coreclr(),
-                ExtensionProvider::Rust => self.rust_editor.borrow().is_some(),
-            };
-            if !active {
-                continue;
-            }
+        // Each provider shows the sections it owns, the managed session first.
+        let mut providers = vec![];
+        if self.extension_invocations.borrow().uses_coreclr() {
+            providers.push(ExtensionProvider::CoreClr);
+        }
+        providers.extend(self.rust_providers());
+        for provider in providers {
             let wanted: Vec<_> = sections
                 .iter()
                 .filter(|section| self.component_section_provider(section) == Ok(provider))
@@ -72,10 +71,11 @@ impl EditorServices {
                     managed_editor::show_component_editor_sections(&wanted)
                         .map_err(|error| error.to_string())
                 }
-                ExtensionProvider::Rust => (|| {
+                provider => (|| {
                     let request = managed_editor::section_request_json(&wanted)
                         .map_err(|error| error.to_string())?;
                     let value = self.call_rust_editor(
+                        provider,
                         "inspectorShow",
                         serde_json::from_str(&request).map_err(|error| error.to_string())?,
                     )?;
@@ -102,10 +102,12 @@ impl EditorServices {
             for gui in guis {
                 layouts.insert(gui.section.id(), gui);
             }
-            if provider == ExtensionProvider::Rust {
-                self.report_rust_result(
-                    self.call_rust_editor("inspectorFailures", serde_json::Value::Null),
-                );
+            if provider != ExtensionProvider::CoreClr {
+                self.report_rust_result(self.call_rust_editor(
+                    provider,
+                    "inspectorFailures",
+                    serde_json::Value::Null,
+                ));
             }
         }
         let guis = sections

@@ -42,8 +42,10 @@ mod producer;
 mod project;
 pub use invocations::{ExtensionInvocations, ExtensionProvider, LoadedEditorDeclarations};
 pub use node_creation::create_node_from_declaration;
+mod rust_editor;
 #[path = "managed_editor/rust_producer.rs"]
 mod rust_producer;
+pub use rust_editor::RustEditor;
 
 pub use bootstrap::load_startup_declarations;
 pub use declarations::{
@@ -58,7 +60,7 @@ pub use producer::{default_declaration_producer, CoreClrDeclarationProducer, Dec
 pub use project::{
     apply_declared_tools, apply_startup_component_editors, apply_startup_settings_pages,
     load_builtin_editor_declarations, load_project_editor_declarations,
-    load_project_startup_declarations,
+    load_project_startup_declarations, LinkedDeclarations,
 };
 pub use rust_producer::RustDeclarationProducer;
 

@@ -91,6 +91,41 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Throws<ArgumentNullException>(() => gui.OnAction("apply", null!));
     }
 
+    [Theory]
+    [InlineData("package://acacia-terrain/Point.html")]
+    [InlineData("package://acacia-tilemap3d/Editor/Palette.html")]
+    public void EditorGui_Load_PresentsEmbeddedPackageDocuments(string document)
+    {
+        var host = new NativeEditorHost(new RecordingTransport());
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            RegisterGuiWindow();
+            EditorWindows.Open<GuiWindow>();
+            GuiWindow.Last!.Gui!.Load(document);
+
+            Assert.Equal(document, host.Windows.GetOpenWindowContents()[GuiWindowId].Document);
+            EditorWindowRegistry.Close(GuiWindowId);
+        }
+    }
+
+    [Theory]
+    [InlineData("package:///Point.html")]
+    [InlineData("package://Acacia-terrain/Point.html")]
+    [InlineData("package://acacia_terrain/Point.html")]
+    [InlineData("package://acacia-terrain/")]
+    [InlineData("package://acacia-terrain/../Point.html")]
+    [InlineData("package://acacia-terrain/Editor//Point.html")]
+    [InlineData("package://acacia-terrain/Editor/./Point.html")]
+    [InlineData("package://acacia-terrain/Editor\\Point.html")]
+    public void EditorGui_Load_RejectsInvalidPackagePathsWithoutReplacingTheDocument(string document)
+    {
+        var gui = new EditorGui(() => { });
+        gui.Load("Editor/Palette.html");
+
+        Assert.Throws<ArgumentException>(() => gui.Load(document));
+        Assert.Equal("Editor/Palette.html", gui.DocumentPath);
+    }
+
     private static void RegisterGuiWindow() =>
         EditorWindowRegistry.Register(
             new EditorWindowDescriptor(GuiWindowId, "Gui Window", "Tests", DockArea.Right),

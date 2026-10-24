@@ -66,7 +66,15 @@ pub struct EditorServices {
     extension_invocations: RefCell<crate::managed_editor::ExtensionInvocations>,
     pending_extension_reload: RefCell<Option<crate::builds::EditorExtensionReload>>,
     rust_editor: RefCell<Option<Rc<acacia_editor_rs::LoadedEditorImage>>>,
-    rust_window_reload: RefCell<serde_json::Value>,
+    /// The package editors linked into the editor, run for the project; an
+    /// editor that links none has none.
+    linked_editor: Option<Rc<dyn acacia_editor_rs::LinkedEditors>>,
+    /// The package editors the running linked session was started with.
+    linked_plugins: RefCell<std::collections::BTreeSet<String>>,
+    /// The windows each Rust provider had when a reload retired it.
+    rust_window_reload: RefCell<
+        std::collections::BTreeMap<crate::managed_editor::ExtensionProvider, serde_json::Value>,
+    >,
     rust_window_storage: RefCell<rust_extensions::persistence::RustWindowStorage>,
     extension_windows: RefCell<windows::ExtensionWindows>,
     viewport_overlays: RefCell<overlays::ViewportOverlays>,
@@ -132,6 +140,8 @@ impl EditorServices {
             extension_invocations: RefCell::default(),
             pending_extension_reload: RefCell::default(),
             rust_editor: RefCell::default(),
+            linked_editor: None,
+            linked_plugins: RefCell::default(),
             rust_window_reload: RefCell::default(),
             rust_window_storage: RefCell::default(),
             extension_windows: RefCell::default(),
@@ -148,6 +158,13 @@ impl EditorServices {
         // Nothing holds input yet, so Play starts in an unfocused window.
         services.set_game_view_focus(false);
         Ok(services)
+    }
+
+    /// Run the package editors linked into this editor for each project
+    /// that enables their packages.
+    pub fn with_linked_editors(mut self, editors: Rc<dyn acacia_editor_rs::LinkedEditors>) -> Self {
+        self.linked_editor = Some(editors);
+        self
     }
 
     pub fn session(&self) -> &Rc<RefCell<EditorSession>> {

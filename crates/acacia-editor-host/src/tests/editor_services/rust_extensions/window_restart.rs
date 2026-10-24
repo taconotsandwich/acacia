@@ -42,10 +42,18 @@ fn restart(placement: bool) {
     assert!(first.dock().borrow_mut().float_panel(&extra));
     first.sync_extension_windows();
     first
-        .call_rust_editor("windowUpdate", serde_json::json!(0))
+        .call_rust_editor(
+            crate::managed_editor::ExtensionProvider::Rust,
+            "windowUpdate",
+            serde_json::json!(0),
+        )
         .unwrap();
     first
-        .call_rust_editor("windowUpdate", serde_json::json!(25))
+        .call_rust_editor(
+            crate::managed_editor::ExtensionProvider::Rust,
+            "windowUpdate",
+            serde_json::json!(25),
+        )
         .unwrap();
     first.dock().borrow().save().unwrap();
     first.shutdown_with_host();
@@ -118,7 +126,11 @@ fn corrupt_or_old_rust_window_state_is_ignored_with_one_console_report() {
             .collect();
         assert_eq!(reports.len(), 1, "{reports:?}");
         assert!(session
-            .call_rust_editor("windowSnapshot", serde_json::Value::Null)
+            .call_rust_editor(
+                crate::managed_editor::ExtensionProvider::Rust,
+                "windowSnapshot",
+                serde_json::Value::Null
+            )
             .unwrap()["open"]
             .as_object()
             .unwrap()

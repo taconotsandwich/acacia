@@ -13,6 +13,7 @@ fn managed_editors(component_types: &[&str]) -> LoadedEditorDeclarations {
                 .map(|component_type| ComponentEditorDeclaration {
                     component_type: (*component_type).into(),
                     editor_type: format!("{component_type}Editor"),
+                    level: acacia_script_manifest::editor::DeclarationLevel::Project,
                 })
                 .collect(),
             ..Default::default()
@@ -34,7 +35,7 @@ fn startup_declaration_replacement_publishes_after_the_session_job() {
                     "script://GameAssembly/Kept",
                     "script://GameAssembly/Removed",
                 ]),
-                None,
+                &[],
             )
         })
         .unwrap();
@@ -45,7 +46,7 @@ fn startup_declaration_replacement_publishes_after_the_session_job() {
             apply_startup_component_editors(
                 session,
                 &managed_editors(&["script://GameAssembly/Kept"]),
-                None,
+                &[],
             )
         })
         .unwrap();
@@ -60,7 +61,7 @@ fn startup_declaration_replacement_publishes_after_the_session_job() {
 
     handle
         .with_session(|session| {
-            apply_startup_component_editors(session, &LoadedEditorDeclarations::default(), None)
+            apply_startup_component_editors(session, &LoadedEditorDeclarations::default(), &[])
         })
         .unwrap();
     assert!(handle

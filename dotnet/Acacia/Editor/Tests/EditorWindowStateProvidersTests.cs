@@ -7,8 +7,10 @@ namespace Acacia.Editor.Tests;
 
 public sealed class EditorWindowStateProvidersTests
 {
-    [Fact]
-    public void Managed_reads_ignore_native_entries_and_writes_preserve_them_with_independent_keys()
+    [Theory]
+    [InlineData("Rust")]
+    [InlineData("Linked")]
+    public void Managed_reads_ignore_native_entries_and_writes_preserve_them_with_independent_keys(string provider)
     {
         string directory = Path.Combine(Path.GetTempPath(), "acacia-window-provider-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
@@ -19,7 +21,7 @@ public sealed class EditorWindowStateProvidersTests
         {
             writer.Write("project");
             writer.Write(1);
-            writer.Write("Rust");
+            writer.Write(provider);
             writer.Write("same");
             writer.Write("same");
             writer.Write("NativeWindow");
@@ -45,7 +47,7 @@ public sealed class EditorWindowStateProvidersTests
             input.ReadBytes(12);
             Assert.Equal("project", input.ReadString());
             Assert.Equal(2, input.ReadInt32());
-            Assert.Equal("Rust", input.ReadString());
+            Assert.Equal(provider, input.ReadString());
             Assert.Equal("same", input.ReadString());
             Assert.Equal("same", input.ReadString());
             Assert.Equal("NativeWindow", input.ReadString());

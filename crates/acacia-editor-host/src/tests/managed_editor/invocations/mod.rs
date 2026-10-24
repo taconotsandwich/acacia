@@ -1,4 +1,84 @@
 use super::*;
+use acacia_script_manifest::editor::DeclarationLevel;
+
+fn levelled(
+    component_type: &str,
+    level: DeclarationLevel,
+    provider: ExtensionProvider,
+) -> LoadedEditorDeclarations {
+    LoadedEditorDeclarations::from_provider(
+        ManagedEditorDeclarations {
+            component_editors: vec![super::super::ComponentEditorDeclaration {
+                component_type: component_type.into(),
+                editor_type: format!("{provider:?}.Editor"),
+                level,
+            }],
+            field_drawers: vec![super::super::FieldDrawerDeclaration {
+                attribute: component_type.into(),
+                drawer_type: format!("{provider:?}.Drawer"),
+                level,
+            }],
+            ..Default::default()
+        },
+        provider,
+    )
+}
+
+#[test]
+fn the_higher_level_routes_a_component_editor_and_drawer_in_either_order() {
+    use DeclarationLevel::{Engine, Package, Project};
+    use ExtensionProvider::{CoreClr, Linked, Rust};
+    for (low, high) in [
+        ((Engine, CoreClr), (Package, Linked)),
+        ((Package, Linked), (Project, Rust)),
+        ((Package, CoreClr), (Project, Rust)),
+    ] {
+        for high_first in [false, true] {
+            let (first, second) = if high_first { (high, low) } else { (low, high) };
+            let mut loaded = levelled("game.Turret", first.0, first.1);
+            loaded
+                .append(
+                    levelled("game.Turret", second.0, second.1),
+                    "first",
+                    "second",
+                )
+                .unwrap();
+            let invocations = &loaded.invocations;
+            assert_eq!(invocations.component_editor("game.Turret"), Ok(high.1));
+            assert_eq!(invocations.field_drawer("game.Turret"), Ok(high.1));
+            assert_eq!(
+                loaded.document.component_editors[0].editor_type,
+                format!("{:?}.Editor", high.1)
+            );
+        }
+    }
+}
+
+#[test]
+fn one_component_editor_target_at_one_level_in_two_providers_is_refused() {
+    let mut loaded = levelled(
+        "game.Turret",
+        DeclarationLevel::Package,
+        ExtensionProvider::CoreClr,
+    );
+    let error = loaded
+        .append(
+            levelled(
+                "game.Turret",
+                DeclarationLevel::Package,
+                ExtensionProvider::Linked,
+            ),
+            "managed editor",
+            "package editors",
+        )
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("game.Turret"), "{error}");
+    assert_eq!(
+        loaded.invocations.component_editor("game.Turret"),
+        Ok(ExtensionProvider::CoreClr)
+    );
+}
 
 #[test]
 fn runtime_window_ownership_preserves_other_providers_and_rejects_conflicts_atomically() {
@@ -134,6 +214,7 @@ fn only_managed_component_editors_run_their_hooks() {
                 component_editors: vec![super::super::ComponentEditorDeclaration {
                     component_type: component_type.into(),
                     editor_type: format!("{component_type}.Editor"),
+                    level: DeclarationLevel::Project,
                 }],
                 ..Default::default()
             },
@@ -151,7 +232,7 @@ fn only_managed_component_editors_run_their_hooks() {
     assert_eq!(
         loaded
             .invocations
-            .component_editors(false)
+            .component_editors(&[])
             .collect::<Vec<_>>(),
         ["managed"]
     );
@@ -165,6 +246,7 @@ fn only_managed_field_drawers_draw() {
                 field_drawers: vec![super::super::FieldDrawerDeclaration {
                     attribute: attribute.into(),
                     drawer_type: format!("{attribute}.Drawer"),
+                    level: DeclarationLevel::Project,
                 }],
                 ..Default::default()
             },
@@ -180,18 +262,18 @@ fn only_managed_field_drawers_draw() {
         )
         .unwrap();
     assert_eq!(
-        loaded.invocations.field_drawers(false).collect::<Vec<_>>(),
+        loaded.invocations.field_drawers(&[]).collect::<Vec<_>>(),
         ["managed"]
     );
     let mut session = acacia_editor::session::EditorSession::from_state(
         acacia_editor::state::EditorState::default(),
     );
-    crate::managed_editor::apply_startup_component_editors(&mut session, &loaded, None);
+    crate::managed_editor::apply_startup_component_editors(&mut session, &loaded, &[]);
     assert_eq!(session.field_drawers(), ["managed"]);
     crate::managed_editor::apply_startup_component_editors(
         &mut session,
         &LoadedEditorDeclarations::default(),
-        None,
+        &[],
     );
     assert!(session.field_drawers().is_empty());
 }

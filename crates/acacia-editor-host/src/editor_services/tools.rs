@@ -140,11 +140,14 @@ impl EditorServices {
     fn extension_tool_provider(&self, id: &str) -> Result<ExtensionProvider, String> {
         match self.extension_invocations.borrow().tool(id)? {
             ExtensionProvider::CoreClr => Ok(ExtensionProvider::CoreClr),
-            ExtensionProvider::Rust => {
-                if self.rust_editor.borrow().is_some()
-                    && self.call_rust_editor("hasTool", id.into())?.as_bool() == Some(true)
+            provider => {
+                if self.rust_editor(provider).is_some()
+                    && self
+                        .call_rust_editor(provider, "hasTool", id.into())?
+                        .as_bool()
+                        == Some(true)
                 {
-                    return Ok(ExtensionProvider::Rust);
+                    return Ok(provider);
                 }
                 Err(format!(
                     "Editor tool '{id}' has Rust metadata but no executable Rust tool handler."

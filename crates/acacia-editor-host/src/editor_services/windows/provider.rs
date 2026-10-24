@@ -8,9 +8,7 @@ impl EditorServices {
         if self.extension_invocations.borrow().uses_coreclr() {
             providers.push(ExtensionProvider::CoreClr);
         }
-        if self.rust_editor.borrow().is_some() {
-            providers.push(ExtensionProvider::Rust);
-        }
+        providers.extend(self.rust_providers());
         providers
     }
 
@@ -23,8 +21,8 @@ impl EditorServices {
                 _ => return Err("Unknown editor window operation".into()),
             }
             .map_err(|error| error.to_string()),
-            ExtensionProvider::Rust => {
-                if self.rust_editor.borrow().is_none() {
+            provider => {
+                if self.rust_editor(provider).is_none() {
                     return Err(format!("Editor window '{id}' has Rust metadata but no executable Rust window handler."));
                 }
                 let operation = match operation {
@@ -33,7 +31,8 @@ impl EditorServices {
                     "retire" => "windowRetire",
                     _ => return Err("Unknown editor window operation".into()),
                 };
-                self.call_rust_editor(operation, id.into()).map(|_| ())
+                self.call_rust_editor(provider, operation, id.into())
+                    .map(|_| ())
             }
         }
     }
@@ -45,14 +44,14 @@ impl EditorServices {
         match self.extension_window_provider(&prompt.id)? {
             ExtensionProvider::CoreClr => managed_editor::complete_window_close(prompt, decision)
                 .map_err(|error| error.to_string()),
-            ExtensionProvider::Rust => {
+            provider => {
                 use crate::document_workflow::SaveDecision;
                 let decision = match decision {
                     SaveDecision::Save => "save",
                     SaveDecision::Discard => "discard",
                     SaveDecision::Cancel => "cancel",
                 };
-                self.call_rust_editor("windowCompleteClose", json!({"id": prompt.id, "instance": prompt.instance, "request": prompt.request, "decision": decision})).map(|_| ())
+                self.call_rust_editor(provider, "windowCompleteClose", json!({"id": prompt.id, "instance": prompt.instance, "request": prompt.request, "decision": decision})).map(|_| ())
             }
         }
     }
@@ -63,8 +62,8 @@ impl EditorServices {
                 ExtensionProvider::CoreClr => {
                     managed_editor::update_windows(now).map_err(|error| error.to_string())?
                 }
-                ExtensionProvider::Rust => self
-                    .call_rust_editor("windowUpdate", json!(now))?
+                provider => self
+                    .call_rust_editor(provider, "windowUpdate", json!(now))?
                     .as_bool()
                     .ok_or("Invalid Rust window update result")?,
             };
@@ -83,8 +82,9 @@ impl EditorServices {
             match provider {
                 ExtensionProvider::CoreClr => managed_editor::focus_window(previous, current)
                     .map_err(|error| error.to_string())?,
-                ExtensionProvider::Rust => {
+                provider => {
                     self.call_rust_editor(
+                        provider,
                         "windowFocus",
                         json!({"previous": previous, "current": current}),
                     )?;
@@ -103,8 +103,8 @@ impl EditorServices {
             match provider {
                 ExtensionProvider::CoreClr => managed_editor::set_window_visibility(&ids)
                     .map_err(|error| error.to_string())?,
-                ExtensionProvider::Rust => {
-                    self.call_rust_editor("windowVisibility", json!(ids))?;
+                provider => {
+                    self.call_rust_editor(provider, "windowVisibility", json!(ids))?;
                 }
             }
         }
@@ -134,24 +134,28 @@ impl EditorServices {
                 ExtensionProvider::CoreClr => {
                     managed_editor::present_windows(&canvases).map_err(|error| error.to_string())?
                 }
-                ExtensionProvider::Rust => {
+                provider => {
                     let inspector_canvases: BTreeMap<_, _> = canvases
                         .iter()
                         .filter(|(id, _)| self.extension_component_gui_provider(id) == Ok(provider))
                         .map(|(id, canvas)| (id.clone(), *canvas))
                         .collect();
                     self.call_rust_editor(
+                        provider,
                         "windowPresent",
                         serde_json::to_value(canvases).map_err(|error| error.to_string())?,
                     )?;
                     self.call_rust_editor(
+                        provider,
                         "inspectorPresent",
                         serde_json::to_value(inspector_canvases)
                             .map_err(|error| error.to_string())?,
                     )?;
-                    self.report_rust_result(
-                        self.call_rust_editor("inspectorFailures", Value::Null),
-                    );
+                    self.report_rust_result(self.call_rust_editor(
+                        provider,
+                        "inspectorFailures",
+                        Value::Null,
+                    ));
                 }
             }
         }
@@ -169,8 +173,8 @@ impl EditorServices {
                 ExtensionProvider::CoreClr => {
                     managed_editor::window_snapshot().map_err(|error| error.to_string())?
                 }
-                ExtensionProvider::Rust => serde_json::from_value::<ManagedWindowSnapshot>(
-                    self.call_rust_editor("windowSnapshot", Value::Null)?,
+                provider => serde_json::from_value::<ManagedWindowSnapshot>(
+                    self.call_rust_editor(provider, "windowSnapshot", Value::Null)?,
                 )
                 .map_err(|error| error.to_string())?,
             };

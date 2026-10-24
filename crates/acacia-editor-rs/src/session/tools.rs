@@ -1,12 +1,12 @@
 use std::{cell::RefCell, rc::Rc};
 
-use acacia_script_rs::editor::{EditorDeclarationKind, EDITOR_DECLARATIONS};
+use acacia_script_rs::editor::EditorDeclarationKind;
 use serde_json::{json, Value};
 
 use super::catch_callback;
 use crate::{
-    tool::EDITOR_TOOL_FACTORIES, EditorTool, ToolDrawContext, ToolKeyEvent, ToolPointerEvent,
-    ToolResponse,
+    plugins::PluginScope, tool::EDITOR_TOOL_FACTORIES, EditorTool, ToolDrawContext, ToolKeyEvent,
+    ToolPointerEvent, ToolResponse,
 };
 
 #[derive(Clone)]
@@ -39,18 +39,21 @@ fn call<T>(
 }
 
 impl Tools {
-    pub(super) fn enable(&self) -> Vec<String> {
+    pub(super) fn enable(&self, plugins: &PluginScope) -> Vec<String> {
         if std::mem::replace(&mut self.0.borrow_mut().enabled, true) {
             return Vec::new();
         }
-        let mut factories: Vec<_> = EDITOR_TOOL_FACTORIES.iter().collect();
+        let mut factories: Vec<_> = EDITOR_TOOL_FACTORIES
+            .iter()
+            .filter(|factory| plugins.admits(factory.plugin))
+            .collect();
         factories.sort_by_key(|factory| (factory.plugin, factory.type_name, factory.id));
         let mut failures = Vec::new();
         for factory in factories {
             if !self.0.borrow().enabled {
                 break;
             }
-            let declared = EDITOR_DECLARATIONS.iter().filter(|entry|
+            let declared = plugins.declarations().filter(|entry|
                 entry.plugin == factory.plugin && matches!(entry.kind, EditorDeclarationKind::Tool(tool) if tool.id == factory.id)
             ).count() == 1;
             if !declared || self.contains(factory.id) {

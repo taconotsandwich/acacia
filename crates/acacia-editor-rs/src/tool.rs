@@ -255,9 +255,11 @@ impl EditorTools {
     }
 
     pub fn get_registered_tools() -> Result<Vec<acacia_script_rs::editor::EditorTool>, String> {
-        crate::EditorContext::current()?.check_active()?;
-        let mut tools: Vec<_> = acacia_script_rs::editor::EDITOR_DECLARATIONS
-            .iter()
+        let context = crate::EditorContext::current()?;
+        context.check_active()?;
+        let mut tools: Vec<_> = context
+            .plugins()
+            .declarations()
             .filter_map(|entry| match entry.kind {
                 acacia_script_rs::editor::EditorDeclarationKind::Tool(tool) => Some(tool),
                 _ => None,

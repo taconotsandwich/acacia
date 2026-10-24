@@ -1,18 +1,88 @@
 use super::*;
 use serde_json::json;
 
-fn editor(component: &str, editor_type: &str) -> ComponentEditorDeclaration {
+fn editor(
+    component: &str,
+    editor_type: &str,
+    level: DeclarationLevel,
+) -> ComponentEditorDeclaration {
     ComponentEditorDeclaration {
         component_type: component.to_string(),
         editor_type: editor_type.to_string(),
+        level,
     }
 }
 
-fn editor_document(component: &str, editor_type: &str) -> ManagedEditorDeclarations {
+fn editor_document(
+    component: &str,
+    editor_type: &str,
+    level: DeclarationLevel,
+) -> ManagedEditorDeclarations {
     ManagedEditorDeclarations {
-        component_editors: vec![editor(component, editor_type)],
+        component_editors: vec![editor(component, editor_type, level)],
         ..ManagedEditorDeclarations::default()
     }
+}
+
+fn drawer_document(
+    attribute: &str,
+    drawer_type: &str,
+    level: DeclarationLevel,
+) -> ManagedEditorDeclarations {
+    ManagedEditorDeclarations {
+        field_drawers: vec![FieldDrawerDeclaration {
+            attribute: attribute.to_string(),
+            drawer_type: drawer_type.to_string(),
+            level,
+        }],
+        ..ManagedEditorDeclarations::default()
+    }
+}
+
+#[test]
+fn a_higher_level_editor_or_drawer_replaces_a_lower_one_in_either_order() {
+    use DeclarationLevel::{Engine, Package, Project};
+    for (lower, higher) in [(Engine, Package), (Package, Project), (Engine, Project)] {
+        for higher_first in [false, true] {
+            let low = editor_document("game.Turret", "LowEditor", lower);
+            let high = editor_document("game.Turret", "HighEditor", higher);
+            let (mut composed, next) = if higher_first {
+                (high, low)
+            } else {
+                (low, high)
+            };
+            composed.append(next, "first", "second").unwrap();
+            assert_eq!(
+                composed.component_editors,
+                [editor("game.Turret", "HighEditor", higher)],
+                "{lower:?} under {higher:?}, higher first: {higher_first}"
+            );
+
+            let low = drawer_document("game.Range", "LowDrawer", lower);
+            let high = drawer_document("game.Range", "HighDrawer", higher);
+            let (mut composed, next) = if higher_first {
+                (high, low)
+            } else {
+                (low, high)
+            };
+            composed.append(next, "first", "second").unwrap();
+            assert_eq!(composed.field_drawers.len(), 1);
+            assert_eq!(composed.field_drawers[0].drawer_type, "HighDrawer");
+        }
+    }
+}
+
+#[test]
+fn levels_travel_in_the_document_as_camel_case_names() {
+    let document = parse_declarations(
+        r#"{"fieldDrawers":[{"attribute":"game.Range","drawerType":"Drawer","level":"package"}]}"#,
+    )
+    .unwrap();
+    assert_eq!(document.field_drawers[0].level, DeclarationLevel::Package);
+    assert!(parse_declarations(
+        r#"{"fieldDrawers":[{"attribute":"game.Range","drawerType":"Drawer"}]}"#
+    )
+    .is_err());
 }
 
 #[test]
@@ -31,11 +101,19 @@ fn asset_postprocessor_lists_survive_decoding_and_composition() {
 }
 
 #[test]
-fn composed_component_editor_conflict_names_both_producers_and_keeps_original() {
-    let mut managed = editor_document("game.Turret", "Managed.TurretEditor");
+fn composed_component_editor_conflict_at_one_level_names_both_producers_and_keeps_original() {
+    let mut managed = editor_document(
+        "game.Turret",
+        "Managed.TurretEditor",
+        DeclarationLevel::Package,
+    );
     managed.loaded_plugin_assemblies = vec!["managed.dll".to_string()];
     let before = managed.clone();
-    let rust = editor_document("game.Turret", "Rust.TurretEditor");
+    let rust = editor_document(
+        "game.Turret",
+        "Rust.TurretEditor",
+        DeclarationLevel::Package,
+    );
 
     let error = managed
         .append(rust, "managed plugin", "Rust plugin")
@@ -56,8 +134,9 @@ fn composed_component_editor_conflict_names_both_producers_and_keeps_original() 
 #[test]
 fn append_rejects_duplicates_inside_either_producer_before_mutating() {
     for duplicate_on_left in [false, true] {
-        let mut left = editor_document("left.Component", "LeftEditor");
-        let mut right = editor_document("right.Component", "RightEditor");
+        let mut left = editor_document("left.Component", "LeftEditor", DeclarationLevel::Engine);
+        let mut right =
+            editor_document("right.Component", "RightEditor", DeclarationLevel::Project);
         let (duplicate, owner) = if duplicate_on_left {
             (&mut left, "managed plugin")
         } else {
@@ -128,12 +207,12 @@ fn shared_validator_rejects_each_kind_of_duplicate_identity() {
         (
             "componentEditors",
             "component editor",
-            serde_json::to_value(editor("same", "Editor")).unwrap(),
+            serde_json::to_value(editor("same", "Editor", DeclarationLevel::Project)).unwrap(),
         ),
         (
             "fieldDrawers",
             "field drawer",
-            json!({"attribute":"same","drawerType":"Drawer"}),
+            json!({"attribute":"same","drawerType":"Drawer","level":"project"}),
         ),
         (
             "buildProcessors",
@@ -192,7 +271,7 @@ fn different_commands_cannot_claim_the_same_shortcut_chord() {
 
 #[test]
 fn command_references_and_ids_from_different_kinds_do_not_conflict() {
-    let mut left = editor_document("game.command", "Editor");
+    let mut left = editor_document("game.command", "Editor", DeclarationLevel::Project);
     left.commands.push(CommandDeclaration {
         id: "game.command".to_string(),
         display_name: "Game".to_string(),
@@ -235,9 +314,9 @@ fn command_references_and_ids_from_different_kinds_do_not_conflict() {
 
 #[test]
 fn successful_composition_deduplicates_loaded_assemblies() {
-    let mut left = editor_document("left.Component", "Editor");
+    let mut left = editor_document("left.Component", "Editor", DeclarationLevel::Engine);
     left.loaded_plugin_assemblies = vec!["shared.dll".to_string(), "managed.dll".to_string()];
-    let mut right = editor_document("right.Component", "Editor");
+    let mut right = editor_document("right.Component", "Editor", DeclarationLevel::Package);
     right.loaded_plugin_assemblies = vec!["rust.dll".to_string(), "shared.dll".to_string()];
 
     left.append(right, "managed plugin", "Rust plugin").unwrap();
@@ -251,7 +330,7 @@ fn successful_composition_deduplicates_loaded_assemblies() {
 
 #[test]
 fn invalid_incoming_declaration_leaves_original_unchanged() {
-    let mut left = editor_document("left.Component", "Editor");
+    let mut left = editor_document("left.Component", "Editor", DeclarationLevel::Project);
     let before = left.clone();
     let right = ManagedEditorDeclarations {
         windows: vec![EditorWindowDeclaration {

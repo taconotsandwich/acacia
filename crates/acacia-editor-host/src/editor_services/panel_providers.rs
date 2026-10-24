@@ -10,9 +10,7 @@ impl EditorServices {
         if self.extension_invocations.borrow().uses_coreclr() {
             providers.push(ExtensionProvider::CoreClr);
         }
-        if self.rust_editor.borrow().is_some() {
-            providers.push(ExtensionProvider::Rust);
-        }
+        providers.extend(self.rust_providers());
         providers
     }
     pub(super) fn overlay_operation(&self, viewport: &str, open: bool) -> Result<(), String> {
@@ -25,8 +23,9 @@ impl EditorServices {
                     managed_editor::close_viewport(viewport)
                 }
                 .map_err(|error| error.to_string()),
-                ExtensionProvider::Rust => self
+                provider => self
                     .call_rust_editor(
+                        provider,
                         if open { "overlayOpen" } else { "overlayClose" },
                         json!(viewport),
                     )
@@ -37,25 +36,29 @@ impl EditorServices {
         joined(failures)
     }
     pub(super) fn register_rust_overlays(&self) -> Result<(), String> {
-        if self.rust_editor.borrow().is_none() {
+        let providers = self.rust_providers();
+        if providers.is_empty() {
             return Ok(());
         }
-        let registered = serde_json::from_value::<Vec<managed_editor::EditorOverlayDeclaration>>(
-            self.call_rust_editor("overlayRegistered", Value::Null)?,
-        )
-        .map_err(|error| error.to_string())?;
         let mut invocations = self.extension_invocations.borrow().clone();
-        invocations.register_overlays(&registered, ExtensionProvider::Rust)?;
         let mut declarations = self.managed_editor.borrow().clone();
-        for overlay in registered {
-            if let Some(old) = declarations
-                .overlays
-                .iter_mut()
-                .find(|entry| entry.id == overlay.id)
-            {
-                *old = overlay;
-            } else {
-                declarations.overlays.push(overlay);
+        for provider in providers {
+            let registered =
+                serde_json::from_value::<Vec<managed_editor::EditorOverlayDeclaration>>(
+                    self.call_rust_editor(provider, "overlayRegistered", Value::Null)?,
+                )
+                .map_err(|error| error.to_string())?;
+            invocations.register_overlays(&registered, provider)?;
+            for overlay in registered {
+                if let Some(old) = declarations
+                    .overlays
+                    .iter_mut()
+                    .find(|entry| entry.id == overlay.id)
+                {
+                    *old = overlay;
+                } else {
+                    declarations.overlays.push(overlay);
+                }
             }
         }
         declarations
@@ -74,10 +77,12 @@ impl EditorServices {
                 ExtensionProvider::CoreClr => {
                     managed_editor::viewport_overlays().map_err(|error| error.to_string())?
                 }
-                ExtensionProvider::Rust => {
-                    serde_json::from_value(self.call_rust_editor("overlaySnapshot", Value::Null)?)
-                        .map_err(|error| error.to_string())?
-                }
+                provider => serde_json::from_value(self.call_rust_editor(
+                    provider,
+                    "overlaySnapshot",
+                    Value::Null,
+                )?)
+                .map_err(|error| error.to_string())?,
             };
             for overlay in state {
                 if self.extension_invocations.borrow().overlay(&overlay.id)? != provider {
@@ -116,8 +121,8 @@ impl EditorServices {
             ExtensionProvider::CoreClr => {
                 managed_editor::show_settings_page(path).map_err(|error| error.to_string())
             }
-            ExtensionProvider::Rust => self
-                .call_rust_editor("settingsShow", json!(path))
+            provider => self
+                .call_rust_editor(provider, "settingsShow", json!(path))
                 .map(|_| ()),
         }
     }
@@ -129,17 +134,19 @@ impl EditorServices {
             ExtensionProvider::CoreClr => {
                 managed_editor::settings_page().map_err(|error| error.to_string())?
             }
-            ExtensionProvider::Rust => {
-                serde_json::from_value(self.call_rust_editor("settingsSnapshot", Value::Null)?)
-                    .map_err(|error| error.to_string())?
-            }
+            provider => serde_json::from_value(self.call_rust_editor(
+                provider,
+                "settingsSnapshot",
+                Value::Null,
+            )?)
+            .map_err(|error| error.to_string())?,
         };
         self.report_panel_failures();
         Ok(live)
     }
     fn report_panel_failures(&self) {
-        if self.rust_editor.borrow().is_some() {
-            self.report_rust_result(self.call_rust_editor("panelFailures", Value::Null));
+        for provider in self.rust_providers() {
+            self.report_rust_result(self.call_rust_editor(provider, "panelFailures", Value::Null));
         }
     }
     #[cfg(feature = "editor-package-acacia-ui")]
@@ -169,8 +176,9 @@ impl EditorServices {
                 ExtensionProvider::CoreClr => {
                     managed_editor::present_overlays(&canvases).map_err(|error| error.to_string())
                 }
-                ExtensionProvider::Rust => self
+                provider => self
                     .call_rust_editor(
+                        provider,
                         "overlayPresent",
                         serde_json::to_value(&canvases).map_err(|error| error.to_string())?,
                     )
@@ -201,8 +209,9 @@ impl EditorServices {
         let result = match provider {
             ExtensionProvider::CoreClr => managed_editor::present_settings_page(instance, canvas)
                 .map_err(|error| error.to_string()),
-            ExtensionProvider::Rust => self
+            provider => self
                 .call_rust_editor(
+                    provider,
                     "settingsPresent",
                     json!({"instance": instance, "canvas": canvas}),
                 )

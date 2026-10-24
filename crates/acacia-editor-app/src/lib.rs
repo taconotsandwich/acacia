@@ -2,6 +2,8 @@
 
 extern crate acacia_editor_ui;
 
+mod package_editors;
+
 use std::time::Duration;
 
 use acacia_app::{App, FrameDemand};

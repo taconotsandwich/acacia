@@ -41,7 +41,17 @@ impl EditorWindow for Palette {
     }
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
         assert!(gui.presentation().is_err());
-        assert!(gui.load("../outside.html").is_err());
+        for refused in [
+            "../outside.html",
+            "package://",
+            "package://acacia-audio",
+            "package://Acacia/panel.html",
+            "package://acacia-audio/../panel.html",
+            "package:///panel.html",
+        ] {
+            assert!(gui.load(refused).is_err(), "{refused}");
+        }
+        gui.load("package://acacia-audio/editor/mixer.html")?;
         gui.load("assets/editor/Palette.html")?;
         gui.on_action("apply", |window, gui, _| {
             window.value += 1;

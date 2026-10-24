@@ -70,7 +70,10 @@ impl Inspectors {
     pub fn new(context: EditorContext) -> Self {
         let mut components = BTreeMap::new();
         let mut drawers = BTreeMap::new();
-        for declaration in ordered_declarations(&EDITOR_DECLARATIONS) {
+        for declaration in ordered_declarations(&EDITOR_DECLARATIONS)
+            .into_iter()
+            .filter(|declaration| context.plugins().admits(declaration.plugin))
+        {
             let factory = EDITOR_INSPECTOR_FACTORIES
                 .iter()
                 .find(|factory| std::ptr::eq(factory.declaration, declaration));

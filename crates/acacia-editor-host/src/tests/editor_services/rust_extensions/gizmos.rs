@@ -49,7 +49,10 @@ fn native_drawers_paint_authored_targets_without_loading_game_code() {
         &declarations.gizmos,
         services.extension_invocations.borrow().gizmos(),
         Box::new(crate::managed_editor::EditorGizmoDrawing::new(
-            services.rust_editor.borrow().clone(),
+            services
+                .rust_editor(crate::managed_editor::ExtensionProvider::Rust)
+                .into_iter()
+                .collect(),
         )),
     )
     .unwrap();

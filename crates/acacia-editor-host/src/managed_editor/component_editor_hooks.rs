@@ -1,17 +1,12 @@
-use super::{ExtensionInvocations, ExtensionProvider, ManagedComponentEditors};
+use super::rust_editor::WeakRustEditor;
+use super::{ExtensionInvocations, ExtensionProvider, ManagedComponentEditors, RustEditor};
 use acacia_editor::session::{
     ComponentEditorHook, ComponentEditorHooks, ComponentEditorOutcome, ComponentEditorTarget,
 };
-use acacia_editor_rs::LoadedEditorImage;
-use std::{
-    cell::RefCell,
-    collections::BTreeMap,
-    rc::{Rc, Weak},
-    thread::ThreadId,
-};
+use std::{cell::RefCell, collections::BTreeMap, thread::ThreadId};
 
 thread_local! {
-    static IMAGES: RefCell<BTreeMap<u64, Weak<LoadedEditorImage>>> = const { RefCell::new(BTreeMap::new()) };
+    static EDITORS: RefCell<BTreeMap<u64, WeakRustEditor>> = const { RefCell::new(BTreeMap::new()) };
 }
 
 struct RustInvocation {
@@ -24,10 +19,10 @@ impl std::fmt::Debug for RustInvocation {
     }
 }
 impl RustInvocation {
-    fn bind(image: &Rc<LoadedEditorImage>) -> Self {
+    fn bind(editor: &RustEditor) -> Self {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         let token = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        IMAGES.with(|images| images.borrow_mut().insert(token, Rc::downgrade(image)));
+        EDITORS.with(|editors| editors.borrow_mut().insert(token, editor.downgrade()));
         Self {
             token,
             owner: std::thread::current().id(),
@@ -37,17 +32,22 @@ impl RustInvocation {
         if self.owner != std::thread::current().id() {
             return Err("Rust component editor hooks must run on their session thread".into());
         }
-        let image = IMAGES
-            .with(|images| images.borrow().get(&self.token).and_then(Weak::upgrade))
-            .ok_or("The Rust component editor image has unloaded")?;
+        let editor = EDITORS
+            .with(|editors| {
+                editors
+                    .borrow()
+                    .get(&self.token)
+                    .and_then(WeakRustEditor::upgrade)
+            })
+            .ok_or("The Rust component editor code has unloaded")?;
         let _detached = super::live_host::DetachedHostScope::enter();
-        image.call("componentHook", arguments, None)
+        editor.call("componentHook", arguments)
     }
 }
 impl Drop for RustInvocation {
     fn drop(&mut self) {
         if self.owner == std::thread::current().id() {
-            IMAGES.with(|images| images.borrow_mut().remove(&self.token));
+            EDITORS.with(|editors| editors.borrow_mut().remove(&self.token));
         }
     }
 }
@@ -55,14 +55,15 @@ impl Drop for RustInvocation {
 #[derive(Debug)]
 struct ExtensionComponentEditors {
     providers: BTreeMap<String, ExtensionProvider>,
-    rust: Option<RustInvocation>,
+    rust: BTreeMap<ExtensionProvider, RustInvocation>,
 }
 pub(super) fn hooks(
     invocations: &ExtensionInvocations,
-    image: Option<&Rc<LoadedEditorImage>>,
+    rust: &[RustEditor],
 ) -> Option<Box<dyn ComponentEditorHooks + Send>> {
+    let executable: Vec<_> = rust.iter().map(RustEditor::provider).collect();
     let providers: BTreeMap<_, _> = invocations
-        .component_editors(image.is_some())
+        .component_editors(&executable)
         .filter_map(|key| {
             invocations
                 .component_editor(key)
@@ -73,13 +74,11 @@ pub(super) fn hooks(
     if providers.is_empty() {
         return None;
     }
-    let rust = image
-        .filter(|_| {
-            providers
-                .values()
-                .any(|provider| *provider == ExtensionProvider::Rust)
-        })
-        .map(RustInvocation::bind);
+    let rust = rust
+        .iter()
+        .filter(|editor| providers.values().any(|owner| *owner == editor.provider()))
+        .map(|editor| (editor.provider(), RustInvocation::bind(editor)))
+        .collect();
     Some(Box::new(ExtensionComponentEditors { providers, rust }))
 }
 impl ComponentEditorHooks for ExtensionComponentEditors {
@@ -88,18 +87,18 @@ impl ComponentEditorHooks for ExtensionComponentEditors {
         hook: ComponentEditorHook<'_>,
         target: &ComponentEditorTarget<'_>,
     ) -> Result<ComponentEditorOutcome, String> {
-        match self
+        match *self
             .providers
             .get(target.component_type)
             .ok_or("The component editor has no provider")?
         {
             ExtensionProvider::CoreClr => ManagedComponentEditors.run(hook, target),
-            ExtensionProvider::Rust => {
+            provider => {
                 let request = super::component_editors::request_json(hook, target)?;
                 let reply = self
                     .rust
-                    .as_ref()
-                    .ok_or("The Rust component editor image is unavailable")?
+                    .get(&provider)
+                    .ok_or("The Rust component editor code is unavailable")?
                     .call(serde_json::from_str(&request).map_err(|error| error.to_string())?)?;
                 super::component_editors::parse_reply(&reply.to_string())
             }
