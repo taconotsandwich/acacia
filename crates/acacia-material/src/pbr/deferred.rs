@@ -12,6 +12,8 @@ use acacia_shader::{ShaderError, ShaderLibrary};
 /// shadowed variant.
 pub struct DeferredLightingPipelineRes {
     pub pipeline: acacia_gpu::api::RenderPipeline,
+    /// Optional MRT variant: specular/emissive and diffuse irradiance.
+    pub split_pipeline: acacia_gpu::api::RenderPipeline,
     /// The lighting group variant the pipeline binds at group 1.
     pub variant: LightingVariant,
     /// The G-buffer textures, sampler, depth and model target (group 2).
@@ -115,13 +117,31 @@ impl DeferredLightingPipelineRes {
             "deferred_lighting",
             &pipeline_layout,
             &shader_module,
-            target.hdr_format,
-            target.depth_format,
-            target.sample_count,
+            target,
+            false,
+        )?;
+        let mut defines = BTreeSet::from(["HAS_SSS_SPLIT".to_string()]);
+        if variant == LightingVariant::Shadowed {
+            defines.insert("HAS_SHADOWS".to_string());
+        }
+        let split_package =
+            crate::shader_package::variant(shaders, "pbr_deferred_lighting", defines)?;
+        let split_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+            label: Some("deferred_lighting_split_shader"),
+            package: &split_package,
+        })?;
+        let split_pipeline = Self::create_pipeline(
+            gpu,
+            "deferred_lighting_split",
+            &pipeline_layout,
+            &split_module,
+            target,
+            true,
         )?;
 
         Ok(Self {
             pipeline,
+            split_pipeline,
             variant,
             gbuffer_bg_layout,
             layouts,
@@ -146,10 +166,15 @@ impl DeferredLightingPipelineRes {
         label: &'static str,
         layout: &acacia_gpu::api::PipelineLayout,
         shader_module: &acacia_gpu::api::ShaderModule,
-        hdr_format: acacia_gpu::api::TextureFormat,
-        depth_format: acacia_gpu::api::TextureFormat,
-        sample_count: u32,
+        target: PipelineTarget,
+        split: bool,
     ) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
+        let color = Some(acacia_gpu::api::ColorTargetState {
+            format: target.hdr_format,
+            blend: None,
+            write_mask: acacia_gpu::api::ColorWrites::ALL,
+        });
+        let targets = [color, color];
         gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
             label: Some(label),
             layout: Some(layout),
@@ -162,11 +187,7 @@ impl DeferredLightingPipelineRes {
             fragment: Some(acacia_gpu::api::FragmentState {
                 module: shader_module,
                 entry_point: Some("fs_main"),
-                targets: &[Some(acacia_gpu::api::ColorTargetState {
-                    format: hdr_format,
-                    blend: None,
-                    write_mask: acacia_gpu::api::ColorWrites::ALL,
-                })],
+                targets: &targets[..if split { 2 } else { 1 }],
                 compilation_options: Default::default(),
             }),
             primitive: acacia_gpu::api::PrimitiveState {
@@ -175,12 +196,13 @@ impl DeferredLightingPipelineRes {
             },
             // Single-sampled, the pass samples the depth it would test
             // against, so it attaches none and discards the far plane.
-            depth_stencil: (sample_count > 1).then(|| lighting_depth_stencil(depth_format)),
+            depth_stencil: (target.sample_count > 1)
+                .then(|| lighting_depth_stencil(target.depth_format)),
             // The pass draws into `hdr` at the sample count of the depth the
             // gbuffer pass writes. Each pixel is shaded once, from the
             // resolved gbuffer, into the samples its geometry covers.
             multisample: acacia_gpu::api::MultisampleState {
-                count: sample_count,
+                count: target.sample_count,
                 ..Default::default()
             },
             multiview_mask: None,

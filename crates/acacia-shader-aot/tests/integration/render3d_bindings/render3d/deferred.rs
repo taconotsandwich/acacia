@@ -47,9 +47,8 @@ fn surface_depth(gpu: &GpuDevice) -> api::TextureView {
     depth
 }
 
-/// A model target over the target holding the Standard model with no
-/// extension: all zero, written, since a new texture's texels are undefined.
-fn standard_model(gpu: &GpuDevice) -> api::TextureView {
+/// A model target filled with one encoded model and extension slab.
+fn model_target(gpu: &GpuDevice, pixel: [u8; 4]) -> api::TextureView {
     let size = api::Extent3d {
         width: geometry::SIZE,
         height: geometry::SIZE,
@@ -74,7 +73,7 @@ fn standard_model(gpu: &GpuDevice) -> api::TextureView {
             origin: Default::default(),
             aspect: api::TextureAspect::All,
         },
-        &vec![0; (geometry::SIZE * geometry::SIZE * 4) as usize],
+        &pixel.repeat((geometry::SIZE * geometry::SIZE) as usize),
         api::TexelCopyBufferLayout {
             offset: 0,
             bytes_per_row: Some(geometry::SIZE * 4),
@@ -91,8 +90,17 @@ fn gbuffer_group(
     inputs: &[api::TextureView; 4],
     depth: &api::TextureView,
 ) -> api::BindGroup {
+    gbuffer_group_model(fixture, inputs, depth, [0; 4])
+}
+
+fn gbuffer_group_model(
+    fixture: &Fixture,
+    inputs: &[api::TextureView; 4],
+    depth: &api::TextureView,
+    model_pixel: [u8; 4],
+) -> api::BindGroup {
     let sampler = fixture.samplers.get(fixture.init.material_sampler).unwrap();
-    let model = standard_model(&fixture.gpu);
+    let model = model_target(&fixture.gpu, model_pixel);
     let mut entries: Vec<_> = inputs
         .iter()
         .enumerate()
@@ -342,3 +350,6 @@ pub fn optional_lighting_groups_render(fixture: &Fixture) {
         }
     }
 }
+
+mod split;
+pub use split::split_diffuse_preserves_specular_and_emission;

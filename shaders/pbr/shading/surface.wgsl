@@ -121,13 +121,36 @@ fn surface_f0(surface: PbrSurface) -> vec3<f32> {
 
 // The flat ambient a surface reflects while no environment is bound. The
 // transmitted fraction of the dielectric diffuse is not reflected.
-fn flat_ambient(surface: PbrSurface) -> vec3<f32> {
-    return vec3<f32>(0.03) * surface.base_color.rgb * surface.occlusion
-        * (1.0 - surface.transmission);
+fn flat_ambient(surface: PbrSurface) -> PbrLighting {
+    return PbrLighting(vec3<f32>(0.03) * surface.occlusion
+        * (1.0 - surface.transmission), vec3<f32>(0.0));
 }
 
 // Grazing reflectance: the specular lobe strength, reaching 1 for metals.
 // Without the specular lobe this is exactly 1.
 fn surface_f90(surface: PbrSurface) -> f32 {
     return surface.specular_f90 + (1.0 - surface.specular_f90) * surface.metallic;
+}
+
+// Diffuse irradiance holds E/PI weighted by the diffuse BRDF, before
+// albedo; specular holds reflected radiance. Both remain scene-referred.
+struct PbrLighting {
+    diffuse_irradiance: vec3<f32>,
+    specular: vec3<f32>,
+};
+
+fn no_pbr_lighting() -> PbrLighting {
+    return PbrLighting(vec3<f32>(0.0), vec3<f32>(0.0));
+}
+
+fn add_pbr_lighting(a: PbrLighting, b: PbrLighting) -> PbrLighting {
+    return PbrLighting(a.diffuse_irradiance + b.diffuse_irradiance, a.specular + b.specular);
+}
+
+fn scale_pbr_lighting(light: PbrLighting, scale: f32) -> PbrLighting {
+    return PbrLighting(light.diffuse_irradiance * scale, light.specular * scale);
+}
+
+fn pbr_radiance(surface: PbrSurface, light: PbrLighting) -> vec3<f32> {
+    return light.diffuse_irradiance * surface.base_color.rgb + light.specular;
 }

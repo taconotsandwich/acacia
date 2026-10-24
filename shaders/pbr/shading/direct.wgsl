@@ -27,21 +27,20 @@ fn shade_direct(
     frag_xy: vec2<f32>,
     world_pos: vec3<f32>,
     view_dir: vec3<f32>,
-) -> vec3<f32> {
+) -> PbrLighting {
     // View-space depth picks the light cluster and the shadow cascade.
     let view_depth = -(camera.view * vec4<f32>(world_pos, 1.0)).z;
     let list = light_list(frag_xy, view_depth);
-    var radiance = vec3<f32>(0.0);
+    var radiance = no_pbr_lighting();
     for (var i = 0u; i < list.count; i = i + 1u) {
         var light = light_buffer.lights[light_list_light(list, i)];
         light.color_intensity = vec4<f32>(light.color_intensity.rgb
             * atmosphere_light_transmittance(light.direction_type.w, light.params.z),
             light.color_intensity.w);
         if (light.direction_type.w > 2.5) {
-            radiance = radiance + shade_area_light(surface, light, world_pos, view_dir);
+            radiance = add_pbr_lighting(radiance, shade_area_light(surface, light, world_pos, view_dir));
         } else {
-            radiance = radiance + shade_light(surface, light, world_pos, view_depth, view_dir)
-                * contact_visibility(light, world_pos);
+            radiance = add_pbr_lighting(radiance, shade_light(surface, light, world_pos, view_depth, view_dir));
         }
     }
     return radiance;

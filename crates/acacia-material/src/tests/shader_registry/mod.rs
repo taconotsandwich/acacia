@@ -133,7 +133,12 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
     // pbr/deferred.rs `DeferredLightingPipelineRes::new`
     assert_eq!(
         define_sets_of(&PBR_DEFERRED_LIGHTING),
-        as_sets(&[&[], &["HAS_SHADOWS"]])
+        as_sets(&[
+            &[],
+            &["HAS_SHADOWS"],
+            &["HAS_SSS_SPLIT"],
+            &["HAS_SHADOWS", "HAS_SSS_SPLIT"]
+        ])
     );
     // stylized/pipeline.rs `StylizedPipelineRes::new`
     assert_eq!(

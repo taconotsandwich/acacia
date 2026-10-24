@@ -10,7 +10,7 @@ use acacia_shader_aot::{build_shader_library, ShaderBackend};
 
 mod clusters;
 mod culling;
-mod deferred;
+pub(super) mod deferred;
 mod frame;
 mod geometry;
 pub(super) mod scene;

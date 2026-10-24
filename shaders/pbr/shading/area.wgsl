@@ -229,17 +229,17 @@ fn shade_area_light(
     light: GpuLight3D,
     world_pos: vec3<f32>,
     view_dir: vec3<f32>,
-) -> vec3<f32> {
+) -> PbrLighting {
     // A one-sided emitter lights only what lies in front of it.
     if (dot(world_pos - light.position_range.xyz, light.direction_type.xyz) <= 0.0) {
-        return vec3<f32>(0.0);
+        return no_pbr_lighting();
     }
     let window = area_range_window(
         distance(world_pos, light.position_range.xyz),
         light.position_range.w,
     );
     if (window <= 0.0) {
-        return vec3<f32>(0.0);
+        return no_pbr_lighting();
     }
     let luminance = light.color_intensity.xyz * light.color_intensity.w * window;
     let normal = surface.normal;
@@ -252,9 +252,12 @@ fn shade_area_light(
         * lobe.form_factor;
     let kd = (vec3<f32>(1.0) - fresnel_schlick_color_f90(n_dot_v, f0, f90))
         * (1.0 - surface.metallic) * (1.0 - surface.transmission);
-    let diffuse = kd * surface.base_color.rgb
+    let diffuse = kd
         * area_form_factor(light, world_pos, ltc_frame(surface_diffuse_normal(surface), view_dir));
-    let base = (diffuse + specular) * luminance;
+    var base = PbrLighting(diffuse * luminance, specular * luminance);
+    if surface.model == SHADING_MODEL_HAIR {
+        base = PbrLighting(vec3<f32>(0.0), pbr_radiance(surface, base));
+    }
     if (surface.clearcoat <= 0.0) {
         return base;
     }
@@ -268,5 +271,7 @@ fn shade_area_light(
     let coat = surface.clearcoat * (0.04 * (coat_lobe.albedo.x - coat_lobe.albedo.y)
         + coat_lobe.albedo.y) * coat_lobe.form_factor * luminance;
     let fcc = fresnel_schlick_f90(coat_n_dot_v, 0.04, 1.0) * surface.clearcoat;
-    return base * (1.0 - fcc) + coat;
+    base = scale_pbr_lighting(base, 1.0 - fcc);
+    base.specular = base.specular + coat;
+    return base;
 }
