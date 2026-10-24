@@ -107,7 +107,7 @@ impl WgpuDevice {
 
     pub(crate) fn poll_impl(&self, mode: PollMode) -> RhiResult<SubmissionProgress> {
         self.check_lost()?;
-        let mut submissions = self.submissions.lock();
+        let submissions = self.submissions.lock();
         let completed_before = self.completed_submission.load(Ordering::Acquire);
         let native_mode = match mode {
             PollMode::Poll => Some(wgpu::PollType::Poll),
@@ -161,7 +161,15 @@ impl WgpuDevice {
                 }
             }
         }
+        drop(submissions);
+        Ok(self.retire_completed())
+    }
+
+    // Called with the API gate held. This only drains observed completions;
+    // it never polls or waits for additional native work.
+    fn retire_completed(&self) -> SubmissionProgress {
         let completed = self.completed_submission.load(Ordering::Acquire);
+        let mut submissions = self.submissions.lock();
         while submissions
             .native_indices
             .front()
@@ -169,14 +177,15 @@ impl WgpuDevice {
         {
             submissions.native_indices.pop_front();
         }
+        let latest_submitted = submissions.latest_submitted;
         drop(submissions);
         self.deferred
             .lock()
             .retain(|object| remains_deferred(object.retire_after, completed));
-        Ok(SubmissionProgress {
-            latest_submitted: self.submissions.lock().latest_submitted,
+        SubmissionProgress {
+            latest_submitted,
             latest_completed: SubmissionId::new(completed),
-        })
+        }
     }
 
     pub(crate) fn map_buffer_impl<'a>(
@@ -340,14 +349,20 @@ impl ReadbackLease<'_> {
     }
 
     fn release(&mut self) {
-        if self.mapping_started {
-            self.owner.serialized(|| self.buffer.unmap());
-            self.mapping_started = false;
+        if !self.mapping_started && !self.reserved {
+            return;
         }
-        if self.reserved {
-            self.owner.active_readbacks.lock().remove(&self.handle);
-            self.reserved = false;
-        }
+        self.owner.serialized(|| {
+            if self.mapping_started {
+                self.buffer.unmap();
+                self.mapping_started = false;
+            }
+            if self.reserved {
+                self.owner.active_readbacks.lock().remove(&self.handle);
+                self.reserved = false;
+            }
+            self.owner.retire_completed();
+        });
     }
 }
 
