@@ -5,6 +5,9 @@
 #import "../common/uniforms.wgsl"
 #import "types.wgsl"
 #import "cluster_types.wgsl"
+#import "reflection_types.wgsl"
+
+@group(2) @binding(3) var<uniform> reflection_probes: ReflectionProbeTable;
 
 @group(2) @binding(0)
 var<storage, read> cluster_params: LightClusterParams;
@@ -122,7 +125,7 @@ fn cs_main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     );
     let z_slice = cluster_index / (tile_count_x * tile_count_y);
     let max_count = cluster_params.max_lights_per_cluster;
-    let offset = cluster_index * max_count;
+    let offset = cluster_index * (max_count + cluster_params.reflection_probe_count);
     var count = 0u;
     let light_count = min(light_buffer.count, cluster_params.light_count);
     let bounds = cluster_bounds(tile_xy, z_slice);
@@ -141,5 +144,16 @@ fn cs_main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         }
     }
 
-    clusters[cluster_index] = LightCluster(offset, count, 0u, 0u);
+    let probe_offset = offset + max_count;
+    var probe_count = 0u;
+    for (var i = 0u; i < min(cluster_params.reflection_probe_count, reflection_probes.count); i++) {
+        let bound = reflection_probes.probes[i].world_center_radius;
+        let centre = (camera.view * vec4<f32>(bound.xyz, 1.0)).xyz;
+        let gap = centre - clamp(centre, bounds.box_min, bounds.box_max);
+        if dot(gap, gap) <= bound.w * bound.w {
+            cluster_indices[probe_offset + probe_count] = i;
+            probe_count++;
+        }
+    }
+    clusters[cluster_index] = LightCluster(offset, count, select(0u, probe_offset, probe_count > 0u), probe_count);
 }

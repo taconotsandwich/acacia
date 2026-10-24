@@ -82,9 +82,10 @@ pub fn blended_glass_reflects_the_ambient_transmissive_glass_does(fixture: &mut 
     let sky = crate::lighting::uniform_sky(&fixture.gpu, 0.03);
     let sources = LightingSources {
         environment: Some(Environment {
-            prefiltered: &sky.cube,
+            prefiltered: None,
             brdf_lut: None,
-            irradiance: &sky.sh,
+            irradiance: Some(&sky.sh),
+            reflection_probes: None,
         }),
         ..fixture.light_sources()
     };

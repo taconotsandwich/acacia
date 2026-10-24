@@ -54,9 +54,10 @@ pub fn clustered_lit_and_transmission_use_the_scene_group(fixture: &mut Fixture)
     let target = Target::new(gpu);
     let sky = crate::lighting::uniform_sky(gpu, 0.03);
     let environment = Some(acacia_material::Environment {
-        prefiltered: &sky.cube,
+        prefiltered: None,
         brdf_lut: None,
-        irradiance: &sky.sh,
+        irradiance: Some(&sky.sh),
+        reflection_probes: None,
     });
     let lighting = fixture.lighting(
         LightingVariant::Lights,

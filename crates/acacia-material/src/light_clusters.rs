@@ -50,7 +50,7 @@ pub struct LightClusterParamsGpu {
     pub viewport_height: u32,
     pub near_plane: f32,
     pub far_plane: f32,
-    pub _pad0: u32,
+    pub reflection_probe_count: u32,
     pub _pad1: u32,
 }
 
@@ -59,8 +59,8 @@ pub struct LightClusterParamsGpu {
 pub struct LightClusterGpu {
     pub offset: u32,
     pub count: u32,
-    pub _pad0: u32,
-    pub _pad1: u32,
+    pub probe_offset: u32,
+    pub probe_count: u32,
 }
 
 /// Clones share the clustering pipeline.
@@ -120,7 +120,16 @@ impl LightClustersFeature {
             viewport_height,
             near_plane,
             far_plane,
-            _pad0: 0,
+            reflection_probe_count: if world
+                .get_resource::<acacia_render::camera::CurrentRenderCameraOutput>()
+                .is_some_and(|output| output.capture)
+            {
+                0
+            } else {
+                world
+                    .get_resource::<crate::reflections::ReflectionLighting>()
+                    .map_or(0, |lighting| lighting.count)
+            },
             _pad1: 0,
         }
     }
@@ -177,7 +186,9 @@ impl RenderFeature for LightClustersFeature {
         let clusters_size =
             u64::from(cluster_count).saturating_mul(std::mem::size_of::<LightClusterGpu>() as u64);
         let indices_size = u64::from(cluster_count)
-            .saturating_mul(u64::from(self.config.max_lights_per_cluster))
+            .saturating_mul(u64::from(
+                self.config.max_lights_per_cluster + params.reflection_probe_count,
+            ))
             .saturating_mul(std::mem::size_of::<u32>() as u64);
         let parameters = world
             .get_resource::<acacia_render::CurrentViewHistory>()
@@ -270,6 +281,11 @@ impl RenderFeature for LightClustersFeature {
                     return;
                 };
 
+                let reflections = world.get_resource::<crate::reflections::ReflectionLighting>();
+                let reflection_table = reflections
+                    .as_deref()
+                    .filter(|_| params.reflection_probe_count > 0)
+                    .map_or(&cluster.empty_probes, |lighting| &lighting.table);
                 let Ok(cluster_bg) =
                     res.gpu
                         .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
@@ -279,6 +295,7 @@ impl RenderFeature for LightClustersFeature {
                                 buffer_entry(0, params_buffer),
                                 buffer_entry(1, clusters_buffer),
                                 buffer_entry(2, indices_buffer),
+                                buffer_entry(3, reflection_table),
                             ],
                         })
                 else {
@@ -319,6 +336,7 @@ struct ClusterPipeline {
     key: ClusterPipelineKey,
     cluster_layout: BindGroupLayout,
     pipeline: ComputePipeline,
+    empty_probes: acacia_gpu::api::Buffer,
 }
 
 impl ClusterPipelineCache {
@@ -357,6 +375,14 @@ fn build_cluster_pipeline(
                 storage_entry(0, true),
                 storage_entry(1, false),
                 storage_entry(2, false),
+                acacia_gpu::api::BindGroupLayoutEntry {
+                    ty: acacia_gpu::api::BindingType::Buffer {
+                        ty: acacia_gpu::api::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    ..storage_entry(3, true)
+                },
             ],
         })
     else {
@@ -397,7 +423,15 @@ fn build_cluster_pipeline(
         tracing::warn!("light_clusters: compute pipeline creation failed");
         return None;
     };
+    let empty_probes = device
+        .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+            label: Some("cluster_empty_reflection_probes"),
+            contents: bytemuck::bytes_of(&crate::reflections::GpuReflectionTable::default()),
+            usage: acacia_gpu::api::BufferUsages::UNIFORM,
+        })
+        .ok()?;
     Some(ClusterPipeline {
+        empty_probes,
         key,
         cluster_layout,
         pipeline,

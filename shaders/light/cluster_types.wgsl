@@ -13,7 +13,7 @@ struct LightClusterParams {
     viewport_height: u32,
     near_plane: f32,
     far_plane: f32,
-    _pad0: u32,
+    reflection_probe_count: u32,
     _pad1: u32,
 };
 
@@ -21,6 +21,6 @@ struct LightClusterParams {
 struct LightCluster {
     offset: u32,
     count: u32,
-    _pad0: u32,
-    _pad1: u32,
+    probe_offset: u32,
+    probe_count: u32,
 };

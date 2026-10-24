@@ -150,10 +150,31 @@ impl LightingInputs {
 
         let sky = world.get_resource::<EnvironmentLighting>();
         let brdf_lut = world.get_resource::<IblBrdfLut>();
-        let environment = sky.as_deref().map(|sky| Environment {
-            prefiltered: &sky.cube,
+        let capture = world
+            .get_resource::<acacia_render::camera::CurrentRenderCameraOutput>()
+            .is_some_and(|output| output.capture);
+        let reflections = world.get_resource::<crate::reflections::ReflectionLighting>();
+        let reflections = reflections.as_deref().filter(|_| !capture);
+        let sky_view = sky.as_deref().map(|sky| {
+            sky.cube
+                .texture
+                .create_view(&acacia_gpu::api::TextureViewDescriptor {
+                    dimension: Some(TextureViewDimension::CubeArray),
+                    ..Default::default()
+                })
+        });
+        let prefiltered = reflections
+            .map(|lighting| (&lighting.atlas.view, &lighting.atlas.sampler))
+            .or_else(|| {
+                sky_view
+                    .as_ref()
+                    .zip(sky.as_deref().map(|sky| &sky.cube.sampler))
+            });
+        let environment = (sky.is_some() || reflections.is_some()).then_some(Environment {
+            prefiltered,
             brdf_lut: brdf_lut.as_deref(),
-            irradiance: &sky.sh,
+            irradiance: sky.as_deref().map(|sky| &sky.sh),
+            reflection_probes: reflections.map(|lighting| &lighting.table),
         });
 
         let sources = LightingSources {

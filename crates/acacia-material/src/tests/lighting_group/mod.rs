@@ -38,10 +38,10 @@ fn each_variant_declares_its_bindings() {
     assert_eq!(bindings(LightingVariant::Lights), [0, 1, 2, 3, 15, 20]);
     assert_eq!(
         bindings(LightingVariant::Unshadowed),
-        [0, 1, 2, 3, 10, 11, 12, 13, 14, 17, 18, 19, 15, 20]
+        [0, 1, 2, 3, 10, 11, 12, 13, 14, 16, 17, 18, 19, 15, 20]
     );
     assert_eq!(
         bindings(LightingVariant::Shadowed),
-        (0..=14).chain([17, 18, 19, 15, 20]).collect::<Vec<_>>()
+        (0..=14).chain([16, 17, 18, 19, 15, 20]).collect::<Vec<_>>()
     );
 }

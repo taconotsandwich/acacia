@@ -23,6 +23,18 @@ impl Plugin for PbrPlugin {
         // before the frame), assemble the cube texture, and populate the
         // Skybox resource. The environment captures the sky the scene is
         // lit by, this one included, into the image-based lighting.
+        app.add_resource(crate::reflections::ReflectionState::default());
+        app.schedule
+            .add_exclusive_system(Phase::PreRender, crate::reflections::prepare);
+        if let Some(pipeline) = app
+            .world
+            .get_resource_mut::<acacia_render::RenderPipeline>()
+        {
+            let index = pipeline
+                .feature_index("acacia::light_clusters")
+                .unwrap_or(0);
+            pipeline.insert_feature(index, Box::new(crate::ReflectionProbesFeature));
+        }
         app.add_resource(SkyboxLoadState::default());
         app.schedule
             .add_exclusive_system(Phase::PreRender, load_skybox_cubemap);

@@ -69,7 +69,7 @@ fn fs_main(in: FullscreenOutput) -> DeferredLightingOutput {
     let view_dir = normalize(camera.camera_position - world_pos);
 
     // The screen-space ambient occlusion darkens the ambient light alone.
-    let ambient = scale_pbr_lighting(shade_indirect(surface, view_dir), screen_occlusion(in.uv));
+    let ambient = shade_indirect(surface, view_dir, world_pos, in.position.xy) * screen_occlusion(in.uv);
 
     // `hdr` holds cd/m² × pre_exposure: direct and probe light take the
     // camera's exposure here, while the G-buffer already holds emissive in

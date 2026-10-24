@@ -300,10 +300,17 @@ pub fn optional_lighting_groups_render(fixture: &Fixture) {
         texture,
         sampler: sampler(),
     };
+    let cube_array = prefiltered
+        .texture
+        .create_view(&api::TextureViewDescriptor {
+            dimension: Some(api::TextureViewDimension::CubeArray),
+            ..Default::default()
+        });
     let environment = Environment {
-        prefiltered: &prefiltered,
+        prefiltered: Some((&cube_array, &prefiltered.sampler)),
         brdf_lut: Some(&brdf_lut),
-        irradiance: &irradiance,
+        irradiance: Some(&irradiance),
+        reflection_probes: None,
     };
 
     let atlas = shadow_map(gpu, api::TextureViewDimension::D2, 1);

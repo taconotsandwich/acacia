@@ -2,6 +2,7 @@
 #import "surface.wgsl"
 #import "hair.wgsl"
 #import "sky.wgsl"
+#import "reflections.wgsl"
 
 struct IblParams {
     // (mip_count - 1) so the shader can avoid a divide.
@@ -16,8 +17,6 @@ struct IblParams {
 // `ibl_prefilter` is a mip-mapped specular cube; each mip is the
 // GGX-prefiltered convolution at a specific roughness. The shader picks
 // the mip via `lod = roughness * (PREFILTER_MIP_COUNT - 1)`.
-@group(1) @binding(11) var ibl_prefilter: texture_cube<f32>;
-@group(1) @binding(12) var ibl_prefilter_sampler: sampler;
 // `ibl_brdf_lut` is the 2D split-sum (scale, bias) LUT parameterised by
 // `(NdotV, roughness)` -- the .rg channels are the split-sum factors,
 // .ba are unused (the LUT is stored Rgba16Float because Rg16Float is
@@ -52,7 +51,7 @@ fn screen_occlusion(uv: vec2<f32>) -> f32 {
     return mix(top, bottom, weight.y);
 }
 
-fn shade_indirect(surface: PbrSurface, view_dir: vec3<f32>) -> PbrLighting {
+fn shade_indirect(surface: PbrSurface, view_dir: vec3<f32>, world_position: vec3<f32>, frag_xy: vec2<f32>) -> vec3<f32> {
     if surface.model == SHADING_MODEL_HAIR {
         let strand_normal = hair_normal(surface.aniso_t, view_dir);
         return hair_bsdf(surface, strand_normal, view_dir)
@@ -67,11 +66,7 @@ fn shade_indirect(surface: PbrSurface, view_dir: vec3<f32>) -> PbrLighting {
         * surface.base_color.rgb * (1.0 - surface.transmission);
     var specular = vec3<f32>(0.0);
     if ibl_params.enabled != 0u {
-        let radiance = textureSampleLevel(
-            ibl_prefilter, ibl_prefilter_sampler,
-            reflect(-view_dir, surface.normal),
-            surface.roughness * ibl_params.mip_max,
-        ).rgb;
+        let radiance = reflection_radiance(world_position, reflect(-view_dir, surface.normal), surface.roughness * ibl_params.mip_max, frag_xy);
         let brdf = textureSampleLevel(
             ibl_brdf_lut, ibl_brdf_lut_sampler,
             vec2<f32>(n_dot_v, surface.roughness), 0.0,

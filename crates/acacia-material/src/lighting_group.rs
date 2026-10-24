@@ -30,9 +30,7 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{BindGroupLayoutHandle, BindGroupStore, GpuDevice, GpuError};
 use acacia_light3d::shadow::ShadowBuffer;
-use acacia_light3d::{
-    AtmosphereTransmittance, IblBrdfLut, IblPrefilteredEnv, ENVIRONMENT_SH_COEFFICIENTS,
-};
+use acacia_light3d::{AtmosphereTransmittance, IblBrdfLut, ENVIRONMENT_SH_COEFFICIENTS};
 
 mod inputs;
 mod ltc;
@@ -182,10 +180,11 @@ fn layout_entries(variant: LightingVariant) -> Vec<BindGroupLayoutEntry> {
     if variant.lit_by_environment() {
         entries.extend([
             entry(10, buffer(BufferBindingType::Uniform)),
-            entry(11, color(true, TextureViewDimension::Cube)),
+            entry(11, color(true, TextureViewDimension::CubeArray)),
             entry(12, filtering),
             entry(13, color(true, TextureViewDimension::D2)),
             entry(14, filtering),
+            entry(16, buffer(BufferBindingType::Uniform)),
             // R32Float, which only some devices filter.
             entry(17, color(false, TextureViewDimension::D2)),
             entry(18, color(true, TextureViewDimension::D2Array)),
@@ -229,9 +228,11 @@ pub struct ShadowMaps<'a> {
 /// The scene's image-based lighting.
 #[derive(Clone, Copy)]
 pub struct Environment<'a> {
-    pub prefiltered: &'a IblPrefilteredEnv,
+    /// A cube-array view; layer zero is the sky and later layers are local probes.
+    pub prefiltered: Option<(&'a TextureView, &'a Sampler)>,
     pub brdf_lut: Option<&'a IblBrdfLut>,
-    pub irradiance: &'a Buffer,
+    pub irradiance: Option<&'a Buffer>,
+    pub reflection_probes: Option<&'a Buffer>,
 }
 
 /// What a lighting group binds.
@@ -277,6 +278,7 @@ pub struct LightingGroup {
     shadows: Option<ShadowPlaceholders>,
     environment: EnvironmentPlaceholders,
     sky_irradiance: Buffer,
+    reflection_probes: Buffer,
     parameters: LightingParameters,
     _unoccluded: Texture,
     unoccluded: TextureView,
@@ -333,6 +335,11 @@ impl LightingGroup {
             shadow_uniforms,
             shadows,
             environment: EnvironmentPlaceholders::new(gpu)?,
+            reflection_probes: zeroed(
+                "lighting_reflection_probes_placeholder",
+                std::mem::size_of::<crate::reflections::GpuReflectionTable>(),
+                acacia_gpu::api::BufferUsages::UNIFORM,
+            )?,
             sky_irradiance: zeroed(
                 "lighting_sky_irradiance_placeholder",
                 ENVIRONMENT_SH_COEFFICIENTS * 16,
@@ -360,8 +367,9 @@ impl LightingGroup {
             .transmittance(gpu, sources.atmosphere_transmittance)?;
         let environment = sources.environment;
         let environment_params = variant.lit_by_environment().then(|| {
-            &self.parameters.environment
-                [usize::from(environment.is_some_and(|env| env.brdf_lut.is_some()))]
+            &self.parameters.environment[usize::from(
+                environment.is_some_and(|env| env.brdf_lut.is_some() && env.prefiltered.is_some()),
+            )]
         });
         let [params, clusters, indices] =
             sources
@@ -375,7 +383,9 @@ impl LightingGroup {
             buffer_entry(20, &transmittance),
             buffer_entry(
                 15,
-                environment.map_or(&self.sky_irradiance, |env| env.irradiance),
+                environment
+                    .and_then(|env| env.irradiance)
+                    .unwrap_or(&self.sky_irradiance),
             ),
         ];
 
@@ -402,9 +412,8 @@ impl LightingGroup {
         if let Some(environment_params) = environment_params {
             let placeholders = &self.environment;
             let prefiltered = environment
-                .map_or((&placeholders.cube, &placeholders.sampler), |env| {
-                    (&env.prefiltered.view, &env.prefiltered.sampler)
-                });
+                .and_then(|env| env.prefiltered)
+                .unwrap_or((&placeholders.cube, &placeholders.sampler));
             let brdf_lut = environment
                 .and_then(|env| env.brdf_lut)
                 .map_or((&placeholders.flat, &placeholders.sampler), |lut| {
@@ -416,6 +425,12 @@ impl LightingGroup {
                 sampler_entry(12, prefiltered.1),
                 view_entry(13, brdf_lut.0),
                 sampler_entry(14, brdf_lut.1),
+                buffer_entry(
+                    16,
+                    environment
+                        .and_then(|env| env.reflection_probes)
+                        .unwrap_or(&self.reflection_probes),
+                ),
                 view_entry(17, sources.occlusion.unwrap_or(&self.unoccluded)),
                 view_entry(18, &self.ltc.view),
                 sampler_entry(19, &self.ltc.sampler),
@@ -477,7 +492,7 @@ impl EnvironmentPlaceholders {
         let cube = texture("lighting_environment_cube_placeholder", 6)?;
         let flat = texture("lighting_environment_lut_placeholder", 1)?;
         Ok(Self {
-            cube: view(&cube, TextureViewDimension::Cube),
+            cube: view(&cube, TextureViewDimension::CubeArray),
             flat: view(&flat, TextureViewDimension::D2),
             _cube: cube,
             _flat: flat,
