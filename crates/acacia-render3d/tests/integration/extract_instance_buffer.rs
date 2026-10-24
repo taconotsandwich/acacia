@@ -125,8 +125,8 @@ fn extracts_visible_entities_with_lod_fields() {
     assert_eq!(buffer.len(), 2, "both visible entities should be extracted");
     assert_eq!(
         buffer.as_bytes().len(),
-        224,
-        "two 112-byte records expected"
+        352,
+        "two 176-byte records expected"
     );
 }
 

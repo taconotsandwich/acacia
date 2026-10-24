@@ -299,6 +299,7 @@ fn build_chunk(
             let center = (min + max) * 0.5;
             instances.push(InstanceData {
                 model_matrix: Mat4::from(transform).to_cols_array_2d(),
+                previous_model_matrix: Mat4::from(transform).to_cols_array_2d(),
                 bounds_center: center.to_array(),
                 bounds_radius: (max - center).length(),
                 entity_index: entity.index(),

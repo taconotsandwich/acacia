@@ -31,7 +31,7 @@ use crate::upload_snapshot::UploadSnapshot;
 pub const DEFAULT_INSTANCE_CAPACITY: u32 = 4096;
 
 /// Byte size of a single `InstanceData` record in the storage buffer.
-pub const INSTANCE_DATA_SIZE: u64 = 112;
+pub const INSTANCE_DATA_SIZE: u64 = 176;
 
 fn buffer_size_for(capacity: u32) -> u64 {
     // Always allocate at least one element so `array<InstanceData>` always has
@@ -117,6 +117,7 @@ impl InstanceGpuBuffer {
             // shader's `instances[0]` access reads sane values.
             zero = InstanceData {
                 model_matrix: [[0.0; 4]; 4],
+                previous_model_matrix: [[0.0; 4]; 4],
                 bounds_center: [0.0; 3],
                 bounds_radius: 0.0,
                 mesh_id: 0,

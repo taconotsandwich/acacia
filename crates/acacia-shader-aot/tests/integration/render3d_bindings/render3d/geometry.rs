@@ -55,6 +55,7 @@ impl Target {
 pub fn instance(crossfade: f32) -> InstanceData {
     InstanceData {
         model_matrix: Mat4::IDENTITY.to_cols_array_2d(),
+        previous_model_matrix: Mat4::IDENTITY.to_cols_array_2d(),
         bounds_center: [0.0, 0.0, 0.5],
         bounds_radius: 0.25,
         crossfade_factor: crossfade,

@@ -74,6 +74,7 @@ const ROWS: [u32; 2] = [16, 48];
 #[derive(Clone)]
 struct MotionProbe {
     output: TextureHandle,
+    outputs: std::collections::HashMap<Entity, TextureHandle>,
     pipeline: Arc<GpuPipeline>,
     layout: Arc<BindGroupLayout>,
 }
@@ -101,7 +102,12 @@ impl RenderFeature for MotionProbeFeature {
             return;
         }
         let probe = world.resource::<MotionProbe>().clone();
-        graph.import_texture(PROBED, probe.output);
+        let output = world
+            .get_resource::<acacia_render::CurrentRenderCamera>()
+            .and_then(|camera| camera.entity)
+            .and_then(|camera| probe.outputs.get(&camera).copied())
+            .unwrap_or(probe.output);
+        graph.import_texture(PROBED, output);
         graph.add_pass("motion_probe", |builder| {
             builder.read(MOTION);
             builder.write_to(PROBED);
@@ -299,6 +305,7 @@ fn install_probe(app: &mut App, gpu: &GpuDevice) {
         .unwrap();
     app.add_resource(MotionProbe {
         output,
+        outputs: Default::default(),
         pipeline: Arc::new(pipeline),
         layout: Arc::new(layout),
     });
@@ -426,5 +433,127 @@ fn glowing_blue() -> PbrMaterial {
         emissive_color: [0.0, 0.0, 1.0],
         emissive_strength: 1.0 / exposure.exposure_multiplier_at(exposure.ev100),
         ..Default::default()
+    }
+}
+
+#[test]
+fn gpu_driven_instances_keep_their_own_previous_transforms() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for (samples, scale) in [(1, 1.0_f32), (4, 1.0), (1, 0.5), (4, 0.5)] {
+        let (mut app, target, camera) = composed_mixed_app(
+            &gpu,
+            false,
+            &[("motion-vectors-test", TEST_SHADERS)],
+            true,
+            samples,
+        );
+        look_orthographically(&mut app, camera);
+        app.world
+            .resource_mut::<acacia_render::RenderTargetSettings>()
+            .render_scale = scale;
+        let second = app.world.spawn();
+        let mut second_camera = app.world.get_component::<Camera3D>(camera).unwrap().clone();
+        second_camera.priority += 1;
+        let mut second_transform = *app
+            .world
+            .get_component::<GlobalTransform3D>(camera)
+            .unwrap();
+        second_transform.position.x += 64.0;
+        app.world.add_component(second, second_camera);
+        app.world.add_component(second, second_transform);
+        install_probe(&mut app, &gpu);
+        let second_probe = app.world.resource_mut::<TextureStore>().create(
+            &gpu,
+            &TextureDescriptor {
+                label: "second motion view",
+                size: Extent3d {
+                    width: SIZE,
+                    height: SIZE,
+                    depth_or_array_layers: 1,
+                },
+                format: TextureFormat::Rgba8Unorm,
+                usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: TextureDimension::D2,
+            },
+        );
+        app.world
+            .resource_mut::<MotionProbe>()
+            .outputs
+            .insert(second, second_probe);
+        app.world.register_component::<MeshFilter3D>("MeshFilter3D");
+        app.world
+            .register_component::<MeshRenderer3D>("MeshRenderer3D");
+        let moving = spawn_cube(&mut app, unlit_blue(), Vec2::new(4.75, 10.25));
+        spawn_cube(&mut app, unlit_blue(), Vec2::new(40.0, 40.0));
+        let other_moving = spawn_cube(&mut app, unlit_blue(), Vec2::new(76.75, 10.25));
+        spawn_cube(&mut app, unlit_blue(), Vec2::new(104.0, 40.0));
+        render_probed(&mut app, &target, &gpu);
+        assert!(
+            app.world
+                .get_resource::<acacia_material::gpu_driven_unlit::UnlitGpuDrivenState>()
+                .is_some(),
+            "fixture must exercise GPU-driven batching"
+        );
+        app.world
+            .get_component_mut::<GlobalTransform3D>(moving)
+            .unwrap()
+            .position
+            .x += 4.0;
+        app.world
+            .get_component_mut::<GlobalTransform3D>(other_moving)
+            .unwrap()
+            .position
+            .x -= 4.0;
+        let (_, motion) = render_probed(&mut app, &target, &gpu);
+        let instances = app.world.resource::<acacia_render3d::InstanceBuffer>();
+        assert!(
+            instances.data().iter().any(|instance| {
+                instance.model_matrix[3][0] - instance.previous_model_matrix[3][0] == -4.0
+            }),
+            "the culled instance data must retain the previous rendered transform"
+        );
+        drop(instances);
+        assert!(
+            app.world
+                .resource::<acacia_material::DrawLists>()
+                .unlit
+                .is_empty(),
+            "the moving object must be rendered by its GPU batch"
+        );
+        let coordinate = (16.0 * scale) as u32;
+        let start = ((coordinate * SIZE + coordinate) * 4) as usize;
+        let texel = &motion[start..start + 4];
+        assert_eq!(
+            texel[2], 255,
+            "moving GPU instance must write motion: {texel:?}"
+        );
+        assert!(
+            texel[0].abs_diff(((0.5 + 4.0 * scale / 16.0) * 255.0) as u8) <= 2,
+            "shared motion convention: {texel:?}"
+        );
+        let textures = app.world.resource::<TextureStore>();
+        let second_motion = pollster::block_on(acacia_gpu::read_texture_rgba8(
+            &gpu,
+            textures.texture(second_probe).unwrap(),
+            SIZE,
+            SIZE,
+        ));
+        drop(textures);
+        let other = &second_motion[start..start + 4];
+        assert_eq!(
+            other[2], 255,
+            "the other camera sees its moving instance: {other:?}"
+        );
+        let expected = ((0.5 - 4.0 * scale / 16.0) * 255.0) as u8;
+        assert!(
+            other[0].abs_diff(expected) <= 2,
+            "independent previous transform: {other:?}"
+        );
+        let (_, still) = render_probed(&mut app, &target, &gpu);
+        assert_eq!(still[start + 2], 0, "stopped instance must reserve zero");
     }
 }

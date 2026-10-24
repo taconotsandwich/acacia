@@ -162,6 +162,24 @@ impl ModelBindGroupStore {
             .is_some_and(|entry| entry.motion.is_moving())
     }
 
+    /// Previous transform for another writer of this renderable, in this frame.
+    pub fn previous_model_matrix(&self, entity: Entity, current: Mat4) -> Mat4 {
+        self.entries.get(&entity).map_or(current, |entry| {
+            entry.motion.drawn(current, self.frame).previous
+        })
+    }
+
+    /// Apply the same history to camera-collected GPU instance records.
+    pub fn update_instance_history(&self, instances: &mut InstanceBuffer) {
+        let previous = self
+            .entries
+            .iter()
+            .filter(|(_, entry)| entry.motion.frame == self.frame)
+            .map(|(entity, entry)| (entity.index(), entry.motion.previous.to_cols_array_2d()))
+            .collect();
+        instances.set_previous_models(&previous);
+    }
+
     pub fn rebind_instances(
         &mut self,
         gpu: &GpuDevice,

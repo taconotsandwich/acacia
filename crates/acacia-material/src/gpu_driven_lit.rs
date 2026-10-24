@@ -532,6 +532,12 @@ fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool
                 bounds_center: center.to_array(),
                 bounds_radius: radius,
                 model_matrix: model.to_cols_array_2d(),
+                previous_model_matrix: world
+                    .get_resource::<crate::draw::ModelBindGroupStore>()
+                    .map_or(model, |history| {
+                        history.previous_model_matrix(entity, model)
+                    })
+                    .to_cols_array_2d(),
                 material_key: stable_key(renderer.material.0.uuid().as_bytes()),
                 albedo_texture,
                 params,

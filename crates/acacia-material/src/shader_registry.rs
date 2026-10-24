@@ -313,11 +313,12 @@ pub const OBJECT_MOTION: ShaderVariantSet = ShaderVariantSet {
     root_path: "shaders/motion/object_motion.wgsl",
     root_source: embedded!("shaders/motion/object_motion.wgsl"),
     includes: &[
+        include_pair!("shaders/common/instance.wgsl"),
         include_pair!("shaders/common/uniforms.wgsl"),
         include_pair!("shaders/public/render/camera.wgsl"),
         include_pair!("shaders/common/motion.wgsl"),
     ],
-    define_sets: &[&[]],
+    define_sets: &[&[], &["GPU_DRIVEN_INSTANCING"]],
 };
 
 /// Fullscreen shaders initialized by both the 2D-only and 3D render paths.

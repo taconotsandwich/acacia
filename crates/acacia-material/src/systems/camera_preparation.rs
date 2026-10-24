@@ -6,6 +6,11 @@ pub(super) fn prepare_camera_render_job(world: &mut acacia_ecs::World, job: &Cam
     rebuild_visibility_for_camera(world, job);
     let _ = collect_draw_lists_for_camera(world, job);
     let _ = upload_instance_buffer_for_job(world);
+    // Rebuild batches after this camera collects its visible draws. Their
+    // compacted indices and matrices must describe this output, not the
+    // primary camera's earlier PreRender collection.
+    crate::gpu_driven_unlit::build_gpu_driven_unlit_batches(world);
+    crate::gpu_driven_lit::build_gpu_driven_lit_batches(world);
     let _ = flush_camera_uploads_for_job(world);
 }
 

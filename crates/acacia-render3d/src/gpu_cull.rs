@@ -28,7 +28,7 @@ use shader::{two_phase_cull_phase1_source, two_phase_cull_phase2_source};
 const DRAW_INDIRECT_ARGS_SIZE: u64 = 20;
 
 /// Size of a single `InstanceData` struct in bytes.
-const INSTANCE_DATA_STRIDE: u64 = 112;
+const INSTANCE_DATA_STRIDE: u64 = 176;
 
 /// GPU-side `CullParams` matching the WGSL struct in `shaders/cull/gpu_cull.wgsl`.
 /// std140 layout: 6 `vec4<f32>` planes (96) + `mat4x4<f32>` (64) +

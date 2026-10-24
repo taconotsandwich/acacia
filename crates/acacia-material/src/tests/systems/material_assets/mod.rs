@@ -346,6 +346,7 @@ fn static_batch_material_hydrates_without_a_mesh_renderer() {
         owner,
         vec![InstanceData {
             model_matrix: glam::Mat4::IDENTITY.to_cols_array_2d(),
+            previous_model_matrix: glam::Mat4::IDENTITY.to_cols_array_2d(),
             ..InstanceData::zeroed()
         }],
         vec![StaticInstanceBatch {

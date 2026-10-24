@@ -15,6 +15,7 @@ fn cpu_frustum_cull_count(instances: &[InstanceData], frustum: &Frustum) -> u32 
 fn make_instance(position: Vec3, radius: f32) -> InstanceData {
     InstanceData {
         model_matrix: [[0.0; 4]; 4],
+        previous_model_matrix: [[0.0; 4]; 4],
         bounds_center: position.into(),
         bounds_radius: radius,
         mesh_id: 0,

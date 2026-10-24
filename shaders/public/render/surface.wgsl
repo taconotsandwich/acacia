@@ -3,7 +3,7 @@
 
 #import "camera.wgsl"
 
-const ACACIA_SURFACE_ABI_REVISION: u32 = 2u;
+const ACACIA_SURFACE_ABI_REVISION: u32 = 3u;
 
 struct AcaciaSurfaceVertexInput {
     @location(0) position: vec3<f32>,
@@ -35,6 +35,7 @@ struct AcaciaInstanceData {
     _padding0: f32,
     _padding1: f32,
     _padding2: f32,
+    previous_model_matrix: mat4x4<f32>,
 };
 
 @group(0) @binding(0)

@@ -52,6 +52,8 @@ pub struct UnlitBatchInput {
     pub bounds_radius: f32,
     /// Per-instance model matrix (column-major), as the legacy draw would use.
     pub model_matrix: [[f32; 4]; 4],
+    /// Previous rendered model matrix from the shared object history.
+    pub previous_model_matrix: [[f32; 4]; 4],
     /// Stable key identifying the material. Two inputs sharing this key share a
     /// bindless slot (and thus an albedo texture + params record).
     pub material_key: u64,
@@ -224,6 +226,7 @@ pub(crate) fn build_batch_resources(
 
         instances.push(InstanceData {
             model_matrix: input.model_matrix,
+            previous_model_matrix: input.previous_model_matrix,
             bounds_center: input.bounds_center,
             bounds_radius: input.bounds_radius,
             mesh_id: batch,

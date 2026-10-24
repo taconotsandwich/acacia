@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn instance_data_size() {
-    assert_eq!(std::mem::size_of::<InstanceData>(), 112);
+    assert_eq!(std::mem::size_of::<InstanceData>(), 176);
 }
 
 #[test]
@@ -10,7 +10,7 @@ fn instance_data_is_pod() {
     // If this compiles, InstanceData satisfies Pod + Zeroable.
     let _zero: InstanceData = bytemuck::Zeroable::zeroed();
     let bytes: &[u8] = bytemuck::bytes_of(&_zero);
-    assert_eq!(bytes.len(), 112);
+    assert_eq!(bytes.len(), 176);
 }
 
 #[test]
@@ -91,10 +91,10 @@ fn as_bytes_returns_correct_count() {
     assert!(buf.as_bytes().is_empty());
 
     buf.push(bytemuck::Zeroable::zeroed());
-    assert_eq!(buf.as_bytes().len(), 112);
+    assert_eq!(buf.as_bytes().len(), 176);
 
     buf.push(bytemuck::Zeroable::zeroed());
-    assert_eq!(buf.as_bytes().len(), 224);
+    assert_eq!(buf.as_bytes().len(), 352);
 }
 
 #[test]

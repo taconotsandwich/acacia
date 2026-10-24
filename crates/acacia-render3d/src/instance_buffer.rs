@@ -33,12 +33,14 @@ pub struct InstanceData {
     pub crossfade_factor: f32,
     /// Padding to align to 16 bytes.
     pub _padding: [f32; 3],
+    /// Model matrix from the previous rendered frame.
+    pub previous_model_matrix: [[f32; 4]; 4],
 }
 
-// Compile-time assertion: InstanceData must be exactly 112 bytes.
+// Compile-time assertion: InstanceData must be exactly 176 bytes.
 const _: () = assert!(
-    std::mem::size_of::<InstanceData>() == 112,
-    "InstanceData must be exactly 112 bytes"
+    std::mem::size_of::<InstanceData>() == 176,
+    "InstanceData must be exactly 176 bytes"
 );
 
 /// ECS resource staging instance records for render preparation.
@@ -121,6 +123,19 @@ impl InstanceBuffer {
 
     pub fn data(&self) -> &[InstanceData] {
         &self.data
+    }
+
+    /// Fill previous matrices from the renderables' shared frame history.
+    pub fn set_previous_models(
+        &mut self,
+        previous: &std::collections::HashMap<u32, [[f32; 4]; 4]>,
+    ) {
+        for instance in &mut self.data {
+            instance.previous_model_matrix = previous
+                .get(&instance.entity_index)
+                .copied()
+                .unwrap_or(instance.model_matrix);
+        }
     }
 
     pub fn capacity(&self) -> u32 {
@@ -216,6 +231,7 @@ pub fn extract_instance_buffer_system(
 
         buffer.push(InstanceData {
             model_matrix: model_matrix.to_cols_array_2d(),
+            previous_model_matrix: model_matrix.to_cols_array_2d(),
             bounds_center: center.to_array(),
             bounds_radius: radius,
             mesh_id: entity.index(),

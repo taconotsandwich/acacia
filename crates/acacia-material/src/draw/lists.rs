@@ -97,6 +97,7 @@ fn instance_data_for_command(instance_index: usize, cmd: &DrawCommand) -> Instan
     let instance_key = instance_index.min(u32::MAX as usize) as u32;
     InstanceData {
         model_matrix: cmd.model_matrix.to_cols_array_2d(),
+        previous_model_matrix: cmd.model_matrix.to_cols_array_2d(),
         bounds_center: cmd.bounds_center.to_array(),
         bounds_radius: cmd.bounds_radius,
         mesh_id: instance_key,
@@ -112,6 +113,7 @@ fn instance_data_for_authored(instance_index: usize, cmd: &AuthoredDrawCommand) 
     let instance_key = instance_index.min(u32::MAX as usize) as u32;
     InstanceData {
         model_matrix: cmd.model_matrix.to_cols_array_2d(),
+        previous_model_matrix: cmd.model_matrix.to_cols_array_2d(),
         bounds_center: cmd.bounds_center.to_array(),
         bounds_radius: cmd.bounds_radius,
         mesh_id: instance_key,

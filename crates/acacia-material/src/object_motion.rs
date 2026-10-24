@@ -1,7 +1,9 @@
 //! The motion of the objects that moved, written into
 //! [`MOTION`](acacia_render::motion::MOTION) for the features that sample it.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
+
+mod instances;
 
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{self, TextureFormat};
@@ -30,7 +32,8 @@ pub const OBJECT_MOTION: &str = "acacia::object_motion";
 ///
 /// A pixel is written only where the object is the surface the depth holds,
 /// so alpha-cut and dithered pixels keep the motion of what is behind them.
-/// Instanced draws, transmissive and transparent ones write nothing.
+/// GPU-driven draws reuse their culled indices. Transmissive and transparent
+/// draws write nothing.
 pub struct ObjectMotionFeature;
 
 impl RenderFeature for ObjectMotionFeature {
@@ -72,6 +75,7 @@ impl RenderFeature for ObjectMotionFeature {
 
         graph.add_pass("object_motion", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
+            let instanced = instances::reads(b, world);
             b.write_color_with_clear(MOTION, MOTION_FORMAT, Color::TRANSPARENT);
             // Joins the depth's writers, loading and storing it while writing
             // nothing, so that it follows every pass that draws into the depth,
@@ -98,10 +102,25 @@ impl RenderFeature for ObjectMotionFeature {
                     return;
                 };
 
+                if instanced {
+                    instances::draw(ctx, world, res, &motion, &pipelines[2], camera_bg);
+                }
                 let pass = ctx.pass();
                 pass.set_bind_group(0, camera_bg, &[]);
                 let mut double_sided = None;
+                let unlit_batch_only = instanced
+                    && world
+                        .get_resource::<crate::draw::GpuDrivenDraw>()
+                        .is_some_and(|draw| draw.enabled)
+                    && world
+                        .get_resource::<crate::gpu_driven_unlit::UnlitGpuDrivenState>()
+                        .is_none();
                 for cmd in moving_draws(&draw_lists) {
+                    // Standalone GPU-driven draws use the command only as a
+                    // mesh/material template; its model is not another draw.
+                    if unlit_batch_only && cmd.pipeline_kind == crate::MaterialPipelineKind::Unlit {
+                        continue;
+                    }
                     let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {
                         continue;
                     };
@@ -164,9 +183,10 @@ impl PipelineKey {
 /// The object motion shader and its pipelines, for each target the outputs
 /// that write motion draw into: culling back faces, then culling none.
 pub struct ObjectMotionGpu {
-    module: api::ShaderModule,
-    layout: api::PipelineLayout,
-    pipelines: HashMap<PipelineKey, [api::RenderPipeline; 2]>,
+    modules: [api::ShaderModule; 2],
+    layouts: [api::PipelineLayout; 2],
+    instance_layout: api::BindGroupLayout,
+    pipelines: HashMap<PipelineKey, [api::RenderPipeline; 3]>,
 }
 
 impl Resource for ObjectMotionGpu {}
@@ -217,9 +237,25 @@ impl ObjectMotionGpu {
             bind_group_layouts: &[Some(camera), Some(model)],
             immediate_size: 0,
         })?;
+        let package = crate::shader_package::variant(
+            shaders.library(),
+            "object_motion",
+            BTreeSet::from(["GPU_DRIVEN_INSTANCING".to_string()]),
+        )?;
+        let instanced_module = gpu.create_shader_module(&api::ShaderModuleDescriptor {
+            label: Some("object_motion_instances"),
+            package: &package,
+        })?;
+        let instance_layout = unlit.gpu_driven_instance_bgl.clone();
+        let instanced_layout = gpu.create_pipeline_layout(&api::PipelineLayoutDescriptor {
+            label: Some("object_motion_instances"),
+            bind_group_layouts: &[Some(camera), Some(&instance_layout)],
+            immediate_size: 0,
+        })?;
         Ok(Self {
-            module,
-            layout,
+            modules: [module, instanced_module],
+            layouts: [layout, instanced_layout],
+            instance_layout,
             pipelines: HashMap::new(),
         })
     }
@@ -228,20 +264,20 @@ impl ObjectMotionGpu {
         &self,
         gpu: &GpuDevice,
         key: PipelineKey,
-    ) -> Result<[api::RenderPipeline; 2], GpuError> {
+    ) -> Result<[api::RenderPipeline; 3], GpuError> {
         let vertex_layout = SurfaceVertex::position_only_layout();
-        let pipeline = |label, cull_mode| {
+        let pipeline = |label, cull_mode, variant: usize| {
             gpu.create_render_pipeline(&api::RenderPipelineDescriptor {
                 label: Some(label),
-                layout: Some(&self.layout),
+                layout: Some(&self.layouts[variant]),
                 vertex: api::VertexState {
-                    module: &self.module,
+                    module: &self.modules[variant],
                     entry_point: Some("vs_main"),
                     buffers: std::slice::from_ref(&vertex_layout),
                     compilation_options: Default::default(),
                 },
                 fragment: Some(api::FragmentState {
-                    module: &self.module,
+                    module: &self.modules[variant],
                     entry_point: Some("fs_main"),
                     targets: &[Some(api::ColorTargetState {
                         format: MOTION_FORMAT,
@@ -272,8 +308,9 @@ impl ObjectMotionGpu {
             })
         };
         Ok([
-            pipeline("object_motion", Some(api::Face::Back))?,
-            pipeline("object_motion_double_sided", None)?,
+            pipeline("object_motion", Some(api::Face::Back), 0)?,
+            pipeline("object_motion_double_sided", None, 0)?,
+            pipeline("object_motion_instances", Some(api::Face::Back), 1)?,
         ])
     }
 }
