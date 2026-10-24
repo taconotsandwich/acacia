@@ -6,8 +6,8 @@ use crate::{RenderPipeline, RenderingPath};
 use super::validation::is_2d_renderer_config;
 use super::PipelineConfig;
 
-/// The feature that lights a ForwardPlus pipeline.
-const FORWARD_PLUS_LIGHTING: &str = "acacia::forward_plus_lighting";
+/// The feature that lists the lights reaching each cluster of the view.
+const LIGHT_CLUSTERS: &str = "acacia::light_clusters";
 
 /// The rendering path `config` names, if it is a 3D renderer that names one.
 /// Errors on a value that names no path.
@@ -27,8 +27,8 @@ pub fn authored_rendering_path(config: &PipelineConfig) -> Result<Option<Renderi
 
 /// Shape `pipeline` for `path`, or for no path, and return one message for
 /// each feature that `config` turns on and the path draws without. The
-/// pipeline still draws then, without that feature. A ForwardPlus pipeline
-/// without the clustered lighting draws as Forward, which is reported too.
+/// pipeline still draws then, without that feature. A pipeline without the
+/// light clusters shades every light at every pixel, which is reported too.
 pub fn shape_for_rendering_path(
     config: &PipelineConfig,
     path: Option<RenderingPath>,
@@ -53,10 +53,10 @@ pub fn shape_for_rendering_path(
             )
         })
         .collect();
-    if path == RenderingPath::ForwardPlus && !pipeline.has_feature(FORWARD_PLUS_LIGHTING) {
+    if !pipeline.has_feature(LIGHT_CLUSTERS) {
         messages.push(format!(
-            "the ForwardPlus rendering path lights through \"{FORWARD_PLUS_LIGHTING}\", which \
-             the pipeline does not have; the renderer draws as Forward"
+            "the {path:?} rendering path clusters its lights through \"{LIGHT_CLUSTERS}\", \
+             which the pipeline does not have; the renderer shades every light at every pixel"
         ));
     }
     messages

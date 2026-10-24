@@ -472,7 +472,7 @@ pub fn prepare_authored_material_gpu(world: &mut World) {
         let pipeline = world.resource::<LitPipelineRes>();
         [
             pipeline.camera_bg_layout,
-            pipeline.light_bg_layout,
+            pipeline.lighting.lights,
             pipeline.model_bg_layout,
         ]
     };

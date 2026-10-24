@@ -3,6 +3,13 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Rendering3D;
 
+public enum ShadowFilter
+{
+    Hard = 0,
+    Pcf = 1,
+    Pcss = 2,
+}
+
 public sealed class AcaciaShadowFeature : AcaciaRendererFeatureAsset3D
 {
     [SerializeField]
@@ -33,10 +40,9 @@ public sealed class AcaciaShadowFeature : AcaciaRendererFeatureAsset3D
     [InspectorOrder(22)]
     internal float normal_bias = 0.02f;
     [SerializeField]
-    [InspectorName("Filter Radius")]
+    [InspectorName("Filter")]
     [InspectorOrder(23)]
-    [Range(0.0f, 2.0f)]
-    internal int filter_radius = 1;
+    internal ShadowFilter filter = ShadowFilter.Pcf;
     [SerializeField]
     [InspectorName("Cascade Split Lambda")]
     [InspectorOrder(24)]
@@ -55,7 +61,15 @@ public sealed class AcaciaShadowFeature : AcaciaRendererFeatureAsset3D
     public float DepthBias { get => depth_bias; set => depth_bias = value; }
     public float SlopeBias { get => slope_bias; set => slope_bias = value; }
     public float NormalBias { get => normal_bias; set => normal_bias = value; }
-    public int FilterRadius { get => filter_radius; set => filter_radius = value; }
+    public ShadowFilter Filter
+    {
+        get => filter;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            filter = value;
+        }
+    }
     public float CascadeSplitLambda { get => cascade_split_lambda; set => cascade_split_lambda = value; }
     public AcaciaShadowQuality Quality
     {
@@ -79,7 +93,7 @@ public sealed class AcaciaShadowFeature : AcaciaRendererFeatureAsset3D
             Setting(nameof(depth_bias), DepthBias),
             Setting(nameof(slope_bias), SlopeBias),
             Setting(nameof(normal_bias), NormalBias),
-            Setting(nameof(filter_radius), FilterRadius),
+            Setting(nameof(filter), (int)Filter),
             Setting(nameof(cascade_split_lambda), CascadeSplitLambda),
             Setting(nameof(quality), (int)Quality),
         };
@@ -100,8 +114,8 @@ public sealed class AcaciaShadowFeature : AcaciaRendererFeatureAsset3D
             AddInvalidSetting(assetId, diagnostics, nameof(slope_bias), "must be finite and non-negative.");
         if (!IsFinite(NormalBias) || NormalBias < 0.0f)
             AddInvalidSetting(assetId, diagnostics, nameof(normal_bias), "must be finite and non-negative.");
-        if (FilterRadius < 0 || FilterRadius > 2)
-            AddInvalidSetting(assetId, diagnostics, nameof(filter_radius), "must be between 0 and 2.");
+        if (!Enum.IsDefined(typeof(ShadowFilter), Filter))
+            AddInvalidSetting(assetId, diagnostics, nameof(filter), "must be Hard, Pcf, or Pcss.");
         if (!IsFinite(CascadeSplitLambda) || CascadeSplitLambda < 0.0f || CascadeSplitLambda > 1.0f)
             AddInvalidSetting(assetId, diagnostics, nameof(cascade_split_lambda), "must be finite and between 0 and 1.");
         if (!Enum.IsDefined(typeof(AcaciaShadowQuality), Quality))
@@ -121,7 +135,7 @@ public sealed class AcaciaTransparentFeature : AcaciaRendererFeatureAsset3D
     public override string DisplayName => "Transparent";
 }
 
-public sealed class AcaciaForwardPlusLightingFeature : AcaciaRendererFeatureAsset3D
+public sealed class AcaciaLightClustersFeature : AcaciaRendererFeatureAsset3D
 {
     [SerializeField]
     [Group("Clustering")]
@@ -142,8 +156,8 @@ public sealed class AcaciaForwardPlusLightingFeature : AcaciaRendererFeatureAsse
     public int ClusterCountZ { get => cluster_count_z; set => cluster_count_z = value; }
     public int MaxLightsPerCluster { get => max_lights_per_cluster; set => max_lights_per_cluster = value; }
 
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.ForwardPlusLighting;
-    public override string DisplayName => "Forward Plus Lighting";
+    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.LightClusters;
+    public override string DisplayName => "Light Clusters";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[]

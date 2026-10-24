@@ -69,8 +69,8 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
         true,
     ),
     descriptor(
-        "AcaciaForwardPlusLightingFeature",
-        "acacia::forward_plus_lighting",
+        "AcaciaLightClustersFeature",
+        "acacia::light_clusters",
         RENDERER_3D,
         PKG_RENDER3D,
         true,
@@ -99,6 +99,13 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
     descriptor(
         "AcaciaSsaoFeature",
         "acacia::ssao",
+        RENDERER_3D,
+        PKG_RENDER3D,
+        true,
+    ),
+    descriptor(
+        "AcaciaContactShadowFeature",
+        "acacia::contact_shadows",
         RENDERER_3D,
         PKG_RENDER3D,
         true,
@@ -262,11 +269,11 @@ pub(crate) fn normalize_feature_settings(
             insert_non_negative_f32(&mut settings, source, "depth_bias", 0.005)?;
             insert_non_negative_f32(&mut settings, source, "slope_bias", 1.5)?;
             insert_non_negative_f32(&mut settings, source, "normal_bias", 0.02)?;
-            insert_u32(&mut settings, source, "filter_radius", 1, 0, 2)?;
+            insert_enum(&mut settings, source, "filter", 1, &[0, 1, 2])?;
             insert_f32_range(&mut settings, source, "cascade_split_lambda", 0.5, 0.0, 1.0)?;
             insert_enum(&mut settings, source, "quality", 1, &[0, 1, 2, 3])?;
         }
-        "AcaciaForwardPlusLightingFeature" => {
+        "AcaciaLightClustersFeature" => {
             insert_u32(&mut settings, source, "tile_size", 16, 1, u32::MAX)?;
             insert_u32(&mut settings, source, "cluster_count_z", 24, 1, u32::MAX)?;
             insert_u32(
@@ -277,6 +284,18 @@ pub(crate) fn normalize_feature_settings(
                 1,
                 u32::MAX,
             )?;
+        }
+        "AcaciaVolumetricFeature" => {
+            insert_u32(&mut settings, source, "grid_width", 160, 1, 256)?;
+            insert_u32(&mut settings, source, "grid_height", 90, 1, 256)?;
+            insert_u32(&mut settings, source, "depth_slices", 64, 1, 256)?;
+        }
+        "AcaciaContactShadowFeature" => {
+            insert_non_negative_f32(&mut settings, source, "length", 0.5)?;
+            insert_non_negative_f32(&mut settings, source, "max_distance", 50.0)?;
+            insert_non_negative_f32(&mut settings, source, "thickness", 0.1)?;
+            insert_u32(&mut settings, source, "steps", 16, 1, 64)?;
+            insert_bool(&mut settings, source, "half_resolution", true)?;
         }
         "AcaciaSsaoFeature" => {
             insert_non_negative_f32(&mut settings, source, "radius", 0.5)?;
@@ -338,15 +357,27 @@ fn allowed_fields(authored_type: &str) -> &'static [&'static str] {
             "depth_bias",
             "slope_bias",
             "normal_bias",
-            "filter_radius",
+            "filter",
             "cascade_split_lambda",
             "quality",
         ],
-        "AcaciaForwardPlusLightingFeature" => {
-            &["tile_size", "cluster_count_z", "max_lights_per_cluster"]
-        }
+        "AcaciaLightClustersFeature" => &["tile_size", "cluster_count_z", "max_lights_per_cluster"],
         "AcaciaSsaoFeature" => &["radius", "bias", "sample_count"],
         "AcaciaDepthOfFieldFeature" => &["max_blur_radius"],
+        "AcaciaMotionBlurFeature" => &["amount", "max_blur_radius", "sample_count"],
+        "AcaciaTemporalAntiAliasingFeature" => &[
+            "quality",
+            "sharpness",
+            "current_frame_weight",
+            "anti_flicker",
+        ],
+        "AcaciaContactShadowFeature" => &[
+            "length",
+            "max_distance",
+            "steps",
+            "thickness",
+            "half_resolution",
+        ],
         "AcaciaBloomFeature" => &["threshold", "intensity", "scatter", "max_iterations"],
         "AcaciaColorGradingFeature" => &[
             "mode",

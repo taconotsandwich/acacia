@@ -27,13 +27,15 @@ use crate::gpu_driven_unlit::{
     build_gpu_driven_unlit_batches, GpuDrivenUnlitConfig, UnlitGpuCullFeature,
 };
 use crate::instance_gpu_buffer::prepare_instance_buffer;
+use crate::light_clusters::LightClustersFeature;
 use crate::loader::{
     MaterialInstanceLoader, MaterialLoader, MaterialShaderLoader, PbrMaterialLoader,
     StylizedMaterialLoader,
 };
 use crate::material::MaterialStore;
 use crate::pbr_features::{
-    DeferredLightingFeature, ForwardOpaquePbrFeature, ForwardTransmissiveFeature, GBufferFeature,
+    DeferredLightingFeature, DepthNormalPrepassFeature, ForwardOpaquePbrFeature,
+    ForwardTransmissiveFeature, GBufferFeature,
 };
 use crate::project_material::{
     prepare_authored_material_gpu, AuthoredMaterialGpuStore, AuthoredMaterialOverrideStore,
@@ -54,6 +56,7 @@ pub struct UnlitPlugin;
 
 impl Plugin for UnlitPlugin {
     fn build(&self, app: &mut App) {
+        acacia_zone::register_zone_override::<crate::ContactShadowOverride>(&mut app.world);
         // Register shared resources (infrastructure from 6g)
         app.add_resource(MaterialStore::new());
         app.add_resource(AuthoredMaterialStore::new());
@@ -119,7 +122,14 @@ impl Plugin for UnlitPlugin {
         let pipeline = app.world.resource_mut::<RenderPipeline>();
         pipeline.add_feature(Box::new(SkinnedMeshDeformFeature));
         pipeline.add_feature(Box::new(ShadowFeature));
+        // Every lit pass after it shades the lights its pixel's cluster lists.
+        pipeline.add_feature(Box::new(LightClustersFeature::new()));
         pipeline.add_feature(Box::new(GBufferFeature));
+        // The forward paths' stand-in for the G-buffer the screen-space
+        // features read, drawn only while one draws. It precedes the depth
+        // copy and SSAO, which the advanced plugin inserts before deferred
+        // lighting.
+        pipeline.add_feature(Box::new(DepthNormalPrepassFeature));
         pipeline.add_feature(Box::new(DeferredLightingFeature));
         // Frustum-only multi-batch GPU cull for the unlit forward pass. Adds the
         // `gpu_cull` passes only when `BuildGpuDrivenUnlitBatches` published an
@@ -132,9 +142,9 @@ impl Plugin for UnlitPlugin {
         // Forward-extended opaque PBR pass. Registered after deferred lighting
         // and the opaque forward pass so its lobe shading composites over the
         // deferred `hdr` result, and before the skybox / transparent passes so
-        // its depth-written geometry occludes them. Materials without extension
-        // lobes never route here, so a scene with none produces a byte-identical
-        // graph (the pass runs empty and returns immediately).
+        // its depth-written geometry occludes them. On the deferred path only
+        // materials with more lobes than the G-buffer holds route here; with
+        // none the pass runs empty and returns immediately.
         pipeline.add_feature(Box::new(ForwardOpaquePbrFeature));
         pipeline.add_feature(Box::new(SkyFeature::default()));
         // Scene-color snapshot + forward transmissive pass. The snapshot
@@ -393,12 +403,14 @@ impl UnlitPlugin {
         world.insert_resource(init.lit_pipeline);
         world.insert_resource(init.draw_lists);
         world.insert_resource(init.light_buffer);
+        world.insert_resource(init.lighting_group);
         world.insert_resource(init.instance_gpu_buffer);
         world.insert_resource(init.pbr_pipeline);
         world.insert_resource(init.stylized_pipeline);
         world.insert_resource(init.deferred_lighting_pipeline);
         let shadow_uniform_handle = init.shadow_depth_pipeline.shadow_uniform_buffer;
         world.insert_resource(init.shadow_depth_pipeline);
+        world.insert_resource(crate::shadow_feature::LocalShadowMaps::default());
         world.insert_resource(acacia_light3d::shadow::ShadowUniformBuffer {
             buffer: shadow_uniform_handle,
         });

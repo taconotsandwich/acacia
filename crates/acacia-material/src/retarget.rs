@@ -68,7 +68,7 @@ pub fn retarget_material_pipelines(world: &mut World) {
         world,
         &settings,
         |res: &DeferredLightingPipelineRes| res.target,
-        |_, gpu, shaders, _, settings| DeferredLightingPipelineRes::new(gpu, shaders, settings),
+        DeferredLightingPipelineRes::retargeted,
     );
     retarget(
         world,

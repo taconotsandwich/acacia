@@ -517,11 +517,11 @@ id = 13
 name = "Specular"
 group = true
 flag = "SPECULAR"
-active = "self.specular != 1.0 || self.specular_color != [1.0; 3] || self.ior != 1.5 || self.specular_texture.is_some()"
+active = "self.specular != 1.0 || self.specular_color != [1.0; 3] || self.specular_texture.is_some()"
 fields = [
     { name = "Factor", native = "specular", kind = "float", default = 1, activates = true },
     { name = "Color", native = "specular_color", kind = "color", default = 1, activates = true },
-    { name = "Ior", native = "ior", kind = "float", default = 1.5, activates = true },
+    { name = "Ior", native = "ior", kind = "float", default = 1.5, activates = false },
     { name = "TextureAsset", native = "specular_texture", kind = "texture", default = 0, activates = true },
 ]
 
@@ -568,3 +568,27 @@ fields = [{ name = "Samplers", native = "samplers", kind = "samplers" }]
 id = 18
 name = "LobeFlags"
 fields = [{ name = "LobeFlags", native = "lobe_flags", kind = "uint" }]
+
+[[material_slots]]
+id = 19
+name = "ShadingModel"
+fields = [{ name = "ShadingModel", native = "shading_model", kind = "model" }]
+
+[[material_slots]]
+id = 20
+name = "Hair"
+group = true
+fields = [
+    { name = "Specular", native = "hair_specular", kind = "float", default = 0.5 },
+    { name = "Shift", native = "hair_shift", kind = "float", default = 0.035 },
+    { name = "Scatter", native = "hair_scatter", kind = "float", default = 0 },
+]
+
+[[material_slots]]
+id = 21
+name = "Eye"
+group = true
+fields = [
+    { name = "CorneaIor", native = "cornea_ior", kind = "float", default = 1.376 },
+    { name = "IrisDepth", native = "iris_depth", kind = "float", default = 0 },
+]

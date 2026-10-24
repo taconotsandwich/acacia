@@ -27,7 +27,7 @@ pub enum RenderingPath {
     Forward = 0,
     ForwardPlus = 1,
     /// The path a renderer that names none draws with: the one the plugins
-    /// build, and so far the only one with shadows and image-based lighting.
+    /// build.
     #[default]
     Deferred = 2,
 }
@@ -150,6 +150,14 @@ pub trait RenderFeature: Send + Sync + 'static {
     /// shaped for one of them turns it on.
     fn required_by(&self) -> RenderingPaths {
         RenderingPaths::NONE
+    }
+
+    /// Whether this feature draws only for the features after it: only
+    /// while a later feature the pipeline draws requires a slot it
+    /// produces that no feature drawn before that one produces. A prepass
+    /// is one, drawn for the effects that read what it makes.
+    fn drawn_on_demand(&self) -> bool {
+        false
     }
 }
 

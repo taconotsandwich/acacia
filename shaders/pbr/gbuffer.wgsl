@@ -9,6 +9,7 @@
 #endif
 
 #import "gbuffer_material.wgsl"
+#import "gbuffer_encode.wgsl"
 #import "shading/direct.wgsl"
 #import "shading/indirect.wgsl"
 
@@ -33,21 +34,101 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> GBuff
     // materials leave the flag off, so this branch never runs for them.
     if (material_double_sided() && !front_facing) {
         surface.normal = -surface.normal;
+        surface.clearcoat_normal = -surface.clearcoat_normal;
     }
-    alpha_discard(surface);
+    let coverage = alpha_coverage(surface);
+#ifdef ALPHA_TO_COVERAGE
+    out.coverage = coverage;
+#endif
 
-    out.albedo = surface.base_color;
-    out.normal = vec4<f32>(surface.normal, surface.occlusion);
+    // Deferred surfaces have no specular lobe, so their F0 is grey.
+    out.albedo = vec4<f32>(surface.base_color.rgb, encode_dielectric_f0(surface.specular_f0.r));
+    // A Hair surface keeps its strand where the normal goes.
+    let hair = surface.model == SHADING_MODEL_HAIR;
+    out.normal = vec4<f32>(select(surface.normal, surface.aniso_t, hair), surface.occlusion);
     out.metallic_roughness = vec2<f32>(surface.metallic, surface.roughness);
+    let slab = encode_gbuffer_slab(surface, gbuffer_extension());
+    out.emissive = vec4<f32>(surface.emissive * camera.pre_exposure, slab.t);
+    out.model = slab.model;
+    return out;
+}
 
-    // Emissive is in nits; it is stored exposed, as `hdr` will hold it.
-    out.emissive = vec4<f32>(surface.emissive * camera.pre_exposure, 1.0);
+// The one extension the material routed to the G-buffer may carry.
+fn gbuffer_extension() -> u32 {
+    let lobes = material.texture_flags.y;
+    if (lobes & MATERIAL_CLEARCOAT) != 0u {
+        return GBUFFER_EXTENSION_COAT;
+    }
+    if (lobes & MATERIAL_SHEEN) != 0u {
+        return GBUFFER_EXTENSION_SHEEN;
+    }
+    if (lobes & MATERIAL_ANISOTROPY) != 0u {
+        return GBUFFER_EXTENSION_ANISOTROPY;
+    }
+    return GBUFFER_EXTENSION_NONE;
+}
 
+// The normal and metallic-roughness of the depth-normal prepass, laid out
+// as the G-buffer lays them out, for the screen-space effects of the
+// forward paths.
+struct DepthNormalOutput {
+    @location(0) normal: vec4<f32>,
+    @location(1) metallic_roughness: vec2<f32>,
+#ifdef ALPHA_TO_COVERAGE
+    @builtin(sample_mask) coverage: u32,
+#endif
+};
+
+// A forward pass's color, with the samples it covers in a multisampled
+// build, the ones the depth-normal prepass covered.
+struct ForwardOutput {
+    @location(0) color: vec4<f32>,
+#ifdef ALPHA_TO_COVERAGE
+    @builtin(sample_mask) coverage: u32,
+#endif
+};
+
+fn forward_output(color: vec4<f32>, coverage: u32) -> ForwardOutput {
+    var out: ForwardOutput;
+    out.color = color;
+#ifdef ALPHA_TO_COVERAGE
+    out.coverage = coverage;
+#endif
     return out;
 }
 
 @fragment
-fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
+fn fs_depth_normal(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> DepthNormalOutput {
+    let crossfade_factor: f32 = in.crossfade_factor;
+#ifdef LOD_CROSSFADE
+    if (lod_dither_discard(in.clip_position.xy, crossfade_factor)) {
+        discard;
+    }
+#endif
+    var surface = sample_pbr_surface(in);
+    if (material_double_sided() && !front_facing) {
+        surface.normal = -surface.normal;
+    }
+    let coverage = alpha_coverage(surface);
+
+    var out: DepthNormalOutput;
+    out.normal = vec4<f32>(surface.normal, surface.occlusion);
+    out.metallic_roughness = vec2<f32>(surface.metallic, surface.roughness);
+#ifdef ALPHA_TO_COVERAGE
+    out.coverage = coverage;
+#endif
+    return out;
+}
+
+// The position on the screen, with y down, that `world_position` projects to.
+fn screen_uv(world_position: vec3<f32>) -> vec2<f32> {
+    let clip = camera.view_proj * vec4<f32>(world_position, 1.0);
+    let ndc = clip.xy / max(clip.w, EPSILON);
+    return vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+}
+
+@fragment
+fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> ForwardOutput {
     let crossfade_factor: f32 = in.crossfade_factor;
 #ifdef LOD_CROSSFADE
     if (lod_dither_discard(in.clip_position.xy, crossfade_factor)) {
@@ -62,22 +143,29 @@ fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
         surface.normal = -surface.normal;
         surface.clearcoat_normal = -surface.clearcoat_normal;
     }
-    alpha_discard(surface);
+    let coverage = alpha_coverage(surface);
 
     let view_dir = normalize(camera.camera_position - in.world_position);
-    let color = shade_indirect(surface, view_dir)
-        + shade_direct(surface, in.world_position, view_dir);
+    // The screen-space ambient occlusion darkens the ambient light alone. A
+    // pass that does not read it binds a texel of 1.
+    let occlusion = screen_occlusion(screen_uv(in.world_position));
+    let color = shade_indirect(surface, view_dir) * occlusion
+        + shade_direct(surface, in.clip_position.xy, in.world_position, view_dir);
 
     // Light and emissive (in nits) take the camera's exposure, as the
     // deferred lighting pass applies it.
-    return vec4<f32>((color + surface.emissive) * camera.pre_exposure, surface.base_color.a);
+    return forward_output(
+        vec4<f32>((color + surface.emissive) * camera.pre_exposure, surface.base_color.a),
+        coverage,
+    );
 }
 
 // Scene-color snapshot bindings for the forward transmissive pass. The
 // snapshot is the mip-pyramided copy of everything opaque (deferred lighting
 // + forward opaque + skybox) taken by the scene_color_copy pass; rougher
-// transmission reads blurrier mips. Only `fs_transmissive` uses the snapshot
-// bindings in scene group 1; the other entry points use their own scene layout.
+// transmission reads blurrier mips. Only `fs_transmissive` uses the snapshot,
+// which its pipeline binds beside the camera in group 0; the other entry
+// points bind the camera alone there.
 struct SceneColorParams {
     // Highest sampleable mip index of the snapshot pyramid.
     mip_max: f32,
@@ -85,9 +173,9 @@ struct SceneColorParams {
     _pad1:   f32,
     _pad2:   f32,
 };
-@group(1) @binding(1) var scene_color_texture: texture_2d<f32>;
-@group(1) @binding(2) var scene_color_sampler: sampler;
-@group(1) @binding(3) var<uniform> scene_color: SceneColorParams;
+@group(0) @binding(1) var scene_color_texture: texture_2d<f32>;
+@group(0) @binding(2) var scene_color_sampler: sampler;
+@group(0) @binding(3) var<uniform> scene_color: SceneColorParams;
 
 // Forward transmissive fragment entry (KHR_materials_transmission +
 // KHR_materials_volume + KHR_materials_ior). Transmission is glass/liquid,
@@ -97,7 +185,7 @@ struct SceneColorParams {
 // recursion: transmissive surfaces see the opaque world but not each other
 // (the accepted standard cut; Bevy's default does the same).
 @fragment
-fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
+fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> ForwardOutput {
     let crossfade_factor: f32 = in.crossfade_factor;
 #ifdef LOD_CROSSFADE
     if (lod_dither_discard(in.clip_position.xy, crossfade_factor)) {
@@ -109,7 +197,7 @@ fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
         surface.normal = -surface.normal;
         surface.clearcoat_normal = -surface.clearcoat_normal;
     }
-    alpha_discard(surface);
+    let coverage = alpha_coverage(surface);
 
     let view_dir = normalize(camera.camera_position - in.world_position);
 
@@ -119,7 +207,7 @@ fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     // shrinks by the transmitted fraction. Clearcoat/sheen/specular lobes
     // shade as usual.
     var color = shade_indirect(surface, view_dir)
-        + shade_direct(surface, in.world_position, view_dir);
+        + shade_direct(surface, in.clip_position.xy, in.world_position, view_dir);
 
     // Refract the view ray at the surface (KHR_materials_volume), march it
     // through `thickness` world units of the medium, and project the exit
@@ -130,9 +218,7 @@ fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     let ior = max(material.ior, 1.0);
     let refracted = refract(-view_dir, surface.normal, 1.0 / ior);
     let exit_position = in.world_position + refracted * surface.thickness;
-    let exit_clip = camera.view_proj * vec4<f32>(exit_position, 1.0);
-    let exit_ndc = exit_clip.xy / max(exit_clip.w, EPSILON);
-    let scene_uv = vec2<f32>(exit_ndc.x * 0.5 + 0.5, 0.5 - exit_ndc.y * 0.5);
+    let scene_uv = screen_uv(exit_position);
 
     // Rougher transmission reads a blurrier pyramid mip (the snapshot's
     // box-filtered chain stands in for GGX transmission roughness).
@@ -160,8 +246,11 @@ fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     // The snapshot holds light the camera has already exposed; the reflected
     // light and emissive (in nits) take its exposure here.
     let exposed = (color + surface.emissive) * camera.pre_exposure;
-    return vec4<f32>(
-        exposed + btdf * surface.transmission * (1.0 - surface.metallic),
-        surface.base_color.a,
+    return forward_output(
+        vec4<f32>(
+            exposed + btdf * surface.transmission * (1.0 - surface.metallic),
+            surface.base_color.a,
+        ),
+        coverage,
     );
 }

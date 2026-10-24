@@ -307,6 +307,8 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(
             () => shadow.Quality = (AcaciaShadowQuality)255);
         Assert.Throws<ArgumentOutOfRangeException>(
+            () => shadow.Filter = (ShadowFilter)255);
+        Assert.Throws<ArgumentOutOfRangeException>(
             () => colorGrading.Mode = (AcaciaColorGradingMode)255);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => antiAliasing.Mode = (AcaciaAntiAliasingMode)255);

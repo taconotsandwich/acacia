@@ -62,10 +62,18 @@ pub struct PassDescriptor {
     /// Color outputs that clear to their own color instead of the graph's.
     pub(crate) color_clears: Vec<(VirtualResourceId, Color)>,
     pub(crate) depth_output: Option<VirtualResourceId>,
+    /// This depth output clears independently of the camera depth policy.
+    pub(crate) clear_depth: bool,
     pub(crate) depth_region: Option<Extent3d>,
     pub(crate) stencil_config: Option<StencilPassConfig>,
     pub(crate) multiview: Option<MultiviewConfig>,
+    /// A single depth-array layer attached without multiview.
+    pub(crate) depth_layer: Option<u32>,
     pub(crate) reads: Vec<VirtualResourceId>,
+    /// The textures this pass binds to sample, from its `read` calls: not
+    /// the depth it attaches, nor the reads that only order it after a
+    /// previous writer.
+    pub(crate) sampled: Vec<VirtualResourceId>,
     pub(crate) buffer_writes: Vec<VirtualResourceId>,
     pub(crate) buffer_reads: Vec<VirtualResourceId>,
 }
@@ -80,10 +88,13 @@ impl PassDescriptor {
             color_outputs: Vec::new(),
             color_clears: Vec::new(),
             depth_output: None,
+            clear_depth: false,
             depth_region: None,
             stencil_config: None,
             multiview: None,
+            depth_layer: None,
             reads: Vec::new(),
+            sampled: Vec::new(),
             buffer_writes: Vec::new(),
             buffer_reads: Vec::new(),
         }

@@ -1,10 +1,14 @@
+//! The light clusters: one compute pass per view lists the lights reaching
+//! each screen tile and depth slice, every directional light first, and
+//! every lit pass shades the lights its pixel's cluster lists.
+
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_ecs::World;
 use acacia_gpu::api::{BindGroupLayout, ComputePipeline, ShaderArtifactPackage};
 use acacia_gpu::{BindGroupLayoutHandle, GpuDevice, GpuDeviceId};
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
+use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::render_camera3d;
 
@@ -14,13 +18,13 @@ use crate::light_buffer::{LightBuffer3D, MAX_LIGHTS_3D};
 const WORKGROUP_SIZE: u32 = 64;
 
 #[derive(Debug, Clone)]
-pub struct ForwardPlusConfig {
+pub struct LightClustersConfig {
     pub tile_size: u32,
     pub cluster_count_z: u32,
     pub max_lights_per_cluster: u32,
 }
 
-impl Default for ForwardPlusConfig {
+impl Default for LightClustersConfig {
     fn default() -> Self {
         Self {
             tile_size: 16,
@@ -32,7 +36,7 @@ impl Default for ForwardPlusConfig {
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct ForwardPlusParamsGpu {
+pub struct LightClusterParamsGpu {
     pub tile_size: u32,
     pub tile_count_x: u32,
     pub tile_count_y: u32,
@@ -49,7 +53,7 @@ pub struct ForwardPlusParamsGpu {
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct ForwardPlusClusterGpu {
+pub struct LightClusterGpu {
     pub offset: u32,
     pub count: u32,
     pub _pad0: u32,
@@ -58,27 +62,27 @@ pub struct ForwardPlusClusterGpu {
 
 /// Clones share the clustering pipeline.
 #[derive(Clone)]
-pub struct ForwardPlusLightingFeature {
-    config: ForwardPlusConfig,
+pub struct LightClustersFeature {
+    config: LightClustersConfig,
     pipeline: Arc<ClusterPipelineCache>,
 }
 
-impl ForwardPlusLightingFeature {
+impl LightClustersFeature {
     pub fn new() -> Self {
         Self {
-            config: ForwardPlusConfig::default(),
+            config: LightClustersConfig::default(),
             pipeline: Arc::default(),
         }
     }
 
-    pub fn with_config(config: ForwardPlusConfig) -> Self {
+    pub fn with_config(config: LightClustersConfig) -> Self {
         Self {
             config: sanitize_config(config),
             pipeline: Arc::default(),
         }
     }
 
-    pub fn config(&self) -> &ForwardPlusConfig {
+    pub fn config(&self) -> &LightClustersConfig {
         &self.config
     }
 
@@ -97,9 +101,9 @@ impl ForwardPlusLightingFeature {
         viewport_width: u32,
         viewport_height: u32,
         world: &World,
-    ) -> ForwardPlusParamsGpu {
+    ) -> LightClusterParamsGpu {
         let (near_plane, far_plane) = camera_clip_planes(world);
-        ForwardPlusParamsGpu {
+        LightClusterParamsGpu {
             tile_size: self.config.tile_size,
             tile_count_x: div_ceil(viewport_width, self.config.tile_size).max(1),
             tile_count_y: div_ceil(viewport_height, self.config.tile_size).max(1),
@@ -116,32 +120,33 @@ impl ForwardPlusLightingFeature {
     }
 }
 
-impl Default for ForwardPlusLightingFeature {
+impl Default for LightClustersFeature {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl RenderFeature for ForwardPlusLightingFeature {
+impl RenderFeature for LightClustersFeature {
     fn id(&self) -> &'static str {
-        "acacia::forward_plus_lighting"
+        "acacia::light_clusters"
     }
 
-    // The Forward+ path draws with the clustered lights, and needs them.
+    // Every lit pass, deferred and forward, shades the lights its pixel's
+    // cluster lists, so every path draws with the clusters and needs them.
     fn rendering_paths(&self) -> RenderingPaths {
-        RenderingPaths::only(RenderingPath::ForwardPlus)
+        RenderingPaths::ALL
     }
 
     fn required_by(&self) -> RenderingPaths {
-        RenderingPaths::only(RenderingPath::ForwardPlus)
+        RenderingPaths::ALL
     }
 
     fn name(&self) -> &str {
-        "Forward Plus Lighting"
+        "Light Clusters"
     }
 
     fn description(&self) -> &str {
-        "Builds clustered light lists for the forward lit pass"
+        "Lists the lights reaching each cluster of the view for every lit pass"
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
@@ -150,9 +155,9 @@ impl RenderFeature for ForwardPlusLightingFeature {
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![
-            PipelineSlot::Buffer("forward_plus_params".into()),
-            PipelineSlot::Buffer("forward_plus_clusters".into()),
-            PipelineSlot::Buffer("forward_plus_light_indices".into()),
+            PipelineSlot::Buffer("light_cluster_params".into()),
+            PipelineSlot::Buffer("light_clusters".into()),
+            PipelineSlot::Buffer("light_cluster_indices".into()),
         ]
     }
 
@@ -163,45 +168,45 @@ impl RenderFeature for ForwardPlusLightingFeature {
             .saturating_mul(params.tile_count_y)
             .saturating_mul(params.cluster_count_z)
             .max(1);
-        let clusters_size = u64::from(cluster_count)
-            .saturating_mul(std::mem::size_of::<ForwardPlusClusterGpu>() as u64);
+        let clusters_size =
+            u64::from(cluster_count).saturating_mul(std::mem::size_of::<LightClusterGpu>() as u64);
         let indices_size = u64::from(cluster_count)
             .saturating_mul(u64::from(self.config.max_lights_per_cluster))
             .saturating_mul(std::mem::size_of::<u32>() as u64);
         let pipeline_cache = Arc::clone(&self.pipeline);
-        graph.add_compute_pass("forward_plus_lighting", |b| {
+        graph.add_compute_pass("light_clusters", |b| {
             b.write_buffer(
-                "forward_plus_params",
+                "light_cluster_params",
                 acacia_gpu::api::BufferUsages::STORAGE | acacia_gpu::api::BufferUsages::COPY_DST,
-                std::mem::size_of::<ForwardPlusParamsGpu>() as u64,
+                std::mem::size_of::<LightClusterParamsGpu>() as u64,
             );
             b.write_buffer(
-                "forward_plus_clusters",
+                "light_clusters",
                 acacia_gpu::api::BufferUsages::STORAGE,
-                clusters_size.max(std::mem::size_of::<ForwardPlusClusterGpu>() as u64),
+                clusters_size.max(std::mem::size_of::<LightClusterGpu>() as u64),
             );
             b.write_buffer(
-                "forward_plus_light_indices",
+                "light_cluster_indices",
                 acacia_gpu::api::BufferUsages::STORAGE,
                 indices_size.max(std::mem::size_of::<u32>() as u64),
             );
             b.set_compute_execute_with_world(move |ctx, world, res| {
                 let Some(camera_ub) = world.get_resource::<CameraUniformBuffer>() else {
-                    tracing::warn!("forward_plus_lighting: CameraUniformBuffer missing");
+                    tracing::warn!("light_clusters: CameraUniformBuffer missing");
                     return;
                 };
                 let Some(light_buffer) = world.get_resource::<LightBuffer3D>() else {
-                    tracing::warn!("forward_plus_lighting: LightBuffer3D missing");
+                    tracing::warn!("light_clusters: LightBuffer3D missing");
                     return;
                 };
 
-                let Some(&params_id) = res.resource_names.get("forward_plus_params") else {
+                let Some(&params_id) = res.resource_names.get("light_cluster_params") else {
                     return;
                 };
-                let Some(&clusters_id) = res.resource_names.get("forward_plus_clusters") else {
+                let Some(&clusters_id) = res.resource_names.get("light_clusters") else {
                     return;
                 };
-                let Some(&indices_id) = res.resource_names.get("forward_plus_light_indices") else {
+                let Some(&indices_id) = res.resource_names.get("light_cluster_indices") else {
                     return;
                 };
                 let Some(params_handle) = res.allocations.buffer_handle(params_id) else {
@@ -246,11 +251,10 @@ impl RenderFeature for ForwardPlusLightingFeature {
                     let Some(shader_package) = world
                         .get_resource::<acacia_shader::ShaderVariantCache>()
                         .and_then(|cache| {
-                            crate::shader_package::fixed(cache.library(), "forward_plus_cluster")
-                                .ok()
+                            crate::shader_package::fixed(cache.library(), "light_clusters").ok()
                         })
                     else {
-                        tracing::warn!("forward_plus_lighting: baked shader package missing");
+                        tracing::warn!("light_clusters: baked shader package missing");
                         return None;
                     };
                     build_cluster_pipeline(
@@ -266,7 +270,7 @@ impl RenderFeature for ForwardPlusLightingFeature {
                 let Ok(cluster_bg) =
                     res.gpu
                         .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                            label: Some("forward_plus_cluster_compute"),
+                            label: Some("light_clusters_compute"),
                             layout: &cluster.cluster_layout,
                             entries: &[
                                 buffer_entry(0, params_buffer),
@@ -275,7 +279,7 @@ impl RenderFeature for ForwardPlusLightingFeature {
                             ],
                         })
                 else {
-                    tracing::warn!("forward_plus_lighting: cluster bind group creation failed");
+                    tracing::warn!("light_clusters: cluster bind group creation failed");
                     return;
                 };
 
@@ -345,7 +349,7 @@ fn build_cluster_pipeline(
     let [camera_layout, light_layout] = layouts;
     let Ok(cluster_layout) =
         device.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-            label: Some("forward_plus_cluster_compute"),
+            label: Some("light_clusters_compute"),
             entries: &[
                 storage_entry(0, true),
                 storage_entry(1, false),
@@ -353,12 +357,12 @@ fn build_cluster_pipeline(
             ],
         })
     else {
-        tracing::warn!("forward_plus_lighting: cluster layout creation failed");
+        tracing::warn!("light_clusters: cluster layout creation failed");
         return None;
     };
     let Ok(pipeline_layout) =
         device.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-            label: Some("forward_plus_cluster_pipeline_layout"),
+            label: Some("light_clusters_pipeline_layout"),
             bind_group_layouts: &[
                 Some(camera_layout),
                 Some(light_layout),
@@ -367,19 +371,19 @@ fn build_cluster_pipeline(
             immediate_size: 0,
         })
     else {
-        tracing::warn!("forward_plus_lighting: pipeline layout creation failed");
+        tracing::warn!("light_clusters: pipeline layout creation failed");
         return None;
     };
     let Ok(shader) = device.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-        label: Some("forward_plus_cluster"),
+        label: Some("light_clusters"),
         package: shader_package,
     }) else {
-        tracing::warn!("forward_plus_lighting: shader package creation failed");
+        tracing::warn!("light_clusters: shader package creation failed");
         return None;
     };
     let Ok(pipeline) =
         device.create_compute_pipeline(&acacia_gpu::api::ComputePipelineDescriptor {
-            label: Some("forward_plus_cluster"),
+            label: Some("light_clusters"),
             layout: Some(&pipeline_layout),
             module: &shader,
             entry_point: Some("cs_main"),
@@ -387,7 +391,7 @@ fn build_cluster_pipeline(
             cache: None,
         })
     else {
-        tracing::warn!("forward_plus_lighting: compute pipeline creation failed");
+        tracing::warn!("light_clusters: compute pipeline creation failed");
         return None;
     };
     Some(ClusterPipeline {
@@ -406,8 +410,8 @@ fn camera_clip_planes(world: &World) -> (f32, f32) {
     (camera.near(), camera.far())
 }
 
-fn sanitize_config(config: ForwardPlusConfig) -> ForwardPlusConfig {
-    ForwardPlusConfig {
+fn sanitize_config(config: LightClustersConfig) -> LightClustersConfig {
+    LightClustersConfig {
         tile_size: config.tile_size.max(1),
         cluster_count_z: config.cluster_count_z.max(1),
         max_lights_per_cluster: config.max_lights_per_cluster.max(1),
@@ -441,9 +445,9 @@ fn buffer_entry(
     }
 }
 
-const _: () = assert!(std::mem::size_of::<ForwardPlusParamsGpu>() == 48);
-const _: () = assert!(std::mem::size_of::<ForwardPlusClusterGpu>() == 16);
+const _: () = assert!(std::mem::size_of::<LightClusterParamsGpu>() == 48);
+const _: () = assert!(std::mem::size_of::<LightClusterGpu>() == 16);
 
 #[cfg(test)]
-#[path = "tests/forward_plus/mod.rs"]
+#[path = "tests/light_clusters/mod.rs"]
 mod tests;

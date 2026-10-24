@@ -79,6 +79,27 @@ fn samplers_share_a_resolve_until_a_pass_draws_into_depth_again() {
     );
 }
 
+/// As the deferred lighting does under multisampling: the pass depth tests
+/// against the multisampled depth and samples its resolve.
+#[test]
+fn a_pass_sampling_the_depth_it_draws_over_resolves_it_first() {
+    let mut graph = RenderGraph::new(64, 64);
+    graph.set_sample_count(4);
+    graph.add_pass("opaque", |b| {
+        b.write_color("hdr", TextureFormat::Rgba16Float);
+        b.write_depth("depth", TextureFormat::Depth32Float);
+    });
+    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.add_pass("lighting", |b| {
+        b.read("hdr");
+        b.read("depth");
+        b.read_depth("depth");
+        b.write_to("swap");
+    });
+    graph.set_output("swap");
+    assert_eq!(resolved_before(&graph), ["lighting"]);
+}
+
 #[test]
 fn compile_cached_plans_again_when_the_sample_count_changes() {
     let mut graph = sampled_depth_graph(1);
@@ -109,4 +130,40 @@ fn sampling_multisampled_depth_without_a_resolve_fails_to_execute() {
         matches!(&result, Err(RenderGraphError::DepthResolveUnavailable(name)) if name == "depth"),
         "{result:?}"
     );
+}
+
+/// As the deferred lighting does with the G-buffer model: a render pass
+/// cannot resolve an integer target, so the pass sampling it resolves it
+/// from the nearest depth sample first, while the float target beside it
+/// resolves in the pass that draws it.
+#[test]
+fn a_pass_sampling_a_multisampled_integer_target_resolves_it_first() {
+    let mut graph = RenderGraph::new(64, 64);
+    graph.set_sample_count(4);
+    graph.add_pass("gbuffer", |b| {
+        b.write_color("albedo", TextureFormat::Rgba8Unorm);
+        b.write_color("model", TextureFormat::Rgba8Uint);
+        b.write_depth("depth", TextureFormat::Depth32Float);
+    });
+    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.add_pass("lighting", |b| {
+        b.read("albedo");
+        b.read("model");
+        b.write_to("swap");
+    });
+    graph.set_output("swap");
+    let compiled = graph.compile().unwrap();
+    let resolves: Vec<_> = compiled
+        .depth_resolves
+        .iter()
+        .map(|&(position, resource)| {
+            (
+                graph.passes[compiled.pass_order[position].0 as usize]
+                    .name
+                    .as_str(),
+                graph.resources[resource.0 as usize].name.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(resolves, [("lighting", "model")]);
 }

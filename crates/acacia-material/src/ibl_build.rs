@@ -1,7 +1,7 @@
 //! Production builder for the image-based lighting (IBL) GPU resources.
 //!
-//! The deferred lighting pass (`pbr_features.rs`) activates its `HAS_IBL`
-//! variant only when `IblBrdfLut`, `IblPrefilteredEnv`, and
+//! The lighting group (`lighting_group.rs`) binds the environment to every
+//! PBR pass only when `IblBrdfLut`, `IblPrefilteredEnv`, and
 //! `IblDiffuseIrradiance` are all present as world resources. Those types
 //! live in `acacia-light3d` and were previously only ever constructed in
 //! tests, so the production path always fell back to flat ambient.

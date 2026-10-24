@@ -141,3 +141,28 @@ fn secondary_masks_preserve_inactive_lobes_after_packing() {
         Some(0)
     );
 }
+
+#[test]
+fn an_imported_index_of_refraction_alone_engages_no_lobe() {
+    let mut doc = ModelDocument {
+        materials: vec![ModelMaterial {
+            ext: MaterialExt {
+                ior: Some(2.4),
+                ..Default::default()
+            },
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    pack_pbr_textures(&mut doc).unwrap();
+    let rendered = crate::material::write_material(&doc.materials[0], &[]).unwrap();
+    let value = acacia_binary::binary_value::decode(&rendered.bytes).unwrap();
+    assert_eq!(
+        value.get("lobe_flags").and_then(|value| value.as_integer()),
+        Some(0)
+    );
+    assert_eq!(
+        value.get("ior").and_then(acacia_binary::Value::as_float),
+        Some(2.4f32 as f64)
+    );
+}

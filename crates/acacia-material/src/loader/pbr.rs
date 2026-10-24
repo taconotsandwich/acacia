@@ -1,4 +1,5 @@
 use super::*;
+use crate::{Eye, Hair, ShadingModel};
 
 #[derive(Deserialize)]
 struct PbrMaterialDef {
@@ -80,6 +81,22 @@ struct PbrMaterialDef {
     #[serde(default)]
     anisotropy_rotation: f32,
     anisotropy_texture: Option<String>,
+    // The shading model, "standard" when absent, "hair" or "eye". A Hair
+    // surface runs its strands along the anisotropy direction, an Eye one
+    // refracts through its cornea onto the iris the coat textures lay out;
+    // neither has extension lobes.
+    #[serde(default)]
+    shading_model: String,
+    #[serde(default = "default_hair_specular")]
+    hair_specular: f32,
+    #[serde(default = "default_hair_shift")]
+    hair_shift: f32,
+    #[serde(default)]
+    hair_scatter: f32,
+    #[serde(default = "default_cornea_ior")]
+    cornea_ior: f32,
+    #[serde(default)]
+    iris_depth: f32,
     #[serde(default)]
     base_color_sampler: TextureSampler,
     #[serde(default)]
@@ -100,6 +117,29 @@ struct PbrMaterialDef {
     transmission_sampler: TextureSampler,
     #[serde(default)]
     anisotropy_sampler: TextureSampler,
+}
+
+fn default_hair_specular() -> f32 {
+    Hair::default().specular
+}
+
+fn default_hair_shift() -> f32 {
+    Hair::default().shift
+}
+
+fn default_cornea_ior() -> f32 {
+    Eye::default().cornea_ior
+}
+
+fn parse_shading_model(s: &str) -> Result<ShadingModel, AssetError> {
+    match s {
+        "" | "standard" => Ok(ShadingModel::Standard),
+        "hair" => Ok(ShadingModel::Hair),
+        "eye" => Ok(ShadingModel::Eye),
+        _ => Err(AssetError::Deserialize(format!(
+            "unknown shading_model: {s}"
+        ))),
+    }
 }
 
 /// Loads `.acaciadata` files with header `type = "acacia.material.pbrmaterial"`
@@ -149,16 +189,11 @@ impl AssetLoader for PbrMaterialLoader {
             def.specular_color[2].max(0.0),
         ];
         let specular_texture = parse_texture_handle(def.specular_texture.as_deref(), ctx)?;
-        // A material "uses" the specular lobe when any of its parameters is
-        // non-neutral: a non-default IOR changes the base F0, and a specular
-        // strength/tint away from (1.0, white) scales it. Neutral values leave
-        // the bit clear so plain metallic-roughness materials keep the
-        // deferred G-buffer routing with byte-identical output.
-        if ior != 1.5
-            || specular != 1.0
-            || specular_color != [1.0, 1.0, 1.0]
-            || specular_texture.is_some()
-        {
+        // A material "uses" the specular lobe when its strength or tint is
+        // away from (1.0, white): they scale the base F0, which the G-buffer
+        // cannot carry. The IOR sets that F0, which the G-buffer does carry,
+        // so it alone keeps the deferred routing.
+        if specular != 1.0 || specular_color != [1.0, 1.0, 1.0] || specular_texture.is_some() {
             lobe_flags |= crate::material::MATERIAL_FLAG_SPECULAR;
         }
 
@@ -231,6 +266,12 @@ impl AssetLoader for PbrMaterialLoader {
             anisotropy_rotation: def.anisotropy_rotation,
             anisotropy_texture,
             lobe_flags,
+            shading_model: parse_shading_model(&def.shading_model)?,
+            hair_specular: def.hair_specular.clamp(0.0, 1.0),
+            hair_shift: def.hair_shift,
+            hair_scatter: def.hair_scatter.clamp(0.0, 1.0),
+            cornea_ior: def.cornea_ior.max(1.0),
+            iris_depth: def.iris_depth.max(0.0),
             samplers: [
                 def.base_color_sampler,
                 def.normal_sampler,

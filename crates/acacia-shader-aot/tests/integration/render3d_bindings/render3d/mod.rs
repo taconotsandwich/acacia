@@ -1,10 +1,14 @@
 use std::sync::Arc;
 
 use acacia_gpu::{api, BindGroupStore, BufferStore, GpuDevice, SamplerCache, TextureStore};
-use acacia_material::{init_gpu_pipeline_resources, GpuPipelineConfig, GpuPipelineInit};
+use acacia_material::{
+    init_gpu_pipeline_resources, GpuPipelineConfig, GpuPipelineInit, LightingSources,
+    LightingVariant,
+};
 use acacia_render::RenderTargetSettings;
 use acacia_shader_aot::{build_shader_library, ShaderBackend};
 
+mod clusters;
 mod culling;
 mod deferred;
 mod frame;
@@ -33,6 +37,8 @@ pub struct Fixture {
     pub vertices: acacia_gpu::BufferHandle,
     pub indices: acacia_gpu::BufferHandle,
     pub shaders: Arc<acacia_shader::ShaderLibrary>,
+    /// The lights variant of the lighting group over the fixture's lights.
+    pub lights: api::BindGroup,
 }
 
 impl Fixture {
@@ -140,6 +146,23 @@ impl Fixture {
             bytemuck::cast_slice(&[0u32, 1, 2]),
             api::BufferUsages::INDEX,
         );
+        let lights = init
+            .lighting_group
+            .create_bind_group(
+                gpu,
+                &groups,
+                LightingVariant::Lights,
+                &LightingSources {
+                    lights: buffers.get(init.light_buffer.buffer).unwrap(),
+                    clusters: None,
+                    shadows: Default::default(),
+                    environment: None,
+                    occlusion: None,
+                    atmosphere_transmittance: Default::default(),
+                    contact_mask: None,
+                },
+            )
+            .unwrap();
         Self {
             gpu: gpu.clone(),
             buffers,
@@ -150,7 +173,34 @@ impl Fixture {
             vertices,
             indices,
             shaders: Arc::new(shaders),
+            lights,
         }
+    }
+
+    /// The fixture's lights, with no clusters, shadow maps, environment or
+    /// ambient occlusion.
+    pub fn light_sources(&self) -> LightingSources<'_> {
+        LightingSources {
+            lights: self.buffers.get(self.init.light_buffer.buffer).unwrap(),
+            clusters: None,
+            shadows: Default::default(),
+            environment: None,
+            occlusion: None,
+            atmosphere_transmittance: Default::default(),
+            contact_mask: None,
+        }
+    }
+
+    /// The lighting group of `variant` binding `sources`.
+    pub fn lighting(
+        &self,
+        variant: LightingVariant,
+        sources: &LightingSources<'_>,
+    ) -> api::BindGroup {
+        self.init
+            .lighting_group
+            .create_bind_group(&self.gpu, &self.groups, variant, sources)
+            .unwrap()
     }
 }
 
@@ -158,7 +208,7 @@ pub fn qualify(gpu: &GpuDevice) {
     let mut fixture = Fixture::new(gpu);
     frame::camera_clear_reaches_the_frame_target(&fixture);
     geometry::growth_rebinds_draws_and_retains_encoded_resources(&mut fixture);
-    scene::forward_plus_and_transmission_use_the_scene_group(&mut fixture);
+    scene::clustered_lit_and_transmission_use_the_scene_group(&mut fixture);
     deferred::optional_lighting_groups_render(&fixture);
     sky::visible_and_ibl_rotation_agree(&fixture);
     culling::culled_instances_draw_through_the_compact_group(fixture);

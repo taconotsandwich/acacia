@@ -24,6 +24,7 @@ use acacia_post::{DepthCopyFeature, SsaoConfig, SsaoFeature, SsrConfig, SsrFeatu
 use acacia_render::{RenderFeature, RenderPipeline};
 
 use crate::decal_feature::DecalFeature;
+use crate::{ContactShadowConfig, ContactShadowFeature};
 
 /// Opt-in toggles for the advanced rendering passes. All features are off by
 /// default; turning a feature on registers its [`RenderFeature`] (and any
@@ -39,6 +40,8 @@ pub struct AdvancedRenderingConfig {
     pub ssr: Option<SsrConfig>,
     /// Enable deferred decal projection onto the GBuffer.
     pub decals: bool,
+    /// Enable per-light screen-space contact shadows.
+    pub contact_shadows: Option<ContactShadowConfig>,
 }
 
 impl AdvancedRenderingConfig {
@@ -46,7 +49,7 @@ impl AdvancedRenderingConfig {
     /// case the plugin registers [`DepthCopyFeature`] so the read is
     /// satisfied.
     fn needs_depth_copy(&self) -> bool {
-        self.ssao.is_some() || self.ssr.is_some() || self.decals
+        self.ssao.is_some() || self.ssr.is_some() || self.decals || self.contact_shadows.is_some()
     }
 }
 
@@ -129,6 +132,14 @@ impl Plugin for AdvancedRenderingPlugin {
             );
         }
 
+        if let Some(contact) = cfg.contact_shadows {
+            insert_before_or_append(
+                pipeline,
+                "acacia::deferred_lighting",
+                Box::new(ContactShadowFeature::with_config(contact)),
+            );
+        }
+
         if let Some(ssr_cfg) = cfg.ssr.clone() {
             insert_before_or_append(
                 pipeline,
@@ -142,6 +153,9 @@ impl Plugin for AdvancedRenderingPlugin {
         // view's own history.
         if let Some(ssao_cfg) = cfg.ssao.clone() {
             app.world.insert_resource(ssao_cfg);
+        }
+        if let Some(contact) = cfg.contact_shadows {
+            app.world.insert_resource(contact);
         }
         if let Some(ssr_cfg) = cfg.ssr.clone() {
             app.world.insert_resource(ssr_cfg);

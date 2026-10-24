@@ -9,6 +9,9 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[features]
+gpu-timings = ["acacia-render/profiler-gpu"]
+
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
@@ -70,5 +73,5 @@ acacia-ui-paint = { path = "../acacia-ui-paint", features = ["dimension-2d", "di
 acacia-ui-text = { path = "../acacia-ui-text" }
 acacia-water = { path = "../acacia-water", features = ["runtime-render", "shader-authoring"] }
 acacia-window = { path = "../acacia-window" }
-acacia-zone = { path = "../acacia-zone" }
+acacia-zone = { path = "../acacia-zone", features = ["dimension-3d"] }
 glam.workspace = true

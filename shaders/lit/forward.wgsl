@@ -3,6 +3,7 @@
 #import "../common/uniforms.wgsl"
 #import "../common/vertex.wgsl"
 #import "../light/types.wgsl"
+#import "../light/clusters.wgsl"
 
 #ifdef LOD_CROSSFADE
 #import "../common/lod_dither.wgsl"
@@ -17,64 +18,6 @@ struct LitMaterialUniforms {
     tiling:       vec2<f32>,
     offset:       vec2<f32>,
 };
-
-
-
-#ifdef FORWARD_PLUS
-struct ForwardPlusParams {
-    tile_size: u32,
-    tile_count_x: u32,
-    tile_count_y: u32,
-    cluster_count_z: u32,
-    max_lights_per_cluster: u32,
-    light_count: u32,
-    viewport_width: u32,
-    viewport_height: u32,
-    near_plane: f32,
-    far_plane: f32,
-    _pad0: u32,
-    _pad1: u32,
-};
-
-struct ForwardPlusCluster {
-    offset: u32,
-    count: u32,
-    _pad0: u32,
-    _pad1: u32,
-};
-
-@group(1) @binding(1)
-var<storage, read> forward_plus_params: ForwardPlusParams;
-@group(1) @binding(2)
-var<storage, read> forward_plus_clusters: array<ForwardPlusCluster>;
-@group(1) @binding(3)
-var<storage, read> forward_plus_light_indices: array<u32>;
-
-fn forward_plus_cluster_index(in: VertexOutput) -> u32 {
-    let tile_x = min(
-        u32(in.clip_position.x) / forward_plus_params.tile_size,
-        forward_plus_params.tile_count_x - 1u,
-    );
-    let tile_y = min(
-        u32(in.clip_position.y) / forward_plus_params.tile_size,
-        forward_plus_params.tile_count_y - 1u,
-    );
-
-    let view_pos = camera.view * vec4<f32>(in.world_position, 1.0);
-    let near_plane = max(forward_plus_params.near_plane, 0.0001);
-    let far_plane = max(forward_plus_params.far_plane, near_plane + 0.0001);
-    let depth = clamp(-view_pos.z, near_plane, far_plane);
-    let z_norm = clamp((depth - near_plane) / (far_plane - near_plane), 0.0, 0.99999);
-    let z_slice = min(
-        u32(z_norm * f32(forward_plus_params.cluster_count_z)),
-        forward_plus_params.cluster_count_z - 1u,
-    );
-
-    return (z_slice * forward_plus_params.tile_count_y + tile_y)
-        * forward_plus_params.tile_count_x
-        + tile_x;
-}
-#endif
 
 #ifdef BINDLESS
 // Bindless materials use group 3 in place of the per-draw material bindings.
@@ -213,17 +156,45 @@ fn blinn_phong_spot(
     return diffuse + specular;
 }
 
+// `color` plus the Blinn-Phong light the lights reaching the pixel at
+// `frag_xy` reflect off `base` at `world_pos`. Rect and disc lights are not
+// shaded yet.
+fn blinn_phong_lights(
+    color: vec3<f32>,
+    base: vec3<f32>,
+    normal: vec3<f32>,
+    view_dir: vec3<f32>,
+    world_pos: vec3<f32>,
+    frag_xy: vec2<f32>,
+    shininess: f32,
+) -> vec3<f32> {
+    let view_depth = -(camera.view * vec4<f32>(world_pos, 1.0)).z;
+    let list = light_list(frag_xy, view_depth);
+    var lit = color;
+    for (var i = 0u; i < list.count; i = i + 1u) {
+        let light = light_buffer.lights[light_list_light(list, i)];
+        let light_type = light.direction_type.w;
+
+        if (light_type < 0.5) {
+            lit = lit + base * blinn_phong_directional(light, normal, view_dir, shininess);
+        } else if (light_type < 1.5) {
+            lit = lit + base * blinn_phong_point(light, normal, view_dir, world_pos, shininess);
+        } else if (light_type < 2.5) {
+            lit = lit + base * blinn_phong_spot(light, normal, view_dir, world_pos, shininess);
+        }
+    }
+    return lit;
+}
+
 #ifdef BINDLESS
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // Per-instance material from this draw's bindless slot. Mirrors the legacy
-    // (non-Forward+) fragment's math EXACTLY, sourcing base_color / tiling /
-    // offset / alpha_cutoff / has_texture / shininess from the per-material
-    // params (+ bindless albedo) instead of the group-3 uniform, so the
-    // GPU-driven lit output is byte-identical to the legacy per-entity draw. The
-    // group-3 `material` uniform is NOT read on this path, and FORWARD_PLUS is
-    // never combined with BINDLESS this slice (the producer keeps Forward+ frames
-    // fully legacy), so this loops the full light buffer like the #else branch.
+    // fragment's math EXACTLY, sourcing base_color / tiling / offset /
+    // alpha_cutoff / has_texture / shininess from the per-material params (+
+    // bindless albedo) instead of the group-3 uniform, so the GPU-driven lit
+    // output is byte-identical to the legacy per-entity draw. The group-3
+    // `material` uniform is NOT read on this path.
     let p = material_params[in.material_index];
 
     var base = p.base_color;
@@ -244,24 +215,15 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // Ambient term
     let ambient = vec3<f32>(0.03) * base.rgb;
-    var color = ambient;
-
-    let count = light_buffer.count;
-    for (var i = 0u; i < count; i = i + 1u) {
-        let light = light_buffer.lights[i];
-        let light_type = light.direction_type.w;
-
-        if (light_type < 0.5) {
-            // Directional
-            color = color + base.rgb * blinn_phong_directional(light, normal, view_dir, p.shininess);
-        } else if (light_type < 1.5) {
-            // Point
-            color = color + base.rgb * blinn_phong_point(light, normal, view_dir, in.world_position, p.shininess);
-        } else if (light_type < 2.5) {
-            // Spot; rect and disc lights are not shaded yet
-            color = color + base.rgb * blinn_phong_spot(light, normal, view_dir, in.world_position, p.shininess);
-        }
-    }
+    let color = blinn_phong_lights(
+        ambient,
+        base.rgb,
+        normal,
+        view_dir,
+        in.world_position,
+        in.clip_position.xy,
+        p.shininess,
+    );
 
     // Lit light takes the camera's exposure.
     return vec4<f32>(color * camera.pre_exposure, base.a);
@@ -298,47 +260,15 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // Ambient term
     let ambient = vec3<f32>(0.03) * base.rgb;
-    var color = ambient;
-
-#ifdef FORWARD_PLUS
-    let count = light_buffer.count;
-    for (var i = 0u; i < count; i = i + 1u) {
-        let light = light_buffer.lights[i];
-        if (light.direction_type.w < 0.5) {
-            color = color + base.rgb * blinn_phong_directional(light, normal, view_dir, material.shininess);
-        }
-    }
-
-    let cluster = forward_plus_clusters[forward_plus_cluster_index(in)];
-    for (var i = 0u; i < cluster.count; i = i + 1u) {
-        let light_index = forward_plus_light_indices[cluster.offset + i];
-        let light = light_buffer.lights[light_index];
-        let light_type = light.direction_type.w;
-
-        if (light_type >= 0.5 && light_type < 1.5) {
-            color = color + base.rgb * blinn_phong_point(light, normal, view_dir, in.world_position, material.shininess);
-        } else if (light_type >= 1.5 && light_type < 2.5) {
-            color = color + base.rgb * blinn_phong_spot(light, normal, view_dir, in.world_position, material.shininess);
-        }
-    }
-#else
-    let count = light_buffer.count;
-    for (var i = 0u; i < count; i = i + 1u) {
-        let light = light_buffer.lights[i];
-        let light_type = light.direction_type.w;
-
-        if (light_type < 0.5) {
-            // Directional
-            color = color + base.rgb * blinn_phong_directional(light, normal, view_dir, material.shininess);
-        } else if (light_type < 1.5) {
-            // Point
-            color = color + base.rgb * blinn_phong_point(light, normal, view_dir, in.world_position, material.shininess);
-        } else if (light_type < 2.5) {
-            // Spot; rect and disc lights are not shaded yet
-            color = color + base.rgb * blinn_phong_spot(light, normal, view_dir, in.world_position, material.shininess);
-        }
-    }
-#endif
+    let color = blinn_phong_lights(
+        ambient,
+        base.rgb,
+        normal,
+        view_dir,
+        in.world_position,
+        in.clip_position.xy,
+        material.shininess,
+    );
 
     // Lit light takes the camera's exposure.
     return vec4<f32>(color * camera.pre_exposure, base.a);

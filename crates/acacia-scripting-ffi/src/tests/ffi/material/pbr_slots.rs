@@ -77,7 +77,15 @@ fn every_lobe_round_trips_and_updates_native_render_routing() {
     for (slot, words) in &groups {
         assert_eq!(write(lo, hi, *slot, words), StatusCode::Ok);
         assert_eq!(read(lo, hi, *slot, words.len()), *words);
-        assert_eq!(read(lo, hi, 16, 1), [if *slot == 15 { 2 } else { 1 }]);
+        // A lone clearcoat is a slab lobe the G-buffer holds, so it stays
+        // deferred; a second lobe sends the surface forward, and
+        // transmission to the transmissive pass.
+        let path = match *slot {
+            11 => 0,
+            15 => 2,
+            _ => 1,
+        };
+        assert_eq!(read(lo, hi, 16, 1), [path]);
     }
     let mat_id = helpers::material_id_from_halves(lo, hi);
     let store = world.resource::<MaterialStore>();
@@ -181,5 +189,56 @@ fn sampler_array_and_explicit_lobe_flags_round_trip_without_partial_writes() {
     assert_eq!(write(lo, hi, 18, &[flags]), StatusCode::Ok);
     assert_eq!(read(lo, hi, 18, 1), [flags]);
     assert_eq!(read(lo, hi, 16, 1), [2]);
+    clear_world_ptr();
+}
+
+#[test]
+fn the_hair_model_round_trips_and_keeps_hair_in_the_g_buffer() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world);
+    let (lo, hi) = (95, 17);
+    unsafe { acacia_material_create_pbr(lo, hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5) };
+    assert_eq!(read(lo, hi, 19, 1), [0]);
+    assert_eq!(
+        read(lo, hi, 20, 3),
+        [0.5_f32.to_bits(), 0.035_f32.to_bits(), 0]
+    );
+    assert_eq!(write(lo, hi, 19, &[3]), StatusCode::InvalidArgument);
+    assert_eq!(write(lo, hi, 19, &[1]), StatusCode::Ok);
+    let hair = [0.25_f32, -0.05, 0.75].map(f32::to_bits);
+    assert_eq!(write(lo, hi, 20, &hair), StatusCode::Ok);
+    assert_eq!(read(lo, hi, 20, 3), hair);
+    // A specular tint sends a Standard surface forward; Hair has no
+    // extension lobes to send it there.
+    let specular = acacia_material::MATERIAL_FLAG_SPECULAR;
+    assert_eq!(write(lo, hi, 18, &[specular]), StatusCode::Ok);
+    assert_eq!(read(lo, hi, 16, 1), [0]);
+    assert_eq!(write(lo, hi, 19, &[0]), StatusCode::Ok);
+    assert_eq!(read(lo, hi, 16, 1), [1]);
+    clear_world_ptr();
+}
+
+#[test]
+fn the_eye_model_round_trips_and_keeps_the_eye_in_the_g_buffer() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world);
+    let (lo, hi) = (96, 17);
+    unsafe { acacia_material_create_pbr(lo, hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5) };
+    assert_eq!(read(lo, hi, 21, 2), [1.376_f32.to_bits(), 0]);
+    let eye = [1.4_f32, 0.3].map(f32::to_bits);
+    assert_eq!(write(lo, hi, 21, &eye), StatusCode::Ok);
+    assert_eq!(read(lo, hi, 21, 2), eye);
+    assert_eq!(write(lo, hi, 19, &[2]), StatusCode::Ok);
+    assert_eq!(read(lo, hi, 19, 1), [2]);
+    // The eye's lobes are its cornea and iris, so a specular tint keeps it
+    // deferred.
+    let specular = acacia_material::MATERIAL_FLAG_SPECULAR;
+    assert_eq!(write(lo, hi, 18, &[specular]), StatusCode::Ok);
+    assert_eq!(read(lo, hi, 16, 1), [0]);
+    let mat_id = helpers::material_id_from_halves(lo, hi);
+    let store = world.resource::<MaterialStore>();
+    let mat = store.get::<PbrMaterial>(mat_id).unwrap();
+    assert_eq!(mat.shading_model, acacia_material::ShadingModel::Eye);
+    assert_eq!([mat.cornea_ior, mat.iris_depth], [1.4, 0.3]);
     clear_world_ptr();
 }

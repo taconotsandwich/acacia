@@ -25,7 +25,9 @@ mod pipeline;
 mod parameters {
     include!("../../../bindings/output/pbr_parameters.rs");
 }
-pub use parameters::{Anisotropy, Clearcoat, ShadingPath, Sheen, Specular, Transmission};
+pub use parameters::{
+    Anisotropy, Clearcoat, Eye, Hair, ShadingModel, ShadingPath, Sheen, Specular, Transmission,
+};
 #[cfg(feature = "shader-authoring")]
 mod shader_sources;
 mod uniforms;
@@ -62,11 +64,13 @@ pub struct PbrMaterial {
     /// layer with a fixed F0 = 0.04. `clearcoat` is the coat strength (0 = no
     /// coat, the glTF-neutral default) and `clearcoat_roughness` is the coat's
     /// perceptual roughness. Authoring a coat sets `MATERIAL_FLAG_CLEARCOAT` in
-    /// `lobe_flags`, which routes the opaque draw to the forward path.
+    /// `lobe_flags`; the G-buffer holds a coat alone.
     pub clearcoat: f32,
     pub clearcoat_roughness: f32,
     /// Packed coat texture: strength in R and roughness in G; missing inputs
-    /// are one. The coat normal has its own map.
+    /// are one. The coat normal has its own map. An Eye surface reads them
+    /// as its iris instead: the mask in R, the depth in G, and the iris
+    /// normal.
     pub clearcoat_texture: Option<Handle<Texture>>,
     pub clearcoat_normal_texture: Option<Handle<Texture>>,
     /// Sheen lobe (Charlie distribution + Ashikhmin visibility, following the
@@ -74,8 +78,8 @@ pub struct PbrMaterial {
     /// lobe for cloth and fabric. `sheen_color` is the RGB sheen tint (default
     /// black = disabled, the glTF-neutral default) and `sheen_roughness` is the
     /// sheen lobe's perceptual roughness. Authoring a sheen (any color component
-    /// `> 0` or a sheen color texture) sets `MATERIAL_FLAG_SHEEN` in `lobe_flags`,
-    /// which routes the opaque draw to the forward path.
+    /// `> 0` or a sheen color texture) sets `MATERIAL_FLAG_SHEEN` in `lobe_flags`;
+    /// the G-buffer holds a sheen alone.
     pub sheen_color: [f32; 3],
     pub sheen_roughness: f32,
     /// Packed sheen tint in RGB (sRGB), roughness in A (linear).
@@ -83,13 +87,13 @@ pub struct PbrMaterial {
     /// Index of refraction of the dielectric base (glTF `KHR_materials_ior`).
     /// Drives the base F0 = ((ior-1)/(ior+1))^2 and the refraction bend of the
     /// transmission lobe. Default 1.5 (F0 = 0.04) is the glTF-neutral value.
+    /// The G-buffer carries the base F0, so it engages no lobe.
     pub ior: f32,
     /// Specular lobe (glTF `KHR_materials_specular`): `specular` scales the
     /// dielectric specular reflection strength (default 1.0) and
     /// `specular_color` tints the dielectric F0 (default white). Authoring a
-    /// non-default specular (or a non-default `ior`) sets
-    /// `MATERIAL_FLAG_SPECULAR` in `lobe_flags`, which routes the opaque draw
-    /// to the forward path.
+    /// non-default specular sets `MATERIAL_FLAG_SPECULAR` in `lobe_flags`,
+    /// which routes the opaque draw to the forward path.
     pub specular: f32,
     pub specular_color: [f32; 3],
     /// Packed specular F0 tint in RGB (sRGB), strength in A (linear).
@@ -121,19 +125,44 @@ pub struct PbrMaterial {
     /// `anisotropy_rotation` (radians) rotates the anisotropy direction within
     /// the tangent plane. `anisotropy_texture` supplies a per-texel direction
     /// (RG) and strength multiplier (B). Authoring a non-zero strength or a
-    /// texture sets `MATERIAL_FLAG_ANISOTROPY` in `lobe_flags`, routing the
-    /// opaque draw to the forward-extended path; a rotation alone (strength 0,
-    /// no texture) stays isotropic and keeps deferred routing.
+    /// texture sets `MATERIAL_FLAG_ANISOTROPY` in `lobe_flags`, which the
+    /// G-buffer holds alone; a rotation alone (strength 0, no texture) stays
+    /// isotropic.
     pub anisotropy_strength: f32,
     pub anisotropy_rotation: f32,
     pub anisotropy_texture: Option<Handle<Texture>>,
+    /// The shading model. `Hair` shades the surface as strands running along
+    /// the anisotropy direction, which its rotation and texture set (the
+    /// hair flow), with Marschner's lobes as Karis fits them, and leaves
+    /// every extension lobe at rest. A Hair surface draws deferred on a
+    /// deferred renderer. `Eye` refracts the view through a cornea onto an
+    /// iris below it, which the coat textures lay out, and shades the iris
+    /// with its own normal under the cornea's reflection; it also draws
+    /// deferred.
+    pub shading_model: ShadingModel,
+    /// Hair strands: `hair_specular` scales the reflection off the cuticle
+    /// (0.5 leaves it as fitted), `hair_shift` tilts the cuticle scales
+    /// and so shifts the lobes along the strand, and `hair_scatter` adds
+    /// the light scattered between strands.
+    pub hair_specular: f32,
+    pub hair_shift: f32,
+    pub hair_scatter: f32,
+    /// The eye: `cornea_ior` bends the view into the cornea and sets its
+    /// reflectance in place of `ior`, and `iris_depth` is how far the iris
+    /// lies below the cornea, in texture coordinates, scaled by the depth
+    /// the coat texture holds. A depth of 0 leaves the iris on the surface.
+    pub cornea_ior: f32,
+    pub iris_depth: f32,
     /// Active material-extension lobe bits (subset of `MATERIAL_LOBE_FLAGS`).
     /// Zero for a plain metallic-roughness material, which keeps the deferred
-    /// G-buffer routing and byte-identical output. Any lobe bit set here routes
-    /// the opaque draw to the forward-extended path and is OR'd into the
-    /// shader's `texture_flags.y` word so the corresponding lobe branch runs.
+    /// G-buffer routing and byte-identical output. A specular or transmission
+    /// bit, or more than one of the clearcoat, sheen and anisotropy bits,
+    /// routes the opaque draw to the forward-extended path. Every bit is OR'd
+    /// into the shader's `texture_flags.y` word so the corresponding lobe
+    /// branch runs.
     /// The loader sets these bits from authored extension parameters and
-    /// textures.
+    /// textures. A Hair surface keeps them but neither routes nor shades
+    /// with them.
     pub lobe_flags: u32,
     /// Packed slot order: base+alpha, normal, ORM, emissive, coat, coat normal,
     /// sheen, specular, volume, anisotropy. These use four shared GPU samplers.
@@ -161,11 +190,18 @@ impl Material for PbrMaterial {
     fn double_sided(&self) -> bool {
         self.double_sided
     }
-    fn has_extension_lobes(&self) -> bool {
-        self.lobe_flags & crate::material::MATERIAL_LOBE_FLAGS != 0
+    fn has_forward_lobes(&self) -> bool {
+        use crate::material::{MATERIAL_LOBE_FLAGS, MATERIAL_SLAB_LOBE_FLAGS};
+        if self.shading_model != ShadingModel::Standard {
+            return false;
+        }
+        let lobes = self.lobe_flags & MATERIAL_LOBE_FLAGS;
+        let slab = lobes & MATERIAL_SLAB_LOBE_FLAGS;
+        lobes != slab || slab.count_ones() > 1
     }
     fn has_transmission(&self) -> bool {
-        self.lobe_flags & crate::material::MATERIAL_FLAG_TRANSMISSION != 0
+        self.shading_model == ShadingModel::Standard
+            && self.lobe_flags & crate::material::MATERIAL_FLAG_TRANSMISSION != 0
     }
     fn set_base_runtime_texture(&mut self, texture: Option<GpuHandle<RuntimeTexture>>) {
         self.albedo_runtime_texture = texture;
@@ -260,6 +296,12 @@ impl Material for PbrMaterial {
                 self.attenuation_distance,
                 self.anisotropy_strength,
                 self.anisotropy_rotation,
+                self.shading_model as u32 as f32,
+                self.hair_specular,
+                self.hair_shift,
+                self.hair_scatter,
+                self.cornea_ior,
+                self.iris_depth,
             ],
         )
         .with_material_flags(
@@ -385,6 +427,8 @@ impl Default for PbrMaterial {
         let specular = Specular::default();
         let anisotropy = Anisotropy::default();
         let transmission = Transmission::default();
+        let hair = Hair::default();
+        let eye = Eye::default();
         Self {
             base_color: [1.0, 1.0, 1.0, 1.0],
             metallic: 0.0,
@@ -422,6 +466,12 @@ impl Default for PbrMaterial {
             anisotropy_strength: anisotropy.strength,
             anisotropy_rotation: anisotropy.rotation,
             anisotropy_texture: anisotropy.texture_asset,
+            shading_model: ShadingModel::Standard,
+            hair_specular: hair.specular,
+            hair_shift: hair.shift,
+            hair_scatter: hair.scatter,
+            cornea_ior: eye.cornea_ior,
+            iris_depth: eye.iris_depth,
             lobe_flags: 0,
             samplers: [TextureSampler::default(); PBR_TEXTURE_SLOT_COUNT],
         }

@@ -60,13 +60,14 @@ fn shader_preprocesses_successfully() {
 
 #[test]
 #[cfg(feature = "shader-authoring")]
-fn forward_plus_shader_variant_preprocesses_successfully() {
-    let mut defines = BTreeSet::new();
-    defines.insert("FORWARD_PLUS".to_string());
-    let source = LitMaterial::shader_source_with_defines(&defines);
-    assert!(source.contains("ForwardPlusCluster"));
-    assert!(source.contains("forward_plus_light_indices"));
-    assert!(source.contains("forward_plus_cluster_index"));
+fn every_lit_variant_reads_the_light_clusters() {
+    for defines in crate::shader_registry::LIT_FORWARD.define_sets {
+        let defines: BTreeSet<String> = defines.iter().map(|d| d.to_string()).collect();
+        let source = LitMaterial::shader_source_with_defines(&defines);
+        assert!(source.contains("light_cluster_indices"));
+        assert!(source.contains("fn light_list("));
+        assert!(!source.contains("FORWARD_PLUS"));
+    }
 }
 
 #[test]
@@ -87,8 +88,7 @@ fn bindless_shader_variant_preprocesses_with_group3_bindings() {
 }
 
 /// Every lit shader variant registered by the pipeline (baseline,
-/// FORWARD_PLUS, LOD_CROSSFADE, their combination, and the slice-5
-/// GPU_DRIVEN_INSTANCING + BINDLESS) must parse and validate as WGSL. This
+/// LOD_CROSSFADE, and the slice-5 GPU_DRIVEN_INSTANCING + BINDLESS) must parse and validate as WGSL. This
 /// guards the bindless variant's group-3 bindings + the shared
 /// (shininess-parameterised) Blinn-Phong helpers against a malformed module
 /// before any GPU pipeline build.

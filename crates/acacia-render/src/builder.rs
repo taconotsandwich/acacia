@@ -7,6 +7,8 @@ use crate::graph::RenderGraph;
 use crate::pass::{MultiviewConfig, PassId, PassKind, StencilPassConfig};
 use crate::resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 
+mod depth_array;
+
 /// Builder for declaring a pass's resource inputs and outputs.
 ///
 /// Obtained from `RenderGraph::add_pass()` or `RenderGraph::add_compute_pass()`.
@@ -119,76 +121,6 @@ impl<'g> PassBuilder<'g> {
         self.graph.passes[self.pass_id.0 as usize].depth_output = Some(res_id);
     }
 
-    /// Declare a square, multi-layer depth array attachment output.
-    ///
-    /// Creates an array texture of `layer_count` square layers, each
-    /// `layer_resolution x layer_resolution`, and sets it as this pass's depth
-    /// output. The physical texture is `D2` with `depth_or_array_layers =
-    /// layer_count`; its default view is `D2Array`, which a multiview pass
-    /// renders to across all layers at once. Pair with `set_multiview(layer_count)`.
-    pub fn write_depth_array(
-        &mut self,
-        name: &str,
-        format: TextureFormat,
-        layer_resolution: u32,
-        layer_count: u32,
-    ) {
-        let res_id = self.get_or_create_texture(
-            name,
-            format,
-            ResourceSizing::Fixed {
-                width: layer_resolution,
-                height: layer_resolution,
-            },
-            TextureDimension::D2,
-            layer_count,
-        );
-        self.graph.passes[self.pass_id.0 as usize].depth_output = Some(res_id);
-    }
-
-    /// Declare a window into a (possibly shared) multi-layer depth array.
-    ///
-    /// Creates -- or reuses, if it already exists -- a square depth array of
-    /// `total_layers` layers, each `layer_resolution x layer_resolution`, sets it
-    /// as this pass's depth output, and configures the pass as a multiview pass
-    /// over the contiguous window `[base_layer, base_layer + view_count)`.
-    ///
-    /// This is the windowed counterpart to `write_depth_array` + `set_multiview`:
-    /// many passes can each target a disjoint window of one larger array, every
-    /// pass staying within the adapter's `max_multiview_view_count`. The matching
-    /// pipeline must be built with `multiview_mask = (1 << view_count) - 1`, and
-    /// `@builtin(view_index)` (0-based within the pass) selects the layer, so the
-    /// physical layer written is `base_layer + view_index`.
-    ///
-    /// `base_layer + view_count` must not exceed `total_layers`.
-    pub fn write_depth_array_window(
-        &mut self,
-        name: &str,
-        format: TextureFormat,
-        layer_resolution: u32,
-        total_layers: u32,
-        base_layer: u32,
-        view_count: u32,
-    ) {
-        debug_assert!(
-            base_layer + view_count <= total_layers,
-            "multiview window [{base_layer}, {}) exceeds array layer count {total_layers}",
-            base_layer + view_count
-        );
-        let res_id = self.get_or_create_texture(
-            name,
-            format,
-            ResourceSizing::Fixed {
-                width: layer_resolution,
-                height: layer_resolution,
-            },
-            TextureDimension::D2,
-            total_layers,
-        );
-        self.graph.passes[self.pass_id.0 as usize].depth_output = Some(res_id);
-        self.set_multiview_window(base_layer, view_count);
-    }
-
     /// Declare a depth attachment output with fixed dimensions from a region extent.
     /// Used for shadow atlas sub-regions where the texture dimensions are known
     /// at pass declaration time.
@@ -243,27 +175,26 @@ impl<'g> PassBuilder<'g> {
         self.graph.resource_names.contains_key(name)
     }
 
-    /// Read a previously written texture resource.
+    /// Read a previously written texture resource, which the pass samples.
     pub fn read(&mut self, name: &str) {
         let res_id = self.lookup_resource(name);
-        self.graph.resources[res_id.0 as usize]
-            .readers
-            .push(self.pass_id);
-        self.graph.passes[self.pass_id.0 as usize]
-            .reads
-            .push(res_id);
+        self.sample(res_id);
     }
 
     /// Fallible variant of `read`.
     pub fn try_read(&mut self, name: &str) -> Result<(), RenderGraphError> {
         let res_id = self.try_lookup_resource(name)?;
+        self.sample(res_id);
+        Ok(())
+    }
+
+    fn sample(&mut self, res_id: VirtualResourceId) {
         self.graph.resources[res_id.0 as usize]
             .readers
             .push(self.pass_id);
-        self.graph.passes[self.pass_id.0 as usize]
-            .reads
-            .push(res_id);
-        Ok(())
+        let pass = &mut self.graph.passes[self.pass_id.0 as usize];
+        pass.reads.push(res_id);
+        pass.sampled.push(res_id);
     }
 
     /// Read a previously written buffer resource.
@@ -517,30 +448,45 @@ impl<'g> PassBuilder<'g> {
         dimension: TextureDimension,
         depth_or_array_layers: u32,
     ) -> VirtualResourceId {
-        if let Some(&res_id) = self.graph.resource_names.get(name) {
-            if let VirtualResourceDesc::Texture {
-                dimension: existing,
-                ..
-            } = &self.graph.resources[res_id.0 as usize].desc
-            {
-                assert_eq!(
-                    *existing, dimension,
-                    "a graph texture keeps its dimensionality across writers"
-                );
+        let written = self
+            .graph
+            .resource_names
+            .get(name)
+            .is_some_and(|id| self.graph.resources[id.0 as usize].writer.is_some());
+        let res_id = self.claim_texture(name, format, sizing, dimension, depth_or_array_layers);
+        if written {
+            self.graph.passes[self.pass_id.0 as usize]
+                .reads
+                .push(res_id);
+        }
+        res_id
+    }
+
+    /// Get existing texture resource or create a new one, and make this pass its
+    /// latest writer. The writer chain orders it after the earlier writers.
+    fn claim_texture(
+        &mut self,
+        name: &str,
+        format: TextureFormat,
+        sizing: ResourceSizing,
+        dimension: TextureDimension,
+        depth_or_array_layers: u32,
+    ) -> VirtualResourceId {
+        let res_id = match self.graph.resource_names.get(name) {
+            Some(&res_id) => {
+                if let VirtualResourceDesc::Texture {
+                    dimension: existing,
+                    ..
+                } = &self.graph.resources[res_id.0 as usize].desc
+                {
+                    assert_eq!(
+                        *existing, dimension,
+                        "a graph texture keeps its dimensionality across writers"
+                    );
+                }
+                res_id
             }
-            // Resource already exists; create ordering dependency on previous writer
-            if self.graph.resources[res_id.0 as usize].writer.is_some() {
-                self.graph.passes[self.pass_id.0 as usize]
-                    .reads
-                    .push(res_id);
-            }
-            self.graph.resources[res_id.0 as usize].writer = Some(self.pass_id);
-            self.graph.resources[res_id.0 as usize]
-                .writers
-                .push(self.pass_id);
-            res_id
-        } else {
-            let res_id = self.create_resource(
+            None => self.create_resource(
                 name,
                 VirtualResourceDesc::Texture {
                     format,
@@ -548,13 +494,13 @@ impl<'g> PassBuilder<'g> {
                     dimension,
                     depth_or_array_layers,
                 },
-            );
-            self.graph.resources[res_id.0 as usize].writer = Some(self.pass_id);
-            self.graph.resources[res_id.0 as usize]
-                .writers
-                .push(self.pass_id);
-            res_id
-        }
+            ),
+        };
+        self.graph.resources[res_id.0 as usize].writer = Some(self.pass_id);
+        self.graph.resources[res_id.0 as usize]
+            .writers
+            .push(self.pass_id);
+        res_id
     }
 
     fn create_resource(&mut self, name: &str, desc: VirtualResourceDesc) -> VirtualResourceId {

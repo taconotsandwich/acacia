@@ -1,14 +1,34 @@
 //! A Camera3D drawing with the rendering path its authored renderer names.
 
+use std::f32::consts::{FRAC_PI_4, PI};
+
 use acacia_app::{App, FrameExecution};
+use acacia_core::AssetId;
+use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::GpuDevice;
-use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin};
+use acacia_light3d::{DirectionalLight3D, PointLight3D};
+use acacia_material::{
+    AdvancedRenderingConfig, AdvancedRenderingPlugin, AlphaMode, MaterialStore, PbrMaterial,
+    ShadingPath, Specular,
+};
+use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{SsaoConfig, SsrConfig};
 use acacia_render::config::{apply_authored_pipeline, FeatureConfig, PipelineConfig};
 use acacia_render::RenderPipeline;
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
+use glam::{Quat, Vec3};
 
 use super::decals::decal_pixel;
-use super::{glowing_blue, world_space_app, world_space_pixels, Extra, Pixel, NO_EXTRA};
+use super::{
+    glowing_blue, loaded, pixel, render, world_space_app, world_space_pixels, Extra, Pixel,
+    NO_EXTRA, SIZE,
+};
+
+mod contact_shadows;
+mod lobes;
+mod occlusion;
+#[cfg(feature = "gpu-timings")]
+mod shadow_timings;
 
 /// Apply an authored 3D renderer naming `path` and turning on `features`.
 fn author(app: &mut App, path: i64, features: &[&str]) {
@@ -47,6 +67,7 @@ fn add_advanced(app: &mut App) {
             ssao: Some(SsaoConfig::default()),
             ssr: Some(SsrConfig::default()),
             decals: true,
+            ..Default::default()
         },
     ));
 }
@@ -58,7 +79,7 @@ const FORWARD: Extra = Extra {
 
 const FORWARD_PLUS: Extra = Extra {
     registries: &[],
-    setup: |app| author(app, 1, &["acacia::forward_plus_lighting"]),
+    setup: |app| author(app, 1, &["acacia::light_clusters"]),
 };
 
 /// The screen-space and decal features the plugins add.
@@ -156,12 +177,28 @@ fn a_forward_plus_renderer_draws_pbr_beside_its_clustered_lights() {
 }
 
 #[test]
-fn a_forward_renderer_draws_without_the_features_that_read_the_g_buffer() {
+fn a_forward_renderer_draws_the_screen_space_features_from_its_prepass() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    // The emissive box looks the same without them.
-    check_same_as(&gpu, ADVANCED_FORWARD, NO_EXTRA);
+    let drawn = enabled_ids(&gpu, ADVANCED_FORWARD);
+    for id in [
+        "acacia::depth_normal_prepass",
+        "acacia::depth_copy",
+        "acacia::ssao",
+        "acacia::ssr",
+    ] {
+        assert!(drawn.contains(&id), "{id} not drawn on forward: {drawn:?}");
+    }
+    for id in [
+        "acacia::gbuffer",
+        "acacia::decals",
+        "acacia::deferred_lighting",
+    ] {
+        assert!(!drawn.contains(&id), "{id} drawn on forward: {drawn:?}");
+    }
+    // The emissive box looks as it does with them on the deferred path.
+    check_same_as(&gpu, ADVANCED_FORWARD, ADVANCED);
 }
 
 #[test]
@@ -188,4 +225,335 @@ fn a_renderer_switched_to_forward_and_back_draws_as_one_authored_deferred() {
         "got {want:?} authored deferred"
     );
     assert_eq!(decal_pixel(&gpu, deferred_then_forward_then_deferred), want);
+}
+
+/// The middle of the face of the box of a [`world_space_app`] that its
+/// Camera3D sees.
+const FACE: Vec3 = Vec3::new(-16.0, 0.0, 10.5);
+
+/// The middle pixel the Camera3D of the [`world_space_app`] with what `extra`
+/// adds draws at `sample_count` samples per pixel, looking at [`FACE`] from
+/// 120 units in front of it, with the box of `material` and what `lights`
+/// adds. A half-float depth that far away is 27 units out.
+fn face_pixel(
+    gpu: &GpuDevice,
+    sample_count: u32,
+    extra: Extra,
+    material: PbrMaterial,
+    lights: impl Fn(&mut App),
+) -> [u8; 4] {
+    let (mut app, target, camera3d, _) = world_space_app(gpu, sample_count, material, extra);
+    face_view(&mut app, camera3d, 120.0);
+    lights(&mut app);
+    let pixels = render(&mut app, &target, gpu);
+    pixel(&pixels, SIZE / 2)
+}
+
+fn face_view(app: &mut App, camera3d: acacia_ecs::Entity, distance: f32) {
+    // An exposure a lamp of a few hundred lumens shows under.
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .exposure
+        .ev100 = 0.0;
+    *app.world
+        .get_component_mut::<GlobalTransform3D>(camera3d)
+        .unwrap() = GlobalTransform3D {
+        position: FACE + distance * Vec3::Z,
+        rotation: Quat::from_rotation_y(PI),
+        scale: Vec3::ONE,
+    };
+}
+
+fn white() -> PbrMaterial {
+    PbrMaterial {
+        base_color: [1.0; 4],
+        ..Default::default()
+    }
+}
+
+/// A black, smooth dielectric, which the [`lamp`] lights only through its
+/// highlight. Its roughness of 0.4 is exact in the G-buffer's eight bits.
+fn glossy_black() -> PbrMaterial {
+    PbrMaterial {
+        base_color: [0.0, 0.0, 0.0, 1.0],
+        roughness: 0.4,
+        ..Default::default()
+    }
+}
+
+/// [`glossy_black`] with a diamond's index of refraction, whose F0 of 0.17
+/// is four times the 0.04 of the default 1.5.
+fn diamond() -> PbrMaterial {
+    let mut material = glossy_black();
+    material.set_specular(Specular {
+        ior: 2.4,
+        ..Default::default()
+    });
+    material
+}
+
+fn no_lights(_: &mut App) {}
+
+/// A point light 2 units in front of [`FACE`].
+fn lamp(app: &mut App) {
+    let lamp = app.world.spawn();
+    app.world.add_component(
+        lamp,
+        PointLight3D {
+            intensity: 200.0,
+            range: 15.0,
+            casts_shadows: false,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        lamp,
+        GlobalTransform3D {
+            position: FACE + 2.0 * Vec3::Z,
+            ..Default::default()
+        },
+    );
+}
+
+/// A shadowed sun of 2 lux travelling along +x and down onto [`FACE`] at
+/// 45 degrees.
+fn sun(app: &mut App) {
+    let sun = app.world.spawn();
+    app.world.add_component(
+        sun,
+        DirectionalLight3D {
+            intensity: 2.0,
+            casts_shadows: true,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        sun,
+        GlobalTransform3D {
+            rotation: Quat::from_rotation_y(3.0 * FRAC_PI_4),
+            ..Default::default()
+        },
+    );
+}
+
+/// The [`sun`] and a white box 8 units wide 20 units up its light from
+/// [`FACE`], whose shadow covers 8 units around the middle of the face.
+fn sun_and_occluder(app: &mut App) {
+    sun(app);
+    shadow_occluder(app, FACE + Vec3::new(-20.0, 0.0, 20.0), 8.0);
+}
+
+fn shadow_occluder(app: &mut App, position: Vec3, size: f32) {
+    let material = MaterialId(AssetId::new());
+    app.world
+        .resource_mut::<MaterialStore>()
+        .insert(material, white());
+    let occluder = app.world.spawn();
+    app.world.add_component(
+        occluder,
+        MeshFilter3D {
+            mesh: loaded(cube_mesh()),
+            lod_meshes: Vec::new(),
+        },
+    );
+    app.world.add_component(
+        occluder,
+        MeshRenderer3D {
+            material,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        occluder,
+        GlobalTransform3D {
+            position,
+            rotation: Quat::IDENTITY,
+            scale: Vec3::splat(size),
+        },
+    );
+}
+
+#[test]
+fn a_deferred_renderer_lights_a_far_surface_where_a_forward_one_does() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for sample_count in [1, 4] {
+        let unlit = face_pixel(&gpu, sample_count, FORWARD, white(), no_lights);
+        let forward = face_pixel(&gpu, sample_count, FORWARD, white(), lamp);
+        assert!(
+            forward[1] >= unlit[1].saturating_add(64),
+            "at {sample_count}x the lamp lights the box {forward:?} forward, unlit {unlit:?}"
+        );
+        let deferred = face_pixel(&gpu, sample_count, NO_EXTRA, white(), lamp);
+        assert!(
+            deferred
+                .iter()
+                .zip(forward)
+                .all(|(d, f)| d.abs_diff(f) <= 8),
+            "at {sample_count}x got {deferred:?} deferred, want {forward:?} as forward"
+        );
+    }
+}
+
+#[test]
+fn a_forward_renderer_shadows_a_surface_as_a_deferred_one_does() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for sample_count in [1, 4] {
+        let lit = face_pixel(&gpu, sample_count, NO_EXTRA, white(), sun);
+        let deferred = face_pixel(&gpu, sample_count, NO_EXTRA, white(), sun_and_occluder);
+        assert!(
+            lit[1] >= deferred[1].saturating_add(64),
+            "at {sample_count}x the occluder shadows the box {deferred:?} deferred, lit {lit:?}"
+        );
+        let forward = face_pixel(&gpu, sample_count, FORWARD, white(), sun_and_occluder);
+        assert!(
+            forward
+                .iter()
+                .zip(deferred)
+                .all(|(f, d)| f.abs_diff(d) <= 8),
+            "at {sample_count}x got {forward:?} forward, want {deferred:?} as deferred"
+        );
+    }
+}
+
+#[test]
+fn a_deferred_renderer_reflects_an_index_of_refraction_as_a_forward_one_does() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for sample_count in [1, 4] {
+        let plain = face_pixel(&gpu, sample_count, FORWARD, glossy_black(), lamp);
+        let forward = face_pixel(&gpu, sample_count, FORWARD, diamond(), lamp);
+        assert!(
+            forward[1] >= plain[1].saturating_add(16),
+            "at {sample_count}x the index of refraction brightens the highlight {forward:?} \
+             forward, plain {plain:?}"
+        );
+        let deferred = face_pixel(&gpu, sample_count, NO_EXTRA, diamond(), lamp);
+        assert!(
+            deferred
+                .iter()
+                .zip(forward)
+                .all(|(d, f)| d.abs_diff(f) <= 8),
+            "at {sample_count}x got {deferred:?} deferred, want {forward:?} as forward"
+        );
+    }
+    // The G-buffer carries the F0, so the deferred renderer drew it there.
+    assert_eq!(diamond().shading_path(), ShadingPath::Deferred);
+}
+
+// An alpha-cutoff edge under multisampling: the alpha turns into sample
+// coverage, so the edge where it crosses the cutoff blends as a triangle's
+// edge does, on every rendering path.
+
+/// A sheet glowing green at z = 20, wider than the Camera3D of the
+/// [`world_space_app`] sees, whose alpha rises from 0 at world x = -100 to 1
+/// at x = 100. Its cutoff of 0.3 ends it at x = -40, where the Camera3D sees
+/// the clear past it, beyond the box and the sprite.
+fn spawn_fading_sheet(app: &mut App) {
+    let mut mesh = cube_mesh();
+    mesh.colors = mesh
+        .positions
+        .iter()
+        .map(|position| [1.0, 1.0, 1.0, position[0] + 0.5])
+        .collect();
+    let material = MaterialId(AssetId::new());
+    app.world.resource_mut::<MaterialStore>().insert(
+        material,
+        PbrMaterial {
+            base_color: [0.0, 0.0, 0.0, 1.0],
+            emissive_color: [0.0, 1.0, 0.0],
+            emissive_strength: 1.0 / super::emissive::default_pre_exposure(),
+            alpha_mode: AlphaMode::Cutoff(0.3),
+            ..Default::default()
+        },
+    );
+    let sheet = app.world.spawn();
+    app.world.add_component(
+        sheet,
+        MeshFilter3D {
+            mesh: loaded(mesh),
+            lod_meshes: Vec::new(),
+        },
+    );
+    app.world.add_component(
+        sheet,
+        MeshRenderer3D {
+            material,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        sheet,
+        GlobalTransform3D {
+            position: Vec3::new(0.0, 0.0, 20.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::new(200.0, 200.0, 1.0),
+        },
+    );
+}
+
+/// The green of each pixel of the middle row the Camera3D of the
+/// [`world_space_app`] draws the sheet in, at `sample_count` samples per
+/// pixel, with what `extra` adds.
+fn fading_row_green(gpu: &GpuDevice, sample_count: u32, extra: Extra) -> Vec<u8> {
+    let (mut app, target, _, _) = world_space_app(gpu, sample_count, glowing_blue(), extra);
+    spawn_fading_sheet(&mut app);
+    let pixels = render(&mut app, &target, gpu);
+    (0..SIZE).map(|x| pixel(&pixels, x)[1]).collect()
+}
+
+/// Check that the sheet's edge, a step from the clear to the sheet's green at
+/// 1x, has a pixel between the two at 4x, and that the rest of the row stays.
+fn check_edge_blends(gpu: &GpuDevice, extra: Extra) {
+    let single = fading_row_green(gpu, 1, extra);
+    let clear = u16::from(*single.iter().min().unwrap());
+    let sheet = u16::from(*single.iter().max().unwrap());
+    let between = |green: &u8| (clear + 16..sheet.saturating_sub(16)).contains(&u16::from(*green));
+    let step = single
+        .windows(2)
+        .position(|pair| pair[0].abs_diff(pair[1]) > 64);
+    let Some(step) = step.filter(|_| !single.iter().any(between)) else {
+        panic!("at 1x the row's green is {single:?}, not one step from the clear to the sheet");
+    };
+    let multi = fading_row_green(gpu, 4, extra);
+    assert!(
+        multi.iter().any(between),
+        "at 4x the row's green is {multi:?}: nothing between {clear} and {sheet}"
+    );
+    for (x, (one, four)) in single.iter().zip(&multi).enumerate() {
+        let near_edge = x + 1 >= step && x <= step + 2;
+        assert!(
+            near_edge || one.abs_diff(*four) <= 2,
+            "at 4x pixel {x} away from the edge at {step} went from {one} to {four}"
+        );
+    }
+}
+
+#[test]
+fn a_deferred_renderer_blends_an_alpha_cutoff_edge_under_4x_multisampling() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    check_edge_blends(&gpu, NO_EXTRA);
+}
+
+#[test]
+fn a_forward_renderer_blends_an_alpha_cutoff_edge_under_4x_multisampling() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    check_edge_blends(&gpu, FORWARD);
+}
+
+#[test]
+fn a_forward_renderer_with_a_prepass_blends_an_alpha_cutoff_edge_under_4x_multisampling() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    check_edge_blends(&gpu, ADVANCED_FORWARD);
 }

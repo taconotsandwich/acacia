@@ -68,6 +68,7 @@ fn full_advanced_pipeline_pass_order_snapshot() {
             ssao: Some(SsaoConfig::default()),
             ssr: Some(SsrConfig::default()),
             decals: true,
+            ..Default::default()
         },
     ));
 

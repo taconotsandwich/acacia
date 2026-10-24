@@ -33,7 +33,8 @@ pub(super) enum PassCallbacks {
 pub(crate) struct PassJob {
     pass_id: PassId,
     callbacks: PassCallbacks,
-    /// The multisampled depths to resolve before the pass samples them.
+    /// The multisampled depths and integer targets to resolve before the
+    /// pass samples them.
     depth_resolves: SmallVec<[VirtualResourceId; 1]>,
 }
 
@@ -93,10 +94,10 @@ pub(super) fn record_pass(
         label: Some(&pass_desc.name),
     });
     if let Some(depth_resolve) = depth_resolve {
-        for &depth in &job.depth_resolves {
-            resolve_depth(
+        for &resource in &job.depth_resolves {
+            resolve_samples(
                 graph,
-                depth,
+                resource,
                 gpu,
                 &mut encoder,
                 textures,
@@ -152,37 +153,62 @@ pub(super) fn record_pass(
     encoder.finish()
 }
 
-/// Records the resolve of the multisampled `depth` into the single-sampled
-/// texture the pass samples.
-fn resolve_depth(
+/// Records the resolve of the multisampled `resource`, a depth or an
+/// integer target drawn beside the depth, into the single-sampled texture
+/// the pass samples.
+fn resolve_samples(
     graph: &RenderGraph,
-    depth: VirtualResourceId,
+    resource_id: VirtualResourceId,
     gpu: &GpuDevice,
     encoder: &mut acacia_gpu::api::CommandEncoder,
     textures: &TextureStore,
     allocations: &ResourceAllocations,
     depth_resolve: &DepthResolveGpu,
 ) {
-    let resource = &graph.resources[depth.0 as usize];
-    let (
+    let multisampled = |id| match allocations.get(id) {
         Some(&PhysicalResource::Texture {
             sampled,
             attachment: Some(multisampled),
-        }),
+            ..
+        }) => Some((sampled, multisampled)),
+        _ => None,
+    };
+    let resource = &graph.resources[resource_id.0 as usize];
+    let (
+        Some((sampled, attachment)),
         VirtualResourceDesc::Texture {
             format,
             depth_or_array_layers,
             ..
         },
-    ) = (allocations.get(depth), &resource.desc)
+    ) = (multisampled(resource_id), &resource.desc)
     else {
         return;
     };
-    let result = textures.texture(multisampled).and_then(|source| {
+    let result = textures.texture(attachment).and_then(|source| {
         let target = textures.texture(sampled)?;
-        depth_resolve.record(
+        if format.has_depth_aspect() {
+            return depth_resolve.record(
+                gpu,
+                encoder,
+                source,
+                target,
+                *format,
+                *depth_or_array_layers,
+            );
+        }
+        // Only the depth named "depth" draws multisampled colour beside it.
+        let Some((_, depth)) = graph
+            .resource_names
+            .get("depth")
+            .and_then(|&depth| multisampled(depth))
+        else {
+            return Ok(());
+        };
+        depth_resolve.record_companion(
             gpu,
             encoder,
+            textures.texture(depth)?,
             source,
             target,
             *format,
@@ -191,7 +217,7 @@ fn resolve_depth(
     });
     if let Err(error) = result {
         tracing::error!(
-            "resolving multisampled depth \"{}\" failed: {error}",
+            "resolving multisampled \"{}\" failed: {error}",
             resource.name
         );
     }
@@ -280,13 +306,23 @@ fn record_render_pass(
                 array_layer_count: Some(config.layer_count),
                 ..Default::default()
             }),
-            None => texture.create_view(&TextureViewDescriptor::default()),
+            None => texture.create_view(&match pass_desc.depth_layer {
+                Some(layer) => TextureViewDescriptor {
+                    dimension: Some(TextureViewDimension::D2),
+                    base_array_layer: layer,
+                    array_layer_count: Some(1),
+                    ..Default::default()
+                },
+                None => TextureViewDescriptor::default(),
+            }),
         };
         let view_index = depth_views.len();
         depth_views.push(view);
         Some(DepthAttachmentPlan {
             view_index,
-            load: if pass_desc.reads.contains(&resource_id) || !graph.clear_depth {
+            load: if pass_desc.reads.contains(&resource_id)
+                || (!graph.clear_depth && !pass_desc.clear_depth)
+            {
                 LoadOp::Load
             } else {
                 LoadOp::Clear(1.0)

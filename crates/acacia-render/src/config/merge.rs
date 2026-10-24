@@ -42,12 +42,13 @@ use super::{PipelineConfig, RendererContext};
 pub(crate) fn canonical_feature_rank(id: &str) -> Option<u32> {
     let rank = match id {
         "acacia::shadow_csm" => 10,
-        "acacia::forward_plus_lighting" => 20,
+        "acacia::light_clusters" => 20,
         "acacia::gbuffer" => 30,
         "acacia::terrain_gbuffer" => 35,
         "acacia::depth_copy" => 40,
         "acacia::decals" => 50,
         "acacia::ssao" => 60,
+        "acacia::contact_shadows" => 65,
         "acacia::deferred_lighting" => 70,
         "acacia::opaque_unlit" => 80,
         "acacia::terrain_forward" => 85,

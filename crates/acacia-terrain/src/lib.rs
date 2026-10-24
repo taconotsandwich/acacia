@@ -329,14 +329,14 @@ pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
                 )),
             ),
             (
-                "shaders/pbr/shading/direct.wgsl",
-                include_str!(concat!(env!("OUT_DIR"), "/shaders/pbr/shading/direct.wgsl")),
+                "shaders/pbr/shading/hair.wgsl",
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/pbr/shading/hair.wgsl")),
             ),
             (
-                "shaders/pbr/shading/indirect.wgsl",
+                "shaders/pbr/shading/punctual.wgsl",
                 include_str!(concat!(
                     env!("OUT_DIR"),
-                    "/shaders/pbr/shading/indirect.wgsl"
+                    "/shaders/pbr/shading/punctual.wgsl"
                 )),
             ),
             (

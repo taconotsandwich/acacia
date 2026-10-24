@@ -1,0 +1,103 @@
+use super::*;
+
+/// The depth, normals and metallic-roughness of the opaque PBR geometry, laid
+/// out as the G-buffer lays them out, for the screen-space effects of the
+/// forward paths that read them: the depth copy, SSAO and SSR. The deferred
+/// path's G-buffer holds them already, so it draws on the forward paths
+/// alone, and there only while one of those effects draws.
+///
+/// The forward-opaque pass draws the same geometry after it and tests equal
+/// against the depth it wrote, which `@invariant` positions keep exact.
+pub(crate) struct DepthNormalPrepassFeature;
+
+impl RenderFeature for DepthNormalPrepassFeature {
+    fn id(&self) -> &'static str {
+        "acacia::depth_normal_prepass"
+    }
+
+    fn name(&self) -> &str {
+        "Depth-Normal Prepass"
+    }
+
+    fn description(&self) -> &str {
+        "Depth, normals and metallic/roughness of opaque PBR geometry for forward screen-space \
+         effects"
+    }
+
+    fn rendering_paths(&self) -> RenderingPaths {
+        RenderingPaths::only(RenderingPath::Forward).with(RenderingPath::ForwardPlus)
+    }
+
+    fn drawn_on_demand(&self) -> bool {
+        true
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![
+            PipelineSlot::Color("normal".into()),
+            PipelineSlot::Color("metallic_roughness".into()),
+            PipelineSlot::Depth("depth".into()),
+        ]
+    }
+
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        let depth_format = world
+            .get_resource::<RenderTargetSettings>()
+            .map(|settings| *settings)
+            .unwrap_or_default()
+            .depth_format;
+
+        graph.add_pass("depth_normal_prepass", |b| {
+            acacia_render3d::depend_on_skinned_deformation(b);
+            b.write_color("normal", acacia_gpu::api::TextureFormat::Rgba16Float);
+            b.write_color(
+                "metallic_roughness",
+                acacia_gpu::api::TextureFormat::Rg8Unorm,
+            );
+            b.write_depth("depth", depth_format);
+            b.set_execute_with_world(move |ctx, world, res| {
+                let Some(pipeline_res) = world.get_resource::<PbrPipelineRes>() else {
+                    tracing::warn!("depth_normal_prepass: PbrPipelineRes missing");
+                    return;
+                };
+                let Some(camera_ub) = world.get_resource::<CameraUniformBuffer>() else {
+                    tracing::warn!("depth_normal_prepass: CameraUniformBuffer missing");
+                    return;
+                };
+                let Some(draw_lists) = world.get_resource::<DrawLists>() else {
+                    tracing::warn!("depth_normal_prepass: DrawLists missing");
+                    return;
+                };
+                if draw_lists.gbuffer.is_empty() && draw_lists.forward_pbr.is_empty() {
+                    return;
+                }
+                let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
+                    tracing::warn!("depth_normal_prepass: camera bind group lookup failed");
+                    return;
+                };
+
+                let pass = ctx.pass();
+                pass.set_bind_group(0, camera_bg, &[]);
+                pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
+                // Every opaque PBR draw the forward-opaque pass draws.
+                let draws = draw_lists
+                    .gbuffer
+                    .iter()
+                    .map(|cmd| (cmd, MaterialPassMask::GBUFFER))
+                    .chain(
+                        draw_lists
+                            .forward_pbr
+                            .iter()
+                            .map(|cmd| (cmd, MaterialPassMask::FORWARD_PBR)),
+                    );
+                draw_pbr(pass, world, res, draws, |cmd| {
+                    if cmd.instances.is_some() {
+                        pipeline_res.static_depth_normal_pipeline(cmd.double_sided)
+                    } else {
+                        pipeline_res.depth_normal_pipeline(cmd.crossfade, cmd.double_sided)
+                    }
+                });
+            });
+        });
+    }
+}

@@ -31,7 +31,7 @@ use super::{
     world_space_pixels, Extra, Pixel, NO_EXTRA,
 };
 
-/// The features the forward path draws without.
+/// The features an unshadowed forward path draws without.
 const FORWARD: [&str; 3] = [
     "acacia::gbuffer",
     "acacia::deferred_lighting",

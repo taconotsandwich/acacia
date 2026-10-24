@@ -35,7 +35,7 @@ fn default_is_white_pbr() {
 
 #[test]
 fn uniforms_layout_size() {
-    assert_eq!(std::mem::size_of::<PbrMaterialUniforms>(), 176);
+    assert_eq!(std::mem::size_of::<PbrMaterialUniforms>(), 208);
     assert_eq!(std::mem::align_of::<PbrMaterialUniforms>(), 4);
 }
 
@@ -121,18 +121,17 @@ fn lighting_shader_preprocesses_successfully() {
     assert!(source.contains("light_buffer"));
 }
 
-/// `HAS_IBL`-enabled lighting shader must expose the IBL bindings
-/// at group 3 that `DeferredLightingPipelineRes` reserves.
+/// Every lighting variant binds image-based lighting in the lighting
+/// group, at the bindings `LightingLayouts` reserves after the shadows.
 #[test]
 #[cfg(feature = "shader-authoring")]
-fn lighting_shader_ibl_variant_contains_bindings() {
-    let mut defines = BTreeSet::new();
-    defines.insert("HAS_IBL".to_string());
-    let source = PbrMaterial::lighting_shader_source_with_defines(&defines);
+fn lighting_shader_binds_ibl_in_the_lighting_group() {
+    let source = PbrMaterial::lighting_shader_source_with_defines(&BTreeSet::new());
     assert!(source.contains("ibl_prefilter"));
     assert!(source.contains("ibl_brdf_lut"));
     assert!(source.contains("IblParams"));
-    assert!(source.contains("@group(3)"));
+    assert!(source.contains("@group(1) @binding(10)"));
+    assert!(!source.contains("@group(3)"));
     assert!(source.contains("fresnel_schlick"));
 }
 
@@ -173,6 +172,12 @@ fn render_flags_invalidate_the_uniform_signature() {
     mat.lobe_flags = 0;
     mat.double_sided = true;
     assert_ne!(mat.gpu_signature_for_textures(&textures), original);
+    mat.double_sided = false;
+    mat.shading_model = crate::ShadingModel::Hair;
+    assert_ne!(mat.gpu_signature_for_textures(&textures), original);
+    mat.shading_model = crate::ShadingModel::Standard;
+    mat.iris_depth = 0.3;
+    assert_ne!(mat.gpu_signature_for_textures(&textures), original);
 }
 
 #[test]
@@ -190,12 +195,13 @@ fn grouped_parameters_keep_defaults_and_follow_the_renderer_path() {
     });
     assert_eq!(mat.clearcoat().factor, 0.8);
     assert_eq!(mat.clearcoat_roughness, 0.2);
-    assert_eq!(mat.shading_path(), ShadingPath::ForwardOpaque);
+    assert_eq!(mat.shading_path(), ShadingPath::Deferred);
     mat.set_sheen(Sheen {
         color: [0.2, 0.4, 0.6],
         roughness: 0.7,
         ..Default::default()
     });
+    assert_eq!(mat.shading_path(), ShadingPath::ForwardOpaque);
     mat.set_specular(Specular {
         factor: 0.9,
         ior: 1.4,
@@ -228,6 +234,50 @@ fn grouped_parameters_keep_defaults_and_follow_the_renderer_path() {
 }
 
 #[test]
+fn the_g_buffer_holds_one_slab_lobe_and_more_go_forward() {
+    use crate::material::{
+        MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_SHEEN,
+        MATERIAL_FLAG_SPECULAR,
+    };
+    use crate::ShadingPath;
+    let path = |lobe_flags| {
+        PbrMaterial {
+            lobe_flags,
+            ..Default::default()
+        }
+        .shading_path()
+    };
+    let slab = [
+        MATERIAL_FLAG_CLEARCOAT,
+        MATERIAL_FLAG_SHEEN,
+        MATERIAL_FLAG_ANISOTROPY,
+    ];
+    for lobe in slab {
+        assert_eq!(path(lobe), ShadingPath::Deferred, "lobe {lobe:#x}");
+        let tinted = lobe | MATERIAL_FLAG_SPECULAR;
+        assert_eq!(path(tinted), ShadingPath::ForwardOpaque, "{tinted:#x}");
+        for other in slab.into_iter().filter(|other| *other != lobe) {
+            let both = lobe | other;
+            assert_eq!(path(both), ShadingPath::ForwardOpaque, "{both:#x}");
+        }
+    }
+    assert_eq!(path(MATERIAL_FLAG_SPECULAR), ShadingPath::ForwardOpaque);
+}
+
+#[test]
+fn an_index_of_refraction_alone_keeps_the_deferred_path() {
+    use crate::{ShadingPath, Specular};
+    let mut mat = PbrMaterial::default();
+    mat.set_specular(Specular {
+        ior: 2.4,
+        ..Default::default()
+    });
+    assert_eq!(mat.specular().ior, 2.4);
+    assert_eq!(mat.lobe_flags, 0);
+    assert_eq!(mat.shading_path(), ShadingPath::Deferred);
+}
+
+#[test]
 fn secondary_only_packed_masks_keep_the_imported_lobe_activity() {
     use crate::material::{MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_TRANSMISSION};
     let texture = Some(Handle::new(acacia_core::AssetId::new()));
@@ -253,4 +303,59 @@ fn secondary_only_packed_masks_keep_the_imported_lobe_activity() {
         mat.lobe_flags,
         MATERIAL_FLAG_CLEARCOAT | MATERIAL_FLAG_TRANSMISSION
     );
+}
+
+#[test]
+fn a_hair_surface_draws_deferred_with_its_strands_and_no_lobes() {
+    use crate::material::{
+        MATERIAL_FLAG_DOUBLE_SIDED, MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION,
+    };
+    use crate::{Hair, ShadingModel, ShadingPath};
+    let lobe_flags = MATERIAL_FLAG_SPECULAR | MATERIAL_FLAG_TRANSMISSION;
+    let standard = PbrMaterial {
+        lobe_flags,
+        double_sided: true,
+        ..Default::default()
+    };
+    assert_eq!(standard.shading_path(), ShadingPath::ForwardTransmissive);
+    assert_eq!(standard.to_uniforms().shading_model, 0);
+    let mut hair = PbrMaterial {
+        shading_model: ShadingModel::Hair,
+        ..standard
+    };
+    hair.set_hair(Hair {
+        specular: 0.25,
+        shift: -0.05,
+        scatter: 0.75,
+    });
+    assert_eq!(hair.shading_path(), ShadingPath::Deferred);
+    let u = hair.to_uniforms();
+    assert_eq!(u.texture_flags[1], MATERIAL_FLAG_DOUBLE_SIDED);
+    assert_eq!(u.shading_model, ShadingModel::Hair as u32);
+    assert_eq!(
+        [u.hair_specular, u.hair_shift, u.hair_scatter],
+        [0.25, -0.05, 0.75]
+    );
+}
+
+#[test]
+fn an_eye_surface_draws_deferred_with_its_cornea_and_no_lobes() {
+    use crate::material::{MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION};
+    use crate::{Eye, ShadingModel, ShadingPath};
+    let mut eye = PbrMaterial {
+        lobe_flags: MATERIAL_FLAG_SPECULAR | MATERIAL_FLAG_TRANSMISSION,
+        shading_model: ShadingModel::Eye,
+        ..Default::default()
+    };
+    let defaults = eye.eye();
+    assert_eq!([defaults.cornea_ior, defaults.iris_depth], [1.376, 0.0]);
+    eye.set_eye(Eye {
+        cornea_ior: 1.4,
+        iris_depth: 0.3,
+    });
+    assert_eq!(eye.shading_path(), ShadingPath::Deferred);
+    let u = eye.to_uniforms();
+    assert_eq!(u.texture_flags[1], 0);
+    assert_eq!(u.shading_model, ShadingModel::Eye as u32);
+    assert_eq!([u.cornea_ior, u.iris_depth], [1.4, 0.3]);
 }

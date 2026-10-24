@@ -7,16 +7,16 @@ use acacia_gpu::{
 };
 use acacia_light3d::shadow::{
     compute_cascade_splits, compute_cascade_view_proj, compute_point_cube_face_view_proj,
-    compute_point_light_view_proj, compute_shadow_atlas_layout, compute_spot_light_view_proj,
-    shadow_tile_uv_rect, shadow_tile_viewport, CascadeData, LightShadowSlots, LocalShadowData,
-    LocalShadowKind, ShadowBuffer, ShadowConfig, ShadowState, MAX_CASCADES, MAX_LOCAL_SHADOW_SLOTS,
+    compute_shadow_atlas_layout, compute_spot_light_view_proj, shadow_tile_uv_rect,
+    shadow_tile_viewport, CascadeData, LightShadowSlots, LocalShadowData, LocalShadowKind,
+    ShadowBuffer, ShadowConfig, ShadowState, MAX_CASCADES, MAX_LOCAL_SHADOW_SLOTS,
     MAX_POINT_SHADOWS, MAX_SPOT_SHADOWS, POINT_CUBE_ARRAY_LAYERS, POINT_SHADOW_FACE_COUNT,
     SPOT_MULTIVIEW_VIEWS, SPOT_MULTIVIEW_WINDOWS,
 };
 use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
 use acacia_mesh::SurfaceVertex;
 use acacia_render::context::RenderResources;
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
+use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::MultiviewSupport;
 use acacia_render3d::{dispatch_indirect_draws, IndirectDrawBuffer, RenderPassDispatcher};
@@ -28,14 +28,17 @@ use crate::light_buffer::MAX_LIGHTS_3D;
 use crate::material::MaterialPassMask;
 use crate::upload_snapshot::UploadSnapshot;
 
+mod local_maps;
+mod local_passes;
 mod output;
 mod pipeline;
 mod prepare;
 mod render;
 
+pub(crate) use local_maps::LocalShadowMaps;
 pub(crate) use output::prepare_shadow_output;
-pub use pipeline::{ShadowDepthPipelineRes, ShadowSamplingPaths};
-pub use prepare::prepare_shadows;
+pub use pipeline::ShadowDepthPipelineRes;
+pub(crate) use prepare::prepare_shadows;
 pub use render::ShadowFeature;
 
 #[cfg(test)]
@@ -53,10 +56,8 @@ pub fn cascade_array_resolution(config: &ShadowConfig, cascade_count: u32) -> u3
     layout.tile_size.max(1)
 }
 
-/// Per-face resolution (square) of the point-light depth cube-array used by the
-/// multiview path. Matches the atlas tile size a point face would get in the
-/// fallback path (the atlas packs `MAX_LOCAL_SHADOW_SLOTS` tiles), so the cube
-/// faces carry the same detail as the fallback tiles.
+/// Per-face resolution of the persistent point-light shadow cube array.
+/// The configured atlas size and local slot budget determine its detail.
 pub fn point_cube_resolution(config: &ShadowConfig) -> u32 {
     let layout =
         compute_shadow_atlas_layout(config.atlas_size.max(1), MAX_LOCAL_SHADOW_SLOTS as u32);
@@ -75,10 +76,8 @@ fn point_cube_vp_stride(gpu: &GpuDevice) -> u64 {
     block.div_ceil(align) * align
 }
 
-/// Per-layer resolution (square) of the spot-light depth 2D-array used by the
-/// multiview path. Matches the atlas tile size a spot would get in the fallback
-/// path (the atlas packs `MAX_LOCAL_SHADOW_SLOTS` tiles), so the array layer
-/// carries the same detail as the fallback tile.
+/// Per-layer resolution of the persistent spot-light shadow array.
+/// The configured atlas size and local slot budget determine its detail.
 pub fn spot_array_resolution(config: &ShadowConfig) -> u32 {
     let layout =
         compute_shadow_atlas_layout(config.atlas_size.max(1), MAX_LOCAL_SHADOW_SLOTS as u32);

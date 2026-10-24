@@ -161,18 +161,70 @@ impl RenderPipeline {
         self.path = path;
         self.features
             .iter()
-            .filter(|entry| entry.enabled && !self.draws(entry))
+            .filter(|entry| entry.enabled && !self.shaped_draws(entry))
             .map(|entry| entry.feature.id())
             .collect()
     }
 
-    /// Whether the pipeline, as shaped, draws with `entry`.
-    fn draws(&self, entry: &FeatureEntry) -> bool {
+    /// Whether the pipeline, as shaped, draws with `entry`, leaving aside
+    /// whether a later feature asks for one [drawn on
+    /// demand](RenderFeature::drawn_on_demand).
+    fn shaped_draws(&self, entry: &FeatureEntry) -> bool {
         let Some(path) = self.path else {
             return entry.enabled;
         };
         entry.feature.rendering_paths().contains(path)
             && (entry.enabled || entry.feature.required_by().contains(path))
+    }
+
+    /// Whether the pipeline, as shaped, draws with each of its features, in
+    /// order.
+    fn drawn(&self) -> Vec<bool> {
+        let shaped: Vec<bool> = self
+            .features
+            .iter()
+            .map(|entry| self.shaped_draws(entry))
+            .collect();
+        // The features that ask for those drawn on demand, which ask
+        // nothing of each other.
+        let asks: Vec<bool> = self
+            .features
+            .iter()
+            .zip(&shaped)
+            .map(|(entry, &shaped)| {
+                shaped && !entry.feature.drawn_on_demand() && entry.feature.is_active()
+            })
+            .collect();
+        self.features
+            .iter()
+            .enumerate()
+            .map(|(index, entry)| {
+                shaped[index] && (!entry.feature.drawn_on_demand() || self.asked(index, &asks))
+            })
+            .collect()
+    }
+
+    /// Whether a feature that `asks` after the one at `index` requires a
+    /// slot that one produces and no feature that asks before it produces.
+    fn asked(&self, index: usize, asks: &[bool]) -> bool {
+        let offered = self.features[index].feature.produces();
+        let mut made: Vec<PipelineSlot> = Vec::new();
+        for (later, entry) in self.features.iter().enumerate() {
+            if !asks[later] {
+                continue;
+            }
+            if later > index
+                && entry
+                    .feature
+                    .requires()
+                    .iter()
+                    .any(|slot| offered.contains(slot) && !made.contains(slot))
+            {
+                return true;
+            }
+            made.extend(entry.feature.produces());
+        }
+        false
     }
 
     /// Move a feature from one position to another (editor drag-and-drop).
@@ -199,7 +251,7 @@ impl RenderPipeline {
         ];
         let mut errors = Vec::new();
 
-        for entry in &self.features {
+        for (entry, drawn) in self.features.iter().zip(self.drawn()) {
             let feature_id = entry.feature.id();
             if feature_id.is_empty() {
                 errors.push(PipelineValidationError::EmptyFeatureId);
@@ -209,7 +261,7 @@ impl RenderPipeline {
                 seen_ids.push(feature_id);
             }
 
-            if !self.draws(entry) || !entry.feature.is_active() {
+            if !drawn || !entry.feature.is_active() {
                 continue;
             }
 
@@ -316,18 +368,21 @@ impl RenderPipeline {
     fn active_features(&self) -> impl Iterator<Item = &FeatureEntry> {
         self.features
             .iter()
-            .filter(|entry| self.draws(entry) && entry.feature.is_active())
+            .zip(self.drawn())
+            .filter(|(entry, drawn)| *drawn && entry.feature.is_active())
+            .map(|(entry, _)| entry)
     }
 
     /// Returns read-only metadata about all features for the editor UI.
     pub fn feature_info(&self) -> Vec<FeatureInfo> {
         self.features
             .iter()
-            .map(|entry| FeatureInfo {
+            .zip(self.drawn())
+            .map(|(entry, drawn)| FeatureInfo {
                 id: entry.feature.id(),
                 name: entry.feature.name().to_string(),
                 description: entry.feature.description().to_string(),
-                enabled: self.draws(entry),
+                enabled: drawn,
                 requires: entry.feature.requires(),
                 produces: entry.feature.produces(),
             })

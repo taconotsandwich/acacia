@@ -12,8 +12,8 @@ pub use acacia_rhi::{
     IndexFormat, MemoryIntent, MipmapFilterMode, MultisampleState, Origin3d, PrimitiveState,
     PrimitiveTopology, SamplerBorderColor, ShaderStage, ShaderStages, StencilFaceState,
     StencilOperation, StencilState, StorageTextureAccess, TextureAspect, TextureDimension,
-    TextureFormat, TextureFormatFeatures, TextureSampleType, TextureUsages, TextureViewDimension,
-    VertexAttribute, VertexFormat, VertexStepMode,
+    TextureFormat, TextureFormatFeatures, TextureSampleClass, TextureSampleType, TextureUsages,
+    TextureViewDimension, VertexAttribute, VertexFormat, VertexStepMode,
 };
 
 pub use binding::{

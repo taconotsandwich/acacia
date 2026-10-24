@@ -1,11 +1,8 @@
 /// Bytes per froxel cell: `vec4<f32>` = 16 bytes.
 const BYTES_PER_CELL: u64 = 16;
 
-/// Byte size of the WGSL `ShadowUniforms` struct used by the scatter shader.
-/// Matches the Rust `ShadowBuffer` struct in `acacia-render::shadow` (5488
-/// bytes). Used to size the zeroed fallback buffer when shadow infrastructure
-/// is absent.
-const SHADOW_UNIFORMS_BYTES: usize = 5488;
+/// The fallback uses the producer's uniform size; its fields are mirrored in WGSL.
+const SHADOW_UNIFORMS_BYTES: usize = std::mem::size_of::<acacia_light3d::shadow::ShadowBuffer>();
 
 /// Resolve the active camera's projection matrix and near/far planes, mirroring
 /// `active_camera_projection` in `ssao.rs`/`ssr.rs`.
@@ -71,6 +68,6 @@ impl VolumetricShaderPackages {
     }
 }
 
-/// Byte size of the WGSL `ForwardPlusParams` struct (12 * u32 = 48 bytes),
-/// matching `ForwardPlusParamsGpu` in `acacia-material::forward_plus`.
-const FORWARD_PLUS_PARAMS_BYTES: u64 = 48;
+/// Byte size of the light cluster params (12 * u32 = 48 bytes), matching
+/// `LightClusterParamsGpu` in `acacia-material::light_clusters`.
+const LIGHT_CLUSTER_PARAMS_BYTES: u64 = 48;

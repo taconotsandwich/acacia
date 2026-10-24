@@ -300,7 +300,7 @@ enabled = true
 settings = { atlas_size = 2048, cascade_count = 2, max_distance = 250.0 }
 
 [[features]]
-id = "acacia::forward_plus_lighting"
+id = "acacia::light_clusters"
 enabled = true
 settings = { tile_size = 16, cluster_count_z = 12, max_lights_per_cluster = 32 }
 
@@ -324,7 +324,7 @@ enabled = true
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(acacia_render_pipeline_get_feature_count(), 5);
     assert_eq!(feature_id(0), "acacia::shadow_csm");
-    assert_eq!(feature_id(1), "acacia::forward_plus_lighting");
+    assert_eq!(feature_id(1), "acacia::light_clusters");
     assert_eq!(feature_id(2), "acacia::opaque_unlit");
     assert_eq!(feature_id(3), "acacia::tonemap");
     assert_eq!(feature_id(4), "acacia::composite");
@@ -502,14 +502,14 @@ enabled = true
 }
 
 #[test]
-fn apply_config_accepts_forward_plus_feature_order() {
+fn apply_config_accepts_light_clusters_feature_order() {
     let mut world = setup_empty();
     set_world_ptr(&mut world as *mut World);
 
     let config = br#"type = "AcaciaRendererAsset3D"
 
 [[features]]
-id = "acacia::forward_plus_lighting"
+id = "acacia::light_clusters"
 enabled = true
 settings = { tile_size = 16, cluster_count_z = 12, max_lights_per_cluster = 32 }
 
@@ -527,13 +527,13 @@ enabled = true
 
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(acacia_render_pipeline_get_feature_count(), 3);
-    assert_eq!(feature_id(0), "acacia::forward_plus_lighting");
+    assert_eq!(feature_id(0), "acacia::light_clusters");
 
     clear_world_ptr();
 }
 
 #[test]
-fn apply_config_rejects_forward_plus_after_opaque() {
+fn apply_config_rejects_light_clusters_after_opaque() {
     let mut world = setup_populated();
     set_world_ptr(&mut world as *mut World);
 
@@ -544,7 +544,7 @@ id = "acacia::opaque_unlit"
 enabled = true
 
 [[features]]
-id = "acacia::forward_plus_lighting"
+id = "acacia::light_clusters"
 enabled = true
 
 [[features]]

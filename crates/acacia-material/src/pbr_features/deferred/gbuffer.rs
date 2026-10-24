@@ -14,7 +14,14 @@ pub(super) fn bind(resources: &RenderResources<'_>, layout: &BindGroupLayout) ->
     let normal = texture("normal")?;
     let metallic_roughness = texture("metallic_roughness")?;
     let emissive = texture("emissive")?;
-    let depth = texture("depth_linear")?;
+    let model = texture("model")?;
+    let depth_id = resources.resource_names.get("depth")?;
+    let depth_handle = resources.allocations.texture_handle(*depth_id)?;
+    let depth_texture = resources.textures.texture(depth_handle).ok()?;
+    let depth = depth_texture.create_view(&acacia_gpu::api::TextureViewDescriptor {
+        aspect: acacia_gpu::api::TextureAspect::DepthOnly,
+        ..Default::default()
+    });
     let sampler = resources
         .gpu
         .create_sampler(&SamplerDescriptor {
@@ -51,8 +58,12 @@ pub(super) fn bind(resources: &RenderResources<'_>, layout: &BindGroupLayout) ->
                     resource: BindingResource::Sampler(&sampler),
                 },
                 BindGroupEntry {
-                    binding: 9,
-                    resource: BindingResource::TextureView(depth),
+                    binding: 5,
+                    resource: BindingResource::TextureView(&depth),
+                },
+                BindGroupEntry {
+                    binding: 6,
+                    resource: BindingResource::TextureView(model),
                 },
             ],
         })

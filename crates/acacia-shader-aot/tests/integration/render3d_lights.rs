@@ -20,7 +20,7 @@ use acacia_light3d::{
     luminous_intensity, AtmosphereLight, DirectionalLight3D, PointLight3D, ShadowConfig,
     SpotLight3D,
 };
-use acacia_material::{CameraUniformBuffer, ForwardPlusLightingFeature, GpuLight3D, LightBuffer3D};
+use acacia_material::{CameraUniformBuffer, GpuLight3D, LightBuffer3D, LightClustersFeature};
 use acacia_render::{FrameTargetDescriptor, RenderPipeline, ScreenSize};
 use acacia_render3d::Camera3D;
 use acacia_shader::{ShaderVariantCache, VariantKey};
@@ -412,22 +412,25 @@ fn shadowed_scene_lights_keep_their_intensity_and_get_shadow_slots() {
 }
 
 #[test]
-fn forward_plus_builds_its_clustering_pipeline_once() {
+fn light_clusters_build_their_pipeline_once() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
     let mut app = lit_app(&gpu, true);
-    let forward_plus = ForwardPlusLightingFeature::new();
-    app.world
-        .resource_mut::<RenderPipeline>()
-        .insert_feature(0, Box::new(forward_plus.clone()));
+    let clusters = LightClustersFeature::new();
+    let pipeline = app.world.resource_mut::<RenderPipeline>();
+    let index = pipeline
+        .feature_index("acacia::light_clusters")
+        .expect("the plugins add the light clusters");
+    pipeline.remove_feature("acacia::light_clusters");
+    pipeline.insert_feature(index, Box::new(clusters.clone()));
 
     for _ in 0..3 {
         app.run_frame(FrameExecution::UpdateAndRender);
     }
 
     assert_eq!(
-        forward_plus.cluster_pipeline_builds(),
+        clusters.cluster_pipeline_builds(),
         1,
         "three frames share one clustering pipeline"
     );

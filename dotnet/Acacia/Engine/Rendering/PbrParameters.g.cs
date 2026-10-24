@@ -12,6 +12,13 @@ public enum ShadingPath
     Transparent = 3,
 }
 
+public enum ShadingModel
+{
+    Standard = 0,
+    Hair = 1,
+    Eye = 2,
+}
+
 public enum SamplerWrap { Repeat, Clamp, Mirror }
 public enum SamplerFilter { Linear, Nearest }
 public record struct TextureSampler
@@ -65,5 +72,20 @@ public record struct Transmission
     public float AttenuationDistance { get; set; } = 0f;
     public AssetRef<TextureAsset> TextureAsset { get; set; } = default;
     public Transmission() { }
+}
+
+public record struct Hair
+{
+    public float Specular { get; set; } = 0.5f;
+    public float Shift { get; set; } = 0.035f;
+    public float Scatter { get; set; } = 0f;
+    public Hair() { }
+}
+
+public record struct Eye
+{
+    public float CorneaIor { get; set; } = 1.376f;
+    public float IrisDepth { get; set; } = 0f;
+    public Eye() { }
 }
 

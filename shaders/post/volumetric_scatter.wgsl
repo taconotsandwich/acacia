@@ -29,8 +29,7 @@ struct LightBuffer3D {
     lights: array<GpuLight3D, 256>,
 };
 
-// Shadow uniforms - mirror of `ShadowUniforms` in `shaders/pbr/lighting.wgsl`
-// and the Rust `ShadowBuffer` struct in `crates/acacia-render/src/shadow.rs`.
+// Shadow uniforms mirror lighting_shadows.wgsl and acacia_light3d::shadow::ShadowBuffer.
 struct ShadowUniforms {
     light_vp:           array<mat4x4<f32>, 4>,
     cascade_uv_rects:   array<vec4<f32>, 4>,
@@ -39,10 +38,10 @@ struct ShadowUniforms {
     local_shadow_count: u32,
     bias:               f32,
     normal_bias:        f32,
-    filter_radius:      u32,
+    filter_mode:      u32,
+    use_cascade_array:  u32,
     _padding0:          u32,
     _padding1:          u32,
-    _padding2:          u32,
     local_light_vp:     array<mat4x4<f32>, 64>,
     local_uv_rects:     array<vec4<f32>, 64>,
 };
@@ -53,6 +52,9 @@ struct ShadowUniforms {
 @group(0) @binding(3) var shadow_atlas: texture_depth_2d;
 @group(0) @binding(4) var shadow_sampler: sampler_comparison;
 @group(0) @binding(5) var<uniform> shadow_uniforms: ShadowUniforms;
+@group(0) @binding(9) var shadow_cascades: texture_depth_2d_array;
+@group(0) @binding(10) var shadow_point_cubes: texture_depth_cube_array;
+@group(0) @binding(11) var shadow_spot_array: texture_depth_2d_array;
 
 #ifdef CLUSTERED_LIGHTS
 // Forward+ clustered light lists. Bound only when the clustering pass produced
@@ -127,12 +129,11 @@ fn henyey_greenstein(cos_theta: f32, g: f32) -> f32 {
     return (1.0 - g2) / (4.0 * PI * pow(denom, 1.5));
 }
 
-// Sample shadow visibility by projecting `light_clip` into the atlas region
-// described by `uv_rect`. Mirrors the same-named helper in lighting.wgsl. The
+// Project into a cascade atlas tile or a full cascade/spot array layer. The
 // volumetric pass omits PCF filtering — froxel cells are larger than a screen
 // pixel so the cheap 1-tap comparison is sufficient to produce a god-ray
 // silhouette.
-fn sample_projected_shadow_volumetric(light_clip: vec4<f32>, uv_rect: vec4<f32>) -> f32 {
+fn sample_projected_shadow_volumetric(light_clip: vec4<f32>, uv_rect: vec4<f32>, array_kind: u32, layer: u32) -> f32 {
     if light_clip.w <= 0.0 {
         return 1.0;
     }
@@ -151,8 +152,14 @@ fn sample_projected_shadow_volumetric(light_clip: vec4<f32>, uv_rect: vec4<f32>)
         return 1.0;
     }
 
-    let atlas_uv = uv_rect.xy + local_uv * uv_rect.zw;
     let compare_depth = light_ndc.z - shadow_uniforms.bias;
+    if array_kind == 1u {
+        return textureSampleCompareLevel(shadow_cascades, shadow_sampler, local_uv, layer, compare_depth);
+    }
+    if array_kind == 2u {
+        return textureSampleCompareLevel(shadow_spot_array, shadow_sampler, local_uv, layer, compare_depth);
+    }
+    let atlas_uv = uv_rect.xy + local_uv * uv_rect.zw;
     // `textureSampleCompareLevel` (LOD-explicit) is required for compute
     // shaders — `textureSampleCompare` (gradient-based) is fragment-only.
     return textureSampleCompareLevel(shadow_atlas, shadow_sampler, atlas_uv, compare_depth);
@@ -173,35 +180,32 @@ fn sample_directional_shadow(world_pos: vec3<f32>, view_depth: f32) -> f32 {
     cascade_idx = min(cascade_idx, shadow_uniforms.cascade_count - 1u);
 
     let light_clip = shadow_uniforms.light_vp[cascade_idx] * vec4<f32>(world_pos, 1.0);
-    return sample_projected_shadow_volumetric(light_clip, shadow_uniforms.cascade_uv_rects[cascade_idx]);
+    return sample_projected_shadow_volumetric(light_clip, shadow_uniforms.cascade_uv_rects[cascade_idx], shadow_uniforms.use_cascade_array, cascade_idx);
 }
 
-fn point_shadow_face_index_v(light_to_fragment: vec3<f32>) -> u32 {
-    let abs_dir = abs(light_to_fragment);
-    if abs_dir.x >= abs_dir.y && abs_dir.x >= abs_dir.z {
-        if light_to_fragment.x >= 0.0 {
-            return 0u;
-        }
-        return 1u;
-    }
-    if abs_dir.y >= abs_dir.z {
-        if light_to_fragment.y >= 0.0 {
-            return 2u;
-        }
-        return 3u;
-    }
-    if light_to_fragment.z >= 0.0 {
-        return 4u;
-    }
-    return 5u;
-}
-
-fn sample_local_shadow_slot_v(world_pos: vec3<f32>, slot_idx: u32) -> f32 {
-    if slot_idx >= shadow_uniforms.local_shadow_count {
+fn sample_spot_shadow_volumetric(world_pos: vec3<f32>, slot: u32) -> f32 {
+    if slot >= shadow_uniforms.local_shadow_count {
         return 1.0;
     }
-    let light_clip = shadow_uniforms.local_light_vp[slot_idx] * vec4<f32>(world_pos, 1.0);
-    return sample_projected_shadow_volumetric(light_clip, shadow_uniforms.local_uv_rects[slot_idx]);
+    let light_clip = shadow_uniforms.local_light_vp[slot] * vec4<f32>(world_pos, 1.0);
+    let layer = u32(shadow_uniforms.local_uv_rects[slot].x);
+    return sample_projected_shadow_volumetric(light_clip, vec4<f32>(0.0), 2u, layer);
+}
+
+fn sample_point_shadow_volumetric(world_pos: vec3<f32>, light: GpuLight3D, slot: u32) -> f32 {
+    if slot + 5u >= shadow_uniforms.local_shadow_count {
+        return 1.0;
+    }
+    let dir = world_pos - light.position_range.xyz;
+    let abs_dir = abs(dir);
+    let distance = max(max(abs_dir.x, abs_dir.y), abs_dir.z);
+    let near = 0.05;
+    let far = max(light.position_range.w, near + 0.001);
+    if distance <= near {
+        return 1.0;
+    }
+    let compare_depth = far * (1.0 - near / distance) / (far - near) - shadow_uniforms.bias;
+    return textureSampleCompareLevel(shadow_point_cubes, shadow_sampler, dir, i32(slot / 6u), compare_depth);
 }
 
 // Single-light inscatter contribution for one froxel cell. Holds the directional
@@ -245,13 +249,12 @@ fn scatter_light(light: GpuLight3D, world_pos: vec3<f32>, view_depth: f32, shado
             if light_type > 1.5 {
                 // Spot: one slot.
                 if slot_count >= 1u {
-                    visibility = sample_local_shadow_slot_v(world_pos, slot_start);
+                    visibility = sample_spot_shadow_volumetric(world_pos, slot_start);
                 }
             } else {
-                // Point: six slots, pick by major axis of light→fragment.
+                // Point: six contiguous layers selected as one cube.
                 if slot_count >= 6u {
-                    let face = point_shadow_face_index_v(world_pos - light.position_range.xyz);
-                    visibility = sample_local_shadow_slot_v(world_pos, slot_start + face);
+                    visibility = sample_point_shadow_volumetric(world_pos, light, slot_start);
                 }
             }
         }

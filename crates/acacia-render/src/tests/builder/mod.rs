@@ -202,6 +202,27 @@ fn write_to_cleared_preserves_writer_chain_without_reading() {
 }
 
 #[test]
+fn depth_array_windows_join_the_writer_chain_without_reading() {
+    let mut graph = test_graph();
+    for base_layer in [0, 6] {
+        graph.add_pass(&format!("window_{base_layer}"), |builder| {
+            builder.write_depth_array_window(
+                "point_cubes",
+                acacia_gpu::TextureFormat::Depth32Float,
+                64,
+                12,
+                base_layer,
+                6,
+            );
+        });
+    }
+
+    assert_eq!(graph.resources[0].writers, vec![PassId(0), PassId(1)]);
+    assert!(graph.passes[1].reads.is_empty());
+    assert_eq!(graph.resources[0].writer, Some(PassId(1)));
+}
+
+#[test]
 fn set_execute_stores_render_callback() {
     let mut graph = test_graph();
     graph.add_pass("test", |builder| {
@@ -238,4 +259,24 @@ fn read_nonexistent_resource_panics() {
     graph.add_pass("test", |builder| {
         builder.read("does_not_exist");
     });
+}
+
+#[test]
+fn a_depth_array_layer_joins_the_writer_chain_without_reading() {
+    let mut graph = test_graph();
+    for layer in [0, 1] {
+        graph.add_pass(&format!("layer_{layer}"), |builder| {
+            builder.write_depth_array_layer(
+                "spots",
+                acacia_gpu::TextureFormat::Depth32Float,
+                64,
+                2,
+                layer,
+            );
+        });
+    }
+    assert_eq!(graph.resources[0].writers, vec![PassId(0), PassId(1)]);
+    assert!(graph.passes[1].reads.is_empty());
+    assert_eq!(graph.passes[1].depth_layer, Some(1));
+    assert!(graph.passes[1].multiview.is_none());
 }

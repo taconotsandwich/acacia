@@ -61,7 +61,7 @@ fn engine_light_structs_match_the_uploaded_light_layout() {
         "acacia-material/lit_forward",
         "acacia-material/pbr_gbuffer",
         "acacia-material/pbr_deferred_lighting",
-        "acacia-material/forward_plus_cluster",
+        "acacia-material/light_clusters",
         "acacia-material/stylized_forward",
         "acacia-post/volumetric_scatter",
     ] {

@@ -5,8 +5,6 @@ use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, SamplerCache, TextureSt
 use acacia_light3d::shadow::{ShadowConfig, ShadowUniformBuffer};
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_material::{DefaultMaterialBindGroups, MaterialBindGroupStore, ShadowDepthPipelineRes};
-use acacia_render::config::carry_over_features;
-use acacia_render::RenderPipeline;
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_render::RenderTargetSettings;
 #[cfg(feature = "acacia-rendering3d")]
@@ -15,7 +13,7 @@ use acacia_scripting_core::StatusCode;
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_shader::ShaderVariantCache;
 
-use super::builder::{is_native_feature, BuiltPipeline};
+use super::builder::BuiltPipeline;
 
 #[cfg(feature = "acacia-rendering3d")]
 fn rebuild_shadow_depth_pipeline(world: &mut World, shadow_config: &ShadowConfig) {
@@ -132,6 +130,7 @@ fn rebuild_material_pipeline_resources(world: &mut World, target_settings: &Rend
     world.insert_resource(init.lit_pipeline);
     world.insert_resource(init.draw_lists);
     world.insert_resource(init.light_buffer);
+    world.insert_resource(init.lighting_group);
     world.insert_resource(init.instance_gpu_buffer);
     world.insert_resource(init.pbr_pipeline);
     world.insert_resource(init.stylized_pipeline);
@@ -170,14 +169,7 @@ pub(super) fn apply_built_pipeline(world: &mut World, built: BuiltPipeline) -> S
             .unwrap_or_default();
         rebuild_material_pipeline_resources(world, &target_settings);
     }
-    // The config vocabulary only covers the built-in features; anything
-    // a plugin registered directly (terrain, tilemap, ...) would be
-    // silently dropped by the wholesale replace, so carry those entries
-    // over, each at its rank among the built-in ones.
-    let mut pipeline = built.pipeline;
-    if let Some(previous) = world.remove_resource::<RenderPipeline>() {
-        carry_over_features(&mut pipeline, previous, |id| !is_native_feature(id));
-    }
-    world.insert_resource(pipeline);
+    // The builder carried the plugin features of the pipeline this replaces.
+    world.insert_resource(built.pipeline);
     StatusCode::Ok
 }

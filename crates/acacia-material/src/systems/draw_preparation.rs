@@ -40,10 +40,10 @@ impl DrawListKind {
     /// Select the opaque draw-list bucket for a material from its pipeline kind
     /// and resolved pass mask. A PBR material that declares a transmission lobe
     /// carries `FORWARD_TRANSMISSIVE` and lands in the transmissive bucket; one
-    /// that declares only other extension lobes carries `FORWARD_PBR` (never
+    /// whose other lobes the G-buffer cannot hold carries `FORWARD_PBR` (never
     /// `GBUFFER`) and lands in the forward-extended bucket; every other
-    /// material keeps its historical bucket, so plain PBR still routes to
-    /// `GBuffer` with byte-identical output. The transmissive arm is checked
+    /// material keeps its historical bucket, so plain PBR and PBR with one
+    /// slab lobe route to `GBuffer`. The transmissive arm is checked
     /// first because a transmissive material's mask never carries
     /// `FORWARD_PBR`, but its other lobes still shade in the transmissive pass.
     pub(super) fn for_material(pipeline: MaterialPipelineKind, passes: MaterialPassMask) -> Self {

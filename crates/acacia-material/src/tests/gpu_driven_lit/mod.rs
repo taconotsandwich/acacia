@@ -44,25 +44,6 @@ fn lit_cull_feature_adds_nothing_without_state() {
     assert_eq!(graph.pass_count(), 0);
 }
 
-#[test]
-fn forward_plus_active_detects_enabled_feature() {
-    use crate::forward_plus::ForwardPlusLightingFeature;
-
-    // No pipeline => not Forward+.
-    let mut world = World::new();
-    assert!(!forward_plus_active(&world));
-
-    // Pipeline without the Forward+ feature => not Forward+.
-    world.insert_resource(RenderPipeline::new());
-    assert!(!forward_plus_active(&world));
-
-    // Pipeline WITH the Forward+ feature (enabled) => Forward+.
-    let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(ForwardPlusLightingFeature::new()));
-    world.insert_resource(pipeline);
-    assert!(forward_plus_active(&world));
-}
-
 /// A dummy `LitGpuDrivenState` for the fallback tests (its fields are never
 /// dereferenced on the legacy fallback path).
 fn dummy_lit_state() -> LitGpuDrivenState {
@@ -114,24 +95,5 @@ fn producer_yields_to_unlit_gpu_driven_path() {
     assert!(
         world.get_resource::<LitGpuDrivenState>().is_none(),
         "lit must yield (clear its state) when the unlit GPU-driven path is active"
-    );
-}
-
-#[test]
-fn producer_clears_state_when_forward_plus_active() {
-    use crate::forward_plus::ForwardPlusLightingFeature;
-
-    let mut world = World::new();
-    world.insert_resource(GpuDrivenLitConfig { enabled: true });
-    let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(ForwardPlusLightingFeature::new()));
-    world.insert_resource(pipeline);
-    world.insert_resource(dummy_lit_state());
-
-    build_gpu_driven_lit_batches(&mut world);
-
-    assert!(
-        world.get_resource::<LitGpuDrivenState>().is_none(),
-        "lit GPU-driven must fall back to legacy on Forward+ frames"
     );
 }

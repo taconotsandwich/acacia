@@ -35,6 +35,10 @@ impl RenderFeature for SkinnedMeshDeformFeature {
         vec![PipelineSlot::Buffer(SKINNED_DEFORMATION_READY.into())]
     }
 
+    fn build_frame(&self, graph: &mut RenderGraph, world: &World) {
+        self.build(graph, world);
+    }
+
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let Some((pipeline, dispatches)) = world
             .get_resource::<SkinnedMeshGpuStore>()

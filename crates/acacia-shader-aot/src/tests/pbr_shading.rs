@@ -7,12 +7,15 @@ use super::*;
 
 const SHADING_DIR: &str = "shaders/pbr/shading/";
 
-/// The functions both paths light their surfaces with.
-const SHADING_FUNCTIONS: [&str; 4] = [
+/// The functions both paths light their surfaces with, a Hair surface's
+/// strands and an Eye's iris normal among them.
+const SHADING_FUNCTIONS: [&str; 6] = [
     "shade_indirect",
     "shade_direct",
     "shade_light",
     "shadow_visibility",
+    "hair_bsdf",
+    "surface_diffuse_normal",
 ];
 
 /// Push every function `block` calls, at any nesting depth.

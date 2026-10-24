@@ -607,8 +607,8 @@ fn a_forward_camera3d_renders_the_same_under_4x_multisampling() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    // The forward path: no deferred features, nor the shadow atlas that only
-    // they read. The box hides the sprite's left half in every sample.
+    // The forward path, unshadowed: no deferred features, nor the shadow
+    // atlas. The box hides the sprite's left half in every sample.
     let disabled = [
         "acacia::gbuffer",
         "acacia::deferred_lighting",

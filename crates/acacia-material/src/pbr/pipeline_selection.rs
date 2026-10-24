@@ -75,4 +75,18 @@ impl PbrPipelineRes {
             (true, true) => &self.forward_transmissive_pipeline_crossfade_double_sided,
         }
     }
+    pub(crate) fn depth_normal_pipeline(
+        &self,
+        crossfade: bool,
+        double_sided: bool,
+    ) -> &acacia_gpu::api::RenderPipeline {
+        &self.depth_normal_pipelines[usize::from(crossfade) + 2 * usize::from(double_sided)]
+    }
+
+    pub(crate) fn static_depth_normal_pipeline(
+        &self,
+        double_sided: bool,
+    ) -> &acacia_gpu::api::RenderPipeline {
+        &self.static_pipelines[4 + usize::from(double_sided)]
+    }
 }

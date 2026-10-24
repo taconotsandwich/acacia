@@ -9,14 +9,13 @@ use super::*;
 /// Adding a native feature means updating both sides; whichever drifts fails.
 const CANONICAL: &[(&str, &str)] = &[
     ("AcaciaShadowFeature", "acacia::shadow_csm"),
-    (
-        "AcaciaForwardPlusLightingFeature",
-        "acacia::forward_plus_lighting",
-    ),
+    ("AcaciaLightClustersFeature", "acacia::light_clusters"),
     ("AcaciaGBufferFeature", "acacia::gbuffer"),
     ("AcaciaDepthCopyFeature", "acacia::depth_copy"),
     ("AcaciaDecalFeature", "acacia::decals"),
     ("AcaciaSsaoFeature", "acacia::ssao"),
+    ("AcaciaVolumetricFeature", "acacia::volumetric"),
+    ("AcaciaContactShadowFeature", "acacia::contact_shadows"),
     ("AcaciaDeferredLightingFeature", "acacia::deferred_lighting"),
     ("AcaciaOpaqueFeature", "acacia::opaque_unlit"),
     ("AcaciaSkyFeature", "acacia::sky"),
@@ -252,4 +251,50 @@ fn tonemap_rejects_an_authored_exposure() {
         error,
         "AcaciaTonemapFeature has unknown setting \"exposure\""
     );
+}
+
+#[test]
+fn motion_blur_bounds_its_amount_radius_and_reconstruction_work() {
+    let descriptor = authored_feature_descriptor("AcaciaMotionBlurFeature").unwrap();
+    let defaults = normalize_feature_settings(descriptor, &Table::new()).unwrap();
+    assert_eq!(defaults.get("amount").and_then(Value::as_float), Some(0.5));
+    assert_eq!(
+        defaults.get("sample_count").and_then(Value::as_integer),
+        Some(16)
+    );
+    for (key, value) in [
+        ("amount", Value::Float(-0.1)),
+        ("amount", Value::Float(1.1)),
+        ("max_blur_radius", Value::Float(0.2)),
+        ("sample_count", Value::Integer(3)),
+        ("sample_count", Value::Integer(65)),
+    ] {
+        let mut source = Table::new();
+        source.insert(key.to_owned(), value);
+        assert!(
+            normalize_feature_settings(descriptor, &source).is_err(),
+            "{key}"
+        );
+    }
+}
+
+#[test]
+fn contact_rays_normalize_and_reject_invalid_settings() {
+    let descriptor = authored_feature_descriptor("AcaciaContactShadowFeature").unwrap();
+    let defaults = normalize_feature_settings(descriptor, &Table::new()).unwrap();
+    assert_eq!(defaults["steps"].as_integer(), Some(16));
+    assert_eq!(defaults["half_resolution"].as_bool(), Some(true));
+    for (key, value) in [
+        ("length", Value::Float(-1.0)),
+        ("max_distance", Value::Float(f64::INFINITY)),
+        ("thickness", Value::Float(-0.1)),
+        ("steps", Value::Integer(0)),
+        ("steps", Value::Integer(65)),
+    ] {
+        let settings = [(key.into(), value)].into_iter().collect();
+        assert!(
+            normalize_feature_settings(descriptor, &settings).is_err(),
+            "{key}"
+        );
+    }
 }

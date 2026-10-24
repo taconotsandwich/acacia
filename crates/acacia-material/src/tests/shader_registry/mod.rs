@@ -74,8 +74,8 @@ fn runtime_helpers_compose_from_the_registry() {
         compose(&PBR_GBUFFER, &crossfade)
     );
     assert_eq!(
-        PbrMaterial::lighting_shader_source_with_defines(&defines(&["HAS_IBL"])),
-        compose(&PBR_DEFERRED_LIGHTING, &defines(&["HAS_IBL"]))
+        PbrMaterial::lighting_shader_source_with_defines(&defines(&["HAS_SHADOWS"])),
+        compose(&PBR_DEFERRED_LIGHTING, &defines(&["HAS_SHADOWS"]))
     );
     assert_eq!(
         StylizedMaterial::shader_source_with_defines(&crossfade),
@@ -97,11 +97,8 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
         define_sets_of(&LIT_FORWARD),
         as_sets(&[
             &[],
-            &["FORWARD_PLUS"],
             &["LOD_CROSSFADE"],
-            &["FORWARD_PLUS", "LOD_CROSSFADE"],
             &["STORAGE_INSTANCES"],
-            &["FORWARD_PLUS", "STORAGE_INSTANCES"],
             &["BINDLESS", "GPU_DRIVEN_INSTANCING"],
         ])
     );
@@ -118,17 +115,25 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
     // pbr/pipeline.rs `PbrPipelineRes::new`
     assert_eq!(
         define_sets_of(&PBR_GBUFFER),
-        as_sets(&[&[], &["LOD_CROSSFADE"], &["STORAGE_INSTANCES"]])
+        as_sets(&[
+            &[],
+            &["LOD_CROSSFADE"],
+            &["STORAGE_INSTANCES"],
+            &["HAS_SHADOWS"],
+            &["HAS_SHADOWS", "LOD_CROSSFADE"],
+            &["HAS_SHADOWS", "STORAGE_INSTANCES"],
+            &["ALPHA_TO_COVERAGE"],
+            &["ALPHA_TO_COVERAGE", "LOD_CROSSFADE"],
+            &["ALPHA_TO_COVERAGE", "HAS_SHADOWS"],
+            &["ALPHA_TO_COVERAGE", "HAS_SHADOWS", "LOD_CROSSFADE"],
+            &["ALPHA_TO_COVERAGE", "STORAGE_INSTANCES"],
+            &["ALPHA_TO_COVERAGE", "HAS_SHADOWS", "STORAGE_INSTANCES"],
+        ])
     );
     // pbr/deferred.rs `DeferredLightingPipelineRes::new`
     assert_eq!(
         define_sets_of(&PBR_DEFERRED_LIGHTING),
-        as_sets(&[
-            &[],
-            &["HAS_IBL"],
-            &["HAS_SHADOWS"],
-            &["HAS_IBL", "HAS_SHADOWS"]
-        ])
+        as_sets(&[&[], &["HAS_SHADOWS"]])
     );
     // stylized/pipeline.rs `StylizedPipelineRes::new`
     assert_eq!(

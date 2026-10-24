@@ -24,10 +24,9 @@ pub struct PbrMaterialUniforms {
     // --- Material-extension lobe block (bytes 96..176) ----------------------
     //
     // Five std140 16-byte slots holding the KHR PBR extension parameters that
-    // the forward-extended lobe passes (clearcoat, sheen, transmission/volume,
-    // specular, anisotropy) consume. `fs_main` (deferred G-buffer) never reads
-    // past `texture_flags`, so filling these leaves the deferred output
-    // byte-identical. The lobe shader branches that consume them are gated on
+    // the lobe passes (clearcoat, sheen, transmission/volume, specular,
+    // anisotropy) consume; the G-buffer pass reads the one extension its
+    // slab holds. The lobe shader branches that consume them are gated on
     // the `texture_flags.y` lobe bits, so authored-neutral values here never
     // change the shading of materials without the corresponding lobe.
     //
@@ -50,6 +49,17 @@ pub struct PbrMaterialUniforms {
     pub thickness: f32,
     pub ior: f32,
     pub _lobe_pad: f32,
+    // slot 11 (bytes 176..192): the shading model, then the strands only a
+    // Hair surface reads.
+    pub shading_model: u32,
+    pub hair_specular: f32,
+    pub hair_shift: f32,
+    pub hair_scatter: f32,
+    // slot 12 (bytes 192..208): the cornea and iris only an Eye surface
+    // reads.
+    pub cornea_ior: f32,
+    pub iris_depth: f32,
+    pub _eye_pad: [f32; 2],
 }
 
 impl PbrMaterial {
@@ -71,8 +81,12 @@ impl PbrMaterial {
         } else {
             0
         };
-        let material_flags =
-            double_sided_flag | (self.lobe_flags & crate::material::MATERIAL_LOBE_FLAGS);
+        // A Hair or Eye surface runs no extension lobe branch.
+        let lobe_flags = match self.shading_model {
+            ShadingModel::Standard => self.lobe_flags & crate::material::MATERIAL_LOBE_FLAGS,
+            ShadingModel::Hair | ShadingModel::Eye => 0,
+        };
+        let material_flags = double_sided_flag | lobe_flags;
         PbrMaterialUniforms {
             base_color: self.base_color,
             metallic: self.metallic,
@@ -110,7 +124,8 @@ impl PbrMaterial {
             // Specular/volume/transmission lobe scalars. The shader branches
             // that read them are gated on `MATERIAL_FLAG_SPECULAR` /
             // `MATERIAL_FLAG_TRANSMISSION`, so authored-neutral values here
-            // never change the shading of materials without those lobes.
+            // never change the shading of materials without those lobes. The
+            // IOR alone sets the base F0 of every surface.
             specular_color: self.specular_color,
             specular_factor: self.specular,
             attenuation_color: self.attenuation_color,
@@ -119,6 +134,13 @@ impl PbrMaterial {
             thickness: self.thickness,
             ior: self.ior,
             _lobe_pad: 0.0,
+            shading_model: self.shading_model as u32,
+            hair_specular: self.hair_specular,
+            hair_shift: self.hair_shift,
+            hair_scatter: self.hair_scatter,
+            cornea_ior: self.cornea_ior,
+            iris_depth: self.iris_depth,
+            _eye_pad: [0.0; 2],
         }
     }
 
@@ -163,6 +185,13 @@ impl PbrMaterial {
             thickness: 0.0,
             ior: 1.5,
             _lobe_pad: 0.0,
+            shading_model: ShadingModel::Standard as u32,
+            hair_specular: 0.0,
+            hair_shift: 0.0,
+            hair_scatter: 0.0,
+            cornea_ior: 0.0,
+            iris_depth: 0.0,
+            _eye_pad: [0.0; 2],
         }
     }
 }

@@ -67,9 +67,10 @@ pub mod resources {
     pub const NORMAL: &str = "normal";
     /// Metallic/roughness attachment (RG8).
     pub const METALLIC_ROUGHNESS: &str = "metallic_roughness";
-    /// Emissive attachment (RGBA16F), holding the fragment's depth in its
-    /// alpha for the deferred lighting to place it with.
+    /// Emissive attachment (RGBA16F).
     pub const EMISSIVE: &str = "emissive";
+    /// Shading model attachment (RGBA8 unsigned).
+    pub const MODEL: &str = "model";
     /// Shared depth target.
     pub const DEPTH: &str = "depth";
     /// Shadow atlas depth target the `TerrainShadowFeature` writes
@@ -109,6 +110,7 @@ impl RenderFeature for TerrainGBufferFeature {
             PipelineSlot::Color(resources::NORMAL.into()),
             PipelineSlot::Color(resources::METALLIC_ROUGHNESS.into()),
             PipelineSlot::Color(resources::EMISSIVE.into()),
+            PipelineSlot::Color(resources::MODEL.into()),
             PipelineSlot::Depth(resources::DEPTH.into()),
         ]
     }
@@ -130,6 +132,7 @@ impl RenderFeature for TerrainGBufferFeature {
                 targets.metallic_roughness_format,
             );
             b.write_color(resources::EMISSIVE, targets.emissive_format);
+            b.write_color(resources::MODEL, targets.model_format);
             // Over what `acacia-material::GBufferFeature` drew when it ran
             // first, each target loading it, so the passes that read the
             // G-buffer and its depth see both.

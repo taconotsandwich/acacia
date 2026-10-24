@@ -10,7 +10,7 @@ fn shadow_config_defaults() {
     assert_eq!(config.depth_bias, 0.005);
     assert_eq!(config.slope_bias, 1.5);
     assert_eq!(config.normal_bias, 0.02);
-    assert_eq!(config.filter_radius, 1);
+    assert_eq!(config.filter, ShadowFilter::Pcf);
     assert_eq!(config.cascade_split_lambda, 0.5);
 }
 
@@ -185,7 +185,7 @@ fn shadow_buffer_is_zeroed() {
     assert_eq!(buf.local_shadow_count, 0);
     assert_eq!(buf.bias, 0.0);
     assert_eq!(buf.normal_bias, 0.0);
-    assert_eq!(buf.filter_radius, 0);
+    assert_eq!(buf.filter_mode, 0);
     assert_eq!(buf.use_cascade_array, 0);
 }
 
@@ -211,19 +211,9 @@ fn atlas_uv_rect_matches_pixel_viewport() {
 }
 
 #[test]
-fn point_shadow_face_selection_uses_major_axis() {
-    assert_eq!(point_shadow_face_index(Vec3::new(5.0, 1.0, 0.0)), 0);
-    assert_eq!(point_shadow_face_index(Vec3::new(-5.0, 1.0, 0.0)), 1);
-    assert_eq!(point_shadow_face_index(Vec3::new(0.0, 4.0, 1.0)), 2);
-    assert_eq!(point_shadow_face_index(Vec3::new(0.0, -4.0, 1.0)), 3);
-    assert_eq!(point_shadow_face_index(Vec3::new(1.0, 0.0, 3.0)), 4);
-    assert_eq!(point_shadow_face_index(Vec3::new(1.0, 0.0, -3.0)), 5);
-}
-
-#[test]
 fn local_light_view_proj_matrices_are_finite() {
     let spot_vp = compute_spot_light_view_proj(Vec3::ZERO, Vec3::NEG_Z, 0.5, 25.0);
-    let point_vp = compute_point_light_view_proj(Vec3::ZERO, 0, 25.0);
+    let point_vp = compute_point_cube_face_view_proj(Vec3::ZERO, 0, 25.0);
 
     for matrix in [spot_vp, point_vp] {
         assert!(matrix.determinant().abs() > 1e-10);

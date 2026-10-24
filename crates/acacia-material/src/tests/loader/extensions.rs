@@ -31,7 +31,7 @@ fn clearcoat_defaults_absent_and_round_trips() {
     assert!(pbr_default.clearcoat_texture.is_none());
     assert!(pbr_default.clearcoat_normal_texture.is_none());
     assert_eq!(pbr_default.lobe_flags, 0);
-    assert!(!pbr_default.has_extension_lobes());
+    assert!(!pbr_default.has_forward_lobes());
     // A coat-free material keeps the deferred G-buffer routing.
     assert!(pbr_default
         .pass_info()
@@ -39,7 +39,7 @@ fn clearcoat_defaults_absent_and_round_trips() {
         .contains(MaterialPassMask::GBUFFER));
 
     // Authoring the coat parses the emitter's keys verbatim and flips the
-    // lobe flag, which promotes the opaque draw to the forward path.
+    // lobe flag; the G-buffer holds a coat alone, so the draw stays deferred.
     let toml = br#"
 clearcoat = 0.8
 clearcoat_roughness = 0.2
@@ -54,18 +54,14 @@ clearcoat_normal_texture = "550e8400-e29b-41d4-a716-446655440012"
     assert!(mat.clearcoat_normal_texture.is_some());
     assert_eq!(ctx.dependencies.len(), 2);
     assert_eq!(mat.lobe_flags, MATERIAL_FLAG_CLEARCOAT);
-    assert!(mat.has_extension_lobes());
-    assert!(mat
-        .pass_info()
-        .passes
-        .contains(MaterialPassMask::FORWARD_PBR));
-    assert!(!mat.pass_info().passes.contains(MaterialPassMask::GBUFFER));
+    assert!(!mat.has_forward_lobes());
+    assert!(mat.pass_info().passes.contains(MaterialPassMask::GBUFFER));
 }
 
 #[test]
 fn clearcoat_texture_alone_sets_lobe_flag() {
     // A coat strength texture with no scalar still uses clearcoat, so the
-    // lobe flag (and forward routing) must engage.
+    // lobe flag must engage.
     let toml = br#"
 clearcoat_texture = "550e8400-e29b-41d4-a716-446655440010"
 "#;
@@ -86,14 +82,14 @@ fn sheen_defaults_absent_and_round_trips() {
     assert_eq!(pbr_default.sheen_roughness, 0.0);
     assert!(pbr_default.sheen_color_texture.is_none());
     assert_eq!(pbr_default.lobe_flags, 0);
-    assert!(!pbr_default.has_extension_lobes());
+    assert!(!pbr_default.has_forward_lobes());
     assert!(pbr_default
         .pass_info()
         .passes
         .contains(MaterialPassMask::GBUFFER));
 
     // Authoring sheen parses the emitter's keys verbatim and flips the sheen
-    // lobe flag, which promotes the opaque draw to the forward path.
+    // lobe flag; the G-buffer holds a sheen alone, so the draw stays deferred.
     let toml = br#"
 sheen_color = [0.9, 0.4, 0.1]
 sheen_roughness = 0.3
@@ -106,18 +102,14 @@ sheen_color_texture = "550e8400-e29b-41d4-a716-446655440020"
     assert!(mat.sheen_color_texture.is_some());
     assert_eq!(ctx.dependencies.len(), 1);
     assert_eq!(mat.lobe_flags, MATERIAL_FLAG_SHEEN);
-    assert!(mat.has_extension_lobes());
-    assert!(mat
-        .pass_info()
-        .passes
-        .contains(MaterialPassMask::FORWARD_PBR));
-    assert!(!mat.pass_info().passes.contains(MaterialPassMask::GBUFFER));
+    assert!(!mat.has_forward_lobes());
+    assert!(mat.pass_info().passes.contains(MaterialPassMask::GBUFFER));
 }
 
 #[test]
 fn sheen_color_texture_alone_sets_lobe_flag() {
     // A sheen color texture with a black scalar tint still uses sheen, so the
-    // lobe flag (and forward routing) must engage.
+    // lobe flag must engage.
     let toml = br#"
 sheen_color_texture = "550e8400-e29b-41d4-a716-446655440020"
 "#;
@@ -130,8 +122,8 @@ sheen_color_texture = "550e8400-e29b-41d4-a716-446655440020"
 
 #[test]
 fn sheen_and_clearcoat_coexist_in_lobe_flags() {
-    // Both lobes authored together must OR their flags; the material routes
-    // forward and both scalar blocks reach the uniforms.
+    // Both lobes authored together must OR their flags; the G-buffer holds
+    // one, so the material routes forward.
     let toml = br#"
 clearcoat = 0.5
 sheen_color = [0.2, 0.2, 0.8]
@@ -160,7 +152,7 @@ fn specular_defaults_absent_and_round_trips() {
     assert_eq!(pbr_default.specular_color, [1.0, 1.0, 1.0]);
     assert!(pbr_default.specular_texture.is_none());
     assert_eq!(pbr_default.lobe_flags, 0);
-    assert!(!pbr_default.has_extension_lobes());
+    assert!(!pbr_default.has_forward_lobes());
     assert!(pbr_default
         .pass_info()
         .passes
@@ -182,7 +174,7 @@ specular_texture = "550e8400-e29b-41d4-a716-446655440030"
     assert!(mat.specular_texture.is_some());
     assert_eq!(ctx.dependencies.len(), 1);
     assert_eq!(mat.lobe_flags, MATERIAL_FLAG_SPECULAR);
-    assert!(mat.has_extension_lobes());
+    assert!(mat.has_forward_lobes());
     assert!(mat
         .pass_info()
         .passes
@@ -191,16 +183,17 @@ specular_texture = "550e8400-e29b-41d4-a716-446655440030"
 }
 
 #[test]
-fn non_default_ior_alone_sets_specular_flag() {
-    // IOR alone changes the base F0, so it must engage the specular lobe
-    // (and forward routing) even with the strength/tint left neutral.
+fn non_default_ior_alone_stays_deferred() {
+    // The G-buffer carries the dielectric F0 that IOR sets, so IOR alone
+    // engages no lobe and keeps deferred routing.
     let mut ctx = LoadContext::new(AssetId::new());
     let mat = PbrMaterialLoader
         .load(&bake(b"ior = 1.33"), &mut ctx)
         .unwrap();
     assert_eq!(mat.ior, 1.33);
     assert_eq!(mat.specular, 1.0);
-    assert_eq!(mat.lobe_flags, MATERIAL_FLAG_SPECULAR);
+    assert_eq!(mat.lobe_flags, 0);
+    assert!(mat.pass_info().passes.contains(MaterialPassMask::GBUFFER));
 }
 
 #[test]
@@ -312,7 +305,8 @@ fn anisotropy_defaults_absent_and_round_trips() {
         .contains(MaterialPassMask::GBUFFER));
 
     // Authored anisotropy round-trips its contract keys and sets the
-    // anisotropy lobe flag, routing the opaque draw to the forward path.
+    // anisotropy lobe flag; the G-buffer holds it alone, so the draw stays
+    // deferred.
     let toml = br#"
 anisotropy_strength = 0.75
 anisotropy_rotation = 1.2
@@ -324,11 +318,7 @@ anisotropy_texture = "550e8400-e29b-41d4-a716-446655440050"
     assert_eq!(mat.anisotropy_rotation, 1.2);
     assert!(mat.anisotropy_texture.is_some());
     assert_eq!(mat.lobe_flags, MATERIAL_FLAG_ANISOTROPY);
-    assert!(mat
-        .pass_info()
-        .passes
-        .contains(MaterialPassMask::FORWARD_PBR));
-    assert!(!mat.pass_info().passes.contains(MaterialPassMask::GBUFFER));
+    assert!(mat.pass_info().passes.contains(MaterialPassMask::GBUFFER));
 }
 
 #[test]
@@ -348,7 +338,7 @@ anisotropy_strength = -2.5
 fn anisotropy_texture_alone_sets_lobe_flag() {
     // A direction/strength texture with a zero scalar still uses
     // anisotropy (the texture's B channel drives strength per texel), so
-    // the lobe flag and forward routing must engage.
+    // the lobe flag must engage.
     let toml = br#"
 anisotropy_texture = "550e8400-e29b-41d4-a716-446655440050"
 "#;

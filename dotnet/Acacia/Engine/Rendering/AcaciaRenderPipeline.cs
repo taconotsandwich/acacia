@@ -99,11 +99,12 @@ internal static class AcaciaRenderFeatureIdValues
     internal const string ShadowCsm = "acacia::shadow_csm";
     internal const string OpaqueUnlit = "acacia::opaque_unlit";
     internal const string Transparent = "acacia::transparent";
-    internal const string ForwardPlusLighting = "acacia::forward_plus_lighting";
+    internal const string LightClusters = "acacia::light_clusters";
     internal const string GBuffer = "acacia::gbuffer";
     internal const string DepthCopy = "acacia::depth_copy";
     internal const string Decals = "acacia::decals";
     internal const string Ssao = "acacia::ssao";
+    internal const string ContactShadows = "acacia::contact_shadows";
     internal const string DeferredLighting = "acacia::deferred_lighting";
     internal const string Sky = "acacia::sky";
     internal const string HizBuild = "acacia::hiz_build";
@@ -129,11 +130,12 @@ public static class AcaciaRenderFeatureIds
     public static AcaciaRenderFeatureId ShadowCsm { get; } = new(AcaciaRenderFeatureIdValues.ShadowCsm);
     public static AcaciaRenderFeatureId OpaqueUnlit { get; } = new(AcaciaRenderFeatureIdValues.OpaqueUnlit);
     public static AcaciaRenderFeatureId Transparent { get; } = new(AcaciaRenderFeatureIdValues.Transparent);
-    public static AcaciaRenderFeatureId ForwardPlusLighting { get; } = new(AcaciaRenderFeatureIdValues.ForwardPlusLighting);
+    public static AcaciaRenderFeatureId LightClusters { get; } = new(AcaciaRenderFeatureIdValues.LightClusters);
     public static AcaciaRenderFeatureId GBuffer { get; } = new(AcaciaRenderFeatureIdValues.GBuffer);
     public static AcaciaRenderFeatureId DepthCopy { get; } = new(AcaciaRenderFeatureIdValues.DepthCopy);
     public static AcaciaRenderFeatureId Decals { get; } = new(AcaciaRenderFeatureIdValues.Decals);
     public static AcaciaRenderFeatureId Ssao { get; } = new(AcaciaRenderFeatureIdValues.Ssao);
+    public static AcaciaRenderFeatureId ContactShadows { get; } = new(AcaciaRenderFeatureIdValues.ContactShadows);
     public static AcaciaRenderFeatureId DeferredLighting { get; } = new(AcaciaRenderFeatureIdValues.DeferredLighting);
     public static AcaciaRenderFeatureId Sky { get; } = new(AcaciaRenderFeatureIdValues.Sky);
     internal static AcaciaRenderFeatureId HizBuild { get; } = new(AcaciaRenderFeatureIdValues.HizBuild);

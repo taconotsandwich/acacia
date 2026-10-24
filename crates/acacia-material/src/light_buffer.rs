@@ -72,6 +72,8 @@ pub struct LightBuffer3D {
     pub bind_group: BindGroupHandle,
     pub bind_group_layout: BindGroupLayoutHandle,
     pub count: u32,
+    pub(crate) contact_count: u32,
+    pub(crate) contact_indices: [[u32; 4]; 8],
     upload_snapshot: UploadSnapshot,
 }
 
@@ -85,6 +87,8 @@ impl LightBuffer3D {
             bind_group: BindGroupHandle::PLACEHOLDER,
             bind_group_layout: BindGroupLayoutHandle::PLACEHOLDER,
             count: 0,
+            contact_count: 0,
+            contact_indices: [[0; 4]; 8],
             upload_snapshot: UploadSnapshot::default(),
         }
     }
@@ -146,7 +150,26 @@ impl LightBuffer3D {
             bind_group,
             bind_group_layout,
             count: 0,
+            contact_count: 0,
+            contact_indices: [[0; 4]; 8],
             upload_snapshot: UploadSnapshot::default(),
+        }
+    }
+
+    pub(crate) fn assign_contact_bits(&mut self, lights: &mut [GpuLight3D]) {
+        self.contact_count = 0;
+        self.contact_indices = [[0; 4]; 8];
+        for (index, light) in lights.iter_mut().enumerate() {
+            light.params[1] = LIGHT_PARAM_NONE;
+            if index < MAX_LIGHTS_3D
+                && self.contact_count < 32
+                && light.params[0] & LIGHT_FLAG_CONTACT_SHADOWS != 0
+            {
+                let bit = self.contact_count as usize;
+                light.params[1] = self.contact_count;
+                self.contact_indices[bit / 4][bit % 4] = index as u32;
+                self.contact_count += 1;
+            }
         }
     }
 

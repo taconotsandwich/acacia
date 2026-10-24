@@ -1,7 +1,7 @@
 #[cfg(feature = "acacia-rendering3d")]
-use acacia_light3d::shadow::{ShadowConfig, ShadowQuality};
+use acacia_light3d::shadow::{ShadowConfig, ShadowFilter, ShadowQuality};
 use acacia_render::config::{
-    authored_rendering_path, is_2d_renderer_config, shape_for_rendering_path,
+    authored_rendering_path, carry_over_features, is_2d_renderer_config, shape_for_rendering_path,
     validate_authored_pipeline_order, validate_renderer_asset_type, RendererContext,
 };
 use acacia_render::{PipelineConfig, RenderFeature, RenderPipeline};
@@ -18,17 +18,18 @@ use acacia_render::config::settings::{
     setting_u32_at_least, setting_u32_in_range,
 };
 
-pub(super) fn is_native_feature(id: &str) -> bool {
+fn is_native_feature(id: &str) -> bool {
     matches!(
         id,
         "acacia::shadow_csm"
-            | "acacia::forward_plus_lighting"
+            | "acacia::light_clusters"
             | "acacia::opaque_unlit"
             | "acacia::transparent"
             | "acacia::gbuffer"
             | "acacia::depth_copy"
             | "acacia::decals"
             | "acacia::ssao"
+            | "acacia::contact_shadows"
             | "acacia::deferred_lighting"
             | "acacia::sky"
             | "acacia::depth_of_field"
@@ -81,7 +82,16 @@ fn shadow_config_from_settings(settings: &acacia_binary::Table) -> Result<Shadow
         depth_bias: setting_non_negative_f32(settings, "depth_bias", defaults.depth_bias)?,
         slope_bias: setting_non_negative_f32(settings, "slope_bias", defaults.slope_bias)?,
         normal_bias: setting_non_negative_f32(settings, "normal_bias", defaults.normal_bias)?,
-        filter_radius: setting_u32(settings, "filter_radius", defaults.filter_radius)?.min(2),
+        filter: match setting_u32(settings, "filter", defaults.filter as u32)? {
+            0 => ShadowFilter::Hard,
+            1 => ShadowFilter::Pcf,
+            2 => ShadowFilter::Pcss,
+            value => {
+                return Err(format!(
+                    "setting \"filter\" must be 0 (Hard), 1 (Pcf), or 2 (Pcss), got {value}"
+                ))
+            }
+        },
         cascade_split_lambda: setting_f32_in_range(
             settings,
             "cascade_split_lambda",
@@ -139,11 +149,17 @@ fn shadow_quality_defaults(quality: ShadowQuality) -> ShadowConfig {
 /// features whose package plugin is actually in the composition -- the concrete
 /// feature types live downstream of this crate.
 ///
-/// The pipeline is shaped for the rendering path the config names the way the
-/// additive merge shapes it, so a feature the path draws without stays in the
-/// pipeline turned off, and each one the config turns on is reported once.
+/// The config vocabulary only covers the built-in features; anything a plugin
+/// registered directly in `previous`, the pipeline it replaces (terrain, the
+/// depth-normal prepass, ...), would be dropped by the wholesale replace, so
+/// those features are carried over, each at its rank among the built-in ones.
+/// The pipeline is then shaped for the rendering path the config names the
+/// way the additive merge shapes it, so a feature the path draws without stays
+/// in the pipeline turned off, and each one the config turns on is reported
+/// once, and validated as it draws, carried features included.
 pub(super) fn build_pipeline_from_config(
     config: &PipelineConfig,
+    previous: Option<RenderPipeline>,
     mut build_feature: impl FnMut(
         &str,
         &acacia_binary::Table,
@@ -200,6 +216,9 @@ pub(super) fn build_pipeline_from_config(
             builtin_context,
         )?;
         pipeline.add_feature_enabled(feature, feature_config.enabled);
+    }
+    if let Some(previous) = previous {
+        carry_over_features(&mut pipeline, previous, |id| !is_native_feature(id));
     }
     let dropped = shape_for_rendering_path(config, path, &mut pipeline);
     if let Err(errors) = pipeline.validate() {

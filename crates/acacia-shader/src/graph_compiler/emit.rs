@@ -722,11 +722,9 @@ impl<'g> EmitCtx<'g> {
             f,
             "    out.metallic_roughness = vec2<f32>({metallic}, {roughness});"
         );
-        // emissive.w stores NDC depth for deferred world-position reconstruction.
-        let _ = writeln!(
-            f,
-            "    out.emissive = vec4<f32>({emission}, in.clip_position.z);"
-        );
+        // The deferred pass reads the depth buffer; emissive.w is unused.
+        let _ = writeln!(f, "    out.emissive = vec4<f32>({emission}, 0.0);");
+
         let _ = writeln!(f, "    return out;");
         f.push_str("}\n");
         Ok(f)

@@ -22,6 +22,8 @@ public sealed class AcaciaRenderPipelineDefaultTests
         Assert.Equal((long)AcaciaRendererPath.Forward, forward["rendering_path"]);
         Assert.Equal((long)AcaciaRendererPath.ForwardPlus, forwardPlus["rendering_path"]);
         Assert.Equal((long)AcaciaRendererPath.Deferred, deferred["rendering_path"]);
+        foreach (var renderer in new[] { forward, forwardPlus, deferred })
+            _ = TestDataPayload.Feature(renderer, AcaciaRenderFeatureIdValues.LightClusters);
 
         var renderer2D = new AcaciaRendererAsset2D();
         Assert.Equal(nameof(AcaciaRendererAsset2D), default2D["type"]);

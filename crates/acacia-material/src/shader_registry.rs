@@ -9,14 +9,16 @@
 //! [`SHADER_VARIANT_SETS`].
 //!
 //! The define sets mirror the pipeline call sites:
-//! - `lit/pipeline.rs` (`LitPipelineRes::new`): baseline, `FORWARD_PLUS`,
-//!   `LOD_CROSSFADE`, `FORWARD_PLUS`+`LOD_CROSSFADE`, and the slice-5
-//!   `GPU_DRIVEN_INSTANCING`+`BINDLESS` pipeline.
+//! - `lit/pipeline.rs` (`LitPipelineRes::new`): baseline, `LOD_CROSSFADE`,
+//!   and the slice-5 `GPU_DRIVEN_INSTANCING`+`BINDLESS` pipeline.
 //! - `unlit/pipeline.rs` (`UnlitPipelineRes::new`): baseline,
 //!   `GPU_DRIVEN_INSTANCING`, `GPU_DRIVEN_INSTANCING`+`BINDLESS`.
-//! - `pbr/pipeline.rs` (`PbrPipelineRes::new`): baseline, `LOD_CROSSFADE`.
-//! - `pbr/deferred.rs` (`DeferredLightingPipelineRes::new`): baseline,
-//!   `HAS_IBL`, `HAS_SHADOWS`, `HAS_IBL`+`HAS_SHADOWS`.
+//! - `pbr/pipeline.rs` (`PbrPipelineRes::new`): baseline, `LOD_CROSSFADE`,
+//!   and the forward variants with shadow maps, `HAS_SHADOWS` and
+//!   `HAS_SHADOWS`+`LOD_CROSSFADE`; each also with `ALPHA_TO_COVERAGE`,
+//!   which a multisampled target builds.
+//! - `pbr/deferred.rs` (`DeferredLightingPipelineRes::new`): baseline, and
+//!   `HAS_SHADOWS` when the device samples shadow maps.
 //! - `stylized/pipeline.rs` (`StylizedPipelineRes::new`): baseline,
 //!   `LOD_CROSSFADE`.
 //! - Everything else is a static single-variant module (`includes: &[]`
@@ -56,14 +58,13 @@ pub const LIT_FORWARD: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/lod_dither.wgsl"),
         include_pair!("shaders/light/types.wgsl"),
         include_pair!("shaders/light/data.wgsl"),
+        include_pair!("shaders/light/clusters.wgsl"),
+        include_pair!("shaders/light/cluster_types.wgsl"),
     ],
     define_sets: &[
         &[],
-        &["FORWARD_PLUS"],
         &["LOD_CROSSFADE"],
-        &["FORWARD_PLUS", "LOD_CROSSFADE"],
         &["STORAGE_INSTANCES"],
-        &["FORWARD_PLUS", "STORAGE_INSTANCES"],
         &["GPU_DRIVEN_INSTANCING", "BINDLESS"],
     ],
 };
@@ -103,14 +104,33 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/lod_dither.wgsl"),
         include_pair!("shaders/pbr/brdf.wgsl"),
         include_pair!("shaders/pbr/gbuffer_material.wgsl"),
+        include_pair!("shaders/pbr/gbuffer_encode.wgsl"),
+        include_pair!("shaders/pbr/lighting_shadows.wgsl"),
         include_pair!("shaders/pbr/shading/surface.wgsl"),
+        include_pair!("shaders/pbr/shading/hair.wgsl"),
         include_pair!("shaders/pbr/shading/shadows.wgsl"),
         include_pair!("shaders/pbr/shading/direct.wgsl"),
+        include_pair!("shaders/pbr/shading/punctual.wgsl"),
         include_pair!("shaders/pbr/shading/indirect.wgsl"),
         include_pair!("shaders/light/types.wgsl"),
         include_pair!("shaders/light/data.wgsl"),
+        include_pair!("shaders/light/clusters.wgsl"),
+        include_pair!("shaders/light/cluster_types.wgsl"),
     ],
-    define_sets: &[&[], &["LOD_CROSSFADE"], &["STORAGE_INSTANCES"]],
+    define_sets: &[
+        &[],
+        &["LOD_CROSSFADE"],
+        &["STORAGE_INSTANCES"],
+        &["HAS_SHADOWS"],
+        &["HAS_SHADOWS", "LOD_CROSSFADE"],
+        &["HAS_SHADOWS", "STORAGE_INSTANCES"],
+        &["ALPHA_TO_COVERAGE"],
+        &["ALPHA_TO_COVERAGE", "LOD_CROSSFADE"],
+        &["ALPHA_TO_COVERAGE", "HAS_SHADOWS"],
+        &["ALPHA_TO_COVERAGE", "HAS_SHADOWS", "LOD_CROSSFADE"],
+        &["ALPHA_TO_COVERAGE", "STORAGE_INSTANCES"],
+        &["ALPHA_TO_COVERAGE", "HAS_SHADOWS", "STORAGE_INSTANCES"],
+    ],
 };
 
 /// Deferred lighting fullscreen shader, compiled by
@@ -125,20 +145,23 @@ pub const PBR_DEFERRED_LIGHTING: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/math.wgsl"),
         include_pair!("shaders/public/render/camera.wgsl"),
         include_pair!("shaders/common/screen_uv.wgsl"),
+        include_pair!("shaders/common/uniforms.wgsl"),
+        include_pair!("shaders/light/types.wgsl"),
+        include_pair!("shaders/light/data.wgsl"),
+        include_pair!("shaders/light/clusters.wgsl"),
+        include_pair!("shaders/light/cluster_types.wgsl"),
         include_pair!("shaders/pbr/brdf.wgsl"),
+        include_pair!("shaders/pbr/gbuffer_encode.wgsl"),
         include_pair!("shaders/pbr/lighting_shadows.wgsl"),
         include_pair!("shaders/pbr/shading/surface.wgsl"),
+        include_pair!("shaders/pbr/shading/hair.wgsl"),
         include_pair!("shaders/pbr/shading/shadows.wgsl"),
         include_pair!("shaders/pbr/shading/direct.wgsl"),
+        include_pair!("shaders/pbr/shading/punctual.wgsl"),
         include_pair!("shaders/pbr/shading/indirect.wgsl"),
         include_pair!("shaders/fullscreen.wgsl"),
     ],
-    define_sets: &[
-        &[],
-        &["HAS_IBL"],
-        &["HAS_SHADOWS"],
-        &["HAS_IBL", "HAS_SHADOWS"],
-    ],
+    define_sets: &[&[], &["HAS_SHADOWS"]],
 };
 
 /// Stylized (toon) forward shader, compiled by `StylizedPipelineRes::new`.
@@ -159,16 +182,29 @@ pub const STYLIZED_FORWARD: ShaderVariantSet = ShaderVariantSet {
     define_sets: &[&[], &["LOD_CROSSFADE"]],
 };
 
-/// Forward+ light-clustering compute shader (`forward_plus.rs`).
-pub const FORWARD_PLUS_CLUSTER: ShaderVariantSet = ShaderVariantSet {
-    name: "forward_plus_cluster",
-    root_path: "shaders/light/forward_plus_cluster.wgsl",
-    root_source: embedded!("shaders/light/forward_plus_cluster.wgsl"),
+/// The light clustering compute shader (`light_clusters.rs`).
+pub const LIGHT_CLUSTERS: ShaderVariantSet = ShaderVariantSet {
+    name: "light_clusters",
+    root_path: "shaders/light/build_clusters.wgsl",
+    root_source: embedded!("shaders/light/build_clusters.wgsl"),
     includes: &[
         include_pair!("shaders/common/uniforms.wgsl"),
         include_pair!("shaders/public/render/camera.wgsl"),
         include_pair!("shaders/light/types.wgsl"),
         include_pair!("shaders/light/data.wgsl"),
+        include_pair!("shaders/light/cluster_types.wgsl"),
+    ],
+    define_sets: &[&[]],
+};
+
+/// Per-light screen-space contact mask.
+pub const CONTACT_SHADOWS: ShaderVariantSet = ShaderVariantSet {
+    name: "contact_shadows",
+    root_path: "shaders/light/contact_shadows.wgsl",
+    root_source: embedded!("shaders/light/contact_shadows.wgsl"),
+    includes: &[
+        include_pair!("shaders/common/uniforms.wgsl"),
+        include_pair!("shaders/light/types.wgsl"),
     ],
     define_sets: &[&[]],
 };
@@ -255,7 +291,8 @@ pub const RENDER3D_VARIANT_SETS: &[ShaderVariantSet] = &[
     PBR_GBUFFER,
     PBR_DEFERRED_LIGHTING,
     STYLIZED_FORWARD,
-    FORWARD_PLUS_CLUSTER,
+    LIGHT_CLUSTERS,
+    CONTACT_SHADOWS,
     SCENE_COLOR,
     SKYBOX,
     SHADOW_DEPTH,
@@ -272,7 +309,8 @@ pub const SHADER_VARIANT_SETS: &[ShaderVariantSet] = &[
     PBR_GBUFFER,
     PBR_DEFERRED_LIGHTING,
     STYLIZED_FORWARD,
-    FORWARD_PLUS_CLUSTER,
+    LIGHT_CLUSTERS,
+    CONTACT_SHADOWS,
     SCENE_COLOR,
     SKYBOX,
     SHADOW_DEPTH,

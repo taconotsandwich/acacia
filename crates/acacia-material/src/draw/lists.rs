@@ -70,11 +70,11 @@ pub struct DrawLists {
     pub gbuffer: Vec<DrawCommand>,
     pub stylized: Vec<DrawCommand>,
     pub transparent: Vec<DrawCommand>,
-    /// Opaque PBR draws that declare extension lobes, rendered by the
-    /// forward-extended opaque pass after deferred lighting. Kept out of the
-    /// `gbuffer` bucket (and therefore out of the GPU-driven bindless batches,
-    /// which only consume `unlit`/`lit`) so lobe materials never enter the
-    /// deferred path.
+    /// Opaque PBR draws with more extension lobes than the G-buffer holds,
+    /// rendered by the forward-extended opaque pass after deferred lighting.
+    /// Kept out of the `gbuffer` bucket (and therefore out of the GPU-driven
+    /// bindless batches, which only consume `unlit`/`lit`) so they never
+    /// enter the deferred path.
     pub forward_pbr: Vec<DrawCommand>,
     /// Transmissive PBR draws (transmission lobe), rendered by the forward
     /// transmissive pass after the scene-color snapshot so refraction can

@@ -18,14 +18,19 @@ const MATERIAL_TRANSMISSION: u32 = 8u;
 const MATERIAL_SPECULAR: u32 = 16u;
 const MATERIAL_ANISOTROPY: u32 = 32u;
 
+// The encoding is pbr/gbuffer_encode.wgsl's.
 struct GBufferOutput {
+    // alpha is the encoded dielectric F0.
     @location(0) albedo: vec4<f32>,
+    // alpha is the occlusion.
     @location(1) normal: vec4<f32>,
     @location(2) metallic_roughness: vec2<f32>,
-    // alpha channel stores NDC depth [0,1] so deferred lighting can
-    // reconstruct world position without needing a depth texture binding
-    // (Depth32Float textures cannot be bound as Float { filterable: true }).
+    // alpha is the extension slab's T.
     @location(3) emissive: vec4<f32>,
+    @location(4) model: vec4<u32>,
+#ifdef ALPHA_TO_COVERAGE
+    @builtin(sample_mask) coverage: u32,
+#endif
 };
 
 struct PbrMaterialUniforms {
@@ -62,6 +67,15 @@ struct PbrMaterialUniforms {
     thickness:            f32,
     ior:                  f32,
     _lobe_pad:            f32,
+    // The shading model, then the strands only a Hair surface reads.
+    shading_model:        u32,
+    hair_specular:        f32,
+    hair_shift:           f32,
+    hair_scatter:         f32,
+    // The cornea and iris only an Eye surface reads.
+    cornea_ior:           f32,
+    iris_depth:           f32,
+    _eye_pad:             vec2<f32>,
 };
 
 @group(3) @binding(0) var<uniform> material: PbrMaterialUniforms;
@@ -153,19 +167,52 @@ fn clearcoat_normal_from_map(in: VertexOutput, uv: vec2<f32>) -> vec3<f32> {
     );
 }
 
+// How far in texture coordinates the view through a cornea of `normal`
+// moves on its way down to an iris `depth` below it: refracted into the
+// cornea, it runs `depth` down and so much along the surface.
+fn iris_offset(in: VertexOutput, normal: vec3<f32>, depth: f32) -> vec2<f32> {
+    let view = normalize(camera.camera_position - in.world_position);
+    let basis = uv_tangent_basis(in);
+    if (!basis.valid || depth <= 0.0 || dot(view, normal) <= 0.0) {
+        return vec2<f32>(0.0);
+    }
+    let refracted = refract(-view, normal, 1.0 / max(material.cornea_ior, 1.0));
+    let down = max(-dot(refracted, normal), 1e-2);
+    return depth * vec2<f32>(dot(refracted, basis.t), dot(refracted, basis.b)) / down;
+}
+
 fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
     let uv = surface_uv(in);
-
-    var base = material.base_color;
-    if (has_texture(PBR_TEXTURE_BASE_COLOR)) {
-        base = base * textureSample(albedo_texture, albedo_sampler, uv);
-    }
-    base = base * in.color;
 
     var normal = normalize(in.world_normal);
     if (has_texture(PBR_TEXTURE_NORMAL)) {
         normal = normal_from_map(in, uv);
     }
+
+    // An Eye is a cornea, whose normal the normal map holds, over an iris:
+    // the coat texture holds the iris mask in R and its depth in G, both
+    // one when it is missing. Where the mask is set, the view refracts
+    // through the cornea onto the iris, which holds the color and its own
+    // normal there.
+    let eye = material.shading_model == SHADING_MODEL_EYE;
+    var iris_mask = 0.0;
+    var color_uv = uv;
+    if (eye) {
+        iris_mask = 1.0;
+        var depth = 1.0;
+        if (has_texture(PBR_TEXTURE_CLEARCOAT)) {
+            let iris = textureSample(clearcoat_texture, mr_sampler, uv);
+            iris_mask = iris.r;
+            depth = iris.g;
+        }
+        color_uv = uv + iris_mask * iris_offset(in, normal, material.iris_depth * depth);
+    }
+
+    var base = material.base_color;
+    if (has_texture(PBR_TEXTURE_BASE_COLOR)) {
+        base = base * textureSample(albedo_texture, albedo_sampler, color_uv);
+    }
+    base = base * in.color;
 
     var metallic = material.metallic;
     var roughness = material.roughness;
@@ -187,10 +234,10 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         emissive = emissive * textureSample(emissive_texture, emissive_sampler, uv).rgb;
     }
 
-    // Clearcoat lobe. Gated on the material flag so the deferred path (flag
-    // clear) never samples the coat textures and leaves these fields at rest,
-    // keeping the G-buffer output byte-identical. The coat normal defaults to
-    // the geometric normal, independent of any base normal map.
+    // Clearcoat lobe. Gated on the material flag so a coat-free material
+    // never samples the coat textures and leaves these fields at rest. The
+    // coat normal defaults to the geometric normal, independent of any base
+    // normal map.
     var clearcoat = 0.0;
     var clearcoat_roughness = 0.0;
     var clearcoat_normal = normalize(in.world_normal);
@@ -207,12 +254,14 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
             clearcoat_normal = clearcoat_normal_from_map(in, uv);
         }
     }
+    if (eye && has_texture(PBR_TEXTURE_CLEARCOAT_NORMAL)) {
+        clearcoat_normal = clearcoat_normal_from_map(in, color_uv);
+    }
 
-    // Sheen lobe. Gated on the material flag so the deferred path (flag clear)
-    // never samples the sheen textures and leaves these fields at rest, keeping
-    // the G-buffer output byte-identical. glTF KHR_materials_sheen packs the
-    // sheen tint in the color texture's RGB and the sheen roughness in the
-    // roughness texture's A channel.
+    // Sheen lobe. Gated on the material flag so a sheen-free material never
+    // samples the sheen textures and leaves these fields at rest. glTF
+    // KHR_materials_sheen packs the sheen tint in the color texture's RGB and
+    // the sheen roughness in the roughness texture's A channel.
     var sheen_color = vec3<f32>(0.0);
     var sheen_roughness = 0.0;
     if ((material.texture_flags.y & MATERIAL_SHEEN) != 0u) {
@@ -226,12 +275,14 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         }
     }
 
-    // Specular lobe (KHR_materials_specular + KHR_materials_ior). Gated on the
-    // material flag so materials without the lobe keep the classic 0.04 / 1.0
-    // dielectric reflectance and shade byte-identically. The combined map
-    // carries the F0 tint in RGB and the strength in A. Per the KHR
-    // spec the strength scales both F0 and the grazing reflectance F90.
-    var specular_f0 = vec3<f32>(0.04);
+    // Specular lobe (KHR_materials_specular + KHR_materials_ior). The IOR
+    // sets the dielectric F0 of every surface, 0.04 at the default 1.5, which
+    // the G-buffer carries. The strength and tint are gated on the material
+    // flag, so materials without the lobe keep F90 at 1. The combined map
+    // carries the F0 tint in RGB and the strength in A. Per the KHR spec the
+    // strength scales both F0 and the grazing reflectance F90. An Eye's
+    // cornea reflects as it refracts.
+    var specular_f0 = vec3<f32>(f0_from_ior(select(material.ior, material.cornea_ior, eye)));
     var specular_f90 = 1.0;
     if ((material.texture_flags.y & MATERIAL_SPECULAR) != 0u) {
         var f0_tint = material.specular_color;
@@ -241,7 +292,7 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
             f0_tint = f0_tint * spec_sample.rgb;
             strength = strength * spec_sample.a;
         }
-        specular_f0 = min(f0_from_ior(material.ior) * f0_tint, vec3<f32>(1.0)) * strength;
+        specular_f0 = min(specular_f0 * f0_tint, vec3<f32>(1.0)) * strength;
         specular_f90 = strength;
     }
 
@@ -269,10 +320,13 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
     // strength) and `anisotropy_rotation` rotates it within the tangent plane
     // (KHR rotation matrix). The authored tangent frame is adjusted for the
     // material UV transform and orthogonalized against the shading normal; a
-    // degenerate frame falls back to isotropic (anisotropy 0).
+    // degenerate frame falls back to isotropic (anisotropy 0). A Hair
+    // surface's strands run in the same direction, the hair flow, with or
+    // without the lobe.
+    let hair = material.shading_model == SHADING_MODEL_HAIR;
     var anisotropy = 0.0;
     var aniso_t = vec3<f32>(0.0);
-    if ((material.texture_flags.y & MATERIAL_ANISOTROPY) != 0u) {
+    if (hair || (material.texture_flags.y & MATERIAL_ANISOTROPY) != 0u) {
         var strength = material.anisotropy_strength;
         var direction = vec2<f32>(1.0, 0.0);
         if (has_texture(PBR_TEXTURE_ANISOTROPY)) {
@@ -296,6 +350,12 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
             }
         }
     }
+    // A strand always runs somewhere: on a degenerate frame, across the
+    // normal.
+    if (hair && dot(aniso_t, aniso_t) == 0.0) {
+        let axis = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0), abs(normal.x) > 0.9);
+        aniso_t = normalize(cross(normal, axis));
+    }
 
     return PbrSurface(
         base,
@@ -315,11 +375,41 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         max(thickness, 0.0),
         anisotropy,
         aniso_t,
+        material.shading_model,
+        saturate(material.hair_specular),
+        material.hair_shift,
+        saturate(material.hair_scatter),
+        saturate(iris_mask),
     );
 }
 
-fn alpha_discard(surface: PbrSurface) {
-    if (material.alpha_cutoff > 0.0 && surface.base_color.a < material.alpha_cutoff) {
+// The samples a surface covers: all of them, unless its material has an
+// alpha cutoff. A single-sampled surface under the cutoff is discarded.
+// Under ALPHA_TO_COVERAGE, a multisampled build, the alpha becomes coverage
+// instead: sharpened by its screen-space change so its edge spans about a
+// pixel, it covers sample i once it passes the radical inverse of i, which
+// is ceil(n * a) of n samples for every power-of-two n.
+fn alpha_coverage(surface: PbrSurface) -> u32 {
+    let alpha = surface.base_color.a;
+    if (material.alpha_cutoff <= 0.0) {
+        return 0xffffffffu;
+    }
+#ifdef ALPHA_TO_COVERAGE
+    let a = saturate((alpha - material.alpha_cutoff) / max(fwidth(alpha), 1e-4) + 0.5);
+    var mask = 0u;
+    for (var i = 0u; i < 16u; i++) {
+        if (a > ldexp(f32(reverseBits(i)), -32)) {
+            mask |= 1u << i;
+        }
+    }
+    if (mask == 0u) {
         discard;
     }
+    return mask;
+#else
+    if (alpha < material.alpha_cutoff) {
+        discard;
+    }
+    return 0xffffffffu;
+#endif
 }

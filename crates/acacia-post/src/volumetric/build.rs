@@ -31,16 +31,16 @@ macro_rules! volumetric_build {
         let buffer_size = grid_cells * BYTES_PER_CELL;
         let shader_packages = Arc::new(VolumetricShaderPackages::from_world(world));
 
-        // Forward+ clustered light lists. When all three cluster resources are
+        // The light clusters' light lists. When all three cluster resources are
         // present we restrict local (point/spot) lights per froxel to its
         // cluster's list; otherwise we fall back to the flat light-buffer loop.
         // All three must exist together (the clustering pass produces them as a
         // unit).
-        let clustered = graph.has_resource("forward_plus_clusters")
-            && graph.has_resource("forward_plus_light_indices")
-            && graph.has_resource("forward_plus_params");
+        let clustered = graph.has_resource("light_clusters")
+            && graph.has_resource("light_cluster_indices")
+            && graph.has_resource("light_cluster_params");
 
-        // Pass 0 (clustered only): copy `forward_plus_params` (storage) into a
+        // Pass 0 (clustered only): copy `light_cluster_params` (storage) into a
         // uniform-capable buffer. The clustered scatter shader already binds
         // four storage buffers (light_buffer, froxel_grid, clusters,
         // light_indices) which is the device's downlevel limit, so the params
@@ -50,18 +50,18 @@ macro_rules! volumetric_build {
             let cluster_shaders = Arc::clone(&shader_packages);
             let cluster_params = Arc::clone(&self.cluster_params);
             graph.add_compute_pass("volumetric_cluster_params", |b| {
-                b.read_buffer("forward_plus_params");
+                b.read_buffer("light_cluster_params");
                 b.write_buffer(
                     "volumetric_cluster_params",
                     acacia_gpu::BufferUsages::STORAGE
                         | acacia_gpu::BufferUsages::UNIFORM
                         | acacia_gpu::BufferUsages::COPY_DST,
-                    FORWARD_PLUS_PARAMS_BYTES,
+                    LIGHT_CLUSTER_PARAMS_BYTES,
                 );
                 b.set_compute_execute(move |ctx, res| {
                     let Some(src) = res
                         .resource_names
-                        .get("forward_plus_params")
+                        .get("light_cluster_params")
                         .and_then(|&id| res.allocations.buffer_handle(id))
                         .and_then(|h| res.buffers.get(h).ok())
                     else {
@@ -119,18 +119,16 @@ macro_rules! volumetric_build {
         let scatter_clustered = Arc::clone(&self.scatter_clustered);
         graph.add_compute_pass("volumetric_scatter", |b| {
             b.read_buffer("light_buffer");
-            // Optional: a shadow atlas produced by the shadow-CSM pass. When
-            // present we sample it per froxel cell to produce real god-ray
-            // silhouettes; otherwise the pass falls back to an unconditional
-            // accumulation (the shader's `shadow_enabled` flag is 0.0).
-            let has_shadow_atlas = b.has_resource("shadow_atlas");
-            if has_shadow_atlas {
-                b.read("shadow_atlas");
+            // Read the maps imported for this output, including the local
+            // arrays rendered once in the frame graph.
+            let shadow_names = ["shadow_atlas", "shadow_cascades", "shadow_point_cubes", "shadow_spot_array"];
+            for name in shadow_names {
+                if b.has_resource(name) { b.read(name); }
             }
             if clustered {
                 b.read_buffer("volumetric_cluster_params");
-                b.read_buffer("forward_plus_clusters");
-                b.read_buffer("forward_plus_light_indices");
+                b.read_buffer("light_clusters");
+                b.read_buffer("light_cluster_indices");
             }
             b.write_buffer("froxel_grid", acacia_gpu::BufferUsages::STORAGE, buffer_size);
             b.set_compute_execute_with_world(move |ctx, world, res| {
@@ -159,13 +157,13 @@ macro_rules! volumetric_build {
                     return;
                 };
 
-                // Resolve the Forward+ cluster buffers when the build step wired
+                // Resolve the light cluster buffers when the build step wired
                 // them in. If any handle is missing at runtime (e.g. the
                 // clustering pass did not execute) we drop back to the flat path
                 // so the shader variant, layout and bind group stay consistent.
                 // `params` is the uniform copy produced by the
                 // `volumetric_cluster_params` prepass (bound as a uniform);
-                // `clusters` and `indices` are the Forward+ storage buffers.
+                // `clusters` and `indices` are the light clusters' storage buffers.
                 let cluster_buffers: Option<(&Buffer, &Buffer, &Buffer)> =
                     if clustered {
                         let fp_params = res
@@ -175,12 +173,12 @@ macro_rules! volumetric_build {
                             .and_then(|h| res.buffers.get(h).ok());
                         let fp_clusters = res
                             .resource_names
-                            .get("forward_plus_clusters")
+                            .get("light_clusters")
                             .and_then(|&id| res.allocations.buffer_handle(id))
                             .and_then(|h| res.buffers.get(h).ok());
                         let fp_indices = res
                             .resource_names
-                            .get("forward_plus_light_indices")
+                            .get("light_cluster_indices")
                             .and_then(|&id| res.allocations.buffer_handle(id))
                             .and_then(|h| res.buffers.get(h).ok());
                         match (fp_params, fp_clusters, fp_indices) {
@@ -204,26 +202,29 @@ macro_rules! volumetric_build {
                 let view = active_camera_view(world);
                 let inv_view = view.inverse();
 
-                // Resolve the shadow atlas + shadow uniform buffer. Both must
-                // be available to enable shadow sampling; otherwise we bind a
-                // 1×1 dummy depth texture + a zeroed uniform buffer so the
-                // shader pipeline layout stays constant, and we flag
-                // `shadow_enabled = 0.0` so the shader skips the comparison.
-                let shadow_atlas_view = if has_shadow_atlas {
-                    res.resource_names
-                        .get("shadow_atlas")
-                        .and_then(|&id| res.allocations.texture_handle(id))
-                        .and_then(|handle| res.textures.view(handle).ok())
-                } else {
-                    None
+                let shadow_view = |name: &str, dimension| {
+                    let id = *res.resource_names.get(name)?;
+                    let handle = res.allocations.texture_handle(id)?;
+                    let texture = res.textures.texture(handle).ok()?;
+                    Some(texture.create_view(&TextureViewDescriptor {
+                        label: Some("volumetric_shadow_view"),
+                        dimension: Some(dimension),
+                        ..Default::default()
+                    }))
                 };
+                let shadow_atlas_view = shadow_view("shadow_atlas", TextureViewDimension::D2);
+                let cascade_view = shadow_view("shadow_cascades", TextureViewDimension::D2Array);
+                let point_view = shadow_view("shadow_point_cubes", TextureViewDimension::CubeArray);
+                let spot_view = shadow_view("shadow_spot_array", TextureViewDimension::D2Array);
                 let shadow_uniform_handle = world
                     .get_resource::<ShadowUniformBuffer>()
                     .map(|res| res.buffer);
                 let shadow_uniform_buffer =
                     shadow_uniform_handle.and_then(|handle| res.buffers.get(handle).ok());
 
-                let shadow_enabled = shadow_atlas_view.is_some() && shadow_uniform_buffer.is_some();
+                let shadow_enabled = shadow_uniform_buffer.is_some()
+                    && (shadow_atlas_view.is_some() || cascade_view.is_some()
+                        || point_view.is_some() || spot_view.is_some());
 
                 let params = VolumetricParamsGpu {
                     froxel: FroxelParamsGpu {
@@ -261,7 +262,7 @@ macro_rules! volumetric_build {
                     return;
                 };
 
-                let atlas_view_ref = shadow_atlas_view.unwrap_or(&pipeline.no_shadow_atlas);
+                let atlas_view_ref = shadow_atlas_view.as_ref().unwrap_or(&pipeline.no_shadow_atlas);
                 let shadow_uniform_binding = match shadow_uniform_buffer {
                     Some(buf) => buf.as_entire_binding(),
                     None => pipeline.no_shadow_uniforms.as_entire_binding(),
@@ -292,6 +293,16 @@ macro_rules! volumetric_build {
                         resource: shadow_uniform_binding,
                     },
                 ];
+                for (binding, view) in [
+                    (9, cascade_view.as_ref().unwrap_or(&pipeline.no_shadow_array)),
+                    (10, point_view.as_ref().unwrap_or(&pipeline.no_shadow_cubes)),
+                    (11, spot_view.as_ref().unwrap_or(&pipeline.no_shadow_array)),
+                ] {
+                    bind_group_entries.push(BindGroupEntry {
+                        binding,
+                        resource: BindingResource::TextureView(view),
+                    });
+                }
                 if let Some((fp_params, fp_clusters, fp_indices)) = cluster_buffers {
                     bind_group_entries.push(BindGroupEntry {
                         binding: 6,

@@ -1,15 +1,17 @@
 use super::*;
 
 /// Forward-extended opaque PBR pass. Draws opaque metallic-roughness materials
-/// that declare one or more shading-extension lobes (clearcoat, sheen,
-/// transmission, specular, anisotropy). Registered after `DeferredLightingFeature`
+/// whose shading-extension lobes the G-buffer cannot hold: a specular lobe,
+/// or more than one of clearcoat, sheen and anisotropy. Registered after `DeferredLightingFeature`
 /// so its output composites over the deferred lighting result in `hdr`; it reads
 /// the G-buffer `depth` (loaded, then stored) so its depth-tested, depth-writing
 /// draws interleave correctly with the deferred geometry and the later skybox /
 /// transparent passes.
 ///
 /// Plain metallic-roughness PBR reaches this pass only on a rendering path
-/// without the G-buffer, where it draws `DrawLists::gbuffer` too. Otherwise
+/// without the G-buffer, where it draws `DrawLists::gbuffer` too, testing
+/// equal against the depth the depth-normal prepass drew when one did, and
+/// its ambient light darkened by the SSAO that prepass fed. Otherwise
 /// only materials whose pass mask carries `FORWARD_PBR` are collected into
 /// `DrawLists::forward_pbr` for it. Because those lists are separate from
 /// `unlit`/`lit`, these draws are also excluded from the GPU-driven bindless
@@ -59,6 +61,14 @@ impl RenderFeature for ForwardOpaquePbrFeature {
             // StoreOp::Store), so the forward-opaque pipeline's depth_write draws
             // depth-test against the deferred geometry and record their own depth.
             b.read_depth("depth");
+            // The depth-normal prepass drew every surface of both lists, so
+            // the occlusion it fed covers them; on the deferred path the
+            // G-buffer holds none of the forward list.
+            let lighting = if draws_gbuffer_list {
+                LightingInputs::read_occluded(b)
+            } else {
+                LightingInputs::read(b)
+            };
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(pipeline_res) = world.get_resource::<PbrPipelineRes>() else {
                     tracing::warn!("forward_opaque_pbr: PbrPipelineRes missing");
@@ -80,39 +90,24 @@ impl RenderFeature for ForwardOpaquePbrFeature {
                 if draw_lists.forward_pbr.is_empty() && gbuffer_list.is_empty() {
                     return;
                 }
-                let Some(light_buffer) = world.get_resource::<LightBuffer3D>() else {
-                    tracing::warn!("forward_opaque_pbr: LightBuffer3D missing");
-                    return;
-                };
-                let indirect_args = if res.gpu.supports_multi_draw_indirect() {
-                    world
-                        .get_resource::<IndirectDrawBuffer>()
-                        .and_then(|indirect| indirect.gpu_buffer())
-                        .and_then(|handle| res.buffers.get(handle).ok())
-                } else {
-                    None
-                };
-
                 let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
                     tracing::warn!("forward_opaque_pbr: camera bind group lookup failed");
                     return;
                 };
-                let Ok(light_bg) = res.bind_groups.get_group(light_buffer.bind_group) else {
-                    tracing::warn!("forward_opaque_pbr: light bind group lookup failed");
+                let Some(lighting_bg) = lighting.bind(world, res, pipeline_res.forward_lighting)
+                else {
                     return;
                 };
 
                 let pass = ctx.pass();
-                // Forward (lit) layout: camera at 0, lights at 1, instances at 4
-                // are constant across the whole list; model (2) and material (3)
+                // Forward (lit) layout: camera at 0 and lighting at 1 are
+                // constant across the whole list; model (2) and material (3)
                 // vary per draw.
                 pass.set_bind_group(0, camera_bg, &[]);
-                pass.set_bind_group(1, light_bg, &[]);
+                pass.set_bind_group(1, &lighting_bg, &[]);
 
                 // Opaque draws render front-to-back order-independently, so no
-                // reversal (unlike the transparent pass). Rebind the pipeline
-                // only across a crossfade / cull-mode boundary.
-                let mut current_pipeline: Option<*const acacia_gpu::api::RenderPipeline> = None;
+                // reversal (unlike the transparent pass).
                 let draws = draw_lists
                     .forward_pbr
                     .iter()
@@ -122,67 +117,15 @@ impl RenderFeature for ForwardOpaquePbrFeature {
                             .iter()
                             .map(|cmd| (cmd, MaterialPassMask::GBUFFER)),
                     );
-                for (cmd, pass_mask) in draws {
-                    if !cmd.material_passes.contains(pass_mask) {
-                        continue;
-                    }
-
-                    let target_pipeline = if cmd.instances.is_some() {
-                        let Some(pipeline) = pipeline_res.static_pipeline_for(
-                            cmd.alpha_mode,
-                            true,
-                            cmd.double_sided,
-                        ) else {
-                            continue;
-                        };
-                        pipeline
+                draw_pbr(pass, world, res, draws, |cmd| {
+                    if cmd.instances.is_some() {
+                        pipeline_res
+                            .static_pipeline_for(cmd.alpha_mode, true, cmd.double_sided)
+                            .expect("opaque static instance draw")
                     } else {
                         pipeline_res.forward_opaque_pipeline(cmd.crossfade, cmd.double_sided)
-                    };
-                    let target_ptr = target_pipeline as *const acacia_gpu::api::RenderPipeline;
-                    if current_pipeline != Some(target_ptr) {
-                        pass.set_pipeline(target_pipeline);
-                        current_pipeline = Some(target_ptr);
                     }
-
-                    let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {
-                        continue;
-                    };
-                    pass.set_bind_group(2, model_bg, &[]);
-
-                    let Some(material_bind_group) = cmd.material_bind_group_for(pass_mask) else {
-                        continue;
-                    };
-                    let Ok(mat_bg) = res.bind_groups.get_group(material_bind_group) else {
-                        continue;
-                    };
-                    pass.set_bind_group(3, mat_bg, &[]);
-
-                    let vertex_buffer = cmd.vertex_buffer();
-                    let Ok(vb) = res.buffers.get(vertex_buffer) else {
-                        continue;
-                    };
-                    pass.set_vertex_buffer(0, vb.slice(..));
-
-                    let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
-                        continue;
-                    };
-                    pass.set_index_buffer(ib.slice(..), acacia_gpu::api::IndexFormat::Uint32);
-
-                    if let (Some(indirect_buffer), Some(offset)) =
-                        (indirect_args, cmd.indirect_args_offset)
-                    {
-                        let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
-                        dispatch_indirect_draws(
-                            &mut dispatcher,
-                            res.gpu.supports_multi_draw_indirect(),
-                            offset,
-                            1,
-                        );
-                    } else {
-                        pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, cmd.instance_range());
-                    }
-                }
+                });
             });
         });
     }

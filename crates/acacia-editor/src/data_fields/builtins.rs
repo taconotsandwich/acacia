@@ -55,7 +55,7 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
                 defaulted("depth_bias", FieldType::F32, toml::Value::Float(0.005)),
                 defaulted("slope_bias", FieldType::F32, toml::Value::Float(1.5)),
                 defaulted("normal_bias", FieldType::F32, toml::Value::Float(0.02)),
-                defaulted("filter_radius", FieldType::I32, toml::Value::Integer(1)),
+                defaulted("filter", FieldType::I32, toml::Value::Integer(1)),
                 defaulted(
                     "cascade_split_lambda",
                     FieldType::F32,
@@ -64,9 +64,9 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
                 defaulted("quality", FieldType::I32, toml::Value::Integer(1)),
             ],
         )),
-        "AcaciaForwardPlusLightingFeature" => Some(feature_schema(
+        "AcaciaLightClustersFeature" => Some(feature_schema(
             type_header,
-            "AcaciaForwardPlusLightingFeature",
+            "AcaciaLightClustersFeature",
             vec![
                 defaulted("tile_size", FieldType::I32, toml::Value::Integer(16)),
                 defaulted("cluster_count_z", FieldType::I32, toml::Value::Integer(24)),
@@ -74,6 +74,21 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
                     "max_lights_per_cluster",
                     FieldType::I32,
                     toml::Value::Integer(64),
+                ),
+            ],
+        )),
+        "AcaciaContactShadowFeature" => Some(feature_schema(
+            type_header,
+            "AcaciaContactShadowFeature",
+            vec![
+                defaulted("length", FieldType::F32, toml::Value::Float(0.5)),
+                defaulted("max_distance", FieldType::F32, toml::Value::Float(50.0)),
+                defaulted("steps", FieldType::I32, toml::Value::Integer(16)),
+                defaulted("thickness", FieldType::F32, toml::Value::Float(0.1)),
+                defaulted(
+                    "half_resolution",
+                    FieldType::Bool,
+                    toml::Value::Boolean(true),
                 ),
             ],
         )),

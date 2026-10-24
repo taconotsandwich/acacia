@@ -9,6 +9,7 @@ const PATHS: [&str; 4] = [
     "ForwardTransmissive",
     "Transparent",
 ];
+const MODELS: [&str; 3] = ["Standard", "Hair", "Eye"];
 
 fn snake(name: &str) -> String {
     let mut result = String::new();
@@ -26,6 +27,7 @@ fn width(field: &MaterialSlotField) -> usize {
         MaterialSlotKind::Float
         | MaterialSlotKind::Bool
         | MaterialSlotKind::Path
+        | MaterialSlotKind::Model
         | MaterialSlotKind::Uint => 1,
         MaterialSlotKind::Samplers => 50,
         MaterialSlotKind::Color => 3,
@@ -44,6 +46,7 @@ fn rust_type(field: &MaterialSlotField) -> &str {
         MaterialSlotKind::Texture => "Option<acacia_loader::Handle<acacia_image::Texture>>",
         MaterialSlotKind::Bool => "bool",
         MaterialSlotKind::Path => "ShadingPath",
+        MaterialSlotKind::Model => "ShadingModel",
         MaterialSlotKind::Uint => "u32",
         MaterialSlotKind::Samplers => "[crate::TextureSampler; 10]",
     }
@@ -56,6 +59,7 @@ fn csharp_type(field: &MaterialSlotField) -> &str {
         MaterialSlotKind::Texture => "AssetRef<TextureAsset>",
         MaterialSlotKind::Bool => "bool",
         MaterialSlotKind::Path => "ShadingPath",
+        MaterialSlotKind::Model => "ShadingModel",
         MaterialSlotKind::Uint => "uint",
         MaterialSlotKind::Samplers => "TextureSampler[]",
     }
@@ -69,7 +73,15 @@ pub fn rust_parameters(model: &ApiModel) -> String {
     for (id, name) in PATHS.iter().enumerate() {
         let _ = writeln!(out, "    {name} = {id},");
     }
-    out.push_str("}\n\n");
+    out.push_str("}\n\n#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]\n#[repr(u32)]\npub enum ShadingModel {\n    #[default]\n");
+    for (id, name) in MODELS.iter().enumerate() {
+        let _ = writeln!(out, "    {name} = {id},");
+    }
+    out.push_str("}\n\nimpl ShadingModel {\n    pub fn from_u32(value: u32) -> Option<Self> {\n        match value {\n");
+    for (id, name) in MODELS.iter().enumerate() {
+        let _ = writeln!(out, "            {id} => Some(Self::{name}),");
+    }
+    out.push_str("            _ => None,\n        }\n    }\n}\n\n");
     for slot in model.material_slots.iter().filter(|slot| slot.group) {
         let _ = writeln!(out, "#[derive(Debug, Clone)]\npub struct {} {{", slot.name);
         for field in &slot.fields {
@@ -117,6 +129,18 @@ pub fn rust_parameters(model: &ApiModel) -> String {
             "        }}\n    }}\n\n    pub fn set_{method}(&mut self, value: {}) {{",
             slot.name
         );
+        if slot.flag.is_empty() {
+            for field in &slot.fields {
+                let _ = writeln!(
+                    out,
+                    "        self.{} = value.{};",
+                    field.native,
+                    snake(&field.name)
+                );
+            }
+            out.push_str("    }\n\n");
+            continue;
+        }
         let comparisons: Vec<String> = slot.fields.iter().filter(|field| field.activates).map(|field| {
             let member = snake(&field.name);
             if field.kind == MaterialSlotKind::Texture {
@@ -167,7 +191,7 @@ pub fn rust_slots(model: &ApiModel) -> String {
                 MaterialSlotKind::Uint => {
                     let _ = writeln!(out, "            words[{offset}] = mat.{native};");
                 }
-                MaterialSlotKind::Bool | MaterialSlotKind::Path => {
+                MaterialSlotKind::Bool | MaterialSlotKind::Path | MaterialSlotKind::Model => {
                     let _ = writeln!(out, "            words[{offset}] = mat.{native} as u32;");
                 }
                 MaterialSlotKind::Color => {
@@ -206,6 +230,7 @@ pub fn rust_slots(model: &ApiModel) -> String {
                 MaterialSlotKind::Texture => format!("read_texture_words(&words[{offset}..{}])",offset+4),
                 MaterialSlotKind::Bool => { let _ = writeln!(out, "            if words[{offset}] > 1 {{ return false; }}"); format!("words[{offset}] != 0") },
                 MaterialSlotKind::Uint => format!("words[{offset}]"),
+                MaterialSlotKind::Model => format!("{{ let Some(model) = acacia_material::ShadingModel::from_u32(words[{offset}]) else {{ return false; }}; model }}"),
                 MaterialSlotKind::Samplers => "{ let Some(samplers) = read_samplers(words) else { return false; }; samplers }".to_owned(),
                 MaterialSlotKind::Path => unreachable!(),
             };
@@ -229,6 +254,10 @@ pub fn csharp(model: &ApiModel) -> Vec<(String, String)> {
     let mut parameters = HEADER.to_string();
     parameters.push_str("using System.Numerics;\n\nnamespace Acacia.Engine.Rendering;\n\npublic enum ShadingPath\n{\n");
     for (id, name) in PATHS.iter().enumerate() {
+        let _ = writeln!(parameters, "    {name} = {id},");
+    }
+    parameters.push_str("}\n\npublic enum ShadingModel\n{\n");
+    for (id, name) in MODELS.iter().enumerate() {
         let _ = writeln!(parameters, "    {name} = {id},");
     }
     parameters.push_str("}\n\npublic enum SamplerWrap { Repeat, Clamp, Mirror }\npublic enum SamplerFilter { Linear, Nearest }\npublic record struct TextureSampler\n{\n    public SamplerWrap WrapU { get; set; }\n    public SamplerWrap WrapV { get; set; }\n    public SamplerFilter Mag { get; set; }\n    public SamplerFilter Min { get; set; }\n    public SamplerFilter Mip { get; set; }\n}\n\n");
@@ -274,6 +303,7 @@ pub fn csharp(model: &ApiModel) -> Vec<(String, String)> {
                 MaterialSlotKind::Texture => format!("ReadTexture(words, {offset})"),
                 MaterialSlotKind::Bool => format!("words[{offset}] != 0"),
                 MaterialSlotKind::Path => format!("(ShadingPath)words[{offset}]"),
+                MaterialSlotKind::Model => format!("(ShadingModel)words[{offset}]"),
                 MaterialSlotKind::Uint => format!("words[{offset}]"),
                 MaterialSlotKind::Samplers => "ReadSamplers(words)".to_owned(),
             };
@@ -307,6 +337,7 @@ pub fn csharp(model: &ApiModel) -> Vec<(String, String)> {
                     MaterialSlotKind::Texture => format!("WriteTexture(words, {offset}, {value});"),
                     MaterialSlotKind::Bool => format!("words[{offset}] = {value} ? 1u : 0u;"),
                     MaterialSlotKind::Uint => format!("words[{offset}] = {value};"),
+                    MaterialSlotKind::Model => format!("words[{offset}] = (uint){value};"),
                     MaterialSlotKind::Samplers => format!("WriteSamplers(words, {value});"),
                     MaterialSlotKind::Path => unreachable!(),
                 };

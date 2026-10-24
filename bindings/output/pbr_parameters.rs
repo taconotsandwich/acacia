@@ -9,6 +9,26 @@ pub enum ShadingPath {
     Transparent = 3,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[repr(u32)]
+pub enum ShadingModel {
+    #[default]
+    Standard = 0,
+    Hair = 1,
+    Eye = 2,
+}
+
+impl ShadingModel {
+    pub fn from_u32(value: u32) -> Option<Self> {
+        match value {
+            0 => Some(Self::Standard),
+            1 => Some(Self::Hair),
+            2 => Some(Self::Eye),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Clearcoat {
     pub factor: f32,
@@ -102,6 +122,38 @@ impl Default for Transmission {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct Hair {
+    pub specular: f32,
+    pub shift: f32,
+    pub scatter: f32,
+}
+
+impl Default for Hair {
+    fn default() -> Self {
+        Self {
+            specular: 0.5,
+            shift: 0.035,
+            scatter: 0.0,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Eye {
+    pub cornea_ior: f32,
+    pub iris_depth: f32,
+}
+
+impl Default for Eye {
+    fn default() -> Self {
+        Self {
+            cornea_ior: 1.376,
+            iris_depth: 0.0,
+        }
+    }
+}
+
 impl super::PbrMaterial {
     pub fn clearcoat(&self) -> Clearcoat {
         Clearcoat {
@@ -153,14 +205,14 @@ impl super::PbrMaterial {
     }
 
     pub fn set_specular(&mut self, value: Specular) {
-        let activation_changed = self.specular != value.factor || self.specular_color != value.color || self.ior != value.ior || self.specular_texture.as_ref().map(|texture| texture.id()) != value.texture_asset.as_ref().map(|texture| texture.id());
+        let activation_changed = self.specular != value.factor || self.specular_color != value.color || self.specular_texture.as_ref().map(|texture| texture.id()) != value.texture_asset.as_ref().map(|texture| texture.id());
         self.specular = value.factor;
         self.specular_color = value.color;
         self.ior = value.ior;
         self.specular_texture = value.texture_asset;
         if activation_changed {
             let flag = crate::material::MATERIAL_FLAG_SPECULAR;
-            self.lobe_flags = (self.lobe_flags & !flag) | if self.specular != 1.0 || self.specular_color != [1.0; 3] || self.ior != 1.5 || self.specular_texture.is_some() { flag } else { 0 };
+            self.lobe_flags = (self.lobe_flags & !flag) | if self.specular != 1.0 || self.specular_color != [1.0; 3] || self.specular_texture.is_some() { flag } else { 0 };
         }
     }
 
@@ -204,6 +256,32 @@ impl super::PbrMaterial {
             let flag = crate::material::MATERIAL_FLAG_TRANSMISSION;
             self.lobe_flags = (self.lobe_flags & !flag) | if self.transmission > 0.0 || self.transmission_texture.is_some() { flag } else { 0 };
         }
+    }
+
+    pub fn hair(&self) -> Hair {
+        Hair {
+            specular: self.hair_specular,
+            shift: self.hair_shift,
+            scatter: self.hair_scatter,
+        }
+    }
+
+    pub fn set_hair(&mut self, value: Hair) {
+        self.hair_specular = value.specular;
+        self.hair_shift = value.shift;
+        self.hair_scatter = value.scatter;
+    }
+
+    pub fn eye(&self) -> Eye {
+        Eye {
+            cornea_ior: self.cornea_ior,
+            iris_depth: self.iris_depth,
+        }
+    }
+
+    pub fn set_eye(&mut self, value: Eye) {
+        self.cornea_ior = value.cornea_ior;
+        self.iris_depth = value.iris_depth;
     }
 
     pub fn shading_path(&self) -> ShadingPath {
