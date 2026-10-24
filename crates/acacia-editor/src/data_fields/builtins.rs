@@ -77,6 +77,15 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
                 ),
             ],
         )),
+        "AcaciaVolumetricFeature" => Some(feature_schema(
+            type_header,
+            "AcaciaVolumetricFeature",
+            vec![
+                defaulted("grid_width", FieldType::I32, toml::Value::Integer(160)),
+                defaulted("grid_height", FieldType::I32, toml::Value::Integer(90)),
+                defaulted("depth_slices", FieldType::I32, toml::Value::Integer(64)),
+            ],
+        )),
         "AcaciaContactShadowFeature" => Some(feature_schema(
             type_header,
             "AcaciaContactShadowFeature",
