@@ -1,10 +1,10 @@
 //! The probe-volume atlas: every probe volume's baked probes in one
 //! Rgba16Float 3D texture, with a uniform table that places each volume.
 //!
-//! Volumes are stacked along z. The texture holds four slabs, one per
-//! probe texel block ([`crate::ProbeVolumeData`]), each `slab_depth` deep:
-//! texel `(x, y, z)` of block `b` of a volume at `z_offset` sits at
-//! `(x, y, b * slab_depth + z_offset + z)`.
+//! Volumes are stacked along z in four irradiance slabs, each `slab_depth`
+//! deep. Block b < 4 sits at `(x, y, b * slab_depth + z_offset + z)`.
+//! Sky visibility sits at `(x + texture_width / 2, y, z_offset + z)`.
+//! Sharing the first slab keeps eight 64-deep volumes within 2048 layers.
 
 use acacia_gpu::api::{
     Buffer, BufferDescriptor, TexelCopyTextureInfo, Texture, TextureDescriptor, TextureView,
@@ -22,6 +22,9 @@ use crate::{ProbeVolume, ProbeVolumeData};
 
 /// The most probe volumes the atlas holds at once.
 pub const MAX_PROBE_VOLUMES: usize = 8;
+
+/// Irradiance slabs along z; sky visibility shares the first slab in x.
+pub const PROBE_VOLUME_IRRADIANCE_SLABS: u32 = 4;
 
 /// One volume to pack: where its node is and what it baked. The node's
 /// scale does not apply to a probe volume.
@@ -53,7 +56,9 @@ pub struct GpuProbeVolumeTable {
     pub count: u32,
     /// The depth of one slab: the sum of the volumes' z counts.
     pub slab_depth: u32,
-    pub _pad: [u32; 2],
+    /// X coordinate where the sky visibility block starts.
+    pub sky_x_offset: u32,
+    pub _pad: u32,
     pub volumes: [GpuProbeVolume; MAX_PROBE_VOLUMES],
 }
 
@@ -103,10 +108,11 @@ impl ProbeVolumeAtlas {
     /// An atlas with no volumes: one zero texel per block.
     pub fn empty() -> Self {
         Self {
-            extent: [1, 1, PROBE_VOLUME_TEXELS_PER_PROBE as u32],
-            rgba16_float: vec![0; PROBE_VOLUME_TEXELS_PER_PROBE * 4],
+            extent: [2, 1, 4],
+            rgba16_float: vec![0; 2 * 4 * 4],
             table: GpuProbeVolumeTable {
                 slab_depth: 1,
+                sky_x_offset: 1,
                 ..Zeroable::zeroed()
             },
         }
@@ -137,14 +143,17 @@ impl ProbeVolumeAtlas {
         }
         let mut order: Vec<usize> = (0..entries.len()).collect();
         order.sort_by_key(|&index| std::cmp::Reverse(entries[index].volume.priority));
-        let width = entries.iter().map(|e| e.data.counts()[0]).max().unwrap();
+        let base_width = entries.iter().map(|e| e.data.counts()[0]).max().unwrap();
+        let width = base_width * 2;
         let height = entries.iter().map(|e| e.data.counts()[1]).max().unwrap();
         let slab_depth: u32 = entries.iter().map(|e| e.data.counts()[2]).sum();
         let blocks = PROBE_VOLUME_TEXELS_PER_PROBE as u32;
-        let mut rgba16_float = vec![0; (width * height * slab_depth * blocks) as usize * 4];
+        let mut rgba16_float =
+            vec![0; (width * height * slab_depth * PROBE_VOLUME_IRRADIANCE_SLABS) as usize * 4];
         let mut table = GpuProbeVolumeTable {
             count: entries.len() as u32,
             slab_depth,
+            sky_x_offset: base_width,
             ..Zeroable::zeroed()
         };
         let mut z_offset = 0;
@@ -157,8 +166,14 @@ impl ProbeVolumeAtlas {
                 for z in 0..nz {
                     for y in 0..ny {
                         let from = (block as usize * probes + ((z * ny + y) * nx) as usize) * 4;
-                        let atlas_z = block * slab_depth + z_offset + z;
-                        let to = (((atlas_z * height + y) * width) as usize) * 4;
+                        let atlas_z =
+                            (block % PROBE_VOLUME_IRRADIANCE_SLABS) * slab_depth + z_offset + z;
+                        let atlas_x = if block == PROBE_VOLUME_IRRADIANCE_SLABS {
+                            base_width
+                        } else {
+                            0
+                        };
+                        let to = (((atlas_z * height + y) * width + atlas_x) as usize) * 4;
                         let row = nx as usize * 4;
                         rgba16_float[to..to + row].copy_from_slice(&source[from..from + row]);
                     }
@@ -182,7 +197,7 @@ impl ProbeVolumeAtlas {
             z_offset += nz;
         }
         Ok(Self {
-            extent: [width, height, slab_depth * blocks],
+            extent: [width, height, slab_depth * PROBE_VOLUME_IRRADIANCE_SLABS],
             rgba16_float,
             table,
         })

@@ -518,3 +518,21 @@ fn a_saved_scene_bakes_its_enabled_volumes_beside_it() {
         Err(SceneBakeError::Read { path, .. }) if path == absent
     ));
 }
+
+#[test]
+fn baked_static_indirect_does_not_freeze_the_sky() {
+    let mut scene = BakeScene::new();
+    scene.environment = Vec3::splat(10.0);
+    let volumes = [VolumeToBake {
+        node: Uuid::from_u128(1),
+        volume: ProbeVolume {
+            size: Vec3::ONE,
+            spacing: 1.0,
+            ..Default::default()
+        },
+        position: Vec3::ZERO,
+        rotation: Quat::IDENTITY,
+    }];
+    let baked = bake_volumes(&scene, &volumes, &LightingBakeProfile::default());
+    assert_eq!(baked[0].1.sample(0).unwrap().l0, Vec3::ZERO);
+}

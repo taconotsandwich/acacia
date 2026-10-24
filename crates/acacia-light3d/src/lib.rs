@@ -42,7 +42,7 @@ pub use node_descriptors::{
 };
 pub use probe_atlas::{
     GpuProbeVolume, GpuProbeVolumeTable, ProbeVolumeAtlas, ProbeVolumeAtlasEntry,
-    ProbeVolumeAtlasError, ProbeVolumeAtlasGpu, MAX_PROBE_VOLUMES,
+    ProbeVolumeAtlasError, ProbeVolumeAtlasGpu, MAX_PROBE_VOLUMES, PROBE_VOLUME_IRRADIANCE_SLABS,
 };
 pub use probe_volume::{
     register_probe_volume_descriptor, ProbeVolume, ProbeVolumeMode, MAX_PROBES_PER_AXIS,

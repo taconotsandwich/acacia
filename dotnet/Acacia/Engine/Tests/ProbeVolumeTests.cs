@@ -9,10 +9,10 @@ public class ProbeVolumeTests
     [Fact]
     public void ProbeDataRoundTripsCountsAndUsesSceneNodePath()
     {
-        var channels = Enumerable.Range(0, 2 * 3 * 2 * 16).Select(i => (ushort)i).ToArray();
+        var channels = Enumerable.Range(0, 2 * 3 * 2 * 20).Select(i => (ushort)i).ToArray();
         var data = new ProbeVolumeData(2, 3, 2, channels);
         byte[] bytes = data.Encode();
-        Assert.Equal(new byte[] { 65, 80, 82, 86, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 2, 0, 0, 0 }, bytes[..20]);
+        Assert.Equal(new byte[] { 65, 80, 82, 86, 2, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 2, 0, 0, 0 }, bytes[..20]);
         var decoded = ProbeVolumeData.Decode(bytes);
         Assert.Equal((2u, 3u, 2u), decoded.Counts);
         Assert.Equal(channels, decoded.Rgba16Float);
@@ -26,10 +26,10 @@ public class ProbeVolumeTests
         Assert.Throws<ArgumentException>(() => new ProbeVolumeData(1, 2, 2, new ushort[64]));
         Assert.Throws<ArgumentException>(() => new ProbeVolumeData(2, 65, 2, new ushort[4160]));
         Assert.Throws<ArgumentException>(() => new ProbeVolumeData(2, 2, 2, new ushort[127]));
-        var bytes = new ProbeVolumeData(2, 2, 2, new ushort[128]).Encode();
+        var bytes = new ProbeVolumeData(2, 2, 2, new ushort[160]).Encode();
         Assert.Throws<ArgumentException>(() => ProbeVolumeData.Decode(bytes[..^1]));
         Assert.Throws<ArgumentException>(() => ProbeVolumeData.Decode(bytes.Concat(new byte[] { 0 }).ToArray()));
-        bytes[4] = 2;
+        bytes[4] = 1;
         Assert.Throws<ArgumentException>(() => ProbeVolumeData.Decode(bytes));
     }
 

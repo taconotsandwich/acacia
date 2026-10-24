@@ -5,14 +5,14 @@ using System.Buffers.Binary;
 namespace Acacia.Engine.Lighting3D;
 
 /// <summary>
-/// A probe volume's baked probes as Rgba16Float texels in four blocks of one texel per probe
-/// (x fastest, then y, then z): <c>l0.rgb, validity</c>, then the three L1 terms along x, y and z.
+/// A probe volume's baked probes as Rgba16Float texels in five blocks of one texel per probe
+/// (x fastest, then y, then z): <c>l0.rgb, validity</c>, then the three L1 terms along x, y and z, then folded sky visibility (L0, L1x, L1y, L1z).
 /// </summary>
 [AssetCatalogType("acacia.light3d.probevolumedata")]
 public sealed class ProbeVolumeData : Asset
 {
     /// <summary>Rgba16Float texels each probe stores.</summary>
-    public const int TexelsPerProbe = 4;
+    public const int TexelsPerProbe = 5;
     private const int Header = 20;
 
     private readonly byte[]? _encoded;
@@ -29,7 +29,7 @@ public sealed class ProbeVolumeData : Asset
             throw new ArgumentException("Texel length does not match the probe counts.", nameof(rgba16Float));
         _encoded = new byte[Header + count * 2];
         "APRV"u8.CopyTo(_encoded);
-        BinaryPrimitives.WriteUInt32LittleEndian(_encoded.AsSpan(4), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(_encoded.AsSpan(4), 2);
         BinaryPrimitives.WriteUInt32LittleEndian(_encoded.AsSpan(8), countX);
         BinaryPrimitives.WriteUInt32LittleEndian(_encoded.AsSpan(12), countY);
         BinaryPrimitives.WriteUInt32LittleEndian(_encoded.AsSpan(16), countZ);
@@ -83,7 +83,7 @@ public sealed class ProbeVolumeData : Asset
 
     public static ProbeVolumeData Decode(ReadOnlySpan<byte> bytes)
     {
-        if (bytes.Length < Header || !bytes[..4].SequenceEqual("APRV"u8) || BinaryPrimitives.ReadUInt32LittleEndian(bytes[4..]) != 1)
+        if (bytes.Length < Header || !bytes[..4].SequenceEqual("APRV"u8) || BinaryPrimitives.ReadUInt32LittleEndian(bytes[4..]) != 2)
             throw new ArgumentException("Invalid probe volume header.", nameof(bytes));
         uint x = BinaryPrimitives.ReadUInt32LittleEndian(bytes[8..]);
         uint y = BinaryPrimitives.ReadUInt32LittleEndian(bytes[12..]);

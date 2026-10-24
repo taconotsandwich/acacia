@@ -34,6 +34,7 @@ fn baked(counts: [u32; 3], priority: i32, id: f32) -> (ProbeVolume, ProbeVolumeD
             ProbeVolumeSample {
                 l0: value(0.0),
                 l1: [value(1.0), value(2.0), value(3.0)],
+                sky_visibility: [0.5, 0.25, -0.25, 0.0],
                 validity: 0.5,
             }
         })
@@ -129,7 +130,7 @@ fn probe_atlas_uploads_every_volume_texel_and_the_table() {
     };
     let volumes = [baked([3, 2, 4], 0, 1.0), baked([2, 5, 2], 3, 2.0)];
     let atlas = pack(&volumes);
-    assert_eq!(atlas.extent(), [3, 5, 24]);
+    assert_eq!(atlas.extent(), [6, 5, 24]);
     let uploaded = ProbeVolumeAtlasGpu::new(&gpu, &atlas).unwrap();
     assert_eq!(extent(&uploaded), atlas.extent());
     assert_eq!(texels(&gpu, &uploaded), atlas.rgba16_float());
@@ -143,22 +144,22 @@ fn probe_atlas_upload_follows_the_volumes_as_they_change() {
     };
     let empty = ProbeVolumeAtlas::empty();
     let mut uploaded = ProbeVolumeAtlasGpu::new(&gpu, &empty).unwrap();
-    assert_eq!(extent(&uploaded), [1, 1, 4]);
+    assert_eq!(extent(&uploaded), [2, 1, 4]);
     assert_eq!(texels(&gpu, &uploaded), empty.rgba16_float());
 
     let grown = pack(&[baked([4, 3, 2], 0, 1.0)]);
     uploaded.upload(&gpu, &grown).unwrap();
-    assert_eq!(extent(&uploaded), [4, 3, 8]);
+    assert_eq!(extent(&uploaded), [8, 3, 8]);
     assert_eq!(texels(&gpu, &uploaded), grown.rgba16_float());
     assert_eq!(table(&gpu, &uploaded), bytemuck::bytes_of(grown.table()));
 
     // A rebake at the same extent rewrites the texels in place.
     let rebaked = pack(&[baked([4, 3, 2], 0, 7.0)]);
     uploaded.upload(&gpu, &rebaked).unwrap();
-    assert_eq!(extent(&uploaded), [4, 3, 8]);
+    assert_eq!(extent(&uploaded), [8, 3, 8]);
     assert_eq!(texels(&gpu, &uploaded), rebaked.rgba16_float());
 
     uploaded.upload(&gpu, &empty).unwrap();
-    assert_eq!(extent(&uploaded), [1, 1, 4]);
+    assert_eq!(extent(&uploaded), [2, 1, 4]);
     assert_eq!(table(&gpu, &uploaded), bytemuck::bytes_of(empty.table()));
 }

@@ -94,7 +94,7 @@ fn probe_volume_round_trips_settings_discovery_and_deferred_writes() {
 #[test]
 fn probe_volume_asset_bytes_match_the_baked_probe_codec() {
     use acacia_loader::{Handle, UntypedHandle};
-    let data = acacia_light3d::ProbeVolumeData::new([2, 2, 2], vec![0x3c00; 128]).unwrap();
+    let data = acacia_light3d::ProbeVolumeData::new([2, 2, 2], vec![0x3c00; 160]).unwrap();
     let expected = data.encode();
     let handle = Handle::new(acacia_core::AssetId::new());
     handle.set_loading();

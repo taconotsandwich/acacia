@@ -11,6 +11,7 @@ fn sample(l0: f32, validity: f32) -> ProbeVolumeSample {
         l0: Vec3::splat(l0),
         l1: [Vec3::new(l0, 0.0, -l0), Vec3::ZERO, Vec3::ONE],
         validity,
+        sky_visibility: [l0, 0.0, -l0, 0.0],
     }
 }
 
@@ -84,6 +85,7 @@ fn dilation_fills_invalid_probes_ring_by_ring_from_the_valid_ones() {
     dilate([5, 1, 1], &mut row);
     assert_eq!(row.map(|probe| probe.l0.x), [4.0, 4.0, 6.0, 8.0, 8.0]);
     assert_eq!(row[2].l1, sample(6.0, 0.0).l1);
+    assert_eq!(row[2].sky_visibility, sample(6.0, 0.0).sky_visibility);
     assert_eq!(
         row.map(|probe| probe.validity),
         [1.0, 0.0, 0.5, 0.0, MIN_VALIDITY]

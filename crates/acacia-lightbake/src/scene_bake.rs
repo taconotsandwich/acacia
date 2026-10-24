@@ -10,6 +10,7 @@
 mod gather;
 mod load;
 mod placement;
+mod sky_visibility;
 
 use std::fmt;
 use std::io;
@@ -173,8 +174,11 @@ pub(crate) fn bake_volumes(
         seed: profile.seed,
         threads: 0,
     };
-    let probes = bake_probes(scene, &backend, &positions, &settings);
-    let mut rest = probes.iter().zip(&placed);
+    let mut static_scene = scene.clone();
+    static_scene.environment = Vec3::ZERO;
+    let probes = bake_probes(&static_scene, &backend, &positions, &settings);
+    let sky = sky_visibility::bake(&backend, &positions, settings.samples);
+    let mut rest = probes.iter().zip(&placed).zip(&sky);
     volumes
         .iter()
         .map(|volume| {
@@ -182,7 +186,11 @@ pub(crate) fn bake_volumes(
             let mut samples: Vec<ProbeVolumeSample> = rest
                 .by_ref()
                 .take(counts.iter().product::<u32>() as usize)
-                .map(|(sh, probe)| probe_sample(sh, probe.validity))
+                .map(|((sh, probe), sky)| {
+                    let mut sample = probe_sample(sh, probe.validity);
+                    sample.sky_visibility = *sky;
+                    sample
+                })
                 .collect();
             placement::dilate(counts, &mut samples);
             let data = ProbeVolumeData::from_samples(counts, &samples)
@@ -203,6 +211,7 @@ pub(crate) fn probe_sample(sh: &ShL1, validity: f32) -> ProbeVolumeSample {
         l0: c0 * Y0,
         l1: [c3 * band1, c1 * band1, c2 * band1],
         validity,
+        sky_visibility: [0.0; 4],
     }
 }
 

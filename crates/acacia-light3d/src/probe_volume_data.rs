@@ -1,6 +1,6 @@
 use acacia_core::{Asset, Resource};
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
-use glam::Vec3;
+use glam::{Vec3, Vec4};
 use half::f16;
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
@@ -8,7 +8,7 @@ use uuid::Uuid;
 use crate::probe_volume::MAX_PROBES_PER_AXIS;
 
 /// Rgba16Float texels each probe stores.
-pub const PROBE_VOLUME_TEXELS_PER_PROBE: usize = 4;
+pub const PROBE_VOLUME_TEXELS_PER_PROBE: usize = 5;
 const HEADER: usize = 20;
 
 /// One baked probe. A white Lambertian surface facing the unit normal `n`
@@ -20,11 +20,15 @@ pub struct ProbeVolumeSample {
     pub l1: [Vec3; 3],
     /// How far the probe can be trusted, from 0 (inside geometry) to 1.
     pub validity: f32,
+    /// Folded directional sky visibility: L0, L1x, L1y, L1z. Evaluate
+    /// against [1, normal.x, normal.y, normal.z] and clamp to [0, 1].
+    pub sky_visibility: [f32; 4],
 }
 
-/// A probe volume's baked probes as Rgba16Float texels in four blocks of
+/// A probe volume's baked probes as Rgba16Float texels in five blocks of
 /// one texel per probe (x fastest, then y, then z): `l0.rgb, validity`,
-/// then `l1[0].rgb, 0`, `l1[1].rgb, 0` and `l1[2].rgb, 0`.
+/// then `l1[0].rgb, 0`, `l1[1].rgb, 0`, `l1[2].rgb, 0`, and
+/// the four folded sky-visibility coefficients.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProbeVolumeData {
     counts: [u32; 3],
@@ -64,6 +68,7 @@ impl ProbeVolumeData {
                 sample.l1[0].extend(0.0),
                 sample.l1[1].extend(0.0),
                 sample.l1[2].extend(0.0),
+                Vec4::from_array(sample.sky_visibility),
             ];
             for (block, texel) in texels.iter().enumerate() {
                 let at = (block * probes + index) * 4;
@@ -102,6 +107,7 @@ impl ProbeVolumeData {
             l0,
             l1: [texel(1).0, texel(2).0, texel(3).0],
             validity,
+            sky_visibility: texel(4).0.extend(texel(4).1).to_array(),
         })
     }
 
@@ -115,7 +121,7 @@ impl ProbeVolumeData {
     pub fn encode(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(HEADER + self.rgba16_float.len() * 2);
         bytes.extend_from_slice(b"APRV");
-        for value in [1, self.counts[0], self.counts[1], self.counts[2]] {
+        for value in [2, self.counts[0], self.counts[1], self.counts[2]] {
             bytes.extend_from_slice(&value.to_le_bytes());
         }
         for value in &self.rgba16_float {
@@ -125,7 +131,7 @@ impl ProbeVolumeData {
     }
 
     pub fn decode(bytes: &[u8]) -> Result<Self, &'static str> {
-        if bytes.len() < HEADER || &bytes[..8] != b"APRV\x01\0\0\0" {
+        if bytes.len() < HEADER || &bytes[..8] != b"APRV\x02\0\0\0" {
             return Err("invalid probe volume header");
         }
         let counts =
