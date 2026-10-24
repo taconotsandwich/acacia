@@ -137,6 +137,7 @@ fn environment_selects_its_atmosphere_tables_sky_and_capture_without_other_draw_
     assert_eq!(
         set_names(&registries),
         BTreeSet::from([
+            "cloud_capture",
             "cloud_composite",
             "cloud_view",
             "physical_sky",
@@ -149,7 +150,7 @@ fn environment_selects_its_atmosphere_tables_sky_and_capture_without_other_draw_
             "sky_view_lut"
         ])
     );
-    assert_eq!(variant_count(&registries), 10);
+    assert_eq!(variant_count(&registries), 11);
 }
 
 #[test]

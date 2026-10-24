@@ -49,6 +49,13 @@ impl Plugin for EnvironmentPlugin {
             app.add_system(acacia_ecs::Phase::PreRender, crate::fog_render::prepare_fog);
             app.add_resource(EnvironmentPasses(Arc::new(AtmospherePasses)));
             app.add_exclusive_system(acacia_ecs::Phase::PreRender, prepare_atmosphere_luts);
+            app.add_resource(crate::cloud_noise_upload::CloudNoiseState::default());
+            app.add_resource(crate::cloud_render::CloudRender::default());
+            app.add_system(
+                acacia_ecs::Phase::PreRender,
+                crate::cloud_noise_upload::prepare_cloud_noise,
+            );
+
             // Exclusive, so it runs after the tables' system in the phase.
             app.add_resource(EnvironmentCapture::default());
             app.add_exclusive_system(acacia_ecs::Phase::PreRender, prepare_environment_capture);
@@ -60,13 +67,6 @@ impl Plugin for EnvironmentPlugin {
             preparers.register(&["acacia::sky"], prepare_sky_view);
             preparers.register(&["acacia::sky"], crate::cloud_render::prepare);
             app.world.insert_resource(preparers);
-
-            app.add_resource(crate::cloud_noise_upload::CloudNoiseState::default());
-            app.add_resource(crate::cloud_render::CloudRender::default());
-            app.add_system(
-                acacia_ecs::Phase::PreRender,
-                crate::cloud_noise_upload::prepare_cloud_noise,
-            );
 
             if app.world.get_resource::<AuthoredSkyCubemap>().is_none() {
                 app.world.insert_resource(AuthoredSkyCubemap::default());

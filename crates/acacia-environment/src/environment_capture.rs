@@ -11,6 +11,7 @@
 //! frame when it asks to; the textures are made once for a device and each
 //! capture updates them in place.
 
+mod clouds;
 mod gpu;
 mod sh;
 
@@ -29,6 +30,7 @@ use acacia_shader::{ShaderError, ShaderVariantCache};
 use crate::atmosphere_luts::{
     AtmosphereLuts, GpuSkyView, LutGpu, MULTISCATTERING_LUT, TRANSMITTANCE_LUT,
 };
+use crate::cloud_render::{CloudField, CloudKey};
 use gpu::{CaptureGpu, CaptureKind, GpuCubemapCapture, CAPTURE_SIZE};
 
 /// The capture's state on the GPU and what it was last asked to hold.
@@ -38,6 +40,7 @@ pub(crate) struct EnvironmentCapture {
     gpu: Option<Arc<CaptureGpu>>,
     /// The sky the source group reads, and the group.
     bound: Option<(Bound, BindGroup)>,
+    clouds: Option<BindGroup>,
     /// What the capture's uniforms hold.
     written: Option<CaptureKey>,
     /// Whether the scene has a sky to capture this frame.
@@ -56,7 +59,8 @@ impl Resource for EnvironmentCapture {}
 /// What one capture holds: the medium the atmosphere's tables hold and the
 /// view it is seen from, or a cubemap with its rotation and luminance.
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum CaptureKey {
+enum SkyKey {
+    Black,
     Atmosphere {
         generation: u64,
         view: GpuSkyView,
@@ -68,14 +72,22 @@ enum CaptureKey {
     },
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct CaptureKey {
+    sky: SkyKey,
+    clouds: Option<CloudKey>,
+}
+
 /// The sky a source group was made for.
 enum Bound {
     Atmosphere(Arc<LutGpu>),
     Cubemap(TextureHandle),
+    Black,
 }
 
 /// The sky captured this frame.
 enum Source {
+    Black,
     Atmosphere {
         tables: Arc<LutGpu>,
         view: GpuSkyView,
@@ -105,6 +117,7 @@ pub(crate) struct CaptureRun {
     gpu: Arc<CaptureGpu>,
     kind: CaptureKind,
     group: BindGroup,
+    clouds: Option<BindGroup>,
     key: CaptureKey,
     captured: Arc<Mutex<Option<CaptureKey>>>,
     count: Arc<AtomicU64>,
@@ -115,7 +128,12 @@ impl EnvironmentCapture {
     /// that sky changes, saying in `lighting` what becomes of the world's
     /// lighting. The GPU state is made for the first sky on each device; a
     /// new device starts over, and the old device's targets leave the world.
-    fn prepare(&mut self, world: &World, lighting: &mut Lighting) -> Result<(), ShaderError> {
+    fn prepare(
+        &mut self,
+        world: &World,
+        lighting: &mut Lighting,
+        clouds: Option<CloudField>,
+    ) -> Result<(), ShaderError> {
         let (Some(gpu), Some(shaders), Some(textures)) = (
             world.get_resource::<GpuDevice>(),
             world.get_resource::<ShaderVariantCache>(),
@@ -130,10 +148,11 @@ impl EnvironmentCapture {
                 ..Self::default()
             };
         }
-        let source = source(world, &textures);
+        let source = source(world, &textures).or_else(|| clouds.as_ref().map(|_| Source::Black));
         self.active = source.is_some();
         let Some(source) = source else {
             lighting.remove |= self.inserted.take().is_some();
+            self.clouds = None;
             return Ok(());
         };
         if self.gpu.is_none() {
@@ -142,10 +161,25 @@ impl EnvironmentCapture {
             lighting.brdf = Some(brdf);
         }
         let capture = Arc::clone(self.gpu.as_ref().expect("capture made"));
-        self.bind(&gpu, &capture, &textures, &source)?;
-        let key = source.key();
+        if self.clouds.is_some() != clouds.is_some() {
+            self.bound = None;
+        }
+        self.bind(&gpu, &capture, &textures, &source, clouds.is_some())?;
+        self.clouds = clouds
+            .as_ref()
+            .map(|field| {
+                capture
+                    .clouds
+                    .prepare(&gpu, field, &capture.clear_sh.coefficients)
+            })
+            .transpose()?;
+        let key = CaptureKey {
+            sky: source.key(),
+            clouds: clouds.as_ref().map(|field| field.key),
+        };
         if self.written != Some(key) {
             match source {
+                Source::Black => {}
                 Source::Atmosphere { view, .. } => capture.write_view(&gpu, &view)?,
                 Source::Cubemap {
                     handle,
@@ -194,9 +228,12 @@ impl EnvironmentCapture {
         capture: &CaptureGpu,
         textures: &TextureStore,
         source: &Source,
+        clouds: bool,
     ) -> Result<(), ShaderError> {
         let bound = self.bound.as_ref().map(|(bound, _)| bound);
         let group = match (source, bound) {
+            (Source::Black, Some(Bound::Black)) => return Ok(()),
+            (Source::Black, _) => (Bound::Black, capture.black_group(gpu, clouds)?),
             (Source::Atmosphere { tables, .. }, Some(Bound::Atmosphere(bound)))
                 if Arc::ptr_eq(tables, bound) =>
             {
@@ -207,7 +244,7 @@ impl EnvironmentCapture {
             }
             (Source::Atmosphere { tables, .. }, _) => (
                 Bound::Atmosphere(Arc::clone(tables)),
-                capture.atmosphere_group(gpu, tables, textures)?,
+                capture.atmosphere_group(gpu, tables, textures, clouds)?,
             ),
             (Source::Cubemap { handle, .. }, _) => {
                 let cube = textures
@@ -218,7 +255,10 @@ impl EnvironmentCapture {
                         array_layer_count: Some(6),
                         ..Default::default()
                     });
-                (Bound::Cubemap(*handle), capture.cubemap_group(gpu, &cube)?)
+                (
+                    Bound::Cubemap(*handle),
+                    capture.cubemap_group(gpu, &cube, clouds)?,
+                )
             }
         };
         self.bound = Some(group);
@@ -240,8 +280,10 @@ impl EnvironmentCapture {
             kind: match bound {
                 Bound::Atmosphere(_) => CaptureKind::Atmosphere,
                 Bound::Cubemap(_) => CaptureKind::Cubemap,
+                Bound::Black => CaptureKind::Black,
             },
             group: group.clone(),
+            clouds: self.clouds.clone(),
             key,
             captured: Arc::clone(&self.captured),
             count: Arc::clone(&self.count),
@@ -262,16 +304,17 @@ impl EnvironmentCapture {
 }
 
 impl Source {
-    fn key(&self) -> CaptureKey {
+    fn key(&self) -> SkyKey {
         match *self {
+            Self::Black => SkyKey::Black,
             Self::Atmosphere {
                 view, generation, ..
-            } => CaptureKey::Atmosphere { generation, view },
+            } => SkyKey::Atmosphere { generation, view },
             Self::Cubemap {
                 handle,
                 rotation,
                 luminance,
-            } => CaptureKey::Cubemap {
+            } => SkyKey::Cubemap {
                 handle,
                 rotation,
                 luminance,
@@ -292,7 +335,8 @@ impl CaptureRun {
             }
             b.set_side_effect();
             b.set_compute_execute(move |context, _| {
-                self.gpu.dispatch(context.pass(), self.kind, &self.group);
+                self.gpu
+                    .dispatch(context.pass(), self.kind, &self.group, self.clouds.as_ref());
                 *self.captured.lock().unwrap_or_else(PoisonError::into_inner) = Some(self.key);
                 self.count.fetch_add(1, Ordering::Release);
             });
@@ -352,8 +396,9 @@ pub(crate) fn prepare_environment_capture(world: &mut World) {
     let Some(mut capture) = world.remove_resource::<EnvironmentCapture>() else {
         return;
     };
+    let clouds = crate::cloud_render::capture_field(world);
     let mut lighting = Lighting::default();
-    if let Err(error) = capture.prepare(world, &mut lighting) {
+    if let Err(error) = capture.prepare(world, &mut lighting, clouds) {
         tracing::warn!("Environment capture failed: {error}");
     }
     world.insert_resource(capture);
@@ -372,4 +417,21 @@ pub(crate) fn prepare_environment_capture(world: &mut World) {
     if let Some(environment) = lighting.environment {
         world.insert_resource(environment);
     }
+}
+
+pub(crate) fn cloud_sky(world: &World) -> Option<acacia_gpu::api::Buffer> {
+    let capture = world.get_resource::<EnvironmentCapture>()?;
+    if !capture.active || capture.count.load(Ordering::Acquire) == 0 {
+        return None;
+    }
+    let gpu = capture.gpu.as_ref()?;
+    Some(
+        if capture.clouds.is_some() {
+            &gpu.clear_sh
+        } else {
+            &gpu.sh
+        }
+        .coefficients
+        .clone(),
+    )
 }

@@ -459,3 +459,10 @@ mod lighting_tests;
 pub(crate) fn view_atmosphere(world: &World) -> Option<Atmosphere> {
     world.get_resource::<AtmosphereLuts>()?.view_scene.clone()
 }
+
+pub(crate) fn capture_atmosphere(world: &World) -> Option<Atmosphere> {
+    world
+        .get_resource::<AtmosphereLuts>()?
+        .capture_scene
+        .clone()
+}

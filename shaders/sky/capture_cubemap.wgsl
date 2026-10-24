@@ -34,3 +34,10 @@ fn cs_main(@builtin(global_invocation_id) id: vec3<u32>) {
     let luminance = min(color * params.luminance, vec3<f32>(HALF_MAX));
     textureStore(capture, id.xy, id.z, vec4<f32>(luminance, 1.0));
 }
+
+@compute @workgroup_size(8, 8, 1)
+fn cs_black(@builtin(global_invocation_id) id: vec3<u32>) {
+    let size = textureDimensions(capture).x;
+    if id.x >= size || id.y >= size || id.z >= 6u { return; }
+    textureStore(capture, id.xy, id.z, vec4<f32>(0.0, 0.0, 0.0, 1.0));
+}

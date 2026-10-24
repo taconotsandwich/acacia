@@ -21,9 +21,9 @@ const SIZE: Extent3d = Extent3d {
     depth_or_array_layers: 1,
 };
 
-struct WeatherLoader;
+pub(super) struct WeatherLoader;
 
-fn weather(bytes: &[u8]) -> Texture {
+pub(super) fn weather(bytes: &[u8]) -> Texture {
     Texture {
         width: 1,
         height: 1,
@@ -43,14 +43,14 @@ impl AssetLoader for WeatherLoader {
     }
 }
 
-fn noise(app: &mut App, gpu: &GpuDevice, red: [u8; 2]) {
+pub(super) fn noise(app: &mut App, gpu: &GpuDevice, red: [u8; 2]) {
     let base: Vec<u8> = (0..8).flat_map(|i| [red[i % 2], 0, 0, 0]).collect();
     let base = upload_volume(gpu, 2, &base).unwrap();
     let detail = upload_volume(gpu, 1, &[0; 4]).unwrap();
     app.world.resource_mut::<CloudNoiseState>().textures = Some([base, detail]);
 }
 
-fn aim(app: &mut App, gpu: &GpuDevice, entity: Entity, position: Vec3, direction: Vec3) {
+pub(super) fn aim(app: &mut App, gpu: &GpuDevice, entity: Entity, position: Vec3, direction: Vec3) {
     app.world.insert(
         entity,
         GlobalTransform3D {
@@ -122,7 +122,7 @@ fn assert_transport(actual: Vec4, expected: Vec4, tolerance: f32) {
     );
 }
 
-fn fixture(gpu: &GpuDevice) -> (App, Entity, Entity, VolumetricClouds) {
+pub(super) fn fixture(gpu: &GpuDevice) -> (App, Entity, Entity, VolumetricClouds) {
     let mut app = super::app(gpu);
     super::sky::add_view(&mut app, gpu);
     let handle = app.world.resource::<CameraUniformBuffer>().buffer;

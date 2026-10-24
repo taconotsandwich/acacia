@@ -6,19 +6,16 @@ use acacia_material::PipelineTarget;
 use acacia_render::{RenderResources, RenderTargetSettings};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
-use super::params::GpuClouds;
+use super::inputs::{sampler, texture, uniform, CloudInputs};
 use super::TRANSPORT;
 
 pub(super) struct CloudGpu {
     pub target: PipelineTarget,
-    params: Buffer,
-    empty_sky: Buffer,
-    inputs: BindGroupLayout,
+    pub inputs: CloudInputs,
     view: BindGroupLayout,
     march: ComputePipeline,
     composite_layout: BindGroupLayout,
     composite: RenderPipeline,
-    repeat: Sampler,
     clamp: Sampler,
 }
 
@@ -28,17 +25,7 @@ impl CloudGpu {
         library: &ShaderLibrary,
         settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
-        let inputs = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("cloud inputs"),
-            entries: &[
-                uniform(0),
-                texture(1, TextureViewDimension::D3),
-                texture(2, TextureViewDimension::D3),
-                texture(3, TextureViewDimension::D2),
-                sampler(4),
-                uniform(5),
-            ],
-        })?;
+        let inputs = CloudInputs::new(gpu)?;
         let view = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: Some("cloud view"),
             entries: &[
@@ -61,7 +48,7 @@ impl CloudGpu {
         })?;
         let layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("cloud march"),
-            bind_group_layouts: &[Some(&view), Some(&inputs)],
+            bind_group_layouts: &[Some(&view), Some(&inputs.layout)],
             immediate_size: 0,
         })?;
         let march = gpu.create_compute_pipeline(&ComputePipelineDescriptor {
@@ -130,91 +117,20 @@ impl CloudGpu {
             multiview_mask: None,
             cache: None,
         })?;
-        let repeat = gpu.create_sampler(&SamplerDescriptor {
-            label: Some("cloud repeat"),
-            address_mode_u: AddressMode::Repeat,
-            address_mode_v: AddressMode::Repeat,
-            address_mode_w: AddressMode::Repeat,
-            min_filter: FilterMode::Linear,
-            mag_filter: FilterMode::Linear,
-            ..Default::default()
-        })?;
         let clamp = gpu.create_sampler(&SamplerDescriptor {
             label: Some("cloud transport"),
             min_filter: FilterMode::Linear,
             mag_filter: FilterMode::Linear,
             ..Default::default()
         })?;
-        let params = gpu.create_buffer(&BufferDescriptor {
-            label: Some("cloud parameters"),
-            size: std::mem::size_of::<GpuClouds>() as u64,
-            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-        })?;
-        let empty_sky = gpu.create_buffer(&BufferDescriptor {
-            label: Some("cloud empty sky"),
-            size: (acacia_light3d::ENVIRONMENT_SH_COEFFICIENTS * 16) as u64,
-            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-        })?;
-        gpu.write_buffer(
-            &empty_sky,
-            0,
-            &[0; acacia_light3d::ENVIRONMENT_SH_COEFFICIENTS * 16],
-        )?;
         Ok(Self {
-            empty_sky,
             target: PipelineTarget::of(settings),
-            params,
             inputs,
             view,
             march,
             composite_layout,
             composite,
-            repeat,
             clamp,
-        })
-    }
-
-    pub fn prepare(
-        &self,
-        gpu: &GpuDevice,
-        params: &GpuClouds,
-        noise: &[Texture; 2],
-        weather: &TextureView,
-        sky: Option<&Buffer>,
-    ) -> Result<BindGroup, GpuError> {
-        gpu.write_buffer(&self.params, 0, bytemuck::bytes_of(params))?;
-        let views = noise
-            .each_ref()
-            .map(|texture| texture.create_view(&TextureViewDescriptor::default()));
-        gpu.create_bind_group(&BindGroupDescriptor {
-            label: Some("cloud inputs"),
-            layout: &self.inputs,
-            entries: &[
-                BindGroupEntry {
-                    binding: 0,
-                    resource: self.params.as_entire_binding(),
-                },
-                BindGroupEntry {
-                    binding: 1,
-                    resource: BindingResource::TextureView(&views[0]),
-                },
-                BindGroupEntry {
-                    binding: 2,
-                    resource: BindingResource::TextureView(&views[1]),
-                },
-                BindGroupEntry {
-                    binding: 3,
-                    resource: BindingResource::TextureView(weather),
-                },
-                BindGroupEntry {
-                    binding: 4,
-                    resource: BindingResource::Sampler(&self.repeat),
-                },
-                BindGroupEntry {
-                    binding: 5,
-                    resource: sky.unwrap_or(&self.empty_sky).as_entire_binding(),
-                },
-            ],
         })
     }
 
@@ -281,39 +197,4 @@ fn output(resources: &RenderResources<'_>) -> Result<TextureHandle, GpuError> {
         .get(TRANSPORT)
         .and_then(|id| resources.allocations.texture_handle(*id))
         .ok_or_else(|| GpuError::Command("missing cloud transport".into()))
-}
-
-fn uniform(binding: u32) -> BindGroupLayoutEntry {
-    BindGroupLayoutEntry {
-        binding,
-        visibility: ShaderStages::COMPUTE,
-        ty: BindingType::Buffer {
-            ty: BufferBindingType::Uniform,
-            has_dynamic_offset: false,
-            min_binding_size: None,
-        },
-        count: None,
-    }
-}
-
-fn texture(binding: u32, view_dimension: TextureViewDimension) -> BindGroupLayoutEntry {
-    BindGroupLayoutEntry {
-        binding,
-        visibility: ShaderStages::COMPUTE,
-        ty: BindingType::Texture {
-            sample_type: TextureSampleType::Float { filterable: true },
-            view_dimension,
-            multisampled: false,
-        },
-        count: None,
-    }
-}
-
-fn sampler(binding: u32) -> BindGroupLayoutEntry {
-    BindGroupLayoutEntry {
-        binding,
-        visibility: ShaderStages::COMPUTE,
-        ty: BindingType::Sampler(SamplerBindingType::Filtering),
-        count: None,
-    }
 }

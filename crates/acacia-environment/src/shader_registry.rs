@@ -80,6 +80,7 @@ const AERIAL_INCLUDES: &[(&str, &str)] = &[
 ];
 
 const CLOUD_INCLUDES: &[(&str, &str)] = &[
+    CUBE_FACE,
     SH_L2,
     ATMOSPHERE,
     CONSTANTS,
@@ -102,6 +103,13 @@ const CLOUD_INCLUDES: &[(&str, &str)] = &[
 ];
 
 pub const VARIANT_SETS: &[ShaderVariantSet] = &[
+    ShaderVariantSet {
+        name: "cloud_capture",
+        root_path: "shaders/clouds/capture.wgsl",
+        root_source: include_str!("../../../shaders/clouds/capture.wgsl"),
+        includes: CLOUD_INCLUDES,
+        define_sets: &[&[]],
+    },
     ShaderVariantSet {
         name: "cloud_view",
         root_path: "shaders/clouds/view.wgsl",

@@ -156,10 +156,12 @@ fn read_sh(app: &App, gpu: &GpuDevice) -> [DVec3; ENVIRONMENT_SH_COEFFICIENTS] {
     std::array::from_fn(|k| Vec3::from_slice(&values[4 * k..]).as_dvec3())
 }
 
-/// The coefficients against the CPU's projection of the captured cube, and
-/// what they say a surface reflects against the cube's light along each of
-/// [`normals`], the latter within `irradiance_tolerance`.
-fn check_projection(app: &App, gpu: &GpuDevice, what: &str, irradiance_tolerance: f64) {
+/// The coefficients against the CPU projection of the captured cube.
+fn project_capture(
+    app: &App,
+    gpu: &GpuDevice,
+    what: &str,
+) -> (Vec<Texel>, [DVec3; ENVIRONMENT_SH_COEFFICIENTS]) {
     let texels = texels(&read_capture(app, gpu));
     let sh = read_sh(app, gpu);
     let expected = project(&texels);
@@ -183,6 +185,15 @@ fn check_projection(app: &App, gpu: &GpuDevice, what: &str, irradiance_tolerance
         expected[at]
     );
 
+    (texels, sh)
+}
+
+pub(super) fn check_captured_coefficients(app: &App, gpu: &GpuDevice, what: &str) {
+    let _ = project_capture(app, gpu, what);
+}
+
+fn check_projection(app: &App, gpu: &GpuDevice, what: &str, irradiance_tolerance: f64) {
+    let (texels, sh) = project_capture(app, gpu, what);
     let pairs: Vec<(DVec3, DVec3, DVec3)> = normals()
         .into_iter()
         .map(|normal| (normal, evaluate(&sh, normal), reflected(&texels, normal)))

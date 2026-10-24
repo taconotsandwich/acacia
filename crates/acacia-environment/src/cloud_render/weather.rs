@@ -22,7 +22,7 @@ impl CloudWeather {
         gpu: &GpuDevice,
         textures: &mut TextureStore,
         id: AssetId,
-    ) -> Option<TextureView> {
+    ) -> Option<(TextureHandle, TextureView)> {
         if self.id != Some(id) {
             if let Some(texture) = self.texture.take() {
                 let _ = textures.release(texture);
@@ -66,7 +66,8 @@ impl CloudWeather {
         self.view(textures)
     }
 
-    fn view(&self, textures: &TextureStore) -> Option<TextureView> {
-        textures.view(self.texture?).ok().cloned()
+    fn view(&self, textures: &TextureStore) -> Option<(TextureHandle, TextureView)> {
+        let handle = self.texture?;
+        Some((handle, textures.view(handle).ok()?.clone()))
     }
 }

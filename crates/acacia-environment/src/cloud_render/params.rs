@@ -1,6 +1,5 @@
 use acacia_app::Time;
 use acacia_ecs::World;
-use acacia_render::camera::CurrentRenderCameraOutput;
 use glam::Vec3;
 
 use crate::atmosphere_luts::{atmosphere_lights, GpuSkyLight};
@@ -8,7 +7,7 @@ use crate::{Atmosphere, VolumetricClouds};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
-pub(super) struct GpuClouds {
+pub(crate) struct GpuClouds {
     pub layer: [f32; 4],
     pub optics: [f32; 4],
     pub offset: [f32; 4],
@@ -18,14 +17,12 @@ pub(super) struct GpuClouds {
 const _: () = assert!(std::mem::size_of::<GpuClouds>() == 112);
 
 impl GpuClouds {
-    pub(super) fn for_view(
+    pub(crate) fn for_scene(
         world: &World,
         clouds: &VolumetricClouds,
         atmosphere: Option<&Atmosphere>,
+        pre_exposure: f32,
     ) -> Self {
-        let pre_exposure = world
-            .get_resource::<CurrentRenderCameraOutput>()
-            .map_or(1.0, |view| view.pre_exposure);
         let time = world
             .get_resource::<Time>()
             .map_or(0.0, |time| time.total_secs());

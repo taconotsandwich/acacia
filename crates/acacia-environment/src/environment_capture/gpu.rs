@@ -11,7 +11,8 @@ use acacia_light3d::{
 };
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
-use super::sh::ShProjection;
+use super::clouds::CloudCapture;
+use super::sh::{ShProjection, ShTarget};
 use crate::atmosphere_luts::{GpuSkyView, LutGpu};
 
 /// The texels across each face of the captured cube: those of the
@@ -39,6 +40,7 @@ pub(super) struct GpuCubemapCapture {
 pub(super) enum CaptureKind {
     Atmosphere,
     Cubemap,
+    Black,
 }
 
 pub(super) struct CaptureGpu {
@@ -46,6 +48,8 @@ pub(super) struct CaptureGpu {
     atmosphere: ComputePipeline,
     cubemap_layout: BindGroupLayout,
     cubemap: ComputePipeline,
+    black_layout: BindGroupLayout,
+    black: ComputePipeline,
     /// The atmosphere's capture view.
     view: Buffer,
     cubemap_params: Buffer,
@@ -53,6 +57,7 @@ pub(super) struct CaptureGpu {
     cubemap_sampler: Sampler,
     /// The captured cube's six faces, stored into.
     faces: TextureView,
+    clear_faces: TextureView,
     /// The captured cube, which the tests read before its filtering.
     #[cfg(test)]
     pub(super) cube: Texture,
@@ -60,7 +65,10 @@ pub(super) struct CaptureGpu {
     targets: IblFilterTargets,
     pub(super) prefiltered: IblPrefilteredEnv,
     pub(super) irradiance: IblDiffuseIrradiance,
-    pub(super) sh: ShProjection,
+    projection: ShProjection,
+    pub(super) sh: ShTarget,
+    pub(super) clear_sh: ShTarget,
+    pub(super) clouds: CloudCapture,
 }
 
 impl CaptureGpu {
@@ -89,6 +97,10 @@ impl CaptureGpu {
                 faces_entry(3),
             ],
         })?;
+        let black_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
+            label: Some("environment capture black"),
+            entries: &[faces_entry(3)],
+        })?;
         let tables_sampler = gpu.create_sampler(&SamplerDescriptor {
             label: Some("environment capture tables"),
             mag_filter: FilterMode::Linear,
@@ -102,28 +114,10 @@ impl CaptureGpu {
             mipmap_filter: MipmapFilterMode::Linear,
             ..Default::default()
         })?;
-        let cube = gpu.create_texture(&TextureDescriptor {
-            label: Some("environment capture"),
-            size: Extent3d {
-                width: CAPTURE_SIZE,
-                height: CAPTURE_SIZE,
-                depth_or_array_layers: 6,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-            format: TextureFormat::Rgba16Float,
-            usage: TextureUsages::STORAGE_BINDING
-                | TextureUsages::TEXTURE_BINDING
-                | TextureUsages::COPY_SRC,
-            view_formats: &[],
-        })?;
-        let faces = cube.create_view(&TextureViewDescriptor {
-            label: Some("environment capture faces"),
-            dimension: Some(TextureViewDimension::D2Array),
-            array_layer_count: Some(6),
-            ..Default::default()
-        });
+        let cube = capture_texture(gpu, "environment capture")?;
+        let clear = capture_texture(gpu, "cloud clear sky")?;
+        let faces = capture_faces(&cube);
+        let clear_faces = capture_faces(&clear);
         let cube_view = cube.create_view(&TextureViewDescriptor {
             label: Some("environment capture cube"),
             dimension: Some(TextureViewDimension::Cube),
@@ -134,7 +128,10 @@ impl CaptureGpu {
         let irradiance = IblDiffuseIrradiance::new_empty(gpu)?;
         let filter = IblFilter::new(gpu, library)?;
         let targets = filter.targets(gpu, &cube_view, &prefiltered, &irradiance)?;
-        let sh = ShProjection::new(gpu, library, &cube)?;
+        let projection = ShProjection::new(gpu, library)?;
+        let sh = projection.target(gpu, &cube)?;
+        let clear_sh = projection.target(gpu, &clear)?;
+        let clouds = CloudCapture::new(gpu, library, &clear_faces, &faces, &projection.nearest)?;
         let capture = Self {
             atmosphere: capture_pipeline(
                 gpu,
@@ -152,6 +149,14 @@ impl CaptureGpu {
                 &cubemap_layout,
             )?,
             cubemap_layout,
+            black: capture_pipeline(
+                gpu,
+                library,
+                "sky_capture_cubemap",
+                "cs_black",
+                &black_layout,
+            )?,
+            black_layout,
             view: uniform_buffer(
                 gpu,
                 "environment capture view",
@@ -165,6 +170,7 @@ impl CaptureGpu {
             tables_sampler,
             cubemap_sampler,
             faces,
+            clear_faces,
             #[cfg(test)]
             cube,
             filter,
@@ -172,6 +178,9 @@ impl CaptureGpu {
             prefiltered,
             irradiance,
             sh,
+            clear_sh,
+            projection,
+            clouds,
         };
         Ok((capture, IblBrdfLut::new(gpu, library)?))
     }
@@ -182,6 +191,7 @@ impl CaptureGpu {
         gpu: &GpuDevice,
         tables: &LutGpu,
         textures: &TextureStore,
+        clouds: bool,
     ) -> Result<BindGroup, GpuError> {
         gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("environment capture atmosphere"),
@@ -209,7 +219,7 @@ impl CaptureGpu {
                 },
                 BindGroupEntry {
                     binding: 5,
-                    resource: BindingResource::TextureView(&self.faces),
+                    resource: BindingResource::TextureView(self.target(clouds)),
                 },
             ],
         })
@@ -220,6 +230,7 @@ impl CaptureGpu {
         &self,
         gpu: &GpuDevice,
         source: &TextureView,
+        clouds: bool,
     ) -> Result<BindGroup, GpuError> {
         gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("environment capture cubemap"),
@@ -239,9 +250,28 @@ impl CaptureGpu {
                 },
                 BindGroupEntry {
                     binding: 3,
-                    resource: BindingResource::TextureView(&self.faces),
+                    resource: BindingResource::TextureView(self.target(clouds)),
                 },
             ],
+        })
+    }
+
+    fn target(&self, clouds: bool) -> &TextureView {
+        if clouds {
+            &self.clear_faces
+        } else {
+            &self.faces
+        }
+    }
+
+    pub(super) fn black_group(&self, gpu: &GpuDevice, clouds: bool) -> Result<BindGroup, GpuError> {
+        gpu.create_bind_group(&BindGroupDescriptor {
+            label: Some("environment capture black"),
+            layout: &self.black_layout,
+            entries: &[BindGroupEntry {
+                binding: 3,
+                resource: BindingResource::TextureView(self.target(clouds)),
+            }],
         })
     }
 
@@ -268,17 +298,51 @@ impl CaptureGpu {
         pass: &mut ComputePass<'_>,
         kind: CaptureKind,
         group: &BindGroup,
+        clouds: Option<&BindGroup>,
     ) {
         pass.set_pipeline(match kind {
             CaptureKind::Atmosphere => &self.atmosphere,
             CaptureKind::Cubemap => &self.cubemap,
+            CaptureKind::Black => &self.black,
         });
         pass.set_bind_group(0, group, &[]);
         let groups = CAPTURE_SIZE.div_ceil(WORKGROUP_SIZE);
         pass.dispatch_workgroups(groups, groups, 6);
+        if let Some(inputs) = clouds {
+            self.projection.dispatch(pass, &self.clear_sh);
+            self.clouds.dispatch(pass, inputs, groups);
+        }
         self.filter.dispatch(pass, &self.targets);
-        self.sh.dispatch(pass);
+        self.projection.dispatch(pass, &self.sh);
     }
+}
+
+fn capture_texture(gpu: &GpuDevice, label: &str) -> Result<Texture, GpuError> {
+    gpu.create_texture(&TextureDescriptor {
+        label: Some(label),
+        size: Extent3d {
+            width: CAPTURE_SIZE,
+            height: CAPTURE_SIZE,
+            depth_or_array_layers: 6,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: TextureDimension::D2,
+        format: TextureFormat::Rgba16Float,
+        usage: TextureUsages::STORAGE_BINDING
+            | TextureUsages::TEXTURE_BINDING
+            | TextureUsages::COPY_SRC,
+        view_formats: &[],
+    })
+}
+
+fn capture_faces(cube: &Texture) -> TextureView {
+    cube.create_view(&TextureViewDescriptor {
+        label: Some("environment capture faces"),
+        dimension: Some(TextureViewDimension::D2Array),
+        array_layer_count: Some(6),
+        ..Default::default()
+    })
 }
 
 fn uniform_buffer(gpu: &GpuDevice, label: &str, size: usize) -> Result<Buffer, GpuError> {

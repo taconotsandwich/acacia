@@ -5,6 +5,7 @@
 mod aerial;
 mod aerial_apply;
 mod capture;
+mod capture_clouds;
 mod capture_sh;
 mod clouds;
 mod reference;
@@ -510,4 +511,20 @@ fn portable_clouds_include_higher_scattering_orders() {
         return;
     };
     clouds::qualify_multiple(&gpu);
+}
+
+#[test]
+fn clouds_reach_the_environment_capture() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    capture_clouds::qualify(&gpu);
+}
+
+#[test]
+fn portable_clouds_reach_the_environment_capture() {
+    let Some(gpu) = portable_gpu() else {
+        return;
+    };
+    capture_clouds::qualify(&gpu);
 }
