@@ -78,10 +78,13 @@ fn fs_main(in: FullscreenOutput) -> DeferredLightingOutput {
     let light = add_pbr_lighting(ambient, direct);
     var output: DeferredLightingOutput;
 #ifdef HAS_SSS_SPLIT
-    output.color = vec4<f32>(light.specular * camera.pre_exposure + surface.emissive, 1.0);
-    output.irradiance = vec4<f32>(light.diffuse_irradiance * camera.pre_exposure, 0.0);
+    let sharp = light.specular * camera.pre_exposure + surface.emissive;
+    let diffuse = light.diffuse_irradiance * camera.pre_exposure;
+    output.color = vec4<f32>(min(sharp, vec3<f32>(HALF_MAX)), 1.0);
+    output.irradiance = vec4<f32>(min(diffuse, vec3<f32>(HALF_MAX)), 0.0);
 #else
-    output.color = vec4<f32>(pbr_radiance(surface, light) * camera.pre_exposure + surface.emissive, 1.0);
+    let color = pbr_radiance(surface, light) * camera.pre_exposure + surface.emissive;
+    output.color = vec4<f32>(min(color, vec3<f32>(HALF_MAX)), 1.0);
 #endif
     return output;
 }

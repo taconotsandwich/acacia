@@ -40,7 +40,9 @@ fn shade_direct(
         if (light.direction_type.w > 2.5) {
             radiance = add_pbr_lighting(radiance, shade_area_light(surface, light, world_pos, view_dir));
         } else {
-            radiance = add_pbr_lighting(radiance, shade_light(surface, light, world_pos, view_depth, view_dir));
+            let punctual = shade_light(surface, light, world_pos, view_depth, view_dir);
+            radiance = add_pbr_lighting(radiance,
+                scale_pbr_lighting(punctual, contact_visibility(light, world_pos)));
         }
     }
     return radiance;

@@ -548,7 +548,7 @@ fn secondary_shadow_pixel(
         rotation: Quat::from_rotation_y(PI),
         scale: Vec3::ONE,
     };
-    local_shadow_scene(&mut app, spot, false, layered);
+    local_shadow_scene(&mut app, spot, false, layered, 0.0);
     add_caster(&mut app, caster);
     let primary = app.world.spawn();
     app.world.add_component(
