@@ -30,7 +30,7 @@ fn transport(in: FullscreenOutput) -> AerialTransport {
     }
 #ifdef FOG
     let fog = sample_fog(fog_volume, volume_sampler, in.uv, view_depth, camera.near, camera.far);
-    result = AerialTransport(fog.rgb + fog.a * result.luminance, fog.a * result.transmittance);
+    result = compose_fog_aerial(result, fog);
 #else
     if depth >= 1.0 { discard; }
 #endif

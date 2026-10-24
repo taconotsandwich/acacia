@@ -55,6 +55,7 @@ pub struct CameraUniformBuffer {
     pub bind_group: BindGroupHandle,
     pub layout: BindGroupLayoutHandle,
     upload_snapshot: UploadSnapshot,
+    pub(crate) media: crate::vertex_media::VertexMedia,
 }
 
 impl Resource for CameraUniformBuffer {}
@@ -115,7 +116,20 @@ impl CameraUniformBuffer {
             bind_group,
             layout,
             upload_snapshot: UploadSnapshot::default(),
+            media: crate::vertex_media::VertexMedia::new(gpu, bind_groups)
+                .expect("vertex media bindings"),
         }
+    }
+
+    /// Camera group for transparent draws outside a media-producing render graph.
+    pub fn transparent_bind_group(
+        &self,
+        gpu: &GpuDevice,
+        buffers: &BufferStore,
+        groups: &BindGroupStore,
+    ) -> Result<acacia_gpu::api::BindGroup, acacia_gpu::GpuError> {
+        self.media
+            .bind_identity(gpu, buffers.get(self.buffer)?, groups)
     }
 
     pub fn queue_upload(

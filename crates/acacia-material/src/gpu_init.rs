@@ -78,7 +78,7 @@ pub fn init_gpu_pipeline_resources(
         gpu,
         shaders,
         bind_groups,
-        camera_ub.layout,
+        [camera_ub.layout, camera_ub.media.layout],
         model_bg_layout,
         config.target,
     )?;
@@ -130,6 +130,7 @@ pub fn init_gpu_pipeline_resources(
     let light_buffer = LightBuffer3D::new(gpu, buffers, bind_groups);
     let lighting_group = LightingGroup::new(gpu, bind_groups)?;
     let forward_layouts = ForwardPipelineLayouts {
+        media_camera_bg_layout: camera_ub.media.layout,
         camera_bg_layout: camera_ub.layout,
         lighting: lighting_group.layouts,
         model_bg_layout,

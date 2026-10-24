@@ -39,6 +39,7 @@ impl RenderFeature for TransparentFeature {
             b.write_color("hdr", hdr_format);
             b.read_depth("depth");
             let lighting = LightingInputs::read(b);
+            crate::vertex_media::VertexMedia::read(b);
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(unlit_pipeline) = world.get_resource::<UnlitPipelineRes>() else {
                     tracing::warn!("transparent: UnlitPipelineRes missing");
@@ -63,10 +64,11 @@ impl RenderFeature for TransparentFeature {
                 } else {
                     None
                 };
-                let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
+                let Ok(media_bg) = camera_ub.media.bind(camera_ub.buffer, res) else {
                     tracing::warn!("transparent: camera bind group lookup failed");
                     return;
                 };
+                let camera_bg = &media_bg;
                 // Lit, stylized and authored materials bind the lights; PBR
                 // binds its own variant, with the shadows and environment.
                 let lit_light_bg = lighting.bind(world, res, LightingVariant::Lights);
@@ -97,12 +99,15 @@ impl RenderFeature for TransparentFeature {
                         authored_index -= 1;
                         current_kind = None;
                         current_pipeline_ptr = None;
-                        if let Some(light_bg) = lit_light_bg.as_ref() {
+                        if let (Some(light_bg), Ok(authored_camera)) = (
+                            lit_light_bg.as_ref(),
+                            res.bind_groups.get_group(camera_ub.bind_group),
+                        ) {
                             super::project_material::draw_authored_command(
                                 pass,
                                 &draw_lists.authored_transparent[authored_index],
                                 res,
-                                camera_bg,
+                                authored_camera,
                                 light_bg,
                                 indirect_args,
                             );

@@ -102,6 +102,15 @@ impl StylizedPipelineRes {
         }
         .create(gpu, "stylized_pipeline")?;
 
+        let media_camera = bind_groups.get_layout(layouts.media_camera_bg_layout)?;
+        let media_layout = crate::binding_layouts::GeometryLayouts {
+            camera: media_camera,
+            scene: light_layout,
+            model: model_layout,
+            material: material_layout,
+        }
+        .create(gpu, "transparent vertex media")?;
+
         let vertex_layout = SurfaceVertex::layout();
 
         let make_pipeline =
@@ -112,10 +121,18 @@ impl StylizedPipelineRes {
              -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
                 gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
                     label: Some(label),
-                    layout: Some(&pipeline_layout),
+                    layout: Some(if blend.is_some() {
+                        &media_layout
+                    } else {
+                        &pipeline_layout
+                    }),
                     vertex: acacia_gpu::api::VertexState {
                         module,
-                        entry_point: Some("vs_main"),
+                        entry_point: Some(if blend.is_some() {
+                            "vs_media"
+                        } else {
+                            "vs_main"
+                        }),
                         buffers: std::slice::from_ref(&vertex_layout),
                         compilation_options: Default::default(),
                     },

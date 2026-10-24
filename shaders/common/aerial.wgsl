@@ -17,3 +17,8 @@ fn sample_aerial(luminance: texture_3d<f32>, transmission: texture_3d<f32>,
     }
     return AerialTransport(light, trans);
 }
+
+// Integrated near-field fog is in front of the atmospheric segment.
+fn compose_fog_aerial(aerial: AerialTransport, fog: vec4<f32>) -> AerialTransport {
+    return AerialTransport(fog.rgb + fog.a * aerial.luminance, fog.a * aerial.transmittance);
+}

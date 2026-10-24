@@ -175,6 +175,22 @@ fn common_provider() -> InMemorySourceProvider {
         "shaders/common/vertex.wgsl",
         include_str!("../../../../shaders/common/vertex.wgsl"),
     );
+    provider.insert(
+        "shaders/common/vertex_media.wgsl",
+        include_str!("../../../../shaders/common/vertex_media.wgsl"),
+    );
+    provider.insert(
+        "shaders/common/aerial.wgsl",
+        include_str!("../../../../shaders/common/aerial.wgsl"),
+    );
+    provider.insert(
+        "shaders/common/froxel.wgsl",
+        include_str!("../../../../shaders/common/froxel.wgsl"),
+    );
+    provider.insert(
+        "shaders/common/screen_uv.wgsl",
+        include_str!("../../../../shaders/common/screen_uv.wgsl"),
+    );
     // vertex.wgsl `#import`s instance.wgsl for the GPU-driven instancing model
     // matrix (added with advanced-rendering), so the graph preprocessor must be
     // able to resolve it too.

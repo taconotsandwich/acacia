@@ -120,7 +120,7 @@ fn aerial_perspective_follows_opaque_depth() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
-    render3d::sky::aerial::qualify(&gpu);
+    render3d::sky::aerial::qualify(&gpu, false);
 }
 
 #[test]
@@ -128,7 +128,7 @@ fn portable_aerial_perspective_follows_opaque_depth() {
     let Some(gpu) = render3d::portable_gpu() else {
         return;
     };
-    render3d::sky::aerial::qualify(&gpu);
+    render3d::sky::aerial::qualify(&gpu, false);
 }
 
 #[test]
@@ -136,7 +136,7 @@ fn fog_reaches_sky_and_standalone_renderers() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
-    render3d::sky::fog::qualify_sky(&gpu);
+    render3d::sky::fog::qualify_sky(&gpu, false);
 }
 
 #[test]
@@ -144,5 +144,41 @@ fn portable_fog_reaches_sky_and_standalone_renderers() {
     let Some(gpu) = render3d::portable_gpu() else {
         return;
     };
-    render3d::sky::fog::qualify_sky(&gpu);
+    render3d::sky::fog::qualify_sky(&gpu, false);
+}
+
+#[test]
+fn transparent_surfaces_receive_media_at_vertex_depth() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::aerial::qualify(&gpu, true);
+    render3d::sky::fog::qualify_sky(&gpu, true);
+}
+
+#[test]
+fn portable_transparent_surfaces_receive_media_at_vertex_depth() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::aerial::qualify(&gpu, true);
+    render3d::sky::fog::qualify_sky(&gpu, true);
+}
+
+#[test]
+fn transmissive_surfaces_receive_media_at_vertex_depth() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::aerial::qualify_glass(&gpu);
+    render3d::sky::fog::qualify_glass(&gpu);
+}
+
+#[test]
+fn portable_transmissive_surfaces_receive_media_at_vertex_depth() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::aerial::qualify_glass(&gpu);
+    render3d::sky::fog::qualify_glass(&gpu);
 }

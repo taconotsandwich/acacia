@@ -14,6 +14,7 @@ pub struct UnlitPipelineRes {
     /// Double-sided variant of [`Self::blend_pipeline`].
     pub blend_pipeline_double_sided: acacia_gpu::api::RenderPipeline,
     pub camera_bg_layout: BindGroupLayoutHandle,
+    pub media_camera_bg_layout: BindGroupLayoutHandle,
     pub model_bg_layout: BindGroupLayoutHandle,
     pub material_bg_layout: BindGroupLayoutHandle,
     pub empty_bg: acacia_gpu::api::BindGroup,
@@ -52,7 +53,7 @@ impl UnlitPipelineRes {
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         bind_groups: &mut BindGroupStore,
-        camera_bg_layout: BindGroupLayoutHandle,
+        camera_layouts: [BindGroupLayoutHandle; 2],
         model_bg_layout: BindGroupLayoutHandle,
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
@@ -61,7 +62,7 @@ impl UnlitPipelineRes {
             gpu,
             shaders,
             bind_groups,
-            camera_bg_layout,
+            camera_layouts,
             model_bg_layout,
             material_bg_layout,
             target_settings,
@@ -82,7 +83,7 @@ impl UnlitPipelineRes {
             gpu,
             shaders,
             bind_groups,
-            self.camera_bg_layout,
+            [self.camera_bg_layout, self.media_camera_bg_layout],
             self.model_bg_layout,
             self.material_bg_layout,
             target_settings,
@@ -93,11 +94,12 @@ impl UnlitPipelineRes {
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         bind_groups: &BindGroupStore,
-        camera_bg_layout: BindGroupLayoutHandle,
+        camera_layouts: [BindGroupLayoutHandle; 2],
         model_bg_layout: BindGroupLayoutHandle,
         material_bg_layout: BindGroupLayoutHandle,
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
+        let [camera_bg_layout, media_camera_bg_layout] = camera_layouts;
         let target = PipelineTarget::of(target_settings);
         let PipelineTarget {
             hdr_format,
@@ -135,6 +137,15 @@ impl UnlitPipelineRes {
         }
         .create(gpu, "unlit_pipeline")?;
 
+        let media_camera = bind_groups.get_layout(media_camera_bg_layout)?;
+        let media_layout = crate::binding_layouts::GeometryLayouts {
+            camera: media_camera,
+            scene: &empty_layout,
+            model: model_layout,
+            material: material_layout,
+        }
+        .create(gpu, "transparent vertex media")?;
+
         let vertex_layout = SurfaceVertex::layout();
 
         let make_pipeline =
@@ -146,10 +157,18 @@ impl UnlitPipelineRes {
              -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
                 gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
                     label: Some(label),
-                    layout: Some(&pipeline_layout),
+                    layout: Some(if blend.is_some() {
+                        &media_layout
+                    } else {
+                        &pipeline_layout
+                    }),
                     vertex: acacia_gpu::api::VertexState {
                         module,
-                        entry_point: Some("vs_main"),
+                        entry_point: Some(if blend.is_some() {
+                            "vs_media"
+                        } else {
+                            "vs_main"
+                        }),
                         buffers: std::slice::from_ref(&vertex_layout),
                         compilation_options: Default::default(),
                     },
@@ -422,6 +441,7 @@ impl UnlitPipelineRes {
             cutoff_pipeline_double_sided,
             blend_pipeline_double_sided,
             camera_bg_layout,
+            media_camera_bg_layout,
             model_bg_layout,
             material_bg_layout,
             empty_bg,

@@ -1,6 +1,7 @@
 // common/vertex.wgsl - Standard vertex input/output and vertex shader
 #import "uniforms.wgsl"
 #import "instance.wgsl"
+#import "vertex_media.wgsl"
 
 struct VertexInput {
     @location(0) position: vec3<f32>,
@@ -20,6 +21,8 @@ struct VertexOutput {
     @location(3) color:            vec4<f32>,
     @location(4) world_tangent:    vec4<f32>,
     @location(5) crossfade_factor: f32,
+    @location(7) media_luminance: vec3<f32>,
+    @location(8) media_transmittance: vec3<f32>,
 #ifdef BINDLESS
     // Per-instance material slot into the bindless `binding_array` of albedo
     // textures. Flat-interpolated (an integer index, never blended across the
@@ -62,12 +65,12 @@ var<uniform> model: mat4x4<f32>;
 @group(2) @binding(1)
 var<storage, read> instances: array<InstanceData>;
 
-@vertex
-fn vs_main(
+fn transform_vertex(
     in: VertexInput,
-    @builtin(instance_index) instance_index: u32,
+    instance_index: u32,
 ) -> VertexOutput {
     var out: VertexOutput;
+    out.media_transmittance = vec3<f32>(1.0);
 #ifdef GPU_DRIVEN_INSTANCING
     let inst = visible_indices[instance_index];
     let m = instances[inst].model_matrix;
@@ -105,4 +108,20 @@ fn vs_main(
 #endif
     return out;
 #endif
+}
+
+@vertex fn vs_main(in: VertexInput, @builtin(instance_index) index: u32) -> VertexOutput {
+    return transform_vertex(in, index);
+}
+
+@vertex fn vs_media(in: VertexInput, @builtin(instance_index) index: u32) -> VertexOutput {
+    var out = transform_vertex(in, index);
+    let media = vertex_transport(out.clip_position, out.world_position);
+    out.media_luminance = media.luminance;
+    out.media_transmittance = media.transmittance;
+    return out;
+}
+
+fn apply_vertex_media(in: VertexOutput, color: vec4<f32>) -> vec4<f32> {
+    return vec4<f32>(color.rgb * in.media_transmittance + in.media_luminance, color.a);
 }

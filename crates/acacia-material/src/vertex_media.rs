@@ -1,0 +1,201 @@
+//! Camera bindings used only by the transparent vertex stage.
+use acacia_gpu::{
+    api::*, BindGroupLayoutHandle, BindGroupStore, BufferHandle, GpuDevice, GpuError,
+};
+use acacia_render::{PassBuilder, RenderResources};
+
+const VOLUMES: [&str; 3] = [
+    "atmosphere_aerial_luminance",
+    "atmosphere_aerial_transmittance",
+    "volumetric_volume",
+];
+
+pub(crate) struct VertexMedia {
+    pub(crate) layout: BindGroupLayoutHandle,
+    fallback: [Texture; 3],
+    sampler: Sampler,
+}
+
+pub(crate) fn entries() -> Vec<BindGroupLayoutEntry> {
+    let mut entries = vec![BindGroupLayoutEntry {
+        binding: 0,
+        visibility: ShaderStages::VERTEX | ShaderStages::FRAGMENT | ShaderStages::COMPUTE,
+        ty: BindingType::Buffer {
+            ty: BufferBindingType::Uniform,
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        },
+        count: None,
+    }];
+    for binding in 4..7 {
+        entries.push(BindGroupLayoutEntry {
+            binding,
+            visibility: ShaderStages::VERTEX,
+            ty: BindingType::Texture {
+                sample_type: TextureSampleType::Float { filterable: true },
+                view_dimension: TextureViewDimension::D3,
+                multisampled: false,
+            },
+            count: None,
+        });
+    }
+    entries.push(BindGroupLayoutEntry {
+        binding: 7,
+        visibility: ShaderStages::VERTEX,
+        ty: BindingType::Sampler(SamplerBindingType::Filtering),
+        count: None,
+    });
+    entries
+}
+
+impl VertexMedia {
+    pub(crate) fn new(gpu: &GpuDevice, groups: &mut BindGroupStore) -> Result<Self, GpuError> {
+        let layout = groups.create_layout(
+            gpu,
+            &BindGroupLayoutDescriptor {
+                label: Some("camera vertex media"),
+                entries: &entries(),
+            },
+        );
+        let volume = |texel: &[u8; 4]| {
+            let size = Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            };
+            let texture = gpu.create_texture(&TextureDescriptor {
+                label: Some("identity media"),
+                size,
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: TextureDimension::D3,
+                format: TextureFormat::Rgba8Unorm,
+                usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+                view_formats: &[],
+            })?;
+            gpu.write_texture(
+                TexelCopyTextureInfo {
+                    texture: &texture,
+                    mip_level: 0,
+                    origin: Origin3d::default(),
+                    aspect: TextureAspect::All,
+                },
+                texel,
+                TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(4),
+                    rows_per_image: Some(1),
+                },
+                size,
+            )?;
+            Ok::<_, GpuError>(texture)
+        };
+        Ok(Self {
+            layout,
+            fallback: [
+                volume(&[0, 0, 0, 0])?,
+                volume(&[255, 255, 255, 255])?,
+                volume(&[0, 0, 0, 255])?,
+            ],
+            sampler: gpu.create_sampler(&SamplerDescriptor {
+                label: Some("vertex media"),
+                mag_filter: FilterMode::Linear,
+                min_filter: FilterMode::Linear,
+                ..Default::default()
+            })?,
+        })
+    }
+
+    pub(crate) fn read(builder: &mut PassBuilder<'_>) {
+        for name in VOLUMES {
+            if builder.has_resource(name) {
+                builder.read(name);
+            }
+        }
+    }
+
+    pub(crate) fn views(&self, res: &RenderResources<'_>) -> Result<[TextureView; 3], GpuError> {
+        let view = |index| {
+            let texture = match res
+                .resource_names
+                .get(VOLUMES[index])
+                .and_then(|id| res.allocations.texture_handle(*id))
+            {
+                Some(handle) => res.textures.texture(handle)?,
+                None => &self.fallback[index],
+            };
+            Ok::<_, GpuError>(texture.create_view(&TextureViewDescriptor::default()))
+        };
+        Ok([view(0)?, view(1)?, view(2)?])
+    }
+
+    pub(crate) fn bind(
+        &self,
+        camera: BufferHandle,
+        res: &RenderResources<'_>,
+    ) -> Result<BindGroup, GpuError> {
+        let views = self.views(res)?;
+        self.bind_views(
+            res.gpu,
+            res.buffers.get(camera)?,
+            res.bind_groups.get_layout(self.layout)?,
+            Some(&views),
+            &[],
+        )
+    }
+
+    pub(crate) fn bind_identity(
+        &self,
+        gpu: &GpuDevice,
+        camera: &Buffer,
+        groups: &BindGroupStore,
+    ) -> Result<BindGroup, GpuError> {
+        self.bind_views(gpu, camera, groups.get_layout(self.layout)?, None, &[])
+    }
+
+    pub(crate) fn bind_views(
+        &self,
+        gpu: &GpuDevice,
+        camera: &Buffer,
+        layout: &BindGroupLayout,
+        views: Option<&[TextureView; 3]>,
+        extra: &[BindGroupEntry<'_>],
+    ) -> Result<BindGroup, GpuError> {
+        let identity;
+        let views = match views {
+            Some(views) => views,
+            None => {
+                identity = self
+                    .fallback
+                    .each_ref()
+                    .map(|texture| texture.create_view(&TextureViewDescriptor::default()));
+                &identity
+            }
+        };
+        let mut entries = vec![
+            BindGroupEntry {
+                binding: 0,
+                resource: camera.as_entire_binding(),
+            },
+            BindGroupEntry {
+                binding: 7,
+                resource: BindingResource::Sampler(&self.sampler),
+            },
+        ];
+        entries.extend(
+            views
+                .iter()
+                .enumerate()
+                .map(|(index, view)| BindGroupEntry {
+                    binding: index as u32 + 4,
+                    resource: BindingResource::TextureView(view),
+                }),
+        );
+        entries.extend_from_slice(extra);
+        gpu.create_bind_group(&BindGroupDescriptor {
+            label: Some("camera vertex media"),
+            layout,
+            entries: &entries,
+        })
+    }
+}

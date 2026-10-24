@@ -171,5 +171,5 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     }
 
     // Stylized shading is display-referred, written as authored.
-    return vec4<f32>(color, base.a);
+    return apply_vertex_media(in, vec4<f32>(color, base.a));
 }

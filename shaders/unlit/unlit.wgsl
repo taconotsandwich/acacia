@@ -73,7 +73,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         }
     }
     // Unlit colour is display-referred, written as authored.
-    return color;
+    return apply_vertex_media(in, color);
 }
 #else
 @group(3) @binding(0) var<uniform> material: MaterialUniforms;
@@ -94,6 +94,6 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         }
     }
     // Unlit colour is display-referred, written as authored.
-    return color;
+    return apply_vertex_media(in, color);
 }
 #endif

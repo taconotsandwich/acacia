@@ -109,7 +109,9 @@ pub fn clustered_lit_and_transmission_use_the_scene_group(fixture: &mut Fixture)
         .fragment_bind_group(
             gpu,
             &fixture.init.pbr_pipeline.scene_color_bg_layout,
-            fixture.buffers.get(fixture.init.camera_ub.buffer).unwrap(),
+            &fixture.init.camera_ub,
+            &fixture.buffers,
+            None,
         )
         .unwrap();
     let lighting = fixture.lighting(
@@ -308,7 +310,9 @@ pub fn all_lobe_textures_match_scalar_reference(fixture: &mut Fixture) {
         .fragment_bind_group(
             gpu,
             &fixture.init.pbr_pipeline.scene_color_bg_layout,
-            fixture.buffers.get(fixture.init.camera_ub.buffer).unwrap(),
+            &fixture.init.camera_ub,
+            &fixture.buffers,
+            None,
         )
         .unwrap();
     let lighting = fixture.lighting(

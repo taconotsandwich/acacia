@@ -6,7 +6,10 @@ use acacia_ecs::GlobalTransform3D;
 use acacia_environment::{Atmosphere, EnvironmentPlugin};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
-use acacia_material::{AlphaMode, MaterialStore, PbrMaterial};
+use acacia_material::{
+    AlphaMode, LitMaterial, MaterialPipelineKind, MaterialStore, PbrMaterial, StylizedMaterial,
+    UnlitMaterial,
+};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::camera::ExposureMode;
 use acacia_render::{CameraClearMode, FrameTargetDescriptor, RenderTargetSettings};
@@ -22,6 +25,8 @@ pub(super) struct SurfaceScene {
     pub samples: u32,
     pub scale: f32,
     pub forward: bool,
+    pub transmission: f32,
+    pub kind: MaterialPipelineKind,
     pub altitude: f32,
     pub role: AtmosphereLight,
     pub base_color: [f32; 4],
@@ -129,20 +134,58 @@ impl SurfaceScene {
             },
         );
         let material = MaterialId(AssetId::new());
-        app.world.resource_mut::<MaterialStore>().insert(
-            material,
-            PbrMaterial {
-                base_color: self.base_color,
-                metallic: 0.0,
-                roughness: 1.0,
-                alpha_mode: if self.forward {
-                    AlphaMode::Blend
-                } else {
-                    AlphaMode::Opaque
+        let alpha_mode = if self.forward {
+            AlphaMode::Blend
+        } else {
+            AlphaMode::Opaque
+        };
+        let store = app.world.resource_mut::<MaterialStore>();
+        match self.kind {
+            MaterialPipelineKind::Pbr => store.insert(
+                material,
+                PbrMaterial {
+                    base_color: self.base_color,
+                    transmission: self.transmission,
+                    lobe_flags: if self.transmission > 0.0 {
+                        acacia_material::MATERIAL_FLAG_TRANSMISSION
+                    } else {
+                        0
+                    },
+                    metallic: 0.0,
+                    roughness: 1.0,
+                    alpha_mode,
+                    ..Default::default()
                 },
-                ..Default::default()
-            },
-        );
+            ),
+            MaterialPipelineKind::Unlit => store.insert(
+                material,
+                UnlitMaterial {
+                    base_color: self.base_color,
+                    alpha_mode,
+                    ..Default::default()
+                },
+            ),
+            MaterialPipelineKind::Lit => store.insert(
+                material,
+                LitMaterial {
+                    base_color: self.base_color,
+                    alpha_mode,
+                    ..Default::default()
+                },
+            ),
+            MaterialPipelineKind::Stylized => store.insert(
+                material,
+                StylizedMaterial {
+                    base_color: self.base_color,
+                    shade_color: self.base_color,
+                    rim_strength: 0.0,
+                    matcap_strength: 0.0,
+                    outline_width: 0.0,
+                    alpha_mode,
+                    ..Default::default()
+                },
+            ),
+        };
         let cube = app.world.spawn();
         app.world.add_component(
             cube,
@@ -168,6 +211,9 @@ impl SurfaceScene {
         );
         configure(&mut app);
         app.run_frame(FrameExecution::UpdateAndRender);
+        target
+            .render_result()
+            .expect("surface frame renders successfully");
         let textures = app.world.resource::<TextureStore>();
         pollster::block_on(acacia_gpu::read_texture_rgba8(
             gpu,

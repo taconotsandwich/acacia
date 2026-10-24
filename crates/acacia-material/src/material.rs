@@ -30,6 +30,7 @@ pub use textures::{
 /// one cohesive argument instead of positional handles.
 #[derive(Clone, Copy)]
 pub struct ForwardPipelineLayouts {
+    pub media_camera_bg_layout: BindGroupLayoutHandle,
     pub camera_bg_layout: BindGroupLayoutHandle,
     pub lighting: LightingLayouts,
     pub model_bg_layout: BindGroupLayoutHandle,

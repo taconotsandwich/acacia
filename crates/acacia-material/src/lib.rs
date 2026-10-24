@@ -41,6 +41,7 @@ pub mod stylized;
 pub mod systems;
 pub mod unlit;
 mod upload_snapshot;
+mod vertex_media;
 
 pub use advanced_plugin::{AdvancedRenderingConfig, AdvancedRenderingPlugin};
 pub use authored_features::register_authored_feature_constructors;

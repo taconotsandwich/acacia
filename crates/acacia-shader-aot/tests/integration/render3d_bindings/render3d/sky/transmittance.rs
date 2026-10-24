@@ -17,6 +17,8 @@ pub fn qualify(gpu: &GpuDevice) {
                         samples,
                         scale,
                         forward,
+                        transmission: 0.0,
+                        kind: acacia_material::MaterialPipelineKind::Pbr,
                         altitude,
                         role,
                     };

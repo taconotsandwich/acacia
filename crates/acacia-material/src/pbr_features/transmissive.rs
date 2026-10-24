@@ -60,6 +60,7 @@ impl RenderFeature for ForwardTransmissiveFeature {
             // overwrites hdr.
             b.read_buffer(SCENE_COLOR_READY);
             let lighting = LightingInputs::read(b);
+            crate::vertex_media::VertexMedia::read(b);
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(pipeline_res) = world.get_resource::<PbrPipelineRes>() else {
                     tracing::warn!("forward_transmissive: PbrPipelineRes missing");
@@ -80,14 +81,25 @@ impl RenderFeature for ForwardTransmissiveFeature {
                     tracing::warn!("forward_transmissive: SceneColorTarget missing");
                     return;
                 };
-                let Ok(camera) = res.buffers.get(camera_ub.buffer) else {
+                let indirect_args = if res.gpu.supports_multi_draw_indirect() {
+                    world
+                        .get_resource::<IndirectDrawBuffer>()
+                        .and_then(|indirect| indirect.gpu_buffer())
+                        .and_then(|handle| res.buffers.get(handle).ok())
+                } else {
+                    None
+                };
+
+                let Ok(media_views) = camera_ub.media.views(res) else {
                     tracing::warn!("forward_transmissive: camera buffer lookup failed");
                     return;
                 };
                 let Ok(camera_bg) = scene_color.fragment_bind_group(
                     res.gpu,
                     &pipeline_res.scene_color_bg_layout,
-                    camera,
+                    &camera_ub,
+                    res.buffers,
+                    Some(&media_views),
                 ) else {
                     tracing::warn!("forward_transmissive: camera bind group creation failed");
                     return;
