@@ -32,8 +32,15 @@ fn reconstruct_world_position(uv: vec2<f32>, depth: f32, inv_vp: mat4x4<f32>) ->
     return world.xyz / world.w;
 }
 
+struct DeferredLightingOutput {
+    @location(0) color: vec4<f32>,
+#ifdef HAS_SSS_SPLIT
+    @location(1) irradiance: vec4<f32>,
+#endif
+};
+
 @fragment
-fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
+fn fs_main(in: FullscreenOutput) -> DeferredLightingOutput {
     let depth = textureLoad(gbuffer_depth, vec2<i32>(in.position.xy), 0);
     let albedo = textureSample(gbuffer_albedo, gbuffer_sampler, in.uv);
     let normal_sample = textureSample(gbuffer_normal, gbuffer_sampler, in.uv);
@@ -62,14 +69,22 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     let view_dir = normalize(camera.camera_position - world_pos);
 
     // The screen-space ambient occlusion darkens the ambient light alone.
-    let ambient = shade_indirect(surface, view_dir) * screen_occlusion(in.uv);
+    let ambient = scale_pbr_lighting(shade_indirect(surface, view_dir), screen_occlusion(in.uv));
 
     // `hdr` holds cd/m² × pre_exposure: direct and probe light take the
     // camera's exposure here, while the G-buffer already holds emissive in
     // nits × pre_exposure.
     let direct = shade_direct(surface, in.position.xy, world_pos, view_dir);
-    let color = (ambient + direct) * camera.pre_exposure + surface.emissive;
-
-    // Preserve the radiance through exposure, then stay finite in hdr.
-    return vec4<f32>(min(color, vec3<f32>(HALF_MAX)), 1.0);
+    let light = add_pbr_lighting(ambient, direct);
+    var output: DeferredLightingOutput;
+#ifdef HAS_SSS_SPLIT
+    let sharp = light.specular * camera.pre_exposure + surface.emissive;
+    let diffuse = light.diffuse_irradiance * camera.pre_exposure;
+    output.color = vec4<f32>(min(sharp, vec3<f32>(HALF_MAX)), 1.0);
+    output.irradiance = vec4<f32>(min(diffuse, vec3<f32>(HALF_MAX)), 0.0);
+#else
+    let color = pbr_radiance(surface, light) * camera.pre_exposure + surface.emissive;
+    output.color = vec4<f32>(min(color, vec3<f32>(HALF_MAX)), 1.0);
+#endif
+    return output;
 }

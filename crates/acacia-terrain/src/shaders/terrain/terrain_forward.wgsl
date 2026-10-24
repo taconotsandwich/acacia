@@ -21,9 +21,9 @@ fn fs_forward_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let view_dir = normalize(view.camera_world.xyz - in.world_position);
     // Terrain binds its own light buffer rather than the lighting group,
     // so it takes every light unshadowed and the flat ambient.
-    var color = flat_ambient(surface);
+    var color = pbr_radiance(surface, flat_ambient(surface));
     for (var i = 0u; i < light_buffer.count; i = i + 1u) {
-        color = color + shade_light(surface, light_buffer.lights[i], in.world_position, 0.0, view_dir);
+        color = color + pbr_radiance(surface, shade_light(surface, light_buffer.lights[i], in.world_position, 0.0, view_dir));
     }
     // Light (in nits) takes the drawing camera's exposure, as mesh
     // forward lighting does.

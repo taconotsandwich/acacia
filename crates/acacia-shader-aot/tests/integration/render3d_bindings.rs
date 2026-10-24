@@ -214,3 +214,23 @@ fn portable_clouds_cover_the_sky_without_covering_foreground() {
     };
     render3d::sky::clouds::qualify(&gpu);
 }
+
+#[test]
+fn deferred_split_keeps_diffuse_apart_from_specular_and_emission() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::deferred::split_diffuse_preserves_specular_and_emission(&mut render3d::Fixture::new(
+        &gpu,
+    ));
+}
+
+#[test]
+fn portable_deferred_split_keeps_diffuse_apart_from_specular_and_emission() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::deferred::split_diffuse_preserves_specular_and_emission(&mut render3d::Fixture::new(
+        &gpu,
+    ));
+}

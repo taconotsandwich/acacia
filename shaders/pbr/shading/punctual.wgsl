@@ -31,11 +31,11 @@ fn shade_light(
     world_pos: vec3<f32>,
     view_depth: f32,
     view_dir: vec3<f32>,
-) -> vec3<f32> {
+) -> PbrLighting {
     let light_type = light.direction_type.w;
     // area.wgsl shades rect and disc lights; forward terrain leaves them out.
     if (light_type > 2.5) {
-        return vec3<f32>(0.0);
+        return no_pbr_lighting();
     }
     let light_color = light.color_intensity.xyz * light.color_intensity.w;
     // A strand has no normal: the side of it facing the viewer offsets its
@@ -73,7 +73,7 @@ fn shade_light(
     }
     attenuation = attenuation * shadow_visibility(light, world_pos, view_depth, normal);
     if (hair) {
-        return hair_bsdf(surface, light_dir, view_dir) * light_color * attenuation;
+        return PbrLighting(vec3<f32>(0.0), hair_bsdf(surface, light_dir, view_dir) * light_color * attenuation);
     }
 
     let n_dot_l = max(dot(normal, light_dir), 0.0);
@@ -83,7 +83,7 @@ fn shade_light(
     // `n_dot_l <= 0` (the coat normal equals the base normal).
     let coat_n_dot_l = max(dot(surface.clearcoat_normal, light_dir), 0.0);
     if (n_dot_l <= 0.0 && coat_n_dot_l <= 0.0) {
-        return vec3<f32>(0.0);
+        return no_pbr_lighting();
     }
 
     let n_dot_v = max(dot(normal, view_dir), EPSILON);
@@ -133,18 +133,19 @@ fn shade_light(
     // KHR_materials_transmission: the transmitted fraction replaces the
     // diffuse reflection; the specular lobe above is unaffected. Zero for
     // non-transmissive materials, leaving the diffuse term unchanged.
-    let diffuse = kd * surface.base_color.rgb / PI * (1.0 - surface.transmission);
+    let diffuse = kd / PI * (1.0 - surface.transmission);
 
     // Base layer radiance (Cook-Torrance). `n_dot_l` clamps the back hemisphere
     // to zero, so a coat-only lit fragment contributes nothing here.
-    var base = (diffuse + specular) * light_color * attenuation * n_dot_l;
+    var base = PbrLighting(diffuse * light_color * attenuation * n_dot_l,
+        specular * light_color * attenuation * n_dot_l);
 
     // An Eye's iris takes the diffuse light along its own normal, under the
     // cornea's reflection. Its coat normal is the iris normal, so the light
     // reaching neither the cornea nor the iris has returned above.
     if (surface.model == SHADING_MODEL_EYE) {
         let iris_n_dot_l = max(dot(surface_diffuse_normal(surface), light_dir), 0.0);
-        base = (diffuse * iris_n_dot_l + specular * n_dot_l) * light_color * attenuation;
+        base.diffuse_irradiance = diffuse * iris_n_dot_l * light_color * attenuation;
     }
 
     // Sheen lobe (Charlie D + Ashikhmin V, Filament / glTF KHR_materials_sheen)
@@ -162,7 +163,8 @@ fn shade_light(
         let sheen_radiance = surface.sheen_color * sheen_d * sheen_v
             * light_color * attenuation * n_dot_l;
         let albedo_scale = 1.0 - sheen_max * sheen_directional_albedo(n_dot_v, sheen_alpha);
-        base = base * albedo_scale + sheen_radiance;
+        base = scale_pbr_lighting(base, albedo_scale);
+        base.specular = base.specular + sheen_radiance;
     }
 
     if (surface.clearcoat <= 0.0) {
@@ -182,5 +184,7 @@ fn shade_light(
     let coat_specular = dc * vc * fcc;
     let coat = vec3<f32>(coat_specular) * light_color * attenuation * coat_n_dot_l;
 
-    return base * (1.0 - fcc) + coat;
+    base = scale_pbr_lighting(base, 1.0 - fcc);
+    base.specular = base.specular + coat;
+    return base;
 }

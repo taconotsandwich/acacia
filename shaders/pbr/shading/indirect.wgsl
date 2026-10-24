@@ -61,9 +61,9 @@ fn screen_occlusion(uv: vec2<f32>) -> f32 {
     return mix(top, bottom, weight.y);
 }
 
-fn shade_indirect(surface: PbrSurface, view_dir: vec3<f32>) -> vec3<f32> {
+fn shade_indirect(surface: PbrSurface, view_dir: vec3<f32>) -> PbrLighting {
     if surface.model == SHADING_MODEL_HAIR {
-        return shade_indirect_hair(surface, view_dir);
+        return PbrLighting(vec3<f32>(0.0), shade_indirect_hair(surface, view_dir));
     }
     // The transmitted fraction of the dielectric diffuse is not reflected,
     // as in `shade_light`.
@@ -111,9 +111,9 @@ fn shade_indirect(surface: PbrSurface, view_dir: vec3<f32>) -> vec3<f32> {
         ).rgb;
         let f_ibl = fresnel_schlick_color_f90(n_dot_v, f0, f90);
         let kd_ibl = (vec3<f32>(1.0) - f_ibl) * (1.0 - surface.metallic);
-        let ibl_diffuse = kd_ibl * diffuse_irradiance * surface.base_color.rgb * reflected_diffuse;
+        let ibl_diffuse = kd_ibl * diffuse_irradiance * reflected_diffuse;
 
-        return (ibl_diffuse + ibl_specular) * surface.occlusion;
+        return PbrLighting(ibl_diffuse * surface.occlusion, ibl_specular * surface.occlusion);
     }
     return flat_ambient(surface);
 }

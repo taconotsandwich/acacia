@@ -179,7 +179,12 @@ pub const PBR_DEFERRED_LIGHTING: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/pbr/shading/indirect.wgsl"),
         include_pair!("shaders/fullscreen.wgsl"),
     ],
-    define_sets: &[&[], &["HAS_SHADOWS"]],
+    define_sets: &[
+        &[],
+        &["HAS_SHADOWS"],
+        &["HAS_SSS_SPLIT"],
+        &["HAS_SHADOWS", "HAS_SSS_SPLIT"],
+    ],
 };
 
 /// Stylized (toon) forward shader, compiled by `StylizedPipelineRes::new`.
