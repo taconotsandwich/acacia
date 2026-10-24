@@ -73,6 +73,11 @@ fn qualify_material(
                                 } else {
                                     EnvironmentEffects::SKY
                                 };
+                                if transparent && transmission == 0.0 {
+                                    // Keep layered alpha changes above 8-bit readback
+                                    // quantization, including the two-sided stylized cube.
+                                    camera.exposure.ev100 = 9.0;
+                                }
                                 camera.projection = Projection::Perspective {
                                     fov_y: 1.0,
                                     aspect: 1.0,
@@ -141,7 +146,9 @@ fn qualify_material(
                                 let h = half[center + channel];
                                 a.min(b) < h && h < a.max(b)
                             }),
-                            "half alpha must mix the fogged surface with the background"
+                            "half alpha must mix the fogged surface with the background: zero={:?} half={:?} one={color:?}",
+                            &invisible[center..center + 3],
+                            &half[center..center + 3],
                         );
                         for channel in 0..3 {
                             let a = invisible[center + channel];
