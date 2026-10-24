@@ -137,11 +137,11 @@ fn shadowed_fog(
     };
     let (mut app, pixels) = fog_app(gpu, shaders, samples, scene, fog());
     let maps = {
-        let mut textures = app.world.resource_mut::<TextureStore>();
+        let textures = app.world.resource_mut::<TextureStore>();
         ShadowMaps {
-            cascades: depth_array(gpu, &mut textures, 2, 1..2, depth),
-            points: depth_array(gpu, &mut textures, 12, 6..12, depth),
-            spots: depth_array(gpu, &mut textures, 2, 1..2, depth),
+            cascades: depth_array(gpu, textures, 2, 1..2, depth),
+            points: depth_array(gpu, textures, 12, 6..12, depth),
+            spots: depth_array(gpu, textures, 2, 1..2, depth),
             clustered,
         }
     };
