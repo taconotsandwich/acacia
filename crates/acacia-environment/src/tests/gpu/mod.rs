@@ -437,3 +437,19 @@ fn portable_aerial_composite_preserves_rgb_transmission_and_coverage() {
     };
     aerial_apply::qualify(&gpu);
 }
+
+#[test]
+fn atmosphere_zones_keep_views_and_capture_independent() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    sky_view::check_zoned_views(&gpu);
+}
+
+#[test]
+fn portable_atmosphere_zones_keep_views_and_capture_independent() {
+    let Some(gpu) = portable_gpu() else {
+        return;
+    };
+    sky_view::check_zoned_views(&gpu);
+}

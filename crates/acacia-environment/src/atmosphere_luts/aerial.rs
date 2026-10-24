@@ -1,6 +1,5 @@
 //! Per-view atmosphere transport to finite distances along the camera rays.
 use std::collections::BTreeSet;
-use std::sync::Arc;
 
 use acacia_ecs::World;
 use acacia_gpu::api::*;
@@ -100,10 +99,10 @@ pub(super) fn build(graph: &mut RenderGraph, world: &World, slices: u32) -> bool
     let Some(luts) = world.get_resource::<AtmosphereLuts>() else {
         return false;
     };
-    if luts.scene.is_none() || luts.view.is_none() {
+    if luts.view_scene.is_none() || luts.view.is_none() {
         return false;
     }
-    let Some(lut) = luts.gpu.as_ref().map(Arc::clone) else {
+    let Some(lut) = luts.current_gpu() else {
         return false;
     };
     let Some(camera) = world
@@ -112,7 +111,13 @@ pub(super) fn build(graph: &mut RenderGraph, world: &World, slices: u32) -> bool
     else {
         return false;
     };
+    luts.build_output_tables(graph);
     graph.add_compute_pass("atmosphere_aerial", |builder| {
+        for table in [super::TRANSMITTANCE_LUT, super::MULTISCATTERING_LUT] {
+            if builder.has_resource(table) {
+                builder.read(table);
+            }
+        }
         for name in [LUMINANCE, TRANSMITTANCE] {
             builder.write_volume(
                 name,

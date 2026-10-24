@@ -111,8 +111,8 @@ fn render_view(app: &mut App, gpu: &GpuDevice) -> Option<Vec<Vec3>> {
         return None;
     }
     assert_eq!(
-        acacia_render::debug::pass_names(&graph),
-        ["atmosphere_sky_view"]
+        acacia_render::debug::pass_names(&graph).last(),
+        Some(&"atmosphere_sky_view")
     );
     graph.keep_texture(SKY_VIEW_LUT);
     let mut pool = TexturePool::new();
@@ -282,4 +282,124 @@ pub(super) fn check_sky_view(gpu: &GpuDevice) {
 
     app.world.remove::<Atmosphere>(entity);
     assert!(render_view(&mut app, gpu).is_none(), "atmosphere removed");
+}
+
+pub(super) fn check_zoned_views(gpu: &GpuDevice) {
+    use crate::atmosphere_zone::AtmosphereOverride;
+    use acacia_core::AssetId;
+    use acacia_loader::Handle;
+    use acacia_render::{CurrentRenderZones, ZonePoint};
+    use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D, ZoneValue};
+    let make = |haze| {
+        let mut app = super::app(gpu);
+        acacia_zone::install(&mut app.world);
+        super::sky::add_view(&mut app, gpu);
+        let camera = app.world.spawn();
+        app.world.insert(
+            camera,
+            GlobalTransform3D {
+                position: Vec3::new(1000.0, 100.0, 0.0),
+                ..Default::default()
+            },
+        );
+        set_output(&mut app, Some(camera), 1e-4);
+        let entity = app.world.spawn();
+        app.world.insert(
+            entity,
+            Atmosphere {
+                haze,
+                ..Default::default()
+            },
+        );
+        spawn_light(
+            &mut app,
+            sun(AtmosphereLight::Primary, Vec3::ONE, 100_000.0),
+            towards(20.0, 30.0),
+        );
+        app
+    };
+    let mut reference = make(4.0);
+    let expected = render_view(&mut reference, gpu).unwrap();
+    let mut app = make(1.0);
+    let clear = render_view(&mut app, gpu).unwrap();
+    let profile = Handle::new(AssetId::new());
+    assert!(profile.set_loading());
+    assert!(
+        profile.set_loaded(ZoneProfile::new().with(AtmosphereOverride {
+            haze: ZoneValue::set(4.0),
+            ..Default::default()
+        }))
+    );
+    let zone = app.world.spawn();
+    app.world.insert(
+        zone,
+        Zone3D {
+            shape: ZoneShape3D::Box,
+            box_size: Vec3::splat(10.0),
+            layers: 1,
+            profile,
+            ..Default::default()
+        },
+    );
+    app.world.insert(
+        zone,
+        GlobalTransform3D {
+            position: Vec3::new(1000.0, 100.0, 0.0),
+            ..Default::default()
+        },
+    );
+    let initial_capture = app
+        .world
+        .resource::<crate::environment_capture::EnvironmentCapture>()
+        .count();
+    for layers in [1, 2, 1, 2] {
+        app.world.insert_resource(CurrentRenderZones {
+            point: ZonePoint::Point3D(Vec3::new(1000.0, 100.0, 0.0)),
+            layers,
+        });
+        let actual = render_view(&mut app, gpu).unwrap();
+        let wanted = if layers == 1 { &expected } else { &clear };
+        let worst = actual
+            .iter()
+            .zip(wanted)
+            .map(|(a, b)| ((a - b).abs() / b.max(Vec3::splat(0.001))).max_element())
+            .fold(0.0_f32, f32::max);
+        eprintln!("zoned sky layers={layers}: error={worst}");
+        assert!(
+            worst == 0.0,
+            "each view must use its zone medium, error {worst}"
+        );
+        assert_eq!(
+            app.world
+                .resource::<crate::environment_capture::EnvironmentCapture>()
+                .count(),
+            initial_capture,
+            "view zones must not recapture the origin sky"
+        );
+    }
+    app.world
+        .get_component_mut::<GlobalTransform3D>(zone)
+        .unwrap()
+        .position = Vec3::ZERO;
+    render(&mut app, gpu);
+    assert_eq!(
+        app.world
+            .resource::<crate::environment_capture::EnvironmentCapture>()
+            .count(),
+        initial_capture + 1
+    );
+    super::check_tables(
+        &app,
+        gpu,
+        &Atmosphere {
+            haze: 4.0,
+            ..Default::default()
+        }
+        .medium(),
+    );
+    let actual = render_view(&mut app, gpu).unwrap();
+    assert!(
+        actual.iter().zip(&clear).all(|(a, b)| a == b),
+        "origin capture must not change a camera outside the zone"
+    );
 }

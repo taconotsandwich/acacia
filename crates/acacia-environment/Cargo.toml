@@ -10,6 +10,7 @@ authoring = [
     "runtime",
     "acacia-api-desc/authoring",
     "acacia-node/authoring",
+    "acacia-zone/authoring",
 ]
 # The components that author the environment, their node descriptors and the
 # plugin that registers both. The CPU atmosphere model stays outside it, so a
@@ -21,6 +22,7 @@ runtime = [
     "dep:acacia-app",
     "dep:acacia-node",
     "dep:serde",
+    "dep:acacia-zone",
 ]
 # The environment domain's C ABI for the managed bridge. acacia-runtime turns
 # it on with the acacia-environment3d package so the exports reach the program
@@ -64,6 +66,7 @@ acacia-render = { path = "../acacia-render", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
+acacia-zone = { path = "../acacia-zone", default-features = false, features = ["dimension-3d"], optional = true }
 bytemuck = { workspace = true, optional = true }
 glam.workspace = true
 tracing = { workspace = true, optional = true }
@@ -71,6 +74,7 @@ serde = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-post = { path = "../acacia-post", features = ["shader-authoring"] }
 acacia-gpu = { path = "../acacia-gpu", features = ["wgpu-alternative"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }

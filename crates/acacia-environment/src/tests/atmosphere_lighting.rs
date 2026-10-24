@@ -81,3 +81,72 @@ fn missing_atmosphere_or_camera_clears_the_previous_outputs_tint() {
     world.resource_mut::<CurrentRenderCamera>().entity = None;
     assert_eq!(primary(&mut world), Vec3::ONE);
 }
+
+#[test]
+fn zones_change_each_outputs_atmosphere_without_changing_the_scene() {
+    use crate::atmosphere_zone::AtmosphereOverride;
+    use acacia_core::AssetId;
+    use acacia_loader::Handle;
+    use acacia_render::{CurrentRenderZones, ZonePoint};
+    use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D, ZoneValue};
+    let (mut world, _, _) = scene();
+    acacia_zone::install(&mut world);
+    acacia_zone::register_zone_override::<AtmosphereOverride>(&mut world);
+    let clear = primary(&mut world);
+    let profile = Handle::new(AssetId::new());
+    assert!(profile.set_loading());
+    assert!(
+        profile.set_loaded(ZoneProfile::new().with(AtmosphereOverride {
+            haze: ZoneValue::set(7.0),
+            ..Default::default()
+        }))
+    );
+    let zone = world.spawn();
+    world.insert(
+        zone,
+        Zone3D {
+            shape: ZoneShape3D::Box,
+            box_size: Vec3::splat(10.0),
+            weight: 0.5,
+            layers: 1,
+            profile,
+            ..Default::default()
+        },
+    );
+    world.insert(zone, GlobalTransform3D::default());
+    world.insert_resource(CurrentRenderZones {
+        point: ZonePoint::Point3D(Vec3::ZERO),
+        layers: 1,
+    });
+    let actual = primary(&mut world);
+    let scene = Atmosphere {
+        haze: 4.0,
+        ..Default::default()
+    };
+    let view = sky_view::sky_view(&world, &scene).unwrap();
+    let expected = scene
+        .medium()
+        .transmittance_to_top(view.radius, view.lights[0].direction().y);
+    assert!(
+        actual.abs_diff_eq(expected, 1e-6),
+        "zoned transmission {actual:?}, expected {expected:?}"
+    );
+    assert!(actual.cmplt(clear).all());
+    assert_eq!(
+        world
+            .resource::<AtmosphereLuts>()
+            .scene
+            .as_ref()
+            .unwrap()
+            .haze,
+        1.0
+    );
+    world.resource_mut::<CurrentRenderZones>().layers = 2;
+    assert_eq!(primary(&mut world), clear);
+    world.resource_mut::<CurrentRenderZones>().layers = 1;
+    assert_eq!(primary(&mut world), actual);
+    world.set_component_enabled::<Zone3D>(zone, false);
+    assert_eq!(primary(&mut world), clear);
+    world.remove_resource::<CurrentRenderZones>();
+    assert_eq!(primary(&mut world), clear);
+}

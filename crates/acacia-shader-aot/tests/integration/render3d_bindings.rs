@@ -182,3 +182,19 @@ fn portable_transmissive_surfaces_receive_media_at_vertex_depth() {
     render3d::sky::aerial::qualify_glass(&gpu);
     render3d::sky::fog::qualify_glass(&gpu);
 }
+
+#[test]
+fn atmosphere_zones_reach_each_rendering_path() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::transmittance::qualify_zones(&gpu);
+}
+
+#[test]
+fn portable_atmosphere_zones_reach_each_rendering_path() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::transmittance::qualify_zones(&gpu);
+}

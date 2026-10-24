@@ -11,6 +11,8 @@ pub mod atmosphere;
 pub mod atmosphere_component;
 #[cfg(feature = "runtime-render")]
 mod atmosphere_luts;
+#[cfg(feature = "runtime")]
+mod atmosphere_zone;
 #[cfg(feature = "runtime-render")]
 mod cloud_noise;
 #[cfg(all(test, feature = "runtime-render"))]

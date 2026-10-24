@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use acacia_core::Entity;
-use acacia_ecs::{Active, Query, Res, ResMut, Resource, World};
+use acacia_ecs::{Active, Resource, World};
 use acacia_gpu::api::BindGroupLayout;
 use acacia_gpu::{BindGroupStore, GpuDevice, GpuDeviceId, TextureHandle, TextureStore};
 use acacia_material::CameraUniformBuffer;
@@ -39,27 +39,62 @@ pub(crate) const MULTISCATTERING_LUT: &str = "atmosphere_multiscattering_lut";
 /// The view graph's name for the sky-view table.
 pub(crate) const SKY_VIEW_LUT: &str = "atmosphere_sky_view_lut";
 
-/// The tables on the GPU and the medium they were last asked to hold.
+/// One cached table pair. The capture and output caches use the same builder.
 #[derive(Default)]
-pub(crate) struct AtmosphereLuts {
-    device: Option<GpuDeviceId>,
+struct LutTables {
     gpu: Option<Arc<LutGpu>>,
-    /// The medium the tables hold, or are being built to hold.
     medium: Option<AtmosphereMedium>,
-    /// The scene's atmosphere this frame.
-    scene: Option<Atmosphere>,
-    /// The sky-view inputs of the view being rendered, if it draws one.
-    view: Option<GpuSkyView>,
-    /// The physical sky's pipeline, for the targets it was last built for.
-    sky: Option<Arc<SkyGpu>>,
-    /// Counts the media the tables were asked to hold.
     generation: u64,
-    /// The generation the tables hold, stored by the frame graph pass that
-    /// finishes them.
     built: Arc<AtomicU64>,
 }
 
+/// The authored atmosphere, stable capture tables and bounded output cache.
+#[derive(Default)]
+pub(crate) struct AtmosphereLuts {
+    device: Option<GpuDeviceId>,
+    tables: LutTables,
+    output: LutTables,
+    output_tables: bool,
+    scene: Option<Atmosphere>,
+    capture_scene: Option<Atmosphere>,
+    view_scene: Option<Atmosphere>,
+    view: Option<GpuSkyView>,
+    sky: Option<Arc<SkyGpu>>,
+}
+
 impl Resource for AtmosphereLuts {}
+
+impl LutTables {
+    fn prepare(
+        &mut self,
+        gpu: &GpuDevice,
+        library: &ShaderLibrary,
+        textures: &mut TextureStore,
+        medium: AtmosphereMedium,
+    ) -> Result<(), ShaderError> {
+        if self.gpu.is_none() {
+            self.gpu = Some(Arc::new(LutGpu::new(gpu, library, textures)?));
+        }
+        if self.medium != Some(medium) {
+            self.gpu
+                .as_ref()
+                .expect("atmosphere tables made")
+                .write(gpu, &medium)?;
+            self.medium = Some(medium);
+            self.generation += 1;
+        }
+        Ok(())
+    }
+
+    fn pending(&self) -> Option<LutBuild> {
+        let gpu = self.gpu.as_ref()?;
+        (self.built.load(Ordering::Acquire) != self.generation).then(|| LutBuild {
+            gpu: Arc::clone(gpu),
+            generation: self.generation,
+            built: Arc::clone(&self.built),
+        })
+    }
+}
 
 /// One build of the tables, for the frame graph to run.
 struct LutBuild {
@@ -69,38 +104,43 @@ struct LutBuild {
 }
 
 impl AtmosphereLuts {
-    /// Make the tables hold the medium of `scene`, the scene's atmosphere,
-    /// if it has one. The textures and pipelines are made for the first
-    /// medium on each device; a new device starts over, and the old device's
-    /// textures go with its store.
     fn prepare(
         &mut self,
         gpu: &GpuDevice,
         library: &ShaderLibrary,
         textures: &mut TextureStore,
         scene: Option<Atmosphere>,
+        capture_scene: Option<Atmosphere>,
     ) -> Result<(), ShaderError> {
         if self.device != Some(gpu.id()) {
             *self = Self {
                 device: Some(gpu.id()),
-                ..Self::default()
+                ..Default::default()
             };
         }
-        let medium = scene.as_ref().map(Atmosphere::medium);
         self.scene = scene;
-        let Some(medium) = medium else {
-            return Ok(());
-        };
-        if self.gpu.is_none() {
-            self.gpu = Some(Arc::new(LutGpu::new(gpu, library, textures)?));
-        }
-        let lut = self.gpu.as_ref().expect("atmosphere tables made");
-        if self.medium != Some(medium) {
-            lut.write(gpu, &medium)?;
-            self.medium = Some(medium);
-            self.generation += 1;
+        self.capture_scene = capture_scene;
+        if let Some(scene) = &self.capture_scene {
+            self.tables
+                .prepare(gpu, library, textures, scene.medium())?;
         }
         Ok(())
+    }
+
+    fn current_gpu(&self) -> Option<Arc<LutGpu>> {
+        if self.output_tables {
+            self.output.gpu.clone()
+        } else {
+            self.tables.gpu.clone()
+        }
+    }
+
+    fn build_output_tables(&self, graph: &mut RenderGraph) {
+        if self.output_tables && !graph.has_resource(TRANSMITTANCE_LUT) {
+            if let Some(build) = self.output.pending() {
+                build.add_passes(graph);
+            }
+        }
     }
 
     /// Build the physical sky's pipeline for the targets of `settings`,
@@ -128,21 +168,17 @@ impl AtmosphereLuts {
     /// The build the tables wait for, if the scene has an atmosphere they
     /// do not hold yet.
     fn pending(&self) -> Option<LutBuild> {
-        let gpu = self.gpu.as_ref().filter(|_| self.scene.is_some())?;
-        (self.built.load(Ordering::Acquire) != self.generation).then(|| LutBuild {
-            gpu: Arc::clone(gpu),
-            generation: self.generation,
-            built: Arc::clone(&self.built),
-        })
+        self.capture_scene.as_ref()?;
+        self.tables.pending()
     }
 
     /// The tables for the view being rendered to build its sky-view table
     /// from, if it draws one under the scene's atmosphere.
     fn sky_view(&self) -> Option<Arc<LutGpu>> {
-        if self.view.is_none() || self.scene.is_none() {
+        if self.view.is_none() || self.view_scene.is_none() {
             return None;
         }
-        self.gpu.clone()
+        self.current_gpu()
     }
 
     /// The tables and the pipeline the view being rendered draws its
@@ -158,15 +194,15 @@ impl AtmosphereLuts {
     /// from and the generation of the medium the tables are asked to hold,
     /// if the scene has an atmosphere and the tables are made.
     pub(crate) fn capture(&self, world: &World) -> Option<(Arc<LutGpu>, GpuSkyView, u64)> {
-        let gpu = self.gpu.as_ref()?;
-        let view = sky_view::capture_view(world, self.scene.as_ref()?)?;
-        Some((Arc::clone(gpu), view, self.generation))
+        let gpu = self.tables.gpu.as_ref()?;
+        let view = sky_view::capture_view(world, self.capture_scene.as_ref()?)?;
+        Some((Arc::clone(gpu), view, self.tables.generation))
     }
 
     /// The transmittance and multi-scattering textures, once made.
     #[cfg(test)]
     pub(crate) fn textures(&self) -> Option<[TextureHandle; 2]> {
-        let gpu = self.gpu.as_ref()?;
+        let gpu = self.tables.gpu.as_ref()?;
         Some([gpu.transmittance, gpu.multiscattering])
     }
 
@@ -230,7 +266,15 @@ impl EnvironmentPassBuilder for AtmospherePasses {
         let Some((gpu, _, _)) = atmosphere_sky(world) else {
             return;
         };
+        world
+            .resource::<AtmosphereLuts>()
+            .build_output_tables(graph);
         graph.add_pass("atmosphere_sky_view", |b| {
+            for table in [TRANSMITTANCE_LUT, MULTISCATTERING_LUT] {
+                if b.has_resource(table) {
+                    b.read(table);
+                }
+            }
             b.write_color_fixed(
                 SKY_VIEW_LUT,
                 LUT_FORMAT,
@@ -279,71 +323,103 @@ fn atmosphere_sky(world: &World) -> Option<(Arc<LutGpu>, Arc<SkyGpu>, RenderTarg
     Some((lut, sky, settings))
 }
 
-/// The camera uniforms the views are drawn with and the targets they draw
-/// into.
-type ViewTargets<'w> = (
-    Option<Res<'w, CameraUniformBuffer>>,
-    Option<Res<'w, BindGroupStore>>,
-    Option<Res<'w, RenderTargetSettings>>,
-);
-
-/// Point the tables at the scene's atmosphere before the frame renders: the
-/// enabled, valid [`Atmosphere`] on the lowest entity. The physical sky's
-/// pipeline follows the views' targets.
-pub(crate) fn prepare_atmosphere_luts(
-    atmospheres: Query<'_, (Entity, &Atmosphere), Active>,
-    gpu: Option<Res<'_, GpuDevice>>,
-    shaders: Option<Res<'_, ShaderVariantCache>>,
-    textures: Option<ResMut<'_, TextureStore>>,
-    (camera, bind_groups, settings): ViewTargets<'_>,
-    mut luts: ResMut<'_, AtmosphereLuts>,
-) {
-    let (Some(gpu), Some(shaders), Some(mut textures)) = (gpu, shaders, textures) else {
+/// Prepare the capture at its stable world origin, independent of view order.
+pub(crate) fn prepare_atmosphere_luts(world: &mut World) {
+    let mut selected: Option<(Entity, Atmosphere)> = None;
+    world.query_each::<(Entity, &Atmosphere), Active, ()>(|(entity, atmosphere)| {
+        if atmosphere.validate().is_ok()
+            && selected.as_ref().is_none_or(|(lowest, _)| entity < *lowest)
+        {
+            selected = Some((entity, atmosphere.clone()));
+        }
+    });
+    let scene = selected.map(|(_, scene)| scene);
+    let capture_scene = scene.as_ref().and_then(|scene| {
+        crate::atmosphere_zone::at_point(world, scene, glam::Vec3::ZERO, u32::MAX)
+    });
+    let Some(mut luts) = world.remove_resource::<AtmosphereLuts>() else {
         return;
     };
-    let scene = atmospheres
-        .iter()
-        .filter(|(_, atmosphere)| atmosphere.validate().is_ok())
-        .min_by_key(|(entity, _)| *entity)
-        .map(|(_, atmosphere)| atmosphere.clone());
-    if let Err(error) = luts.prepare(&gpu, shaders.library(), &mut textures, scene) {
-        tracing::warn!("Atmosphere lookup tables failed: {error}");
-    }
-    let camera = camera
-        .zip(bind_groups)
-        .and_then(|(camera, groups)| groups.get_layout(camera.layout).ok().cloned());
-    if let Some(camera) = camera {
-        let settings = settings.map(|settings| *settings).unwrap_or_default();
-        if let Err(error) = luts.prepare_sky(&gpu, shaders.library(), &camera, &settings) {
-            tracing::warn!("Physical sky pipeline failed: {error}");
+    if let Some(mut textures) = world.remove_resource::<TextureStore>() {
+        if let (Some(gpu), Some(shaders)) = (
+            world.get_resource::<GpuDevice>(),
+            world.get_resource::<ShaderVariantCache>(),
+        ) {
+            if let Err(error) =
+                luts.prepare(&gpu, shaders.library(), &mut textures, scene, capture_scene)
+            {
+                tracing::warn!("Atmosphere lookup tables failed: {error}");
+            }
         }
+        world.insert_resource(textures);
+    }
+    prepare_sky_pipeline(world, &mut luts);
+    world.insert_resource(luts);
+}
+
+fn prepare_sky_pipeline(world: &World, luts: &mut AtmosphereLuts) {
+    let (Some(gpu), Some(shaders), Some(camera), Some(groups)) = (
+        world.get_resource::<GpuDevice>(),
+        world.get_resource::<ShaderVariantCache>(),
+        world.get_resource::<CameraUniformBuffer>(),
+        world.get_resource::<BindGroupStore>(),
+    ) else {
+        return;
+    };
+    let Ok(layout) = groups.get_layout(camera.layout) else {
+        return;
+    };
+    let settings = world
+        .get_resource::<RenderTargetSettings>()
+        .map(|settings| *settings)
+        .unwrap_or_default();
+    if let Err(error) = luts.prepare_sky(&gpu, shaders.library(), layout, &settings) {
+        tracing::warn!("Physical sky pipeline failed: {error}");
     }
 }
 
-/// Write the sky-view inputs of the view about to be rendered, from its
-/// camera and the scene's atmosphere lights. A view without a camera in the
-/// world, or a scene without an atmosphere, builds no sky-view table.
+/// Resolve and prepare only the next output, retaining the capture's tables.
 pub(crate) fn prepare_sky_view(world: &mut World) {
-    let view = write_sky_view(world);
-    if let Some(luts) = world.get_resource_mut::<AtmosphereLuts>() {
-        luts.view = view;
-    }
-}
-
-/// The sky-view inputs of the view about to be rendered, written for its
-/// graph to read.
-fn write_sky_view(world: &World) -> Option<GpuSkyView> {
-    let luts = world.get_resource::<AtmosphereLuts>()?;
-    let lut = luts.gpu.as_ref()?;
-    let view = sky_view::sky_view(world, luts.scene.as_ref()?)?;
-    let gpu = world.get_resource::<GpuDevice>()?;
-    match lut.write_view(&gpu, &view) {
-        Ok(()) => Some(view),
-        Err(error) => {
-            tracing::warn!("Atmosphere sky view failed: {error}");
-            None
+    let Some(mut luts) = world.remove_resource::<AtmosphereLuts>() else {
+        return;
+    };
+    luts.view = None;
+    luts.view_scene = luts
+        .scene
+        .as_ref()
+        .and_then(|scene| crate::atmosphere_zone::for_view(world, scene));
+    let medium = luts.view_scene.as_ref().map(Atmosphere::medium);
+    luts.output_tables = medium.is_some() && medium != luts.tables.medium;
+    if let Some(mut textures) = world.remove_resource::<TextureStore>() {
+        if let (Some(gpu), Some(shaders), Some(medium)) = (
+            world.get_resource::<GpuDevice>(),
+            world.get_resource::<ShaderVariantCache>(),
+            medium,
+        ) {
+            let prepared = !luts.output_tables
+                || luts
+                    .output
+                    .prepare(&gpu, shaders.library(), &mut textures, medium)
+                    .map_err(|error| tracing::warn!("View atmosphere tables failed: {error}"))
+                    .is_ok();
+            if prepared {
+                if let (Some(lut), Some(view)) = (
+                    luts.current_gpu(),
+                    luts.view_scene
+                        .as_ref()
+                        .and_then(|scene| sky_view::sky_view(world, scene)),
+                ) {
+                    match lut.write_view(&gpu, &view) {
+                        Ok(()) => luts.view = Some(view),
+                        Err(error) => tracing::warn!("Atmosphere sky view failed: {error}"),
+                    }
+                }
+            }
         }
+        world.insert_resource(textures);
     }
+    prepare_sky_pipeline(world, &mut luts);
+    world.insert_resource(luts);
 }
 
 /// Resolve sunlight at the current camera, independently of whether the
@@ -353,8 +429,8 @@ pub(crate) fn prepare_atmosphere_lighting(world: &mut World) {
     let transmission = world
         .get_resource::<AtmosphereLuts>()
         .and_then(|luts| {
-            let scene = luts.scene.as_ref()?;
-            let view = sky_view::sky_view(world, scene)?;
+            let scene = crate::atmosphere_zone::for_view(world, luts.scene.as_ref()?)?;
+            let view = sky_view::sky_view(world, &scene)?;
             let medium = scene.medium();
             Some(acacia_light3d::AtmosphereTransmittance {
                 lights: view.lights.map(|light| {

@@ -18,6 +18,9 @@ pub struct EnvironmentPlugin;
 impl Plugin for EnvironmentPlugin {
     fn build(&self, app: &mut App) {
         app.world.register_component::<Atmosphere>("Atmosphere");
+        acacia_zone::register_zone_override::<crate::atmosphere_zone::AtmosphereOverride>(
+            &mut app.world,
+        );
         app.world
             .register_component::<VolumetricFog>("VolumetricFog");
         app.world.register_component::<SkyCubemap>("SkyCubemap");
@@ -45,7 +48,7 @@ impl Plugin for EnvironmentPlugin {
             app.add_resource(acacia_render3d::VolumetricMedium::default());
             app.add_system(acacia_ecs::Phase::PreRender, crate::fog_render::prepare_fog);
             app.add_resource(EnvironmentPasses(Arc::new(AtmospherePasses)));
-            app.add_system(acacia_ecs::Phase::PreRender, prepare_atmosphere_luts);
+            app.add_exclusive_system(acacia_ecs::Phase::PreRender, prepare_atmosphere_luts);
             // Exclusive, so it runs after the tables' system in the phase.
             app.add_resource(EnvironmentCapture::default());
             app.add_exclusive_system(acacia_ecs::Phase::PreRender, prepare_environment_capture);
