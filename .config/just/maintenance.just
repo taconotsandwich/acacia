@@ -297,7 +297,7 @@ warnings-editor:
         -p acacia-launcher-ui \
         -p acacia-package-editor-fixture \
         -p acacia-play-child \
-        -p acacia-tilemap-editor \
+        -p acacia-terrain-editor \
         --all-targets --locked \
         --features acacia-editor-runtime/editor-package-acacia-rendering \
         --features acacia-editor-runtime/editor-package-acacia-video \

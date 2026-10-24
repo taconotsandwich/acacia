@@ -613,3 +613,6 @@ mod typing;
 
 #[path = "editor/press_commit.rs"]
 mod press_commit;
+
+#[path = "editor/terrain_point_overlay.rs"]
+mod terrain_point_overlay;

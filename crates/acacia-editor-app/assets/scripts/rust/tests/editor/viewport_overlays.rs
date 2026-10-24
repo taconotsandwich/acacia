@@ -230,14 +230,14 @@ fn overlay_behavior(rust: bool) {
         .declarations
         .overlays
         .clone();
-    let stats = overlays
+    let overlay = overlays
         .iter()
         .find(|overlay| overlay.id == STATS)
-        .unwrap_or_else(|| panic!("no Stats overlay in {overlays:?}"));
-    assert_eq!(stats.id, STATS);
-    assert_eq!(stats.document.as_deref(), Some(STATS_DOCUMENT));
-    assert!(stats.displayed, "DefaultDisplay shows it on first open");
-    assert!(!stats.visible, "nothing is selected yet");
+        .unwrap_or_else(|| panic!("the Stats overlay is missing: {overlays:?}"));
+    assert_eq!(overlay.id, STATS);
+    assert_eq!(overlay.document.as_deref(), Some(STATS_DOCUMENT));
+    assert!(overlay.displayed, "DefaultDisplay shows it on first open");
+    assert!(!overlay.visible, "nothing is selected yet");
     let (shown, _) = panel(&app, entity);
     assert!(!shown, "the panel hides while Visible reads false");
     assert_eq!(checked_in_menu(&app), Some(true));

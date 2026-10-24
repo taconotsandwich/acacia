@@ -37,14 +37,15 @@ path = "examples/editor_perf/tests.rs"
 test = false
 
 [dev-dependencies]
-acacia-tilemap-editor = { path = "../../../../acacia-tilemap-editor" }
-acacia-editor-rs = { path = "../../../../acacia-editor-rs", default-features = false, features = ["host"] }
-acacia-editor-manifest = { path = "../../../../acacia-editor-manifest" }
-acacia-mesh = { path = "../../../../acacia-mesh" }
-base64.workspace = true
+acacia-editor-rs = { path = "../../../../acacia-editor-rs" }
+acacia-engine-packages = { path = "../../../../acacia-engine-packages" }
+acacia-terrain-editor = { path = "../../../../acacia-terrain-editor" }
+acacia-terrain = { path = "../../../../acacia-terrain", default-features = false, features = ["terrain2d"] }
+acacia-editor-manifest = { path = "../../../../acacia-editor-manifest", default-features = false, features = ["editor-package-acacia-terrain2d"] }
+glam.workspace = true
 acacia-asset = { path = "../../../../acacia-asset", features = ["authoring"] }
 acacia-import = { path = "../../../../acacia-import", default-features = false, features = ["import-worker-fixtures"] }
-acacia-editor-host = { path = "../../../../acacia-editor-host", default-features = false, features = ["test-support", "editor-package-acacia-rendering", "editor-package-acacia-tilemap3d"] }
+acacia-editor-host = { path = "../../../../acacia-editor-host", default-features = false, features = ["test-support", "editor-package-acacia-rendering", "editor-package-acacia-rendering2d", "editor-package-acacia-rendering3d", "editor-package-acacia-terrain2d"] }
 acacia-node = { path = "../../../../acacia-node", default-features = false, features = ["std"] }
 acacia-project = { path = "../../../../acacia-project" }
 serde.workspace = true

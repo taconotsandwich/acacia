@@ -758,7 +758,7 @@ dependencies = [
  "acacia-project",
  "acacia-runtime",
  "acacia-scripting-core",
- "acacia-tilemap-editor",
+ "acacia-terrain-editor",
  "acacia-ui",
  "acacia-ui-compiler",
  "acacia-ui-paint",
@@ -1092,6 +1092,7 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-editor-rs",
  "acacia-editor-theme",
+ "acacia-engine-packages",
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-graph",
@@ -1108,6 +1109,8 @@ dependencies = [
  "acacia-script-rs",
  "acacia-scripting-core",
  "acacia-shader",
+ "acacia-terrain",
+ "acacia-terrain-editor",
  "acacia-test",
  "acacia-test-host",
  "acacia-tilemap-editor",
@@ -1119,7 +1122,7 @@ dependencies = [
  "acacia-ui-paint",
  "acacia-ui-style",
  "acacia-window",
- "base64 0.23.1",
+ "glam 0.33.7",
  "pollster 1.0.1",
  "serde",
  "serde_json",
@@ -2776,6 +2779,15 @@ dependencies = [
  "toml",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "acacia-terrain-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-editor-build",
+ "acacia-editor-rs",
+ "acacia-script-rs",
 ]
 
 [[package]]

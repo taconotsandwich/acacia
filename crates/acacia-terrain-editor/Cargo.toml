@@ -1,0 +1,12 @@
+[package]
+name = "acacia-terrain-editor"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+acacia-editor-rs = { path = "../acacia-editor-rs" }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
+
+[build-dependencies]
+acacia-editor-build = { path = "../acacia-editor-build" }

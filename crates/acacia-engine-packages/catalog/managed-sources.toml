@@ -1040,6 +1040,7 @@ files = [
   "Terrain2D/Terrain2DShapeTool.Pointer.cs",
   "Terrain2D/Terrain2DShapeTool.Drawing.cs",
   "Terrain2D/Terrain2DCreation.cs",
+  "Terrain2D/Terrain2DPointOverlay.cs",
 ]
 
 [[projects.groups]]
