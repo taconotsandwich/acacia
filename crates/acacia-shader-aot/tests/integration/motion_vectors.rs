@@ -441,6 +441,11 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
+    let required = acacia_gpu::api::GraphicsFeatures::MULTI_DRAW_INDIRECT
+        | acacia_gpu::api::GraphicsFeatures::TEXTURE_BINDING_ARRAY
+        | acacia_gpu::api::GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
+        | acacia_gpu::api::GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
+    let expected_live_batch = gpu.features().contains(required);
     for (samples, scale) in [(1, 1.0_f32), (4, 1.0), (1, 0.5), (4, 0.5)] {
         let (mut app, target, camera) = composed_mixed_app(
             &gpu,
@@ -492,11 +497,12 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
         let other_moving = spawn_cube(&mut app, unlit_blue(), Vec2::new(76.75, 10.25));
         spawn_cube(&mut app, unlit_blue(), Vec2::new(104.0, 40.0));
         render_probed(&mut app, &target, &gpu);
-        assert!(
+        assert_eq!(
             app.world
                 .get_resource::<acacia_material::gpu_driven_unlit::UnlitGpuDrivenState>()
                 .is_some(),
-            "fixture must exercise GPU-driven batching"
+            expected_live_batch,
+            "live batching must match the device's required features"
         );
         app.world
             .get_component_mut::<GlobalTransform3D>(moving)
@@ -517,13 +523,22 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
             "the culled instance data must retain the previous rendered transform"
         );
         drop(instances);
-        assert!(
-            app.world
-                .resource::<acacia_material::DrawLists>()
-                .unlit
-                .is_empty(),
-            "the moving object must be rendered by its GPU batch"
-        );
+        let ordinary_draws_empty = app
+            .world
+            .resource::<acacia_material::DrawLists>()
+            .unlit
+            .is_empty();
+        if expected_live_batch {
+            assert!(
+                ordinary_draws_empty,
+                "the moving object must be rendered by its GPU batch"
+            );
+        } else {
+            assert!(
+                !ordinary_draws_empty,
+                "unsupported live batching must retain ordinary draws"
+            );
+        }
         let coordinate = (16.0 * scale) as u32;
         let start = ((coordinate * SIZE + coordinate) * 4) as usize;
         let texel = &motion[start..start + 4];
