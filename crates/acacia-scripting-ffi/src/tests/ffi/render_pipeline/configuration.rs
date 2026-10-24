@@ -138,33 +138,53 @@ enabled = true
 }
 
 #[test]
-fn apply_config_rejects_removed_volumetric_feature_without_replacing_pipeline() {
-    let configs: [&[u8]; 2] = [
-        br#"type = "AcaciaRendererAsset3D"
+fn apply_config_applies_motion_blur_and_its_enabled_state() {
+    assert_config_applies_registered_effect(
+        "acacia::motion_blur",
+        "{ amount = 0.35, max_blur_radius = 0.02, sample_count = 12 }",
+    );
+}
 
-[[features]]
-id = "acacia::volumetric"
-enabled = true
-"#,
-        br#"type = "AcaciaRendererAsset3D"
+#[test]
+fn apply_config_applies_volumetric_fog_and_its_enabled_state() {
+    assert_config_applies_registered_effect(
+        "acacia::volumetric",
+        "{ grid_width = 80, grid_height = 45, depth_slices = 32 }",
+    );
+}
 
-[[features]]
-id = "acacia::volumetric"
-enabled = false
-"#,
-    ];
-
-    for config in configs {
-        let mut world = setup_populated();
+fn assert_config_applies_registered_effect(id: &str, settings: &str) {
+    for enabled in [false, true] {
+        let mut world = setup_empty();
         set_world_ptr(&mut world as *mut World);
+        let config = format!(
+            r#"type = "AcaciaRendererAsset3D"
 
+[[features]]
+id = "acacia::light_clusters"
+enabled = true
+
+[[features]]
+id = "acacia::opaque_unlit"
+enabled = true
+
+[[features]]
+id = "{id}"
+enabled = {enabled}
+settings = {settings}
+
+[[features]]
+id = "acacia::tonemap"
+enabled = true
+"#
+        );
         let status = unsafe {
             acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32)
         };
-
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
-        assert_eq!(feature_id(0), "acacia::opaque");
+        assert_eq!(status, StatusCode::Ok, "{id}, enabled={enabled}");
+        assert_eq!(acacia_render_pipeline_get_feature_count(), 4);
+        assert_eq!(feature_id(2), id);
+        assert_eq!(acacia_render_pipeline_get_feature_enabled(2), u8::from(enabled));
         clear_world_ptr();
     }
 }
