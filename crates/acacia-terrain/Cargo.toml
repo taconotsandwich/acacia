@@ -6,20 +6,28 @@ publish = false
 
 [features]
 default = []
+dimension-2d = [
+    "acacia-ecs?/dimension-2d",
+    "acacia-node?/dimension-2d",
+    "acacia-scripting-core?/dimension-2d",
+]
+dimension-3d = [
+    "acacia-ecs?/dimension-3d",
+    "acacia-node?/dimension-3d",
+]
 # 3D CPU core: data model, tile streaming logic, and node-file descriptor
 # registration. No authoring or source-format parser is included. No GPU or
 # render crate in the dependency tree, so a headless/server build can
 # select this alone.
 terrain3d = [
+    "dimension-3d",
     "dep:acacia-api-desc",
     "dep:acacia-app",
     "dep:acacia-core",
     "dep:acacia-ecs",
-    "acacia-ecs/dimension-3d",
     "dep:acacia-image",
     "dep:acacia-loader",
     "dep:acacia-node",
-    "acacia-node/dimension-3d",
 ]
 authoring = [
     "acacia-api-desc?/authoring",
@@ -53,15 +61,13 @@ shader-authoring = ["dep:acacia-shader", "acacia-shader/authoring"]
 # Independent of the 3D heightmap `terrain3d`, so a 2D-only build carries no
 # `dimension-3d` crate.
 terrain2d = [
-    "acacia-scripting-core?/dimension-2d",
+    "dimension-2d",
     "dep:acacia-api-desc",
     "dep:acacia-app",
     "dep:acacia-core",
     "dep:acacia-ecs",
-    "acacia-ecs/dimension-2d",
     "dep:acacia-loader",
     "dep:acacia-node",
-    "acacia-node/dimension-2d",
     "dep:acacia-render2d",
     "dep:earcutr",
 ]
