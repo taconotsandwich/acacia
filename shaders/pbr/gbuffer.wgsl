@@ -90,7 +90,9 @@ struct ForwardOutput {
 
 fn forward_output(color: vec4<f32>, coverage: u32) -> ForwardOutput {
     var out: ForwardOutput;
-    out.color = color;
+    // Both reflected and transmitted light have taken pre-exposure here.
+    // Saturate only at the half-float target boundary, after they combine.
+    out.color = vec4<f32>(min(color.rgb, vec3<f32>(HALF_MAX)), color.a);
 #ifdef ALPHA_TO_COVERAGE
     out.coverage = coverage;
 #endif

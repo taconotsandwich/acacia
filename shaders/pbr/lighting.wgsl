@@ -70,5 +70,6 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     let direct = shade_direct(surface, in.position.xy, world_pos, view_dir);
     let color = (ambient + direct) * camera.pre_exposure + surface.emissive;
 
-    return vec4<f32>(color, 1.0);
+    // Preserve the radiance through exposure, then stay finite in hdr.
+    return vec4<f32>(min(color, vec3<f32>(HALF_MAX)), 1.0);
 }
