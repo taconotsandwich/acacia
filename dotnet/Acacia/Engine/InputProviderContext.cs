@@ -13,7 +13,7 @@ public sealed partial class InputProviderContext
         internal readonly InputDevice Device;
         internal readonly InputControl[] Controls;
         internal readonly Dictionary<InputControlPath, InputValueKind> Kinds;
-        internal readonly Dictionary<InputControlPath, (string? Label, AssetRef<TextureAsset>? Glyph)> Display = new();
+        internal readonly Dictionary<InputControlPath, (string? Label, Guid? Glyph)> Display = new();
     }
     private readonly record struct WriteEvent(InputDevice Device, InputControlPath Path, InputValue Value);
     private readonly object _gate = new();

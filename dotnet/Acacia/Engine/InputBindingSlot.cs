@@ -18,6 +18,7 @@ public readonly struct InputBindingSlot : IEquatable<InputBindingSlot>
     public InputUsage Usage => new(State.Usage);
     public bool IsOverridden => State.Overridden != 0;
     public string DisplayName => InputNames.Read(State.DisplayName);
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
     public unsafe AssetRef<TextureAsset>? Glyph
     {
         get
@@ -29,6 +30,7 @@ public readonly struct InputBindingSlot : IEquatable<InputBindingSlot>
                 ? null : AssetRef<TextureAsset>.From(glyph.ToGuid());
         }
     }
+#endif
 
     public unsafe void Override(InputControlPath path)
     {
