@@ -6,6 +6,20 @@
 #import "punctual.wgsl"
 #import "area.wgsl"
 
+@group(1) @binding(22) var contact_shadow_mask: texture_2d<u32>;
+
+// Screen-space contact shadows use the mesh lighting group and camera.
+fn contact_visibility(light: GpuLight3D, world_pos: vec3<f32>) -> f32 {
+    if light.params.y >= 32u { return 1.0; }
+    let clip = camera.view_proj * vec4<f32>(world_pos, 1.0);
+    if clip.w <= 0.0 { return 1.0; }
+    let uv = vec2<f32>(clip.x / clip.w * 0.5 + 0.5, 0.5 - clip.y / clip.w * 0.5);
+    let size = vec2<i32>(textureDimensions(contact_shadow_mask));
+    let texel = clamp(vec2<i32>(uv * vec2<f32>(size)), vec2<i32>(0), size - 1);
+    let mask = textureLoad(contact_shadow_mask, texel, 0).x;
+    return select(1.0, 0.0, (mask & (1u << light.params.y)) != 0u);
+}
+
 // Radiance the lights reaching the pixel at `frag_xy` (framebuffer pixels)
 // reflect off `surface` at `world_pos` toward `view_dir`.
 fn shade_direct(
@@ -26,7 +40,8 @@ fn shade_direct(
         if (light.direction_type.w > 2.5) {
             radiance = radiance + shade_area_light(surface, light, world_pos, view_dir);
         } else {
-            radiance = radiance + shade_light(surface, light, world_pos, view_depth, view_dir);
+            radiance = radiance + shade_light(surface, light, world_pos, view_depth, view_dir)
+                * contact_visibility(light, world_pos);
         }
     }
     return radiance;

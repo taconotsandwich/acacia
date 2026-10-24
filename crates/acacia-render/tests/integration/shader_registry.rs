@@ -25,9 +25,8 @@ fn compose_all() -> Vec<ComposedVariant> {
 #[test]
 fn every_registered_variant_validates() {
     let variants = compose_all();
-    // The debug immediate-mode module and the multisampled depth resolve,
-    // one define-free variant each.
-    assert_eq!(variants.len(), 2);
+    // The debug immediate module and depth resolve with and without motion.
+    assert_eq!(variants.len(), 3);
 }
 
 #[test]

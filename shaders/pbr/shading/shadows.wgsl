@@ -7,7 +7,7 @@
 
 // How much of `light` reaches `world_pos` past the shadow maps; 1 when the
 // variant has none. `view_depth` picks the directional cascade.
-fn shadow_map_visibility(light: GpuLight3D, world_pos: vec3<f32>, view_depth: f32, normal: vec3<f32>) -> f32 {
+fn shadow_visibility(light: GpuLight3D, world_pos: vec3<f32>, view_depth: f32, normal: vec3<f32>) -> f32 {
 #ifdef HAS_SHADOWS
     let light_type = light.direction_type.w;
     if (light_type < 0.5) {
@@ -23,18 +23,4 @@ fn shadow_map_visibility(light: GpuLight3D, world_pos: vec3<f32>, view_depth: f3
 #else
     return 1.0;
 #endif
-}
-
-@group(1) @binding(22) var contact_shadow_mask: texture_2d<u32>;
-
-fn shadow_visibility(light: GpuLight3D, world_pos: vec3<f32>, view_depth: f32, normal: vec3<f32>) -> f32 {
-    let mapped = shadow_map_visibility(light, world_pos, view_depth, normal);
-    if light.params.y >= 32u { return mapped; }
-    let clip = camera.view_proj * vec4<f32>(world_pos, 1.0);
-    if clip.w <= 0.0 { return mapped; }
-    let uv = vec2<f32>(clip.x / clip.w * 0.5 + 0.5, 0.5 - clip.y / clip.w * 0.5);
-    let size = vec2<i32>(textureDimensions(contact_shadow_mask));
-    let texel = clamp(vec2<i32>(uv * vec2<f32>(size)), vec2<i32>(0), size - 1);
-    let mask = textureLoad(contact_shadow_mask, texel, 0).x;
-    return select(mapped, 0.0, (mask & (1u << light.params.y)) != 0u);
 }
