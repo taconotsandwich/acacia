@@ -12,7 +12,7 @@ pub(crate) fn uniform_sky(
     let mut coefficients = [[0.0f32; 4]; 9];
     coefficients[0] = [irradiance, irradiance, irradiance, 0.0];
     acacia_light3d::EnvironmentLighting {
-        cube: acacia_light3d::IblPrefilteredEnv::new_empty(gpu).unwrap(),
+        cube: indirect::reflection_assets::sky(gpu, glam::Vec3::ZERO).cube,
         sh: gpu
             .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
                 label: Some("uniform fixture sky"),

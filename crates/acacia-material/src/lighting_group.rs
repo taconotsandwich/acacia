@@ -41,9 +41,8 @@ use parameters::LightingParameters;
 
 /// Textures the shadow maps take: the atlas, cascades, point cubes and spots.
 const SHADOW_TEXTURES: u32 = 4;
-/// Textures the ambient light takes: the environment's prefiltered cube,
-/// BRDF LUT, and the screen-space ambient occlusion.
-const AMBIENT_TEXTURES: u32 = 3;
+/// Prefiltered environment, BRDF LUT, ambient occlusion and contact mask.
+const PBR_TEXTURES: u32 = 4;
 /// Textures the area lights take: the LTC table.
 const LTC_TEXTURES: u32 = 1;
 /// The graph buffers that hold the light clusters, in binding order.

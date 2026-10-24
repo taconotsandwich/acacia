@@ -151,8 +151,9 @@ fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     // The screen-space ambient occlusion darkens the ambient light alone. A
     // pass that does not read it binds a texel of 1.
     let occlusion = screen_occlusion(screen_uv(in.world_position));
-    let color = shade_indirect(surface, view_dir, in.world_position, in.clip_position.xy) * occlusion
-        + shade_direct(surface, in.clip_position.xy, in.world_position, view_dir);
+    let color = pbr_radiance(surface, add_pbr_lighting(
+        scale_pbr_lighting(shade_indirect(surface, view_dir, in.world_position, in.clip_position.xy), occlusion),
+        shade_direct(surface, in.clip_position.xy, in.world_position, view_dir)));
 
     // Light and emissive (in nits) take the camera's exposure, as the
     // deferred lighting pass applies it.
@@ -208,8 +209,9 @@ fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     // their specular glint on the glass while their diffuse contribution
     // shrinks by the transmitted fraction. Clearcoat/sheen/specular lobes
     // shade as usual.
-    var color = shade_indirect(surface, view_dir, in.world_position, in.clip_position.xy)
-        + shade_direct(surface, in.clip_position.xy, in.world_position, view_dir);
+    var color = pbr_radiance(surface, add_pbr_lighting(
+        shade_indirect(surface, view_dir, in.world_position, in.clip_position.xy),
+        shade_direct(surface, in.clip_position.xy, in.world_position, view_dir)));
 
     // Refract the view ray at the surface (KHR_materials_volume), march it
     // through `thickness` world units of the medium, and project the exit

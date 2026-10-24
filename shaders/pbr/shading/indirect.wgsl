@@ -51,11 +51,12 @@ fn screen_occlusion(uv: vec2<f32>) -> f32 {
     return mix(top, bottom, weight.y);
 }
 
-fn shade_indirect(surface: PbrSurface, view_dir: vec3<f32>, world_position: vec3<f32>, frag_xy: vec2<f32>) -> vec3<f32> {
+fn shade_indirect(surface: PbrSurface, view_dir: vec3<f32>, world_position: vec3<f32>, frag_xy: vec2<f32>) -> PbrLighting {
     if surface.model == SHADING_MODEL_HAIR {
         let strand_normal = hair_normal(surface.aniso_t, view_dir);
-        return hair_bsdf(surface, strand_normal, view_dir)
+        let sharp = hair_bsdf(surface, strand_normal, view_dir)
             * sky_diffuse_irradiance(strand_normal) * PI * surface.occlusion;
+        return PbrLighting(vec3<f32>(0.0), sharp);
     }
     let n_dot_v = max(dot(surface.normal, view_dir), EPSILON);
     let f0 = surface_f0(surface);
@@ -63,7 +64,7 @@ fn shade_indirect(surface: PbrSurface, view_dir: vec3<f32>, world_position: vec3
     let fresnel = fresnel_schlick_color_f90(n_dot_v, f0, f90);
     let diffuse = (vec3<f32>(1.0) - fresnel) * (1.0 - surface.metallic)
         * sky_diffuse_irradiance(surface_diffuse_normal(surface))
-        * surface.base_color.rgb * (1.0 - surface.transmission);
+        * (1.0 - surface.transmission);
     var specular = vec3<f32>(0.0);
     if ibl_params.enabled != 0u {
         let radiance = reflection_radiance(world_position, reflect(-view_dir, surface.normal), surface.roughness * ibl_params.mip_max, frag_xy);
@@ -73,5 +74,5 @@ fn shade_indirect(surface: PbrSurface, view_dir: vec3<f32>, world_position: vec3
         ).rg;
         specular = radiance * (f0 * brdf.x + vec3<f32>(f90 * brdf.y));
     }
-    return (diffuse + specular) * surface.occlusion;
+    return PbrLighting(diffuse * surface.occlusion, specular * surface.occlusion);
 }

@@ -63,7 +63,10 @@ pub(super) struct CaptureGpu {
     filter: IblFilter,
     targets: IblFilterTargets,
     pub(super) prefiltered: IblPrefilteredEnv,
-    pub(super) sh: ShProjection,
+    projection: ShProjection,
+    pub(super) sh: ShTarget,
+    pub(super) clear_sh: ShTarget,
+    pub(super) clouds: CloudCapture,
 }
 
 impl CaptureGpu {
@@ -122,7 +125,10 @@ impl CaptureGpu {
         let prefiltered = IblPrefilteredEnv::new_empty(gpu)?;
         let filter = IblFilter::new(gpu, library)?;
         let targets = filter.targets(gpu, &cube_view, &prefiltered)?;
-        let sh = ShProjection::new(gpu, library, &cube)?;
+        let projection = ShProjection::new(gpu, library)?;
+        let sh = projection.target(gpu, &cube)?;
+        let clear_sh = projection.target(gpu, &clear)?;
+        let clouds = CloudCapture::new(gpu, library, &clear_faces, &faces, &projection.nearest)?;
         let capture = Self {
             atmosphere: capture_pipeline(
                 gpu,

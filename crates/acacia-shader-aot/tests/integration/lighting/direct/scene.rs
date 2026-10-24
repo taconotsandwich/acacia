@@ -281,6 +281,15 @@ impl LitScene {
         assert!(self.app.world.despawn(entity));
     }
 
+    pub(super) fn expose(&mut self, ev100: f32) {
+        self.app
+            .world
+            .get_component_mut::<Camera3D>(self.camera)
+            .unwrap()
+            .exposure
+            .ev100 = ev100;
+    }
+
     pub(in crate::lighting) fn render(&mut self) -> Frame {
         self.app.run_frame(FrameExecution::UpdateAndRender);
         self.gpu.poll_wait().unwrap();

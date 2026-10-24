@@ -55,10 +55,10 @@ fn draw_pbr(
 
 /// The camera group and the forward lighting group, which forward PBR
 /// reads as groups 0 and 1.
-fn forward_scene<'a>(
-    fixture: &'a Fixture,
+fn forward_scene(
+    fixture: &Fixture,
     sources: &LightingSources<'_>,
-) -> (&'a api::BindGroup, api::BindGroup) {
+) -> (api::BindGroup, api::BindGroup) {
     let camera = fixture
         .init
         .camera_ub

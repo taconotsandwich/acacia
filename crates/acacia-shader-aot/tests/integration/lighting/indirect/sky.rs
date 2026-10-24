@@ -1,4 +1,4 @@
-use acacia_gpu::{api::BufferInitDescriptor, BufferUsages, GpuDevice};
+use acacia_gpu::{api, BufferUsages, GpuDevice};
 use acacia_light3d::{EnvironmentLighting, IblBrdfLut};
 use acacia_material::PbrMaterial;
 use glam::Vec3;
@@ -25,7 +25,7 @@ fn check_sky(gpu: &GpuDevice) {
         let environment = EnvironmentLighting {
             cube: super::reflection_assets::sky(gpu, Vec3::ZERO).cube,
             sh: gpu
-                .create_buffer_init(&BufferInitDescriptor {
+                .create_buffer_init(&api::BufferInitDescriptor {
                     label: Some("sky irradiance fixture"),
                     contents: bytemuck::cast_slice(&coefficients),
                     usage: BufferUsages::UNIFORM,
