@@ -249,13 +249,13 @@ fn mode_keys_set_the_tangent_mode() {
     let tools = ShapeTools::new(&square(), false);
     tools.activate();
     tools.click(tools.points()[0].position);
-    tools.key("Alpha2");
+    tools.key("Digit2");
     assert_eq!(tools.points()[0].mode, ShapeTangentMode::Continuous);
     assert!(tools.points()[0].left_tangent.length() > 0.0);
     assert!(tools.points()[0].right_tangent.length() > 0.0);
-    tools.key("Alpha3");
+    tools.key("Digit3");
     assert_eq!(tools.points()[0].mode, ShapeTangentMode::Broken);
-    tools.key("Alpha1");
+    tools.key("Digit1");
     assert_eq!(tools.points()[0].mode, ShapeTangentMode::Linear);
 }
 
