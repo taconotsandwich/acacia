@@ -98,6 +98,8 @@ fn ordered_compute_copy_readback_matches_independent_oracle_and_negative_control
         device
     };
 
+    readback_retirement::qualify(&device);
+
     let complete = execute_data_path(&device, 2);
     assert_eq!(check_output(&complete), Ok(()));
 
@@ -528,3 +530,5 @@ impl Wake for ThreadWake {
         self.0.unpark();
     }
 }
+
+mod readback_retirement;
