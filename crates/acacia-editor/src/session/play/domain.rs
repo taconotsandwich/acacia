@@ -4,9 +4,8 @@ use std::sync::Arc;
 
 use crate::play::frame_ring::FrameRing;
 use crate::play::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError, PlayLog, PlayLogLevel,
-    PlayModeBackend, PlayRunMode, PlaySessionState, PlayViewport, RenderedFrame,
-    ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayLog, PlayLogLevel, PlayModeBackend,
+    PlayRunMode, PlaySessionState, PlayViewport, RenderedFrame, ScriptReloadResult,
 };
 
 use super::frames::{FrameSharing, FrameSlotExporter, PlayFrames};

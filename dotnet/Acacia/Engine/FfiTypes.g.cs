@@ -526,28 +526,6 @@ internal struct ControlValue
 }
 
 [StructLayout(LayoutKind.Sequential)]
-internal struct FixedActionSample
-{
-    public ulong ActionId;
-    public byte ButtonFlags;
-    public uint PressCount;
-    public ControlValue Value;
-    public int PayloadOffset;
-}
-
-[StructLayout(LayoutKind.Sequential)]
-internal struct InputDeviceEvent
-{
-    public uint DeviceId;
-    public uint LayoutId;
-    public ulong PlatformUser;
-    public uint ControlId;
-    public byte Kind;
-    public int NameOffset;
-    public int NameLen;
-}
-
-[StructLayout(LayoutKind.Sequential)]
 internal struct InputBindingKey
 {
     public int UserIndex;
@@ -600,6 +578,28 @@ internal struct InputProviderRumble
     public float Low;
     public float High;
     public double Duration;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FixedActionSample
+{
+    public ulong ActionId;
+    public byte ButtonFlags;
+    public uint PressCount;
+    public ControlValue Value;
+    public int PayloadOffset;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct InputDeviceEvent
+{
+    public uint DeviceId;
+    public uint LayoutId;
+    public ulong PlatformUser;
+    public uint ControlId;
+    public byte Kind;
+    public int NameOffset;
+    public int NameLen;
 }
 
 [StructLayout(LayoutKind.Sequential)]

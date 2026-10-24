@@ -431,6 +431,7 @@ fn resolve_passthrough(
                 value: processed,
                 timestamp: current_time,
                 frame: current_frame,
+                ..Default::default()
             };
             for transformed in accessibility.transform(intent, current_time) {
                 record_intent(transformed, device, intent_log, pending_action_events);

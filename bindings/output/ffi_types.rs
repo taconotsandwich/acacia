@@ -477,28 +477,6 @@ pub struct FfiControlValue {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiFixedActionSample {
-    pub action_id: u64,
-    pub button_flags: u8,
-    pub press_count: u32,
-    pub value: FfiControlValue,
-    pub payload_offset: i32,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiInputDeviceEvent {
-    pub device_id: u32,
-    pub layout_id: u32,
-    pub platform_user: u64,
-    pub control_id: u32,
-    pub kind: u8,
-    pub name_offset: i32,
-    pub name_len: i32,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiInputBindingKey {
     pub user_index: i32,
     pub action_id: u64,
@@ -550,6 +528,28 @@ pub struct FfiInputProviderRumble {
     pub low: f32,
     pub high: f32,
     pub duration: f64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiFixedActionSample {
+    pub action_id: u64,
+    pub button_flags: u8,
+    pub press_count: u32,
+    pub value: FfiControlValue,
+    pub payload_offset: i32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiInputDeviceEvent {
+    pub device_id: u32,
+    pub layout_id: u32,
+    pub platform_user: u64,
+    pub control_id: u32,
+    pub kind: u8,
+    pub name_offset: i32,
+    pub name_len: i32,
 }
 
 #[repr(C)]
