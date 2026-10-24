@@ -122,7 +122,7 @@ fn assert_transport(actual: Vec4, expected: Vec4, tolerance: f32) {
     );
 }
 
-pub(super) fn qualify(gpu: &GpuDevice) {
+fn fixture(gpu: &GpuDevice) -> (App, Entity, Entity, VolumetricClouds) {
     let mut app = super::app(gpu);
     super::sky::add_view(&mut app, gpu);
     let handle = app.world.resource::<CameraUniformBuffer>().buffer;
@@ -142,6 +142,11 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     app.world.insert(cloud, uniform.clone());
     app.update();
     noise(&mut app, gpu, [255; 2]);
+    (app, camera, cloud, uniform)
+}
+
+pub(super) fn qualify(gpu: &GpuDevice) {
+    let (mut app, camera, cloud, uniform) = fixture(gpu);
     let inside = Vec3::new(2500.0, 1500.0, 0.0);
     aim(&mut app, gpu, camera, inside, Vec3::X);
     let opaque = transport(&mut app, gpu).unwrap();
@@ -286,5 +291,95 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     assert!(
         transport(&mut app, gpu).is_none(),
         "removal cannot retain old clouds"
+    );
+}
+
+pub(super) fn qualify_ambient(gpu: &GpuDevice) {
+    use acacia_gpu::api::{BufferDescriptor, BufferUsages};
+    use acacia_light3d::{EnvironmentLighting, IblPrefilteredEnv};
+    let (mut app, camera, cloud, _) = fixture(gpu);
+    app.world
+        .get_component_mut::<VolumetricClouds>(cloud)
+        .unwrap()
+        .scattering_albedo = 0.9;
+    let sh = gpu
+        .create_buffer(&BufferDescriptor {
+            label: Some("cloud ambient test"),
+            size: 9 * 16,
+            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+        })
+        .unwrap();
+    let mut coefficients = [[0.0f32; 4]; 9];
+    coefficients[0] = [0.2, 0.3, 0.5, 0.0];
+    coefficients[1] = [0.1, 0.1, 0.1, 0.0];
+    gpu.write_buffer(&sh, 0, bytemuck::cast_slice(&coefficients))
+        .unwrap();
+    app.world.insert_resource(EnvironmentLighting {
+        cube: IblPrefilteredEnv::new_empty(gpu).unwrap(),
+        sh,
+        version: 1,
+    });
+    let transmission = (-1.0f32).exp();
+    let scatter = 0.9 * (1.0 - transmission);
+    let position = Vec3::new(2500.0, 1500.0, 0.0);
+    for direction in [Vec3::X, Vec3::NEG_X] {
+        aim(&mut app, gpu, camera, position, direction);
+        // The folded L1 coefficient is deconvolved by 3/2, then the two
+        // HG lobes contribute their weighted first moment, 0.47.
+        let source = Vec3::new(0.2, 0.3, 0.5) + Vec3::splat(0.1 * 1.5 * 0.47 * direction.x);
+        let actual = transport(&mut app, gpu).unwrap();
+        eprintln!("cloud SH {direction:?}: {actual:?}");
+        assert_transport(actual, (source * scatter).extend(transmission), 0.001);
+        set_output(&mut app, Some(camera), 0.5);
+        assert_transport(
+            transport(&mut app, gpu).unwrap(),
+            (source * scatter * 0.5).extend(transmission),
+            0.001,
+        );
+        set_output(&mut app, Some(camera), 1.0);
+    }
+    app.world.remove_resource::<EnvironmentLighting>();
+    assert_transport(
+        transport(&mut app, gpu).unwrap(),
+        Vec4::new(0.0, 0.0, 0.0, transmission),
+        0.0005,
+    );
+}
+
+pub(super) fn qualify_multiple(gpu: &GpuDevice) {
+    let (mut app, camera, cloud, _) = fixture(gpu);
+    app.world
+        .get_component_mut::<VolumetricClouds>(cloud)
+        .unwrap()
+        .scattering_albedo = 0.9;
+    aim(
+        &mut app,
+        gpu,
+        camera,
+        Vec3::new(2500.0, 1500.0, 0.0),
+        Vec3::X,
+    );
+    spawn_light(
+        &mut app,
+        sun(AtmosphereLight::Primary, Vec3::ONE, 10.0),
+        Vec3::Y,
+    );
+    let actual = transport(&mut app, gpu).unwrap();
+    let phase = |g: f32| (1.0 - g * g) / (4.0 * std::f32::consts::PI * (1.0 + g * g).powf(1.5));
+    // Even a completely unattenuated sun cannot exceed this first-order
+    // contribution. Higher scattering orders must fill in the cloud.
+    let first_order_bound =
+        10.0 * (0.2 * phase(-0.25) + 0.8 * phase(0.65)) * 0.9 * (1.0 - (-1.0f32).exp());
+    eprintln!("cloud multiple scattering {actual:?}, first-order bound {first_order_bound}");
+    assert!(actual.truncate().min_element() > first_order_bound * 1.2);
+    assert!((actual.w - (-1.0f32).exp()).abs() < 0.0005);
+    app.world
+        .get_component_mut::<VolumetricClouds>(cloud)
+        .unwrap()
+        .scattering_albedo = 0.0;
+    assert_transport(
+        transport(&mut app, gpu).unwrap(),
+        Vec4::new(0.0, 0.0, 0.0, (-1.0f32).exp()),
+        0.0005,
     );
 }

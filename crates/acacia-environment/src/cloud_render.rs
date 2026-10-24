@@ -104,6 +104,9 @@ fn prepare_view(
         .get_resource::<RenderTargetSettings>()
         .map(|settings| *settings)
         .unwrap_or_default();
+    let sky = world
+        .get_resource::<acacia_light3d::EnvironmentLighting>()
+        .map(|environment| environment.sh.clone());
     let atmosphere = crate::atmosphere_luts::view_atmosphere(world);
     let params = GpuClouds::for_view(world, &clouds, atmosphere.as_ref());
     let Some(mut textures) = world.remove_resource::<TextureStore>() else {
@@ -123,13 +126,13 @@ fn prepare_view(
     {
         state.gpu = Some(Arc::new(CloudGpu::new(&gpu, &library, &settings)?));
     }
-    Ok(Some(
-        state
-            .gpu
-            .as_ref()
-            .unwrap()
-            .prepare(&gpu, &params, &noise, &weather)?,
-    ))
+    Ok(Some(state.gpu.as_ref().unwrap().prepare(
+        &gpu,
+        &params,
+        &noise,
+        &weather,
+        sky.as_ref(),
+    )?))
 }
 
 pub(crate) fn build_march(graph: &mut RenderGraph, world: &World) {

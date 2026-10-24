@@ -1,9 +1,10 @@
 #import "../sky/atmosphere.wgsl"
+#import "../common/sh_l2.wgsl"
 
 struct CloudParameters {
     layer: vec4<f32>, // bottom metres, thickness, coverage, type
     optics: vec4<f32>, // extinction / metre, albedo, range metres, steps
-    offset: vec4<f32>, // advected world offset
+    offset: vec4<f32>, // advected world offset xyz, sky pre-exposure
     lights: array<SkyLight, 2>,
 };
 
@@ -12,6 +13,8 @@ struct CloudParameters {
 @group(1) @binding(2) var cloud_detail: texture_3d<f32>;
 @group(1) @binding(3) var cloud_weather: texture_2d<f32>;
 @group(1) @binding(4) var cloud_sampler: sampler;
+struct CloudSky { coefficients: array<vec4<f32>, 9> };
+@group(1) @binding(5) var<uniform> cloud_sky: CloudSky;
 
 fn cloud_density(position: vec3<f32>) -> f32 {
     let height = (position.y - clouds.layer.x) / clouds.layer.y;
@@ -43,14 +46,14 @@ fn cloud_interval(origin: vec3<f32>, direction: vec3<f32>, limit: f32) -> vec2<f
     return vec2<f32>(start, max(start, min(max(a, b), limit)));
 }
 
-fn cloud_light_transmission(position: vec3<f32>, direction: vec3<f32>) -> f32 {
+fn cloud_light_optical_depth(position: vec3<f32>, direction: vec3<f32>) -> f32 {
     let interval = cloud_interval(position, direction, clouds.optics.z);
     let step = (interval.y - interval.x) / 8.0;
     var density = 0.0;
     for (var sample = 0u; sample < 8u; sample++) {
         density += cloud_density(position + direction * (interval.x + (f32(sample) + 0.5) * step));
     }
-    return exp(-clouds.optics.x * density * step);
+    return clouds.optics.x * density * step;
 }
 
 fn cloud_phase(cosine: f32, g: f32) -> f32 {
@@ -59,13 +62,27 @@ fn cloud_phase(cosine: f32, g: f32) -> f32 {
 }
 
 fn cloud_incident(position: vec3<f32>, direction: vec3<f32>) -> vec3<f32> {
-    var incident = vec3<f32>(0.0);
+    var incident = mix(
+        sh_l2_phase(cloud_sky.coefficients, direction, -0.25),
+        sh_l2_phase(cloud_sky.coefficients, direction, 0.65), 0.8) * clouds.offset.w;
     for (var index = 0u; index < 2u; index++) {
         let light = clouds.lights[index];
         if any(light.illuminance > vec3<f32>(0.0)) {
             let cosine = dot(direction, light.direction);
-            let phase = mix(cloud_phase(cosine, -0.25), cloud_phase(cosine, 0.65), 0.8);
-            incident += light.illuminance * phase * cloud_light_transmission(position, light.direction);
+            let optical_depth = cloud_light_optical_depth(position, light.direction);
+            var amplitude = 1.0;
+            var extinction_scale = 1.0;
+            var anisotropy_scale = 1.0;
+            // Two reduced-extinction, isotropized octaves approximate
+            // subsequent scattering orders; absorption reduces each order.
+            for (var order = 0u; order < 3u; order++) {
+                let phase = mix(cloud_phase(cosine, -0.25 * anisotropy_scale),
+                    cloud_phase(cosine, 0.65 * anisotropy_scale), 0.8);
+                incident += light.illuminance * phase * amplitude * exp(-optical_depth * extinction_scale);
+                amplitude *= 0.5 * clouds.optics.y;
+                extinction_scale *= 0.5;
+                anisotropy_scale *= 0.5;
+            }
         }
     }
     return incident;

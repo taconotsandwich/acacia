@@ -12,6 +12,7 @@ use super::TRANSPORT;
 pub(super) struct CloudGpu {
     pub target: PipelineTarget,
     params: Buffer,
+    empty_sky: Buffer,
     inputs: BindGroupLayout,
     view: BindGroupLayout,
     march: ComputePipeline,
@@ -35,6 +36,7 @@ impl CloudGpu {
                 texture(2, TextureViewDimension::D3),
                 texture(3, TextureViewDimension::D2),
                 sampler(4),
+                uniform(5),
             ],
         })?;
         let view = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
@@ -148,7 +150,18 @@ impl CloudGpu {
             size: std::mem::size_of::<GpuClouds>() as u64,
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
         })?;
+        let empty_sky = gpu.create_buffer(&BufferDescriptor {
+            label: Some("cloud empty sky"),
+            size: (acacia_light3d::ENVIRONMENT_SH_COEFFICIENTS * 16) as u64,
+            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+        })?;
+        gpu.write_buffer(
+            &empty_sky,
+            0,
+            &[0; acacia_light3d::ENVIRONMENT_SH_COEFFICIENTS * 16],
+        )?;
         Ok(Self {
+            empty_sky,
             target: PipelineTarget::of(settings),
             params,
             inputs,
@@ -167,6 +180,7 @@ impl CloudGpu {
         params: &GpuClouds,
         noise: &[Texture; 2],
         weather: &TextureView,
+        sky: Option<&Buffer>,
     ) -> Result<BindGroup, GpuError> {
         gpu.write_buffer(&self.params, 0, bytemuck::bytes_of(params))?;
         let views = noise
@@ -195,6 +209,10 @@ impl CloudGpu {
                 BindGroupEntry {
                     binding: 4,
                     resource: BindingResource::Sampler(&self.repeat),
+                },
+                BindGroupEntry {
+                    binding: 5,
+                    resource: sky.unwrap_or(&self.empty_sky).as_entire_binding(),
                 },
             ],
         })

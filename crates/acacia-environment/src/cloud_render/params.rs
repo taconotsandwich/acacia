@@ -52,7 +52,7 @@ impl GpuClouds {
                 (f64::from(clouds.wind.x) * time).rem_euclid(100_000.0) as f32,
                 0.0,
                 (f64::from(clouds.wind.y) * time).rem_euclid(100_000.0) as f32,
-                0.0,
+                pre_exposure,
             ],
             lights,
         }

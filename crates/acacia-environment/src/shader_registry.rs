@@ -21,6 +21,11 @@ const CUBE_FACE: (&str, &str) = (
     include_str!("../../../shaders/common/cube_face.wgsl"),
 );
 
+const SH_L2: (&str, &str) = (
+    "shaders/common/sh_l2.wgsl",
+    include_str!("../../../shaders/common/sh_l2.wgsl"),
+);
+
 const ATMOSPHERE_INCLUDES: &[(&str, &str)] = &[ATMOSPHERE, CONSTANTS, FULLSCREEN];
 
 const SKY_VIEW_INCLUDES: &[(&str, &str)] = &[ATMOSPHERE, CONSTANTS, SKY_LUMINANCE, FULLSCREEN];
@@ -45,14 +50,7 @@ const PHYSICAL_SKY_INCLUDES: &[(&str, &str)] = &[
 const CAPTURE_ATMOSPHERE_INCLUDES: &[(&str, &str)] =
     &[ATMOSPHERE, CONSTANTS, SKY_LUMINANCE, CUBE_FACE];
 
-const CAPTURE_SH_INCLUDES: &[(&str, &str)] = &[
-    CONSTANTS,
-    CUBE_FACE,
-    (
-        "shaders/common/sh_l2.wgsl",
-        include_str!("../../../shaders/common/sh_l2.wgsl"),
-    ),
-];
+const CAPTURE_SH_INCLUDES: &[(&str, &str)] = &[CONSTANTS, CUBE_FACE, SH_L2];
 
 const CAPTURE_CUBEMAP_INCLUDES: &[(&str, &str)] = &[
     (
@@ -82,6 +80,7 @@ const AERIAL_INCLUDES: &[(&str, &str)] = &[
 ];
 
 const CLOUD_INCLUDES: &[(&str, &str)] = &[
+    SH_L2,
     ATMOSPHERE,
     CONSTANTS,
     (

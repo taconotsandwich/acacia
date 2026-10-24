@@ -482,3 +482,32 @@ fn portable_clouds_obey_transport_weather_wind_and_lifecycle() {
     };
     clouds::qualify(&gpu);
 }
+
+#[test]
+fn clouds_scatter_sky_sh() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    clouds::qualify_ambient(&gpu);
+}
+#[test]
+fn portable_clouds_scatter_sky_sh() {
+    let Some(gpu) = portable_gpu() else {
+        return;
+    };
+    clouds::qualify_ambient(&gpu);
+}
+#[test]
+fn clouds_include_higher_scattering_orders() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    clouds::qualify_multiple(&gpu);
+}
+#[test]
+fn portable_clouds_include_higher_scattering_orders() {
+    let Some(gpu) = portable_gpu() else {
+        return;
+    };
+    clouds::qualify_multiple(&gpu);
+}
