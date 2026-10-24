@@ -66,6 +66,7 @@ impl Plugin for UnlitPlugin {
         app.add_resource(DiffusionProfileTable::new());
         app.add_resource(MeshGpuStore::new());
         app.add_resource(ModelBindGroupStore::new());
+        app.add_resource(crate::shadow_feature::ShadowCasters::default());
         app.add_resource(MaterialBindGroupStore::new());
         app.add_resource(VisibilityBitset3D::new());
         app.add_resource(InstanceBuffer::new());

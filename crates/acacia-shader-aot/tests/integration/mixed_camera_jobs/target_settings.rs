@@ -49,7 +49,9 @@ const RED_SKY: Extra = Extra {
 /// drawing it blue.
 const PROJECT_MATERIAL_BOX: Extra = Extra {
     registries: &[],
-    setup: project_material_box,
+    setup: |app| {
+        project_material_box(app);
+    },
 };
 
 /// The [`world_space_pixels`] of an app built and drawn at 1x whose project
@@ -245,7 +247,7 @@ fn red_sky(app: &mut App) {
 /// Spawn a box at z = 10 right of the blue one, over the sprite, in a
 /// project material whose shader draws it blue, compiled and baked the way a
 /// project build bakes it and loaded through the app's asset server.
-fn project_material_box(app: &mut App) {
+pub(super) fn project_material_box(app: &mut App) -> acacia_core::Entity {
     let descriptor: MaterialShaderDescriptor = serde_json::from_value(serde_json::json!({
         "schema": 1,
         "shader": "33333333-3333-3333-3333-333333333333",
@@ -360,6 +362,7 @@ fn fs_surface(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
             scale: Vec3::new(32.0, 32.0, 1.0),
         },
     );
+    project_box
 }
 
 /// `value` in the binary form a project build bakes an asset in.

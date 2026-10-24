@@ -1,4 +1,3 @@
-use super::render::{draw_lists_empty, draw_shadow_casters, indirect_args_buffer};
 use super::*;
 
 pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
@@ -50,6 +49,14 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
     // one physical texture.
     for &cube_index in &point_cube_indices {
         let base_layer = cube_index * POINT_SHADOW_FACE_COUNT;
+        let views: Vec<_> = state
+            .local_shadows
+            .iter()
+            .filter(|shadow| {
+                shadow.kind == LocalShadowKind::PointFace && shadow.point_cube_index == cube_index
+            })
+            .map(|shadow| shadow.view_proj)
+            .collect();
         let pass_name = format!("shadow_point_cube_{cube_index}");
         graph.add_pass(&pass_name, move |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
@@ -65,17 +72,16 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                 let Some(shadow_pipeline) = world.get_resource::<ShadowDepthPipelineRes>() else {
                     return;
                 };
-                let Some(draw_lists) = world.get_resource::<DrawLists>() else {
+                let Some(casters) = world.get_resource::<ShadowCasters>() else {
                     return;
                 };
                 let Some(cube_pipeline) = shadow_pipeline.point_cube_pipeline.as_ref() else {
                     return;
                 };
-                if draw_lists_empty(&draw_lists) {
+                if casters.is_empty() {
                     return;
                 }
 
-                let indirect_args = indirect_args_buffer(world, res);
                 let Ok(cube_vp_buf) = res.buffers.get(shadow_pipeline.point_cube_vp_buffer) else {
                     return;
                 };
@@ -116,13 +122,13 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                 // One draw per caster, broadcast across the light's six faces.
                 draw_shadow_casters(
                     pass,
-                    &draw_lists,
+                    &casters,
                     res,
-                    indirect_args,
                     (
                         cube_pipeline,
                         shadow_pipeline.static_point_cube_pipeline.as_ref().unwrap(),
                     ),
+                    views.iter().copied(),
                 );
             });
         });
@@ -137,6 +143,15 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
     // texture.
     for &window_index in &spot_windows {
         let base_layer = window_index * SPOT_MULTIVIEW_VIEWS;
+        let views: Vec<_> = state
+            .local_shadows
+            .iter()
+            .filter(|shadow| {
+                shadow.kind == LocalShadowKind::Spot
+                    && shadow.spot_array_index / SPOT_MULTIVIEW_VIEWS == window_index
+            })
+            .map(|shadow| shadow.view_proj)
+            .collect();
         let pass_name = format!("shadow_spot_window_{window_index}");
         graph.add_pass(&pass_name, move |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
@@ -152,17 +167,16 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                 let Some(shadow_pipeline) = world.get_resource::<ShadowDepthPipelineRes>() else {
                     return;
                 };
-                let Some(draw_lists) = world.get_resource::<DrawLists>() else {
+                let Some(casters) = world.get_resource::<ShadowCasters>() else {
                     return;
                 };
                 let Some(spot_pipeline) = shadow_pipeline.spot_pipeline.as_ref() else {
                     return;
                 };
-                if draw_lists_empty(&draw_lists) {
+                if casters.is_empty() {
                     return;
                 }
 
-                let indirect_args = indirect_args_buffer(world, res);
                 let Ok(spot_vp_buf) = res.buffers.get(shadow_pipeline.spot_vp_buffer) else {
                     return;
                 };
@@ -204,13 +218,13 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                 // One draw per caster, broadcast across the window's spot layers.
                 draw_shadow_casters(
                     pass,
-                    &draw_lists,
+                    &casters,
                     res,
-                    indirect_args,
                     (
                         spot_pipeline,
                         shadow_pipeline.static_spot_pipeline.as_ref().unwrap(),
                     ),
+                    views.iter().copied(),
                 );
             });
         });
@@ -244,10 +258,10 @@ fn build_layer(graph: &mut RenderGraph, shadow: LocalShadowData) {
             let Some(pipeline) = world.get_resource::<ShadowDepthPipelineRes>() else {
                 return;
             };
-            let Some(draw_lists) = world.get_resource::<DrawLists>() else {
+            let Some(casters) = world.get_resource::<ShadowCasters>() else {
                 return;
             };
-            if draw_lists_empty(&draw_lists) {
+            if casters.is_empty() {
                 return;
             }
             let matrix = shadow.view_proj.to_cols_array_2d();
@@ -283,10 +297,10 @@ fn build_layer(graph: &mut RenderGraph, shadow: LocalShadowData) {
             pass.set_bind_group(0, &group, &[]);
             draw_shadow_casters(
                 pass,
-                &draw_lists,
+                &casters,
                 res,
-                indirect_args_buffer(world, res),
                 (&pipeline.pipeline, &pipeline.static_pipeline),
+                [shadow.view_proj],
             );
         });
     });
