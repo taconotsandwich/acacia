@@ -7,6 +7,7 @@ use acacia_node::DescriptorField;
 use glam::Vec2;
 
 use crate::gpu_mesh::GpuMesh;
+use crate::GlobalIllumination;
 
 /// Identifies a material. Wraps `AssetId` (UUID v4) for stable serialization.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -90,6 +91,10 @@ pub struct MeshRenderer3D {
     pub sort_order: u16,
     #[node_component(rename = "CastsShadows", default = true)]
     pub casts_shadows: bool,
+    #[node_component(rename = "GlobalIllumination")]
+    pub global_illumination: GlobalIllumination,
+    #[node_component(rename = "LightmapScale", default = 1.0)]
+    pub lightmap_scale: f32,
 }
 
 impl Default for MeshRenderer3D {
@@ -99,6 +104,8 @@ impl Default for MeshRenderer3D {
             sort_layer: 0,
             sort_order: 0,
             casts_shadows: true,
+            global_illumination: GlobalIllumination::ProbeVolumes,
+            lightmap_scale: 1.0,
         }
     }
 }

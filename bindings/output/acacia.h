@@ -226,6 +226,10 @@ struct acacia_mesh_filter {
     acacia_asset_ref_t mesh;
 };
 
+typedef uint8_t acacia_global_illumination;
+#define ACACIA_GLOBAL_ILLUMINATION_PROBE_VOLUMES 0
+#define ACACIA_GLOBAL_ILLUMINATION_LIGHTMAP 1
+
 typedef uint8_t acacia_probe_volume_mode;
 #define ACACIA_PROBE_VOLUME_MODE_BAKED 0
 
@@ -347,6 +351,8 @@ struct acacia_mesh_renderer {
     uint16_t sort_order;
     uint8_t sort_layer;
     uint8_t casts_shadows;
+    float lightmap_scale;
+    acacia_global_illumination global_illumination;
 };
 
 struct acacia_skin_influence {

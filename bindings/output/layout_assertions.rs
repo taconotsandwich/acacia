@@ -396,11 +396,13 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiLight2D, direction_y) == 32);
     assert!(std::mem::size_of::<FfiMeshFilter>() == 16);
     assert!(std::mem::offset_of!(FfiMeshFilter, mesh) == 0);
-    assert!(std::mem::size_of::<FfiMeshRenderer>() == 20);
+    assert!(std::mem::size_of::<FfiMeshRenderer>() == 28);
     assert!(std::mem::offset_of!(FfiMeshRenderer, material) == 0);
     assert!(std::mem::offset_of!(FfiMeshRenderer, sort_order) == 16);
     assert!(std::mem::offset_of!(FfiMeshRenderer, sort_layer) == 18);
     assert!(std::mem::offset_of!(FfiMeshRenderer, casts_shadows) == 19);
+    assert!(std::mem::offset_of!(FfiMeshRenderer, lightmap_scale) == 20);
+    assert!(std::mem::offset_of!(FfiMeshRenderer, global_illumination) == 24);
     assert!(std::mem::size_of::<FfiSkinInfluence>() == 24);
     assert!(std::mem::offset_of!(FfiSkinInfluence, joint0) == 0);
     assert!(std::mem::offset_of!(FfiSkinInfluence, joint1) == 2);

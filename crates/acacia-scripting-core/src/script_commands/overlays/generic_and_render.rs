@@ -92,6 +92,8 @@ pub fn overlay_record_mesh_renderer(
     sort_order: u16,
     sort_layer: u8,
     casts_shadows: u8,
+    global_illumination: u8,
+    lightmap_scale: f32,
 ) {
     MESH_RENDERER_OVERLAY.with(|o| {
         let mut map = o.borrow_mut();
@@ -100,6 +102,8 @@ pub fn overlay_record_mesh_renderer(
         entry.sort_order = Some(sort_order);
         entry.sort_layer = Some(sort_layer);
         entry.casts_shadows = Some(casts_shadows);
+        entry.global_illumination = Some(global_illumination);
+        entry.lightmap_scale = Some(lightmap_scale);
     });
 }
 

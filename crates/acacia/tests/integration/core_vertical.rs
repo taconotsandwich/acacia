@@ -52,6 +52,8 @@ fn spawn_vertical_entity(
             sort_layer: 1,
             sort_order: 2,
             casts_shadows: true,
+            global_illumination: acacia_render3d::GlobalIllumination::ProbeVolumes,
+            lightmap_scale: 1.0,
         },
     );
     app.world.add_component(entity, Collider3D::sphere(0.5));

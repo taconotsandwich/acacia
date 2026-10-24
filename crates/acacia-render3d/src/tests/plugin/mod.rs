@@ -116,6 +116,8 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             sort_layer: 2,
             sort_order: 7,
             casts_shadows: false,
+            global_illumination: crate::GlobalIllumination::ProbeVolumes,
+            lightmap_scale: 1.0,
         },
     );
     app.world.add_component(

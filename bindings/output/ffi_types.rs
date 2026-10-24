@@ -711,12 +711,23 @@ pub struct FfiMeshFilter {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiGlobalIllumination(pub u8);
+
+impl FfiGlobalIllumination {
+    pub const PROBE_VOLUMES: Self = Self(0);
+    pub const LIGHTMAP: Self = Self(1);
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiMeshRenderer {
     pub material: [u8; 16],
     pub sort_order: u16,
     pub sort_layer: u8,
     pub casts_shadows: u8,
+    pub lightmap_scale: f32,
+    pub global_illumination: FfiGlobalIllumination,
 }
 
 #[repr(C)]

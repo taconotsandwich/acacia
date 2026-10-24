@@ -151,6 +151,8 @@
             sort_order: 0,
             sort_layer: 0,
             casts_shadows: 0,
+            global_illumination: 1,
+            lightmap_scale: 2.5,
         };
         let status = unsafe { acacia_mesh_renderer_get(entity, &mut out as *mut FfiMeshRenderer) };
         assert_eq!(status, StatusCode::EntityDead);
@@ -166,6 +168,8 @@
             sort_order: 0,
             sort_layer: 0,
             casts_shadows: 0,
+            global_illumination: 1,
+            lightmap_scale: 2.5,
         };
         let status =
             unsafe { acacia_mesh_renderer_get(FfiEntity(1), &mut out as *mut FfiMeshRenderer) };

@@ -45,6 +45,8 @@ pub struct FfiMeshRenderer {
     pub sort_order: u16,
     pub sort_layer: u8,
     pub casts_shadows: u8,
+    pub lightmap_scale: f32,
+    pub global_illumination: u8,
 }
 
 impl From<MeshRenderer3D> for FfiMeshRenderer {
@@ -54,18 +56,28 @@ impl From<MeshRenderer3D> for FfiMeshRenderer {
             sort_order: mr.sort_order,
             sort_layer: mr.sort_layer,
             casts_shadows: if mr.casts_shadows { 1 } else { 0 },
+            global_illumination: mr.global_illumination as u8,
+            lightmap_scale: mr.lightmap_scale,
         }
     }
 }
 
-impl From<FfiMeshRenderer> for MeshRenderer3D {
-    fn from(ffi: FfiMeshRenderer) -> Self {
-        MeshRenderer3D {
+impl TryFrom<FfiMeshRenderer> for MeshRenderer3D {
+    type Error = StatusCode;
+    fn try_from(ffi: FfiMeshRenderer) -> Result<Self, Self::Error> {
+        validate_mesh_renderer(&ffi)?;
+        Ok(MeshRenderer3D {
             material: MaterialId(AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.material))),
             sort_order: ffi.sort_order,
             sort_layer: ffi.sort_layer,
             casts_shadows: ffi.casts_shadows != 0,
-        }
+            global_illumination: if ffi.global_illumination == 1 {
+                acacia_render3d::GlobalIllumination::Lightmap
+            } else {
+                acacia_render3d::GlobalIllumination::ProbeVolumes
+            },
+            lightmap_scale: ffi.lightmap_scale,
+        })
     }
 }
 
@@ -74,7 +86,10 @@ pub(crate) fn write_mesh_renderer(
     entity: acacia_core::Entity,
     data: &FfiMeshRenderer,
 ) {
-    world.add_component(entity, MeshRenderer3D::from(*data));
+    world.add_component(
+        entity,
+        MeshRenderer3D::try_from(*data).expect("mesh renderer writes validate their fields"),
+    );
 }
 
 pub(super) fn require_bool_byte(value: u8, name: &str) -> Result<(), StatusCode> {
@@ -88,6 +103,13 @@ pub(super) fn require_bool_byte(value: u8, name: &str) -> Result<(), StatusCode>
 
 pub(super) fn validate_mesh_renderer(data: &FfiMeshRenderer) -> Result<(), StatusCode> {
     require_bool_byte(data.casts_shadows, "casts_shadows")?;
+    if data.global_illumination > 1
+        || !data.lightmap_scale.is_finite()
+        || data.lightmap_scale <= 0.0
+    {
+        set_last_error("global_illumination must be ProbeVolumes or Lightmap and lightmap_scale must be finite and positive");
+        return Err(StatusCode::InvalidArgument);
+    }
     Ok(())
 }
 
@@ -102,6 +124,8 @@ pub(super) fn ffi_from_pending_mesh_renderer(
             sort_order: pending.sort_order?,
             sort_layer: pending.sort_layer?,
             casts_shadows: pending.casts_shadows?,
+            global_illumination: pending.global_illumination?,
+            lightmap_scale: pending.lightmap_scale?,
         },
     };
     if let Some(material) = pending.material {
@@ -115,6 +139,12 @@ pub(super) fn ffi_from_pending_mesh_renderer(
     }
     if let Some(casts_shadows) = pending.casts_shadows {
         out.casts_shadows = casts_shadows;
+    }
+    if let Some(value) = pending.global_illumination {
+        out.global_illumination = value;
+    }
+    if let Some(value) = pending.lightmap_scale {
+        out.lightmap_scale = value;
     }
     Some(out)
 }

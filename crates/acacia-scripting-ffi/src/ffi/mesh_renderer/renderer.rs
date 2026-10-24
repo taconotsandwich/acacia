@@ -91,6 +91,8 @@ pub unsafe extern "C" fn acacia_mesh_renderer_set(
                 ffi_mr.sort_order,
                 ffi_mr.sort_layer,
                 ffi_mr.casts_shadows,
+                ffi_mr.global_illumination,
+                ffi_mr.lightmap_scale,
             );
             crate::domain_commands::push_domain_command(
                 crate::domain_commands::Render3dCommand::SetMeshRenderer {

@@ -51,6 +51,20 @@ field 3 CastsShadows
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 4 GlobalIllumination
+  id 096f4765-dbd8-53be-add5-a32a5f934942
+  type Enum { variants: [\"ProbeVolumes\", \"Lightmap\"] }
+  display Global Illumination
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 5 LightmapScale
+  id a9844c60-d294-5039-82f9-1a5df4b75d62
+  type F32
+  display Lightmap Scale
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 ";
 
 /// The authored table a freshly added `MeshRenderer3D` starts from. It is
@@ -59,6 +73,8 @@ field 3 CastsShadows
 const DEFAULT_VALUE_PIN: &str = "\
 table
   CastsShadows = bool true
+  GlobalIllumination = string \"ProbeVolumes\"
+  LightmapScale = float 1.0
   Material = string \"00000000-0000-0000-0000-000000000000\"
   SortLayer = int 0
   SortOrder = int 0
@@ -96,6 +112,8 @@ fn mesh_renderer_descriptor_round_trips_runtime_component() {
             sort_layer: 3,
             sort_order: 42,
             casts_shadows: false,
+            global_illumination: crate::GlobalIllumination::ProbeVolumes,
+            lightmap_scale: 1.0,
         },
     );
 
@@ -131,4 +149,37 @@ fn mesh_renderer_shadow_flag_rejects_integer() {
 
     assert!(result.is_err());
     assert!(world.get_component::<MeshRenderer3D>(entity).is_none());
+}
+
+#[test]
+fn renderer_authored_gi_selection_survives_loading_and_saving() {
+    let mut world = World::new();
+    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    let mut registry = NodeComponentRegistry::new();
+    register_mesh_renderer_descriptor(&mut registry);
+    let descriptor = registry.get_by_name("MeshRenderer3D").unwrap();
+    let acacia_binary::Value::Table(mut table) = MeshRenderer3D::default_component_value() else {
+        panic!("component table");
+    };
+    table.insert(
+        "GlobalIllumination".into(),
+        acacia_binary::Value::String("Lightmap".into()),
+    );
+    table.insert("LightmapScale".into(), acacia_binary::Value::Float(2.5));
+    let entity = world.spawn();
+    (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table)).unwrap();
+    let encoded = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
+        .unwrap()
+        .unwrap();
+    let acacia_binary::Value::Table(encoded) = encoded else {
+        panic!("component table");
+    };
+    assert_eq!(
+        encoded.get("GlobalIllumination"),
+        Some(&acacia_binary::Value::String("Lightmap".into()))
+    );
+    assert_eq!(
+        encoded.get("LightmapScale"),
+        Some(&acacia_binary::Value::Float(2.5))
+    );
 }
