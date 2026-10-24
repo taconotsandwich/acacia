@@ -176,6 +176,8 @@ fn media_composition_follows_the_scene_color_snapshot() {
                 environment_effects: EnvironmentEffects::ALL,
                 pre_exposure: 1.0,
                 capture: false,
+                motion_vectors: false,
+                jitters: false,
             });
             let mut pipeline = RenderPipeline::new();
             pipeline.add_feature(Box::new(GBufferFeature));

@@ -41,9 +41,14 @@ pub(super) fn qualify(gpu: &GpuDevice) {
         camera_position: [0.0; 3],
         near: 0.1,
         far: 1.0,
-        _pad_before_vec3: [0.0; 3],
+        frame_index: 0,
+        _pad_before_vec3: [0.0; 2],
         _padding: [0.0; 3],
         pre_exposure: 1.0,
+        unjittered_view_proj: proj.to_cols_array_2d(),
+        prev_view_proj: proj.to_cols_array_2d(),
+        jitter: [0.0; 2],
+        prev_jitter: [0.0; 2],
     };
     let camera_handle = app.world.resource::<CameraUniformBuffer>().buffer;
     app.add_resource(acacia_render3d::SceneCameraBuffer(camera_handle));
@@ -82,6 +87,12 @@ pub(super) fn qualify(gpu: &GpuDevice) {
             gpu,
             library
                 .package(&VariantKey::new("depth_resolve", BTreeSet::new()))
+                .unwrap(),
+            library
+                .package(&VariantKey::new(
+                    "depth_resolve",
+                    BTreeSet::from(["MOTION".into()]),
+                ))
                 .unwrap(),
         )
         .unwrap(),

@@ -299,7 +299,7 @@ impl PbrPipelineRes {
                 layout: Some(layout),
                 vertex: acacia_gpu::api::VertexState {
                     module,
-                    entry_point: Some(if !depth_write || entry_point == "fs_transmissive" {
+                    entry_point: Some(if !depth.0 || entry_point == "fs_transmissive" {
                         "vs_media"
                     } else {
                         "vs_main"

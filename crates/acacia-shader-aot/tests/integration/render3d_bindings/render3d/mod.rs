@@ -163,7 +163,9 @@ impl Fixture {
                     clusters: None,
                     shadows: Default::default(),
                     environment: None,
+                    occlusion: None,
                     atmosphere_transmittance: Default::default(),
+                    contact_mask: None,
                 },
             )
             .unwrap();
@@ -189,7 +191,9 @@ impl Fixture {
             clusters: None,
             shadows: Default::default(),
             environment: None,
+            occlusion: None,
             atmosphere_transmittance: Default::default(),
+            contact_mask: None,
         }
     }
 

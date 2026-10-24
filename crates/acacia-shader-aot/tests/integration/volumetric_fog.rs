@@ -100,6 +100,7 @@ impl RenderFeature for SceneFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
+        shadows::build(graph, world);
         let pipelines = world.resource::<FogPipelines>().clone();
         let scene = *world.resource::<FogScene>();
         let settings = *world.resource::<RenderTargetSettings>();
@@ -313,9 +314,14 @@ fn fog_app(
         camera_position: [0.0; 3],
         near: NEAR,
         far: FAR,
-        _pad_before_vec3: [0.0; 3],
+        frame_index: 0,
+        _pad_before_vec3: [0.0; 2],
         _padding: [0.0; 3],
         pre_exposure: PRE_EXPOSURE,
+        unjittered_view_proj: view_proj.to_cols_array_2d(),
+        prev_view_proj: view_proj.to_cols_array_2d(),
+        jitter: [0.0; 2],
+        prev_jitter: [0.0; 2],
     };
     gpu.write_buffer(
         buffers.get(camera_buffer.buffer).unwrap(),

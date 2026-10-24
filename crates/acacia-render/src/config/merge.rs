@@ -58,6 +58,7 @@ pub(crate) fn canonical_feature_rank(id: &str) -> Option<u32> {
         "acacia::deferred_lighting" => 70,
         "acacia::opaque_unlit" => 80,
         "acacia::terrain_forward" => 85,
+        "acacia::object_motion" => 87,
         "acacia::volumetric" => 88,
         "acacia::sky" => 90,
         "acacia::water" => 95,

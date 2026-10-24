@@ -135,7 +135,7 @@ fn shadowed_fog(
         right_depth: 30.0,
         light,
     };
-    let (mut app, pixels) = fog_app(gpu, shaders, samples, scene);
+    let (mut app, pixels) = fog_app(gpu, shaders, samples, scene, fog());
     let maps = {
         let mut textures = app.world.resource_mut::<TextureStore>();
         ShadowMaps {

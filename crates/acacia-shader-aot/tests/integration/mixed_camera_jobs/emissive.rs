@@ -20,7 +20,7 @@ pub(super) fn glowing_blue() -> PbrMaterial {
 }
 
 /// The factor the default camera's Fixed exposure scales scene light by.
-fn default_pre_exposure() -> f32 {
+pub(super) fn default_pre_exposure() -> f32 {
     let exposure = Camera3D::default().exposure;
     exposure.exposure_multiplier_at(exposure.ev100)
 }

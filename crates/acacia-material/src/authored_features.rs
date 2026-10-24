@@ -83,6 +83,62 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     registry.register("acacia::deferred_lighting", |_settings, _context| {
         Ok(Box::new(DeferredLightingFeature))
     });
+    registry.register("acacia::depth_of_field", |settings, _context| {
+        Ok(Box::new(DepthOfFieldFeature::with_config(
+            DepthOfFieldConfig {
+                max_blur_radius: setting_f32_in_range(
+                    settings,
+                    "max_blur_radius",
+                    DepthOfFieldConfig::default().max_blur_radius,
+                    0.0,
+                    0.1,
+                )?,
+            },
+        )))
+    });
+    registry.register("acacia::motion_blur", |settings, _context| {
+        let defaults = MotionBlurConfig::default();
+        let sample_count = setting_u32(settings, "sample_count", defaults.sample_count)?;
+        if !(4..=64).contains(&sample_count) {
+            return Err("setting \"sample_count\" must be between 4 and 64".to_owned());
+        }
+        Ok(Box::new(MotionBlurFeature::with_config(MotionBlurConfig {
+            amount: setting_f32_in_range(settings, "amount", defaults.amount, 0.0, 1.0)?,
+            max_blur_radius: setting_f32_in_range(
+                settings,
+                "max_blur_radius",
+                defaults.max_blur_radius,
+                0.0,
+                0.1,
+            )?,
+            sample_count,
+        })))
+    });
+    registry.register("acacia::temporal_aa", |settings, _context| {
+        let defaults = TemporalAaConfig::default();
+        let quality = setting_u32(settings, "quality", defaults.quality.index())?;
+        let quality = TemporalAaQuality::from_index(quality).ok_or_else(|| {
+            format!("setting \"quality\" must be 0 (Low), 1 (Medium) or 2 (High); got {quality}")
+        })?;
+        Ok(Box::new(TemporalAaFeature::with_config(TemporalAaConfig {
+            quality,
+            sharpness: setting_f32_in_range(settings, "sharpness", defaults.sharpness, 0.0, 1.0)?,
+            current_frame_weight: setting_f32_in_range(
+                settings,
+                "current_frame_weight",
+                defaults.current_frame_weight,
+                0.01,
+                1.0,
+            )?,
+            anti_flicker: setting_f32_in_range(
+                settings,
+                "anti_flicker",
+                defaults.anti_flicker,
+                0.0,
+                1.0,
+            )?,
+        })))
+    });
     registry.register("acacia::volumetric", |settings, _context| {
         for key in settings.keys() {
             if !["grid_width", "grid_height", "depth_slices"].contains(&key.as_str()) {

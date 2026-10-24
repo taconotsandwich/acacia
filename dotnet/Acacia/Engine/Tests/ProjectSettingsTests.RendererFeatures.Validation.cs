@@ -218,6 +218,7 @@ public partial class ProjectSettingsTests
             new AcaciaDecalFeature(),
             new AcaciaSsaoFeature(),
             new AcaciaVolumetricFeature(),
+            new AcaciaContactShadowFeature(),
             new AcaciaDeferredLightingFeature(),
             new AcaciaSkyFeature(),
             new AcaciaHizFeature(),
@@ -253,6 +254,7 @@ public partial class ProjectSettingsTests
                 AcaciaRenderFeatureIds.Decals,
                 AcaciaRenderFeatureIds.Ssao,
                 AcaciaRenderFeatureIds.Volumetric,
+                AcaciaRenderFeatureIds.ContactShadows,
                 AcaciaRenderFeatureIds.DeferredLighting,
                 AcaciaRenderFeatureIds.Sky,
                 AcaciaRenderFeatureIds.HizBuild,
@@ -284,6 +286,7 @@ public partial class ProjectSettingsTests
         Assert.True(new AcaciaDecalFeature().IsNativeBacked);
         Assert.True(new AcaciaSsaoFeature().IsNativeBacked);
         Assert.True(new AcaciaVolumetricFeature().IsNativeBacked);
+        Assert.True(new AcaciaContactShadowFeature().IsNativeBacked);
         Assert.True(new AcaciaDeferredLightingFeature().IsNativeBacked);
         Assert.True(new AcaciaSkyFeature().IsNativeBacked);
         Assert.True(new AcaciaDepthOfFieldFeature().IsNativeBacked);
@@ -337,6 +340,9 @@ public partial class ProjectSettingsTests
             AcaciaRenderFeatureIdValues.ContactShadows,
             AcaciaRenderFeatureIdValues.DeferredLighting,
             AcaciaRenderFeatureIdValues.Sky,
+            AcaciaRenderFeatureIdValues.DepthOfField,
+            AcaciaRenderFeatureIdValues.MotionBlur,
+            AcaciaRenderFeatureIdValues.TemporalAntiAliasing,
             AcaciaRenderFeatureIdValues.Volumetric,
             AcaciaRenderFeatureIdValues.Bloom,
             AcaciaRenderFeatureIdValues.ColorGrading,

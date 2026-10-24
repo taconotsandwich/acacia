@@ -90,9 +90,14 @@ fn aim(app: &mut App, gpu: &GpuDevice, camera: Entity, position: Vec3, forward: 
         camera_position: position.to_array(),
         near,
         far,
-        _pad_before_vec3: [0.0; 3],
+        frame_index: 0,
+        _pad_before_vec3: [0.0; 2],
         _padding: [0.0; 3],
         pre_exposure: 1.0,
+        unjittered_view_proj: view_proj.to_cols_array_2d(),
+        prev_view_proj: view_proj.to_cols_array_2d(),
+        jitter: [0.0; 2],
+        prev_jitter: [0.0; 2],
     };
     let handle = app.world.resource::<CameraUniformBuffer>().buffer;
     let buffers = app.world.resource::<BufferStore>();

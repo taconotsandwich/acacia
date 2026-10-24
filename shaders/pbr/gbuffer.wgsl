@@ -154,7 +154,10 @@ fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
 
     // Light and emissive (in nits) take the camera's exposure, as the
     // deferred lighting pass applies it.
-    return apply_vertex_media(in, vec4<f32>((color + surface.emissive) * camera.pre_exposure, surface.base_color.a));
+    return forward_output(
+        apply_vertex_media(in, vec4<f32>((color + surface.emissive) * camera.pre_exposure, surface.base_color.a)),
+        coverage,
+    );
 }
 
 // Scene-color snapshot bindings for the forward transmissive pass. The
@@ -243,8 +246,11 @@ fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     // The snapshot holds light the camera has already exposed; the reflected
     // light and emissive (in nits) take its exposure here.
     let exposed = (color + surface.emissive) * camera.pre_exposure;
-    return apply_vertex_media(in, vec4<f32>(
-        exposed + btdf * surface.transmission * (1.0 - surface.metallic),
-        surface.base_color.a,
-    ));
+    return forward_output(
+        apply_vertex_media(in, vec4<f32>(
+            exposed + btdf * surface.transmission * (1.0 - surface.metallic),
+            surface.base_color.a,
+        )),
+        coverage,
+    );
 }

@@ -10,7 +10,13 @@
 //! - 10-16, every PBR variant: the environment parameters, then the
 //!   prefiltered cube, the BRDF LUT and the irradiance cube, each followed by
 //!   its sampler
-//! - 17: the current view's atmosphere-light transmittance
+//! - 17, every PBR variant: the screen-space ambient occlusion, which
+//!   darkens the ambient light
+//! - 18-19, every PBR variant: the LTC table rect and disc lights are shaded
+//!   with (a `D2Array` of two layers) and its sampler
+//! - 20: the current view's atmosphere-light transmittance
+//! - 21, shadowed PBR: nearest depth sampler for PCSS blocker search
+//! - 22, every PBR variant: per-light contact-shadow mask
 //!
 //! What the frame lacks is bound to placeholders the shaders never sample
 //! or that change nothing: zeroed shadow uniforms see every light
@@ -186,7 +192,22 @@ fn layout_entries(variant: LightingVariant) -> Vec<BindGroupLayoutEntry> {
             entry(19, filtering),
         ]);
     }
-    entries.push(entry(17, buffer(BufferBindingType::Uniform)));
+    entries.push(entry(20, buffer(BufferBindingType::Uniform)));
+    if variant.shadowed() {
+        entries.push(entry(
+            21,
+            BindingType::Sampler(SamplerBindingType::NonFiltering),
+        ));
+    }
+    if variant.lit_by_environment() {
+        entries.push(entry(
+            22,
+            texture(
+                acacia_gpu::api::TextureSampleType::Uint,
+                TextureViewDimension::D2,
+            ),
+        ));
+    }
     entries
 }
 
@@ -220,7 +241,12 @@ pub struct LightingSources<'a> {
     pub clusters: Option<[&'a Buffer; 3]>,
     pub shadows: ShadowMaps<'a>,
     pub environment: Option<Environment<'a>>,
+    /// The screen-space ambient occlusion: an R32Float view where 1 is
+    /// unoccluded, of any size, since it is sampled by screen position.
+    pub occlusion: Option<&'a TextureView>,
     pub atmosphere_transmittance: AtmosphereTransmittance,
+    /// Per-light R32Uint contact mask; zero means unobstructed.
+    pub contact_mask: Option<&'a TextureView>,
 }
 
 /// Mirrors `IblParams` in `shaders/pbr/shading/indirect.wgsl`.
@@ -359,7 +385,7 @@ impl LightingGroup {
             buffer_entry(1, params),
             buffer_entry(2, clusters),
             buffer_entry(3, indices),
-            buffer_entry(17, &transmittance),
+            buffer_entry(20, &transmittance),
         ];
 
         let shadows = sources.shadows;

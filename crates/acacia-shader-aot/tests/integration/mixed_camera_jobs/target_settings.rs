@@ -161,6 +161,7 @@ fn a_deferred_camera3d_draws_a_project_material_the_same_after_switching_to_4x_m
 /// way loading the skybox feature asset builds it, and have its Camera3D
 /// draw it.
 fn red_sky(app: &mut App) {
+    let intensity = 1.0 / super::emissive::default_pre_exposure();
     let gpu = app.world.resource::<GpuDevice>().clone();
     let cubemap = app.world.resource_mut::<TextureStore>().create(
         &gpu,
@@ -222,7 +223,7 @@ fn red_sky(app: &mut App) {
             shaders.library(),
             bind_groups.get_layout(camera.layout).unwrap(),
             &view,
-            1.0,
+            intensity,
             0.0,
             &app.world.resource::<RenderTargetSettings>(),
         )
@@ -231,7 +232,7 @@ fn red_sky(app: &mut App) {
     app.world.insert_resource(skybox);
     app.world.insert_resource(Skybox {
         cubemap,
-        intensity: 1.0,
+        intensity,
         rotation: 0.0,
         enabled: true,
     });

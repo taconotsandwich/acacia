@@ -93,6 +93,8 @@ pub(super) fn set_output(app: &mut App, camera: Option<Entity>, pre_exposure: f3
         environment_effects: acacia_render::EnvironmentEffects::ALL,
         pre_exposure,
         capture: false,
+        jitters: false,
+        motion_vectors: false,
     });
 }
 

@@ -278,6 +278,10 @@ fn camera_group(
         _pad_before_vec3: [0.0; 2],
         _padding: [0.0; 3],
         pre_exposure,
+        unjittered_view_proj: view_projection.to_cols_array_2d(),
+        prev_view_proj: view_projection.to_cols_array_2d(),
+        jitter: [0.0; 2],
+        prev_jitter: [0.0; 2],
     };
     let buffer = fixture
         .gpu

@@ -177,6 +177,8 @@ impl WaterGpuFields {
                             clusters: None,
                             shadows: Default::default(),
                             environment: None,
+                            occlusion: None,
+                            contact_mask: None,
                             atmosphere_transmittance: world
                                 .get_resource::<acacia_light3d::AtmosphereTransmittance>()
                                 .map(|value| *value)

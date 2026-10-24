@@ -509,6 +509,12 @@ enableable = true
 csharp_type = "global::Acacia.Engine.Lighting3D.ProbeVolume"
 
 [[managed_components]]
+id = 82
+name = "Tilemap3D"
+enableable = true
+csharp_type = "global::Acacia.Engine.Tilemap3D.Tilemap3D"
+
+[[managed_components]]
 id = 83
 name = "VolumetricFog"
 enableable = true

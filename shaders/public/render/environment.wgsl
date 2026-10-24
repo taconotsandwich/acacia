@@ -4,7 +4,7 @@ struct AtmosphereTransmittance {
     lights: array<vec4<f32>, 2>,
 };
 
-@group(1) @binding(17)
+@group(1) @binding(20)
 var<uniform> atmosphere_transmittance: AtmosphereTransmittance;
 
 fn atmosphere_light_transmittance(light_type: f32, role: u32) -> vec3<f32> {

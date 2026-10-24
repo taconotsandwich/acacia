@@ -125,13 +125,11 @@ macro_rules! volumetric_build {
         let scatter = Arc::clone(&self.scatter);
         let scatter_clustered = Arc::clone(&self.scatter_clustered);
         graph.add_compute_pass("volumetric_scatter", |b| {
-            // Optional: a shadow atlas produced by the shadow-CSM pass. When
-            // present we sample it per froxel cell to produce real god-ray
-            // silhouettes; otherwise the pass falls back to an unconditional
-            // accumulation (the shader's `shadow_enabled` flag is 0.0).
-            let has_shadow_atlas = b.has_resource("shadow_atlas");
-            if has_shadow_atlas {
-                b.read("shadow_atlas");
+            // Read the maps imported for this output, including the local
+            // arrays rendered once in the frame graph.
+            let shadow_names = ["shadow_atlas", "shadow_cascades", "shadow_point_cubes", "shadow_spot_array"];
+            for name in shadow_names {
+                if b.has_resource(name) { b.read(name); }
             }
             if clustered {
                 b.read_buffer("volumetric_cluster_params");
@@ -282,11 +280,11 @@ macro_rules! volumetric_build {
                     label: Some("volumetric_environment"),
                     layout: &pipeline.environment_layout,
                     entries: &[
-                        BindGroupEntry { binding: 17, resource: transmission_buffer.as_entire_binding() },
+                        BindGroupEntry { binding: 20, resource: transmission_buffer.as_entire_binding() },
                         BindGroupEntry { binding: 18, resource: sh.as_entire_binding() },
                     ],
                 }) else { return; };
-                let atlas_view_ref = shadow_atlas_view.unwrap_or(&pipeline.no_shadow_atlas);
+                let atlas_view_ref = shadow_atlas_view.as_ref().unwrap_or(&pipeline.no_shadow_atlas);
                 let shadow_uniform_binding = match shadow_uniform_buffer {
                     Some(buf) => buf.as_entire_binding(),
                     None => pipeline.no_shadow_uniforms.as_entire_binding(),

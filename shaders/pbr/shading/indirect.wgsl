@@ -2,7 +2,8 @@
 // deferred lighting pass and forward PBR. It reads the environment the
 // lighting group (group 1) binds at 10-16, which holds the sky the scene is
 // lit by in cd/m^2; while `ibl_params.enabled` is 0 the textures are
-// placeholders and the ambient is a flat 0.03.
+// placeholders and the ambient is a flat 0.03. The screen-space ambient
+// occlusion at 17 is 1 while the frame has none.
 #import "../brdf.wgsl"
 #import "surface.wgsl"
 #import "hair.wgsl"
@@ -123,7 +124,6 @@ fn shade_indirect(surface: PbrSurface, view_dir: vec3<f32>) -> vec3<f32> {
 fn shade_indirect_hair(surface: PbrSurface, view_dir: vec3<f32>) -> vec3<f32> {
     let strand_normal = hair_normal(surface.aniso_t, view_dir);
     var irradiance = vec3<f32>(0.03);
-    var intensity = 1.0;
     if ibl_params.enabled != 0u {
         irradiance = textureSampleLevel(
             ibl_irradiance,
@@ -131,8 +131,7 @@ fn shade_indirect_hair(surface: PbrSurface, view_dir: vec3<f32>) -> vec3<f32> {
             strand_normal,
             0.0,
         ).rgb;
-        intensity = ibl_params.intensity;
     }
     let scattered = hair_bsdf(surface, strand_normal, view_dir);
-    return scattered * irradiance * PI * surface.occlusion * intensity;
+    return scattered * irradiance * PI * surface.occlusion;
 }

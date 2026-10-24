@@ -52,7 +52,6 @@ sha2.workspace = true
 tempfile.workspace = true
 
 [dev-dependencies]
-acacia-zone = { path = "../acacia-zone", default-features = false, features = ["dimension-3d"] }
 half.workspace = true
 acacia-asset = { path = "../acacia-asset" }
 acacia-import-support = { path = "../acacia-import-support", features = ["texture"] }

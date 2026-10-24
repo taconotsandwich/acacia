@@ -38,6 +38,7 @@ fn camera(app: &mut App, gpu: &GpuDevice, altitude: f32, ortho: bool) -> (Mat4, 
     } else {
         perspective(1.2, 1.3, 0.1, FAR)
     };
+    let unjittered_view_proj = (projection * view).to_cols_array_2d();
     // A noncentral projection verifies that the volume follows jittered rays.
     if ortho {
         projection.w_axis.x += 0.03;
@@ -55,9 +56,14 @@ fn camera(app: &mut App, gpu: &GpuDevice, altitude: f32, ortho: bool) -> (Mat4, 
         camera_position: position.to_array(),
         near: 0.1,
         far: FAR,
-        _pad_before_vec3: [0.0; 3],
+        frame_index: 0,
+        _pad_before_vec3: [0.0; 2],
         _padding: [0.0; 3],
         pre_exposure: 1.0e-4,
+        unjittered_view_proj,
+        prev_view_proj: unjittered_view_proj,
+        jitter: if ortho { [0.03, -0.02] } else { [-0.03, 0.02] },
+        prev_jitter: if ortho { [0.03, -0.02] } else { [-0.03, 0.02] },
     };
     let handle = app.world.resource::<CameraUniformBuffer>().buffer;
     gpu.write_buffer(

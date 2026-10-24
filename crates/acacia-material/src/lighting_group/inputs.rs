@@ -176,10 +176,12 @@ impl LightingInputs {
                 spots: spots.as_ref(),
             },
             environment,
+            occlusion: occlusion.as_ref(),
             atmosphere_transmittance: world
                 .get_resource::<acacia_light3d::AtmosphereTransmittance>()
                 .map(|value| *value)
                 .unwrap_or_default(),
+            contact_mask: contact_mask.as_ref(),
         };
         group
             .create_bind_group(res.gpu, res.bind_groups, variant, &sources)

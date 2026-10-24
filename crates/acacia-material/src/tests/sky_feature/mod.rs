@@ -276,6 +276,8 @@ fn sky_feature_builds_the_environment_view_passes() {
             environment_effects,
             pre_exposure: 1.0,
             capture: false,
+            motion_vectors: false,
+            jitters: false,
         });
         let mut graph = RenderGraph::new(32, 32);
         crate::features::OpaqueUnlitFeature.build(&mut graph, &world);
@@ -307,6 +309,8 @@ fn sky_feature_draws_the_environment_sky_in_place_of_the_cubemap() {
             environment_effects: acacia_render::EnvironmentEffects::ALL,
             pre_exposure: 1.0,
             capture: false,
+            motion_vectors: false,
+            jitters: false,
         });
         let mut graph = RenderGraph::new(32, 32);
         crate::features::OpaqueUnlitFeature.build(&mut graph, &world);

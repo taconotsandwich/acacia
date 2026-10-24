@@ -81,15 +81,6 @@ impl RenderFeature for ForwardTransmissiveFeature {
                     tracing::warn!("forward_transmissive: SceneColorTarget missing");
                     return;
                 };
-                let indirect_args = if res.gpu.supports_multi_draw_indirect() {
-                    world
-                        .get_resource::<IndirectDrawBuffer>()
-                        .and_then(|indirect| indirect.gpu_buffer())
-                        .and_then(|handle| res.buffers.get(handle).ok())
-                } else {
-                    None
-                };
-
                 let Ok(media_views) = camera_ub.media.views(res) else {
                     tracing::warn!("forward_transmissive: camera buffer lookup failed");
                     return;

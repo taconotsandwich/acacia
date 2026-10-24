@@ -139,7 +139,7 @@ impl VolumetricScatterPipeline {
         let environment_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: Some("volumetric_environment"),
             entries: &[
-                compute_buffer_entry(17, BufferBindingType::Uniform),
+                compute_buffer_entry(20, BufferBindingType::Uniform),
                 compute_buffer_entry(18, BufferBindingType::Uniform),
             ],
         })?;
@@ -150,14 +150,10 @@ impl VolumetricScatterPipeline {
         })?;
         let pipeline = volumetric_compute_pipeline(gpu, "volumetric_scatter",
             &[Some(&layout), Some(&environment_layout)], package)?;
-        let no_shadow_atlas = gpu
-            .create_texture(&TextureDescriptor {
-                label: Some("volumetric_scatter_no_shadow_atlas"),
-                size: Extent3d {
-                    width: 1,
-                    height: 1,
-                    depth_or_array_layers: 1,
-                },
+        let fallback = |dimension, layers| -> Result<TextureView, GpuError> {
+            Ok(gpu.create_texture(&TextureDescriptor {
+                label: Some("volumetric_scatter_no_shadow"),
+                size: Extent3d { width: 1, height: 1, depth_or_array_layers: layers },
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: TextureDimension::D2,

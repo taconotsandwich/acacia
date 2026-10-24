@@ -23,7 +23,11 @@ fn shade_direct(
         light.color_intensity = vec4<f32>(light.color_intensity.rgb
             * atmosphere_light_transmittance(light.direction_type.w, light.params.z),
             light.color_intensity.w);
-        radiance = radiance + shade_light(surface, light, world_pos, view_depth, view_dir);
+        if (light.direction_type.w > 2.5) {
+            radiance = radiance + shade_area_light(surface, light, world_pos, view_dir);
+        } else {
+            radiance = radiance + shade_light(surface, light, world_pos, view_depth, view_dir);
+        }
     }
     return radiance;
 }

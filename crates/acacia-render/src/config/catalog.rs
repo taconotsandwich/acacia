@@ -311,6 +311,13 @@ pub(crate) fn normalize_feature_settings(
             insert_u32(&mut settings, source, "grid_height", 90, 1, 256)?;
             insert_u32(&mut settings, source, "depth_slices", 64, 1, 256)?;
         }
+        "AcaciaContactShadowFeature" => {
+            insert_non_negative_f32(&mut settings, source, "length", 0.5)?;
+            insert_non_negative_f32(&mut settings, source, "max_distance", 50.0)?;
+            insert_non_negative_f32(&mut settings, source, "thickness", 0.1)?;
+            insert_u32(&mut settings, source, "steps", 16, 1, 64)?;
+            insert_bool(&mut settings, source, "half_resolution", true)?;
+        }
         "AcaciaSsaoFeature" => {
             insert_non_negative_f32(&mut settings, source, "radius", 0.5)?;
             insert_non_negative_f32(&mut settings, source, "bias", 0.025)?;
