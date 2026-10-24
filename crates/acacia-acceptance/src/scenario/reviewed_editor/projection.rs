@@ -25,7 +25,6 @@ pub(super) struct ModelProjection {
     world_id: String,
     world_name: String,
     format_version: u32,
-    ambient_color_bits: [u32; 3],
     setting_keys: Vec<String>,
     pub(super) nodes: Vec<NodeProjection>,
 }
@@ -143,7 +142,6 @@ pub(super) fn capture_session(session: &EditorSession) -> Result<SessionProjecti
             world_id: node_file.header.id.to_string(),
             world_name: node_file.header.name,
             format_version: node_file.header.format_version,
-            ambient_color_bits: bits3(node_file.header.settings.ambient_color),
             setting_keys: node_file.header.settings.extra.keys().cloned().collect(),
             nodes: snapshot
                 .nodes
@@ -435,7 +433,6 @@ fn initial_model() -> ModelProjection {
         world_id: WORLD_ID.to_owned(),
         world_name: "main".to_owned(),
         format_version: 1,
-        ambient_color_bits: bits3([0.0, 0.0, 0.0]),
         setting_keys: Vec::new(),
         nodes: vec![
             three_d_node(WORLD_ROOT_ID, "World", true, None, 0, [0.0, 0.0, 0.0]),

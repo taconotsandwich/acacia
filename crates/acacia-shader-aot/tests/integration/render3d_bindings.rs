@@ -1,4 +1,4 @@
-mod render3d;
+pub(crate) mod render3d;
 
 #[test]
 fn all_lobe_textures_render_like_the_unpacked_scalar_reference() {

@@ -138,6 +138,7 @@ impl Fixture {
         target: &Target,
         model: acacia_gpu::BindGroupHandle,
         index: u32,
+        lighting: &api::BindGroup,
     ) -> api::CommandBuffer {
         self.encode(
             target,
@@ -146,7 +147,7 @@ impl Fixture {
                 self.groups
                     .get_group(self.init.camera_ub.bind_group)
                     .unwrap(),
-                &self.lights,
+                lighting,
                 self.groups.get_group(model).unwrap(),
                 self.groups
                     .get_group(self.init.default_lit_material_bg)
@@ -158,6 +159,19 @@ impl Fixture {
 }
 
 pub fn growth_rebinds_draws_and_retains_encoded_resources(fixture: &mut Fixture) {
+    let sky = crate::lighting::uniform_sky(&fixture.gpu, 0.03);
+    let lighting = fixture.lighting(
+        LightingVariant::Lights,
+        &LightingSources {
+            environment: Some(acacia_material::Environment {
+                prefiltered: None,
+                brdf_lut: None,
+                irradiance: Some(&sky.sh),
+                reflection_probes: None,
+            }),
+            ..fixture.light_sources()
+        },
+    );
     let mut models = ModelBindGroupStore::new();
     let mut uploads = FrameUploadBatch::new();
     let mut gpu_instances = InstanceGpuBuffer::with_capacity(&fixture.gpu, &mut fixture.buffers, 1);
@@ -182,7 +196,7 @@ pub fn growth_rebinds_draws_and_retains_encoded_resources(fixture: &mut Fixture)
         .unwrap();
     uploads.submit(&fixture.gpu).unwrap();
     let first = Target::new(&fixture.gpu);
-    let before_growth = fixture.encode_lit(&first, model, 0);
+    let before_growth = fixture.encode_lit(&first, model, 0, &lighting);
 
     let previous_buffer = gpu_instances.buffer;
     cpu.push(instance(1.0));
@@ -221,7 +235,7 @@ pub fn growth_rebinds_draws_and_retains_encoded_resources(fixture: &mut Fixture)
     let second = Target::new(&fixture.gpu);
     fixture
         .gpu
-        .submit(fixture.encode_lit(&second, model, 1))
+        .submit(fixture.encode_lit(&second, model, 1, &lighting))
         .unwrap();
     assert_eq!(
         second.center(&fixture.gpu),
@@ -230,7 +244,7 @@ pub fn growth_rebinds_draws_and_retains_encoded_resources(fixture: &mut Fixture)
     );
     fixture
         .gpu
-        .submit(fixture.encode_lit(&second, model, 0))
+        .submit(fixture.encode_lit(&second, model, 0, &lighting))
         .unwrap();
     assert!(
         second.center(&fixture.gpu)[0] > 0,
@@ -246,7 +260,7 @@ pub fn growth_rebinds_draws_and_retains_encoded_resources(fixture: &mut Fixture)
     uploads.submit(&fixture.gpu).unwrap();
     fixture
         .gpu
-        .submit(fixture.encode_lit(&second, model, 0))
+        .submit(fixture.encode_lit(&second, model, 0, &lighting))
         .unwrap();
     assert_eq!(
         second.center(&fixture.gpu),

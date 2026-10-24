@@ -87,7 +87,7 @@ fn cs_main(@builtin(global_invocation_id) id: vec3<u32>) {
     define_sets: &[&[]],
 };
 
-pub(super) const PROBE_SHADERS: &[ShaderVariantSet] = &[PIXEL_PROBE, CLUSTER_PROBE];
+pub(in crate::lighting) const PROBE_SHADERS: &[ShaderVariantSet] = &[PIXEL_PROBE, CLUSTER_PROBE];
 
 /// A probe's pipeline and the buffer it fills.
 #[derive(Clone)]
@@ -182,7 +182,7 @@ impl Readback {
 /// The probes' pipelines and buffers, and the pre-exposure of the frame
 /// they read.
 #[derive(Clone)]
-pub(super) struct Probe {
+pub(in crate::lighting) struct Probe {
     pixels: Readback,
     clusters: Readback,
     pre_exposure: Arc<Mutex<f32>>,
@@ -191,7 +191,7 @@ pub(super) struct Probe {
 impl Resource for Probe {}
 
 impl Probe {
-    pub(super) fn new(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Self {
+    pub(in crate::lighting) fn new(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Self {
         let hdr = BindGroupLayoutEntry {
             binding: 0,
             visibility: ShaderStages::COMPUTE,
@@ -222,7 +222,7 @@ impl Probe {
     }
 
     /// The frame the probes last read; its clusters when `clustered`.
-    pub(super) fn frame(&self, gpu: &GpuDevice, clustered: bool) -> Frame {
+    pub(in crate::lighting) fn frame(&self, gpu: &GpuDevice, clustered: bool) -> Frame {
         let texels = self
             .pixels
             .read(gpu, PIXEL_BYTES)
@@ -254,13 +254,13 @@ impl Probe {
 
 /// The light clusters a frame built: the grid, as `LightClusterParamsGpu`
 /// lays it out, and how many lights each cluster lists.
-pub(super) struct ClusterGrid {
-    pub(super) tile_size: u32,
-    pub(super) tiles: [u32; 2],
-    pub(super) slices: u32,
-    pub(super) viewport: [u32; 2],
-    pub(super) near: f32,
-    pub(super) far: f32,
+pub(in crate::lighting) struct ClusterGrid {
+    pub(in crate::lighting) tile_size: u32,
+    pub(in crate::lighting) tiles: [u32; 2],
+    pub(in crate::lighting) slices: u32,
+    pub(in crate::lighting) viewport: [u32; 2],
+    pub(in crate::lighting) near: f32,
+    pub(in crate::lighting) far: f32,
     counts: Vec<u32>,
 }
 
@@ -284,28 +284,28 @@ impl ClusterGrid {
 
     /// How many lights the cluster over tile (`x`, `y`) in depth `slice`
     /// lists.
-    pub(super) fn count(&self, x: u32, y: u32, slice: u32) -> u32 {
+    pub(in crate::lighting) fn count(&self, x: u32, y: u32, slice: u32) -> u32 {
         self.counts[((slice * self.tiles[1] + y) * self.tiles[0] + x) as usize]
     }
 }
 
 /// One frame's resolved `hdr`, before tone mapping, and its clusters.
-pub(super) struct Frame {
-    pub(super) width: u32,
-    pub(super) height: u32,
-    pub(super) pre_exposure: f32,
+pub(in crate::lighting) struct Frame {
+    pub(in crate::lighting) width: u32,
+    pub(in crate::lighting) height: u32,
+    pub(in crate::lighting) pre_exposure: f32,
     pixels: Vec<Vec4>,
-    pub(super) clusters: Option<ClusterGrid>,
+    pub(in crate::lighting) clusters: Option<ClusterGrid>,
 }
 
 impl Frame {
-    pub(super) fn pixel(&self, x: u32, y: u32) -> glam::Vec3 {
+    pub(in crate::lighting) fn pixel(&self, x: u32, y: u32) -> glam::Vec3 {
         self.pixels[(y * self.width + x) as usize].truncate()
     }
 }
 
 /// Reads back the resolved `hdr` before it is tone mapped.
-pub(super) struct PixelProbe;
+pub(in crate::lighting) struct PixelProbe;
 
 impl RenderFeature for PixelProbe {
     fn id(&self) -> &'static str {
@@ -363,7 +363,7 @@ impl RenderFeature for PixelProbe {
 }
 
 /// Reads back the light clusters the frame built.
-pub(super) struct ClusterProbe;
+pub(in crate::lighting) struct ClusterProbe;
 
 impl RenderFeature for ClusterProbe {
     fn id(&self) -> &'static str {
@@ -391,13 +391,15 @@ impl RenderFeature for ClusterProbe {
             builder.set_compute_execute(move |context, resources| {
                 let params = resources
                     .allocations
-                    .buffer_handle(resources.resource_names["light_cluster_params"])
+                    .buffer(
+                        resources.resource_names["light_cluster_params"],
+                        resources.buffers,
+                    )
                     .unwrap();
                 let clusters = resources
                     .allocations
                     .buffer_handle(resources.resource_names["light_clusters"])
                     .unwrap();
-                let params = resources.buffers.get(params).unwrap();
                 let clusters = resources.buffers.get(clusters).unwrap();
                 let bind_group = resources
                     .gpu

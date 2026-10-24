@@ -35,3 +35,6 @@ mod support;
 mod tiled_full_pipeline;
 #[cfg(feature = "import-worker-fixtures")]
 mod worker_process;
+
+#[cfg(all(feature = "acacia-rendering3d", feature = "import-worker-fixtures"))]
+mod baked_lighting;

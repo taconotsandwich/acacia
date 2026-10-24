@@ -163,7 +163,11 @@ impl RenderGraph {
             for res_id in pass.all_reads() {
                 let resource = &self.resources[res_id.0 as usize];
                 if resource.writer.is_none()
-                    && !matches!(resource.desc, VirtualResourceDesc::ImportedTexture { .. })
+                    && !matches!(
+                        resource.desc,
+                        VirtualResourceDesc::ImportedTexture { .. }
+                            | VirtualResourceDesc::ImportedBuffer { .. }
+                    )
                 {
                     return Err(RenderGraphError::ResourceNotWritten(resource.name.clone()));
                 }
@@ -278,6 +282,9 @@ impl RenderGraph {
                 }
                 VirtualResourceDesc::ImportedTexture { .. } => {
                     2u8.hash(&mut hasher);
+                }
+                VirtualResourceDesc::ImportedBuffer { .. } => {
+                    3u8.hash(&mut hasher);
                 }
             }
         }

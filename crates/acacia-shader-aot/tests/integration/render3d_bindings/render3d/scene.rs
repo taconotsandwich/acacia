@@ -52,12 +52,26 @@ pub fn clustered_lit_and_transmission_use_the_scene_group(fixture: &mut Fixture)
         fixture.init.instance_gpu_buffer.buffer,
     );
     let target = Target::new(gpu);
+    let sky = crate::lighting::uniform_sky(gpu, 0.03);
+    let environment = Some(acacia_material::Environment {
+        prefiltered: None,
+        brdf_lut: None,
+        irradiance: Some(&sky.sh),
+        reflection_probes: None,
+    });
+    let lighting = fixture.lighting(
+        LightingVariant::Lights,
+        &LightingSources {
+            environment,
+            ..fixture.light_sources()
+        },
+    );
     let groups = [
         fixture
             .groups
             .get_group(fixture.init.camera_ub.bind_group)
             .unwrap(),
-        &fixture.lights,
+        &lighting,
         fixture.groups.get_group(model).unwrap(),
         fixture
             .groups
@@ -74,7 +88,13 @@ pub fn clustered_lit_and_transmission_use_the_scene_group(fixture: &mut Fixture)
     let baseline = target.center(gpu);
     assert!(baseline[0] > 0);
     let clusters = clusters::Clusters::listing(gpu, &[]);
-    let scene = fixture.lighting(LightingVariant::Lights, &clusters.sources(fixture));
+    let scene = fixture.lighting(
+        LightingVariant::Lights,
+        &LightingSources {
+            environment,
+            ..clusters.sources(fixture)
+        },
+    );
     gpu.submit(fixture.encode(
         &target,
         &fixture.init.lit_pipeline.opaque_pipeline,
@@ -85,7 +105,7 @@ pub fn clustered_lit_and_transmission_use_the_scene_group(fixture: &mut Fixture)
     assert_eq!(
         target.center(gpu),
         baseline,
-        "an empty cluster keeps the same ambient lighting"
+        "an empty cluster keeps the same sky irradiance"
     );
 
     let pyramid =

@@ -2,7 +2,7 @@
 
 use acacia_ecs::World;
 use acacia_gpu::api::{BindGroup, Texture, TextureViewDimension};
-use acacia_light3d::{IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv};
+use acacia_light3d::{EnvironmentLighting, IblBrdfLut};
 use acacia_render::{PassBuilder, RenderResources};
 
 use super::{
@@ -91,8 +91,7 @@ impl LightingInputs {
         let lights = res.buffers.get(light_buffer.buffer).ok()?;
         let graph_buffer = |name: &str| {
             let id = *res.resource_names.get(name)?;
-            let handle = res.allocations.buffer_handle(id)?;
-            res.buffers.get(handle).ok()
+            res.allocations.buffer(id, res.buffers)
         };
         let clusters = if self.clusters {
             match CLUSTER_BUFFERS.map(graph_buffer) {
@@ -149,21 +148,34 @@ impl LightingInputs {
             .filter(|_| atlas.is_some())
             .and_then(|pipeline| res.buffers.get(pipeline.shadow_uniform_buffer).ok());
 
-        let prefiltered = world.get_resource::<IblPrefilteredEnv>();
+        let sky = world.get_resource::<EnvironmentLighting>();
         let brdf_lut = world.get_resource::<IblBrdfLut>();
-        let irradiance = world.get_resource::<IblDiffuseIrradiance>();
-        let environment = match (
-            prefiltered.as_deref(),
-            brdf_lut.as_deref(),
-            irradiance.as_deref(),
-        ) {
-            (Some(prefiltered), Some(brdf_lut), Some(irradiance)) => Some(Environment {
-                prefiltered,
-                brdf_lut,
-                irradiance,
-            }),
-            _ => None,
-        };
+        let capture = world
+            .get_resource::<acacia_render::camera::CurrentRenderCameraOutput>()
+            .is_some_and(|output| output.capture);
+        let reflections = world.get_resource::<crate::reflections::ReflectionLighting>();
+        let reflections = reflections.as_deref().filter(|_| !capture);
+        let sky_view = sky.as_deref().map(|sky| {
+            sky.cube
+                .texture
+                .create_view(&acacia_gpu::api::TextureViewDescriptor {
+                    dimension: Some(TextureViewDimension::CubeArray),
+                    ..Default::default()
+                })
+        });
+        let prefiltered = reflections
+            .map(|lighting| (&lighting.atlas.view, &lighting.atlas.sampler))
+            .or_else(|| {
+                sky_view
+                    .as_ref()
+                    .zip(sky.as_deref().map(|sky| &sky.cube.sampler))
+            });
+        let environment = (sky.is_some() || reflections.is_some()).then_some(Environment {
+            prefiltered,
+            brdf_lut: brdf_lut.as_deref(),
+            irradiance: sky.as_deref().map(|sky| &sky.sh),
+            reflection_probes: reflections.map(|lighting| &lighting.table),
+        });
 
         let sources = LightingSources {
             lights,

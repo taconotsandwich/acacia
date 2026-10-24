@@ -118,6 +118,7 @@ fn register_render3d_importers(
         return;
     }
     registry.register_builtin(crate::mesh_importer::MeshImporter);
+    registry.register_builtin(crate::baked_lighting_importer::BakedLightingImporter);
 }
 
 #[cfg(feature = "acacia-import-gltf")]

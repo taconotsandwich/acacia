@@ -152,7 +152,7 @@ fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     // pass that does not read it binds a texel of 1.
     let occlusion = screen_occlusion(screen_uv(in.world_position));
     let color = pbr_radiance(surface, add_pbr_lighting(
-        scale_pbr_lighting(shade_indirect(surface, view_dir), occlusion),
+        scale_pbr_lighting(shade_indirect(surface, view_dir, in.world_position, in.clip_position.xy), occlusion),
         shade_direct(surface, in.clip_position.xy, in.world_position, view_dir)));
 
     // Light and emissive (in nits) take the camera's exposure, as the
@@ -210,7 +210,7 @@ fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     // shrinks by the transmitted fraction. Clearcoat/sheen/specular lobes
     // shade as usual.
     var color = pbr_radiance(surface, add_pbr_lighting(
-        shade_indirect(surface, view_dir),
+        shade_indirect(surface, view_dir, in.world_position, in.clip_position.xy),
         shade_direct(surface, in.clip_position.xy, in.world_position, view_dir)));
 
     // Refract the view ray at the surface (KHR_materials_volume), march it

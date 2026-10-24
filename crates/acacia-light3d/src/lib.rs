@@ -12,7 +12,6 @@ pub mod components;
 mod environment_lighting;
 pub mod ibl_brdf_lut;
 pub mod ibl_filter;
-pub mod ibl_irradiance;
 pub mod ibl_prefilter;
 mod lightmap_data;
 pub mod node_descriptors;
@@ -35,7 +34,6 @@ pub use environment_lighting::{
 };
 pub use ibl_brdf_lut::{IblBrdfLut, BRDF_LUT_SIZE};
 pub use ibl_filter::{IblFilter, IblFilterTargets};
-pub use ibl_irradiance::{IblDiffuseIrradiance, IRRADIANCE_FACE_SIZE};
 pub use ibl_prefilter::{IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};
 pub use lightmap_data::{LightmapData, LIGHTMAP_COEFFICIENT_LAYERS, MAX_LIGHTMAP_SIZE};
 pub use node_descriptors::{

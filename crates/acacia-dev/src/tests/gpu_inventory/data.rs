@@ -113,6 +113,8 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-shader-aot/tests/integration/lighting/direct/clusters.rs",
     "crates/acacia-shader-aot/tests/integration/lighting/direct/sources.rs",
     "crates/acacia-shader-aot/tests/integration/lighting/indirect/probe_atlas.rs",
+    "crates/acacia-shader-aot/tests/integration/lighting/indirect/reflections.rs",
+    "crates/acacia-shader-aot/tests/integration/lighting/indirect/sky.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/camera_effects.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/decals.rs",
@@ -316,6 +318,14 @@ const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ),
     (
         "crates/acacia-shader-aot/tests/integration/lighting/indirect/probe_atlas.rs",
+        &["gpu.lighting-indirect"],
+    ),
+    (
+        "crates/acacia-shader-aot/tests/integration/lighting/indirect/reflections.rs",
+        &["gpu.lighting-indirect"],
+    ),
+    (
+        "crates/acacia-shader-aot/tests/integration/lighting/indirect/sky.rs",
         &["gpu.lighting-indirect"],
     ),
     ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs.rs", &["gpu.mixed-camera-jobs"]),

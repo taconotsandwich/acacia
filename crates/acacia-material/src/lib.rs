@@ -28,7 +28,9 @@ pub mod pbr_features;
 pub mod pbr_plugin;
 pub mod plugin;
 pub mod project_material;
+mod reflections;
 pub mod retarget;
+pub use reflections::ReflectionProbesFeature;
 pub mod scene_color;
 mod shader_package;
 #[cfg(feature = "shader-authoring")]

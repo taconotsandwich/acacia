@@ -43,8 +43,6 @@ pub struct Fixture {
     pub vertices: acacia_gpu::BufferHandle,
     pub indices: acacia_gpu::BufferHandle,
     pub shaders: Arc<acacia_shader::ShaderLibrary>,
-    /// The lights variant of the lighting group over the fixture's lights.
-    pub lights: api::BindGroup,
 }
 
 impl Fixture {
@@ -152,23 +150,6 @@ impl Fixture {
             bytemuck::cast_slice(&[0u32, 1, 2]),
             api::BufferUsages::INDEX,
         );
-        let lights = init
-            .lighting_group
-            .create_bind_group(
-                gpu,
-                &groups,
-                LightingVariant::Lights,
-                &LightingSources {
-                    lights: buffers.get(init.light_buffer.buffer).unwrap(),
-                    clusters: None,
-                    shadows: Default::default(),
-                    environment: None,
-                    occlusion: None,
-                    atmosphere_transmittance: Default::default(),
-                    contact_mask: None,
-                },
-            )
-            .unwrap();
         Self {
             gpu: gpu.clone(),
             buffers,
@@ -179,7 +160,6 @@ impl Fixture {
             vertices,
             indices,
             shaders: Arc::new(shaders),
-            lights,
         }
     }
 

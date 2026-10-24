@@ -200,7 +200,6 @@ pub(super) struct WorldProjection {
     pub id: String,
     pub name: String,
     pub format_version: u32,
-    pub ambient_color_bits: [u32; 3],
     pub setting_keys: Vec<String>,
     pub nodes: Vec<WorldNodeProjection>,
 }

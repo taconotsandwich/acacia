@@ -101,6 +101,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
             (
                 "acacia-import",
                 "integration",
+                "baked_lighting",
+                "all(+acacia-rendering3d,+import-worker-fixtures)",
+            ),
+            (
+                "acacia-import",
+                "integration",
                 "editor_folder_documents",
                 "all(+acacia-ui,+import-worker-fixtures)",
             ),

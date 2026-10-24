@@ -50,9 +50,9 @@ fn occluded(base_color: [f32; 4], occlusion: u8) -> PbrMaterial {
 }
 
 /// The pixel on the box of [`world_space_app`], drawn deferred in
-/// `box_material` with no lights, under a red decal projected along the
+/// `box_material` under a uniform sky and a red decal projected along the
 /// box's front face normal when `decal` is set. The camera's exposure brings
-/// the ambient term, which the surface's occlusion scales, into view.
+/// the sky irradiance, which the surface's occlusion scales, into view.
 fn box_pixel(gpu: &GpuDevice, box_material: PbrMaterial, decal: bool) -> [u8; 4] {
     box_pixel_authored(gpu, box_material, decal, |_| {})
 }
@@ -71,6 +71,8 @@ fn box_pixel_authored(
     author: fn(&mut App),
 ) -> [u8; 4] {
     let (mut app, target, camera3d, _) = world_space_app(gpu, 1, box_material, DECALS);
+    app.world
+        .insert_resource(crate::lighting::uniform_sky(gpu, 0.03));
     app.world
         .resource_mut::<RenderPipeline>()
         .set_feature_enabled("acacia::world_sprites", false);

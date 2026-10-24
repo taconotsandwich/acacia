@@ -4,6 +4,7 @@
 #import "../common/vertex.wgsl"
 #import "../light/types.wgsl"
 #import "../light/clusters.wgsl"
+#import "../pbr/shading/sky.wgsl"
 
 #ifdef LOD_CROSSFADE
 #import "../common/lod_dither.wgsl"
@@ -217,7 +218,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let view_dir = normalize(camera.camera_position - in.world_position);
 
     // Ambient term
-    let ambient = vec3<f32>(0.03) * base.rgb;
+    let ambient = sky_diffuse_irradiance(normal) * base.rgb;
     let color = blinn_phong_lights(
         ambient,
         base.rgb,
@@ -262,7 +263,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let view_dir = normalize(camera.camera_position - in.world_position);
 
     // Ambient term
-    let ambient = vec3<f32>(0.03) * base.rgb;
+    let ambient = sky_diffuse_irradiance(normal) * base.rgb;
     let color = blinn_phong_lights(
         ambient,
         base.rgb,

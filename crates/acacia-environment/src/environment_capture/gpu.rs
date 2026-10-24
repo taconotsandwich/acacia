@@ -6,8 +6,7 @@ use std::collections::BTreeSet;
 use acacia_gpu::api::*;
 use acacia_gpu::{GpuDevice, GpuError, TextureStore};
 use acacia_light3d::{
-    IblBrdfLut, IblDiffuseIrradiance, IblFilter, IblFilterTargets, IblPrefilteredEnv,
-    PREFILTER_BASE_SIZE,
+    IblBrdfLut, IblFilter, IblFilterTargets, IblPrefilteredEnv, PREFILTER_BASE_SIZE,
 };
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
@@ -124,7 +123,6 @@ impl CaptureGpu {
             ..Default::default()
         });
         let prefiltered = IblPrefilteredEnv::new_empty(gpu)?;
-        let irradiance = IblDiffuseIrradiance::new_empty(gpu)?;
         let filter = IblFilter::new(gpu, library)?;
         let targets = filter.targets(gpu, &cube_view, &prefiltered)?;
         let projection = ShProjection::new(gpu, library)?;
@@ -175,7 +173,6 @@ impl CaptureGpu {
             filter,
             targets,
             prefiltered,
-            irradiance,
             sh,
             clear_sh,
             projection,

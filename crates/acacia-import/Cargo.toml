@@ -175,6 +175,7 @@ acacia-rendering2d = [
 acacia-rendering3d = [
     "acacia-rendering",
     "acacia-post",
+    "dep:acacia-light3d",
 ]
 acacia-lighting2d = ["acacia-rendering2d"]
 acacia-terrain3d = [
@@ -200,6 +201,7 @@ acacia-tilemap3d = [
 ]
 
 [dependencies]
+acacia-light3d = { path = "../acacia-light3d", default-features = false, optional = true }
 acacia-ui-text = { path = "../acacia-ui-text", default-features = false, optional = true }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }

@@ -99,7 +99,6 @@ fn initial_world() -> WorldProjection {
         id: WORLD_ID.to_owned(),
         name: "main".to_owned(),
         format_version: 1,
-        ambient_color_bits: bits3([0.0, 0.0, 0.0]),
         setting_keys: Vec::new(),
         nodes: vec![
             three_d_node(WORLD_ROOT_ID, "World", None, 0, [0.0, 0.0, 0.0]),

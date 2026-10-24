@@ -11,8 +11,8 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, TextureHandle, TextureStore};
 use acacia_light3d::{
-    AtmosphereLight, DirectionalLight3D, IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv,
-    IRRADIANCE_FACE_SIZE, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT,
+    AtmosphereLight, DirectionalLight3D, EnvironmentLighting, IblBrdfLut, IblPrefilteredEnv,
+    PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT,
 };
 use acacia_render3d::skybox::Skybox;
 use acacia_render3d::SkyEnvironmentUpdate;
@@ -60,9 +60,6 @@ const MIRROR_TOLERANCE: f32 = 0.002;
 /// Each prefiltered mip of a uniform sky is a weighted mean of it, which
 /// only rounding moves: 0.00072 measured.
 const FILTER_TOLERANCE: f32 = 0.002;
-/// The irradiance sums the cosine lobe in fixed angular steps, which comes
-/// out some 0.3% low: 0.0034 measured.
-const IRRADIANCE_TOLERANCE: f32 = 0.007;
 
 /// One colour per face of the turned sky, from +X to -Z, each channel lit
 /// so that no texel is held to the error floor.
@@ -125,11 +122,6 @@ fn read_prefiltered(app: &App, gpu: &GpuDevice, mip: u32) -> Vec<Vec3> {
     read_texture(gpu, &texture, mip, cube_size(SIZE >> mip))
 }
 
-fn read_irradiance(app: &App, gpu: &GpuDevice) -> Vec<Vec3> {
-    let texture = app.world.resource::<IblDiffuseIrradiance>().texture.clone();
-    read_texture(gpu, &texture, 0, cube_size(IRRADIANCE_FACE_SIZE))
-}
-
 fn captures(app: &App) -> u64 {
     app.world.resource::<EnvironmentCapture>().count()
 }
@@ -138,7 +130,7 @@ fn captures(app: &App) -> u64 {
 /// environment and the irradiance, which come and go together.
 fn has_lighting(app: &App) -> bool {
     let prefiltered = app.world.get_resource::<IblPrefilteredEnv>().is_some();
-    let irradiance = app.world.get_resource::<IblDiffuseIrradiance>().is_some();
+    let irradiance = app.world.get_resource::<EnvironmentLighting>().is_some();
     assert_eq!(prefiltered, irradiance, "the lighting comes whole");
     prefiltered
 }
@@ -278,9 +270,6 @@ pub(super) fn check_atmosphere_capture(gpu: &GpuDevice) {
         ],
     );
     check_sky(&app, gpu, &view);
-    assert!(read_irradiance(&app, gpu)
-        .iter()
-        .all(|texel| texel.is_finite() && texel.min_element() >= 0.0));
 
     // The sun moves: the sky changes, but not the medium the tables hold.
     app.world
@@ -437,8 +426,8 @@ fn assert_uniform(texels: &[Vec3], expected: Vec3, tolerance: f32, what: &str) {
     );
 }
 
-/// A uniform sky filters to itself: in every prefiltered mip, and in the
-/// irradiance up to its fixed steps.
+/// A uniform sky filters to itself in every prefiltered mip. The folded
+/// diffuse coefficients are tested against the capture in capture_sh.rs.
 fn check_uniform(app: &App, gpu: &GpuDevice, expected: Vec3) {
     for mip in 0..PREFILTER_MIP_COUNT {
         assert_uniform(
@@ -448,12 +437,6 @@ fn check_uniform(app: &App, gpu: &GpuDevice, expected: Vec3) {
             &format!("prefiltered mip {mip}"),
         );
     }
-    assert_uniform(
-        &read_irradiance(app, gpu),
-        expected,
-        IRRADIANCE_TOLERANCE,
-        "irradiance",
-    );
 }
 
 fn is_black(app: &App, gpu: &GpuDevice) -> bool {

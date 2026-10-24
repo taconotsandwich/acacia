@@ -52,11 +52,12 @@ const OPEN: u32 = 60;
 /// [`world_space_app`] of a white box with what `extra` adds draws, 4 units
 /// in front of [`FACE`], beside a white cube 2 units wide standing on the
 /// face 1 unit left of the middle. The camera sees the wall of the cube
-/// facing it at a slant. No light falls on either, so both show the flat
-/// ambient light alone.
+/// facing it at a slant. Both receive only the explicit uniform sky.
 fn crease_and_open(gpu: &GpuDevice, extra: Extra) -> [[u8; 4]; 2] {
     let (mut app, target, camera3d, _) = world_space_app(gpu, 1, white(), extra);
-    // An exposure the flat ambient light shows mid-grey under.
+    app.world
+        .insert_resource(crate::lighting::uniform_sky(gpu, 0.03));
+    // An exposure the sky irradiance shows mid-grey under.
     app.world
         .get_component_mut::<Camera3D>(camera3d)
         .unwrap()

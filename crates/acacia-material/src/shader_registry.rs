@@ -66,6 +66,9 @@ pub const LIT_FORWARD: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/light/data.wgsl"),
         include_pair!("shaders/light/clusters.wgsl"),
         include_pair!("shaders/light/cluster_types.wgsl"),
+        include_pair!("shaders/light/reflection_types.wgsl"),
+        include_pair!("shaders/pbr/shading/sky.wgsl"),
+        include_pair!("shaders/common/sh_l2.wgsl"),
     ],
     define_sets: &[
         &[],
@@ -127,11 +130,15 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/pbr/shading/punctual.wgsl"),
         include_pair!("shaders/pbr/shading/area.wgsl"),
         include_pair!("shaders/pbr/shading/indirect.wgsl"),
+        include_pair!("shaders/pbr/shading/reflections.wgsl"),
+        include_pair!("shaders/pbr/shading/sky.wgsl"),
+        include_pair!("shaders/common/sh_l2.wgsl"),
         include_pair!("shaders/light/types.wgsl"),
         include_pair!("shaders/public/render/environment.wgsl"),
         include_pair!("shaders/light/data.wgsl"),
         include_pair!("shaders/light/clusters.wgsl"),
         include_pair!("shaders/light/cluster_types.wgsl"),
+        include_pair!("shaders/light/reflection_types.wgsl"),
     ],
     define_sets: &[
         &[],
@@ -167,6 +174,7 @@ pub const PBR_DEFERRED_LIGHTING: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/light/data.wgsl"),
         include_pair!("shaders/light/clusters.wgsl"),
         include_pair!("shaders/light/cluster_types.wgsl"),
+        include_pair!("shaders/light/reflection_types.wgsl"),
         include_pair!("shaders/pbr/brdf.wgsl"),
         include_pair!("shaders/pbr/gbuffer_encode.wgsl"),
         include_pair!("shaders/pbr/lighting_shadows.wgsl"),
@@ -177,6 +185,9 @@ pub const PBR_DEFERRED_LIGHTING: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/pbr/shading/punctual.wgsl"),
         include_pair!("shaders/pbr/shading/area.wgsl"),
         include_pair!("shaders/pbr/shading/indirect.wgsl"),
+        include_pair!("shaders/pbr/shading/reflections.wgsl"),
+        include_pair!("shaders/pbr/shading/sky.wgsl"),
+        include_pair!("shaders/common/sh_l2.wgsl"),
         include_pair!("shaders/fullscreen.wgsl"),
     ],
     define_sets: &[
@@ -222,6 +233,7 @@ pub const LIGHT_CLUSTERS: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/public/render/environment.wgsl"),
         include_pair!("shaders/light/data.wgsl"),
         include_pair!("shaders/light/cluster_types.wgsl"),
+        include_pair!("shaders/light/reflection_types.wgsl"),
     ],
     define_sets: &[&[]],
 };
@@ -238,6 +250,14 @@ pub const CONTACT_SHADOWS: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/light/data.wgsl"),
         include_pair!("shaders/public/render/environment.wgsl"),
     ],
+    define_sets: &[&[]],
+};
+
+pub const REFLECTION_ARRAY_COPY: ShaderVariantSet = ShaderVariantSet {
+    name: "reflection_array_copy",
+    root_path: "shaders/light/reflection_array_copy.wgsl",
+    root_source: embedded!("shaders/light/reflection_array_copy.wgsl"),
+    includes: &[],
     define_sets: &[&[]],
 };
 
@@ -341,6 +361,7 @@ pub const RENDER3D_VARIANT_SETS: &[ShaderVariantSet] = &[
     STYLIZED_FORWARD,
     LIGHT_CLUSTERS,
     CONTACT_SHADOWS,
+    REFLECTION_ARRAY_COPY,
     SCENE_COLOR,
     SKYBOX,
     SHADOW_DEPTH,
@@ -360,6 +381,7 @@ pub const SHADER_VARIANT_SETS: &[ShaderVariantSet] = &[
     STYLIZED_FORWARD,
     LIGHT_CLUSTERS,
     CONTACT_SHADOWS,
+    REFLECTION_ARRAY_COPY,
     SCENE_COLOR,
     SKYBOX,
     SHADOW_DEPTH,

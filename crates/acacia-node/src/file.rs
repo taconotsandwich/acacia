@@ -343,29 +343,14 @@ pub struct NodeHeader {
     pub settings: NodeSettings,
 }
 
-#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[derive(Deserialize, Debug, Clone, Default, PartialEq)]
 #[cfg_attr(
     any(feature = "authoring", all(test, feature = "std")),
     derive(Serialize)
 )]
 pub struct NodeSettings {
-    #[serde(default = "default_ambient_color")]
-    pub ambient_color: [f32; 3],
     #[serde(flatten)]
     pub extra: acacia_binary::Table,
-}
-
-impl Default for NodeSettings {
-    fn default() -> Self {
-        Self {
-            ambient_color: default_ambient_color(),
-            extra: acacia_binary::Table::new(),
-        }
-    }
-}
-
-fn default_ambient_color() -> [f32; 3] {
-    [0.0, 0.0, 0.0]
 }
 
 /// Per-node data in the node file.

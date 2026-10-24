@@ -13,6 +13,8 @@ shader-authoring = ["acacia-shader/authoring"]
 profiler-gpu = ["acacia-render/profiler-gpu"]
 
 [dependencies]
+half.workspace = true
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-3d"] }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
@@ -60,7 +62,6 @@ tracing-subscriber.workspace = true
 acacia-render2d = { path = "../acacia-render2d" }
 acacia-ui-paint = { path = "../acacia-ui-paint" }
 toml = { workspace = true, features = ["parse", "display"] }
-half.workspace = true
 pollster.workspace = true
 insta.workspace = true
 serde_json.workspace = true

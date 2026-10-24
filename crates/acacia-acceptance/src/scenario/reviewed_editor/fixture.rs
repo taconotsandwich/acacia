@@ -12,11 +12,6 @@ name = "main"
 format_version = 1
 
 [node_file.settings]
-ambient_color = [
-    0.0,
-    0.0,
-    0.0,
-]
 
 [[node]]
 id = "81000000-0000-4000-8000-000000000010"

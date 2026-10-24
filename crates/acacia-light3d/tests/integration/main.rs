@@ -27,8 +27,8 @@ fn compose_all() -> Vec<ComposedVariant> {
 #[test]
 fn every_registered_variant_validates() {
     let variants = compose_all();
-    // The three IBL compute kernels, one define-free variant each.
-    assert_eq!(variants.len(), 3);
+    // The specular filter and BRDF integration, one define-free variant each.
+    assert_eq!(variants.len(), 2);
 }
 
 #[test]

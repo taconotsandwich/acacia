@@ -1,5 +1,5 @@
 use super::*;
-use acacia_light3d::{IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv};
+use acacia_light3d::{IblBrdfLut, IblPrefilteredEnv};
 use acacia_material::{Environment, ShadowMaps};
 use geometry::Target;
 
@@ -285,22 +285,32 @@ pub fn optional_lighting_groups_render(fixture: &Fixture) {
         view,
         sampler: sampler(),
     };
-    let (texture, view) = white_cube(gpu, "deferred_fixture_irradiance");
-    let irradiance = IblDiffuseIrradiance {
-        texture,
-        view,
-        sampler: sampler(),
-    };
+    let mut coefficients = [[0.0f32; 4]; 9];
+    coefficients[0] = [1.0; 4];
+    let irradiance = gpu
+        .create_buffer_init(&api::BufferInitDescriptor {
+            label: Some("deferred fixture sky SH"),
+            contents: bytemuck::cast_slice(&coefficients),
+            usage: api::BufferUsages::UNIFORM,
+        })
+        .unwrap();
     let texture = scene::sampled_texture(gpu, [255, 0, 0, 255]);
     let brdf_lut = IblBrdfLut {
         view: texture.create_view(&Default::default()),
         texture,
         sampler: sampler(),
     };
+    let cube_array = prefiltered
+        .texture
+        .create_view(&api::TextureViewDescriptor {
+            dimension: Some(api::TextureViewDimension::CubeArray),
+            ..Default::default()
+        });
     let environment = Environment {
-        prefiltered: &prefiltered,
-        brdf_lut: &brdf_lut,
-        irradiance: &irradiance,
+        prefiltered: Some((&cube_array, &prefiltered.sampler)),
+        brdf_lut: Some(&brdf_lut),
+        irradiance: Some(&irradiance),
+        reflection_probes: None,
     };
 
     let atlas = shadow_map(gpu, api::TextureViewDimension::D2, 1);
@@ -344,7 +354,7 @@ pub fn optional_lighting_groups_render(fixture: &Fixture) {
             );
             let lit = environment.is_some();
             assert!(
-                pixel[0] > if lit { 100 } else { 0 },
+                if lit { pixel[0] > 100 } else { pixel[0] == 0 },
                 "deferred scene renders with shadows={bound_shadows}, environment={lit}: {pixel:?}"
             );
         }
