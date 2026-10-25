@@ -6,7 +6,7 @@ use crate::cargo_inventory::{CargoInventory, FeaturePredicate, InventoryKind, In
 use crate::cargo_selection::{
     cargo_command_selection, custom_harness_command_selection, enabled_features,
     selects_custom_harness, target_selected_by, test_groups, CargoSelectionCommand,
-    CommandSelection,
+    CargoTargetSelector, CommandSelection,
 };
 use crate::step_catalog::CatalogStep;
 
@@ -135,17 +135,19 @@ fn step_reach<'a>(step: &'a CatalogStep, targets: &CargoInventory) -> Option<Ste
         return None;
     }
     let args = step.args();
+    let fixture_args = fixture_build_args(&args);
+    let args = fixture_args.as_deref().unwrap_or(&args);
     let command = args
         .first()
         .and_then(|command| selection_command(command))?;
-    if has_source_override(&args) {
+    if has_source_override(args) {
         return None;
     }
     let selection =
-        if command == CargoSelectionCommand::Test && selects_custom_harness(targets, &args) {
-            custom_harness_command_selection(&args)
+        if command == CargoSelectionCommand::Test && selects_custom_harness(targets, args) {
+            custom_harness_command_selection(args)
         } else {
-            cargo_command_selection(command, &args)
+            cargo_command_selection(command, args)
         }
         .ok()?;
     let [package] = selection.cargo.packages.as_slice() else {
@@ -160,6 +162,34 @@ fn step_reach<'a>(step: &'a CatalogStep, targets: &CargoInventory) -> Option<Ste
         selection,
         enabled,
     })
+}
+
+/// A known fixture command runs the build from its canonical runtime row.
+/// Unknown commands and source overrides cannot claim a configuration lease.
+fn fixture_build_args(args: &[&str]) -> Option<Vec<&'static str>> {
+    if args.first().copied() != Some("run") || has_source_override(args) {
+        return None;
+    }
+    let split = args.iter().position(|word| *word == "--")?;
+    let ["fixture", name] = args.get(split + 1..)? else {
+        return None;
+    };
+    let mut outer = args[..split].to_vec();
+    outer[0] = "build";
+    let selection = cargo_command_selection(CargoSelectionCommand::Build, &outer).ok()?;
+    let cargo = &selection.cargo;
+    if cargo.packages != ["acacia-dev"]
+        || cargo.workspace
+        || cargo.all_packages
+        || !cargo.excludes.is_empty()
+        || !matches!(
+            cargo.targets.as_slice(),
+            [] | [CargoTargetSelector::Bin("acacia-dev")]
+        )
+    {
+        return None;
+    }
+    Some(crate::fixtures::Fixture::named(name)?.build_args())
 }
 
 fn selection_command(command: &str) -> Option<CargoSelectionCommand> {
