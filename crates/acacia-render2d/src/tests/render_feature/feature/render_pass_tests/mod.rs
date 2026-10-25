@@ -2,6 +2,7 @@ use super::*;
 
 fn sprite(sort_key: u128, atlas: AssetId) -> CollectedSprite {
     CollectedSprite {
+        entity: acacia_core::Entity::new(0, 0),
         sort_key,
         instance: crate::instance::SpriteInstance {
             affine2_row0: [0.0; 3],

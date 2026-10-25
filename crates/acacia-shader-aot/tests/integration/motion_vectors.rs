@@ -575,3 +575,6 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
 
 #[path = "motion_vectors/skinned.rs"]
 mod skinned;
+
+#[path = "motion_vectors/sprites.rs"]
+mod sprites;

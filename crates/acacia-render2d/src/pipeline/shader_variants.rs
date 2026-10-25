@@ -36,7 +36,10 @@ pub const SPRITE_VARIANT: ShaderVariantSet = ShaderVariantSet {
     name: SPRITE_SHADER,
     root_path: "sprite.wgsl",
     root_source: SPRITE_SHADER_SRC,
-    includes: &[],
+    includes: &[
+        ("shaders/common/motion.wgsl", include_str!(concat!(env!("OUT_DIR"), "/shaders/common/motion.wgsl"))),
+        ("shaders/public/render/camera.wgsl", include_str!(concat!(env!("OUT_DIR"), "/shaders/public/render/camera.wgsl"))),
+    ],
     define_sets: DISPLAY_DEFINE_SETS,
 };
 

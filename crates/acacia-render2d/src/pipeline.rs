@@ -278,7 +278,9 @@ pub fn blend_state_for(alpha_mode: AlphaMode) -> BlendState {
 
 /// Configuration for building a sprite render pipeline.
 #[derive(Debug, Clone, Copy)]
-pub struct SpritePipelineDescriptor {
+pub struct SpritePipelineDescriptor<'a> {
+    /// Previous view matrices for the world-sprite motion entry points.
+    pub motion_layout: Option<&'a BindGroupLayout>,
     /// Output color format (e.g., `Rgba8UnormSrgb` for the swapchain).
     pub color_format: TextureFormat,
     /// MSAA sample count (must match the sample count of the target the
@@ -312,14 +314,19 @@ pub fn create_sprite_pipeline(
     atlas_bgl: &BindGroupLayout,
     normal_bgl: Option<&BindGroupLayout>,
     lighting_bgl: Option<&BindGroupLayout>,
-    desc: SpritePipelineDescriptor,
+    desc: SpritePipelineDescriptor<'_>,
 ) -> Result<RenderPipeline, GpuError> {
-    let label = if desc.lit {
+    let label = if desc.motion_layout.is_some() {
+        "acacia.render2d.pipeline_motion"
+    } else if desc.lit {
         "acacia.render2d.pipeline_lit"
     } else {
         "acacia.render2d.pipeline"
     };
     let mut layouts = vec![Some(view_bgl), Some(atlas_bgl)];
+    if let Some(motion) = desc.motion_layout {
+        layouts.push(Some(motion));
+    }
     if desc.lit {
         layouts.push(Some(
             normal_bgl.expect("lit sprites require the normal layout"),
@@ -334,10 +341,13 @@ pub fn create_sprite_pipeline(
         immediate_size: 0,
     })?;
 
-    let vertex_layouts = [
+    let mut vertex_layouts = vec![
         quad_vertex_buffer_layout(),
         instance::vertex_buffer_layout(),
     ];
+    if desc.motion_layout.is_some() {
+        vertex_layouts.push(crate::render_feature::motion::previous_vertex_layout());
+    }
 
     let color_target = ColorTargetState {
         format: desc.color_format,
@@ -356,9 +366,16 @@ pub fn create_sprite_pipeline(
         write_mask: ColorWrites::ALL,
     };
 
+    let motion_targets = [Some(ColorTargetState {
+        format: acacia_render::motion::MOTION_FORMAT,
+        blend: None,
+        write_mask: ColorWrites::ALL,
+    })];
     let lit_targets = [Some(color_target), Some(normal_target)];
     let unlit_targets = [Some(color_target)];
-    let targets: &[Option<ColorTargetState>] = if desc.lit && lighting_bgl.is_none() {
+    let targets: &[Option<ColorTargetState>] = if desc.motion_layout.is_some() {
+        &motion_targets
+    } else if desc.lit && lighting_bgl.is_none() {
         &lit_targets
     } else {
         &unlit_targets
@@ -368,13 +385,21 @@ pub fn create_sprite_pipeline(
         layout: Some(&layout),
         vertex: VertexState {
             module: shader,
-            entry_point: Some("vs_main"),
+            entry_point: Some(if desc.motion_layout.is_some() {
+                "vs_motion"
+            } else {
+                "vs_main"
+            }),
             buffers: &vertex_layouts,
             compilation_options: PipelineCompilationOptions::default(),
         },
         fragment: Some(FragmentState {
             module: shader,
-            entry_point: Some("fs_main"),
+            entry_point: Some(if desc.motion_layout.is_some() {
+                "fs_motion"
+            } else {
+                "fs_main"
+            }),
             targets,
             compilation_options: PipelineCompilationOptions::default(),
         }),
