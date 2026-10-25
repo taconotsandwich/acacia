@@ -20,6 +20,8 @@ mod cargo;
 mod effects;
 #[path = "filters.rs"]
 mod filters;
+#[path = "fixture_commands.rs"]
+mod fixture_commands;
 #[path = "fixtures.rs"]
 mod fixtures;
 #[path = "just.rs"]

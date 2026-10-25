@@ -38,6 +38,20 @@ fn within(folder: &str, parent: &str) -> bool {
 }
 
 impl Slot {
+    /// A concrete file under the workspace target folder.
+    pub(super) fn target(word: &str) -> Option<Self> {
+        let path = word.strip_prefix("./").unwrap_or(word);
+        if !path.starts_with("target/") {
+            return None;
+        }
+        let (folder, file) = path.rsplit_once('/')?;
+        Some(Self {
+            folder: folder.to_owned(),
+            bin: file.strip_suffix(".exe").unwrap_or(file).to_owned(),
+            under: false,
+        })
+    }
+
     /// Whether the two can be the same file.
     pub(super) fn meets(&self, other: &Slot) -> bool {
         self.bin == other.bin
@@ -135,17 +149,12 @@ pub(super) struct Reader<'a> {
 
 /// A path under the target folder that names a member bin.
 pub(super) fn slot_path(word: &str, analysis: &Analysis) -> Option<Slot> {
-    let path = word.strip_prefix("./").unwrap_or(word);
-    if !path.starts_with("target/") {
-        return None;
-    }
-    let (folder, file) = path.rsplit_once('/')?;
-    let bin = file.strip_suffix(".exe").unwrap_or(file);
-    analysis.workspace.bins.contains_key(bin).then(|| Slot {
-        folder: folder.to_owned(),
-        bin: bin.to_owned(),
-        under: false,
-    })
+    let slot = Slot::target(word)?;
+    analysis
+        .workspace
+        .bins
+        .contains_key(&slot.bin)
+        .then_some(slot)
 }
 
 impl Reader<'_> {
@@ -342,6 +351,9 @@ impl Reader<'_> {
         depth: usize,
     ) {
         if !effects.followed.insert((slot.clone(), words.to_vec())) {
+            return;
+        }
+        if self.fixture_command(slot, words, env, effects, depth) {
             return;
         }
         let Some(krate) = self.analysis.bin(&slot.bin) else {
