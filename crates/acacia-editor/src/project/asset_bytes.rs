@@ -55,6 +55,28 @@ pub(crate) fn resolve_tilemap3d_data_path(
         return Err(EditorStateError::UnknownComponent("acacia.tilemap.Tilemap3D".into()).into());
     }
     let folder = world.rsplit_once('/').expect("assets world has a folder").0;
+    unique_project_asset_path(state, &format!("{folder}/{stem}.tile-data-3d"))
+}
+
+pub(crate) fn unique_project_asset_path(
+    state: &EditorState,
+    path: &str,
+) -> Result<String, EditorProjectError> {
+    let path = normalize_asset_path(path)?;
+    let file = Path::new(&path);
+    let stem = file
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .ok_or_else(|| EditorProjectError::InvalidAssetPath(path.clone()))?;
+    let extension = file
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .ok_or_else(|| EditorProjectError::InvalidAssetPath(path.clone()))?;
+    let folder = file
+        .parent()
+        .and_then(|folder| folder.to_str())
+        .ok_or_else(|| EditorProjectError::InvalidAssetPath(path.clone()))?;
+    let project_dir = open_project_dir_from_state(state)?;
     let assets = state.snapshot().assets;
     for index in 0..=u32::MAX {
         let suffix = if index == 0 {
@@ -62,7 +84,7 @@ pub(crate) fn resolve_tilemap3d_data_path(
         } else {
             format!("-{index}")
         };
-        let relative = format!("{folder}/{stem}{suffix}.tile-data-3d");
+        let relative = format!("{folder}/{stem}{suffix}.{extension}");
         if assets.iter().any(|asset| asset.path == relative) {
             continue;
         }
@@ -74,9 +96,7 @@ pub(crate) fn resolve_tilemap3d_data_path(
         writable_project_relative_file(&project_dir, &relative)?;
         return Ok(relative);
     }
-    Err(EditorProjectError::AssetPathExists(format!(
-        "{folder}/{stem}.tile-data-3d"
-    )))
+    Err(EditorProjectError::AssetPathExists(path))
 }
 
 /// The bytes of the source file `asset_id` was imported from, in the project

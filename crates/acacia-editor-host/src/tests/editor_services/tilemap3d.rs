@@ -568,3 +568,6 @@ mod boxes;
 
 #[path = "tilemap3d/creation.rs"]
 mod creation;
+
+#[path = "tilemap3d/tileset_from_model.rs"]
+mod tileset_from_model;

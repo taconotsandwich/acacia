@@ -11,6 +11,27 @@ namespace Acacia.Editor;
 
 internal static class Tilemap3DCreation
 {
+    [MenuItem("Assets/Create Tileset 3D From Model")]
+    internal static void CreateTilesetBox() => CreateTileset("box");
+
+    [MenuItem("Assets/Create Tileset 3D From Model (Mesh Collision)")]
+    internal static void CreateTilesetMesh() => CreateTileset("mesh");
+
+    [MenuItem("Assets/Create Tileset 3D From Model (No Collision)")]
+    internal static void CreateTilesetNone() => CreateTileset("none");
+
+    private static void CreateTileset(string collision)
+    {
+        if (EditorApplication.PlayModeState != PlayModeState.Edit)
+            throw new InvalidOperationException("Exit play mode before creating a tileset.");
+        if (!EnginePackages.GetPackages().Enabled.Contains("acacia-tilemap3d"))
+            throw new InvalidOperationException("Enable the Tilemap 3D package before creating a tileset.");
+        var result = EditorApi.Invoke<Tilemap3DModelSource>(EditorRoutes.TILESET3D_FROM_SELECTED_MODEL,
+            EditorApi.Arg("collision", collision));
+        EditorAssets.WriteBytes(result.Path, System.Text.Encoding.UTF8.GetBytes(result.Source), "Create tileset 3D from model");
+    }
+
+
     [MenuItem("Create/3D/Tilemap 3D")]
     internal static void Create()
     {
@@ -29,3 +50,5 @@ internal static class Tilemap3DCreation
         Selection.Set(node);
     }
 }
+
+internal sealed record Tilemap3DModelSource(string Path, string Source);

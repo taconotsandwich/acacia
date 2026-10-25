@@ -24,6 +24,7 @@ pub(in crate::host) fn answer(
         | AuthoringRoute::Terrain2DShapeToolGetState
         | AuthoringRoute::Terrain2DShapeToolSetSelectedPoint
         | AuthoringRoute::Terrain2DShapeToolSelectionChanged
+        | AuthoringRoute::Tileset3DFromSelectedModel
         | AuthoringRoute::Tilemap3DResolveTileDataPath
         | AuthoringRoute::Tilemap3DBrushGetState
         | AuthoringRoute::Tilemap3DBrushSetState

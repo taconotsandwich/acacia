@@ -217,6 +217,18 @@ route_group! {
         notes: ["Checks persisted world identity and registered or physical destination occupancy without mutating the project."],
     }
 
+    TILESET3D_FROM_SELECTED_MODEL => Tileset3DFromSelectedModel {
+        api: "Acacia.Editor.Authoring.Tileset3D.FromSelectedModel",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::Tileset3DFromSelectedModel)),
+        description: "Build Tileset3D source from the selected imported model, one tile per mesh node.",
+        arguments: [("collision", "string", true, "box, mesh or none; collision uses the transformed tile parts.")],
+        result: "object: { path, source }",
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
+        refresh: [],
+        notes: ["Reads the imported model's canonical node hierarchy. The caller writes the returned source through EditorAssets.WriteBytes."],
+    }
+
     TILEMAP3D_BRUSH_GET_STATE => Tilemap3DBrushGetState {
         api: "Acacia.Editor.Authoring.Tilemap3DBrush.GetState",
         kind: CommandValue,

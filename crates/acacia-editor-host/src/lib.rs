@@ -43,6 +43,8 @@ pub mod logs;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod managed_editor;
 #[cfg(feature = "editor-package-acacia-editor")]
+pub(crate) mod model_assets;
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod model_thumbnails;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod play_builds;

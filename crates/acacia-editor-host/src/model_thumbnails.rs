@@ -2,7 +2,6 @@ use crate::viewport_contract::ViewportRenderer;
 use crate::viewport_preview::thumbnail_preview_world;
 use acacia_core::AssetId;
 use acacia_editor::session::EditorSession;
-use acacia_editor::state::AssetEntry;
 use std::collections::{HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
@@ -17,62 +16,18 @@ const THUMBNAIL_SETTLE_FRAMES: u8 = 3;
 /// models, so an otherwise-idle editor does not snapshot the session every tick.
 const THUMBNAIL_RESCAN_INTERVAL: Duration = Duration::from_millis(400);
 
-pub type ThumbnailKey = (String, String);
-
-/// A model whose top-level browser row can be rendered into a thumbnail. The
-/// cache key is the row the user sees (`asset_id`, `import_action_sha256`); the
-/// instance path is its `#node.acacia` fragment, whose real materials render
-/// non-blank.
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct ThumbnailTarget {
-    pub asset_id: String,
-    pub import_action_sha256: String,
-    pub instance_path: String,
-}
-
-impl ThumbnailTarget {
-    fn key(&self) -> ThumbnailKey {
-        (self.asset_id.clone(), self.import_action_sha256.clone())
-    }
-}
-
-/// Every renderable-model target visible in the browser grid: a top-level (no
-/// `#`) Mesh/Model entry that carries a `<path>#node.acacia` sibling. Mirrors the
-/// drag-to-instantiate classifier's sibling rule (`classify_world_asset_drop`),
-/// so a thumbnail shows exactly what a drop would place.
-fn renderable_thumbnail_targets(assets: &[AssetEntry]) -> Vec<ThumbnailTarget> {
-    assets
-        .iter()
-        .filter(|asset| !asset.path.contains('#'))
-        .filter(|asset| {
-            matches!(
-                asset.kind.as_str(),
-                "acacia.mesh.mesh" | "acacia.asset.model"
-            )
-        })
-        .filter_map(|asset| {
-            let sibling = format!("{}#node.acacia", asset.path);
-            assets
-                .iter()
-                .any(|other| other.path == sibling)
-                .then(|| ThumbnailTarget {
-                    asset_id: asset.id.clone(),
-                    import_action_sha256: asset.import_action_sha256.clone(),
-                    instance_path: sibling,
-                })
-        })
-        .collect()
-}
+pub use crate::model_assets::ThumbnailKey;
+use crate::model_assets::{imported_model_targets, ImportedModelTarget};
 
 struct InFlight {
-    target: ThumbnailTarget,
+    target: ImportedModelTarget,
     completed: u8,
     last_frame: Option<Vec<u8>>,
 }
 
 /// Bookkeeping for the one-at-a-time thumbnail render pipeline.
 struct ThumbnailQueue {
-    pending: VecDeque<ThumbnailTarget>,
+    pending: VecDeque<ImportedModelTarget>,
     /// Keys currently pending or in flight, so a model is not enqueued twice.
     queued: HashSet<ThumbnailKey>,
     /// Keys whose render failed; not retried until the action digest changes (the
@@ -100,10 +55,10 @@ impl ThumbnailQueue {
     /// finished render already exists for a key.
     fn enqueue_missing(
         &mut self,
-        targets: &[ThumbnailTarget],
+        targets: &[ImportedModelTarget],
         is_cached: impl Fn(&ThumbnailKey) -> bool,
     ) -> HashSet<ThumbnailKey> {
-        let live: HashSet<ThumbnailKey> = targets.iter().map(ThumbnailTarget::key).collect();
+        let live: HashSet<ThumbnailKey> = targets.iter().map(ImportedModelTarget::key).collect();
         self.failed.retain(|key| live.contains(key));
         self.queued.retain(|key| live.contains(key));
         self.pending.retain(|target| live.contains(&target.key()));
@@ -252,7 +207,7 @@ impl ModelThumbnails {
                 return update;
             }
             queue.last_rescan = Some(now);
-            let targets = renderable_thumbnail_targets(session.assets());
+            let targets = imported_model_targets(session.assets());
             let live = queue.enqueue_missing(&targets, |key| cached.contains(key));
             cached.retain(|key| live.contains(key));
             update.live_keys = Some(live);
@@ -280,7 +235,7 @@ fn start_capture(
     queued: &mut HashSet<ThumbnailKey>,
     failed: &mut HashSet<ThumbnailKey>,
     in_flight: &mut Option<InFlight>,
-    target: ThumbnailTarget,
+    target: ImportedModelTarget,
 ) {
     // Probe pass: load the bare model to measure its world-space bounds.
     let probe = thumbnail_preview_world(&target.instance_path, None);
@@ -316,7 +271,7 @@ fn start_capture(
 fn mark_failed(
     queued: &mut HashSet<ThumbnailKey>,
     failed: &mut HashSet<ThumbnailKey>,
-    target: &ThumbnailTarget,
+    target: &ImportedModelTarget,
     reason: String,
 ) {
     let key = target.key();

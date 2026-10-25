@@ -70,6 +70,10 @@ pub(in crate::host) fn dispatch(
             acacia_editor_protocol::EditorHostErrorKind::State,
             "The Terrain2D shape tool requires a live editor session",
         ),
+        AuthoringRoute::Tileset3DFromSelectedModel => EditorHostResponse::error(
+            acacia_editor_protocol::EditorHostErrorKind::State,
+            "Tileset3D model conversion requires a live editor session",
+        ),
         AuthoringRoute::Tilemap3DBrushGetState
         | AuthoringRoute::Tilemap3DBrushSetState
         | AuthoringRoute::Tilemap3DBrushChanged => EditorHostResponse::error(

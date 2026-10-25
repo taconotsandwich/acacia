@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 const CREATE: &str = "menu:Create/3D/Tilemap 3D";
 
-fn node_ids(tools: &TileTools) -> BTreeSet<String> {
+pub(super) fn node_ids(tools: &TileTools) -> BTreeSet<String> {
     tools
         .services
         .session()
@@ -16,7 +16,7 @@ fn node_ids(tools: &TileTools) -> BTreeSet<String> {
         .collect()
 }
 
-fn asset_files(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+pub(super) fn asset_files(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
     let mut files = BTreeMap::new();
     for entry in std::fs::read_dir(folder).unwrap() {
         let path = entry.unwrap().path();

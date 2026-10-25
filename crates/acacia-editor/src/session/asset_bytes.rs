@@ -3,6 +3,11 @@ use acacia_core::AssetId;
 use super::{project, EditorCommandResult, EditorRefreshHint, EditorSession};
 
 impl EditorSession {
+    /// An unoccupied source path, suffixing the file stem while preserving its folder and extension.
+    pub fn unique_asset_path(&self, path: &str) -> Result<String, project::EditorProjectError> {
+        project::unique_project_asset_path(&self.workspace.state, path)
+    }
+
     pub(crate) fn resolve_tilemap3d_data_path(
         &self,
         stem: &str,
