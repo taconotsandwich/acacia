@@ -58,6 +58,14 @@ struct TileTools {
 
 impl TileTools {
     fn new(existing_data: bool) -> Self {
+        Self::configured(existing_data, true)
+    }
+
+    fn without_tilemap() -> Self {
+        Self::configured(false, false)
+    }
+
+    fn configured(existing_data: bool, tilemap_enabled: bool) -> Self {
         let directory = tempfile::tempdir().unwrap();
         let assembly = build_fixture_assembly(&managed_editor_dir(), directory.path(), RESET_BRUSH);
         let project = directory.path().join("project");
@@ -66,34 +74,39 @@ impl TileTools {
         dispatch(
             &mut session,
             "Acacia.Editor.Packages.EnginePackages.SetEnabled",
-            json!({"enabled": ["acacia-tilemap3d", "acacia-ui"]}),
+            json!({"enabled": if tilemap_enabled { vec!["acacia-tilemap3d", "acacia-ui"] } else { vec!["acacia-ui"] }}),
         );
         session.set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
         assert!(session
             .new_world(Some("assets/tiles.acacia".into()))
             .is_success());
-        let (result, node) =
-            session.create_node_with_preset("Tilemap", &["Tilemap3D"], NodeDimension::D3);
+        let (result, node) = session.create_node_with_preset(
+            "Tilemap",
+            if tilemap_enabled { &["Tilemap3D"] } else { &[] },
+            NodeDimension::D3,
+        );
         assert!(result.is_success(), "{result:?}");
         let node = node.unwrap();
-        let mesh = dispatch(&mut session, "Acacia.Editor.Assets.EditorAssets.WriteBytes", json!({
+        if tilemap_enabled {
+            let mesh = dispatch(&mut session, "Acacia.Editor.Assets.EditorAssets.WriteBytes", json!({
             "path": "assets/cube.mesh", "bytes": BASE64.encode(acacia_mesh::encode_mesh(&acacia_mesh::primitives::cube_mesh())), "undoLabel": "Create mesh"
         })).value.unwrap().as_str().unwrap().to_string();
-        let material = dispatch(&mut session, "Acacia.Editor.Assets.EditorAssets.WriteBytes", json!({
+            let material = dispatch(&mut session, "Acacia.Editor.Assets.EditorAssets.WriteBytes", json!({
             "path": "assets/material.acaciadata", "bytes": BASE64.encode(b"type = \"acacia.material.unlitmaterial\"\nbase_color = [1.0, 1.0, 1.0, 1.0]\nalpha_mode = \"opaque\"\n"), "undoLabel": "Create material"
         })).value.unwrap().as_str().unwrap().to_string();
-        let source = format!(
+            let source = format!(
             "type = \"acacia.tilemap.tileset3d\"\n[[tiles]]\nid = 7\nname = \"Floor\"\n[[tiles.parts]]\nmesh = \"{}\"\nmaterial = \"{}\"\n",
             mesh, material);
-        let tileset = dispatch(&mut session, "Acacia.Editor.Assets.EditorAssets.WriteBytes", json!({
+            let tileset = dispatch(&mut session, "Acacia.Editor.Assets.EditorAssets.WriteBytes", json!({
             "path": "assets/tiles.acaciadata", "bytes": BASE64.encode(source.as_bytes()), "undoLabel": "Create tileset"
         })).value.unwrap().as_str().unwrap().to_string();
-        Self::set(&mut session, &node, "Tileset", &tileset);
-        if existing_data {
-            let data = dispatch(&mut session, "Acacia.Editor.Assets.EditorAssets.WriteBytes", json!({
+            Self::set(&mut session, &node, "Tileset", &tileset);
+            if existing_data {
+                let data = dispatch(&mut session, "Acacia.Editor.Assets.EditorAssets.WriteBytes", json!({
                 "path": "assets/cells.tile-data-3d", "bytes": BASE64.encode(TileData3D::new().to_bytes()), "undoLabel": "Create data"
             })).value.unwrap().as_str().unwrap().to_string();
-            Self::set(&mut session, &node, "TileData", &data);
+                Self::set(&mut session, &node, "TileData", &data);
+            }
         }
         assert!(session.save_world().is_success());
         assert!(session.select_node(&node).is_success());
@@ -130,19 +143,21 @@ impl TileTools {
             .borrow_mut()
             .select_node(&node)
             .is_success());
-        let activated = services.session().borrow_mut().activate_tool(TOOL);
-        assert!(
-            activated.is_success(),
-            "{activated:?}; tools={:?}",
-            services.session().borrow().snapshot().tools
-        );
-        services.sync_active_tool();
-        assert_eq!(
-            services.session().borrow().active_tool().as_str(),
-            TOOL,
-            "{:?}",
-            services.session().borrow().snapshot().console_entries
-        );
+        if tilemap_enabled {
+            let activated = services.session().borrow_mut().activate_tool(TOOL);
+            assert!(
+                activated.is_success(),
+                "{activated:?}; tools={:?}",
+                services.session().borrow().snapshot().tools
+            );
+            services.sync_active_tool();
+            assert_eq!(
+                services.session().borrow().active_tool().as_str(),
+                TOOL,
+                "{:?}",
+                services.session().borrow().snapshot().console_entries
+            );
+        }
         dispatch(
             &mut services.session().borrow_mut(),
             "Acacia.Editor.Undo.EditorUndo.Clear",
@@ -550,3 +565,6 @@ fn transformed_rays_target_local_cells_and_the_selected_floor_axis() {
 
 #[path = "tilemap3d/boxes.rs"]
 mod boxes;
+
+#[path = "tilemap3d/creation.rs"]
+mod creation;

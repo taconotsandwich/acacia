@@ -521,6 +521,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::AssetEncodeFailed(_) => EditorCommandErrorKind::Asset,
         EditorProjectError::InvalidPath(_)
         | EditorProjectError::EmptyPath
+        | EditorProjectError::TileDataNeedsSavedWorld
         | EditorProjectError::InvalidProjectRelativePath(_)
         | EditorProjectError::InvalidScriptName(_)
         | EditorProjectError::ScriptExists(_)

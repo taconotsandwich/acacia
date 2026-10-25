@@ -36,6 +36,9 @@ pub enum EditorProjectError {
     #[error("project has no editable startup world")]
     NoStartupWorld,
 
+    #[error("Save the world under assets before creating tile data.")]
+    TileDataNeedsSavedWorld,
+
     #[error("project-relative path '{0}' must stay inside the project")]
     InvalidProjectRelativePath(String),
 

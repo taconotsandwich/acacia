@@ -205,6 +205,18 @@ route_group! {
         notes: ["Uses the engine Tilemap3D implementation."],
     }
 
+    TILEMAP3D_RESOLVE_TILE_DATA_PATH => Tilemap3DResolveTileDataPath {
+        api: "Acacia.Editor.Authoring.Tilemap3D.ResolveTileDataPath",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::Tilemap3DResolveTileDataPath)),
+        description: "Choose an unused tile data source path beside the saved active world.",
+        arguments: [("stem", "string", true, "Normalized tile data filename stem.")],
+        result: "string: project-relative tile data source path",
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
+        refresh: [],
+        notes: ["Checks persisted world identity and registered or physical destination occupancy without mutating the project."],
+    }
+
     TILEMAP3D_BRUSH_GET_STATE => Tilemap3DBrushGetState {
         api: "Acacia.Editor.Authoring.Tilemap3DBrush.GetState",
         kind: CommandValue,

@@ -1,0 +1,31 @@
+using Acacia.Editor.Assets;
+using Acacia.Editor.Authoring;
+using Acacia.Editor.Inspection;
+using Acacia.Editor.Packages;
+using Acacia.Editor.Undo;
+using Acacia.Editor.World;
+using Acacia.Engine;
+using Acacia.Engine.Tilemap3D;
+
+namespace Acacia.Editor;
+
+internal static class Tilemap3DCreation
+{
+    [MenuItem("Create/3D/Tilemap 3D")]
+    internal static void Create()
+    {
+        if (EditorApplication.PlayModeState != PlayModeState.Edit)
+            throw new InvalidOperationException("Exit play mode before creating a tilemap.");
+        if (!EnginePackages.GetPackages().Enabled.Contains("acacia-tilemap3d"))
+            throw new InvalidOperationException("Enable the Tilemap 3D package before creating a tilemap.");
+        string path = Tilemap3DValues.NewDataPath("Tilemap 3D");
+        using var data = new TileData3D();
+        byte[] bytes = data.Encode();
+        using var scope = EditorUndo.BeginOperationScope("Create tilemap 3D");
+        var id = EditorAssets.WriteBytes(path, bytes, "Create tilemap 3D");
+        var node = WorldNodes.CreateNode(new NodeCreateOptions("Tilemap 3D", NodeDimension.D3));
+        Inspector.AttachComponent(node, Tilemap3DValues.Component);
+        Tilemap3DValues.Set(node, "TileData", PropertyValue.Asset(id));
+        Selection.Set(node);
+    }
+}

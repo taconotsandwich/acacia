@@ -296,6 +296,10 @@ impl EditorState {
             .map(|document| document.relative_path.as_str())
     }
 
+    pub(crate) fn world_document_id(&self) -> Option<Uuid> {
+        self.world_document.as_ref().map(|document| document.id)
+    }
+
     pub fn world_document_name(&self) -> Option<&str> {
         self.world_document
             .as_ref()

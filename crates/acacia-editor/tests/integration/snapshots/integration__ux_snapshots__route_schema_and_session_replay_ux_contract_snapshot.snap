@@ -3,8 +3,8 @@ source: crates/acacia-editor/tests/integration/ux_snapshots.rs
 expression: value
 ---
 {
-  "describedRouteCount": 184,
-  "registeredRouteCount": 184,
+  "describedRouteCount": 185,
+  "registeredRouteCount": 185,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
@@ -786,6 +786,25 @@ expression: value
         "acacia-tilemap3d"
       ],
       "result": "string",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Tilemap3D.ResolveTileDataPath",
+      "arguments": [
+        {
+          "name": "stem",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        "acacia-tilemap3d"
+      ],
+      "result": "string: project-relative tile data source path",
       "surfaces": [
         "host"
       ]

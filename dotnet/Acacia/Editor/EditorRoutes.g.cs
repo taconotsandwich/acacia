@@ -35,6 +35,7 @@ internal static class EditorRoutes
     internal const string VIEWPORTS_VIEWPORT_SNAP_SETTINGS = "Acacia.Editor.Viewports.Viewport.SnapSettings";
     internal const string VIEWPORTS_VIEWPORT_ACTIVE_TOOL = "Acacia.Editor.Viewports.Viewport.ActiveTool";
     internal const string TILEMAP3D_TILE_DATA_QUERY = "Acacia.Editor.Authoring.TileData3D.Query";
+    internal const string TILEMAP3D_RESOLVE_TILE_DATA_PATH = "Acacia.Editor.Authoring.Tilemap3D.ResolveTileDataPath";
     internal const string TILEMAP3D_BRUSH_GET_STATE = "Acacia.Editor.Authoring.Tilemap3DBrush.GetState";
     internal const string TILEMAP3D_BRUSH_SET_STATE = "Acacia.Editor.Authoring.Tilemap3DBrush.SetState";
     internal const string TILEMAP3D_BRUSH_CHANGED = "Acacia.Editor.Authoring.Tilemap3DBrush.Changed";

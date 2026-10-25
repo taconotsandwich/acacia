@@ -29,6 +29,19 @@ pub(in crate::host) fn dispatch(
 ) -> EditorHostResponse {
     match route {
         AuthoringRoute::Tilemap3DTileDataQuery => authoring_queries::tile_data_query(request),
+        AuthoringRoute::Tilemap3DResolveTileDataPath => {
+            let stem = match string_arg(request, "stem") {
+                Ok(stem) => stem,
+                Err(response) => return response,
+            };
+            match host.resolve_tilemap3d_data_path(&stem) {
+                Ok(path) => EditorHostResponse::success(Some(path.into())),
+                Err(error) => EditorHostResponse::error(
+                    acacia_editor_protocol::EditorHostErrorKind::State,
+                    error.to_string(),
+                ),
+            }
+        }
         #[cfg(any(
             feature = "editor-package-acacia-navigation2d",
             feature = "editor-package-acacia-navigation3d"

@@ -1,6 +1,5 @@
 using System.Numerics;
 using System.Text.Json;
-using Acacia.Editor.Assets;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.World;
 using Acacia.Engine;
@@ -31,17 +30,9 @@ internal static class Tilemap3DValues
 
     internal static string NewDataPath(string name)
     {
-        string world = WorldDocument.Current?.Path ?? throw new InvalidOperationException("Save the world before creating tile data.");
-        if (!world.StartsWith("assets/", StringComparison.Ordinal) || world.Contains('#'))
-            throw new InvalidOperationException("Save the world under assets before creating tile data.");
         string stem = string.Concat(name.Select(character => char.IsLetterOrDigit(character) || character is '-' or '_' ? character : '-')).Trim('-');
         if (stem.Length == 0) stem = "Tilemap";
-        string folder = world[..(world.LastIndexOf('/') + 1)];
-        string path = folder + stem + ".tile-data-3d";
-        int index = 1;
-        while (EditorAssets.GetAssetAtPath(path) is not null)
-            path = folder + stem + "-" + index++ + ".tile-data-3d";
-        return path;
+        return EditorApi.Invoke<string>(EditorRoutes.TILEMAP3D_RESOLVE_TILE_DATA_PATH, EditorApi.Arg("stem", stem));
     }
 }
 

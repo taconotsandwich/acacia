@@ -7,7 +7,7 @@ use acacia_asset::ProjectImportStore;
 use acacia_core::AssetId;
 use acacia_import::ProjectImportService;
 
-use crate::state::EditorState;
+use crate::state::{component_descriptor_matches_name, EditorState, EditorStateError};
 
 use super::paths::{
     editor_asset_trash_file, normalize_asset_path, open_project_dir_from_state, parse_asset_id,
@@ -16,9 +16,68 @@ use super::paths::{
 };
 use super::{
     asset_entries_from_store, begin_journaled_asset_write, committed_generation,
-    import_project_file, AssetFileMove, AssetFileRewrite, AssetFilesystemOperation,
-    AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
+    import_project_file, load_project_world_file, AssetFileMove, AssetFileRewrite,
+    AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
 };
+
+pub(crate) fn resolve_tilemap3d_data_path(
+    state: &EditorState,
+    stem: &str,
+) -> Result<String, EditorProjectError> {
+    if stem.is_empty()
+        || !stem
+            .chars()
+            .all(|character| character.is_alphanumeric() || matches!(character, '-' | '_'))
+    {
+        return Err(EditorProjectError::InvalidAssetName(stem.to_string()));
+    }
+    let world = state
+        .world_document_path()
+        .ok_or(EditorProjectError::TileDataNeedsSavedWorld)?;
+    if !world.starts_with("assets/") || world.contains('#') {
+        return Err(EditorProjectError::TileDataNeedsSavedWorld);
+    }
+    let project_dir = open_project_dir_from_state(state)?;
+    let (world, persisted) = match load_project_world_file(&project_dir, world) {
+        Err(EditorProjectError::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Err(EditorProjectError::TileDataNeedsSavedWorld);
+        }
+        result => result?,
+    };
+    if Some(persisted.header.id) != state.world_document_id() {
+        return Err(EditorProjectError::TileDataNeedsSavedWorld);
+    }
+    if !state.component_manifest().is_some_and(|manifest| {
+        manifest.components.iter().any(|descriptor| {
+            component_descriptor_matches_name(descriptor, "acacia.tilemap.Tilemap3D")
+        })
+    }) {
+        return Err(EditorStateError::UnknownComponent("acacia.tilemap.Tilemap3D".into()).into());
+    }
+    let folder = world.rsplit_once('/').expect("assets world has a folder").0;
+    let assets = state.snapshot().assets;
+    for index in 0..=u32::MAX {
+        let suffix = if index == 0 {
+            String::new()
+        } else {
+            format!("-{index}")
+        };
+        let relative = format!("{folder}/{stem}{suffix}.tile-data-3d");
+        if assets.iter().any(|asset| asset.path == relative) {
+            continue;
+        }
+        match std::fs::symlink_metadata(project_dir.join(&relative)) {
+            Ok(_) => continue,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+        writable_project_relative_file(&project_dir, &relative)?;
+        return Ok(relative);
+    }
+    Err(EditorProjectError::AssetPathExists(format!(
+        "{folder}/{stem}.tile-data-3d"
+    )))
+}
 
 /// The bytes of the source file `asset_id` was imported from, in the project
 /// at `project_dir`.

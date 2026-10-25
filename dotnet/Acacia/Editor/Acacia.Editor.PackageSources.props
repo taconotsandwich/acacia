@@ -96,6 +96,7 @@
     <Compile Include="Tilemap3D/Tilemap3DBrush.cs" />
     <Compile Include="Tilemap3D/EditorPluginBootstrap.Tilemap3D.cs" />
     <Compile Include="Tilemap3D/Tilemap3DValues.cs" />
+    <Compile Include="Tilemap3D/Tilemap3DCreation.cs" />
     <Compile Include="Tilemap3D/Tilemap3DPaintTool.cs" />
     <Compile Include="Tilemap3D/Tilemap3DPaintTool.Drawing.cs" />
     <Compile Include="Tilemap3D/Tilemap3DPaintTool.Boxes.cs" />
