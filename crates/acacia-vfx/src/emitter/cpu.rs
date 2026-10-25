@@ -69,29 +69,11 @@ macro_rules! define_emitter_cpu {
                 &self.core.death_events
             }
 
-            /// Take the death events of the most recent step. The emitter
-            /// keeps its buffer's capacity for the next step.
-            // Test helpers; the tests drive one system.
-            #[cfg(test)]
-            #[allow(dead_code)]
-            pub(crate) fn take_death_events(&mut self) -> Vec<ParticleDeathEvent> {
-                self.core.death_events.drain(..).collect()
-            }
-
             /// The collision events of the most recent step (empty unless the
             /// effect collides with the world and publishes collisions or
             /// releases a sub-emitter on collision).
             pub fn collision_events(&self) -> &[ParticleCollisionEvent] {
                 &self.core.collision_events
-            }
-
-            /// Take the collision events of the most recent step. The emitter
-            /// keeps its buffer's capacity for the next step.
-            // Test helpers; the tests drive one system.
-            #[cfg(test)]
-            #[allow(dead_code)]
-            pub(crate) fn take_collision_events(&mut self) -> Vec<ParticleCollisionEvent> {
-                self.core.collision_events.drain(..).collect()
             }
 
             /// Append every live particle, in world space, to `out` after
