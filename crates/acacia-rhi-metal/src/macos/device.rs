@@ -8,7 +8,8 @@ use acacia_rhi::{
     RenderPipelineHandle, RhiDevice, RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle,
     ShaderDescriptor, ShaderHandle, SubmissionId, SubmissionProgress, SurfaceCapabilities,
     SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceHandle, TextureDescriptor,
-    TextureHandle, TextureViewDescriptor, TextureViewHandle, TransferCounters, VideoDecodeProfile,
+    TextureHandle, TextureViewDescriptor, TextureViewHandle, TimestampReadback, TimestampResults,
+    TransferCounters, VideoDecodeProfile,
 };
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_metal::{MTLCommandBuffer, MTLCommandQueue, MTLDevice};
@@ -19,11 +20,15 @@ use super::resources::{
     NativeQuerySet, NativeRenderPipeline, NativeSampler, NativeShader, NativeSurface,
     NativeSurfaceFrame, NativeTexture, NativeTextureView,
 };
+use super::timestamps::{TimestampSupport, TIMESTAMP_FEATURES};
 
 pub(crate) struct InflightSubmission {
     pub(crate) id: SubmissionId,
     pub(crate) command_buffer: Retained<ProtocolObject<dyn MTLCommandBuffer>>,
     pub(crate) staging: Vec<NativeBuffer>,
+    // The retained-reference command buffer also owns its encoded event. Keep an
+    // explicit owner through retirement, matching the staging lifetime.
+    pub(crate) _timestamp_event: Option<Retained<ProtocolObject<dyn objc2_metal::MTLSharedEvent>>>,
 }
 
 pub(crate) struct SubmissionState {
@@ -38,6 +43,9 @@ pub(crate) struct MetalDevice {
     pub(crate) native: Retained<ProtocolObject<dyn MTLDevice>>,
     pub(crate) queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,
     pub(crate) info: AdapterInfo,
+    pub(crate) timestamps: Option<TimestampSupport>,
+    #[cfg(test)]
+    pub(crate) timestamp_rejection: Option<super::timestamps::TimestampRejection>,
     pub(crate) buffers: Mutex<Table<NativeBuffer>>,
     pub(crate) textures: Mutex<Table<NativeTexture>>,
     pub(crate) texture_views: Mutex<Table<NativeTextureView>>,
@@ -69,13 +77,31 @@ impl MetalDevice {
     pub(crate) fn new(
         native: Retained<ProtocolObject<dyn MTLDevice>>,
         queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,
-        info: AdapterInfo,
+        mut info: AdapterInfo,
     ) -> Self {
+        // Query the same native gates once here so a rejection retains its precise cause.
+        let timestamp_result = TimestampSupport::new(&native);
+        #[cfg(test)]
+        let timestamp_rejection = timestamp_result.as_ref().err().cloned();
+        if let Err(reason) = &timestamp_result {
+            tracing::debug!(target: "acacia_rhi_metal::timestamps", ?reason, "timestamps unavailable");
+        }
+        let timestamps = timestamp_result.ok();
+        if let Some(support) = &timestamps {
+            info.capabilities.timestamp_period_picoseconds =
+                Fact::inferred(support.calibration.period_picoseconds.get());
+        } else {
+            info.capabilities.features.remove(TIMESTAMP_FEATURES);
+            info.capabilities.timestamp_period_picoseconds = Fact::unavailable();
+        }
         Self {
             api_gate: Mutex::new(()),
             native,
             queue,
             info,
+            timestamps,
+            #[cfg(test)]
+            timestamp_rejection,
             buffers: Mutex::new(Table::new(ObjectKind::Buffer, 1)),
             textures: Mutex::new(Table::new(ObjectKind::Texture, 2)),
             texture_views: Mutex::new(Table::new(ObjectKind::TextureView, 3)),
@@ -230,6 +256,10 @@ impl RhiDevice for MetalDevice {
 
     fn buffer_idle(&self, buffer: BufferHandle) -> RhiResult<bool> {
         self.serialized(|| self.buffer_idle_impl(buffer))
+    }
+
+    fn read_timestamps(&self, request: &TimestampReadback) -> RhiResult<Option<TimestampResults>> {
+        self.serialized(|| self.read_timestamps_impl(request))
     }
 
     fn create_surface(&self, descriptor: SurfaceDescriptor) -> RhiResult<SurfaceHandle> {

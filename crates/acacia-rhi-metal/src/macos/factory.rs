@@ -59,7 +59,13 @@ impl RhiBackendFactory for MetalBackendFactory {
                         backend: BackendId::METAL,
                         reason: "Metal did not create a command queue".to_string(),
                     })?;
-            let device = Arc::new(MetalDevice::new(device, queue, info.clone()));
+            let device = Arc::new(MetalDevice::new(device, queue, info));
+            let info = device.info.clone();
+            let requirements = request.device.requirements.normalized_for_device_request(
+                request.device.optional_features,
+                &info.capabilities,
+            );
+            requirements.validate_against(&info.capabilities)?;
             Ok(OpenedDevice {
                 adapter: info,
                 device,

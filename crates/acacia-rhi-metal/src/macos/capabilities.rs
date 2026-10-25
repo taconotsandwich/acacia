@@ -126,6 +126,9 @@ fn capabilities(device: &ProtocolObject<dyn MTLDevice>) -> GraphicsCapabilities 
     if float32_filterable {
         features |= GraphicsFeatures::FLOAT32_FILTERABLE;
     }
+    if super::timestamps::supports_timestamps(device) {
+        features |= super::timestamps::TIMESTAMP_FEATURES;
+    }
     GraphicsCapabilities {
         features,
         limits: GraphicsLimits {

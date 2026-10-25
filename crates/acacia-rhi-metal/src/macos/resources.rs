@@ -10,8 +10,8 @@ use acacia_rhi::{
 };
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_metal::{
-    MTLBuffer, MTLComputePipelineState, MTLDepthStencilState, MTLLibrary, MTLRenderPipelineState,
-    MTLSamplerState, MTLTexture,
+    MTLBuffer, MTLComputePipelineState, MTLCounterSampleBuffer, MTLDepthStencilState, MTLLibrary,
+    MTLRenderPipelineState, MTLSamplerState, MTLTexture,
 };
 use objc2_quartz_core::CAMetalDrawable;
 use parking_lot::Mutex;
@@ -134,8 +134,20 @@ pub(crate) struct NativeComputePipeline {
 
 #[derive(Clone)]
 pub(crate) struct NativeQuerySet {
-    pub(crate) buffer: NativeBuffer,
+    pub(crate) storage: NativeQueryStorage,
     pub(crate) descriptor: Arc<QuerySetDescriptor>,
+}
+
+#[derive(Clone)]
+pub(crate) enum NativeQueryStorage {
+    Occlusion(NativeBuffer),
+    Timestamp(NativeTimestampQueries),
+}
+
+#[derive(Clone)]
+pub(crate) struct NativeTimestampQueries {
+    pub(crate) buffer: Retained<ProtocolObject<dyn MTLCounterSampleBuffer>>,
+    pub(crate) last_writes: Arc<Mutex<Vec<Option<SubmissionId>>>>,
 }
 
 pub(crate) struct NativeSurface {

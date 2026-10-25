@@ -5,14 +5,19 @@ use acacia_rhi::{
     RhiResult, TextureAspect, TextureCopyView, TextureDimension, TextureFormat, TransferCommand,
     TransferPacket,
 };
-use objc2::runtime::ProtocolObject;
+use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_foundation::{NSRange, NSString};
 use objc2_metal::{
     MTLBlitCommandEncoder, MTLBlitOption, MTLBuffer, MTLCommandBuffer, MTLCommandEncoder,
     MTLDevice, MTLOrigin, MTLResource, MTLResourceOptions, MTLSize,
 };
 
-use super::{device::MetalDevice, resources::NativeBuffer, transfer_layout::*};
+use super::{
+    device::MetalDevice,
+    resources::{NativeBuffer, NativeQueryStorage},
+    timestamps::TimestampOrdering,
+    transfer_layout::*,
+};
 
 const STAGING_ALIGNMENT: usize = acacia_rhi::COPY_BUFFER_ALIGNMENT as usize;
 const MAX_REUSABLE_STAGING_BUFFERS: usize = 16;
@@ -27,6 +32,7 @@ impl MetalDevice {
         operation: usize,
         direct: &[DirectWrite<'_>],
         staging: &mut Vec<NativeBuffer>,
+        timestamp_ordering: &mut TimestampOrdering,
     ) -> RhiResult<()> {
         // The host applies these writes itself, so they encode nothing and take no staging.
         let commands: Vec<_> = packet
@@ -49,24 +55,59 @@ impl MetalDevice {
             })
             .transpose()?;
         let mut packed_buffer_offset = 0;
-        let encoder = command_buffer
-            .blitCommandEncoder()
-            .ok_or_else(|| RhiError::DeviceLost {
-                reason: "Metal could not create a blit encoder".to_string(),
-            })?;
-        if let Some(label) = packet.label.as_deref() {
-            encoder.setLabel(Some(&NSString::from_str(label)));
-        }
+        let mut encoder: Option<Retained<ProtocolObject<dyn MTLBlitCommandEncoder>>> = None;
         for command in commands {
+            if let TransferCommand::WriteTimestamp {
+                query_set,
+                query_index,
+            } = command
+            {
+                if self.stage_timestamps() {
+                    if let Some(encoder) = encoder.take() {
+                        encoder.endEncoding();
+                    }
+                    timestamp_ordering.before_sampling(&self.native, command_buffer)?;
+                    self.encode_stage_timestamp(command_buffer, *query_set, *query_index)?;
+                    continue;
+                }
+            }
+            if let TransferCommand::ResolveQuerySet { query_set, .. } = command {
+                if self.stage_timestamps()
+                    && self.query_sets.lock().get(*query_set)?.descriptor.ty
+                        == acacia_rhi::QueryType::Timestamp
+                {
+                    if let Some(encoder) = encoder.take() {
+                        encoder.endEncoding();
+                    }
+                    timestamp_ordering.before_resolve(&self.native, command_buffer)?;
+                }
+            }
+            if encoder.is_none() {
+                let next =
+                    command_buffer
+                        .blitCommandEncoder()
+                        .ok_or_else(|| RhiError::DeviceLost {
+                            reason: "Metal could not create a blit encoder".to_string(),
+                        })?;
+                if let Some(label) = packet.label.as_deref() {
+                    next.setLabel(Some(&NSString::from_str(label)));
+                }
+                encoder = Some(next);
+            }
             self.encode_transfer_command(
-                &encoder,
+                encoder.as_ref().expect("the transfer encoder was created"),
                 command,
                 packed_buffer.as_ref(),
                 &mut packed_buffer_offset,
                 staging,
             )?;
+            if self.stage_timestamps() {
+                timestamp_ordering.mark_ordinary_work();
+            }
         }
-        encoder.endEncoding();
+        if let Some(encoder) = encoder {
+            encoder.endEncoding();
+        }
         if let Some(packed_buffer) = packed_buffer {
             staging.push(packed_buffer);
         }
@@ -226,20 +267,54 @@ impl MetalDevice {
             } => {
                 let query = self.query_sets.lock().get(*query_set)?.clone();
                 let destination = self.buffers.lock().get(*destination)?.clone();
+                let bytes = u64::from(*query_count) * 8;
+                if *query_count == 0
+                    || first_query
+                        .checked_add(*query_count)
+                        .is_none_or(|end| end > query.descriptor.count)
+                    || *destination_offset % acacia_rhi::QUERY_RESOLVE_BUFFER_ALIGNMENT != 0
+                    || destination_offset
+                        .checked_add(bytes)
+                        .is_none_or(|end| end > destination.descriptor.size)
+                    || !destination
+                        .descriptor
+                        .usage
+                        .contains(BufferUsages::QUERY_RESOLVE)
+                {
+                    return Err(RhiError::InvalidDescriptor {
+                        object: "query resolve",
+                        reason: "query range, destination span, usage or alignment is invalid"
+                            .into(),
+                    });
+                }
+                // SAFETY: the guard above bounded the nonempty query range,
+                // destination span and resolve alignment. Native clones retain the
+                // same-device resources, and ordinary command buffers retain them in flight.
                 unsafe {
-                    encoder.copyFromBuffer_sourceOffset_toBuffer_destinationOffset_size(
-                        &query.buffer.value,
-                        *first_query as usize * 8,
-                        &destination.value,
-                        *destination_offset as usize,
-                        u64::from(*query_count) as usize * 8,
-                    );
+                    match &query.storage {
+                        NativeQueryStorage::Occlusion(buffer) => encoder
+                            .copyFromBuffer_sourceOffset_toBuffer_destinationOffset_size(
+                                &buffer.value,
+                                *first_query as usize * 8,
+                                &destination.value,
+                                *destination_offset as usize,
+                                u64::from(*query_count) as usize * 8,
+                            ),
+                        NativeQueryStorage::Timestamp(samples) => encoder
+                            .resolveCounters_inRange_destinationBuffer_destinationOffset(
+                                &samples.buffer,
+                                NSRange::new(*first_query as usize, *query_count as usize),
+                                &destination.value,
+                                *destination_offset as usize,
+                            ),
+                    }
                 }
             }
-            TransferCommand::WriteTimestamp { .. } => {
-                unreachable!(
-                    "core validation rejects Metal timestamp writes without TIMESTAMP_QUERY"
-                );
+            TransferCommand::WriteTimestamp {
+                query_set,
+                query_index,
+            } => {
+                self.encode_blit_timestamp(encoder, *query_set, *query_index)?;
             }
         }
         Ok(())

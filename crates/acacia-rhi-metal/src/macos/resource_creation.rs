@@ -32,8 +32,8 @@ use super::{
     resource_validation::*,
     resources::{
         DeferredObject, DeferredResource, NativeBindGroup, NativeBindGroupLayout, NativeBinding,
-        NativeBindingResource, NativeBuffer, NativeQuerySet, NativeSampler, NativeShader,
-        NativeTexture, NativeTextureView,
+        NativeBindingResource, NativeBuffer, NativeQuerySet, NativeQueryStorage, NativeSampler,
+        NativeShader, NativeTexture, NativeTextureView,
     },
 };
 
@@ -466,10 +466,9 @@ impl MetalDevice {
         descriptor: &QuerySetDescriptor,
     ) -> RhiResult<QuerySetHandle> {
         validate_query_set_descriptor(descriptor, &self.info.capabilities)?;
-        if descriptor.ty != QueryType::Occlusion {
-            unreachable!(
-                "core validation rejects Metal timestamp query sets without TIMESTAMP_QUERY"
-            );
+        if descriptor.ty == QueryType::Timestamp {
+            let query = self.create_timestamp_queries(descriptor)?;
+            return Ok(self.query_sets.lock().insert(query));
         }
         let size = u64::from(descriptor.count).checked_mul(8).ok_or_else(|| {
             RhiError::InvalidDescriptor {
@@ -494,7 +493,7 @@ impl MetalDevice {
             last_submission: None,
         };
         Ok(self.query_sets.lock().insert(NativeQuerySet {
-            buffer,
+            storage: NativeQueryStorage::Occlusion(buffer),
             descriptor: Arc::new(descriptor.clone()),
         }))
     }
