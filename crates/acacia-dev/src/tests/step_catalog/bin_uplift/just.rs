@@ -41,6 +41,17 @@ fn run(
             _ => break,
         }
     }
+    // Dumping the recipe inventory runs no recipe or child command.
+    let read_only_dump = match words {
+        [action] => action == "--dump",
+        [action, format, value] => {
+            action == "--dump" && format == "--dump-format" && value == "json"
+        }
+        _ => false,
+    };
+    if read_only_dump {
+        return Ok(Vec::new());
+    }
     let mut found = Vec::new();
     while let Some((name, rest)) = words.split_first() {
         let recipe = dump

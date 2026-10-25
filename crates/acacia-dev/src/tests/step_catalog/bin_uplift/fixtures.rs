@@ -451,7 +451,7 @@ fn a_variable_that_changes_the_build_makes_another_bin() {
 #[test]
 fn a_probe_builds_without_the_steps_environment() {
     let fixture = fixture("", "fn main() {}", &[], None);
-    let probe = json!({ "recipes": { "tool": recipe(json!([]), &["cargo run -p fixture"]) }, "modules": {} });
+    let probe = json!({ "recipes": { "tool": recipe(json!([]), &["just --dump", "just --justfile ci/mod.just --dump --dump-format json", "cargo run -p fixture"]) }, "modules": {} });
     let dump = serde_json::from_value::<crate::step_catalog::dump::Dump>(
         json!({ "modules": { "probe": probe }, "recipes": {} }),
     )
@@ -477,6 +477,15 @@ fn a_probe_builds_without_the_steps_environment() {
     assert!(effects[1].errors.is_empty(), "{:?}", effects[1].errors);
     assert!(!effects[1].uses.is_empty(), "the probe runs the tool");
     assert_eq!(findings(&steps, &effects, true), Vec::<String>::new());
+    for words in [
+        &["--not-a-just-action"][..],
+        &["missing"][..],
+        &["--dump", "probe::tool"][..],
+        &["--dump", "--dump-format", "unknown"][..],
+        &["--dump", "--dump-format", "json", "probe::tool"][..],
+    ] {
+        assert!(super::just::commands(&dump, &owned(words), &BTreeMap::new()).is_err());
+    }
 }
 
 #[test]
