@@ -311,3 +311,15 @@ net-kubernetes:
 [env("RUST_TEST_THREADS", "1")]
 net-impairment:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-cli --test net_impairment net_impairment -- --ignored --exact --test-threads=1 --nocapture
+
+# Native plugin fields traverse the actual canonical replication codec.
+[group("network-integration"), group("network-fast"), group("general")]
+[metadata("id=net.native-script-field-codec", "timeout=600", "kind=libtest")]
+net-native-script-field-codec:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-script-rs --features replication --test plugin field_access::native_fields_round_trip_through_the_canonical_script_codec -- --exact --test-threads=1
+
+# A 2D node keeps its world pose when reparented under a general node.
+[group("network-integration"), group("network-fast"), group("general")]
+[metadata("id=net.managed-reparent-2d", "timeout=600", "kind=libtest", "resource=dotnet-output")]
+net-managed-reparent-2d:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-script-cs --features dotnet,acacia-core,dimension-2d,dimension-3d,acacia-collections --test script_lifecycle reparent_2d_under_a_general_node_keeps_the_world_pose -- --exact --test-threads=1
