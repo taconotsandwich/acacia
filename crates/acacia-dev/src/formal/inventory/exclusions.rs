@@ -56,6 +56,13 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-editor-runtime build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
     },
     ExclusionRow {
+        package: "acacia-editor-ui",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-editor-ui build script exports acacia_* native symbols from Linux test executables and has no independent Cargo target selector; only this implementation target is excluded from target-level correctness mapping.",
+    },
+    ExclusionRow {
         package: "acacia-engine-identity",
         target: "build-script-build",
         target_kind: "custom-build",
@@ -89,6 +96,13 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         target_kind: "custom-build",
         target_class: "custom-build",
         rationale: "acacia-material build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
+        package: "acacia-package-editor-fixture",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-package-editor-fixture build script compiles fixture-package editor HTML and local CSS into embedded OUT_DIR assets; it has no independent Cargo target selector and only this implementation target is excluded from target-level correctness mapping.",
     },
     ExclusionRow {
         package: "acacia-play-child",
@@ -154,11 +168,25 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-terrain build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
     },
     ExclusionRow {
+        package: "acacia-terrain-editor",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-terrain-editor build script compiles acacia-terrain2d PointOverlay HTML and local CSS into embedded OUT_DIR assets; it has no independent Cargo target selector and only this implementation target is excluded from target-level correctness mapping.",
+    },
+    ExclusionRow {
         package: "acacia-tilemap",
         target: "build-script-build",
         target_kind: "custom-build",
         target_class: "custom-build",
         rationale: "acacia-tilemap build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
+        package: "acacia-tilemap-editor",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-tilemap-editor build script compiles acacia-tilemap3d Palette HTML and local CSS into embedded OUT_DIR assets; it has no independent Cargo target selector and only this implementation target is excluded from target-level correctness mapping.",
     },
     ExclusionRow {
         package: "acacia-ui-paint",
@@ -173,6 +201,13 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         target_kind: "custom-build",
         target_class: "custom-build",
         rationale: "acacia-vfx build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
+        package: "acacia-xatlas",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-xatlas build script validates the pinned vendor sources and compiles its native bridge/archive with deterministic math settings; it has no independent Cargo target selector and only this implementation target is excluded from target-level correctness mapping.",
     },
 ];
 
