@@ -275,7 +275,27 @@ fn spot_ray(uv: vec2<f32>, vp: mat4x4<f32>) -> vec3<f32> {
         + y / dot(y, y) * (1.0 - uv.y * 2.0);
 }
 
-fn spot_blocker_fraction(uv: vec2<f32>, vp: mat4x4<f32>, normal: vec3<f32>, plane: f32, layer: u32, range: f32) -> f32 {
+// Area maps cover a circular forward cone within their square layer.
+// A tap is known only when its actual nearest or comparison-filter texels
+// all lie in that cone. Unknown coverage is lit, never a clamped border.
+fn projected_shadow_uv_mapped(uv: vec2<f32>, area: bool, comparison: bool) -> bool {
+    if !area { return true; }
+    let ndc = uv * 2.0 - 1.0;
+    if dot(ndc, ndc) > 1.0 { return false; }
+    let size = vec2<f32>(textureDimensions(shadow_spot_array));
+    var lo = (floor(uv * size) + 0.5) / size;
+    var hi = lo;
+    if comparison {
+        lo = (floor(uv * size - 0.5) + 0.5) / size;
+        hi = lo + 1.0 / size;
+    }
+    if any(lo < vec2<f32>(0.0)) || any(hi > vec2<f32>(1.0)) { return false; }
+    let outer = max(abs(lo * 2.0 - 1.0), abs(hi * 2.0 - 1.0));
+    return dot(outer, outer) <= 1.0;
+}
+
+fn spot_blocker_fraction(uv: vec2<f32>, vp: mat4x4<f32>, normal: vec3<f32>, plane: f32, layer: u32, range: f32, area: bool) -> f32 {
+    if !projected_shadow_uv_mapped(uv, area, false) { return 0.0; }
     let tap = spot_uv(uv);
     let receiver = receiver_ray_distance(spot_ray(tap, vp), normal, plane);
     if receiver <= LOCAL_SHADOW_NEAR_PLANE {
@@ -288,6 +308,43 @@ fn spot_blocker_fraction(uv: vec2<f32>, vp: mat4x4<f32>, normal: vec3<f32>, plan
     return 0.0;
 }
 
+// The emitter's two half axes projected into UV per metre of forward
+// distance. Rectangles keep both physical dimensions and their rotation;
+// discs use the same axes with equal radii. Punctual sources stay isotropic.
+fn local_source_footprint(light: GpuLight3D, vp: mat4x4<f32>) -> mat2x2<f32> {
+    let x = vec3<f32>(vp[0].x, vp[1].x, vp[2].x);
+    let y = vec3<f32>(vp[0].y, vp[1].y, vp[2].y);
+    if light.direction_type.w > 2.5 {
+        let half_x = light.shape.xyz;
+        let width = length(half_x);
+        if width <= 0.0 { return mat2x2<f32>(vec2<f32>(0.0), vec2<f32>(0.0)); }
+        let half_y = cross(light.direction_type.xyz, half_x / width) * max(light.shape.w, 0.0);
+        return mat2x2<f32>(
+            0.5 * vec2<f32>(dot(x, half_x), -dot(y, half_x)),
+            0.5 * vec2<f32>(dot(x, half_y), -dot(y, half_y)));
+    }
+    let radius = 0.5 * max(light.shape.w, 0.0) * vec2<f32>(length(x), length(y));
+    return mat2x2<f32>(vec2<f32>(radius.x, 0.0), vec2<f32>(0.0, radius.y));
+}
+
+// Keep the existing search floor and half-map bound while preserving the
+// source axes. The filter itself has no minimum extent.
+fn scaled_source_footprint(source: mat2x2<f32>, factor: f32, minimum: vec2<f32>) -> mat2x2<f32> {
+    let extent = abs(source[0]) + abs(source[1]);
+    let scale = clamp(extent * factor, minimum, vec2<f32>(0.5)) / max(extent, vec2<f32>(1e-12));
+    return mat2x2<f32>(source[0] * scale, source[1] * scale);
+}
+
+fn local_source_tap(light: GpuLight3D, index: u32) -> vec2<f32> {
+    let tap = SHADOW_DISK[index];
+    if light.direction_type.w > 3.5 && shadow_uniforms.filter_mode == 2u {
+        // The shared Poisson set spans a square; a disc has no source
+        // outside its authored radius.
+        return tap * inverseSqrt(max(dot(tap, tap), 1.0));
+    }
+    return tap;
+}
+
 fn sample_spot_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight3D) -> f32 {
     if !local_shadow_enabled(light, 1u) {
         return 1.0;
@@ -296,6 +353,7 @@ fn sample_spot_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight3D
     if slot >= shadow_uniforms.local_shadow_count {
         return 1.0;
     }
+    let area = light.direction_type.w > 2.5;
     let vp = shadow_uniforms.local_light_vp[slot];
     let sample_pos = shadow_sample_position(world_pos, normal);
     let clip = vp * vec4<f32>(sample_pos, 1.0);
@@ -304,27 +362,28 @@ fn sample_spot_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight3D
     if clip.w <= 0.0 || ndc.z < 0.0 || ndc.z > 1.0 || any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) {
         return 1.0;
     }
+    if area && dot(ndc.xy, ndc.xy) > 1.0 { return 1.0; }
     let layer = u32(shadow_uniforms.local_uv_rects[slot].x);
     let range = light.position_range.w;
-    let source_radius = max(light.shape.w, 0.0);
-    if shadow_uniforms.filter_mode == 0u || (shadow_uniforms.filter_mode == 2u && source_radius == 0.0) {
+    let source = local_source_footprint(light, vp);
+    let source_extent = max(length(source[0]), length(source[1]));
+    if shadow_uniforms.filter_mode == 0u || (shadow_uniforms.filter_mode == 2u && source_extent == 0.0) {
+        if !projected_shadow_uv_mapped(uv, area, false) { return 1.0; }
         let depth = textureSampleLevel(shadow_spot_array, shadow_depth_sampler, spot_uv(uv), i32(layer), 0);
         return select(0.0, 1.0, ndc.z - shadow_uniforms.bias <= depth);
     }
 
     let plane = dot(sample_pos - light.position_range.xyz, normal);
-    var radius = 2.0 / vec2<f32>(textureDimensions(shadow_spot_array));
+    let texel_radius = 2.0 / vec2<f32>(textureDimensions(shadow_spot_array));
+    var footprint = mat2x2<f32>(vec2<f32>(texel_radius.x, 0.0), vec2<f32>(0.0, texel_radius.y));
     if shadow_uniforms.filter_mode == 2u {
-        let projection = 0.5 * vec2<f32>(
-            length(vec3<f32>(vp[0].x, vp[1].x, vp[2].x)),
-            length(vec3<f32>(vp[0].y, vp[1].y, vp[2].y)));
-        var fraction_sum = spot_blocker_fraction(uv, vp, normal, plane, layer, range);
+        var fraction_sum = spot_blocker_fraction(uv, vp, normal, plane, layer, range, area);
         let search_fraction = max(fraction_sum, LOCAL_SHADOW_NEAR_PLANE / clip.w);
-        let search = min(vec2<f32>(0.5), max(radius,
-            source_radius * projection * (1.0 - search_fraction) / (clip.w * search_fraction)));
+        let search = scaled_source_footprint(source,
+            (1.0 - search_fraction) / (clip.w * search_fraction), texel_radius);
         var blockers = select(0.0, 1.0, fraction_sum > 0.0);
         for (var i = 0u; i < 16u; i = i + 1u) {
-            let fraction = spot_blocker_fraction(uv + SHADOW_DISK[i] * search, vp, normal, plane, layer, range);
+            let fraction = spot_blocker_fraction(uv + search * local_source_tap(light, i), vp, normal, plane, layer, range, area);
             fraction_sum = fraction_sum + fraction;
             blockers = blockers + select(0.0, 1.0, fraction > 0.0);
         }
@@ -332,11 +391,16 @@ fn sample_spot_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight3D
             return 1.0;
         }
         let fraction = clamp(fraction_sum / blockers, 0.000001, 1.0);
-        radius = min(vec2<f32>(0.5), source_radius * projection * (1.0 - fraction) / (fraction * clip.w));
+        footprint = scaled_source_footprint(source, (1.0 - fraction) / (fraction * clip.w), vec2<f32>(0.0));
     }
     var visibility = 0.0;
     for (var i = 0u; i < 16u; i = i + 1u) {
-        let tap = spot_uv(uv + SHADOW_DISK[i] * radius);
+        let sample_uv = uv + footprint * local_source_tap(light, i);
+        if !projected_shadow_uv_mapped(sample_uv, area, true) {
+            visibility = visibility + 1.0;
+            continue;
+        }
+        let tap = spot_uv(sample_uv);
         let receiver = receiver_ray_distance(spot_ray(tap, vp), normal, plane);
         if receiver <= LOCAL_SHADOW_NEAR_PLANE {
             visibility = visibility + 1.0;

@@ -24,6 +24,7 @@ use super::{
     NO_EXTRA, SIZE,
 };
 
+mod area_shadows;
 mod contact_shadows;
 mod lobes;
 mod occlusion;
@@ -378,7 +379,7 @@ fn sun_and_occluder(app: &mut App) {
     shadow_occluder(app, FACE + Vec3::new(-20.0, 0.0, 20.0), 8.0);
 }
 
-pub(super) fn shadow_occluder(app: &mut App, position: Vec3, size: f32) -> acacia_ecs::Entity {
+fn shadow_occluder(app: &mut App, position: Vec3, size: f32) -> acacia_ecs::Entity {
     let material = MaterialId(AssetId::new());
     app.world
         .resource_mut::<MaterialStore>()

@@ -13,7 +13,7 @@ use acacia_light3d::shadow::{
     MAX_POINT_SHADOWS, MAX_SPOT_SHADOWS, POINT_CUBE_ARRAY_LAYERS, POINT_SHADOW_FACE_COUNT,
     SPOT_MULTIVIEW_VIEWS, SPOT_MULTIVIEW_WINDOWS,
 };
-use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
+use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight3D};
 use acacia_mesh::SurfaceVertex;
 use acacia_render::context::RenderResources;
 use acacia_render::feature::{PipelineSlot, RenderFeature};

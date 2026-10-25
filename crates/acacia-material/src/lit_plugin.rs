@@ -121,8 +121,8 @@ pub fn prepare_lights(
     dir_lights: Query<'_, (Entity, &DirectionalLight3D, &GlobalTransform3D), Active>,
     point_lights: Query<'_, (Entity, &PointLight3D, &GlobalTransform3D), Active>,
     spot_lights: Query<'_, (Entity, &SpotLight3D, &GlobalTransform3D), Active>,
-    rect_lights: Query<'_, (&RectLight, &GlobalTransform3D), Active>,
-    disc_lights: Query<'_, (&DiscLight, &GlobalTransform3D), Active>,
+    rect_lights: Query<'_, (Entity, &RectLight, &GlobalTransform3D), Active>,
+    disc_lights: Query<'_, (Entity, &DiscLight, &GlobalTransform3D), Active>,
     buffers: Option<Res<BufferStore>>,
     uploads: Option<ResMut<FrameUploadBatch>>,
     light_buf: Option<ResMut<LightBuffer3D>>,
@@ -133,10 +133,17 @@ pub fn prepare_lights(
         return;
     };
 
-    let shadow_slots = |light: Entity| shadows.as_deref().and_then(|state| state.slots_of(light));
-    let with_shadow = |light: Entity, record: GpuLight3D| match shadow_slots(light) {
-        Some(slots) => record.with_shadow_slot(slots.start, slots.count),
-        None => record.without_shadow(),
+    let with_shadow = |light: Entity, light_index: u32, record: GpuLight3D| {
+        if record.params[0] & LIGHT_FLAG_CASTS_SHADOWS == 0 {
+            return record.without_shadow();
+        }
+        match shadows
+            .as_deref()
+            .and_then(|state| state.slots_of(light, light_index))
+        {
+            Some(slots) => record.with_shadow_slot(slots.start, slots.count),
+            None => record.without_shadow(),
+        }
     };
     let mut lights = Vec::with_capacity(MAX_LIGHTS_3D);
 
@@ -149,6 +156,7 @@ pub fn prepare_lights(
         let direction = transform.rotation * Vec3::Z;
         lights.push(with_shadow(
             entity,
+            lights.len() as u32,
             GpuLight3D {
                 position_range: [0.0, 0.0, 0.0, 0.0],
                 direction_type: [direction.x, direction.y, direction.z, 0.0],
@@ -172,6 +180,7 @@ pub fn prepare_lights(
         let pos = transform.position;
         lights.push(with_shadow(
             entity,
+            lights.len() as u32,
             GpuLight3D {
                 position_range: [pos.x, pos.y, pos.z, light.range],
                 direction_type: [0.0, 0.0, 0.0, 1.0],
@@ -197,6 +206,7 @@ pub fn prepare_lights(
         let direction = transform.rotation * Vec3::Z;
         lights.push(with_shadow(
             entity,
+            lights.len() as u32,
             GpuLight3D {
                 position_range: [pos.x, pos.y, pos.z, light.range],
                 direction_type: [direction.x, direction.y, direction.z, 2.0],
@@ -213,12 +223,14 @@ pub fn prepare_lights(
         ));
     }
 
-    // Area lights. They have no shadow slots yet.
-    for (light, transform) in rect_lights.iter() {
+    // Area lights share the projected local shadow layers with spots.
+    for (entity, light, transform) in rect_lights.iter() {
         if lights.len() >= MAX_LIGHTS_3D {
             break;
         }
-        lights.push(
+        lights.push(with_shadow(
+            entity,
+            lights.len() as u32,
             area_light(
                 3.0,
                 transform,
@@ -227,15 +239,16 @@ pub fn prepare_lights(
                 light.size * 0.5,
                 light.range(),
                 light_params(light.casts_shadows, light.contact_shadows, 0),
-            )
-            .without_shadow(),
-        );
+            ),
+        ));
     }
-    for (light, transform) in disc_lights.iter() {
+    for (entity, light, transform) in disc_lights.iter() {
         if lights.len() >= MAX_LIGHTS_3D {
             break;
         }
-        lights.push(
+        lights.push(with_shadow(
+            entity,
+            lights.len() as u32,
             area_light(
                 4.0,
                 transform,
@@ -244,9 +257,8 @@ pub fn prepare_lights(
                 Vec2::splat(light.radius),
                 light.range(),
                 light_params(light.casts_shadows, light.contact_shadows, 0),
-            )
-            .without_shadow(),
-        );
+            ),
+        ));
     }
 
     light_buf.assign_contact_bits(&mut lights);

@@ -13,6 +13,8 @@ pub struct ShadowDepthPipelineRes {
     /// into a cascade atlas tile or a single local-shadow array layer.
     pub pipeline: acacia_gpu::api::RenderPipeline,
     pub(super) static_pipeline: acacia_gpu::api::RenderPipeline,
+    pub(super) area_pipeline: acacia_gpu::api::RenderPipeline,
+    pub(super) static_area_pipeline: acacia_gpu::api::RenderPipeline,
     pub(super) static_cascade_pipeline: Option<acacia_gpu::api::RenderPipeline>,
     pub(super) static_point_cube_pipeline: Option<acacia_gpu::api::RenderPipeline>,
     pub(super) static_spot_pipeline: Option<acacia_gpu::api::RenderPipeline>,
@@ -56,6 +58,8 @@ pub struct ShadowDepthPipelineRes {
     /// of spot lights into contiguous layers of the `shadow_spot_array` depth
     /// `Texture2dArray`.
     pub spot_pipeline: Option<acacia_gpu::api::RenderPipeline>,
+    pub(super) area_spot_pipeline: Option<acacia_gpu::api::RenderPipeline>,
+    pub(super) static_area_spot_pipeline: Option<acacia_gpu::api::RenderPipeline>,
     /// Bind group layout for the per-window spot view-projection uniform (group 0
     /// of `spot_pipeline`).
     pub spot_vp_bg_layout: acacia_gpu::api::BindGroupLayout,
@@ -113,6 +117,18 @@ impl ShadowDepthPipelineRes {
 
         let [pipeline, static_pipeline] =
             depth_pipelines(gpu, shaders, "shadow_depth", &pipeline_layout, config, None)?;
+        // Normalize the wide area projection's pixel-depth slope to the
+        // existing 90-degree local projection, retaining authored bias scale.
+        let mut area_config = config.clone();
+        area_config.slope_bias /= acacia_light3d::shadow::AREA_SHADOW_TAN_HALF_ANGLE_SQUARED.sqrt();
+        let [area_pipeline, static_area_pipeline] = depth_pipelines(
+            gpu,
+            shaders,
+            "shadow_depth",
+            &pipeline_layout,
+            &area_config,
+            None,
+        )?;
 
         let shadow_uniform_buffer = buffers.create(
             gpu,
@@ -262,7 +278,7 @@ impl ShadowDepthPipelineRes {
         );
         let spot_array_resolution = spot_array_resolution(config);
 
-        let (spot_pipeline, static_spot_pipeline) =
+        let (spot_pipeline, static_spot_pipeline, area_spot_pipeline, static_area_spot_pipeline) =
             if supports_multiview_views(gpu, SPOT_MULTIVIEW_VIEWS) {
                 let layout =
                     gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
@@ -279,14 +295,24 @@ impl ShadowDepthPipelineRes {
                     config,
                     mask,
                 )?;
-                (Some(normal), Some(storage))
+                let [area, static_area] = depth_pipelines(
+                    gpu,
+                    shaders,
+                    "shadow_depth_spot_multiview",
+                    &layout,
+                    &area_config,
+                    mask,
+                )?;
+                (Some(normal), Some(storage), Some(area), Some(static_area))
             } else {
-                (None, None)
+                (None, None, None, None)
             };
 
         Ok(Self {
             prepared_frame: None,
             static_pipeline,
+            area_pipeline,
+            static_area_pipeline,
             static_cascade_pipeline,
             static_point_cube_pipeline,
             static_spot_pipeline,
@@ -305,6 +331,8 @@ impl ShadowDepthPipelineRes {
             point_cube_vp_stride,
             point_cube_resolution,
             spot_pipeline,
+            area_spot_pipeline,
+            static_area_spot_pipeline,
             spot_vp_bg_layout,
             spot_vp_buffer,
             spot_vp_stride,

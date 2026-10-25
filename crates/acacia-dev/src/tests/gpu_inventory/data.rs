@@ -1,6 +1,9 @@
 const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/shadow_timings.rs",
     "crates/acacia-shader-aot/tests/integration/msaa_depth/nearest_sample.rs",
+    "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/area_shadows.rs",
+    "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/area_shadows/bias.rs",
+    "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/area_shadows/lifetime.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/occlusion.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/shadow_clearing.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/occlusion/casters.rs",
@@ -200,6 +203,9 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
 const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/shadow_timings.rs", &["gpu.shadow-timings"]),
     ("crates/acacia-shader-aot/tests/integration/msaa_depth/nearest_sample.rs", &["gpu.msaa-depth"]),
+    ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/area_shadows.rs", &["gpu.mixed-camera-jobs"]),
+    ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/area_shadows/bias.rs", &["gpu.mixed-camera-jobs"]),
+    ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/area_shadows/lifetime.rs", &["gpu.mixed-camera-jobs"]),
     ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/occlusion.rs", &["gpu.mixed-camera-jobs"]),
     ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/shadow_clearing.rs", &["gpu.mixed-camera-jobs"]),
     ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/occlusion/casters.rs", &["gpu.mixed-camera-jobs"]),
