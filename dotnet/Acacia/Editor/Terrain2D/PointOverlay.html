@@ -1,0 +1,26 @@
+<html>
+<head>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; width: 100%; height: 100%; display: flex; flex-direction: column; gap: 3px; padding: 6px; background-color: #202328; color: #e6e8eb; font-family: "JetBrains Mono"; font-size: 11px; }
+.row { height: 24px; display: flex; flex-direction: row; align-items: center; gap: 4px; flex-shrink: 0; }
+.label { width: 48px; color: #aab1bb; }
+input { width: 60px; height: 22px; padding: 2px 4px; background-color: #15181d; color: #e6e8eb; border-width: 1px; border-color: #444b57; border-radius: 3px; }
+button { height: 24px; flex-grow: 1; padding: 2px 4px; background-color: #2b3038; color: #b9c0ca; border-width: 1px; border-color: #444b57; border-radius: 3px; }
+button.selected { background-color: #23547a; color: #ffffff; border-color: #45a5ed; }
+button:hover { background-color: #38414c; }
+button.selected:hover { background-color: #2c638b; }
+toggle { width: 22px; height: 22px; }
+</style>
+</head>
+<body data-acacia-id="point-overlay">
+<div class="row"><label class="label">Local X</label><input data-acacia-id="point-x" /><label class="label">Local Y</label><input data-acacia-id="point-y" /></div>
+<div class="row"><label class="label">Height</label><input data-acacia-id="point-height" /><label class="label">Variant</label><input data-acacia-id="point-variant" /></div>
+<div class="row">
+<button data-acacia-id="point-linear">Linear</button>
+<button data-acacia-id="point-continuous">Continuous</button>
+<button data-acacia-id="point-broken">Broken</button>
+</div>
+<div class="row"><label class="label">Corner</label><toggle data-acacia-id="point-corner" /></div>
+</body>
+</html>

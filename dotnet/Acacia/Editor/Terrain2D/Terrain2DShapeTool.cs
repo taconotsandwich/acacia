@@ -113,6 +113,24 @@ public sealed partial class Terrain2DShapeTool : EditorTool
         EditorApi.Invoke(EditorRoutes.TERRAIN2D_SHAPE_TOOL_SELECTION_CHANGED);
     }
 
+    internal bool CanEditPoint => gesture == Gesture.None;
+
+    internal bool TryGetSelectedPoint(out NodeRef target, out int index, out ShapePoint point)
+    {
+        target = default;
+        index = -1;
+        point = default;
+        if (Active != this || selected.Count != 1 || node is not { } current
+            || Selection.Active != current || !IsAvailable())
+            return false;
+        index = selected.Min;
+        if (index < 0 || index >= points.Length)
+            return false;
+        target = current;
+        point = points[index];
+        return true;
+    }
+
     public void SetSelectedPoint(int index, ShapePoint point)
     {
         if (Active != this || node is null || !selected.Contains(index) || index >= points.Length)

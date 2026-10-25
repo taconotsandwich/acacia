@@ -46,28 +46,31 @@ public sealed partial class Terrain2DShapeTool
         {
             var next = points.ToArray();
             foreach (int index in selected)
-            {
-                var point = points[index];
-                if (point.Mode == ShapeTangentMode.Linear && mode != ShapeTangentMode.Linear)
-                {
-                    var previous = points[open ? Math.Max(index - 1, 0) : (index + points.Length - 1) % points.Length].Position;
-                    var following = points[open ? Math.Min(index + 1, points.Length - 1) : (index + 1) % points.Length].Position;
-                    var direction = following - previous;
-                    if (direction.LengthSquared() > 0)
-                        direction = Vector2.Normalize(direction);
-                    point = point with
-                    {
-                        LeftTangent = -direction * Vector2.Distance(point.Position, previous) / 3,
-                        RightTangent = direction * Vector2.Distance(point.Position, following) / 3,
-                    };
-                }
-                else if (mode == ShapeTangentMode.Continuous && point.RightTangent.LengthSquared() > 0)
-                    point = point with { LeftTangent = -Vector2.Normalize(point.RightTangent) * point.LeftTangent.Length() };
-                next[index] = point with { Mode = mode.Value };
-            }
+                next[index] = PointWithMode(index, mode.Value);
             Write(next);
         }
         return ToolResponse.Handled;
+    }
+
+    internal ShapePoint PointWithMode(int index, ShapeTangentMode mode)
+    {
+        var point = points[index];
+        if (point.Mode == ShapeTangentMode.Linear && mode != ShapeTangentMode.Linear)
+        {
+            var previous = points[open ? Math.Max(index - 1, 0) : (index + points.Length - 1) % points.Length].Position;
+            var following = points[open ? Math.Min(index + 1, points.Length - 1) : (index + 1) % points.Length].Position;
+            var direction = following - previous;
+            if (direction.LengthSquared() > 0)
+                direction = Vector2.Normalize(direction);
+            point = point with
+            {
+                LeftTangent = -direction * Vector2.Distance(point.Position, previous) / 3,
+                RightTangent = direction * Vector2.Distance(point.Position, following) / 3,
+            };
+        }
+        else if (mode == ShapeTangentMode.Continuous && point.RightTangent.LengthSquared() > 0)
+            point = point with { LeftTangent = -Vector2.Normalize(point.RightTangent) * point.LeftTangent.Length() };
+        return point with { Mode = mode };
     }
 
     protected override void OnDraw(ToolDrawContext draw)
