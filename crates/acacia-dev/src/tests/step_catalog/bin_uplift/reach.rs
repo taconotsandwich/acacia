@@ -12,10 +12,13 @@ use super::workspace::Workspace;
 
 /// A run: its crate, its entries and the words that choose arms.
 type Run = (usize, Vec<Id>, Vec<String>);
+type ItemSites = BTreeMap<Id, BTreeSet<Site>>;
 
 pub(super) struct Analysis {
     pub(super) workspace: Workspace,
-    sites: BTreeMap<Id, BTreeSet<Site>>,
+    /// Item sites for the same dispatch context used by reachability. The
+    /// empty context retains the conservative union of every match arm.
+    sites: RefCell<BTreeMap<Vec<String>, ItemSites>>,
     /// The sites each run reaches, by crate, entries and the words that
     /// choose arms, once found.
     reached: RefCell<BTreeMap<Run, BTreeSet<Site>>>,
@@ -32,10 +35,9 @@ pub(super) enum Target<'a> {
 
 impl Analysis {
     pub(super) fn new(workspace: Workspace) -> Analysis {
-        let sites = sites::sites(&workspace);
         Analysis {
             workspace,
-            sites,
+            sites: RefCell::default(),
             reached: RefCell::default(),
         }
     }
@@ -70,6 +72,10 @@ impl Analysis {
         if let Some(found) = self.reached.borrow().get(&key) {
             return found.clone();
         }
+        let mut contexts = self.sites.borrow_mut();
+        let sites = contexts
+            .entry(key.2.clone())
+            .or_insert_with(|| sites::sites(&self.workspace, &key.2));
         let found = program
             .reach(
                 key.1.iter().copied(),
@@ -78,7 +84,7 @@ impl Analysis {
                 usize::MAX,
             )
             .into_keys()
-            .filter_map(|id| self.sites.get(&id))
+            .filter_map(|id| sites.get(&id))
             .flatten()
             .cloned()
             .collect::<BTreeSet<_>>();

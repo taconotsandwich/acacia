@@ -298,26 +298,25 @@ impl Program {
         found
     }
 
-    /// The words among `words` that an arm of `id` tests, in order: the
-    /// others choose nothing there, so these select the same arms.
+    /// Only a proven first-argument literal can select an arm. Never
+    /// promote a later matching word into the first argument's position.
     fn choosing(&self, id: Id, words: &[String]) -> Vec<String> {
-        let arms = &self.arms[id.0][id.1];
-        let mut chosen = Vec::new();
-        for word in words {
-            if arms.contains(word) && !chosen.contains(word) {
-                chosen.push(word.clone());
-            }
-        }
-        chosen
+        words
+            .first()
+            .filter(|word| self.arms[id.0][id.1].contains(*word))
+            .cloned()
+            .into_iter()
+            .collect()
     }
 
-    /// The words among `words` that an arm anywhere tests: a reach with
-    /// these selects what one with all of them does.
+    /// Retain the first argument only when a proven dispatch tests it.
+    /// Empty or unrecognized contexts keep the conservative union.
     pub(super) fn dispatching(&self, words: &[String]) -> Vec<String> {
         words
-            .iter()
+            .first()
             .filter(|word| self.dispatching.contains(*word))
             .cloned()
+            .into_iter()
             .collect()
     }
 

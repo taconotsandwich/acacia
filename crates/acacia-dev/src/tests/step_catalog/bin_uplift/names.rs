@@ -8,8 +8,8 @@ use syn::buffer::{Cursor, TokenBuffer};
 use syn::visit::{self, Visit};
 use syn::{Lit, Pat, UseTree};
 
-/// What an item's body names. A `match` whose arms test string literals keeps
-/// each arm apart, so a command line selects the arms it reaches.
+/// What an item's body names. Only a proven first-argument dispatch may
+/// select literal match arms; state and unsupported matches keep their union.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Names {
     pub(super) paths: BTreeSet<Vec<String>>,
@@ -22,11 +22,17 @@ pub(super) struct Names {
     pub(super) spawns: Vec<String>,
     /// Each literal-dispatching `match`: its arms as (literals, body), an
     /// arm that tests no literal with none.
-    pub(super) matches: Vec<Vec<(Vec<String>, Names)>>,
+    pub(super) matches: Vec<StringMatch>,
     /// The variables `env!` and `option_env!` read while the crate compiles.
     pub(super) envs: BTreeSet<String>,
     /// The string constants declared inside the body, by name.
     pub(super) consts: BTreeMap<String, String>,
+}
+
+#[derive(Clone, Debug)]
+pub(super) struct StringMatch {
+    first_argument: bool,
+    arms: Vec<(Vec<String>, Names)>,
 }
 
 impl Names {
@@ -36,33 +42,21 @@ impl Names {
         collector.names
     }
 
-    /// These names and those of every arm that `words` selects. A word that
-    /// is not a flag names a subcommand: in each `match`, the first such word
-    /// an arm tests chooses that arm, and the words after it are its own
-    /// arguments. A flag chooses every arm that tests it, as a loop over the
-    /// flags would. A `match` no word chooses keeps every arm, the arms that
-    /// test no literal among them.
+    /// Select only an unguarded match of the proven first user argument.
+    /// Missing, unknown and unrelated values keep every possible arm.
     pub(super) fn selected(&self, words: &[String]) -> Vec<&Names> {
         let mut selected = vec![self];
-        for arms in &self.matches {
-            let first = words.iter().find(|word| {
-                !word.starts_with('-') && arms.iter().any(|(literals, _)| literals.contains(word))
-            });
-            let chooses = |literal: &String| {
-                if literal.starts_with('-') {
-                    words.contains(literal)
-                } else {
-                    Some(literal) == first
-                }
-            };
-            let chosen = arms
+        for branch in &self.matches {
+            let chosen = branch.first_argument.then(|| words.first()).flatten();
+            let kept = branch
+                .arms
                 .iter()
-                .filter(|(literals, _)| literals.iter().any(chooses))
+                .filter(|(literals, _)| chosen.is_some_and(|word| literals.contains(word)))
                 .collect::<Vec<_>>();
-            let arms = if chosen.is_empty() {
-                arms.iter().collect()
+            let arms = if kept.is_empty() {
+                branch.arms.iter().collect()
             } else {
-                chosen
+                kept
             };
             for (_, names) in arms {
                 selected.extend(names.selected(words));
@@ -73,9 +67,13 @@ impl Names {
 
     /// Every literal an arm of one of its `match`es tests, in arms too.
     pub(super) fn arm_literals(&self, found: &mut BTreeSet<String>) {
-        for (literals, names) in self.matches.iter().flatten() {
-            found.extend(literals.iter().cloned());
-            names.arm_literals(found);
+        for branch in &self.matches {
+            for (literals, names) in &branch.arms {
+                if branch.first_argument {
+                    found.extend(literals.iter().cloned());
+                }
+                names.arm_literals(found);
+            }
         }
     }
 }
@@ -83,6 +81,66 @@ impl Names {
 #[derive(Default)]
 pub(super) struct Collector {
     names: Names,
+    arguments: BTreeSet<String>,
+    bindings: BTreeSet<String>,
+}
+
+impl Collector {
+    /// A bounded identity proof, not general dataflow: a direct first argv
+    /// read or an unshadowed immutable alias through identity conversions.
+    fn first_argument(&self, expression: &syn::Expr) -> bool {
+        match expression {
+            syn::Expr::Path(path) if path.path.segments.len() == 1 => self
+                .arguments
+                .contains(&path.path.segments[0].ident.to_string()),
+            syn::Expr::Paren(expr) => self.first_argument(&expr.expr),
+            syn::Expr::Group(expr) => self.first_argument(&expr.expr),
+            syn::Expr::Reference(expr) if expr.mutability.is_none() => {
+                self.first_argument(&expr.expr)
+            }
+            syn::Expr::MethodCall(call) => {
+                let method = call.method.to_string();
+                if method == "nth" && one(&call.args) && argv(&call.receiver) {
+                    return true;
+                }
+                if method == "next" && call.args.is_empty() {
+                    if let syn::Expr::MethodCall(skip) = &*call.receiver {
+                        if skip.method == "skip" && one(&skip.args) && argv(&skip.receiver) {
+                            return true;
+                        }
+                    }
+                }
+                call.args.is_empty()
+                    && matches!(
+                        method.as_str(),
+                        "as_str"
+                            | "as_deref"
+                            | "unwrap"
+                            | "unwrap_or_default"
+                            | "clone"
+                            | "to_owned"
+                            | "to_string"
+                    )
+                    && self.first_argument(&call.receiver)
+            }
+            _ => false,
+        }
+    }
+}
+
+fn argv(expression: &syn::Expr) -> bool {
+    let syn::Expr::Call(call) = expression else {
+        return false;
+    };
+    let syn::Expr::Path(path) = &*call.func else {
+        return false;
+    };
+    call.args.is_empty() && segments(&path.path) == ["std", "env", "args"]
+}
+
+fn one(args: &syn::punctuated::Punctuated<syn::Expr, syn::Token![,]>) -> bool {
+    matches!(args.first(), Some(syn::Expr::Lit(syn::ExprLit { lit: Lit::Int(value), .. }))
+        if args.len() == 1 && value.base10_parse::<u32>().ok() == Some(1))
 }
 
 fn segments(path: &syn::Path) -> Vec<String> {
@@ -115,6 +173,62 @@ fn literal_pattern(pattern: &Pat) -> Option<Vec<String>> {
 }
 
 impl<'ast> Visit<'ast> for Collector {
+    fn visit_block(&mut self, block: &'ast syn::Block) {
+        let (arguments, bindings) = (self.arguments.clone(), self.bindings.clone());
+        visit::visit_block(self, block);
+        self.arguments = arguments;
+        self.bindings = bindings;
+    }
+
+    fn visit_local(&mut self, local: &'ast syn::Local) {
+        let known = local
+            .init
+            .as_ref()
+            .is_some_and(|init| self.first_argument(&init.expr));
+        visit::visit_local(self, local);
+        let Pat::Ident(binding) = &local.pat else {
+            self.arguments.clear();
+            return;
+        };
+        let name = binding.ident.to_string();
+        self.arguments.remove(&name);
+        if self.bindings.insert(name.clone())
+            && binding.mutability.is_none()
+            && binding.subpat.is_none()
+            && known
+        {
+            self.arguments.insert(name);
+        }
+    }
+
+    fn visit_item(&mut self, item: &'ast syn::Item) {
+        let (arguments, bindings) = (
+            std::mem::take(&mut self.arguments),
+            std::mem::take(&mut self.bindings),
+        );
+        visit::visit_item(self, item);
+        self.arguments = arguments;
+        self.bindings = bindings;
+    }
+
+    fn visit_expr(&mut self, expression: &'ast syn::Expr) {
+        if matches!(
+            expression,
+            syn::Expr::Closure(_)
+                | syn::Expr::ForLoop(_)
+                | syn::Expr::If(_)
+                | syn::Expr::While(_)
+                | syn::Expr::Loop(_)
+                | syn::Expr::Unsafe(_)
+        ) {
+            let arguments = std::mem::take(&mut self.arguments);
+            visit::visit_expr(self, expression);
+            self.arguments = arguments;
+        } else {
+            visit::visit_expr(self, expression);
+        }
+    }
+
     fn visit_path(&mut self, path: &'ast syn::Path) {
         self.names.paths.insert(segments(path));
         visit::visit_path(self, path);
@@ -166,6 +280,8 @@ impl<'ast> Visit<'ast> for Collector {
         }
         self.names.macros.insert(path);
         tokens(buffer.begin(), &mut self.names);
+        // Unsupported macro expansion may bind or shadow a local.
+        self.arguments.clear();
     }
 
     /// A `use` inside a body names what it imports.
@@ -186,6 +302,12 @@ impl<'ast> Visit<'ast> for Collector {
             visit::visit_expr_match(self, expr);
             return;
         }
+        let first_argument = self.first_argument(&expr.expr)
+            && expr.arms.iter().enumerate().all(|(at, arm)| {
+                arm.guard.is_none()
+                    && (literal_pattern(&arm.pat).is_some()
+                        || (at + 1 == expr.arms.len() && matches!(arm.pat, Pat::Wild(_))))
+            });
         self.visit_expr(&expr.expr);
         let mut arms = Vec::new();
         for arm in &expr.arms {
@@ -197,7 +319,10 @@ impl<'ast> Visit<'ast> for Collector {
             });
             arms.push((literal_pattern(&arm.pat).unwrap_or_default(), names));
         }
-        self.names.matches.push(arms);
+        self.names.matches.push(StringMatch {
+            first_argument,
+            arms,
+        });
     }
 }
 

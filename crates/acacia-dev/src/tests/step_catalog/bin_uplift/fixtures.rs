@@ -596,3 +596,6 @@ fn a_script_runs_the_commands_its_shell_would() {
         ["cargo build -p a", "cargo build -p b"]
     );
 }
+
+#[path = "argv_sites.rs"]
+mod argv_sites;
