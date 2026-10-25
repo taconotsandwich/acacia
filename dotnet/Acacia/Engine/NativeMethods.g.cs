@@ -23790,6 +23790,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Set the local 3D pose without its jump contributing object motion.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_teleport_transform_3d")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_entity_teleport_transform_3d_native(Entity entity, IntPtr transform);
+
+    internal static StatusCode acacia_entity_teleport_transform_3d(Entity entity, IntPtr transform)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_teleport_transform_3d_native(entity, transform);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_teleport_transform_3d_native(entity, transform);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_entity_teleport_transform_3d", __ffiStart);
+        }
+    }
+
     /// <summary>Write local 3D transforms for a batch of entities.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_transform_3d_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

@@ -24,6 +24,7 @@ pub(super) type CollectDrawSceneResources<'a> = (
     Option<ResMut<'a, InstanceBuffer>>,
     Option<ResMut<'a, IndirectDrawBuffer>>,
     Option<Res<'a, acacia_render3d::StaticInstanceBatches>>,
+    Option<ResMut<'a, acacia_ecs::TransformMotionResets>>,
 );
 
 #[derive(Clone, Copy)]

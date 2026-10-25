@@ -9,6 +9,7 @@ use acacia_core::{ComponentTypeId, Entity};
 use crate::hierarchy::{Children, Parent};
 use crate::transform_depth::sort_entities_by_hierarchy_depth;
 use crate::world::World;
+use crate::{TransformMotionResets, TransformTeleportError};
 
 /// Parent-relative transform, written by gameplay code.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component)]
@@ -94,6 +95,56 @@ pub(crate) fn combine(parent: &GlobalTransform3D, child: &LocalTransform3D) -> G
 }
 
 impl World {
+    /// Set a local pose without its jump contributing object motion. Later
+    /// ordinary writes are measured from this destination. Descendants whose
+    /// world pose follows this transform share the reset.
+    pub fn teleport_transform_3d(
+        &mut self,
+        entity: Entity,
+        pose: LocalTransform3D,
+    ) -> Result<(), TransformTeleportError> {
+        self.validate_transform_motion_write(entity)?;
+        if let Some(local) = self.get_component_mut::<LocalTransform3D>(entity) {
+            *local = pose;
+        } else {
+            self.add_component(entity, pose);
+        }
+        self.propagate_transforms_3d();
+        let mut poses = Vec::new();
+        if let Some(global) = self.get_component::<GlobalTransform3D>(entity) {
+            poses.push((entity, *global));
+        }
+        let children_tid = ComponentTypeId::of::<Children>();
+        let mut stack = Vec::new();
+        let mut seen = HashSet::new();
+        seen.insert(entity);
+        self.enqueue_transform_children_3d(&mut stack, entity, children_tid);
+        while let Some((_, child)) = stack.pop() {
+            if !seen.insert(child) || self.get_component::<LocalTransform3D>(child).is_none() {
+                continue;
+            }
+            if let Some(global) = self.get_component::<GlobalTransform3D>(child) {
+                poses.push((child, *global));
+            }
+            self.enqueue_transform_children_3d(&mut stack, child, children_tid);
+        }
+        if self.get_resource::<TransformMotionResets>().is_none() {
+            self.insert_resource(TransformMotionResets::default());
+        }
+        self.resource_mut::<TransformMotionResets>()
+            .extend(poses.into_iter().map(|(entity, pose)| {
+                (
+                    entity,
+                    glam::Mat4::from_scale_rotation_translation(
+                        pose.scale,
+                        pose.rotation,
+                        pose.position,
+                    ),
+                )
+            }));
+        Ok(())
+    }
+
     /// Propagate LocalTransform3D components through the hierarchy to compute
     /// GlobalTransform3D components.
     ///

@@ -49,6 +49,14 @@ impl ModelMotion {
         }
     }
 
+    fn teleported(self, destination: Mat4, frame: u64) -> Self {
+        if self.frame + 1 == frame {
+            Self::new(destination, self.frame)
+        } else {
+            self
+        }
+    }
+
     fn is_moving(&self) -> bool {
         self.current != self.previous
     }
@@ -152,6 +160,12 @@ impl ModelBindGroupStore {
             },
         );
         bind_group
+    }
+
+    pub(crate) fn reset_previous_model_matrix(&mut self, entity: Entity, destination: Mat4) {
+        if let Some(entry) = self.entries.get_mut(&entity) {
+            entry.motion = entry.motion.teleported(destination, self.frame);
+        }
     }
 
     /// Whether the entity's model matrix this frame differs from the one it

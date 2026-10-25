@@ -23,3 +23,6 @@ fn the_render_core_inserts_the_default_target_settings() {
         RenderTargetSettings::default()
     );
 }
+
+#[cfg(feature = "dimension-3d")]
+mod teleport;

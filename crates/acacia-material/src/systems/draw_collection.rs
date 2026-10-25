@@ -106,6 +106,7 @@ pub fn collect_draw_lists(
         instance_buffer,
         indirect_draws,
         static_batches,
+        mut motion_resets,
     ) = scene_resources;
     let (
         Some(gpu),
@@ -137,8 +138,18 @@ pub fn collect_draw_lists(
     else {
         return;
     };
+    // The first history consumer seals the shared request snapshot. Earlier
+    // PreRender writes are included; later outputs reuse it unchanged.
+    if let Some(resets) = motion_resets.as_deref_mut() {
+        resets.seal();
+    }
     // Once a frame, before any draw of the frame updates a model matrix.
     model_bind_groups.begin_frame();
+    if let Some(resets) = motion_resets {
+        for (entity, destination) in resets.iter() {
+            model_bind_groups.reset_previous_model_matrix(entity, destination);
+        }
+    }
     let instances = instance_gpu_buffer.buffer;
     let mut live_entities: HashSet<Entity> = HashSet::new();
     let mut live_materials = HashSet::new();

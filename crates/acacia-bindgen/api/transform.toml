@@ -21,6 +21,16 @@ params = [
 doc = "Write a new local 3D transform to the entity."
 
 [[functions]]
+name = "acacia_entity_teleport_transform_3d"
+returns = "StatusCode"
+ffi_mode = "command_write"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "transform", type = "*const Transform3D" },
+]
+doc = "Set the local 3D pose without its jump contributing object motion."
+
+[[functions]]
 name = "acacia_entity_set_transform_3d_batch"
 returns = "StatusCode"
 ffi_mode = "command_write"

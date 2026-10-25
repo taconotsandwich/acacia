@@ -53,6 +53,10 @@ fn retain_managed_pinvoke_exports() {
             as unsafe extern "C" fn(FfiEntity, *const FfiTransform3D) -> StatusCode,
     );
     std::hint::black_box(
+        acacia_script_cs::ffi::transform3d::acacia_entity_teleport_transform_3d
+            as unsafe extern "C" fn(FfiEntity, *const FfiTransform3D) -> StatusCode,
+    );
+    std::hint::black_box(
         acacia_script_cs::ffi::transform3d::acacia_entity_set_transform_3d_batch
             as unsafe extern "C" fn(
                 *const FfiEntity,

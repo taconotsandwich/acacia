@@ -1,7 +1,10 @@
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 
 use crate::error_buffer::set_last_error;
-use crate::ffi::{access, world_ptr::with_world};
+use crate::ffi::{
+    access,
+    world_ptr::{with_world, with_world_mut},
+};
 use crate::status::StatusCode;
 use crate::types::{FfiEntity, FfiQuat, FfiTransform3D, FfiVec3};
 
@@ -15,3 +18,18 @@ include!("transform3d/global.rs");
 #[cfg(test)]
 #[path = "../tests/ffi/transform3d/mod.rs"]
 mod tests;
+
+pub(crate) fn teleport_status(
+    result: Result<(), acacia_ecs::TransformTeleportError>,
+) -> StatusCode {
+    match result {
+        Ok(()) => StatusCode::Ok,
+        Err(error) => {
+            set_last_error(error.message());
+            match error {
+                acacia_ecs::TransformTeleportError::EntityDead => StatusCode::EntityDead,
+                acacia_ecs::TransformTeleportError::RenderSnapshotInUse => StatusCode::NotReady,
+            }
+        }
+    }
+}

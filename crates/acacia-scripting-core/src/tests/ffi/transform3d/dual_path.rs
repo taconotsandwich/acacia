@@ -342,4 +342,33 @@ mod dual_path_tests {
         let _ = take_commands();
         clear_world_ptr();
     }
+    #[test]
+    fn teleport_rejects_wrong_dimension_without_a_command_or_reset() {
+        install_test_dim_lookup();
+        for deferred in [false, true] {
+            for dim in [
+                crate::node_guard::DIMENSION_GENERAL,
+                crate::node_guard::DIMENSION_2D,
+            ] {
+                let mut world = fresh_world();
+                let entity = spawn_dim(&mut world, dim);
+                set_world_ptr(&mut world as *mut World);
+                if deferred {
+                    enter_deferred();
+                    begin_script_overlay();
+                }
+                assert_eq!(
+                    unsafe { acacia_entity_teleport_transform_3d(entity, &identity_ffi_transform()) },
+                    StatusCode::DimensionMismatch
+                );
+                end_script_overlay();
+                exit_deferred();
+                clear_world_ptr();
+                assert!(take_commands().is_empty());
+                assert!(world.get_resource::<acacia_ecs::TransformMotionResets>().is_none());
+                assert!(world.get_component::<LocalTransform3D>(entity.into()).is_none());
+            }
+        }
+    }
+
 }

@@ -262,6 +262,8 @@ fn dispatch_global_control(world: &mut World, control: ScriptDispatchControl) {
 
 pub(crate) fn flush_script_commands(world: &mut World) {
     script_commands::flush_core_commands(world);
+    // A failed accepted command must stop before unrelated domain effects.
+    bail_if_managed_dispatch_failed(world);
     crate::domain_commands::flush_domain_commands(world);
 }
 

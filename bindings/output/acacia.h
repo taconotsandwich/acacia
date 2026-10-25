@@ -2634,6 +2634,7 @@ acacia_status_code acacia_trail_renderer3d_set_autodestruct(acacia_entity entity
 acacia_status_code acacia_trail_renderer3d_set_emitting(acacia_entity entity, uint8_t value);
 acacia_status_code acacia_entity_get_transform_3d(acacia_entity entity, acacia_transform3_d* out);
 acacia_status_code acacia_entity_set_transform_3d(acacia_entity entity, const acacia_transform3_d* transform);
+acacia_status_code acacia_entity_teleport_transform_3d(acacia_entity entity, const acacia_transform3_d* transform);
 acacia_status_code acacia_entity_set_transform_3d_batch(const acacia_entity* entities, const acacia_transform3_d* transforms, acacia_status_code* statuses, size_t count);
 acacia_status_code acacia_entity_get_position_3d(acacia_entity entity, acacia_vec3* out);
 acacia_status_code acacia_entity_get_position_3d_batch(const acacia_entity* entities, acacia_vec3* out, acacia_status_code* statuses, size_t count);

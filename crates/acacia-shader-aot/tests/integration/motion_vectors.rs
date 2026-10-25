@@ -38,9 +38,12 @@ const PROBED: &str = "motion_probe_output";
 /// green, whether an object wrote it in blue, and an opaque alpha.
 const PROBE: ShaderVariantSet = ShaderVariantSet {
     name: "motion_vectors_probe",
-    root_path: "tests/motion_vectors_probe.wgsl",
+    root_path: "shaders/tests/motion_vectors_probe.wgsl",
     root_source: "
-@group(0) @binding(0) var motion: texture_2d<f32>;
+#import \"../common/motion.wgsl\"
+
+@group(0) @binding(0) var<uniform> view: AcaciaCameraUniforms;
+@group(1) @binding(0) var motion: texture_2d<f32>;
 
 @vertex
 fn vs_main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
@@ -52,12 +55,14 @@ fn vs_main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
 @fragment
 fn fs_main(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     let stored = textureLoad(motion, vec2<i32>(position.xy), 0).xy;
-    let pixels = stored * vec2<f32>(textureDimensions(motion));
+    let size = vec2<f32>(textureDimensions(motion));
+    // Every fixture uses an orthographic camera: camera XY motion is depth-independent.
+    let pixels = scene_motion(view, stored, position.xy / size, 0.5) * size;
     let drawn = select(0.0, 1.0, any(stored != vec2<f32>(0.0)));
     return vec4<f32>(0.5 + pixels / 16.0, drawn, 1.0);
 }
 ",
-    includes: &[],
+    includes: acacia_material::shader_registry::OBJECT_MOTION.includes,
     define_sets: &[&[]],
 };
 
@@ -112,7 +117,7 @@ impl RenderFeature for MotionProbeFeature {
             builder.read(MOTION);
             builder.write_to(PROBED);
             builder.set_side_effect();
-            builder.set_execute(move |context, resources| {
+            builder.set_execute_with_world(move |context, world, resources| {
                 let motion = resources
                     .allocations
                     .texture_handle(resources.resource_names[MOTION])
@@ -132,7 +137,13 @@ impl RenderFeature for MotionProbeFeature {
                     .unwrap();
                 let pass = context.pass();
                 pass.set_pipeline(&probe.pipeline);
-                pass.set_bind_group(0, &bind_group, &[]);
+                let camera = world.resource::<acacia_material::CameraUniformBuffer>();
+                pass.set_bind_group(
+                    0,
+                    resources.bind_groups.get_group(camera.bind_group).unwrap(),
+                    &[],
+                );
+                pass.set_bind_group(1, &bind_group, &[]);
                 pass.draw(0..3, 0..1);
             });
         });
@@ -269,10 +280,13 @@ fn install_probe(app: &mut App, gpu: &GpuDevice) {
             }],
         })
         .unwrap();
+    let camera = app.world.resource::<acacia_material::CameraUniformBuffer>();
+    let bindings = app.world.resource::<acacia_gpu::BindGroupStore>();
+    let camera_layout = bindings.get_layout(camera.layout).unwrap();
     let pipeline_layout = gpu
         .create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("motion_vectors_probe"),
-            bind_group_layouts: &[Some(&layout)],
+            bind_group_layouts: &[Some(camera_layout), Some(&layout)],
             immediate_size: 0,
         })
         .unwrap();
@@ -303,6 +317,8 @@ fn install_probe(app: &mut App, gpu: &GpuDevice) {
             cache: None,
         })
         .unwrap();
+    drop(bindings);
+    drop(camera);
     app.add_resource(MotionProbe {
         output,
         outputs: Default::default(),
@@ -578,3 +594,6 @@ mod skinned;
 
 #[path = "motion_vectors/sprites.rs"]
 mod sprites;
+
+#[path = "motion_vectors/teleport.rs"]
+mod teleport;
