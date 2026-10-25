@@ -6,10 +6,10 @@ use acacia_editor::{
 pub(super) fn resizes(render: &RenderCoordinator) {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
-    let policy = match acacia_gpu::test_helpers::gpu_test_adapter_policy() {
-        acacia_gpu::SoftwareAdapterPolicy::Require => "require",
-        _ => "forbid",
-    };
+    let gpu = crate::viewport_world::shared_test_gpu().expect("the parent renderers run on a GPU");
+    let software =
+        acacia_gpu::SoftwareAdapterPolicy::Require.admits(gpu.adapter_info().device_class);
+    let policy = if software { "require" } else { "forbid" };
     std::fs::write(root.join("acacia.toml"), format!("[project]\nname = \"view-sizes\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-rendering\", \"acacia-window\"]\n[graphics]\nsoftware_adapter = \"{policy}\"\n")).unwrap();
     let child = std::env::var_os("ACACIA_PLAY_CHILD_PATH")
         .map(std::path::PathBuf::from)

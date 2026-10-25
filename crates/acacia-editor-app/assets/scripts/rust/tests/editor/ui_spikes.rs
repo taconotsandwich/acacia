@@ -324,7 +324,7 @@ fn run(session: &mut Session) -> Vec<WindowReport> {
             // Hold Alt and press on the scene view before the window starts,
             // as the release harness does.
             let point = session.point(target, 0);
-            session.frame(point, &["LeftButton"], &[("LeftAlt", true)]);
+            session.frame(point, &["LeftButton"], &[("AltLeft", true)]);
         }
         let held: &[&str] = if orbit { &["LeftButton"] } else { &[] };
         let frames_ms: Vec<f64> = (0..session.frames(full))
@@ -333,7 +333,7 @@ fn run(session: &mut Session) -> Vec<WindowReport> {
                     // The transition opens with the orbit's release where it
                     // ended.
                     let point = session.point(Target::Scene, 0);
-                    session.frame(point, held, &[("LeftAlt", false)])
+                    session.frame(point, held, &[("AltLeft", false)])
                 } else {
                     let point = session.point(target, frame);
                     session.frame(point, held, &[])

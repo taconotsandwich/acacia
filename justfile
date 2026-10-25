@@ -88,7 +88,7 @@ ui-spikes project="" report="":
     ACACIA_IMPORT_FIXTURE_WORKER_PATH={{ quote(justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker") }} \
     ACACIA_UI_SPIKES_PROJECT={{ if project == "" { "''" } else { quote(join(invocation_directory(), project)) } }} \
     ACACIA_UI_SPIKES_REPORT={{ if report == "" { "''" } else { quote(join(invocation_directory(), report)) } }} \
-    env -u CARGO_BUILD_TARGET cargo test --release -p acacia-editor-ui --test editor -- \
+    env -u CARGO_BUILD_TARGET cargo test --release -p acacia-editor-ui --test integration -- \
         --exact ui_spikes::the_orbit_to_profiler_session_times_every_window --nocapture
 
 # Build the full development bundle; install/reinstall/uninstall manage the normal app, dev manages slots.

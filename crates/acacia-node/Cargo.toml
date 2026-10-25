@@ -103,8 +103,3 @@ name = "node_component_diagnostics"
 path = "tests/node_component_diagnostics.rs"
 required-features = ["std"]
 test = false
-
-[[test]]
-name = "script_spawn"
-path = "tests/script_spawn.rs"
-required-features = ["script-spawn"]

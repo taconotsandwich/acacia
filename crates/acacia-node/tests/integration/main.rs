@@ -7,3 +7,6 @@ mod phase_gate;
 mod rust_scripting_boundary;
 #[cfg(feature = "authoring")]
 mod transform_2d_node;
+
+#[cfg(feature = "script-spawn")]
+mod script_spawn;

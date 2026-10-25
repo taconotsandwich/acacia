@@ -3,7 +3,7 @@ use acacia_binary::Value;
 use acacia_ecs::hierarchy::Parent;
 use acacia_node::{NodeDimension, NodeInstanceSource};
 
-#[path = "../../src/tests/node_assets.rs"]
+#[path = "../../../src/tests/node_assets.rs"]
 mod node_assets;
 
 #[test]

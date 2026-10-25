@@ -19,15 +19,6 @@ macro_rules! define_emitter_sub_emitters {
                 self.core.sub_live_count()
             }
 
-            /// Particles born during the most recent step, in world space
-            /// (empty unless the effect releases a sub-emitter on birth).
-            // Test helpers; the tests drive one system.
-            #[cfg(test)]
-            #[allow(dead_code)]
-            pub(crate) fn birth_points(&self) -> &[TriggerPoint<$vec>] {
-                &self.core.births
-            }
-
             /// Release and advance this emitter's sub-emitters for one step.
             ///
             /// Call once per frame straight after the simulate step and before

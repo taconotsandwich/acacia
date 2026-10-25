@@ -19,6 +19,9 @@ const SEPARATE_BINARIES: &[(&str, &str)] = &[
     ("acacia-editor-runtime", "native_live_fields"),
     // Blocks managed-play service starts for the whole process.
     ("acacia-net", "managed_play_admission"),
+    // Native RPC fixtures pin crate-root script names and their linked
+    // method registry through CARGO_CRATE_NAME (Player, RpcOnly, Motion).
+    ("acacia-net", "native_script_rpc"),
     // Each starts CoreCLR once per process with its own runtimeconfig;
     // dotnet_hosting also sets DOTNET_ROOT.
     ("acacia-script-cs", "dotnet_hosting"),
