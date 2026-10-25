@@ -72,7 +72,7 @@ editor-ux-snapshots: import-fixture-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor --features import-worker-fixtures --test integration -- ux_snapshots::
 
 # native script live field edits during Play
-[group("editor"), group("general")]
+[group("editor"), group("unix-desktop")]
 [metadata("id=editor.native-live-fields", "timeout=1200", "host=unix-desktop", "kind=libtest")]
 editor-native-live-fields:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --features native-play --test native_live_fields

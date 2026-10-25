@@ -732,7 +732,7 @@ gpu-motion-blur:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- motion_blur::
 
 
-[group("gpu"), group("general")]
+[group("gpu"), group("unix-desktop")]
 [metadata("id=gpu.shadow-timings", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
