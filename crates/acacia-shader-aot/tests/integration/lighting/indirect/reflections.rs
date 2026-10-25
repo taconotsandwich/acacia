@@ -6,7 +6,7 @@ use acacia_light3d::{EnvironmentLighting, IblBrdfLut, ReflectionProbe, Reflectio
 use acacia_material::PbrMaterial;
 use glam::{Quat, Vec3};
 
-fn center(scene: &mut LitScene) -> Vec3 {
+pub(super) fn center(scene: &mut LitScene) -> Vec3 {
     let frame = scene.render();
     frame.pixel(frame.width / 2, frame.height / 2) / frame.pre_exposure
 }

@@ -28,23 +28,26 @@ pub(crate) fn finish_capture(
     mut kept: Vec<(String, TextureHandle)>,
     target: TextureHandle,
     viewport: CameraViewportPixels,
-    source: CaptureSource,
-) -> Vec<(String, TextureHandle)> {
-    let scene = kept.iter().position(|(name, _)| name == &source.name);
-    if let Some(index) = scene {
-        if let Err(error) = copy_scene(world, kept[index].1, target, viewport) {
-            tracing::error!("capture output failed: {error}");
-        }
-        if source.release {
+    release_scene: bool,
+) -> (Vec<(String, TextureHandle)>, Result<(), String>) {
+    let scene = kept
+        .iter()
+        .position(|(name, _)| name == SCENE_COLOR_GRAPH_TEXTURE);
+    let result = if let Some(index) = scene {
+        let result = copy_scene(world, kept[index].1, target, viewport);
+        if release_scene {
             if let Some(pool) = world.get_resource_mut::<TexturePool>() {
                 let (_, texture) = kept.remove(index);
                 pool.release(texture);
             }
         }
+        result
     } else if world.get_resource::<GpuDevice>().is_some() {
-        tracing::error!("capture output did not produce scene color");
-    }
-    kept
+        Err("capture output did not produce scene color".into())
+    } else {
+        Ok(())
+    };
+    (kept, result)
 }
 
 fn copy_scene(

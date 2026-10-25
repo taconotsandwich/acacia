@@ -7,6 +7,10 @@ pub(crate) struct UploadSnapshot {
 }
 
 impl UploadSnapshot {
+    pub(crate) fn bytes(&self) -> Option<&[u8]> {
+        self.initialized.then_some(self.bytes.as_slice())
+    }
+
     pub(crate) fn update(&mut self, data: &[u8]) -> bool {
         if self.initialized && self.bytes == data {
             return false;

@@ -72,3 +72,9 @@ params = [
     { name = "out_ptr", type = "*mut u8" },
     { name = "out_len", type = "i32" },
 ]
+
+[[functions]]
+name = "acacia_reflection_probe_request_capture"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [{ name = "entity", type = "Entity" }]

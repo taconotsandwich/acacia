@@ -230,9 +230,7 @@ impl DrawLists {
             if cmd.instances.is_some() {
                 continue;
             }
-            if !instances.try_push(instance_data_for_command(instance_index, cmd)) {
-                return;
-            }
+            instances.push(instance_data_for_command(instance_index, cmd));
             instance_index += 1;
         }
         for cmd in self
@@ -240,9 +238,7 @@ impl DrawLists {
             .iter()
             .chain(self.authored_transparent.iter())
         {
-            if !instances.try_push(instance_data_for_authored(instance_index, cmd)) {
-                return;
-            }
+            instances.push(instance_data_for_authored(instance_index, cmd));
             instance_index += 1;
         }
     }

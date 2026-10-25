@@ -2405,6 +2405,7 @@ acacia_status_code acacia_profiler_end_scope(void);
 acacia_status_code acacia_reflection_probe_get(acacia_entity entity, acacia_reflection_probe* out);
 acacia_status_code acacia_reflection_probe_set(acacia_entity entity, const acacia_reflection_probe* data);
 int32_t acacia_reflection_probe_data_bytes(uint64_t handle, uint8_t* out_ptr, int32_t out_len);
+acacia_status_code acacia_reflection_probe_request_capture(acacia_entity entity);
 int32_t acacia_render_pipeline_get_feature_count(void);
 int32_t acacia_render_pipeline_get_feature_id(int32_t index, uint8_t* out_buf, int32_t buf_len);
 int32_t acacia_render_pipeline_get_feature_name(int32_t index, uint8_t* out_buf, int32_t buf_len);

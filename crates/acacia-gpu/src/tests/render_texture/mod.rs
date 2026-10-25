@@ -90,12 +90,36 @@ fn multisampled_render_texture_omits_the_copy_usages() {
 
 #[test]
 fn render_texture_formats_map_to_color_attachment_formats() {
+    for (code, format, color) in [
+        (
+            0,
+            RenderTextureFormat::Default,
+            TextureFormat::Rgba8UnormSrgb,
+        ),
+        (
+            1,
+            RenderTextureFormat::RGBA16Float,
+            TextureFormat::Rgba16Float,
+        ),
+        (2, RenderTextureFormat::R32Float, TextureFormat::R32Float),
+        (
+            3,
+            RenderTextureFormat::RGBA32Float,
+            TextureFormat::Rgba32Float,
+        ),
+        (
+            4,
+            RenderTextureFormat::RG11B10Ufloat,
+            TextureFormat::Rg11b10Ufloat,
+        ),
+    ] {
+        assert_eq!(RenderTextureFormat::from_u8(code), Some(format));
+        assert_eq!(format.color_format(), color);
+        assert_eq!(RenderTextureFormat::from_color_format(color), Some(format));
+    }
+    assert_eq!(RenderTextureFormat::from_u8(255), None);
     assert_eq!(
-        RenderTextureFormat::Default.color_format(),
-        TextureFormat::Rgba8UnormSrgb
-    );
-    assert_eq!(
-        RenderTextureFormat::RGBA16Float.color_format(),
-        TextureFormat::Rgba16Float
+        RenderTextureFormat::from_color_format(TextureFormat::Depth32Float),
+        None
     );
 }

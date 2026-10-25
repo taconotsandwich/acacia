@@ -36,6 +36,10 @@ pub enum RenderTextureFormat {
     RGBA16Float = 1,
     /// Depth-only / shadow maps.
     R32Float = 2,
+    /// Full-precision HDR rendering.
+    RGBA32Float = 3,
+    /// Packed HDR rendering.
+    RG11B10Ufloat = 4,
 }
 
 impl RenderTextureFormat {
@@ -44,6 +48,8 @@ impl RenderTextureFormat {
             0 => Some(Self::Default),
             1 => Some(Self::RGBA16Float),
             2 => Some(Self::R32Float),
+            3 => Some(Self::RGBA32Float),
+            4 => Some(Self::RG11B10Ufloat),
             _ => None,
         }
     }
@@ -53,6 +59,19 @@ impl RenderTextureFormat {
             Self::Default => TextureFormat::Rgba8UnormSrgb,
             Self::RGBA16Float => TextureFormat::Rgba16Float,
             Self::R32Float => TextureFormat::R32Float,
+            Self::RGBA32Float => TextureFormat::Rgba32Float,
+            Self::RG11B10Ufloat => TextureFormat::Rg11b10Ufloat,
+        }
+    }
+
+    pub fn from_color_format(format: TextureFormat) -> Option<Self> {
+        match format {
+            TextureFormat::Rgba8UnormSrgb => Some(Self::Default),
+            TextureFormat::Rgba16Float => Some(Self::RGBA16Float),
+            TextureFormat::R32Float => Some(Self::R32Float),
+            TextureFormat::Rgba32Float => Some(Self::RGBA32Float),
+            TextureFormat::Rg11b10Ufloat => Some(Self::RG11B10Ufloat),
+            _ => None,
         }
     }
 }

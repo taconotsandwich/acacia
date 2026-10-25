@@ -5,10 +5,49 @@ use acacia_render::{CameraSourceKind, CurrentRenderCamera, CurrentViewHistory};
 pub(super) fn prepare_camera_render_job(world: &mut acacia_ecs::World, job: &CameraRenderJob) {
     rebuild_visibility_for_camera(world, job);
     let _ = collect_draw_lists_for_camera(world, job);
+    finalize_camera_draws(world);
+}
+
+pub(super) fn finalize_camera_draws(world: &mut acacia_ecs::World) {
+    let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
+        return;
+    };
+    if world.get_resource::<DrawLists>().is_none()
+        || world.get_resource::<BufferStore>().is_none()
+        || world.get_resource::<FrameUploadBatch>().is_none()
+    {
+        let _ = flush_camera_uploads_for_job(world);
+        return;
+    }
+    let mut draw_lists = world.remove_resource::<DrawLists>().unwrap();
+    let mut buffers = world.remove_resource::<BufferStore>().unwrap();
+    let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
+    draw_lists.sort();
+    if let Some(mut instances) = world.remove_resource::<InstanceBuffer>() {
+        draw_lists.rebuild_instance_buffer(&mut instances);
+        if let Some(models) = world.get_resource::<ModelBindGroupStore>() {
+            models.update_instance_history(&mut instances);
+        }
+        if let Some(slots) = world.get_resource::<crate::gpu_driven_unlit::BindlessInstanceSlots>()
+        {
+            instances.remap_material_ids(&slots.0);
+        }
+        world.insert_resource(instances);
+    }
+    if let Some(mut indirect) = world.remove_resource::<IndirectDrawBuffer>() {
+        if gpu.supports_multi_draw_indirect() {
+            draw_lists.rebuild_indirect_draws(&mut indirect);
+            let _ = indirect.upload(&gpu, &mut buffers, &mut uploads);
+        }
+        world.insert_resource(indirect);
+    }
+    world.insert_resource(draw_lists);
+    world.insert_resource(buffers);
+    world.insert_resource(uploads);
+
+    // Generic draws keep this stream. GPU-driven builders publish their own
+    // CPU/cull records, so they must run after the generic upload is queued.
     let _ = upload_instance_buffer_for_job(world);
-    // Rebuild batches after this camera collects its visible draws. Their
-    // compacted indices and matrices must describe this output, not the
-    // primary camera's earlier PreRender collection.
     crate::gpu_driven_unlit::build_gpu_driven_unlit_batches(world);
     crate::gpu_driven_lit::build_gpu_driven_lit_batches(world);
     let _ = flush_camera_uploads_for_job(world);
@@ -40,12 +79,12 @@ pub fn upload_output_camera_uniforms(world: &mut acacia_ecs::World) {
         .get_resource::<CurrentViewHistory>()
         .map_or(0, |history| history.frame_index());
     let uniforms = {
-        let (Some(camera), Some(transform)) = (
-            world.get_component::<Camera3D>(entity),
-            world.get_component::<GlobalTransform3D>(entity),
-        ) else {
+        let Some((resolved, camera, transform)) = acacia_render3d::render_camera3d(world) else {
             return;
         };
+        if resolved != entity {
+            return;
+        }
         camera_uniforms(&camera, &transform, pre_exposure, &view, frame_index)
     };
     if queue_camera_uniforms(world, &uniforms) {
@@ -53,7 +92,7 @@ pub fn upload_output_camera_uniforms(world: &mut acacia_ecs::World) {
     }
 }
 
-fn upload_instance_buffer_for_job(world: &mut acacia_ecs::World) -> bool {
+pub(super) fn upload_instance_buffer_for_job(world: &mut acacia_ecs::World) -> bool {
     if world.get_resource::<GpuDevice>().is_none()
         || world.get_resource::<BufferStore>().is_none()
         || world.get_resource::<FrameUploadBatch>().is_none()

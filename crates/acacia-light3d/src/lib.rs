@@ -49,7 +49,8 @@ pub use probe_volume::{
 };
 pub use probe_volume_data::{ProbeVolumeData, ProbeVolumeSample, PROBE_VOLUME_TEXELS_PER_PROBE};
 pub use reflection::{
-    ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeUpdate,
+    ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeRequests,
+    ReflectionProbeUpdate,
 };
 pub use reflection_data::ReflectionProbeData;
 pub use scene_light_buffer::SceneLightBuffer;

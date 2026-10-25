@@ -1,4 +1,5 @@
 mod probe_atlas;
+mod realtime;
 pub(super) mod reflection_assets;
 mod reflections;
 mod sky;

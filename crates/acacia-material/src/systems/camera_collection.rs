@@ -65,9 +65,6 @@ pub(super) fn collect_draw_lists_for_camera(
     let mut billboard_quad = world
         .remove_resource::<BillboardQuadGpuMesh>()
         .unwrap_or_default();
-    let mut instance_buffer = world.remove_resource::<InstanceBuffer>();
-    let mut indirect_draws = world.remove_resource::<IndirectDrawBuffer>();
-    let profiles = world.get_resource::<crate::DiffusionProfileTable>();
     draw_lists.clear();
 
     let mut live_entities: HashSet<Entity> = HashSet::new();
@@ -568,25 +565,6 @@ pub(super) fn collect_draw_lists_for_camera(
     );
     drop(authored_store);
     drop(material_store);
-    draw_lists.sort();
-    if let Some(instances) = instance_buffer.as_mut() {
-        draw_lists.rebuild_instance_buffer(instances);
-        model_bind_groups.update_instance_history(instances);
-        // Reconcile the hash `material_id` packed by `rebuild_instance_buffer`
-        // with the dense bindless slots the GPU-driven unlit fragment indexes,
-        // for the draws routed through that path this frame (no-op otherwise).
-        if let Some(slots) = world.get_resource::<crate::gpu_driven_unlit::BindlessInstanceSlots>()
-        {
-            instances.remap_material_ids(&slots.0);
-        }
-    }
-    if let Some(indirect) = indirect_draws.as_mut() {
-        if gpu.supports_multi_draw_indirect() {
-            draw_lists.rebuild_indirect_draws(indirect);
-            let _ = indirect.upload(&gpu, &mut buffers, &mut uploads);
-        }
-    }
-
     world.insert_resource(gpu);
     world.insert_resource(buffers);
     world.insert_resource(uploads);
@@ -599,14 +577,8 @@ pub(super) fn collect_draw_lists_for_camera(
     world.insert_resource(material_bind_groups);
     world.insert_resource(draw_lists);
     world.insert_resource(billboard_quad);
-    if let Some(instances) = instance_buffer {
-        world.insert_resource(instances);
-    }
     if let Some(store) = skinned_gpu_store {
         world.insert_resource(store);
-    }
-    if let Some(indirect) = indirect_draws {
-        world.insert_resource(indirect);
     }
     true
 }

@@ -146,11 +146,7 @@ pub fn collect_draw_lists(
     }
     // Once a frame, before any draw of the frame updates a model matrix.
     model_bind_groups.begin_frame();
-    if let Some(resets) = motion_resets {
-        for (entity, destination) in resets.iter() {
-            model_bind_groups.reset_previous_model_matrix(entity, destination);
-        }
-    }
+    material_bind_groups.begin_frame();
     let instances = instance_gpu_buffer.buffer;
     let mut live_entities: HashSet<Entity> = HashSet::new();
     let mut live_materials = HashSet::new();

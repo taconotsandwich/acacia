@@ -19,6 +19,9 @@ use glam::Vec4;
 
 use super::scene::SIZE;
 
+mod instance;
+pub(in crate::lighting) use instance::{InstanceProbe, InstanceProbeFeature};
+
 /// The pixel probe's buffer: the size of `hdr`, then up to [`SIZE`] squared
 /// pixels.
 const PIXEL_BYTES: u64 = (1 + SIZE as u64 * SIZE as u64) * 16;
@@ -87,7 +90,8 @@ fn cs_main(@builtin(global_invocation_id) id: vec3<u32>) {
     define_sets: &[&[]],
 };
 
-pub(in crate::lighting) const PROBE_SHADERS: &[ShaderVariantSet] = &[PIXEL_PROBE, CLUSTER_PROBE];
+pub(in crate::lighting) const PROBE_SHADERS: &[ShaderVariantSet] =
+    &[PIXEL_PROBE, CLUSTER_PROBE, instance::INSTANCE_PROBE_SHADER];
 
 /// A probe's pipeline and the buffer it fills.
 #[derive(Clone)]
@@ -316,6 +320,10 @@ impl RenderFeature for PixelProbe {
         "Direct lighting probe"
     }
 
+    fn in_capture(&self) -> bool {
+        false
+    }
+
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into())]
     }
@@ -372,6 +380,10 @@ impl RenderFeature for ClusterProbe {
 
     fn name(&self) -> &str {
         "Direct lighting cluster probe"
+    }
+
+    fn in_capture(&self) -> bool {
+        false
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {

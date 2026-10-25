@@ -40,6 +40,8 @@ mod camera_preparation;
 mod draw_collection;
 mod draw_preparation;
 mod material_assets;
+mod probe_capture;
+pub(crate) use probe_capture::{render_probe_face, with_probe_capture_state};
 mod static_instance_draws;
 
 pub(crate) use static_instance_draws::prepare_static_instance_layout;
@@ -87,6 +89,8 @@ pub fn render3d_pipeline_system(world: &mut acacia_ecs::World) {
                 .map(acacia_render::PlannedOutput::from)
                 .chain(planned),
         );
+
+        crate::reflections::realtime::capture(world, frame);
 
         if let Some(output) = default_output {
             frame.render_output(world, output);

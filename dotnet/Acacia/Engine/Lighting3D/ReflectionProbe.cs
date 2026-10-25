@@ -90,6 +90,8 @@ public sealed partial class ReflectionProbe : Component3D
         set { var data = ReadData(); data.CullingMask = value; WriteData(data); }
     }
 
+    public void RequestCapture() => ThrowIfFailed(NativeMethods.acacia_reflection_probe_request_capture(Entity.Inner));
+
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)

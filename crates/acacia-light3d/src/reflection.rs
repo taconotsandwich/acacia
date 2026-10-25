@@ -60,6 +60,36 @@ impl Default for ReflectionProbe {
     }
 }
 
+/// Coalesced runtime capture requests, consumed once by the reflection owner.
+#[derive(Default)]
+pub struct ReflectionProbeRequests(std::collections::HashSet<acacia_core::Entity>);
+impl acacia_ecs::Resource for ReflectionProbeRequests {}
+
+impl ReflectionProbeRequests {
+    pub fn contains(&self, entity: acacia_core::Entity) -> bool {
+        self.0.contains(&entity)
+    }
+}
+
+impl ReflectionProbe {
+    /// Request a complete realtime capture, coalescing repeated requests. An
+    /// in-progress cycle finishes before the next requested cycle begins.
+    pub fn request_capture(world: &mut acacia_ecs::World, entity: acacia_core::Entity) -> bool {
+        if !world
+            .get_component::<Self>(entity)
+            .is_some_and(|probe| probe.mode == ReflectionProbeMode::Realtime)
+        {
+            return false;
+        }
+        let mut requests = world
+            .remove_resource::<ReflectionProbeRequests>()
+            .unwrap_or_default();
+        requests.0.insert(entity);
+        world.insert_resource(requests);
+        true
+    }
+}
+
 pub(crate) fn register_descriptor(registry: &mut acacia_node::NodeComponentRegistry) {
     use acacia_api_desc as desc;
     let field = |name, _display, ty| desc::field_descriptor!(name, _display, ty);
@@ -105,4 +135,30 @@ pub(crate) fn register_descriptor(registry: &mut acacia_node::NodeComponentRegis
         "ReflectionProbe",
         descriptor,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn capture_requests_require_a_realtime_probe_and_coalesce() {
+        let mut world = acacia_ecs::World::new();
+        world.register_component::<ReflectionProbe>("ReflectionProbe");
+        let entity = world.spawn();
+        assert!(!ReflectionProbe::request_capture(&mut world, entity));
+        world.add_component(entity, ReflectionProbe::default());
+        assert!(!ReflectionProbe::request_capture(&mut world, entity));
+        world
+            .get_component_mut::<ReflectionProbe>(entity)
+            .unwrap()
+            .mode = ReflectionProbeMode::Realtime;
+        assert!(ReflectionProbe::request_capture(&mut world, entity));
+        assert!(ReflectionProbe::request_capture(&mut world, entity));
+        let requests = world.remove_resource::<ReflectionProbeRequests>().unwrap();
+        assert_eq!(requests.0.len(), 1);
+        assert!(requests.contains(entity));
+        assert!(world.get_resource::<ReflectionProbeRequests>().is_none());
+        world.despawn(entity);
+        assert!(!ReflectionProbe::request_capture(&mut world, entity));
+    }
 }

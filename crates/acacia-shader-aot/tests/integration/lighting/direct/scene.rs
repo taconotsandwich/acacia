@@ -172,6 +172,20 @@ impl LitScene {
         shaders: &Arc<ShaderLibrary>,
         config: Config,
     ) -> Self {
+        Self::with_hdr_format(
+            gpu,
+            shaders,
+            config,
+            RenderTargetSettings::default().hdr_format,
+        )
+    }
+
+    pub(in crate::lighting) fn with_hdr_format(
+        gpu: &GpuDevice,
+        shaders: &Arc<ShaderLibrary>,
+        config: Config,
+        hdr_format: acacia_gpu::TextureFormat,
+    ) -> Self {
         let mut app = App::new();
         app.add_plugins(DefaultPlugins);
         app.add_resource(ShaderVariantCache::new(shaders.clone()));
@@ -180,6 +194,7 @@ impl LitScene {
         // After the render core inserts the default settings, before the
         // plugins that build their pipelines at the sample count they name.
         app.add_resource(RenderTargetSettings {
+            hdr_format,
             sample_count: config.samples,
             render_scale: config.scale,
             ..Default::default()
@@ -288,6 +303,58 @@ impl LitScene {
             .unwrap()
             .exposure
             .ev100 = ev100;
+    }
+
+    pub(in crate::lighting) fn orient_receiver(&mut self, rotation: Quat, culling_mask: u32) {
+        let (_, source) = camera();
+        *self
+            .app
+            .world
+            .get_component_mut::<GlobalTransform3D>(self.camera)
+            .unwrap() = GlobalTransform3D {
+            position: rotation * source.position,
+            rotation: rotation * source.rotation,
+            scale: source.scale,
+        };
+        self.app
+            .world
+            .get_component_mut::<Camera3D>(self.camera)
+            .unwrap()
+            .culling_mask = culling_mask;
+        let wall = self
+            .app
+            .world
+            .get_component_mut::<GlobalTransform3D>(self.wall)
+            .unwrap();
+        wall.position = rotation * Vec3::new(0.0, 0.0, -0.5);
+        wall.rotation = rotation;
+    }
+
+    pub(in crate::lighting) fn set_exposure(&mut self, ev100: f32) {
+        self.app
+            .world
+            .get_component_mut::<Camera3D>(self.camera)
+            .unwrap()
+            .exposure
+            .ev100 = ev100;
+    }
+
+    pub(in crate::lighting) fn duplicate_camera(&mut self) -> Entity {
+        let camera = self
+            .app
+            .world
+            .get_component::<Camera3D>(self.camera)
+            .unwrap()
+            .clone();
+        let transform = *self
+            .app
+            .world
+            .get_component::<GlobalTransform3D>(self.camera)
+            .unwrap();
+        let entity = self.app.world.spawn();
+        self.app.world.add_component(entity, camera);
+        self.app.world.add_component(entity, transform);
+        entity
     }
 
     pub(in crate::lighting) fn render(&mut self) -> Frame {

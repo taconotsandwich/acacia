@@ -118,7 +118,7 @@ fn rebuild_instance_buffer_uses_sorted_draw_order() {
         instances: None,
     });
 
-    let mut instances = InstanceBuffer::new();
+    let mut instances = InstanceBuffer::with_capacity(1);
     lists.rebuild_instance_buffer(&mut instances);
 
     assert_eq!(instances.len(), 2);
@@ -174,7 +174,7 @@ fn authored_draws_route_sort_and_join_the_instance_buffer() {
         [2, 5]
     );
 
-    let mut instances = InstanceBuffer::new();
+    let mut instances = InstanceBuffer::with_capacity(1);
     lists.rebuild_instance_buffer(&mut instances);
     assert_eq!(instances.len(), 3);
     assert_eq!(instances.data()[0].entity_index, 8);

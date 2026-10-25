@@ -163,6 +163,51 @@ pub unsafe extern "C" fn acacia_reflection_probe_set(
     .unwrap_or(StatusCode::InternalError)
 }
 
+/// Queue one complete realtime probe capture through the existing reflection owner.
+#[no_mangle]
+pub extern "C" fn acacia_reflection_probe_request_capture(entity: FfiEntity) -> StatusCode {
+    let entity = entity.into();
+    if script_commands::is_deferred() {
+        return read_world(|world| {
+            if !world.is_alive(entity) {
+                return StatusCode::EntityDead;
+            }
+            let pending: Option<FfiReflectionProbe> =
+                script_commands::overlay_get_value(entity, KEY);
+            let mode = pending.map(|probe| probe.mode).or_else(|| {
+                world
+                    .get_component::<ReflectionProbe>(entity)
+                    .map(|probe| encode(&probe).mode)
+            });
+            let Some(mode) = mode else {
+                return StatusCode::ComponentNotFound;
+            };
+            if mode != FfiReflectionProbeMode::REALTIME {
+                return StatusCode::InvalidArgument;
+            }
+            script_commands::push_world_command(move |world| {
+                ReflectionProbe::request_capture(world, entity);
+            });
+            StatusCode::Ok
+        })
+        .unwrap_or(StatusCode::InternalError);
+    }
+    write_world(|world| {
+        if !world.is_alive(entity) {
+            return StatusCode::EntityDead;
+        }
+        if world.get_component::<ReflectionProbe>(entity).is_none() {
+            return StatusCode::ComponentNotFound;
+        }
+        if ReflectionProbe::request_capture(world, entity) {
+            StatusCode::Ok
+        } else {
+            StatusCode::InvalidArgument
+        }
+    })
+    .unwrap_or(StatusCode::InternalError)
+}
+
 /// # Safety
 /// When non-null, `out_ptr` must be writable for `out_len` bytes.
 #[no_mangle]

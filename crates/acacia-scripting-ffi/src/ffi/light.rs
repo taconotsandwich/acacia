@@ -9,7 +9,8 @@ pub use probe_volume::{
     acacia_probe_volume_data_bytes, acacia_probe_volume_get, acacia_probe_volume_set,
 };
 pub use reflection::{
-    acacia_reflection_probe_data_bytes, acacia_reflection_probe_get, acacia_reflection_probe_set,
+    acacia_reflection_probe_data_bytes, acacia_reflection_probe_get,
+    acacia_reflection_probe_request_capture, acacia_reflection_probe_set,
 };
 
 // ---------------------------------------------------------------------------

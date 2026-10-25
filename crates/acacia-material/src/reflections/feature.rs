@@ -33,6 +33,7 @@ impl RenderFeature for ReflectionProbesFeature {
             return;
         };
         let atlas = Arc::clone(&lighting.atlas);
+        let local_groups = lighting.local_groups.clone();
         graph.add_compute_pass("reflection_sky_copy", |builder| {
             // Shared environment captures precede view graphs. This copy
             // therefore observes this frame's capture, including in-place
@@ -40,19 +41,23 @@ impl RenderFeature for ReflectionProbesFeature {
             builder.set_side_effect();
             builder.set_compute_execute_with_world(move |context, world, resources| {
                 let sky = world.get_resource::<EnvironmentLighting>();
-                let groups = match atlas
-                    .sky_groups(resources.gpu, sky.as_deref().map(|sky| &sky.cube.texture))
-                {
+                let mut groups = match atlas.copy_groups(
+                    resources.gpu,
+                    sky.as_deref().map(|sky| &sky.cube.texture),
+                    0,
+                ) {
                     Ok(groups) => groups,
                     Err(error) => {
                         tracing::warn!("reflection sky copy failed: {error}");
                         return;
                     }
                 };
+                groups.extend(local_groups.iter().cloned());
                 let pass = context.pass();
-                pass.set_pipeline(&atlas.pipeline);
+                pass.set_pipeline(&atlas.copy.pipeline);
                 for (mip, group) in groups.iter().enumerate() {
-                    let edge = PREFILTER_BASE_SIZE >> mip;
+                    let edge =
+                        PREFILTER_BASE_SIZE >> (mip % acacia_light3d::PREFILTER_MIP_COUNT as usize);
                     pass.set_bind_group(0, group, &[]);
                     pass.dispatch_workgroups(edge.div_ceil(8), edge.div_ceil(8), 6);
                 }

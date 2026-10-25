@@ -34,17 +34,49 @@ pub(crate) fn prepare_shadow_output(world: &mut World) {
         .get_resource::<CurrentRenderView>()
         .filter(|view| view.space == RenderViewSpace::World3D)
         .and_then(|view| {
-            let camera = world.get_component::<Camera3D>(view.entity?)?.clone();
-            Some((camera, view.view_projection))
+            let (entity, camera, _) = acacia_render3d::render_camera3d(world)?;
+            (Some(entity) == view.entity).then_some((camera, view.view_projection))
         });
     let mut state = world.remove_resource::<ShadowState>().unwrap();
-    let mut pipeline = world.remove_resource::<ShadowDepthPipelineRes>().unwrap();
-    let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
     state.cascades.clear();
     if let Some((camera, view_projection)) = camera {
         fit_cascades(&mut state, &config, setup, &camera, view_projection);
     }
+    world.insert_resource(state);
+    upload_current_state(world);
+}
+
+pub(crate) fn restore_cascades(world: &mut World, cascades: Vec<CascadeData>) {
+    if let Some(state) = world.get_resource_mut::<ShadowState>() {
+        state.cascades = cascades;
+    }
+    upload_current_state(world);
+}
+
+fn upload_current_state(world: &mut World) {
+    let Some(setup) = world
+        .get_resource::<ShadowDepthPipelineRes>()
+        .and_then(|pipeline| pipeline.prepared_frame)
+    else {
+        return;
+    };
+    let Some(config) = world
+        .get_resource::<ShadowConfig>()
+        .map(|config| config.clone())
+    else {
+        return;
+    };
+    if world.get_resource::<ShadowState>().is_none()
+        || world.get_resource::<GpuDevice>().is_none()
+        || world.get_resource::<BufferStore>().is_none()
+        || world.get_resource::<FrameUploadBatch>().is_none()
     {
+        return;
+    }
+    let mut pipeline = world.remove_resource::<ShadowDepthPipelineRes>().unwrap();
+    let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
+    {
+        let state = world.resource::<ShadowState>();
         let buffers = world.resource::<BufferStore>();
         let gpu = world.resource::<GpuDevice>();
         pipeline.upload_shadow_uniforms(
@@ -54,13 +86,10 @@ pub(crate) fn prepare_shadow_output(world: &mut World) {
             &config,
             setup.cascade_array,
         );
-        // The driver submits this output before preparing the next one. Publish
-        // both uniform buffers now so each graph reads the matrices it fitted.
         uploads
             .submit(&gpu)
             .expect("validated per-output shadow uploads");
     }
-    world.insert_resource(state);
     world.insert_resource(pipeline);
     world.insert_resource(uploads);
 }
