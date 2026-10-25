@@ -206,22 +206,21 @@ impl TileTools {
         direction: [f32; 3],
         button: ToolPointerButton,
     ) -> ToolResponse {
+        self.pointer_input(&ToolPointer {
+            phase,
+            button,
+            modifiers: ToolModifiers::default(),
+            position: [0.0; 2],
+            ray_origin: origin,
+            ray_direction: direction,
+            view_projection: Mat4::IDENTITY.to_cols_array(),
+            view_size: [256.0; 2],
+        })
+    }
+
+    fn pointer_input(&self, pointer: &ToolPointer) -> ToolResponse {
         let _scope = self.services.extension_scope();
-        self.services
-            .invoke_tool_pointer(
-                TOOL,
-                &ToolPointer {
-                    phase,
-                    button,
-                    modifiers: ToolModifiers::default(),
-                    position: [0.0; 2],
-                    ray_origin: origin,
-                    ray_direction: direction,
-                    view_projection: Mat4::IDENTITY.to_cols_array(),
-                    view_size: [256.0; 2],
-                },
-            )
-            .unwrap()
+        self.services.invoke_tool_pointer(TOOL, pointer).unwrap()
     }
 
     fn brush(&self, state: Option<Value>) -> Value {
@@ -548,3 +547,6 @@ fn transformed_rays_target_local_cells_and_the_selected_floor_axis() {
     );
     assert_eq!(tools.data().used_cell_count(), 2);
 }
+
+#[path = "tilemap3d/boxes.rs"]
+mod boxes;

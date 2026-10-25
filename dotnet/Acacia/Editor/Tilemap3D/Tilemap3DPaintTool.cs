@@ -71,6 +71,7 @@ public sealed partial class Tilemap3DPaintTool : EditorTool
         Active = null;
         lastRay = null;
         committedPreview.Clear();
+        committedBoxPreview = null;
         ReleaseData();
         node = null;
         ContentChanged?.Invoke();
@@ -88,6 +89,7 @@ public sealed partial class Tilemap3DPaintTool : EditorTool
     {
         if (committing) return;
         committedPreview.Clear();
+        committedBoxPreview = null;
         Cancel();
         ReleaseData();
         if (node is not { } target || !IsAvailable()) return;
@@ -120,18 +122,20 @@ public sealed partial class Tilemap3DPaintTool : EditorTool
                 Brush.Orientation = value.Orientation;
                 return ToolResponse.Handled;
             }
-            if (mode == Tilemap3DPaintMode.Paint && !Tiles.Any(tile => tile.Id == Brush.TileId))
+            if (!IsErase(mode) && !Tiles.Any(tile => tile.Id == Brush.TileId))
                 return ToolResponse.Handled;
             Cancel();
             stroking = true;
             strokeMode = mode;
-            strokeTile = mode == Tilemap3DPaintMode.Erase ? -1 : Brush.TileId;
+            strokeTile = IsErase(mode) ? -1 : Brush.TileId;
             strokeOrientation = Brush.Orientation;
-            stroke.Add(cursor.Value);
+            if (IsBox(mode)) BeginBox(cursor.Value);
+            else stroke.Add(cursor.Value);
             return ToolResponse.Captured;
         }
         if (!stroking) return ToolResponse.Handled;
-        if (cursor is { } cell) stroke.Add(cell);
+        if (IsBox(strokeMode)) UpdateBox(e);
+        else if (cursor is { } cell) stroke.Add(cell);
         if (e.Phase == ToolPointerPhase.Up) Commit();
         return ToolResponse.Handled;
     }
@@ -145,17 +149,26 @@ public sealed partial class Tilemap3DPaintTool : EditorTool
         var origin = Vector3.Transform(ray.Origin, worldToLocal);
         var direction = Vector3.TransformNormal(ray.Direction, worldToLocal);
         if (data!.Raycast(origin, direction, cellSize, float.PositiveInfinity, out var hit))
-            return mode == Tilemap3DPaintMode.Paint ? hit.Cell + hit.Normal : hit.Cell;
-        if (mode != Tilemap3DPaintMode.Paint) return null;
+        {
+            bool adjacent = mode is Tilemap3DPaintMode.Paint or Tilemap3DPaintMode.BoxFill;
+            long x = (long)hit.Cell.X + (adjacent ? hit.Normal.X : 0);
+            long y = (long)hit.Cell.Y + (adjacent ? hit.Normal.Y : 0);
+            long z = (long)hit.Cell.Z + (adjacent ? hit.Normal.Z : 0);
+            if (x < int.MinValue || x >= int.MaxValue || y < int.MinValue || y >= int.MaxValue ||
+                z < int.MinValue || z >= int.MaxValue) return null;
+            return new((int)x, (int)y, (int)z);
+        }
+        if (mode is Tilemap3DPaintMode.Erase or Tilemap3DPaintMode.Pick) return null;
         return Floor(origin, direction);
     }
 
-    private Vector3Int? Floor(Vector3 origin, Vector3 direction)
+    private Vector3Int? Floor(Vector3 origin, Vector3 direction, int? plane = null)
     {
         int axis = FloorDimension;
+        int level = plane ?? Brush.FloorLevel;
         float velocity = Component(direction, axis);
         if (MathF.Abs(velocity) < 0.000001f) return null;
-        float distance = (Brush.FloorLevel * Component(cellSize, axis) - Component(origin, axis)) / velocity;
+        float distance = (level * Component(cellSize, axis) - Component(origin, axis)) / velocity;
         if (!float.IsFinite(distance) || distance < 0) return null;
         Vector3 position = (origin + distance * direction) / cellSize;
         if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z) ||
@@ -164,9 +177,9 @@ public sealed partial class Tilemap3DPaintTool : EditorTool
         var cell = new Vector3Int((int)MathF.Floor(position.X), (int)MathF.Floor(position.Y), (int)MathF.Floor(position.Z));
         return axis switch
         {
-            0 => new(Brush.FloorLevel, cell.Y, cell.Z),
-            1 => new(cell.X, Brush.FloorLevel, cell.Z),
-            _ => new(cell.X, cell.Y, Brush.FloorLevel),
+            0 => new(level, cell.Y, cell.Z),
+            1 => new(cell.X, level, cell.Z),
+            _ => new(cell.X, cell.Y, level),
         };
     }
 
@@ -181,12 +194,13 @@ public sealed partial class Tilemap3DPaintTool : EditorTool
 
     private void Commit()
     {
-        if (!stroking || stroke.Count == 0 || data is null || node is not { } target) { Cancel(); return; }
+        if (!stroking || (stroke.Count == 0 && box is null) || data is null || node is not { } target) { Cancel(); return; }
         committing = true;
         try
         {
             using var next = TileData3D.Decode(data.Encode());
-            foreach (var cell in stroke) next.SetTile(cell, strokeTile, strokeOrientation);
+            if (box is { } bounds) next.BoxFill(bounds, strokeTile, strokeOrientation);
+            else foreach (var cell in stroke) next.SetTile(cell, strokeTile, strokeOrientation);
             byte[] bytes = next.Encode();
             if (bytes.AsSpan().SequenceEqual(data.Encode())) return;
             string path = dataId.IsEmpty ? Tilemap3DValues.NewDataPath(WorldNodes.GetNode(target).Name) : EditorAssets.GetPath(dataId);
@@ -198,6 +212,7 @@ public sealed partial class Tilemap3DPaintTool : EditorTool
             data = TileData3D.Decode(bytes);
             committedPreview.Clear();
             committedPreview.UnionWith(stroke);
+            committedBoxPreview = box;
             previewTile = strokeTile;
             previewOrientation = strokeOrientation;
             previewMode = strokeMode;
@@ -205,7 +220,7 @@ public sealed partial class Tilemap3DPaintTool : EditorTool
         finally { committing = false; Cancel(); }
     }
 
-    private void Cancel() { stroking = false; stroke.Clear(); }
+    private void Cancel() { stroking = false; stroke.Clear(); box = null; }
 
     protected override ToolResponse OnKey(in ToolKeyEvent e)
     {
@@ -225,6 +240,8 @@ public sealed partial class Tilemap3DPaintTool : EditorTool
             case Acacia.Engine.Key.Digit1: Brush.Mode = Tilemap3DPaintMode.Paint; break;
             case Acacia.Engine.Key.Digit2: Brush.Mode = Tilemap3DPaintMode.Erase; break;
             case Acacia.Engine.Key.Digit3: Brush.Mode = Tilemap3DPaintMode.Pick; break;
+            case Acacia.Engine.Key.Digit4: Brush.Mode = Tilemap3DPaintMode.BoxFill; break;
+            case Acacia.Engine.Key.Digit5: Brush.Mode = Tilemap3DPaintMode.BoxErase; break;
             case Acacia.Engine.Key.Escape: Cancel(); break;
             default: return ToolResponse.Ignored;
         }

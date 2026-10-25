@@ -58,6 +58,10 @@ public sealed class Tilemap3DToolTests
         Assert.Equal(1, brush.FloorLevel);
         fixture.Tool.Key(new(Key.Digit2, true, ToolModifiers.None));
         Assert.Equal(Tilemap3DPaintMode.Erase, brush.Mode);
+        fixture.Tool.Key(new(Key.Digit4, true, ToolModifiers.None));
+        Assert.Equal(Tilemap3DPaintMode.BoxFill, brush.Mode);
+        fixture.Tool.Key(new(Key.Digit5, true, ToolModifiers.None));
+        Assert.Equal(Tilemap3DPaintMode.BoxErase, brush.Mode);
     }
 
     [Fact]

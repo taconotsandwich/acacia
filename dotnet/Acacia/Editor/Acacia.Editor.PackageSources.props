@@ -98,6 +98,7 @@
     <Compile Include="Tilemap3D/Tilemap3DValues.cs" />
     <Compile Include="Tilemap3D/Tilemap3DPaintTool.cs" />
     <Compile Include="Tilemap3D/Tilemap3DPaintTool.Drawing.cs" />
+    <Compile Include="Tilemap3D/Tilemap3DPaintTool.Boxes.cs" />
     <Compile Include="Tilemap3D/Tilemap3DPaletteOverlay.cs" />
   </ItemGroup>
 </Project>

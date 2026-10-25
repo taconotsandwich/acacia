@@ -12,9 +12,9 @@ public sealed partial class Tilemap3DPaintTool
     protected override void OnDraw(ToolDrawContext draw)
     {
         if (data is null || !invertible) return;
-        bool pending = !stroking && committedPreview.Count > 0;
+        bool pending = !stroking && (committedPreview.Count > 0 || committedBoxPreview is not null);
         var mode = stroking ? strokeMode : pending ? previewMode : Brush.Mode;
-        var color = mode == Tilemap3DPaintMode.Erase ? new Color(1, 0.25f, 0.2f, 0.8f) : new Color(0.25f, 0.7f, 1, 0.65f);
+        var color = IsErase(mode) ? new Color(1, 0.25f, 0.2f, 0.8f) : new Color(0.25f, 0.7f, 1, 0.65f);
         if (cursor is { } cell)
         {
             DrawFloor(draw, cell);
@@ -22,9 +22,17 @@ public sealed partial class Tilemap3DPaintTool
         }
         var cells = stroking ? stroke : pending ? committedPreview : cursor is { } atCursor ? new HashSet<Vector3Int> { atCursor } : new HashSet<Vector3Int>();
         var tile = Tiles.FirstOrDefault(tile => tile.Id == (stroking ? strokeTile : pending ? previewTile : Brush.TileId));
-        foreach (var at in cells)
+        var bounds = stroking ? box : pending ? committedBoxPreview : null;
+        if (bounds is { } area)
         {
-            if (mode != Tilemap3DPaintMode.Paint || tile is null || cells.Count > 64)
+            if (!SmallBox(area) || IsErase(mode) || tile is null) DrawBounds(draw, area, color);
+            else foreach (var at in area.AllPositionsWithin) DrawCell(at);
+        }
+        else foreach (var at in cells) DrawCell(at);
+
+        void DrawCell(Vector3Int at)
+        {
+            if (mode is not (Tilemap3DPaintMode.Paint or Tilemap3DPaintMode.BoxFill) || tile is null || cells.Count > 64)
                 DrawBounds(draw, new BoundsInt(at, Vector3Int.One), color);
             else
                 foreach (var part in tile.Parts)

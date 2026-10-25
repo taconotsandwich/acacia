@@ -31,14 +31,20 @@ fn brush_facade_uses_the_host_state_and_session_owned_change_notifications() {
         state.orientation = CellOrientation::new(17).unwrap();
         state.floor_axis = CellAxis::PositiveZ;
         state.floor_level = -3;
-        state.mode = Tilemap3DPaintMode::Erase;
-        assert_eq!(brush.set(state).unwrap(), state);
+        for mode in [
+            Tilemap3DPaintMode::Erase,
+            Tilemap3DPaintMode::BoxFill,
+            Tilemap3DPaintMode::BoxErase,
+        ] {
+            state.mode = mode;
+            assert_eq!(brush.set(state).unwrap(), state);
+        }
         let subscription = brush
             .subscribe_changed(move || heard.set(heard.get() + 1))
             .unwrap();
         (brush, subscription)
     });
-    assert_eq!(calls.borrow().len(), 2);
+    assert_eq!(calls.borrow().len(), 4);
     assert_eq!(calls.borrow()[1].0, api::TILEMAP3D_BRUSH_SET_STATE);
     let event = EditorEvent {
         kind: EditorEventKind::Tilemap3DBrushChanged,

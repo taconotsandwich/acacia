@@ -9,6 +9,8 @@ pub enum Tilemap3DPaintMode {
     Paint,
     Erase,
     Pick,
+    BoxFill,
+    BoxErase,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -75,6 +77,8 @@ fn decode(value: serde_json::Value) -> Result<Tilemap3DBrushState, String> {
         0 => Tilemap3DPaintMode::Paint,
         1 => Tilemap3DPaintMode::Erase,
         2 => Tilemap3DPaintMode::Pick,
+        3 => Tilemap3DPaintMode::BoxFill,
+        4 => Tilemap3DPaintMode::BoxErase,
         _ => return Err("Invalid tilemap brush mode".into()),
     };
     if state.tile_id < -1 {

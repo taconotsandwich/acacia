@@ -231,6 +231,8 @@ fn mounted_palette_fits_and_edits_the_brush_at_the_minimum_window_size() {
         "mode-paint",
         "mode-erase",
         "mode-pick",
+        "mode-boxfill",
+        "mode-boxerase",
         "floor-PositiveX",
         "floor-PositiveY",
         "floor-PositiveZ",
@@ -262,6 +264,10 @@ fn mounted_palette_fits_and_edits_the_brush_at_the_minimum_window_size() {
     assert_eq!(brush(&thread)["mode"], 1);
     click(&mut app, "mode-pick");
     assert_eq!(brush(&thread)["mode"], 2);
+    click(&mut app, "mode-boxfill");
+    assert_eq!(brush(&thread)["mode"], 3);
+    click(&mut app, "mode-boxerase");
+    assert_eq!(brush(&thread)["mode"], 4);
     click(&mut app, "mode-paint");
     assert_eq!(brush(&thread)["mode"], 0);
     assert_no_history(&thread, "after mode controls");

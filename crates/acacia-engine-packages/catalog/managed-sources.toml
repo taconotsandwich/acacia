@@ -1056,5 +1056,6 @@ files = [
   "Tilemap3D/Tilemap3DValues.cs",
   "Tilemap3D/Tilemap3DPaintTool.cs",
   "Tilemap3D/Tilemap3DPaintTool.Drawing.cs",
+  "Tilemap3D/Tilemap3DPaintTool.Boxes.cs",
   "Tilemap3D/Tilemap3DPaletteOverlay.cs",
 ]
