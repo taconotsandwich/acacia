@@ -599,3 +599,6 @@ fn a_script_runs_the_commands_its_shell_would() {
 
 #[path = "argv_sites.rs"]
 mod argv_sites;
+
+#[path = "coverage_targets.rs"]
+mod coverage_targets;
