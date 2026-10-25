@@ -1,18 +1,19 @@
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_core::Entity;
-use acacia_ecs::{Active, GlobalTransform3D, Resource, World};
+use acacia_ecs::{Active, GlobalTransform3D, Resource, TransformMotionResets, World};
 use acacia_gpu::api::{BindGroupLayout, CommandEncoderDescriptor, ComputePass, RenderPass};
 use acacia_gpu::{BindGroupStore, GpuDevice, GpuDeviceId, GpuError};
 use acacia_material::{
     CameraUniformBuffer, LightBuffer3D, LightingGroup, LightingSources, LightingVariant,
 };
-use acacia_render::{RenderResources, RenderTargetSettings};
+use acacia_render::{CurrentViewHistory, RenderResources, RenderTargetSettings};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 use glam::Vec3;
 
 use super::draw::{place_water_feature, SurfacePipeline};
+use super::motion::WaterMotionState;
 use super::scene::ScenePipelines;
 use super::surface::{surface_layout, SurfaceBinding};
 use super::{GpuWaveField, WavePipelines};
@@ -26,7 +27,8 @@ pub(crate) struct WaterGpuFields {
     pipelines: Option<WavePipelines>,
     surface_layout: Option<BindGroupLayout>,
     scene: Option<ScenePipelines>,
-    surface_pipeline: Option<SurfacePipeline>,
+    surface_pipelines: Mutex<Vec<SurfacePipeline>>,
+    frame: u64,
     fields: HashMap<Entity, PlacedField>,
 }
 
@@ -36,6 +38,8 @@ struct PlacedField {
     authored: WaterSurface,
     field: GpuWaveField,
     binding: SurfaceBinding,
+    origin: Vec3,
+    generation: u64,
 }
 
 impl WaterGpuFields {
@@ -45,13 +49,16 @@ impl WaterGpuFields {
         library: &ShaderLibrary,
         surfaces: Vec<(Entity, WaterSurface, Vec3)>,
         time: f64,
+        resets: &HashMap<Entity, Vec3>,
     ) -> Result<(), ShaderError> {
+        let frame = self.frame.wrapping_add(1);
         if self.device != Some(gpu.id()) {
             *self = Self {
                 device: Some(gpu.id()),
                 ..Self::default()
             };
         }
+        self.frame = frame;
         self.fields
             .retain(|entity, _| surfaces.iter().any(|(current, ..)| current == entity));
         if surfaces.is_empty() {
@@ -92,6 +99,8 @@ impl WaterGpuFields {
                         authored,
                         field,
                         binding,
+                        origin,
+                        generation: frame,
                     },
                 );
             } else if let Some(placed) = self.fields.get_mut(&entity) {
@@ -100,38 +109,13 @@ impl WaterGpuFields {
             }
             let placed = self.fields.get_mut(&entity).expect("water field placed");
             placed.field.encode(&mut encoder, pipelines, time)?;
-            placed.binding.write(&mut encoder, &placed.authored, origin);
+            let previous_origin = resets.get(&entity).copied().unwrap_or(placed.origin);
+            placed
+                .binding
+                .write(&mut encoder, &placed.authored, origin, previous_origin);
+            placed.origin = origin;
         }
         gpu.submit(encoder.finish())?;
-        Ok(())
-    }
-
-    /// Build the surface pipeline for the targets of `settings`, reading
-    /// the camera and the lights by `view_layouts`, unless it is built.
-    fn prepare_pipeline(
-        &mut self,
-        gpu: &GpuDevice,
-        library: &ShaderLibrary,
-        view_layouts: &[BindGroupLayout; 2],
-        settings: &RenderTargetSettings,
-    ) -> Result<(), ShaderError> {
-        let (Some(layout), Some(scene)) = (&self.surface_layout, &self.scene) else {
-            return Ok(());
-        };
-        if self
-            .surface_pipeline
-            .as_ref()
-            .is_some_and(|pipeline| pipeline.draws_into(settings))
-        {
-            return Ok(());
-        }
-        let [camera, lights] = view_layouts;
-        self.surface_pipeline = Some(SurfacePipeline::new(
-            gpu,
-            library,
-            [camera, lights, layout, &scene.layout],
-            settings,
-        )?);
         Ok(())
     }
 
@@ -156,8 +140,9 @@ impl WaterGpuFields {
         pass: &mut RenderPass<'_>,
         world: &World,
         resources: &RenderResources<'_>,
+        motion: bool,
     ) {
-        let (Some(pipeline), Some(scene)) = (&self.surface_pipeline, &self.scene) else {
+        let (Some(layout), Some(scene)) = (&self.surface_layout, &self.scene) else {
             return;
         };
         let camera = world
@@ -201,20 +186,83 @@ impl WaterGpuFields {
                 return;
             }
         };
+        let settings = world
+            .get_resource::<RenderTargetSettings>()
+            .map(|value| *value)
+            .unwrap_or_default();
+        let Some(view_layouts) = view_layouts(world, resources.bind_groups) else {
+            return;
+        };
+        let Some(library) = world.get_resource::<ShaderVariantCache>() else {
+            return;
+        };
+        let mut pipelines = self
+            .surface_pipelines
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let index = match pipelines
+            .iter()
+            .position(|pipeline| pipeline.draws_into(&settings, motion))
+        {
+            Some(index) => index,
+            None => {
+                let [camera_layout, lights_layout] = &view_layouts;
+                let scene_layout = &self.scene.as_ref().expect("water scene exists").layout;
+                match SurfacePipeline::new(
+                    resources.gpu,
+                    library.library(),
+                    [camera_layout, lights_layout, layout, scene_layout],
+                    &settings,
+                    motion,
+                ) {
+                    Ok(pipeline) => pipelines.push(pipeline),
+                    Err(error) => {
+                        tracing::error!("water surface pipeline failed: {error}");
+                        return;
+                    }
+                }
+                pipelines.len() - 1
+            }
+        };
+        let history = world.get_resource::<CurrentViewHistory>();
+        let state = motion
+            .then(|| {
+                history
+                    .as_ref()
+                    .map(|history| history.state().get_or_default::<Mutex<WaterMotionState>>())
+            })
+            .flatten();
+        let mut state = state
+            .as_ref()
+            .map(|state| state.lock().unwrap_or_else(PoisonError::into_inner));
+        if let (Some(state), Some(history)) = (&mut state, &history) {
+            state.prepare(
+                self.frame,
+                history.frame_index(),
+                history.is_valid(),
+                self.fields
+                    .iter()
+                    .map(|(&entity, placed)| (entity, placed.generation)),
+            );
+        }
         let surfaces: Vec<_> = self
             .fields
-            .values()
-            .map(|placed| &placed.binding.group)
+            .iter()
+            .map(|(&entity, placed)| {
+                (
+                    &placed.binding.group,
+                    state.as_ref().is_some_and(|state| state.contains(entity)),
+                )
+            })
             .collect();
-        pipeline.draw(pass, [camera, &lights, &scene], &surfaces);
+        pipelines[index].draw(pass, [camera, &lights, &scene], &surfaces);
     }
 }
 
 /// The layouts the water reads the view's camera and lights by.
-fn view_layouts(world: &World) -> Option<[BindGroupLayout; 2]> {
+fn view_layouts(world: &World, store: &BindGroupStore) -> Option<[BindGroupLayout; 2]> {
     let camera = world.get_resource::<CameraUniformBuffer>()?.layout;
     let lights = world.get_resource::<LightingGroup>()?.layouts.lights;
-    let store = world.get_resource::<BindGroupStore>()?;
     Some([
         store.get_layout(camera).ok()?.clone(),
         store.get_layout(lights).ok()?.clone(),
@@ -242,22 +290,27 @@ pub(crate) fn update_gpu_water(world: &mut World) {
     else {
         return;
     };
-    let view_layouts = view_layouts(world);
-    let settings = world
-        .get_resource::<RenderTargetSettings>()
-        .map(|settings| *settings)
+    let have_view_layouts = world
+        .get_resource::<BindGroupStore>()
+        .is_some_and(|store| view_layouts(world, &store).is_some());
+    if have_view_layouts {
+        world.begin_transform_motion_frame();
+    }
+    let resets = world
+        .get_resource::<TransformMotionResets>()
+        .map(|resets| {
+            resets
+                .iter()
+                .map(|(entity, pose)| (entity, pose.w_axis.truncate()))
+                .collect()
+        })
         .unwrap_or_default();
     let draws_water = {
         let fields = world.resource_mut::<WaterGpuFields>();
-        if let Err(error) = fields.update(&gpu, &library, surfaces, time) {
+        if let Err(error) = fields.update(&gpu, &library, surfaces, time, &resets) {
             tracing::error!("water cascades failed: {error}");
         }
-        if let Some(view_layouts) = &view_layouts {
-            if let Err(error) = fields.prepare_pipeline(&gpu, &library, view_layouts, &settings) {
-                tracing::error!("water surface pipeline failed: {error}");
-            }
-        }
-        fields.surface_pipeline.is_some() && !fields.fields.is_empty()
+        fields.surface_layout.is_some() && fields.scene.is_some() && !fields.fields.is_empty()
     };
     place_water_feature(world, draws_water);
 }

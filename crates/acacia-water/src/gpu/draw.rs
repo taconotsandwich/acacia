@@ -12,7 +12,9 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::GpuDevice;
 use acacia_material::PipelineTarget;
+use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::config::insert_feature_in_canonical_order;
+use acacia_render::motion::{MOTION, MOTION_FORMAT};
 use acacia_render::{
     PipelineSlot, RenderFeature, RenderGraph, RenderPipeline as FramePipeline, RenderResources,
     RenderTargetSettings,
@@ -42,8 +44,10 @@ const RING_VERTICES: u32 = 6 * (GRID * GRID - GRID * GRID / 4);
 /// the view from under a surface, and the surfaces.
 pub(crate) struct SurfacePipeline {
     target: PipelineTarget,
+    motion: bool,
     fog: RenderPipeline,
     pipeline: RenderPipeline,
+    reset: Option<RenderPipeline>,
 }
 
 impl SurfacePipeline {
@@ -54,8 +58,13 @@ impl SurfacePipeline {
         library: &ShaderLibrary,
         layouts: [&BindGroupLayout; 4],
         settings: &RenderTargetSettings,
+        motion: bool,
     ) -> Result<Self, ShaderError> {
-        let package = library.package(&VariantKey::new("water_surface", BTreeSet::new()))?;
+        let mut defines = BTreeSet::new();
+        if motion {
+            defines.insert("HAS_MOTION".to_owned());
+        }
+        let package = library.package(&VariantKey::new("water_surface", defines))?;
         let module = gpu.create_shader_module(&ShaderModuleDescriptor {
             label: Some("water/surface.wgsl"),
             package,
@@ -65,12 +74,24 @@ impl SurfacePipeline {
             bind_group_layouts: &layouts.map(Some),
             immediate_size: 0,
         })?;
-        let targets = [Some(ColorTargetState {
+        let mut targets = vec![Some(ColorTargetState {
             format: settings.hdr_format,
             blend: None,
             write_mask: ColorWrites::ALL,
         })];
-        let make = |label, [vertex, fragment]: [&str; 2], depth_write, depth_compare| {
+        if motion {
+            targets.push(Some(ColorTargetState {
+                format: MOTION_FORMAT,
+                blend: None,
+                write_mask: ColorWrites::ALL,
+            }));
+        }
+        let make = |label, [vertex, fragment]: [&str; 2], depth_write: bool, depth_compare| {
+            let mut targets = targets.clone();
+            if motion && !depth_write {
+                // Fullscreen underwater fog changes colour without owning surface depth.
+                targets[1].as_mut().expect("motion target").write_mask = ColorWrites::empty();
+            }
             gpu.create_render_pipeline(&RenderPipelineDescriptor {
                 label: Some(label),
                 layout: Some(&layout),
@@ -110,6 +131,17 @@ impl SurfacePipeline {
         };
         Ok(Self {
             target: PipelineTarget::of(settings),
+            motion,
+            reset: motion
+                .then(|| {
+                    make(
+                        "water surface without prior deformation",
+                        ["vs_reset", "fs_main"],
+                        true,
+                        CompareFunction::Less,
+                    )
+                })
+                .transpose()?,
             // Over every pixel, leaving the depth to the scene.
             fog: make(
                 "water fog",
@@ -127,8 +159,8 @@ impl SurfacePipeline {
     }
 
     /// Whether the pipeline draws into the targets of `settings`.
-    pub(crate) fn draws_into(&self, settings: &RenderTargetSettings) -> bool {
-        self.target == PipelineTarget::of(settings)
+    pub(crate) fn draws_into(&self, settings: &RenderTargetSettings, motion: bool) -> bool {
+        self.target == PipelineTarget::of(settings) && self.motion == motion
     }
 
     /// Draw each of `surfaces` as one clipmap around the eye of the view
@@ -138,18 +170,23 @@ impl SurfacePipeline {
         &self,
         pass: &mut RenderPass<'_>,
         [camera, lights, scene]: [&BindGroup; 3],
-        surfaces: &[&BindGroup],
+        surfaces: &[(&BindGroup, bool)],
     ) {
         pass.set_pipeline(&self.fog);
         pass.set_bind_group(0, camera, &[]);
         pass.set_bind_group(1, lights, &[]);
         pass.set_bind_group(3, scene, &[]);
-        for surface in surfaces {
+        for (surface, _) in surfaces {
             pass.set_bind_group(2, *surface, &[]);
             pass.draw(0..3, 0..1);
         }
-        pass.set_pipeline(&self.pipeline);
-        for surface in surfaces {
+        for (surface, valid) in surfaces {
+            let pipeline = if *valid {
+                &self.pipeline
+            } else {
+                self.reset.as_ref().unwrap_or(&self.pipeline)
+            };
+            pass.set_pipeline(pipeline);
             pass.set_bind_group(2, *surface, &[]);
             pass.draw(0..LEVEL_ZERO_VERTICES, 0..1);
             pass.draw(
@@ -196,6 +233,10 @@ impl RenderFeature for WaterFeature {
             .map(|settings| *settings)
             .unwrap_or_default()
             .hdr_format;
+        let motion = graph.has_resource(MOTION)
+            && world
+                .get_resource::<CurrentRenderCameraOutput>()
+                .is_some_and(|output| output.motion_vectors);
         // The water draws into the scene colour and depth, so it reads
         // copies of them: the latest scene colour and, resolved when the
         // frame is multisampled, the depth.
@@ -218,9 +259,12 @@ impl RenderFeature for WaterFeature {
             // is multisampled.
             builder.read_depth(DEPTH_TARGET);
             builder.write_color(COLOR_TARGET, hdr_format);
-            builder.set_execute_with_world(|context, world, resources| {
+            if motion {
+                builder.write_color(MOTION, MOTION_FORMAT);
+            }
+            builder.set_execute_with_world(move |context, world, resources| {
                 if let Some(fields) = world.get_resource::<WaterGpuFields>() {
-                    fields.draw(context.pass(), world, resources);
+                    fields.draw(context.pass(), world, resources, motion);
                 }
             });
         });

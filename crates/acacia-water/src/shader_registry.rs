@@ -21,6 +21,14 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
         root_source: include_str!("../../../shaders/water/surface.wgsl"),
         includes: &[
             (
+                "shaders/water/displacement.wgsl",
+                include_str!("../../../shaders/water/displacement.wgsl"),
+            ),
+            (
+                "shaders/common/motion.wgsl",
+                include_str!("../../../shaders/common/motion.wgsl"),
+            ),
+            (
                 "shaders/common/uniforms.wgsl",
                 include_str!("../../../shaders/common/uniforms.wgsl"),
             ),
@@ -49,6 +57,6 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
                 include_str!("../../../shaders/light/data.wgsl"),
             ),
         ],
-        define_sets: &[&[]],
+        define_sets: &[&[], &["HAS_MOTION"]],
     },
 ];

@@ -597,3 +597,6 @@ mod sprites;
 
 #[path = "motion_vectors/teleport.rs"]
 mod teleport;
+
+#[path = "motion_vectors/water.rs"]
+mod water;

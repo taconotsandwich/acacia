@@ -10,6 +10,7 @@ pub(crate) struct GpuCascade {
     pub(crate) resolution: u32,
     pub(crate) displacement: Buffer,
     pub(crate) texture: Texture,
+    pub(crate) previous_texture: Texture,
     parameters: Buffer,
     amplitudes: Buffer,
     phases: Buffer,
@@ -87,22 +88,26 @@ impl GpuCascade {
             bytes,
             BufferUsages::STORAGE | BufferUsages::COPY_SRC,
         )?;
-        let texture = gpu.create_texture(&TextureDescriptor {
-            label: Some("water displacement"),
-            size: Extent3d {
-                width: resolution,
-                height: resolution,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-            format: TextureFormat::Rgba32Float,
-            usage: TextureUsages::COPY_DST
-                | TextureUsages::COPY_SRC
-                | TextureUsages::TEXTURE_BINDING,
-            view_formats: &[],
-        })?;
+        let texture = |label| {
+            gpu.create_texture(&TextureDescriptor {
+                label: Some(label),
+                size: Extent3d {
+                    width: resolution,
+                    height: resolution,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: TextureDimension::D2,
+                format: TextureFormat::Rgba32Float,
+                usage: TextureUsages::COPY_DST
+                    | TextureUsages::COPY_SRC
+                    | TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            })
+        };
+        let previous_texture = texture("previous water displacement")?;
+        let texture = texture("water displacement")?;
         Ok(Self {
             evolve: pipelines.bind(gpu, &parameters, &amplitudes, &frequency, &phases)?,
             rows: pipelines.bind(gpu, &parameters, &frequency, &row_transform, &phases)?,
@@ -110,6 +115,7 @@ impl GpuCascade {
             resolution,
             displacement,
             texture,
+            previous_texture,
             parameters,
             amplitudes,
             phases,
@@ -125,6 +131,10 @@ impl GpuCascade {
         pipelines: &WavePipelines,
         time: f64,
     ) {
+        let first = self.initial.is_some();
+        if !first {
+            self.retain_previous(encoder);
+        }
         if let Some(initial) = self.initial.take() {
             let parameters = [self.resolution, self.choppiness.to_bits(), 0, 0];
             encoder.write_buffer(&self.parameters, 0, bytemuck::cast_slice(&parameters));
@@ -167,6 +177,27 @@ impl GpuCascade {
                 origin: Origin3d::default(),
                 aspect: TextureAspect::All,
             },
+            Extent3d {
+                width: self.resolution,
+                height: self.resolution,
+                depth_or_array_layers: 1,
+            },
+        );
+        if first {
+            self.retain_previous(encoder);
+        }
+    }
+
+    fn retain_previous(&self, encoder: &mut CommandEncoder) {
+        let copy = |texture| TexelCopyTextureInfo {
+            texture,
+            mip_level: 0,
+            origin: Origin3d::default(),
+            aspect: TextureAspect::All,
+        };
+        encoder.copy_texture_to_texture(
+            copy(&self.texture),
+            copy(&self.previous_texture),
             Extent3d {
                 width: self.resolution,
                 height: self.resolution,

@@ -1,5 +1,6 @@
 mod cascade;
 mod draw;
+mod motion;
 pub(crate) mod pipelines;
 mod scene;
 mod surface;
