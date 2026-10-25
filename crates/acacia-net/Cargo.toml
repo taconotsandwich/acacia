@@ -109,10 +109,6 @@ criterion = { workspace = true }
 proptest = { workspace = true }
 
 [[test]]
-name = "native_replication"
-required-features = ["native-script-replication"]
-
-[[test]]
 name = "native_script_rpc"
 required-features = ["native-script-replication"]
 

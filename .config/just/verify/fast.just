@@ -219,13 +219,13 @@ fast-editor-app-tests:
 [metadata("id=fast.editor-ui-tests", "timeout=1200", "host=unix-desktop", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 fast-editor-ui-tests: import-fixture-worker
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-ui --lib --test editor
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-ui --lib --test integration
 
 # authored launcher UI tests
 [group("fast"), group("unix-desktop")]
 [metadata("id=fast.launcher-ui-tests", "timeout=900", "host=unix-desktop", "kind=libtest")]
 fast-launcher-ui-tests:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-launcher-ui --lib --test launcher
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-launcher-ui --lib --test integration
 
 # MCP protocol tests
 [group("fast"), group("unix-desktop")]

@@ -44,13 +44,13 @@ net-script-clock-dispatch:
 [group("network-integration"), group("network-fast"), group("general")]
 [metadata("id=net.node-commands-native", "timeout=600", "kind=libtest")]
 net-node-commands-native:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-node --no-default-features --features script-spawn,dimension-2d,dimension-3d --test script_spawn -- --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-node --no-default-features --features script-spawn,dimension-2d,dimension-3d --test integration script_spawn:: -- --test-threads=1
 
 # managed deferred node asset spawning
 [group("network-integration"), group("network-fast"), group("general")]
 [metadata("id=net.node-commands-managed", "timeout=600", "kind=libtest")]
 net-node-commands-managed:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-node --features script-spawn --test script_spawn -- --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-node --features script-spawn --test integration script_spawn:: -- --test-threads=1
 
 # native script asset operations and deferred spawning
 [group("network-integration"), group("network-fast"), group("general")]
@@ -74,7 +74,7 @@ net-native-node-spawn:
 [group("network-integration"), group("network-fast"), group("general")]
 [metadata("id=net.native-replication", "timeout=600", "kind=libtest")]
 net-native-replication:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-net --test native_replication --features ffi-quic,insecure-skip-verify,dimension-2d -- --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d -- native_replication:: --test-threads=1
 
 # native_script_rpc
 [group("network-integration"), group("network-fast"), group("general")]
@@ -285,25 +285,25 @@ net-transport-regressions:
 [group("network-extended"), group("linux")]
 [metadata("id=net.server-base-images", "timeout=0", "host=linux-x86_64", "kind=libtest", "resource=dotnet-output,acacia-cli-bin,server-images")]
 net-server-base-images:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-cli --test server_images server_base_images -- --ignored --exact --test-threads=1 --nocapture
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-cli --test integration server_images::server_base_images -- --ignored --exact --test-threads=1 --nocapture
 
 # publish tested images through a temporary local registry
 [group("network-extended"), group("linux")]
 [metadata("id=net.image-publish", "timeout=0", "host=linux-x86_64", "kind=libtest", "resource=dotnet-output,acacia-cli-bin,server-images")]
 net-image-publish:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-cli --test server_images registry::tested_images_publish_by_digest -- --ignored --exact --test-threads=1 --nocapture
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-cli --test integration server_images::registry::tested_images_publish_by_digest -- --ignored --exact --test-threads=1 --nocapture
 
 # Rust, CoreCLR, and mixed images with WebAssembly gameplay
 [group("network-extended"), group("linux")]
 [metadata("id=net.server-images", "timeout=0", "host=linux-x86_64", "kind=libtest", "resource=dotnet-output,acacia-cli-bin,server-images")]
 net-server-images:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-cli --test server_images server_images -- --ignored --exact --test-threads=1 --nocapture
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-cli --test integration server_images::server_images -- --ignored --exact --test-threads=1 --nocapture
 
 # packaged server Kubernetes lifecycle
 [group("network-extended"), group("linux")]
 [metadata("id=net.kubernetes", "timeout=0", "host=linux-x86_64", "kind=libtest", "resource=dotnet-output,acacia-cli-bin,server-images")]
 net-kubernetes:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-cli --test server_images server_kubernetes -- --ignored --exact --test-threads=1 --nocapture
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-cli --test integration server_images::server_kubernetes -- --ignored --exact --test-threads=1 --nocapture
 
 # network impairment conformance
 [group("network-extended"), group("linux")]

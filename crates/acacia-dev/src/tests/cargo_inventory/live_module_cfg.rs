@@ -226,6 +226,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "interpolation",
                 "+interpolation",
             ),
+            (
+                "acacia-net",
+                "integration",
+                "native_replication",
+                "+native-script-replication",
+            ),
             ("acacia-net", "integration", "prediction", "+prediction"),
             ("acacia-net", "integration", "replication", "+replication"),
             (
@@ -247,8 +253,6 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "w45_review",
                 "all(+authority,+interest,+replication)",
             ),
-            ("acacia-net", "native_replication", "interest", "+interest"),
-            ("acacia-net", "native_replication", "nodes", "+dimension-2d"),
             ("acacia-node", "integration", "phase_gate", "+authoring"),
             (
                 "acacia-node",
@@ -256,6 +260,7 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "rust_scripting_boundary",
                 "all(+dimension-2d,+scripting)",
             ),
+            ("acacia-node", "integration", "script_spawn", "+script-spawn"),
             (
                 "acacia-node",
                 "integration",

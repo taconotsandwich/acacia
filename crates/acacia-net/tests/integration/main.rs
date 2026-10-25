@@ -34,3 +34,6 @@ mod rpc;
 mod schedule_ordering;
 #[cfg(all(feature = "authority", feature = "interest", feature = "replication"))]
 mod w45_review;
+
+#[cfg(feature = "native-script-replication")]
+mod native_replication;
