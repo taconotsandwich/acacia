@@ -1,33 +1,14 @@
-//! Per-frame view uniform population for the terrain renderer.
+//! Per-output view uniform population for terrain.
 //!
-//! Spec the design notes §5 ("Render Passes"). The terrain pipelines'
-//! group-0 bind group is a single `ViewUniform { view_projection,
-//! camera_world }` buffer that the WGSL vertex stage uses to project
-//! displaced grid vertices into clip space. The streamed buffer and the
-//! bind group of the copy each frame reads are owned by
-//! [`crate::render_resources::TerrainRenderResources`] — this module just
-//! streams per-frame data through them.
-//!
-//! ## Camera selection
-//!
-//! Mirrors `acacia_material::systems::active_camera_settings` and
-//! [`crate::plugin::TerrainPlugin3D`]'s streaming-camera adapter: pick
-//! the highest-priority enabled `Base` camera carrying both
-//! [`acacia_render::camera::Camera3D`] and `GlobalTransform3D`. When no
-//! such camera exists the system writes a zeroed `ViewUniform` so
-//! the bind group stays bound and the draw closure short-circuits
-//! cleanly (degenerate transform == no visible draws).
-//!
-//! ## Phase placement
-//!
-//! Runs at [`acacia_ecs::Phase::PreRender`] — after FixedUpdate
-//! physics has settled the camera's transform but before any render
-//! pass executes. Registered by
-//! [`crate::render_plugin::TerrainRenderPlugin3D`].
+//! The existing render-output preparer runs after the driver resolves the
+//! output view. Drawing uses its jittered projection, culling uses its
+//! unjittered projection, and the canonical drawing-camera resolver owns pose.
+//! Streamed view storage still avoids writes for an unchanged view.
 
 use acacia_ecs::{IncludeInactive, World};
 use acacia_gpu::GpuDevice;
-use acacia_render3d::{main_camera3d, Frustum};
+use acacia_render::{CurrentRenderView, RenderViewSpace};
+use acacia_render3d::{render_camera3d, Frustum};
 use bytemuck::Zeroable;
 use glam::Vec3;
 
@@ -36,20 +17,8 @@ use crate::grid_mesh::rendered_base_resolution;
 use crate::pipeline::ViewUniform;
 use crate::render_resources::TerrainRenderResources;
 
-/// `PreRender` system: snapshot the active camera's view-projection
-/// matrix + world position and stream them as
-/// `TerrainRenderResources`' view, binding the copy they land in. A
-/// camera that has not moved writes nothing.
-///
-/// No-op when:
-/// - [`TerrainRenderResources`] has not been built yet (the lazy-init
-///   system runs first; without it, the buffer does not exist).
-/// - [`GpuDevice`] is missing (headless / test).
-///
-/// Writes a zeroed `ViewUniform` when no enabled `Base` camera is
-/// present. The downstream render closures interpret a zero matrix
-/// as "no visible terrain" and skip the draw, which is the correct
-/// behaviour for editor-without-camera and smoke tests.
+/// Stream the view of the current output, or a zero view without a 3D camera.
+/// The render driver invokes this through `RenderOutputPreparers`.
 pub fn prepare_terrain_view_uniform_system(world: &mut World) {
     let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
         return;
@@ -63,22 +32,25 @@ pub fn prepare_terrain_view_uniform_system(world: &mut World) {
     }
 }
 
-/// Build the view frustum of the highest-priority enabled `Base`
-/// camera. Returns `None` if no such camera exists; render-side
-/// callers interpret `None` as "no culling, draw everything" so
-/// headless / editor-without-camera environments behave the same
-/// as before frustum culling was wired in.
+/// The drawing output's unjittered frustum, or the canonical camera's when
+/// no output view is present. A 2D output has no terrain frustum.
 pub fn active_camera_frustum(world: &World) -> Option<Frustum> {
-    main_camera3d(world).map(|(_, camera, transform)| camera.frustum(&transform))
+    if let Some(view) = world.get_resource::<CurrentRenderView>() {
+        return (view.space == RenderViewSpace::World3D)
+            .then(|| Frustum::from_view_proj(view.unjittered_view_projection));
+    }
+    render_camera3d(world).map(|(_, camera, transform)| camera.frustum(&transform))
 }
 
-/// Resolve the highest-priority enabled `Base` camera's world-space
-/// translation. Returns `Vec3::ZERO` if no such camera exists — the
-/// downstream render closure interprets a zero camera as "render
-/// from the world origin", which matches the streaming-system's
-/// fallback in [`crate::plugin::TerrainPlugin3D`].
+/// The canonical drawing camera's position, or zero without a 3D view.
 pub fn active_camera_world_position(world: &World) -> Vec3 {
-    main_camera3d(world).map_or(Vec3::ZERO, |(_, _, transform)| transform.position)
+    if world
+        .get_resource::<CurrentRenderView>()
+        .is_some_and(|view| view.space != RenderViewSpace::World3D)
+    {
+        return Vec3::ZERO;
+    }
+    render_camera3d(world).map_or(Vec3::ZERO, |(_, _, transform)| transform.position)
 }
 
 /// `PreRender` system: walk every [`Terrain3D`] entity and ensure
@@ -123,16 +95,24 @@ pub fn prepare_terrain_grid_meshes_system(world: &mut World) {
     }
 }
 
-/// Resolve the main camera's view-projection + world position.
-/// Returns `None` if no such camera is present.
+/// Resolve the drawing camera's pose and the output's jittered projection.
 fn active_camera_view_uniform(world: &World) -> Option<ViewUniform> {
-    main_camera3d(world).map(|(_, camera, transform)| {
-        let view_projection = camera.projection_matrix() * camera.view_matrix(&transform);
-        let camera_world = transform.position;
-        ViewUniform {
-            view_projection: view_projection.to_cols_array_2d(),
-            camera_world: [camera_world.x, camera_world.y, camera_world.z, 1.0],
-        }
+    let view = world.get_resource::<CurrentRenderView>();
+    if view
+        .as_ref()
+        .is_some_and(|view| view.space != RenderViewSpace::World3D)
+    {
+        return None;
+    }
+    let (_, camera, transform) = render_camera3d(world)?;
+    let view_projection = view.map_or_else(
+        || camera.projection_matrix() * camera.view_matrix(&transform),
+        |view| view.view_projection,
+    );
+    let position = transform.position;
+    Some(ViewUniform {
+        view_projection: view_projection.to_cols_array_2d(),
+        camera_world: [position.x, position.y, position.z, 1.0],
     })
 }
 

@@ -1,5 +1,7 @@
 //! A terrain drawing into the image of a Camera3D.
 
+mod views;
+
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_6};
 
 use acacia_app::{App, FrameExecution};
@@ -38,80 +40,86 @@ const RESOLUTION: u32 = 4;
 /// middle one.
 pub(crate) const TERRAIN: Extra = Extra {
     registries: TERRAIN_REGISTRIES,
-    setup: |app| add_terrain(app, 64),
+    setup: |app| add_terrain(app, 64, &[(Vec2::ZERO, HEIGHT_RANGE)]),
 };
 
 /// The [`TERRAIN`] with a clipmap base resolution past the largest one it
 /// renders with.
 const OVERSIZED_TERRAIN: Extra = Extra {
     registries: TERRAIN_REGISTRIES,
-    setup: |app| add_terrain(app, 2 * MAX_BASE_RESOLUTION),
+    setup: |app| add_terrain(app, 2 * MAX_BASE_RESOLUTION, &[(Vec2::ZERO, HEIGHT_RANGE)]),
 };
 
-const TERRAIN_REGISTRIES: &[(&str, &[ShaderVariantSet])] =
+pub(super) const TERRAIN_REGISTRIES: &[(&str, &[ShaderVariantSet])] =
     &[("acacia-terrain3d", acacia_terrain::TERRAIN_SHADER_VARIANTS)];
 
-fn add_terrain(app: &mut App, clipmap_base_resolution: u32) {
+pub(super) fn add_terrain(
+    app: &mut App,
+    clipmap_base_resolution: u32,
+    patches: &[(Vec2, (f32, f32))],
+) {
     app.add_plugin(TerrainRenderPlugin3D);
     app.world.register_component::<Terrain3D>("Terrain3D");
     app.world.register_component::<TerrainTile>("TerrainTile");
     app.world.register_component::<Parent>("Parent");
-    let format = HeightmapFormat::R16Unorm;
-    // Every height halfway up the range.
-    let mut tile = TileData {
-        coord: UVec2::ZERO,
-        heightmap: [0x00, 0x80].repeat((RESOLUTION * RESOLUTION) as usize),
-        heightmap_mips: Vec::new(),
-        splatmaps: Vec::new(),
-        hole_mask: HoleMask::new(RESOLUTION),
-        detail_density: Vec::new(),
-        normal_map: Vec::new(),
-    };
-    rebuild_derived_tile_data(&mut tile, format, HEIGHT_RANGE, TILE_SIZE).unwrap();
-    let data = TerrainData {
-        grid_size: UVec2::ONE,
-        tile_world_size: TILE_SIZE,
-        height_range: HEIGHT_RANGE,
-        heightmap_resolution: RESOLUTION,
-        heightmap_format: format,
-        splatmap_resolution: RESOLUTION,
-        layers: Vec::new(),
-        collision_resolution: 0,
-        friction: 1.0,
-        restitution: 0.0,
-        collision_groups_membership: u32::MAX,
-        collision_groups_filter: u32::MAX,
-        tile_path_prefix: String::new(),
-    };
-    let terrain = app.world.spawn();
-    app.world.add_component(
-        terrain,
-        Terrain3D {
-            terrain_data: loaded(data),
+    for &(centre, height_range) in patches {
+        let format = HeightmapFormat::R16Unorm;
+        // Every height halfway up the range.
+        let mut tile = TileData {
+            coord: UVec2::ZERO,
+            heightmap: [0x00, 0x80].repeat((RESOLUTION * RESOLUTION) as usize),
+            heightmap_mips: Vec::new(),
+            splatmaps: Vec::new(),
+            hole_mask: HoleMask::new(RESOLUTION),
+            detail_density: Vec::new(),
+            normal_map: Vec::new(),
+        };
+        rebuild_derived_tile_data(&mut tile, format, height_range, TILE_SIZE).unwrap();
+        let data = TerrainData {
             grid_size: UVec2::ONE,
             tile_world_size: TILE_SIZE,
-            world_origin_xz: Vec2::splat(-TILE_SIZE / 2.0),
-            clipmap_levels: 1,
-            clipmap_base_resolution,
+            height_range,
+            heightmap_resolution: RESOLUTION,
+            heightmap_format: format,
+            splatmap_resolution: RESOLUTION,
+            layers: Vec::new(),
             collision_resolution: 0,
-            streaming_config: StreamingConfig::default(),
-        },
-    );
-    let tile_entity = app.world.spawn();
-    app.world.add_component(
-        tile_entity,
-        TerrainTile {
-            coord: UVec2::ZERO,
-            state: TileState::Active,
-            tile_data: Some(loaded(tile)),
-            dirty_region: None,
-            pending_collider_rebuild: false,
-            pending_save: false,
-            target_mip: 0,
-            scripted: true,
-        },
-    );
-    app.world.add_component(tile_entity, Parent(terrain));
+            friction: 1.0,
+            restitution: 0.0,
+            collision_groups_membership: u32::MAX,
+            collision_groups_filter: u32::MAX,
+            tile_path_prefix: String::new(),
+        };
+        let terrain = app.world.spawn();
+        app.world.add_component(
+            terrain,
+            Terrain3D {
+                terrain_data: loaded(data),
+                grid_size: UVec2::ONE,
+                tile_world_size: TILE_SIZE,
+                world_origin_xz: centre - Vec2::splat(TILE_SIZE / 2.0),
+                clipmap_levels: 1,
+                clipmap_base_resolution,
+                collision_resolution: 0,
+                streaming_config: StreamingConfig::default(),
+            },
+        );
+        let tile_entity = app.world.spawn();
+        app.world.add_component(
+            tile_entity,
+            TerrainTile {
+                coord: UVec2::ZERO,
+                state: TileState::Active,
+                tile_data: Some(loaded(tile)),
+                dirty_region: None,
+                pending_collider_rebuild: false,
+                pending_save: false,
+                target_mip: 0,
+                scripted: true,
+            },
+        );
+        app.world.add_component(tile_entity, Parent(terrain));
+    }
 }
 
 /// The image the camera of a [`world_space_app`] with the `terrain` draws

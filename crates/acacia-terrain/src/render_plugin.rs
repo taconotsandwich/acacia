@@ -28,7 +28,7 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_render::config::insert_feature_in_canonical_order;
-use acacia_render::RenderPipeline;
+use acacia_render::{RenderOutputPreparers, RenderPipeline};
 
 use crate::debug::{TerrainDebugSettings, TerrainRenderSettings};
 use crate::gpu_storage::{
@@ -101,11 +101,19 @@ impl Plugin for TerrainRenderPlugin3D {
         // thereafter via the per-slot UUID bookkeeping on
         // `TerrainGpuStorage`.
         app.add_exclusive_system(Phase::PreRender, upload_terrain_layer_textures_system);
-        // View uniform write (PreRender, last). Reads the active
-        // camera's transform + projection, streams them through
-        // `TerrainRenderResources.view`. Must run after the
-        // lazy-init system (EarlyUpdate) has built the resources.
-        app.add_exclusive_system(Phase::PreRender, prepare_terrain_view_uniform_system);
+        let mut preparers = app
+            .world
+            .remove_resource::<RenderOutputPreparers>()
+            .unwrap_or_default();
+        preparers.register(
+            &[
+                "acacia::terrain_forward",
+                "acacia::terrain_gbuffer",
+                "acacia::terrain_debug_lod",
+            ],
+            prepare_terrain_view_uniform_system,
+        );
+        app.world.insert_resource(preparers);
         // Grid-mesh cache population (PreRender). Ensures the
         // shared index buffer for every spawned terrain's base
         // resolution is allocated *before* the render-graph

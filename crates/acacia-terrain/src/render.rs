@@ -34,6 +34,8 @@
 //! The wiring (pass registration, resource discovery, closure
 //! construction) is covered by the `#[test]` module below.
 
+use std::sync::Arc;
+
 use acacia_core::Entity;
 use acacia_ecs::{Active, With, World};
 use acacia_gpu::api::TextureFormat;
@@ -54,7 +56,7 @@ use crate::grid_mesh::rendered_base_resolution;
 use crate::pipeline::{
     GBufferTargets, LayerParams, LayerParamsUniform, RingUniform, TerrainFrameUniform,
 };
-use crate::render_resources::TerrainRenderResources;
+use crate::render_resources::{TerrainRenderResources, TerrainUniformStreams};
 use crate::view_buffer::{active_camera_frustum, active_camera_world_position};
 
 /// Render-target attachment names used by the terrain features.
@@ -158,6 +160,12 @@ impl RenderFeature for TerrainGBufferFeature {
 // ---------------------------------------------------------------------------
 // Shared draw loop
 // ---------------------------------------------------------------------------
+
+fn output_uniform_streams(world: &World) -> Option<Arc<TerrainUniformStreams>> {
+    drop(world.get_resource::<acacia_render::camera::CurrentRenderCameraOutput>()?);
+    let history = world.get_resource::<acacia_render::view_history::CurrentViewHistory>()?;
+    Some(history.state().get_or_default())
+}
 
 /// Distinguishes which terrain pipeline the shared draw helper
 /// binds. The GBuffer / Shadow / Debug features all iterate the

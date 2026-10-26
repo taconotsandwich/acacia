@@ -37,6 +37,20 @@ use crate::pipeline::{
     terrain_texture_bind_group_layout, view_bind_group_layout, GBufferTargets, ViewUniform,
 };
 
+pub(crate) struct TerrainUniformStreams {
+    pub(crate) frame: StreamedBuffers,
+    pub(crate) ring: StreamedBuffers,
+}
+
+impl Default for TerrainUniformStreams {
+    fn default() -> Self {
+        Self {
+            frame: StreamedBuffers::new("acacia.terrain.frame_uniform", BufferUsages::UNIFORM),
+            ring: StreamedBuffers::new("acacia.terrain.ring_uniform", BufferUsages::UNIFORM),
+        }
+    }
+}
+
 /// GPU resources shared across every terrain draw this frame.
 ///
 /// The struct is lazily constructed by
@@ -75,14 +89,9 @@ pub struct TerrainRenderResources {
     /// The bind group of the copy of `view` this frame reads. Each copy
     /// keeps its own, so a frame binds without making one.
     pub view_bind_group: BindGroup,
-    /// The frame uniform of each terrain, in the order the passes draw
-    /// the terrains. Every pass of a frame draws a terrain with the same
-    /// frame, ring and layer uniforms, so the passes after the first find
-    /// them already in the copy they get.
-    pub(crate) frame_uniforms: StreamedBuffers,
-    /// The ring uniforms of each terrain, one per ring at the
-    /// dynamic-offset alignment.
-    pub(crate) ring_uniforms: StreamedBuffers,
+    /// Output draws without view history keep their frame/ring streams here.
+    /// Output histories own their own family.
+    pub(crate) uniforms: TerrainUniformStreams,
     /// The layer parameters of each terrain.
     pub(crate) layer_params: StreamedBuffers,
     /// The view-projection of each cascade the shadow pass draws.
@@ -160,14 +169,7 @@ impl TerrainRenderResources {
             grid_meshes: HashMap::new(),
             view,
             view_bind_group,
-            frame_uniforms: StreamedBuffers::new(
-                "acacia.terrain.frame_uniform",
-                BufferUsages::UNIFORM,
-            ),
-            ring_uniforms: StreamedBuffers::new(
-                "acacia.terrain.ring_uniform",
-                BufferUsages::UNIFORM,
-            ),
+            uniforms: TerrainUniformStreams::default(),
             layer_params: StreamedBuffers::new(
                 "acacia.terrain.layer_params_uniform",
                 BufferUsages::UNIFORM,

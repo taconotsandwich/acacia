@@ -2,7 +2,7 @@ use super::*;
 use acacia_ecs::world::World;
 use acacia_ecs::GlobalTransform3D;
 use acacia_render::CameraRenderType;
-use acacia_render3d::{Camera3D, Projection};
+use acacia_render3d::{main_camera3d, Camera3D, Projection};
 use glam::Quat;
 
 fn perspective_camera(priority: i32) -> Camera3D {
@@ -167,4 +167,140 @@ fn grid_meshes_system_no_op_without_resources() {
     // pipeline is uninitialised.
     let mut world = World::new();
     prepare_terrain_grid_meshes_system(&mut world);
+}
+
+fn terrain_output_camera(world: &mut World, priority: i32, position: Vec3) -> acacia_core::Entity {
+    let entity = world.spawn();
+    world.add_component(entity, perspective_camera(priority));
+    world.add_component(
+        entity,
+        GlobalTransform3D {
+            position,
+            rotation: Quat::from_rotation_y(0.2),
+            scale: Vec3::ONE,
+        },
+    );
+    entity
+}
+
+fn terrain_output(
+    world: &mut World,
+    entity: acacia_core::Entity,
+    jitter: glam::Vec2,
+) -> acacia_render::CurrentRenderView {
+    let camera = world.get_component::<Camera3D>(entity).unwrap().clone();
+    let transform = *world.get_component::<GlobalTransform3D>(entity).unwrap();
+    let mut view = acacia_render3d::current_render_view_from_camera3d(entity, &camera, &transform);
+    view.jitter = jitter;
+    view.view_projection =
+        view.jitter_projection(camera.projection_matrix()) * camera.view_matrix(&transform);
+    world.insert_resource(acacia_render::CurrentRenderCamera {
+        entity: Some(entity),
+        is_main: false,
+        target_texture: None,
+        kind: Some(acacia_render::CameraSourceKind::Camera3D),
+        culling_mask: u32::MAX,
+    });
+    world.insert_resource(view);
+    view
+}
+
+#[test]
+fn terrain_projection_culling_and_centre_use_the_current_output() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let main = terrain_output_camera(&mut world, 20, Vec3::new(-500.0, 2.0, -700.0));
+    let position = Vec3::new(1200.0, 30.0, 2400.0);
+    let secondary = terrain_output_camera(&mut world, 0, position);
+    assert_eq!(main_camera3d(&world).unwrap().0, main);
+    let view = terrain_output(&mut world, secondary, glam::Vec2::new(0.003, -0.004));
+
+    let uniform = active_camera_view_uniform(&world).unwrap();
+    assert_eq!(
+        uniform.view_projection,
+        view.view_projection.to_cols_array_2d(),
+        "terrain must draw through the resolved output projection"
+    );
+    assert_eq!(
+        uniform.camera_world,
+        [position.x, position.y, position.z, 1.0]
+    );
+    assert_eq!(active_camera_world_position(&world), position);
+    let frustum = active_camera_frustum(&world).unwrap();
+    assert_eq!(
+        frustum.planes,
+        Frustum::from_view_proj(view.unjittered_view_projection).planes,
+        "terrain culling uses the current output without projection jitter"
+    );
+    assert_ne!(
+        frustum.planes,
+        Frustum::from_view_proj(view.view_projection).planes,
+        "the culling witness distinguishes jittered and unjittered projections"
+    );
+}
+
+#[test]
+fn terrain_view_is_independent_of_output_order_and_tracks_only_the_moving_output() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let main_position = Vec3::new(-500.0, 2.0, -700.0);
+    let main = terrain_output_camera(&mut world, 20, main_position);
+    let secondary = terrain_output_camera(&mut world, 0, Vec3::new(1200.0, 30.0, 2400.0));
+
+    for order in [[main, secondary], [secondary, main]] {
+        for entity in order {
+            let view = terrain_output(&mut world, entity, glam::Vec2::ZERO);
+            let position = world
+                .get_component::<GlobalTransform3D>(entity)
+                .unwrap()
+                .position;
+            let uniform = active_camera_view_uniform(&world).unwrap();
+            assert_eq!(
+                uniform.view_projection,
+                view.view_projection.to_cols_array_2d()
+            );
+            assert_eq!(
+                uniform.camera_world,
+                [position.x, position.y, position.z, 1.0]
+            );
+            assert_eq!(active_camera_world_position(&world), position);
+            assert_eq!(
+                active_camera_frustum(&world).unwrap().planes,
+                Frustum::from_view_proj(view.unjittered_view_projection).planes
+            );
+        }
+    }
+
+    let moved = Vec3::new(1700.0, 55.0, 2800.0);
+    world
+        .get_component_mut::<GlobalTransform3D>(secondary)
+        .unwrap()
+        .position = moved;
+    let moved_view = terrain_output(&mut world, secondary, glam::Vec2::ZERO);
+    let uniform = active_camera_view_uniform(&world).unwrap();
+    assert_eq!(
+        uniform.view_projection,
+        moved_view.view_projection.to_cols_array_2d()
+    );
+    assert_eq!(active_camera_world_position(&world), moved);
+    let main_view = terrain_output(&mut world, main, glam::Vec2::ZERO);
+    let uniform = active_camera_view_uniform(&world).unwrap();
+    assert_eq!(
+        uniform.view_projection,
+        main_view.view_projection.to_cols_array_2d()
+    );
+    assert_eq!(active_camera_world_position(&world), main_position);
+}
+
+#[test]
+fn terrain_view_ignores_a_current_2d_output() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let camera = terrain_output_camera(&mut world, 20, Vec3::new(12.0, 5.0, 90.0));
+    let mut view = terrain_output(&mut world, camera, glam::Vec2::ZERO);
+    view.space = acacia_render::RenderViewSpace::World2D;
+    world.insert_resource(view);
+    assert!(active_camera_view_uniform(&world).is_none());
+    assert!(active_camera_frustum(&world).is_none());
+    assert_eq!(active_camera_world_position(&world), Vec3::ZERO);
 }

@@ -1,4 +1,6 @@
 use super::*;
+
+mod uniform_uses;
 use crate::components::{StreamingConfig, Terrain3D};
 use crate::data::{HeightmapFormat, TerrainData};
 use crate::gpu_storage::TerrainGpuStorage;
@@ -265,5 +267,35 @@ fn synthetic_terrain() -> Terrain3D {
         clipmap_levels: 6,
         clipmap_base_resolution: 64,
         collision_resolution: 0,
+    }
+}
+
+#[test]
+fn terrain_ring_visibility_uses_world_offsets_once_for_translated_outputs() {
+    let base_resolution = 64;
+    for centre in [0.0, 2048.0, -2048.0] {
+        let mut terrain = synthetic_terrain();
+        terrain.world_origin_xz = Vec2::new(centre - 256.0, -256.0);
+        let data = terrain.terrain_data.get().unwrap();
+        let state = compute_clipmap_state(
+            terrain.world_origin_xz + Vec2::splat(256.0),
+            1,
+            base_resolution,
+            8.0,
+        );
+        let ring = &state.rings[0];
+        assert_eq!(ring.world_offset.x + 256.0, centre);
+        assert_eq!(ring.world_offset.y + 256.0, 0.0);
+        let eye = glam::Vec3::new(centre, 400.0, 0.0);
+        let target = glam::Vec3::new(centre, 0.0, 0.0);
+        let projection =
+            glam::camera::rh::proj::directx::orthographic(-80.0, 80.0, -80.0, 80.0, 0.1, 1000.0);
+        let frustum = Frustum::from_view_proj(
+            projection * glam::camera::rh::view::look_at_mat4(eye, target, glam::Vec3::Z),
+        );
+        assert!(
+            draw::ring_in_frustum(&frustum, data.height_range, ring, base_resolution),
+            "the real ring below this output must remain visible at centre={centre}"
+        );
     }
 }

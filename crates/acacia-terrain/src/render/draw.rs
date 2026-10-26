@@ -4,10 +4,9 @@ use super::*;
 /// against the per-terrain GPU textures. Shared between the three
 /// render features so the per-tile loop lands in exactly one place.
 ///
-/// Read-only on the world. The frame, ring and layer uniforms of each
-/// terrain stream through the copies [`TerrainRenderResources`] keeps for
-/// it, so a still terrain writes them once; the bind groups are made each
-/// frame.
+/// Read-only on the world. Each output keeps its terrain frame/ring
+/// streams; unchanged layer parameters stay shared. A still output writes
+/// them once; bind groups are made each frame.
 ///
 /// `view_bind_group_override` lets the shadow pass swap the
 /// group-0 view binding for a per-cascade light-space view-projection
@@ -30,6 +29,9 @@ pub(crate) fn draw_terrain_passes(
     if terrains.is_empty() {
         return;
     }
+
+    let output_uniforms = output_uniform_streams(world);
+    let uniforms = output_uniforms.as_deref().unwrap_or(&resources.uniforms);
 
     let ring_aligned = align_dynamic_offset(
         std::mem::size_of::<RingUniform>() as u32,
@@ -122,14 +124,13 @@ pub(crate) fn draw_terrain_passes(
             pre_exposure,
         );
         let frame_bytes = bytemuck::bytes_of(&frame);
-        let frame_buffer =
-            match stream_uniform(context, gpu, &resources.frame_uniforms, index, frame_bytes) {
-                Ok(buffer) => buffer,
-                Err(error) => {
-                    tracing::warn!(%error, "failed to allocate terrain frame uniform");
-                    continue;
-                }
-            };
+        let frame_buffer = match stream_uniform(context, gpu, &uniforms.frame, index, frame_bytes) {
+            Ok(buffer) => buffer,
+            Err(error) => {
+                tracing::warn!(%error, "failed to allocate terrain frame uniform");
+                continue;
+            }
+        };
 
         // Build per-ring uniforms, packed with dynamic-offset
         // alignment so a single bind group + dynamic offset can
@@ -157,14 +158,13 @@ pub(crate) fn draw_terrain_passes(
             let bytes = bytemuck::bytes_of(&ring_uniform);
             ring_bytes[offset..offset + bytes.len()].copy_from_slice(bytes);
         }
-        let ring_buffer =
-            match stream_uniform(context, gpu, &resources.ring_uniforms, index, &ring_bytes) {
-                Ok(buffer) => buffer,
-                Err(error) => {
-                    tracing::warn!(%error, "failed to allocate terrain ring uniform");
-                    continue;
-                }
-            };
+        let ring_buffer = match stream_uniform(context, gpu, &uniforms.ring, index, &ring_bytes) {
+            Ok(buffer) => buffer,
+            Err(error) => {
+                tracing::warn!(%error, "failed to allocate terrain ring uniform");
+                continue;
+            }
+        };
 
         // Per-terrain layer params uniform: feeds the fragment-shader
         // height-weighted blend (`height_blend` in `terrain_fragment.wgsl`).
@@ -374,17 +374,7 @@ pub(crate) fn draw_terrain_passes(
             // ring's XZ extent + the height-range half-extent so
             // even tall terrain near a ring corner stays inside.
             if let Some(ref frustum) = frustum {
-                let extent = ring.cell_scale * base_resolution as f32;
-                let centre_x = terrain.world_origin_xz.x + ring.world_offset.x + extent * 0.5;
-                let centre_z = terrain.world_origin_xz.y + ring.world_offset.y + extent * 0.5;
-                let half_height = (terrain_data.height_range.1 - terrain_data.height_range.0) * 0.5;
-                let centre_y = (terrain_data.height_range.0 + terrain_data.height_range.1) * 0.5;
-                // Radius = sqrt(2) * half_extent_xz + half_height
-                // covers a corner-of-XZ-square + top-of-height case.
-                let half_extent_xz = extent * 0.5;
-                let radius = (half_extent_xz * std::f32::consts::SQRT_2) + half_height;
-                let centre = glam::Vec3::new(centre_x, centre_y, centre_z);
-                if !frustum.contains_sphere(centre, radius) {
+                if !ring_in_frustum(frustum, terrain_data.height_range, ring, base_resolution) {
                     continue;
                 }
             }
@@ -397,4 +387,23 @@ pub(crate) fn draw_terrain_passes(
                 .draw_indexed(0..grid_mesh.index_count, 0, 0..1);
         }
     }
+}
+
+pub(super) fn ring_in_frustum(
+    frustum: &Frustum,
+    height_range: (f32, f32),
+    ring: &crate::clipmap::ClipmapRingInstance,
+    base_resolution: u32,
+) -> bool {
+    let extent = ring.cell_scale * base_resolution as f32;
+    let centre_x = ring.world_offset.x + extent * 0.5;
+    let centre_z = ring.world_offset.y + extent * 0.5;
+    let half_height = (height_range.1 - height_range.0) * 0.5;
+    let centre_y = (height_range.0 + height_range.1) * 0.5;
+    // Radius = sqrt(2) * half_extent_xz + half_height
+    // covers a corner-of-XZ-square + top-of-height case.
+    let half_extent_xz = extent * 0.5;
+    let radius = (half_extent_xz * std::f32::consts::SQRT_2) + half_height;
+    let centre = glam::Vec3::new(centre_x, centre_y, centre_z);
+    frustum.contains_sphere(centre, radius)
 }
