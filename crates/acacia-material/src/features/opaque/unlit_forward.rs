@@ -247,13 +247,10 @@ impl OpaqueUnlitFeature {
                     if coexist_state.is_none()
                         && !draw_lists.unlit.iter().any(|cmd| cmd.instances.is_some())
                     {
-                        if all_draws_encoded && gpu_encoded && lit_gpu_encoded {
-                            if let Some(attempt) = &ssr_attempt {
-                                attempt.producer_encoded(
-                                    acacia_post::ssr_temporal::SsrProducer::OpaqueUnlit,
-                                );
-                            }
-                        }
+                        Self::record_ssr_completion(
+                            ssr_attempt.as_deref(),
+                            all_draws_encoded && gpu_encoded && lit_gpu_encoded,
+                        );
                         return;
                     }
                 }
@@ -623,12 +620,10 @@ impl OpaqueUnlitFeature {
                         }
                     }
                 }
-                if all_draws_encoded && gpu_encoded && lit_gpu_encoded {
-                    if let Some(attempt) = &ssr_attempt {
-                        attempt
-                            .producer_encoded(acacia_post::ssr_temporal::SsrProducer::OpaqueUnlit);
-                    }
-                }
+                Self::record_ssr_completion(
+                    ssr_attempt.as_deref(),
+                    all_draws_encoded && gpu_encoded && lit_gpu_encoded,
+                );
             });
         });
     }
