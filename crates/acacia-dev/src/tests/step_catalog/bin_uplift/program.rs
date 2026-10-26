@@ -397,7 +397,8 @@ impl Program {
     }
 
     /// The items reachable from `entries` within `calls` calls in a binary
-    /// linking `links`, each with the item that first reaches it, an entry
+    /// linking `links`, with `cfg(test)` enabled only for `test`, each with
+    /// the item that first reaches it, an entry
     /// with itself. A literal-dispatching `match` follows only the arms
     /// `words` selects, when it selects any. An associated item of a
     /// workspace type is reached only once some reached item names that
@@ -408,6 +409,7 @@ impl Program {
         entries: impl IntoIterator<Item = Id>,
         words: &[String],
         links: &BTreeSet<usize>,
+        test: Option<usize>,
         calls: usize,
     ) -> BTreeMap<Id, Id> {
         let mut reached = BTreeMap::new();
@@ -418,7 +420,7 @@ impl Program {
             .map(|id| (id, id, 0))
             .collect::<VecDeque<_>>();
         while let Some((id, from, depth)) = queue.pop_front() {
-            if reached.contains_key(&id) {
+            if reached.contains_key(&id) || (self.item(id).test_only && test != Some(id.0)) {
                 continue;
             }
             reached.insert(id, from);

@@ -1,7 +1,7 @@
 //! The items a workspace target compiles: the root file Cargo metadata names
 //! for it, then every module it declares, by `#[path]` or by the 2018 layout,
-//! and every item-level `include!` of a literal path, transitively. `cfg` is
-//! not read, so every configuration's items are there.
+//! and every item-level `include!` of a literal path, transitively. Only
+//! proven test-only gates are projected; other configurations retain their union.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -11,6 +11,7 @@ use syn::visit::Visit;
 use syn::{Expr, ImplItem, Item as SynItem, Lit, Meta, Token, TraitItem};
 
 use super::names::{flatten, Names};
+use crate::source_modules::requires_test;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Kind {
@@ -51,6 +52,8 @@ pub(super) struct Item {
     pub(super) owners: Vec<String>,
     pub(super) kind: Kind,
     pub(super) test: Option<Test>,
+    /// Present only when this crate itself is compiled for testing.
+    pub(super) test_only: bool,
     /// The type parameters in scope: a path through one names an
     /// associated item of whatever type it stands for.
     pub(super) generics: Vec<String>,
@@ -92,7 +95,7 @@ fn spelled(visit: impl FnOnce(&mut Spelled)) -> BTreeSet<String> {
 pub(super) fn unit(root: &Path) -> Result<Unit, String> {
     let mut unit = Unit::default();
     // A crate root declares its modules beside itself, as a `mod.rs` does.
-    visit_file(root, &folder(root), &[], &mut unit)?;
+    visit_file(root, &folder(root), &[], false, &mut unit)?;
     Ok(unit)
 }
 
@@ -106,6 +109,7 @@ pub(super) fn unit_of(text: &str) -> Result<Unit, String> {
         children: Path::new(""),
         paths: Path::new(""),
         module: &[],
+        test_only: syntax.attrs.iter().any(requires_test),
     };
     visit_items(&syntax.items, &at, &mut unit)?;
     Ok(unit)
@@ -126,6 +130,7 @@ fn visit_file(
     file: &Path,
     children: &Path,
     module: &[String],
+    test_only: bool,
     unit: &mut Unit,
 ) -> Result<(), String> {
     let syntax = parse(file)?;
@@ -134,6 +139,7 @@ fn visit_file(
         children,
         paths: &folder(file),
         module,
+        test_only: test_only || syntax.attrs.iter().any(requires_test),
     };
     visit_items(&syntax.items, &at, unit)
 }
@@ -146,22 +152,44 @@ struct Place<'a> {
     children: &'a Path,
     paths: &'a Path,
     module: &'a [String],
+    test_only: bool,
 }
 
 fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(), String> {
-    let item = |name: String, owners: Vec<String>, kind, test, generics, receiver, names| Item {
-        module: at.module.to_vec(),
-        name,
-        owners,
-        kind,
-        test,
-        generics,
-        receiver,
-        signature: BTreeSet::new(),
-        names,
-    };
-    let typed = |item: Item, signature| Item { signature, ..item };
     for syntax in items {
+        let attributes: &[syn::Attribute] = match syntax {
+            SynItem::Mod(item) => &item.attrs,
+            SynItem::Macro(item) => &item.attrs,
+            SynItem::Fn(item) => &item.attrs,
+            SynItem::Const(item) => &item.attrs,
+            SynItem::Static(item) => &item.attrs,
+            SynItem::Impl(item) => &item.attrs,
+            SynItem::Trait(item) => &item.attrs,
+            _ => &[],
+        };
+        let context = Place {
+            test_only: at.test_only || attributes.iter().any(requires_test),
+            ..*at
+        };
+        let at = &context;
+        let item =
+            |name: String, owners: Vec<String>, kind, test, generics, receiver, names| Item {
+                module: at.module.to_vec(),
+                name,
+                owners,
+                kind,
+                test,
+                test_only: at.test_only,
+                generics,
+                receiver,
+                signature: BTreeSet::new(),
+                names,
+            };
+        let typed = |item: Item, signature| Item { signature, ..item };
+        let gated = |mut item: Item, attributes: &[syn::Attribute]| {
+            item.test_only |= attributes.iter().any(requires_test);
+            item
+        };
         match syntax {
             SynItem::Mod(module) => {
                 let name = module.ident.to_string();
@@ -174,13 +202,14 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                         children: &inner,
                         paths: &inner,
                         module: &path,
+                        test_only: at.test_only,
                     };
                     visit_items(content, &nested, unit)?;
                 } else if let Some(file) = path_attribute(&module.attrs) {
                     // Rust reads a `#[path]` file as a `mod.rs`: its modules
                     // sit beside it.
                     let target = at.paths.join(file);
-                    visit_file(&target, &folder(&target), &path, unit)?;
+                    visit_file(&target, &folder(&target), &path, at.test_only, unit)?;
                 } else {
                     let flat = at.children.join(format!("{name}.rs"));
                     let target = if flat.is_file() {
@@ -188,7 +217,7 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                     } else {
                         inner.join("mod.rs")
                     };
-                    visit_file(&target, &inner, &path, unit)?;
+                    visit_file(&target, &inner, &path, at.test_only, unit)?;
                 }
             }
             SynItem::Macro(call) if call.mac.path.is_ident("include") => {
@@ -204,6 +233,7 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                 let included = Place {
                     file: &target,
                     paths: &folder(&target),
+                    test_only: at.test_only || syntax.attrs.iter().any(requires_test),
                     ..*at
                 };
                 visit_items(&syntax.items, &included, unit)?;
@@ -335,9 +365,17 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                         ),
                         _ => continue,
                     };
-                    unit.items.push(typed(
-                        item(name, owners.clone(), kind, None, generics, receiver, names),
-                        signature,
+                    let attributes = match member {
+                        ImplItem::Fn(item) => &item.attrs,
+                        ImplItem::Const(item) => &item.attrs,
+                        _ => unreachable!(),
+                    };
+                    unit.items.push(gated(
+                        typed(
+                            item(name, owners.clone(), kind, None, generics, receiver, names),
+                            signature,
+                        ),
+                        attributes,
                     ));
                 }
             }
@@ -371,9 +409,17 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                         },
                         _ => continue,
                     };
-                    unit.items.push(typed(
-                        item(name, owners.clone(), kind, None, generics, receiver, names),
-                        signature,
+                    let attributes = match member {
+                        TraitItem::Fn(item) => &item.attrs,
+                        TraitItem::Const(item) => &item.attrs,
+                        _ => unreachable!(),
+                    };
+                    unit.items.push(gated(
+                        typed(
+                            item(name, owners.clone(), kind, None, generics, receiver, names),
+                            signature,
+                        ),
+                        attributes,
                     ));
                 }
             }

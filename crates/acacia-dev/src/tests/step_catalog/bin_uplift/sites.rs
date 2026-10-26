@@ -96,7 +96,15 @@ fn target_site(literal: &str, bins: &BTreeMap<String, String>) -> Option<Site> {
 /// guard reads apart: `id`, a caller, or what `id` runs within
 /// [`SIBLING_CALLEES`] calls, a method only of a type that code holds.
 fn starts_process(program: &Program, id: Id, words: &[String]) -> bool {
-    let runs = program.reach([id], words, program.links(id.0), SIBLING_CALLEES);
+    // Site discovery retains this crate's test candidates; the selected
+    // run later admits them only for its own compiler test context.
+    let runs = program.reach(
+        [id],
+        words,
+        program.links(id.0),
+        Some(id.0),
+        SIBLING_CALLEES,
+    );
     runs.into_keys()
         .chain(callers(program, id, words))
         .any(|at| {

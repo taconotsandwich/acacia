@@ -602,3 +602,6 @@ mod argv_sites;
 
 #[path = "coverage_targets.rs"]
 mod coverage_targets;
+
+#[path = "test_context.rs"]
+mod test_context;

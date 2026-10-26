@@ -10,8 +10,8 @@ use super::sites::{self, Site};
 use super::source::{Ignored, Kind};
 use super::workspace::Workspace;
 
-/// A run: its crate, its entries and the words that choose arms.
-type Run = (usize, Vec<Id>, Vec<String>);
+/// A run: its crate, entries, dispatch words and compiler test context.
+type Run = (usize, Vec<Id>, Vec<String>, bool);
 type ItemSites = BTreeMap<Id, BTreeSet<Site>>;
 
 pub(super) struct Analysis {
@@ -66,9 +66,15 @@ impl Analysis {
         self.krate(package, Target::Binary(bin))
     }
 
-    fn reached(&self, krate: usize, entries: Vec<Id>, words: &[String]) -> BTreeSet<Site> {
+    fn reached(
+        &self,
+        krate: usize,
+        entries: Vec<Id>,
+        words: &[String],
+        test: bool,
+    ) -> BTreeSet<Site> {
         let program = &self.workspace.program;
-        let key = (krate, entries, program.dispatching(words));
+        let key = (krate, entries, program.dispatching(words), test);
         if let Some(found) = self.reached.borrow().get(&key) {
             return found.clone();
         }
@@ -81,6 +87,7 @@ impl Analysis {
                 key.1.iter().copied(),
                 &key.2,
                 program.links(krate),
+                test.then_some(krate),
                 usize::MAX,
             )
             .into_keys()
@@ -112,7 +119,7 @@ impl Analysis {
             })
             .map(|(at, _)| (krate, at))
             .collect();
-        self.reached(krate, entries, &[])
+        self.reached(krate, entries, &[], true)
     }
 
     /// The sites `main` of `krate` reaches when its arguments are `words`.
@@ -126,7 +133,11 @@ impl Analysis {
             })
             .map(|(at, _)| (krate, at))
             .collect();
-        self.reached(krate, entries, words)
+        let test = self.workspace.program.crates[krate]
+            .kind
+            .split('+')
+            .any(|kind| matches!(kind, "test" | "bench"));
+        self.reached(krate, entries, words, test)
     }
 }
 
