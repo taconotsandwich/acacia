@@ -1,5 +1,6 @@
 //! A terrain drawing into the image of a Camera3D.
 
+mod lighting;
 mod views;
 
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_6};
@@ -305,29 +306,58 @@ fn lit_below_middle_on_path(
     path: i64,
     sample_count: u32,
 ) -> [u8; 4] {
-    let (mut app, target, _, _) = world_space_app(gpu, sample_count, glowing_blue(), extra);
+    lit_below_middle_with(gpu, extra, path, sample_count, |app, _| {
+        app.world
+            .register_component::<DirectionalLight3D>("DirectionalLight3D");
+        let sun = app.world.spawn();
+        app.world.add_component(sun, DirectionalLight3D::default());
+        app.world.add_component(
+            sun,
+            GlobalTransform3D {
+                position: Vec3::ZERO,
+                rotation,
+                scale: Vec3::ONE,
+            },
+        );
+    })
+}
+
+fn lit_below_middle_with(
+    gpu: &GpuDevice,
+    extra: Extra,
+    path: i64,
+    sample_count: u32,
+    lighting: impl FnOnce(&mut App, acacia_core::Entity),
+) -> [u8; 4] {
+    let (mut app, target, camera, _) = world_space_app(gpu, sample_count, glowing_blue(), extra);
     let config = acacia_render::config::PipelineConfig {
         asset_type: Some("AcaciaRendererAsset3D".into()),
         rendering_path: Some(path),
         isometric_angle: None,
-        features: Vec::new(),
+        features: if path == 1 {
+            vec![acacia_render::config::FeatureConfig {
+                id: "acacia::light_clusters".into(),
+                enabled: true,
+                settings: acacia_binary::Table::new(),
+            }]
+        } else {
+            Vec::new()
+        },
     };
     acacia_render::config::apply_authored_pipeline(&mut app.world, &config)
         .expect("the terrain's authored renderer applies");
-    app.world
-        .register_component::<DirectionalLight3D>("DirectionalLight3D");
-    let sun = app.world.spawn();
-    app.world.add_component(sun, DirectionalLight3D::default());
-    app.world.add_component(
-        sun,
-        GlobalTransform3D {
-            position: Vec3::ZERO,
-            rotation,
-            scale: Vec3::ONE,
-        },
-    );
+    lighting(&mut app, camera);
     fill_green(&app, &target, gpu);
-    below_middle(&render(&mut app, &target, gpu))
+    let pixels = render(&mut app, &target, gpu);
+    if path == 1 {
+        assert!(
+            app.world
+                .resource::<acacia_render::RenderGraph>()
+                .has_resource("light_cluster_indices"),
+            "ForwardPlus must build its actual cluster graph"
+        );
+    }
+    below_middle(&pixels)
 }
 
 /// A Camera3D on the deferred path draws the terrain it sees, lit with the

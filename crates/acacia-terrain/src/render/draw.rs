@@ -68,8 +68,12 @@ pub(crate) fn draw_terrain_passes(
         }
     };
     context.pass().set_pipeline(&pipeline);
-    let view_bg = view_bind_group_override.unwrap_or(&resources.view_bind_group);
-    context.pass().set_bind_group(0, view_bg, &[]);
+    let forward = matches!(kind, TerrainPassKind::Forward(_));
+    let (frame_group, texture_group) = if forward { (2, 3) } else { (1, 2) };
+    if !forward {
+        let view_bg = view_bind_group_override.unwrap_or(&resources.view_bind_group);
+        context.pass().set_bind_group(0, view_bg, &[]);
+    }
 
     // Resolve the runtime render toggles once per pass. Missing
     // resource → spec-default values (everything off, threshold 0.5,
@@ -376,7 +380,9 @@ pub(crate) fn draw_terrain_passes(
             }
         };
 
-        context.pass().set_bind_group(2, &texture_bg, &[]);
+        context
+            .pass()
+            .set_bind_group(texture_group, &texture_bg, &[]);
         context
             .pass()
             .set_index_buffer(grid_mesh.index_buffer.slice(..), grid_mesh.index_format);
@@ -395,7 +401,7 @@ pub(crate) fn draw_terrain_passes(
             let dyn_offset = (ring_idx as u32) * ring_aligned;
             context
                 .pass()
-                .set_bind_group(1, &frame_ring_bg, &[dyn_offset]);
+                .set_bind_group(frame_group, &frame_ring_bg, &[dyn_offset]);
             context
                 .pass()
                 .draw_indexed(0..grid_mesh.index_count, 0, 0..1);

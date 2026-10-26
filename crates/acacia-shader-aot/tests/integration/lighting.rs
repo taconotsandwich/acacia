@@ -4,6 +4,8 @@
 mod direct;
 mod indirect;
 
+pub(crate) use indirect::reflection_assets::sky as reflection_sky;
+
 /// An explicit uniform sky for fixtures that exercise visibility or occlusion.
 pub(crate) fn uniform_sky(
     gpu: &acacia_gpu::GpuDevice,

@@ -3,8 +3,8 @@ use std::sync::Mutex;
 
 use acacia_ecs::World;
 use acacia_gpu::api::*;
-use acacia_gpu::{BindGroupLayoutHandle, GpuDevice, GpuError};
-use acacia_material::LightBuffer3D;
+use acacia_gpu::{BindGroupLayoutHandle, GpuDevice, ShaderArtifactPackage};
+use acacia_material::{CameraUniformBuffer, LightingGroup, LightingInputs, LightingVariant};
 use acacia_render::{PipelineSlot, RenderFeature, RenderGraph, RenderingPath, RenderingPaths};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
@@ -49,29 +49,48 @@ impl RenderFeature for TerrainForwardFeature {
         graph.add_pass("terrain_forward", |builder| {
             builder.write_to("hdr");
             builder.read_depth("depth");
+            let lighting = LightingInputs::read(builder);
             builder.set_execute_with_world(move |ctx, world, res| {
                 let Some(terrain) = world.get_resource::<TerrainRenderResources>() else {
                     return;
                 };
-                let Some(lights) = world.get_resource::<LightBuffer3D>() else {
+                let Some(camera) = world.get_resource::<CameraUniformBuffer>() else {
                     return;
                 };
-                let Ok(layout) = res.bind_groups.get_layout(lights.bind_group_layout) else {
+                let Some(group) = world.get_resource::<LightingGroup>() else {
                     return;
                 };
-                let Ok(group) = res.bind_groups.get_group(lights.bind_group) else {
+                let variant = group
+                    .layouts
+                    .variant(res.gpu, crate::pipeline::terrain_fragment_texture_count());
+                let lighting_key = group.layouts.layout(variant);
+                let Ok(camera_layout) = res.bind_groups.get_layout(camera.layout) else {
                     return;
                 };
-                let Some(pipeline) = terrain.forward.pipeline_for(
-                    res.gpu,
-                    &terrain,
-                    layout,
-                    lights.bind_group_layout,
-                    format,
-                ) else {
+                let Ok(lighting_layout) = res.bind_groups.get_layout(lighting_key) else {
                     return;
                 };
-                ctx.pass().set_bind_group(3, group, &[]);
+                let Ok(camera_group) = res.bind_groups.get_group(camera.bind_group) else {
+                    return;
+                };
+                let Some(lighting_group) = lighting.bind(world, res, variant) else {
+                    return;
+                };
+                let layouts = ForwardLayouts {
+                    camera: camera_layout,
+                    lighting: lighting_layout,
+                    camera_key: camera.layout,
+                    lighting_key,
+                    variant,
+                };
+                let Some(pipeline) = terrain
+                    .forward
+                    .pipeline_for(res.gpu, &terrain, layouts, format)
+                else {
+                    return;
+                };
+                ctx.pass().set_bind_group(0, camera_group, &[]);
+                ctx.pass().set_bind_group(1, &lighting_group, &[]);
                 draw_terrain_passes(
                     ctx,
                     world,
@@ -86,22 +105,41 @@ impl RenderFeature for TerrainForwardFeature {
     }
 }
 
-type PipelineCache = HashMap<(TextureFormat, BindGroupLayoutHandle), Option<RenderPipeline>>;
+struct ForwardLayouts<'a> {
+    camera: &'a BindGroupLayout,
+    lighting: &'a BindGroupLayout,
+    camera_key: BindGroupLayoutHandle,
+    lighting_key: BindGroupLayoutHandle,
+    variant: LightingVariant,
+}
+
+type PipelineCache =
+    HashMap<(TextureFormat, BindGroupLayoutHandle, BindGroupLayoutHandle), Option<RenderPipeline>>;
 
 pub(crate) struct TerrainForwardPipeline {
     shader: ShaderModule,
+    shadowed_package: ShaderArtifactPackage,
     pipelines: Mutex<PipelineCache>,
 }
 
 impl TerrainForwardPipeline {
     pub(crate) fn new(gpu: &GpuDevice, library: &ShaderLibrary) -> Result<Self, ShaderError> {
-        let package = library.package(&VariantKey::new("terrain_forward", BTreeSet::new()))?;
+        let package = library.package(&VariantKey::new(
+            "terrain_forward",
+            BTreeSet::from(["TERRAIN_FORWARD".to_owned()]),
+        ))?;
         let shader = gpu.create_shader_module(&ShaderModuleDescriptor {
             label: Some("acacia.terrain.forward.shader"),
             package,
         })?;
         Ok(Self {
             shader,
+            shadowed_package: library
+                .package(&VariantKey::new(
+                    "terrain_forward",
+                    BTreeSet::from(["TERRAIN_FORWARD".to_owned(), "HAS_SHADOWS".to_owned()]),
+                ))?
+                .clone(),
             pipelines: Mutex::new(HashMap::new()),
         })
     }
@@ -110,16 +148,15 @@ impl TerrainForwardPipeline {
         &self,
         gpu: &GpuDevice,
         terrain: &TerrainRenderResources,
-        lights: &BindGroupLayout,
-        light_layout: BindGroupLayoutHandle,
+        layouts: ForwardLayouts<'_>,
         format: TextureFormat,
     ) -> Option<RenderPipeline> {
         let mut pipelines = self
             .pipelines
             .lock()
             .unwrap_or_else(|error| error.into_inner());
-        pipelines.entry((format, light_layout)).or_insert_with(|| {
-            self.create_pipeline(gpu, terrain, lights, format)
+        pipelines.entry((format, layouts.camera_key, layouts.lighting_key)).or_insert_with(|| {
+            self.create_pipeline(gpu, terrain, layouts, format)
                 .inspect_err(|error| tracing::error!(%error, "failed to build a terrain forward pipeline"))
                 .ok()
         }).clone()
@@ -129,30 +166,39 @@ impl TerrainForwardPipeline {
         &self,
         gpu: &GpuDevice,
         terrain: &TerrainRenderResources,
-        lights: &BindGroupLayout,
+        layouts: ForwardLayouts<'_>,
         format: TextureFormat,
-    ) -> Result<RenderPipeline, GpuError> {
+    ) -> Result<RenderPipeline, ShaderError> {
+        let shadowed = (layouts.variant == LightingVariant::Shadowed)
+            .then(|| {
+                gpu.create_shader_module(&ShaderModuleDescriptor {
+                    label: Some("acacia.terrain.forward.shadowed.shader"),
+                    package: &self.shadowed_package,
+                })
+            })
+            .transpose()?;
+        let shader = shadowed.as_ref().unwrap_or(&self.shader);
         let layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("acacia.terrain.forward.pipeline_layout"),
             bind_group_layouts: &[
-                Some(&terrain.view_bgl),
+                Some(layouts.camera),
+                Some(layouts.lighting),
                 Some(&terrain.frame_ring_bgl),
                 Some(&terrain.texture_bgl),
-                Some(lights),
             ],
             immediate_size: 0,
         })?;
-        gpu.create_render_pipeline(&RenderPipelineDescriptor {
+        Ok(gpu.create_render_pipeline(&RenderPipelineDescriptor {
             label: Some("acacia.terrain.forward.pipeline"),
             layout: Some(&layout),
             vertex: VertexState {
-                module: &self.shader,
+                module: shader,
                 entry_point: Some("vs_main"),
                 buffers: &[],
                 compilation_options: PipelineCompilationOptions::default(),
             },
             fragment: Some(FragmentState {
-                module: &self.shader,
+                module: shader,
                 entry_point: Some("fs_forward_main"),
                 targets: &[Some(ColorTargetState {
                     format,
@@ -178,6 +224,10 @@ impl TerrainForwardPipeline {
             },
             multiview_mask: None,
             cache: None,
-        })
+        })?)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/forward/mod.rs"]
+mod tests;

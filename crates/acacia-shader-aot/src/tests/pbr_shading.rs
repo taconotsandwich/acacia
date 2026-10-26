@@ -5,6 +5,8 @@ use acacia_material::shader_registry::{PBR_DEFERRED_LIGHTING, PBR_GBUFFER};
 
 use super::*;
 
+mod terrain;
+
 const SHADING_DIR: &str = "shaders/pbr/shading/";
 
 /// The functions both paths light their surfaces with, a Hair surface's
