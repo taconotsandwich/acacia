@@ -34,22 +34,22 @@ pub(super) fn additional_files(
         for (name, source) in [
             (
                 "Keyboard",
-                include_str!("../../../../acacia-input/layouts/Keyboard.toml"),
+                include_str!("../../../../acacia-input/layouts/Keyboard.acaciadata"),
             ),
             (
                 "Mouse",
-                include_str!("../../../../acacia-input/layouts/Mouse.toml"),
+                include_str!("../../../../acacia-input/layouts/Mouse.acaciadata"),
             ),
             (
                 "Gamepad",
-                include_str!("../../../../acacia-input/layouts/Gamepad.toml"),
+                include_str!("../../../../acacia-input/layouts/Gamepad.acaciadata"),
             ),
             (
                 "TouchScreen",
-                include_str!("../../../../acacia-input/layouts/TouchScreen.toml"),
+                include_str!("../../../../acacia-input/layouts/TouchScreen.acaciadata"),
             ),
         ] {
-            let path = directory.join(format!("{name}.toml"));
+            let path = directory.join(format!("{name}.acaciadata"));
             if std::fs::read_to_string(&path).ok().as_deref() != Some(source) {
                 std::fs::write(&path, source)?;
             }
@@ -69,7 +69,16 @@ pub(super) fn additional_files(
             if !directory.is_dir() {
                 continue;
             }
-            collect_layouts(&directory, &mut provider_layouts)?;
+            for entry in std::fs::read_dir(directory)? {
+                let path = entry?.path();
+                if path.is_file()
+                    && path
+                        .extension()
+                        .is_some_and(|extension| extension == "acaciadata")
+                {
+                    provider_layouts.push(path.canonicalize()?);
+                }
+            }
         }
         provider_layouts.sort();
         provider_layouts.dedup();

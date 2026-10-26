@@ -511,10 +511,10 @@ fn check_input_layout_sources(relative: bool) {
     let project = dir.path().join("game");
     std::fs::create_dir_all(&project).unwrap();
     let provider = dir.path().join("provider/Provider.csproj");
-    let layout = provider.parent().unwrap().join("layouts/SpecialPad.toml");
+    let layout = provider.parent().unwrap().join("layouts/SpecialPad.acaciadata");
     std::fs::create_dir_all(layout.parent().unwrap()).unwrap();
     std::fs::write(&provider, "<Project />").unwrap();
-    std::fs::write(&layout, "name = \"SpecialPad\"\ncontrols = []\n").unwrap();
+    std::fs::write(&layout, "type = \"InputDeviceLayoutAsset\"\nname = \"SpecialPad\"\ncontrols = []\n").unwrap();
     let paths = EnginePaths {
         engine_dll: dir.path().join("Acacia.Engine.dll"),
         source_generator_dll: None,
@@ -533,9 +533,10 @@ fn check_input_layout_sources(relative: bool) {
     assert!(props.contains("<AdditionalFiles Include=\"$(MSBuildProjectDirectory)/layouts/**/*.toml\" Exclude=\"@(AdditionalFiles)\" />"));
     let layouts = acacia_paths::project_cache_dir(&project).join("input/layouts");
     for name in ["Keyboard", "Mouse", "Gamepad", "TouchScreen"] {
-        let path = layouts.join(format!("{name}.toml"));
+        let path = layouts.join(format!("{name}.acaciadata"));
         let source = std::fs::read_to_string(&path).expect("built-in layout is available to Roslyn");
         let document = source.parse::<toml_edit::DocumentMut>().unwrap();
+        assert_eq!(document["type"].as_str(), Some("InputDeviceLayoutAsset"));
         assert_eq!(document["name"].as_str(), Some(name));
         assert!(props.contains(&format!(
             "<AdditionalFiles Include=\"{}\" />",
