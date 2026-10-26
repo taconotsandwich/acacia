@@ -61,7 +61,7 @@ fn a_ring_on_the_gpu_holds_the_frame_the_built_player_renders() {
         .unwrap_or_else(|error| panic!("enter play: {error}"));
 
     let mut shown = 0;
-    let presented = settle("the shared slots", shows_the_fixture, || {
+    let presented = settle("the shared slots", shows_the_fixture, |_| {
         backend.step(1).expect("step");
         let (slot, sequence) = next_frame(&ring, shown);
         shown = sequence;
@@ -107,7 +107,7 @@ fn a_session_redraws_into_a_new_ring_on_the_gpu_before_it_answers() {
         .enter(&world, &project)
         .unwrap_or_else(|error| panic!("enter play: {error}"));
     let mut shown = 0;
-    settle("the first ring", shows_the_fixture, || {
+    settle("the first ring", shows_the_fixture, |_| {
         backend.step(1).expect("step");
         let (slot, sequence) = next_frame(&first, shown);
         shown = sequence;
@@ -183,7 +183,7 @@ fn a_ring_on_the_gpu_without_its_textures_is_refused_and_a_ring_in_memory_presen
     backend
         .enter(&world, &project)
         .unwrap_or_else(|error| panic!("enter play: {error}"));
-    let presented = settle("the ring in memory", shows_the_fixture, || {
+    let presented = settle("the ring in memory", shows_the_fixture, |_| {
         backend.step(1).expect("step");
         let frame = ring.begin_read(0).expect("the session presented a frame");
         let row = (WIDTH * 4) as usize;
