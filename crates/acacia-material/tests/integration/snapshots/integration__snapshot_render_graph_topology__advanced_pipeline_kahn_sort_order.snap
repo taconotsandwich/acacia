@@ -8,10 +8,9 @@ expression: names
   "decals",
   "ssr_hiz",
   "ssao",
+  "ssr",
   "ssao_blur",
   "deferred_lighting",
-  "ssr",
-  "ssr_composite",
   "tonemap",
   "composite"
 ]

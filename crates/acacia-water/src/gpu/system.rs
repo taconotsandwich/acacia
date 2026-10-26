@@ -166,6 +166,7 @@ impl WaterGpuFields {
                             diffusion_profiles: None,
                             contact_mask: None,
                             screen_reflections: None,
+                            probe_volumes: None,
                             atmosphere_transmittance: world
                                 .get_resource::<acacia_light3d::AtmosphereTransmittance>()
                                 .map(|value| *value)

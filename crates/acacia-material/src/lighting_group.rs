@@ -211,7 +211,18 @@ fn layout_entries(variant: LightingVariant) -> Vec<BindGroupLayoutEntry> {
     let filtering = BindingType::Sampler(SamplerBindingType::Filtering);
     let storage = buffer(BufferBindingType::Storage { read_only: true });
 
-    let mut entries: Vec<_> = (0..4).map(|binding| entry(binding, storage)).collect();
+    let mut entries: Vec<_> = (0..4)
+        .map(|binding| {
+            entry(
+                binding,
+                if binding == 1 {
+                    buffer(BufferBindingType::Uniform)
+                } else {
+                    storage
+                },
+            )
+        })
+        .collect();
     if variant.shadowed() {
         entries.extend([
             entry(4, buffer(BufferBindingType::Uniform)),
@@ -257,6 +268,9 @@ fn layout_entries(variant: LightingVariant) -> Vec<BindGroupLayoutEntry> {
             ),
         ));
     }
+    if variant.lit_by_environment() {
+        entries.push(entry(25, storage));
+    }
     entries
 }
 
@@ -300,6 +314,7 @@ pub struct LightingSources<'a> {
     pub contact_mask: Option<&'a TextureView>,
     /// Current depth-matched incoming specular radiance and confidence.
     pub screen_reflections: Option<&'a TextureView>,
+    pub probe_volumes: Option<&'a Buffer>,
 }
 
 struct ShadowPlaceholders {
@@ -330,6 +345,7 @@ pub struct LightingGroup {
     shadows: Option<ShadowPlaceholders>,
     environment: EnvironmentPlaceholders,
     sky_irradiance: Buffer,
+    probe_volumes: acacia_light3d::ProbeVolumeAtlasGpu,
     reflection_probes: Buffer,
     parameters: LightingParameters,
     _unoccluded: Texture,
@@ -355,7 +371,11 @@ impl LightingGroup {
         let storage = acacia_gpu::api::BufferUsages::STORAGE;
         // One cluster params record and one element of each array.
         let clusters = [
-            zeroed("lighting_cluster_params_placeholder", 48, storage)?,
+            zeroed(
+                "lighting_cluster_params_placeholder",
+                48,
+                acacia_gpu::api::BufferUsages::UNIFORM,
+            )?,
             zeroed("lighting_clusters_placeholder", 16, storage)?,
             zeroed("lighting_light_indices_placeholder", 16, storage)?,
         ];
@@ -384,6 +404,10 @@ impl LightingGroup {
         Ok(Self {
             layouts,
             parameters: LightingParameters::new(gpu)?,
+            probe_volumes: acacia_light3d::ProbeVolumeAtlasGpu::new(
+                gpu,
+                &acacia_light3d::ProbeVolumeAtlas::empty(),
+            )?,
             clusters,
             shadow_uniforms,
             shadows,
@@ -503,6 +527,12 @@ impl LightingGroup {
             ]);
         }
 
+        if variant.lit_by_environment() {
+            entries.push(buffer_entry(
+                25,
+                sources.probe_volumes.unwrap_or(self.probe_volumes.buffer()),
+            ));
+        }
         if variant.reflections() {
             entries.push(view_entry(
                 24,

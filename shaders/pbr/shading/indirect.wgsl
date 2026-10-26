@@ -3,6 +3,7 @@
 #import "hair.wgsl"
 #import "sky.wgsl"
 #import "reflections.wgsl"
+#import "probes.wgsl"
 
 struct IblParams {
     // (mip_count - 1) so the shader can avoid a divide.
@@ -58,15 +59,15 @@ fn shade_indirect(surface: PbrSurface, view_dir: vec3<f32>, world_position: vec3
     if surface.model == SHADING_MODEL_HAIR {
         let strand_normal = hair_normal(surface.aniso_t, view_dir);
         let sharp = hair_bsdf(surface, strand_normal, view_dir)
-            * sky_diffuse_irradiance(strand_normal) * PI * surface.occlusion;
-        return PbrLighting(vec3<f32>(0.0), sharp, vec3<f32>(0.0));
+            * baked_diffuse_irradiance(world_position, strand_normal, sky_diffuse_irradiance(strand_normal)) * PI * surface.occlusion;
+        return PbrLighting(vec3<f32>(0.0), sharp);
     }
     let n_dot_v = max(dot(surface.normal, view_dir), EPSILON);
     let f0 = surface_f0(surface);
     let f90 = surface_f90(surface);
     let fresnel = fresnel_schlick_color_f90(n_dot_v, f0, f90);
     let diffuse = (vec3<f32>(1.0) - fresnel) * (1.0 - surface.metallic)
-        * sky_diffuse_irradiance(surface_diffuse_normal(surface))
+        * baked_diffuse_irradiance(world_position, surface_diffuse_normal(surface), sky_diffuse_irradiance(surface_diffuse_normal(surface)))
         * (1.0 - surface.transmission);
     var specular = vec3<f32>(0.0);
     if ibl_params.enabled != 0u {

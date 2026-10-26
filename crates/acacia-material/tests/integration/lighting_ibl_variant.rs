@@ -22,6 +22,10 @@ fn lighting_shader_variants_validate() {
         BTreeSet::from(["HAS_SHADOWS"]),
         BTreeSet::from(["HAS_SSS_SPLIT"]),
         BTreeSet::from(["HAS_SHADOWS", "HAS_SSS_SPLIT"]),
+        BTreeSet::from(["HAS_SSR"]),
+        BTreeSet::from(["HAS_SSR", "HAS_SHADOWS"]),
+        BTreeSet::from(["HAS_SSR", "HAS_SSS_SPLIT"]),
+        BTreeSet::from(["HAS_SSR", "HAS_SHADOWS", "HAS_SSS_SPLIT"]),
     ];
     let registered: Vec<BTreeSet<&str>> = PBR_DEFERRED_LIGHTING
         .define_sets

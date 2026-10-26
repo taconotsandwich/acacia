@@ -27,6 +27,7 @@ pub mod pbr;
 pub mod pbr_features;
 pub mod pbr_plugin;
 pub mod plugin;
+mod probe_volumes;
 pub mod project_material;
 mod reflections;
 pub mod retarget;

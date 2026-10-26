@@ -42,8 +42,6 @@ pub(super) fn packed_probes(
     source_by_id: bool,
 ) -> Vec<ProbeAsset> {
     let source_path = "project://assets/reflection-room.acacianode";
-    let scene_id = AssetId::new();
-    let ids: Vec<_> = data.iter().map(|_| AssetId::new()).collect();
     let nodes: Vec<_> = (0..data.len())
         .map(|index| {
             format!("c2202ef2-685e-4a2f-9bc1-{index:012x}")
@@ -54,69 +52,14 @@ pub(super) fn packed_probes(
     let keys: Vec<_> = nodes
         .iter()
         .map(|node| {
-            format!("project://assets/reflection-room.lighting.acaciadata/reflections/{node}.cube")
+            ReflectionProbeData::baked_path(std::path::Path::new(source_path), *node)
+                .to_string_lossy()
+                .into_owned()
         })
         .collect();
     let payloads: Vec<_> = data.iter().map(ReflectionProbeData::encode).collect();
-    let inputs: Vec<_> = ids
-        .iter()
-        .copied()
-        .zip(payloads.iter().map(Vec::as_slice))
-        .collect();
-    let encoded = encode_asset_group_v1(AssetGroupCompressionV1::None, &inputs).unwrap();
-    let group = GroupDescriptor {
-        id: GroupId(17),
-        file: "reflections.bin".into(),
-        compression: Compression::None,
-        always_loaded: false,
-    };
-    let mut entries: Vec<_> = ids
-        .iter()
-        .zip(encoded.records())
-        .zip(&keys)
-        .enumerate()
-        .map(|(index, ((id, record), key))| CatalogEntry {
-            asset_id: *id,
-            type_name: ReflectionProbeData::TYPE_NAME.into(),
-            content_group: group.id,
-            offset: record.offset,
-            compressed_size: record.compressed_size,
-            uncompressed_size: payloads[index].len() as u32,
-            dependencies: Vec::new(),
-            keys: vec![key.clone()],
-            labels: Vec::new(),
-        })
-        .collect();
-    // The scene entry supplies the canonical key for ID-only player instances.
-    // This wall fixture instantiates the nodes directly and does not load it.
-    entries.push(CatalogEntry {
-        asset_id: scene_id,
-        type_name: "acacia.node.nodeasset".into(),
-        content_group: group.id,
-        offset: 0,
-        compressed_size: 0,
-        uncompressed_size: 0,
-        dependencies: Vec::new(),
-        keys: vec![source_path.into()],
-        labels: Vec::new(),
-    });
-    let catalog =
-        BinaryCatalog::from_bytes(&generate_catalog(&entries, core::slice::from_ref(&group)))
-            .unwrap();
-    let mut provider = PackedMemoryProvider::new();
-    provider.insert_group(&group.file, encoded.into_bytes());
-    let server = scene.world_mut().resource_mut::<AssetServer>();
-    server.add_catalog(catalog);
-    server.add_provider(provider);
-    let handles: Vec<_> = keys
-        .iter()
-        .map(|key| server.load_key::<ReflectionProbeData>(key).unwrap())
-        .collect();
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while handles.iter().any(|handle| handle.get().is_none()) && Instant::now() < deadline {
-        server.process_dependencies();
-        std::thread::sleep(Duration::from_millis(1));
-    }
+    let (scene_id, handles) =
+        packed_assets::<ReflectionProbeData>(scene, source_path, &keys, &payloads, 17);
     for (handle, data) in handles.iter().zip(&data) {
         assert_eq!(
             handle.get().as_deref(),
@@ -148,7 +91,91 @@ pub(super) fn packed_probes(
         .collect()
 }
 
-pub(crate) fn sky(gpu: &GpuDevice, color: Vec3) -> EnvironmentLighting {
+pub(super) fn install_packed_assets<T: Asset>(
+    scene: &mut LitScene,
+    source_path: &str,
+    keys: &[String],
+    payloads: &[Vec<u8>],
+    group_id: u32,
+) -> AssetId {
+    assert_eq!(keys.len(), payloads.len());
+    let scene_id = AssetId::new();
+    let ids: Vec<_> = payloads.iter().map(|_| AssetId::new()).collect();
+    let inputs: Vec<_> = ids
+        .iter()
+        .copied()
+        .zip(payloads.iter().map(Vec::as_slice))
+        .collect();
+    let encoded = encode_asset_group_v1(AssetGroupCompressionV1::None, &inputs).unwrap();
+    let group = GroupDescriptor {
+        id: GroupId(group_id),
+        file: format!("lighting-{group_id}.bin"),
+        compression: Compression::None,
+        always_loaded: false,
+    };
+    let mut entries: Vec<_> = ids
+        .iter()
+        .zip(encoded.records())
+        .zip(keys)
+        .enumerate()
+        .map(|(index, ((id, record), key))| CatalogEntry {
+            asset_id: *id,
+            type_name: T::TYPE_NAME.into(),
+            content_group: group.id,
+            offset: record.offset,
+            compressed_size: record.compressed_size,
+            uncompressed_size: payloads[index].len() as u32,
+            dependencies: Vec::new(),
+            keys: vec![key.clone()],
+            labels: Vec::new(),
+        })
+        .collect();
+    // ID-only instances resolve their scene's canonical key through this row.
+    entries.push(CatalogEntry {
+        asset_id: scene_id,
+        type_name: "acacia.node.nodeasset".into(),
+        content_group: group.id,
+        offset: 0,
+        compressed_size: 0,
+        uncompressed_size: 0,
+        dependencies: Vec::new(),
+        keys: vec![source_path.into()],
+        labels: Vec::new(),
+    });
+    let catalog =
+        BinaryCatalog::from_bytes(&generate_catalog(&entries, core::slice::from_ref(&group)))
+            .unwrap();
+    let mut provider = PackedMemoryProvider::new();
+    provider.insert_group(&group.file, encoded.into_bytes());
+    let server = scene.world_mut().resource_mut::<AssetServer>();
+    server.add_catalog(catalog);
+    server.add_provider(provider);
+    scene_id
+}
+
+pub(super) fn packed_assets<T: Asset>(
+    scene: &mut LitScene,
+    source_path: &str,
+    keys: &[String],
+    payloads: &[Vec<u8>],
+    group_id: u32,
+) -> (AssetId, Vec<Handle<T>>) {
+    let scene_id = install_packed_assets::<T>(scene, source_path, keys, payloads, group_id);
+    let server = scene.world_mut().resource_mut::<AssetServer>();
+    let handles: Vec<_> = keys
+        .iter()
+        .map(|key| server.load_key::<T>(key).unwrap())
+        .collect();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while handles.iter().any(|handle| handle.get().is_none()) && Instant::now() < deadline {
+        server.process_dependencies();
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert!(handles.iter().all(|handle| handle.get().is_some()));
+    (scene_id, handles)
+}
+
+pub(in crate::lighting) fn sky(gpu: &GpuDevice, color: Vec3) -> EnvironmentLighting {
     let texture = gpu
         .create_texture(&api::TextureDescriptor {
             label: Some("reflection fixture sky"),

@@ -15,16 +15,16 @@ pub struct Clusters {
 impl Clusters {
     /// One cluster listing the lights at `lights`.
     pub fn listing(gpu: &GpuDevice, lights: &[u32]) -> Self {
-        let storage = |label, words: &[u32]| {
+        let buffer = |label, words: &[u32], usage| {
             gpu.create_buffer_init(&api::BufferInitDescriptor {
                 label: Some(label),
                 contents: bytemuck::cast_slice(words),
-                usage: api::BufferUsages::STORAGE,
+                usage,
             })
             .unwrap()
         };
         let count = lights.len() as u32;
-        let params = storage(
+        let params = buffer(
             "test_light_cluster_params",
             &[
                 SIZE,
@@ -40,10 +40,19 @@ impl Clusters {
                 0,
                 0,
             ],
+            api::BufferUsages::UNIFORM,
         );
-        let clusters = storage("test_light_clusters", &[0, count, 0, 0]);
+        let clusters = buffer(
+            "test_light_clusters",
+            &[0, count, 0, 0],
+            api::BufferUsages::STORAGE,
+        );
         let indices = if lights.is_empty() { &[0][..] } else { lights };
-        let indices = storage("test_light_cluster_indices", indices);
+        let indices = buffer(
+            "test_light_cluster_indices",
+            indices,
+            api::BufferUsages::STORAGE,
+        );
         Self {
             params,
             clusters,

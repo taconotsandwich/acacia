@@ -78,8 +78,8 @@ fn all_features_enabled_registers_full_set() {
             "acacia::depth_copy",
             "acacia::decals",
             "acacia::ssao",
-            "acacia::deferred_lighting",
             "acacia::ssr",
+            "acacia::deferred_lighting",
             "acacia::tonemap",
             "acacia::composite",
         ]

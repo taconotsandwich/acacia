@@ -38,12 +38,12 @@ fn each_variant_declares_its_bindings() {
     assert_eq!(bindings(LightingVariant::Lights), [0, 1, 2, 3, 15, 20]);
     assert_eq!(
         bindings(LightingVariant::Unshadowed),
-        [0, 1, 2, 3, 10, 11, 12, 13, 14, 17, 18, 19, 23, 15, 20, 22]
+        [0, 1, 2, 3, 10, 11, 12, 13, 14, 16, 17, 18, 19, 15, 20, 22, 25]
     );
     assert_eq!(
         bindings(LightingVariant::Shadowed),
         (0..=14)
-            .chain([17, 18, 19, 23, 15, 20, 21, 22])
+            .chain([16, 17, 18, 19, 15, 20, 21, 22, 25])
             .collect::<Vec<_>>()
     );
 }
@@ -66,7 +66,58 @@ fn fragment_layout_image_counts_match_the_variant_budget() {
             .filter(|entry| matches!(entry.ty, acacia_gpu::api::BindingType::Texture { .. }))
             .count();
         assert_eq!(images, expected, "{variant:?}");
-        println!("LI28 actual LightingLayouts {variant:?}: fragment images={images}");
+        use acacia_gpu::api::{BindingType, BufferBindingType};
+        let storage = entries
+            .iter()
+            .filter(|entry| {
+                matches!(
+                    entry.ty,
+                    BindingType::Buffer {
+                        ty: BufferBindingType::Storage { .. },
+                        ..
+                    }
+                )
+            })
+            .count();
+        let uniform = entries
+            .iter()
+            .filter(|entry| {
+                matches!(
+                    entry.ty,
+                    BindingType::Buffer {
+                        ty: BufferBindingType::Uniform,
+                        ..
+                    }
+                )
+            })
+            .count();
+        assert_eq!(
+            storage,
+            if variant == LightingVariant::Lights {
+                3
+            } else {
+                4
+            }
+        );
+        assert_eq!(
+            uniform,
+            if variant == LightingVariant::Lights {
+                3
+            } else if variant.shadowed() {
+                6
+            } else {
+                5
+            }
+        );
+        assert!(entries.iter().any(|entry| entry.binding == 1
+            && matches!(
+                entry.ty,
+                BindingType::Buffer {
+                    ty: BufferBindingType::Uniform,
+                    ..
+                }
+            )));
+        println!("LI33 actual LightingLayouts {variant:?}: fragment images={images}, storage={storage}, uniform={uniform}");
     }
 }
 

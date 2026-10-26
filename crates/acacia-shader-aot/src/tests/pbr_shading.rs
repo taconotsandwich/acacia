@@ -13,6 +13,7 @@ const SHADING_DIR: &str = "shaders/pbr/shading/";
 /// strands and an Eye's iris normal among them.
 const SHADING_FUNCTIONS: [&str; 7] = [
     "shade_indirect",
+    "baked_diffuse_irradiance",
     "shade_direct",
     "shade_light",
     "shadow_visibility",
@@ -168,6 +169,30 @@ fn pbr_selected_entries_fit_their_lighting_variant_budget() {
                         }
                     }
                 }
+                assert!(
+                    counts[2] <= 4,
+                    "PBR storage exceeds the supported four-slot budget: {counts:?}"
+                );
+                assert!(
+                    counts[3] <= 12,
+                    "PBR uniforms exceed the portable budget: {counts:?}"
+                );
+                assert_eq!(
+                    lighting[2], 4,
+                    "one canonical atlas joins lights and the two cluster arrays"
+                );
+                let params = module
+                    .global_variables
+                    .iter()
+                    .find(|(_, global)| {
+                        global
+                            .binding
+                            .as_ref()
+                            .is_some_and(|binding| binding.group == 1 && binding.binding == 1)
+                    })
+                    .unwrap()
+                    .1;
+                assert_eq!(params.space, naga::AddressSpace::Uniform);
                 let shadowed = variant.defines.contains("HAS_SHADOWS");
                 let lighting_images = (if shadowed { 9 } else { 5 }) + u32::from(reflections);
                 let other_images = if set.name == PBR_GBUFFER.name {

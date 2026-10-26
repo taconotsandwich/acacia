@@ -26,6 +26,8 @@ impl Plugin for PbrPlugin {
         app.add_resource(crate::reflections::ReflectionState::default());
         app.schedule
             .add_exclusive_system(Phase::PreRender, crate::reflections::prepare);
+        app.schedule
+            .add_exclusive_system(Phase::PreRender, crate::probe_volumes::prepare);
         if let Some(pipeline) = app
             .world
             .get_resource_mut::<acacia_render::RenderPipeline>()

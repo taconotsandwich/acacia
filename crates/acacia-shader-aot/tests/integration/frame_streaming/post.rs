@@ -115,6 +115,7 @@ fn draw(
     graph.add_pass("present", |pass| {
         pass.read("anti_aliased_ldr");
         pass.read("ao_blurred");
+        pass.read("ssr_result");
         pass.read_buffer("hiz_pyramid");
         pass.write_color("target", TextureFormat::Rgba8Unorm);
     });

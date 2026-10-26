@@ -6,7 +6,7 @@
 #import "types.wgsl"
 #import "cluster_types.wgsl"
 
-@group(1) @binding(1) var<storage, read> light_cluster_params: LightClusterParams;
+@group(1) @binding(1) var<uniform> light_cluster_params: LightClusterParams;
 @group(1) @binding(2) var<storage, read> light_clusters: array<LightCluster>;
 @group(1) @binding(3) var<storage, read> light_cluster_indices: array<u32>;
 
