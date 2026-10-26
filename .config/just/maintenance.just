@@ -36,6 +36,10 @@ lockfiles:
     fi
     exit "$status"
 
+# Report committed lockfile version moves without resolving or changing locks.
+lockfile-changes base="HEAD" revision="":
+    @uv run --offline --no-cache --no-project python -I {{ quote(justfile_directory() / ".config/just/lockfile-changes.py") }} {{ quote(base) }} {{ quote(revision) }}
+
 # Keep `unsafe` out of the crates that forbid it: each crate root carries
 # #![forbid(unsafe_code)], and no non-test source spells the keyword, not even
 # in a comment or a string. Test sources sit in a `tests` folder or are named

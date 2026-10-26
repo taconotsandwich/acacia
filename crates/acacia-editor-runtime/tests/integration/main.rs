@@ -102,9 +102,9 @@ const COLOR_FIXTURES: [FixtureCase; 4] = [
 const NON_SQUARE_TOLERANCE: u8 = 1;
 // Apple M4 wgpu/Metal measured 1 across both RGBA8 target formats.
 const ODD_WIDTH_TOLERANCE: u8 = 1;
-// llvmpipe (Mesa 26.2.4, LLVM 22.1.8) on x86_64 measured 3 across every
-// decoded case and both RGBA8 target formats. It replaces each case's hardware
-// tolerance on a software adapter only.
+// Software adapters use an allowance of 3 for every decoded case and both
+// RGBA8 target formats. The fixture matrix validates it against the pinned
+// Mesa/LLVM image; hardware adapters retain each case's tolerance.
 const SOFTWARE_TOLERANCE: u8 = 3;
 
 /// Decode the fixture matrix, send the real planes through the production UI

@@ -252,9 +252,13 @@ async fn initialize_echoes_protocol_version_and_advertises_tools() {
 /// learns which revision it ends up speaking.
 #[tokio::test]
 async fn an_unserved_protocol_version_falls_back_to_the_newest_handshake_version() {
-    // The server's own revision is the SDK's newest, which has no
-    // `initialize`, so the handshake answers with the newest that does.
     let handshake_version = ProtocolVersion::LATEST_WITH_INITIALIZE;
+    let server = EditorMcpServer::new(unused_proxy());
+    let advertised = server.get_info().protocol_version;
+    assert_eq!(advertised, handshake_version);
+    assert!(server
+        .supported_protocol_versions()
+        .contains(&ProtocolVersion::V_2026_07_28));
     // The revision that replaced the handshake with per-request metadata, and
     // one no SDK will ever know.
     let post_handshake = ProtocolVersion::V_2026_07_28;
@@ -262,11 +266,7 @@ async fn an_unserved_protocol_version_falls_back_to_the_newest_handshake_version
         let (client, initialize) = McpClient::connect_with(unused_proxy(), requested).await;
         assert!(initialize.get("error").is_none(), "{initialize}");
         let negotiated = &initialize["result"]["protocolVersion"];
-        assert_eq!(
-            negotiated,
-            handshake_version.as_str(),
-            "asking for {requested}"
-        );
+        assert_eq!(negotiated, advertised.as_str(), "asking for {requested}");
         assert_ne!(negotiated, requested, "asking for {requested}");
         client.shutdown().await;
     }
