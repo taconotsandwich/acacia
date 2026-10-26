@@ -74,6 +74,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
             (
                 "acacia-editor-runtime",
                 "render_frame",
+                "game_view_camera_effects",
+                "all(+editor-package-acacia-post,+editor-package-acacia-rendering2d,+editor-package-acacia-rendering3d,+editor-package-acacia-ui,+editor-package-acacia-window)",
+            ),
+            (
+                "acacia-editor-runtime",
+                "render_frame",
                 "game_view_sky",
                 "all(+editor-package-acacia-environment3d,+editor-package-acacia-rendering2d,+editor-package-acacia-ui,+editor-package-acacia-window)",
             ),
