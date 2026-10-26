@@ -1,5 +1,5 @@
 //! Device layouts: the controls a kind of device has, each read from a
-//! `layouts/<Name>.toml` file shipped with its provider. A layout may extend
+//! typed `.acaciadata` source shipped with its provider. A layout may extend
 //! another and then has every control and usage of its base, so a device
 //! whose layout extends `Gamepad` binds wherever a `Gamepad` path does.
 //!
@@ -63,9 +63,22 @@ pub struct LayoutFile {
 
 #[cfg(feature = "layout-files")]
 impl LayoutFile {
-    /// Reads one `layouts/<Name>.toml` file.
+    /// Reads a typed InputDeviceLayoutAsset from canonical .acaciadata source.
     pub fn parse(source: &str) -> Result<Self, LayoutError> {
-        toml::from_str(source).map_err(|error| LayoutError::Parse(error.to_string()))
+        let mut table: toml::Table = toml::from_str(source)
+            .map_err(|error: toml::de::Error| LayoutError::Parse(error.to_string()))?;
+        if table
+            .remove("type")
+            .and_then(|value| value.as_str().map(str::to_owned))
+            != Some("InputDeviceLayoutAsset".to_owned())
+        {
+            return Err(LayoutError::Parse(
+                "expected type = \"InputDeviceLayoutAsset\"".into(),
+            ));
+        }
+        toml::Value::Table(table)
+            .try_into()
+            .map_err(|error: toml::de::Error| LayoutError::Parse(error.to_string()))
     }
 }
 

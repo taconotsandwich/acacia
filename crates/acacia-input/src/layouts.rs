@@ -11,10 +11,10 @@ pub fn builtin_layouts() -> LayoutTable {
         // Embedded as bytes: they are data the engine ships, read by the
         // layout parser, not text a test inspects.
         const FILES: [&[u8]; 4] = [
-            include_bytes!("../layouts/Keyboard.toml"),
-            include_bytes!("../layouts/Mouse.toml"),
-            include_bytes!("../layouts/Gamepad.toml"),
-            include_bytes!("../layouts/TouchScreen.toml"),
+            include_bytes!("../layouts/Keyboard.acaciadata"),
+            include_bytes!("../layouts/Mouse.acaciadata"),
+            include_bytes!("../layouts/Gamepad.acaciadata"),
+            include_bytes!("../layouts/TouchScreen.acaciadata"),
         ];
         static BUILTIN: std::sync::OnceLock<LayoutTable> = std::sync::OnceLock::new();
         BUILTIN

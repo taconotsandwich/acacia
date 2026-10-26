@@ -4,10 +4,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// The built-in layouts, the files acacia-input ships.
 const BUILTIN_LAYOUTS: [&str; 4] = [
-    include_str!("../../acacia-input/layouts/Keyboard.toml"),
-    include_str!("../../acacia-input/layouts/Mouse.toml"),
-    include_str!("../../acacia-input/layouts/Gamepad.toml"),
-    include_str!("../../acacia-input/layouts/TouchScreen.toml"),
+    include_str!("../../acacia-input/layouts/Keyboard.acaciadata"),
+    include_str!("../../acacia-input/layouts/Mouse.acaciadata"),
+    include_str!("../../acacia-input/layouts/Gamepad.acaciadata"),
+    include_str!("../../acacia-input/layouts/TouchScreen.acaciadata"),
 ];
 
 /// What an action's handle reads.
@@ -54,6 +54,9 @@ impl Layouts {
         let file: toml::Table = source
             .parse()
             .map_err(|error| format!("not a layout file: {error}"))?;
+        if file.get("type").and_then(toml::Value::as_str) != Some("InputDeviceLayoutAsset") {
+            return Err("expected type = \"InputDeviceLayoutAsset\"".into());
+        }
         let name = file
             .get("name")
             .and_then(toml::Value::as_str)
@@ -212,4 +215,24 @@ fn check_paths(action: &toml::Table, label: &str, layouts: &Layouts) -> Result<(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn typed_layout_assets_declare_controls_for_generated_handles() {
+        let body =
+            "name = \"ProviderPad\"\ncontrols = [{ name = \"Paddle\", value = \"button\" }]\n";
+        let mut layouts = Layouts::builtin();
+        assert!(layouts.add(body).is_err());
+        assert!(layouts
+            .add(&format!("type = \"OtherAsset\"\n{body}"))
+            .is_err());
+        layouts
+            .add(&format!("type = \"InputDeviceLayoutAsset\"\n{body}"))
+            .unwrap();
+        assert!(layouts.declares("ProviderPad/Paddle"));
+    }
 }

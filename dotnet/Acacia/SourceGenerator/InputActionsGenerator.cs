@@ -18,7 +18,7 @@ namespace Acacia.SourceGenerator
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
             var provider = context.AdditionalTextsProvider
-                .Where(static file => file.Path.EndsWith(".acaciadata", StringComparison.OrdinalIgnoreCase) || IsLayoutFile(file.Path))
+                .Where(static file => file.Path.EndsWith(".acaciadata", StringComparison.OrdinalIgnoreCase) || IsInputSettings(file.Path))
                 .Select(static (file, ct) => ReadInputSource(file.Path, file.GetText(ct)?.ToString() ?? ""));
 
             IncrementalValueProvider<string> namespaceProvider = context.AnalyzerConfigOptionsProvider

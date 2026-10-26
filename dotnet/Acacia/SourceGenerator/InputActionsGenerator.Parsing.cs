@@ -12,27 +12,20 @@ namespace Acacia.SourceGenerator
             "ACACIA802", "Invalid input asset", "{0}", "Acacia.Input",
             DiagnosticSeverity.Error, isEnabledByDefault: true);
 
-        internal static bool IsLayoutFile(string path)
-        {
-            string normalized = path.Replace('\\', '/');
-            return normalized.EndsWith(".toml", StringComparison.OrdinalIgnoreCase)
-                && (normalized.StartsWith("layouts/", StringComparison.OrdinalIgnoreCase)
-                    || normalized.IndexOf("/layouts/", StringComparison.OrdinalIgnoreCase) >= 0);
-        }
-
-        internal static InputSource ReadInputSource(string path, string source)
+        private static InputSource ReadInputSource(string path, string source)
         {
             try
             {
                 TomlTable root = GeneratorToml.Parse(source);
                 string? type = root.String("type");
                 return new InputSource(path, source,
-                    IsLayoutFile(path) || IsInputSettings(path) || type == "InputActionMapAsset" ? root : null, null);
+                    IsInputSettings(path) || type == "InputActionMapAsset" || type == "InputDeviceLayoutAsset" ? root : null, null);
             }
             catch (FormatException error)
             {
-                bool relevant = IsLayoutFile(path) || IsInputSettings(path)
-                    || source.IndexOf("InputActionMapAsset", StringComparison.Ordinal) >= 0;
+                bool relevant = IsInputSettings(path)
+                    || source.IndexOf("InputActionMapAsset", StringComparison.Ordinal) >= 0
+                    || source.IndexOf("InputDeviceLayoutAsset", StringComparison.Ordinal) >= 0;
                 return new InputSource(path, source, null, relevant ? error.Message : null);
             }
         }
@@ -110,7 +103,7 @@ namespace Acacia.SourceGenerator
                     foreach (string scheme in source.Root.Table("input").Table("schemes").Keys)
                         Schemes.Add(scheme);
                 }
-                if (!IsLayoutFile(source.Path)) return;
+                if (source.Root.String("type") != "InputDeviceLayoutAsset") return;
                 string name = RequiredString(source.Root, "name");
                 foreach (object value in source.Root.Array("controls"))
                 {

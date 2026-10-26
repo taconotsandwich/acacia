@@ -9,6 +9,7 @@ namespace Acacia.Engine.Tests;
 public partial class SourceGeneratorTests
 {
     private const string DiagnosticKeyboardLayout = """
+type = "InputDeviceLayoutAsset"
 name = "Keyboard"
 controls = [
     { name = "Space", value = "button", usages = ["Submit"] },
@@ -94,7 +95,8 @@ value = "Motion"
     {
         var (output, diagnostics) = RunInputDiagnosticGenerator(
             new InMemoryAdditionalText("/project/PlayerControls.acaciadata", BoundJump("path = \"SpecialPad/Paddle\"")),
-            new InMemoryAdditionalText("/provider/layouts/SpecialPad.toml", """
+            new InMemoryAdditionalText("/provider/assets/SpecialPad.acaciadata", """
+type = "InputDeviceLayoutAsset"
 name = "SpecialPad"
 extends = "Keyboard"
 controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
@@ -102,6 +104,21 @@ controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         Assert.DoesNotContain(output.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
         Assert.NotNull(output.GetTypeByMetadataName("Demo.PlayerControls+GameplayActions"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("type = \"OtherAsset\"\n")]
+    public void UntypedAndOtherAssetsCannotDeclareInputControls(string header)
+    {
+        var (_, diagnostics) = RunInputDiagnosticGenerator(
+            new InMemoryAdditionalText("/project/PlayerControls.acaciadata", BoundJump("path = \"SpecialPad/Paddle\"")),
+            new InMemoryAdditionalText("/provider/layouts/SpecialPad.acaciadata", header + """
+name = "SpecialPad"
+controls = [{ name = "Paddle", value = "button" }]
+"""));
+        Assert.Contains(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error
+            && diagnostic.GetMessage().Contains("SpecialPad/Paddle", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -202,7 +219,7 @@ value = "class"
     private static (Compilation Output, ImmutableArray<Diagnostic> Diagnostics) RunInputDiagnosticGenerator(
         params InMemoryAdditionalText[] assets)
     {
-        var files = assets.Append(new InMemoryAdditionalText("/engine/layouts/Keyboard.toml", DiagnosticKeyboardLayout))
+        var files = assets.Append(new InMemoryAdditionalText("/engine/input/Keyboard.acaciadata", DiagnosticKeyboardLayout))
             .Cast<AdditionalText>().ToImmutableArray();
         CSharpCompilation compilation = CSharpCompilation.Create(
             "InputDiagnosticsTest", references: PlatformReferences(),

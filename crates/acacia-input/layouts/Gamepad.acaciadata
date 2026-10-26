@@ -1,3 +1,4 @@
+type = "InputDeviceLayoutAsset"
 # The built-in gamepad, the base of every pad layout.
 name = "Gamepad"
 controls = [

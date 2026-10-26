@@ -1,3 +1,4 @@
+type = "InputDeviceLayoutAsset"
 # The built-in mouse.
 name = "Mouse"
 controls = [

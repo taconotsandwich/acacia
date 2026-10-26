@@ -1,3 +1,4 @@
+type = "InputDeviceLayoutAsset"
 # The built-in keyboard: one button per physical key, named by its W3C
 # KeyboardEvent.code, in the order of the C# Key enum.
 name = "Keyboard"
