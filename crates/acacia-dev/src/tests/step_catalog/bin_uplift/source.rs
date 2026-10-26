@@ -288,6 +288,12 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                 if at.api_unknown || !function.attrs.is_empty() {
                     names.directories.clear();
                 }
+                if !at.api_unknown && !unknown_api_attributes(&function.attrs) {
+                    names.process = Some(super::names::process_syntax::function(
+                        &function.sig,
+                        &function.block,
+                    ));
+                }
                 let test = test_attribute(&function.attrs);
                 let signature = spelled(|spelled| spelled.visit_signature(&function.sig));
                 let mut declared = typed(
@@ -382,7 +388,17 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                             parameters(&[&block.generics, &function.sig.generics]),
                             function.sig.receiver().is_some(),
                             spelled(|spelled| spelled.visit_signature(&function.sig)),
-                            Names::of(|collector| collector.visit_block(&function.block)),
+                            {
+                                let mut names =
+                                    Names::of(|collector| collector.visit_block(&function.block));
+                                if !at.api_unknown && !unknown_api_attributes(&function.attrs) {
+                                    names.process = Some(super::names::process_syntax::function(
+                                        &function.sig,
+                                        &function.block,
+                                    ));
+                                }
+                                names
+                            },
                         ),
                         ImplItem::Const(value) => (
                             value.ident.to_string(),

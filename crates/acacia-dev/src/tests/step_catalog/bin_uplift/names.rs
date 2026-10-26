@@ -9,6 +9,8 @@ use syn::visit::{self, Visit};
 use syn::{Lit, Pat, UseTree};
 #[path = "directory_syntax.rs"]
 mod directory_syntax;
+#[path = "process_syntax.rs"]
+pub(super) mod process_syntax;
 #[path = "vector_tracking.rs"]
 mod vector_tracking;
 use vector_tracking::Vector;
@@ -40,6 +42,7 @@ pub(super) struct Names {
     pub(super) local_bindings: BTreeSet<String>,
     pub(super) binding_patterns_unknown: bool,
     pub(super) directories: Vec<directory_syntax::Directory>,
+    pub(super) process: Option<process_syntax::Function>,
     pub(super) methods: BTreeSet<String>,
     pub(super) macros: BTreeSet<Vec<String>>,
     /// In source order, so a flag and its value stay together.

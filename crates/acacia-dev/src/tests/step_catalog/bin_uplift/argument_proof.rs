@@ -171,7 +171,7 @@ impl Program {
 
     /// Reuse the existing explicit import path owner. Unknown imports, local
     /// items, generic owners, globs and module shadows cannot prove an API.
-    fn imported_path(&self, id: Id, path: &[String]) -> Option<Vec<String>> {
+    pub(super) fn imported_path(&self, id: Id, path: &[String]) -> Option<Vec<String>> {
         let first = path.first()?;
         let item = self.item(id);
         let unit = &self.crates[id.0].unit;

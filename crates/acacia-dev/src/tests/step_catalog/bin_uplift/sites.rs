@@ -104,6 +104,7 @@ fn starts_process(program: &Program, id: Id, words: &[String], test: Option<usiz
                 .selected(at, words, test)
                 .iter()
                 .any(|names| names.spawns.iter().any(|spawned| spawned != "cargo"))
+                && !program.only_inspects(at, test)
         })
 }
 

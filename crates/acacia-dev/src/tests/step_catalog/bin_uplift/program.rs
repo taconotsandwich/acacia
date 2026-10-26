@@ -15,6 +15,8 @@ use super::names::{Argument, Names};
 mod argument_proof;
 #[path = "directory_proof.rs"]
 mod directory_proof;
+#[path = "process_proof.rs"]
+mod process_proof;
 use super::source::{Item, Kind, Unit};
 
 /// An item: its crate's index, then its index in the crate.
