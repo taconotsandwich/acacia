@@ -64,7 +64,7 @@ fast-cli-command-output:
 
 # acacia bake-lighting writes probe volume data beside the scene
 [group("fast"), group("general")]
-[metadata("id=fast.cli-bake-lighting", "timeout=1200", "kind=nextest", "resource=acacia-cli-bin")]
+[metadata("id=fast.cli-bake-lighting", "timeout=1200", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-cli-bake-lighting:

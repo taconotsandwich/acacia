@@ -7,7 +7,7 @@ editor-play-child-fixture:
 
 # compiled Play child on a controlled clock
 [group("gpu"), group("gpu-runtime"), group("unix-desktop")]
-[metadata("id=editor.controlled-play-child-fixture", "timeout=1200", "host=unix-desktop", "resource=acacia-dev-test-bin")]
+[metadata("id=editor.controlled-play-child-fixture", "timeout=1200", "host=unix-desktop")]
 editor-controlled-play-child-fixture:
     rm -f target/acacia-dev/controlled-play-child-fixture/debug/examples/controlled-play-child
     env -u CARGO_BUILD_TARGET cargo run -p acacia-dev -- fixture controlled-play-child
