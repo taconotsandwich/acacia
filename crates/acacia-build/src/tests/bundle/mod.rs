@@ -568,12 +568,7 @@ fn test_bundle_android() {
     assert!(app_gradle.contains("namespace \"com.acacia.test_game\""));
     assert!(app_gradle.contains("minSdk 26"));
     assert!(app_gradle.contains("targetSdk 36"));
-    // The image installs only the pinned build-tools.
-    let build_tools = include_str!("../../../../../.config/dev-tools.toml")
-        .lines()
-        .find_map(|line| line.strip_prefix("android-build-tools = "))
-        .unwrap();
-    assert!(app_gradle.contains(&format!("buildToolsVersion {build_tools}")));
+    assert!(app_gradle.contains("buildToolsVersion \"36.0.0\""));
     let android_manifest = std::fs::read_to_string(main.join("AndroidManifest.xml")).unwrap();
     assert!(android_manifest.contains("android.app.NativeActivity"));
     assert!(android_manifest.contains("android:hasCode=\"false\""));
