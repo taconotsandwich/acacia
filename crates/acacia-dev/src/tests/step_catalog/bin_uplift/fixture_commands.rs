@@ -2,7 +2,9 @@
 //! its publication destinations are not executables that the command starts.
 
 use super::effects::{Build, Effects, Env, Reader, Slot};
+use super::{before, beside};
 use crate::fixtures::{Fixture, FIXTURE_DEBUGINFO_ENV};
+use crate::step_catalog::live_catalog_steps;
 
 impl Reader<'_> {
     /// Read a fully known fixture invocation from its runtime metadata. Other
@@ -156,4 +158,42 @@ fn a_selected_fixture_keeps_its_build_publication_and_real_conflicts() {
         let words = args.into_iter().map(str::to_owned).collect::<Vec<_>>();
         assert!(!reader.fixture_command(&outer, &words, &Env::new(), &mut Effects::default(), 0,));
     }
+}
+
+#[test]
+fn host_breadth_waits_for_the_compiled_child_it_executes() {
+    let steps = live_catalog_steps();
+    let host = steps
+        .iter()
+        .find(|step| step.id == "breadth.acacia-editor-host")
+        .unwrap();
+    let producer = steps
+        .iter()
+        .find(|step| step.id == "editor.play-child-fixture")
+        .unwrap();
+    assert!(host.dependencies.contains(&producer.id));
+    assert!(host
+        .dependencies
+        .iter()
+        .any(|id| id == "import.fixture-worker"));
+    assert_eq!(host.probe.as_deref(), Some("gpu-adapter-hardware"));
+    assert!(host.resources.iter().any(|resource| resource == "gpu"));
+    assert_eq!(
+        host.env.get("ACACIA_PLAY_CHILD_PATH"),
+        Some(&crate::step_catalog::EnvValue::Workspace(
+            crate::fixtures::PLAY_CHILD.published.to_owned()
+        ))
+    );
+    assert_eq!(beside(host, producer, &before(&steps)), (false, false));
+
+    // Removing this real producer edge restores overlap on their shared host.
+    let mut missing = steps.clone();
+    let host_at = missing.iter().position(|step| step.id == host.id).unwrap();
+    missing[host_at]
+        .dependencies
+        .retain(|id| id != &producer.id);
+    assert_eq!(
+        beside(&missing[host_at], producer, &before(&missing)),
+        (false, true)
+    );
 }
