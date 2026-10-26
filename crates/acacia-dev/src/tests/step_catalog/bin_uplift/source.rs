@@ -77,6 +77,8 @@ pub(super) struct Unit {
     pub(super) uses: BTreeMap<Vec<String>, Vec<(String, Vec<String>)>>,
     pub(super) opaque_imports: BTreeSet<Vec<String>>,
     pub(super) types: BTreeMap<String, BTreeSet<String>>,
+    /// Lexical type-namespace declarations, retaining every cfg alternative.
+    pub(super) declarations: BTreeMap<Vec<String>, BTreeSet<String>>,
 }
 
 /// Every path segment a piece of syntax spells, type arguments among them.
@@ -181,6 +183,22 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
             ..*at
         };
         let at = &context;
+        let declared = match syntax {
+            SynItem::Struct(item) => Some(&item.ident),
+            SynItem::Enum(item) => Some(&item.ident),
+            SynItem::Union(item) => Some(&item.ident),
+            SynItem::Type(item) => Some(&item.ident),
+            SynItem::Trait(item) => Some(&item.ident),
+            SynItem::TraitAlias(item) => Some(&item.ident),
+            SynItem::Mod(item) => Some(&item.ident),
+            _ => None,
+        };
+        if let Some(name) = declared {
+            unit.declarations
+                .entry(at.module.to_vec())
+                .or_default()
+                .insert(name.to_string());
+        }
         let item = |name: String, owners: Vec<String>, kind, test, generics, receiver, names| {
             Item {
                 module: at.module.to_vec(),
@@ -472,12 +490,15 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                 if unknown_api_attributes(&declaration.attrs) {
                     unit.opaque_imports.insert(at.module.to_vec());
                 }
-                if let Some((_, local)) = &declaration.rename {
-                    unit.uses
-                        .entry(at.module.to_vec())
-                        .or_default()
-                        .push((local.to_string(), vec![declaration.ident.to_string()]));
-                }
+                let local = declaration
+                    .rename
+                    .as_ref()
+                    .map(|(_, local)| local)
+                    .unwrap_or(&declaration.ident);
+                unit.uses
+                    .entry(at.module.to_vec())
+                    .or_default()
+                    .push((local.to_string(), vec![declaration.ident.to_string()]));
             }
             SynItem::Use(declaration) => {
                 if unknown_api_attributes(&declaration.attrs) {

@@ -171,3 +171,117 @@ fn model_data() { fixture::inspect(std::path::Path::new(".")); assert!("target/d
         );
     }
 }
+
+fn scoped_inspection(library: &str) -> Fixture {
+    fixture(
+        library,
+        "fn main() {}",
+        &[(
+            "model",
+            r#"
+#[test]
+fn model_data() {
+    let expected = "target/debug/tool";
+    fixture::inspector::inspect(std::path::Path::new("."));
+    assert!(expected.ends_with("tool"));
+}
+"#,
+        )],
+        None,
+    )
+}
+
+#[test]
+fn local_standard_imports_are_not_shadowed_by_sibling_or_outer_types() {
+    for declarations in [
+        "mod unrelated { pub struct Command; pub struct Path; pub trait CommandExt {} }",
+        "struct Command; struct Path; trait CommandExt {}",
+    ] {
+        let fixture = scoped_inspection(&format!(
+            "{declarations}\npub mod inspector {{ {INSPECTOR} }}"
+        ));
+        let steps = inspection_steps();
+        let actual = fixture.findings(&steps, true);
+        assert!(actual.is_empty(), "{declarations}: {actual:?}");
+        let direct = step("direct", LINUX, &["target/debug/tool"]);
+        assert_eq!(
+            fixture.findings(&[direct, steps[1].clone()], true),
+            ["direct and writer: target/debug/tool"]
+        );
+    }
+}
+
+#[test]
+fn same_scope_declarations_and_unproven_parent_imports_keep_conflicts() {
+    let mut variants = [
+        "struct Command;",
+        "enum Command {}",
+        "union Command { value: u8 }",
+        "type r#Command = opaque::Command;",
+        "trait Command {}",
+        "trait Command = opaque::Trait;",
+        "extern crate Command;",
+        "extern crate opaque as Command;",
+        "mod Command {}",
+        "mod std {}",
+    ]
+    .into_iter()
+    .map(|declaration| {
+        format!("pub mod inspector {{ #[cfg(feature = \"custom\")] {declaration} {INSPECTOR} }}")
+    })
+    .collect::<Vec<_>>();
+    // A child cannot inherit its parent's imports as its own API provenance.
+    variants.push(format!(
+        "use std::process::{{Command, Stdio}}; pub mod inspector {{ {} }}",
+        INSPECTOR.replace("use std::process::{Command, Stdio};", "")
+    ));
+    // Existing glob and opaque import boundaries remain conservative too.
+    variants.push(format!(
+        "use unknown::*; pub mod inspector {{ {INSPECTOR} }}"
+    ));
+    variants.push(format!(
+        "pub mod inspector {{ #[opaque] use unknown::Other; {INSPECTOR} }}"
+    ));
+    for library in variants {
+        let fixture = scoped_inspection(&library);
+        assert_eq!(
+            fixture.findings(&inspection_steps(), true),
+            ["read and writer: target/debug/tool"],
+            "{library}"
+        );
+    }
+}
+
+#[test]
+fn actual_catalog_inspector_preserves_commands_across_its_real_module_tree() {
+    use super::super::program::Program;
+    use super::super::source::unit;
+
+    let root = crate::workspace_root()
+        .unwrap()
+        .join("crates/acacia-dev/src/main.rs");
+    let compiled = unit(&root).unwrap();
+    // Retain the real model type: it participates in dynamic reachability,
+    // while its unrelated module must not shadow the inspector's std import.
+    assert!(compiled.types.contains_key("Command"));
+    let program = Program::new(vec![Crate {
+        package: "acacia-dev".to_owned(),
+        target: "acacia-dev".to_owned(),
+        kind: "bin".to_owned(),
+        unit: compiled,
+        external_dependencies: BTreeMap::new(),
+        deps: BTreeMap::new(),
+        normal: BTreeSet::new(),
+    }]);
+    let inspectors = program
+        .ids()
+        .filter(|id| {
+            let item = program.item(*id);
+            item.module == ["step_catalog", "dump"] && item.name == "read"
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(inspectors.len(), 1);
+    for test in [None, Some(0)] {
+        assert!(program.only_inspects(inspectors[0], test), "{test:?}");
+    }
+}

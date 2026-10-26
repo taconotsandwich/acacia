@@ -132,6 +132,11 @@ impl Program {
         let unit = &self.crates[id.0].unit;
         !item.generics.iter().any(|name| logical_name(name) == root)
             && !unit.types.keys().any(|name| logical_name(name) == root)
+            && !unit
+                .declarations
+                .values()
+                .flatten()
+                .any(|name| logical_name(name) == root)
             && !self.crates[id.0].deps.contains_key(root)
             && !self.modules[id.0]
                 .iter()
@@ -142,7 +147,11 @@ impl Program {
                     .get(&item.module[..end])
                     .into_iter()
                     .flatten()
-                    .any(|(name, _)| logical_name(name) == root || name == "*")
+                    .any(|(name, target)| {
+                        name == "*"
+                            || (logical_name(name) == root
+                                && (name != root || target.len() != 1 || target[0] != root))
+                    })
             })
     }
 
@@ -176,7 +185,12 @@ impl Program {
         let item = self.item(id);
         let unit = &self.crates[id.0].unit;
         if !self.lexically_unshadowed(id, path)
-            || unit.types.keys().any(|name| logical_name(name) == first)
+            || unit
+                .declarations
+                .get(&item.module)
+                .into_iter()
+                .flatten()
+                .any(|name| logical_name(name) == first)
             || unit
                 .opaque_imports
                 .iter()
@@ -184,44 +198,37 @@ impl Program {
         {
             return None;
         }
-        let mut resolved = None;
-        for end in (0..=item.module.len()).rev() {
-            let imports = unit
+        // Unknown ancestor imports still prevent proof; an explicit `use`
+        // itself is visible only in the module that declares it.
+        for end in 0..=item.module.len() {
+            if unit
                 .uses
                 .get(&item.module[..end])
                 .into_iter()
                 .flatten()
-                .collect::<Vec<_>>();
-            if imports.iter().any(|(name, _)| {
-                name == "*" || (name.starts_with("r#") && logical_name(name) == first)
-            }) {
-                return None;
-            }
-            if resolved.is_some() {
-                continue;
-            }
-            let bindings = imports
-                .iter()
-                .filter(|(name, _)| name == first)
-                .collect::<Vec<_>>();
-            if !bindings.is_empty() {
-                if bindings.len() != 1 {
-                    return None;
-                }
-                let mut target = bindings[0].1.clone();
-                target.extend_from_slice(&path[1..]);
-                resolved = Some(target);
-            } else if self.modules[id.0].contains(
-                &item.module[..end]
-                    .iter()
-                    .cloned()
-                    .chain(path.first().cloned())
-                    .collect::<Vec<_>>(),
-            ) {
+                .any(|(name, _)| {
+                    name == "*" || (name.starts_with("r#") && logical_name(name) == first)
+                })
+            {
                 return None;
             }
         }
-        Some(resolved.unwrap_or_else(|| path.to_vec()))
+        let bindings = unit
+            .uses
+            .get(&item.module)
+            .into_iter()
+            .flatten()
+            .filter(|(name, _)| name == first)
+            .collect::<Vec<_>>();
+        match bindings.as_slice() {
+            [] => Some(path.to_vec()),
+            [(_, target)] => {
+                let mut resolved = target.clone();
+                resolved.extend_from_slice(&path[1..]);
+                Some(resolved)
+            }
+            _ => None,
+        }
     }
 
     fn passes_process_args(&self, caller: Id, callee: Id, parameter: usize) -> bool {
