@@ -64,13 +64,7 @@ fn cs_main(@builtin(global_invocation_id) id: vec3<u32>) {
     );
 }
 "#,
-    includes: &[(
-        "shaders/pbr/shading/lookup.wgsl",
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../shaders/pbr/shading/lookup.wgsl"
-        )),
-    )],
+    includes: acacia_material::shader_registry::PBR_DEFERRED_LIGHTING.includes,
     define_sets: &[&[]],
 };
 
