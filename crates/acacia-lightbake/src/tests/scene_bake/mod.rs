@@ -362,7 +362,13 @@ fn probes_above_an_emissive_floor_see_it_below_them() {
         seed: 3,
         ..Default::default()
     };
-    let baked = bake_volumes(&scene, std::slice::from_ref(&volume), &profile);
+    let baked = bake_volumes(
+        &scene,
+        std::slice::from_ref(&volume),
+        &profile,
+        &crate::BakeControl::default(),
+    )
+    .unwrap();
     assert_eq!(baked.len(), 1);
     let (node, data) = &baked[0];
     assert_eq!(*node, Uuid::from_u128(7));
@@ -389,7 +395,10 @@ fn probes_above_an_emissive_floor_see_it_below_them() {
         }
     }
     // The same profile bakes the same probes.
-    assert_eq!(bake_volumes(&scene, &[volume], &profile), baked);
+    assert_eq!(
+        bake_volumes(&scene, &[volume], &profile, &crate::BakeControl::default()).unwrap(),
+        baked
+    );
 }
 
 #[test]
@@ -416,7 +425,8 @@ fn probes_in_walls_move_out_or_take_the_light_around_them() {
         seed: 5,
         ..Default::default()
     };
-    let (_, data) = &bake_volumes(&scene, &[volume], &profile)[0];
+    let (_, data) =
+        &bake_volumes(&scene, &[volume], &profile, &crate::BakeControl::default()).unwrap()[0];
     assert_eq!(data.counts(), [5, 2, 2]);
     let probe = |x: usize, y: usize, z: usize| data.sample((z * 2 + y) * 5 + x).unwrap();
     let moved = probe(0, 0, 0);
@@ -488,7 +498,13 @@ fn a_saved_scene_bakes_its_enabled_volumes_beside_it() {
         samples: 4,
         ..Default::default()
     };
-    let bake = bake_scene_lighting(project.path(), &scene, &profile).unwrap();
+    let bake = bake_scene_lighting(
+        project.path(),
+        &scene,
+        &profile,
+        &crate::BakeControl::default(),
+    )
+    .unwrap();
     assert_eq!(bake.warnings, Vec::<String>::new());
     assert_eq!(bake.volumes.len(), 1);
     let volume = &bake.volumes[0];
@@ -515,12 +531,17 @@ fn a_saved_scene_bakes_its_enabled_volumes_beside_it() {
         ..Default::default()
     };
     assert!(matches!(
-        bake_scene_lighting(project.path(), &scene, &none),
+        bake_scene_lighting(
+            project.path(),
+            &scene,
+            &none,
+            &crate::BakeControl::default()
+        ),
         Err(SceneBakeError::InvalidProfile)
     ));
     let absent = project.path().join("scenes/absent.acacia");
     assert!(matches!(
-        bake_scene_lighting(project.path(), &absent, &profile),
+        bake_scene_lighting(project.path(), &absent, &profile, &crate::BakeControl::default()),
         Err(SceneBakeError::Read { path, .. }) if path == absent
     ));
 }
@@ -539,7 +560,13 @@ fn baked_static_indirect_does_not_freeze_the_sky() {
         position: Vec3::ZERO,
         rotation: Quat::IDENTITY,
     }];
-    let baked = bake_volumes(&scene, &volumes, &LightingBakeProfile::default());
+    let baked = bake_volumes(
+        &scene,
+        &volumes,
+        &LightingBakeProfile::default(),
+        &crate::BakeControl::default(),
+    )
+    .unwrap();
     assert_eq!(baked[0].1.sample(0).unwrap().l0, Vec3::ZERO);
 }
 
@@ -564,6 +591,7 @@ LightmapScale = 1.0
             samples: 4,
             ..Default::default()
         },
+        &crate::BakeControl::default(),
     );
     assert!(
         result.is_err(),

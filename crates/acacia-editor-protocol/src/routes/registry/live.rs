@@ -1,5 +1,6 @@
 pub mod api {
     pub const LIGHTING_BAKE_REFLECTIONS: &str = "Acacia.Editor.Lighting.BakeReflections";
+    pub const LIGHTING_BAKE_SCENE: &str = "Acacia.Editor.Lighting.BakeScene";
     pub const SESSION_JOBS_CANCEL: &str = "Acacia.Editor.Session.Jobs.Cancel";
     pub const BUILD_BUILD_PIPELINE_BUILD: &str = "Acacia.Editor.Build.BuildPipeline.Build";
     pub const VIEWPORT_RENDER_FRAME: &str = "Acacia.Editor.Viewport.RenderFrame";
@@ -24,6 +25,14 @@ pub static ROUTES: &[RouteSpec] = &[
         description: "Bake enabled reflection probes using the canonical capture pipeline and report an asynchronous job.", arguments: &[], result: "u64 EditorJobId",
         refresh: &[RefreshTarget::Jobs, RefreshTarget::Console], notes: &[],
         binding: RouteBinding::Live(LiveRoute::BakeReflectionProbes),
+    },
+    RouteSpec {
+        constant: "LIGHTING_BAKE_SCENE", api: api::LIGHTING_BAKE_SCENE, kind: RouteKind::CommandValue,
+        requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
+        description: "Bake the saved world's probe volumes and lightmaps off the editor thread.", arguments: &[RouteArgument { name: "profile", ty: "string", required: false,
+            description: "Project-relative LightingBakeProfile source; omitted uses engine defaults." },], result: "u64 EditorJobId",
+        refresh: &[RefreshTarget::Jobs, RefreshTarget::Console], notes: &[],
+        binding: RouteBinding::Live(LiveRoute::BakeSceneLighting),
     },
     RouteSpec {
         constant: "SESSION_JOBS_CANCEL", api: api::SESSION_JOBS_CANCEL, kind: RouteKind::Command,

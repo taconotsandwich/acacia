@@ -1,4 +1,5 @@
 use acacia_editor::session::EditorSession;
+use acacia_light3d::LightingBakeProfile;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 use uuid::Uuid;
@@ -89,5 +90,26 @@ impl Input {
         std::fs::read(&self.scene).is_ok_and(|source| source == self.source)
             && acacia_asset::ProjectImportStore::open(&self.project)
                 .is_ok_and(|store| store.generation_sha256() == self.generation.as_ref())
+    }
+
+    pub fn profile(&self, path: Option<&str>) -> Result<LightingBakeProfile, String> {
+        let Some(path) = path else {
+            return Ok(LightingBakeProfile::default());
+        };
+        acacia_asset::AssetKey::project(path).map_err(|error| error.to_string())?;
+        let file = self
+            .project
+            .join(path)
+            .canonicalize()
+            .map_err(|error| error.to_string())?;
+        if !file.starts_with(self.project.join("assets"))
+            || file
+                .extension()
+                .is_none_or(|extension| extension != "acaciadata")
+        {
+            return Err("Choose a LightingBakeProfile data asset inside assets.".into());
+        }
+        let source = std::fs::read_to_string(file).map_err(|error| error.to_string())?;
+        acacia_lightbake::parse_lighting_bake_profile(&source)
     }
 }

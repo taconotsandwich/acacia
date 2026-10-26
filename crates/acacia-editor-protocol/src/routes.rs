@@ -153,6 +153,7 @@ pub enum LiveRoute {
     DockSelectPanel,
     BuildScripts,
     BakeReflectionProbes,
+    BakeSceneLighting,
     CancelJob,
     ReloadScripts,
     SelectAsset,

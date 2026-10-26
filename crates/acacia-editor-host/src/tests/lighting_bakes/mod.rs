@@ -1,7 +1,9 @@
 use super::*;
 use acacia_editor::state::EditorState;
+use acacia_light3d::{LightingBakeProfile, ProbeVolumeData};
 
 mod input;
+mod workflow;
 
 fn saved() -> (tempfile::TempDir, EditorSession) {
     let project = tempfile::tempdir().unwrap();

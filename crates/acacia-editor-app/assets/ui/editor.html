@@ -340,6 +340,7 @@
             <label class="inspector-empty-title">No selection</label>
             <label class="inspector-empty-hint">Select a world node or asset to inspect it.</label>
           </div>
+          <label class="inspector-lighting-status" data-bind-visible="inspector-lighting-visible" data-bind-text="inspector-lighting"></label>
           <list-view id="inspector-fields" data-items="inspector-fields" data-item-template="inspector-row" data-bind-visible="inspector-has-selection" estimated-item-height="26" overscan="3"></list-view>
           <div id="settings-page" data-bind-visible="settings-page-visible"><div id="settings-page-content"></div></div>
           <label class="error" data-bind-visible="inspector-has-error" data-bind-text="inspector-error"></label>

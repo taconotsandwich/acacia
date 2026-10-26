@@ -3,7 +3,14 @@ use crate::scene_bake::tests::{closed_box, wall};
 use crate::CpuBackend;
 
 fn place(scene: &BakeScene, grid: &[Vec3], step: f32) -> Vec<PlacedProbe> {
-    place_probes(scene, &CpuBackend::new(scene), grid, step)
+    place_probes(
+        scene,
+        &CpuBackend::new(scene),
+        grid,
+        step,
+        &crate::BakeControl::default(),
+    )
+    .unwrap()
 }
 
 fn sample(l0: f32, validity: f32) -> ProbeVolumeSample {

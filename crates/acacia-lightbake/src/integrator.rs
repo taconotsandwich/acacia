@@ -17,6 +17,7 @@ use crate::rng::{mix, Pcg32};
 use crate::sampling::cosine_hemisphere;
 use crate::scene::BakeScene;
 use crate::sh::ShL1;
+use crate::{BakeCancelled, BakeControl};
 
 const PROBES_PER_TASK: usize = 16;
 /// The first path vertex that may end a path by Russian roulette.
@@ -60,10 +61,13 @@ pub fn bake_probes<B: TraceBackend + ?Sized>(
     backend: &B,
     positions: &[Vec3],
     settings: &BakeSettings,
-) -> Vec<ShL1> {
+    control: &BakeControl,
+) -> Result<Vec<ShL1>, BakeCancelled> {
+    control.checkpoint()?;
+    control.report(0, positions.len());
     let mut probes = vec![ShL1::default(); positions.len()];
     if settings.samples == 0 {
-        return probes;
+        return Ok(probes);
     }
     let tasks = positions.len().div_ceil(PROBES_PER_TASK);
     let threads = match settings.threads {
@@ -81,12 +85,15 @@ pub fn bake_probes<B: TraceBackend + ?Sized>(
                 first,
                 settings,
                 out,
-            );
+                control,
+            )?;
+            control.report(first + out.len(), positions.len());
         }
-        return probes;
+        return Ok(probes);
     }
     let next_task = AtomicUsize::new(0);
-    std::thread::scope(|scope| {
+    let completed = AtomicUsize::new(0);
+    std::thread::scope(|scope| -> Result<(), BakeCancelled> {
         let workers: Vec<_> = (0..threads)
             .map(|_| {
                 scope.spawn(|| {
@@ -94,13 +101,24 @@ pub fn bake_probes<B: TraceBackend + ?Sized>(
                     loop {
                         let task = next_task.fetch_add(1, Ordering::Relaxed);
                         if task >= tasks {
-                            return finished;
+                            return Ok::<_, BakeCancelled>(finished);
                         }
+                        control.checkpoint()?;
                         let first = task * PROBES_PER_TASK;
                         let task_positions =
                             &positions[first..(first + PROBES_PER_TASK).min(positions.len())];
                         let mut out = vec![ShL1::default(); task_positions.len()];
-                        bake_task(scene, backend, task_positions, first, settings, &mut out);
+                        bake_task(
+                            scene,
+                            backend,
+                            task_positions,
+                            first,
+                            settings,
+                            &mut out,
+                            control,
+                        )?;
+                        let done = completed.fetch_add(out.len(), Ordering::Relaxed) + out.len();
+                        control.report(done, positions.len());
                         finished.push((first, out));
                     }
                 })
@@ -109,13 +127,15 @@ pub fn bake_probes<B: TraceBackend + ?Sized>(
         for worker in workers {
             let finished = worker
                 .join()
-                .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+                .unwrap_or_else(|panic| std::panic::resume_unwind(panic))?;
             for (first, out) in finished {
                 probes[first..first + out.len()].copy_from_slice(&out);
             }
         }
-    });
-    probes
+        Ok(())
+    })?;
+    control.checkpoint()?;
+    Ok(probes)
 }
 
 struct Path {
@@ -136,7 +156,9 @@ fn bake_task<B: TraceBackend + ?Sized>(
     first: usize,
     settings: &BakeSettings,
     out: &mut [ShL1],
-) {
+    control: &BakeControl,
+) -> Result<(), BakeCancelled> {
+    control.checkpoint()?;
     let samples = settings.samples as usize;
     let mut paths = Vec::with_capacity(positions.len() * samples);
     let mut rays = Vec::with_capacity(positions.len() * samples);
@@ -163,6 +185,7 @@ fn bake_task<B: TraceBackend + ?Sized>(
     let mut hits = Vec::new();
     let mut shadows = Shadows::default();
     for vertex in 1..=settings.bounces.saturating_add(1) {
+        control.checkpoint()?;
         if active.is_empty() {
             break;
         }
@@ -187,10 +210,12 @@ fn bake_task<B: TraceBackend + ?Sized>(
         active = next_active;
         rays = next_rays;
     }
+    control.checkpoint()?;
     let weight = 4.0 * PI / samples as f32;
     for path in &paths {
         out[path.probe].add_sample(path.direction, path.radiance, weight);
     }
+    Ok(())
 }
 
 /// What a path may still do at one vertex.

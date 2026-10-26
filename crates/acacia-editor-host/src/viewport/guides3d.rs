@@ -7,6 +7,8 @@ use super::camera::view_projection;
 use super::drawing::{project_world_point, OverlayMarks};
 use super::ViewportRenderer;
 use crate::gizmo_geometry;
+#[path = "guides3d/lighting.rs"]
+mod lighting;
 
 const EDITOR_GUIDE_LIGHT_POINT: [u8; 4] = [255, 214, 89, 190];
 const EDITOR_GUIDE_LIGHT_POINT_SELECTED: [u8; 4] = [255, 235, 140, 255];
@@ -121,6 +123,7 @@ impl ViewportRenderer {
         let width = self.width.max(1) as f32;
         let height = self.height.max(1) as f32;
         let selected = self.selected_entity();
+        self.draw_baked_lighting_guides(marks, view_proj);
 
         self.app
             .world

@@ -359,6 +359,25 @@ impl BackgroundWorkCoordinator {
         // Another window rewriting the recents reports itself nowhere, so
         // their file is checked as often as the assets: a metadata read, and
         // a read of the file only once that moved.
+        #[cfg(feature = "editor-package-acacia-rendering3d")]
+        if scan_due {
+            let profile = match session.presentation().lighting_profile.as_deref() {
+                None => Ok(acacia_light3d::LightingBakeProfile::default()),
+                Some(path) => {
+                    std::fs::read_to_string(std::path::Path::new(session.project_path()).join(path))
+                        .map_err(|error| error.to_string())
+                        .and_then(|source| acacia_lightbake::parse_lighting_bake_profile(&source))
+                }
+            };
+            let status = match profile {
+                Ok(_) => render.lighting_status(&session.snapshot().inspector_target_id),
+                Err(error) => format!("Bake profile: {error}"),
+            };
+            if session.presentation().lighting_status != status {
+                session.presentation_mut().lighting_status = status;
+                extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Inspector]);
+            }
+        }
         if scan_due && session.reread_recent_projects() {
             extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Project]);
         }

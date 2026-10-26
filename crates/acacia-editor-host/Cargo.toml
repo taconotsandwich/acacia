@@ -138,6 +138,7 @@ editor-package-acacia-rendering3d = [
     "editor-package-acacia-rendering",
     "editor-package-acacia-post",
     "dep:acacia-light3d",
+    "dep:acacia-lightbake",
     "dep:acacia-line",
     "dep:acacia-material",
     "dep:acacia-mesh",
@@ -225,6 +226,7 @@ acacia-import = { path = "../acacia-import", default-features = false, optional 
 acacia-input = { path = "../acacia-input", optional = true }
 acacia-image = { path = "../acacia-image", optional = true }
 acacia-light3d = { path = "../acacia-light3d", features = ["authoring"], optional = true }
+acacia-lightbake = { path = "../acacia-lightbake", features = ["scene"], optional = true }
 acacia-line = { path = "../acacia-line", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring", "lz4", "zstd"] }
 acacia-material = { path = "../acacia-material", features = ["profiler-gpu"], optional = true }

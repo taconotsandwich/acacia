@@ -99,7 +99,15 @@ fn directional_lightmaps_preserve_emission_direction_coverage_and_output() {
     };
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("room.acacia");
-    let maps = bake(&app.world, &nodes, &path, &scene, &profile).unwrap();
+    let maps = bake(
+        &app.world,
+        &nodes,
+        &path,
+        &scene,
+        &profile,
+        &crate::BakeControl::default(),
+    )
+    .unwrap();
     assert_eq!(maps.len(), 1);
     assert_eq!(maps[0].data.size(), [5, 5]);
     assert_eq!(maps[0].path, LightmapData::baked_path(&path, node));
@@ -131,7 +139,15 @@ fn directional_lightmaps_preserve_emission_direction_coverage_and_output() {
         maps[0].data
     );
     assert_eq!(
-        bake(&app.world, &nodes, &path, &scene, &profile).unwrap(),
+        bake(
+            &app.world,
+            &nodes,
+            &path,
+            &scene,
+            &profile,
+            &crate::BakeControl::default()
+        )
+        .unwrap(),
         maps
     );
 }
@@ -161,6 +177,7 @@ fn analytic_lights_do_not_bake_direct_diffuse_and_disabled_targets_are_skipped()
         Path::new("room.acacia"),
         &scene,
         &profile,
+        &crate::BakeControl::default(),
     )
     .unwrap();
     assert!(maps[0]
@@ -177,7 +194,8 @@ fn analytic_lights_do_not_bake_direct_diffuse_and_disabled_targets_are_skipped()
         &nodes,
         Path::new("room.acacia"),
         &scene,
-        &profile
+        &profile,
+        &crate::BakeControl::default()
     )
     .unwrap()
     .is_empty());
@@ -246,6 +264,7 @@ fn a_low_sample_lightmap_smooths_noise_on_a_flat_surface() {
         Path::new("room.acacia"),
         &scene,
         &profile,
+        &crate::BakeControl::default(),
     )
     .unwrap();
     let error = |data: &LightmapData| {
@@ -267,6 +286,7 @@ fn a_low_sample_lightmap_smooths_noise_on_a_flat_surface() {
             denoise_lightmaps: false,
             ..profile
         },
+        &crate::BakeControl::default(),
     )
     .unwrap();
     let raw_error = error(&raw[0].data);
@@ -283,7 +303,8 @@ fn a_low_sample_lightmap_smooths_noise_on_a_flat_surface() {
             &nodes,
             Path::new("room.acacia"),
             &scene,
-            &profile
+            &profile,
+            &crate::BakeControl::default()
         )
         .unwrap()
     );

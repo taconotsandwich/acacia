@@ -615,3 +615,12 @@ toggle#field-toggle::before { width: 6px; height: 6px; }
 .template-size { visibility: hidden; padding: 3px 0; line-height: 1.32; white-space: nowrap; font-size: 12px; }
 .template-label { position: absolute; left: 9px; right: 9px; top: 3px; line-height: 1.32; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font-size: 12px; font-weight: 500; }
 .project-template.selected .template-label { font-weight: 700; }
+
+
+.inspector-lighting-status {
+    flex-shrink: 0;
+    padding: 6px 10px;
+    font-size: 11px;
+    white-space: normal;
+    color: #b8c5d8;
+}

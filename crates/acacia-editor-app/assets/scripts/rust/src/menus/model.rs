@@ -233,13 +233,49 @@ pub fn build(
         WindowMenu::new(
             "menu-lighting",
             "Lighting",
-            vec![item(
-                "bake-reflections",
-                "Bake Reflection Probes",
-                world_3d && world,
-                None,
-                true,
-            )],
+            vec![
+                item(
+                    "bake-reflections",
+                    "Bake Reflection Probes",
+                    world_3d && world,
+                    None,
+                    true,
+                ),
+                item(
+                    "bake-lighting",
+                    "Bake Scene Lighting",
+                    world_3d && world,
+                    None,
+                    true,
+                ),
+                Entry::Separator,
+                item(
+                    "create-lighting-profile",
+                    "Create Bake Profile",
+                    world_3d && editing,
+                    None,
+                    true,
+                ),
+                item(
+                    "use-lighting-profile",
+                    "Use Selected Bake Profile",
+                    world_3d
+                        && editing
+                        && snapshot.assets.iter().any(|asset| {
+                            asset.id == snapshot.selected_asset_id
+                                && asset.kind == "LightingBakeProfile"
+                        }),
+                    None,
+                    true,
+                ),
+                item(
+                    "default-lighting-profile",
+                    "Use Default Bake Profile",
+                    world_3d && editing,
+                    None,
+                    true,
+                ),
+            ],
         ),
         super::nodes::menu(snapshot, capabilities, authoring),
         assets,

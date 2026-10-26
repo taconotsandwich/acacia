@@ -102,7 +102,13 @@ LightmapScale = 2.0
         lightmap_texels_per_unit: 4,
         ..Default::default()
     };
-    let baked = crate::bake_scene_lighting(folder.path(), &path, &profile).unwrap();
+    let baked = crate::bake_scene_lighting(
+        folder.path(),
+        &path,
+        &profile,
+        &crate::BakeControl::default(),
+    )
+    .unwrap();
     assert!(baked.warnings.is_empty(), "{:?}", baked.warnings);
     assert!(baked.volumes.is_empty());
     assert_eq!(baked.lightmaps.len(), 1);
@@ -127,8 +133,13 @@ LightmapScale = 2.0
         ),
     )
     .unwrap();
-    assert!(crate::bake_scene_lighting(folder.path(), &path, &profile)
-        .unwrap()
-        .lightmaps
-        .is_empty());
+    assert!(crate::bake_scene_lighting(
+        folder.path(),
+        &path,
+        &profile,
+        &crate::BakeControl::default()
+    )
+    .unwrap()
+    .lightmaps
+    .is_empty());
 }

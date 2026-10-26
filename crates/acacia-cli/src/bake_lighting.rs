@@ -3,7 +3,7 @@ use std::path::Path;
 use crate::error::CliError;
 
 /// Bake every enabled probe volume of the scene at `scene` into
-/// `<scene>.lighting.acaciadata`, then print each file written.
+/// its canonical baked asset sources, then print each file written.
 pub fn cmd_bake_lighting(
     project: &Path,
     scene: &Path,
@@ -19,7 +19,8 @@ pub fn cmd_bake_lighting(
         })
         .transpose()?
         .unwrap_or_default();
-    let bake = acacia_lightbake::bake_scene_lighting(project, scene, &profile)
+    let control = acacia_lightbake::BakeControl::default();
+    let bake = acacia_lightbake::bake_scene_lighting(project, scene, &profile, &control)
         .map_err(|error| CliError::Other(error.to_string()))?;
     for warning in &bake.warnings {
         eprintln!("warning: {warning}");
@@ -27,6 +28,9 @@ pub fn cmd_bake_lighting(
     if bake.volumes.is_empty() && bake.lightmaps.is_empty() {
         eprintln!("warning: the scene has no enabled probe volumes or lightmap targets; nothing was baked");
     }
+    control
+        .checkpoint()
+        .map_err(|error| CliError::Other(error.to_string()))?;
     bake.write()?;
     for volume in &bake.volumes {
         println!("{}", volume.path.display());

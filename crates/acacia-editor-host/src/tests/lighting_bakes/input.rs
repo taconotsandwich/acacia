@@ -21,9 +21,18 @@ fn saved_input_uses_actual_document_identity_and_rejects_colliding_unsaved_hint(
 }
 
 #[test]
-fn changed_saved_scene_is_rejected_before_publication() {
+fn changed_scene_or_invalid_profile_is_rejected_without_publication() {
     let (project, session) = saved();
     let input = Input::saved(&session).unwrap();
+    std::fs::write(
+        project.path().join("assets/profile.acaciadata"),
+        "type = \"LightingBakeProfile\"\nsamples = 0\n",
+    )
+    .unwrap();
+    assert!(input.profile(Some("assets/profile.acaciadata")).is_err());
+    assert!(input.profile(Some("../outside.acaciadata")).is_err());
+    let profile = input.profile(None).unwrap();
+    assert_eq!(profile, LightingBakeProfile::default());
     let mut source = std::fs::read(&input.scene).unwrap();
     source.extend_from_slice(b"\n# external edit\n");
     std::fs::write(&input.scene, source).unwrap();
@@ -34,6 +43,6 @@ fn changed_saved_scene_is_rejected_before_publication() {
         std::fs::read_dir(project.path().join("assets"))
             .unwrap()
             .count(),
-        1
+        2
     );
 }

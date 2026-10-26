@@ -143,6 +143,11 @@ impl RenderCoordinator {
     }
 
     #[cfg(feature = "editor-package-acacia-rendering3d")]
+    pub(crate) fn lighting_status(&self, node: &str) -> String {
+        self.state().viewport.lighting_status(node)
+    }
+
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
     pub(crate) fn request_reflection_bake_frame(&self) {
         self.state_mut().background_capture_requests = 2;
     }

@@ -4,15 +4,16 @@ use acacia_editor::session::{
     EditorRefreshHint, EditorSession,
 };
 use acacia_light3d::ReflectionProbeData;
+use acacia_lightbake::{BakeControl, BakeProgress, SceneBake};
 use acacia_material::{ReflectionBakeError, ReflectionBakeEvent, ReflectionBakeTicket};
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread::JoinHandle;
 use uuid::Uuid;
 
 mod input;
 mod worker;
 use input::Input;
-use worker::Failure;
+use worker::{Failure, Publication};
 
 pub use acacia_editor_protocol::routes::LightingBakeAction as LightingBakeRequest;
 
@@ -21,6 +22,12 @@ enum Work {
         tickets: Vec<(Uuid, ReflectionBakeTicket)>,
         complete: Vec<(Uuid, ReflectionProbeData)>,
         faces: Vec<u8>,
+    },
+    Trace {
+        receiver: Receiver<Result<SceneBake, Failure>>,
+        progress: Receiver<BakeProgress>,
+        control: BakeControl,
+        thread: JoinHandle<()>,
     },
     Publish {
         receiver: Receiver<Result<usize, String>>,
@@ -51,22 +58,38 @@ impl LightingBakes {
             return Err("A lighting bake is already running.".into());
         }
         let input = Input::saved(session)?;
-        let LightingBakeRequest::Reflections = request;
-        let (label, work) = {
-            render.reflect_authoring(session)?;
-            let tickets = render.request_reflection_bakes()?;
-            if tickets.is_empty() {
-                return Err("The world has no enabled reflection probes.".into());
+        let (label, work) = match request {
+            LightingBakeRequest::Reflections => {
+                render.reflect_authoring(session)?;
+                let tickets = render.request_reflection_bakes()?;
+                if tickets.is_empty() {
+                    return Err("The world has no enabled reflection probes.".into());
+                }
+                let faces = vec![0; tickets.len()];
+                (
+                    "Bake Reflection Probes",
+                    Work::Capture {
+                        tickets,
+                        complete: Vec::new(),
+                        faces,
+                    },
+                )
             }
-            let faces = vec![0; tickets.len()];
-            (
-                "Bake Reflection Probes",
-                Work::Capture {
-                    tickets,
-                    complete: Vec::new(),
-                    faces,
-                },
-            )
+            LightingBakeRequest::Scene { profile } => {
+                let profile = input.profile(profile.as_deref())?;
+                let (sender, progress) = mpsc::channel();
+                let control = BakeControl::with_progress(sender);
+                let (thread, receiver) = worker::trace(input.clone(), profile, control.clone());
+                (
+                    "Bake Scene Lighting",
+                    Work::Trace {
+                        receiver,
+                        progress,
+                        control,
+                        thread,
+                    },
+                )
+            }
         };
         let id = session.enqueue_job_request(
             EditorJobRequest::new(EditorJobKind::Custom("LightingBake".into()), label)
@@ -74,7 +97,9 @@ impl LightingBakes {
         );
         session.start_job(id);
         self.active = Some(Active { id, input, work });
-        render.request_reflection_bake_frame();
+        if matches!(&self.active.as_ref().unwrap().work, Work::Capture { .. }) {
+            render.request_reflection_bake_frame();
+        }
         render.request_viewport(2);
         Ok(id)
     }
@@ -94,6 +119,10 @@ impl LightingBakes {
                     "Lighting source files are being published; waiting for the terminal result.",
                     "lighting",
                 ));
+            }
+            Work::Trace { control, .. } => {
+                control.cancel();
+                session.update_job_progress(id, 0, "Cancelling lighting bake...");
             }
             Work::Capture { tickets, .. } => {
                 for (_, ticket) in tickets {
@@ -166,9 +195,49 @@ impl LightingBakes {
                 session.update_job_progress(active.id, ((completed * 95 / total).min(95)) as u8,
                     format!("Captured {completed}/{total} reflection faces; filtering and reading back completed probes."));
                 if terminal.is_none() && complete.len() == tickets.len() {
-                    publication = Some(std::mem::take(complete));
+                    publication = Some(Publication::Reflections(std::mem::take(complete)));
                 }
                 render.request_reflection_bake_frame();
+            }
+            Work::Trace {
+                receiver,
+                progress,
+                control,
+                ..
+            } => {
+                for value in progress.try_iter() {
+                    let percent = value
+                        .completed
+                        .saturating_mul(95)
+                        .checked_div(value.total)
+                        .unwrap_or(0)
+                        .min(95) as u8;
+                    session.update_job_progress(
+                        active.id,
+                        percent,
+                        format!("{}: {}/{}", value.phase, value.completed, value.total),
+                    );
+                }
+                match receiver.try_recv() {
+                    Ok(Ok(_)) if control.checkpoint().is_err() => {
+                        terminal = Some(Err(Failure::Cancelled))
+                    }
+                    Ok(Ok(bake)) => {
+                        for warning in &bake.warnings {
+                            session.push_console_entry(acacia_editor::state::ConsoleEntry::info(
+                                warning, "lighting",
+                            ));
+                        }
+                        publication = Some(Publication::Scene(bake));
+                    }
+                    Ok(Err(error)) => terminal = Some(Err(error)),
+                    Err(TryRecvError::Disconnected) => {
+                        terminal = Some(Err(Failure::Failed(
+                            "Lighting worker ended without a result.".into(),
+                        )))
+                    }
+                    Err(TryRecvError::Empty) => {}
+                }
             }
             Work::Publish { receiver, .. } => match receiver.try_recv() {
                 Ok(result) => terminal = Some(result.map_err(Failure::Failed)),
@@ -225,6 +294,12 @@ impl LightingBakes {
                 for (_, ticket) in tickets {
                     ticket.cancel();
                 }
+            }
+            Work::Trace {
+                control, thread, ..
+            } => {
+                control.cancel();
+                retired.push(thread);
             }
             Work::Publish { thread, .. } => retired.push(thread),
         }

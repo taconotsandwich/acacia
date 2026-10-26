@@ -283,6 +283,8 @@ impl EditorSession {
         self.animation_view.clear();
         self.timeline_view.clear();
         self.presentation.reparent_marked_node.clear();
+        self.presentation.lighting_profile = None;
+        self.presentation.lighting_status.clear();
         self.presentation.structure_selection = Default::default();
         self.presentation.inspector.ui_document = Default::default();
         self.jobs.reset_project();

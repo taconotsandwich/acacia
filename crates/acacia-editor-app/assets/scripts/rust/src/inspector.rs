@@ -258,10 +258,18 @@ impl Inspector {
                 },
             ),
             ("inspector-error", field_error),
+            (
+                "inspector-lighting",
+                snapshot.presentation.lighting_status.as_str(),
+            ),
         ] {
             text(commands, document, name, value);
         }
         for (name, value) in [
+            (
+                "inspector-lighting-visible",
+                node && !multi && !snapshot.presentation.lighting_status.is_empty(),
+            ),
             ("inspector-has-selection", target.has_selection),
             ("inspector-empty", !target.has_selection),
             ("inspector-asset", cx.asset),

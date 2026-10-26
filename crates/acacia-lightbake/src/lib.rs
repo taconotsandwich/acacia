@@ -20,6 +20,7 @@
 
 mod backend;
 mod bvh;
+mod control;
 mod integrator;
 mod light;
 mod rng;
@@ -30,6 +31,7 @@ mod scene_bake;
 mod sh;
 
 pub use backend::{CpuBackend, Hit, Ray, TraceBackend};
+pub use control::{BakeCancelled, BakeControl, BakeProgress};
 pub use integrator::{bake_probes, BakeSettings};
 pub use light::BakeLight;
 pub use scene::{BakeMaterial, BakeScene, BakeSceneError, MaterialId};

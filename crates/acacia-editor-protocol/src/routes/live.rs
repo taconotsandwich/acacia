@@ -24,6 +24,7 @@ pub enum TimelineScrubAction {
 #[derive(Clone, Debug, PartialEq)]
 pub enum LightingBakeAction {
     Reflections,
+    Scene { profile: Option<String> },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -100,6 +101,11 @@ pub fn validate_live_arguments(
         LiveRoute::BuildScripts => Ok(LiveArguments::BuildScripts),
         LiveRoute::BakeReflectionProbes => {
             Ok(LiveArguments::LightingBake(LightingBakeAction::Reflections))
+        }
+        LiveRoute::BakeSceneLighting => {
+            Ok(LiveArguments::LightingBake(LightingBakeAction::Scene {
+                profile: optional_string(arguments, "profile")?,
+            }))
         }
         LiveRoute::CancelJob => Ok(LiveArguments::CancelJob(
             arguments

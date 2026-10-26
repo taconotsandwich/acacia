@@ -27,10 +27,14 @@ impl EditorWorkflow {
             "step",
             "build-scripts",
             "bake-reflections",
+            "bake-lighting",
+            "create-lighting-profile",
+            "use-lighting-profile",
+            "default-lighting-profile",
         ]
         .into_iter()
         .find(|name| UiActionId::from_name(name) == action)?;
-        let source = if name == "bake-reflections" {
+        let source = if name.starts_with("bake-") || name == "create-lighting-profile" {
             "lighting"
         } else if name == "build-scripts" {
             "build"
@@ -58,11 +62,57 @@ impl EditorWorkflow {
                 .map_err(|error| error.to_string()),
             "stop" => play.exit().map(|_| ()).map_err(|error| error.to_string()),
             "step" => play.step(surface, 1).and_then(crate::actions::result),
-            "bake-reflections" => services
-                .start_lighting_bake(
-                    acacia_editor_protocol::routes::LightingBakeAction::Reflections,
-                )
-                .map(|_| ()),
+            "bake-reflections" | "bake-lighting" => {
+                use acacia_editor_protocol::routes::LightingBakeAction;
+                let action = if name == "bake-reflections" {
+                    LightingBakeAction::Reflections
+                } else {
+                    let profile = services
+                        .session()
+                        .borrow()
+                        .presentation()
+                        .lighting_profile
+                        .clone();
+                    LightingBakeAction::Scene { profile }
+                };
+                services.start_lighting_bake(action).map(|_| ())
+            }
+            "use-lighting-profile" => {
+                let mut session = services.session().borrow_mut();
+                let snapshot = session.snapshot();
+                let path = snapshot
+                    .assets
+                    .iter()
+                    .find(|asset| {
+                        asset.id == snapshot.selected_asset_id
+                            && asset.kind == "LightingBakeProfile"
+                    })
+                    .map(|asset| asset.path.clone())
+                    .ok_or("Select a LightingBakeProfile data asset first.")?;
+                session.presentation_mut().lighting_profile = Some(path);
+                Ok(())
+            }
+            "default-lighting-profile" => {
+                services
+                    .session()
+                    .borrow_mut()
+                    .presentation_mut()
+                    .lighting_profile = None;
+                Ok(())
+            }
+            "create-lighting-profile" => {
+                let mut session = services.session().borrow_mut();
+                let (result, id) =
+                    session.create_data_asset("LightingBakeProfile", "LightingBakeProfile");
+                if result.is_success() {
+                    if let Some(id) = id {
+                        session.select_asset(&id);
+                    }
+                    Ok(())
+                } else {
+                    Err(result.message)
+                }
+            }
             "build-scripts" => {
                 let result = services
                     .background()
