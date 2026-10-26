@@ -216,10 +216,16 @@ fast-editor-app-tests:
 
 # authored editor UI tests
 [group("fast"), group("unix-desktop")]
-[metadata("id=fast.editor-ui-tests", "timeout=1200", "host=unix-desktop", "kind=libtest")]
+[metadata("id=fast.editor-ui-tests", "timeout=1200", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=nextest")]
+[env("NEXTEST_PROFILE", "acacia")]
+[env("NEXTEST_USER_CONFIG_FILE", "none")]
+[env("RUST_TEST_THREADS", "1")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 fast-editor-ui-tests: import-fixture-worker
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-ui --lib --test integration
+    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-editor-ui --lib --test integration --no-capture
 
 # authored launcher UI tests
 [group("fast"), group("unix-desktop")]

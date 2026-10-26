@@ -130,6 +130,7 @@ fn command_selection_with_dialect<'a>(
         args.get(if nextest { 2 } else { 1 }..split)
             .unwrap_or_default(),
         &mut selection,
+        nextest,
     )?;
     if split < args.len() {
         if command != CargoSelectionCommand::Test {
@@ -148,10 +149,16 @@ fn parse_cargo_args<'a>(
     command: CargoSelectionCommand,
     args: &[&'a str],
     selection: &mut CommandSelection<'a>,
+    nextest: bool,
 ) -> Result<(), String> {
     let mut index = 0;
     while index < args.len() {
         let argument = args[index];
+        if nextest && argument == "--no-capture" {
+            push_unique(&mut selection.cargo.execution_flags, argument, argument)?;
+            index += 1;
+            continue;
+        }
         if let Some((option, value)) = attached_cargo_value(argument) {
             ensure_option_allowed(command, option)?;
             record_cargo_value(&mut selection.cargo, option, value)?;
