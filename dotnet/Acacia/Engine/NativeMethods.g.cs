@@ -5114,6 +5114,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Restart this camera's temporal history on every output when it next renders.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_cut")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_camera3d_cut_native(Entity entity);
+
+    internal static StatusCode acacia_camera3d_cut(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_camera3d_cut_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_camera3d_cut_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera3d_cut", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Get the main camera entity (highest priority enabled camera).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_get_main")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

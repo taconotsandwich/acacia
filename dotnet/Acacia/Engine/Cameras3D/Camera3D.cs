@@ -72,6 +72,13 @@ public sealed partial class Camera3D : Component3D
         ThrowIfFailed(NativeMethods.acacia_camera3d_set(Entity.Inner, (nint)(&data)), "failed to write Camera3D");
     }
 
+    /// <summary>Restart this camera's temporal history on every output at its next render.</summary>
+    public void Cut()
+    {
+        EntityGuards.EnsureAlive(Entity.Inner);
+        ThrowIfFailed(NativeMethods.acacia_camera3d_cut(Entity.Inner), "failed to cut Camera3D");
+    }
+
     public float Fov
     {
         get { unsafe { return ReadNativeCamera().Fov; } }

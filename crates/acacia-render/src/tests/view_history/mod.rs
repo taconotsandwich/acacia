@@ -221,17 +221,4 @@ fn a_views_state_outlasts_a_change_of_shape_and_goes_with_the_view() {
     assert_eq!(count(Some(back.state())), None);
 }
 
-#[test]
-fn a_scene_edit_restarts_stability_before_the_next_same_camera_frame() {
-    let mut store = ViewHistoryStore::default();
-    let mut pool = TexturePool::new();
-    let key = camera_view(1, FRAME);
-    store.begin(key, shape(64, 64), view_projection(1.0), &mut pool);
-    store.begin(key, shape(64, 64), view_projection(1.0), &mut pool);
-    store.invalidate_convergence();
-    let history = store.begin(key, shape(64, 64), view_projection(1.0), &mut pool);
-    let convergence = history.state().get_or_default::<crate::RenderConvergence>();
-    assert_eq!(convergence.stable_frames(), 0);
-    store.begin(key, shape(64, 64), view_projection(1.0), &mut pool);
-    assert_eq!(convergence.stable_frames(), 1);
-}
+mod cut;

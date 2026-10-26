@@ -570,3 +570,6 @@ fn pipeline(
     })
     .unwrap()
 }
+
+#[path = "temporal_views/cut.rs"]
+mod cut;

@@ -9,6 +9,9 @@ pub enum Render3dCommand {
         entity: Entity,
         data: FfiCamera3D,
     },
+    CutCamera3D {
+        entity: Entity,
+    },
     SetCameraOverlayStack {
         entity: Entity,
         overlays: Vec<Entity>,

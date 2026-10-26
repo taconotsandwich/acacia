@@ -157,6 +157,7 @@ struct ViewEntry {
     textures: Vec<(String, TextureHandle)>,
     state: ViewState,
     rendered: bool,
+    cut_pending: bool,
 }
 
 /// The history of every view rendered in the last frame. Each output a
@@ -184,7 +185,8 @@ impl ViewHistoryStore {
         let entry = match self.views.entry(key) {
             Entry::Occupied(entry) => {
                 let entry = entry.into_mut();
-                if entry.shape == shape {
+                let cut = std::mem::take(&mut entry.cut_pending);
+                if entry.shape == shape && !cut {
                     entry.frame_index += 1;
                     entry.previous_view_projection = entry.view_projection;
                     entry.previous_jitter = entry.jitter;
@@ -194,6 +196,9 @@ impl ViewHistoryStore {
                     entry.frame_index = 0;
                     entry.previous_view_projection = None;
                     entry.previous_jitter = Vec2::ZERO;
+                    if cut {
+                        entry.state = ViewState::default();
+                    }
                 }
                 entry
             }
@@ -207,6 +212,7 @@ impl ViewHistoryStore {
                 textures: Vec::new(),
                 state: ViewState::default(),
                 rendered: false,
+                cut_pending: false,
             }),
         };
         entry.view_projection = view_projection;
@@ -259,6 +265,20 @@ impl ViewHistoryStore {
                 entry.textures = textures;
             }
             None => release(&mut textures, pool),
+        }
+    }
+
+    /// Restart every output of `camera` when it next renders, including
+    /// features that were inactive when the cut was requested.
+    pub fn cut_camera(&mut self, camera: Entity) {
+        for (key, entry) in &mut self.views {
+            if key.camera == Some(camera) {
+                entry.cut_pending = true;
+                entry
+                    .state
+                    .get_or_default::<crate::RenderConvergence>()
+                    .invalidate();
+            }
         }
     }
 

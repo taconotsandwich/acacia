@@ -69,6 +69,7 @@ fn scene_motion(
     uv: vec2<f32>,
     depth: f32,
 ) -> vec2<f32> {
+    if view.frame_index == 0u { return vec2<f32>(0.0); }
     if any(stored != vec2<f32>(0.0)) {
         return stored;
     }
