@@ -95,6 +95,7 @@ pub struct EditorShell {
     /// presented.
     revision: u64,
     viewport_view: ((i32, bool), String),
+    viewport_follows_game_camera_effects: bool,
     last_action: u64,
     elements: elements::Elements,
     workflow: EditorWorkflow,

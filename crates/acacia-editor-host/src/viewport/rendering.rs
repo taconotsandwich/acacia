@@ -199,6 +199,7 @@ impl ViewportRenderer {
         let direct = self.select_project_composition(surface);
         match surface {
             RenderSurface::Editor => {
+                self.sync_camera_effects();
                 self.prepare_editor_2d_view_for_render();
                 // Render from the editor cameras alone: the authored runtime
                 // cameras keep their enable state for the Game View.

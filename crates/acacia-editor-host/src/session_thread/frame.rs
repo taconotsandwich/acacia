@@ -24,6 +24,7 @@ use super::state::SessionState;
 pub struct SessionFrame {
     /// The world viewport's view mode and whether its navigation overlay shows.
     pub viewport_view: (ViewportViewMode, bool),
+    pub viewport_follows_game_camera_effects: bool,
     pub declarations: EditorDeclarationSnapshot,
     pub world_frame: Option<PublishedSurface>,
     pub asset_preview: Option<AssetPreviewPicture>,
@@ -47,6 +48,7 @@ impl SessionFrame {
     pub(super) fn facts(&self) -> FrameFacts {
         FrameFacts {
             viewport_view: self.viewport_view,
+            viewport_follows_game_camera_effects: self.viewport_follows_game_camera_effects,
             declarations: self.declarations.clone(),
             is_building: self.is_building,
             profiler: self.profiler.as_ref().map(ProfilerView::of),
@@ -107,6 +109,7 @@ pub(super) struct Tick {
 /// The state a [`SessionFrame`] reports, comparable between ticks.
 pub(super) struct FrameFacts {
     viewport_view: (ViewportViewMode, bool),
+    viewport_follows_game_camera_effects: bool,
     declarations: EditorDeclarationSnapshot,
     is_building: bool,
     profiler: Option<ProfilerView>,
@@ -121,6 +124,8 @@ impl FrameFacts {
     /// Whether every panel but the profiler would show the same of both.
     pub(super) fn same_besides_profiler(&self, other: &Self) -> bool {
         self.viewport_view == other.viewport_view
+            && self.viewport_follows_game_camera_effects
+                == other.viewport_follows_game_camera_effects
             && self.declarations == other.declarations
             && self.is_building == other.is_building
     }
@@ -357,6 +362,9 @@ impl SessionState {
             windows_updated,
             frame: SessionFrame {
                 viewport_view: services.render().viewport_view_state(),
+                viewport_follows_game_camera_effects: services
+                    .render()
+                    .follows_game_camera_effects(),
                 declarations: EditorDeclarationSnapshot::from_services(services),
                 world_frame: surfaces.world_frame,
                 asset_preview,

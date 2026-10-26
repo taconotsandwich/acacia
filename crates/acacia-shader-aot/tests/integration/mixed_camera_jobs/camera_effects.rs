@@ -249,6 +249,46 @@ fn check_split_screen(
             );
         }
     }
+
+    set_lens(app, camera3d, blur, 0.1);
+    set_lens(app, right, blur, 0.1);
+    let features = app
+        .world
+        .resource::<RenderPipeline>()
+        .feature_info()
+        .into_iter()
+        .map(|feature| (feature.id, feature.enabled))
+        .collect::<Vec<_>>();
+    for suppressed in [camera3d, right] {
+        app.world
+            .insert_resource(acacia_post::CameraEffectAvailability {
+                camera: suppressed,
+                enabled: false,
+            });
+        let pixels = render(app, target, gpu);
+        for (camera, columns) in [camera3d, right].into_iter().zip(HALF_COLUMNS) {
+            let got = columns.map(|x| pixel(&pixels, x));
+            assert!(
+                shows_edge(got, camera != suppressed),
+                "view gate changed another output at {config}: {got:?}"
+            );
+            assert_eq!(
+                app.world.get_component::<Camera3D>(camera).unwrap().effects,
+                blur
+            );
+        }
+    }
+    app.world
+        .remove_resource::<acacia_post::CameraEffectAvailability>();
+    assert_eq!(
+        app.world
+            .resource::<RenderPipeline>()
+            .feature_info()
+            .into_iter()
+            .map(|feature| (feature.id, feature.enabled))
+            .collect::<Vec<_>>(),
+        features
+    );
 }
 
 #[test]

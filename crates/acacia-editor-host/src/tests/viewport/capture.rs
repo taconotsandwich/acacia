@@ -468,4 +468,5 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
 
 mod render_errors;
 
+mod camera_effects;
 mod convergence;

@@ -169,6 +169,9 @@ pub(crate) fn current_lens_params(
     max_blur_radius: f32,
 ) -> Option<DepthOfFieldParamsGpu> {
     let entity = world.get_resource::<CurrentRenderCamera>()?.entity?;
+    if !crate::camera_effect_availability::available_in_view(world) {
+        return None;
+    }
     let mut camera = world.get_component::<Camera3D>(entity)?.clone();
     let base = DepthOfFieldConfig { max_blur_radius };
     let settings = crate::zone::in_view(
@@ -184,6 +187,10 @@ pub(crate) fn current_lens_params(
 }
 
 impl RenderFeature for DepthOfFieldFeature {
+    fn draws_in_output(&self, world: &World) -> bool {
+        crate::camera_effect_availability::available_in_view(world)
+    }
+
     fn in_capture(&self) -> bool {
         false
     }

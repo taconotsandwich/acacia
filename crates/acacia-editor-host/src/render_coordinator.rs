@@ -166,6 +166,16 @@ impl RenderCoordinator {
         )
     }
 
+    pub fn follows_game_camera_effects(&self) -> bool {
+        self.state().viewport.follows_game_camera_effects()
+    }
+
+    pub fn set_follow_game_camera_effects(&self, enabled: bool) {
+        self.state_mut()
+            .viewport
+            .set_follow_game_camera_effects(enabled);
+    }
+
     pub fn set_viewport_view_mode(&self, mode: ViewportViewMode) {
         self.state_mut().viewport.set_view_mode(mode);
     }

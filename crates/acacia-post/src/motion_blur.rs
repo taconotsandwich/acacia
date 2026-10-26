@@ -109,6 +109,9 @@ pub(crate) fn current_params(
     config: MotionBlurConfig,
 ) -> Option<MotionBlurParamsGpu> {
     let camera = world.get_resource::<CurrentRenderCamera>()?.entity?;
+    if !crate::camera_effect_availability::available_in_view(world) {
+        return None;
+    }
     let camera = world.get_component::<Camera3D>(camera)?;
     let config = crate::zone::in_view(
         world,
@@ -154,6 +157,10 @@ pub(crate) fn current_params(
 }
 
 impl RenderFeature for MotionBlurFeature {
+    fn draws_in_output(&self, world: &World) -> bool {
+        crate::camera_effect_availability::available_in_view(world)
+    }
+
     fn id(&self) -> &'static str {
         "acacia::motion_blur"
     }

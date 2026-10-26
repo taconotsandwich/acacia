@@ -21,6 +21,8 @@ use std::sync::Arc;
 mod assets;
 #[path = "viewport/camera.rs"]
 mod camera;
+#[path = "viewport/camera_effects.rs"]
+mod camera_effects;
 #[path = "viewport/convergence.rs"]
 mod convergence;
 #[path = "viewport/display.rs"]
@@ -235,6 +237,8 @@ pub struct ViewportRenderer {
     /// a corrupted `App`.
     poisoned: bool,
     convergence_assets_pending: bool,
+    follow_game_camera_effects: bool,
+    followed_camera_effects: Option<camera_effects::FollowedCameraEffects>,
     /// Last completed explicit capture frame. Live presentation does not use
     /// this buffer.
     pub(crate) last_frame: Vec<u8>,

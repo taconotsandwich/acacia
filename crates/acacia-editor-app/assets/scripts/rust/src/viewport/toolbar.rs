@@ -45,7 +45,8 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
     };
     let view_index = named("viewport-view-", &VIEWS);
     let navigation = action == UiActionId::from_name("viewport-navigation");
-    if picked.is_none() && view_index.is_none() && !navigation {
+    let camera_effects = action == UiActionId::from_name("viewport-camera-effects");
+    if picked.is_none() && view_index.is_none() && !navigation && !camera_effects {
         return None;
     }
     Some(
@@ -55,9 +56,13 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
                     tool(services, &picked)
                 } else if let Some(index) = view_index {
                     services.set_viewport_view_mode(index).map(|_| ())
-                } else {
+                } else if navigation {
                     let visible = services.render().viewport_view_state().1;
                     services.set_navigation_overlay_visible(!visible);
+                    Ok(())
+                } else {
+                    let follows = services.render().follows_game_camera_effects();
+                    services.set_follow_game_camera_effects(!follows);
                     Ok(())
                 }
             })
@@ -72,6 +77,7 @@ pub fn publish(
     document: UiDocumentInstanceId,
     snapshot: &EditorPanelSnapshot,
     view: (i32, bool),
+    follows_game_camera_effects: bool,
 ) {
     use crate::presentation::{flag, text};
     let active = |on: bool| if on { "active" } else { "" };
@@ -85,8 +91,21 @@ pub fn publish(
         text(commands, document, &id, active(index as i32 == view.0));
     }
     text(commands, document, "viewport-navigation", active(view.1));
+    text(
+        commands,
+        document,
+        "viewport-camera-effects",
+        active(follows_game_camera_effects),
+    );
     let root = std::path::Path::new(&snapshot.project_path);
-    let view_modes = render_authoring_capabilities_for_project(root).is_ok_and(|(on, ..)| on);
+    let capabilities = render_authoring_capabilities_for_project(root).unwrap_or_default();
+    let view_modes = capabilities.0;
+    flag(
+        commands,
+        document,
+        "viewport-camera-effects-available",
+        view_modes && capabilities.2 && view.0 == 0,
+    );
     let navigation = view_modes
         && view.0 == 0
         && navigation_overlay_capability_for_project(root).unwrap_or(false);

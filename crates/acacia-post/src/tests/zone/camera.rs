@@ -200,3 +200,39 @@ fn camera_motion_blur_requests_one_settling_frame_after_a_scene_edit() {
         "disabled blur leaves no request"
     );
 }
+
+#[test]
+fn view_camera_effects_stay_suppressed_when_zones_enable_them() {
+    let mut world = camera_world(CameraEffects::NONE);
+    spawn_zone(&mut world, profile(true), 1.0);
+    view_at(&mut world, ZonePoint::Point3D(Vec3::ZERO), 1);
+    let editor = world.resource::<CurrentRenderCamera>().entity.unwrap();
+    world.insert_resource(crate::CameraEffectAvailability {
+        camera: editor,
+        enabled: false,
+    });
+    assert_eq!(
+        effect_passes(&world),
+        (false, false),
+        "a view's explicit off gate must precede zone enablement"
+    );
+
+    let game = world.spawn();
+    world.add_component(game, Camera3D::default());
+    world.resource_mut::<CurrentRenderCamera>().entity = Some(game);
+    assert_eq!(
+        effect_passes(&world),
+        (true, true),
+        "another output in the same world retains normal zone evaluation"
+    );
+    world.resource_mut::<CurrentRenderCamera>().entity = Some(editor);
+    world
+        .resource_mut::<crate::CameraEffectAvailability>()
+        .enabled = true;
+    assert_eq!(effect_passes(&world), (true, true));
+    assert_eq!(
+        world.get_component::<Camera3D>(editor).unwrap().effects,
+        CameraEffects::NONE,
+        "view availability never rewrites authored effects"
+    );
+}
