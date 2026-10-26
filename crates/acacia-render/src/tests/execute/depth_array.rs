@@ -16,8 +16,12 @@ use acacia_gpu::{
 const SIZE: u32 = 4;
 const LAYERS: u32 = 3;
 
-/// A `SIZE` x `SIZE` depth array of `LAYERS` layers, every texel at 0.5.
-fn half_depth_array(gpu: &GpuDevice, textures: &mut TextureStore) -> TextureHandle {
+/// A `SIZE` x `SIZE` depth texture of `layer_count` layers, every texel at 0.5.
+fn half_depth_array(
+    gpu: &GpuDevice,
+    textures: &mut TextureStore,
+    layer_count: u32,
+) -> TextureHandle {
     let handle = textures.create(
         gpu,
         &acacia_gpu::TextureDescriptor {
@@ -25,7 +29,7 @@ fn half_depth_array(gpu: &GpuDevice, textures: &mut TextureStore) -> TextureHand
             size: Extent3d {
                 width: SIZE,
                 height: SIZE,
-                depth_or_array_layers: LAYERS,
+                depth_or_array_layers: layer_count,
             },
             format: TextureFormat::Depth32Float,
             usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
@@ -38,7 +42,7 @@ fn half_depth_array(gpu: &GpuDevice, textures: &mut TextureStore) -> TextureHand
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
         label: Some("depth_array_fill"),
     });
-    for layer in 0..LAYERS {
+    for layer in 0..layer_count {
         let view = texture.create_view(&TextureViewDescriptor {
             dimension: Some(TextureViewDimension::D2),
             base_array_layer: layer,
@@ -63,12 +67,12 @@ fn half_depth_array(gpu: &GpuDevice, textures: &mut TextureStore) -> TextureHand
 
 /// The depths of each layer of `texture`, a depth array like the
 /// [`half_depth_array`].
-fn layer_depths(gpu: &GpuDevice, texture: &Texture) -> Vec<Vec<f32>> {
+fn layer_depths(gpu: &GpuDevice, texture: &Texture, layer_count: u32) -> Vec<Vec<f32>> {
     let row = COPY_BYTES_PER_ROW_ALIGNMENT;
     let staging = gpu
         .create_buffer(&BufferDescriptor {
             label: Some("depth_array_readback"),
-            size: u64::from(row * SIZE * LAYERS),
+            size: u64::from(row * SIZE * layer_count),
             usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
         })
         .unwrap();
@@ -93,7 +97,7 @@ fn layer_depths(gpu: &GpuDevice, texture: &Texture) -> Vec<Vec<f32>> {
         Extent3d {
             width: SIZE,
             height: SIZE,
-            depth_or_array_layers: LAYERS,
+            depth_or_array_layers: layer_count,
         },
     );
     let submission = gpu.submit(encoder.finish()).unwrap();
@@ -125,6 +129,7 @@ fn layer_depths(gpu: &GpuDevice, texture: &Texture) -> Vec<Vec<f32>> {
 fn drawn_layers(
     gpu: &GpuDevice,
     layers: [u32; 2],
+    layer_count: u32,
     write: impl Fn(&mut PassBuilder<'_>, u32),
 ) -> Vec<Vec<f32>> {
     let mut textures = TextureStore::new();
@@ -134,7 +139,7 @@ fn drawn_layers(
     let pipelines = PipelineCache::new();
     let bind_groups = BindGroupStore::new();
     let samplers = SamplerCache::new();
-    let handle = half_depth_array(gpu, &mut textures);
+    let handle = half_depth_array(gpu, &mut textures, layer_count);
 
     let mut graph = RenderGraph::new(SIZE, SIZE);
     graph.import_texture("depth_array", handle);
@@ -158,7 +163,7 @@ fn drawn_layers(
             &samplers,
         )
         .unwrap();
-    layer_depths(gpu, textures.texture(handle).unwrap())
+    layer_depths(gpu, textures.texture(handle).unwrap(), layer_count)
 }
 
 #[test]
@@ -169,7 +174,7 @@ fn each_depth_array_window_a_pass_draws_starts_cleared() {
     if !gpu.supports_multiview() {
         return;
     }
-    let depths = drawn_layers(&gpu, [0, 1], |b, layer| {
+    let depths = drawn_layers(&gpu, [0, 1], LAYERS, |b, layer| {
         b.write_depth_array_window(
             "depth_array",
             TextureFormat::Depth32Float,
@@ -192,7 +197,7 @@ fn a_pass_draws_into_one_layer_of_a_depth_array() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
-    let depths = drawn_layers(&gpu, [0, 2], |b, layer| {
+    let depths = drawn_layers(&gpu, [0, 2], LAYERS, |b, layer| {
         b.write_depth_array_layer(
             "depth_array",
             TextureFormat::Depth32Float,
@@ -207,4 +212,40 @@ fn a_pass_draws_into_one_layer_of_a_depth_array() {
         [1.0, 0.5, 1.0].map(|depth| vec![depth; texels]),
         "the passes clear layers 0 and 2, and layer 1 keeps its 0.5"
     );
+}
+
+#[test]
+fn a_pass_can_clear_depth_independently_of_dont_clear() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let depths = drawn_layers(&gpu, [0, 0], 1, |builder, _| {
+        builder.write_depth("depth_array", TextureFormat::Depth32Float);
+        builder.clear_depth_attachment();
+    });
+    assert_eq!(depths, vec![vec![1.0; (SIZE * SIZE) as usize]]);
+}
+
+#[test]
+fn an_explicit_depth_read_keeps_contents_despite_a_clear_request() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let depths = drawn_layers(&gpu, [0, 0], 1, |builder, _| {
+        builder.read_depth("depth_array");
+        builder.write_depth("depth_array", TextureFormat::Depth32Float);
+        builder.clear_depth_attachment();
+    });
+    assert_eq!(depths, vec![vec![0.5; (SIZE * SIZE) as usize]]);
+}
+
+#[test]
+fn ordinary_scene_depth_writes_keep_dont_clear_contents() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let depths = drawn_layers(&gpu, [0, 0], 1, |builder, _| {
+        builder.write_depth("depth_array", TextureFormat::Depth32Float);
+    });
+    assert_eq!(depths, vec![vec![0.5; (SIZE * SIZE) as usize]]);
 }

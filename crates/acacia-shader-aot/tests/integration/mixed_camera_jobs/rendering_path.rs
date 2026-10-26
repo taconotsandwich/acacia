@@ -27,6 +27,7 @@ use super::{
 mod contact_shadows;
 mod lobes;
 mod occlusion;
+mod shadow_clearing;
 #[cfg(feature = "gpu-timings")]
 mod shadow_timings;
 

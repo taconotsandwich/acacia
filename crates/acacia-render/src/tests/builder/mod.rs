@@ -280,3 +280,55 @@ fn a_depth_array_layer_joins_the_writer_chain_without_reading() {
     assert_eq!(graph.passes[1].depth_layer, Some(1));
     assert!(graph.passes[1].multiview.is_none());
 }
+
+#[test]
+fn whole_array_and_layer_depth_writers_preserve_their_distinct_read_contracts() {
+    let mut graph = test_graph();
+    for name in ["first", "whole_contribution"] {
+        graph.add_pass(name, |builder| {
+            builder.write_depth_array("shared", acacia_gpu::TextureFormat::Depth32Float, 16, 2);
+            if name == "first" {
+                builder.clear_depth_attachment();
+            }
+            builder.set_multiview(2);
+        });
+    }
+    graph.add_pass("replace_layer", |builder| {
+        builder.write_depth_array_layer(
+            "shared",
+            acacia_gpu::TextureFormat::Depth32Float,
+            16,
+            2,
+            0,
+        );
+    });
+    graph.add_pass("contribute_layer", |builder| {
+        builder.read_depth("shared");
+        builder.write_depth_array_layer(
+            "shared",
+            acacia_gpu::TextureFormat::Depth32Float,
+            16,
+            2,
+            1,
+        );
+    });
+    let resource = graph.resource_id("shared").unwrap();
+    assert_eq!(
+        graph.resources[0].writers,
+        vec![PassId(0), PassId(1), PassId(2), PassId(3)]
+    );
+    assert!(graph.passes[0].reads.is_empty());
+    assert_eq!(graph.passes[1].reads, vec![resource]);
+    assert!(graph.passes[2].reads.is_empty());
+    assert_eq!(graph.passes[3].reads, vec![resource]);
+    assert_eq!(graph.passes[2].depth_layer, Some(0));
+    assert_eq!(graph.passes[3].depth_layer, Some(1));
+    graph.set_output("shared");
+    let compiled = graph
+        .compile()
+        .expect("all four writers must remain in the same ordered chain");
+    assert_eq!(
+        compiled.pass_order,
+        vec![PassId(0), PassId(1), PassId(2), PassId(3)]
+    );
+}

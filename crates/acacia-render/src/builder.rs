@@ -140,6 +140,12 @@ impl<'g> PassBuilder<'g> {
         pass.depth_region = Some(region);
     }
 
+    /// Clear this pass's depth attachment independently of the camera policy.
+    /// An explicit or implicit depth read still retains the earlier contents.
+    pub fn clear_depth_attachment(&mut self) {
+        self.graph.passes[self.pass_id.0 as usize].clear_depth = true;
+    }
+
     /// Read an existing depth buffer for depth testing without becoming a writer.
     ///
     /// Sets the depth attachment on the render pass (so the GPU performs depth
