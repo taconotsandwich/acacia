@@ -179,6 +179,15 @@ impl Plugin for UnlitPlugin {
         pipeline.add_feature(Box::new(TonemapFeature::new()));
         pipeline.add_feature(Box::new(CompositeFeature));
         pipeline.add_feature(Box::new(ImmediateOverlayFeature));
+        let history_index = ["acacia::exposure", "acacia::immediate_depth"]
+            .into_iter()
+            .filter_map(|id| pipeline.feature_index(id))
+            .min()
+            .expect("LitPlugin registers a scene/post boundary");
+        pipeline.insert_feature(
+            history_index,
+            Box::new(acacia_post::ssr::SsrSceneHistoryFeature),
+        );
 
         app.schedule.add_exclusive_system_to_set(
             Phase::PreRender,
@@ -265,6 +274,10 @@ impl Plugin for UnlitPlugin {
             .remove_resource::<RenderOutputPreparers>()
             .unwrap_or_default();
         preparers.register(&[], upload_output_camera_uniforms);
+        preparers.register(
+            &["acacia::ssr"],
+            acacia_post::ssr_temporal::prepare_ssr_output,
+        );
         app.world.insert_resource(preparers);
 
         app.schedule.add_system_to_set(

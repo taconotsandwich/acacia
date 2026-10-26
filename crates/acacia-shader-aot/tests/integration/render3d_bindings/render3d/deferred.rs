@@ -329,7 +329,10 @@ pub fn optional_lighting_groups_render(fixture: &Fixture) {
         spots: Some(&array),
     };
 
-    let shadowed = pipeline.variant == LightingVariant::Shadowed;
+    let shadowed = matches!(
+        pipeline.variant,
+        LightingVariant::Shadowed | LightingVariant::ShadowedReflections
+    );
     for bound_shadows in [false, true] {
         if bound_shadows && !shadowed {
             continue;

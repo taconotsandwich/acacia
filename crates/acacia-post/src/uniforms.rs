@@ -209,23 +209,16 @@ pub(crate) struct SsrParamsGpu {
     pub(crate) proj: Mat4,
     pub(crate) inv_proj: Mat4,
     pub(crate) inv_view: Mat4,
-    // GBuffer normals are written in world space (see shaders/pbr/gbuffer.wgsl);
-    // the SSR shader needs the view matrix to transform them into the
-    // view-space frame used by the screen-space ray march.
     pub(crate) view: Mat4,
+    pub(crate) prev_view_proj: Mat4,
+    pub(crate) inv_prev_view_proj: Mat4,
     pub(crate) viewport_size: Vec2,
     pub(crate) max_steps: u32,
     pub(crate) thickness: f32,
     pub(crate) max_distance: f32,
-    pub(crate) env_intensity: f32,
-    // `prefilter_mip_count - 1`, used to scale roughness into the
-    // prefiltered cube's mip range on miss. 0.0 collapses the shader to
-    // mip 0 -- exactly the pre-IBL behavior -- which is what happens
-    // when only a raw skybox cube is bound.
-    pub(crate) env_mip_max: f32,
-    // Number of mip levels in the bound HiZ pyramid. 0 disables HiZ
-    // traversal and selects the linear-march fallback in the shader.
+    pub(crate) exposure_ratio: f32,
     pub(crate) hiz_mip_count: u32,
+    pub(crate) history_valid: u32,
 }
 
 #[cfg(feature = "post3d")]
@@ -249,6 +242,7 @@ pub(crate) struct SsrTemporalParamsGpu {
     pub(crate) viewport_size: Vec2,
     pub(crate) history_weight: f32,
     pub(crate) depth_reject: f32,
+    pub(crate) exposure_ratio: f32,
 }
 
 #[cfg(feature = "post3d")]

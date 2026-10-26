@@ -64,7 +64,7 @@ fn forward_scene(
         .camera_ub
         .transparent_bind_group(&fixture.gpu, &fixture.buffers, &fixture.groups)
         .unwrap();
-    let lighting = fixture.lighting(fixture.init.pbr_pipeline.forward_lighting, sources);
+    let lighting = fixture.lighting(fixture.init.pbr_pipeline.opaque_lighting, sources);
     (camera, lighting)
 }
 
@@ -213,7 +213,7 @@ fn shade(
         .get_group(fixture.init.camera_ub.bind_group)
         .unwrap();
     let pipelines = &fixture.init.pbr_pipeline;
-    let lighting = fixture.lighting(pipelines.forward_lighting, sources);
+    let lighting = fixture.lighting(pipelines.opaque_lighting, sources);
     let forward = draw_pbr(
         fixture,
         pipelines.forward_opaque_pipeline(false, false),

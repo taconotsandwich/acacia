@@ -23,7 +23,7 @@
 
 #import "../common/screen_uv.wgsl"
 
-const EPSILON: f32 = 1e-6;
+#import "../common/constants.wgsl"
 
 struct SsrTemporalParams {
     // Current frame view*projection (kept for completeness; the resolve uses
@@ -46,6 +46,7 @@ struct SsrTemporalParams {
     // units). History is rejected when the reprojected and stored previous
     // world positions disagree by more than this.
     depth_reject: f32,
+    exposure_ratio: f32,
 };
 
 @group(0) @binding(0) var ssr_tex: texture_2d<f32>;
@@ -75,6 +76,10 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     let coord = vec2<i32>(gid.xy);
     let current_rgba = textureLoad(ssr_tex, coord, 0);
+    if current_rgba.a <= 0.0 {
+        textureStore(output_tex, coord, vec4<f32>(0.0));
+        return;
+    }
 
     // SSR result and depth are both full-res, so this texel maps 1:1 onto the
     // depth texture.
@@ -130,7 +135,12 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Accept: sample history at the reprojected (full-res) texel and blend.
     let hist_dims = textureDimensions(history_tex);
     let hist_coord = vec2<i32>(prev_uv * vec2<f32>(hist_dims));
-    let history_rgba = textureLoad(history_tex, hist_coord, 0);
+    let previous_rgba = textureLoad(history_tex, hist_coord, 0);
+    if previous_rgba.a <= 0.0 {
+        textureStore(output_tex, coord, current_rgba); return;
+    }
+    let history_rgba = vec4<f32>(clamp(previous_rgba.rgb * params.exposure_ratio,
+        vec3<f32>(0.0), vec3<f32>(HALF_MAX)), previous_rgba.a);
 
     let weight = clamp(params.history_weight, 0.0, 0.999);
     let blended = mix(current_rgba, history_rgba, weight);

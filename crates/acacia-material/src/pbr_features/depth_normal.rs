@@ -47,6 +47,11 @@ impl RenderFeature for DepthNormalPrepassFeature {
             .unwrap_or_default()
             .depth_format;
 
+        let ssr_attempt = acacia_post::SsrTemporalState::producer_attempt(
+            world,
+            graph,
+            acacia_post::ssr_temporal::SsrProducer::DepthNormal,
+        );
         graph.add_pass("depth_normal_prepass", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
             b.write_color("normal", acacia_gpu::api::TextureFormat::Rgba16Float);
@@ -69,6 +74,10 @@ impl RenderFeature for DepthNormalPrepassFeature {
                     return;
                 };
                 if draw_lists.gbuffer.is_empty() && draw_lists.forward_pbr.is_empty() {
+                    if let Some(attempt) = &ssr_attempt {
+                        attempt
+                            .producer_encoded(acacia_post::ssr_temporal::SsrProducer::DepthNormal);
+                    }
                     return;
                 }
                 let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
@@ -90,13 +99,19 @@ impl RenderFeature for DepthNormalPrepassFeature {
                             .iter()
                             .map(|cmd| (cmd, MaterialPassMask::FORWARD_PBR)),
                     );
-                draw_pbr(pass, world, res, draws, |cmd| {
+                let encoded = draw_pbr(pass, world, res, draws, |cmd| {
                     if cmd.instances.is_some() {
                         pipeline_res.static_depth_normal_pipeline(cmd.double_sided)
                     } else {
                         pipeline_res.depth_normal_pipeline(cmd.crossfade, cmd.double_sided)
                     }
                 });
+                if encoded {
+                    if let Some(attempt) = &ssr_attempt {
+                        attempt
+                            .producer_encoded(acacia_post::ssr_temporal::SsrProducer::DepthNormal);
+                    }
+                }
             });
         });
     }

@@ -155,6 +155,28 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         &["ALPHA_TO_COVERAGE", "HAS_SHADOWS", "LOD_CROSSFADE"],
         &["ALPHA_TO_COVERAGE", "STORAGE_INSTANCES"],
         &["ALPHA_TO_COVERAGE", "HAS_SHADOWS", "STORAGE_INSTANCES"],
+        &["HAS_SSR"],
+        &["HAS_SSR", "LOD_CROSSFADE"],
+        &["HAS_SSR", "STORAGE_INSTANCES"],
+        &["HAS_SSR", "HAS_SHADOWS"],
+        &["HAS_SSR", "HAS_SHADOWS", "LOD_CROSSFADE"],
+        &["HAS_SSR", "HAS_SHADOWS", "STORAGE_INSTANCES"],
+        &["HAS_SSR", "ALPHA_TO_COVERAGE"],
+        &["HAS_SSR", "ALPHA_TO_COVERAGE", "LOD_CROSSFADE"],
+        &["HAS_SSR", "ALPHA_TO_COVERAGE", "HAS_SHADOWS"],
+        &[
+            "HAS_SSR",
+            "ALPHA_TO_COVERAGE",
+            "HAS_SHADOWS",
+            "LOD_CROSSFADE",
+        ],
+        &["HAS_SSR", "ALPHA_TO_COVERAGE", "STORAGE_INSTANCES"],
+        &[
+            "HAS_SSR",
+            "ALPHA_TO_COVERAGE",
+            "HAS_SHADOWS",
+            "STORAGE_INSTANCES",
+        ],
     ],
 };
 
@@ -199,6 +221,10 @@ pub const PBR_DEFERRED_LIGHTING: ShaderVariantSet = ShaderVariantSet {
         &["HAS_SHADOWS"],
         &["HAS_SSS_SPLIT"],
         &["HAS_SHADOWS", "HAS_SSS_SPLIT"],
+        &["HAS_SSR"],
+        &["HAS_SSR", "HAS_SHADOWS"],
+        &["HAS_SSR", "HAS_SSS_SPLIT"],
+        &["HAS_SSR", "HAS_SHADOWS", "HAS_SSS_SPLIT"],
     ],
 };
 

@@ -263,6 +263,26 @@ impl LitScene {
         }
     }
 
+    /// Install the existing SSR path while keeping the pixel observer last.
+    pub(in crate::lighting) fn add_ssr(&mut self, config: acacia_post::SsrConfig) {
+        self.app
+            .add_plugin(acacia_material::AdvancedRenderingPlugin::with_config(
+                acacia_material::AdvancedRenderingConfig {
+                    ssr: Some(config),
+                    ..Default::default()
+                },
+            ));
+        let pipeline = self.app.world.resource_mut::<RenderPipeline>();
+        let observer = acacia_render::RenderFeature::id(&PixelProbe);
+        assert!(pipeline.remove_feature(observer));
+        let tonemap = pipeline.feature_index("acacia::tonemap").unwrap();
+        pipeline.insert_feature(tonemap, Box::new(PixelProbe));
+        assert!(
+            pipeline.feature_index("acacia::ssr").unwrap()
+                < pipeline.feature_index(observer).unwrap()
+        );
+    }
+
     pub(in crate::lighting) fn world_mut(&mut self) -> &mut acacia_ecs::World {
         &mut self.app.world
     }
@@ -321,6 +341,17 @@ impl LitScene {
             .get_component_mut::<Camera3D>(self.camera)
             .unwrap()
             .culling_mask = culling_mask;
+        let wall = self
+            .app
+            .world
+            .get_component_mut::<GlobalTransform3D>(self.wall)
+            .unwrap();
+        wall.position = rotation * Vec3::new(0.0, 0.0, -0.5);
+        wall.rotation = rotation;
+    }
+
+    /// Tilt only the receiver; the authored camera and its readback stay fixed.
+    pub(in crate::lighting) fn tilt_receiver(&mut self, rotation: Quat) {
         let wall = self
             .app
             .world

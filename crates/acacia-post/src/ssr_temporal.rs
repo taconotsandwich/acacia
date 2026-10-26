@@ -26,12 +26,18 @@
 //! than duplicated here; the SSR temporal shader uses the identical NDC<->UV
 //! convention.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    atomic::{AtomicU32, Ordering},
+    Arc, Mutex,
+};
 
 use acacia_ecs::World;
 use acacia_gpu::api::{Texture, TextureDescriptor};
+use acacia_gpu::TextureHandle;
 use acacia_gpu::{Extent3d, GpuDevice, GpuError, TextureDimension, TextureFormat, TextureUsages};
-use acacia_render::CurrentViewHistory;
+use acacia_render::camera::CurrentRenderCameraOutput;
+use acacia_render::{CurrentRenderView, CurrentViewHistory, RenderGraph};
+use acacia_render3d::render_camera3d;
 use glam::Mat4;
 
 /// Disocclusion rejection tolerance for the SSR temporal resolve, expressed as
@@ -41,8 +47,210 @@ use glam::Mat4;
 /// sub-pixel reprojection error while rejecting genuine depth discontinuities.
 pub(crate) use crate::ssao_temporal::DISOCCLUSION_TOLERANCE;
 
+/// The canonical callbacks whose encoded output SSR depends on.
+#[derive(Clone, Copy, Debug)]
+#[repr(u32)]
+pub enum SsrProducer {
+    DepthCopy = 1,
+    GBuffer = 2,
+    DepthNormal = 4,
+    DeferredLighting = 8,
+    ForwardOpaquePbr = 16,
+    OpaqueUnlit = 32,
+}
+
+const INPUTS: u32 = 1 | 2 | 4;
+pub(crate) const HIZ_ENCODED: u32 = 1 << 16;
+pub(crate) const TRACE_ENCODED: u32 = 1 << 17;
+pub(crate) const RESOLVE_ENCODED: u32 = 1 << 18;
+pub(crate) const HISTORY_ENCODED: u32 = 1 << 19;
+const SSR_STAGES: u32 = HIZ_ENCODED | TRACE_ENCODED | RESOLVE_ENCODED | HISTORY_ENCODED;
+
+/// The canonical camera admitted for one already prepared output.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct SsrCamera {
+    pub(crate) proj: Mat4,
+    pub(crate) inv_proj: Mat4,
+    pub(crate) view: Mat4,
+    pub(crate) inv_view: Mat4,
+}
+
+impl SsrCamera {
+    fn of(world: &World, prepared: &CurrentRenderView) -> Option<Self> {
+        let (_, camera, transform) = render_camera3d(world)?;
+        let projection = camera.projection_matrix();
+        let view = camera.view_matrix(&transform);
+        // This is the identical unjittered construction used by the canonical
+        // 3D output provider. Never accept a different pose via scaled epsilon.
+        if prepared.space != acacia_render::RenderViewSpace::World3D
+            || projection * view != prepared.unjittered_view_projection
+            || prepared.jitter_projection(prepared.unjittered_view_projection)
+                != prepared.view_projection
+        {
+            return None;
+        }
+        // Trace coordinates use jitter(P) and V. The actual published VP is
+        // jitter(P*V); do not require bitwise associativity between those forms.
+        let proj = prepared.jitter_projection(projection);
+        if ![proj, view, prepared.view_projection].iter().all(|matrix| {
+            let determinant = matrix.determinant();
+            matrix.is_finite() && determinant.is_finite() && determinant != 0.0
+        }) {
+            return None;
+        }
+        let inv_proj = proj.inverse();
+        let inv_view = view.inverse();
+        if !inv_proj.is_finite()
+            || !inv_view.is_finite()
+            || !prepared.view_projection.inverse().is_finite()
+        {
+            return None;
+        }
+        Some(Self {
+            proj,
+            inv_proj,
+            view,
+            inv_view,
+        })
+    }
+}
+
+/// One output's immutable identity and completion marks. Every callback captures
+/// this attempt before recording; a later output cannot redirect its marks.
+#[derive(Debug)]
+pub struct SsrAttempt {
+    pub(crate) frame: u64,
+    pub(crate) pre_exposure: f32,
+    pub(crate) view_proj: Mat4,
+    pub(crate) camera: Option<SsrCamera>,
+    required: AtomicU32,
+    encoded: AtomicU32,
+    result: Mutex<Option<TextureHandle>>,
+}
+
+impl SsrAttempt {
+    pub fn producer_encoded(&self, producer: SsrProducer) {
+        self.mark_encoded(producer as u32);
+    }
+
+    pub(crate) fn require_stages(&self, stages: u32) {
+        self.required.fetch_or(stages, Ordering::Relaxed);
+    }
+
+    pub(crate) fn mark_encoded(&self, stages: u32) {
+        self.encoded.fetch_or(stages, Ordering::Release);
+    }
+
+    pub(crate) fn inputs_ready(&self) -> bool {
+        let required = self.required.load(Ordering::Relaxed) & INPUTS;
+        required & SsrProducer::DepthCopy as u32 != 0
+            && required & (SsrProducer::GBuffer as u32 | SsrProducer::DepthNormal as u32) != 0
+            && self.encoded.load(Ordering::Acquire) & required == required
+    }
+
+    pub(crate) fn stages_ready(&self, stages: u32) -> bool {
+        self.inputs_ready() && self.encoded.load(Ordering::Acquire) & stages == stages
+    }
+
+    pub(crate) fn record_result(&self, handle: TextureHandle) {
+        *self.result.lock().expect("SSR attempt poisoned") = Some(handle);
+        self.mark_encoded(HISTORY_ENCODED);
+    }
+
+    /// Whether this exact texture contains this output's successfully encoded
+    /// SSR result. Missing/error paths bind confidence zero instead.
+    pub fn result_ready(&self, handle: TextureHandle) -> bool {
+        let required = self.required.load(Ordering::Relaxed) & SSR_STAGES;
+        required & (HIZ_ENCODED | TRACE_ENCODED | HISTORY_ENCODED)
+            == HIZ_ENCODED | TRACE_ENCODED | HISTORY_ENCODED
+            && self.stages_ready(required)
+            && *self.result.lock().expect("SSR attempt poisoned") == Some(handle)
+    }
+
+    pub(crate) fn source_ready(&self) -> bool {
+        let required = self.required.load(Ordering::Relaxed);
+        required & !INPUTS & !SSR_STAGES != 0
+            && self.inputs_ready()
+            && self.encoded.load(Ordering::Acquire) & required == required
+            && self.pre_exposure.is_finite()
+            && self.pre_exposure > 0.0
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct SsrSourceFrame {
+    pub(crate) frame: u64,
+    pub(crate) handle: TextureHandle,
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) pre_exposure: f32,
+    pub(crate) view_proj: Mat4,
+}
+
+/// Begin the selected output before any graph feature captures its callbacks.
+/// Registered through the existing SSR-filtered RenderOutputPreparers owner.
+pub fn prepare_ssr_output(world: &mut World) {
+    let (state, frame, pre_exposure, view_proj, camera) = {
+        let (Some(history), Some(view)) = (
+            world.get_resource::<CurrentViewHistory>(),
+            world.get_resource::<CurrentRenderView>(),
+        ) else {
+            return;
+        };
+        let pre_exposure = world
+            .get_resource::<CurrentRenderCameraOutput>()
+            .map_or(1.0, |output| output.pre_exposure);
+        (
+            history.state().get_or_default::<SsrTemporalState>(),
+            history.frame_index(),
+            pre_exposure,
+            view.view_projection,
+            SsrCamera::of(world, &view),
+        )
+    };
+    // The shared specular evaluator needs the same BRDF lookup even when no
+    // sky or probe has created it. An unavailable prerequisite admits no SSR.
+    let camera = camera.filter(|_| ensure_brdf_lut(world));
+    let mut inner = state.inner.lock().expect("ssr temporal state poisoned");
+    inner.attempt = Some(Arc::new(SsrAttempt {
+        frame,
+        pre_exposure,
+        view_proj,
+        camera,
+        required: AtomicU32::new(0),
+        encoded: AtomicU32::new(0),
+        result: Mutex::new(None),
+    }));
+}
+
+fn ensure_brdf_lut(world: &mut World) -> bool {
+    if world.get_resource::<acacia_light3d::IblBrdfLut>().is_some() {
+        return true;
+    }
+    let (Some(gpu), Some(shaders)) = (
+        world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()),
+        world
+            .get_resource::<acacia_shader::ShaderVariantCache>()
+            .map(|cache| cache.library().clone()),
+    ) else {
+        return false;
+    };
+    match acacia_light3d::IblBrdfLut::new(&gpu, &shaders) {
+        Ok(lookup) => {
+            world.insert_resource(lookup);
+            true
+        }
+        Err(error) => {
+            tracing::warn!("SSR BRDF lookup preparation failed: {error}");
+            false
+        }
+    }
+}
+
 /// Mutable interior of [`SsrTemporalState`].
 struct SsrTemporalInner {
+    attempt: Option<Arc<SsrAttempt>>,
+    source: Option<SsrSourceFrame>,
     /// Previous frame's resolved reflection colour, full-resolution
     /// `Rgba16Float` (RGB = reflected colour, A = confidence/fade).
     ssr_history: Option<Texture>,
@@ -62,6 +270,8 @@ struct SsrTemporalInner {
 impl SsrTemporalInner {
     fn new() -> Self {
         Self {
+            attempt: None,
+            source: None,
             ssr_history: None,
             prev_depth: None,
             prev_view_proj: Mat4::IDENTITY,
@@ -115,9 +325,86 @@ impl SsrTemporalState {
         };
         let state = history.state().get_or_default::<Self>();
         let bs = state.build_state();
-        let resolves =
-            history.is_valid() && bs.has_history && bs.width == width && bs.height == height;
+        let resolves = history.is_valid()
+            && bs.has_history
+            && bs.width == width
+            && bs.height == height
+            && state.source_frame(&history, width, height).is_some();
         (Some(state), resolves)
+    }
+
+    /// Capture the already prepared attempt of this output. A disabled feature
+    /// or a graph outside the canonical output path has no admissible attempt.
+    pub fn attempt(world: &World, graph: &RenderGraph) -> Option<Arc<SsrAttempt>> {
+        if !graph.schedules_feature("acacia::ssr") {
+            return None;
+        }
+        let history = world.get_resource::<CurrentViewHistory>()?;
+        let state = history.state().get::<Self>()?;
+        let inner = state.inner.lock().expect("ssr temporal state poisoned");
+        inner
+            .attempt
+            .as_ref()
+            .filter(|attempt| attempt.frame == history.frame_index())
+            .cloned()
+    }
+
+    /// Register one actually scheduled producer and capture its output-scoped
+    /// attempt. Registration is not a success mark.
+    pub fn producer_attempt(
+        world: &World,
+        graph: &RenderGraph,
+        producer: SsrProducer,
+    ) -> Option<Arc<SsrAttempt>> {
+        let attempt = Self::attempt(world, graph)?;
+        attempt.require_stages(producer as u32);
+        Some(attempt)
+    }
+
+    pub(crate) fn source_frame(
+        &self,
+        history: &CurrentViewHistory,
+        width: u32,
+        height: u32,
+    ) -> Option<SsrSourceFrame> {
+        let inner = self.inner.lock().expect("ssr temporal state poisoned");
+        let source = inner.source?;
+        (history.is_valid()
+            && source.frame.checked_add(1) == Some(history.frame_index())
+            && source.width == width
+            && source.height == height
+            && history.texture("ssr_scene_color") == Some(source.handle)
+            && source.pre_exposure.is_finite()
+            && source.pre_exposure > 0.0)
+            .then_some(source)
+    }
+
+    pub(crate) fn record_source(
+        &self,
+        attempt: &Arc<SsrAttempt>,
+        handle: TextureHandle,
+        width: u32,
+        height: u32,
+    ) {
+        if !attempt.source_ready() {
+            return;
+        }
+        let mut inner = self.inner.lock().expect("ssr temporal state poisoned");
+        if !inner
+            .attempt
+            .as_ref()
+            .is_some_and(|current| Arc::ptr_eq(current, attempt))
+        {
+            return;
+        }
+        inner.source = Some(SsrSourceFrame {
+            frame: attempt.frame,
+            handle,
+            width,
+            height,
+            pre_exposure: attempt.pre_exposure,
+            view_proj: attempt.view_proj,
+        });
     }
 
     /// Read the build-time snapshot used to decide the per-frame graph shape.
@@ -176,6 +463,14 @@ impl SsrTemporalState {
         let mut inner = self.inner.lock().expect("ssr temporal state poisoned");
         inner.prev_view_proj = view_proj;
         inner.has_history = true;
+    }
+
+    pub(crate) fn previous_depth_texture(&self) -> Option<Texture> {
+        self.inner
+            .lock()
+            .expect("ssr temporal state poisoned")
+            .prev_depth
+            .clone()
     }
 
     /// Previous frame's `view * projection`, for the temporal uniform.

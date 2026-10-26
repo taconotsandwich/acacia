@@ -11,13 +11,21 @@ macro_rules! ssr_build {
         // The temporal state lives in the history of the camera view being
         // rendered; a graph built outside a view has none.
         let (temporal_state, use_temporal) = SsrTemporalState::of_view(world, vp_width, vp_height);
-        // The composite and next-frame history use the temporally resolved
-        // texture when that pass runs, otherwise the direct trace result.
-        let resolved_name = if use_temporal {
-            "ssr_result_temporal"
-        } else {
-            "ssr_result"
-        };
+        let attempt = SsrTemporalState::attempt(world, graph);
+        let source_frame = temporal_state.as_ref().and_then(|state| {
+            let history = world.get_resource::<acacia_render::CurrentViewHistory>()?;
+            state.source_frame(&history, vp_width, vp_height)
+        }).filter(|source| graph.try_import_texture("ssr_source_previous", source.handle).is_ok());
+        let use_temporal = use_temporal && source_frame.is_some();
+        let trace_name = if use_temporal { "ssr_trace" } else { "ssr_result" };
+        let previous_depth = temporal_state.as_ref().and_then(|state| state.previous_depth_texture());
+        let current_exposure = attempt.as_ref().map_or(1.0, |attempt| attempt.pre_exposure);
+        let exposure_ratio = source_frame.map_or(1.0, |source| current_exposure / source.pre_exposure);
+        let history_valid = source_frame.is_some() && exposure_ratio.is_finite() && exposure_ratio > 0.0;
+        if let Some(attempt) = &attempt {
+            attempt.require_stages(HIZ_ENCODED | TRACE_ENCODED | HISTORY_ENCODED
+                | if use_temporal { RESOLVE_ENCODED } else { 0 });
+        }
         // Shared HiZ layout for the build and trace passes. A degenerate
         // viewport has no levels and uses the shader's linear-march fallback.
         let hiz_levels = ssr_hiz_mip_count(vp_width, vp_height);
@@ -26,11 +34,14 @@ macro_rules! ssr_build {
         // SSR so HiZ traversal works without the occlusion-culling feature.
         let hiz_shaders = Arc::clone(&shader_packages);
         let hiz_params = self.hiz_params.clone();
+        let hiz_attempt = attempt.clone();
         graph.add_compute_pass("ssr_hiz", |b| {
             b.read("depth_linear");
             b.write_buffer("ssr_hiz_pyramid", acacia_gpu::BufferUsages::STORAGE, hiz_buf_size);
             b.set_compute_execute(move |ctx, res| {
+                if hiz_attempt.as_ref().is_some_and(|attempt| !attempt.inputs_ready()) { return; }
                 if hiz_levels == 0 {
+                    if let Some(attempt) = &hiz_attempt { attempt.mark_encoded(HIZ_ENCODED); }
                     return;
                 }
                 let Some(depth_view) = res
@@ -116,6 +127,7 @@ macro_rules! ssr_build {
                     pass.set_bind_group(0, bind_group, &[]);
                     pass.dispatch_workgroups(*wg_x, *wg_y, 1);
                 }
+                if let Some(attempt) = &hiz_attempt { attempt.mark_encoded(HIZ_ENCODED); }
                 tracing::trace!("ssr_hiz: built {hiz_levels} mips ({vp_width}x{vp_height})");
             });
         });
@@ -124,14 +136,16 @@ macro_rules! ssr_build {
         let ssr_shaders = Arc::clone(&shader_packages);
         let params_stream = self.params.clone();
         let trace_state = temporal_state.clone().filter(|_| !use_temporal);
+        let trace_attempt = attempt.clone();
         graph.add_compute_pass("ssr", move |b| {
             b.read("depth_linear");
             b.read("normal");
             b.read("metallic_roughness");
             b.read_buffer("ssr_hiz_pyramid");
-            let scene = b.read_scene_color();
-            b.write_color("ssr_result", acacia_gpu::TextureFormat::Rgba16Float);
-            b.set_compute_execute_with_world(move |ctx, world, res| {
+            if source_frame.is_some() { b.read("ssr_source_previous"); }
+            b.write_color(trace_name, acacia_gpu::TextureFormat::Rgba16Float);
+            b.set_compute_execute(move |ctx, res| {
+                if trace_attempt.as_ref().is_some_and(|attempt| !attempt.stages_ready(HIZ_ENCODED)) { return; }
                 let Some(&depth_id) = res.resource_names.get("depth_linear") else {
                     tracing::warn!("ssr: depth_linear resource not found");
                     return;
@@ -144,11 +158,7 @@ macro_rules! ssr_build {
                     tracing::warn!("ssr: metallic_roughness resource not found");
                     return;
                 };
-                let Some(&hdr_id) = res.resource_names.get(scene.as_str()) else {
-                    tracing::warn!("ssr: hdr resource not found");
-                    return;
-                };
-                let Some(&ssr_id) = res.resource_names.get("ssr_result") else {
+                let Some(&ssr_id) = res.resource_names.get(trace_name) else {
                     tracing::warn!("ssr: ssr_result resource not found");
                     return;
                 };
@@ -162,10 +172,6 @@ macro_rules! ssr_build {
                 };
                 let Some(mr_handle) = res.allocations.texture_handle(mr_id) else {
                     tracing::warn!("ssr: metallic_roughness texture handle missing");
-                    return;
-                };
-                let Some(hdr_handle) = res.allocations.texture_handle(hdr_id) else {
-                    tracing::warn!("ssr: hdr texture handle missing");
                     return;
                 };
                 let Some(ssr_handle) = res.allocations.texture_handle(ssr_id) else {
@@ -184,10 +190,12 @@ macro_rules! ssr_build {
                     tracing::warn!("ssr: metallic_roughness texture view failed");
                     return;
                 };
-                let Ok(hdr_view) = res.textures.view(hdr_handle) else {
-                    tracing::warn!("ssr: hdr texture view failed");
-                    return;
-                };
+                let hdr_view = if let Some(source) = source_frame {
+                    let Ok(view) = res.textures.view(source.handle) else { return; };
+                    view
+                } else { depth_view };
+                let previous_depth_view = previous_depth.as_ref().map(|texture| texture.create_view(&TextureViewDescriptor::default()));
+                let previous_depth_view = previous_depth_view.as_ref().unwrap_or(depth_view);
                 let Ok(ssr_view) = res.textures.view(ssr_handle) else {
                     tracing::warn!("ssr: ssr_result texture view failed");
                     return;
@@ -207,76 +215,10 @@ macro_rules! ssr_build {
                 };
                 let hiz_mip_count = hiz_levels;
                 let device = res.gpu;
-                let (proj, inv_proj, inv_view, view) = active_camera_view_projection(world);
-                // Resolve the env-map cubemap. Priority is:
-                //   1. The IBL prefiltered specular cube (mip-mapped,
-                //      roughness-driven sampling), the sky the scene is
-                //      lit by, already in cd/m^2.
-                //   2. The scene's `Skybox` cubemap (raw, mip 0 only).
-                //   3. A neutral-grey 1x1x6 fallback so the shader can
-                //      always sample group-0 binding 6.
-                let prefilter_res = world.get_resource::<IblPrefilteredEnv>();
-                let skybox_state = world
-                    .get_resource::<Skybox>()
-                    .map(|s| (s.cubemap, s.intensity, s.enabled));
-                let mut env_intensity = 1.0_f32;
-                let mut env_mip_max = 0.0_f32;
-                let fallback_texture;
-                let env_view = if let Some(prefilter) = prefilter_res {
-                    // Use the IBL prefilter cube directly. Its view
-                    // already spans the full mip chain so
-                    // `textureSampleLevel(view, sampler, dir, lod)`
-                    // picks the right roughness band on the GPU side.
-                    env_mip_max = (PREFILTER_MIP_COUNT - 1) as f32;
-                    prefilter.texture.create_view(&TextureViewDescriptor {
-                        label: Some("ssr_env_prefilter_view"),
-                        dimension: Some(TextureViewDimension::Cube),
-                        array_layer_count: Some(6),
-                        ..Default::default()
-                    })
-                } else {
-                    match skybox_state {
-                        Some((handle, intensity, enabled))
-                            if enabled
-                                && handle != acacia_gpu::TextureHandle::PLACEHOLDER
-                                && res.textures.texture(handle).is_ok() =>
-                        {
-                            env_intensity = intensity;
-                            let texture = res.textures.texture(handle).unwrap();
-                            texture.create_view(&TextureViewDescriptor {
-                                label: Some("ssr_env_cubemap_view"),
-                                dimension: Some(TextureViewDimension::Cube),
-                                array_layer_count: Some(6),
-                                ..Default::default()
-                            })
-                        }
-                        _ => {
-                            let Ok(texture) = create_default_env_cubemap(device, ctx) else {
-                                return;
-                            };
-                            fallback_texture = texture;
-                            fallback_texture.create_view(&TextureViewDescriptor {
-                                label: Some("ssr_env_cubemap_default_view"),
-                                dimension: Some(TextureViewDimension::Cube),
-                                array_layer_count: Some(6),
-                                ..Default::default()
-                            })
-                        }
-                    }
-                };
-                let Ok(env_sampler) = device.create_sampler(&SamplerDescriptor {
-                    label: Some("ssr_env_sampler"),
-                    mag_filter: FilterMode::Linear,
-                    min_filter: FilterMode::Linear,
-                    mipmap_filter: acacia_gpu::MipmapFilterMode::Linear,
-                    ..Default::default()
-                }) else {
-                    return;
-                };
-                // Uniform buffer for SSR parameters.
-                // WGSL uniform layout rounds struct size to 16-byte alignment:
-                // mat4x4 * 4 (256) + vec2 (8) + u32 (4) + f32*3 (12)
-                // + u32 hiz_mip_count (4) = 288 bytes.
+                let Some(attempt) = trace_attempt.as_ref() else { return; };
+                let Some(camera) = attempt.camera else { return; };
+                let (proj, inv_proj, inv_view, view) =
+                    (camera.proj, camera.inv_proj, camera.inv_view, camera.view);
                 let params = SsrParamsGpu {
                     proj,
                     inv_proj,
@@ -286,8 +228,10 @@ macro_rules! ssr_build {
                     max_steps,
                     thickness,
                     max_distance,
-                    env_intensity,
-                    env_mip_max,
+                    prev_view_proj: source_frame.map_or(Mat4::IDENTITY, |source| source.view_proj),
+                    inv_prev_view_proj: source_frame.map_or(Mat4::IDENTITY, |source| source.view_proj.inverse()),
+                    exposure_ratio,
+                    history_valid: u32::from(history_valid),
                     hiz_mip_count,
                 };
                 let Ok(params_buffer) = params_stream.write(device, &params.encode(), |buffer, bytes| {
@@ -338,11 +282,7 @@ macro_rules! ssr_build {
                         },
                         BindGroupEntry {
                             binding: 6,
-                            resource: BindingResource::TextureView(&env_view),
-                        },
-                        BindGroupEntry {
-                            binding: 7,
-                            resource: BindingResource::Sampler(&env_sampler),
+                            resource: BindingResource::TextureView(previous_depth_view),
                         },
                         BindGroupEntry {
                             binding: 8,
@@ -358,6 +298,7 @@ macro_rules! ssr_build {
                 pass.set_pipeline(&pipelines.ssr_pipeline);
                 pass.set_bind_group(0, &bind_group, &[]);
                 pass.dispatch_workgroups(wg_x, wg_y, 1);
+                if let Some(attempt) = &trace_attempt { attempt.mark_encoded(TRACE_ENCODED); }
                 tracing::trace!(
                     "ssr: dispatched {}x{} workgroups ({}x{} pixels)",
                     wg_x,
@@ -378,8 +319,8 @@ macro_rules! ssr_build {
                         device,
                         ctx.pass(),
                         ssr_view,
-                        Some(depth_view),
-                        proj * view,
+                        depth_view,
+                        attempt.view_proj,
                         vp_width,
                         vp_height,
                         &ssr_shaders,
@@ -388,6 +329,7 @@ macro_rules! ssr_build {
                     {
                         return;
                     }
+                    if let Some(attempt) = &trace_attempt { attempt.record_result(ssr_handle); }
                 }
             });
         });
@@ -400,12 +342,14 @@ macro_rules! ssr_build {
         if let Some(state) = temporal_state.filter(|_| use_temporal) {
             let temporal_shaders = Arc::clone(&shader_packages);
             let temporal_stream = self.temporal_params.clone();
+            let resolve_attempt = attempt.clone();
             graph.add_compute_pass("ssr_temporal", |b| {
-                b.read("ssr_result");
+                b.read("ssr_trace");
                 b.read("depth_linear");
-                b.write_color("ssr_result_temporal", acacia_gpu::TextureFormat::Rgba16Float);
-                b.set_compute_execute_with_world(move |ctx, world, res| {
-                    let Some(&ssr_id) = res.resource_names.get("ssr_result") else {
+                b.write_color("ssr_result", acacia_gpu::TextureFormat::Rgba16Float);
+                b.set_compute_execute(move |ctx, res| {
+                    if resolve_attempt.as_ref().is_some_and(|attempt| !attempt.stages_ready(HIZ_ENCODED | TRACE_ENCODED)) { return; }
+                    let Some(&ssr_id) = res.resource_names.get("ssr_trace") else {
                         tracing::warn!("ssr_temporal: ssr_result resource not found");
                         return;
                     };
@@ -413,7 +357,7 @@ macro_rules! ssr_build {
                         tracing::warn!("ssr_temporal: depth_linear resource not found");
                         return;
                     };
-                    let Some(&out_id) = res.resource_names.get("ssr_result_temporal") else {
+                    let Some(&out_id) = res.resource_names.get("ssr_result") else {
                         tracing::warn!("ssr_temporal: ssr_result_temporal resource not found");
                         return;
                     };
@@ -451,8 +395,9 @@ macro_rules! ssr_build {
                         ssr_history.create_view(&TextureViewDescriptor::default());
                     let prev_depth_view =
                         prev_depth.create_view(&TextureViewDescriptor::default());
-                    let (proj, _inv_proj, _inv_view, view) = active_camera_view_projection(world);
-                    let view_proj = proj * view;
+                    let Some(attempt) = resolve_attempt.as_ref() else { return; };
+                    if attempt.camera.is_none() { return; }
+                    let view_proj = attempt.view_proj;
                     let inv_view_proj = view_proj.inverse();
                     let prev_view_proj = state.prev_view_proj();
                     let inv_prev_view_proj = prev_view_proj.inverse();
@@ -464,6 +409,7 @@ macro_rules! ssr_build {
                         viewport_size: [vp_width as f32, vp_height as f32].into(),
                         history_weight,
                         depth_reject: DISOCCLUSION_TOLERANCE,
+                        exposure_ratio,
                     };
                     let written = temporal_stream.write(device, &params.encode(), |buffer, bytes| {
                         ctx.write_buffer(buffer, 0, bytes);
@@ -572,6 +518,7 @@ macro_rules! ssr_build {
                     pass.set_pipeline(&pipeline);
                     pass.set_bind_group(0, &bind_group, &[]);
                     pass.dispatch_workgroups(wg_x, wg_y, 1);
+                    if let Some(attempt) = &resolve_attempt { attempt.mark_encoded(RESOLVE_ENCODED); }
                     tracing::trace!(
                         "ssr_temporal: dispatched {}x{} workgroups ({}x{} pixels)",
                         wg_x,
@@ -591,7 +538,7 @@ macro_rules! ssr_build {
                         device,
                         ctx.pass(),
                         &out_view,
-                        Some(depth_view),
+                        depth_view,
                         view_proj,
                         vp_width,
                         vp_height,
@@ -601,21 +548,11 @@ macro_rules! ssr_build {
                     {
                         return;
                     }
+                    if let Some(attempt) = &resolve_attempt { attempt.record_result(out_handle); }
                 });
             });
         }
-        let hdr_format = world
-            .get_resource::<RenderTargetSettings>()
-            .map(|settings| *settings)
-            .unwrap_or_default()
-            .hdr_format;
-        add_ssr_composite_pass(
-            graph,
-            resolved_name,
-            hdr_format,
-            Arc::clone(&self.composite),
-            Arc::clone(&shader_packages),
-        );
+
     }
     };
 }

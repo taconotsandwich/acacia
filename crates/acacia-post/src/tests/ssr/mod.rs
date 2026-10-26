@@ -8,8 +8,7 @@ use encase::ShaderSize;
 fn ssr_requires_correct_inputs() {
     let feature = SsrFeature::new();
     let requires = feature.requires();
-    assert_eq!(requires.len(), 4);
-    assert!(requires.contains(&PipelineSlot::Color("hdr".into())));
+    assert_eq!(requires.len(), 3);
     assert!(requires.contains(&PipelineSlot::Color("depth_linear".into())));
     assert!(requires.contains(&PipelineSlot::Color("normal".into())));
     assert!(requires.contains(&PipelineSlot::Color("metallic_roughness".into())));
@@ -33,11 +32,8 @@ fn ssr_id_and_name() {
 
 #[test]
 fn ssr_params_gpu_layout_matches_shader() {
-    // 4x mat4x4 (256) + vec2 (8) + u32 (4) + f32*3 (12) + u32 (4)
-    // = 288 bytes, 16-byte aligned for std140 / WGSL uniform layout.
-    // The trailing u32 hiz_mip_count replaces the former f32 padding,
-    // keeping the struct size and vec4 alignment unchanged.
-    assert_eq!(SsrParamsGpu::SHADER_SIZE.get(), 288);
+    // Six matrices plus the trace/history scalars, 16-byte aligned.
+    assert_eq!(SsrParamsGpu::SHADER_SIZE.get(), 416);
     assert_eq!(SsrParamsGpu::SHADER_SIZE.get() % 16, 0);
 }
 
@@ -57,7 +53,7 @@ fn ssr_ray_direction_flat_mirror() {
 }
 
 #[test]
-fn ssr_builds_three_passes() {
+fn ssr_builds_trace_passes_before_lighting() {
     let mut graph = RenderGraph::new(1920, 1080);
     let world = World::new();
 
@@ -75,8 +71,8 @@ fn ssr_builds_three_passes() {
 
     let before = graph.pass_count();
     SsrFeature::new().build(&mut graph, &world);
-    // ssr_hiz (pyramid build) + ssr (trace) + ssr_composite.
-    assert_eq!(graph.pass_count(), before + 3);
+    // The HiZ and radiance trace are the only pre-lighting passes.
+    assert_eq!(graph.pass_count(), before + 2);
 }
 
 #[test]
@@ -97,18 +93,16 @@ fn ssr_appears_in_compiled_graph() {
         b.write_color("depth_linear", acacia_gpu::TextureFormat::R32Float);
     });
 
-    // Deferred lighting writes HDR
+    SsrFeature::new().build(&mut graph, &world);
     graph.add_pass("deferred_lighting", |b| {
         b.read("normal");
         b.read("metallic_roughness");
         b.read("depth_linear");
+        b.read("ssr_result");
         b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
     });
 
-    // SSR
-    SsrFeature::new().build(&mut graph, &world);
-
-    // Terminal consumer reads hdr (after ssr_composite has written to it)
+    // The display pass reads the ordinary opaque lighting result.
     graph.add_pass("tonemap", |b| {
         b.read("hdr");
         b.write_color("ldr", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
@@ -125,10 +119,7 @@ fn ssr_appears_in_compiled_graph() {
     let names = compiled_pass_names(&graph, &compiled);
     assert!(names.contains(&"ssr_hiz"));
     assert!(names.contains(&"ssr"));
-    assert!(names.contains(&"ssr_composite"));
 
-    // Verify ordering: deferred_lighting before ssr, depth_copy -> ssr_hiz
-    // -> ssr -> ssr_composite.
     let dl_pos = names
         .iter()
         .position(|&n| n == "deferred_lighting")
@@ -136,11 +127,9 @@ fn ssr_appears_in_compiled_graph() {
     let dc_pos = names.iter().position(|&n| n == "depth_copy").unwrap();
     let hiz_pos = names.iter().position(|&n| n == "ssr_hiz").unwrap();
     let ssr_pos = names.iter().position(|&n| n == "ssr").unwrap();
-    let comp_pos = names.iter().position(|&n| n == "ssr_composite").unwrap();
-    assert!(dl_pos < ssr_pos, "deferred_lighting must come before ssr");
-    assert!(dc_pos < hiz_pos, "depth_copy must come before ssr_hiz");
-    assert!(hiz_pos < ssr_pos, "ssr_hiz must come before ssr");
-    assert!(ssr_pos < comp_pos, "ssr must come before ssr_composite");
+    assert!(dc_pos < hiz_pos, "depth_copy must precede HiZ");
+    assert!(hiz_pos < ssr_pos, "HiZ must precede the trace");
+    assert!(ssr_pos < dl_pos, "only downstream lighting may read SSR");
 }
 
 #[test]

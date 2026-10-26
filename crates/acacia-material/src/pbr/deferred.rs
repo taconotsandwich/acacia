@@ -91,13 +91,16 @@ impl DeferredLightingPipelineRes {
                 ],
             })?;
 
-        let variant = layouts.lighting.variant(gpu, GBUFFER_TEXTURES);
-        let package = if variant == LightingVariant::Shadowed {
-            let defines = BTreeSet::from(["HAS_SHADOWS".to_string()]);
-            crate::shader_package::variant(shaders, "pbr_deferred_lighting", defines)?
-        } else {
-            crate::shader_package::fixed(shaders, "pbr_deferred_lighting")?
-        };
+        let variant = layouts.lighting.variant(gpu, GBUFFER_TEXTURES, true);
+        let mut defines = BTreeSet::new();
+        if variant.shadowed() {
+            defines.insert("HAS_SHADOWS".to_string());
+        }
+        if variant.reflections() {
+            defines.insert("HAS_SSR".to_string());
+        }
+        let package =
+            crate::shader_package::variant(shaders, "pbr_deferred_lighting", defines.clone())?;
         let shader_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
             label: Some("deferred_lighting_shader"),
             package: &package,
@@ -120,10 +123,7 @@ impl DeferredLightingPipelineRes {
             target,
             false,
         )?;
-        let mut defines = BTreeSet::from(["HAS_SSS_SPLIT".to_string()]);
-        if variant == LightingVariant::Shadowed {
-            defines.insert("HAS_SHADOWS".to_string());
-        }
+        defines.insert("HAS_SSS_SPLIT".to_string());
         let split_package =
             crate::shader_package::variant(shaders, "pbr_deferred_lighting", defines)?;
         let split_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {

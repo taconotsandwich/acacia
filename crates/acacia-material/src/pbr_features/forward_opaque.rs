@@ -49,7 +49,11 @@ impl RenderFeature for ForwardOpaquePbrFeature {
             .unwrap_or_default();
         let hdr_format = target_settings.hdr_format;
 
-        let scene = graph.scene_color().to_owned();
+        let ssr_attempt = acacia_post::SsrTemporalState::producer_attempt(
+            world,
+            graph,
+            acacia_post::ssr_temporal::SsrProducer::ForwardOpaquePbr,
+        );
         graph.add_pass("forward_opaque_pbr", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
             // Without the G-buffer, nothing else draws the plain PBR it holds.
@@ -65,11 +69,7 @@ impl RenderFeature for ForwardOpaquePbrFeature {
             // The depth-normal prepass drew every surface of both lists, so
             // the occlusion it fed covers them; on the deferred path the
             // G-buffer holds none of the forward list.
-            let lighting = if draws_gbuffer_list {
-                LightingInputs::read_occluded(b)
-            } else {
-                LightingInputs::read(b)
-            };
+            let lighting = LightingInputs::read_opaque(b, ssr_attempt.clone(), draws_gbuffer_list);
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(pipeline_res) = world.get_resource::<PbrPipelineRes>() else {
                     tracing::warn!("forward_opaque_pbr: PbrPipelineRes missing");
@@ -89,13 +89,18 @@ impl RenderFeature for ForwardOpaquePbrFeature {
                     &[]
                 };
                 if draw_lists.forward_pbr.is_empty() && gbuffer_list.is_empty() {
+                    if let Some(attempt) = &ssr_attempt {
+                        attempt.producer_encoded(
+                            acacia_post::ssr_temporal::SsrProducer::ForwardOpaquePbr,
+                        );
+                    }
                     return;
                 }
                 let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
                     tracing::warn!("forward_opaque_pbr: camera bind group lookup failed");
                     return;
                 };
-                let Some(lighting_bg) = lighting.bind(world, res, pipeline_res.forward_lighting)
+                let Some(lighting_bg) = lighting.bind(world, res, pipeline_res.opaque_lighting)
                 else {
                     return;
                 };
@@ -118,7 +123,7 @@ impl RenderFeature for ForwardOpaquePbrFeature {
                             .iter()
                             .map(|cmd| (cmd, MaterialPassMask::GBUFFER)),
                     );
-                draw_pbr(pass, world, res, draws, |cmd| {
+                let encoded = draw_pbr(pass, world, res, draws, |cmd| {
                     if cmd.instances.is_some() {
                         pipeline_res
                             .static_pipeline_for(cmd.alpha_mode, true, cmd.double_sided)
@@ -127,6 +132,13 @@ impl RenderFeature for ForwardOpaquePbrFeature {
                         pipeline_res.forward_opaque_pipeline(cmd.crossfade, cmd.double_sided)
                     }
                 });
+                if encoded {
+                    if let Some(attempt) = &ssr_attempt {
+                        attempt.producer_encoded(
+                            acacia_post::ssr_temporal::SsrProducer::ForwardOpaquePbr,
+                        );
+                    }
+                }
             });
         });
     }

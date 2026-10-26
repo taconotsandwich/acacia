@@ -3,3 +3,4 @@ mod realtime;
 pub(super) mod reflection_assets;
 mod reflections;
 mod sky;
+mod ssr;

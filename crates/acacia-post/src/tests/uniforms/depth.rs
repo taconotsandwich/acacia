@@ -38,24 +38,27 @@ fn every_ssr_upload_byte_matches_wgsl() {
         inv_proj: matrix(17.0),
         inv_view: matrix(33.0),
         view: matrix(49.0),
+        prev_view_proj: matrix(65.0),
+        inv_prev_view_proj: matrix(81.0),
         viewport_size: Vec2::new(1920.0, 1080.0),
         max_steps: 61,
         thickness: 0.25,
         max_distance: 400.0,
-        env_intensity: 0.5,
-        env_mip_max: 8.0,
+        exposure_ratio: 0.5,
         hiz_mip_count: 10,
+        history_valid: 1,
     };
-    let mut expected = [0; 288];
+    let mut expected = [0; 416];
     layout::put_floats(
         &mut expected,
         0,
-        &std::array::from_fn::<_, 64, _>(|i| i as f32 + 1.0),
+        &std::array::from_fn::<_, 96, _>(|i| i as f32 + 1.0),
     );
-    layout::put_floats(&mut expected, 256, &[1920.0, 1080.0]);
-    expected[264..268].copy_from_slice(&61u32.to_le_bytes());
-    layout::put_floats(&mut expected, 268, &[0.25, 400.0, 0.5, 8.0]);
-    expected[284..288].copy_from_slice(&10u32.to_le_bytes());
+    layout::put_floats(&mut expected, 384, &[1920.0, 1080.0]);
+    expected[392..396].copy_from_slice(&61u32.to_le_bytes());
+    layout::put_floats(&mut expected, 396, &[0.25, 400.0, 0.5]);
+    expected[408..412].copy_from_slice(&10u32.to_le_bytes());
+    expected[412..416].copy_from_slice(&1u32.to_le_bytes());
     assert_eq!(params.encode(), expected);
 }
 
@@ -78,6 +81,7 @@ fn every_temporal_upload_byte_matches_wgsl() {
         viewport_size: Vec2::new(1920.0, 1080.0),
         history_weight: 0.75,
         depth_reject: 0.125,
+        exposure_ratio: 2.5,
     };
     let mut expected = [0; 272];
     layout::put_floats(
@@ -87,7 +91,10 @@ fn every_temporal_upload_byte_matches_wgsl() {
     );
     layout::put_floats(&mut expected, 256, &[1920.0, 1080.0, 0.75, 0.125]);
     assert_eq!(ssao.encode(), expected);
-    assert_eq!(ssr.encode(), expected);
+    let mut expected_ssr = [0; 288];
+    expected_ssr[..272].copy_from_slice(&expected);
+    layout::put_floats(&mut expected_ssr, 272, &[2.5]);
+    assert_eq!(ssr.encode(), expected_ssr);
 }
 
 #[test]
@@ -334,13 +341,15 @@ mod shader_tests {
                     "inv_proj",
                     "inv_view",
                     "view",
+                    "prev_view_proj",
+                    "inv_prev_view_proj",
                     "viewport_size",
                     "max_steps",
                     "thickness",
                     "max_distance",
-                    "env_intensity",
-                    "env_mip_max",
+                    "exposure_ratio",
                     "hiz_mip_count",
+                    "history_valid",
                 ]
                 .into_iter()
                 .enumerate()
@@ -375,6 +384,7 @@ mod shader_tests {
                     "viewport_size",
                     "history_weight",
                     "depth_reject",
+                    "exposure_ratio",
                 ]
                 .into_iter()
                 .enumerate()

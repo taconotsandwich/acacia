@@ -28,7 +28,11 @@ impl OpaqueUnlitFeature {
             .map(|g| g.enabled)
             .unwrap_or(false);
 
-        let scene = graph.scene_color().to_owned();
+        let ssr_attempt = acacia_post::SsrTemporalState::producer_attempt(
+            world,
+            graph,
+            acacia_post::ssr_temporal::SsrProducer::OpaqueUnlit,
+        );
         graph.add_pass("unlit_forward", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
             b.write_color(&scene, hdr_format);
@@ -88,6 +92,19 @@ impl OpaqueUnlitFeature {
                     return;
                 };
                 let lit_light_bg = lighting.bind(world, res, LightingVariant::Lights);
+                let mut all_draws_encoded = true;
+                let mut gpu_encoded = !gpu_driven;
+                let mut lit_gpu_encoded = world
+                    .get_resource::<crate::gpu_driven_lit::LitGpuDrivenState>()
+                    .is_none();
+                if (!draw_lists.lit.is_empty()
+                    && (lit_pipeline.is_none() || lit_light_bg.is_none()))
+                    || (!draw_lists.stylized.is_empty()
+                        && (stylized_pipeline.is_none() || lit_light_bg.is_none()))
+                    || (!draw_lists.authored_opaque.is_empty() && lit_light_bg.is_none())
+                {
+                    all_draws_encoded = false;
+                }
 
                 // GPU-driven instanced draw: when enabled and the GPU culling
                 // buffers resolve, draw on the GPU-driven path. The compacted
@@ -223,12 +240,20 @@ impl OpaqueUnlitFeature {
                                     pass.draw_indexed_indirect(indirect_buffer, 0);
                                 }
                             }
+                            gpu_encoded = true;
                         }
                     }
                     // Standalone GPU-driven lists must not be drawn a second time.
                     if coexist_state.is_none()
                         && !draw_lists.unlit.iter().any(|cmd| cmd.instances.is_some())
                     {
+                        if all_draws_encoded && gpu_encoded && lit_gpu_encoded {
+                            if let Some(attempt) = &ssr_attempt {
+                                attempt.producer_encoded(
+                                    acacia_post::ssr_temporal::SsrProducer::OpaqueUnlit,
+                                );
+                            }
+                        }
                         return;
                     }
                 }
@@ -262,6 +287,7 @@ impl OpaqueUnlitFeature {
                             let Some(pipeline) =
                                 pipeline_res.static_pipeline_for(cmd.alpha_mode, cmd.double_sided)
                             else {
+                                all_draws_encoded = false;
                                 continue;
                             };
                             pipeline
@@ -278,6 +304,7 @@ impl OpaqueUnlitFeature {
                         }
 
                         let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {
+                            all_draws_encoded = false;
                             continue;
                         };
                         pass.set_bind_group(2, model_bg, &[]);
@@ -285,20 +312,24 @@ impl OpaqueUnlitFeature {
                         let Some(material_bind_group) =
                             cmd.material_bind_group_for(MaterialPassMask::FORWARD)
                         else {
+                            all_draws_encoded = false;
                             continue;
                         };
                         let Ok(mat_bg) = res.bind_groups.get_group(material_bind_group) else {
+                            all_draws_encoded = false;
                             continue;
                         };
                         pass.set_bind_group(3, mat_bg, &[]);
 
                         let vertex_buffer = cmd.vertex_buffer();
                         let Ok(vb) = res.buffers.get(vertex_buffer) else {
+                            all_draws_encoded = false;
                             continue;
                         };
                         pass.set_vertex_buffer(0, vb.slice(..));
 
                         let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
+                            all_draws_encoded = false;
                             continue;
                         };
                         pass.set_index_buffer(ib.slice(..), acacia_gpu::api::IndexFormat::Uint32);
@@ -411,6 +442,7 @@ impl OpaqueUnlitFeature {
                                         0,
                                         mb.batch_count,
                                     );
+                                    lit_gpu_encoded = true;
                                 }
                             }
                         }
@@ -426,6 +458,7 @@ impl OpaqueUnlitFeature {
                                 let Some(pipeline) =
                                     lit_pipeline.static_pipeline_for(cmd.alpha_mode)
                                 else {
+                                    all_draws_encoded = false;
                                     continue;
                                 };
                                 pipeline
@@ -445,6 +478,7 @@ impl OpaqueUnlitFeature {
 
                             let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group)
                             else {
+                                all_draws_encoded = false;
                                 continue;
                             };
                             pass.set_bind_group(2, model_bg, &[]);
@@ -452,20 +486,24 @@ impl OpaqueUnlitFeature {
                             let Some(material_bind_group) =
                                 cmd.material_bind_group_for(MaterialPassMask::FORWARD)
                             else {
+                                all_draws_encoded = false;
                                 continue;
                             };
                             let Ok(mat_bg) = res.bind_groups.get_group(material_bind_group) else {
+                                all_draws_encoded = false;
                                 continue;
                             };
                             pass.set_bind_group(3, mat_bg, &[]);
 
                             let vertex_buffer = cmd.vertex_buffer();
                             let Ok(vb) = res.buffers.get(vertex_buffer) else {
+                                all_draws_encoded = false;
                                 continue;
                             };
                             pass.set_vertex_buffer(0, vb.slice(..));
 
                             let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
+                                all_draws_encoded = false;
                                 continue;
                             };
                             pass.set_index_buffer(
@@ -518,6 +556,7 @@ impl OpaqueUnlitFeature {
 
                             let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group)
                             else {
+                                all_draws_encoded = false;
                                 continue;
                             };
                             pass.set_bind_group(2, model_bg, &[]);
@@ -525,20 +564,24 @@ impl OpaqueUnlitFeature {
                             let Some(material_bind_group) =
                                 cmd.material_bind_group_for(MaterialPassMask::FORWARD)
                             else {
+                                all_draws_encoded = false;
                                 continue;
                             };
                             let Ok(mat_bg) = res.bind_groups.get_group(material_bind_group) else {
+                                all_draws_encoded = false;
                                 continue;
                             };
                             pass.set_bind_group(3, mat_bg, &[]);
 
                             let vertex_buffer = cmd.vertex_buffer();
                             let Ok(vb) = res.buffers.get(vertex_buffer) else {
+                                all_draws_encoded = false;
                                 continue;
                             };
                             pass.set_vertex_buffer(0, vb.slice(..));
 
                             let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
+                                all_draws_encoded = false;
                                 continue;
                             };
                             pass.set_index_buffer(
@@ -569,7 +612,7 @@ impl OpaqueUnlitFeature {
 
                     if let Some(light_bg) = lit_light_bg.as_ref() {
                         for command in &draw_lists.authored_opaque {
-                            super::project_material::draw_authored_command(
+                            all_draws_encoded &= super::project_material::draw_authored_command(
                                 pass,
                                 command,
                                 res,
@@ -578,6 +621,12 @@ impl OpaqueUnlitFeature {
                                 indirect_args,
                             );
                         }
+                    }
+                }
+                if all_draws_encoded && gpu_encoded && lit_gpu_encoded {
+                    if let Some(attempt) = &ssr_attempt {
+                        attempt
+                            .producer_encoded(acacia_post::ssr_temporal::SsrProducer::OpaqueUnlit);
                     }
                 }
             });

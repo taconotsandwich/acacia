@@ -60,8 +60,6 @@ const SSAO_HISTORY_COPY: &str = include_str!(concat!(
     env!("OUT_DIR"),
     "/shaders/post/ssao_history_copy.wgsl"
 ));
-const SSR_COMPOSITE: &str =
-    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssr_composite.wgsl"));
 const SSR_HISTORY_COPY: &str = include_str!(concat!(
     env!("OUT_DIR"),
     "/shaders/post/ssr_history_copy.wgsl"
@@ -217,13 +215,6 @@ const SSAO_HISTORY_COPY_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     includes: &[],
     define_sets: &[&[]],
 };
-const SSR_COMPOSITE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
-    name: "ssr_composite",
-    root_path: "shaders/post/ssr_composite.wgsl",
-    root_source: SSR_COMPOSITE,
-    includes: &[],
-    define_sets: &[&[]],
-};
 const SSR_HISTORY_COPY_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ssr_history_copy",
     root_path: "shaders/post/ssr_history_copy.wgsl",
@@ -235,7 +226,10 @@ const SSR_TEMPORAL_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ssr_temporal",
     root_path: "shaders/post/ssr_temporal.wgsl",
     root_source: SSR_TEMPORAL,
-    includes: &[("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV)],
+    includes: &[
+        ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
+        ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
+    ],
     define_sets: &[&[]],
 };
 const VOLUMETRIC_CLUSTER_PARAMS_VARIANTS: ShaderVariantSet = ShaderVariantSet {
@@ -348,14 +342,20 @@ const SSR_F16_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ssr_f16",
     root_path: "shaders/post/ssr.wgsl",
     root_source: SSR_F16,
-    includes: &[("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV)],
+    includes: &[
+        ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
+        ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
+    ],
     define_sets: &[&[]],
 };
 const SSR_F32_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ssr_f32",
     root_path: "shaders/post/ssr.wgsl",
     root_source: SSR_F32,
-    includes: &[("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV)],
+    includes: &[
+        ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
+        ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
+    ],
     define_sets: &[&[]],
 };
 
@@ -382,7 +382,6 @@ pub const POST3D_VARIANT_SETS: &[ShaderVariantSet] = &[
     SSAO_BLUR_VARIANTS,
     SSAO_TEMPORAL_VARIANTS,
     SSAO_HISTORY_COPY_VARIANTS,
-    SSR_COMPOSITE_VARIANTS,
     SSR_HISTORY_COPY_VARIANTS,
     SSR_TEMPORAL_VARIANTS,
     VOLUMETRIC_CLUSTER_PARAMS_VARIANTS,
@@ -410,7 +409,6 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
     SSAO_BLUR_VARIANTS,
     SSAO_TEMPORAL_VARIANTS,
     SSAO_HISTORY_COPY_VARIANTS,
-    SSR_COMPOSITE_VARIANTS,
     SSR_HISTORY_COPY_VARIANTS,
     SSR_TEMPORAL_VARIANTS,
     VOLUMETRIC_CLUSTER_PARAMS_VARIANTS,

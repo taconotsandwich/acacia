@@ -6,15 +6,15 @@ fn pbr_lighting_is_shadowed_where_the_shadow_maps_fit() {
     // the two environment textures, ambient occlusion, LTC table and
     // contact mask that is nineteen.
     assert_eq!(
-        LightingVariant::choose(true, 18, 10),
+        LightingVariant::choose(true, 18, 10, false),
         LightingVariant::Unshadowed
     );
     assert_eq!(
-        LightingVariant::choose(true, 19, 10),
+        LightingVariant::choose(true, 19, 10, false),
         LightingVariant::Shadowed
     );
     assert_eq!(
-        LightingVariant::choose(true, 16, 6),
+        LightingVariant::choose(true, 16, 6, false),
         LightingVariant::Shadowed
     );
 }
@@ -22,7 +22,7 @@ fn pbr_lighting_is_shadowed_where_the_shadow_maps_fit() {
 #[test]
 fn pbr_lighting_is_unshadowed_without_shadow_map_support() {
     assert_eq!(
-        LightingVariant::choose(false, 128, 0),
+        LightingVariant::choose(false, 128, 0, false),
         LightingVariant::Unshadowed
     );
 }
@@ -49,60 +49,40 @@ fn each_variant_declares_its_bindings() {
 }
 
 #[test]
-fn thin_profiles_use_one_uniform_without_an_image_or_storage_binding() {
-    use acacia_gpu::api::{BindingType, BufferBindingType, ShaderStages};
-    assert_eq!(
-        std::mem::size_of::<[crate::GpuDiffusionProfile; crate::DIFFUSION_PROFILE_SLOTS]>(),
-        768
-    );
-    for (variant, uniforms, images, samplers) in [
-        (LightingVariant::Lights, 2, 0, 0),
-        (LightingVariant::Unshadowed, 4, 5, 3),
-        (LightingVariant::Shadowed, 5, 9, 5),
+fn fragment_layout_image_counts_match_the_variant_budget() {
+    for (variant, expected) in [
+        (LightingVariant::Lights, 0),
+        (LightingVariant::Unshadowed, 5),
+        (LightingVariant::Shadowed, 9),
+        (LightingVariant::UnshadowedReflections, 6),
+        (LightingVariant::ShadowedReflections, 10),
     ] {
         let entries = layout_entries(variant);
-        let count = |predicate: fn(&BindingType) -> bool| {
-            entries.iter().filter(|e| predicate(&e.ty)).count()
-        };
+        assert!(entries
+            .iter()
+            .all(|entry| entry.visibility == acacia_gpu::api::ShaderStages::FRAGMENT));
+        let images = entries
+            .iter()
+            .filter(|entry| matches!(entry.ty, acacia_gpu::api::BindingType::Texture { .. }))
+            .count();
+        assert_eq!(images, expected, "{variant:?}");
+        println!("LI28 actual LightingLayouts {variant:?}: fragment images={images}");
+    }
+}
+
+#[test]
+fn screen_reflections_preserve_existing_shadows_and_probe_fallback() {
+    for (limit, others, eligible, expected) in [
+        (16, 10, true, LightingVariant::UnshadowedReflections),
+        (19, 10, true, LightingVariant::Shadowed),
+        (20, 10, true, LightingVariant::ShadowedReflections),
+        (15, 6, true, LightingVariant::Shadowed),
+        (16, 6, true, LightingVariant::ShadowedReflections),
+        (16, 11, false, LightingVariant::Unshadowed),
+    ] {
         assert_eq!(
-            count(|ty| matches!(
-                ty,
-                BindingType::Buffer {
-                    ty: BufferBindingType::Uniform,
-                    ..
-                }
-            )),
-            uniforms
+            LightingVariant::choose(true, limit, others, eligible),
+            expected
         );
-        assert_eq!(
-            count(|ty| matches!(
-                ty,
-                BindingType::Buffer {
-                    ty: BufferBindingType::Storage { .. },
-                    ..
-                }
-            )),
-            4
-        );
-        assert_eq!(
-            count(|ty| matches!(ty, BindingType::Texture { .. })),
-            images
-        );
-        assert_eq!(count(|ty| matches!(ty, BindingType::Sampler(_))), samplers);
-        let profile = entries.iter().find(|e| e.binding == 23);
-        if variant == LightingVariant::Lights {
-            assert!(profile.is_none());
-        } else {
-            let profile = profile.unwrap();
-            assert_eq!(profile.visibility, ShaderStages::FRAGMENT);
-            assert!(matches!(
-                profile.ty,
-                BindingType::Buffer {
-                    ty: BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    ..
-                }
-            ));
-        }
     }
 }

@@ -1,0 +1,43 @@
+
+/// The SSR source snapshot after scene shading and before display-colour draws.
+/// It shares SsrTemporalState and the existing copy kernel with the trace.
+pub struct SsrSceneHistoryFeature;
+impl RenderFeature for SsrSceneHistoryFeature {
+    fn id(&self) -> &'static str { "acacia::ssr_scene_history" }
+    fn name(&self) -> &str { "SSR scene history" }
+    fn in_capture(&self) -> bool { false }
+    fn requires(&self) -> Vec<PipelineSlot> { vec![PipelineSlot::Color("hdr".into())] }
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        let Some(attempt) = SsrTemporalState::attempt(world, graph) else { return; };
+        if !graph.has_resource("hdr") || !graph.has_resource("ssr_result") { return; }
+        let Some(history) = world.get_resource::<acacia_render::CurrentViewHistory>() else { return; };
+        let Some(state) = history.state().get::<SsrTemporalState>() else { return; };
+        let shaders = SsrShaderPackages::from_world(world);
+        let width = graph.viewport_width();
+        let height = graph.viewport_height();
+        graph.add_compute_pass("ssr_scene_history", |builder| {
+            builder.read("hdr");
+            builder.read("ssr_result");
+            builder.write_color("ssr_scene_color", TextureFormat::Rgba16Float);
+            builder.set_compute_execute(move |context, resources| {
+                if !attempt.source_ready() { return; }
+                let Some(package) = shaders.history_copy.as_ref() else { return; };
+                let lookup = |name: &str| {
+                    let id = *resources.resource_names.get(name)?;
+                    resources.allocations.texture_handle(id)
+                };
+                let (Some(input), Some(output)) = (lookup("hdr"), lookup("ssr_scene_color")) else { return; };
+                let (Ok(input), Ok(output_view)) = (resources.textures.view(input), resources.textures.view(output)) else { return; };
+                if let Err(error) = run_texture_copy(resources.gpu, context.pass(), TextureCopyDispatch {
+                    src: input, dst: output_view, extent: [width, height],
+                    format: TextureFormat::Rgba16Float, shader_package: package,
+                }) {
+                    tracing::warn!("ssr scene history encoding failed: {error}");
+                    return;
+                }
+                state.record_source(&attempt, output, width, height);
+            });
+        });
+        graph.keep_texture("ssr_scene_color");
+    }
+}

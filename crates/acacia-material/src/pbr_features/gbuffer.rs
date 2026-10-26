@@ -44,7 +44,11 @@ impl RenderFeature for GBufferFeature {
             .unwrap_or_default()
             .depth_format;
 
-        let packed = crate::subsurface::profile_usage(world).packed;
+        let ssr_attempt = acacia_post::SsrTemporalState::producer_attempt(
+            world,
+            graph,
+            acacia_post::ssr_temporal::SsrProducer::GBuffer,
+        );
         graph.add_pass("gbuffer", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
             b.write_color("albedo", acacia_gpu::api::TextureFormat::Rgba8Unorm);
@@ -78,6 +82,9 @@ impl RenderFeature for GBufferFeature {
                 };
 
                 if draw_lists.gbuffer.is_empty() {
+                    if let Some(attempt) = &ssr_attempt {
+                        attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::GBuffer);
+                    }
                     return;
                 }
 
@@ -89,7 +96,7 @@ impl RenderFeature for GBufferFeature {
                     .gbuffer
                     .iter()
                     .map(|cmd| (cmd, MaterialPassMask::GBUFFER));
-                draw_pbr(pass, world, res, draws, |cmd| {
+                let encoded = draw_pbr(pass, world, res, draws, |cmd| {
                     if cmd.instances.is_some() {
                         pipeline_res
                             .static_pipeline_for(cmd.alpha_mode, false, cmd.double_sided)
@@ -98,6 +105,11 @@ impl RenderFeature for GBufferFeature {
                         pipeline_res.opaque_pipeline(cmd.crossfade, cmd.double_sided)
                     }
                 });
+                if encoded {
+                    if let Some(attempt) = &ssr_attempt {
+                        attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::GBuffer);
+                    }
+                }
             });
         });
     }

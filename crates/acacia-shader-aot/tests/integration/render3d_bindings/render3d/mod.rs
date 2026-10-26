@@ -175,6 +175,7 @@ impl Fixture {
             atmosphere_transmittance: Default::default(),
             diffusion_profiles: None,
             contact_mask: None,
+            screen_reflections: None,
         }
     }
 

@@ -26,6 +26,9 @@ struct IblParams {
 // R32Float, 1 where unoccluded, at any fraction of the screen's size. Not
 // every device filters it, so `screen_occlusion` filters it itself.
 @group(1) @binding(17) var screen_occlusion_texture: texture_2d<f32>;
+#ifdef HAS_SSR
+@group(1) @binding(24) var screen_reflections_texture: texture_2d<f32>;
+#endif
 
 fn screen_occlusion_texel(texel: vec2<i32>, size: vec2<i32>) -> f32 {
     return textureLoad(screen_occlusion_texture, clamp(texel, vec2<i32>(0), size - 1), 0).r;
@@ -67,7 +70,16 @@ fn shade_indirect(surface: PbrSurface, view_dir: vec3<f32>, world_position: vec3
         * (1.0 - surface.transmission);
     var specular = vec3<f32>(0.0);
     if ibl_params.enabled != 0u {
-        let radiance = reflection_radiance(world_position, reflect(-view_dir, surface.normal), surface.roughness * ibl_params.mip_max, frag_xy);
+        var radiance = reflection_radiance(world_position, reflect(-view_dir, surface.normal), surface.roughness * ibl_params.mip_max, frag_xy);
+#ifdef HAS_SSR
+        let size = vec2<i32>(textureDimensions(screen_reflections_texture));
+        let texel = clamp(vec2<i32>(frag_xy), vec2<i32>(0), size - vec2<i32>(1));
+        let screen = textureLoad(screen_reflections_texture, texel, 0);
+        let confidence = clamp(screen.a, 0.0, 1.0);
+        if confidence > 0.0 && camera.pre_exposure > 0.0 {
+            radiance = mix(radiance, screen.rgb / camera.pre_exposure, confidence);
+        }
+#endif
         let brdf = textureSampleLevel(
             ibl_brdf_lut, ibl_brdf_lut_sampler,
             vec2<f32>(n_dot_v, surface.roughness), 0.0,

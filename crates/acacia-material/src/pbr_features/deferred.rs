@@ -56,6 +56,11 @@ impl RenderFeature for DeferredLightingFeature {
         let profiles = crate::subsurface::profile_usage(world);
         let split = graph.schedules_feature("acacia::subsurface") && profiles.diffuse;
         let multisampled = graph.sample_count() > 1;
+        let ssr_attempt = acacia_post::SsrTemporalState::producer_attempt(
+            world,
+            graph,
+            acacia_post::ssr_temporal::SsrProducer::DeferredLighting,
+        );
         graph.add_pass("deferred_lighting", |b| {
             b.read("albedo");
             b.read("normal");
@@ -72,7 +77,7 @@ impl RenderFeature for DeferredLightingFeature {
             }
 
             // The SSAO, when on, darkens the ambient light.
-            let lighting = LightingInputs::read_occluded(b);
+            let lighting = LightingInputs::read_opaque(b, ssr_attempt.clone(), true);
 
             b.write_color("hdr", hdr_format);
             if split {
@@ -114,6 +119,10 @@ impl RenderFeature for DeferredLightingFeature {
                 pass.set_bind_group(1, &lighting_bg, &[]);
                 pass.set_bind_group(2, &gbuffer_bg, &[]);
                 pass.draw(0..3, 0..1);
+                if let Some(attempt) = &ssr_attempt {
+                    attempt
+                        .producer_encoded(acacia_post::ssr_temporal::SsrProducer::DeferredLighting);
+                }
             });
         });
     }
