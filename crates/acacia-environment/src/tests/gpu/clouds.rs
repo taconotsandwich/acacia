@@ -96,12 +96,22 @@ pub(super) fn aim(app: &mut App, gpu: &GpuDevice, entity: Entity, position: Vec3
 fn transport(app: &mut App, gpu: &GpuDevice) -> Option<Vec4> {
     cloud_render::prepare(&mut app.world);
     let mut graph = RenderGraph::frame_scoped(1, 1);
-    cloud_render::build_march(&mut graph, &app.world);
-    if graph.pass_count() == 0 {
+    graph.set_depth_clear(true);
+    graph.add_pass("scene_depth", |builder| {
+        builder.write_depth("depth", acacia_gpu::api::TextureFormat::Depth32Float);
+    });
+    cloud_render::build_march(&mut graph, &app.world, 1.0);
+    if !graph.has_resource(cloud_render::TRANSPORT) {
         return None;
     }
     graph.set_output("cloud_transport");
-    graph.keep_texture("cloud_transport");
+    for name in [
+        cloud_render::TRANSPORT,
+        cloud_render::BACKGROUND,
+        cloud_render::DEPTH,
+    ] {
+        graph.keep_texture(name);
+    }
     super::execute(app, gpu, &mut graph, &mut TexturePool::new());
     let kept = graph.take_kept_textures();
     let handle = kept
@@ -112,10 +122,10 @@ fn transport(app: &mut App, gpu: &GpuDevice) -> Option<Vec4> {
     let textures = app.world.resource::<TextureStore>();
     let result = super::read_texture_rgba(gpu, textures.texture(handle).unwrap(), 0, SIZE)[0];
     drop(textures);
-    app.world
-        .resource_mut::<TextureStore>()
-        .release(handle)
-        .unwrap();
+    let textures = app.world.resource_mut::<TextureStore>();
+    for (_, handle) in kept {
+        textures.release(handle).unwrap();
+    }
     Some(result)
 }
 

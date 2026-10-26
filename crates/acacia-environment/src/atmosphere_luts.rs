@@ -254,8 +254,8 @@ impl EnvironmentPassBuilder for AtmospherePasses {
         crate::environment_capture::add_capture(graph, world, update);
     }
 
-    fn build_clouds(&self, graph: &mut RenderGraph, world: &World) {
-        crate::cloud_render::build_march(graph, world);
+    fn build_clouds(&self, graph: &mut RenderGraph, world: &World, resolution_scale: f32) {
+        crate::cloud_render::build_march(graph, world, resolution_scale);
     }
 
     fn composite_clouds(&self, graph: &mut RenderGraph, world: &World) {

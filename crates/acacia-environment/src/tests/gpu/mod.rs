@@ -7,6 +7,7 @@ mod aerial_apply;
 mod capture;
 mod capture_clouds;
 mod capture_sh;
+mod cloud_depth;
 mod clouds;
 mod reference;
 mod sky;
@@ -527,4 +528,36 @@ fn portable_clouds_reach_the_environment_capture() {
         return;
     };
     capture_clouds::qualify(&gpu);
+}
+
+#[test]
+fn cloud_depth_stops_at_surfaces_and_preserves_msaa() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    cloud_depth::qualify(&gpu);
+}
+
+#[test]
+fn portable_cloud_depth_stops_at_surfaces_and_preserves_msaa() {
+    let Some(gpu) = portable_gpu() else {
+        return;
+    };
+    cloud_depth::qualify(&gpu);
+}
+
+#[test]
+fn cloud_reconstruction_rejects_transport_behind_surfaces() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    cloud_depth::qualify_silhouette(&gpu);
+}
+
+#[test]
+fn portable_cloud_reconstruction_rejects_transport_behind_surfaces() {
+    let Some(gpu) = portable_gpu() else {
+        return;
+    };
+    cloud_depth::qualify_silhouette(&gpu);
 }

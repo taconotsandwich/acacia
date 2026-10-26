@@ -23,6 +23,16 @@ pub enum CloudQuality {
     High,
 }
 
+impl CloudQuality {
+    fn resolution_scale(self) -> f32 {
+        match self {
+            Self::Reference => 1.0,
+            Self::Low => 0.25,
+            Self::Medium | Self::High => 0.5,
+        }
+    }
+}
+
 impl TryFrom<u32> for CloudQuality {
     type Error = &'static str;
 
@@ -124,7 +134,7 @@ impl RenderFeature for SkyFeature {
             .get_resource::<EnvironmentPasses>()
             .map(|passes| Arc::clone(&passes.0));
         if let Some(passes) = &passes {
-            passes.build_clouds(graph, world);
+            passes.build_clouds(graph, world, self.clouds_quality.resolution_scale());
         }
         if draws_sky {
             let physical = passes.as_ref().is_some_and(|passes| {

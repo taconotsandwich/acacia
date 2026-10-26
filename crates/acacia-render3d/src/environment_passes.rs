@@ -36,7 +36,7 @@ pub trait EnvironmentPassBuilder: Send + Sync + 'static {
     fn build_sky(&self, graph: &mut RenderGraph, world: &World) -> bool;
 
     /// March the available cloud layer for this view.
-    fn build_clouds(&self, graph: &mut RenderGraph, world: &World);
+    fn build_clouds(&self, graph: &mut RenderGraph, world: &World, resolution_scale: f32);
 
     /// Compose the marched cloud transport after the view background.
     fn composite_clouds(&self, graph: &mut RenderGraph, world: &World);

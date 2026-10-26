@@ -5,8 +5,7 @@ use acacia_light3d::AtmosphereLight;
 
 pub fn qualify(gpu: &GpuDevice) {
     let shaders = super::physical::library(gpu);
-    // This exact CPU twin compares independent first-frame worlds at each
-    // height and atmosphere-light role; the other matrix fixtures retain reuse.
+    let mut renderer = SurfaceRenderer::new(gpu, &shaders);
     for samples in [1, 4] {
         for scale in [1.0, 0.75] {
             for forward in [false, true] {
@@ -24,8 +23,8 @@ pub fn qualify(gpu: &GpuDevice) {
                         altitude,
                         role,
                     };
-                    let actual = SurfaceRenderer::new(gpu, &shaders).render(&scene, false);
-                    let reference = SurfaceRenderer::new(gpu, &shaders).render(&scene, true);
+                    let actual = renderer.render(&scene, false);
+                    let reference = renderer.render(&scene, true);
                     let error = actual
                         .iter()
                         .zip(reference)
@@ -56,7 +55,7 @@ pub fn qualify_zones(gpu: &GpuDevice) {
     use acacia_zone::{Zone3D, ZoneOverrideRegistry, ZoneShape3D};
     use glam::Vec3;
     let shaders = super::physical::library(gpu);
-    // Compare zoned and authored atmospheres in independent first-frame worlds.
+    let mut renderer = SurfaceRenderer::new(gpu, &shaders);
     for samples in [1, 4] {
         for scale in [1.0, 0.75] {
             for path in [RenderingPath::Forward, RenderingPath::Deferred] {
@@ -71,8 +70,8 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                         role: AtmosphereLight::Primary,
                         base_color: [0.4, 0.4, 0.4, 1.0],
                     };
-                    let render = |zoned| {
-                        SurfaceRenderer::new(gpu, &shaders).render_pixels(&scene, false, |app| {
+                    let mut render = |zoned| {
+                        renderer.render_pixels(&scene, false, |app| {
                             app.world
                                 .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(
                                     |(camera,)| {

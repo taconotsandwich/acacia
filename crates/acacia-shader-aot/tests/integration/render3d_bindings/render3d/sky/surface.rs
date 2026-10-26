@@ -34,29 +34,6 @@ pub(super) struct SurfaceScene {
     pub base_color: [f32; 4],
 }
 
-impl SurfaceScene {
-    pub fn render_pixels(
-        &self,
-        gpu: &GpuDevice,
-        shaders: &Arc<ShaderLibrary>,
-        reference: bool,
-        configure: impl FnOnce(&mut App),
-    ) -> Vec<u8> {
-        self.render_readback(gpu, shaders, reference, configure, |_, pixels, ()| pixels)
-    }
-
-    pub fn render_readback<C, R>(
-        &self,
-        gpu: &GpuDevice,
-        shaders: &Arc<ShaderLibrary>,
-        reference: bool,
-        configure: impl FnOnce(&mut App) -> C,
-        readback: impl FnOnce(&App, Vec<u8>, C) -> R,
-    ) -> R {
-        SurfaceRenderer::new(gpu, shaders).render_readback(self, reference, configure, readback)
-    }
-}
-
 pub(super) struct SurfaceRenderer {
     app: App,
     gpu: GpuDevice,
@@ -124,20 +101,11 @@ impl SurfaceRenderer {
         reference: bool,
         configure: impl FnOnce(&mut App),
     ) -> Vec<u8> {
-        self.render_readback(scene, reference, configure, |_, pixels, ()| pixels)
-    }
-
-    pub fn render_readback<C, R>(
-        &mut self,
-        scene: &SurfaceScene,
-        reference: bool,
-        configure: impl FnOnce(&mut App) -> C,
-        readback: impl FnOnce(&App, Vec<u8>, C) -> R,
-    ) -> R {
         let app = &mut self.app;
         let gpu = &self.gpu;
         let target = &self.target;
-        // Every reused case has fresh entity generations and camera history.
+        // Fresh entity generations give every case a new camera history. The
+        // ordinary render driver retires the preceding view and its textures.
         let entities: Vec<_> = app.world.entities().collect();
         for entity in entities {
             assert!(app.world.despawn(entity));
@@ -273,7 +241,7 @@ impl SurfaceRenderer {
                 ..Default::default()
             },
         );
-        let configured = configure(app);
+        configure(app);
         app.run_frame(FrameExecution::UpdateAndRender);
         target
             .render_result()

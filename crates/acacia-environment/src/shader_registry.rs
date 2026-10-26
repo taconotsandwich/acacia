@@ -80,6 +80,11 @@ const AERIAL_INCLUDES: &[(&str, &str)] = &[
 ];
 
 const CLOUD_INCLUDES: &[(&str, &str)] = &[
+    FULLSCREEN,
+    (
+        "shaders/clouds/ray.wgsl",
+        include_str!("../../../shaders/clouds/ray.wgsl"),
+    ),
     CUBE_FACE,
     SH_L2,
     ATMOSPHERE,
@@ -121,7 +126,7 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
         name: "cloud_composite",
         root_path: "shaders/clouds/composite.wgsl",
         root_source: include_str!("../../../shaders/clouds/composite.wgsl"),
-        includes: &[FULLSCREEN],
+        includes: CLOUD_INCLUDES,
         define_sets: &[&[]],
     },
     ShaderVariantSet {

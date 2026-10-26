@@ -25,7 +25,9 @@ use gpu::CloudGpu;
 use params::GpuClouds;
 use weather::CloudWeather;
 
-const TRANSPORT: &str = "cloud_transport";
+pub(crate) const TRANSPORT: &str = "cloud_transport";
+pub(crate) const BACKGROUND: &str = "cloud_background";
+pub(crate) const DEPTH: &str = "cloud_depth";
 
 #[derive(Default)]
 pub(crate) struct CloudRender {
@@ -169,7 +171,7 @@ pub(crate) fn capture_field(world: &mut World) -> Option<CloudField> {
     field
 }
 
-pub(crate) fn build_march(graph: &mut RenderGraph, world: &World) {
+pub(crate) fn build_march(graph: &mut RenderGraph, world: &World, resolution_scale: f32) {
     let Some(state) = world.get_resource::<CloudRender>() else {
         return;
     };
@@ -184,7 +186,26 @@ pub(crate) fn build_march(graph: &mut RenderGraph, world: &World) {
     let inputs = inputs.clone();
     let camera = camera.0;
     graph.add_compute_pass("cloud_march", |builder| {
-        builder.write_color(TRANSPORT, acacia_gpu::api::TextureFormat::Rgba16Float);
+        builder.read("depth");
+        // Forward opaque draws can update an existing depth attachment.
+        // Their HDR writer chain orders this depth sample after those draws.
+        if builder.has_resource("hdr") {
+            builder.read("hdr");
+        }
+        for name in [TRANSPORT, BACKGROUND] {
+            builder.write_color_scaled_matching(
+                name,
+                acacia_gpu::api::TextureFormat::Rgba16Float,
+                "depth",
+                resolution_scale,
+            );
+        }
+        builder.write_color_scaled_matching(
+            DEPTH,
+            acacia_gpu::api::TextureFormat::R32Float,
+            "depth",
+            resolution_scale,
+        );
         builder.set_compute_execute(move |context, resources| {
             if let Err(error) = gpu.march(context.pass(), resources, camera, &inputs) {
                 tracing::error!("Cloud march failed: {error}");
@@ -203,13 +224,22 @@ pub(crate) fn build_composite(graph: &mut RenderGraph, world: &World) {
     else {
         return;
     };
-    let scene = graph.scene_color().to_owned();
+    let Some(camera) = world
+        .get_resource::<SceneCameraBuffer>()
+        .map(|camera| camera.0)
+    else {
+        return;
+    };
     graph.add_pass("cloud_composite", |builder| {
-        builder.read(TRANSPORT);
-        builder.read_depth("depth");
-        builder.write_color(&scene, gpu.target.hdr_format);
+        for name in [TRANSPORT, BACKGROUND, DEPTH, "depth"] {
+            builder.read(name);
+        }
+        if gpu.target.sample_count > 1 {
+            builder.read_depth("depth");
+        }
+        builder.write_color("hdr", gpu.target.hdr_format);
         builder.set_execute(move |context, resources| {
-            if let Err(error) = gpu.composite(context.pass(), resources) {
+            if let Err(error) = gpu.composite(context.pass(), resources, camera) {
                 tracing::error!("Cloud composite failed: {error}");
             }
         });
