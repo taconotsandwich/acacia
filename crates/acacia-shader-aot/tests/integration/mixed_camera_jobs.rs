@@ -187,6 +187,10 @@ fn spawn_white_sprite(app: &mut App, gpu: &GpuDevice) -> Entity {
 /// Render one frame and read the game view back.
 pub(super) fn render(app: &mut App, target: &FrameTarget, gpu: &GpuDevice) -> Vec<u8> {
     app.run_frame(FrameExecution::UpdateAndRender);
+    read_frame(app, target, gpu)
+}
+
+pub(super) fn read_frame(app: &App, target: &FrameTarget, gpu: &GpuDevice) -> Vec<u8> {
     let textures = app.world.resource::<TextureStore>();
     let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
         gpu,

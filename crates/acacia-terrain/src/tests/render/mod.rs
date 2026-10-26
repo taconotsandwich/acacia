@@ -152,8 +152,15 @@ fn feature_ids_are_stable_and_distinct() {
 
     let world = World::new();
     let shadow_view_proj = Mat4::IDENTITY;
-    let shadow_frustum = frustum_for_pass(&world, TerrainPassKind::Shadow, Some(shadow_view_proj))
-        .expect("shadow matrix should produce a cascade frustum");
+    let shadow_frustum = frustum_for_pass(
+        &world,
+        TerrainPassKind::Shadow {
+            center: Vec2::ZERO,
+            uniform_use: TerrainUniformUse::Output,
+        },
+        Some(shadow_view_proj),
+    )
+    .expect("shadow matrix should produce a cascade frustum");
     assert_eq!(
         shadow_frustum.planes,
         Frustum::from_view_proj(shadow_view_proj).planes
@@ -267,6 +274,187 @@ fn synthetic_terrain() -> Terrain3D {
         clipmap_levels: 6,
         clipmap_base_resolution: 64,
         collision_resolution: 0,
+    }
+}
+
+#[test]
+fn terrain_shadow_array_contribution_keeps_the_shared_producer_live() {
+    use acacia_light3d::shadow::CascadeData;
+    use acacia_light3d::{ShadowConfig, ShadowState};
+
+    let config = ShadowConfig {
+        atlas_size: 128,
+        cascade_count: 2,
+        ..Default::default()
+    };
+    let resolution = acacia_material::shadow_feature::cascade_array_resolution(&config, 2);
+    let mut state = ShadowState::default();
+    for index in 0..2 {
+        state.cascades.push(CascadeData {
+            view_proj: Mat4::IDENTITY,
+            split_depth: (index + 1) as f32 * 10.0,
+            viewport: [0, 0, resolution, resolution],
+            uv_rect: [0.0, 0.0, 1.0, 1.0],
+        });
+    }
+    let mut world = World::new();
+    world.insert_resource(config);
+    world.insert_resource(state);
+    let mut graph = RenderGraph::new(64, 64);
+    graph.add_pass("mesh_atlas", |builder| {
+        builder.write_depth_region(
+            "shadow_atlas",
+            TextureFormat::Depth32Float,
+            acacia_gpu::api::Extent3d {
+                width: 128,
+                height: 128,
+                depth_or_array_layers: 1,
+            },
+        );
+    });
+    graph.add_pass("mesh_cascades", |builder| {
+        builder.write_depth_array(
+            "shadow_cascades",
+            TextureFormat::Depth32Float,
+            resolution,
+            2,
+        );
+    });
+    TerrainShadowFeature.build(&mut graph, &world);
+    graph.add_pass("lighting", |builder| {
+        builder.read("shadow_atlas");
+        builder.read("shadow_cascades");
+        builder.write_color("color", TextureFormat::Rgba8Unorm);
+    });
+    graph.set_output("color");
+
+    let compiled = graph
+        .compile()
+        .expect("both shared shadow resources stay live");
+    assert_eq!(
+        acacia_render::debug::compiled_pass_names(&graph, &compiled),
+        [
+            "mesh_atlas",
+            "mesh_cascades",
+            "terrain_shadow_cascade_0",
+            "terrain_shadow_cascade_1",
+            "lighting",
+        ]
+    );
+}
+
+#[test]
+fn terrain_shadow_local_contributions_run_in_the_shared_frame_graph() {
+    use acacia_light3d::shadow::{
+        compute_point_cube_face_view_proj, compute_spot_light_view_proj, LocalShadowData,
+        LocalShadowKind, MAX_SPOT_SHADOWS, POINT_CUBE_ARRAY_LAYERS, POINT_SHADOW_FACE_COUNT,
+    };
+    use acacia_light3d::{ShadowConfig, ShadowState};
+
+    let config = ShadowConfig {
+        atlas_size: 128,
+        ..Default::default()
+    };
+    let point_resolution = acacia_material::shadow_feature::point_cube_resolution(&config);
+    let spot_resolution = acacia_material::shadow_feature::spot_array_resolution(&config);
+    let mut state = ShadowState::default();
+    let position = glam::Vec3::new(2048.0, 150.0, 150.0);
+    for face_index in 0..POINT_SHADOW_FACE_COUNT {
+        state.local_shadows.push(LocalShadowData {
+            view_proj: compute_point_cube_face_view_proj(position, face_index, 500.0),
+            world_position: position,
+            viewport: [0, 0, point_resolution, point_resolution],
+            uv_rect: [0.0; 4],
+            light_index: 2,
+            face_index,
+            kind: LocalShadowKind::PointFace,
+            point_cube_index: 1,
+            spot_array_index: 0,
+        });
+    }
+    state.local_shadows.push(LocalShadowData {
+        view_proj: compute_spot_light_view_proj(position, -glam::Vec3::Y, 1.0, 500.0),
+        world_position: position,
+        viewport: [0, 0, spot_resolution, spot_resolution],
+        uv_rect: [2.0, 0.0, 0.0, 0.0],
+        light_index: 3,
+        face_index: 0,
+        kind: LocalShadowKind::Spot,
+        point_cube_index: 0,
+        spot_array_index: 2,
+    });
+    let mut world = World::new();
+    world.insert_resource(config);
+    world.insert_resource(state);
+    let mut graph = RenderGraph::new(64, 64);
+    graph.add_pass("mesh_point", |builder| {
+        builder.write_depth_array_window(
+            "shadow_point_cubes",
+            TextureFormat::Depth32Float,
+            point_resolution,
+            POINT_CUBE_ARRAY_LAYERS,
+            POINT_SHADOW_FACE_COUNT,
+            POINT_SHADOW_FACE_COUNT,
+        );
+    });
+    graph.add_pass("mesh_spot", |builder| {
+        builder.write_depth_array_layer(
+            "shadow_spot_array",
+            TextureFormat::Depth32Float,
+            spot_resolution,
+            MAX_SPOT_SHADOWS,
+            2,
+        );
+    });
+    TerrainShadowFeature.build_frame(&mut graph, &world);
+    graph.add_pass("lighting", |builder| {
+        builder.read("shadow_point_cubes");
+        builder.read("shadow_spot_array");
+        builder.write_color("color", TextureFormat::Rgba8Unorm);
+    });
+    graph.set_output("color");
+
+    let compiled = graph
+        .compile()
+        .expect("shared local map producers stay live");
+    let actual: Vec<String> = acacia_render::debug::compiled_pass_names(&graph, &compiled)
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    let mut expected = vec!["mesh_point".to_owned(), "mesh_spot".to_owned()];
+    expected.extend(
+        (0..POINT_SHADOW_FACE_COUNT).map(|face| format!("terrain_shadow_point_1_face_{face}")),
+    );
+    expected.push("terrain_shadow_spot_2".to_owned());
+    expected.push("lighting".to_owned());
+    let mut inventory = actual.clone();
+    inventory.sort();
+    expected.sort();
+    assert_eq!(inventory, expected);
+    let index = |name: &str| actual.iter().position(|pass| pass == name).unwrap();
+    let lighting = index("lighting");
+    let mut previous = index("mesh_point");
+    for face in 0..POINT_SHADOW_FACE_COUNT {
+        let current = index(&format!("terrain_shadow_point_1_face_{face}"));
+        assert!(
+            previous < current,
+            "point contributors must retain their producer"
+        );
+        previous = current;
+    }
+    assert!(previous < lighting);
+    assert!(index("mesh_spot") < index("terrain_shadow_spot_2"));
+    assert!(index("terrain_shadow_spot_2") < lighting);
+    for _ in 0..2 {
+        let mut output = RenderGraph::new(64, 64);
+        output.import_texture("shadow_point_cubes", acacia_gpu::TextureHandle::PLACEHOLDER);
+        output.import_texture("shadow_spot_array", acacia_gpu::TextureHandle::PLACEHOLDER);
+        TerrainShadowFeature.build(&mut output, &world);
+        assert_eq!(
+            output.pass_count(),
+            0,
+            "local maps must not be rebuilt by outputs"
+        );
     }
 }
 

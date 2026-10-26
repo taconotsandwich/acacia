@@ -165,6 +165,8 @@ pub enum LocalShadowKind {
 #[derive(Debug, Clone, Copy)]
 pub struct LocalShadowData {
     pub view_proj: Mat4,
+    /// The light position captured with this projection, for view-dependent casters.
+    pub world_position: Vec3,
     /// Region of its layer the shadow draws into: x, y, width, height in pixels.
     pub viewport: [u32; 4],
     /// For a spot, its layer of `shadow_spot_array` in x. Unused for a face.

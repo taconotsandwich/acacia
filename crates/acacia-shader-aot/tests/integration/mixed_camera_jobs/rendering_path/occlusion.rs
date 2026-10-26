@@ -140,13 +140,13 @@ fn a_forward_renderer_darkens_the_ambient_light_in_a_crease_by_its_ssao() {
     check_darkens_the_crease(&gpu, FORWARD, FORWARD_SSAO);
 }
 
-fn local_shadow_scene(
+pub(super) fn local_shadow_scene(
     app: &mut acacia_app::App,
     spot: bool,
     occluded: bool,
     layered: bool,
     source_radius: f32,
-) {
+) -> acacia_core::Entity {
     let light = app.world.spawn();
     if spot {
         app.world.add_component(
@@ -192,6 +192,7 @@ fn local_shadow_scene(
     if occluded {
         super::shadow_occluder(app, FACE + Vec3::new(-4.0, 0.0, 4.0), 4.0);
     }
+    light
 }
 
 #[test]

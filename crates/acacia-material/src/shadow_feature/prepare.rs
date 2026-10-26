@@ -96,6 +96,7 @@ pub(crate) fn prepare_shadows(
                     face_index,
                     light.range,
                 ),
+                world_position: transform.position,
                 viewport: [0, 0, point_resolution, point_resolution],
                 uv_rect: [0.0; 4],
                 light_index,
@@ -143,6 +144,7 @@ pub(crate) fn prepare_shadows(
         );
         state.local_shadows.push(LocalShadowData {
             view_proj,
+            world_position: transform.position,
             viewport: [0, 0, spot_resolution, spot_resolution],
             uv_rect: [next_spot as f32, 0.0, 0.0, 0.0],
             light_index,

@@ -213,6 +213,9 @@ fn rank_3d(id: &str) -> u32 {
 
 #[test]
 fn canonical_3d_ranks_are_distinct_and_ordered() {
+    let terrain = rank_3d("acacia::terrain_shadow");
+    assert!(rank_3d("acacia::shadow_csm") < terrain);
+    assert!(terrain < rank_3d("acacia::reflection_probes"));
     let ranks: Vec<u32> = CANONICAL_3D_IDS.iter().copied().map(rank_3d).collect();
     let mut distinct = ranks.clone();
     distinct.sort_unstable();

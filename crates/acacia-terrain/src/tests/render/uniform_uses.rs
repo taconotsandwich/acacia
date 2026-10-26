@@ -46,19 +46,22 @@ fn output_stream_families_follow_actual_history_and_scope() {
     let mut world = World::new();
     let mut store = ViewHistoryStore::default();
     let mut pool = TexturePool::new();
-    assert!(output_uniform_streams(&world).is_none());
+    assert!(TerrainUniformUse::Output.output_streams(&world).is_none());
     world.insert_resource(history(&mut store, &mut pool, 1));
-    assert!(output_uniform_streams(&world).is_none());
+    assert!(TerrainUniformUse::Output.output_streams(&world).is_none());
     output_scope(&mut world);
-    let first = output_uniform_streams(&world).unwrap();
+    let first = TerrainUniformUse::Output.output_streams(&world).unwrap();
+    assert!(TerrainUniformUse::FrameShadow(0)
+        .output_streams(&world)
+        .is_none());
     world.insert_resource(history(&mut store, &mut pool, 2));
-    let second = output_uniform_streams(&world).unwrap();
+    let second = TerrainUniformUse::Output.output_streams(&world).unwrap();
     assert!(!Arc::ptr_eq(&first, &second));
     world.insert_resource(history(&mut store, &mut pool, 1));
-    let first_again = output_uniform_streams(&world).unwrap();
+    let first_again = TerrainUniformUse::Output.output_streams(&world).unwrap();
     assert!(Arc::ptr_eq(&first, &first_again));
     world.remove_resource::<CurrentRenderCameraOutput>();
-    assert!(output_uniform_streams(&world).is_none());
+    assert!(TerrainUniformUse::Output.output_streams(&world).is_none());
 }
 
 #[test]
@@ -68,7 +71,7 @@ fn output_stream_family_retires_when_its_real_view_is_forgotten() {
     let mut pool = TexturePool::new();
     world.insert_resource(history(&mut store, &mut pool, 1));
     output_scope(&mut world);
-    let family = output_uniform_streams(&world).unwrap();
+    let family = TerrainUniformUse::Output.output_streams(&world).unwrap();
     let weak = Arc::downgrade(&family);
     world.remove_resource::<CurrentViewHistory>();
     drop(family);
@@ -76,4 +79,30 @@ fn output_stream_family_retires_when_its_real_view_is_forgotten() {
     assert!(weak.upgrade().is_some());
     store.end_frame(&mut pool);
     assert!(weak.upgrade().is_none());
+}
+
+#[test]
+fn fallback_and_frame_shadow_stream_uses_are_disjoint_and_checked() {
+    let mut indices = std::collections::HashSet::new();
+    let count = 3;
+    for terrain in 0..count {
+        assert!(indices.insert(TerrainUniformUse::Output.index(terrain, count).unwrap()));
+    }
+    for view in 0..acacia_light3d::shadow::MAX_LOCAL_SHADOW_SLOTS {
+        for terrain in 0..count {
+            assert!(indices.insert(
+                TerrainUniformUse::FrameShadow(view)
+                    .index(terrain, count)
+                    .unwrap()
+            ));
+        }
+    }
+    assert_eq!(
+        indices.len(),
+        count * (acacia_light3d::shadow::MAX_LOCAL_SHADOW_SLOTS + 1)
+    );
+    assert_eq!(TerrainUniformUse::Output.index(0, 0), None);
+    assert_eq!(TerrainUniformUse::Output.index(count, count), None);
+    assert_eq!(TerrainUniformUse::FrameShadow(usize::MAX).index(0, 1), None);
+    assert_eq!(TerrainUniformUse::FrameShadow(1).index(0, usize::MAX), None);
 }

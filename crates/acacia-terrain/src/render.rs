@@ -161,10 +161,35 @@ impl RenderFeature for TerrainGBufferFeature {
 // Shared draw loop
 // ---------------------------------------------------------------------------
 
-fn output_uniform_streams(world: &World) -> Option<Arc<TerrainUniformStreams>> {
-    drop(world.get_resource::<acacia_render::camera::CurrentRenderCameraOutput>()?);
-    let history = world.get_resource::<acacia_render::view_history::CurrentViewHistory>()?;
-    Some(history.state().get_or_default())
+#[derive(Clone, Copy)]
+pub(crate) enum TerrainUniformUse {
+    Output,
+    FrameShadow(usize),
+}
+
+impl TerrainUniformUse {
+    fn output_streams(self, world: &World) -> Option<Arc<TerrainUniformStreams>> {
+        if !matches!(self, Self::Output)
+            || world
+                .get_resource::<acacia_render::camera::CurrentRenderCameraOutput>()
+                .is_none()
+        {
+            return None;
+        }
+        let history = world.get_resource::<acacia_render::view_history::CurrentViewHistory>()?;
+        Some(history.state().get_or_default())
+    }
+
+    fn index(self, terrain: usize, terrain_count: usize) -> Option<usize> {
+        if terrain >= terrain_count {
+            return None;
+        }
+        let block = match self {
+            Self::Output => 0,
+            Self::FrameShadow(view) => view.checked_add(1)?,
+        };
+        block.checked_mul(terrain_count)?.checked_add(terrain)
+    }
 }
 
 /// Distinguishes which terrain pipeline the shared draw helper
@@ -175,7 +200,10 @@ fn output_uniform_streams(world: &World) -> Option<Arc<TerrainUniformStreams>> {
 pub(crate) enum TerrainPassKind<'a> {
     Forward(&'a acacia_gpu::api::RenderPipeline),
     GBuffer,
-    Shadow,
+    Shadow {
+        center: Vec2,
+        uniform_use: TerrainUniformUse,
+    },
     /// The LOD overlay, drawn into an output of this format.
     Debug(TextureFormat),
 }
@@ -186,7 +214,7 @@ fn frustum_for_pass(
     shadow_view_proj: Option<Mat4>,
 ) -> Option<Frustum> {
     match kind {
-        TerrainPassKind::Shadow => shadow_view_proj.map(Frustum::from_view_proj),
+        TerrainPassKind::Shadow { .. } => shadow_view_proj.map(Frustum::from_view_proj),
         TerrainPassKind::Forward(_) | TerrainPassKind::GBuffer | TerrainPassKind::Debug(_) => {
             active_camera_frustum(world)
         }

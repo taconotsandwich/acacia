@@ -101,3 +101,20 @@ fn plugin_preserves_existing_render_settings() {
     assert_eq!(settings.triplanar_sharpness, 7.0);
     assert!(settings.debug_lod_overlay);
 }
+
+#[test]
+fn terrain_shadow_feature_is_ordered_between_mesh_shadows_and_gbuffer() {
+    let mut app = App::new();
+    let mut pipeline = RenderPipeline::new();
+    pipeline.add_feature(Box::new(acacia_material::shadow_feature::ShadowFeature));
+    app.add_resource(pipeline);
+    app.add_plugin(TerrainRenderPlugin3D);
+    let pipeline = app.world.resource::<RenderPipeline>();
+    let mesh = pipeline.feature_index("acacia::shadow_csm").unwrap();
+    let terrain = pipeline.feature_index("acacia::terrain_shadow").unwrap();
+    let gbuffer = pipeline.feature_index("acacia::terrain_gbuffer").unwrap();
+    assert!(
+        mesh < terrain && terrain < gbuffer,
+        "terrain shadow producer must join the canonical order before receivers"
+    );
+}

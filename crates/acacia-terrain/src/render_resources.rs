@@ -89,8 +89,8 @@ pub struct TerrainRenderResources {
     /// The bind group of the copy of `view` this frame reads. Each copy
     /// keeps its own, so a frame binds without making one.
     pub view_bind_group: BindGroup,
-    /// Output draws without view history keep their frame/ring streams here.
-    /// Output histories own their own family.
+    /// Frame-local shadow uses and output draws without view history keep
+    /// separate logical uses here. Output histories own their own family.
     pub(crate) uniforms: TerrainUniformStreams,
     /// The layer parameters of each terrain.
     pub(crate) layer_params: StreamedBuffers,

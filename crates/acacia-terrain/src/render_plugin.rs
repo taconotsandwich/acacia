@@ -55,7 +55,7 @@ impl Plugin for TerrainRenderPlugin3D {
             // Among the passes that write the G-buffer, before the ones that
             // read it.
             insert_feature_in_canonical_order(pipeline, Box::new(TerrainGBufferFeature));
-            pipeline.add_feature(Box::new(TerrainShadowFeature));
+            insert_feature_in_canonical_order(pipeline, Box::new(TerrainShadowFeature));
             pipeline.add_feature(Box::new(TerrainDebugLodFeature));
         } else {
             tracing::warn!(
