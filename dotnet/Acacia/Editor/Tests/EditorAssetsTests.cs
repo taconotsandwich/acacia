@@ -17,13 +17,13 @@ public sealed class EditorAssetsTests
 
         using (EditorApi.InstallNativeHost(transport))
         {
-            id = EditorAssets.WriteBytes("assets/levels/cells.tile-data-3d", written, "Paint tiles");
+            id = EditorAssets.WriteBytes("assets/levels/cells.acaciadata", written, "Paint tiles");
             read = EditorAssets.ReadBytes(id);
         }
 
         Assert.Equal(transport.Id, id);
         Assert.Equal(written, read);
-        Assert.Equal("assets/levels/cells.tile-data-3d", transport.WrittenPath);
+        Assert.Equal("assets/levels/cells.acaciadata", transport.WrittenPath);
         Assert.Equal("Paint tiles", transport.UndoLabel);
     }
 

@@ -94,7 +94,7 @@ public sealed partial class Tilemap3DPaintTool : EditorTool
         ReleaseData();
         if (node is not { } target || !IsAvailable()) return;
         dataId = Tilemap3DValues.Get(target, "TileData").AssetValue;
-        data = dataId.IsEmpty ? new TileData3D() : TileData3D.Decode(EditorAssets.ReadBytes(dataId));
+        data = dataId.IsEmpty ? new TileData3D() : Tilemap3DValues.DecodeSource(EditorAssets.ReadBytes(dataId));
         Tiles = Tilemap3DValues.Tiles(Tilemap3DValues.Get(target, "Tileset").AssetValue);
         cellSize = Tilemap3DValues.Vector(target, "CellSize");
         anchor = Tilemap3DValues.Vector(target, "TileAnchor");
@@ -205,7 +205,7 @@ public sealed partial class Tilemap3DPaintTool : EditorTool
             if (bytes.AsSpan().SequenceEqual(data.Encode())) return;
             string path = dataId.IsEmpty ? Tilemap3DValues.NewDataPath(WorldNodes.GetNode(target).Name) : EditorAssets.GetPath(dataId);
             using var scope = EditorUndo.BeginOperationScope("Paint tiles");
-            var written = EditorAssets.WriteBytes(path, bytes, "Paint tiles");
+            var written = EditorAssets.WriteBytes(path, Tilemap3DValues.EncodeSource(next), "Paint tiles");
             if (dataId.IsEmpty) Tilemap3DValues.Set(target, "TileData", PropertyValue.Asset(written));
             dataId = written;
             data.Dispose();

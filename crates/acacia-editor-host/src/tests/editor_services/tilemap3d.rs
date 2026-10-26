@@ -103,7 +103,7 @@ impl TileTools {
             Self::set(&mut session, &node, "Tileset", &tileset);
             if existing_data {
                 let data = dispatch(&mut session, "Acacia.Editor.Assets.EditorAssets.WriteBytes", json!({
-                "path": "assets/cells.tile-data-3d", "bytes": BASE64.encode(TileData3D::new().to_bytes()), "undoLabel": "Create data"
+                "path": "assets/cells.acaciadata", "bytes": BASE64.encode(TileData3D::new().to_source().unwrap().as_bytes()), "undoLabel": "Create data"
             })).value.unwrap().as_str().unwrap().to_string();
                 Self::set(&mut session, &node, "TileData", &data);
             }
@@ -202,10 +202,13 @@ impl TileTools {
             "Acacia.Editor.Assets.EditorAssets.ReadBytes",
             json!({"id": id}),
         );
-        TileData3D::from_bytes(
-            &BASE64
-                .decode(response.value.unwrap().as_str().unwrap())
-                .unwrap(),
+        TileData3D::from_source(
+            &String::from_utf8(
+                BASE64
+                    .decode(response.value.unwrap().as_str().unwrap())
+                    .unwrap(),
+            )
+            .unwrap(),
         )
         .unwrap()
     }

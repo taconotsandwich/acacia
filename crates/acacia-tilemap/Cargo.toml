@@ -87,7 +87,7 @@ bytemuck = { workspace = true, optional = true }
 glam.workspace = true
 serde.workspace = true
 tracing = { workspace = true, optional = true }
-toml = { workspace = true, features = ["display"], optional = true }
+toml = { workspace = true, features = ["parse", "display"], optional = true }
 
 [build-dependencies]
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }

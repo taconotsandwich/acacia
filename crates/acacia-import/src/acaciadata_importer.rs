@@ -15,7 +15,11 @@ use acacia_animation2d::{
 use acacia_animation3d::clip::{LoopMode as LoopMode3D, RootMotionTrack};
 #[cfg(feature = "acacia-animation3d")]
 use acacia_animation3d::{AnimationCurve, BoneTrack, InterpolationMode, Keyframe, MorphTrack};
-#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+#[cfg(any(
+    feature = "acacia-animation2d",
+    feature = "acacia-animation3d",
+    feature = "acacia-tilemap3d"
+))]
 use acacia_asset::ImportOutput;
 use acacia_asset::{
     read_acaciadata_type_header, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest,
@@ -34,11 +38,12 @@ use serde::Deserialize;
 use typed::{bake_typed_acaciadata, unsupported_typed_acaciadata};
 
 const ACACIADATA_IMPORTER_ALGORITHM: &str =
-    "binary-value-typed-payload-canonical-output-material-binding-visibility";
+    "binary-value-typed-payload-canonical-output-material-binding-visibility-tiledata3d-source";
 const MATERIAL_INSTANCE_TYPE_NAME: &str = "acacia.material.materialinstance";
 const MATERIAL_INSTANCE_ACTION: &str = "resolved-shader-and-texture-references";
 const MATERIAL_SHADER_TYPE_NAME: &str = "acacia.material.materialshader";
 const MATERIAL_SHADER_ACTION: &str = "resolved-shader-reference";
+const TILE_DATA_3D_TYPE_NAME: &str = "acacia.tilemap.tiledata3d";
 const TILESET_3D_TYPE_NAME: &str = "acacia.tilemap.tileset3d";
 const TILESET_3D_ACTION: &str = "resolved-mesh-material-and-preview-references";
 #[cfg(feature = "acacia-animation2d")]
@@ -244,6 +249,7 @@ fn animation_curve_f32_from_document(
 pub struct AcaciaDataImporter {
     animation2d_enabled: bool,
     animation3d_enabled: bool,
+    tilemap3d_enabled: bool,
     /// Domain compilers used to bake authored `type = "Graph"` sources. `Graph`
     /// stays reserved even when this registry is empty: an unmatched domain
     /// fails with an explicit error rather than copying the topology through.
@@ -252,10 +258,15 @@ pub struct AcaciaDataImporter {
 }
 
 impl AcaciaDataImporter {
-    pub fn for_packages(animation2d_enabled: bool, animation3d_enabled: bool) -> Self {
+    pub fn for_packages(
+        animation2d_enabled: bool,
+        animation3d_enabled: bool,
+        tilemap3d_enabled: bool,
+    ) -> Self {
         Self {
             animation2d_enabled,
             animation3d_enabled,
+            tilemap3d_enabled,
             #[cfg(feature = "acacia-graph")]
             graph_compilers: GraphCompilerRegistry::new(),
         }
@@ -337,6 +348,7 @@ impl Default for AcaciaDataImporter {
         Self::for_packages(
             cfg!(feature = "acacia-animation2d"),
             cfg!(feature = "acacia-animation3d"),
+            cfg!(feature = "acacia-tilemap3d"),
         )
     }
 }
@@ -375,6 +387,7 @@ impl Importer for AcaciaDataImporter {
             MATERIAL_INSTANCE_TYPE_NAME => materials::import_material_instance(ctx),
             MATERIAL_SHADER_TYPE_NAME => materials::import_material_shader(ctx),
             TILESET_3D_TYPE_NAME => tilesets3d::import_tileset3d(ctx),
+            TILE_DATA_3D_TYPE_NAME => tiledata3d::import(self, ctx),
             "Graph" => self.import_graph(ctx),
             type_name => bake_typed_acaciadata(ctx, type_name.to_string()),
         }
@@ -575,7 +588,11 @@ fn import_animation_clip_3d(
     )
 }
 
-#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+#[cfg(any(
+    feature = "acacia-animation2d",
+    feature = "acacia-animation3d",
+    feature = "acacia-tilemap3d"
+))]
 fn write_single_output(
     ctx: &ImportExecuteRequest,
     type_name: &str,
@@ -605,5 +622,6 @@ mod tests;
 
 mod analysis;
 mod materials;
+mod tiledata3d;
 mod tilesets3d;
 mod typed;

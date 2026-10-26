@@ -64,7 +64,7 @@ fn created(tools: &TileTools, before: &BTreeSet<String>) -> (String, String, Pat
     let asset = snapshot.assets.iter().find(|asset| asset.id == id).unwrap();
     assert_eq!(asset.kind, "acacia.tilemap.tiledata3d");
     let file = tools.project.join(&asset.path);
-    let data = TileData3D::from_bytes(&std::fs::read(&file).unwrap()).unwrap();
+    let data = TileData3D::from_source(&std::fs::read_to_string(&file).unwrap()).unwrap();
     assert_eq!(data.used_cell_count(), 0);
     assert!(data.cell_bounds().is_empty());
     let active = dispatch(
@@ -128,9 +128,9 @@ fn create_tilemap3d_chooses_a_unique_asset_without_overwriting_existing_data() {
         acacia_tilemap::tilemap3d::TileCell3D::new(7, CellOrientation::IDENTITY),
     )
     .unwrap();
-    let seed_bytes = seed.to_bytes();
+    let seed_bytes = seed.to_source().unwrap().into_bytes();
     let existing = dispatch(&mut tools.services.session().borrow_mut(), "Acacia.Editor.Assets.EditorAssets.WriteBytes", json!({
-        "path": "assets/Tilemap-3D.tile-data-3d", "bytes": BASE64.encode(&seed_bytes), "undoLabel": "Seed existing data"
+        "path": "assets/Tilemap-3D.acaciadata", "bytes": BASE64.encode(&seed_bytes), "undoLabel": "Seed existing data"
     })).value.unwrap().as_str().unwrap().to_owned();
     tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
     let before_nodes = node_ids(&tools);
@@ -138,9 +138,9 @@ fn create_tilemap3d_chooses_a_unique_asset_without_overwriting_existing_data() {
     tools.services.execute_extension_command(CREATE).unwrap();
     let (_, id, file) = created(&tools, &before_nodes);
     assert_ne!(id, existing);
-    assert_eq!(file, tools.project.join("assets/Tilemap-3D-1.tile-data-3d"));
+    assert_eq!(file, tools.project.join("assets/Tilemap-3D-1.acaciadata"));
     assert_eq!(
-        std::fs::read(tools.project.join("assets/Tilemap-3D.tile-data-3d")).unwrap(),
+        std::fs::read(tools.project.join("assets/Tilemap-3D.acaciadata")).unwrap(),
         seed_bytes
     );
     tools.history("Acacia.Editor.Undo.EditorUndo.Undo");
@@ -179,14 +179,14 @@ fn create_tilemap3d_preserves_unimported_file_directory_and_symlink_destinations
         .lock()
         .unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
-    let file = tools.project.join("assets/Tilemap-3D.tile-data-3d");
-    let directory = tools.project.join("assets/Tilemap-3D-1.tile-data-3d");
+    let file = tools.project.join("assets/Tilemap-3D.acaciadata");
+    let directory = tools.project.join("assets/Tilemap-3D-1.acaciadata");
     std::fs::write(&file, b"unimported source bytes").unwrap();
     std::fs::create_dir(&directory).unwrap();
     #[cfg(unix)]
     std::os::unix::fs::symlink(
         "missing-unimported-target",
-        tools.project.join("assets/Tilemap-3D-2.tile-data-3d"),
+        tools.project.join("assets/Tilemap-3D-2.acaciadata"),
     )
     .unwrap();
     let before_nodes = node_ids(&tools);
@@ -198,13 +198,13 @@ fn create_tilemap3d_preserves_unimported_file_directory_and_symlink_destinations
         created,
         tools
             .project
-            .join(format!("assets/Tilemap-3D-{suffix}.tile-data-3d"))
+            .join(format!("assets/Tilemap-3D-{suffix}.acaciadata"))
     );
     assert_eq!(std::fs::read(&file).unwrap(), b"unimported source bytes");
     assert!(directory.is_dir());
     #[cfg(unix)]
     assert_eq!(
-        std::fs::read_link(tools.project.join("assets/Tilemap-3D-2.tile-data-3d")).unwrap(),
+        std::fs::read_link(tools.project.join("assets/Tilemap-3D-2.acaciadata")).unwrap(),
         PathBuf::from("missing-unimported-target")
     );
     tools.history("Acacia.Editor.Undo.EditorUndo.Undo");

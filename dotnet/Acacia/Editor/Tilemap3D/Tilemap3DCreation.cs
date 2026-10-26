@@ -41,7 +41,7 @@ internal static class Tilemap3DCreation
             throw new InvalidOperationException("Enable the Tilemap 3D package before creating a tilemap.");
         string path = Tilemap3DValues.NewDataPath("Tilemap 3D");
         using var data = new TileData3D();
-        byte[] bytes = data.Encode();
+        byte[] bytes = Tilemap3DValues.EncodeSource(data);
         using var scope = EditorUndo.BeginOperationScope("Create tilemap 3D");
         var id = EditorAssets.WriteBytes(path, bytes, "Create tilemap 3D");
         var node = WorldNodes.CreateNode(new NodeCreateOptions("Tilemap 3D", NodeDimension.D3));

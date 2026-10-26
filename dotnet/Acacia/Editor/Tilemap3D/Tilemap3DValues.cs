@@ -3,6 +3,7 @@ using System.Text.Json;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.World;
 using Acacia.Engine;
+using Acacia.Engine.Tilemap3D;
 
 namespace Acacia.Editor;
 
@@ -27,6 +28,16 @@ internal static class Tilemap3DValues
         return Matrix4x4.CreateScale(transform.Scale) * Matrix4x4.CreateFromQuaternion(transform.Rotation) *
             Matrix4x4.CreateTranslation(transform.Position);
     }
+
+    internal static TileData3D DecodeSource(byte[] source) => TileData3D.Decode(Convert.FromBase64String(
+        SourceQuery(null, new { kind = "fromSource", source = System.Text.Encoding.UTF8.GetString(source) })));
+
+    internal static byte[] EncodeSource(TileData3D data) => System.Text.Encoding.UTF8.GetBytes(
+        SourceQuery(Convert.ToBase64String(data.Encode()), new { kind = "toSource" }));
+
+    private static string SourceQuery(string? bytes, object operation) => JsonSerializer.Deserialize<string>(
+        EditorApi.Invoke<string>(EditorRoutes.TILEMAP3D_TILE_DATA_QUERY,
+            EditorApi.Arg("request", JsonSerializer.Serialize(new { bytes, operation }))), Json)!;
 
     internal static string NewDataPath(string name)
     {

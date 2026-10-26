@@ -55,7 +55,7 @@ pub(crate) fn resolve_tilemap3d_data_path(
         return Err(EditorStateError::UnknownComponent("acacia.tilemap.Tilemap3D".into()).into());
     }
     let folder = world.rsplit_once('/').expect("assets world has a folder").0;
-    unique_project_asset_path(state, &format!("{folder}/{stem}.tile-data-3d"))
+    unique_project_asset_path(state, &format!("{folder}/{stem}.acaciadata"))
 }
 
 pub(crate) fn unique_project_asset_path(

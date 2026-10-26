@@ -388,7 +388,7 @@ fn signed_boundary_target(cell: i32, origin: f32, direction: f32) {
         &mut tools.services.session().borrow_mut(),
         "Acacia.Editor.Assets.EditorAssets.WriteBytes",
         json!({
-            "path": "assets/cells.tile-data-3d", "bytes": BASE64.encode(data.to_bytes()), "undoLabel": "Seed boundary"
+            "path": "assets/cells.acaciadata", "bytes": BASE64.encode(data.to_source().unwrap().as_bytes()), "undoLabel": "Seed boundary"
         }),
     );
     tools.history("Acacia.Editor.Undo.EditorUndo.Clear");

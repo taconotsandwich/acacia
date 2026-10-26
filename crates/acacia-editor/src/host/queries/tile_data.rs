@@ -21,6 +21,10 @@ struct Request {
 enum Operation {
     New,
     Decode,
+    FromSource {
+        source: String,
+    },
+    ToSource,
     Bounds,
     Count,
     Get {
@@ -65,16 +69,22 @@ pub(super) fn answer(request: &EditorHostRequest) -> EditorHostResponse {
 
 fn execute(text: &str) -> Result<Value, String> {
     let request: Request = serde_json::from_str(text).map_err(|error| error.to_string())?;
-    let mut data = match request.bytes {
-        Some(bytes) => {
-            TileData3D::from_bytes(&BASE64.decode(bytes).map_err(|error| error.to_string())?)
-                .map_err(|error| error.to_string())?
+    let mut data = match &request.operation {
+        Operation::FromSource { source } => {
+            TileData3D::from_source(source).map_err(|error| error.to_string())?
         }
-        None if matches!(request.operation, Operation::New) => TileData3D::new(),
-        None => return Err("TileData3D operations require encoded bytes".into()),
+        _ => match request.bytes {
+            Some(bytes) => {
+                TileData3D::from_bytes(&BASE64.decode(bytes).map_err(|error| error.to_string())?)
+                    .map_err(|error| error.to_string())?
+            }
+            None if matches!(&request.operation, Operation::New) => TileData3D::new(),
+            None => return Err("TileData3D operations require encoded bytes".into()),
+        },
     };
     let result = match request.operation {
-        Operation::New | Operation::Decode => None,
+        Operation::New | Operation::Decode | Operation::FromSource { .. } => None,
+        Operation::ToSource => Some(json!(data.to_source().map_err(|error| error.to_string())?)),
         Operation::Bounds => {
             let area = data.cell_bounds();
             Some(json!({"position": area.position().to_array(), "size": area.size().to_array()}))
