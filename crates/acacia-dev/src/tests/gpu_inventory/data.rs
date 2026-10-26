@@ -137,7 +137,7 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-shader-aot/tests/integration/lighting/indirect/probe_volumes.rs",
     "crates/acacia-shader-aot/tests/integration/lighting/indirect/probe_volumes/behavior.rs",
     "crates/acacia-shader-aot/tests/integration/lighting/indirect/realtime.rs",
-    "crates/acacia-shader-aot/tests/integration/lighting/indirect/realtime/cloud_shadows.rs",
+    "crates/acacia-shader-aot/tests/integration/lighting/indirect/realtime/bake.rs",
     "crates/acacia-shader-aot/tests/integration/lighting/indirect/realtime/geometry.rs",
     "crates/acacia-shader-aot/tests/integration/lighting/indirect/realtime/controls.rs",
     "crates/acacia-shader-aot/tests/integration/lighting/indirect/realtime/controls/gpu_driven.rs",
@@ -407,7 +407,7 @@ const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         &["gpu.lighting-indirect"],
     ),
     (
-        "crates/acacia-shader-aot/tests/integration/lighting/indirect/realtime/cloud_shadows.rs",
+        "crates/acacia-shader-aot/tests/integration/lighting/indirect/realtime/bake.rs",
         &["gpu.lighting-indirect"],
     ),
     (
