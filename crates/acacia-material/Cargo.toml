@@ -21,7 +21,7 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-light3d = { path = "../acacia-light3d" }
-acacia-zone = { path = "../acacia-zone", features = ["dimension-3d"] }
+acacia-zone = { path = "../acacia-zone", default-features = false, features = ["dimension-3d"] }
 acacia-shader = { path = "../acacia-shader" }
 acacia-render = { path = "../acacia-render", features = ["immediate"] }
 acacia-render3d = { path = "../acacia-render3d" }

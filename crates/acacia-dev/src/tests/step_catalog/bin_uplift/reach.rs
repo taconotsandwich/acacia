@@ -5,17 +5,21 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::filters::test_name;
-use super::program::Id;
+use super::program::{Compiler, Features, Id};
 use super::sites::{self, Site};
 use super::source::{Ignored, Kind};
 use super::workspace::Workspace;
 
-/// A run: its crate, its entries and the words that choose arms.
-type Run = (usize, Vec<Id>, Vec<String>);
+/// A run: its crate, entries, dispatch words and compiler test context.
+type Run = (usize, Vec<Id>, Vec<String>, Compiler);
+type ItemSites = BTreeMap<Id, BTreeSet<Site>>;
+type SiteContext = (Vec<String>, Option<usize>, Option<Features>);
 
 pub(super) struct Analysis {
     pub(super) workspace: Workspace,
-    sites: BTreeMap<Id, BTreeSet<Site>>,
+    /// Item sites for the same dispatch context used by reachability. The
+    /// empty context retains the conservative union of every match arm.
+    sites: RefCell<BTreeMap<SiteContext, ItemSites>>,
     /// The sites each run reaches, by crate, entries and the words that
     /// choose arms, once found.
     reached: RefCell<BTreeMap<Run, BTreeSet<Site>>>,
@@ -32,10 +36,9 @@ pub(super) enum Target<'a> {
 
 impl Analysis {
     pub(super) fn new(workspace: Workspace) -> Analysis {
-        let sites = sites::sites(&workspace);
         Analysis {
             workspace,
-            sites,
+            sites: RefCell::default(),
             reached: RefCell::default(),
         }
     }
@@ -64,21 +67,45 @@ impl Analysis {
         self.krate(package, Target::Binary(bin))
     }
 
-    fn reached(&self, krate: usize, entries: Vec<Id>, words: &[String]) -> BTreeSet<Site> {
+    fn reached(
+        &self,
+        krate: usize,
+        entries: Vec<Id>,
+        words: &[String],
+        compiler: Compiler,
+    ) -> BTreeSet<Site> {
         let program = &self.workspace.program;
-        let key = (krate, entries, program.dispatching(words));
+        let key = (krate, entries, program.dispatching(words), compiler);
         if let Some(found) = self.reached.borrow().get(&key) {
             return found.clone();
         }
+        let mut contexts = self.sites.borrow_mut();
+        let sites = contexts
+            .entry((
+                key.2.clone(),
+                key.3.test.then_some(krate),
+                key.3.features.clone(),
+            ))
+            .or_insert_with(|| {
+                sites::sites(
+                    &self.workspace,
+                    &key.2,
+                    key.3.test.then_some(krate),
+                    key.3.features.as_ref(),
+                )
+            });
+        let links = program.compiler_links(krate, key.3.features.as_ref());
         let found = program
             .reach(
                 key.1.iter().copied(),
                 &key.2,
-                program.links(krate),
+                &links,
+                key.3.test.then_some(krate),
+                key.3.features.as_ref(),
                 usize::MAX,
             )
             .into_keys()
-            .filter_map(|id| self.sites.get(&id))
+            .filter_map(|id| sites.get(&id))
             .flatten()
             .cloned()
             .collect::<BTreeSet<_>>();
@@ -93,6 +120,7 @@ impl Analysis {
         &self,
         krate: usize,
         selects: impl Fn(&str, Ignored) -> bool,
+        features: Option<&Features>,
     ) -> BTreeSet<Site> {
         let items = &self.workspace.program.crates[krate].unit.items;
         let entries = items
@@ -106,11 +134,24 @@ impl Analysis {
             })
             .map(|(at, _)| (krate, at))
             .collect();
-        self.reached(krate, entries, &[])
+        self.reached(
+            krate,
+            entries,
+            &[],
+            Compiler {
+                test: true,
+                features: features.cloned(),
+            },
+        )
     }
 
     /// The sites `main` of `krate` reaches when its arguments are `words`.
-    pub(super) fn main(&self, krate: usize, words: &[String]) -> BTreeSet<Site> {
+    pub(super) fn main(
+        &self,
+        krate: usize,
+        words: &[String],
+        features: Option<&Features>,
+    ) -> BTreeSet<Site> {
         let items = &self.workspace.program.crates[krate].unit.items;
         let entries = items
             .iter()
@@ -120,7 +161,19 @@ impl Analysis {
             })
             .map(|(at, _)| (krate, at))
             .collect();
-        self.reached(krate, entries, words)
+        let test = self.workspace.program.crates[krate]
+            .kind
+            .split('+')
+            .any(|kind| matches!(kind, "test" | "bench"));
+        self.reached(
+            krate,
+            entries,
+            words,
+            Compiler {
+                test,
+                features: features.cloned(),
+            },
+        )
     }
 }
 

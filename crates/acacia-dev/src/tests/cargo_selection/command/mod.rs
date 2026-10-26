@@ -371,3 +371,72 @@ fn modeled_libtest_value_options_do_not_become_filters() {
     assert_eq!(selection.color, Some("never"));
     assert_eq!(selection.shuffle_seed, Some("42"));
 }
+
+#[test]
+fn nextest_no_capture_preserves_selection_and_native_cargo_grammar() {
+    let args = [
+        "nextest",
+        "run",
+        "--offline",
+        "--locked",
+        "-p",
+        "acacia-editor-ui",
+        "--lib",
+        "--test",
+        "integration",
+        "--no-capture",
+    ];
+    let selected = command_selection(&args).expect("canonical UI nextest command");
+    assert_eq!(selected.cargo.packages, ["acacia-editor-ui"]);
+    assert_eq!(
+        selected.cargo.targets,
+        [
+            CargoTargetSelector::Lib,
+            CargoTargetSelector::IntegrationTest("integration")
+        ]
+    );
+    assert_eq!(
+        selected.cargo.execution_flags,
+        ["--offline", "--locked", "--no-capture"]
+    );
+    assert!(selected.filters.is_empty() && selected.skips.is_empty());
+    assert!(!selected.exact && !selected.ignored_only && !selected.include_ignored);
+    for args in [
+        &["test", "-p", "fixture", "--no-capture"][..],
+        &["nextest", "run", "-p", "fixture", "--no-capture=true"],
+        &[
+            "nextest",
+            "run",
+            "-p",
+            "fixture",
+            "--no-capture",
+            "--no-capture",
+        ],
+        &[
+            "nextest",
+            "run",
+            "-p",
+            "fixture",
+            "--no-capture",
+            "--unknown",
+        ],
+        &["nextest", "run", "-p", "fixture", "--", "--no-capture"],
+    ] {
+        assert!(
+            command_selection(args).is_err(),
+            "{args:?} unexpectedly parsed"
+        );
+    }
+    for (command, name) in [
+        (CargoSelectionCommand::Build, "build"),
+        (CargoSelectionCommand::Check, "check"),
+        (CargoSelectionCommand::Clippy, "clippy"),
+    ] {
+        assert!(
+            cargo_command_selection(command, &[name, "-p", "fixture", "--no-capture"]).is_err()
+        );
+    }
+    let native = command_selection(&["test", "-p", "fixture", "--", "--nocapture"])
+        .expect("native libtest capture spelling stays supported");
+    assert!(native.filters.is_empty() && native.skips.is_empty());
+}

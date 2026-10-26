@@ -64,7 +64,7 @@ fast-cli-command-output:
 
 # acacia bake-lighting writes probe volume data beside the scene
 [group("fast"), group("general")]
-[metadata("id=fast.cli-bake-lighting", "timeout=1200", "kind=nextest", "resource=acacia-cli-bin")]
+[metadata("id=fast.cli-bake-lighting", "timeout=1200", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-cli-bake-lighting:
@@ -125,7 +125,7 @@ fast-sprite-atlas-option-rejection:
     env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-import --lib sprite_atlas_importer::tests::unsupported_atlas_options_are_rejected_instead_of_ignored -- --exact
 
 # build-tool tests with the sibling import fixture worker
-[group("fast"), group("general")]
+[group("fast"), group("unix-desktop")]
 [metadata("id=fast.build-tests", "timeout=1200", "host=unix-desktop", "kind=libtest")]
 fast-build-tests: import-build-libtest-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-build
@@ -216,10 +216,16 @@ fast-editor-app-tests:
 
 # authored editor UI tests
 [group("fast"), group("unix-desktop")]
-[metadata("id=fast.editor-ui-tests", "timeout=1200", "host=unix-desktop", "kind=libtest")]
+[metadata("id=fast.editor-ui-tests", "timeout=1200", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=nextest")]
+[env("NEXTEST_PROFILE", "acacia")]
+[env("NEXTEST_USER_CONFIG_FILE", "none")]
+[env("RUST_TEST_THREADS", "1")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 fast-editor-ui-tests: import-fixture-worker
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-ui --lib --test integration
+    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-editor-ui --lib --test integration --no-capture
 
 # authored launcher UI tests
 [group("fast"), group("unix-desktop")]
@@ -454,7 +460,7 @@ fast-test-framework-clocks:
 fast-dotnet-testing-tests:
     dotnet test dotnet/Acacia/Testing/Tests/Acacia.Testing.Tests.csproj --nologo --artifacts-path target/acacia-dev/managed-testing -p:AcaciaEditor=true -p:VSTestNoBuild=false -p:VSTestTestCaseFilter= --logger 'console;verbosity=detailed'
 
-[group("fast"), group("general")]
+[group("fast"), group("unix-desktop")]
 [metadata("id=fast.editor-rs-tests", "timeout=900", "host=unix-desktop", "kind=libtest")]
 fast-editor-rs-tests:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-editor-rs --all-features

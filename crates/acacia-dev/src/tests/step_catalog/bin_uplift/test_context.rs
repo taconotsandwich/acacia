@@ -1,0 +1,141 @@
+use super::*;
+
+const BUILDERS: &str = r#"
+pub trait PlatformBuilder { fn prepare(&self); }
+pub struct Builder;
+impl PlatformBuilder for Builder {
+    fn prepare(&self) {
+        std::process::Command::new("target/ordinary/debug/tool").status().unwrap();
+    }
+}
+pub fn launch() { Builder.prepare(); }
+#[cfg(test)]
+mod tests {
+    use super::PlatformBuilder;
+    struct Builder;
+    impl PlatformBuilder for Builder {
+        fn prepare(&self) {
+            std::process::Command::new("target/test-only/debug/tool").status().unwrap();
+        }
+    }
+    #[test]
+    fn prepares_player() { Builder.prepare(); }
+}
+"#;
+
+fn uses(effects: &Effects, path: &str) -> bool {
+    effects.uses.keys().any(|slot| slot.to_string() == path)
+}
+
+#[test]
+fn runtime_and_integration_dependencies_do_not_compile_test_trait_stubs() {
+    let directory = tempfile::tempdir().unwrap();
+    let (production, test_only) = BUILDERS.split_once("#[cfg(test)]\nmod tests {\n").unwrap();
+    let module = directory.path().join("test_builder.rs");
+    std::fs::write(&module, test_only.strip_suffix("}\n").unwrap()).unwrap();
+    let library = format!("{production}#[cfg(test)]\n#[path = {module:?}]\nmod tests;\n");
+    let fixture = fixture(
+        &library,
+        "fn main() { fixture::launch(); }",
+        &[("integration", "#[test] fn launch() { fixture::launch(); }")],
+        None,
+    );
+    let steps = [
+        step("runtime", LINUX, &["target/private/debug/tool"]),
+        step(
+            "integration",
+            LINUX,
+            &["cargo", "test", "-p", "fixture", "--test", "integration"],
+        ),
+        step(
+            "unit",
+            LINUX,
+            &[
+                "cargo",
+                "test",
+                "-p",
+                "fixture",
+                "--lib",
+                "tests::prepares_player",
+                "--",
+                "--exact",
+            ],
+        ),
+    ];
+    let effects = fixture.effects(&steps);
+    for effect in &effects[..2] {
+        assert!(
+            !uses(effect, "target/test-only/debug/tool"),
+            "{:?}",
+            effect.uses
+        );
+        assert!(uses(effect, "target/ordinary/debug/tool"));
+    }
+    assert!(uses(&effects[2], "target/test-only/debug/tool"));
+    let again = fixture.effects(&steps[..1]);
+    assert!(!uses(&again[0], "target/test-only/debug/tool"));
+    let replace = step(
+        "replace",
+        LINUX,
+        &["rm", "-f", "target/ordinary/debug/tool"],
+    );
+    assert!(fixture
+        .findings(&[steps[0].clone(), replace], true)
+        .contains(&"runtime and replace: target/ordinary/debug/tool".to_owned()));
+}
+
+#[test]
+fn binary_test_context_and_unresolved_configuration_keep_real_dispatch() {
+    let mut main = BUILDERS.replace(
+        "pub fn launch() { Builder.prepare(); }",
+        "fn main() { Builder.prepare(); }",
+    );
+    main.push_str(
+        r#"
+#[cfg(any(test, feature = "possible"))]
+mod possible {
+    use super::PlatformBuilder;
+    struct Builder;
+    impl PlatformBuilder for Builder {
+        fn prepare(&self) {
+            std::process::Command::new("target/possible/debug/tool").status().unwrap();
+        }
+    }
+}
+"#,
+    );
+    let fixture = fixture("", &main, &[], None);
+    let steps = [
+        step("runtime", LINUX, &["target/private/debug/tool"]),
+        step(
+            "unit",
+            LINUX,
+            &[
+                "cargo",
+                "test",
+                "-p",
+                "fixture",
+                "--bin",
+                "tool",
+                "tests::prepares_player",
+                "--",
+                "--exact",
+            ],
+        ),
+    ];
+    let effects = fixture.effects(&steps);
+    assert!(!uses(&effects[0], "target/test-only/debug/tool"));
+    assert!(uses(&effects[1], "target/test-only/debug/tool"));
+    for effect in &effects {
+        assert!(uses(effect, "target/ordinary/debug/tool"));
+        assert!(uses(effect, "target/possible/debug/tool"));
+    }
+    let replace = step(
+        "replace",
+        LINUX,
+        &["rm", "-f", "target/possible/debug/tool"],
+    );
+    assert!(fixture
+        .findings(&[steps[0].clone(), replace], true)
+        .contains(&"runtime and replace: target/possible/debug/tool".to_owned()));
+}

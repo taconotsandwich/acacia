@@ -20,6 +20,28 @@ pub(super) fn commands(
     run(dump, words, env, 0)
 }
 
+/// Only exact catalog introspection actions run no recipes or child commands.
+pub(super) fn read_only_dump(words: &[String]) -> bool {
+    match recipe_words(words) {
+        [action] => action == "--dump",
+        [action, format, value] => {
+            action == "--dump" && format == "--dump-format" && value == "json"
+        }
+        _ => false,
+    }
+}
+
+fn recipe_words(mut words: &[String]) -> &[String] {
+    while let Some(first) = words.first() {
+        match first.as_str() {
+            "--justfile" | "-f" => words = words.get(2..).unwrap_or_default(),
+            "--quiet" | "-q" => words = &words[1..],
+            _ => break,
+        }
+    }
+    words
+}
+
 fn run(
     dump: &Dump,
     words: &[String],
@@ -32,14 +54,9 @@ fn run(
             words.join(" ")
         ));
     }
-    let mut words = words;
-    // The step runner names the justfile; every step uses the workspace's.
-    while let Some(first) = words.first() {
-        match first.as_str() {
-            "--justfile" | "-f" => words = words.get(2..).unwrap_or_default(),
-            "--quiet" | "-q" => words = &words[1..],
-            _ => break,
-        }
+    let mut words = recipe_words(words);
+    if read_only_dump(words) {
+        return Ok(Vec::new());
     }
     let mut found = Vec::new();
     while let Some((name, rest)) = words.split_first() {

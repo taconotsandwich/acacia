@@ -26,6 +26,7 @@ fn fixture(lib: &str, main: &str, tests: &[(&str, &str)], script: Option<&str>) 
         target: target.to_owned(),
         kind: kind.to_owned(),
         unit: unit(text),
+        external_dependencies: BTreeMap::new(),
         deps: if library {
             BTreeMap::new()
         } else {
@@ -55,6 +56,9 @@ fn fixture(lib: &str, main: &str, tests: &[(&str, &str)], script: Option<&str>) 
             manifest: "fixture/Cargo.toml".to_owned(),
             bins: vec!["tool".to_owned()],
             default_run: None,
+            build_script: script
+                .is_some_and(|text| unit(text).feature_neutral_build_script != Some(true)),
+            feature_absence: true,
         },
     )]);
     let scripts = script
@@ -451,7 +455,7 @@ fn a_variable_that_changes_the_build_makes_another_bin() {
 #[test]
 fn a_probe_builds_without_the_steps_environment() {
     let fixture = fixture("", "fn main() {}", &[], None);
-    let probe = json!({ "recipes": { "tool": recipe(json!([]), &["cargo run -p fixture"]) }, "modules": {} });
+    let probe = json!({ "recipes": { "tool": recipe(json!([]), &["just --dump", "just --justfile ci/mod.just --dump --dump-format json", "cargo run -p fixture"]) }, "modules": {} });
     let dump = serde_json::from_value::<crate::step_catalog::dump::Dump>(
         json!({ "modules": { "probe": probe }, "recipes": {} }),
     )
@@ -477,6 +481,15 @@ fn a_probe_builds_without_the_steps_environment() {
     assert!(effects[1].errors.is_empty(), "{:?}", effects[1].errors);
     assert!(!effects[1].uses.is_empty(), "the probe runs the tool");
     assert_eq!(findings(&steps, &effects, true), Vec::<String>::new());
+    for words in [
+        &["--not-a-just-action"][..],
+        &["missing"][..],
+        &["--dump", "probe::tool"][..],
+        &["--dump", "--dump-format", "unknown"][..],
+        &["--dump", "--dump-format", "json", "probe::tool"][..],
+    ] {
+        assert!(super::just::commands(&dump, &owned(words), &BTreeMap::new()).is_err());
+    }
 }
 
 #[test]
@@ -587,3 +600,24 @@ fn a_script_runs_the_commands_its_shell_would() {
         ["cargo build -p a", "cargo build -p b"]
     );
 }
+
+#[path = "argv_sites.rs"]
+mod argv_sites;
+
+#[path = "coverage_targets.rs"]
+mod coverage_targets;
+
+#[path = "test_context.rs"]
+mod test_context;
+
+#[path = "directory_data.rs"]
+mod directory_data;
+
+#[path = "process_actions.rs"]
+mod process_actions;
+
+#[path = "method_arguments.rs"]
+mod method_arguments;
+
+#[path = "feature_context.rs"]
+mod feature_context;

@@ -5,12 +5,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::effects::{Build, Effects, Env, Place, Reader, Slot, Via};
 use super::filters;
+use super::program::Compiler;
 use super::reach::{every_test, Target};
 use super::sites::Site;
 use super::variables::changes_build;
 use crate::cargo_inventory::InventoryKind;
 use crate::cargo_selection::{
-    cargo_command_selection, command_selection, custom_harness_command_selection, enabled_features,
+    cargo_command_selection, command_selection, custom_harness_command_selection,
+    default_executing_targets, enabled_features, explicitly_selected_targets,
     CargoCommandSelection, CargoSelectionCommand, CargoTargetSelector, ExecutingTarget,
 };
 use crate::step_catalog::cargo_test::cargo_test;
@@ -104,6 +106,11 @@ fn profile<'a>(cargo: &CargoCommandSelection<'a>) -> &'a str {
 fn folder(cargo: &CargoCommandSelection<'_>, env: &Env) -> Option<String> {
     profile_folder(cargo.target_dir, cargo.target, profile(cargo), env)
 }
+
+#[path = "cargo_targets.rs"]
+mod cargo_targets;
+#[path = "compiler_features.rs"]
+mod compiler_features;
 
 impl Reader<'_> {
     /// The folder a Cargo call a bin or test makes uses, from the
@@ -373,8 +380,9 @@ impl Reader<'_> {
                     | ExecutingTarget::Bench(_)
             )
         });
+        let build = self.identity(cargo, std::slice::from_ref(&test.package), true, call);
+        let compiler = self.compiler(cargo, &test.package, &build, true, call);
         if needs_bins {
-            let build = self.identity(cargo, std::slice::from_ref(&test.package), true, call);
             for bin in &self.analysis.workspace.members[&test.package].bins {
                 let slot = Slot {
                     folder: folder.clone(),
@@ -402,28 +410,34 @@ impl Reader<'_> {
             let sites = match target {
                 ExecutingTarget::Library => {
                     analysis.krate(&test.package, Target::Library).map(|krate| {
-                        analysis.tests(krate, |name, ignored| {
-                            filters::selects(&selection, name, ignored)
-                        })
+                        analysis.tests(
+                            krate,
+                            |name, ignored| filters::selects(&selection, name, ignored),
+                            compiler.features.as_ref(),
+                        )
                     })
                 }
                 ExecutingTarget::Binary(name) => analysis
                     .krate(&test.package, Target::Binary(name))
                     .map(|krate| {
-                        analysis.tests(krate, |name, ignored| {
-                            filters::selects(&selection, name, ignored)
-                        })
+                        analysis.tests(
+                            krate,
+                            |name, ignored| filters::selects(&selection, name, ignored),
+                            compiler.features.as_ref(),
+                        )
                     }),
                 ExecutingTarget::IntegrationTest(name) | ExecutingTarget::Bench(name) => analysis
                     .krate(&test.package, Target::Test(name))
                     .map(|krate| {
-                        analysis.tests(krate, |name, ignored| {
-                            filters::selects(&selection, name, ignored)
-                        })
+                        analysis.tests(
+                            krate,
+                            |name, ignored| filters::selects(&selection, name, ignored),
+                            compiler.features.as_ref(),
+                        )
                     }),
                 ExecutingTarget::CustomHarness(name) => analysis
                     .krate(&test.package, Target::Test(name))
-                    .map(|krate| analysis.main(krate, &harness)),
+                    .map(|krate| analysis.main(krate, &harness, compiler.features.as_ref())),
                 // Doc tests compile from comments, which the guard does not
                 // read; Cargo builds examples but does not run them.
                 ExecutingTarget::DocTests(_)
@@ -431,7 +445,7 @@ impl Reader<'_> {
                 | ExecutingTarget::Unsupported(_) => None,
             };
             for site in sites.into_iter().flatten() {
-                self.site(&site, &place, true, call.env, effects, call.depth + 1);
+                self.site(&site, &place, &compiler, call.env, effects, call.depth + 1);
             }
         }
         Ok(())
@@ -474,9 +488,9 @@ impl Reader<'_> {
             bin,
             under: false,
         };
-        effects
-            .writes
-            .insert((slot.clone(), self.identity(cargo, &packages, false, call)));
+        let build = self.identity(cargo, &packages, false, call);
+        let compiler = self.compiler(cargo, package, &build, false, call);
+        effects.writes.insert((slot.clone(), build));
         effects.uses(slot.clone(), Via::Run);
         let words = line
             .get(split + 1..)
@@ -484,13 +498,19 @@ impl Reader<'_> {
             .iter()
             .map(|word| (*word).to_owned())
             .collect::<Vec<_>>();
-        self.follow(&slot, &words, call.env, effects, call.depth);
+        self.follow(
+            &slot,
+            &words,
+            compiler.features.as_ref(),
+            call.env,
+            effects,
+            call.depth,
+        );
         Ok(())
     }
 
-    /// `cargo llvm-cov`: `clean` removes its folder, `report` reads what a
-    /// run left, and a run builds the selected packages instrumented, beside
-    /// every other build, and runs all their tests.
+    /// Coverage uses the ordinary Cargo test admission, without doctests.
+    /// Its instrumented binaries live apart from ordinary test builds.
     fn llvm_cov(
         &self,
         rest: &[String],
@@ -507,68 +527,82 @@ impl Reader<'_> {
                 return Ok(());
             }
             Some("report") => return Ok(()),
+            Some("nextest") => return Err("coverage nextest selection is not modeled".to_owned()),
             _ => {}
         }
-        let members = &self.analysis.workspace.members;
-        let mut packages = BTreeSet::new();
-        for (at, word) in rest.iter().enumerate() {
-            match word.as_str() {
-                "--workspace" | "--all" => packages.extend(members.keys().cloned()),
-                // Cargo rejects an empty package before it builds anything.
-                "-p" | "--package" => packages.extend(
-                    rest.get(at + 1)
-                        .filter(|package| !package.is_empty())
-                        .cloned(),
-                ),
-                _ => {}
-            }
+        let rest = if rest.first().is_some_and(|word| word == "test") {
+            &rest[1..]
+        } else {
+            rest
+        };
+        let split = rest
+            .iter()
+            .position(|word| word == "--")
+            .unwrap_or(rest.len());
+        // Cargo rejects a known empty package before any build or execution.
+        if rest[..split]
+            .windows(2)
+            .any(|pair| matches!(pair[0].as_str(), "-p" | "--package") && pair[1].is_empty())
+        {
+            return Ok(());
         }
+        let line = std::iter::once("test")
+            .chain(rest.iter().enumerate().filter_map(|(at, word)| {
+                (at >= split || word != "--no-report").then_some(word.as_str())
+            }))
+            .collect::<Vec<_>>();
+        let selection = command_selection(&line)?;
+        let cargo = &selection.cargo;
+        let packages = self.packages(cargo)?;
+        let Some(folder) = profile_folder(Some(&folder), cargo.target, profile(cargo), call.env)
+        else {
+            return Ok(());
+        };
         let place = Place {
-            folder: format!("{folder}/debug"),
+            folder,
             under: false,
         };
         for package in &packages {
-            let member = members
-                .get(package)
-                .ok_or_else(|| format!("no workspace package `{package}`"))?;
-            for bin in &member.bins {
-                let build = Build::Opaque("cargo llvm-cov".to_owned());
-                effects.writes.insert((place.slot(bin), build));
+            let inventory = &self.inventory.packages[package];
+            let enabled = enabled_features(package, inventory, cargo)?;
+            let targets = if cargo.targets.is_empty() {
+                default_executing_targets(inventory, &enabled, false)
+            } else {
+                explicitly_selected_targets(inventory, &enabled, cargo)
+                    .into_iter()
+                    .collect()
+            };
+            let needs_bins = targets.iter().any(|target| {
+                matches!(
+                    target,
+                    ExecutingTarget::IntegrationTest(_)
+                        | ExecutingTarget::CustomHarness(_)
+                        | ExecutingTarget::Bench(_)
+                )
+            });
+            if needs_bins {
+                for target in &inventory.targets {
+                    if target.kind == InventoryKind::Binary
+                        && target.feature_configuration_matches(&enabled)
+                    {
+                        effects.writes.insert((
+                            place.slot(&target.name),
+                            Build::Opaque("cargo llvm-cov".to_owned()),
+                        ));
+                    }
+                }
             }
-            for site in self.package_tests(package) {
-                self.site(&site, &place, true, call.env, effects, call.depth + 1);
+            if !cargo.execution_flags.contains(&"--no-run") {
+                let compiler = Compiler {
+                    test: true,
+                    features: None,
+                };
+                for site in self.package_tests(package, &targets) {
+                    self.site(&site, &place, &compiler, call.env, effects, call.depth + 1);
+                }
             }
         }
         Ok(())
-    }
-
-    /// What every test of a package starts, as `cargo test` runs them all.
-    fn package_tests(&self, package: &str) -> BTreeSet<Site> {
-        let analysis = self.analysis;
-        let mut sites = BTreeSet::new();
-        let Some(inventory) = self.inventory.packages.get(package) else {
-            return sites;
-        };
-        for target in &inventory.targets {
-            let (selected, custom) = match target.kind {
-                InventoryKind::Library => (Target::Library, false),
-                InventoryKind::Binary => (Target::Binary(&target.name), false),
-                InventoryKind::IntegrationTest | InventoryKind::Bench => {
-                    (Target::Test(&target.name), false)
-                }
-                InventoryKind::CustomHarness => (Target::Test(&target.name), true),
-                _ => continue,
-            };
-            let Some(krate) = analysis.krate(package, selected) else {
-                continue;
-            };
-            sites.extend(if custom {
-                analysis.main(krate, &[])
-            } else {
-                analysis.tests(krate, every_test)
-            });
-        }
-        sites
     }
 }
 

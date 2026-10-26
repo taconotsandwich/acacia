@@ -7,7 +7,7 @@ use crate::{
     cargo_inventory::{CargoInventory, InventoryKind, InventoryPackage},
     cargo_selection::{command_selection, enabled_features},
     cargo_target::CargoTestTarget,
-    fixtures::{ACCEPTANCE_ACACIA_CLI, ACCEPTANCE_EDITOR_UI_DRIVER},
+    fixtures::{ACCEPTANCE_ACACIA_CLI, ACCEPTANCE_EDITOR_UI_DRIVER, PLAY_CHILD},
     import_artifacts::IMPORT_FIXTURE_WORKER,
 };
 
@@ -68,6 +68,7 @@ impl Fixture {
         match self {
             Self::None => &[],
             Self::ImportWorker => &[IMPORT_WORKER_FIXTURE],
+            Self::ImportWorkerAndPlayChild => &[IMPORT_WORKER_FIXTURE, "editor.play-child-fixture"],
             Self::SiblingImportWorker => &[IMPORT_WORKER_FIXTURE, BUILD_IMPORT_WORKER_FIXTURE],
             Self::AcceptanceExecutables => &[
                 IMPORT_WORKER_FIXTURE,
@@ -234,6 +235,7 @@ fn validate_fixture(package: &str, fixture: Fixture) -> Result<(), String> {
     let valid = match fixture {
         Fixture::None => true,
         Fixture::ImportWorker => IMPORT_WORKER_OWNERS.contains(&package),
+        Fixture::ImportWorkerAndPlayChild => package == "acacia-editor-host",
         Fixture::SiblingImportWorker => SIBLING_IMPORT_WORKER_OWNERS.contains(&package),
         Fixture::AcceptanceExecutables => package == "acacia-acceptance",
     };
@@ -540,12 +542,15 @@ fn breadth_row(first: &TargetRow, suites: Vec<Suite>) -> Row {
     };
     match first.fixture {
         Fixture::None | Fixture::SiblingImportWorker => {}
-        Fixture::ImportWorker => {
+        Fixture::ImportWorker | Fixture::ImportWorkerAndPlayChild => {
             with_executable(
                 &mut row,
                 "ACACIA_IMPORT_FIXTURE_WORKER_PATH",
                 IMPORT_FIXTURE_WORKER,
             );
+            if first.fixture == Fixture::ImportWorkerAndPlayChild {
+                with_executable(&mut row, "ACACIA_PLAY_CHILD_PATH", PLAY_CHILD.published);
+            }
         }
         Fixture::AcceptanceExecutables => {
             with_executable(

@@ -158,12 +158,12 @@ const fn binary(
 }
 
 impl Fixture {
-    fn named(name: &str) -> Option<&'static Self> {
+    pub(crate) fn named(name: &str) -> Option<&'static Self> {
         FIXTURES.into_iter().find(|fixture| fixture.name == name)
     }
 
     /// The build its step runs.
-    fn build_args(&self) -> Vec<&'static str> {
+    pub(crate) fn build_args(&self) -> Vec<&'static str> {
         let mut args = self.args.to_vec();
         args.extend(["--target-dir", FIXTURE_TARGET]);
         args
