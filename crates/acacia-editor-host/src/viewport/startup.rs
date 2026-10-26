@@ -130,6 +130,7 @@ impl ViewportRenderer {
             navigation_overlay_visible: false,
             command_registry,
             poisoned: false,
+            convergence_assets_pending: false,
             last_frame: opaque_black(width, height),
             pending_readback: None,
             completed_readbacks: 0,

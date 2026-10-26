@@ -15,13 +15,15 @@ pub struct RenderConvergence(Mutex<State>);
 struct State {
     remaining: u32,
     stable_frames: u64,
+    invalidated: bool,
     projection: Option<Mat4>,
 }
 
 impl RenderConvergence {
     pub(crate) fn begin_frame(&self, history_valid: bool, projection: Option<Mat4>) {
         let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        state.stable_frames = if history_valid && state.projection == projection {
+        let invalidated = std::mem::take(&mut state.invalidated);
+        state.stable_frames = if !invalidated && history_valid && state.projection == projection {
             state.stable_frames.saturating_add(1)
         } else {
             0
@@ -62,6 +64,7 @@ impl RenderConvergence {
     pub fn invalidate(&self) {
         let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         state.stable_frames = 0;
+        state.invalidated = true;
         state.remaining = state.remaining.max(1);
     }
 }

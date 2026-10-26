@@ -397,7 +397,7 @@ fn publish(project: &Path, assets: &[ImportedAsset]) {
 }
 
 /// Where the asset's source would sit in the project.
-fn source_path(asset: &ImportedAsset) -> String {
+pub(super) fn source_path(asset: &ImportedAsset) -> String {
     format!("assets/{}.source", asset.id)
 }
 

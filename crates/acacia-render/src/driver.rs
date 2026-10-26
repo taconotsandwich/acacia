@@ -301,7 +301,9 @@ impl RenderPipelineFrame<'_> {
         let (_, _, render_width, render_height) = self.graph.viewport_rect();
         // A capture is a still no later frame resolves, so it never jitters.
         let jitters = !output.capture
-            && with_output_pipeline(world, output.renderer, output.kind, RenderPipeline::jitters);
+            && with_output_pipeline(world, output.renderer, output.kind, |pipeline| {
+                pipeline.jitters(world)
+            });
         world.resource_mut::<CurrentRenderCameraOutput>().jitters = jitters;
         begin_view_history(
             world,

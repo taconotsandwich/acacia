@@ -213,6 +213,10 @@ impl ViewportRenderer {
         false
     }
 
+    pub fn needs_more_frames(&self) -> bool {
+        false
+    }
+
     pub fn has_pending_readback(&self) -> bool {
         false
     }

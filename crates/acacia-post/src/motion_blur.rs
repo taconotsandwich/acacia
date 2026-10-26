@@ -119,10 +119,16 @@ pub(crate) fn current_params(
     )
     .applied_to(config)?;
     let history = world.get_resource::<CurrentViewHistory>()?;
+    let view = world.get_resource::<CurrentRenderView>()?;
+    let convergence = history
+        .state()
+        .get_or_default::<acacia_render::RenderConvergence>();
+    if convergence.stable_frames() == 0 {
+        convergence.request_frames(1);
+    }
     if !history.is_valid() {
         return None;
     }
-    let view = world.get_resource::<CurrentRenderView>()?;
     let view_size = Vec2::new(
         graph.viewport_width().max(1) as f32,
         graph.viewport_height().max(1) as f32,

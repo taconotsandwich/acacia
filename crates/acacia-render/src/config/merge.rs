@@ -469,6 +469,24 @@ where
     let path = authored_rendering_path(config)?;
     let ops = plan_authored_merge(config, pipeline, build_feature)?;
     apply_authored_merge(ops, pipeline);
+    if !is_2d_renderer_config(config) && pipeline.has_feature("acacia::temporal_aa") {
+        let temporal_authored = config
+            .features
+            .iter()
+            .any(|feature| feature.id == "acacia::temporal_aa");
+        let screen_authored = config
+            .features
+            .iter()
+            .any(|feature| feature.id == "acacia::anti_aliasing");
+        // Applying a renderer again replaces its AA choice, including a
+        // return from explicit screen AA to the available temporal default.
+        if !temporal_authored {
+            pipeline.set_feature_enabled("acacia::temporal_aa", !screen_authored);
+        }
+        if !screen_authored {
+            pipeline.set_feature_enabled("acacia::anti_aliasing", false);
+        }
+    }
     let dropped = shape_for_rendering_path(config, path, pipeline);
 
     if let Err(errors) = pipeline.validate() {

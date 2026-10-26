@@ -277,7 +277,7 @@ fn drive_world_viewport_surface(
     let requested_frames = *frame_requests;
     let should_render = *measured
         && editor_surface_should_render(
-            drive_continuously,
+            drive_continuously || (visible && renderer.needs_more_frames()),
             visible,
             requested_frames,
             size_changed,
@@ -414,7 +414,8 @@ fn drive_asset_preview_surface(
     }
 
     let requested_frames = *frame_requests;
-    let should_render = drive_continuously || (visible && (requested_frames > 0 || size_changed));
+    let should_render = drive_continuously
+        || (visible && (requested_frames > 0 || size_changed || renderer.needs_more_frames()));
     if !should_render {
         let frame = keep_presentation(renderer, visible);
         return AssetPreviewSurfaceTick {

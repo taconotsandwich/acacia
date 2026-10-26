@@ -257,6 +257,12 @@ impl RenderFeature for TemporalAaFeature {
         true
     }
 
+    fn draws_in_output(&self, world: &World) -> bool {
+        world
+            .get_resource::<CurrentRenderView>()
+            .is_some_and(|view| view.space == acacia_render::camera::RenderViewSpace::World3D)
+    }
+
     fn reads_motion(&self) -> bool {
         true
     }
@@ -269,6 +275,9 @@ impl RenderFeature for TemporalAaFeature {
         let Some(view) = world.get_resource::<CurrentRenderView>().map(|view| *view) else {
             return;
         };
+        if !self.draws_in_output(world) {
+            return;
+        }
         let pre_exposure = world
             .get_resource::<CurrentRenderCameraOutput>()
             .map_or(1.0, |output| output.pre_exposure);

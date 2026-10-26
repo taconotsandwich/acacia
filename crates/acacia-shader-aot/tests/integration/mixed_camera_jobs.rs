@@ -148,6 +148,12 @@ pub(super) fn composed_mixed_app(
     }
     app.add_plugin(RenderPlugin2D);
     app.add_plugin(TilemapRenderPlugin);
+    // Pixel fixtures choose unjittered rendering. Temporal tests opt in to
+    // one resolve explicitly; the real default is covered by host captures.
+    assert!(app
+        .world
+        .resource_mut::<RenderPipeline>()
+        .remove_feature("acacia::temporal_aa"));
     if camera2d_jobs {
         app.add_plugin(InterleavedCamera2DPlugin);
     }

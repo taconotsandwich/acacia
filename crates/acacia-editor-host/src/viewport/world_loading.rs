@@ -249,12 +249,16 @@ impl ViewportRenderer {
         ui_snapshots: &[PlayUiCanvasSnapshot],
     ) -> Result<(), String> {
         let mut errors = Vec::new();
+        let mut changed = false;
         for node in live {
-            if let Err(error) = self.apply_runtime_node(node) {
-                if self.skipped_runtime_nodes.insert(node.id) {
-                    errors.push(error);
-                }
+            match self.apply_runtime_node(node) {
+                Ok(node_changed) => changed |= node_changed,
+                Err(error) if self.skipped_runtime_nodes.insert(node.id) => errors.push(error),
+                Err(_) => {}
             }
+        }
+        if changed {
+            self.invalidate_convergence();
         }
 
         self.app.world.propagate_transforms_3d();
@@ -265,7 +269,7 @@ impl ViewportRenderer {
         reported(errors)
     }
 
-    fn apply_runtime_node(&mut self, node: &NodeData) -> Result<(), String> {
+    fn apply_runtime_node(&mut self, node: &NodeData) -> Result<bool, String> {
         let entity = self.app.world.lookup_by_id(node.id).ok_or_else(|| {
             format!(
                 "runtime node {} ({}) is not loaded in the render world",
@@ -296,7 +300,9 @@ impl ViewportRenderer {
         // The pick map is keyed by the entities we just cleared; rebuild it from
         // the fresh load rather than carrying stale ids.
         self.entity_to_node.clear();
-        self.load_world(world, camera_mode)
+        self.load_world(world, camera_mode)?;
+        self.invalidate_convergence();
+        Ok(())
     }
 
     /// Number of entities tracked from the current world load. Test-support for

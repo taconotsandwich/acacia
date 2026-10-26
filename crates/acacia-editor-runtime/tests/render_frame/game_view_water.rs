@@ -8,7 +8,9 @@ use acacia_node::NodeFile;
 
 use super::game_view::Parity;
 use super::one_render_at_a_time;
-use super::player_parity::{assert_same_frame, stage_project_with, WIDTH};
+use super::player_parity::{
+    assert_same_frame, source_path, stage_project_with, ImportedAsset, WIDTH,
+};
 
 /// The packages a 3D world with water renders with, in a window as the Game
 /// View is.
@@ -22,7 +24,7 @@ const PACKAGES: &[&str] = &[
 /// A camera ten metres up looking twenty degrees down along +Z, exposed for
 /// the water, over a calm ocean under a sun behind it, as the water's own
 /// render test stages it. With no wind the sea is still, so successive
-/// frames match.
+/// frames match with the fixture's explicit non-temporal renderer.
 const WATER_SCENE: &str = r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000da"
 name = "WaterParity"
@@ -83,7 +85,47 @@ fn the_game_view_in_play_shows_the_water_the_built_player_draws() {
     let _guard = one_render_at_a_time();
     let temp = tempfile::tempdir().expect("tempdir");
     let world: NodeFile = toml::from_str(WATER_SCENE).expect("parse world");
-    let staged = stage_project_with(temp.path(), PACKAGES, Vec::new());
+    let sources = [
+        (
+            "00000000-0000-0000-0000-0000000000db",
+            "AcaciaRendererAsset3D",
+            "type = \"AcaciaRendererAsset3D\"\nfeature_assets = [\"00000000-0000-0000-0000-0000000000dc\"]\n",
+        ),
+        (
+            "00000000-0000-0000-0000-0000000000dc",
+            "AcaciaAntiAliasingFeature",
+            "type = \"AcaciaAntiAliasingFeature\"\nmode = 0\n",
+        ),
+    ];
+    let assets = sources
+        .iter()
+        .map(|(id, type_name, source)| {
+            let table: acacia_binary::Table =
+                toml::from_str(source).expect("authored water renderer");
+            ImportedAsset {
+                id: id.parse().expect("water renderer asset id"),
+                type_name,
+                bytes: acacia_binary::binary_value::encode(&acacia_binary::Value::Table(table)),
+            }
+        })
+        .collect();
+    let (project, assets) = stage_project_with(temp.path(), PACKAGES, assets);
+    std::fs::create_dir_all(project.join("assets")).expect("water renderer sources");
+    for (id, _, source) in sources {
+        let asset = assets
+            .iter()
+            .find(|asset| asset.id == id.parse().unwrap())
+            .unwrap();
+        std::fs::write(project.join(source_path(asset)), source)
+            .expect("write water renderer source");
+    }
+    let settings = project.join("settings/project");
+    std::fs::create_dir_all(&settings).expect("water renderer settings");
+    std::fs::write(
+        settings.join("render_pipeline.acaciadata"),
+        "type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_renderer = \"00000000-0000-0000-0000-0000000000db\"\n",
+    ).expect("write default water renderer");
+    let staged = (project, assets);
     let config = super::graphics_config();
     let Some(gpu) = gpu_or_skip(GpuDevice::new_with_config(&config)) else {
         return;

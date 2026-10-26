@@ -21,6 +21,8 @@ use std::sync::Arc;
 mod assets;
 #[path = "viewport/camera.rs"]
 mod camera;
+#[path = "viewport/convergence.rs"]
+mod convergence;
 #[path = "viewport/display.rs"]
 mod display;
 #[path = "viewport/drawing.rs"]
@@ -232,6 +234,7 @@ pub struct ViewportRenderer {
     /// are skipped (the viewport freezes on a blank frame) rather than re-ticking
     /// a corrupted `App`.
     poisoned: bool,
+    convergence_assets_pending: bool,
     /// Last completed explicit capture frame. Live presentation does not use
     /// this buffer.
     pub(crate) last_frame: Vec<u8>,
@@ -305,6 +308,7 @@ impl ViewportRenderer {
         }
         #[cfg(feature = "editor-package-acacia-rendering2d")]
         acacia_render2d::apply_sort_settings(&mut self.app.world, config);
+        self.invalidate_convergence();
         Ok(dropped)
     }
 }

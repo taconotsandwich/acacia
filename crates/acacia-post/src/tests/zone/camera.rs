@@ -47,6 +47,7 @@ fn camera_world(effects: CameraEffects) -> World {
     };
     store.begin(key, shape, Some(projection), &mut pool);
     world.insert_resource(store.begin(key, shape, Some(projection), &mut pool));
+    world.insert_resource(store);
     world
 }
 
@@ -155,4 +156,47 @@ fn camera_effect_zones_keep_camera_defaults_below_half_weight() {
     spawn_zone(&mut world, profile(false), 0.49);
     view_at(&mut world, ZonePoint::Point3D(Vec3::ZERO), 1);
     assert_eq!(effect_passes(&world), (true, true));
+}
+
+#[test]
+fn camera_motion_blur_requests_one_settling_frame_after_a_scene_edit() {
+    use acacia_render::{CurrentViewHistory, RenderConvergence};
+    let mut world = camera_world(CameraEffects::MOTION_BLUR);
+    let key = world.resource::<CurrentViewHistory>().key();
+    let projection = world
+        .resource::<CurrentRenderView>()
+        .unjittered_view_projection;
+    let shape = ViewShape {
+        render_size: (64, 64),
+        output_size: (64, 64),
+        renderer: None,
+    };
+    let mut store = world.remove_resource::<ViewHistoryStore>().unwrap();
+    let mut pool = TexturePool::new();
+    store.invalidate_convergence();
+    for frame in 0..3 {
+        let history = store.begin(key, shape, Some(projection), &mut pool);
+        let convergence = history.state().get_or_default::<RenderConvergence>();
+        world.insert_resource(history);
+        effect_passes(&world);
+        assert_eq!(
+            convergence.remaining_frames(),
+            u32::from(frame == 0),
+            "only the changed frame asks for a static follow-up"
+        );
+        store.end_frame(&mut pool);
+    }
+    world
+        .get_component_mut::<Camera3D>(key.camera.unwrap())
+        .unwrap()
+        .effects = CameraEffects::NONE;
+    store.invalidate_convergence();
+    let history = store.begin(key, shape, Some(projection), &mut pool);
+    let convergence = history.state().get_or_default::<RenderConvergence>();
+    world.insert_resource(history);
+    effect_passes(&world);
+    assert!(
+        convergence.is_converged(),
+        "disabled blur leaves no request"
+    );
 }
