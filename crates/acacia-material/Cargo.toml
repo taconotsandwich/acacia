@@ -42,6 +42,7 @@ xxhash-rust.workspace = true
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-light3d = { path = "../acacia-light3d", features = ["authoring"] }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["editor-backend"] }
 acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu" }
 acacia-zone = { path = "../acacia-zone", features = ["authoring"] }

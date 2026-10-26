@@ -1067,7 +1067,7 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_light_set();
         #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_lightmap_data_bytes();
+        fn acacia_lightmap_data_values();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_line_renderer3d_get_position();
         #[cfg(feature = "acacia-rendering3d")]
@@ -1493,7 +1493,7 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-physics2d")]
         fn acacia_polygon_collider_2d_set();
         #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_probe_volume_data_bytes();
+        fn acacia_probe_volume_data_values();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_probe_volume_get();
         #[cfg(feature = "acacia-rendering3d")]
@@ -1519,7 +1519,7 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-compute")]
         fn acacia_readback_request_buffer();
         #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_reflection_probe_data_bytes();
+        fn acacia_reflection_probe_data_values();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_reflection_probe_get();
         #[cfg(feature = "acacia-rendering3d")]
@@ -3332,7 +3332,7 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_light_set as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_lightmap_data_bytes as *const () as usize);
+    black_box(acacia_lightmap_data_values as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_line_renderer3d_get_position as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
@@ -3758,7 +3758,7 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_polygon_collider_2d_set as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_probe_volume_data_bytes as *const () as usize);
+    black_box(acacia_probe_volume_data_values as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_probe_volume_get as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
@@ -3784,7 +3784,7 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-compute")]
     black_box(acacia_readback_request_buffer as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_reflection_probe_data_bytes as *const () as usize);
+    black_box(acacia_reflection_probe_data_values as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_reflection_probe_get as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]

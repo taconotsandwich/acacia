@@ -10,15 +10,30 @@ use crate::ProbeVolumeSample;
 
 pub const MAX_LIGHTMAP_SIZE: u32 = 2048;
 pub const LIGHTMAP_COEFFICIENT_LAYERS: usize = 4;
-const HEADER: usize = 16;
 
 /// Indirect diffuse irradiance/pi in four RGBA16Float layers: L0, L1x,
 /// L1y, L1z, evaluated with world-space normals. L0 alpha is coverage;
 /// filtered coefficients must be divided by filtered coverage before use.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "LightmapDataFields")]
 pub struct LightmapData {
     size: [u32; 2],
     rgba16_float: Vec<u16>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LightmapDataFields {
+    size: [u32; 2],
+    rgba16_float: Vec<u16>,
+}
+
+impl TryFrom<LightmapDataFields> for LightmapData {
+    type Error = &'static str;
+
+    fn try_from(value: LightmapDataFields) -> Result<Self, Self::Error> {
+        Self::new(value.size, value.rgba16_float)
+    }
 }
 
 impl Resource for LightmapData {}
@@ -94,42 +109,27 @@ impl LightmapData {
     }
 
     pub fn baked_path(scene: &Path, node: Uuid) -> PathBuf {
-        scene
-            .with_extension("lighting.acaciadata")
-            .join("lightmaps")
-            .join(format!("{node}.lightmap"))
+        scene.with_extension(format!("lighting-lightmap-{node}.acaciadata"))
     }
 
+    #[cfg(any(feature = "authoring", test))]
+    pub fn to_source(&self) -> Result<String, toml::ser::Error> {
+        crate::data_source::to_source(self)
+    }
+
+    #[cfg(any(feature = "authoring", test))]
+    pub fn from_source(source: &str) -> Result<Self, String> {
+        crate::data_source::from_source(source)
+    }
+
+    #[cfg(any(feature = "authoring", test))]
     pub fn encode(&self) -> Vec<u8> {
-        let mut bytes = Vec::with_capacity(HEADER + self.rgba16_float.len() * 2);
-        bytes.extend_from_slice(b"ALMP");
-        for value in [1, self.size[0], self.size[1]] {
-            bytes.extend_from_slice(&value.to_le_bytes());
-        }
-        for value in &self.rgba16_float {
-            bytes.extend_from_slice(&value.to_le_bytes());
-        }
-        bytes
+        acacia_binary::typed_payload::encode(Self::TYPE_NAME, self)
     }
 
-    pub fn decode(bytes: &[u8]) -> Result<Self, &'static str> {
-        if bytes.len() < HEADER || &bytes[..8] != b"ALMP\x01\0\0\0" {
-            return Err("invalid lightmap header");
-        }
-        let size = [8, 12].map(|at| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()));
-        let count = channels(size).ok_or("invalid lightmap dimensions")?;
-        if bytes.len() != HEADER + count * 2 {
-            return Err("lightmap payload length does not match dimensions");
-        }
-        Self::new(
-            size,
-            bytes[HEADER..]
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .map(|bytes| u16::from_le_bytes(*bytes))
-                .collect(),
-        )
+    pub fn decode(bytes: &[u8]) -> Result<Self, String> {
+        acacia_binary::typed_payload::decode(Self::TYPE_NAME, bytes)
+            .map_err(|error| error.to_string())
     }
 }
 
@@ -143,10 +143,10 @@ pub(crate) struct LightmapDataLoader;
 impl AssetLoader for LightmapDataLoader {
     type Asset = LightmapData;
     fn load(&self, bytes: &[u8], _: &mut LoadContext) -> Result<Self::Asset, AssetError> {
-        LightmapData::decode(bytes).map_err(|error| AssetError::Deserialize(error.into()))
+        LightmapData::decode(bytes).map_err(AssetError::Deserialize)
     }
     fn extensions(&self) -> &[&str] {
-        &["lightmap"]
+        &["acaciadata"]
     }
 }
 

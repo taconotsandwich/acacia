@@ -9,6 +9,8 @@
 mod area;
 mod bake_profile;
 pub mod components;
+#[cfg(any(feature = "authoring", test))]
+mod data_source;
 mod environment_lighting;
 pub mod ibl_brdf_lut;
 pub mod ibl_filter;

@@ -18,12 +18,20 @@ pub(super) fn write_typed_acaciadata(
     value: acacia_binary::Value,
 ) -> Result<ImportResult, AssetRegistryError> {
     let bytes = acacia_binary::binary_value::encode(&value);
+    write_payload(ctx, type_name, &bytes)
+}
+
+pub(super) fn write_payload(
+    ctx: &ImportExecuteRequest,
+    type_name: String,
+    bytes: &[u8],
+) -> Result<ImportResult, AssetRegistryError> {
     let output_path_str = ctx.output_path(ctx.asset_id());
     let output_path = Path::new(&output_path_str).to_path_buf();
     if let Some(parent) = output_path.parent() {
         fs::create_dir_all(parent)?;
     }
-    fs::write(&output_path, &bytes)?;
+    fs::write(&output_path, bytes)?;
     Ok(ImportResult::single(
         ctx.asset_id(),
         type_name,

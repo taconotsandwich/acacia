@@ -127,7 +127,7 @@ fn directional_lightmaps_preserve_emission_direction_coverage_and_output() {
     };
     finished.write().unwrap();
     assert_eq!(
-        LightmapData::decode(&std::fs::read(&maps[0].path).unwrap()).unwrap(),
+        LightmapData::from_source(&std::fs::read_to_string(&maps[0].path).unwrap()).unwrap(),
         maps[0].data
     );
     assert_eq!(

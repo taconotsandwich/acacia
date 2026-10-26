@@ -12203,24 +12203,24 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_lightmap_data_bytes")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_lightmap_data_values")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_lightmap_data_bytes_native(ulong handle, IntPtr out_ptr, int out_len);
+    private static partial int acacia_lightmap_data_values_native(ulong handle, IntPtr out_dimensions, IntPtr out_ptr, int out_len);
 
-    internal static int acacia_lightmap_data_bytes(ulong handle, IntPtr out_ptr, int out_len)
+    internal static int acacia_lightmap_data_values(ulong handle, IntPtr out_dimensions, IntPtr out_ptr, int out_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_lightmap_data_bytes_native(handle, out_ptr, out_len);
+            return acacia_lightmap_data_values_native(handle, out_dimensions, out_ptr, out_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_lightmap_data_bytes_native(handle, out_ptr, out_len);
+            return acacia_lightmap_data_values_native(handle, out_dimensions, out_ptr, out_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_lightmap_data_bytes", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_lightmap_data_values", __ffiStart);
         }
     }
 
@@ -18344,24 +18344,24 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_probe_volume_data_bytes")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_probe_volume_data_values")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_probe_volume_data_bytes_native(ulong handle, IntPtr out_ptr, int out_len);
+    private static partial int acacia_probe_volume_data_values_native(ulong handle, IntPtr out_dimensions, IntPtr out_ptr, int out_len);
 
-    internal static int acacia_probe_volume_data_bytes(ulong handle, IntPtr out_ptr, int out_len)
+    internal static int acacia_probe_volume_data_values(ulong handle, IntPtr out_dimensions, IntPtr out_ptr, int out_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_probe_volume_data_bytes_native(handle, out_ptr, out_len);
+            return acacia_probe_volume_data_values_native(handle, out_dimensions, out_ptr, out_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_probe_volume_data_bytes_native(handle, out_ptr, out_len);
+            return acacia_probe_volume_data_values_native(handle, out_dimensions, out_ptr, out_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_probe_volume_data_bytes", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_probe_volume_data_values", __ffiStart);
         }
     }
 
@@ -18457,24 +18457,24 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_reflection_probe_data_bytes")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_reflection_probe_data_values")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_reflection_probe_data_bytes_native(ulong handle, IntPtr out_ptr, int out_len);
+    private static partial int acacia_reflection_probe_data_values_native(ulong handle, IntPtr out_dimensions, IntPtr out_ptr, int out_len);
 
-    internal static int acacia_reflection_probe_data_bytes(ulong handle, IntPtr out_ptr, int out_len)
+    internal static int acacia_reflection_probe_data_values(ulong handle, IntPtr out_dimensions, IntPtr out_ptr, int out_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_reflection_probe_data_bytes_native(handle, out_ptr, out_len);
+            return acacia_reflection_probe_data_values_native(handle, out_dimensions, out_ptr, out_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_reflection_probe_data_bytes_native(handle, out_ptr, out_len);
+            return acacia_reflection_probe_data_values_native(handle, out_dimensions, out_ptr, out_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_reflection_probe_data_bytes", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_reflection_probe_data_values", __ffiStart);
         }
     }
 

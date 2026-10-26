@@ -32,7 +32,7 @@ use crate::{bake_probes, BakeSceneError, BakeSettings, CpuBackend, ShL1};
 pub struct BakedProbeVolume {
     /// The probe volume's node.
     pub node: Uuid,
-    /// `<scene>.lighting.acaciadata/probes/<node>.probes`.
+    /// The canonical `.acaciadata` source file for this scene and node.
     pub path: PathBuf,
     pub data: ProbeVolumeData,
 }
@@ -54,19 +54,25 @@ pub struct SceneBake {
 }
 
 impl SceneBake {
-    /// Write each volume's data, creating the lighting data directory.
+    /// Publish each result as a typed `.acaciadata` TOML source file.
     pub fn write(&self) -> io::Result<()> {
         for volume in &self.volumes {
             if let Some(parent) = volume.path.parent() {
                 std::fs::create_dir_all(parent)?;
             }
-            std::fs::write(&volume.path, volume.data.encode())?;
+            std::fs::write(
+                &volume.path,
+                volume.data.to_source().map_err(io::Error::other)?,
+            )?;
         }
         for lightmap in &self.lightmaps {
             if let Some(parent) = lightmap.path.parent() {
                 std::fs::create_dir_all(parent)?;
             }
-            std::fs::write(&lightmap.path, lightmap.data.encode())?;
+            std::fs::write(
+                &lightmap.path,
+                lightmap.data.to_source().map_err(io::Error::other)?,
+            )?;
         }
         Ok(())
     }

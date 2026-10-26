@@ -1,9 +1,10 @@
 [[functions]]
-name = "acacia_lightmap_data_bytes"
+name = "acacia_lightmap_data_values"
 package = "acacia-rendering3d"
 returns = "i32"
 params = [
     { name = "handle", type = "u64" },
-    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_dimensions", type = "*mut u32" },
+    { name = "out_ptr", type = "*mut u16" },
     { name = "out_len", type = "i32" },
 ]

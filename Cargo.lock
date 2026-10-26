@@ -1637,6 +1637,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
@@ -1648,6 +1649,7 @@ dependencies = [
  "glam 0.33.7",
  "half",
  "serde",
+ "toml",
  "uuid",
 ]
 

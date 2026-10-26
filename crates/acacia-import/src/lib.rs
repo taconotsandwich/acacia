@@ -16,8 +16,6 @@ mod atex_texture_encoder;
 mod audio_definition_importer;
 #[cfg(all(feature = "acacia-audio", any(test, feature = "import-worker")))]
 mod audio_importer;
-#[cfg(all(feature = "acacia-rendering3d", any(test, feature = "import-worker")))]
-mod baked_lighting_importer;
 #[cfg(any(test, feature = "import-worker"))]
 mod copy_importer;
 mod evaluation;

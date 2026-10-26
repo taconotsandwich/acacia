@@ -4,11 +4,28 @@ use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
 /// A mip-major Rgba16Float cube. Each mip stores +X, -X, +Y, -Y, +Z, -Z.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "ReflectionProbeDataFields")]
 pub struct ReflectionProbeData {
     face_size: u32,
     mip_count: u32,
     rgba16_float: Vec<u16>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReflectionProbeDataFields {
+    face_size: u32,
+    mip_count: u32,
+    rgba16_float: Vec<u16>,
+}
+
+impl TryFrom<ReflectionProbeDataFields> for ReflectionProbeData {
+    type Error = &'static str;
+
+    fn try_from(value: ReflectionProbeDataFields) -> Result<Self, Self::Error> {
+        Self::new(value.face_size, value.mip_count, value.rgba16_float)
+    }
 }
 
 impl Resource for ReflectionProbeData {}
@@ -43,45 +60,27 @@ impl ReflectionProbeData {
     }
 
     pub fn baked_path(scene: &Path, node: Uuid) -> PathBuf {
-        scene
-            .with_extension("lighting.acaciadata")
-            .join("reflections")
-            .join(format!("{node}.cube"))
+        scene.with_extension(format!("lighting-reflection-{node}.acaciadata"))
     }
 
+    #[cfg(any(feature = "authoring", test))]
+    pub fn to_source(&self) -> Result<String, toml::ser::Error> {
+        crate::data_source::to_source(self)
+    }
+
+    #[cfg(any(feature = "authoring", test))]
+    pub fn from_source(source: &str) -> Result<Self, String> {
+        crate::data_source::from_source(source)
+    }
+
+    #[cfg(any(feature = "authoring", test))]
     pub fn encode(&self) -> Vec<u8> {
-        let mut bytes = Vec::with_capacity(16 + self.rgba16_float.len() * 2);
-        bytes.extend_from_slice(b"ACUB");
-        for value in [1, self.face_size, self.mip_count] {
-            bytes.extend_from_slice(&value.to_le_bytes());
-        }
-        for value in &self.rgba16_float {
-            bytes.extend_from_slice(&value.to_le_bytes());
-        }
-        bytes
+        acacia_binary::typed_payload::encode(Self::TYPE_NAME, self)
     }
 
-    pub fn decode(bytes: &[u8]) -> Result<Self, &'static str> {
-        if bytes.len() < 16 || &bytes[..8] != b"ACUB\x01\0\0\0" {
-            return Err("invalid reflection cube header");
-        }
-        let face_size = u32::from_le_bytes(bytes[8..12].try_into().unwrap());
-        let mip_count = u32::from_le_bytes(bytes[12..16].try_into().unwrap());
-        let count =
-            channel_count(face_size, mip_count).ok_or("invalid reflection cube dimensions")?;
-        if bytes.len() != 16 + count * 2 {
-            return Err("reflection cube texel length does not match its mip chain");
-        }
-        Self::new(
-            face_size,
-            mip_count,
-            bytes[16..]
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .map(|value| u16::from_le_bytes([value[0], value[1]]))
-                .collect(),
-        )
+    pub fn decode(bytes: &[u8]) -> Result<Self, String> {
+        acacia_binary::typed_payload::decode(Self::TYPE_NAME, bytes)
+            .map_err(|error| error.to_string())
     }
 }
 
@@ -101,9 +100,9 @@ pub(crate) struct ReflectionProbeDataLoader;
 impl AssetLoader for ReflectionProbeDataLoader {
     type Asset = ReflectionProbeData;
     fn load(&self, bytes: &[u8], _: &mut LoadContext) -> Result<Self::Asset, AssetError> {
-        ReflectionProbeData::decode(bytes).map_err(|error| AssetError::Deserialize(error.into()))
+        ReflectionProbeData::decode(bytes).map_err(AssetError::Deserialize)
     }
     fn extensions(&self) -> &[&str] {
-        &["cube"]
+        &["acaciadata"]
     }
 }

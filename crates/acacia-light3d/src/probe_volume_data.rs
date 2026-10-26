@@ -9,7 +9,6 @@ use crate::probe_volume::MAX_PROBES_PER_AXIS;
 
 /// Rgba16Float texels each probe stores.
 pub const PROBE_VOLUME_TEXELS_PER_PROBE: usize = 5;
-const HEADER: usize = 20;
 
 /// One baked probe. A white Lambertian surface facing the unit normal `n`
 /// reflects `l0 + l1[0] n.x + l1[1] n.y + l1[2] n.z` in cd/m^2: the L1
@@ -29,10 +28,26 @@ pub struct ProbeVolumeSample {
 /// one texel per probe (x fastest, then y, then z): `l0.rgb, validity`,
 /// then `l1[0].rgb, 0`, `l1[1].rgb, 0`, `l1[2].rgb, 0`, and
 /// the four folded sky-visibility coefficients.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "ProbeVolumeDataFields")]
 pub struct ProbeVolumeData {
     counts: [u32; 3],
     rgba16_float: Vec<u16>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProbeVolumeDataFields {
+    counts: [u32; 3],
+    rgba16_float: Vec<u16>,
+}
+
+impl TryFrom<ProbeVolumeDataFields> for ProbeVolumeData {
+    type Error = &'static str;
+
+    fn try_from(value: ProbeVolumeDataFields) -> Result<Self, Self::Error> {
+        Self::new(value.counts, value.rgba16_float)
+    }
 }
 
 impl Resource for ProbeVolumeData {}
@@ -112,43 +127,27 @@ impl ProbeVolumeData {
     }
 
     pub fn baked_path(scene: &Path, node: Uuid) -> PathBuf {
-        scene
-            .with_extension("lighting.acaciadata")
-            .join("probes")
-            .join(format!("{node}.probes"))
+        scene.with_extension(format!("lighting-probes-{node}.acaciadata"))
     }
 
+    #[cfg(any(feature = "authoring", test))]
+    pub fn to_source(&self) -> Result<String, toml::ser::Error> {
+        crate::data_source::to_source(self)
+    }
+
+    #[cfg(any(feature = "authoring", test))]
+    pub fn from_source(source: &str) -> Result<Self, String> {
+        crate::data_source::from_source(source)
+    }
+
+    #[cfg(any(feature = "authoring", test))]
     pub fn encode(&self) -> Vec<u8> {
-        let mut bytes = Vec::with_capacity(HEADER + self.rgba16_float.len() * 2);
-        bytes.extend_from_slice(b"APRV");
-        for value in [2, self.counts[0], self.counts[1], self.counts[2]] {
-            bytes.extend_from_slice(&value.to_le_bytes());
-        }
-        for value in &self.rgba16_float {
-            bytes.extend_from_slice(&value.to_le_bytes());
-        }
-        bytes
+        acacia_binary::typed_payload::encode(Self::TYPE_NAME, self)
     }
 
-    pub fn decode(bytes: &[u8]) -> Result<Self, &'static str> {
-        if bytes.len() < HEADER || &bytes[..8] != b"APRV\x02\0\0\0" {
-            return Err("invalid probe volume header");
-        }
-        let counts =
-            [8, 12, 16].map(|at| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()));
-        let count = channel_count(counts).ok_or("invalid probe volume counts")?;
-        if bytes.len() != HEADER + count * 2 {
-            return Err("probe volume texel length does not match its counts");
-        }
-        Self::new(
-            counts,
-            bytes[HEADER..]
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .map(|value| u16::from_le_bytes(*value))
-                .collect(),
-        )
+    pub fn decode(bytes: &[u8]) -> Result<Self, String> {
+        acacia_binary::typed_payload::decode(Self::TYPE_NAME, bytes)
+            .map_err(|error| error.to_string())
     }
 }
 
@@ -172,10 +171,10 @@ pub(crate) struct ProbeVolumeDataLoader;
 impl AssetLoader for ProbeVolumeDataLoader {
     type Asset = ProbeVolumeData;
     fn load(&self, bytes: &[u8], _: &mut LoadContext) -> Result<Self::Asset, AssetError> {
-        ProbeVolumeData::decode(bytes).map_err(|error| AssetError::Deserialize(error.into()))
+        ProbeVolumeData::decode(bytes).map_err(AssetError::Deserialize)
     }
     fn extensions(&self) -> &[&str] {
-        &["probes"]
+        &["acaciadata"]
     }
 }
 

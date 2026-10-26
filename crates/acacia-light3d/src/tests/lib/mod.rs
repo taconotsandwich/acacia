@@ -190,14 +190,18 @@ fn reflection_probe_data_round_trips_and_is_keyed_by_scene_and_node() {
     assert_eq!(
         path,
         std::path::Path::new(
-            "scenes/room.lighting.acaciadata/reflections/d30d537a-dc23-42ba-a417-063c6158d05a.cube"
+            "scenes/room.lighting-reflection-d30d537a-dc23-42ba-a417-063c6158d05a.acaciadata"
         )
     );
     let pixels = vec![0x3c00; (4 + 1) * 6 * 4];
     let data = ReflectionProbeData::new(2, 2, pixels).unwrap();
     assert_eq!(
-        &data.encode()[..16],
-        &[65, 67, 85, 66, 1, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0]
+        acacia_binary::typed_payload::decode::<ReflectionProbeData>(
+            <ReflectionProbeData as acacia_core::Asset>::TYPE_NAME,
+            &data.encode()
+        )
+        .unwrap(),
+        data
     );
     assert_eq!(ReflectionProbeData::decode(&data.encode()).unwrap(), data);
     assert!(ReflectionProbeData::new(2, 2, vec![0; 24]).is_err());
