@@ -173,6 +173,7 @@ impl Fixture {
             environment: None,
             occlusion: None,
             atmosphere_transmittance: Default::default(),
+            diffusion_profiles: None,
             contact_mask: None,
         }
     }

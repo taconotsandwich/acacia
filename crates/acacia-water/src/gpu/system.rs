@@ -163,6 +163,7 @@ impl WaterGpuFields {
                             shadows: Default::default(),
                             environment: None,
                             occlusion: None,
+                            diffusion_profiles: None,
                             contact_mask: None,
                             atmosphere_transmittance: world
                                 .get_resource::<acacia_light3d::AtmosphereTransmittance>()

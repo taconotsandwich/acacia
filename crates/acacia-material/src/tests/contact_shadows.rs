@@ -118,3 +118,13 @@ fn inherited_contact_parameters_keep_the_renderer_value() {
     assert_eq!(actual.max_distance, 17.0);
     assert_eq!(actual.thickness, 0.7);
 }
+
+#[test]
+fn contact_backside_flag_reuses_the_existing_uniform_layout() {
+    assert_eq!(std::mem::size_of::<super::ContactParams>(), 160);
+    assert_eq!(std::mem::offset_of!(super::ContactParams, padding), 20);
+    assert_eq!(
+        std::mem::offset_of!(super::ContactParams, light_indices),
+        32
+    );
+}

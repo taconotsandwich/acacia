@@ -52,7 +52,7 @@ impl ContactPipeline {
                         2,
                         api::BindingType::StorageTexture {
                             access: api::StorageTextureAccess::WriteOnly,
-                            format: api::TextureFormat::R32Uint,
+                            format: api::TextureFormat::Rg32Uint,
                             view_dimension: api::TextureViewDimension::D2,
                         },
                     ),

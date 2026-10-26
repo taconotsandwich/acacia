@@ -3,6 +3,7 @@ pub mod matrix;
 mod probe;
 pub mod quality;
 mod scene;
+pub mod transmission;
 
 use acacia_gpu::GpuDevice;
 use acacia_material::{burley_radius, DIFFUSION_PROFILE_ENERGY};

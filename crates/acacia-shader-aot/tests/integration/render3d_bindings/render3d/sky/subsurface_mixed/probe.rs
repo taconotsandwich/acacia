@@ -9,8 +9,8 @@ use acacia_render::{RenderGraph, RenderPipeline as FeaturePipeline};
 use acacia_shader::{ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
 
-pub(super) const SIZE: u32 = 32;
-pub(super) const RECORDS: u32 = 14;
+pub(in super::super) const SIZE: u32 = 32;
+pub(in super::super) const RECORDS: u32 = 14;
 const SOURCE: &str = "
 @group(0) @binding(0) var models: texture_multisampled_2d<u32>;
 @group(0) @binding(1) var emissives: texture_multisampled_2d<f32>;
@@ -48,13 +48,13 @@ pub(crate) const SHADERS: &[ShaderVariantSet] = &[ShaderVariantSet {
     define_sets: &[&[]],
 }];
 
-pub(super) struct Probe {
+pub(in super::super) struct Probe {
     layout: BindGroupLayout,
     pipeline: RenderPipeline,
 }
 
 impl Probe {
-    pub(super) fn new(gpu: &GpuDevice) -> Arc<Self> {
+    pub(in super::super) fn new(gpu: &GpuDevice) -> Arc<Self> {
         let shaders = build_shader_library(
             &[("subsurface-mixed-probe", SHADERS)],
             &[crate::render2d_frame::shader_backend(gpu)],
@@ -126,7 +126,7 @@ impl Probe {
         Arc::new(Self { layout, pipeline })
     }
 
-    pub(super) fn install(self: &Arc<Self>, app: &mut App, gpu: &GpuDevice) -> Capture {
+    pub(in super::super) fn install(self: &Arc<Self>, app: &mut App, gpu: &GpuDevice) -> Capture {
         let target = app.world.resource_mut::<TextureStore>().create(
             gpu,
             &acacia_gpu::TextureDescriptor {
@@ -156,13 +156,13 @@ impl Probe {
     }
 }
 
-pub(super) struct Capture {
+pub(in super::super) struct Capture {
     target: TextureHandle,
     source: Arc<Mutex<String>>,
 }
 
 impl Capture {
-    pub(super) fn read(self, app: &App, gpu: &GpuDevice) -> (Vec<u8>, String) {
+    pub(in super::super) fn read(self, app: &App, gpu: &GpuDevice) -> (Vec<u8>, String) {
         let textures = app.world.resource::<TextureStore>();
         let bytes = pollster::block_on(acacia_gpu::read_texture_rgba8(
             gpu,

@@ -56,7 +56,7 @@ fn shade_indirect(surface: PbrSurface, view_dir: vec3<f32>, world_position: vec3
         let strand_normal = hair_normal(surface.aniso_t, view_dir);
         let sharp = hair_bsdf(surface, strand_normal, view_dir)
             * sky_diffuse_irradiance(strand_normal) * PI * surface.occlusion;
-        return PbrLighting(vec3<f32>(0.0), sharp);
+        return PbrLighting(vec3<f32>(0.0), sharp, vec3<f32>(0.0));
     }
     let n_dot_v = max(dot(surface.normal, view_dir), EPSILON);
     let f0 = surface_f0(surface);
@@ -74,5 +74,5 @@ fn shade_indirect(surface: PbrSurface, view_dir: vec3<f32>, world_position: vec3
         ).rg;
         specular = radiance * (f0 * brdf.x + vec3<f32>(f90 * brdf.y));
     }
-    return PbrLighting(diffuse * surface.occlusion, specular * surface.occlusion);
+    return PbrLighting(diffuse * surface.occlusion, specular * surface.occlusion, vec3<f32>(0.0));
 }

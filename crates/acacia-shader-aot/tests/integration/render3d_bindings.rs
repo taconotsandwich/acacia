@@ -390,3 +390,83 @@ fn portable_subsurface_captures_preserve_raw_diffusion_and_history() {
     };
     render3d::sky::subsurface_physical::matrix::captures(&gpu);
 }
+
+#[test]
+fn subsurface_transmits_backside_directional_light() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_physical::transmission::backside(&gpu);
+}
+
+#[test]
+fn subsurface_transmission_preserves_physical_controls() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_physical::transmission::profiles(&gpu);
+}
+
+#[test]
+fn portable_subsurface_transmission_preserves_physical_controls() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_physical::transmission::profiles(&gpu);
+}
+
+#[test]
+fn subsurface_transmission_uses_shared_lights() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_physical::transmission::lights(&gpu);
+}
+
+#[test]
+fn portable_subsurface_transmission_uses_shared_lights() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_physical::transmission::lights(&gpu);
+}
+
+#[test]
+fn subsurface_transmission_preserves_ordinary_forward_outputs() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_physical::transmission::ordinary_forward(&gpu);
+}
+
+#[test]
+fn portable_subsurface_transmission_preserves_ordinary_forward_outputs() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_physical::transmission::ordinary_forward(&gpu);
+}
+
+#[test]
+fn subsurface_transmission_obeys_backside_shadows() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_physical::transmission::shadows(&gpu);
+}
+
+#[test]
+fn subsurface_transmission_obeys_contact_mask() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_physical::transmission::contacts(&gpu);
+}
+
+#[test]
+fn portable_subsurface_transmission_obeys_contact_mask() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_physical::transmission::contacts(&gpu);
+}

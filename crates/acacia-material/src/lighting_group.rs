@@ -17,6 +17,7 @@
 //! - 20: the current view's atmosphere-light transmittance
 //! - 21, shadowed PBR: nearest depth sampler for PCSS blocker search
 //! - 22, every PBR variant: per-light contact-shadow mask
+//! - 23, every PBR variant: the shared diffusion-profile table
 //!
 //! What the frame lacks is bound to placeholders the shaders never sample
 //! or that change nothing: zeroed shadow uniforms see every light
@@ -188,6 +189,7 @@ fn layout_entries(variant: LightingVariant) -> Vec<BindGroupLayoutEntry> {
             entry(17, color(false, TextureViewDimension::D2)),
             entry(18, color(true, TextureViewDimension::D2Array)),
             entry(19, filtering),
+            entry(23, buffer(BufferBindingType::Uniform)),
         ]);
     }
     entries.push(entry(15, buffer(BufferBindingType::Uniform)));
@@ -246,8 +248,10 @@ pub struct LightingSources<'a> {
     /// unoccluded, of any size, since it is sampled by screen position.
     pub occlusion: Option<&'a TextureView>,
     pub atmosphere_transmittance: AtmosphereTransmittance,
-    /// Per-light R32Uint contact mask; zero means unobstructed.
+    /// Per-light RG32Uint front/back contact masks; zero means unobstructed.
     pub contact_mask: Option<&'a TextureView>,
+    /// The existing sixteen-slot profile buffer, or neutral zero profiles.
+    pub diffusion_profiles: Option<&'a Buffer>,
 }
 
 struct ShadowPlaceholders {
@@ -284,6 +288,7 @@ pub struct LightingGroup {
     ltc: ltc::LtcTable,
     _no_contacts: Texture,
     no_contacts: TextureView,
+    diffusion_profiles: Buffer,
 }
 
 impl Resource for LightingGroup {}
@@ -324,8 +329,8 @@ impl LightingGroup {
         let no_contacts = constant_texture(
             gpu,
             "lighting_contact_placeholder",
-            acacia_gpu::api::TextureFormat::R32Uint,
-            &0_u32.to_ne_bytes(),
+            acacia_gpu::api::TextureFormat::Rg32Uint,
+            bytemuck::bytes_of(&[0_u32; 2]),
         )?;
         Ok(Self {
             layouts,
@@ -349,6 +354,11 @@ impl LightingGroup {
             ltc: ltc::LtcTable::new(gpu)?,
             no_contacts: view(&no_contacts, TextureViewDimension::D2),
             _no_contacts: no_contacts,
+            diffusion_profiles: zeroed(
+                "lighting_diffusion_profiles_placeholder",
+                std::mem::size_of::<[crate::GpuDiffusionProfile; crate::DIFFUSION_PROFILE_SLOTS]>(),
+                acacia_gpu::api::BufferUsages::UNIFORM,
+            )?,
         })
     }
 
@@ -433,6 +443,12 @@ impl LightingGroup {
                 view_entry(17, sources.occlusion.unwrap_or(&self.unoccluded)),
                 view_entry(18, &self.ltc.view),
                 sampler_entry(19, &self.ltc.sampler),
+                buffer_entry(
+                    23,
+                    sources
+                        .diffusion_profiles
+                        .unwrap_or(&self.diffusion_profiles),
+                ),
                 view_entry(22, sources.contact_mask.unwrap_or(&self.no_contacts)),
             ]);
         }
@@ -509,7 +525,7 @@ fn constant_texture(
     gpu: &GpuDevice,
     label: &'static str,
     format: acacia_gpu::api::TextureFormat,
-    value: &[u8; 4],
+    value: &[u8],
 ) -> Result<Texture, GpuError> {
     let size = acacia_gpu::api::Extent3d {
         width: 1,
@@ -537,7 +553,9 @@ fn constant_texture(
         value,
         acacia_gpu::api::TexelCopyBufferLayout {
             offset: 0,
-            bytes_per_row: Some(4),
+            bytes_per_row: Some(
+                u32::try_from(value.len()).expect("one placeholder texel fits u32"),
+            ),
             rows_per_image: Some(1),
         },
         size,

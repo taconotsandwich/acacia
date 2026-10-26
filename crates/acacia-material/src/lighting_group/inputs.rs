@@ -177,6 +177,10 @@ impl LightingInputs {
             reflection_probes: reflections.map(|lighting| &lighting.table),
         });
 
+        let profiles = world.get_resource::<crate::diffusion_profile::DiffusionProfileGpu>();
+        let diffusion_profiles = profiles
+            .as_deref()
+            .and_then(|profiles| res.buffers.get(profiles.buffer).ok());
         let sources = LightingSources {
             lights,
             clusters,
@@ -194,6 +198,7 @@ impl LightingInputs {
                 .map(|value| *value)
                 .unwrap_or_default(),
             contact_mask: contact_mask.as_ref(),
+            diffusion_profiles,
         };
         group
             .create_bind_group(res.gpu, res.bind_groups, variant, &sources)

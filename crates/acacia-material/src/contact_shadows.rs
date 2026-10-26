@@ -17,7 +17,7 @@ pub use zone::ContactShadowOverride;
 
 pub(crate) const CONTACT_SHADOW_MASK: &str = "contact_shadow_mask";
 
-/// Computes a per-view bit mask for the first 32 contact-enabled lights.
+/// Computes ordinary/front and thin/back masks for the first 32 contact-enabled lights.
 #[derive(Clone)]
 pub struct ContactShadowFeature {
     config: ContactShadowConfig,
@@ -88,7 +88,7 @@ impl RenderFeature for ContactShadowFeature {
         graph.add_compute_pass("contact_shadows", move |b| {
             b.read("depth_linear");
             b.read("normal");
-            b.write_color_scaled(CONTACT_SHADOW_MASK, api::TextureFormat::R32Uint, scale);
+            b.write_color_scaled(CONTACT_SHADOW_MASK, api::TextureFormat::Rg32Uint, scale);
             b.set_compute_execute_with_world(move |ctx, world, res| {
                 let result = (|| {
                     let camera = world.get_resource::<CameraUniformBuffer>()?;
@@ -116,7 +116,13 @@ impl RenderFeature for ContactShadowFeature {
                         thickness: config.thickness,
                         steps: config.steps,
                         light_count: lights.contact_count,
-                        padding: [0; 3],
+                        // Reuse the current opaque profile-usage predicate. The
+                        // front mask is unchanged; only thin radiance consumes Y.
+                        padding: [
+                            u32::from(crate::subsurface::profile_usage(world).diffuse),
+                            0,
+                            0,
+                        ],
                         light_indices: lights.contact_indices,
                     };
                     let uniform = res

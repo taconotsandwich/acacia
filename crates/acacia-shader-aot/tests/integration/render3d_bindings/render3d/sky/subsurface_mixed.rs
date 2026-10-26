@@ -1,5 +1,5 @@
 //! Ordinary extension data must retain legacy MSAA semantics in an SSS output.
-mod probe;
+pub(super) mod probe;
 mod scene;
 
 use acacia_gpu::GpuDevice;

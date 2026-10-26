@@ -88,8 +88,11 @@ fn fs_main(in: FullscreenOutput) -> DeferredLightingOutput {
         return output;
     }
     let diffuse = light.diffuse_irradiance * camera.pre_exposure;
-    let sharp = light.specular * camera.pre_exposure + surface.emissive
+    var sharp = light.specular * camera.pre_exposure + surface.emissive
         + diffuse * surface.base_color.rgb * (1.0 - mask);
+    if any(light.transmitted_irradiance != vec3<f32>(0.0)) {
+        sharp += light.transmitted_irradiance * surface.base_color.rgb * camera.pre_exposure;
+    }
     output.color = vec4<f32>(min(sharp, vec3<f32>(HALF_MAX)), 1.0);
     output.irradiance = vec4<f32>(min(diffuse * mask, vec3<f32>(HALF_MAX)), mask);
 #else
