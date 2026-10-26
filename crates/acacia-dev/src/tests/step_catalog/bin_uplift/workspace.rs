@@ -211,7 +211,7 @@ impl Workspace {
             .chain(scripts.iter().map(|(_, unit)| unit));
         for unit in units {
             for item in &unit.items {
-                for names in item.names.selected(&[]) {
+                for names in item.names.selected(&[], &BTreeSet::new()) {
                     watched.extend(names.envs.iter().cloned());
                 }
             }
@@ -232,7 +232,7 @@ fn rerun_variables(unit: &source::Unit) -> Result<BTreeSet<String>, String> {
     let selected = unit
         .items
         .iter()
-        .flat_map(|item| item.names.selected(&[]))
+        .flat_map(|item| item.names.selected(&[], &BTreeSet::new()))
         .collect::<Vec<_>>();
     let constant = |name: &str| {
         unit.items

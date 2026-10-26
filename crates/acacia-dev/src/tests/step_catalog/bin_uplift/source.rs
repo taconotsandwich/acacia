@@ -54,6 +54,7 @@ pub(super) struct Item {
     pub(super) test: Option<Test>,
     /// Present only when this crate itself is compiled for testing.
     pub(super) test_only: bool,
+    pub(super) private: bool,
     /// The type parameters in scope: a path through one names an
     /// associated item of whatever type it stands for.
     pub(super) generics: Vec<String>,
@@ -172,19 +173,21 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
             ..*at
         };
         let at = &context;
-        let item =
-            |name: String, owners: Vec<String>, kind, test, generics, receiver, names| Item {
+        let item = |name: String, owners: Vec<String>, kind, test, generics, receiver, names| {
+            Item {
                 module: at.module.to_vec(),
                 name,
                 owners,
                 kind,
                 test,
                 test_only: at.test_only,
+                private: matches!(syntax, SynItem::Fn(function) if matches!(function.vis, syn::Visibility::Inherited)),
                 generics,
                 receiver,
                 signature: BTreeSet::new(),
                 names,
-            };
+            }
+        };
         let typed = |item: Item, signature| Item { signature, ..item };
         let gated = |mut item: Item, attributes: &[syn::Attribute]| {
             item.test_only |= attributes.iter().any(requires_test);
@@ -262,7 +265,8 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                 });
             }
             SynItem::Fn(function) => {
-                let names = Names::of(|collector| collector.visit_block(&function.block));
+                let names =
+                    Names::of(|collector| collector.function(&function.sig, &function.block));
                 let test = test_attribute(&function.attrs);
                 let signature = spelled(|spelled| spelled.visit_signature(&function.sig));
                 unit.items.push(typed(

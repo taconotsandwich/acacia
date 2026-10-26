@@ -83,3 +83,6 @@ fn unrelated_guarded_mutable_and_shadowed_matches_keep_real_writers() {
         );
     }
 }
+
+#[path = "argv_vectors.rs"]
+mod argv_vectors;

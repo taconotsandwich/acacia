@@ -10,7 +10,9 @@ use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::rc::Rc;
 
-use super::names::Names;
+use super::names::{Argument, Names};
+#[path = "argument_proof.rs"]
+mod argument_proof;
 use super::source::{Item, Kind, Unit};
 
 /// An item: its crate's index, then its index in the crate.
@@ -41,7 +43,8 @@ type ScopeKey = (usize, Vec<String>, Vec<String>);
 type Scopes = Rc<Vec<(usize, Vec<String>)>>;
 
 /// An item and the words it keeps, which choose its arms.
-type Choice = (Id, Vec<String>);
+type Choice = (Id, Vec<String>, Option<usize>);
+type ArgumentProofs = BTreeMap<(Id, Option<usize>), BTreeSet<Argument>>;
 
 pub(super) struct Program {
     pub(super) crates: Vec<Crate>,
@@ -68,6 +71,7 @@ pub(super) struct Program {
     /// Each item's callees through the arms the words it keeps choose, once
     /// resolved.
     callees: RefCell<BTreeMap<Choice, Rc<BTreeSet<Id>>>>,
+    argument_cache: RefCell<ArgumentProofs>,
     /// The literals the arms of each item's `match`es test, by crate and
     /// item.
     arms: Vec<Vec<BTreeSet<String>>>,
@@ -160,7 +164,9 @@ impl Program {
                     .unit
                     .items
                     .iter()
-                    .map(|item| item_types(&types, item, &item.names.selected(&[])))
+                    .map(|item| {
+                        item_types(&types, item, &item.names.selected(&[], &BTreeSet::new()))
+                    })
                     .collect()
             })
             .collect();
@@ -205,6 +211,7 @@ impl Program {
             lookups: RefCell::default(),
             scope_cache: RefCell::default(),
             callees: RefCell::default(),
+            argument_cache: RefCell::default(),
             arms,
             dispatching,
             mentions: OnceCell::new(),
@@ -216,13 +223,13 @@ impl Program {
     }
 
     /// The workspace types `id` names when `words` selects its arms.
-    fn item_types(&self, id: Id, words: &[String]) -> Vec<usize> {
+    fn item_types(&self, id: Id, words: &[String], test: Option<usize>) -> Vec<usize> {
         let chosen = self.choosing(id, words);
         if chosen.is_empty() {
             return self.typed[id.0][id.1].clone();
         }
         let item = self.item(id);
-        item_types(&self.types, item, &item.names.selected(&chosen))
+        item_types(&self.types, item, &self.selected(id, &chosen, test))
     }
 
     /// The workspace type whose value a call of `id` needs: its own, for an
@@ -288,12 +295,17 @@ impl Program {
 
     /// The items `id` can call directly, through the arms of its
     /// literal-dispatching `match`es that `words` selects.
-    pub(super) fn callees(&self, id: Id, words: &[String]) -> Rc<BTreeSet<Id>> {
-        let key = (id, self.choosing(id, words));
+    pub(super) fn callees(
+        &self,
+        id: Id,
+        words: &[String],
+        test: Option<usize>,
+    ) -> Rc<BTreeSet<Id>> {
+        let key = (id, self.choosing(id, words), test);
         if let Some(found) = self.callees.borrow().get(&key) {
             return Rc::clone(found);
         }
-        let found = Rc::new(self.resolve(id, &self.item(id).names.selected(&key.1)));
+        let found = Rc::new(self.resolve(id, &self.selected(id, &key.1, test)));
         self.callees.borrow_mut().insert(key, Rc::clone(&found));
         found
     }
@@ -341,7 +353,7 @@ impl Program {
             for id in self.ids() {
                 let item = self.item(id);
                 let mut words = BTreeSet::new();
-                for names in item.names.selected(&[]) {
+                for names in item.names.selected(&[], &BTreeSet::new()) {
                     for segment in names.paths.iter().flatten() {
                         if segment == "Self" {
                             words.extend(item.owners.iter().map(String::as_str));
@@ -389,7 +401,7 @@ impl Program {
         let found = Rc::new(
             candidates
                 .into_iter()
-                .filter(|&caller| self.callees(caller, &[]).contains(&id))
+                .filter(|&caller| self.callees(caller, &[], None).contains(&id))
                 .collect::<Vec<_>>(),
         );
         self.callers.borrow_mut().insert(id, Rc::clone(&found));
@@ -420,11 +432,11 @@ impl Program {
             .map(|id| (id, id, 0))
             .collect::<VecDeque<_>>();
         while let Some((id, from, depth)) = queue.pop_front() {
-            if reached.contains_key(&id) || (self.item(id).test_only && test != Some(id.0)) {
+            if reached.contains_key(&id) || !self.admitted(id, test) {
                 continue;
             }
             reached.insert(id, from);
-            let mut types = self.item_types(id, words);
+            let mut types = self.item_types(id, words, test);
             while let Some(at) = types.pop() {
                 if !std::mem::replace(&mut live[at], true) {
                     queue.extend(std::mem::take(&mut waiting[at]));
@@ -434,7 +446,7 @@ impl Program {
             if depth == calls {
                 continue;
             }
-            for &callee in self.callees(id, words).iter() {
+            for &callee in self.callees(id, words, test).iter() {
                 if !links.contains(&callee.0) || reached.contains_key(&callee) {
                     continue;
                 }

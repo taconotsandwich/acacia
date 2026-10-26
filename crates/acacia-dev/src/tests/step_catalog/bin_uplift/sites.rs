@@ -95,48 +95,45 @@ fn target_site(literal: &str, bins: &BTreeMap<String, String>) -> Option<Site> {
 /// Whether code near `id` starts a process other than Cargo, whose calls the
 /// guard reads apart: `id`, a caller, or what `id` runs within
 /// [`SIBLING_CALLEES`] calls, a method only of a type that code holds.
-fn starts_process(program: &Program, id: Id, words: &[String]) -> bool {
-    // Site discovery retains this crate's test candidates; the selected
-    // run later admits them only for its own compiler test context.
-    let runs = program.reach(
-        [id],
-        words,
-        program.links(id.0),
-        Some(id.0),
-        SIBLING_CALLEES,
-    );
+fn starts_process(program: &Program, id: Id, words: &[String], test: Option<usize>) -> bool {
+    let runs = program.reach([id], words, program.links(id.0), test, SIBLING_CALLEES);
     runs.into_keys()
-        .chain(callers(program, id, words))
+        .chain(callers(program, id, words, test))
         .any(|at| {
             program
-                .item(at)
-                .names
-                .selected(words)
+                .selected(at, words, test)
                 .iter()
                 .any(|names| names.spawns.iter().any(|spawned| spawned != "cargo"))
         })
 }
 
 /// The existing caller candidates whose edges this invocation selects.
-fn callers(program: &Program, id: Id, words: &[String]) -> Vec<Id> {
+fn callers(program: &Program, id: Id, words: &[String], test: Option<usize>) -> Vec<Id> {
     program
         .callers(id)
         .iter()
         .copied()
-        .filter(|&caller| program.callees(caller, words).contains(&id))
+        .filter(|&caller| program.admitted(caller, test))
+        .filter(|&caller| program.callees(caller, words, test).contains(&id))
         .collect()
 }
 
 /// Every item's sites for the selected invocation context.
-pub(super) fn sites(workspace: &Workspace, words: &[String]) -> BTreeMap<Id, BTreeSet<Site>> {
+pub(super) fn sites(
+    workspace: &Workspace,
+    words: &[String],
+    test: Option<usize>,
+) -> BTreeMap<Id, BTreeSet<Site>> {
     let program = &workspace.program;
     let mut found = BTreeMap::<Id, BTreeSet<Site>>::new();
     // The paths each item's frame names: its own, and those of the
     // constants it names, through constants that name constants.
     let mut paths = BTreeMap::<Id, BTreeSet<Site>>::new();
     for id in program.ids() {
-        let item = program.item(id);
-        let names = item.names.selected(words);
+        if !program.admitted(id, test) {
+            continue;
+        }
+        let names = program.selected(id, words, test);
         let mut add = |site| {
             found.entry(id).or_default().insert(site);
         };
@@ -162,13 +159,13 @@ pub(super) fn sites(workspace: &Workspace, words: &[String]) -> BTreeMap<Id, BTr
                 .any(|path| path.last().is_some_and(|last| last == "current_exe"));
         }
         if current_exe {
-            let (bins, deps) = sibling_bins(workspace, id, words);
+            let (bins, deps) = sibling_bins(workspace, id, words, test);
             for bin in bins {
                 add(Site::Beside { bin, deps });
             }
         }
         if cargo {
-            let own = frame(program, id, words);
+            let own = frame(program, id, words, test);
             let site = cargo_site(workspace, id, &own);
             // A frame that names its bins, a subcommand that builds none or
             // another workspace's manifest settles the call: no caller
@@ -181,9 +178,9 @@ pub(super) fn sites(workspace: &Workspace, words: &[String]) -> BTreeMap<Id, BTr
             }
             if !whole {
                 // The subcommand or the bins come from each caller.
-                for &caller in callers(program, id, words).iter() {
+                for &caller in callers(program, id, words, test).iter() {
                     let mut theirs = own.clone();
-                    theirs.extend(frame(program, caller, words));
+                    theirs.extend(frame(program, caller, words, test));
                     if let Some(site) = cargo_site(workspace, caller, &theirs) {
                         found.entry(caller).or_default().insert(Site::Cargo(site));
                     }
@@ -198,7 +195,7 @@ pub(super) fn sites(workspace: &Workspace, words: &[String]) -> BTreeMap<Id, BTr
         .collect::<Vec<_>>();
     while let Some(value) = queue.pop() {
         let named = paths[&value].clone();
-        for &caller in callers(program, value, words).iter() {
+        for &caller in callers(program, value, words, test).iter() {
             let theirs = paths.entry(caller).or_default();
             let before = theirs.len();
             theirs.extend(named.iter().cloned());
@@ -208,7 +205,7 @@ pub(super) fn sites(workspace: &Workspace, words: &[String]) -> BTreeMap<Id, BTr
         }
     }
     for (id, sites) in paths {
-        if program.item(id).kind != Kind::Value && starts_process(program, id, words) {
+        if program.item(id).kind != Kind::Value && starts_process(program, id, words, test) {
             found.entry(id).or_default().extend(sites);
         }
     }
@@ -217,12 +214,18 @@ pub(super) fn sites(workspace: &Workspace, words: &[String]) -> BTreeMap<Id, BTr
 
 /// The literals of a Cargo call `id` makes, in order: its own, then those
 /// of the items it calls, and of the constants each names.
-fn frame<'a>(program: &'a Program, id: Id, words: &[String]) -> Vec<&'a String> {
-    let callees = program.callees(id, words);
+fn frame<'a>(
+    program: &'a Program,
+    id: Id,
+    words: &[String],
+    test: Option<usize>,
+) -> Vec<&'a String> {
+    let callees = program.callees(id, words, test);
     literals(
         program,
         std::iter::once(id).chain(callees.iter().copied()),
         words,
+        test,
     )
 }
 
@@ -240,42 +243,50 @@ fn literals<'a>(
     program: &'a Program,
     ids: impl IntoIterator<Item = Id>,
     words: &[String],
+    test: Option<usize>,
 ) -> Vec<&'a String> {
     fn visit<'a>(
         program: &'a Program,
         id: Id,
         words: &[String],
+        test: Option<usize>,
         seen: &mut BTreeSet<Id>,
         found: &mut Vec<&'a String>,
     ) {
-        if !seen.insert(id) {
+        if !program.admitted(id, test) || !seen.insert(id) {
             return;
         }
-        for names in program.item(id).names.selected(words) {
+        for names in program.selected(id, words, test) {
             found.extend(&names.literals);
         }
-        for &callee in program.callees(id, words).iter() {
+        for &callee in program.callees(id, words, test).iter() {
             if program.item(callee).kind == Kind::Value {
-                visit(program, callee, words, seen, found);
+                visit(program, callee, words, test, seen, found);
             }
         }
     }
     let mut seen = BTreeSet::new();
     let mut found = Vec::new();
     for id in ids {
-        visit(program, id, words, &mut seen, &mut found);
+        visit(program, id, words, test, &mut seen, &mut found);
     }
     found
 }
 
 /// The items within `depth` calls of `id`, and its callers.
-fn near(program: &Program, id: Id, depth: usize, words: &[String]) -> BTreeSet<Id> {
+fn near(
+    program: &Program,
+    id: Id,
+    depth: usize,
+    words: &[String],
+    test: Option<usize>,
+) -> BTreeSet<Id> {
     let mut near = BTreeSet::from([id]);
     let mut frontier = vec![id];
     for _ in 0..depth {
         let mut next = Vec::new();
         for at in frontier {
-            for &callee in program.callees(at, words).iter() {
+            for &callee in program.callees(at, words, test).iter() {
                 if near.insert(callee) {
                     next.push(callee);
                 }
@@ -283,15 +294,25 @@ fn near(program: &Program, id: Id, depth: usize, words: &[String]) -> BTreeSet<I
         }
         frontier = next;
     }
-    near.extend(callers(program, id, words));
+    near.extend(callers(program, id, words, test));
     near
 }
 
 /// The bins named near an item that finds the running executable, and
 /// whether that code names `deps`, the folder a test runs in.
-fn sibling_bins(workspace: &Workspace, id: Id, words: &[String]) -> (BTreeSet<String>, bool) {
+fn sibling_bins(
+    workspace: &Workspace,
+    id: Id,
+    words: &[String],
+    test: Option<usize>,
+) -> (BTreeSet<String>, bool) {
     let program = &workspace.program;
-    let literals = literals(program, near(program, id, SIBLING_CALLEES, words), words);
+    let literals = literals(
+        program,
+        near(program, id, SIBLING_CALLEES, words, test),
+        words,
+        test,
+    );
     let bins = literals
         .iter()
         .filter_map(|literal| bin_named(literal, &workspace.bins).cloned())

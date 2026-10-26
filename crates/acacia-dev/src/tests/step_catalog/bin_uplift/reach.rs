@@ -13,12 +13,13 @@ use super::workspace::Workspace;
 /// A run: its crate, entries, dispatch words and compiler test context.
 type Run = (usize, Vec<Id>, Vec<String>, bool);
 type ItemSites = BTreeMap<Id, BTreeSet<Site>>;
+type SiteContext = (Vec<String>, Option<usize>);
 
 pub(super) struct Analysis {
     pub(super) workspace: Workspace,
     /// Item sites for the same dispatch context used by reachability. The
     /// empty context retains the conservative union of every match arm.
-    sites: RefCell<BTreeMap<Vec<String>, ItemSites>>,
+    sites: RefCell<BTreeMap<SiteContext, ItemSites>>,
     /// The sites each run reaches, by crate, entries and the words that
     /// choose arms, once found.
     reached: RefCell<BTreeMap<Run, BTreeSet<Site>>>,
@@ -80,8 +81,8 @@ impl Analysis {
         }
         let mut contexts = self.sites.borrow_mut();
         let sites = contexts
-            .entry(key.2.clone())
-            .or_insert_with(|| sites::sites(&self.workspace, &key.2));
+            .entry((key.2.clone(), test.then_some(krate)))
+            .or_insert_with(|| sites::sites(&self.workspace, &key.2, test.then_some(krate)));
         let found = program
             .reach(
                 key.1.iter().copied(),
