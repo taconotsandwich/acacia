@@ -23,6 +23,8 @@ mod cloud_noise_upload;
 #[cfg(feature = "runtime-render")]
 mod cloud_render;
 #[cfg(feature = "runtime")]
+mod cloud_zone;
+#[cfg(feature = "runtime")]
 pub mod clouds;
 #[cfg(feature = "runtime")]
 pub mod fog;

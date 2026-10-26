@@ -26,6 +26,9 @@ impl Plugin for EnvironmentPlugin {
         app.world.register_component::<SkyCubemap>("SkyCubemap");
         app.world
             .register_component::<VolumetricClouds>("VolumetricClouds");
+        acacia_zone::register_zone_override::<crate::cloud_zone::CloudCoverageOverride>(
+            &mut app.world,
+        );
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
             register_atmosphere_descriptor(registry);
             register_sky_cubemap_descriptor(registry);

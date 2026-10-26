@@ -1,0 +1,203 @@
+use super::*;
+use acacia_core::AssetId;
+use acacia_loader::Handle;
+use acacia_render::{CurrentRenderZones, ZonePoint};
+use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D, ZoneValue};
+use glam::Vec3;
+
+use crate::cloud_zone::CloudCoverageOverride;
+
+fn world(coverage: f32) -> (World, Entity) {
+    let mut world = World::new();
+    acacia_zone::install(&mut world);
+    world.register_component::<VolumetricClouds>("VolumetricClouds");
+    acacia_zone::register_zone_override::<CloudCoverageOverride>(&mut world);
+    let cloud = world.spawn();
+    world.insert(
+        cloud,
+        VolumetricClouds {
+            coverage,
+            ..Default::default()
+        },
+    );
+    (world, cloud)
+}
+
+fn zone(world: &mut World, value: CloudCoverageOverride, mut zone: Zone3D, center: Vec3) {
+    let profile = Handle::new(AssetId::new());
+    assert!(profile.set_loading());
+    assert!(profile.set_loaded(ZoneProfile::new().with(value)));
+    zone.profile = profile;
+    let entity = world.spawn();
+    world.insert(entity, zone);
+    world.insert(
+        entity,
+        GlobalTransform3D {
+            position: center,
+            ..Default::default()
+        },
+    );
+}
+
+fn coverage(value: f32) -> CloudCoverageOverride {
+    CloudCoverageOverride {
+        coverage: ZoneValue::set(value),
+    }
+}
+
+fn query(world: &mut World, point: Vec3, layers: u32) {
+    world.insert_resource(CurrentRenderZones {
+        point: ZonePoint::Point3D(point),
+        layers,
+    });
+}
+
+#[test]
+fn a_positive_zone_resolves_before_the_zero_coverage_gate() {
+    let (mut world, _) = world(0.0);
+    zone(&mut world, coverage(1.0), Zone3D::default(), Vec3::ZERO);
+    query(&mut world, Vec3::ZERO, 1);
+    let selected = select_clouds(&mut world, false);
+    assert!(
+        selected.is_some(),
+        "a valid base-zero cloud must survive a positive coverage zone"
+    );
+    assert_eq!(selected.unwrap().coverage, 1.0);
+}
+
+#[test]
+fn view_coverage_uses_each_output_query_and_capture_uses_the_stable_origin() {
+    let (mut world, _) = world(0.2);
+    zone(
+        &mut world,
+        coverage(0.8),
+        Zone3D {
+            shape: ZoneShape3D::Sphere,
+            sphere_radius: 2.0,
+            layers: 2,
+            ..Default::default()
+        },
+        Vec3::X * 10.0,
+    );
+    query(&mut world, Vec3::ZERO, 1);
+    assert_eq!(select_clouds(&mut world, false).unwrap().coverage, 0.2);
+    query(&mut world, Vec3::X * 10.0, 2);
+    assert_eq!(select_clouds(&mut world, true).unwrap().coverage, 0.2);
+    assert_eq!(select_clouds(&mut world, false).unwrap().coverage, 0.8);
+    query(&mut world, Vec3::ZERO, 2);
+    assert_eq!(select_clouds(&mut world, false).unwrap().coverage, 0.2);
+}
+
+#[test]
+fn coverage_inherits_then_uses_existing_layer_priority_and_spatial_weights() {
+    let (mut world, _) = world(0.2);
+    zone(
+        &mut world,
+        CloudCoverageOverride::default(),
+        Zone3D::default(),
+        Vec3::ZERO,
+    );
+    query(&mut world, Vec3::ZERO, 1);
+    assert_eq!(select_clouds(&mut world, false).unwrap().coverage, 0.2);
+    zone(
+        &mut world,
+        coverage(0.4),
+        Zone3D {
+            layers: 2,
+            ..Default::default()
+        },
+        Vec3::ZERO,
+    );
+    zone(
+        &mut world,
+        coverage(0.8),
+        Zone3D {
+            shape: ZoneShape3D::Sphere,
+            sphere_radius: 2.0,
+            blend_distance: 2.0,
+            weight: 0.5,
+            priority: 10,
+            layers: 2,
+            ..Default::default()
+        },
+        Vec3::X * 10.0,
+    );
+    query(&mut world, Vec3::X * 13.0, 2);
+    assert!((select_clouds(&mut world, false).unwrap().coverage - 0.5).abs() < 1.0e-6);
+    assert_eq!(select_clouds(&mut world, true).unwrap().coverage, 0.4);
+}
+
+#[test]
+fn invalid_resolved_coverage_preserves_every_authored_medium_field() {
+    for invalid in [-0.1, 1.1, f32::NAN, f32::INFINITY] {
+        let (mut world, entity) = world(0.3);
+        let base = world
+            .get_component::<VolumetricClouds>(entity)
+            .unwrap()
+            .clone();
+        zone(&mut world, coverage(invalid), Zone3D::default(), Vec3::ZERO);
+        query(&mut world, Vec3::ZERO, 1);
+        assert_eq!(crate::cloud_zone::for_view(&world, &base), base);
+        assert_eq!(
+            crate::cloud_zone::at_point(&world, &base, Vec3::ZERO, 1),
+            base
+        );
+    }
+}
+
+#[test]
+fn a_zero_zone_does_not_switch_to_a_different_authored_cloud() {
+    let (mut world, _) = world(0.8);
+    let other = world.spawn();
+    world.insert(
+        other,
+        VolumetricClouds {
+            coverage: 1.0,
+            ..Default::default()
+        },
+    );
+    zone(&mut world, coverage(0.0), Zone3D::default(), Vec3::ZERO);
+    query(&mut world, Vec3::ZERO, 1);
+    assert!(
+        select_clouds(&mut world, false).is_none(),
+        "selection must remain one field even when its resolved coverage is zero"
+    );
+}
+
+#[cfg(feature = "authoring")]
+#[test]
+fn registered_profile_roundtrips_coverage_and_blends_the_authored_value() {
+    use acacia_loader::{AssetLoader, LoadContext};
+    let mut app = acacia_app::App::new();
+    app.add_plugin(crate::EnvironmentPlugin);
+    let value = coverage(0.8);
+    let document = ZoneProfile::new().with(value.clone()).to_value().unwrap();
+    let registry = app.world.resource::<acacia_zone::ZoneOverrideRegistry>();
+    let loaded = registry
+        .loader()
+        .load(
+            &acacia_binary::binary_value::encode(&document),
+            &mut LoadContext::new(AssetId::new()),
+        )
+        .unwrap();
+    assert_eq!(loaded.get::<CloudCoverageOverride>(), Some(&value));
+    assert_eq!(loaded.to_value().unwrap(), document);
+    let (mut world, entity) = world(0.2);
+    let base = world
+        .get_component::<VolumetricClouds>(entity)
+        .unwrap()
+        .clone();
+    zone(
+        &mut world,
+        value,
+        Zone3D {
+            weight: 0.5,
+            ..Default::default()
+        },
+        Vec3::ZERO,
+    );
+    assert_eq!(
+        crate::cloud_zone::at_point(&world, &base, Vec3::ZERO, 1).coverage,
+        0.5
+    );
+}

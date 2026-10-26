@@ -108,7 +108,7 @@ fn prepare_view(
         return Ok(None);
     }
     let atmosphere = crate::atmosphere_luts::view_atmosphere(world);
-    let Some(field) = prepare_field(world, state, atmosphere.as_ref(), pre_exposure) else {
+    let Some(field) = prepare_field(world, state, atmosphere.as_ref(), pre_exposure, false) else {
         return Ok(None);
     };
     let gpu = world.resource::<GpuDevice>();
@@ -172,16 +172,9 @@ fn prepare_field(
     state: &mut CloudRender,
     atmosphere: Option<&Atmosphere>,
     pre_exposure: f32,
+    capture: bool,
 ) -> Option<CloudField> {
-    let mut selected: Option<(Entity, VolumetricClouds)> = None;
-    world.query_each::<(Entity, &VolumetricClouds), Active, ()>(|(entity, clouds)| {
-        if clouds.validate().is_ok() && selected.as_ref().is_none_or(|(lowest, _)| entity < *lowest)
-        {
-            selected = Some((entity, clouds.clone()));
-        }
-    });
-    let (_, clouds) =
-        selected.filter(|(_, clouds)| clouds.coverage > 0.0 && clouds.extinction > 0.0)?;
+    let clouds = select_clouds(world, capture)?;
     let gpu = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone())?;
     if state.device != Some(gpu.id()) {
         *state = CloudRender {
@@ -189,7 +182,14 @@ fn prepare_field(
             ..Default::default()
         };
     }
-    let noise = world.get_resource::<CloudNoiseState>()?.textures.clone()?;
+    let noise = {
+        let noise = world.get_resource_mut::<CloudNoiseState>()?;
+        if let Err(error) = noise.ensure(&gpu) {
+            tracing::warn!("Cloud noise upload failed: {error}");
+            return None;
+        }
+        noise.textures.clone()?
+    };
     let params = GpuClouds::for_scene(world, &clouds, atmosphere, pre_exposure);
     let mut textures = world.remove_resource::<TextureStore>()?;
     let weather = state
@@ -212,7 +212,7 @@ fn prepare_field(
 pub(crate) fn capture_field(world: &mut World) -> Option<CloudField> {
     let mut state = world.remove_resource::<CloudRender>()?;
     let atmosphere = crate::atmosphere_luts::capture_atmosphere(world);
-    let field = prepare_field(world, &mut state, atmosphere.as_ref(), 1.0);
+    let field = prepare_field(world, &mut state, atmosphere.as_ref(), 1.0, true);
     world.insert_resource(state);
     field
 }
@@ -324,3 +324,24 @@ pub(crate) fn build_composite(graph: &mut RenderGraph, world: &World) {
         });
     });
 }
+
+fn select_clouds(world: &mut World, capture: bool) -> Option<VolumetricClouds> {
+    let mut selected: Option<(Entity, VolumetricClouds)> = None;
+    world.query_each::<(Entity, &VolumetricClouds), Active, ()>(|(entity, clouds)| {
+        if clouds.validate().is_ok() && selected.as_ref().is_none_or(|(lowest, _)| entity < *lowest)
+        {
+            selected = Some((entity, clouds.clone()));
+        }
+    });
+    let (_, clouds) = selected?;
+    let clouds = if capture {
+        crate::cloud_zone::at_point(world, &clouds, glam::Vec3::ZERO, u32::MAX)
+    } else {
+        crate::cloud_zone::for_view(world, &clouds)
+    };
+    (clouds.coverage > 0.0 && clouds.extinction > 0.0).then_some(clouds)
+}
+
+#[cfg(test)]
+#[path = "tests/cloud_zone/mod.rs"]
+mod zone_tests;

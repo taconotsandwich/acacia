@@ -1,5 +1,6 @@
 mod convergence;
 mod lifecycle;
+mod zones;
 
 use acacia_app::{App, Time};
 use acacia_core::Entity;
