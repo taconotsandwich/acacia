@@ -203,10 +203,11 @@ pub(crate) fn build_composite(graph: &mut RenderGraph, world: &World) {
     else {
         return;
     };
+    let scene = graph.scene_color().to_owned();
     graph.add_pass("cloud_composite", |builder| {
         builder.read(TRANSPORT);
         builder.read_depth("depth");
-        builder.write_color("hdr", gpu.target.hdr_format);
+        builder.write_color(&scene, gpu.target.hdr_format);
         builder.set_execute(move |context, resources| {
             if let Err(error) = gpu.composite(context.pass(), resources) {
                 tracing::error!("Cloud composite failed: {error}");

@@ -75,7 +75,8 @@ struct PbrMaterialUniforms {
     // The cornea and iris only an Eye surface reads.
     cornea_ior:           f32,
     iris_depth:           f32,
-    _eye_pad:             vec2<f32>,
+    subsurface_mask:      f32,
+    subsurface_thickness: f32,
 };
 
 @group(3) @binding(0) var<uniform> material: PbrMaterialUniforms;
@@ -312,6 +313,17 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         }
     }
 
+    var subsurface_mask = 0.0;
+    if material.texture_flags.z != 0u {
+        subsurface_mask = material.subsurface_mask;
+        thickness = material.subsurface_thickness;
+        if has_texture(PBR_TEXTURE_TRANSMISSION) {
+            let volume = textureSample(transmission_texture, mr_sampler, uv);
+            subsurface_mask *= volume.b;
+            thickness *= volume.g;
+        }
+    }
+
     // Anisotropy lobe (KHR_materials_anisotropy). Gated on the material flag so
     // isotropic materials (flag clear) never build the tangent frame, leave
     // these fields at rest and shade through the standard specular path
@@ -380,6 +392,8 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         material.hair_shift,
         saturate(material.hair_scatter),
         saturate(iris_mask),
+        material.texture_flags.z,
+        saturate(subsurface_mask),
     );
 }
 

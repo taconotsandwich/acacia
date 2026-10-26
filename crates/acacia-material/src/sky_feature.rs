@@ -153,13 +153,14 @@ impl SkyFeature {
             .unwrap_or_default()
             .hdr_format;
 
+        let scene = graph.scene_color().to_owned();
         graph.add_pass("sky", |b| {
             // Read depth for depth testing (renders at depth=1.0, LessEqual).
             // This also creates a dependency edge to the opaque pass that
             // wrote depth, keeping it alive in dead pass elimination.
             b.read_depth("depth");
             // Write to hdr with LoadOp::Load to preserve opaque geometry.
-            b.write_color("hdr", hdr_format);
+            b.write_color(&scene, hdr_format);
             b.set_execute_with_world(|ctx, world, res| {
                 let Some(skybox) = world.get_resource::<Skybox>() else {
                     return;

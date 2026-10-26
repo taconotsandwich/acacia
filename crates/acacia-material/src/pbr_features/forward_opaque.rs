@@ -49,11 +49,12 @@ impl RenderFeature for ForwardOpaquePbrFeature {
             .unwrap_or_default();
         let hdr_format = target_settings.hdr_format;
 
+        let scene = graph.scene_color().to_owned();
         graph.add_pass("forward_opaque_pbr", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
             // Without the G-buffer, nothing else draws the plain PBR it holds.
             let draws_gbuffer_list = !b.has_resource("albedo");
-            b.write_color("hdr", hdr_format);
+            b.write_color(&scene, hdr_format);
             // Read (not write) depth: the G-buffer already produced it and
             // `DeferredLightingFeature` still has a read edge on it, so becoming
             // a second graph-level writer would form a 1->2->1 cycle. A read

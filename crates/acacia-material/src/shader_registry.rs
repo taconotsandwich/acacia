@@ -123,6 +123,7 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/pbr/gbuffer_material.wgsl"),
         include_pair!("shaders/pbr/gbuffer_encode.wgsl"),
         include_pair!("shaders/pbr/lighting_shadows.wgsl"),
+        include_pair!("shaders/common/gbuffer_header.wgsl"),
         include_pair!("shaders/pbr/shading/surface.wgsl"),
         include_pair!("shaders/pbr/shading/hair.wgsl"),
         include_pair!("shaders/pbr/shading/shadows.wgsl"),
@@ -178,6 +179,7 @@ pub const PBR_DEFERRED_LIGHTING: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/pbr/brdf.wgsl"),
         include_pair!("shaders/pbr/gbuffer_encode.wgsl"),
         include_pair!("shaders/pbr/lighting_shadows.wgsl"),
+        include_pair!("shaders/common/gbuffer_header.wgsl"),
         include_pair!("shaders/pbr/shading/surface.wgsl"),
         include_pair!("shaders/pbr/shading/hair.wgsl"),
         include_pair!("shaders/pbr/shading/shadows.wgsl"),
@@ -196,6 +198,22 @@ pub const PBR_DEFERRED_LIGHTING: ShaderVariantSet = ShaderVariantSet {
         &["HAS_SSS_SPLIT"],
         &["HAS_SHADOWS", "HAS_SSS_SPLIT"],
     ],
+};
+
+/// The single-pass subsurface gather/composite, with per-sample sharp colour.
+pub const SUBSURFACE: ShaderVariantSet = ShaderVariantSet {
+    name: "subsurface",
+    root_path: "shaders/pbr/subsurface.wgsl",
+    root_source: embedded!("shaders/pbr/subsurface.wgsl"),
+    includes: &[
+        include_pair!("shaders/pbr/diffusion_profile.wgsl"),
+        include_pair!("shaders/common/constants.wgsl"),
+        include_pair!("shaders/common/gbuffer_header.wgsl"),
+        include_pair!("shaders/common/screen_uv.wgsl"),
+        include_pair!("shaders/public/render/camera.wgsl"),
+        include_pair!("shaders/fullscreen.wgsl"),
+    ],
+    define_sets: &[&[], &["MULTISAMPLED"]],
 };
 
 /// Stylized (toon) forward shader, compiled by `StylizedPipelineRes::new`.
@@ -358,6 +376,7 @@ pub const RENDER3D_VARIANT_SETS: &[ShaderVariantSet] = &[
     UNLIT_FORWARD,
     PBR_GBUFFER,
     PBR_DEFERRED_LIGHTING,
+    SUBSURFACE,
     STYLIZED_FORWARD,
     LIGHT_CLUSTERS,
     CONTACT_SHADOWS,
@@ -378,6 +397,7 @@ pub const SHADER_VARIANT_SETS: &[ShaderVariantSet] = &[
     UNLIT_FORWARD,
     PBR_GBUFFER,
     PBR_DEFERRED_LIGHTING,
+    SUBSURFACE,
     STYLIZED_FORWARD,
     LIGHT_CLUSTERS,
     CONTACT_SHADOWS,

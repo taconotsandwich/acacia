@@ -392,6 +392,13 @@ pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
                 include_str!(concat!(env!("OUT_DIR"), "/shaders/pbr/brdf.wgsl")),
             ),
             (
+                "shaders/common/gbuffer_header.wgsl",
+                include_str!(concat!(
+                    env!("OUT_DIR"),
+                    "/shaders/common/gbuffer_header.wgsl"
+                )),
+            ),
+            (
                 "shaders/pbr/shading/surface.wgsl",
                 include_str!(concat!(
                     env!("OUT_DIR"),

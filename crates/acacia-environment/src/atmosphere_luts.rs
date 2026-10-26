@@ -296,11 +296,12 @@ impl EnvironmentPassBuilder for AtmospherePasses {
         let Some((lut, sky, settings)) = atmosphere_sky(world) else {
             return false;
         };
+        let scene = graph.scene_color().to_owned();
         graph.add_pass("sky", |b| {
             b.read(SKY_VIEW_LUT);
             // Depth tested against the scene, which it lies behind.
             b.read_depth("depth");
-            b.write_color("hdr", settings.hdr_format);
+            b.write_color(&scene, settings.hdr_format);
             b.set_execute_with_world(move |context, world, resources| {
                 if let Err(error) = sky.draw(context.pass(), world, &lut, resources) {
                     tracing::error!("Physical sky failed: {error}");

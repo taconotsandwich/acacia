@@ -227,6 +227,7 @@ impl RenderGraph {
             pass.depth_output.hash(&mut hasher);
             pass.reads.hash(&mut hasher);
             pass.sampled.hash(&mut hasher);
+            pass.sampled_multisampled.hash(&mut hasher);
             pass.kept.hash(&mut hasher);
             pass.buffer_writes.hash(&mut hasher);
             pass.buffer_reads.hash(&mut hasher);
@@ -237,6 +238,7 @@ impl RenderGraph {
         self.resources.len().hash(&mut hasher);
         for resource in &self.resources {
             resource.name.hash(&mut hasher);
+            resource.packed_alpha.hash(&mut hasher);
             resource.writer.hash(&mut hasher);
             resource.writers.hash(&mut hasher);
             resource.readers.hash(&mut hasher);

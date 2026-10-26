@@ -88,20 +88,28 @@ impl ResourceAllocations {
                     );
                     let resolve = sample_resolve(graph, res_id);
                     let attachment = if let Some(resolve) = resolve {
+                        let sampled_by_pass =
+                            graph.passes.iter().enumerate().any(|(index, pass)| {
+                                compiled
+                                    .live_passes
+                                    .contains(&crate::pass::PassId(index as u32))
+                                    && pass.sampled_multisampled.contains(&res_id)
+                            });
                         // A resolve draw samples the multisampled depth, for
                         // the depth itself and for each integer companion,
                         // and the integer attachment it resolves.
                         let sampled_by_resolve = match resolve {
                             SampleResolve::Average => false,
                             SampleResolve::NearestDepth => !compiled.depth_resolves.is_empty(),
-                            SampleResolve::NearestSample => {
+                            SampleResolve::NearestSample
+                            | SampleResolve::AverageWithNearestAlpha => {
                                 compiled.depth_resolves.iter().any(|resolve| {
                                     resolve.motion == Some(res_id)
                                         || resolve.companion == Some(res_id)
                                 })
                             }
                         };
-                        let usage = if sampled_by_resolve {
+                        let usage = if sampled_by_resolve || sampled_by_pass {
                             TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING
                         } else {
                             TextureUsages::RENDER_ATTACHMENT
@@ -113,12 +121,14 @@ impl ResourceAllocations {
                         // expresses that lifetime as a memory intent; each RHI
                         // backend maps it to its native memoryless/transient
                         // mechanism.
-                        let memory =
-                            if resolve == SampleResolve::Average && !graph.loads_color(res_id) {
-                                MemoryIntent::TransientAttachment
-                            } else {
-                                MemoryIntent::GpuOnly
-                            };
+                        let memory = if resolve == SampleResolve::Average
+                            && !graph.loads_color(res_id)
+                            && !sampled_by_pass
+                        {
+                            MemoryIntent::TransientAttachment
+                        } else {
+                            MemoryIntent::GpuOnly
+                        };
                         Some(pool.acquire_with_memory(
                             textures,
                             gpu,
@@ -143,7 +153,10 @@ impl ResourceAllocations {
                     PhysicalResource::Texture {
                         sampled,
                         attachment,
-                        pass_resolves: resolve == Some(SampleResolve::Average),
+                        pass_resolves: matches!(
+                            resolve,
+                            Some(SampleResolve::Average | SampleResolve::AverageWithNearestAlpha)
+                        ),
                     }
                 }
                 VirtualResourceDesc::Buffer { usage, size } => {
@@ -386,6 +399,8 @@ pub(crate) enum SampleResolve {
     /// averaging would corrupt: a draw writes the value of each pixel's
     /// nearest depth sample before a pass samples it.
     NearestSample,
+    /// RGB average normally; a packed alpha follows the nearest depth sample.
+    AverageWithNearestAlpha,
 }
 
 /// How the multisampled attachment of a virtual resource is resolved, or
@@ -415,6 +430,8 @@ pub(crate) fn sample_resolve(
     Some(
         if integer || graph.resources[res_id.0 as usize].name == MOTION {
             SampleResolve::NearestSample
+        } else if graph.resources[res_id.0 as usize].packed_alpha.is_some() {
+            SampleResolve::AverageWithNearestAlpha
         } else {
             SampleResolve::Average
         },

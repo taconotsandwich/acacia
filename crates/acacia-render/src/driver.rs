@@ -247,7 +247,7 @@ impl RenderPipelineFrame<'_> {
         self.graph.color_start = match output.color_clear {
             Some(color) if covers => ColorStart::Clear(color),
             Some(color) => ColorStart::ClearAllocated(color),
-            None => ColorStart::Load,
+            None => ColorStart::LoadImported,
         };
         self.graph.set_depth_clear(output.clear_depth);
         self.graph
@@ -353,7 +353,9 @@ impl RenderPipelineFrame<'_> {
                 .resource_names
                 .get(self.frame_target.output_resource())
                 .is_some_and(|id| !self.graph.resources[id.0 as usize].writers.is_empty());
-        let release_scene = output.capture && crate::capture::keep_capture_source(self.graph);
+        let capture_source = output
+            .capture
+            .then(|| crate::capture::keep_capture_source(self.graph));
         match execute::graph(self.graph, world) {
             Ok(()) if writes_frame => self.frame_target.record_rendered(),
             Ok(()) => {}
@@ -363,8 +365,8 @@ impl RenderPipelineFrame<'_> {
             }
         }
         let kept = self.graph.take_kept_textures();
-        let kept = if output.capture {
-            crate::capture::finish_capture(world, kept, output_texture, viewport, release_scene)
+        let kept = if let Some(source) = capture_source {
+            crate::capture::finish_capture(world, kept, output_texture, viewport, source)
         } else {
             kept
         };

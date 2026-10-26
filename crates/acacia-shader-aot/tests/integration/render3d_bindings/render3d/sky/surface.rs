@@ -61,6 +61,17 @@ impl SurfaceScene {
         reference: bool,
         configure: impl FnOnce(&mut App),
     ) -> Vec<u8> {
+        self.render_readback(gpu, shaders, reference, configure, |_, pixels, ()| pixels)
+    }
+
+    pub fn render_readback<C, R>(
+        &self,
+        gpu: &GpuDevice,
+        shaders: &Arc<ShaderLibrary>,
+        reference: bool,
+        configure: impl FnOnce(&mut App) -> C,
+        readback: impl FnOnce(&App, Vec<u8>, C) -> R,
+    ) -> R {
         let mut app = App::new();
         app.add_plugins(DefaultPlugins);
         app.add_resource(ShaderVariantCache::new(Arc::clone(shaders)));
@@ -209,17 +220,19 @@ impl SurfaceScene {
                 ..Default::default()
             },
         );
-        configure(&mut app);
+        let configured = configure(&mut app);
         app.run_frame(FrameExecution::UpdateAndRender);
         target
             .render_result()
             .expect("surface frame renders successfully");
         let textures = app.world.resource::<TextureStore>();
-        pollster::block_on(acacia_gpu::read_texture_rgba8(
+        let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
             gpu,
             textures.texture(target.texture).unwrap(),
             SIZE,
             SIZE,
-        ))
+        ));
+        drop(textures);
+        readback(&app, pixels, configured)
     }
 }

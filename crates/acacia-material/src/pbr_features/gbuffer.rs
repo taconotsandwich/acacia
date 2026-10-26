@@ -44,6 +44,7 @@ impl RenderFeature for GBufferFeature {
             .unwrap_or_default()
             .depth_format;
 
+        let packed = crate::subsurface::profile_usage(world).packed;
         graph.add_pass("gbuffer", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
             b.write_color("albedo", acacia_gpu::api::TextureFormat::Rgba8Unorm);
@@ -55,6 +56,9 @@ impl RenderFeature for GBufferFeature {
             b.write_color("emissive", acacia_gpu::api::TextureFormat::Rgba16Float);
             b.write_color("model", acacia_gpu::api::TextureFormat::Rgba8Uint);
             b.write_depth("depth", depth_format);
+            if packed {
+                b.set_packed_alpha("emissive", "model", "depth");
+            }
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(pipeline_res) = world.get_resource::<PbrPipelineRes>() else {
                     tracing::warn!("gbuffer: PbrPipelineRes missing");

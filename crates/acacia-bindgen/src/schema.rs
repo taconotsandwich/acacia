@@ -182,6 +182,8 @@ pub struct MaterialSlotField {
     pub native: String,
     pub kind: MaterialSlotKind,
     #[serde(default)]
+    pub asset: String,
+    #[serde(default)]
     pub default: f32,
     #[serde(default)]
     pub activates: bool,
@@ -193,6 +195,7 @@ pub enum MaterialSlotKind {
     Float,
     Color,
     Texture,
+    Asset,
     Bool,
     Path,
     Model,

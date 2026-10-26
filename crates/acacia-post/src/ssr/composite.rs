@@ -7,9 +7,10 @@ fn add_ssr_composite_pass(
 ) {
     let viewport_width = graph.viewport_width();
     let viewport_height = graph.viewport_height();
+    let scene = graph.scene_color().to_owned();
     graph.add_pass("ssr_composite", move |builder| {
         builder.read(resolved_name);
-        builder.write_color("hdr", hdr_format);
+        builder.write_color(&scene, hdr_format);
         builder.set_execute(move |context, resources| {
             let Some(&ssr_id) = resources.resource_names.get(resolved_name) else {
                 tracing::warn!("ssr_composite: {resolved_name} resource not found");
@@ -39,7 +40,7 @@ fn add_ssr_composite_pass(
             // too, and the composite must draw at its sample count.
             let Some(hdr) = resources
                 .resource_names
-                .get("hdr")
+                .get(scene.as_str())
                 .and_then(|id| resources.allocations.attachment_handle(*id))
             else {
                 tracing::warn!("ssr_composite: hdr attachment missing");

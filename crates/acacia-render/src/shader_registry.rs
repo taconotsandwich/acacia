@@ -42,8 +42,18 @@ pub const DEPTH_RESOLVE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: crate::depth_resolve::DEPTH_RESOLVE_SHADER,
     root_path: "shaders/render/depth_resolve.wgsl",
     root_source: DEPTH_RESOLVE,
-    includes: &[],
-    define_sets: &[&[], &[crate::depth_resolve::MOTION_DEFINE]],
+    includes: &[(
+        "shaders/common/gbuffer_header.wgsl",
+        include_str!(concat!(
+            env!("OUT_DIR"),
+            "/shaders/common/gbuffer_header.wgsl"
+        )),
+    )],
+    define_sets: &[
+        &[],
+        &[crate::depth_resolve::MOTION_DEFINE],
+        &[crate::depth_resolve::NEAREST_ALPHA_DEFINE],
+    ],
 };
 
 /// Shader surface installed by the shared render package in both 2D and 3D

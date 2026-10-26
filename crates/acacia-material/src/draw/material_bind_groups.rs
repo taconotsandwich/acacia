@@ -108,6 +108,7 @@ impl MaterialBindGroupStore {
         &mut self,
         material_id: MaterialId,
         material: &dyn Material,
+        profiles: Option<&crate::DiffusionProfileTable>,
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
         bind_groups: &mut BindGroupStore,
@@ -117,6 +118,13 @@ impl MaterialBindGroupStore {
         layout: BindGroupLayoutHandle,
         white_texture: TextureHandle,
     ) -> Option<BindGroupHandle> {
+        if material
+            .as_any()
+            .downcast_ref::<crate::PbrMaterial>()
+            .is_some_and(|material| material.validate_subsurface().is_err())
+        {
+            return None;
+        }
         let texture_bindings = self.resolve_pipeline_textures(
             material,
             gpu,
@@ -125,7 +133,7 @@ impl MaterialBindGroupStore {
             samplers,
             white_texture,
         );
-        let signature = material.gpu_signature_for_textures(&texture_bindings);
+        let signature = material.gpu_signature_for_textures(&texture_bindings, profiles);
 
         if let Some(bind_group) = self.cached_bind_group(material_id, &signature) {
             return Some(bind_group);
@@ -144,6 +152,7 @@ impl MaterialBindGroupStore {
             samplers,
             layout,
             texture_bindings,
+            profiles,
         )?;
 
         self.entries.insert(

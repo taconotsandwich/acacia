@@ -1,4 +1,5 @@
 // Resolve depth, motion and integer material data from the same nearest sample.
+#import "../common/gbuffer_header.wgsl"
 @group(0) @binding(0) var source: texture_depth_multisampled_2d;
 
 #ifdef MOTION
@@ -8,7 +9,12 @@ struct Resolved {
     @location(0) motion: vec2<f32>,
 };
 #else
+#ifdef NEAREST_ALPHA
+@group(0) @binding(1) var companion: texture_multisampled_2d<f32>;
+@group(0) @binding(2) var source_model: texture_multisampled_2d<u32>;
+#else
 @group(0) @binding(1) var companion: texture_multisampled_2d<u32>;
+#endif
 #endif
 
 @vertex
@@ -47,9 +53,34 @@ fn fs_main(@builtin(position) position: vec4<f32>) -> @builtin(frag_depth) f32 {
     return textureLoad(source, pixel, nearest_sample(pixel));
 }
 
+#ifdef NEAREST_ALPHA
+@fragment
+fn fs_companion(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+    let pixel = vec2<i32>(position.xy);
+    // RGB was averaged by the render pass's ordinary resolve. The pipeline
+    // loads that target and writes alpha alone, preserving RGB exactly.
+    let nearest = nearest_sample(pixel);
+    if gbuffer_has_subsurface_payload(textureLoad(source_model, pixel, nearest).r) {
+        return vec4<f32>(vec3<f32>(0.0), textureLoad(companion, pixel, nearest).a);
+    }
+    var ordinary = 0.0;
+    var packed = false;
+    for (var index = 0u; index < textureNumSamples(source); index += 1u) {
+        if gbuffer_has_subsurface_payload(textureLoad(source_model, pixel, index).r) {
+            packed = true;
+        } else {
+            ordinary += textureLoad(companion, pixel, index).a;
+        }
+    }
+    // Preserve the native alpha too when no packed data needs correction.
+    if !packed { discard; }
+    return vec4<f32>(vec3<f32>(0.0), ordinary / f32(textureNumSamples(source)));
+}
+#else
 @fragment
 fn fs_companion(@builtin(position) position: vec4<f32>) -> @location(0) vec4<u32> {
     let pixel = vec2<i32>(position.xy);
     return textureLoad(companion, pixel, nearest_sample(pixel));
 }
+#endif
 #endif

@@ -449,6 +449,7 @@ impl crate::feature::RenderFeature for SceneThenComposite {
     fn build(&self, graph: &mut RenderGraph, _world: &World) {
         graph.add_pass("scene", |builder| {
             builder.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
+            builder.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
         });
         graph.add_pass("composite", |builder| {
             builder.read("hdr");
@@ -520,3 +521,48 @@ mod view_history;
 mod zones;
 
 mod capture;
+
+#[test]
+fn dont_clear_loads_imported_output_but_initializes_its_scratch_attachments() {
+    use crate::pass::PassId;
+    use acacia_gpu::{Color, LoadOp};
+
+    let mut world = World::new();
+    let mut pipeline = RenderPipeline::new();
+    pipeline.add_feature(Box::new(SceneThenComposite));
+    world.insert_resource(pipeline);
+    let mut graph = RenderGraph::new(64, 64);
+    let target = frame_target();
+    let settings = RenderTargetSettings::default();
+    let mut frame = RenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
+    for viewport in [CameraViewport::FULL, half(0.5)] {
+        frame.render_output(
+            &mut world,
+            RenderOutputDescriptor {
+                viewport,
+                color_clear: None,
+                clear_depth: false,
+                clear_mode: crate::camera::CameraClearMode::DontClear,
+                ..Default::default()
+            },
+        );
+        let graph = &frame.graph;
+        let hdr = graph.resource_id("hdr").unwrap();
+        let depth = graph.resource_id("depth").unwrap();
+        let output = graph.resource_id(target.output_resource()).unwrap();
+        assert_eq!(
+            graph.color_clear(),
+            None,
+            "DontClear has no authored background"
+        );
+        assert!(graph.clears_color("hdr") && !graph.clears_color(target.output_resource()));
+        assert_eq!(
+            graph.color_load(PassId(0), hdr),
+            LoadOp::Clear(Color::BLACK)
+        );
+        assert_eq!(graph.depth_load(PassId(0), depth), LoadOp::Clear(1.0));
+        assert_eq!(graph.color_load(PassId(1), output), LoadOp::Load);
+        let policy = world.resource::<CurrentRenderCameraOutput>();
+        assert!(!policy.clears_color && !policy.clears_depth);
+    }
+}

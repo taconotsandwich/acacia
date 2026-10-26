@@ -142,3 +142,26 @@ fn ssr_appears_in_compiled_graph() {
     assert!(hiz_pos < ssr_pos, "ssr_hiz must come before ssr");
     assert!(ssr_pos < comp_pos, "ssr must come before ssr_composite");
 }
+
+#[test]
+fn reflections_read_and_composite_the_published_scene_colour() {
+    let mut graph = RenderGraph::new(32, 32);
+    graph.add_pass("scene", |b| {
+        b.write_color("hdr", TextureFormat::Rgba16Float);
+        b.write_color("depth_linear", TextureFormat::R32Float);
+        b.write_color("normal", TextureFormat::Rgba16Float);
+        b.write_color("metallic_roughness", TextureFormat::Rg8Unorm);
+    });
+    graph.add_pass("diffusion", |b| {
+        b.read("hdr");
+        b.write_color("sss_hdr", TextureFormat::Rgba16Float);
+        b.publish_scene_color("sss_hdr");
+    });
+    SsrFeature::new().build(&mut graph, &World::new());
+    graph.set_output("sss_hdr");
+    let compiled = graph.compile().unwrap();
+    assert_eq!(
+        compiled_pass_names(&graph, &compiled),
+        ["scene", "diffusion", "ssr_hiz", "ssr", "ssr_composite"]
+    );
+}

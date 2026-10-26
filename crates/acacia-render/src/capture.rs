@@ -11,13 +11,16 @@ pub const SCENE_COLOR_GRAPH_TEXTURE: &str = "hdr";
 
 /// Return whether the capture itself requested this retention, so it can
 /// release the scene color after copying while preserving feature history.
-pub(crate) fn keep_capture_source(graph: &mut RenderGraph) -> bool {
-    let was_kept = graph
-        .kept
-        .iter()
-        .any(|name| name == SCENE_COLOR_GRAPH_TEXTURE);
-    graph.keep_texture(SCENE_COLOR_GRAPH_TEXTURE);
-    !was_kept
+pub(crate) struct CaptureSource {
+    name: String,
+    release: bool,
+}
+
+pub(crate) fn keep_capture_source(graph: &mut RenderGraph) -> CaptureSource {
+    let name = graph.scene_color().to_owned();
+    let release = !graph.kept.contains(&name);
+    graph.keep_texture(&name);
+    CaptureSource { name, release }
 }
 
 pub(crate) fn finish_capture(
@@ -25,16 +28,14 @@ pub(crate) fn finish_capture(
     mut kept: Vec<(String, TextureHandle)>,
     target: TextureHandle,
     viewport: CameraViewportPixels,
-    release_scene: bool,
+    source: CaptureSource,
 ) -> Vec<(String, TextureHandle)> {
-    let scene = kept
-        .iter()
-        .position(|(name, _)| name == SCENE_COLOR_GRAPH_TEXTURE);
+    let scene = kept.iter().position(|(name, _)| name == &source.name);
     if let Some(index) = scene {
         if let Err(error) = copy_scene(world, kept[index].1, target, viewport) {
             tracing::error!("capture output failed: {error}");
         }
-        if release_scene {
+        if source.release {
             if let Some(pool) = world.get_resource_mut::<TexturePool>() {
                 let (_, texture) = kept.remove(index);
                 pool.release(texture);

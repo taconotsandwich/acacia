@@ -31,7 +31,7 @@ fn width(field: &MaterialSlotField) -> usize {
         | MaterialSlotKind::Uint => 1,
         MaterialSlotKind::Samplers => 50,
         MaterialSlotKind::Color => 3,
-        MaterialSlotKind::Texture => 4,
+        MaterialSlotKind::Texture | MaterialSlotKind::Asset => 4,
     }
 }
 
@@ -39,29 +39,31 @@ fn words(slot: &MaterialSlot) -> usize {
     slot.fields.iter().map(width).sum()
 }
 
-fn rust_type(field: &MaterialSlotField) -> &str {
+fn rust_type(field: &MaterialSlotField) -> String {
     match field.kind {
-        MaterialSlotKind::Float => "f32",
-        MaterialSlotKind::Color => "[f32; 3]",
-        MaterialSlotKind::Texture => "Option<acacia_loader::Handle<acacia_image::Texture>>",
-        MaterialSlotKind::Bool => "bool",
-        MaterialSlotKind::Path => "ShadingPath",
-        MaterialSlotKind::Model => "ShadingModel",
-        MaterialSlotKind::Uint => "u32",
-        MaterialSlotKind::Samplers => "[crate::TextureSampler; 10]",
+        MaterialSlotKind::Float => "f32".into(),
+        MaterialSlotKind::Color => "[f32; 3]".into(),
+        MaterialSlotKind::Texture => "Option<acacia_loader::Handle<acacia_image::Texture>>".into(),
+        MaterialSlotKind::Asset => format!("Option<acacia_loader::Handle<crate::{}>>", field.asset),
+        MaterialSlotKind::Bool => "bool".into(),
+        MaterialSlotKind::Path => "ShadingPath".into(),
+        MaterialSlotKind::Model => "ShadingModel".into(),
+        MaterialSlotKind::Uint => "u32".into(),
+        MaterialSlotKind::Samplers => "[crate::TextureSampler; 10]".into(),
     }
 }
 
-fn csharp_type(field: &MaterialSlotField) -> &str {
+fn csharp_type(field: &MaterialSlotField) -> String {
     match field.kind {
-        MaterialSlotKind::Float => "float",
-        MaterialSlotKind::Color => "Vector3",
-        MaterialSlotKind::Texture => "AssetRef<TextureAsset>",
-        MaterialSlotKind::Bool => "bool",
-        MaterialSlotKind::Path => "ShadingPath",
-        MaterialSlotKind::Model => "ShadingModel",
-        MaterialSlotKind::Uint => "uint",
-        MaterialSlotKind::Samplers => "TextureSampler[]",
+        MaterialSlotKind::Float => "float".into(),
+        MaterialSlotKind::Color => "Vector3".into(),
+        MaterialSlotKind::Texture => "AssetRef<TextureAsset>".into(),
+        MaterialSlotKind::Asset => format!("AssetRef<{}Asset>", field.asset),
+        MaterialSlotKind::Bool => "bool".into(),
+        MaterialSlotKind::Path => "ShadingPath".into(),
+        MaterialSlotKind::Model => "ShadingModel".into(),
+        MaterialSlotKind::Uint => "uint".into(),
+        MaterialSlotKind::Samplers => "TextureSampler[]".into(),
     }
 }
 
@@ -96,7 +98,7 @@ pub fn rust_parameters(model: &ApiModel) -> String {
             let value = match field.kind {
                 MaterialSlotKind::Float => format!("{:?}", field.default),
                 MaterialSlotKind::Color => format!("[{:?}; 3]", field.default),
-                MaterialSlotKind::Texture => "None".to_owned(),
+                MaterialSlotKind::Texture | MaterialSlotKind::Asset => "None".to_owned(),
                 _ => unreachable!(),
             };
             let _ = writeln!(out, "            {}: {value},", snake(&field.name));
@@ -112,7 +114,10 @@ pub fn rust_parameters(model: &ApiModel) -> String {
             slot.name, slot.name
         );
         for field in &slot.fields {
-            let clone = if field.kind == MaterialSlotKind::Texture {
+            let clone = if matches!(
+                field.kind,
+                MaterialSlotKind::Texture | MaterialSlotKind::Asset
+            ) {
                 ".clone()"
             } else {
                 ""
@@ -143,7 +148,7 @@ pub fn rust_parameters(model: &ApiModel) -> String {
         }
         let comparisons: Vec<String> = slot.fields.iter().filter(|field| field.activates).map(|field| {
             let member = snake(&field.name);
-            if field.kind == MaterialSlotKind::Texture {
+            if matches!(field.kind, MaterialSlotKind::Texture | MaterialSlotKind::Asset) {
                 format!("self.{}.as_ref().map(|texture| texture.id()) != value.{member}.as_ref().map(|texture| texture.id())", field.native)
             } else {
                 format!("self.{} != value.{member}", field.native)
@@ -203,8 +208,8 @@ pub fn rust_slots(model: &ApiModel) -> String {
                         );
                     }
                 }
-                MaterialSlotKind::Texture => {
-                    let _ = writeln!(out, "            write_texture_words(mat.{native}.as_ref(), &mut words[{offset}..{}]);", offset + 4);
+                MaterialSlotKind::Texture | MaterialSlotKind::Asset => {
+                    let _ = writeln!(out, "            write_asset_words(mat.{native}.as_ref(), &mut words[{offset}..{}]);", offset + 4);
                 }
             }
             offset += width(field);
@@ -227,7 +232,7 @@ pub fn rust_slots(model: &ApiModel) -> String {
             let value = match field.kind {
                 MaterialSlotKind::Float => format!("f32::from_bits(words[{offset}])"),
                 MaterialSlotKind::Color => format!("[f32::from_bits(words[{offset}]), f32::from_bits(words[{}]), f32::from_bits(words[{}])]", offset+1, offset+2),
-                MaterialSlotKind::Texture => format!("read_texture_words(&words[{offset}..{}])",offset+4),
+                MaterialSlotKind::Texture | MaterialSlotKind::Asset => format!("read_asset_words(&words[{offset}..{}])",offset+4),
                 MaterialSlotKind::Bool => { let _ = writeln!(out, "            if words[{offset}] > 1 {{ return false; }}"); format!("words[{offset}] != 0") },
                 MaterialSlotKind::Uint => format!("words[{offset}]"),
                 MaterialSlotKind::Model => format!("{{ let Some(model) = acacia_material::ShadingModel::from_u32(words[{offset}]) else {{ return false; }}; model }}"),
@@ -267,7 +272,7 @@ pub fn csharp(model: &ApiModel) -> Vec<(String, String)> {
             let value = match field.kind {
                 MaterialSlotKind::Float => format!("{}f", field.default),
                 MaterialSlotKind::Color => format!("new({}f)", field.default),
-                MaterialSlotKind::Texture => "default".to_owned(),
+                MaterialSlotKind::Texture | MaterialSlotKind::Asset => "default".to_owned(),
                 _ => unreachable!(),
             };
             let _ = writeln!(
@@ -283,7 +288,7 @@ pub fn csharp(model: &ApiModel) -> Vec<(String, String)> {
     properties.push_str("using System.Numerics;\n\nnamespace Acacia.Engine.Rendering;\n\npublic sealed partial class PbrMaterial\n{\n");
     for slot in &model.material_slots {
         let ty = if slot.group {
-            slot.name.as_str()
+            slot.name.clone()
         } else {
             csharp_type(&slot.fields[0])
         };
@@ -300,7 +305,10 @@ pub fn csharp(model: &ApiModel) -> Vec<(String, String)> {
             let value = match field.kind {
                 MaterialSlotKind::Float => format!("ReadFloat(words, {offset})"),
                 MaterialSlotKind::Color => format!("ReadColor(words, {offset})"),
-                MaterialSlotKind::Texture => format!("ReadTexture(words, {offset})"),
+                MaterialSlotKind::Texture => format!("ReadAsset<TextureAsset>(words, {offset})"),
+                MaterialSlotKind::Asset => {
+                    format!("ReadAsset<{}Asset>(words, {offset})", field.asset)
+                }
                 MaterialSlotKind::Bool => format!("words[{offset}] != 0"),
                 MaterialSlotKind::Path => format!("(ShadingPath)words[{offset}]"),
                 MaterialSlotKind::Model => format!("(ShadingModel)words[{offset}]"),
@@ -334,7 +342,9 @@ pub fn csharp(model: &ApiModel) -> Vec<(String, String)> {
                 let call = match field.kind {
                     MaterialSlotKind::Float => format!("WriteFloat(words, {offset}, {value});"),
                     MaterialSlotKind::Color => format!("WriteColor(words, {offset}, {value});"),
-                    MaterialSlotKind::Texture => format!("WriteTexture(words, {offset}, {value});"),
+                    MaterialSlotKind::Texture | MaterialSlotKind::Asset => {
+                        format!("WriteAsset(words, {offset}, {value});")
+                    }
                     MaterialSlotKind::Bool => format!("words[{offset}] = {value} ? 1u : 0u;"),
                     MaterialSlotKind::Uint => format!("words[{offset}] = {value};"),
                     MaterialSlotKind::Model => format!("words[{offset}] = (uint){value};"),

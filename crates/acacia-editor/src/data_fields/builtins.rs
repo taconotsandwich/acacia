@@ -101,6 +101,11 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
                 ),
             ],
         )),
+        "AcaciaSubsurfaceFeature" => Some(feature_schema(
+            type_header,
+            "AcaciaSubsurfaceFeature",
+            vec![],
+        )),
         "AcaciaSsaoFeature" => Some(feature_schema(
             type_header,
             "AcaciaSsaoFeature",

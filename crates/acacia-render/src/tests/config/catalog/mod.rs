@@ -17,6 +17,7 @@ const CANONICAL: &[(&str, &str)] = &[
     ("AcaciaVolumetricFeature", "acacia::volumetric"),
     ("AcaciaContactShadowFeature", "acacia::contact_shadows"),
     ("AcaciaDeferredLightingFeature", "acacia::deferred_lighting"),
+    ("AcaciaSubsurfaceFeature", "acacia::subsurface"),
     ("AcaciaOpaqueFeature", "acacia::opaque_unlit"),
     ("AcaciaSkyFeature", "acacia::sky"),
     ("AcaciaTransparentFeature", "acacia::transparent"),

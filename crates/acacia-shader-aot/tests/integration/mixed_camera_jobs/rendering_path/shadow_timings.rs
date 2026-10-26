@@ -67,7 +67,7 @@ fn scene(gpu: &GpuDevice, contact: bool) -> (App, Entity) {
     (app, light)
 }
 
-fn frame_times(app: &mut App, gpu: &GpuDevice) -> Vec<(String, f64)> {
+pub(super) fn frame_times(app: &mut App, gpu: &GpuDevice) -> Vec<(String, f64)> {
     app.run_frame(FrameExecution::UpdateAndRender);
     gpu.poll_wait().expect("frame submission completes");
     let frames = app
@@ -86,7 +86,7 @@ fn frame_times(app: &mut App, gpu: &GpuDevice) -> Vec<(String, f64)> {
         .collect()
 }
 
-fn median(values: &mut [f64]) -> f64 {
+pub(super) fn median(values: &mut [f64]) -> f64 {
     assert!(!values.is_empty());
     values.sort_by(f64::total_cmp);
     values[values.len() / 2]

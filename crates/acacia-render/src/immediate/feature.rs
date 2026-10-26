@@ -65,7 +65,8 @@ impl RenderFeature for ImmediateDepthFeature {
         let Some(batch) = depth_batch_for_camera(world) else {
             return;
         };
-        if !graph.has_resource("hdr") || !graph.has_resource("depth") {
+        let scene = graph.scene_color().to_owned();
+        if !graph.has_resource(&scene) || !graph.has_resource("depth") {
             return;
         }
         let target_settings = world
@@ -83,7 +84,7 @@ impl RenderFeature for ImmediateDepthFeature {
         };
 
         graph.add_pass("immediate_depth", |builder| {
-            builder.write_color("hdr", target_settings.hdr_format);
+            builder.write_color(&scene, target_settings.hdr_format);
             if reactive {
                 builder.write_color_with_clear(REACTIVE, REACTIVE_FORMAT, Color::TRANSPARENT);
             }

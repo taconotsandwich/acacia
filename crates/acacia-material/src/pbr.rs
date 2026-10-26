@@ -26,10 +26,12 @@ mod parameters {
     include!("../../../bindings/output/pbr_parameters.rs");
 }
 pub use parameters::{
-    Anisotropy, Clearcoat, Eye, Hair, ShadingModel, ShadingPath, Sheen, Specular, Transmission,
+    Anisotropy, Clearcoat, Eye, Hair, ShadingModel, ShadingPath, Sheen, Specular, Subsurface,
+    Transmission,
 };
 #[cfg(feature = "shader-authoring")]
 mod shader_sources;
+mod subsurface;
 mod uniforms;
 
 pub use deferred::DeferredLightingPipelineRes;
@@ -153,6 +155,12 @@ pub struct PbrMaterial {
     /// the coat texture holds. A depth of 0 leaves the iris on the surface.
     pub cornea_ior: f32,
     pub iris_depth: f32,
+    /// Profile shared by surfaces with the same subsurface transport.
+    pub diffusion_profile: Option<Handle<crate::DiffusionProfile>>,
+    /// Fraction of diffuse light scattered below the surface, in [0, 1].
+    pub subsurface_mask: f32,
+    /// Normalized thickness within the profile's metre-valued range.
+    pub subsurface_thickness: f32,
     /// Active material-extension lobe bits (subset of `MATERIAL_LOBE_FLAGS`).
     /// Zero for a plain metallic-roughness material, which keeps the deferred
     /// G-buffer routing and byte-identical output. A specular or transmission
@@ -254,6 +262,7 @@ impl Material for PbrMaterial {
     fn gpu_signature_for_textures(
         &self,
         texture_bindings: &MaterialTextureBindings,
+        profiles: Option<&crate::DiffusionProfileTable>,
     ) -> MaterialGpuSignature {
         MaterialGpuSignature::new(
             MaterialPipelineKind::Pbr,
@@ -302,6 +311,9 @@ impl Material for PbrMaterial {
                 self.hair_scatter,
                 self.cornea_ior,
                 self.iris_depth,
+                self.subsurface_mask,
+                self.subsurface_thickness,
+                f32::from(self.diffusion_profile_slot(profiles)),
             ],
         )
         .with_material_flags(
@@ -359,11 +371,12 @@ impl Material for PbrMaterial {
         samplers: &SamplerCache,
         layout: BindGroupLayoutHandle,
         texture_bindings: MaterialTextureBindings,
+        profiles: Option<&crate::DiffusionProfileTable>,
     ) -> Option<(BufferHandle, BindGroupHandle)> {
         let MaterialTextureBindings::Pbr(texture_bindings) = texture_bindings else {
             panic!("PBR material received non-PBR texture bindings");
         };
-        let uniforms = self.to_uniforms_with_texture_flags(texture_bindings.ready_mask());
+        let uniforms = self.resolved_uniforms(texture_bindings.ready_mask(), profiles);
         Some(Self::create_bind_group_raw_full(
             gpu,
             buffers,
@@ -429,6 +442,7 @@ impl Default for PbrMaterial {
         let transmission = Transmission::default();
         let hair = Hair::default();
         let eye = Eye::default();
+        let subsurface = Subsurface::default();
         Self {
             base_color: [1.0, 1.0, 1.0, 1.0],
             metallic: 0.0,
@@ -472,6 +486,9 @@ impl Default for PbrMaterial {
             hair_scatter: hair.scatter,
             cornea_ior: eye.cornea_ior,
             iris_depth: eye.iris_depth,
+            diffusion_profile: subsurface.profile,
+            subsurface_mask: subsurface.mask,
+            subsurface_thickness: subsurface.thickness,
             lobe_flags: 0,
             samplers: [TextureSampler::default(); PBR_TEXTURE_SLOT_COUNT],
         }

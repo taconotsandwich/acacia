@@ -31,39 +31,8 @@ mod occlusion;
 mod shadow_clearing;
 #[cfg(feature = "gpu-timings")]
 mod shadow_timings;
-mod terrain_shadows;
-
-fn configure_shadows(app: &mut App, gpu: &GpuDevice, config: acacia_light3d::ShadowConfig) {
-    let model_layout = app
-        .world
-        .resource::<acacia_material::ShadowDepthPipelineRes>()
-        .model_bg_layout;
-    let shaders = app
-        .world
-        .resource::<acacia_shader::ShaderVariantCache>()
-        .library()
-        .clone();
-    let mut buffers = app
-        .world
-        .remove_resource::<acacia_gpu::BufferStore>()
-        .unwrap();
-    let pipeline = acacia_material::ShadowDepthPipelineRes::new(
-        gpu,
-        &shaders,
-        &mut buffers,
-        &app.world.resource::<acacia_gpu::BindGroupStore>(),
-        model_layout,
-        &config,
-    )
-    .unwrap();
-    app.world
-        .insert_resource(acacia_light3d::shadow::ShadowUniformBuffer {
-            buffer: pipeline.shadow_uniform_buffer,
-        });
-    app.world.insert_resource(pipeline);
-    app.world.insert_resource(buffers);
-    app.world.insert_resource(config);
-}
+#[cfg(feature = "gpu-timings")]
+mod subsurface_timings;
 
 /// Apply an authored 3D renderer naming `path` and turning on `features`.
 fn author(app: &mut App, path: i64, features: &[&str]) {

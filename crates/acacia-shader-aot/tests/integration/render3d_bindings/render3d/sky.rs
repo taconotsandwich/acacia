@@ -12,6 +12,11 @@ pub mod clouds;
 pub mod fog;
 pub mod physical;
 pub mod rays;
+pub mod subsurface;
+pub mod subsurface_mixed;
+pub mod subsurface_physical;
+pub mod subsurface_resolve;
+pub mod subsurface_storage;
 mod surface;
 pub mod transmittance;
 

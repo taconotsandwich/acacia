@@ -53,6 +53,8 @@ impl RenderFeature for DeferredLightingFeature {
             .unwrap_or_default()
             .hdr_format;
 
+        let profiles = crate::subsurface::profile_usage(world);
+        let split = graph.schedules_feature("acacia::subsurface") && profiles.diffuse;
         let multisampled = graph.sample_count() > 1;
         graph.add_pass("deferred_lighting", |b| {
             b.read("albedo");
@@ -73,6 +75,13 @@ impl RenderFeature for DeferredLightingFeature {
             let lighting = LightingInputs::read_occluded(b);
 
             b.write_color("hdr", hdr_format);
+            if split {
+                b.write_color_with_clear(
+                    "sss_irradiance",
+                    hdr_format,
+                    acacia_gpu::Color::TRANSPARENT,
+                );
+            }
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(pipeline_res) = world.get_resource::<DeferredLightingPipelineRes>() else {
                     tracing::warn!("deferred_lighting: DeferredLightingPipelineRes missing");
@@ -96,7 +105,11 @@ impl RenderFeature for DeferredLightingFeature {
                 };
 
                 let pass = ctx.pass();
-                pass.set_pipeline(&pipeline_res.pipeline);
+                pass.set_pipeline(if split {
+                    &pipeline_res.split_pipeline
+                } else {
+                    &pipeline_res.pipeline
+                });
                 pass.set_bind_group(0, camera_bg, &[]);
                 pass.set_bind_group(1, &lighting_bg, &[]);
                 pass.set_bind_group(2, &gbuffer_bg, &[]);

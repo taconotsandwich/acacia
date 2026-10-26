@@ -61,15 +61,15 @@ public sealed partial class PbrMaterial : Material
         WriteFloat(words, offset + 2, value.Z);
     }
 
-    private static unsafe AssetRef<TextureAsset> ReadTexture(uint[] words, int offset)
+    private static unsafe AssetRef<T> ReadAsset<T>(uint[] words, int offset) where T : Asset
     {
         byte* bytes = stackalloc byte[16];
         for (int index = 0; index < 4; index++)
             BinaryPrimitives.WriteUInt32BigEndian(new Span<byte>(bytes + index * 4, 4), words[offset + index]);
-        return AssetRef<TextureAsset>.From(AssetId.From(UuidConvert.FromBigEndian(bytes)));
+        return AssetRef<T>.From(AssetId.From(UuidConvert.FromBigEndian(bytes)));
     }
 
-    private static unsafe void WriteTexture(uint[] words, int offset, AssetRef<TextureAsset> texture)
+    private static unsafe void WriteAsset<T>(uint[] words, int offset, AssetRef<T> texture) where T : Asset
     {
         byte* bytes = stackalloc byte[16];
         UuidConvert.ToBigEndian(texture.Id.Value, bytes);

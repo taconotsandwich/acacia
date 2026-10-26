@@ -1,0 +1,324 @@
+use std::collections::BTreeSet;
+use std::sync::{Arc, Mutex};
+
+use acacia_app::App;
+use acacia_ecs::World;
+use acacia_gpu::{api::*, GpuDevice, TextureHandle, TextureStore};
+use acacia_material::CameraUniformBuffer;
+use acacia_render::feature::RenderFeature;
+use acacia_render::{RenderGraph, RenderPipeline as FeaturePipeline};
+use acacia_shader::{ShaderVariantSet, VariantKey};
+use acacia_shader_aot::build_shader_library;
+
+pub(super) const SIZE: u32 = 32;
+pub(super) const RECORDS: u32 = 34;
+const SOURCE: &str = "
+#import \"../public/render/camera.wgsl\"
+#import \"../common/screen_uv.wgsl\"
+@group(0) @binding(0) var sharp: texture_2d<f32>;
+@group(0) @binding(1) var irradiance: texture_2d<f32>;
+@group(0) @binding(2) var albedo: texture_2d<f32>;
+@group(0) @binding(3) var normal: texture_2d<f32>;
+@group(0) @binding(4) var published: texture_2d<f32>;
+@group(0) @binding(5) var depth: texture_depth_2d;
+@group(0) @binding(6) var model: texture_2d<u32>;
+@group(0) @binding(7) var<uniform> camera: AcaciaCameraUniforms;
+@vertex fn vs_main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
+    return vec4<f32>(f32(i32(index & 1u) * 4 - 1), f32(i32(index & 2u) * 2 - 1), 0.0, 1.0);
+}
+fn bytes(value: f32) -> vec4<u32> {
+    let bits = bitcast<u32>(value);
+    return vec4<u32>(bits, bits >> 8u, bits >> 16u, bits >> 24u) & vec4<u32>(255u);
+}
+@fragment fn fs_main(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<u32> {
+    let x = u32(pos.x);
+    let record = x % 34u;
+    let pixel = vec2<i32>(i32(x / 34u), i32(pos.y));
+    let size = textureDimensions(sharp);
+    if record == 25u { return bytes(camera.proj[0][0]); }
+    if record == 26u { return bytes(camera.proj[1][1]); }
+    if record == 27u { return bytes(camera.proj[2][3]); }
+    if record == 28u { return bytes(camera.proj[3][3]); }
+    if record == 29u { return bytes(camera.jitter.x); }
+    if record == 30u { return bytes(camera.jitter.y); }
+    if record == 31u { return bytes(camera.pre_exposure); }
+    if record == 32u { return bytes(f32(size.x)); }
+    if record == 33u { return bytes(f32(size.y)); }
+    if any(vec2<u32>(pixel) >= size) { return vec4<u32>(0u); }
+    if record < 20u {
+        var value: vec4<f32>;
+        switch record / 4u {
+            case 0u: { value = textureLoad(sharp, pixel, 0); }
+            case 1u: { value = textureLoad(irradiance, pixel, 0); }
+            case 2u: { value = textureLoad(albedo, pixel, 0); }
+            case 3u: { value = textureLoad(normal, pixel, 0); }
+            default: { value = textureLoad(published, pixel, 0); }
+        }
+        return bytes(value[record % 4u]);
+    }
+    let z = textureLoad(depth, pixel, 0);
+    if record == 20u { return bytes(z); }
+    if record == 21u { return textureLoad(model, pixel, 0); }
+    let uv = (vec2<f32>(pixel) + 0.5) / vec2<f32>(size);
+    let point = camera.inv_view_proj * vec4<f32>(uv_to_ndc(uv), z, 1.0);
+    return bytes((point.xyz / point.w)[record - 22u]);
+}
+";
+
+pub(crate) const SHADERS: &[ShaderVariantSet] = &[ShaderVariantSet {
+    name: "subsurface_physical_probe",
+    root_path: "shaders/tests/subsurface_physical_probe.wgsl",
+    root_source: SOURCE,
+    includes: acacia_material::shader_registry::PBR_DEFERRED_LIGHTING.includes,
+    define_sets: &[&[]],
+}];
+
+pub(super) struct Probe {
+    layout: BindGroupLayout,
+    pipeline: RenderPipeline,
+}
+impl Probe {
+    pub(super) fn new(gpu: &GpuDevice) -> Arc<Self> {
+        let shaders = build_shader_library(
+            &[("subsurface-physical-probe", SHADERS)],
+            &[crate::render2d_frame::shader_backend(gpu)],
+        )
+        .unwrap();
+        let mut entries: Vec<_> = (0..7)
+            .map(|binding| BindGroupLayoutEntry {
+                binding,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Texture {
+                    sample_type: match binding {
+                        5 => TextureSampleType::Depth,
+                        6 => TextureSampleType::Uint,
+                        _ => TextureSampleType::Float { filterable: false },
+                    },
+                    view_dimension: TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            })
+            .collect();
+        entries.push(BindGroupLayoutEntry {
+            binding: 7,
+            visibility: ShaderStages::FRAGMENT,
+            ty: BindingType::Buffer {
+                ty: BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        });
+        let layout = gpu
+            .create_bind_group_layout(&BindGroupLayoutDescriptor {
+                label: Some("subsurface_physical_probe"),
+                entries: &entries,
+            })
+            .unwrap();
+        let pipeline_layout = gpu
+            .create_pipeline_layout(&PipelineLayoutDescriptor {
+                label: Some("subsurface_physical_probe"),
+                bind_group_layouts: &[Some(&layout)],
+                immediate_size: 0,
+            })
+            .unwrap();
+        let module = gpu
+            .create_shader_module(&ShaderModuleDescriptor {
+                label: Some("subsurface_physical_probe"),
+                package: shaders
+                    .package(&VariantKey::new(
+                        "subsurface_physical_probe",
+                        BTreeSet::new(),
+                    ))
+                    .unwrap(),
+            })
+            .unwrap();
+        let pipeline = gpu
+            .create_render_pipeline(&RenderPipelineDescriptor {
+                label: Some("subsurface_physical_probe"),
+                layout: Some(&pipeline_layout),
+                vertex: VertexState {
+                    module: &module,
+                    entry_point: Some("vs_main"),
+                    buffers: &[],
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(FragmentState {
+                    module: &module,
+                    entry_point: Some("fs_main"),
+                    targets: &[Some(ColorTargetState {
+                        format: TextureFormat::Rgba8Uint,
+                        blend: None,
+                        write_mask: ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                primitive: PrimitiveState::default(),
+                depth_stencil: None,
+                multisample: MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
+            })
+            .unwrap();
+        Arc::new(Self { layout, pipeline })
+    }
+    pub(super) fn install(self: &Arc<Self>, app: &mut App, gpu: &GpuDevice, size: u32) -> Capture {
+        assert!(size > 0 && size * RECORDS <= 4096);
+        let target = app.world.resource_mut::<TextureStore>().create(
+            gpu,
+            &acacia_gpu::TextureDescriptor {
+                label: "subsurface_physical_probe",
+                size: Extent3d {
+                    width: size * RECORDS,
+                    height: size,
+                    depth_or_array_layers: 1,
+                },
+                format: TextureFormat::Rgba8Uint,
+                usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: TextureDimension::D2,
+            },
+        );
+        let source = Arc::new(Mutex::new(String::new()));
+        let feature = Diagnostic {
+            probe: Arc::clone(self),
+            target,
+            size,
+            source: Arc::clone(&source),
+        };
+        let pipeline = app.world.resource_mut::<FeaturePipeline>();
+        let at = pipeline.feature_index("acacia::opaque_unlit").unwrap();
+        pipeline.insert_feature(at, Box::new(feature));
+        Capture {
+            target,
+            size,
+            source,
+        }
+    }
+}
+
+pub(super) struct Capture {
+    target: TextureHandle,
+    size: u32,
+    source: Arc<Mutex<String>>,
+}
+impl Capture {
+    pub(super) fn read(&self, app: &App, gpu: &GpuDevice) -> Vec<u8> {
+        let textures = app.world.resource::<TextureStore>();
+        let bytes = pollster::block_on(acacia_gpu::read_texture_rgba8(
+            gpu,
+            textures.texture(self.target).unwrap(),
+            self.size * RECORDS,
+            self.size,
+        ));
+        assert_eq!(
+            bytes.len(),
+            (self.size * RECORDS * self.size * 4) as usize,
+            "physical diagnostic readback extent"
+        );
+        assert_eq!(
+            &*self.source.lock().unwrap(),
+            "sss_hdr",
+            "actual published diffusion output"
+        );
+        bytes
+    }
+}
+struct Diagnostic {
+    probe: Arc<Probe>,
+    target: TextureHandle,
+    size: u32,
+    source: Arc<Mutex<String>>,
+}
+impl RenderFeature for Diagnostic {
+    fn id(&self) -> &'static str {
+        "test::subsurface_physical_probe"
+    }
+    fn name(&self) -> &str {
+        "Subsurface physical diagnostic"
+    }
+    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+        if !graph.has_resource("sss_irradiance") {
+            return;
+        }
+        let source = graph.scene_color().to_owned();
+        *self.source.lock().unwrap() = source.clone();
+        graph.import_texture("subsurface_physical_probe", self.target);
+        let probe = Arc::clone(&self.probe);
+        let size = self.size;
+        graph.add_pass("subsurface_physical_probe", |b| {
+            for name in [
+                "hdr",
+                "sss_irradiance",
+                "albedo",
+                "normal",
+                &source,
+                "depth",
+                "model",
+            ] {
+                b.read(name);
+            }
+            b.write_to("subsurface_physical_probe");
+            b.set_side_effect();
+            b.set_execute_with_world(move |context, world, resources| {
+                let names = [
+                    "hdr",
+                    "sss_irradiance",
+                    "albedo",
+                    "normal",
+                    &source,
+                    "depth",
+                    "model",
+                ];
+                let views: Vec<_> = names
+                    .iter()
+                    .enumerate()
+                    .map(|(binding, name)| {
+                        let id = resources.resource_names[*name];
+                        let handle = resources.allocations.texture_handle(id).unwrap();
+                        resources.textures.texture(handle).unwrap().create_view(
+                            &TextureViewDescriptor {
+                                aspect: if binding == 5 {
+                                    TextureAspect::DepthOnly
+                                } else {
+                                    TextureAspect::All
+                                },
+                                ..Default::default()
+                            },
+                        )
+                    })
+                    .collect();
+                let mut entries: Vec<_> = views
+                    .iter()
+                    .enumerate()
+                    .map(|(binding, view)| BindGroupEntry {
+                        binding: binding as u32,
+                        resource: BindingResource::TextureView(view),
+                    })
+                    .collect();
+                let camera = world.resource::<CameraUniformBuffer>();
+                let buffer = resources.buffers.get(camera.buffer).unwrap();
+                entries.push(BindGroupEntry {
+                    binding: 7,
+                    resource: buffer.as_entire_binding(),
+                });
+                let group = resources
+                    .gpu
+                    .create_bind_group(&BindGroupDescriptor {
+                        label: Some("subsurface_physical_probe"),
+                        layout: &probe.layout,
+                        entries: &entries,
+                    })
+                    .unwrap();
+                let pass = context.pass();
+                pass.set_viewport(0.0, 0.0, (size * RECORDS) as f32, size as f32, 0.0, 1.0);
+                pass.set_scissor_rect(0, 0, size * RECORDS, size);
+                pass.set_pipeline(&probe.pipeline);
+                pass.set_bind_group(0, &group, &[]);
+                pass.draw(0..3, 0..1);
+            });
+        });
+    }
+}

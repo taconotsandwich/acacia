@@ -180,6 +180,21 @@ impl Plugin for UnlitPlugin {
         pipeline.add_feature(Box::new(CompositeFeature));
         pipeline.add_feature(Box::new(ImmediateOverlayFeature));
 
+        app.schedule.add_exclusive_system_to_set(
+            Phase::PreRender,
+            "SyncDiffusionProfiles",
+            crate::diffusion_profile::sync_diffusion_profiles,
+        );
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "SyncMaterialAssets",
+            "SyncDiffusionProfiles",
+        );
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "SyncDiffusionProfiles",
+            "PrepareAuthoredMaterials",
+        );
         // Register PreRender systems (ordered after FrustumCull from RenderPlugin3D)
         // The pipelines follow the target settings before anything this frame
         // makes bind groups from their layouts or draws with them.

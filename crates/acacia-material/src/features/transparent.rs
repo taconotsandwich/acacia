@@ -34,9 +34,10 @@ impl RenderFeature for TransparentFeature {
             .unwrap_or_default();
         let hdr_format = target_settings.hdr_format;
 
+        let scene = graph.scene_color().to_owned();
         graph.add_pass("transparent", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
-            b.write_color("hdr", hdr_format);
+            b.write_color(&scene, hdr_format);
             b.read_depth("depth");
             let lighting = LightingInputs::read(b);
             crate::vertex_media::VertexMedia::read(b);

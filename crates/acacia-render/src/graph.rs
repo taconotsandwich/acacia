@@ -53,6 +53,8 @@ pub(crate) enum ColorStart {
     /// views share, even where a pass sets a clear of its own; the textures
     /// the graph allocates, which hold nothing to keep, clear to the color.
     ClearAllocated(Color),
+    /// No authored background; imports load while fresh scratch initializes.
+    LoadImported,
     /// Every attachment keeps what it holds.
     Load,
 }
@@ -212,6 +214,7 @@ impl RenderGraph {
             writer: None,
             writers: Vec::new(),
             readers: Vec::new(),
+            packed_alpha: None,
         });
         self.resource_names.insert(name.to_string(), id);
         Ok(id)
@@ -242,6 +245,7 @@ impl RenderGraph {
             writer: None,
             writers: Vec::new(),
             readers: Vec::new(),
+            packed_alpha: None,
         });
         self.resource_names.insert(name.to_string(), id);
         Ok(id)
@@ -364,7 +368,9 @@ impl RenderGraph {
     /// graph keeping its imported attachments still keeps them.
     pub fn set_clear_color(&mut self, color: Color) {
         self.color_start = match self.color_start {
-            ColorStart::ClearAllocated(_) => ColorStart::ClearAllocated(color),
+            ColorStart::ClearAllocated(_) | ColorStart::LoadImported => {
+                ColorStart::ClearAllocated(color)
+            }
             ColorStart::Clear(_) | ColorStart::Load => ColorStart::Clear(color),
         };
     }
@@ -383,13 +389,13 @@ impl RenderGraph {
         self.color_start = ColorStart::ClearAllocated(color);
     }
 
-    /// The color the graph's own color attachments clear to, and the
-    /// imported ones too unless the graph keeps them. `None` means every
-    /// attachment loads.
+    /// The output's authored background, if any. A background-free output
+    /// still initializes fresh scratch; query the attachment load policy to
+    /// distinguish that from an explicit request to load every attachment.
     pub fn color_clear(&self) -> Option<Color> {
         match self.color_start {
             ColorStart::Clear(color) | ColorStart::ClearAllocated(color) => Some(color),
-            ColorStart::Load => None,
+            ColorStart::Load | ColorStart::LoadImported => None,
         }
     }
 
@@ -398,7 +404,9 @@ impl RenderGraph {
     pub fn clears_color(&self, name: &str) -> bool {
         match self.color_start {
             ColorStart::Clear(_) => true,
-            ColorStart::ClearAllocated(_) => self.imported_texture(name).is_none(),
+            ColorStart::ClearAllocated(_) | ColorStart::LoadImported => {
+                self.imported_texture(name).is_none()
+            }
             ColorStart::Load => false,
         }
     }
@@ -413,8 +421,11 @@ impl RenderGraph {
             VirtualResourceDesc::ImportedTexture { .. }
         );
         let graph_clear = match self.color_start {
-            ColorStart::ClearAllocated(_) if imported => return LoadOp::Load,
+            ColorStart::ClearAllocated(_) | ColorStart::LoadImported if imported => {
+                return LoadOp::Load;
+            }
             ColorStart::Clear(color) | ColorStart::ClearAllocated(color) => Some(color),
+            ColorStart::LoadImported => Some(Color::BLACK),
             ColorStart::Load => None,
         };
         if desc.reads.contains(&resource) {
@@ -423,6 +434,22 @@ impl RenderGraph {
         desc.color_clear(resource)
             .or(graph_clear)
             .map_or(LoadOp::Load, LoadOp::Clear)
+    }
+
+    /// Initialize scratch depth; explicit clears precede imported/same-frame loads.
+    pub(crate) fn depth_load(&self, pass: PassId, resource: VirtualResourceId) -> LoadOp<f32> {
+        let desc = &self.passes[pass.0 as usize];
+        let imported = matches!(
+            self.resources[resource.0 as usize].desc,
+            VirtualResourceDesc::ImportedTexture { .. }
+        );
+        if desc.clear_depth {
+            LoadOp::Clear(1.0)
+        } else if desc.reads.contains(&resource) || (imported && !self.clear_depth) {
+            LoadOp::Load
+        } else {
+            LoadOp::Clear(1.0)
+        }
     }
 
     /// Whether the pass drawing into `resource` after `pass` loads what
@@ -437,6 +464,29 @@ impl RenderGraph {
             .skip_while(|&writer| writer != pass)
             .nth(1)
             .is_some_and(|next| matches!(self.color_load(next, resource), LoadOp::Load))
+    }
+
+    /// Whether a reader before the next overwrite needs these actual samples.
+    pub(crate) fn color_samples_needed_after(
+        &self,
+        writer: PassId,
+        resource: VirtualResourceId,
+    ) -> bool {
+        let next = self
+            .color_writers(resource)
+            .skip_while(|&pass| pass != writer)
+            .nth(1)
+            .map_or(u32::MAX, |pass| pass.0);
+        let nearest_alpha = self.resources[resource.0 as usize].packed_alpha.is_some();
+        self.passes
+            .iter()
+            .enumerate()
+            .skip(writer.0 as usize + 1)
+            .take_while(|(index, _)| *index as u32 <= next)
+            .any(|(_, pass)| {
+                pass.sampled_multisampled.contains(&resource)
+                    || (nearest_alpha && pass.sampled.contains(&resource))
+            })
     }
 
     /// Whether any pass drawing into `resource` loads it instead of
@@ -460,12 +510,12 @@ impl RenderGraph {
             })
     }
 
-    /// Configure whether depth attachments clear when first written.
+    /// Configure imported-depth clears; fresh graph-owned depth always initializes.
     pub fn set_depth_clear(&mut self, clear: bool) {
         self.clear_depth = clear;
     }
 
-    /// Whether depth attachments clear when first written.
+    /// Whether the output requests an initial clear of imported depth.
     pub fn clear_depth(&self) -> bool {
         self.clear_depth
     }

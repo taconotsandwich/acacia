@@ -32,6 +32,8 @@ mod reflections;
 pub mod retarget;
 pub use reflections::ReflectionProbesFeature;
 pub mod scene_color;
+mod subsurface;
+pub use subsurface::SubsurfaceFeature;
 mod shader_package;
 #[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
@@ -104,7 +106,8 @@ pub use material_shader::{
 };
 pub use pbr::{
     Anisotropy, Clearcoat, DeferredLightingPipelineRes, Eye, Hair, PbrMaterial,
-    PbrMaterialUniforms, PbrPipelineRes, ShadingModel, ShadingPath, Sheen, Specular, Transmission,
+    PbrMaterialUniforms, PbrPipelineRes, ShadingModel, ShadingPath, Sheen, Specular, Subsurface,
+    Transmission,
 };
 pub use pbr_features::{
     DeferredLightingFeature, ForwardOpaquePbrFeature, ForwardTransmissiveFeature, GBufferFeature,

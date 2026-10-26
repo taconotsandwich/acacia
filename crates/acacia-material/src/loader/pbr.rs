@@ -97,6 +97,11 @@ struct PbrMaterialDef {
     cornea_ior: f32,
     #[serde(default)]
     iris_depth: f32,
+    diffusion_profile: Option<String>,
+    #[serde(default = "default_true_f32")]
+    subsurface_mask: f32,
+    #[serde(default = "default_true_f32")]
+    subsurface_thickness: f32,
     #[serde(default)]
     base_color_sampler: TextureSampler,
     #[serde(default)]
@@ -152,10 +157,12 @@ impl AssetLoader for PbrMaterialLoader {
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<PbrMaterial, AssetError> {
         let def: PbrMaterialDef = decode_material_definition(bytes)?;
 
+        let diffusion_profile =
+            parse_asset_handle::<crate::DiffusionProfile>(def.diffusion_profile.as_deref(), ctx)?;
         let clearcoat = def.clearcoat.clamp(0.0, 1.0);
-        let clearcoat_texture = parse_texture_handle(def.clearcoat_texture.as_deref(), ctx)?;
+        let clearcoat_texture = parse_asset_handle(def.clearcoat_texture.as_deref(), ctx)?;
         let clearcoat_normal_texture =
-            parse_texture_handle(def.clearcoat_normal_texture.as_deref(), ctx)?;
+            parse_asset_handle(def.clearcoat_normal_texture.as_deref(), ctx)?;
         // A material "uses" clearcoat when the coat strength is non-zero or a
         // coat strength texture is bound; only then does it set the lobe flag
         // that promotes the opaque draw to the forward path. A coat-free
@@ -171,7 +178,7 @@ impl AssetLoader for PbrMaterialLoader {
             def.sheen_color[1].max(0.0),
             def.sheen_color[2].max(0.0),
         ];
-        let sheen_color_texture = parse_texture_handle(def.sheen_color_texture.as_deref(), ctx)?;
+        let sheen_color_texture = parse_asset_handle(def.sheen_color_texture.as_deref(), ctx)?;
         // A material "uses" sheen when any sheen color component is non-zero or a
         // sheen color texture is bound (a black tint with no texture contributes
         // nothing). Only then does it set the sheen lobe flag; a sheen-free
@@ -188,7 +195,7 @@ impl AssetLoader for PbrMaterialLoader {
             def.specular_color[1].max(0.0),
             def.specular_color[2].max(0.0),
         ];
-        let specular_texture = parse_texture_handle(def.specular_texture.as_deref(), ctx)?;
+        let specular_texture = parse_asset_handle(def.specular_texture.as_deref(), ctx)?;
         // A material "uses" the specular lobe when its strength or tint is
         // away from (1.0, white): they scale the base F0, which the G-buffer
         // cannot carry. The IOR sets that F0, which the G-buffer does carry,
@@ -198,18 +205,18 @@ impl AssetLoader for PbrMaterialLoader {
         }
 
         let transmission = def.transmission.clamp(0.0, 1.0);
-        let transmission_texture = parse_texture_handle(def.transmission_texture.as_deref(), ctx)?;
+        let transmission_texture = parse_asset_handle(def.transmission_texture.as_deref(), ctx)?;
         // A material "uses" transmission when the factor is non-zero or a
         // transmission texture is bound. The flag routes the draw to the
         // forward transmissive pass (after the scene-color snapshot); this is
         // glass-like light transport, not alpha blending, so alpha mode is not
         // consulted here.
-        if transmission > 0.0 || transmission_texture.is_some() {
+        if transmission > 0.0 || (transmission_texture.is_some() && diffusion_profile.is_none()) {
             lobe_flags |= crate::material::MATERIAL_FLAG_TRANSMISSION;
         }
 
         let anisotropy_strength = def.anisotropy_strength.clamp(-1.0, 1.0);
-        let anisotropy_texture = parse_texture_handle(def.anisotropy_texture.as_deref(), ctx)?;
+        let anisotropy_texture = parse_asset_handle(def.anisotropy_texture.as_deref(), ctx)?;
         // A material "uses" anisotropy when the (clamped) strength is non-zero
         // or a direction/strength texture is bound. A rotation on its own does
         // not stretch an isotropic highlight, so it never sets the flag; the
@@ -225,15 +232,15 @@ impl AssetLoader for PbrMaterialLoader {
             base_color: def.base_color,
             metallic: def.metallic.clamp(0.0, 1.0),
             roughness: def.roughness.clamp(0.04, 1.0),
-            albedo_texture: parse_texture_handle(def.albedo_texture.as_deref(), ctx)?,
+            albedo_texture: parse_asset_handle(def.albedo_texture.as_deref(), ctx)?,
             albedo_runtime_texture: None,
-            normal_texture: parse_texture_handle(def.normal_texture.as_deref(), ctx)?,
-            metallic_roughness_texture: parse_texture_handle(
+            normal_texture: parse_asset_handle(def.normal_texture.as_deref(), ctx)?,
+            metallic_roughness_texture: parse_asset_handle(
                 def.metallic_roughness_texture.as_deref(),
                 ctx,
             )?,
             emissive_color: def.emissive_color,
-            emissive_texture: parse_texture_handle(def.emissive_texture.as_deref(), ctx)?,
+            emissive_texture: parse_asset_handle(def.emissive_texture.as_deref(), ctx)?,
             normal_scale: def.normal_scale,
             occlusion_strength: def.occlusion_strength,
             emissive_strength: def.emissive_strength,
@@ -272,6 +279,9 @@ impl AssetLoader for PbrMaterialLoader {
             hair_scatter: def.hair_scatter.clamp(0.0, 1.0),
             cornea_ior: def.cornea_ior.max(1.0),
             iris_depth: def.iris_depth.max(0.0),
+            diffusion_profile,
+            subsurface_mask: def.subsurface_mask,
+            subsurface_thickness: def.subsurface_thickness,
             samplers: [
                 def.base_color_sampler,
                 def.normal_sampler,
@@ -285,6 +295,9 @@ impl AssetLoader for PbrMaterialLoader {
                 def.anisotropy_sampler,
             ],
         };
+        material
+            .validate_subsurface()
+            .map_err(|error| AssetError::Deserialize(error.to_owned()))?;
         material.normalize_samplers();
         Ok(material)
     }

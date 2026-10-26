@@ -129,7 +129,7 @@ macro_rules! ssr_build {
             b.read("normal");
             b.read("metallic_roughness");
             b.read_buffer("ssr_hiz_pyramid");
-            b.read("hdr");
+            let scene = b.read_scene_color();
             b.write_color("ssr_result", acacia_gpu::TextureFormat::Rgba16Float);
             b.set_compute_execute_with_world(move |ctx, world, res| {
                 let Some(&depth_id) = res.resource_names.get("depth_linear") else {
@@ -144,7 +144,7 @@ macro_rules! ssr_build {
                     tracing::warn!("ssr: metallic_roughness resource not found");
                     return;
                 };
-                let Some(&hdr_id) = res.resource_names.get("hdr") else {
+                let Some(&hdr_id) = res.resource_names.get(scene.as_str()) else {
                     tracing::warn!("ssr: hdr resource not found");
                     return;
                 };

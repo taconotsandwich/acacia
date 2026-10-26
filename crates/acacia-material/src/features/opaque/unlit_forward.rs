@@ -28,9 +28,10 @@ impl OpaqueUnlitFeature {
             .map(|g| g.enabled)
             .unwrap_or(false);
 
+        let scene = graph.scene_color().to_owned();
         graph.add_pass("unlit_forward", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
-            b.write_color("hdr", hdr_format);
+            b.write_color(&scene, hdr_format);
             // When the deferred pipeline has already written depth (via
             // GBufferFeature), we must only *read* it so we do not become a
             // new writer.  Becoming a writer would make us the last writer of

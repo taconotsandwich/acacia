@@ -42,6 +42,12 @@ pub enum VirtualResourceDesc {
     },
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct PackedAlphaInputs {
+    pub(crate) model: VirtualResourceId,
+    pub(crate) depth: VirtualResourceId,
+}
+
 /// A virtual resource in the render graph. Tracks its description,
 /// which pass writes it, and which passes read it.
 pub struct VirtualResource {
@@ -50,6 +56,7 @@ pub struct VirtualResource {
     pub(crate) writer: Option<super::pass::PassId>,
     pub(crate) writers: Vec<super::pass::PassId>,
     pub(crate) readers: Vec<super::pass::PassId>,
+    pub(crate) packed_alpha: Option<PackedAlphaInputs>,
 }
 
 #[cfg(test)]

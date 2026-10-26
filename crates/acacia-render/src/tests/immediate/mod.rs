@@ -101,9 +101,14 @@ fn features_register_on_opposite_sides_of_presentation() {
         builder.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
         builder.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
     });
+    graph.add_pass("diffusion", |builder| {
+        builder.read("hdr");
+        builder.write_color("sss_hdr", acacia_gpu::TextureFormat::Rgba16Float);
+        builder.publish_scene_color("sss_hdr");
+    });
     ImmediateDepthFeature.build(&mut graph, &world);
     graph.add_pass("tonemap", |builder| {
-        builder.read("hdr");
+        builder.read_scene_color();
         builder.write_color("ldr", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
     });
     graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
@@ -119,6 +124,7 @@ fn features_register_on_opposite_sides_of_presentation() {
         compiled_pass_names(&graph, &compiled),
         vec![
             "scene",
+            "diffusion",
             "immediate_depth",
             "tonemap",
             "composite",

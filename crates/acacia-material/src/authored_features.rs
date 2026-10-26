@@ -83,6 +83,9 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     registry.register("acacia::deferred_lighting", |_settings, _context| {
         Ok(Box::new(DeferredLightingFeature))
     });
+    registry.register("acacia::subsurface", |_settings, _context| {
+        Ok(Box::new(crate::SubsurfaceFeature::new()))
+    });
     registry.register("acacia::depth_of_field", |settings, _context| {
         Ok(Box::new(DepthOfFieldFeature::with_config(
             DepthOfFieldConfig {

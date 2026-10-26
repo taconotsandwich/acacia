@@ -78,10 +78,20 @@ fn fs_main(in: FullscreenOutput) -> DeferredLightingOutput {
     let light = add_pbr_lighting(ambient, direct);
     var output: DeferredLightingOutput;
 #ifdef HAS_SSS_SPLIT
-    let sharp = light.specular * camera.pre_exposure + surface.emissive;
+    let mask = surface_subsurface_mask(surface);
+    if mask == 0.0 {
+        // Ineligible pixels use the ordinary expression, avoiding a split
+        // round-trip even when another material in this output scatters.
+        let color = pbr_radiance(surface, light) * camera.pre_exposure + surface.emissive;
+        output.color = vec4<f32>(min(color, vec3<f32>(HALF_MAX)), 1.0);
+        output.irradiance = vec4<f32>(0.0);
+        return output;
+    }
     let diffuse = light.diffuse_irradiance * camera.pre_exposure;
+    let sharp = light.specular * camera.pre_exposure + surface.emissive
+        + diffuse * surface.base_color.rgb * (1.0 - mask);
     output.color = vec4<f32>(min(sharp, vec3<f32>(HALF_MAX)), 1.0);
-    output.irradiance = vec4<f32>(min(diffuse, vec3<f32>(HALF_MAX)), 0.0);
+    output.irradiance = vec4<f32>(min(diffuse * mask, vec3<f32>(HALF_MAX)), mask);
 #else
     let color = pbr_radiance(surface, light) * camera.pre_exposure + surface.emissive;
     output.color = vec4<f32>(min(color, vec3<f32>(HALF_MAX)), 1.0);

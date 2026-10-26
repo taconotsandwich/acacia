@@ -1,5 +1,4 @@
 use acacia_core::AssetId;
-use acacia_image::Texture;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::Handle;
@@ -169,15 +168,15 @@ fn parse_alpha_mode(s: &str) -> Result<AlphaMode, AssetError> {
     Err(AssetError::Deserialize(format!("unknown alpha_mode: {s}")))
 }
 
-fn parse_texture_handle(
+fn parse_asset_handle<T: acacia_core::Asset>(
     value: Option<&str>,
     ctx: &mut LoadContext,
-) -> Result<Option<Handle<Texture>>, AssetError> {
-    let id = parse_texture_asset_id(value)?;
-    Ok(texture_handle_from_id(id, ctx))
+) -> Result<Option<Handle<T>>, AssetError> {
+    let id = parse_asset_id(value)?;
+    Ok(asset_handle_from_id(id, ctx))
 }
 
-fn parse_texture_asset_id(value: Option<&str>) -> Result<Option<AssetId>, AssetError> {
+fn parse_asset_id(value: Option<&str>) -> Result<Option<AssetId>, AssetError> {
     let Some(value) = value else {
         return Ok(None);
     };
@@ -187,10 +186,13 @@ fn parse_texture_asset_id(value: Option<&str>) -> Result<Option<AssetId>, AssetE
         .map_err(|e: acacia_core::AssetIdParseError| AssetError::Deserialize(e.to_string()))
 }
 
-fn texture_handle_from_id(id: Option<AssetId>, ctx: &mut LoadContext) -> Option<Handle<Texture>> {
+fn asset_handle_from_id<T: acacia_core::Asset>(
+    id: Option<AssetId>,
+    ctx: &mut LoadContext,
+) -> Option<Handle<T>> {
     id.map(|id| {
         ctx.add_dependency(id);
-        Handle::<Texture>::new(id)
+        Handle::<T>::new(id)
     })
 }
 
@@ -216,7 +218,7 @@ impl AssetLoader for MaterialLoader {
 
         let alpha_mode = parse_alpha_mode(&def.alpha_mode)?;
 
-        let albedo_texture = parse_texture_handle(def.albedo_texture.as_deref(), ctx)?;
+        let albedo_texture = parse_asset_handle(def.albedo_texture.as_deref(), ctx)?;
 
         Ok(UnlitMaterial {
             base_color: def.base_color,
@@ -251,15 +253,15 @@ impl AssetLoader for StylizedMaterialLoader {
             shade_color: def.shade_color,
             rim_color: def.rim_color,
             outline_color: def.outline_color,
-            albedo_texture: parse_texture_handle(def.albedo_texture.as_deref(), ctx)?,
+            albedo_texture: parse_asset_handle(def.albedo_texture.as_deref(), ctx)?,
             albedo_runtime_texture: None,
-            normal_texture: parse_texture_handle(def.normal_texture.as_deref(), ctx)?,
-            shade_texture: parse_texture_handle(def.shade_texture.as_deref(), ctx)?,
-            shade_mask_texture: parse_texture_handle(def.shade_mask_texture.as_deref(), ctx)?,
-            matcap_texture: parse_texture_handle(def.matcap_texture.as_deref(), ctx)?,
-            matcap_mask_texture: parse_texture_handle(def.matcap_mask_texture.as_deref(), ctx)?,
-            rim_mask_texture: parse_texture_handle(def.rim_mask_texture.as_deref(), ctx)?,
-            outline_mask_texture: parse_texture_handle(def.outline_mask_texture.as_deref(), ctx)?,
+            normal_texture: parse_asset_handle(def.normal_texture.as_deref(), ctx)?,
+            shade_texture: parse_asset_handle(def.shade_texture.as_deref(), ctx)?,
+            shade_mask_texture: parse_asset_handle(def.shade_mask_texture.as_deref(), ctx)?,
+            matcap_texture: parse_asset_handle(def.matcap_texture.as_deref(), ctx)?,
+            matcap_mask_texture: parse_asset_handle(def.matcap_mask_texture.as_deref(), ctx)?,
+            rim_mask_texture: parse_asset_handle(def.rim_mask_texture.as_deref(), ctx)?,
+            outline_mask_texture: parse_asset_handle(def.outline_mask_texture.as_deref(), ctx)?,
             alpha_mode: parse_alpha_mode(&def.alpha_mode)?,
             tiling: def.tiling,
             offset: def.offset,

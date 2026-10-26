@@ -74,6 +74,8 @@ pub struct PassDescriptor {
     /// the depth it attaches, nor the reads that only order it after a
     /// previous writer.
     pub(crate) sampled: Vec<VirtualResourceId>,
+    /// Texture attachments sampled before resolving their individual samples.
+    pub(crate) sampled_multisampled: Vec<VirtualResourceId>,
     pub(crate) buffer_writes: Vec<VirtualResourceId>,
     pub(crate) buffer_reads: Vec<VirtualResourceId>,
 }
@@ -95,6 +97,7 @@ impl PassDescriptor {
             depth_layer: None,
             reads: Vec::new(),
             sampled: Vec::new(),
+            sampled_multisampled: Vec::new(),
             buffer_writes: Vec::new(),
             buffer_reads: Vec::new(),
         }

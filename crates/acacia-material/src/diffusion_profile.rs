@@ -12,7 +12,11 @@ use serde::Deserialize;
 
 use crate::loader::decode_material_definition;
 
+mod gpu;
+mod sync;
+pub(crate) use gpu::DiffusionProfileGpu;
 mod table;
+pub(crate) use sync::sync_diffusion_profiles;
 
 pub use table::{
     DiffusionProfileTable, GpuDiffusionProfile, DIFFUSION_PROFILE_ENERGY, DIFFUSION_PROFILE_SLOTS,

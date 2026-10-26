@@ -739,3 +739,12 @@ gpu-motion-blur:
 [env("LP_NUM_THREADS", "0")]
 gpu-shadow-timings:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-shader-aot --features gpu-timings --test integration -- rendering_path::shadow_timings:: --ignored --nocapture --test-threads=1
+
+
+[group("gpu"), group("general")]
+[metadata("id=gpu.subsurface-timings", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest", "exclusive=true")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+[env("LP_NUM_THREADS", "0")]
+gpu-subsurface-timings:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-shader-aot --features gpu-timings --test integration -- mixed_camera_jobs::rendering_path::subsurface_timings::burley_diffusion_1080p_thirty_percent_cost --exact --ignored --nocapture --test-threads=1

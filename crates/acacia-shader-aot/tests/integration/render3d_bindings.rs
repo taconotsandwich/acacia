@@ -234,3 +234,159 @@ fn portable_deferred_split_keeps_diffuse_apart_from_specular_and_emission() {
         &gpu,
     ));
 }
+
+#[test]
+fn subsurface_profiles_spread_incident_light() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface::diffusion_spreads_incident_light(&gpu);
+}
+
+#[test]
+fn portable_subsurface_profiles_spread_incident_light() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface::diffusion_spreads_incident_light(&gpu);
+}
+
+#[test]
+fn subsurface_controls_survive_r16float_storage() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_storage::qualify(&gpu);
+}
+
+#[test]
+fn portable_subsurface_controls_survive_r16float_storage() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_storage::qualify(&gpu);
+}
+
+#[test]
+fn subsurface_resolve_keeps_native_rgb_and_msaa_samples() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_resolve::qualify(&gpu);
+}
+
+#[test]
+fn portable_subsurface_resolve_keeps_native_rgb_and_msaa_samples() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_resolve::qualify(&gpu);
+}
+
+#[test]
+fn subsurface_fixture_shaders_validate() {
+    for set in render3d::sky::subsurface_storage::SHADERS
+        .iter()
+        .chain(render3d::sky::subsurface_resolve::SHADERS)
+        .chain(render3d::sky::subsurface_mixed::SHADERS)
+        .chain(render3d::sky::subsurface_physical::SHADERS)
+    {
+        acacia_shader::validate_variant_set(set).unwrap();
+    }
+}
+
+#[test]
+fn subsurface_output_preserves_ordinary_msaa_slabs() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_mixed::qualify(&gpu);
+}
+
+#[test]
+fn portable_subsurface_output_preserves_ordinary_msaa_slabs() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_mixed::qualify(&gpu);
+}
+
+#[test]
+fn subsurface_physical_diffusion_preserves_edges_and_radius() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_physical::qualify(&gpu);
+}
+
+#[test]
+fn portable_subsurface_physical_diffusion_preserves_edges_and_radius() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_physical::qualify(&gpu);
+}
+
+#[test]
+fn subsurface_finite_field_preserves_energy_and_profile() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_physical::quality::qualify(&gpu);
+}
+
+#[test]
+fn portable_subsurface_finite_field_preserves_energy_and_profile() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_physical::quality::qualify(&gpu);
+}
+
+#[test]
+fn subsurface_gradients_preserve_masks_and_iris() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_physical::matrix::gradients(&gpu);
+}
+
+#[test]
+fn portable_subsurface_gradients_preserve_masks_and_iris() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_physical::matrix::gradients(&gpu);
+}
+
+#[test]
+fn subsurface_outputs_preserve_viewports_and_dont_clear() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_physical::matrix::outputs(&gpu);
+}
+
+#[test]
+fn portable_subsurface_outputs_preserve_viewports_and_dont_clear() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_physical::matrix::outputs(&gpu);
+}
+
+#[test]
+fn subsurface_captures_preserve_raw_diffusion_and_history() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_physical::matrix::captures(&gpu);
+}
+
+#[test]
+fn portable_subsurface_captures_preserve_raw_diffusion_and_history() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::subsurface_physical::matrix::captures(&gpu);
+}

@@ -67,6 +67,7 @@ pub(super) fn collect_draw_lists_for_camera(
         .unwrap_or_default();
     let mut instance_buffer = world.remove_resource::<InstanceBuffer>();
     let mut indirect_draws = world.remove_resource::<IndirectDrawBuffer>();
+    let profiles = world.get_resource::<crate::DiffusionProfileTable>();
     draw_lists.clear();
 
     let mut live_entities: HashSet<Entity> = HashSet::new();
@@ -100,6 +101,7 @@ pub(super) fn collect_draw_lists_for_camera(
                 entity,
                 renderer.material,
                 Some(&material_store),
+                profiles.as_deref(),
                 Some(&authored_materials),
                 &mut material_bind_groups,
                 &gpu,
@@ -248,6 +250,7 @@ pub(super) fn collect_draw_lists_for_camera(
                     entity,
                     renderer.material,
                     Some(&material_store),
+                    profiles.as_deref(),
                     Some(&authored_materials),
                     &mut material_bind_groups,
                     &gpu,
@@ -408,6 +411,7 @@ pub(super) fn collect_draw_lists_for_camera(
                 entity,
                 renderer.material,
                 Some(&material_store),
+                profiles.as_deref(),
                 Some(&authored_materials),
                 &mut material_bind_groups,
                 &gpu,
@@ -540,6 +544,7 @@ pub(super) fn collect_draw_lists_for_camera(
                     meshes: &mut mesh_gpu_store,
                     materials: &mut material_bind_groups,
                     material_store: Some(&material_store),
+                    profiles: profiles.as_deref(),
                     authored_materials: Some(&authored_materials),
                     defaults: &default_materials,
                     shadows: None,
@@ -549,6 +554,7 @@ pub(super) fn collect_draw_lists_for_camera(
         }
     }
 
+    drop(profiles);
     model_bind_groups.cleanup_stale(&live_entities, &mut buffers, &mut bind_groups);
     let material_store = world.resource::<MaterialStore>();
     let authored_store = world.resource::<AuthoredMaterialStore>();

@@ -154,6 +154,25 @@ impl Default for Eye {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct Subsurface {
+    pub profile: Option<acacia_loader::Handle<crate::DiffusionProfile>>,
+    pub mask: f32,
+    pub thickness: f32,
+    pub texture_asset: Option<acacia_loader::Handle<acacia_image::Texture>>,
+}
+
+impl Default for Subsurface {
+    fn default() -> Self {
+        Self {
+            profile: None,
+            mask: 1.0,
+            thickness: 1.0,
+            texture_asset: None,
+        }
+    }
+}
+
 impl super::PbrMaterial {
     pub fn clearcoat(&self) -> Clearcoat {
         Clearcoat {
@@ -282,6 +301,22 @@ impl super::PbrMaterial {
     pub fn set_eye(&mut self, value: Eye) {
         self.cornea_ior = value.cornea_ior;
         self.iris_depth = value.iris_depth;
+    }
+
+    pub fn subsurface(&self) -> Subsurface {
+        Subsurface {
+            profile: self.diffusion_profile.clone(),
+            mask: self.subsurface_mask,
+            thickness: self.subsurface_thickness,
+            texture_asset: self.transmission_texture.clone(),
+        }
+    }
+
+    pub fn set_subsurface(&mut self, value: Subsurface) {
+        self.diffusion_profile = value.profile;
+        self.subsurface_mask = value.mask;
+        self.subsurface_thickness = value.thickness;
+        self.transmission_texture = value.texture_asset;
     }
 
     pub fn shading_path(&self) -> ShadingPath {
