@@ -370,8 +370,18 @@ impl BackgroundWorkCoordinator {
                 }
             };
             let status = match profile {
-                Ok(_) => render.lighting_status(&session.snapshot().inspector_target_id),
-                Err(error) => format!("Bake profile: {error}"),
+                Ok(profile) => {
+                    render
+                        .update_lighting_guides(profile, session.presentation().show_texel_density);
+                    render.lighting_status(&profile, &session.snapshot().inspector_target_id)
+                }
+                Err(error) => {
+                    render.update_lighting_guides(
+                        acacia_light3d::LightingBakeProfile::default(),
+                        false,
+                    );
+                    format!("Bake profile: {error}")
+                }
             };
             if session.presentation().lighting_status != status {
                 session.presentation_mut().lighting_status = status;

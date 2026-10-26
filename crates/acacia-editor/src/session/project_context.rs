@@ -285,6 +285,7 @@ impl EditorSession {
         self.presentation.reparent_marked_node.clear();
         self.presentation.lighting_profile = None;
         self.presentation.lighting_status.clear();
+        self.presentation.show_texel_density = false;
         self.presentation.structure_selection = Default::default();
         self.presentation.inspector.ui_document = Default::default();
         self.jobs.reset_project();

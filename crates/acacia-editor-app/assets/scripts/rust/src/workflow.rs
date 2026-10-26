@@ -31,6 +31,7 @@ impl EditorWorkflow {
             "create-lighting-profile",
             "use-lighting-profile",
             "default-lighting-profile",
+            "show-texel-density",
         ]
         .into_iter()
         .find(|name| UiActionId::from_name(name) == action)?;
@@ -76,6 +77,12 @@ impl EditorWorkflow {
                     LightingBakeAction::Scene { profile }
                 };
                 services.start_lighting_bake(action).map(|_| ())
+            }
+            "show-texel-density" => {
+                let mut session = services.session().borrow_mut();
+                let show = !session.presentation().show_texel_density;
+                session.presentation_mut().show_texel_density = show;
+                Ok(())
             }
             "use-lighting-profile" => {
                 let mut session = services.session().borrow_mut();

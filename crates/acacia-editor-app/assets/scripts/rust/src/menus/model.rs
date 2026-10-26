@@ -275,6 +275,18 @@ pub fn build(
                     None,
                     true,
                 ),
+                Entry::Separator,
+                {
+                    let mut toggle = command(
+                        "show-texel-density",
+                        "Show Texel Density",
+                        world_3d && editing,
+                        None,
+                        true,
+                    );
+                    toggle.checked = Some(snapshot.presentation.show_texel_density);
+                    Entry::Item(toggle)
+                },
             ],
         ),
         super::nodes::menu(snapshot, capabilities, authoring),

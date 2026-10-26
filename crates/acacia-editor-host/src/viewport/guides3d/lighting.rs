@@ -1,5 +1,6 @@
 use super::*;
 use acacia_light3d::{ProbeVolume, ProbeVolumeData, ReflectionProbe, ReflectionProbeInfluence};
+use acacia_render3d::{MeshFilter3D, MeshRenderer3D};
 
 const GUIDE: [u8; 4] = [90, 190, 230, 150];
 const SELECTED: [u8; 4] = [130, 225, 255, 255];
@@ -131,5 +132,68 @@ impl ViewportRenderer {
                     }
                 },
             );
+        self.draw_texel_density(marks, view);
+    }
+
+    fn draw_texel_density(&self, marks: &mut OverlayMarks, view: Mat4) {
+        let Some(settings) = self
+            .app
+            .world
+            .get_resource::<super::super::lighting::LightingGuideView>()
+            .filter(|settings| settings.density)
+        else {
+            return;
+        };
+        let Some(entity) = self.selected_entity() else {
+            return;
+        };
+        let Some(renderer) = self.app.world.get_component::<MeshRenderer3D>(entity) else {
+            return;
+        };
+        let Some(filter) = self.app.world.get_component::<MeshFilter3D>(entity) else {
+            return;
+        };
+        let Some(mesh) = filter.mesh.get() else {
+            return;
+        };
+        let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity) else {
+            return;
+        };
+        let matrix = glam::Affine3A::from_scale_rotation_translation(
+            transform.scale,
+            transform.rotation,
+            transform.position,
+        );
+        let Ok(density) = acacia_lightbake::lightmap_density(
+            &mesh,
+            matrix,
+            settings.profile.lightmap_texels_per_unit as f32 * renderer.lightmap_scale,
+            settings.profile.lightmap_max_size,
+        ) else {
+            return;
+        };
+        let ratio = density.actual_texels_per_unit / density.requested_texels_per_unit;
+        let color = if ratio < 0.9 {
+            [245, 90, 70, 255]
+        } else if ratio > 1.1 {
+            [80, 150, 255, 255]
+        } else {
+            [80, 225, 120, 255]
+        };
+        let indices = if mesh.indices.is_empty() {
+            (0..mesh.positions.len() as u32).collect()
+        } else {
+            mesh.indices.clone()
+        };
+        let triangles = indices.as_chunks::<3>().0;
+        let stride = triangles.len().div_ceil(4096).max(1);
+        for triangle in triangles.iter().step_by(stride) {
+            let points = triangle.map(|index| {
+                matrix.transform_point3(Vec3::from_array(mesh.positions[index as usize]))
+            });
+            for (a, b) in [(0, 1), (1, 2), (2, 0)] {
+                self.draw_world_segment(marks, points[a], points[b], view, color);
+            }
+        }
     }
 }

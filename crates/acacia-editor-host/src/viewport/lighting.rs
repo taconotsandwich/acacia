@@ -1,8 +1,11 @@
 use super::*;
-use acacia_light3d::{ProbeVolume, ProbeVolumeData, ReflectionProbe};
+use acacia_light3d::{
+    LightingBakeProfile, LightmapData, ProbeVolume, ProbeVolumeData, ReflectionProbe,
+};
 use acacia_loader::AssetServer;
 use acacia_material::{ReflectionBakeRequests, ReflectionBakeTicket};
 use acacia_node::NodeInstanceSource;
+use acacia_render3d::{GlobalIllumination, MeshFilter3D, MeshRenderer3D};
 
 impl ViewportRenderer {
     pub(crate) fn request_reflection_bakes(
@@ -48,7 +51,7 @@ impl ViewportRenderer {
 }
 
 impl ViewportRenderer {
-    pub(crate) fn lighting_status(&self, node: &str) -> String {
+    pub(crate) fn lighting_status(&self, profile: &LightingBakeProfile, node: &str) -> String {
         let Some(entity) = self
             .entity_to_node
             .iter()
@@ -98,7 +101,48 @@ impl ViewportRenderer {
                 })
                 .unwrap_or_else(|| "No ready baked reflection data.".into());
         }
-        String::new()
+        let Some(renderer) = self.app.world.get_component::<MeshRenderer3D>(entity) else {
+            return String::new();
+        };
+        let Some(filter) = self.app.world.get_component::<MeshFilter3D>(entity) else {
+            return "Lightmap: no MeshFilter3D.".into();
+        };
+        let Some(mesh) = filter.mesh.get() else {
+            return "Lightmap: imported mesh is not ready.".into();
+        };
+        let Some(transform) = self
+            .app
+            .world
+            .get_component::<acacia_ecs::GlobalTransform3D>(entity)
+        else {
+            return String::new();
+        };
+        let matrix = glam::Affine3A::from_scale_rotation_translation(
+            transform.scale,
+            transform.rotation,
+            transform.position,
+        );
+        let mode = match renderer.global_illumination {
+            GlobalIllumination::Lightmap => "Lightmap",
+            GlobalIllumination::ProbeVolumes => "Probe volumes",
+        };
+        match acacia_lightbake::lightmap_density(
+            &mesh,
+            matrix,
+            profile.lightmap_texels_per_unit as f32 * renderer.lightmap_scale,
+            profile.lightmap_max_size,
+        ) {
+            Ok(report) => {
+                let baked = self
+                    .baked_data::<LightmapData>(entity, LightmapData::baked_path)
+                    .map(|data| format!("baked {} x {}", data.size()[0], data.size()[1]))
+                    .unwrap_or_else(|| "no ready baked lightmap".into());
+                format!("GI: {mode}; UV1 present (authored/generated provenance is not retained by the importer); density {:.2}/{:.2} texels/m; {} x {}{}; {baked}",
+                    report.actual_texels_per_unit, report.requested_texels_per_unit, report.resolution, report.resolution,
+                    if report.capped { " (size capped)" } else { "" })
+            }
+            Err(error) => format!("GI: {mode}; lightmap: {error}"),
+        }
     }
 
     pub(super) fn baked_data<T: acacia_core::Asset>(
@@ -114,5 +158,32 @@ impl ViewportRenderer {
             .or_else(|| (!source.source_path.is_empty()).then(|| source.source_path.clone()))?;
         let path = path(std::path::Path::new(&scene), source.source_node);
         server.load_key::<T>(&path.to_string_lossy()).ok()?.get()
+    }
+}
+
+#[derive(Clone, PartialEq)]
+pub(super) struct LightingGuideView {
+    pub profile: LightingBakeProfile,
+    pub density: bool,
+}
+impl acacia_ecs::Resource for LightingGuideView {}
+
+impl ViewportRenderer {
+    pub(crate) fn set_lighting_guide_view(
+        &mut self,
+        profile: LightingBakeProfile,
+        density: bool,
+    ) -> bool {
+        let next = LightingGuideView { profile, density };
+        if self
+            .app
+            .world
+            .get_resource::<LightingGuideView>()
+            .is_some_and(|current| *current == next)
+        {
+            return false;
+        }
+        self.app.world.insert_resource(next);
+        true
     }
 }

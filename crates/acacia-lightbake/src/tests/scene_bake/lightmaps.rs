@@ -64,6 +64,13 @@ fn lightmap_raster_uses_uv1_world_transforms_and_density() {
         Ok(8)
     );
     assert_eq!(lightmap_raster::resolution(&mesh, transform, 4.0, 8), Ok(8));
+    let report = lightmap_raster::lightmap_density(&mesh, transform, 4.0, 8).unwrap();
+    assert_eq!(report.resolution, 8);
+    assert!(report.capped);
+    assert_eq!(report.requested_texels_per_unit, 4.0);
+    assert!((report.actual_texels_per_unit - 8.0 / 6.0_f32.sqrt()).abs() < 1e-5);
+    assert!(lightmap_raster::lightmap_density(&mesh, transform, f32::NAN, 8).is_err());
+    assert!(lightmap_raster::lightmap_density(&mesh, transform, 4.0, 0).is_err());
     let texels = lightmap_raster::rasterize(&mesh, transform, 4).unwrap();
     for y in 0..4 {
         for x in 0..4 {

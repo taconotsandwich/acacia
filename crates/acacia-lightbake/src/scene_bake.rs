@@ -10,6 +10,7 @@
 mod gather;
 mod lightmap_denoise;
 mod lightmap_raster;
+pub use lightmap_raster::{lightmap_density, LightmapDensity};
 mod lightmaps;
 mod load;
 mod placement;

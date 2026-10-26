@@ -35,6 +35,7 @@ pub struct EditorPresentation {
     pub build: build::BuildView,
     /// Transient selection/display only; all bake settings remain in LightingBakeProfile.
     pub lighting_profile: Option<String>,
+    pub show_texel_density: bool,
     pub lighting_status: String,
     #[cfg(feature = "editor-package-acacia-ui")]
     pub ui_preview_mode: preview::UiDocumentPreviewMode,

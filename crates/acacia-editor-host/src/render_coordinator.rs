@@ -143,8 +143,27 @@ impl RenderCoordinator {
     }
 
     #[cfg(feature = "editor-package-acacia-rendering3d")]
-    pub(crate) fn lighting_status(&self, node: &str) -> String {
-        self.state().viewport.lighting_status(node)
+    pub(crate) fn lighting_status(
+        &self,
+        profile: &acacia_light3d::LightingBakeProfile,
+        node: &str,
+    ) -> String {
+        self.state().viewport.lighting_status(profile, node)
+    }
+
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    pub fn update_lighting_guides(
+        &self,
+        profile: acacia_light3d::LightingBakeProfile,
+        density: bool,
+    ) {
+        let changed = self
+            .state_mut()
+            .viewport
+            .set_lighting_guide_view(profile, density);
+        if changed {
+            self.request_viewport(2);
+        }
     }
 
     #[cfg(feature = "editor-package-acacia-rendering3d")]
