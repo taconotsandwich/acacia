@@ -137,9 +137,6 @@ fn prepare_images(
     if same_images && same_table && world.get_resource::<ReflectionLighting>().is_some() {
         return Ok(());
     }
-    if world.get_resource::<IblBrdfLut>().is_none() {
-        world.insert_resource(IblBrdfLut::new(gpu, shaders)?);
-    }
     if state.copy.is_none() {
         state.copy = Some(Arc::new(copy::ReflectionCopy::new(gpu, shaders)?));
     }

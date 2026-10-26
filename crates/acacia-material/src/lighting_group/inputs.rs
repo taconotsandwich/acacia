@@ -2,7 +2,7 @@
 
 use acacia_ecs::World;
 use acacia_gpu::api::{BindGroup, Texture, TextureViewDimension};
-use acacia_light3d::{EnvironmentLighting, IblBrdfLut};
+use acacia_light3d::EnvironmentLighting;
 use acacia_render::{PassBuilder, RenderResources};
 
 use super::{
@@ -186,7 +186,6 @@ impl LightingInputs {
             })
             .flatten();
         let sky = world.get_resource::<EnvironmentLighting>();
-        let brdf_lut = world.get_resource::<IblBrdfLut>();
         let capture = world
             .get_resource::<acacia_render::camera::CurrentRenderCameraOutput>()
             .is_some_and(|output| output.capture);
@@ -207,13 +206,11 @@ impl LightingInputs {
                     .as_ref()
                     .zip(sky.as_deref().map(|sky| &sky.cube.sampler))
             });
-        let environment =
-            (sky.is_some() || reflections.is_some() || brdf_lut.is_some()).then_some(Environment {
-                prefiltered,
-                brdf_lut: brdf_lut.as_deref(),
-                irradiance: sky.as_deref().map(|sky| &sky.sh),
-                reflection_probes: reflections.map(|lighting| &lighting.table),
-            });
+        let environment = (sky.is_some() || reflections.is_some()).then_some(Environment {
+            prefiltered,
+            irradiance: sky.as_deref().map(|sky| &sky.sh),
+            reflection_probes: reflections.map(|lighting| &lighting.table),
+        });
 
         let probe_volumes = world.get_resource::<crate::probe_volumes::ProbeVolumeLighting>();
         let sources = LightingSources {

@@ -165,7 +165,6 @@ pub fn growth_rebinds_draws_and_retains_encoded_resources(fixture: &mut Fixture)
         &LightingSources {
             environment: Some(acacia_material::Environment {
                 prefiltered: None,
-                brdf_lut: None,
                 irradiance: Some(&sky.sh),
                 reflection_probes: None,
             }),

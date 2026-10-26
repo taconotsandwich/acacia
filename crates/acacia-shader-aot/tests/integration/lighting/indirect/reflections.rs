@@ -2,7 +2,7 @@ use super::reflection_assets::{cube, fill_sky, packed_probes, sky, solid};
 use crate::lighting::direct::scene::{configs, shader_library, wall_point, LitScene};
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::GpuDevice;
-use acacia_light3d::{EnvironmentLighting, IblBrdfLut, ReflectionProbe, ReflectionProbeInfluence};
+use acacia_light3d::{EnvironmentLighting, ReflectionProbe, ReflectionProbeInfluence};
 use acacia_material::PbrMaterial;
 use glam::{Quat, Vec3};
 
@@ -96,9 +96,6 @@ fn check_blending(gpu: &GpuDevice) {
             roughness: 0.1,
             ..Default::default()
         });
-        scene
-            .world_mut()
-            .insert_resource(IblBrdfLut::new(gpu, &shaders).unwrap());
         scene
             .world_mut()
             .insert_resource(sky(gpu, Vec3::new(0.0, 4.0, 0.0)));

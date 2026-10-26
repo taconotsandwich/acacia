@@ -91,6 +91,10 @@ pub(super) fn composed_mixed_app(
             acacia_material::shader_registry::SHADER_VARIANT_SETS,
         ),
         (
+            "acacia-light3d",
+            acacia_light3d::shader_registry::VARIANT_SETS,
+        ),
+        (
             "acacia-render3d",
             acacia_render3d::shader_registry::VARIANT_SETS,
         ),

@@ -1,5 +1,5 @@
 use acacia_gpu::{api, BufferUsages, GpuDevice};
-use acacia_light3d::{EnvironmentLighting, IblBrdfLut};
+use acacia_light3d::EnvironmentLighting;
 use acacia_material::PbrMaterial;
 use glam::Vec3;
 
@@ -15,9 +15,6 @@ fn check_sky(gpu: &GpuDevice) {
             dark.pixel(dark.width / 2, dark.height / 2).max_element() < 0.0001,
             "{config}: an unlit scene must have no ambient light"
         );
-        scene
-            .world_mut()
-            .insert_resource(IblBrdfLut::new(gpu, &shaders).unwrap());
         let mut coefficients = [[0.0f32; 4]; 9];
         coefficients[0] = [2.0, 3.0, 4.0, 0.0];
         coefficients[3] = [0.5, -0.5, 1.0, 0.0];

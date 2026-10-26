@@ -128,7 +128,7 @@ fn lighting_shader_preprocesses_successfully() {
 fn lighting_shader_binds_ibl_in_the_lighting_group() {
     let source = PbrMaterial::lighting_shader_source_with_defines(&BTreeSet::new());
     assert!(source.contains("ibl_prefilter"));
-    assert!(source.contains("ibl_brdf_lut"));
+    assert!(source.contains("lighting_lookup"));
     assert!(source.contains("IblParams"));
     assert!(source.contains("@group(1) @binding(10)"));
     assert!(!source.contains("@group(3)"));

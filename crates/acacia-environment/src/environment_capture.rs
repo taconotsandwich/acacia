@@ -1,7 +1,6 @@
 //! The environment the scene is lit by: the sky drawn behind it, captured
 //! into a cube in the frame graph and filtered there into the image-based
-//! lighting the scene's materials read, an [`IblPrefilteredEnv`] with the
-//! [`IblBrdfLut`] it is read with. Its
+//! lighting the scene's materials read, an [`IblPrefilteredEnv`]. Its
 //! irradiance is projected to spherical harmonics there too, which the
 //! [`EnvironmentLighting`] holds with the cube.
 //!
@@ -21,7 +20,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{BindGroup, TextureViewDescriptor, TextureViewDimension};
 use acacia_gpu::{GpuDevice, GpuDeviceId, TextureHandle, TextureStore};
-use acacia_light3d::{EnvironmentLighting, IblBrdfLut, IblPrefilteredEnv};
+use acacia_light3d::{EnvironmentLighting, IblPrefilteredEnv};
 use acacia_render::RenderGraph;
 use acacia_render3d::skybox::Skybox;
 use acacia_render3d::{AuthoredSkyCubemap, SkyEnvironmentUpdate};
@@ -103,7 +102,6 @@ enum Source {
 /// What becomes of the world's image-based lighting this frame.
 #[derive(Default)]
 struct Lighting {
-    brdf: Option<IblBrdfLut>,
     /// The capture's targets to insert, once a capture ran.
     insert: Option<IblPrefilteredEnv>,
     /// The sky's lighting to insert, after each capture.
@@ -156,9 +154,8 @@ impl EnvironmentCapture {
             return Ok(());
         };
         if self.gpu.is_none() {
-            let (capture, brdf) = CaptureGpu::new(&gpu, shaders.library())?;
+            let capture = CaptureGpu::new(&gpu, shaders.library())?;
             self.gpu = Some(Arc::new(capture));
-            lighting.brdf = Some(brdf);
         }
         let capture = Arc::clone(self.gpu.as_ref().expect("capture made"));
         if self.clouds.is_some() != clouds.is_some() {
@@ -405,9 +402,6 @@ pub(crate) fn prepare_environment_capture(world: &mut World) {
     if lighting.remove {
         world.remove_resource::<IblPrefilteredEnv>();
         world.remove_resource::<EnvironmentLighting>();
-    }
-    if let Some(brdf) = lighting.brdf {
-        world.insert_resource(brdf);
     }
     if let Some(prefiltered) = lighting.insert {
         world.insert_resource(prefiltered);

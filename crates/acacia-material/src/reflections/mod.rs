@@ -4,7 +4,7 @@ use std::sync::Arc;
 use acacia_ecs::{Active, Entity, GlobalTransform3D, Resource, World};
 use acacia_gpu::{api, GpuDevice};
 use acacia_light3d::{
-    IblBrdfLut, ReflectionProbe, ReflectionProbeData, ReflectionProbeInfluence, ReflectionProbeMode,
+    ReflectionProbe, ReflectionProbeData, ReflectionProbeInfluence, ReflectionProbeMode,
 };
 use acacia_loader::{AssetServer, Handle};
 use acacia_node::NodeInstanceSource;

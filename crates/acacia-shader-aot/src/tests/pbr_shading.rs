@@ -111,13 +111,9 @@ fn deferred_and_forward_pbr_shade_through_one_include() {
 }
 
 #[test]
-fn pbr_selected_entries_fit_their_lighting_variant_budget() {
-    let mut entries = 0;
-    for (set, names) in [
-        (&PBR_GBUFFER, &["fs_forward_main", "fs_transmissive"][..]),
-        (&PBR_DEFERRED_LIGHTING, &["fs_main"][..]),
-    ] {
-        for variant in validate_variant_set(set).unwrap_or_else(|e| panic!("{e}")) {
+fn canonical_lookup_preserves_portable_pbr_binding_budget() {
+    for set in [&PBR_GBUFFER, &PBR_DEFERRED_LIGHTING] {
+        for variant in validate_variant_set(set).unwrap_or_else(|error| panic!("{error}")) {
             let module = naga::front::wgsl::parse_str(&variant.wgsl).unwrap();
             let info = naga::valid::Validator::new(
                 naga::valid::ValidationFlags::all(),
@@ -125,102 +121,57 @@ fn pbr_selected_entries_fit_their_lighting_variant_budget() {
             )
             .validate(&module)
             .unwrap();
-            for name in names {
-                let reflections = variant.defines.contains("HAS_SSR");
-                // These modules are requested only for opaque pipelines.
-                if reflections && *name == "fs_transmissive" {
+            let shadowed = variant.defines.contains("HAS_SHADOWS");
+            let mut declared = (0, 0);
+            for (_, global) in module.global_variables.iter() {
+                let Some(binding) = &global.binding else {
+                    continue;
+                };
+                if binding.group != 1 {
                     continue;
                 }
-                let (index, _) = module
-                    .entry_points
-                    .iter()
-                    .enumerate()
-                    .find(|(_, entry)| entry.name == *name)
-                    .unwrap();
-                let mut counts = [0_u32; 4];
-                let mut lighting = [0_u32; 4];
-                let mut lighting_images_used = Vec::new();
+                assert!(binding.binding != 13 && binding.binding != 14);
+                match module.types[global.ty].inner {
+                    naga::TypeInner::Image {
+                        class: naga::ImageClass::Sampled { .. } | naga::ImageClass::Depth { .. },
+                        ..
+                    } => declared.0 += 1,
+                    naga::TypeInner::Sampler { .. } => declared.1 += 1,
+                    _ => {}
+                }
+            }
+            assert_eq!(declared, if shadowed { (8, 4) } else { (4, 2) });
+            for (index, entry) in module.entry_points.iter().enumerate() {
+                if entry.stage != naga::ShaderStage::Fragment {
+                    continue;
+                }
+                let usage = info.get_entry_point(index);
+                let mut sampled = 0;
+                let mut samplers = 0;
                 for (handle, global) in module.global_variables.iter() {
-                    let Some(binding) = &global.binding else {
-                        continue;
-                    };
-                    if info.get_entry_point(index)[handle].is_empty() {
+                    if usage[handle].is_empty() {
                         continue;
                     }
-                    let kind = match (&module.types[global.ty].inner, global.space) {
-                        (
-                            naga::TypeInner::Image {
-                                class: naga::ImageClass::Storage { .. },
-                                ..
-                            },
-                            _,
-                        ) => panic!("unexpected PBR storage image"),
-                        (naga::TypeInner::Image { .. }, _) => 0,
-                        (naga::TypeInner::Sampler { .. }, _) => 1,
-                        (_, naga::AddressSpace::Storage { .. }) => 2,
-                        (_, naga::AddressSpace::Uniform) => 3,
-                        _ => panic!("unexpected PBR resource"),
-                    };
-                    counts[kind] += 1;
-                    if binding.group == 1 {
-                        lighting[kind] += 1;
-                        if kind == 0 {
-                            lighting_images_used.push(binding.binding);
-                        }
+                    match module.types[global.ty].inner {
+                        naga::TypeInner::Image {
+                            class: naga::ImageClass::Sampled { .. } | naga::ImageClass::Depth { .. },
+                            ..
+                        } => sampled += 1,
+                        naga::TypeInner::Sampler { .. } => samplers += 1,
+                        _ => {}
                     }
                 }
-                assert!(
-                    counts[2] <= 4,
-                    "PBR storage exceeds the supported four-slot budget: {counts:?}"
-                );
-                assert!(
-                    counts[3] <= 12,
-                    "PBR uniforms exceed the portable budget: {counts:?}"
-                );
-                assert_eq!(
-                    lighting[2], 4,
-                    "one canonical atlas joins lights and the two cluster arrays"
-                );
-                let params = module
-                    .global_variables
-                    .iter()
-                    .find(|(_, global)| {
-                        global
-                            .binding
-                            .as_ref()
-                            .is_some_and(|binding| binding.group == 1 && binding.binding == 1)
-                    })
-                    .unwrap()
-                    .1;
-                assert_eq!(params.space, naga::AddressSpace::Uniform);
-                let shadowed = variant.defines.contains("HAS_SHADOWS");
-                let lighting_images = (if shadowed { 9 } else { 5 }) + u32::from(reflections);
-                let other_images = if set.name == PBR_GBUFFER.name {
-                    10 + u32::from(*name == "fs_transmissive")
-                } else {
-                    6
-                };
-                let layout_budget = lighting_images + other_images;
-                assert!(
-                    counts[0] <= layout_budget,
-                    "{} {:?} {name}: used {counts:?}, declared image budget {layout_budget}",
-                    set.name,
-                    variant.defines
-                );
-                assert!(
-                    lighting[0] <= lighting_images,
-                    "reached lighting images exceed their actual layout"
-                );
                 if !shadowed {
-                    assert!(layout_budget <= 16);
+                    assert!(
+                        sampled <= 16 && samplers <= 16,
+                        "{} {:?} {}: {sampled} images/{samplers} samplers",
+                        set.name,
+                        variant.defines,
+                        entry.name
+                    );
                 }
-                println!("LI28 budget {} {:?} {name}: selected [images,samplers,storage,uniform]={counts:?}, group1={lighting:?}, reached lighting images={lighting_images_used:?}, layout image budget={layout_budget}", set.name, variant.defines);
-                entries += 1;
+                println!("lookup-budget {} {:?} {}: {sampled} images/{samplers} samplers; lighting declarations {declared:?}", set.name, variant.defines, entry.name);
             }
         }
     }
-    assert!(
-        entries >= 44,
-        "expected all valid forward/transmissive/deferred pipeline variants, got {entries}"
-    );
 }

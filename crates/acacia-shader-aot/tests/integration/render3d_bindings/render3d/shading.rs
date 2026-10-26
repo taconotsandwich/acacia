@@ -83,7 +83,6 @@ pub fn blended_glass_reflects_the_ambient_transmissive_glass_does(fixture: &mut 
     let sources = LightingSources {
         environment: Some(Environment {
             prefiltered: None,
-            brdf_lut: None,
             irradiance: Some(&sky.sh),
             reflection_probes: None,
         }),

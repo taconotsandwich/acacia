@@ -4,10 +4,10 @@
 // Heitz and Hill 2017). direct.wgsl sums it with the punctual lights.
 //
 // The table `just ltc-table` fits is lighting group 1's binding 18, its
-// sampler 19. Both layers are indexed by (perceptual roughness,
+// sampler 19, shared with the BRDF layer. Both LTC layers are indexed by (perceptual roughness,
 // sqrt(1 - NoV)):
-// - layer 0: M^-1 / M^-1[1][1], its elements (0,0), (0,2), (2,0), (2,2);
-// - layer 1: the GGX albedo, its Schlick Fresnel part, 0, and in .w the
+// - layer 1: M^-1 / M^-1[1][1], its elements (0,0), (0,2), (2,0), (2,2);
+// - layer 2: the GGX albedo, its Schlick Fresnel part, 0, and in .w the
 //   horizon-clipped form factor of a sphere cap over its unclipped one,
 //   indexed instead by (cap centre's cosine to the normal * 0.5 + 0.5, form
 //   factor).
@@ -16,18 +16,7 @@
 // area-light highlights. direct.wgsl applies their shared map visibility.
 #import "../brdf.wgsl"
 #import "surface.wgsl"
-#import "../diffusion_profile.wgsl"
-
-@group(1) @binding(18) var ltc_table: texture_2d_array<f32>;
-@group(1) @binding(19) var ltc_sampler: sampler;
-
-const LTC_SIZE: f32 = 64.0;
-
-// The light loop is non-uniform control flow, so every read names its level.
-fn ltc_texel(uv: vec2<f32>, layer: i32) -> vec4<f32> {
-    let centred = uv * ((LTC_SIZE - 1.0) / LTC_SIZE) + 0.5 / LTC_SIZE;
-    return textureSampleLevel(ltc_table, ltc_sampler, centred, layer, 0.0);
-}
+#import "lookup.wgsl"
 
 // The horizon-clipped form factor of a shape whose vector form factor has
 // length `form_factor` and `z` the cosine of its direction to the normal.

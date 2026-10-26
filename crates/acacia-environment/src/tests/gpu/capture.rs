@@ -11,7 +11,7 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, TextureHandle, TextureStore};
 use acacia_light3d::{
-    AtmosphereLight, DirectionalLight3D, EnvironmentLighting, IblBrdfLut, IblPrefilteredEnv,
+    AtmosphereLight, DirectionalLight3D, EnvironmentLighting, IblPrefilteredEnv,
     PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT,
 };
 use acacia_render3d::skybox::Skybox;
@@ -135,10 +135,6 @@ fn has_lighting(app: &App) -> bool {
     prefiltered
 }
 
-fn has_brdf(app: &App) -> bool {
-    app.world.get_resource::<IblBrdfLut>().is_some()
-}
-
 /// The view the scene's atmosphere is captured from.
 fn capture_view(app: &App) -> GpuSkyView {
     let luts = app.world.resource::<AtmosphereLuts>();
@@ -227,7 +223,6 @@ fn check_sky(app: &App, gpu: &GpuDevice, view: &GpuSkyView) {
 pub(super) fn check_atmosphere_capture(gpu: &GpuDevice) {
     let mut app = super::app(gpu);
     assert!(render(&mut app, gpu).is_empty(), "no sky");
-    assert!(!has_brdf(&app));
     assert!(!has_lighting(&app));
     // A view's pre-exposure is not the capture's.
     set_output(&mut app, None, 1.0e-4);
@@ -253,7 +248,6 @@ pub(super) fn check_atmosphere_capture(gpu: &GpuDevice) {
     );
     assert_eq!(render(&mut app, gpu), [BUILD[0], BUILD[1], CAPTURE]);
     assert_eq!(captures(&app), 1);
-    assert!(has_brdf(&app));
     assert!(!has_lighting(&app), "the lighting waits for its capture");
     assert!(render(&mut app, gpu).is_empty(), "the sky is unchanged");
     assert!(has_lighting(&app));
@@ -293,7 +287,6 @@ pub(super) fn check_atmosphere_capture(gpu: &GpuDevice) {
     app.world.set_component_enabled::<Atmosphere>(entity, false);
     assert!(render_with(&mut app, gpu, SkyEnvironmentUpdate::EveryFrame).is_empty());
     assert!(!has_lighting(&app), "without a sky, no light from one");
-    assert!(has_brdf(&app));
     app.world.set_component_enabled::<Atmosphere>(entity, true);
     assert!(render(&mut app, gpu).is_empty(), "the cube still holds it");
     assert!(has_lighting(&app));
@@ -465,7 +458,6 @@ pub(super) fn check_cubemap_capture(gpu: &GpuDevice) {
         enabled: true,
     });
     assert_eq!(render(&mut app, gpu), [CAPTURE]);
-    assert!(has_brdf(&app));
     assert!(!has_lighting(&app), "the lighting waits for its capture");
     assert!(render(&mut app, gpu).is_empty(), "the sky is unchanged");
     assert!(has_lighting(&app));

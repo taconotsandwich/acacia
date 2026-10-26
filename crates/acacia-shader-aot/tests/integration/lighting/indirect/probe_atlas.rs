@@ -1,5 +1,8 @@
+//! The probe-volume atlas reaches the GPU texel for texel, and its table
+//! byte for byte.
+
 use acacia_gpu::api::{Buffer, BufferDescriptor, CommandEncoderDescriptor};
-use acacia_gpu::{BufferUsages, GpuDevice};
+use acacia_gpu::{BufferUsages, GpuDevice, Origin3d};
 use acacia_light3d::{
     ProbeVolume, ProbeVolumeAtlas, ProbeVolumeAtlasEntry, ProbeVolumeAtlasGpu, ProbeVolumeData,
     ProbeVolumeSample,
@@ -48,20 +51,25 @@ fn pack(volumes: &[(ProbeVolume, ProbeVolumeData)]) -> ProbeVolumeAtlas {
     ProbeVolumeAtlas::pack(&entries).unwrap()
 }
 
-fn bytes(gpu: &GpuDevice, source: &Buffer) -> Vec<u8> {
-    let staging = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("probe_atlas_readback"),
-            size: source.size(),
-            usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-        })
-        .unwrap();
-    let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
-        label: Some("probe_atlas_readback"),
-    });
-    encoder.copy_buffer_to_buffer(source, 0, &staging, 0, source.size());
-    let after = gpu.submit(encoder.finish()).unwrap();
-    pollster::block_on(gpu.read_buffer(&staging, 0..staging.size(), Some(after))).unwrap()
+fn read(gpu: &GpuDevice, buffer: &Buffer, after: acacia_gpu::SubmissionId) -> Vec<u8> {
+    pollster::block_on(gpu.read_buffer(buffer, 0..buffer.size(), Some(after))).unwrap()
+}
+
+/// The atlas texture's Rgba16Float channels, read back row by row.
+fn texels(gpu: &GpuDevice, atlas: &ProbeVolumeAtlasGpu) -> Vec<u16> {
+    super::super::readback::texture_bytes(
+        gpu,
+        atlas.texture(),
+        0,
+        Origin3d::default(),
+        atlas.texture().size(),
+        8,
+    )
+    .as_chunks::<2>()
+    .0
+    .iter()
+    .map(|word| u16::from_le_bytes(*word))
+    .collect()
 }
 
 fn expected(atlas: &ProbeVolumeAtlas) -> Vec<u8> {
