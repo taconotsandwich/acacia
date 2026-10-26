@@ -515,3 +515,6 @@ fn is_library_kind(kind: &TargetKind) -> bool {
 #[cfg(test)]
 #[path = "tests/cargo_inventory/mod.rs"]
 mod tests;
+
+#[cfg(test)]
+pub(crate) use feature_gate::attribute_gate;

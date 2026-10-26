@@ -12,7 +12,7 @@ impl Program {
         let Some(function) = &item.names.process else {
             return false;
         };
-        let all = item.names.selected(&[], &BTreeSet::new());
+        let all = item.names.selected(&[], &BTreeSet::new(), None);
         let spawns = all
             .iter()
             .flat_map(|names| &names.spawns)
@@ -88,7 +88,7 @@ impl Program {
     fn inspection_macros(&self, id: Id) -> bool {
         self.item(id)
             .names
-            .selected(&[], &BTreeSet::new())
+            .selected(&[], &BTreeSet::new(), None)
             .iter()
             .flat_map(|names| &names.macros)
             .all(|path| self.standard_macro(id, path, "format"))

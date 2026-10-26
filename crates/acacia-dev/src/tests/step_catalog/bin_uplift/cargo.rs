@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::effects::{Build, Effects, Env, Place, Reader, Slot, Via};
 use super::filters;
+use super::program::Compiler;
 use super::reach::{every_test, Target};
 use super::sites::Site;
 use super::variables::changes_build;
@@ -105,6 +106,11 @@ fn profile<'a>(cargo: &CargoCommandSelection<'a>) -> &'a str {
 fn folder(cargo: &CargoCommandSelection<'_>, env: &Env) -> Option<String> {
     profile_folder(cargo.target_dir, cargo.target, profile(cargo), env)
 }
+
+#[path = "cargo_targets.rs"]
+mod cargo_targets;
+#[path = "compiler_features.rs"]
+mod compiler_features;
 
 impl Reader<'_> {
     /// The folder a Cargo call a bin or test makes uses, from the
@@ -374,8 +380,9 @@ impl Reader<'_> {
                     | ExecutingTarget::Bench(_)
             )
         });
+        let build = self.identity(cargo, std::slice::from_ref(&test.package), true, call);
+        let compiler = self.compiler(cargo, &test.package, &build, true, call);
         if needs_bins {
-            let build = self.identity(cargo, std::slice::from_ref(&test.package), true, call);
             for bin in &self.analysis.workspace.members[&test.package].bins {
                 let slot = Slot {
                     folder: folder.clone(),
@@ -403,28 +410,34 @@ impl Reader<'_> {
             let sites = match target {
                 ExecutingTarget::Library => {
                     analysis.krate(&test.package, Target::Library).map(|krate| {
-                        analysis.tests(krate, |name, ignored| {
-                            filters::selects(&selection, name, ignored)
-                        })
+                        analysis.tests(
+                            krate,
+                            |name, ignored| filters::selects(&selection, name, ignored),
+                            compiler.features.as_ref(),
+                        )
                     })
                 }
                 ExecutingTarget::Binary(name) => analysis
                     .krate(&test.package, Target::Binary(name))
                     .map(|krate| {
-                        analysis.tests(krate, |name, ignored| {
-                            filters::selects(&selection, name, ignored)
-                        })
+                        analysis.tests(
+                            krate,
+                            |name, ignored| filters::selects(&selection, name, ignored),
+                            compiler.features.as_ref(),
+                        )
                     }),
                 ExecutingTarget::IntegrationTest(name) | ExecutingTarget::Bench(name) => analysis
                     .krate(&test.package, Target::Test(name))
                     .map(|krate| {
-                        analysis.tests(krate, |name, ignored| {
-                            filters::selects(&selection, name, ignored)
-                        })
+                        analysis.tests(
+                            krate,
+                            |name, ignored| filters::selects(&selection, name, ignored),
+                            compiler.features.as_ref(),
+                        )
                     }),
                 ExecutingTarget::CustomHarness(name) => analysis
                     .krate(&test.package, Target::Test(name))
-                    .map(|krate| analysis.main(krate, &harness)),
+                    .map(|krate| analysis.main(krate, &harness, compiler.features.as_ref())),
                 // Doc tests compile from comments, which the guard does not
                 // read; Cargo builds examples but does not run them.
                 ExecutingTarget::DocTests(_)
@@ -432,7 +445,7 @@ impl Reader<'_> {
                 | ExecutingTarget::Unsupported(_) => None,
             };
             for site in sites.into_iter().flatten() {
-                self.site(&site, &place, true, call.env, effects, call.depth + 1);
+                self.site(&site, &place, &compiler, call.env, effects, call.depth + 1);
             }
         }
         Ok(())
@@ -475,9 +488,9 @@ impl Reader<'_> {
             bin,
             under: false,
         };
-        effects
-            .writes
-            .insert((slot.clone(), self.identity(cargo, &packages, false, call)));
+        let build = self.identity(cargo, &packages, false, call);
+        let compiler = self.compiler(cargo, package, &build, false, call);
+        effects.writes.insert((slot.clone(), build));
         effects.uses(slot.clone(), Via::Run);
         let words = line
             .get(split + 1..)
@@ -485,7 +498,14 @@ impl Reader<'_> {
             .iter()
             .map(|word| (*word).to_owned())
             .collect::<Vec<_>>();
-        self.follow(&slot, &words, call.env, effects, call.depth);
+        self.follow(
+            &slot,
+            &words,
+            compiler.features.as_ref(),
+            call.env,
+            effects,
+            call.depth,
+        );
         Ok(())
     }
 
@@ -573,38 +593,16 @@ impl Reader<'_> {
                 }
             }
             if !cargo.execution_flags.contains(&"--no-run") {
+                let compiler = Compiler {
+                    test: true,
+                    features: None,
+                };
                 for site in self.package_tests(package, &targets) {
-                    self.site(&site, &place, true, call.env, effects, call.depth + 1);
+                    self.site(&site, &place, &compiler, call.env, effects, call.depth + 1);
                 }
             }
         }
         Ok(())
-    }
-
-    /// What the canonical Cargo selection admits, before following its tests.
-    fn package_tests(&self, package: &str, targets: &BTreeSet<ExecutingTarget>) -> BTreeSet<Site> {
-        let analysis = self.analysis;
-        let mut sites = BTreeSet::new();
-        for target in targets {
-            let (selected, custom) = match target {
-                ExecutingTarget::Library => (Target::Library, false),
-                ExecutingTarget::Binary(name) => (Target::Binary(name), false),
-                ExecutingTarget::IntegrationTest(name) | ExecutingTarget::Bench(name) => {
-                    (Target::Test(name), false)
-                }
-                ExecutingTarget::CustomHarness(name) => (Target::Test(name), true),
-                _ => continue,
-            };
-            let Some(krate) = analysis.krate(package, selected) else {
-                continue;
-            };
-            sites.extend(if custom {
-                analysis.main(krate, &[])
-            } else {
-                analysis.tests(krate, every_test)
-            });
-        }
-        sites
     }
 }
 

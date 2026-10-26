@@ -5,15 +5,15 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::filters::test_name;
-use super::program::Id;
+use super::program::{Compiler, Features, Id};
 use super::sites::{self, Site};
 use super::source::{Ignored, Kind};
 use super::workspace::Workspace;
 
 /// A run: its crate, entries, dispatch words and compiler test context.
-type Run = (usize, Vec<Id>, Vec<String>, bool);
+type Run = (usize, Vec<Id>, Vec<String>, Compiler);
 type ItemSites = BTreeMap<Id, BTreeSet<Site>>;
-type SiteContext = (Vec<String>, Option<usize>);
+type SiteContext = (Vec<String>, Option<usize>, Option<Features>);
 
 pub(super) struct Analysis {
     pub(super) workspace: Workspace,
@@ -72,23 +72,36 @@ impl Analysis {
         krate: usize,
         entries: Vec<Id>,
         words: &[String],
-        test: bool,
+        compiler: Compiler,
     ) -> BTreeSet<Site> {
         let program = &self.workspace.program;
-        let key = (krate, entries, program.dispatching(words), test);
+        let key = (krate, entries, program.dispatching(words), compiler);
         if let Some(found) = self.reached.borrow().get(&key) {
             return found.clone();
         }
         let mut contexts = self.sites.borrow_mut();
         let sites = contexts
-            .entry((key.2.clone(), test.then_some(krate)))
-            .or_insert_with(|| sites::sites(&self.workspace, &key.2, test.then_some(krate)));
+            .entry((
+                key.2.clone(),
+                key.3.test.then_some(krate),
+                key.3.features.clone(),
+            ))
+            .or_insert_with(|| {
+                sites::sites(
+                    &self.workspace,
+                    &key.2,
+                    key.3.test.then_some(krate),
+                    key.3.features.as_ref(),
+                )
+            });
+        let links = program.compiler_links(krate, key.3.features.as_ref());
         let found = program
             .reach(
                 key.1.iter().copied(),
                 &key.2,
-                program.links(krate),
-                test.then_some(krate),
+                &links,
+                key.3.test.then_some(krate),
+                key.3.features.as_ref(),
                 usize::MAX,
             )
             .into_keys()
@@ -107,6 +120,7 @@ impl Analysis {
         &self,
         krate: usize,
         selects: impl Fn(&str, Ignored) -> bool,
+        features: Option<&Features>,
     ) -> BTreeSet<Site> {
         let items = &self.workspace.program.crates[krate].unit.items;
         let entries = items
@@ -120,11 +134,24 @@ impl Analysis {
             })
             .map(|(at, _)| (krate, at))
             .collect();
-        self.reached(krate, entries, &[], true)
+        self.reached(
+            krate,
+            entries,
+            &[],
+            Compiler {
+                test: true,
+                features: features.cloned(),
+            },
+        )
     }
 
     /// The sites `main` of `krate` reaches when its arguments are `words`.
-    pub(super) fn main(&self, krate: usize, words: &[String]) -> BTreeSet<Site> {
+    pub(super) fn main(
+        &self,
+        krate: usize,
+        words: &[String],
+        features: Option<&Features>,
+    ) -> BTreeSet<Site> {
         let items = &self.workspace.program.crates[krate].unit.items;
         let entries = items
             .iter()
@@ -138,7 +165,15 @@ impl Analysis {
             .kind
             .split('+')
             .any(|kind| matches!(kind, "test" | "bench"));
-        self.reached(krate, entries, words, test)
+        self.reached(
+            krate,
+            entries,
+            words,
+            Compiler {
+                test,
+                features: features.cloned(),
+            },
+        )
     }
 }
 

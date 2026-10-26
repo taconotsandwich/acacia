@@ -4,6 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::cargo_inventory::{attribute_gate, FeaturePredicate};
 use syn::buffer::{Cursor, TokenBuffer};
 use syn::visit::{self, Visit};
 use syn::{Lit, Pat, UseTree};
@@ -13,6 +14,8 @@ pub(super) mod call_syntax;
 mod directory_syntax;
 #[path = "process_syntax.rs"]
 pub(super) mod process_syntax;
+#[path = "selection.rs"]
+mod selection;
 #[path = "vector_tracking.rs"]
 mod vector_tracking;
 use vector_tracking::Vector;
@@ -45,6 +48,9 @@ pub(super) struct Names {
     pub(super) binding_patterns_unknown: bool,
     pub(super) directories: Vec<directory_syntax::Directory>,
     pub(super) process: Option<process_syntax::Function>,
+    pub(super) feature_gate: Option<FeaturePredicate>,
+    pub(super) feature_conditional: bool,
+    pub(super) feature_unknown: bool,
     pub(super) call_arity: Option<usize>,
     pub(super) method_syntax_unknown: bool,
     pub(super) methods: BTreeMap<String, BTreeSet<Option<usize>>>,
@@ -78,34 +84,9 @@ impl Names {
 
     fn take_bindings(&mut self, other: Names) {
         self.local_bindings.extend(other.local_bindings);
+        self.method_syntax_unknown |= other.method_syntax_unknown;
+        self.feature_unknown |= other.feature_unknown;
         self.binding_patterns_unknown |= other.binding_patterns_unknown;
-    }
-
-    /// Select only an unguarded match of the proven first user argument.
-    /// Missing, unknown and unrelated values keep every possible arm.
-    pub(super) fn selected(&self, words: &[String], proven: &BTreeSet<Argument>) -> Vec<&Names> {
-        let mut selected = vec![self];
-        for branch in &self.matches {
-            let chosen = branch
-                .first_argument
-                .as_ref()
-                .filter(|origin| proven.contains(*origin))
-                .and_then(|_| words.first());
-            let kept = branch
-                .arms
-                .iter()
-                .filter(|(literals, _)| chosen.is_some_and(|word| literals.contains(word)))
-                .collect::<Vec<_>>();
-            let arms = if kept.is_empty() {
-                branch.arms.iter().collect()
-            } else {
-                kept
-            };
-            for (_, names) in arms {
-                selected.extend(names.selected(words, proven));
-            }
-        }
-        selected
     }
 
     /// Every literal an arm of one of its `match`es tests, in arms too.
@@ -181,6 +162,13 @@ fn literal_pattern(pattern: &Pat) -> Option<Vec<String>> {
 impl<'ast> Visit<'ast> for Collector {
     fn visit_attribute(&mut self, attribute: &'ast syn::Attribute) {
         self.names.method_syntax_unknown = true;
+        self.names.feature_unknown |= !attribute.path().is_ident("cfg")
+            || attribute_gate(
+                [attribute],
+                std::path::Path::new("<source reach>"),
+                "attribute",
+            )
+            .is_err();
         visit::visit_attribute(self, attribute);
     }
 
@@ -383,10 +371,13 @@ impl<'ast> Visit<'ast> for Collector {
     }
 
     fn visit_expr_match(&mut self, expr: &'ast syn::ExprMatch) {
+        for attribute in &expr.attrs {
+            self.visit_attribute(attribute);
+        }
         if !expr
             .arms
             .iter()
-            .any(|arm| literal_pattern(&arm.pat).is_some())
+            .any(|arm| literal_pattern(&arm.pat).is_some() || !arm.attrs.is_empty())
         {
             visit::visit_expr_match(self, expr);
             return;
@@ -406,6 +397,23 @@ impl<'ast> Visit<'ast> for Collector {
         let mut arms = Vec::new();
         for arm in &expr.arms {
             let names = Names::of(|collector| {
+                collector.names.feature_conditional = !arm.attrs.is_empty();
+                for attribute in &arm.attrs {
+                    collector.visit_attribute(attribute);
+                }
+                if arm
+                    .attrs
+                    .iter()
+                    .all(|attribute| attribute.path().is_ident("cfg"))
+                {
+                    collector.names.feature_gate = attribute_gate(
+                        arm.attrs.iter(),
+                        std::path::Path::new("<source reach>"),
+                        "match arm",
+                    )
+                    .ok()
+                    .flatten();
+                }
                 collector
                     .names
                     .take_bindings(Names::of(|bindings| bindings.visit_pat(&arm.pat)));

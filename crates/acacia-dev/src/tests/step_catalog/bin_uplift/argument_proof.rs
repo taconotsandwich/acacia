@@ -13,13 +13,16 @@ impl Program {
         id: Id,
         words: &[String],
         test: Option<usize>,
+        features: Option<&super::Features>,
     ) -> Vec<&super::super::names::Names> {
         let proven = if words.is_empty() {
             BTreeSet::new()
         } else {
             self.argument_inputs(id, test)
         };
-        self.item(id).names.selected(words, &proven)
+        self.item(id)
+            .names
+            .selected(words, &proven, self.feature_values(id, features))
     }
 
     /// A private helper's first snapshot is the process argument only when
@@ -170,7 +173,7 @@ impl Program {
             })
             && item
                 .names
-                .selected(&[], &BTreeSet::new())
+                .selected(&[], &BTreeSet::new(), None)
                 .iter()
                 .all(|names| {
                     !names.local_items
@@ -239,7 +242,7 @@ impl Program {
         let mut references = 0;
         let mut calls = 0;
         let item = self.item(caller);
-        for names in item.names.selected(&[], &BTreeSet::new()) {
+        for names in item.names.selected(&[], &BTreeSet::new(), None) {
             for (path, count) in &names.references {
                 if self.path(caller.0, item, path).contains(&callee) {
                     references += count;

@@ -6,9 +6,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use syn::punctuated::Punctuated;
 use syn::visit::Visit;
-use syn::{Expr, ImplItem, Item as SynItem, Lit, Meta, Token, TraitItem};
+use syn::{Expr, ImplItem, Item as SynItem, Lit, Meta, TraitItem};
+
+#[path = "source_attributes.rs"]
+mod source_attributes;
+use source_attributes::{test_attribute, unknown_api_attributes};
 
 use super::names::{flatten, Names};
 use crate::source_modules::requires_test;
@@ -73,6 +76,7 @@ pub(super) struct Item {
 /// names its fields, variants or alias spell.
 #[derive(Debug, Default)]
 pub(super) struct Unit {
+    pub(super) feature_neutral_build_script: Option<bool>,
     pub(super) items: Vec<Item>,
     pub(super) uses: BTreeMap<Vec<String>, Vec<(String, Vec<String>)>>,
     pub(super) opaque_imports: BTreeSet<Vec<String>>,
@@ -109,7 +113,10 @@ pub(super) fn unit(root: &Path) -> Result<Unit, String> {
 /// inline.
 pub(super) fn unit_of(text: &str) -> Result<Unit, String> {
     let syntax = syn::parse_file(text).map_err(|error| format!("parse: {error}"))?;
-    let mut unit = Unit::default();
+    let mut unit = Unit {
+        feature_neutral_build_script: Some(source_attributes::literal_build_script(&syntax)),
+        ..Unit::default()
+    };
     let at = Place {
         file: Path::new("lib.rs"),
         children: Path::new(""),
@@ -142,6 +149,8 @@ fn visit_file(
     unit: &mut Unit,
 ) -> Result<(), String> {
     let syntax = parse(file)?;
+    unit.feature_neutral_build_script
+        .get_or_insert_with(|| source_attributes::literal_build_script(&syntax));
     let at = Place {
         file,
         children,
@@ -199,7 +208,14 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                 .or_default()
                 .insert(name.to_string());
         }
-        let item = |name: String, owners: Vec<String>, kind, test, generics, receiver, names| {
+        let item = |name: String,
+                    owners: Vec<String>,
+                    kind,
+                    test,
+                    generics,
+                    receiver,
+                    mut names: Names| {
+            names.feature_unknown |= at.api_unknown;
             Item {
                 module: at.module.to_vec(),
                 name,
@@ -218,6 +234,7 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
         let typed = |item: Item, signature| Item { signature, ..item };
         let gated = |mut item: Item, attributes: &[syn::Attribute]| {
             item.test_only |= attributes.iter().any(requires_test);
+            item.names.feature_unknown |= unknown_api_attributes(attributes);
             item
         };
         match syntax {
@@ -521,16 +538,6 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
     Ok(())
 }
 
-/// Only compiler attributes whose role is gating or diagnostics leave a
-/// written API signature usable here. Unknown attribute expansion keeps union.
-fn unknown_api_attributes(attributes: &[syn::Attribute]) -> bool {
-    attributes.iter().any(|attribute| {
-        !["cfg", "path", "doc", "allow", "warn", "deny", "forbid"]
-            .iter()
-            .any(|name| attribute.path().is_ident(name))
-    })
-}
-
 fn return_path(signature: &syn::Signature) -> Option<Vec<String>> {
     let syn::ReturnType::Type(_, ty) = &signature.output else {
         return None;
@@ -572,50 +579,6 @@ fn type_name(ty: &syn::Type) -> Option<String> {
         syn::Type::Path(path) => path.path.segments.last().map(|last| last.ident.to_string()),
         _ => None,
     }
-}
-
-/// How a function's attributes make it a test: an attribute whose last
-/// segment is `test` names it as libtest does, and one that only contains
-/// `test`, such as `#[test_case]` or `#[acacia_test]`, declares tests of its
-/// own.
-fn test_attribute(attributes: &[syn::Attribute]) -> Option<Test> {
-    let last = |attribute: &syn::Attribute| {
-        attribute
-            .path()
-            .segments
-            .last()
-            .map(|last| last.ident.to_string())
-            .unwrap_or_default()
-    };
-    let named = attributes.iter().any(|attribute| last(attribute) == "test");
-    if !named
-        && !attributes
-            .iter()
-            .any(|attribute| last(attribute).contains("test"))
-    {
-        return None;
-    }
-    let ignored = if attributes
-        .iter()
-        .any(|attribute| attribute.path().is_ident("ignore"))
-    {
-        Ignored::Always
-    } else if attributes.iter().any(|attribute| {
-        attribute.path().is_ident("cfg_attr")
-            && attribute
-                .parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
-                .is_ok_and(|metas| {
-                    metas
-                        .iter()
-                        .skip(1)
-                        .any(|meta| meta.path().is_ident("ignore"))
-                })
-    }) {
-        Ignored::Sometimes
-    } else {
-        Ignored::Never
-    };
-    Some(Test { ignored, named })
 }
 
 fn path_attribute(attributes: &[syn::Attribute]) -> Option<String> {

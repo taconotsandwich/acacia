@@ -173,7 +173,7 @@ impl FeaturePredicate {
         self.guarantees(required_features).0
     }
 
-    fn referenced_features(&self) -> BTreeSet<String> {
+    pub(crate) fn referenced_features(&self) -> BTreeSet<String> {
         let mut features = BTreeSet::new();
         self.collect_referenced_features(&mut features);
         features
@@ -261,7 +261,7 @@ fn is_inner(attribute: &Attribute) -> bool {
 
 /// The conjunction of the feature predicates of the `cfg`s among
 /// `attributes`, which gate `scope` of the source at `path`.
-fn attribute_gate<'a>(
+pub(crate) fn attribute_gate<'a>(
     attributes: impl IntoIterator<Item = &'a Attribute>,
     path: &Path,
     scope: &str,

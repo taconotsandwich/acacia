@@ -19,7 +19,7 @@ impl Program {
         if source.names.call_arity.is_none()
             || source
                 .names
-                .selected(&[], &BTreeSet::new())
+                .selected(&[], &BTreeSet::new(), None)
                 .iter()
                 .any(|names| {
                     names.local_items

@@ -7,6 +7,7 @@ use std::path::Path;
 
 use super::just;
 use super::msbuild;
+use super::program::{Compiler, Features};
 use super::reach::Analysis;
 use super::shell::{self, Command};
 use super::sites::{Site, SiteFolder};
@@ -129,7 +130,7 @@ pub(super) struct Effects {
     pub(super) uses: BTreeMap<Slot, Via>,
     pub(super) errors: Vec<String>,
     /// The bins already followed, with their arguments.
-    followed: BTreeSet<(Slot, Vec<String>)>,
+    followed: BTreeSet<(Slot, Vec<String>, Option<Features>)>,
 }
 
 impl Effects {
@@ -281,7 +282,7 @@ impl Reader<'_> {
             _ => {
                 if let Some(slot) = slot_path(program, self.analysis) {
                     effects.uses(slot.clone(), Via::Exec);
-                    self.follow(&slot, args, &env, effects, depth);
+                    self.follow(&slot, args, None, &env, effects, depth);
                     true
                 } else if let Some(text) = self.script(program) {
                     match shell::commands(&text, args, &env) {
@@ -346,11 +347,17 @@ impl Reader<'_> {
         &self,
         slot: &Slot,
         words: &[String],
+        features: Option<&Features>,
         env: &Env,
         effects: &mut Effects,
         depth: usize,
     ) {
-        if !effects.followed.insert((slot.clone(), words.to_vec())) {
+        let features = features
+            .filter(|facts| self.analysis.workspace.bins.get(&slot.bin) == Some(&facts.package));
+        if !effects
+            .followed
+            .insert((slot.clone(), words.to_vec(), features.cloned()))
+        {
             return;
         }
         if self.fixture_command(slot, words, env, effects, depth) {
@@ -359,8 +366,12 @@ impl Reader<'_> {
         let Some(krate) = self.analysis.bin(&slot.bin) else {
             return;
         };
-        for site in self.analysis.main(krate, words) {
-            self.site(&site, &slot.place(), false, env, effects, depth + 1);
+        let compiler = Compiler {
+            test: false,
+            features: features.cloned(),
+        };
+        for site in self.analysis.main(krate, words, features) {
+            self.site(&site, &slot.place(), &compiler, env, effects, depth + 1);
         }
     }
 
@@ -370,24 +381,29 @@ impl Reader<'_> {
         &self,
         site: &Site,
         place: &Place,
-        test: bool,
+        compiler: &Compiler,
         env: &Env,
         effects: &mut Effects,
         depth: usize,
     ) {
-        let run = |slot: Slot, via: Via, effects: &mut Effects| {
+        let run = |slot: Slot, via: Via, features: Option<&Features>, effects: &mut Effects| {
             effects.uses(slot.clone(), via);
-            self.follow(&slot, &[], env, effects, depth);
+            self.follow(&slot, &[], features, env, effects, depth);
         };
         match site {
             Site::BinExe(bin) => {
-                if test {
-                    run(place.slot(bin), Via::Exec, effects);
+                if compiler.test {
+                    run(
+                        place.slot(bin),
+                        Via::Exec,
+                        compiler.features.as_ref(),
+                        effects,
+                    );
                 }
             }
             Site::Beside { bin, deps } => {
-                if !test || *deps {
-                    run(place.slot(bin), Via::Exec, effects);
+                if !compiler.test || *deps {
+                    run(place.slot(bin), Via::Exec, None, effects);
                 }
             }
             Site::TargetPath { folder, bin } => {
@@ -396,7 +412,7 @@ impl Reader<'_> {
                     bin: bin.clone(),
                     under: false,
                 };
-                run(slot, Via::Exec, effects);
+                run(slot, Via::Exec, None, effects);
             }
             Site::Cargo(cargo) => {
                 let places = match &cargo.folder {
@@ -426,7 +442,7 @@ impl Reader<'_> {
                             .writes
                             .insert((slot.clone(), Build::Opaque(cargo.label.clone())));
                         if cargo.run {
-                            run(slot, Via::Run, effects);
+                            run(slot, Via::Run, None, effects);
                         }
                     }
                 }

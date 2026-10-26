@@ -160,7 +160,7 @@ fn configured() { dispatch(std::iter::once(String::from("stage")).collect()); }
             super::super::super::reach::Target::Test("custom"),
         )
         .unwrap();
-    let custom_sites = fixture.analysis.main(krate, &owned(&["inspect"]));
+    let custom_sites = fixture.analysis.main(krate, &owned(&["inspect"]), None);
     assert!(custom_sites.iter().any(|site| matches!(site,
         super::super::super::sites::Site::Cargo(cargo)
         if cargo.bins.contains("tool") && matches!(&cargo.folder,
@@ -360,7 +360,7 @@ fn configured() {{ dispatch(std::iter::once(String::from("build")).collect()); }
             super::super::super::reach::Target::Test("custom"),
         )
         .unwrap();
-    let sites = fixture.analysis.main(krate, &owned(&["inspect"]));
+    let sites = fixture.analysis.main(krate, &owned(&["inspect"]), None);
     assert!(sites.iter().any(|site| matches!(site,
         super::super::super::sites::Site::Cargo(cargo)
         if cargo.bins.contains("tool") && matches!(&cargo.folder,

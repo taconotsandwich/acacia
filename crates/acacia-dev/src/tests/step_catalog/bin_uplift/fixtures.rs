@@ -56,6 +56,9 @@ fn fixture(lib: &str, main: &str, tests: &[(&str, &str)], script: Option<&str>) 
             manifest: "fixture/Cargo.toml".to_owned(),
             bins: vec!["tool".to_owned()],
             default_run: None,
+            build_script: script
+                .is_some_and(|text| unit(text).feature_neutral_build_script != Some(true)),
+            feature_absence: true,
         },
     )]);
     let scripts = script
@@ -615,3 +618,6 @@ mod process_actions;
 
 #[path = "method_arguments.rs"]
 mod method_arguments;
+
+#[path = "feature_context.rs"]
+mod feature_context;

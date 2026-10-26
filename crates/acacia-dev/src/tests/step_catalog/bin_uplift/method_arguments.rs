@@ -81,6 +81,14 @@ fn unknown_method_arity_and_expansions_keep_actual_writer_conflicts() {
         METHODS.replace("quiet.command();", "let _ = vec![quiet.command];"),
         METHODS.replace("quiet.command();", "#[unknown] quiet.command();"),
         METHODS.replace("quiet.command();", "fn nested() {} quiet.command();"),
+        METHODS.replace(
+            "quiet.command();",
+            "#[unknown] match \"x\" { \"x\" => quiet.command(), _ => {} };",
+        ),
+        METHODS.replace(
+            "quiet.command();",
+            "match \"x\" { #[unknown] \"x\" => quiet.command(), _ => {} };",
+        ),
     ] {
         assert_eq!(
             method_findings(&library),
@@ -127,7 +135,7 @@ fn canonical_catalog_command_keeps_row_method_and_rejects_session_job_method() {
     // The host is genuinely linked; receiver arity, not an artificial link cut,
     // excludes its one-job method from the actual zero-argument row calls.
     assert!(program.links(caller.0).contains(&session.0));
-    let callees = program.callees(caller, &[], None);
+    let callees = program.callees(caller, &[], None, None);
     assert!(callees.contains(&row));
     assert!(!callees.contains(&session));
 }
