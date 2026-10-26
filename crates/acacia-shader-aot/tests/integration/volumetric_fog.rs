@@ -304,7 +304,8 @@ fn fog_app(
         .world
         .remove_resource::<acacia_gpu::BindGroupStore>()
         .unwrap();
-    let camera_buffer = acacia_material::CameraUniformBuffer::new(gpu, &mut buffers, &mut groups);
+    let mut camera_buffer =
+        acacia_material::CameraUniformBuffer::new(gpu, &mut buffers, &mut groups);
     let view = camera().view_matrix(&GlobalTransform3D::identity());
     let proj = camera().projection_matrix();
     let view_proj = proj * view;
@@ -325,12 +326,9 @@ fn fog_app(
         jitter: [0.0; 2],
         prev_jitter: [0.0; 2],
     };
-    gpu.write_buffer(
-        buffers.get(camera_buffer.buffer).unwrap(),
-        0,
-        bytemuck::bytes_of(&uniforms),
-    )
-    .unwrap();
+    camera_buffer
+        .write_uniforms(gpu, &buffers, &uniforms)
+        .unwrap();
     app.add_resource(acacia_render3d::SceneCameraBuffer(camera_buffer.buffer));
     app.add_resource(camera_buffer);
     app.add_resource(buffers);

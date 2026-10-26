@@ -19,7 +19,9 @@ use acacia_gpu::api::BindGroupLayout;
 use acacia_gpu::{BindGroupStore, GpuDevice, GpuDeviceId, TextureHandle, TextureStore};
 use acacia_material::CameraUniformBuffer;
 use acacia_render::{RenderGraph, RenderTargetSettings};
-use acacia_render3d::{AuthoredSkyCubemap, EnvironmentPassBuilder, SkyEnvironmentUpdate};
+use acacia_render3d::{
+    AuthoredSkyCubemap, CloudQuality, EnvironmentPassBuilder, SkyEnvironmentUpdate,
+};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
 use crate::{Atmosphere, AtmosphereMedium};
@@ -254,8 +256,8 @@ impl EnvironmentPassBuilder for AtmospherePasses {
         crate::environment_capture::add_capture(graph, world, update);
     }
 
-    fn build_clouds(&self, graph: &mut RenderGraph, world: &World, resolution_scale: f32) {
-        crate::cloud_render::build_march(graph, world, resolution_scale);
+    fn build_clouds(&self, graph: &mut RenderGraph, world: &World, quality: CloudQuality) {
+        crate::cloud_render::build_march(graph, world, quality);
     }
 
     fn composite_clouds(&self, graph: &mut RenderGraph, world: &World) {

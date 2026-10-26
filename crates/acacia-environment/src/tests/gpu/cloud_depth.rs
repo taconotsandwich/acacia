@@ -48,30 +48,34 @@ const SET: &[ShaderVariantSet] = &[ShaderVariantSet {
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct SceneDepth {
-    depths: [f32; 2],
-    split: f32,
-    mode: u32,
+pub(super) struct SceneDepth {
+    pub(super) depths: [f32; 2],
+    pub(super) split: f32,
+    pub(super) mode: u32,
 }
 const _: () = assert!(std::mem::size_of::<SceneDepth>() == 16);
 
-fn device_depth(distance: f32) -> f32 {
+pub(super) fn device_depth(distance: f32) -> f32 {
     (distance - 0.1) / 99_999.9
 }
 
-struct Fixture {
-    app: App,
-    camera: Entity,
-    cloud: Entity,
+pub(super) struct Fixture {
+    pub(super) app: App,
+    pub(super) camera: Entity,
+    pub(super) cloud: Entity,
     module: ShaderModule,
     layout: PipelineLayout,
-    group: BindGroup,
-    params: Buffer,
+    pub(super) group: BindGroup,
+    pub(super) params: Buffer,
 }
 
 impl Fixture {
     fn new(gpu: &GpuDevice) -> Self {
-        let (mut app, camera, cloud, _) = super::clouds::fixture(gpu);
+        let (app, camera, cloud, _) = super::clouds::fixture(gpu);
+        Self::with_app(gpu, app, camera, cloud)
+    }
+
+    pub(super) fn with_app(gpu: &GpuDevice, mut app: App, camera: Entity, cloud: Entity) -> Self {
         let mut registries = player_shader_registries(&["acacia-environment3d"]);
         registries.extend([
             ("light", acacia_light3d::shader_registry::VARIANT_SETS),
@@ -157,7 +161,7 @@ impl Fixture {
         }
     }
 
-    fn scene(&self, gpu: &GpuDevice, samples: u32) -> RenderPipeline {
+    pub(super) fn scene(&self, gpu: &GpuDevice, samples: u32) -> RenderPipeline {
         let settings = RenderTargetSettings::default();
         gpu.create_render_pipeline(&RenderPipelineDescriptor {
             label: Some("cloud depth fixture"),

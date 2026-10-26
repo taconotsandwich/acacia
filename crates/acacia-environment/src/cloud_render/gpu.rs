@@ -1,3 +1,5 @@
+mod temporal;
+
 use std::collections::BTreeSet;
 
 use acacia_gpu::api::*;
@@ -7,11 +9,12 @@ use acacia_render::{RenderResources, RenderTargetSettings};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 use super::inputs::{sampler, uniform, CloudInputs};
-use super::{BACKGROUND, DEPTH, TRANSPORT};
+use super::{BACKGROUND, DEPTH, METADATA, TRANSPORT};
 
 pub(super) struct CloudGpu {
     pub target: PipelineTarget,
     pub inputs: CloudInputs,
+    pub(super) temporal: temporal::TemporalGpu,
     view: BindGroupLayout,
     march: ComputePipeline,
     composite_layout: BindGroupLayout,
@@ -33,7 +36,29 @@ impl CloudGpu {
                 storage(1, TextureFormat::Rgba16Float),
                 sampled(2, TextureSampleType::Depth, ShaderStages::COMPUTE),
                 storage(3, TextureFormat::Rgba16Float),
-                storage(4, TextureFormat::R32Float),
+                storage(4, TextureFormat::Rgba32Float),
+                storage(5, TextureFormat::Rgba32Float),
+                uniform(6),
+                sampled(
+                    7,
+                    TextureSampleType::Float { filterable: false },
+                    ShaderStages::COMPUTE,
+                ),
+                sampled(
+                    8,
+                    TextureSampleType::Float { filterable: false },
+                    ShaderStages::COMPUTE,
+                ),
+                sampled(
+                    9,
+                    TextureSampleType::Float { filterable: false },
+                    ShaderStages::COMPUTE,
+                ),
+                sampled(
+                    10,
+                    TextureSampleType::Float { filterable: false },
+                    ShaderStages::COMPUTE,
+                ),
             ],
         })?;
         let module = shader_module(gpu, library, "cloud_view")?;
@@ -100,9 +125,11 @@ impl CloudGpu {
             mag_filter: FilterMode::Linear,
             ..Default::default()
         })?;
+        let temporal = temporal::TemporalGpu::new(gpu, library, &inputs.layout)?;
         Ok(Self {
             target: PipelineTarget::of(settings),
             inputs,
+            temporal,
             view,
             march,
             composite_layout,
@@ -117,11 +144,23 @@ impl CloudGpu {
         resources: &RenderResources<'_>,
         camera: BufferHandle,
         inputs: &BindGroup,
+        temporal: &super::temporal::TemporalPass,
     ) -> Result<(), GpuError> {
-        let views = [(1, TRANSPORT), (2, "depth"), (3, BACKGROUND), (4, DEPTH)]
-            .map(|(binding, name)| resource_view(resources, name).map(|view| (binding, view)))
-            .into_iter()
-            .collect::<Result<Vec<_>, _>>()?;
+        let size = resources
+            .textures
+            .texture(resource(resources, TRANSPORT)?)?
+            .size();
+        temporal.populate_march_params(resources, (size.width, size.height))?;
+        let views = [
+            (1, TRANSPORT),
+            (2, "depth"),
+            (3, BACKGROUND),
+            (4, DEPTH),
+            (5, METADATA),
+        ]
+        .map(|(binding, name)| resource_view(resources, name).map(|view| (binding, view)))
+        .into_iter()
+        .collect::<Result<Vec<_>, _>>()?;
         let mut entries = vec![BindGroupEntry {
             binding: 0,
             resource: resources.buffers.get(camera)?.as_entire_binding(),
@@ -130,15 +169,25 @@ impl CloudGpu {
             binding: *binding,
             resource: BindingResource::TextureView(view),
         }));
+        let previous = self.temporal.previous_views(resources, temporal)?;
+        entries.push(BindGroupEntry {
+            binding: 6,
+            resource: temporal.buffer.as_entire_binding(),
+        });
+        entries.extend(
+            previous
+                .iter()
+                .enumerate()
+                .map(|(index, view)| BindGroupEntry {
+                    binding: index as u32 + 7,
+                    resource: BindingResource::TextureView(view),
+                }),
+        );
         let group = resources.gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("cloud view"),
             layout: &self.view,
             entries: &entries,
         })?;
-        let size = resources
-            .textures
-            .texture(resource(resources, TRANSPORT)?)?
-            .size();
         pass.set_pipeline(&self.march);
         pass.set_bind_group(0, &group, &[]);
         pass.set_bind_group(1, inputs, &[]);
@@ -151,8 +200,9 @@ impl CloudGpu {
         pass: &mut RenderPass<'_>,
         resources: &RenderResources<'_>,
         camera: BufferHandle,
+        fields: [&str; 4],
     ) -> Result<(), GpuError> {
-        let views = [(1, TRANSPORT), (2, BACKGROUND), (3, DEPTH), (4, "depth")]
+        let views = [(1, fields[0]), (2, fields[1]), (3, fields[2]), (4, "depth")]
             .map(|(binding, name)| resource_view(resources, name).map(|view| (binding, view)))
             .into_iter()
             .collect::<Result<Vec<_>, _>>()?;

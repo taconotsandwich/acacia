@@ -45,6 +45,17 @@ impl FrameUploadBatch {
         });
     }
 
+    /// The last write overlapping this range, if any, must replace the
+    /// whole range with these bytes before its snapshot can be published.
+    pub fn pending_write_matches(&self, buffer: &Buffer, offset: u64, data: &[u8]) -> Option<bool> {
+        let end = offset.saturating_add(data.len() as u64);
+        self.writes.iter().rev().find_map(|write| {
+            let write_end = write.offset.saturating_add(write.data.len() as u64);
+            (write.buffer.raw() == buffer.raw() && write.offset < end && offset < write_end)
+                .then(|| write.offset == offset && write.data.as_slice() == data)
+        })
+    }
+
     pub fn pending_write_count(&self) -> usize {
         self.writes.len()
     }

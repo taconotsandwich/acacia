@@ -1,5 +1,6 @@
 #import "../sky/atmosphere.wgsl"
 #import "../common/sh_l2.wgsl"
+#import "interval.wgsl"
 
 struct CloudParameters {
     layer: vec4<f32>, // bottom metres, thickness, coverage, type
@@ -33,21 +34,8 @@ fn cloud_density(position: vec3<f32>) -> f32 {
     return profile * max(shape - erosion * 0.15, 0.0);
 }
 
-fn cloud_interval(origin: vec3<f32>, direction: vec3<f32>, limit: f32) -> vec2<f32> {
-    if abs(direction.y) < 1.0e-6 {
-        if origin.y > clouds.layer.x && origin.y < clouds.layer.x + clouds.layer.y {
-            return vec2<f32>(0.0, limit);
-        }
-        return vec2<f32>(0.0);
-    }
-    let a = (clouds.layer.x - origin.y) / direction.y;
-    let b = (clouds.layer.x + clouds.layer.y - origin.y) / direction.y;
-    let start = max(min(a, b), 0.0);
-    return vec2<f32>(start, max(start, min(max(a, b), limit)));
-}
-
 fn cloud_light_optical_depth(position: vec3<f32>, direction: vec3<f32>) -> f32 {
-    let interval = cloud_interval(position, direction, clouds.optics.z);
+    let interval = cloud_interval(clouds.layer.xy, position, direction, clouds.optics.z);
     let step = (interval.y - interval.x) / 8.0;
     var density = 0.0;
     for (var sample = 0u; sample < 8u; sample++) {
@@ -88,23 +76,52 @@ fn cloud_incident(position: vec3<f32>, direction: vec3<f32>) -> vec3<f32> {
     return incident;
 }
 
-fn cloud_march(origin: vec3<f32>, direction: vec3<f32>, limit: f32) -> vec4<f32> {
-    let interval = cloud_interval(origin, direction, min(limit, clouds.optics.z));
+struct CloudSample {
+    transport: vec4<f32>,
+    position: vec3<f32>,
+    radius: f32,
+};
+
+fn cloud_march(origin: vec3<f32>, direction: vec3<f32>, limit: f32) -> CloudSample {
+    let interval = cloud_interval(clouds.layer.xy, origin, direction, min(limit, clouds.optics.z));
     let steps = max(u32(clouds.optics.w), 1u);
     let step = (interval.y - interval.x) / f32(steps);
     var luminance = vec3<f32>(0.0);
     var transmission = 1.0;
+    var mass = 0.0;
+    var weighted_distance = 0.0;
+    var first = interval.y;
+    var last = interval.x;
     if step > 0.0 {
         for (var sample = 0u; sample < steps; sample++) {
-            let position = origin + direction * (interval.x + (f32(sample) + 0.5) * step);
+            let distance = interval.x + (f32(sample) + 0.5) * step;
+            let position = origin + direction * distance;
             let density = cloud_density(position);
             if density > 0.0 {
                 let segment = exp(-density * clouds.optics.x * step);
-                luminance += transmission * (1.0 - segment) * clouds.optics.y * cloud_incident(position, direction);
+                let weight = transmission * (1.0 - segment);
+                luminance += weight * clouds.optics.y * cloud_incident(position, direction);
+                if weight > 0.0 {
+                    mass += weight;
+                    weighted_distance += weight * distance;
+                    // Include the finite contributing segment before early exit.
+                    first = min(first, max(interval.x, interval.x + f32(sample) * step));
+                    last = max(last, min(interval.y, interval.x + (f32(sample) + 1.0) * step));
+                }
                 transmission *= segment;
                 if transmission < 0.001 { break; }
             }
         }
     }
-    return vec4<f32>(min(luminance, vec3<f32>(HALF_MAX)), transmission);
+    var centre = vec3<f32>(0.0);
+    var radius = -2.0;
+    if mass > 0.0 {
+        centre = origin + direction * (weighted_distance / mass);
+        radius = max(distance(centre, origin + direction * first),
+            distance(centre, origin + direction * last));
+        // Round the finite support outward; never retain radiance with a
+        // tighter bound just because its centroid moved.
+        radius = bitcast<f32>(bitcast<u32>(radius) + 2u);
+    }
+    return CloudSample(vec4<f32>(min(luminance, vec3<f32>(HALF_MAX)), transmission), centre, radius);
 }

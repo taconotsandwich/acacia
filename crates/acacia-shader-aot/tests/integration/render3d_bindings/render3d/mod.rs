@@ -129,7 +129,9 @@ impl Fixture {
             },
         );
         init.light_buffer.upload_lights(&mut uploads, &buffers, &[]);
-        uploads.submit(gpu).unwrap();
+        init.camera_ub
+            .submit_uploads(gpu, &buffers, &mut uploads)
+            .unwrap();
         let vertices = [[-0.8, -0.8, 0.5], [0.8, -0.8, 0.5], [0.0, 0.8, 0.5]].map(|position| {
             acacia_mesh::SurfaceVertex {
                 position,

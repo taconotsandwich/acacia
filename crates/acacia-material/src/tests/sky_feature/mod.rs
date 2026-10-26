@@ -174,7 +174,7 @@ impl acacia_render3d::EnvironmentPassBuilder for ProbePasses {
         });
     }
 
-    fn build_clouds(&self, _graph: &mut RenderGraph, _world: &World, _resolution_scale: f32) {}
+    fn build_clouds(&self, _graph: &mut RenderGraph, _world: &World, _quality: CloudQuality) {}
 
     fn composite_clouds(&self, _graph: &mut RenderGraph, _world: &World) {}
 

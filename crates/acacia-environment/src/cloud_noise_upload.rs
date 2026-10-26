@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use acacia_core::Entity;
 use acacia_ecs::{Active, Query, Res, ResMut, Resource};
 use acacia_gpu::{api, GpuDevice, GpuError};
@@ -7,7 +9,7 @@ use crate::VolumetricClouds;
 
 #[derive(Default)]
 pub(crate) struct CloudNoiseState {
-    pub(crate) textures: Option<[api::Texture; 2]>,
+    pub(crate) textures: Option<Arc<[api::Texture; 2]>>,
     device: Option<acacia_gpu::GpuDeviceId>,
 }
 
@@ -75,7 +77,7 @@ pub(crate) fn prepare_cloud_noise(
     let base = upload_volume(&gpu, BASE_SIZE, &volume(BASE_SIZE, false));
     let detail = upload_volume(&gpu, DETAIL_SIZE, &volume(DETAIL_SIZE, true));
     match (base, detail) {
-        (Ok(base), Ok(detail)) => state.textures = Some([base, detail]),
+        (Ok(base), Ok(detail)) => state.textures = Some(Arc::new([base, detail])),
         (Err(error), _) | (_, Err(error)) => tracing::warn!("Cloud noise upload failed: {error}"),
     }
 }

@@ -276,15 +276,29 @@ pub(super) fn flush_camera_uploads_for_job(world: &mut acacia_ecs::World) -> boo
     if world.get_resource::<GpuDevice>().is_none()
         || world.get_resource::<FrameUploadBatch>().is_none()
     {
+        if let Some(camera) = world.get_resource_mut::<CameraUniformBuffer>() {
+            camera.invalidate_snapshot();
+        }
         return false;
     }
 
     let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
+    let mut camera = world.remove_resource::<CameraUniformBuffer>();
     let result = {
         let gpu = world.resource::<GpuDevice>();
-        uploads.submit(&gpu)
+        match (camera.as_mut(), world.get_resource::<BufferStore>()) {
+            (Some(camera), Some(buffers)) => camera.submit_uploads(&gpu, &buffers, &mut uploads),
+            (Some(camera), None) => {
+                camera.invalidate_snapshot();
+                uploads.submit(&gpu)
+            }
+            (None, _) => uploads.submit(&gpu),
+        }
     };
     world.insert_resource(uploads);
+    if let Some(camera) = camera {
+        world.insert_resource(camera);
+    }
     result.expect("validated camera buffer uploads")
 }
 

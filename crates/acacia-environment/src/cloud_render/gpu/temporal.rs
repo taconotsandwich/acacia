@@ -1,0 +1,188 @@
+use acacia_gpu::api::*;
+use acacia_gpu::{BufferHandle, GpuDevice, GpuError, TextureHandle};
+use acacia_render::RenderResources;
+use acacia_shader::{ShaderError, ShaderLibrary};
+
+use super::super::history::FIELDS;
+use super::super::inputs::uniform;
+use super::super::temporal::{TemporalPass, PREVIOUS, RAW};
+use super::{resource, resource_view, sampled, shader_module, storage};
+
+pub(in crate::cloud_render) struct TemporalGpu {
+    layout: BindGroupLayout,
+    pipeline: ComputePipeline,
+    empty: [TextureView; 2],
+}
+
+impl TemporalGpu {
+    pub fn new(
+        gpu: &GpuDevice,
+        library: &ShaderLibrary,
+        inputs: &BindGroupLayout,
+    ) -> Result<Self, ShaderError> {
+        let mut entries = vec![uniform(0), uniform(1)];
+        for binding in 2..6 {
+            entries.push(storage(
+                binding,
+                if binding < 4 {
+                    TextureFormat::Rgba16Float
+                } else {
+                    TextureFormat::Rgba32Float
+                },
+            ));
+        }
+        for binding in 6..14 {
+            entries.push(sampled(
+                binding,
+                TextureSampleType::Float { filterable: false },
+                ShaderStages::COMPUTE,
+            ));
+        }
+        entries.push(sampled(14, TextureSampleType::Depth, ShaderStages::COMPUTE));
+        let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
+            label: Some("cloud reconstruction"),
+            entries: &entries,
+        })?;
+        let module = shader_module(gpu, library, "cloud_resolve")?;
+        let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
+            label: Some("cloud reconstruction"),
+            bind_group_layouts: &[Some(&layout), Some(inputs)],
+            immediate_size: 0,
+        })?;
+        let pipeline = gpu.create_compute_pipeline(&ComputePipelineDescriptor {
+            label: Some("cloud reconstruction"),
+            layout: Some(&pipeline_layout),
+            module: &module,
+            entry_point: Some("cs_main"),
+            compilation_options: Default::default(),
+            cache: None,
+        })?;
+        Ok(Self {
+            layout,
+            pipeline,
+            empty: [
+                empty(gpu, TextureFormat::Rgba16Float, 8)?,
+                empty(gpu, TextureFormat::Rgba32Float, 16)?,
+            ],
+        })
+    }
+
+    pub fn previous_views(
+        &self,
+        resources: &RenderResources<'_>,
+        temporal: &TemporalPass,
+    ) -> Result<[TextureView; 4], GpuError> {
+        if temporal.previous.is_some() {
+            Ok([
+                resource_view(resources, PREVIOUS[0])?,
+                resource_view(resources, PREVIOUS[1])?,
+                resource_view(resources, PREVIOUS[2])?,
+                resource_view(resources, PREVIOUS[3])?,
+            ])
+        } else {
+            Ok([
+                self.empty[0].clone(),
+                self.empty[0].clone(),
+                self.empty[1].clone(),
+                self.empty[1].clone(),
+            ])
+        }
+    }
+
+    pub fn resolve(
+        &self,
+        pass: &mut ComputePass<'_>,
+        resources: &RenderResources<'_>,
+        camera: BufferHandle,
+        inputs: &BindGroup,
+        temporal: &TemporalPass,
+    ) -> Result<[TextureHandle; 4], GpuError> {
+        let previous = self.previous_views(resources, temporal)?;
+        let outputs = FIELDS
+            .map(|name| resource_view(resources, name))
+            .into_iter()
+            .collect::<Result<Vec<_>, _>>()?;
+        let current = RAW
+            .map(|name| resource_view(resources, name))
+            .into_iter()
+            .collect::<Result<Vec<_>, _>>()?;
+        let depth = resource_view(resources, "depth")?;
+        let mut entries = vec![
+            BindGroupEntry {
+                binding: 0,
+                resource: resources.buffers.get(camera)?.as_entire_binding(),
+            },
+            BindGroupEntry {
+                binding: 1,
+                resource: temporal.buffer.as_entire_binding(),
+            },
+        ];
+        for (index, view) in outputs.iter().enumerate() {
+            entries.push(BindGroupEntry {
+                binding: index as u32 + 2,
+                resource: BindingResource::TextureView(view),
+            });
+        }
+        for (index, view) in current.iter().chain(previous.iter()).enumerate() {
+            entries.push(BindGroupEntry {
+                binding: index as u32 + 6,
+                resource: BindingResource::TextureView(view),
+            });
+        }
+        entries.push(BindGroupEntry {
+            binding: 14,
+            resource: BindingResource::TextureView(&depth),
+        });
+        let group = resources.gpu.create_bind_group(&BindGroupDescriptor {
+            label: Some("cloud reconstruction"),
+            layout: &self.layout,
+            entries: &entries,
+        })?;
+        let fields = [
+            resource(resources, FIELDS[0])?,
+            resource(resources, FIELDS[1])?,
+            resource(resources, FIELDS[2])?,
+            resource(resources, FIELDS[3])?,
+        ];
+        let size = resources.textures.texture(fields[0])?.size();
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, &group, &[]);
+        pass.set_bind_group(1, inputs, &[]);
+        pass.dispatch_workgroups(size.width.div_ceil(8), size.height.div_ceil(8), 1);
+        Ok(fields)
+    }
+}
+
+fn empty(gpu: &GpuDevice, format: TextureFormat, bytes: usize) -> Result<TextureView, GpuError> {
+    let size = Extent3d {
+        width: 1,
+        height: 1,
+        depth_or_array_layers: 1,
+    };
+    let texture = gpu.create_texture(&TextureDescriptor {
+        label: Some("cloud unavailable history"),
+        size,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: TextureDimension::D2,
+        format,
+        usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+        view_formats: &[],
+    })?;
+    gpu.write_texture(
+        TexelCopyTextureInfo {
+            texture: &texture,
+            mip_level: 0,
+            origin: Origin3d::default(),
+            aspect: TextureAspect::All,
+        },
+        &vec![0; bytes],
+        TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(bytes as u32),
+            rows_per_image: Some(1),
+        },
+        size,
+    )?;
+    Ok(texture.create_view(&TextureViewDescriptor::default()))
+}

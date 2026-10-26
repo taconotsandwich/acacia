@@ -55,14 +55,30 @@ pub struct CameraUniformBuffer {
     pub bind_group: BindGroupHandle,
     pub layout: BindGroupLayoutHandle,
     upload_snapshot: UploadSnapshot,
+    published: Option<BufferHandle>,
     pub(crate) media: crate::vertex_media::VertexMedia,
 }
 
 impl Resource for CameraUniformBuffer {}
 
 impl CameraUniformBuffer {
+    // Queued bytes are also used to restore the capture scope; this does
+    // not claim the packet has reached the GPU yet.
     pub(crate) fn snapshot(&self) -> Option<CameraUniforms> {
         bytemuck::try_pod_read_unaligned(self.upload_snapshot.bytes()?).ok()
+    }
+
+    /// Uniforms known to have been submitted to this camera buffer.
+    pub fn published_uniforms(&self) -> Option<CameraUniforms> {
+        if self.published != Some(self.buffer) {
+            return None;
+        }
+        self.snapshot()
+    }
+
+    pub(crate) fn invalidate_snapshot(&mut self) {
+        self.published = None;
+        self.upload_snapshot.invalidate();
     }
 
     pub fn new(
@@ -120,6 +136,7 @@ impl CameraUniformBuffer {
             bind_group,
             layout,
             upload_snapshot: UploadSnapshot::default(),
+            published: None,
             media: crate::vertex_media::VertexMedia::new(gpu, bind_groups)
                 .expect("vertex media bindings"),
         }
@@ -142,7 +159,18 @@ impl CameraUniformBuffer {
         buffers: &BufferStore,
         uniforms: &CameraUniforms,
     ) -> bool {
-        self.upload_snapshot
+        let was_published = self.published == Some(self.buffer);
+        self.published = None;
+        let pending = uploads.pending_write_matches(
+            buffers.get(self.buffer).expect("camera uniform buffer"),
+            0,
+            bytemuck::bytes_of(uniforms),
+        );
+        if pending == Some(false) || (!was_published && pending != Some(true)) {
+            self.upload_snapshot.invalidate();
+        }
+        let changed = self
+            .upload_snapshot
             .queue_if_changed(
                 uploads,
                 buffers,
@@ -150,7 +178,69 @@ impl CameraUniformBuffer {
                 0,
                 bytemuck::bytes_of(uniforms),
             )
-            .expect("failed to queue camera uniforms")
+            .expect("failed to queue camera uniforms");
+        self.published = (was_published && !changed && pending.is_none()).then_some(self.buffer);
+        changed
+    }
+
+    /// Submit the existing upload batch and publish only the bytes it
+    /// actually wrote. Cancellation and later overlapping writes invalidate it.
+    pub fn submit_uploads(
+        &mut self,
+        gpu: &GpuDevice,
+        buffers: &BufferStore,
+        uploads: &mut FrameUploadBatch,
+    ) -> Result<bool, acacia_gpu::GpuError> {
+        let was_published = self.published == Some(self.buffer);
+        self.published = None;
+        let result: Result<bool, acacia_gpu::GpuError> = (|| {
+            let buffer = buffers.get(self.buffer)?;
+            let pending = self
+                .upload_snapshot
+                .bytes()
+                .and_then(|bytes| uploads.pending_write_matches(buffer, 0, bytes));
+            let submitted = uploads.submit(gpu)?;
+            let valid = match pending {
+                Some(matches) => submitted && matches,
+                None => was_published,
+            };
+            self.published = valid.then_some(self.buffer);
+            Ok(submitted)
+        })();
+        if result.is_err() || self.published.is_none() {
+            self.invalidate_snapshot();
+        }
+        result
+    }
+
+    /// Immediate callers publish through the same snapshot owner only
+    /// after the actual write is accepted.
+    pub fn write_uniforms(
+        &mut self,
+        gpu: &GpuDevice,
+        buffers: &BufferStore,
+        uniforms: &CameraUniforms,
+    ) -> Result<bool, acacia_gpu::GpuError> {
+        let bytes = bytemuck::bytes_of(uniforms);
+        let buffer = match buffers.get(self.buffer) {
+            Ok(buffer) => buffer,
+            Err(error) => {
+                self.invalidate_snapshot();
+                return Err(error);
+            }
+        };
+        if self.published == Some(self.buffer) && self.upload_snapshot.bytes() == Some(bytes) {
+            return Ok(false);
+        }
+        self.published = None;
+        let result = gpu.write_buffer(buffer, 0, bytes);
+        if result.is_ok() {
+            self.upload_snapshot.update(bytes);
+            self.published = Some(self.buffer);
+        } else {
+            self.invalidate_snapshot();
+        }
+        result.map(|_| true)
     }
 }
 

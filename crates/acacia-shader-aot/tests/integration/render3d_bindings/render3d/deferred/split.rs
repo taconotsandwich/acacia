@@ -207,7 +207,11 @@ fn expose(fixture: &mut Fixture, pre_exposure: f32) {
             prev_jitter: [0.0; 2],
         },
     );
-    uploads.submit(&fixture.gpu).unwrap();
+    fixture
+        .init
+        .camera_ub
+        .submit_uploads(&fixture.gpu, &fixture.buffers, &mut uploads)
+        .unwrap();
 }
 
 fn split_units(fixture: &mut Fixture) {

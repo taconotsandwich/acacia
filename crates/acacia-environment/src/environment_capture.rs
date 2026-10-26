@@ -58,7 +58,7 @@ impl Resource for EnvironmentCapture {}
 /// What one capture holds: the medium the atmosphere's tables hold and the
 /// view it is seen from, or a cubemap with its rotation and luminance.
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum SkyKey {
+pub(crate) enum SkyKey {
     Black,
     Atmosphere {
         generation: u64,
@@ -426,4 +426,19 @@ pub(crate) fn cloud_sky(world: &World) -> Option<acacia_gpu::api::Buffer> {
         .coefficients
         .clone(),
     )
+}
+
+/// The clear sky whose coefficients the cloud view currently samples.
+pub(crate) fn cloud_sky_key(world: &World) -> Option<SkyKey> {
+    let capture = world.get_resource::<EnvironmentCapture>()?;
+    if !capture.active || capture.count.load(Ordering::Acquire) == 0 {
+        return None;
+    }
+    let key = capture
+        .captured
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .as_ref()
+        .map(|key| key.sky);
+    key
 }

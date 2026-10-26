@@ -1,6 +1,8 @@
 mod gpu;
+mod history;
 pub(crate) mod inputs;
 mod params;
+mod temporal;
 mod weather;
 
 use std::sync::Arc;
@@ -16,7 +18,7 @@ use acacia_render::{
     camera::CurrentRenderCameraOutput, CurrentRenderCamera, EnvironmentEffects, RenderGraph,
     RenderTargetSettings,
 };
-use acacia_render3d::SceneCameraBuffer;
+use acacia_render3d::{CloudQuality, SceneCameraBuffer};
 use acacia_shader::{ShaderError, ShaderVariantCache};
 
 use crate::cloud_noise_upload::CloudNoiseState;
@@ -28,12 +30,13 @@ use weather::CloudWeather;
 pub(crate) const TRANSPORT: &str = "cloud_transport";
 pub(crate) const BACKGROUND: &str = "cloud_background";
 pub(crate) const DEPTH: &str = "cloud_depth";
+pub(crate) const METADATA: &str = "cloud_metadata";
 
 #[derive(Default)]
 pub(crate) struct CloudRender {
     device: Option<GpuDeviceId>,
     gpu: Option<Arc<CloudGpu>>,
-    inputs: Option<BindGroup>,
+    prepared: Option<PreparedCloudView>,
     weather: CloudWeather,
 }
 
@@ -45,9 +48,25 @@ pub(crate) struct CloudKey {
     pub weather: TextureHandle,
 }
 
+struct PreparedCloudView {
+    attempt: Arc<history::CloudAttempt>,
+    inputs: BindGroup,
+    noise: Arc<[Texture; 2]>,
+    physical: GpuClouds,
+    weather: TextureHandle,
+    sky: history::CloudSkyKey,
+    wind: glam::Vec2,
+    time: f64,
+    delta: f32,
+    pre_exposure: f32,
+    capture: bool,
+}
+
 pub(crate) struct CloudField {
+    physical: GpuClouds,
+    wind: glam::Vec2,
     pub key: CloudKey,
-    pub noise: [Texture; 2],
+    pub noise: Arc<[Texture; 2]>,
     pub weather: TextureView,
 }
 
@@ -55,9 +74,9 @@ pub(crate) fn prepare(world: &mut World) {
     let Some(mut state) = world.remove_resource::<CloudRender>() else {
         return;
     };
-    state.inputs = None;
+    state.prepared = None;
     match prepare_view(world, &mut state) {
-        Ok(inputs) => state.inputs = inputs,
+        Ok(prepared) => state.prepared = prepared,
         Err(error) => tracing::warn!("Cloud view preparation failed: {error}"),
     }
     world.insert_resource(state);
@@ -66,7 +85,7 @@ pub(crate) fn prepare(world: &mut World) {
 fn prepare_view(
     world: &mut World,
     state: &mut CloudRender,
-) -> Result<Option<BindGroup>, ShaderError> {
+) -> Result<Option<PreparedCloudView>, ShaderError> {
     let Some(output) = world.get_resource::<CurrentRenderCameraOutput>() else {
         return Ok(None);
     };
@@ -77,6 +96,7 @@ fn prepare_view(
         return Ok(None);
     }
     let pre_exposure = output.pre_exposure;
+    let capture = output.capture;
     drop(output);
     let camera = world
         .get_resource::<CurrentRenderCamera>()
@@ -114,13 +134,37 @@ fn prepare_view(
     {
         state.gpu = Some(Arc::new(CloudGpu::new(&gpu, &library, &settings)?));
     }
-    Ok(Some(state.gpu.as_ref().unwrap().inputs.prepare(
+    let inputs = state.gpu.as_ref().unwrap().inputs.prepare(
         &gpu,
         &field.key.params,
         &field.noise,
         &field.weather,
         sky.as_ref(),
-    )?))
+    )?;
+    let sky = crate::environment_capture::cloud_sky_key(world)
+        .map(history::CloudSkyKey::Captured)
+        .or_else(|| {
+            world
+                .get_resource::<acacia_light3d::EnvironmentLighting>()
+                .map(|lighting| history::CloudSkyKey::External(lighting.version))
+        })
+        .unwrap_or(history::CloudSkyKey::Empty);
+    let (time, delta) = world
+        .get_resource::<acacia_app::Time>()
+        .map_or((0.0, 0.0), |time| (time.total_secs(), time.delta_secs()));
+    Ok(Some(PreparedCloudView {
+        attempt: Arc::new(history::CloudAttempt::default()),
+        inputs,
+        noise: field.noise,
+        physical: field.physical,
+        weather: field.key.weather,
+        sky,
+        wind: field.wind,
+        time,
+        delta,
+        pre_exposure,
+        capture,
+    }))
 }
 
 fn prepare_field(
@@ -154,6 +198,8 @@ fn prepare_field(
     world.insert_resource(textures);
     let (handle, weather) = weather?;
     Some(CloudField {
+        physical: GpuClouds::for_scene(world, &clouds, atmosphere, 1.0),
+        wind: clouds.wind,
         key: CloudKey {
             params,
             weather: handle,
@@ -171,19 +217,29 @@ pub(crate) fn capture_field(world: &mut World) -> Option<CloudField> {
     field
 }
 
-pub(crate) fn build_march(graph: &mut RenderGraph, world: &World, resolution_scale: f32) {
+pub(crate) fn build_march(graph: &mut RenderGraph, world: &World, quality: CloudQuality) {
+    let resolution_scale = quality.resolution_scale();
     let Some(state) = world.get_resource::<CloudRender>() else {
         return;
     };
-    let (Some(gpu), Some(inputs), Some(camera)) = (
+    let (Some(gpu), Some(prepared), Some(camera)) = (
         &state.gpu,
-        &state.inputs,
+        &state.prepared,
         world.get_resource::<SceneCameraBuffer>(),
     ) else {
         return;
     };
+    let temporal =
+        match temporal::TemporalPass::prepare(graph, world, prepared, quality, gpu.target) {
+            Ok(temporal) => Arc::new(temporal),
+            Err(error) => {
+                tracing::error!("Cloud history preparation failed: {error}");
+                return;
+            }
+        };
+    let resolve = Arc::clone(&temporal);
     let gpu = Arc::clone(gpu);
-    let inputs = inputs.clone();
+    let inputs = prepared.inputs.clone();
     let camera = camera.0;
     graph.add_compute_pass("cloud_march", |builder| {
         builder.read("depth");
@@ -191,6 +247,11 @@ pub(crate) fn build_march(graph: &mut RenderGraph, world: &World, resolution_sca
         // Their HDR writer chain orders this depth sample after those draws.
         if builder.has_resource("hdr") {
             builder.read("hdr");
+        }
+        if temporal.previous.is_some() {
+            for name in temporal::PREVIOUS {
+                builder.read(name);
+            }
         }
         for name in [TRANSPORT, BACKGROUND] {
             builder.write_color_scaled_matching(
@@ -200,28 +261,35 @@ pub(crate) fn build_march(graph: &mut RenderGraph, world: &World, resolution_sca
                 resolution_scale,
             );
         }
-        builder.write_color_scaled_matching(
-            DEPTH,
-            acacia_gpu::api::TextureFormat::R32Float,
-            "depth",
-            resolution_scale,
-        );
+        for name in [DEPTH, METADATA] {
+            builder.write_color_scaled_matching(
+                name,
+                acacia_gpu::api::TextureFormat::Rgba32Float,
+                "depth",
+                resolution_scale,
+            );
+        }
         builder.set_compute_execute(move |context, resources| {
-            if let Err(error) = gpu.march(context.pass(), resources, camera, &inputs) {
+            let result = gpu.march(context.pass(), resources, camera, &inputs, &temporal);
+            temporal.attempt.finish(history::CloudStage::March, &result);
+            if let Err(error) = result {
                 tracing::error!("Cloud march failed: {error}");
             }
         });
     });
+    resolve.add_resolve(graph, &state, camera);
 }
 
 pub(crate) fn build_composite(graph: &mut RenderGraph, world: &World) {
     if !graph.has_resource(TRANSPORT) {
         return;
     }
-    let Some(gpu) = world
-        .get_resource::<CloudRender>()
-        .and_then(|state| state.gpu.clone())
-    else {
+    let Some((gpu, attempt)) = world.get_resource::<CloudRender>().and_then(|state| {
+        Some((
+            state.gpu.clone()?,
+            Arc::clone(&state.prepared.as_ref()?.attempt),
+        ))
+    }) else {
         return;
     };
     let Some(camera) = world
@@ -230,8 +298,14 @@ pub(crate) fn build_composite(graph: &mut RenderGraph, world: &World) {
     else {
         return;
     };
+    let fields = if graph.has_resource(history::FIELDS[0]) {
+        history::FIELDS
+    } else {
+        temporal::RAW
+    };
+    let needs_resolve = fields == history::FIELDS;
     graph.add_pass("cloud_composite", |builder| {
-        for name in [TRANSPORT, BACKGROUND, DEPTH, "depth"] {
+        for name in fields.into_iter().chain(["depth"]) {
             builder.read(name);
         }
         if gpu.target.sample_count > 1 {
@@ -239,7 +313,12 @@ pub(crate) fn build_composite(graph: &mut RenderGraph, world: &World) {
         }
         builder.write_color("hdr", gpu.target.hdr_format);
         builder.set_execute(move |context, resources| {
-            if let Err(error) = gpu.composite(context.pass(), resources, camera) {
+            if !attempt.ready(needs_resolve) {
+                return;
+            }
+            let result = gpu.composite(context.pass(), resources, camera, fields);
+            attempt.finish(history::CloudStage::Composite, &result);
+            if let Err(error) = result {
                 tracing::error!("Cloud composite failed: {error}");
             }
         });
