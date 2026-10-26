@@ -15,6 +15,10 @@ use vector_tracking::Vector;
 pub(super) enum Argument {
     Process(Vec<String>),
     Parameter(usize),
+    StringAsStr {
+        value: Box<Argument>,
+        owner: Vec<String>,
+    },
 }
 
 #[derive(Clone, Debug)]

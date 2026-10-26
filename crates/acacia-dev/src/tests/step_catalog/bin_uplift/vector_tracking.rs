@@ -69,6 +69,26 @@ impl Collector {
                 self.first_argument(&value.expr)
             }
             Expr::MethodCall(call) => {
+                if call.method == "map" && call.args.len() == 1 {
+                    if let Expr::Path(converter) = call.args.first()? {
+                        if converter.qself.is_none()
+                            && converter
+                                .path
+                                .segments
+                                .iter()
+                                .all(|part| matches!(part.arguments, PathArguments::None))
+                        {
+                            let mut owner = super::segments(&converter.path);
+                            if owner.pop().as_deref() == Some("as_str") {
+                                return Some(Argument::StringAsStr {
+                                    value: Box::new(self.first_argument(&call.receiver)?),
+                                    owner,
+                                });
+                            }
+                        }
+                    }
+                    return None;
+                }
                 if call.method == "nth" && super::one(&call.args) {
                     return argv_path(&call.receiver).map(Argument::Process);
                 }

@@ -427,6 +427,14 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                     ));
                 }
             }
+            SynItem::ExternCrate(declaration) => {
+                if let Some((_, local)) = &declaration.rename {
+                    unit.uses
+                        .entry(at.module.to_vec())
+                        .or_default()
+                        .push((local.to_string(), vec![declaration.ident.to_string()]));
+                }
+            }
             SynItem::Use(declaration) => {
                 let uses = unit.uses.entry(at.module.to_vec()).or_default();
                 flatten(&declaration.tree, &mut Vec::new(), uses);
