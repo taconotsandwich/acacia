@@ -1,3 +1,4 @@
+use super::editor::bake_lighting;
 use super::*;
 use crate::editor_services::EditorServices;
 use crate::game_view_metrics::game_view_surface_metrics;
@@ -218,6 +219,16 @@ fn dispatch_live(
         LiveArguments::DockSelectPanel(panel) => {
             let response = select_dock_panel(&mut services.dock().borrow_mut(), &panel);
             *dock_changed = response.is_success();
+            response
+        }
+        LiveArguments::LightingBake(action) => bake_lighting(services, action),
+        LiveArguments::CancelJob(id) => {
+            let hints = services.background().cancel_job(
+                &mut services.session().borrow_mut(),
+                acacia_editor::session::EditorJobId::from_u64(id),
+            );
+            let mut response = acacia_editor_protocol::EditorHostResponse::success(None);
+            response.refresh_hints = hints.into_iter().map(|hint| format!("{hint:?}")).collect();
             response
         }
         LiveArguments::BuildScripts => {

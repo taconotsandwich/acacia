@@ -1,4 +1,6 @@
 mod build;
+mod lighting;
+pub use lighting::EditorLighting;
 mod context;
 #[cfg(feature = "plugin")]
 mod gui;

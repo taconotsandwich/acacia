@@ -1,3 +1,4 @@
+use super::bake::{self, PendingBake, Readback, ReflectionBakeError, ReflectionBakeEvent};
 use super::*;
 use acacia_gpu::{
     Handle as GpuHandle, RenderTexture, RenderTextureFormat, RenderTextureRegistry, TextureStore,
@@ -5,6 +6,7 @@ use acacia_gpu::{
 use acacia_light3d::{IblFilter, IblPrefilteredEnv, ReflectionProbeRequests, PREFILTER_BASE_SIZE};
 use acacia_render::RenderPipelineFrame;
 use std::collections::HashMap;
+use std::task::Poll;
 
 mod cycle;
 use cycle::{CaptureKey, Cycle};
@@ -15,9 +17,16 @@ struct RuntimeProbe {
     completed: Option<Arc<IblPrefilteredEnv>>,
 }
 
+struct ActiveBake {
+    request: PendingBake,
+    started: bool,
+    readback: Option<Readback>,
+}
+
 #[derive(Default)]
 pub(super) struct RuntimeState {
     probes: HashMap<Entity, RuntimeProbe>,
+    bakes: HashMap<Entity, ActiveBake>,
     target: Option<GpuHandle<RenderTexture>>,
     filter: Option<Arc<IblFilter>>,
 }
@@ -25,6 +34,49 @@ pub(super) struct RuntimeState {
 impl RuntimeState {
     pub fn completed(&self, entity: Entity) -> Option<Arc<IblPrefilteredEnv>> {
         self.probes.get(&entity)?.completed.clone()
+    }
+
+    fn fail_bakes(&mut self, error: &str) {
+        for (_, bake) in self.bakes.drain() {
+            bake.request
+                .finish(Err(ReflectionBakeError::Failed(error.to_string())));
+        }
+    }
+
+    fn receive_bakes(&mut self, world: &mut World) {
+        for request in bake::take_requests(world) {
+            if let std::collections::hash_map::Entry::Vacant(slot) =
+                self.bakes.entry(request.entity)
+            {
+                slot.insert(ActiveBake {
+                    request,
+                    started: false,
+                    readback: None,
+                });
+            } else {
+                request.finish(Err(ReflectionBakeError::Failed(
+                    "A bake of this probe is already active.".into(),
+                )));
+            }
+        }
+        let finished: Vec<_> = self
+            .bakes
+            .iter_mut()
+            .filter_map(|(&entity, bake)| {
+                if bake.request.cancelled() {
+                    return Some((entity, Err(ReflectionBakeError::Cancelled)));
+                }
+                match bake.readback.as_mut().map(Readback::poll) {
+                    Some(Poll::Ready(result)) => {
+                        Some((entity, result.map_err(ReflectionBakeError::Failed)))
+                    }
+                    _ => None,
+                }
+            })
+            .collect();
+        for (entity, result) in finished {
+            self.bakes.remove(&entity).unwrap().request.finish(result);
+        }
     }
 
     pub fn retire_target(&mut self, world: &mut World) {
@@ -46,35 +98,28 @@ impl RuntimeState {
     }
 }
 
-struct CaptureJob {
-    entity: Entity,
-    faces: Vec<crate::systems::ProbeFace>,
-}
-
-/// One admitted attempt's candidates and faces. Cycle/request state is back in
-/// the world before frame passes; planning itself completes or publishes none.
-pub(crate) struct CapturePlan {
-    gpu: GpuDevice,
-    shaders: Arc<acacia_shader::ShaderLibrary>,
-    jobs: Vec<CaptureJob>,
-}
-
-impl CapturePlan {
-    pub fn views(&self) -> impl Iterator<Item = acacia_render::PlannedRenderView> + '_ {
-        self.jobs
-            .iter()
-            .flat_map(|job| job.faces.iter().map(|face| face.receiver()))
+pub(crate) fn capture(world: &mut World, frame: &mut RenderPipelineFrame<'_>) {
+    bake::retire_readbacks();
+    if world.get_resource::<ReflectionState>().is_none() {
+        bake::fail_queued(world, "Reflection rendering is unavailable.");
+        return;
     }
-}
-
-pub(crate) fn plan_capture(world: &mut World) -> Option<CapturePlan> {
-    drop(world.get_resource::<ReflectionState>()?);
-    let gpu = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone())?;
-    let shaders = world
+    let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
+        bake::fail_queued(world, "Reflection GPU is unavailable.");
+        return;
+    };
+    let Some(shaders) = world
         .get_resource::<ShaderVariantCache>()
-        .map(|cache| cache.library().clone())?;
+        .map(|cache| cache.library().clone())
+    else {
+        bake::fail_queued(world, "Reflection shaders are unavailable.");
+        return;
+    };
     let mut state = world.remove_resource::<ReflectionState>().unwrap();
     if state.device != Some(gpu.id()) {
+        state
+            .runtime
+            .fail_bakes("The GPU device changed during reflection baking.");
         state.runtime.retire_target(world);
         state = ReflectionState {
             device: Some(gpu.id()),
@@ -82,9 +127,14 @@ pub(crate) fn plan_capture(world: &mut World) -> Option<CapturePlan> {
         };
         world.remove_resource::<ReflectionLighting>();
     }
+    state.runtime.receive_bakes(world);
+    let mut authored = Vec::new();
     let mut candidates = Vec::new();
     world.query_each::<(Entity, &ReflectionProbe, &GlobalTransform3D), Active, ()>(
         |(entity, probe, transform)| {
+            if valid(probe, transform) {
+                authored.push((entity, probe.clone(), *transform));
+            }
             if valid(probe, transform)
                 && (probe.mode == ReflectionProbeMode::Realtime
                     || state.loaded.iter().any(|loaded| loaded.entity == entity))
@@ -93,13 +143,33 @@ pub(crate) fn plan_capture(world: &mut World) -> Option<CapturePlan> {
             }
         },
     );
+    authored.sort_by_key(|(entity, _, _)| *entity);
     candidates.sort_by_key(|(entity, probe, _)| (std::cmp::Reverse(probe.importance), *entity));
     candidates.truncate(MAX_REFLECTION_PROBES);
     candidates.retain(|(_, probe, _)| probe.mode == ReflectionProbeMode::Realtime);
+    let invalid: Vec<_> = state
+        .runtime
+        .bakes
+        .keys()
+        .copied()
+        .filter(|entity| !authored.iter().any(|(candidate, _, _)| candidate == entity))
+        .collect();
+    for entity in invalid {
+        state
+            .runtime
+            .bakes
+            .remove(&entity)
+            .unwrap()
+            .request
+            .finish(Err(ReflectionBakeError::Failed(
+                "The requested probe is missing, disabled or invalid.".into(),
+            )));
+    }
     state.runtime.probes.retain(|entity, _| {
-        candidates
-            .iter()
-            .any(|(candidate, _, _)| candidate == entity)
+        state.runtime.bakes.contains_key(entity)
+            || candidates
+                .iter()
+                .any(|(candidate, _, _)| candidate == entity)
     });
     let requests = world
         .remove_resource::<ReflectionProbeRequests>()
@@ -139,6 +209,47 @@ pub(crate) fn plan_capture(world: &mut World) -> Option<CapturePlan> {
             jobs.push(CaptureJob { entity, faces });
         }
     }
+    jobs.retain(|(entity, _, _)| !state.runtime.bakes.contains_key(entity));
+    let mut bake_budget = 1;
+    for (entity, mut probe, transform) in authored {
+        let Some(bake) = state.runtime.bakes.get_mut(&entity) else {
+            continue;
+        };
+        if bake.readback.is_some() || bake_budget == 0 {
+            continue;
+        }
+        bake_budget -= 1;
+        let entry = state
+            .runtime
+            .probes
+            .entry(entity)
+            .or_insert_with(|| RuntimeProbe {
+                cycle: Cycle::default(),
+                raw: None,
+                completed: None,
+            });
+        let key = CaptureKey {
+            position: transform.position,
+            culling_mask: probe.culling_mask,
+        };
+        if !bake.started {
+            entry.cycle.restart(key);
+            bake.started = true;
+        } else {
+            entry
+                .cycle
+                .plan(key, acacia_light3d::ReflectionProbeUpdate::OnDemand, false);
+        }
+        probe.time_sliced = true;
+        if let Some(job) = jobs
+            .iter_mut()
+            .find(|(candidate, _, _)| *candidate == entity)
+        {
+            *job = (entity, probe, transform);
+        } else {
+            jobs.push((entity, probe, transform));
+        }
+    }
     if state.runtime.probes.is_empty() {
         state.runtime.retire_target(world);
     }
@@ -160,14 +271,54 @@ pub(crate) fn capture(
     if !jobs.is_empty() {
         let result = ensure_gpu(world, &gpu, &shaders, &mut state);
         if let Err(error) = result {
+            state
+                .runtime
+                .fail_bakes(&format!("Reflection capture setup failed: {error}"));
             tracing::warn!("reflection capture setup failed: {error}");
         } else {
             crate::systems::with_probe_capture_state(world, |world| {
-                for CaptureJob { entity, faces } in jobs {
-                    if let Err(error) =
-                        capture_probe(world, frame, &gpu, &mut state, entity, &faces)
-                    {
+                for (entity, probe, transform) in jobs {
+                    if let Err(error) = capture_probe(
+                        world,
+                        frame,
+                        &gpu,
+                        &mut state,
+                        entity,
+                        &probe,
+                        transform.position,
+                    ) {
+                        if let Some(bake) = state.runtime.bakes.remove(&entity) {
+                            bake.request
+                                .finish(Err(ReflectionBakeError::Failed(error.clone())));
+                        }
                         tracing::warn!("reflection capture failed: {error}");
+                    } else if let Some(bake) = state.runtime.bakes.get_mut(&entity) {
+                        let entry = state.runtime.probes.get(&entity).unwrap();
+                        let _ = bake
+                            .request
+                            .events
+                            .send(ReflectionBakeEvent::FacesCompleted(
+                                entry.cycle.completed_faces(),
+                            ));
+                        if entry.cycle.completed_faces() == 6 {
+                            match entry
+                                .completed
+                                .as_ref()
+                                .ok_or_else(|| "Filtered probe unavailable".to_string())
+                                .and_then(|image| Readback::start(&gpu, image))
+                            {
+                                Ok(readback) => bake.readback = Some(readback),
+                                Err(error) => {
+                                    state
+                                        .runtime
+                                        .bakes
+                                        .remove(&entity)
+                                        .unwrap()
+                                        .request
+                                        .finish(Err(ReflectionBakeError::Failed(error)));
+                                }
+                            }
+                        }
                     }
                 }
             });

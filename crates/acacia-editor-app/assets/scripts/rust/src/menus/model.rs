@@ -4,12 +4,13 @@ use acacia_window::{WindowMenu, WindowMenuEntry as Entry, WindowMenuItem, Window
 
 use crate::{authoring::EditorAuthoring, dock::DockFrame, workflow::EditorWorkflow};
 
-pub const GROUPS: [(&str, &str); 13] = [
+pub const GROUPS: [(&str, &str); 14] = [
     ("File", "menu-file"),
     ("New World", "menu-world"),
     ("Open Recent", "menu-recent"),
     ("Edit", "menu-edit"),
     ("Play", "menu-play"),
+    ("Lighting", "menu-lighting"),
     ("Node", "menu-node"),
     ("Create", "menu-node-create"),
     ("Assets", "menu-assets"),
@@ -229,6 +230,17 @@ pub fn build(
         file,
         edit,
         play,
+        WindowMenu::new(
+            "menu-lighting",
+            "Lighting",
+            vec![item(
+                "bake-reflections",
+                "Bake Reflection Probes",
+                world_3d && world,
+                None,
+                true,
+            )],
+        ),
         super::nodes::menu(snapshot, capabilities, authoring),
         assets,
         WindowMenu::new("menu-window", "Window", panels),

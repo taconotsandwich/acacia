@@ -224,7 +224,7 @@ acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false, optional = true }
 acacia-input = { path = "../acacia-input", optional = true }
 acacia-image = { path = "../acacia-image", optional = true }
-acacia-light3d = { path = "../acacia-light3d", optional = true }
+acacia-light3d = { path = "../acacia-light3d", features = ["authoring"], optional = true }
 acacia-line = { path = "../acacia-line", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring", "lz4", "zstd"] }
 acacia-material = { path = "../acacia-material", features = ["profiler-gpu"], optional = true }

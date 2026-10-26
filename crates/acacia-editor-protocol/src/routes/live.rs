@@ -22,6 +22,11 @@ pub enum TimelineScrubAction {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub enum LightingBakeAction {
+    Reflections,
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub enum LiveArguments {
     BuildPipelineBuild(crate::build::BuildRequest),
     ViewportRenderFrame {
@@ -38,6 +43,8 @@ pub enum LiveArguments {
     GameViewInputState,
     DockSelectPanel(String),
     BuildScripts,
+    LightingBake(LightingBakeAction),
+    CancelJob(u64),
     ReloadScripts,
     SelectAsset(String),
     TimelineScrub(TimelineScrubAction),
@@ -91,6 +98,15 @@ pub fn validate_live_arguments(
             arguments, "panel",
         )?)),
         LiveRoute::BuildScripts => Ok(LiveArguments::BuildScripts),
+        LiveRoute::BakeReflectionProbes => {
+            Ok(LiveArguments::LightingBake(LightingBakeAction::Reflections))
+        }
+        LiveRoute::CancelJob => Ok(LiveArguments::CancelJob(
+            arguments
+                .get("id")
+                .and_then(EditorHostValue::as_u64)
+                .ok_or("Jobs.Cancel requires an unsigned job id.")?,
+        )),
         LiveRoute::ReloadScripts => Ok(LiveArguments::ReloadScripts),
         LiveRoute::SelectAsset => Ok(LiveArguments::SelectAsset(required_string(
             arguments, "path",

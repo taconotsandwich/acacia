@@ -113,6 +113,7 @@ impl RenderCoordinator {
             asset_preview,
             game_view,
             viewport_requests,
+            background_capture_requests,
             asset_preview_requests,
             game_view_requests,
             viewport_measured,
@@ -130,6 +131,7 @@ impl RenderCoordinator {
             WorldViewportState {
                 renderer: viewport,
                 frame_requests: viewport_requests,
+                background_frames: background_capture_requests,
                 measured: viewport_measured,
                 active_key: active_viewport_preview,
                 drawn_generation: viewport_play_generation,
@@ -213,6 +215,7 @@ fn measured_render_metrics(
 struct WorldViewportState<'a> {
     renderer: &'a mut ViewportRenderer,
     frame_requests: &'a mut u8,
+    background_frames: &'a mut u8,
     measured: &'a mut bool,
     active_key: &'a mut Option<ViewportPreviewKey>,
     drawn_generation: &'a mut Option<u64>,
@@ -226,6 +229,7 @@ fn drive_world_viewport_surface(
     let WorldViewportState {
         renderer,
         frame_requests,
+        background_frames,
         measured,
         active_key,
         drawn_generation,
@@ -275,14 +279,15 @@ fn drive_world_viewport_surface(
     }
 
     let requested_frames = *frame_requests;
-    let should_render = *measured
-        && editor_surface_should_render(
-            drive_continuously || (visible && renderer.needs_more_frames()),
-            visible,
-            requested_frames,
-            size_changed,
-            live_frame_available,
-        );
+    let should_render = *background_frames > 0
+        || (*measured
+            && editor_surface_should_render(
+                drive_continuously,
+                visible,
+                requested_frames,
+                size_changed,
+                live_frame_available,
+            ));
     if !should_render {
         let frame = keep_presentation(renderer, visible);
         return WorldViewportSurfaceTick {
@@ -332,6 +337,7 @@ fn drive_world_viewport_surface(
     }
 
     consume_frame_request(frame_requests, drive_continuously);
+    *background_frames = background_frames.saturating_sub(1);
 
     let frame = present(renderer, ViewportSurfaceKind::EditorWorld, frame_requests);
     WorldViewportSurfaceTick {

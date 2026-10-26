@@ -1,4 +1,6 @@
 pub mod api {
+    pub const LIGHTING_BAKE_REFLECTIONS: &str = "Acacia.Editor.Lighting.BakeReflections";
+    pub const SESSION_JOBS_CANCEL: &str = "Acacia.Editor.Session.Jobs.Cancel";
     pub const BUILD_BUILD_PIPELINE_BUILD: &str = "Acacia.Editor.Build.BuildPipeline.Build";
     pub const VIEWPORT_RENDER_FRAME: &str = "Acacia.Editor.Viewport.RenderFrame";
     pub const GAME_VIEW_RENDER_FRAME: &str = "Acacia.Editor.GameView.RenderFrame";
@@ -16,6 +18,20 @@ use crate::routes::{
 };
 
 pub static ROUTES: &[RouteSpec] = &[
+    RouteSpec {
+        constant: "LIGHTING_BAKE_REFLECTIONS", api: api::LIGHTING_BAKE_REFLECTIONS, kind: RouteKind::CommandValue,
+        requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
+        description: "Bake enabled reflection probes using the canonical capture pipeline and report an asynchronous job.", arguments: &[], result: "u64 EditorJobId",
+        refresh: &[RefreshTarget::Jobs, RefreshTarget::Console], notes: &[],
+        binding: RouteBinding::Live(LiveRoute::BakeReflectionProbes),
+    },
+    RouteSpec {
+        constant: "SESSION_JOBS_CANCEL", api: api::SESSION_JOBS_CANCEL, kind: RouteKind::Command,
+        requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
+        description: "Request cancellation from the job's existing background owner.", arguments: &[RouteArgument { name: "id", ty: "u64", required: true, description: "Editor job id." },], result: "command result",
+        refresh: &[RefreshTarget::Jobs, RefreshTarget::Console], notes: &[],
+        binding: RouteBinding::Live(LiveRoute::CancelJob),
+    },
     RouteSpec {
         constant: "BUILD_BUILD_PIPELINE_BUILD",
         api: api::BUILD_BUILD_PIPELINE_BUILD,

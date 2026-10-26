@@ -20,10 +20,19 @@ impl EditorWorkflow {
         session: &SessionHandle,
         metrics: EditorSurfaceMetrics,
     ) -> Option<Result<(), String>> {
-        let name = ["play", "pause", "stop", "step", "build-scripts"]
-            .into_iter()
-            .find(|name| UiActionId::from_name(name) == action)?;
-        let source = if name == "build-scripts" {
+        let name = [
+            "play",
+            "pause",
+            "stop",
+            "step",
+            "build-scripts",
+            "bake-reflections",
+        ]
+        .into_iter()
+        .find(|name| UiActionId::from_name(name) == action)?;
+        let source = if name == "bake-reflections" {
+            "lighting"
+        } else if name == "build-scripts" {
             "build"
         } else {
             "play"
@@ -49,6 +58,11 @@ impl EditorWorkflow {
                 .map_err(|error| error.to_string()),
             "stop" => play.exit().map(|_| ()).map_err(|error| error.to_string()),
             "step" => play.step(surface, 1).and_then(crate::actions::result),
+            "bake-reflections" => services
+                .start_lighting_bake(
+                    acacia_editor_protocol::routes::LightingBakeAction::Reflections,
+                )
+                .map(|_| ()),
             "build-scripts" => {
                 let result = services
                     .background()

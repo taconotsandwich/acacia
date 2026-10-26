@@ -12,6 +12,10 @@ use acacia_shader::ShaderVariantCache;
 use glam::Mat4;
 
 mod atlas;
+mod bake;
+pub use bake::{
+    ReflectionBakeError, ReflectionBakeEvent, ReflectionBakeRequests, ReflectionBakeTicket,
+};
 mod copy;
 mod prepare;
 pub(crate) mod realtime;

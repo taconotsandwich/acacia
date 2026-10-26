@@ -180,6 +180,8 @@ internal static class EditorRoutes
     internal const string SESSION_JOBS_RUN_NEXT = "Acacia.Editor.Session.Jobs.RunNext";
     internal const string SESSION_JOBS_RUN = "Acacia.Editor.Session.Jobs.Run";
     internal const string SESSION_JOBS_LIST = "Acacia.Editor.Session.Jobs.List";
+    internal const string LIGHTING_BAKE_REFLECTIONS = "Acacia.Editor.Lighting.BakeReflections";
+    internal const string SESSION_JOBS_CANCEL = "Acacia.Editor.Session.Jobs.Cancel";
     internal const string BUILD_BUILD_PIPELINE_BUILD = "Acacia.Editor.Build.BuildPipeline.Build";
     internal const string VIEWPORT_RENDER_FRAME = "Acacia.Editor.Viewport.RenderFrame";
     internal const string GAME_VIEW_RENDER_FRAME = "Acacia.Editor.GameView.RenderFrame";

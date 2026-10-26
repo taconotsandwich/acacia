@@ -54,6 +54,8 @@ pub struct EditorJobSnapshot {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum EditorJobOperation {
     NoOp,
+    /// Owned by a background coordinator; Run cannot complete it synchronously.
+    Background,
     SaveWorld,
     BuildScripts,
     ImportAsset(String),
@@ -362,6 +364,13 @@ impl EditorSession {
 
         let operation = self.jobs.operation(id);
         let result = match operation {
+            EditorJobOperation::Background => {
+                return EditorCommandResult::no_op(
+                    "The background worker owns this job.",
+                    "jobs",
+                    vec![EditorRefreshHint::Jobs],
+                )
+            }
             EditorJobOperation::NoOp => {
                 self.update_job_progress(id, 100, "Job completed.");
                 EditorCommandResult::succeeded(
