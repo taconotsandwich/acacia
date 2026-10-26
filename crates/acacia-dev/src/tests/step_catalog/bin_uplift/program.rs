@@ -15,6 +15,8 @@ use super::names::{Argument, Names};
 mod argument_proof;
 #[path = "directory_proof.rs"]
 mod directory_proof;
+#[path = "method_proof.rs"]
+mod method_proof;
 #[path = "process_proof.rs"]
 mod process_proof;
 use super::source::{Item, Kind, Unit};
@@ -284,8 +286,15 @@ impl Program {
                     found.extend(self.implemented.get(segment).into_iter().flatten());
                 }
             }
-            for method in &names.methods {
-                found.extend(self.methods.get(method).into_iter().flatten());
+            for (method, arities) in &names.methods {
+                found.extend(
+                    self.methods
+                        .get(method)
+                        .into_iter()
+                        .flatten()
+                        .copied()
+                        .filter(|callee| self.method_arguments(id, *callee, arities)),
+                );
             }
             for path in &names.macros {
                 if let Some(last) = path.last() {
@@ -368,7 +377,7 @@ impl Program {
                             words.insert(segment.as_str());
                         }
                     }
-                    words.extend(names.methods.iter().map(String::as_str));
+                    words.extend(names.methods.keys().map(String::as_str));
                     words.extend(
                         names
                             .macros

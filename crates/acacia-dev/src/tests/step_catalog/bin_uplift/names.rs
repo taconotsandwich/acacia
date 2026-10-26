@@ -7,6 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use syn::buffer::{Cursor, TokenBuffer};
 use syn::visit::{self, Visit};
 use syn::{Lit, Pat, UseTree};
+#[path = "call_syntax.rs"]
+pub(super) mod call_syntax;
 #[path = "directory_syntax.rs"]
 mod directory_syntax;
 #[path = "process_syntax.rs"]
@@ -43,7 +45,9 @@ pub(super) struct Names {
     pub(super) binding_patterns_unknown: bool,
     pub(super) directories: Vec<directory_syntax::Directory>,
     pub(super) process: Option<process_syntax::Function>,
-    pub(super) methods: BTreeSet<String>,
+    pub(super) call_arity: Option<usize>,
+    pub(super) method_syntax_unknown: bool,
+    pub(super) methods: BTreeMap<String, BTreeSet<Option<usize>>>,
     pub(super) macros: BTreeSet<Vec<String>>,
     /// In source order, so a flag and its value stay together.
     pub(super) literals: Vec<String>,
@@ -175,6 +179,11 @@ fn literal_pattern(pattern: &Pat) -> Option<Vec<String>> {
 }
 
 impl<'ast> Visit<'ast> for Collector {
+    fn visit_attribute(&mut self, attribute: &'ast syn::Attribute) {
+        self.names.method_syntax_unknown = true;
+        visit::visit_attribute(self, attribute);
+    }
+
     fn visit_pat_ident(&mut self, pattern: &'ast syn::PatIdent) {
         self.names
             .local_bindings
@@ -245,6 +254,7 @@ impl<'ast> Visit<'ast> for Collector {
     }
 
     fn visit_expr(&mut self, expression: &'ast syn::Expr) {
+        self.names.method_syntax_unknown |= matches!(expression, syn::Expr::Verbatim(_));
         if matches!(
             expression,
             syn::Expr::Assign(_)
@@ -286,7 +296,11 @@ impl<'ast> Visit<'ast> for Collector {
     }
 
     fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
-        self.names.methods.insert(call.method.to_string());
+        self.names
+            .methods
+            .entry(call.method.to_string())
+            .or_default()
+            .insert(Some(call.args.len()));
         let vector_receiver = self.vector(&call.receiver).is_some();
         visit::visit_expr_method_call(self, call);
         if vector_receiver
@@ -445,7 +459,8 @@ fn tokens(mut cursor: Cursor<'_>, names: &mut Names) {
                  names: &mut Names,
                  reading: &mut bool,
                  bang: bool,
-                 method: bool| {
+                 method: bool,
+                 arity: Option<usize>| {
         if path.is_empty() {
             return;
         }
@@ -454,7 +469,11 @@ fn tokens(mut cursor: Cursor<'_>, names: &mut Names) {
             *reading = reads_env(&taken);
             names.macros.insert(taken);
         } else if method && taken.len() == 1 {
-            names.methods.extend(taken);
+            names
+                .methods
+                .entry(taken[0].clone())
+                .or_default()
+                .insert(arity);
         } else {
             *names.references.entry(taken.clone()).or_default() += 1;
             names.paths.insert(taken);
@@ -464,7 +483,7 @@ fn tokens(mut cursor: Cursor<'_>, names: &mut Names) {
     while !cursor.eof() {
         if let Some((ident, next)) = cursor.ident() {
             if !path.is_empty() && !separated {
-                flush(&mut path, names, &mut reading, false, method);
+                flush(&mut path, names, &mut reading, false, method, None);
                 method = false;
             }
             if path.is_empty() {
@@ -475,6 +494,7 @@ fn tokens(mut cursor: Cursor<'_>, names: &mut Names) {
             after_dot = false;
             cursor = next;
         } else if let Some((punct, next)) = cursor.punct() {
+            names.method_syntax_unknown |= matches!(punct.as_char(), '!' | '#');
             let colon = punct.as_char() == ':';
             let pair = colon
                 && next
@@ -491,6 +511,7 @@ fn tokens(mut cursor: Cursor<'_>, names: &mut Names) {
                 &mut reading,
                 punct.as_char() == '!',
                 method,
+                None,
             );
             method = false;
             separated = false;
@@ -501,7 +522,7 @@ fn tokens(mut cursor: Cursor<'_>, names: &mut Names) {
                 next
             };
         } else if let Some((literal, next)) = cursor.literal() {
-            flush(&mut path, names, &mut reading, false, method);
+            flush(&mut path, names, &mut reading, false, method, None);
             method = false;
             if let Lit::Str(text) = Lit::new(literal) {
                 names.literals.push(text.value());
@@ -522,13 +543,20 @@ fn tokens(mut cursor: Cursor<'_>, names: &mut Names) {
                     .unwrap_or_default();
                 names.spawns.push(program);
             }
-            flush(&mut path, names, &mut reading, false, method);
+            flush(
+                &mut path,
+                names,
+                &mut reading,
+                false,
+                method,
+                call_syntax::empty_arguments(cursor),
+            );
             method = false;
             after_dot = false;
             tokens(inside, names);
             cursor = next;
         } else if let Some((_, next)) = cursor.token_tree() {
-            flush(&mut path, names, &mut reading, false, method);
+            flush(&mut path, names, &mut reading, false, method, None);
             method = false;
             after_dot = false;
             cursor = next;
@@ -536,7 +564,7 @@ fn tokens(mut cursor: Cursor<'_>, names: &mut Names) {
             break;
         }
     }
-    flush(&mut path, names, &mut reading, false, method);
+    flush(&mut path, names, &mut reading, false, method, None);
 }
 
 /// A `use` tree's imports as (local name, path), a glob as (`*`, path).

@@ -1,4 +1,5 @@
 use super::super::names::{logical_name, Argument};
+use super::super::source::Kind;
 use super::{Id, Program};
 use std::collections::BTreeSet;
 
@@ -289,5 +290,26 @@ impl Program {
                     logical_name(local) != name || target.as_slice() == canonical
                 })
         })
+    }
+}
+
+impl Program {
+    /// Resolve only an unshadowed standard macro through the existing owner.
+    pub(super) fn standard_macro(&self, id: Id, path: &[String], name: &str) -> bool {
+        if path.len() == 1
+            && self.crates[id.0]
+                .unit
+                .items
+                .iter()
+                .any(|item| item.kind == Kind::Macro && logical_name(&item.name) == path[0])
+        {
+            return false;
+        }
+        let standard = ["std".to_owned(), name.to_owned()];
+        self.standard_api(id, path, &["std", name])
+            || (self
+                .imported_path(id, path)
+                .is_some_and(|resolved| resolved == [name])
+                && self.standard_api(id, &standard, &["std", name]))
     }
 }

@@ -327,6 +327,7 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                     signature,
                 );
                 if !at.api_unknown && function.attrs.is_empty() {
+                    declared.names.call_arity = super::names::call_syntax::arity(&function.sig);
                     declared.returns = return_path(&function.sig);
                 }
                 unit.items.push(declared);
@@ -414,6 +415,13 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                                         &function.sig,
                                         &function.block,
                                     ));
+                                }
+                                if !at.api_unknown
+                                    && block.attrs.is_empty()
+                                    && function.attrs.is_empty()
+                                {
+                                    names.call_arity =
+                                        super::names::call_syntax::arity(&function.sig);
                                 }
                                 names
                             },

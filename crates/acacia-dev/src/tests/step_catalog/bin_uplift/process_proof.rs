@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::super::names::{logical_name, process_syntax::Uses};
+use super::super::names::process_syntax::Uses;
 use super::super::source::Kind;
 use super::{Id, Program};
 
@@ -86,27 +86,11 @@ impl Program {
     /// Unknown macro expansion cannot prove command preservation. The actual
     /// inspector uses only std's formatter; it creates a String, not an alias.
     fn inspection_macros(&self, id: Id) -> bool {
-        let standard = ["std".to_owned(), "format".to_owned()];
         self.item(id)
             .names
             .selected(&[], &BTreeSet::new())
             .iter()
             .flat_map(|names| &names.macros)
-            .all(|path| {
-                if path.len() == 1
-                    && self.crates[id.0]
-                        .unit
-                        .items
-                        .iter()
-                        .any(|item| item.kind == Kind::Macro && logical_name(&item.name) == path[0])
-                {
-                    return false;
-                }
-                self.standard_api(id, path, &["std", "format"])
-                    || (self
-                        .imported_path(id, path)
-                        .is_some_and(|resolved| resolved == ["format"])
-                        && self.standard_api(id, &standard, &["std", "format"]))
-            })
+            .all(|path| self.standard_macro(id, path, "format"))
     }
 }
