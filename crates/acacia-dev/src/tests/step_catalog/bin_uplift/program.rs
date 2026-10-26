@@ -13,6 +13,8 @@ use std::rc::Rc;
 use super::names::{Argument, Names};
 #[path = "argument_proof.rs"]
 mod argument_proof;
+#[path = "directory_proof.rs"]
+mod directory_proof;
 use super::source::{Item, Kind, Unit};
 
 /// An item: its crate's index, then its index in the crate.
@@ -29,6 +31,9 @@ pub(super) struct Crate {
     /// The crates it names, by the identifier it names them with, its
     /// development dependencies among them.
     pub(super) deps: BTreeMap<String, usize>,
+    /// Canonical Cargo metadata for non-workspace dependencies, by Rust name.
+    pub(super) external_dependencies:
+        BTreeMap<String, BTreeSet<super::workspace::ExternalDependency>>,
     /// The crates it links into whatever links it: its normal dependencies.
     pub(super) normal: BTreeSet<usize>,
 }

@@ -26,6 +26,7 @@ fn fixture(lib: &str, main: &str, tests: &[(&str, &str)], script: Option<&str>) 
         target: target.to_owned(),
         kind: kind.to_owned(),
         unit: unit(text),
+        external_dependencies: BTreeMap::new(),
         deps: if library {
             BTreeMap::new()
         } else {
@@ -605,3 +606,6 @@ mod coverage_targets;
 
 #[path = "test_context.rs"]
 mod test_context;
+
+#[path = "directory_data.rs"]
+mod directory_data;

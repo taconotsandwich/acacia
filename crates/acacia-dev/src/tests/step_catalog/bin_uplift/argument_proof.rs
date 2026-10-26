@@ -1,4 +1,4 @@
-use super::super::names::Argument;
+use super::super::names::{logical_name, Argument};
 use super::{Id, Program};
 use std::collections::BTreeSet;
 
@@ -66,33 +66,124 @@ impl Program {
         }
     }
 
-    /// Only the standard String conversion preserves an already-proven argv
-    /// value. Unknown aliases, globs and locally declared owners keep union.
+    /// Standard conversions and directory APIs share this import proof.
     fn canonical_string(&self, id: Id, owner: &[String]) -> bool {
-        let Some(first) = owner.first() else {
-            return false;
-        };
-        let item = self.item(id);
-        let unit = &self.crates[id.0].unit;
-        if item.generics.contains(first)
-            || unit.types.contains_key(first)
-            || unit.types.contains_key("String")
-            || item
-                .names
-                .selected(&[], &BTreeSet::new())
-                .iter()
-                .any(|names| names.local_items)
-            || self.modules[id.0].iter().any(|module| {
-                module
-                    .last()
-                    .is_some_and(|name| name == "std" || name == "alloc")
-            })
+        if self.crates[id.0].unit.types.contains_key("String")
+            || !self.external_root(id, "std")
+            || !self.external_root(id, "alloc")
+            || self.crates[id.0].external_dependencies.contains_key("std")
+            || self.crates[id.0]
+                .external_dependencies
+                .contains_key("alloc")
         {
             return false;
         }
-        let canonical = |path: &[String]| {
-            path == ["std", "string", "String"] || path == ["alloc", "string", "String"]
+        if self.standard_api(id, owner, &["std", "string", "String"])
+            || self.standard_api(id, owner, &["alloc", "string", "String"])
+        {
+            return true;
+        }
+        self.imported_path(id, owner)
+            .is_some_and(|path| path == ["String"])
+            && self.external_root(id, "std")
+            && self.external_root(id, "alloc")
+            && !self.crates[id.0].external_dependencies.contains_key("std")
+            && !self.crates[id.0]
+                .external_dependencies
+                .contains_key("alloc")
+    }
+
+    pub(super) fn standard_api(&self, id: Id, path: &[String], expected: &[&str]) -> bool {
+        self.imported_path(id, path)
+            .is_some_and(|resolved| resolved.as_slice() == expected)
+            && expected.first().is_some_and(|root| {
+                self.external_root(id, root)
+                    && !self.crates[id.0].external_dependencies.contains_key(*root)
+            })
+    }
+
+    pub(super) fn registry_api(
+        &self,
+        id: Id,
+        path: &[String],
+        package: &str,
+        item: &[&str],
+    ) -> bool {
+        let Some(path) = self.imported_path(id, path) else {
+            return false;
         };
+        let Some((root, rest)) = path.split_first() else {
+            return false;
+        };
+        let Some(declarations) = self.crates[id.0].external_dependencies.get(root) else {
+            return false;
+        };
+        rest == item
+            && declarations.len() == 1
+            && declarations
+                .iter()
+                .all(|dependency| dependency.registry && dependency.package == package)
+            && self.external_root(id, root)
+    }
+
+    /// A declaration can shadow even an otherwise canonical imported root.
+    fn external_root(&self, id: Id, root: &str) -> bool {
+        let item = self.item(id);
+        let unit = &self.crates[id.0].unit;
+        !item.generics.iter().any(|name| logical_name(name) == root)
+            && !unit.types.keys().any(|name| logical_name(name) == root)
+            && !self.crates[id.0].deps.contains_key(root)
+            && !self.modules[id.0]
+                .iter()
+                .any(|module| module.last().is_some_and(|name| logical_name(name) == root))
+            && (0..=item.module.len()).all(|end| {
+                !unit
+                    .uses
+                    .get(&item.module[..end])
+                    .into_iter()
+                    .flatten()
+                    .any(|(name, _)| logical_name(name) == root || name == "*")
+            })
+    }
+
+    pub(super) fn lexically_unshadowed(&self, id: Id, path: &[String]) -> bool {
+        let Some(first) = path.first() else {
+            return false;
+        };
+        let item = self.item(id);
+        !path.iter().any(|name| name.starts_with("r#"))
+            && !item.module.iter().any(|name| name.starts_with("r#"))
+            && !item.generics.iter().any(|name| logical_name(name) == first)
+            && !self.crates[id.0].unit.items.iter().any(|declared| {
+                declared.name.starts_with("r#")
+                    && path.iter().any(|name| logical_name(&declared.name) == name)
+            })
+            && item
+                .names
+                .selected(&[], &BTreeSet::new())
+                .iter()
+                .all(|names| {
+                    !names.local_items
+                        && !names.binding_patterns_unknown
+                        && !names.local_bindings.contains(first)
+                })
+    }
+
+    /// Reuse the existing explicit import path owner. Unknown imports, local
+    /// items, generic owners, globs and module shadows cannot prove an API.
+    fn imported_path(&self, id: Id, path: &[String]) -> Option<Vec<String>> {
+        let first = path.first()?;
+        let item = self.item(id);
+        let unit = &self.crates[id.0].unit;
+        if !self.lexically_unshadowed(id, path)
+            || unit.types.keys().any(|name| logical_name(name) == first)
+            || unit
+                .opaque_imports
+                .iter()
+                .any(|module| item.module.starts_with(module))
+        {
+            return None;
+        }
         let mut resolved = None;
         for end in (0..=item.module.len()).rev() {
             let imports = unit
@@ -101,11 +192,10 @@ impl Program {
                 .into_iter()
                 .flatten()
                 .collect::<Vec<_>>();
-            if imports
-                .iter()
-                .any(|(name, _)| name == "*" || name == "std" || name == "alloc")
-            {
-                return false;
+            if imports.iter().any(|(name, _)| {
+                name == "*" || (name.starts_with("r#") && logical_name(name) == first)
+            }) {
+                return None;
             }
             if resolved.is_some() {
                 continue;
@@ -116,24 +206,22 @@ impl Program {
                 .collect::<Vec<_>>();
             if !bindings.is_empty() {
                 if bindings.len() != 1 {
-                    return false;
+                    return None;
                 }
-                let mut path = bindings[0].1.clone();
-                path.extend_from_slice(&owner[1..]);
-                resolved = Some(path);
+                let mut target = bindings[0].1.clone();
+                target.extend_from_slice(&path[1..]);
+                resolved = Some(target);
             } else if self.modules[id.0].contains(
                 &item.module[..end]
                     .iter()
                     .cloned()
-                    .chain(owner.first().cloned())
+                    .chain(path.first().cloned())
                     .collect::<Vec<_>>(),
             ) {
-                return false;
+                return None;
             }
         }
-        resolved
-            .as_deref()
-            .map_or_else(|| owner == ["String"] || canonical(owner), canonical)
+        Some(resolved.unwrap_or_else(|| path.to_vec()))
     }
 
     fn passes_process_args(&self, caller: Id, callee: Id, parameter: usize) -> bool {
@@ -169,58 +257,30 @@ impl Program {
         references == calls && calls > 0
     }
 
-    /// Resolve the canonical process API through explicit module imports.
-    /// Unknown imports, local item shadowing and a nonstandard Vec keep union.
+    /// Preserve the canonical Vec import requirement as well as the process
+    /// API proof. A custom FromIterator can change the collected first value.
     fn process_args(&self, id: Id, path: &[String]) -> bool {
+        !self.crates[id.0]
+            .unit
+            .types
+            .keys()
+            .any(|name| logical_name(name) == "Vec")
+            && self.lexically_unshadowed(id, &["Vec".to_owned()])
+            && self.imports_only(id, "Vec", &["std", "vec", "Vec"])
+            && self.standard_api(id, path, &["std", "env", "args"])
+    }
+
+    fn imports_only(&self, id: Id, name: &str, canonical: &[&str]) -> bool {
         let item = self.item(id);
         let unit = &self.crates[id.0].unit;
-        if item
-            .names
-            .selected(&[], &BTreeSet::new())
-            .iter()
-            .any(|names| names.local_items)
-            || unit.types.contains_key("Vec")
-            || self.modules[id.0].contains(&vec!["std".to_owned()])
-        {
-            return false;
-        }
-        for end in (0..=item.module.len()).rev() {
-            let imports = unit
-                .uses
+        (0..=item.module.len()).all(|end| {
+            unit.uses
                 .get(&item.module[..end])
                 .into_iter()
                 .flatten()
-                .collect::<Vec<_>>();
-            if imports.iter().any(|(name, target)| {
-                name == "*" || (name == "Vec" && target != &["std", "vec", "Vec"])
-            }) {
-                return false;
-            }
-            let Some(first) = path.first() else {
-                return false;
-            };
-            let bindings = imports
-                .iter()
-                .filter(|(name, _)| name == first)
-                .collect::<Vec<_>>();
-            if !bindings.is_empty() {
-                if bindings.len() != 1 {
-                    return false;
-                }
-                let mut resolved = bindings[0].1.clone();
-                resolved.extend_from_slice(&path[1..]);
-                return resolved == ["std", "env", "args"];
-            }
-            if self.modules[id.0].contains(
-                &item.module[..end]
-                    .iter()
-                    .cloned()
-                    .chain(path.first().cloned())
-                    .collect::<Vec<_>>(),
-            ) {
-                return false;
-            }
-        }
-        path == ["std", "env", "args"]
+                .all(|(local, target)| {
+                    logical_name(local) != name || target.as_slice() == canonical
+                })
+        })
     }
 }

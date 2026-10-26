@@ -134,6 +134,7 @@ pub(super) fn sites(
             continue;
         }
         let names = program.selected(id, words, test);
+        let directory_data = program.directory_data(id, &names, test);
         let mut add = |site| {
             found.entry(id).or_default().insert(site);
         };
@@ -147,7 +148,9 @@ pub(super) fn sites(
                 {
                     add(Site::BinExe(bin.0.clone()));
                 }
-                if let Some(site) = target_site(literal, &workspace.bins) {
+                if let Some(site) = target_site(literal, &workspace.bins)
+                    .filter(|_| !directory_data.contains(literal))
+                {
                     paths.entry(id).or_default().insert(site);
                 }
                 cargo |= literal == "CARGO";

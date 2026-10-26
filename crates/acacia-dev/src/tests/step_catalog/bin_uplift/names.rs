@@ -7,6 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use syn::buffer::{Cursor, TokenBuffer};
 use syn::visit::{self, Visit};
 use syn::{Lit, Pat, UseTree};
+#[path = "directory_syntax.rs"]
+mod directory_syntax;
 #[path = "vector_tracking.rs"]
 mod vector_tracking;
 use vector_tracking::Vector;
@@ -35,6 +37,9 @@ pub(super) struct Names {
     pub(super) references: BTreeMap<Vec<String>, usize>,
     pub(super) calls: Vec<Call>,
     pub(super) local_items: bool,
+    pub(super) local_bindings: BTreeSet<String>,
+    pub(super) binding_patterns_unknown: bool,
+    pub(super) directories: Vec<directory_syntax::Directory>,
     pub(super) methods: BTreeSet<String>,
     pub(super) macros: BTreeSet<Vec<String>>,
     /// In source order, so a flag and its value stay together.
@@ -62,6 +67,11 @@ impl Names {
         let mut collector = Collector::default();
         visit(&mut collector);
         collector.names
+    }
+
+    fn take_bindings(&mut self, other: Names) {
+        self.local_bindings.extend(other.local_bindings);
+        self.binding_patterns_unknown |= other.binding_patterns_unknown;
     }
 
     /// Select only an unguarded match of the proven first user argument.
@@ -128,6 +138,10 @@ fn one(args: &syn::punctuated::Punctuated<syn::Expr, syn::Token![,]>) -> bool {
         if args.len() == 1 && value.base10_parse::<u32>().ok() == Some(1))
 }
 
+pub(super) fn logical_name(name: &str) -> &str {
+    name.strip_prefix("r#").unwrap_or(name)
+}
+
 fn segments(path: &syn::Path) -> Vec<String> {
     path.segments
         .iter()
@@ -158,6 +172,18 @@ fn literal_pattern(pattern: &Pat) -> Option<Vec<String>> {
 }
 
 impl<'ast> Visit<'ast> for Collector {
+    fn visit_pat_ident(&mut self, pattern: &'ast syn::PatIdent) {
+        self.names
+            .local_bindings
+            .insert(logical_name(&pattern.ident.to_string()).to_owned());
+        visit::visit_pat_ident(self, pattern);
+    }
+
+    fn visit_pat(&mut self, pattern: &'ast Pat) {
+        self.names.binding_patterns_unknown |= matches!(pattern, Pat::Macro(_) | Pat::Verbatim(_));
+        visit::visit_pat(self, pattern);
+    }
+
     fn visit_block(&mut self, block: &'ast syn::Block) {
         let (arguments, bindings, vectors) = (
             self.arguments.clone(),
@@ -363,6 +389,9 @@ impl<'ast> Visit<'ast> for Collector {
         let mut arms = Vec::new();
         for arm in &expr.arms {
             let names = Names::of(|collector| {
+                collector
+                    .names
+                    .take_bindings(Names::of(|bindings| bindings.visit_pat(&arm.pat)));
                 collector.vectors = self.vectors.clone();
                 collector.bindings = self.bindings.clone();
                 if let Some((_, guard)) = &arm.guard {

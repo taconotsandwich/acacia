@@ -367,3 +367,70 @@ fn configured() {{ dispatch(std::iter::once(String::from("build")).collect()); }
             super::super::super::sites::SiteFolder::Under(folders) if folders.contains("target/mapped-writer")))));
     assert!(!mapped_writes(&fixture.effects(&[runtime])[0]));
 }
+
+#[test]
+fn imported_vec_collectors_cannot_replace_process_argument_provenance() {
+    let library = r#"
+pub struct Wrapper<T>(std::vec::Vec<T>);
+impl std::iter::FromIterator<std::string::String> for Wrapper<std::string::String> {
+    fn from_iter<I: IntoIterator<Item = std::string::String>>(_: I) -> Self {
+        Self(std::vec![std::string::String::from("build")])
+    }
+}
+impl Wrapper<std::string::String> {
+    pub fn first(&self) -> Option<&std::string::String> { self.0.first() }
+}
+"#;
+    let custom = fixture(
+        library,
+        &mapped_main("use fixture::Wrapper as Vec;", "String"),
+        &[],
+        None,
+    );
+    let reader = step("inspect", LINUX, &["target/private/debug/tool", "inspect"]);
+    let effects = custom.effects(std::slice::from_ref(&reader));
+    assert!(
+        mapped_writes(&effects[0]),
+        "custom FromIterator replaces inspect with build"
+    );
+    let writer = step(
+        "writer",
+        LINUX,
+        &["target/mapped-writer/debug/tool", "inspect"],
+    );
+    assert!(custom
+        .findings(&[reader.clone(), writer], true)
+        .iter()
+        .any(|finding| finding.ends_with(": target/mapped-writer/debug/tool")));
+    let raw_local = fixture(
+        library,
+        &mapped_main("type r#Vec<T> = fixture::Wrapper<T>;", "String"),
+        &[],
+        None,
+    );
+    assert!(
+        mapped_writes(&raw_local.effects(std::slice::from_ref(&reader))[0]),
+        "raw local alias still replaces inspect with build"
+    );
+    assert!(raw_local
+        .findings(
+            &[
+                reader.clone(),
+                step(
+                    "raw-writer",
+                    LINUX,
+                    &["target/mapped-writer/debug/tool", "inspect"]
+                )
+            ],
+            true
+        )
+        .iter()
+        .any(|finding| finding.ends_with(": target/mapped-writer/debug/tool")));
+    let standard = fixture(
+        library,
+        &mapped_main("use std::vec::Vec;", "String"),
+        &[],
+        None,
+    );
+    assert!(!mapped_writes(&standard.effects(&[reader])[0]));
+}

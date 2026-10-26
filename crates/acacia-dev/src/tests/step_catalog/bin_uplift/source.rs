@@ -63,6 +63,8 @@ pub(super) struct Item {
     /// The names in its signature, or in a constant's type: the types its
     /// callers hand it and it hands back.
     pub(super) signature: BTreeSet<String>,
+    /// Exact free-function return path; unsupported type syntax stays unknown.
+    pub(super) returns: Option<Vec<String>>,
     pub(super) names: Names,
 }
 
@@ -73,6 +75,7 @@ pub(super) struct Item {
 pub(super) struct Unit {
     pub(super) items: Vec<Item>,
     pub(super) uses: BTreeMap<Vec<String>, Vec<(String, Vec<String>)>>,
+    pub(super) opaque_imports: BTreeSet<Vec<String>>,
     pub(super) types: BTreeMap<String, BTreeSet<String>>,
 }
 
@@ -96,7 +99,7 @@ fn spelled(visit: impl FnOnce(&mut Spelled)) -> BTreeSet<String> {
 pub(super) fn unit(root: &Path) -> Result<Unit, String> {
     let mut unit = Unit::default();
     // A crate root declares its modules beside itself, as a `mod.rs` does.
-    visit_file(root, &folder(root), &[], false, &mut unit)?;
+    visit_file(root, &folder(root), &[], false, false, &mut unit)?;
     Ok(unit)
 }
 
@@ -111,6 +114,7 @@ pub(super) fn unit_of(text: &str) -> Result<Unit, String> {
         paths: Path::new(""),
         module: &[],
         test_only: syntax.attrs.iter().any(requires_test),
+        api_unknown: unknown_api_attributes(&syntax.attrs),
     };
     visit_items(&syntax.items, &at, &mut unit)?;
     Ok(unit)
@@ -132,6 +136,7 @@ fn visit_file(
     children: &Path,
     module: &[String],
     test_only: bool,
+    api_unknown: bool,
     unit: &mut Unit,
 ) -> Result<(), String> {
     let syntax = parse(file)?;
@@ -141,6 +146,7 @@ fn visit_file(
         paths: &folder(file),
         module,
         test_only: test_only || syntax.attrs.iter().any(requires_test),
+        api_unknown: api_unknown || unknown_api_attributes(&syntax.attrs),
     };
     visit_items(&syntax.items, &at, unit)
 }
@@ -154,6 +160,7 @@ struct Place<'a> {
     paths: &'a Path,
     module: &'a [String],
     test_only: bool,
+    api_unknown: bool,
 }
 
 fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(), String> {
@@ -170,6 +177,7 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
         };
         let context = Place {
             test_only: at.test_only || attributes.iter().any(requires_test),
+            api_unknown: at.api_unknown || unknown_api_attributes(attributes),
             ..*at
         };
         let at = &context;
@@ -185,6 +193,7 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                 generics,
                 receiver,
                 signature: BTreeSet::new(),
+                returns: None,
                 names,
             }
         };
@@ -206,13 +215,21 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                         paths: &inner,
                         module: &path,
                         test_only: at.test_only,
+                        api_unknown: at.api_unknown,
                     };
                     visit_items(content, &nested, unit)?;
                 } else if let Some(file) = path_attribute(&module.attrs) {
                     // Rust reads a `#[path]` file as a `mod.rs`: its modules
                     // sit beside it.
                     let target = at.paths.join(file);
-                    visit_file(&target, &folder(&target), &path, at.test_only, unit)?;
+                    visit_file(
+                        &target,
+                        &folder(&target),
+                        &path,
+                        at.test_only,
+                        at.api_unknown,
+                        unit,
+                    )?;
                 } else {
                     let flat = at.children.join(format!("{name}.rs"));
                     let target = if flat.is_file() {
@@ -220,7 +237,7 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                     } else {
                         inner.join("mod.rs")
                     };
-                    visit_file(&target, &inner, &path, at.test_only, unit)?;
+                    visit_file(&target, &inner, &path, at.test_only, at.api_unknown, unit)?;
                 }
             }
             SynItem::Macro(call) if call.mac.path.is_ident("include") => {
@@ -237,6 +254,7 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                     file: &target,
                     paths: &folder(&target),
                     test_only: at.test_only || syntax.attrs.iter().any(requires_test),
+                    api_unknown: at.api_unknown || unknown_api_attributes(&syntax.attrs),
                     ..*at
                 };
                 visit_items(&syntax.items, &included, unit)?;
@@ -265,11 +283,14 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                 });
             }
             SynItem::Fn(function) => {
-                let names =
+                let mut names =
                     Names::of(|collector| collector.function(&function.sig, &function.block));
+                if at.api_unknown || !function.attrs.is_empty() {
+                    names.directories.clear();
+                }
                 let test = test_attribute(&function.attrs);
                 let signature = spelled(|spelled| spelled.visit_signature(&function.sig));
-                unit.items.push(typed(
+                let mut declared = typed(
                     item(
                         function.sig.ident.to_string(),
                         Vec::new(),
@@ -280,7 +301,11 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                         names,
                     ),
                     signature,
-                ));
+                );
+                if !at.api_unknown && function.attrs.is_empty() {
+                    declared.returns = return_path(&function.sig);
+                }
+                unit.items.push(declared);
             }
             SynItem::Const(value) => {
                 let names = Names::of(|collector| collector.visit_expr(&value.expr));
@@ -428,6 +453,9 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                 }
             }
             SynItem::ExternCrate(declaration) => {
+                if unknown_api_attributes(&declaration.attrs) {
+                    unit.opaque_imports.insert(at.module.to_vec());
+                }
                 if let Some((_, local)) = &declaration.rename {
                     unit.uses
                         .entry(at.module.to_vec())
@@ -436,6 +464,9 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                 }
             }
             SynItem::Use(declaration) => {
+                if unknown_api_attributes(&declaration.attrs) {
+                    unit.opaque_imports.insert(at.module.to_vec());
+                }
                 let uses = unit.uses.entry(at.module.to_vec()).or_default();
                 flatten(&declaration.tree, &mut Vec::new(), uses);
             }
@@ -443,6 +474,38 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
         }
     }
     Ok(())
+}
+
+/// Only compiler attributes whose role is gating or diagnostics leave a
+/// written API signature usable here. Unknown attribute expansion keeps union.
+fn unknown_api_attributes(attributes: &[syn::Attribute]) -> bool {
+    attributes.iter().any(|attribute| {
+        !["cfg", "path", "doc", "allow", "warn", "deny", "forbid"]
+            .iter()
+            .any(|name| attribute.path().is_ident(name))
+    })
+}
+
+fn return_path(signature: &syn::Signature) -> Option<Vec<String>> {
+    let syn::ReturnType::Type(_, ty) = &signature.output else {
+        return None;
+    };
+    let syn::Type::Path(ty) = &**ty else {
+        return None;
+    };
+    (ty.qself.is_none()
+        && ty
+            .path
+            .segments
+            .iter()
+            .all(|part| matches!(part.arguments, syn::PathArguments::None)))
+    .then(|| {
+        ty.path
+            .segments
+            .iter()
+            .map(|part| part.ident.to_string())
+            .collect()
+    })
 }
 
 fn parameters(generics: &[&syn::Generics]) -> Vec<String> {

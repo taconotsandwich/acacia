@@ -23,6 +23,23 @@ pub(super) struct Workspace {
     pub(super) watched: BTreeSet<String>,
 }
 
+pub(super) const CRATES_IO: &str = "registry+https://github.com/rust-lang/crates.io-index";
+
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(super) struct ExternalDependency {
+    pub(super) package: String,
+    pub(super) registry: bool,
+}
+
+impl ExternalDependency {
+    pub(super) fn from_metadata(package: &str, source: Option<&str>, locked: bool) -> Self {
+        Self {
+            package: package.to_owned(),
+            registry: source == Some(CRATES_IO) && locked,
+        }
+    }
+}
+
 /// A member package: its manifest, relative to the root, its bins, and the
 /// one `cargo run` picks when it names none.
 #[derive(Debug, Default)]
@@ -78,6 +95,7 @@ fn units(files: &[&Path]) -> Result<Vec<source::Unit>, String> {
 impl Workspace {
     pub(super) fn load(root: &Path) -> Result<Workspace, String> {
         let packages = CargoInventory::workspace_members(root)?;
+        let locked_registry = locked_registry_packages(root)?;
         let mut members = BTreeMap::new();
         // Each member library: its crate's index and the identifier its
         // dependents name it by when they do not rename it.
@@ -140,6 +158,7 @@ impl Workspace {
                     kind: kinds.join("+"),
                     unit,
                     deps: BTreeMap::new(),
+                    external_dependencies: BTreeMap::new(),
                     normal: BTreeSet::new(),
                 }
             })
@@ -164,6 +183,19 @@ impl Workspace {
                         _ => continue,
                     };
                     let Some((at, ident)) = libraries.get(&dependency.name) else {
+                        let name = dependency
+                            .rename
+                            .as_deref()
+                            .unwrap_or(&dependency.name)
+                            .replace('-', "_");
+                        let source = dependency.source.as_ref().map(ToString::to_string);
+                        krate.external_dependencies.entry(name).or_default().insert(
+                            ExternalDependency::from_metadata(
+                                &dependency.name,
+                                source.as_deref(),
+                                locked_registry.contains(&dependency.name),
+                            ),
+                        );
                         continue;
                     };
                     let ident = dependency
@@ -265,4 +297,39 @@ fn rerun_variables(unit: &source::Unit) -> Result<BTreeSet<String>, String> {
         found.insert(resolved);
     }
     Ok(found)
+}
+
+/// Lockfile identity facts, not dependency resolution: every locked package
+/// with a name must be the checksummed crates.io package before an API can be
+/// trusted by name. Any missing, local, Git or ambiguous identity stays unknown.
+fn locked_registry_packages(root: &Path) -> Result<BTreeSet<String>, String> {
+    let text = match std::fs::read_to_string(root.join("Cargo.lock")) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(BTreeSet::new()),
+        Err(error) => return Err(format!("read Cargo.lock for API ownership: {error}")),
+    };
+    let lock: toml::Value = toml::from_str(&text)
+        .map_err(|error| format!("parse Cargo.lock for API ownership: {error}"))?;
+    let packages = lock
+        .get("package")
+        .and_then(toml::Value::as_array)
+        .ok_or_else(|| "Cargo.lock has no package inventory".to_owned())?;
+    let mut names = BTreeMap::<String, bool>::new();
+    for package in packages {
+        let Some(name) = package.get("name").and_then(toml::Value::as_str) else {
+            return Err("Cargo.lock package has no name".to_owned());
+        };
+        let registry = package.get("source").and_then(toml::Value::as_str) == Some(CRATES_IO);
+        let checksum = package
+            .get("checksum")
+            .and_then(toml::Value::as_str)
+            .is_some_and(|value| {
+                value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+            });
+        *names.entry(name.to_owned()).or_insert(true) &= registry && checksum;
+    }
+    Ok(names
+        .into_iter()
+        .filter_map(|(name, canonical)| canonical.then_some(name))
+        .collect())
 }

@@ -9,8 +9,18 @@ pub(super) enum Vector {
 
 impl Collector {
     pub(in super::super) fn function(&mut self, signature: &syn::Signature, body: &syn::Block) {
+        self.names.directories = super::directory_syntax::candidates(signature, body);
+        self.names.local_bindings.extend(
+            signature
+                .generics
+                .const_params()
+                .map(|parameter| super::logical_name(&parameter.ident.to_string()).to_owned()),
+        );
         for (at, input) in signature.inputs.iter().enumerate() {
             if let syn::FnArg::Typed(input) = input {
+                self.names.take_bindings(super::Names::of(|bindings| {
+                    syn::visit::Visit::visit_pat(bindings, &input.pat);
+                }));
                 if let Pat::Ident(binding) = &*input.pat {
                     if binding.by_ref.is_some() || binding.subpat.is_some() {
                         continue;
