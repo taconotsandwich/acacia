@@ -9,6 +9,8 @@ pub const MAX_CASCADES: usize = 4;
 pub const MAX_LOCAL_SHADOW_SLOTS: usize = 64;
 pub const POINT_SHADOW_FACE_COUNT: u32 = 6;
 pub const LOCAL_SHADOW_NEAR_PLANE: f32 = 0.05;
+/// The projected area cone encloses 99% of one-sided Lambertian flux.
+pub const AREA_SHADOW_TAN_HALF_ANGLE_SQUARED: f32 = 99.0;
 
 /// Cascade radii round up to a multiple of `1 / CASCADE_RADIUS_STEPS` world units.
 const CASCADE_RADIUS_STEPS: f32 = 16.0;
@@ -157,11 +159,12 @@ pub struct CascadeData {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LocalShadowKind {
     Spot,
+    Area,
     PointFace,
 }
 
-/// Per local-light shadow map data computed each frame. Spot lights use one
-/// slot; point lights use six consecutive face slots.
+/// Per local-light shadow map data computed each frame. Spot and area lights
+/// use one projected slot; point lights use six consecutive face slots.
 #[derive(Debug, Clone, Copy)]
 pub struct LocalShadowData {
     pub view_proj: Mat4,
@@ -189,6 +192,9 @@ pub struct LocalShadowData {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LightShadowSlots {
     pub light: Entity,
+    /// Index in this frame's packed light buffer, distinguishing components
+    /// of different light kinds on the same entity.
+    pub light_index: u32,
     pub start: u32,
     pub count: u32,
 }
@@ -203,11 +209,11 @@ pub struct ShadowState {
 }
 
 impl ShadowState {
-    /// The shadow slots reserved for `light` this frame, if it casts one.
-    pub fn slots_of(&self, light: Entity) -> Option<LightShadowSlots> {
+    /// Shadow slots for this entity and packed light record this frame.
+    pub fn slots_of(&self, light: Entity, light_index: u32) -> Option<LightShadowSlots> {
         self.light_slots
             .iter()
-            .find(|slots| slots.light == light)
+            .find(|slots| slots.light == light && slots.light_index == light_index)
             .copied()
     }
 }

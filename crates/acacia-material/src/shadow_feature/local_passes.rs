@@ -25,12 +25,37 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
     let spot_array_resolution = spot_array_resolution(&config);
     let mut point_cube_indices = Vec::new();
     let mut spot_windows = Vec::new();
+    // Classify complete windows before emitting any pass. A mixed window
+    // uses layers only, so no later multiview clear can overwrite its maps.
+    let projected_kinds: Vec<_> = (0..SPOT_MULTIVIEW_WINDOWS)
+        .map(|window| {
+            let mut kinds = state
+                .local_shadows
+                .iter()
+                .filter(|shadow| {
+                    matches!(shadow.kind, LocalShadowKind::Spot | LocalShadowKind::Area)
+                        && shadow.spot_array_index / SPOT_MULTIVIEW_VIEWS == window
+                })
+                .map(|shadow| shadow.kind);
+            let first = kinds.next()?;
+            kinds.all(|kind| kind == first).then_some(first)
+        })
+        .collect();
     for shadow in &state.local_shadows {
         match shadow.kind {
             LocalShadowKind::PointFace if point_multiview => {
                 point_cube_indices.push(shadow.point_cube_index)
             }
-            LocalShadowKind::Spot if spot_multiview => {
+            LocalShadowKind::Spot | LocalShadowKind::Area
+                if spot_multiview
+                    && projected_kinds
+                        [(shadow.spot_array_index / SPOT_MULTIVIEW_VIEWS) as usize]
+                        .is_some()
+                    && (shadow.kind == LocalShadowKind::Spot
+                        || pipeline
+                            .as_ref()
+                            .is_some_and(|pipeline| pipeline.area_spot_pipeline.is_some())) =>
+            {
                 spot_windows.push(shadow.spot_array_index / SPOT_MULTIVIEW_VIEWS)
             }
             _ => build_layer(graph, *shadow),
@@ -142,12 +167,15 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
     // its full `MAX_SPOT_SHADOWS` layer count so they share one physical
     // texture.
     for &window_index in &spot_windows {
+        let Some(kind) = projected_kinds[window_index as usize] else {
+            continue;
+        };
         let base_layer = window_index * SPOT_MULTIVIEW_VIEWS;
         let views: Vec<_> = state
             .local_shadows
             .iter()
             .filter(|shadow| {
-                shadow.kind == LocalShadowKind::Spot
+                matches!(shadow.kind, LocalShadowKind::Spot | LocalShadowKind::Area)
                     && shadow.spot_array_index / SPOT_MULTIVIEW_VIEWS == window_index
             })
             .map(|shadow| shadow.view_proj)
@@ -170,7 +198,18 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                 let Some(casters) = world.get_resource::<ShadowCasters>() else {
                     return;
                 };
-                let Some(spot_pipeline) = shadow_pipeline.spot_pipeline.as_ref() else {
+                let pair = if kind == LocalShadowKind::Area {
+                    (
+                        shadow_pipeline.area_spot_pipeline.as_ref(),
+                        shadow_pipeline.static_area_spot_pipeline.as_ref(),
+                    )
+                } else {
+                    (
+                        shadow_pipeline.spot_pipeline.as_ref(),
+                        shadow_pipeline.static_spot_pipeline.as_ref(),
+                    )
+                };
+                let (Some(spot_pipeline), Some(static_spot_pipeline)) = pair else {
                     return;
                 };
                 if casters.is_empty() {
@@ -220,10 +259,7 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                     pass,
                     &casters,
                     res,
-                    (
-                        spot_pipeline,
-                        shadow_pipeline.static_spot_pipeline.as_ref().unwrap(),
-                    ),
+                    (spot_pipeline, static_spot_pipeline),
                     views.iter().copied(),
                 );
             });
@@ -238,7 +274,7 @@ fn build_layer(graph: &mut RenderGraph, shadow: LocalShadowData) {
             POINT_CUBE_ARRAY_LAYERS,
             shadow.point_cube_index * POINT_SHADOW_FACE_COUNT + shadow.face_index,
         ),
-        LocalShadowKind::Spot => (
+        LocalShadowKind::Spot | LocalShadowKind::Area => (
             "shadow_spot_array",
             MAX_SPOT_SHADOWS,
             shadow.spot_array_index,
@@ -291,17 +327,16 @@ fn build_layer(graph: &mut RenderGraph, shadow: LocalShadowData) {
                 return;
             };
             let pass = ctx.pass();
-            pass.set_pipeline(&pipeline.pipeline);
+            let pair = if shadow.kind == LocalShadowKind::Area {
+                (&pipeline.area_pipeline, &pipeline.static_area_pipeline)
+            } else {
+                (&pipeline.pipeline, &pipeline.static_pipeline)
+            };
+            pass.set_pipeline(pair.0);
             pass.set_viewport(0.0, 0.0, resolution as f32, resolution as f32, 0.0, 1.0);
             pass.set_scissor_rect(0, 0, resolution, resolution);
             pass.set_bind_group(0, &group, &[]);
-            draw_shadow_casters(
-                pass,
-                &casters,
-                res,
-                (&pipeline.pipeline, &pipeline.static_pipeline),
-                [shadow.view_proj],
-            );
+            draw_shadow_casters(pass, &casters, res, pair, [shadow.view_proj]);
         });
     });
 }

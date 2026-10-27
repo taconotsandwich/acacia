@@ -1,5 +1,11 @@
 use super::*;
 
+type ProjectedLightQueries<'w> = (
+    Query<'w, (Entity, &'static SpotLight3D, &'static GlobalTransform3D), Active>,
+    Query<'w, (Entity, &'static RectLight, &'static GlobalTransform3D), Active>,
+    Query<'w, (Entity, &'static DiscLight, &'static GlobalTransform3D), Active>,
+);
+
 /// Allocate frame-owned shadow slots and prepare local-light projections.
 /// Directional cascades are fitted and uploaded by the output preparer.
 #[allow(clippy::too_many_arguments)]
@@ -8,7 +14,7 @@ pub(crate) fn prepare_shadows(
     exclusive: Option<Res<'_, ExclusiveCamera3D>>,
     directional_lights: Query<'_, (Entity, &DirectionalLight3D, &GlobalTransform3D), Active>,
     point_lights: Query<'_, (Entity, &PointLight3D, &GlobalTransform3D), Active>,
-    spot_lights: Query<'_, (Entity, &SpotLight3D, &GlobalTransform3D), Active>,
+    projected_lights: ProjectedLightQueries<'_>,
     config: Option<Res<ShadowConfig>>,
     state: Option<ResMut<ShadowState>>,
     mut shadow_pipeline: Option<ResMut<ShadowDepthPipelineRes>>,
@@ -20,6 +26,7 @@ pub(crate) fn prepare_shadows(
         Option<ResMut<acacia_gpu::TextureStore>>,
     ),
 ) {
+    let (spot_lights, rect_lights, disc_lights) = projected_lights;
     let Some(mut state) = state else {
         return;
     };
@@ -44,7 +51,8 @@ pub(crate) fn prepare_shadows(
     let csm_light = directional_lights
         .iter()
         .take(MAX_LIGHTS_3D)
-        .find(|(_, light, _)| light.casts_shadows);
+        .enumerate()
+        .find(|(_, (_, light, _))| light.casts_shadows);
     let atlas_size = config.atlas_size.max(1);
     let cascade_count = if has_camera && csm_light.is_some() {
         config.cascade_count.clamp(1, MAX_CASCADES as u32)
@@ -63,20 +71,21 @@ pub(crate) fn prepare_shadows(
     let point_resolution = point_cube_resolution(&config);
     let spot_resolution = spot_array_resolution(&config);
 
-    if let Some((_, _, transform)) = csm_light {
+    if let Some((_, (_, _, transform))) = csm_light {
         state.light_direction = (transform.rotation * Vec3::Z).normalize();
     }
     if cascade_count > 0 {
-        if let Some((sun, _, _)) = csm_light {
+        if let Some((light_index, (sun, _, _))) = csm_light {
             state.light_slots.push(LightShadowSlots {
                 light: sun,
+                light_index: light_index as u32,
                 start: 0,
                 count: shadow_cascade_count,
             });
         }
     }
 
-    // Keep slot indices aligned with prepare_lights' directional/point/spot order.
+    // Keep slot indices aligned with prepare_lights' directional/point/spot/rect/disc order.
     let mut light_count = directional_lights.iter().count().min(MAX_LIGHTS_3D);
     let mut next_slot = 0;
     let mut next_cube = 0;
@@ -108,6 +117,7 @@ pub(crate) fn prepare_shadows(
         }
         state.light_slots.push(LightShadowSlots {
             light: entity,
+            light_index,
             start: next_slot,
             count: POINT_SHADOW_FACE_COUNT,
         });
@@ -124,13 +134,51 @@ pub(crate) fn prepare_shadows(
 
     let mut next_spot = 0;
     let mut spot_window_vps = vec![Vec::new(); SPOT_MULTIVIEW_WINDOWS as usize];
-    for (entity, light, transform) in spot_lights.iter() {
+    // One projected area map covers the cone containing 99% of a
+    // Lambertian emitter's flux: sin²(half_angle) = 0.99. Emission and
+    // range remain physical; shadow samples outside this cone are unmapped.
+    let area_outer_angle = acacia_light3d::shadow::AREA_SHADOW_TAN_HALF_ANGLE_SQUARED
+        .sqrt()
+        .atan();
+    let projected_lights = spot_lights
+        .iter()
+        .map(|(entity, light, transform)| {
+            (
+                entity,
+                transform,
+                light.casts_shadows,
+                light.range,
+                light.outer_angle,
+                LocalShadowKind::Spot,
+            )
+        })
+        .chain(rect_lights.iter().map(|(entity, light, transform)| {
+            (
+                entity,
+                transform,
+                light.casts_shadows,
+                light.range(),
+                area_outer_angle,
+                LocalShadowKind::Area,
+            )
+        }))
+        .chain(disc_lights.iter().map(|(entity, light, transform)| {
+            (
+                entity,
+                transform,
+                light.casts_shadows,
+                light.range(),
+                area_outer_angle,
+                LocalShadowKind::Area,
+            )
+        }));
+    for (entity, transform, casts_shadows, range, outer_angle, kind) in projected_lights {
         if light_count >= MAX_LIGHTS_3D {
             break;
         }
         let light_index = light_count as u32;
         light_count += 1;
-        if !light.casts_shadows
+        if !casts_shadows
             || next_spot >= MAX_SPOT_SHADOWS
             || next_slot >= MAX_LOCAL_SHADOW_SLOTS as u32
         {
@@ -139,8 +187,8 @@ pub(crate) fn prepare_shadows(
         let view_proj = compute_spot_light_view_proj(
             transform.position,
             transform.rotation * Vec3::Z,
-            light.outer_angle,
-            light.range,
+            outer_angle,
+            range,
         );
         state.local_shadows.push(LocalShadowData {
             view_proj,
@@ -149,12 +197,13 @@ pub(crate) fn prepare_shadows(
             uv_rect: [next_spot as f32, 0.0, 0.0, 0.0],
             light_index,
             face_index: 0,
-            kind: LocalShadowKind::Spot,
+            kind,
             point_cube_index: 0,
             spot_array_index: next_spot,
         });
         state.light_slots.push(LightShadowSlots {
             light: entity,
+            light_index,
             start: next_slot,
             count: 1,
         });

@@ -24,6 +24,7 @@ use super::{
     NO_EXTRA, SIZE,
 };
 
+mod area_shadows;
 mod contact_shadows;
 mod lobes;
 mod occlusion;

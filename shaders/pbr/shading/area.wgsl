@@ -13,7 +13,7 @@
 //   factor).
 //
 // The specular lobes are isotropic GGX: anisotropy and sheen do not shape
-// area-light highlights. Area lights cast no shadows.
+// area-light highlights. direct.wgsl applies their shared map visibility.
 #import "../brdf.wgsl"
 #import "surface.wgsl"
 

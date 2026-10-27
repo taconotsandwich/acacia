@@ -182,17 +182,45 @@ fn sample(
         assert_eq!(app.world.resource::<ShadowState>().cascades.len(), 4);
     }
     if map.local() {
-        let state = app.world.resource::<ShadowState>();
-        let slots = state
-            .slots_of(light)
-            .expect("the actual local light owns shadow slots");
-        let shadows =
-            &state.local_shadows[slots.start as usize..(slots.start + slots.count) as usize];
         let position = app
             .world
             .get_component::<GlobalTransform3D>(light)
             .unwrap()
             .position;
+        let light_index = {
+            let lights = app.world.resource::<acacia_material::LightBuffer3D>();
+            let buffers = app.world.resource::<acacia_gpu::BufferStore>();
+            let buffer = buffers.get(lights.buffer).unwrap();
+            let record_size = std::mem::size_of::<acacia_material::GpuLight3D>();
+            let end = 16 + u64::from(lights.count) * record_size as u64;
+            let bytes = pollster::block_on(gpu.read_buffer(buffer, 16..end, None)).unwrap();
+            assert_eq!(bytes.len(), lights.count as usize * record_size);
+            let kind = match map {
+                Map::Point { .. } => 1.0,
+                Map::Spot { .. } => 2.0,
+                Map::Directional { .. } => unreachable!(),
+            };
+            let matching: Vec<_> = bytes
+                .as_chunks::<{ std::mem::size_of::<acacia_material::GpuLight3D>() }>()
+                .0
+                .iter()
+                .enumerate()
+                .filter_map(|(index, bytes)| {
+                    let record: acacia_material::GpuLight3D = bytemuck::pod_read_unaligned(bytes);
+                    (record.direction_type[3] == kind
+                        && record.position_range[..3] == position.to_array())
+                    .then_some(index as u32)
+                })
+                .collect();
+            assert_eq!(matching.len(), 1, "the actual local light is uploaded once");
+            matching[0]
+        };
+        let state = app.world.resource::<ShadowState>();
+        let slots = state
+            .slots_of(light, light_index)
+            .expect("the actual local light owns shadow slots");
+        let shadows =
+            &state.local_shadows[slots.start as usize..(slots.start + slots.count) as usize];
         assert!(shadows
             .iter()
             .all(|shadow| shadow.world_position == position));
