@@ -97,7 +97,7 @@ impl ViewportRenderer {
                 }
             }
             let ready_after_render = self.capture_assets_ready()?;
-            if ready_before_render && ready_after_render && !self.needs_more_frames() {
+            if ready_before_render && ready_after_render && !self.needs_more_convergence_frames() {
                 break;
             }
             // A load can finish after frame preparation. Render again with the

@@ -21,6 +21,13 @@ impl ViewportRenderer {
                 .is_some_and(|store| store.needs_more_frames())
     }
 
+    pub(super) fn needs_more_convergence_frames(&self) -> bool {
+        self.app
+            .world
+            .get_resource::<ViewHistoryStore>()
+            .is_some_and(|store| store.needs_more_convergence_frames())
+    }
+
     pub(super) fn invalidate_convergence(&self) {
         if let Some(store) = self.app.world.get_resource::<ViewHistoryStore>() {
             store.invalidate_convergence();

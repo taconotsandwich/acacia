@@ -296,14 +296,20 @@ fn frozen_cloud_time_converges_despite_a_stale_positive_simulation_delta() {
         current.reproject_from(&previous).unwrap().wind_delta,
         Vec3::ZERO
     );
-    assert_eq!(current.remaining_frames(32, Some(previous.time)), 0);
+    assert_eq!(current.remaining_frames(32), 0);
+    assert!(!current.requests_animation_frame(Some(previous.time)));
     let convergence = acacia_render::RenderConvergence::default();
-    convergence.request_frames(current.remaining_frames(32, Some(previous.time)));
+    convergence.request_frames(current.remaining_frames(32));
     assert!(convergence.is_converged());
     current.time = 10.0;
-    assert_eq!(current.remaining_frames(32, Some(previous.time)), 1);
+    assert_eq!(current.remaining_frames(32), 0);
+    assert!(current.requests_animation_frame(Some(previous.time)));
+    convergence.request_animation_frame();
+    assert_eq!(convergence.finite_remaining_frames(), 0);
+    assert!(!convergence.is_converged());
     current.phase = 0;
-    assert_eq!(current.remaining_frames(32, None), 64);
+    assert_eq!(current.remaining_frames(32), 64);
+    assert!(!current.requests_animation_frame(None));
 }
 
 #[test]

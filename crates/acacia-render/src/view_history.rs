@@ -312,6 +312,16 @@ impl ViewHistoryStore {
         })
     }
 
+    /// Whether a last-rendered view has finite accumulation still to finish.
+    /// Ongoing animation remains visible to needs_more_frames.
+    pub fn needs_more_convergence_frames(&self) -> bool {
+        self.states().any(|(_, state)| {
+            state
+                .get::<crate::RenderConvergence>()
+                .is_some_and(|state| state.finite_remaining_frames() != 0)
+        })
+    }
+
     /// Notify each view that scene content changed.
     pub fn invalidate_convergence(&self) {
         for (_, state) in self.states() {

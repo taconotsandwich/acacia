@@ -221,4 +221,59 @@ fn a_views_state_outlasts_a_change_of_shape_and_goes_with_the_view() {
     assert_eq!(count(Some(back.state())), None);
 }
 
+#[test]
+fn a_scene_edit_restarts_stability_before_the_next_same_camera_frame() {
+    let mut store = ViewHistoryStore::default();
+    let mut pool = TexturePool::new();
+    let key = camera_view(1, FRAME);
+    store.begin(key, shape(64, 64), view_projection(1.0), &mut pool);
+    store.begin(key, shape(64, 64), view_projection(1.0), &mut pool);
+    store.invalidate_convergence();
+    let history = store.begin(key, shape(64, 64), view_projection(1.0), &mut pool);
+    let convergence = history.state().get_or_default::<crate::RenderConvergence>();
+    assert_eq!(convergence.stable_frames(), 0);
+    store.begin(key, shape(64, 64), view_projection(1.0), &mut pool);
+    assert_eq!(convergence.stable_frames(), 1);
+}
+
+#[test]
+fn animation_keeps_interactive_views_live_without_extending_finite_capture_work() {
+    let mut store = ViewHistoryStore::default();
+    let mut pool = TexturePool::new();
+    let key = camera_view(1, FRAME);
+    let history = store.begin(key, shape(64, 64), view_projection(1.0), &mut pool);
+    let demand = history.state().get_or_default::<crate::RenderConvergence>();
+    demand.request_frames(2);
+    demand.request_animation_frame();
+    assert_eq!(demand.finite_remaining_frames(), 2);
+    assert_eq!(demand.remaining_frames(), 2);
+    assert!(store.needs_more_convergence_frames());
+    store.end_frame(&mut pool);
+
+    store.begin(key, shape(64, 64), view_projection(1.0), &mut pool);
+    assert_eq!(
+        demand.remaining_frames(),
+        0,
+        "each rendered frame expires old demand"
+    );
+    demand.request_animation_frame();
+    assert!(!store.needs_more_convergence_frames());
+    assert!(store.needs_more_frames());
+    store.end_frame(&mut pool);
+
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(store);
+    assert!(!crate::camera_is_converged(&world, key.camera.unwrap()));
+    let store = world.resource_mut::<ViewHistoryStore>();
+    store.begin(key, shape(64, 64), view_projection(1.0), &mut pool);
+    assert!(
+        !store.needs_more_frames(),
+        "disabled animation cannot leave demand behind"
+    );
+    store.end_frame(&mut pool);
+    store.end_frame(&mut pool);
+    assert!(!store.contains(&key));
+    assert!(!store.needs_more_convergence_frames());
+}
+
 mod cut;

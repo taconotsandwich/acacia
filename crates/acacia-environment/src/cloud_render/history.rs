@@ -163,14 +163,16 @@ pub(super) struct CloudReprojection {
 }
 
 impl CloudFrame {
-    pub fn remaining_frames(&self, phases: u32, previous_time: Option<f64>) -> u32 {
-        let remaining = u64::from(phases)
+    pub fn remaining_frames(&self, phases: u32) -> u32 {
+        u64::from(phases)
             .saturating_mul(2)
             .saturating_sub(self.phase)
-            .min(u64::from(u32::MAX)) as u32;
-        let advancing = self.compatibility.wind != Vec2::ZERO
-            && previous_time.is_some_and(|previous| self.time > previous);
-        remaining.max(u32::from(advancing))
+            .min(u64::from(u32::MAX)) as u32
+    }
+
+    pub fn requests_animation_frame(&self, previous_time: Option<f64>) -> bool {
+        self.compatibility.wind != Vec2::ZERO
+            && previous_time.is_some_and(|previous| self.time > previous)
     }
 
     pub fn reproject_from(&self, previous: &Self) -> Option<CloudReprojection> {

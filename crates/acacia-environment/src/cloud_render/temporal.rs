@@ -190,7 +190,10 @@ impl TemporalPass {
             .gpu
             .write_buffer(&self.buffer, 0, bytemuck::bytes_of(&params))?;
         if let (Some(frame), Some(convergence)) = (self.frame.as_ref(), self.convergence.as_ref()) {
-            convergence.request_frames(frame.remaining_frames(phases, self.previous_time));
+            convergence.request_frames(frame.remaining_frames(phases));
+            if frame.requests_animation_frame(self.previous_time) {
+                convergence.request_animation_frame();
+            }
         }
         Ok(())
     }

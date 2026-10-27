@@ -14,6 +14,7 @@ pub struct RenderConvergence(Mutex<State>);
 #[derive(Default)]
 struct State {
     remaining: u32,
+    animation: bool,
     stable_frames: u64,
     invalidated: bool,
     projection: Option<Mat4>,
@@ -30,6 +31,7 @@ impl RenderConvergence {
         };
         state.projection = projection;
         state.remaining = 0;
+        state.animation = false;
     }
 
     /// Frames completed without a view change or explicit invalidation.
@@ -48,11 +50,27 @@ impl RenderConvergence {
         state.remaining = state.remaining.max(frames);
     }
 
-    pub fn remaining_frames(&self) -> u32 {
+    /// Keep an animated view rendering without extending its finite accumulation.
+    /// Like finite requests, this contribution expires when the next view frame begins.
+    pub fn request_animation_frame(&self) {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .animation = true;
+    }
+
+    /// Finite history work that a still capture must finish.
+    pub fn finite_remaining_frames(&self) -> u32 {
         self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remaining
+    }
+
+    /// All demand used by interactive and scripted convergence queries.
+    pub fn remaining_frames(&self) -> u32 {
+        let state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        state.remaining.max(u32::from(state.animation))
     }
 
     pub fn is_converged(&self) -> bool {
