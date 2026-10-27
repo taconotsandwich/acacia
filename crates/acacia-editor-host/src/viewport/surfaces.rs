@@ -1,5 +1,10 @@
+#[cfg(any(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-ui"
+))]
+use acacia_ecs::IncludeInactive;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
-use acacia_ecs::{GlobalTransform2D, IncludeInactive, LocalTransform2D};
+use acacia_ecs::{GlobalTransform2D, LocalTransform2D};
 use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
 use acacia_render3d::components::MeshFilter3D;
 use acacia_render3d::Camera3D;
@@ -55,7 +60,10 @@ impl ViewportRenderer {
         found
     }
 
-    #[cfg(not(feature = "editor-package-acacia-tilemap"))]
+    #[cfg(all(
+        feature = "editor-package-acacia-rendering2d",
+        not(feature = "editor-package-acacia-tilemap")
+    ))]
     fn has_tilemap_surface(&self) -> bool {
         false
     }

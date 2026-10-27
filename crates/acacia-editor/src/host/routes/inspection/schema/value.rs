@@ -63,7 +63,9 @@ fn property_value_from_toml(
             let mut fields = property_value_fields("Asset");
             fields.insert(
                 "assetValue".to_string(),
-                value.as_str().unwrap_or_default().to_string().into(),
+                asset_reference_text(value.as_str().unwrap_or_default())
+                    .to_string()
+                    .into(),
             );
             fields.insert(
                 "typeName".to_string(),
@@ -163,7 +165,9 @@ fn property_value_from_json(ty: &FieldType, value: &serde_json::Value) -> Editor
             let mut fields = property_value_fields("Asset");
             fields.insert(
                 "assetValue".to_string(),
-                value.as_str().unwrap_or_default().to_string().into(),
+                asset_reference_text(value.as_str().unwrap_or_default())
+                    .to_string()
+                    .into(),
             );
             fields.insert(
                 "typeName".to_string(),
@@ -356,6 +360,17 @@ pub(in crate::host::routes::inspection) fn property_value_to_reference_type(
             "ReferenceType property value requires non-negative 'typeId'.".to_string()
         })?;
     Ok((type_id != 0).then_some(type_id))
+}
+
+fn asset_reference_text(value: &str) -> &str {
+    if value
+        .parse::<acacia_core::AssetId>()
+        .is_ok_and(|id| id == acacia_core::AssetId::NIL)
+    {
+        ""
+    } else {
+        value
+    }
 }
 
 fn property_vector_value(

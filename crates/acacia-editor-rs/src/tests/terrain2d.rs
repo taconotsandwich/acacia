@@ -8,17 +8,20 @@ use crate::{json, native::HostRequest, EditorEvent};
 fn facade_forwards_to_the_same_host_tool_and_rejects_invalid_points() {
     let requests = Rc::new(RefCell::new(Vec::new()));
     let recorded = Rc::clone(&requests);
-    let context = EditorContext::new(Rc::new(move |request| {
-        let HostRequest::Editor { api, arguments } = request else {
-            panic!("unexpected transport")
-        };
-        recorded.borrow_mut().push((api.clone(), arguments));
-        Ok(if api == api::TERRAIN2D_SHAPE_TOOL_GET_STATE {
-            json!({"active": true, "selectedPoints": [1, 3]})
-        } else {
-            json!(null)
-        })
-    }));
+    let context = EditorContext::scoped(
+        Rc::new(move |request| {
+            let HostRequest::Editor { api, arguments } = request else {
+                panic!("unexpected transport")
+            };
+            recorded.borrow_mut().push((api.clone(), arguments));
+            Ok(if api == api::TERRAIN2D_SHAPE_TOOL_GET_STATE {
+                json!({"active": true, "selectedPoints": [1, 3]})
+            } else {
+                json!(null)
+            })
+        }),
+        Default::default(),
+    );
     let point = ShapePoint {
         height: 2.5,
         ..ShapePoint::linear(glam::Vec2::new(2.0, 3.0))
@@ -50,9 +53,10 @@ fn facade_forwards_to_the_same_host_tool_and_rejects_invalid_points() {
 
 #[test]
 fn inactive_tool_and_session_owned_selection_events() {
-    let context = EditorContext::new(Rc::new(|_| {
-        Ok(json!({"active": false, "selectedPoints": []}))
-    }));
+    let context = EditorContext::scoped(
+        Rc::new(|_| Ok(json!({"active": false, "selectedPoints": []}))),
+        Default::default(),
+    );
     context.with(|| assert!(Terrain2DShapeTool::active().unwrap().is_none()));
     let calls = Rc::new(Cell::new(0));
     let observed = Rc::clone(&calls);

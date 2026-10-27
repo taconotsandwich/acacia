@@ -129,6 +129,7 @@ public sealed partial class EditorApiSurfaceTests
         });
         var down = new ToolPointerEvent(
             ToolPointerPhase.Down,
+            ToolPointerButton.Primary,
             ToolModifiers.Shift,
             Vector2.One,
             new Ray3D(Vector3.Zero, Vector3.UnitZ), Matrix4x4.Identity, new Vector2(256));

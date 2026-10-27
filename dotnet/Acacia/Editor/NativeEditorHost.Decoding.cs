@@ -177,7 +177,7 @@ internal static partial class NativeEditorHostWire
             PropertyValueKind.Color => PropertyValue.Color(ColorValue(RequiredValue(fields, "colorValue"))),
             PropertyValueKind.Node => PropertyValue.Node(RequiredNode(fields, "nodeValue")),
             PropertyValueKind.Asset => PropertyValue.Asset(
-                AssetId.Parse(RequiredString(fields, "assetValue")),
+                PropertyAssetReference(RequiredString(fields, "assetValue")),
                 OptionalString(fields, "typeName")),
             PropertyValueKind.Enum => PropertyValue.Enum(
                 OptionalString(fields, "textValue") ?? string.Empty,
@@ -526,6 +526,8 @@ internal static partial class NativeEditorHostWire
         fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null
             ? EntityValue(value, entities)
             : null;
+
+    private static AssetId PropertyAssetReference(string value) => value.Length == 0 ? AssetId.Empty : AssetId.Parse(value);
 
     private static NodeRef NodeValue(EditorHostWireValue value) => new(value.AsString());
 

@@ -9,6 +9,7 @@ use acacia_editor::{
     dock::controller::DockWindow,
     state::{BuiltinTool, NodeDimension, ToolId},
 };
+use acacia_editor_protocol::viewport::ToolPointerButton;
 use std::io::Write;
 
 fn source(fixture: &Fixture, revision: &str) {
@@ -70,10 +71,13 @@ fn rust_tools_run_in_the_viewport_and_retire_before_reload() {
         services.session().borrow().snapshot().nodes.len(),
         nodes + 1
     );
-    assert!(services.active_extension_tool().1);
+    assert_eq!(
+        services.active_extension_tool().1,
+        Some(ToolPointerButton::Primary)
+    );
     pointer(&services, WorldPointerPhase::Move);
     pointer(&services, WorldPointerPhase::Up);
-    assert!(!services.active_extension_tool().1);
+    assert!(services.active_extension_tool().1.is_none());
     assert!(services.extension_tool_key("KeyP", true, ToolModifiers::default()));
     assert!(!services.extension_tool_key("UnknownKey", true, ToolModifiers::default()));
     services.draw_extension_tool();
@@ -106,10 +110,13 @@ fn rust_tools_run_in_the_viewport_and_retire_before_reload() {
     let claim = services.claim_input(DockWindow::Main, InputContext::Viewport);
     activate(&services, "fixture.paint");
     pointer(&services, WorldPointerPhase::Down);
-    assert!(services.active_extension_tool().1);
+    assert_eq!(
+        services.active_extension_tool().1,
+        Some(ToolPointerButton::Primary)
+    );
     services.release_input(&DockWindow::Main, &claim);
     assert!(services.sync_active_tool());
-    assert!(!services.active_extension_tool().1);
+    assert!(services.active_extension_tool().1.is_none());
     assert_eq!(
         services.session().borrow().active_tool(),
         &ToolId::from(BuiltinTool::Select)

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_editor::state::AssetEntry;
 
 fn model(id: &str, fp: &str, path: &str) -> AssetEntry {
     AssetEntry::new(id, "hero", "acacia.asset.model", path).with_import_action_sha256(fp)
@@ -18,7 +19,7 @@ fn only_models_with_a_node_sibling_are_renderable() {
         // A texture is never a thumbnail target.
         AssetEntry::new("t", "albedo", "acacia.image.texture", "assets/albedo.png"),
     ];
-    let targets = renderable_thumbnail_targets(&assets);
+    let targets = imported_model_targets(&assets);
     assert_eq!(targets.len(), 1);
     assert_eq!(targets[0].asset_id, "m1");
     assert_eq!(targets[0].instance_path, "assets/hero.fbx#node.acacia");
@@ -32,7 +33,7 @@ fn stale_mesh_kind_dispatches_like_model() {
         AssetEntry::new("m", "hero", "acacia.mesh.mesh", "assets/hero.fbx"),
         node("assets/hero.fbx#node.acacia"),
     ];
-    assert_eq!(renderable_thumbnail_targets(&assets).len(), 1);
+    assert_eq!(imported_model_targets(&assets).len(), 1);
 }
 
 #[test]
@@ -44,7 +45,7 @@ fn enqueue_skips_cached_and_deduplicates() {
         model("m2", "fp", "assets/b.fbx"),
         node("assets/b.fbx#node.acacia"),
     ];
-    let targets = renderable_thumbnail_targets(&assets);
+    let targets = imported_model_targets(&assets);
 
     // m1 already has a render; only m2 is enqueued.
     let cached: HashSet<ThumbnailKey> = [("m1".to_string(), "fp".to_string())].into();
@@ -63,7 +64,7 @@ fn failed_keys_are_not_retried_until_the_action_digest_changes() {
         model("m1", "fp1", "assets/a.fbx"),
         node("assets/a.fbx#node.acacia"),
     ];
-    let targets = renderable_thumbnail_targets(&assets);
+    let targets = imported_model_targets(&assets);
     queue.enqueue_missing(&targets, |_| false);
     let target = queue.pending.pop_front().unwrap();
     mark_failed(&mut queue.queued, &mut queue.failed, &target, "boom".into());
@@ -77,7 +78,7 @@ fn failed_keys_are_not_retried_until_the_action_digest_changes() {
         model("m1", "fp2", "assets/a.fbx"),
         node("assets/a.fbx#node.acacia"),
     ];
-    let reimported = renderable_thumbnail_targets(&reimported);
+    let reimported = imported_model_targets(&reimported);
     queue.enqueue_missing(&reimported, |_| false);
     assert_eq!(queue.pending_ids(), vec!["m1".to_string()]);
 }
@@ -91,7 +92,7 @@ fn invalidating_imported_content_drops_all_queue_state_and_rescans_immediately()
         model("m2", "fp2", "assets/b.fbx"),
         node("assets/b.fbx#node.acacia"),
     ];
-    let targets = renderable_thumbnail_targets(&assets);
+    let targets = imported_model_targets(&assets);
     queue.enqueue_missing(&targets, |_| false);
     queue.failed.insert(("old".to_string(), "fp".to_string()));
     queue.last_rescan = Some(Instant::now());
@@ -111,7 +112,7 @@ fn enqueue_returns_the_live_key_set_for_eviction() {
         model("m1", "fp", "assets/a.fbx"),
         node("assets/a.fbx#node.acacia"),
     ];
-    let targets = renderable_thumbnail_targets(&assets);
+    let targets = imported_model_targets(&assets);
     let live = queue.enqueue_missing(&targets, |_| false);
     assert!(live.contains(&("m1".to_string(), "fp".to_string())));
     assert_eq!(live.len(), 1);

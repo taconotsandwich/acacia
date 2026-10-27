@@ -119,4 +119,5 @@ internal enum EditorEventKind
     ConsoleEntryReceived,
     ProfilerFrameReceived,
     Terrain2DPointSelectionChanged,
+    Tilemap3DBrushChanged,
 }

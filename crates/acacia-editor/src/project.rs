@@ -131,6 +131,7 @@ pub(crate) use animation::{
     animation_clip3d_set_sample_rate, selected_animation_view,
 };
 pub use asset_bytes::{read_project_asset_bytes, write_project_asset_bytes_journaled};
+pub(crate) use asset_bytes::{resolve_tilemap3d_data_path, unique_project_asset_path};
 pub use asset_create::{create_data_asset, create_material_asset, create_primitive_mesh_asset};
 pub use asset_field_dispatch::set_project_asset_field_journaled;
 use asset_import::import_project_asset_sources;

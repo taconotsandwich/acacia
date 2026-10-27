@@ -468,3 +468,7 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
     assert_eq!(status, Some(EditorJobStatus::Failed));
     services.shutdown_with_host();
 }
+
+#[cfg(feature = "editor-package-acacia-tilemap3d")]
+#[path = "editor_services/tilemap3d.rs"]
+mod tilemap3d;

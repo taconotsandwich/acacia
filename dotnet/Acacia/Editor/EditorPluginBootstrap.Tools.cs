@@ -29,15 +29,16 @@ public static partial class EditorPluginBootstrap
     /// <see cref="ToolResponse"/>.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(PointerStartupTool))]
-    public static unsafe int PointerStartupTool(int phase, int modifiers, float* values)
+    public static unsafe int PointerStartupTool(int phase, int button, int modifiers, float* values)
     {
-        if (values is null || !Enum.IsDefined((ToolPointerPhase)phase))
+        if (values is null || !Enum.IsDefined((ToolPointerPhase)phase) || !Enum.IsDefined((ToolPointerButton)button))
         {
             return ToolFailed(new ArgumentException("Managed editor tool pointer received an invalid event."));
         }
 
         var e = new ToolPointerEvent(
             (ToolPointerPhase)phase,
+            (ToolPointerButton)button,
             Modifiers(modifiers),
             new Vector2(values[0], values[1]),
             new Ray3D(new Vector3(values[2], values[3], values[4]), new Vector3(values[5], values[6], values[7])),

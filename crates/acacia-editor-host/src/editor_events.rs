@@ -69,6 +69,8 @@ pub enum EditorEvent {
     UndoChanged,
     /// The active terrain tool changed its point selection.
     Terrain2DPointSelectionChanged,
+    /// The shared Tilemap3D brush changed.
+    Tilemap3DBrushChanged,
     /// A player build passed its build preprocessors.
     BuildStarted(PlayerBuild),
     /// A player build ended, and its build postprocessors ran.
@@ -94,6 +96,7 @@ impl EditorEvent {
             Self::Terrain2DPointSelectionChanged => {
                 serde_json::json!({ "kind": "terrain2dPointSelectionChanged" })
             }
+            Self::Tilemap3DBrushChanged => serde_json::json!({"kind": "tilemap3dBrushChanged"}),
             Self::BuildStarted(build) => {
                 serde_json::json!({ "kind": "buildStarted", "build": build.to_json() })
             }
@@ -378,6 +381,15 @@ impl EditorEvents {
     ))]
     pub(crate) fn terrain_point_selection_changed(&self) {
         self.raise_later(EditorEvent::Terrain2DPointSelectionChanged);
+    }
+
+    #[cfg(all(
+        feature = "editor-package-acacia-tilemap3d",
+        feature = "editor-package-acacia-rendering",
+        feature = "editor-package-acacia-ui"
+    ))]
+    pub(crate) fn tilemap_brush_changed(&self) {
+        self.raise_later(EditorEvent::Tilemap3DBrushChanged);
     }
 
     fn raise_later(&self, event: EditorEvent) {

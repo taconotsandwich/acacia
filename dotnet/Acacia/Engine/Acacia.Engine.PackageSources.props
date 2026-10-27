@@ -689,6 +689,7 @@
     <Compile Include="Tilemap3D/CellValues.cs" />
     <Compile Include="Tilemap3D/TileCell3D.cs" />
     <Compile Include="Tilemap3D/TileData3D.cs" />
+    <Compile Include="Tilemap3D/ITileData3D.cs" />
     <Compile Include="Tilemap3D/Tilemap3D.cs" />
     <Compile Include="Enablement/Tilemap3D.g.cs" />
     <Compile Include="Tilemap3D/Tilemap3DAssets.cs" />

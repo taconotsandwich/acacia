@@ -805,6 +805,7 @@ files = [
   "Tilemap3D/CellValues.cs",
   "Tilemap3D/TileCell3D.cs",
   "Tilemap3D/TileData3D.cs",
+  "Tilemap3D/ITileData3D.cs",
   "Tilemap3D/Tilemap3D.cs",
   "Enablement/Tilemap3D.g.cs",
   "Tilemap3D/Tilemap3DAssets.cs",
@@ -1039,4 +1040,23 @@ files = [
   "Terrain2D/Terrain2DShapeTool.Pointer.cs",
   "Terrain2D/Terrain2DShapeTool.Drawing.cs",
   "Terrain2D/Terrain2DCreation.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-tilemap3d"]]
+files = [
+  "Tilemap3D/EditorTileData3D.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-tilemap3d"], ["acacia-rendering"], ["acacia-ui"]]
+files = [
+  "Tilemap3D/Tilemap3DBrush.cs",
+  "Tilemap3D/EditorPluginBootstrap.Tilemap3D.cs",
+  "Tilemap3D/Tilemap3DValues.cs",
+  "Tilemap3D/Tilemap3DCreation.cs",
+  "Tilemap3D/Tilemap3DPaintTool.cs",
+  "Tilemap3D/Tilemap3DPaintTool.Drawing.cs",
+  "Tilemap3D/Tilemap3DPaintTool.Boxes.cs",
+  "Tilemap3D/Tilemap3DPaletteOverlay.cs",
 ]

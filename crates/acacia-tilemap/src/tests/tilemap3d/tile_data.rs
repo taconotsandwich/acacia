@@ -118,3 +118,29 @@ fn tile_data3d_loader_decodes_the_payload() {
         BoundsInt::default()
     );
 }
+
+#[test]
+fn tile_data3d_authored_source_and_baked_payload_have_one_cell_contract() {
+    for data in [painted(), TileData3D::new()] {
+        let source = data.to_source().unwrap();
+        let header: toml::Value = toml::from_str(&source).unwrap();
+        assert_eq!(header["type"].as_str(), Some("acacia.tilemap.tiledata3d"));
+        let decoded = TileData3D::from_source(&source).unwrap();
+        assert_eq!(decoded, data);
+        assert_eq!(decoded.to_source().unwrap(), source);
+        assert_eq!(decoded.to_bytes(), data.to_bytes());
+        assert!(TileData3D::from_bytes(source.as_bytes()).is_err());
+        assert!(std::str::from_utf8(&data.to_bytes())
+            .ok()
+            .is_none_or(|text| TileData3D::from_source(text).is_err()));
+        assert!(TileData3D::from_source(
+            &source.replace("acacia.tilemap.tiledata3d", "acacia.tilemap.tileset3d")
+        )
+        .is_err());
+    }
+    let invalid = "type = \"acacia.tilemap.tiledata3d\"\nbounds_min = [0, 0, 0]\nbounds_size = [1, 1, 1]\n[[chunks]]\nkey = [0, 0, 0]\ncells = [[0, 7, 24]]\n";
+    assert!(TileData3D::from_source(invalid)
+        .unwrap_err()
+        .to_string()
+        .contains("orientation 24"));
+}

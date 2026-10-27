@@ -401,3 +401,44 @@ fn captured_tool_scope_ends_after_a_callback_failure() {
         "Original"
     );
 }
+
+#[test]
+fn right_drag_keeps_capture_until_the_matching_button_is_released() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let tools = Tools::install();
+    let target = tools.node("Original", &[]);
+    tools.select(&target);
+    assert!(tools.activate("fixture.tool.drag").is_success());
+    let pointer = |phase, button| {
+        tools.services.world_pointer(WorldPointer {
+            phase,
+            button,
+            modifiers: ToolModifiers::default(),
+            position: [0.0, 0.0],
+            buffer_position: [0.0, 0.0],
+        })
+    };
+    pointer(WorldPointerPhase::Down, "right");
+    assert_eq!(tools.drain(), "drag:activated\ndrag:Down\n");
+    pointer(WorldPointerPhase::Move, "");
+    assert_eq!(tools.drain(), "drag:Drag\n");
+    pointer(WorldPointerPhase::Up, "left");
+    assert_eq!(tools.drain(), "");
+    pointer(WorldPointerPhase::Move, "");
+    assert_eq!(tools.drain(), "drag:Drag\n");
+    assert_eq!(
+        tools
+            .services
+            .session()
+            .borrow()
+            .snapshot()
+            .selected_node_name,
+        "dragged 2"
+    );
+    pointer(WorldPointerPhase::Up, "right");
+    assert_eq!(tools.drain(), "drag:Up\n");
+    pointer(WorldPointerPhase::Move, "");
+    assert_eq!(tools.drain(), "drag:Move\n");
+}

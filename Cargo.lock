@@ -698,6 +698,7 @@ dependencies = [
  "acacia-import-protocol",
  "acacia-input",
  "acacia-light3d",
+ "acacia-loader",
  "acacia-mesh",
  "acacia-node",
  "acacia-paths",
@@ -708,6 +709,7 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-shader",
  "acacia-terrain",
+ "acacia-tilemap",
  "acacia-ui-api",
  "acacia-ui-compiler",
  "acacia-ui-controls",
@@ -756,6 +758,7 @@ dependencies = [
  "acacia-project",
  "acacia-runtime",
  "acacia-scripting-core",
+ "acacia-tilemap-editor",
  "acacia-ui",
  "acacia-ui-compiler",
  "acacia-ui-paint",
@@ -981,6 +984,7 @@ dependencies = [
  "acacia-script-manifest",
  "acacia-script-rs",
  "acacia-terrain",
+ "acacia-tilemap",
  "acacia-ui-api",
  "glam 0.33.7",
  "serde",
@@ -1084,7 +1088,9 @@ dependencies = [
  "acacia-ecs",
  "acacia-editor",
  "acacia-editor-host",
+ "acacia-editor-manifest",
  "acacia-editor-protocol",
+ "acacia-editor-rs",
  "acacia-editor-theme",
  "acacia-gpu",
  "acacia-gpu-test-support",
@@ -1092,6 +1098,7 @@ dependencies = [
  "acacia-import",
  "acacia-input",
  "acacia-loader",
+ "acacia-mesh",
  "acacia-node",
  "acacia-paths",
  "acacia-profiler",
@@ -1103,6 +1110,7 @@ dependencies = [
  "acacia-shader",
  "acacia-test",
  "acacia-test-host",
+ "acacia-tilemap-editor",
  "acacia-ui",
  "acacia-ui-api",
  "acacia-ui-compiler",
@@ -1111,6 +1119,7 @@ dependencies = [
  "acacia-ui-paint",
  "acacia-ui-style",
  "acacia-window",
+ "base64 0.23.1",
  "pollster 1.0.1",
  "serde",
  "serde_json",
@@ -2887,6 +2896,15 @@ dependencies = [
  "serde",
  "toml",
  "tracing",
+]
+
+[[package]]
+name = "acacia-tilemap-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-editor-build",
+ "acacia-editor-rs",
+ "acacia-script-rs",
 ]
 
 [[package]]

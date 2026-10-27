@@ -61,6 +61,15 @@ struct RawTileData3D {
     chunks: Vec<RawChunk3D>,
 }
 
+#[cfg(any(feature = "authoring", feature = "tilemap3d-authoring", test))]
+#[derive(Serialize, Deserialize)]
+struct TileData3DSource {
+    #[serde(rename = "type")]
+    type_name: String,
+    #[serde(flatten)]
+    data: RawTileData3D,
+}
+
 impl From<&TileData3D> for RawTileData3D {
     fn from(data: &TileData3D) -> Self {
         let bounds = data.cell_bounds();
@@ -165,6 +174,27 @@ impl TryFrom<RawTileData3D> for TileData3D {
 }
 
 impl TileData3D {
+    /// Serialize the authored AcaciaData document, not the baked payload.
+    #[cfg(any(feature = "authoring", feature = "tilemap3d-authoring", test))]
+    pub fn to_source(&self) -> Result<String, TileData3DDecodeError> {
+        toml::to_string(&TileData3DSource {
+            type_name: Self::TYPE_NAME.to_string(),
+            data: RawTileData3D::from(self),
+        })
+        .map_err(|error| decode_error(error.to_string()))
+    }
+
+    /// Parse authored AcaciaData using the same cell validation as runtime.
+    #[cfg(any(feature = "authoring", feature = "tilemap3d-authoring", test))]
+    pub fn from_source(source: &str) -> Result<Self, TileData3DDecodeError> {
+        let source: TileData3DSource =
+            toml::from_str(source).map_err(|error| decode_error(error.to_string()))?;
+        if source.type_name != Self::TYPE_NAME {
+            return Err(decode_error(format!("type must be {}", Self::TYPE_NAME)));
+        }
+        source.data.try_into()
+    }
+
     /// The canonical typed payload of these cells.
     #[cfg(any(
         feature = "authoring",
@@ -189,8 +219,7 @@ impl Asset for TileData3D {
     const TYPE_NAME: &'static str = "acacia.tilemap.tiledata3d";
 }
 
-/// Loads baked `TileData3D` payloads, the output of a `.tile-data-3d`
-/// import, into [`TileData3D`].
+/// Loads baked `TileData3D` payloads imported from typed AcaciaData sources.
 pub struct TileData3DLoader;
 
 impl AssetLoader for TileData3DLoader {

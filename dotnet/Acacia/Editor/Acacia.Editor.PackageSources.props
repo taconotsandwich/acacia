@@ -89,4 +89,17 @@
     <Compile Include="Terrain2D/Terrain2DShapeTool.Drawing.cs" />
     <Compile Include="Terrain2D/Terrain2DCreation.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D'))))">
+    <Compile Include="Tilemap3D/EditorTileData3D.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))))">
+    <Compile Include="Tilemap3D/Tilemap3DBrush.cs" />
+    <Compile Include="Tilemap3D/EditorPluginBootstrap.Tilemap3D.cs" />
+    <Compile Include="Tilemap3D/Tilemap3DValues.cs" />
+    <Compile Include="Tilemap3D/Tilemap3DCreation.cs" />
+    <Compile Include="Tilemap3D/Tilemap3DPaintTool.cs" />
+    <Compile Include="Tilemap3D/Tilemap3DPaintTool.Drawing.cs" />
+    <Compile Include="Tilemap3D/Tilemap3DPaintTool.Boxes.cs" />
+    <Compile Include="Tilemap3D/Tilemap3DPaletteOverlay.cs" />
+  </ItemGroup>
 </Project>

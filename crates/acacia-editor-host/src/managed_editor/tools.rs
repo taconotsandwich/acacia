@@ -3,6 +3,8 @@
 
 use std::path::PathBuf;
 
+use acacia_editor_protocol::viewport::ToolPointerButton;
+
 use super::{required_file_for_invoke, shared_managed_editor_host, ManagedEditorInvokeError};
 use crate::viewport_contract::{ToolShape, ToolView};
 
@@ -15,7 +17,7 @@ pub enum ToolResponse {
     Captured,
 }
 
-/// The primary button's pointer phase. `Drag` is a move while the tool has
+/// The pointer phase of the button offered to the tool. `Drag` is a move while the tool has
 /// the pointer captured.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ToolPointerPhase {
@@ -48,6 +50,7 @@ impl ToolModifiers {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ToolPointer {
     pub phase: ToolPointerPhase,
+    pub button: ToolPointerButton,
     pub modifiers: ToolModifiers,
     pub position: [f32; 2],
     pub ray_origin: [f32; 3],
@@ -64,6 +67,38 @@ type DrawStartupToolFn = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i
 mod terrain2d;
 #[cfg(feature = "editor-package-acacia-terrain2d")]
 pub(crate) use terrain2d::terrain_shape_tool;
+
+#[cfg(feature = "editor-package-acacia-tilemap3d")]
+pub(crate) fn tilemap_brush(
+    request: &acacia_editor_protocol::EditorHostRequest,
+) -> Result<acacia_editor_protocol::EditorHostValue, ManagedEditorInvokeError> {
+    tool_query("InvokeTilemap3DBrush", request)
+}
+
+pub(super) fn tool_query(
+    callback: &str,
+    request: &acacia_editor_protocol::EditorHostRequest,
+) -> Result<acacia_editor_protocol::EditorHostValue, ManagedEditorInvokeError> {
+    let editor = Editor::bind()?;
+    let invoke = editor.callback::<DrawStartupToolFn>(callback)?;
+    let request =
+        serde_json::to_vec(request).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    let length =
+        i32::try_from(request.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    let size = unsafe { invoke(request.as_ptr(), length, std::ptr::null_mut(), 0) };
+    if !(1..=MAX_DRAWING_BYTES).contains(&size) {
+        return Err(editor.failed(size));
+    }
+    let mut bytes = vec![0; size as usize];
+    let copied = unsafe { invoke(std::ptr::null(), 0, bytes.as_mut_ptr(), size) };
+    if copied != size {
+        return Err(editor.failed(copied));
+    }
+    serde_json::from_slice(&bytes).map_err(|error| ManagedEditorInvokeError::BootstrapFailed {
+        code: -1,
+        detail: format!("Invalid tool query response: {error}"),
+    })
+}
 
 const MAX_DRAWING_BYTES: i32 = 16 * 1024 * 1024;
 
@@ -93,7 +128,7 @@ fn tool_bool(method: &str, id: &str) -> Result<bool, ManagedEditorInvokeError> {
 pub fn tool_pointer(pointer: &ToolPointer) -> Result<ToolResponse, ManagedEditorInvokeError> {
     let editor = Editor::bind()?;
     let send = editor
-        .callback::<unsafe extern "C" fn(i32, i32, *const f32) -> i32>("PointerStartupTool")?;
+        .callback::<unsafe extern "C" fn(i32, i32, i32, *const f32) -> i32>("PointerStartupTool")?;
     let phase = match pointer.phase {
         ToolPointerPhase::Down => 0,
         ToolPointerPhase::Move => 1,
@@ -107,7 +142,14 @@ pub fn tool_pointer(pointer: &ToolPointer) -> Result<ToolResponse, ManagedEditor
     values[..8].copy_from_slice(&[x, y, ox, oy, oz, dx, dy, dz]);
     values[8..24].copy_from_slice(&pointer.view_projection);
     values[24..].copy_from_slice(&pointer.view_size);
-    let code = unsafe { send(phase, pointer.modifiers.bits(), values.as_ptr()) };
+    let code = unsafe {
+        send(
+            phase,
+            pointer.button as i32,
+            pointer.modifiers.bits(),
+            values.as_ptr(),
+        )
+    };
     editor.response(code)
 }
 

@@ -29,6 +29,7 @@ pub(in crate::host) fn answer(
     request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
     Some(match route {
+        AssetsRoute::AssetsTileset3DGetTiles => tileset_tiles(snapshot, request),
         AssetsRoute::AssetsEditorAssetsGetFolders => asset_folders(snapshot, request),
         AssetsRoute::AssetsEditorAssetsGetAssets => assets_in_folder(snapshot, request),
         AssetsRoute::AssetsEditorAssetsGetAsset => asset_by_id_route(snapshot, request),
@@ -346,5 +347,27 @@ pub(in crate::host) fn importer_registry(snapshot: &EditorPanelSnapshot) -> Edit
                 .collect(),
         ))),
         Err(message) => EditorHostResponse::error(EditorHostErrorKind::Project, message.clone()),
+    }
+}
+
+#[cfg(feature = "editor-package-acacia-tilemap3d")]
+#[path = "tileset.rs"]
+mod tileset;
+
+pub(in crate::host) fn tileset_tiles(
+    snapshot: &EditorPanelSnapshot,
+    request: &EditorHostRequest,
+) -> EditorHostResponse {
+    #[cfg(feature = "editor-package-acacia-tilemap3d")]
+    {
+        tileset::answer(snapshot, request)
+    }
+    #[cfg(not(feature = "editor-package-acacia-tilemap3d"))]
+    {
+        let _ = (snapshot, request);
+        EditorHostResponse::error(
+            EditorHostErrorKind::MissingRoute,
+            "This editor build does not include engine package 'acacia-tilemap3d'.",
+        )
     }
 }

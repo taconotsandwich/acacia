@@ -7,6 +7,7 @@ use super::EditorServices;
 use crate::managed_editor::{self, ExtensionProvider};
 use crate::render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST;
 use crate::viewport_contract::ToolShape;
+use acacia_editor_protocol::viewport::ToolPointerButton;
 
 mod invocations;
 #[cfg(all(
@@ -15,6 +16,12 @@ mod invocations;
     feature = "editor-package-acacia-ui"
 ))]
 mod terrain2d;
+#[cfg(all(
+    feature = "editor-package-acacia-tilemap3d",
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-ui"
+))]
+mod tilemap3d;
 
 /// The declared tool its extension session was last told is active.
 #[derive(Default)]
@@ -23,7 +30,7 @@ pub(super) struct ExtensionTool {
     /// is active.
     active: Option<String>,
     /// Whether the active tool holds the pointer until it is released.
-    captured: bool,
+    captured: Option<ToolPointerButton>,
     /// Undo scopes opened by a captured gesture may span its callbacks.
     operation_scope_depth: Option<usize>,
     /// What the active tool last drew.
@@ -96,7 +103,7 @@ impl EditorServices {
         let _scope = self.extension_scope();
         let previous = {
             let mut tool = self.extension_tool.borrow_mut();
-            tool.captured = false;
+            tool.captured = None;
             tool.active.take()
         };
         if let Some(previous) = previous {
@@ -193,12 +200,12 @@ impl EditorServices {
 
     /// The declared tool its extension session has active, and whether it
     /// holds the pointer.
-    pub(crate) fn active_extension_tool(&self) -> (Option<String>, bool) {
+    pub(crate) fn active_extension_tool(&self) -> (Option<String>, Option<ToolPointerButton>) {
         let tool = self.extension_tool.borrow();
         (tool.active.clone(), tool.captured)
     }
 
-    pub(crate) fn set_tool_captured(&self, captured: bool) {
+    pub(crate) fn set_tool_captured(&self, captured: Option<ToolPointerButton>) {
         self.extension_tool.borrow_mut().captured = captured;
     }
 
@@ -228,7 +235,7 @@ impl EditorServices {
     /// Leave Select active without telling the extension session: the next
     /// [`Self::sync_active_tool`] does.
     pub(crate) fn give_up_tool(&self) {
-        self.extension_tool.borrow_mut().captured = false;
+        self.extension_tool.borrow_mut().captured = None;
         if self.session.borrow_mut().deactivate_declared_tool() {
             self.render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
         }

@@ -7,6 +7,7 @@ publish = false
 [features]
 default = ["render"]
 authoring = [
+    "dep:toml",
     "acacia-api-desc/authoring",
     "acacia-binary/authoring",
     "acacia-node/authoring",
@@ -37,6 +38,7 @@ dimension-3d = ["acacia-ecs/dimension-3d", "acacia-node/dimension-3d"]
 # The Tilemap3D authoring surface (the tileset and cell-data serializers
 # and the node serializer) without the 2D tilemap's render2d authoring.
 tilemap3d-authoring = [
+    "dep:toml",
     "tilemap3d",
     "acacia-api-desc/authoring",
     "acacia-binary/authoring",
@@ -85,6 +87,7 @@ bytemuck = { workspace = true, optional = true }
 glam.workspace = true
 serde.workspace = true
 tracing = { workspace = true, optional = true }
+toml = { workspace = true, features = ["parse", "display"], optional = true }
 
 [build-dependencies]
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }

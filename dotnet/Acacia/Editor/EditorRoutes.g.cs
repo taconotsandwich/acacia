@@ -34,6 +34,12 @@ internal static class EditorRoutes
     internal const string AUTHORING_EDITOR_TOOLS_SET_ACTIVE = "Acacia.Editor.Authoring.EditorTools.SetActive";
     internal const string VIEWPORTS_VIEWPORT_SNAP_SETTINGS = "Acacia.Editor.Viewports.Viewport.SnapSettings";
     internal const string VIEWPORTS_VIEWPORT_ACTIVE_TOOL = "Acacia.Editor.Viewports.Viewport.ActiveTool";
+    internal const string TILEMAP3D_TILE_DATA_QUERY = "Acacia.Editor.Authoring.TileData3D.Query";
+    internal const string TILEMAP3D_RESOLVE_TILE_DATA_PATH = "Acacia.Editor.Authoring.Tilemap3D.ResolveTileDataPath";
+    internal const string TILESET3D_FROM_SELECTED_MODEL = "Acacia.Editor.Authoring.Tileset3D.FromSelectedModel";
+    internal const string TILEMAP3D_BRUSH_GET_STATE = "Acacia.Editor.Authoring.Tilemap3DBrush.GetState";
+    internal const string TILEMAP3D_BRUSH_SET_STATE = "Acacia.Editor.Authoring.Tilemap3DBrush.SetState";
+    internal const string TILEMAP3D_BRUSH_CHANGED = "Acacia.Editor.Authoring.Tilemap3DBrush.Changed";
     internal const string BUILD_BUILD_SCRIPTS = "Acacia.Editor.Build.BuildScripts";
     internal const string SCRIPTING_SCRIPT_RELOAD_STATE = "Acacia.Editor.Scripting.ScriptReloadState";
     internal const string SCRIPTING_SET_SCRIPT_CHANGE_POLICY = "Acacia.Editor.Scripting.SetScriptChangePolicy";
@@ -98,6 +104,7 @@ internal static class EditorRoutes
     internal const string UI_UI_DOCUMENTS_PREPARE_AUTHORING_IDS = "Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds";
     internal const string ASSETS_EDITOR_ASSETS_START_ASSET_EDITING = "Acacia.Editor.Assets.EditorAssets.StartAssetEditing";
     internal const string ASSETS_EDITOR_ASSETS_STOP_ASSET_EDITING = "Acacia.Editor.Assets.EditorAssets.StopAssetEditing";
+    internal const string ASSETS_TILESET3D_GET_TILES = "Acacia.Editor.Assets.Tileset3D.GetTiles";
     internal const string UNDO_EDITOR_UNDO_EXECUTE = "Acacia.Editor.Undo.EditorUndo.Execute";
     internal const string UNDO_EDITOR_UNDO_RECORD = "Acacia.Editor.Undo.EditorUndo.Record";
     internal const string UNDO_EDITOR_UNDO_CLEAR = "Acacia.Editor.Undo.EditorUndo.Clear";

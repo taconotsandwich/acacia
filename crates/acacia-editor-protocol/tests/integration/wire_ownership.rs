@@ -156,7 +156,8 @@ fn consumers_import_wire_types_from_the_protocol_crate() {
             // Public authoring values are shared with the SDK; wire envelopes
             // remain available only through their canonical protocol owner.
             let public_data = (compact.starts_with("pubuseacacia_editor_protocol::build::{")
-                || compact == "pubuseacacia_editor_protocol::viewport::SnapSettings;")
+                || compact == "pubuseacacia_editor_protocol::viewport::SnapSettings;"
+                || compact == "pubuseacacia_editor_protocol::viewport::ToolPointerButton;")
                 && !compact.contains('*')
                 && !contains_wire_type(&statement);
             assert!(

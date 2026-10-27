@@ -303,6 +303,8 @@ fn hooks_run_in_table_order() {
             r#"
 using Acacia.Editor;
 
+namespace AcaciaEditorHostFixture.HookOrder;
+
 public static class OrderLog
 {{
     public static void Write(string message) => System.IO.File.AppendAllText({}, message + "\n");
@@ -311,7 +313,7 @@ public static class OrderLog
 public static class LibraryHooks
 {{
     [OnCodeInitializing]
-    private static void Run() => OrderLog.Write("LibraryHooks.Run");
+    private static void Run() => OrderLog.Write("AcaciaEditorHostFixture.HookOrder.LibraryHooks.Run");
 }}
 "#,
             serde_json::to_string(marker.to_str().unwrap()).unwrap()
@@ -334,29 +336,31 @@ public static class LibraryHooks
 using Acacia.Editor;
 using Acacia.Engine;
 
+namespace AcaciaEditorHostFixture.HookOrder;
+
 public static class Beta
 {
     [OnCodeInitializing]
-    private static void B() => OrderLog.Write("Beta.B");
+    private static void B() => OrderLog.Write("AcaciaEditorHostFixture.HookOrder.Beta.B");
 
     [OnCodeInitializing]
-    private static void A() => OrderLog.Write("Beta.A");
+    private static void A() => OrderLog.Write("AcaciaEditorHostFixture.HookOrder.Beta.A");
 }
 
 public static class Alpha
 {
     [OnCodeInitializing, ExecutionOrder(5)]
-    private static void Last() => OrderLog.Write("Alpha.Last");
+    private static void Last() => OrderLog.Write("AcaciaEditorHostFixture.HookOrder.Alpha.Last");
 
     [OnCodeInitializing]
-    private static void Run() => OrderLog.Write("Alpha.Run");
+    private static void Run() => OrderLog.Write("AcaciaEditorHostFixture.HookOrder.Alpha.Run");
 }
 
 [ExecutionOrder(-5)]
 public static class Zeta
 {
     [OnCodeInitializing]
-    private static void Run() => OrderLog.Write("Zeta.Run");
+    private static void Run() => OrderLog.Write("AcaciaEditorHostFixture.HookOrder.Zeta.Run");
 }
 "#,
     );
@@ -384,18 +388,27 @@ public static class Zeta
     assert_eq!(
         ran,
         [
-            "Zeta.Run",
-            "LibraryHooks.Run",
-            "Alpha.Run",
-            "Beta.A",
-            "Beta.B",
-            "Alpha.Last"
+            "AcaciaEditorHostFixture.HookOrder.Zeta.Run",
+            "AcaciaEditorHostFixture.HookOrder.LibraryHooks.Run",
+            "AcaciaEditorHostFixture.HookOrder.Alpha.Run",
+            "AcaciaEditorHostFixture.HookOrder.Beta.A",
+            "AcaciaEditorHostFixture.HookOrder.Beta.B",
+            "AcaciaEditorHostFixture.HookOrder.Alpha.Last"
         ]
     );
     let listed: Vec<String> = document
         .hooks
         .iter()
         .filter(|hook| hook.kind == "codeInitializing")
+        .filter(|hook| {
+            matches!(
+                hook.type_name.as_str(),
+                "AcaciaEditorHostFixture.HookOrder.Zeta"
+                    | "AcaciaEditorHostFixture.HookOrder.LibraryHooks"
+                    | "AcaciaEditorHostFixture.HookOrder.Alpha"
+                    | "AcaciaEditorHostFixture.HookOrder.Beta"
+            )
+        })
         .map(|hook| format!("{}.{}", hook.type_name, hook.method))
         .collect();
     assert_eq!(

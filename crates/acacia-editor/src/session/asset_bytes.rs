@@ -3,6 +3,18 @@ use acacia_core::AssetId;
 use super::{project, EditorCommandResult, EditorRefreshHint, EditorSession};
 
 impl EditorSession {
+    /// An unoccupied source path, suffixing the file stem while preserving its folder and extension.
+    pub fn unique_asset_path(&self, path: &str) -> Result<String, project::EditorProjectError> {
+        project::unique_project_asset_path(&self.workspace.state, path)
+    }
+
+    pub(crate) fn resolve_tilemap3d_data_path(
+        &self,
+        stem: &str,
+    ) -> Result<String, project::EditorProjectError> {
+        project::resolve_tilemap3d_data_path(&self.workspace.state, stem)
+    }
+
     /// Write `bytes` as the whole of the project file at `path` (under
     /// `assets/`), creating it when missing, and import it. The write is one
     /// undo step labelled `undo_label`; undo restores the old bytes, or moves

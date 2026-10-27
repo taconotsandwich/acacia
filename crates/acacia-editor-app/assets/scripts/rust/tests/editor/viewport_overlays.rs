@@ -16,6 +16,9 @@ use acacia_ui::{UiElementRect, UiSelectionKey};
 use acacia_ui_paint::{BatchKind, UiDrawList, UiOverlayDrawList};
 use acacia_window::{WindowMenuEntry, WindowMenus};
 
+#[path = "viewport_overlays/tilemap_palette.rs"]
+mod tilemap_palette;
+
 const STATS: &str = "fixture.stats";
 const STATS_DOCUMENT: &str = "assets/editor/Stats.html";
 
@@ -125,10 +128,14 @@ fn change(
 
 /// Whether the shell shows the overlay's panel, and where its content box is.
 fn panel(app: &App, entity: acacia_core::Entity) -> (bool, UiElementRect) {
+    panel_for(app, entity, STATS)
+}
+
+fn panel_for(app: &App, entity: acacia_core::Entity, overlay: &str) -> (bool, UiElementRect) {
     let store = app.world.resource::<UiDocumentStore>();
     let shell = store.get(entity).unwrap();
     let view = shell.element_handle("viewport-overlays").unwrap();
-    let key = UiSelectionKey::Text(STATS.into());
+    let key = UiSelectionKey::Text(overlay.into());
     let item = shell
         .collection_item_handle(view, &key, "viewport-overlay")
         .expect("the overlay has a panel in the viewport");
@@ -144,24 +151,29 @@ fn panel(app: &App, entity: acacia_core::Entity) -> (bool, UiElementRect) {
 /// The canvas presenting the stats document and the centre of `element` in
 /// it.
 fn content_point(app: &App, element: &str) -> (acacia_core::Entity, [f32; 2]) {
+    let (canvas, rect) = content_rect(app, "stats-apply", element);
+    (
+        canvas,
+        [
+            rect.x + rect.width.get() / 2.0,
+            rect.y + rect.height.get() / 2.0,
+        ],
+    )
+}
+
+fn content_rect(app: &App, root: &str, element: &str) -> (acacia_core::Entity, UiElementRect) {
     let store = app.world.resource::<UiDocumentStore>();
     let (canvas, document) = store
         .iter()
-        .find(|(_, document)| document.element_handle("stats-apply").is_some())
-        .unwrap_or_else(|| panic!("no canvas presents {STATS_DOCUMENT}"));
+        .find(|(_, document)| document.element_handle(root).is_some())
+        .unwrap_or_else(|| panic!("no canvas presents {root}"));
     let rect = acacia_ui::presentation_element_rect(
         &app.world,
         document,
         document.element_handle(element).unwrap(),
     )
     .unwrap();
-    (
-        *canvas,
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ],
-    )
+    (*canvas, rect)
 }
 
 fn status(app: &App, canvas: acacia_core::Entity) -> String {
@@ -218,14 +230,14 @@ fn overlay_behavior(rust: bool) {
         .declarations
         .overlays
         .clone();
-    assert_eq!(overlays.len(), 1, "{overlays:?}");
-    assert_eq!(overlays[0].id, STATS);
-    assert_eq!(overlays[0].document.as_deref(), Some(STATS_DOCUMENT));
-    assert!(
-        overlays[0].displayed,
-        "DefaultDisplay shows it on first open"
-    );
-    assert!(!overlays[0].visible, "nothing is selected yet");
+    let stats = overlays
+        .iter()
+        .find(|overlay| overlay.id == STATS)
+        .unwrap_or_else(|| panic!("no Stats overlay in {overlays:?}"));
+    assert_eq!(stats.id, STATS);
+    assert_eq!(stats.document.as_deref(), Some(STATS_DOCUMENT));
+    assert!(stats.displayed, "DefaultDisplay shows it on first open");
+    assert!(!stats.visible, "nothing is selected yet");
     let (shown, _) = panel(&app, entity);
     assert!(!shown, "the panel hides while Visible reads false");
     assert_eq!(checked_in_menu(&app), Some(true));

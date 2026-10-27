@@ -1,11 +1,10 @@
 ---
 source: crates/acacia-editor/tests/integration/ux_snapshots.rs
-assertion_line: 32
 expression: value
 ---
 {
-  "describedRouteCount": 179,
-  "registeredRouteCount": 179,
+  "describedRouteCount": 186,
+  "registeredRouteCount": 186,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
@@ -768,6 +767,108 @@ expression: value
       ],
       "requirements": [],
       "result": "string: active tool id, or command result when setting",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.TileData3D.Query",
+      "arguments": [
+        {
+          "name": "request",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "acacia-tilemap3d"
+      ],
+      "result": "string",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Tilemap3D.ResolveTileDataPath",
+      "arguments": [
+        {
+          "name": "stem",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        "acacia-tilemap3d"
+      ],
+      "result": "string: project-relative tile data source path",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Tileset3D.FromSelectedModel",
+      "arguments": [
+        {
+          "name": "collision",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        "acacia-tilemap3d"
+      ],
+      "result": "object: { path, source }",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Tilemap3DBrush.GetState",
+      "arguments": [],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        "acacia-tilemap3d"
+      ],
+      "result": "object: shared brush state",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Tilemap3DBrush.SetState",
+      "arguments": [
+        {
+          "name": "state",
+          "required": true,
+          "type": "object"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        "acacia-tilemap3d"
+      ],
+      "result": "object: updated shared brush state",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Tilemap3DBrush.Changed",
+      "arguments": [],
+      "kind": "command",
+      "refresh": [],
+      "requirements": [
+        "acacia-tilemap3d"
+      ],
+      "result": "command result",
       "surfaces": [
         "host"
       ]
@@ -2184,6 +2285,25 @@ expression: value
       ]
     },
     {
+      "api": "Acacia.Editor.Assets.Tileset3D.GetTiles",
+      "arguments": [
+        {
+          "name": "id",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "acacia-tilemap3d"
+      ],
+      "result": "string",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
       "api": "Acacia.Editor.Undo.EditorUndo.Execute",
       "arguments": [
         {
@@ -2686,6 +2806,11 @@ expression: value
           "name": "node",
           "required": true,
           "type": "string NodeId"
+        },
+        {
+          "name": "worldSpace",
+          "required": false,
+          "type": "bool"
         }
       ],
       "kind": "query",

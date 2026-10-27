@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+pub use acacia_editor_protocol::viewport::ToolPointerButton;
+
 mod key;
 pub use key::Key;
 
@@ -34,6 +36,7 @@ pub struct ToolModifiers {
 #[serde(rename_all = "camelCase")]
 pub struct ToolPointerEvent {
     pub phase: ToolPointerPhase,
+    pub button: ToolPointerButton,
     pub modifiers: ToolModifiers,
     pub position: [f32; 2],
     pub ray_origin: [f32; 3],

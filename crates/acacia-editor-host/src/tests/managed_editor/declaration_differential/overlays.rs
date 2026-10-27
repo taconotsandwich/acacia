@@ -52,7 +52,12 @@ fn overlay_will_be_destroyed_runs_when_the_viewport_closes() {
         .startup_declarations(Some(&assembly), None, &|_| Ok(()))
         .unwrap();
     assert_eq!(
-        document.overlays,
+        document
+            .overlays
+            .iter()
+            .filter(|overlay| overlay.id == "fixture.overlay.lifecycle")
+            .cloned()
+            .collect::<Vec<_>>(),
         vec![EditorOverlayDeclaration {
             id: "fixture.overlay.lifecycle".into(),
             title: "Lifecycle".into(),
@@ -81,7 +86,11 @@ fn overlay_will_be_destroyed_runs_when_the_viewport_closes() {
         "created viewport\npanel viewport\n",
         "the panel content is built once, after OnCreated"
     );
-    let presented = services.viewport_overlays();
+    let presented = services
+        .viewport_overlays()
+        .into_iter()
+        .filter(|overlay| overlay.id == "fixture.overlay.lifecycle")
+        .collect::<Vec<_>>();
     assert_eq!(
         presented,
         vec![PresentedOverlay {
@@ -182,6 +191,7 @@ fn overlay_display_choice_is_kept_for_the_project_outside_it() {
         services
             .viewport_overlays()
             .iter()
+            .filter(|overlay| overlay.id == "fixture.overlay.lifecycle")
             .map(|overlay| (overlay.displayed, overlay.shown()))
             .collect::<Vec<_>>()
     };

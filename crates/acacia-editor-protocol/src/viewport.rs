@@ -20,3 +20,15 @@ impl Default for SnapSettings {
         }
     }
 }
+
+/// Button associated with a tool event. Hover has no button; a captured
+/// drag and its release keep the button that initiated the gesture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[repr(i32)]
+#[serde(rename_all = "camelCase")]
+pub enum ToolPointerButton {
+    None = 0,
+    Primary = 1,
+    Secondary = 2,
+    Middle = 3,
+}

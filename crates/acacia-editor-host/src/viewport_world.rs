@@ -47,6 +47,12 @@ pub use app::build_editor_viewport_app_with_gpu;
 pub use app::shared_test_gpu;
 #[cfg_attr(test, allow(unused_imports))]
 pub use authored_renderer::compile_project_renderer;
+#[cfg(all(
+    feature = "editor-package-acacia-tilemap3d",
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-ui"
+))]
+pub(crate) use canonicalize::load_project_node_file;
 pub use canonicalize::{canonicalize_node_file, canonicalize_project_node_file};
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 pub(crate) use composition::{prepare_scene_renderer, select_project_composition};

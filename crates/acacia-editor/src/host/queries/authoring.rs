@@ -13,6 +13,7 @@ pub(in crate::host) fn answer(
     request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
     match route {
+        AuthoringRoute::Tilemap3DTileDataQuery => Some(tile_data_query(request)),
         // Navmesh baking needs the live play backend, so it is a
         // `RouteKind::CommandValue` route, and activating a tool is a command:
         // neither arrives here.
@@ -22,7 +23,12 @@ pub(in crate::host) fn answer(
         | AuthoringRoute::ViewportsViewportSnapSettings
         | AuthoringRoute::Terrain2DShapeToolGetState
         | AuthoringRoute::Terrain2DShapeToolSetSelectedPoint
-        | AuthoringRoute::Terrain2DShapeToolSelectionChanged => None,
+        | AuthoringRoute::Terrain2DShapeToolSelectionChanged
+        | AuthoringRoute::Tileset3DFromSelectedModel
+        | AuthoringRoute::Tilemap3DResolveTileDataPath
+        | AuthoringRoute::Tilemap3DBrushGetState
+        | AuthoringRoute::Tilemap3DBrushSetState
+        | AuthoringRoute::Tilemap3DBrushChanged => None,
         AuthoringRoute::AuthoringShaderGraphCompile => Some(shader_graph_compile(request)),
         AuthoringRoute::AuthoringShapeOutlineCompute
         | AuthoringRoute::AuthoringShapeOutlineEvaluate
@@ -153,6 +159,25 @@ pub(in crate::host) fn shape_outline(
         EditorHostResponse::error(
             EditorHostErrorKind::MissingRoute,
             "This editor build does not include engine package 'acacia-terrain2d'.",
+        )
+    }
+}
+
+#[cfg(feature = "editor-package-acacia-tilemap3d")]
+#[path = "tile_data.rs"]
+mod tile_data;
+
+pub(in crate::host) fn tile_data_query(request: &EditorHostRequest) -> EditorHostResponse {
+    #[cfg(feature = "editor-package-acacia-tilemap3d")]
+    {
+        tile_data::answer(request)
+    }
+    #[cfg(not(feature = "editor-package-acacia-tilemap3d"))]
+    {
+        let _ = request;
+        EditorHostResponse::error(
+            EditorHostErrorKind::MissingRoute,
+            "This editor build does not include engine package 'acacia-tilemap3d'.",
         )
     }
 }

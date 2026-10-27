@@ -192,4 +192,76 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Viewport, crate::routes::RefreshTarget::History],
         notes: ["Refuses unknown tools and tools unavailable for the current selection. Live activation also checks dimensions and IsAvailable before changing tools."],
     }
+
+    TILEMAP3D_TILE_DATA_QUERY => Tilemap3DTileDataQuery {
+        api: "Acacia.Editor.Authoring.TileData3D.Query",
+        kind: Query,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::Tilemap3DTileDataQuery)),
+        description: "Encoded JSON operation result.",
+        arguments: [("request", "string", true, "Encoded bytes and typed operation.")],
+        result: "string",
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
+        refresh: [],
+        notes: ["Uses the engine Tilemap3D implementation."],
+    }
+
+    TILEMAP3D_RESOLVE_TILE_DATA_PATH => Tilemap3DResolveTileDataPath {
+        api: "Acacia.Editor.Authoring.Tilemap3D.ResolveTileDataPath",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::Tilemap3DResolveTileDataPath)),
+        description: "Choose an unused tile data source path beside the saved active world.",
+        arguments: [("stem", "string", true, "Normalized tile data filename stem.")],
+        result: "string: project-relative tile data source path",
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
+        refresh: [],
+        notes: ["Checks persisted world identity and registered or physical destination occupancy without mutating the project."],
+    }
+
+    TILESET3D_FROM_SELECTED_MODEL => Tileset3DFromSelectedModel {
+        api: "Acacia.Editor.Authoring.Tileset3D.FromSelectedModel",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::Tileset3DFromSelectedModel)),
+        description: "Build Tileset3D source from the selected imported model, one tile per mesh node.",
+        arguments: [("collision", "string", true, "box, mesh or none; collision uses the transformed tile parts.")],
+        result: "object: { path, source }",
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
+        refresh: [],
+        notes: ["Reads the imported model's canonical node hierarchy. The caller writes the returned source through EditorAssets.WriteBytes."],
+    }
+
+    TILEMAP3D_BRUSH_GET_STATE => Tilemap3DBrushGetState {
+        api: "Acacia.Editor.Authoring.Tilemap3DBrush.GetState",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::Tilemap3DBrushGetState)),
+        description: "object: shared brush state.",
+        arguments: [],
+        result: "object: shared brush state",
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
+        refresh: [],
+        notes: ["The engine paint tool and both language facades share one session brush."],
+    }
+
+    TILEMAP3D_BRUSH_SET_STATE => Tilemap3DBrushSetState {
+        api: "Acacia.Editor.Authoring.Tilemap3DBrush.SetState",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::Tilemap3DBrushSetState)),
+        description: "object: updated shared brush state.",
+        arguments: [("state", "object", true, "Typed tile, orientation, mode and floor state.")],
+        result: "object: updated shared brush state",
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
+        refresh: [],
+        notes: ["The engine paint tool and both language facades share one session brush."],
+    }
+
+    TILEMAP3D_BRUSH_CHANGED => Tilemap3DBrushChanged {
+        api: "Acacia.Editor.Authoring.Tilemap3DBrush.Changed",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::Tilemap3DBrushChanged)),
+        description: "Queue a brush-state notification from the engine paint tool.",
+        arguments: [],
+        result: "command result",
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
+        refresh: [],
+        notes: ["The engine paint tool and both language facades share one session brush."],
+    }
 }

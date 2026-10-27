@@ -107,3 +107,55 @@ fn write_bytes_refuses_a_path_outside_assets() {
     assert!(!project_dir.join("settings/cells.txt").exists());
     assert!(!project_dir.join("cells.txt").exists());
 }
+
+#[test]
+fn write_bytes_import_failure_removes_new_source_and_restores_previous_source() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    assert!(session
+        .new_world(Some("assets/source.acacia".into()))
+        .is_success());
+    assert!(session.save_world().is_success());
+    let valid = std::fs::read(project_dir.join("assets/source.acacia")).unwrap();
+    let mut host = EditorFixture::with_session(session);
+    let existing = "assets/previous.acacia";
+    let created = write_bytes(&mut host, existing, &valid, "Seed previous source");
+    assert!(created.is_success(), "seed: {created:?}");
+    let id = created.value.unwrap().as_str().unwrap().to_string();
+    dispatch_history(&mut host, "Acacia.Editor.Undo.EditorUndo.Clear");
+
+    let missing = "assets/failed-new.acacia";
+    assert!(!project_dir.join(missing).exists());
+    for path in [missing, existing] {
+        let failed = write_bytes(
+            &mut host,
+            path,
+            b"[this is not a node document",
+            "Fail source import",
+        );
+        assert!(
+            !failed.is_success(),
+            "malformed source must fail import: {failed:?}"
+        );
+        let failure = format!("{failed:?}");
+        assert!(
+            failure.contains("Asset write failed") && failure.to_lowercase().contains("parse"),
+            "actual source import failure: {failure}"
+        );
+        assert!(
+            !project_dir.join(missing).exists(),
+            "failed new source is removed"
+        );
+        assert!(
+            !has_asset(&host, missing),
+            "failed new source is not registered"
+        );
+        assert_eq!(std::fs::read(project_dir.join(existing)).unwrap(), valid);
+        assert_eq!(read_bytes(&mut host, &id), valid);
+        assert!(
+            !host.session.snapshot().can_undo,
+            "failure creates no undo record"
+        );
+    }
+}

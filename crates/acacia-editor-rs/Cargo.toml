@@ -7,10 +7,12 @@ publish = false
 [features]
 default = ["plugin"]
 terrain2d = ["dep:acacia-terrain"]
+tilemap3d = ["dep:acacia-tilemap"]
 plugin = ["dep:acacia-script-rs", "acacia-script-rs/plugin"]
 host = ["dep:acacia-dylib", "acacia-dylib/library"]
 
 [dependencies]
+acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["tilemap3d"], optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain2d"], optional = true }
 acacia-core = { path = "../acacia-core", default-features = false }
 glam.workspace = true

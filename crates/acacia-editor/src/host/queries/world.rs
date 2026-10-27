@@ -239,6 +239,64 @@ pub(in crate::host) fn node_transform_3d(
             "3D node did not expose a 3D transform".to_string(),
         );
     };
+    let world_space = match request.arguments.get("worldSpace") {
+        None => false,
+        Some(EditorHostValue::Bool(value)) => *value,
+        Some(_) => {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                "worldSpace must be a bool".to_string(),
+            )
+        }
+    };
+    #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
+    if world_space {
+        return EditorHostResponse::error(
+            EditorHostErrorKind::MissingRoute,
+            "World-space 3D transforms require acacia-rendering3d".to_string(),
+        );
+    }
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    let (position, rotation, scale) = if world_space {
+        let mut chain = vec![node];
+        let mut parent = node.parent_id.as_deref();
+        let mut visited = std::collections::HashSet::from([node.id.as_str()]);
+        while let Some(id) = parent {
+            if !visited.insert(id) {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::State,
+                    "The node hierarchy contains a cycle".to_string(),
+                );
+            }
+            let Some(ancestor) = snapshot.nodes.iter().find(|node| node.id == id) else {
+                break;
+            };
+            if ancestor.dimension != NodeDimension::D3 {
+                break;
+            }
+            chain.push(ancestor);
+            parent = ancestor.parent_id.as_deref();
+        }
+        let mut locals = chain
+            .into_iter()
+            .rev()
+            .map(|local| acacia_ecs::LocalTransform3D {
+                position: local.position.into(),
+                rotation: glam::Quat::from_array(local.rotation),
+                scale: local.scale.into(),
+            });
+        let mut global = locals.next().expect("the target is a 3D node").to_global();
+        for local in locals {
+            global = global.combined_with_local(&local);
+        }
+        (
+            global.position.to_array(),
+            global.rotation.to_array(),
+            global.scale.to_array(),
+        )
+    } else {
+        (position, rotation, scale)
+    };
     EditorHostResponse::success(Some(transform_value(position, rotation, scale)))
 }
 

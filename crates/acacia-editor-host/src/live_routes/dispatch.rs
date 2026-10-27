@@ -114,6 +114,34 @@ fn dispatch_host(
             | AuthoringRoute::Terrain2DShapeToolSetSelectedPoint
             | AuthoringRoute::Terrain2DShapeToolSelectionChanged),
         ) => services.terrain_shape_tool_route(route, request),
+        #[cfg(all(
+            feature = "editor-package-acacia-tilemap3d",
+            feature = "editor-package-acacia-rendering",
+            feature = "editor-package-acacia-ui"
+        ))]
+        HostRoute::Authoring(
+            route @ (AuthoringRoute::Tilemap3DBrushGetState
+            | AuthoringRoute::Tilemap3DBrushSetState
+            | AuthoringRoute::Tilemap3DBrushChanged),
+        ) => services.tilemap_brush_route(route, request),
+        #[cfg(all(
+            feature = "editor-package-acacia-tilemap3d",
+            feature = "editor-package-acacia-rendering",
+            feature = "editor-package-acacia-ui"
+        ))]
+        HostRoute::Authoring(AuthoringRoute::Tileset3DFromSelectedModel) => {
+            let collision = request
+                .arguments
+                .get("collision")
+                .and_then(EditorHostValue::as_str)
+                .expect("validated required string");
+            match crate::model_assets::from_selected_model(&services.session().borrow(), collision)
+            {
+                Ok(value) => EditorHostResponse::success(Some(value)),
+                Err(error) => EditorHostResponse::error(EditorHostErrorKind::State, error),
+            }
+        }
+
         HostRoute::Authoring(AuthoringRoute::AuthoringEditorToolsSetActive) => {
             match request
                 .arguments

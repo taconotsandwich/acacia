@@ -338,6 +338,8 @@ namespace Acacia.SourceGenerator
                     return "acacia.render3d.TrailRenderer3D";
                 case "WaterSurface":
                     return "acacia.water.WaterSurface";
+                case "Tilemap3D":
+                    return "acacia.tilemap.Tilemap3D";
                 case "Terrain2D":
                     return "acacia.terrain.Terrain2D";
                 case "Buoyancy":

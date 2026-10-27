@@ -171,3 +171,22 @@ fn tileset3d_mesh_collision_defaults_to_the_part_meshes() {
     );
     assert_eq!(dependencies, vec![id(MESH), id(MATERIAL)]);
 }
+
+#[cfg(any(feature = "authoring", feature = "tilemap3d-authoring"))]
+#[test]
+fn tileset3d_source_roundtrips_and_reuses_runtime_validation() {
+    use crate::tilemap3d::StoredTileset3D;
+    let source = format!(
+        "[[tiles]]\nid = 9\nname = \"Arch\"\ncollision = \"mesh\"\ncast_shadows = false\n[tiles.properties]\ncost = 3\n{}translation = [3.0, -2.0, 1.0]\nrotation = [0.0, 0.0, 0.70710677, 0.70710677]\nscale = [2.0, 3.0, 4.0]\n",
+        part(MESH)
+    );
+    let mut stored: StoredTileset3D = toml::from_str(&source).unwrap();
+    let encoded = stored.to_source().unwrap();
+    stored.type_name = Some(Tileset3D::TYPE_NAME.into());
+    assert_eq!(toml::from_str::<StoredTileset3D>(&encoded).unwrap(), stored);
+    let (roundtrip, dependencies) = load(&encoded);
+    assert_eq!(roundtrip.unwrap(), load(&source).0.unwrap());
+    assert_eq!(dependencies, vec![id(MESH), id(MATERIAL)]);
+    stored.tiles[0].parts[0].material = AssetId::NIL;
+    assert!(stored.to_source().unwrap_err().contains("has no material"));
+}
