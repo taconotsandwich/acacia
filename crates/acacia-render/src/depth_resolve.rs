@@ -9,6 +9,9 @@
 //! depth resolves with it, taking the nearest sample's motion, so a pixel
 //! moves with the surface it shows.
 
+mod packed;
+use packed::PackedResolveGpu;
+
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -127,6 +130,7 @@ pub struct DepthResolveGpu {
     motion: ResolveShader,
     companion: ResolveShader,
     nearest_alpha: ResolveShader,
+    packed: Option<PackedResolveGpu>,
     pipelines: Mutex<HashMap<(TextureFormat, Option<TextureFormat>), RenderPipeline>>,
 }
 
@@ -142,6 +146,7 @@ impl DepthResolveGpu {
         nearest_alpha: &ShaderArtifactPackage,
     ) -> Result<Self, GpuError> {
         Ok(Self {
+            packed: None,
             depth: ResolveShader::new(gpu, depth, None, false)?,
             motion: ResolveShader::new(
                 gpu,
@@ -256,8 +261,18 @@ impl DepthResolveGpu {
         target: &Texture,
         format: TextureFormat,
         model: Option<&Texture>,
+        packed: Option<crate::resource::PackedColorKind>,
         layers: u32,
     ) -> Result<(), GpuError> {
+        if let Some(kind) = packed {
+            return self
+                .packed
+                .as_ref()
+                .ok_or_else(|| GpuError::Command("packed carrier resolver unavailable".into()))?
+                .record(
+                    gpu, encoder, depth, source, target, format, kind, model, layers,
+                );
+        }
         let pipeline = self.pipeline(gpu, format, None)?;
         let model = if format.sample_class(TextureAspect::All)
             == Some(acacia_gpu::TextureSampleClass::Float)
@@ -436,7 +451,16 @@ pub fn prepare_depth_resolve_gpu(world: &mut World) {
             return;
         };
         match DepthResolveGpu::new(&gpu, depth, motion, nearest_alpha) {
-            Ok(resolve) => resolve,
+            Ok(mut resolve) => {
+                resolve.packed = match PackedResolveGpu::new(&gpu, shaders.library()) {
+                    Ok(packed) => Some(packed),
+                    Err(error) => {
+                        tracing::error!("packed carrier resolve unavailable: {error}");
+                        return;
+                    }
+                };
+                resolve
+            }
             Err(error) => {
                 tracing::error!("multisampled depth resolve unavailable: {error}");
                 return;
@@ -497,7 +521,15 @@ pub(crate) fn plan_depth_resolves(graph: &RenderGraph, pass_order: &[PassId]) ->
             continue;
         }
         let inputs = graph.resources[index].packed_alpha;
-        let Some(depth) = inputs.map(|inputs| inputs.depth).or(default_depth) else {
+        let packed = graph.resources[index].packed_color;
+        let extra = inputs
+            .map(|inputs| inputs.model)
+            .or_else(|| packed.and_then(|inputs| inputs.normal));
+        let Some(depth) = inputs
+            .map(|inputs| inputs.depth)
+            .or_else(|| packed.map(|inputs| inputs.depth))
+            .or(default_depth)
+        else {
             continue;
         };
         let mut drawn = false;
@@ -509,18 +541,14 @@ pub(crate) fn plan_depth_resolves(graph: &RenderGraph, pass_order: &[PassId]) ->
                     depth,
                     motion: None,
                     companion: Some(resource),
-                    alpha_model: inputs.map(|inputs| inputs.model),
+                    alpha_model: extra,
                 });
                 drawn = false;
             }
-            drawn |= [
-                Some(resource),
-                Some(depth),
-                inputs.map(|inputs| inputs.model),
-            ]
-            .into_iter()
-            .flatten()
-            .any(|input| graph.resources[input.0 as usize].writers.contains(&pass_id));
+            drawn |= [Some(resource), Some(depth), extra]
+                .into_iter()
+                .flatten()
+                .any(|input| graph.resources[input.0 as usize].writers.contains(&pass_id));
         }
     }
     resolves.sort_unstable_by_key(|resolve| resolve.position);

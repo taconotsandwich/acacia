@@ -1646,6 +1646,7 @@ dependencies = [
  "acacia-shader",
  "acacia-wgsl-minify",
  "bytemuck",
+ "crunch",
  "glam 0.33.7",
  "half",
  "serde",

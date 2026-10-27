@@ -257,13 +257,13 @@ fn render(gpu: &GpuDevice, shaders: &Arc<acacia_shader::ShaderLibrary>, row: Row
                 let textures = app.world.resource::<TextureStore>();
                 assert_eq!(textures.format(handle).unwrap(), TextureFormat::Rg32Uint);
                 assert_eq!(textures.format(depth_handle).unwrap(), TextureFormat::R32Float);
-                assert_eq!(textures.format(normal_handle).unwrap(), TextureFormat::Rgba16Float);
+                assert_eq!(textures.format(normal_handle).unwrap(), TextureFormat::Rgba16Uint);
                 // Reuse the existing byte-wise4/8-byte transfers for actual inputs.
                 let depth_bytes = pollster::block_on(acacia_gpu::read_texture_rgba8(
                     gpu, textures.texture(depth_handle).unwrap(), 32, 32));
                 assert_eq!(depth_bytes.len(), 32 * 32 * 4);
                 let depth: Vec<_> = depth_bytes.as_chunks::<4>().0.iter().map(|p| f32::from_le_bytes(*p)).collect();
-                let normals = crate::capture_outputs::read_hdr(gpu, textures.texture(normal_handle).unwrap(), 32, 32);
+                let normals = super::super::probe::read_normals(gpu, textures.texture(normal_handle).unwrap(), 32, 32);
                 assert_eq!(normals.len(), 32 * 32);
                 let mut min_z = f32::INFINITY;
                 let mut max_z = f32::NEG_INFINITY;

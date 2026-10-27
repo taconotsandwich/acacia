@@ -212,7 +212,11 @@ impl LightingInputs {
             reflection_probes: reflections.map(|lighting| &lighting.table),
         });
 
-        let probe_volumes = world.get_resource::<crate::probe_volumes::ProbeVolumeLighting>();
+        let profiles = world.get_resource::<crate::diffusion_profile::DiffusionProfileGpu>();
+        let diffusion_profiles = profiles
+            .as_deref()
+            .and_then(|profiles| res.buffers.get(profiles.buffer).ok());
+        let probe_volumes = world.get_resource::<crate::baked_indirect::BakedIndirectLighting>();
         let sources = LightingSources {
             lights,
             clusters,

@@ -48,6 +48,21 @@ pub(crate) struct PackedAlphaInputs {
     pub(crate) depth: VirtualResourceId,
 }
 
+/// The continuous fields and exact metadata of an integer G-buffer carrier.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PackedColorKind {
+    Albedo,
+    Normal,
+    MetallicRoughness,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct PackedColorInputs {
+    pub(crate) kind: PackedColorKind,
+    pub(crate) depth: VirtualResourceId,
+    pub(crate) normal: Option<VirtualResourceId>,
+}
+
 /// A virtual resource in the render graph. Tracks its description,
 /// which pass writes it, and which passes read it.
 pub struct VirtualResource {
@@ -57,6 +72,7 @@ pub struct VirtualResource {
     pub(crate) writers: Vec<super::pass::PassId>,
     pub(crate) readers: Vec<super::pass::PassId>,
     pub(crate) packed_alpha: Option<PackedAlphaInputs>,
+    pub(crate) packed_color: Option<PackedColorInputs>,
 }
 
 #[cfg(test)]

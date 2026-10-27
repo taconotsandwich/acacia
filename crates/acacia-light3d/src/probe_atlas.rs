@@ -83,6 +83,7 @@ impl std::error::Error for ProbeVolumeAtlasError {}
 pub struct ProbeVolumeAtlas {
     rgba16_float: Vec<u16>,
     table: GpuProbeVolumeTable,
+    lightmaps: Vec<crate::GpuLightmap>,
 }
 
 impl ProbeVolumeAtlas {
@@ -90,6 +91,7 @@ impl ProbeVolumeAtlas {
         Self {
             rgba16_float: Vec::new(),
             table: GpuProbeVolumeTable::zeroed(),
+            lightmaps: Vec::new(),
         }
     }
 
@@ -170,10 +172,26 @@ impl ProbeVolumeAtlas {
         &self.table
     }
 
+    /// Lightmap placement records follow the unchanged compact volume half payload.
+    pub fn with_lightmaps(
+        mut self,
+        rows: &[crate::GpuLightmap],
+    ) -> Result<Self, acacia_gpu::GpuError> {
+        let count = u32::try_from(rows.len())
+            .map_err(|_| acacia_gpu::GpuError::Command("too many lightmap records".into()))?;
+        let offset = u32::try_from(self.rgba16_float.len() / 4)
+            .map_err(|_| acacia_gpu::GpuError::Command("lightmap record offset overflow".into()))?;
+        self.table._pad = [count, offset];
+        self.lightmaps = rows.to_vec();
+        Ok(self)
+    }
+
     /// Includes the table, one minimum runtime-array element and 16-byte padding.
     pub fn buffer_size(&self) -> u64 {
         let size = std::mem::size_of::<GpuProbeVolumeTable>() as u64
-            + (self.rgba16_float.len() as u64 * 2).max(8);
+            + (self.rgba16_float.len() as u64 * 2
+                + self.lightmaps.len() as u64 * std::mem::size_of::<crate::GpuLightmap>() as u64)
+                .max(8);
         size.div_ceil(16) * 16
     }
 
@@ -181,6 +199,7 @@ impl ProbeVolumeAtlas {
         let mut bytes = Vec::with_capacity(self.buffer_size() as usize);
         bytes.extend_from_slice(bytemuck::bytes_of(&self.table));
         bytes.extend_from_slice(bytemuck::cast_slice(&self.rgba16_float));
+        bytes.extend_from_slice(bytemuck::cast_slice(&self.lightmaps));
         bytes.resize(self.buffer_size() as usize, 0);
         bytes
     }

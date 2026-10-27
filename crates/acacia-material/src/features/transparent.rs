@@ -77,6 +77,7 @@ impl RenderFeature for TransparentFeature {
                     .as_deref()
                     .and_then(|pipeline| lighting.bind(world, res, pipeline.forward_lighting));
 
+                let instance_indices = draw_lists.instance_indices();
                 let pass = ctx.pass();
                 // Track both the active kind (so we know whether to rebind the
                 // per-kind bind groups) and the exact pipeline pointer (so we
@@ -234,7 +235,11 @@ impl RenderFeature for TransparentFeature {
                             1,
                         );
                     } else {
-                        pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
+                        let index = instance_indices
+                            .get(&cmd.entity_index)
+                            .copied()
+                            .unwrap_or(0);
+                        pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, index..index + 1);
                     }
                 }
             });

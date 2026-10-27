@@ -15,6 +15,7 @@ mod environment_lighting;
 pub mod ibl_filter;
 pub mod ibl_prefilter;
 pub mod lighting_lookup;
+mod lightmap_atlas;
 mod lightmap_data;
 pub mod node_descriptors;
 mod probe_atlas;
@@ -37,6 +38,7 @@ pub use environment_lighting::{
 pub use ibl_filter::{IblFilter, IblFilterTargets};
 pub use ibl_prefilter::{IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};
 pub use lighting_lookup::{LightingLookup, BRDF_LUT_SIZE};
+pub use lightmap_atlas::{GpuLightmap, LightmapAtlasLayout};
 pub use lightmap_data::{LightmapData, LIGHTMAP_COEFFICIENT_LAYERS, MAX_LIGHTMAP_SIZE};
 pub use node_descriptors::{
     register_directional_light_descriptor, register_point_light_descriptor,

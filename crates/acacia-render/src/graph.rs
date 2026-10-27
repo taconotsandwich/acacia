@@ -1,3 +1,6 @@
+mod packed_color;
+mod rollback;
+
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -24,19 +27,6 @@ pub type RenderExecuteWithWorldFn =
 /// Execute callback type for compute passes that also receive ECS world access.
 pub type ComputeExecuteWithWorldFn =
     Box<dyn FnOnce(&mut ComputePassContext, &World, &RenderResources) + Send + Sync>;
-
-struct ResourceRollbackState {
-    writer: Option<PassId>,
-    writers_len: usize,
-    readers_len: usize,
-}
-
-struct RenderGraphRollback {
-    pass_count: usize,
-    resource_count: usize,
-    resource_states: Vec<ResourceRollbackState>,
-    scene_color: Option<VirtualResourceId>,
-}
 
 pub(crate) struct CompiledGraphCache {
     pub(crate) signature: u64,
@@ -215,6 +205,7 @@ impl RenderGraph {
             writers: Vec::new(),
             readers: Vec::new(),
             packed_alpha: None,
+            packed_color: None,
         });
         self.resource_names.insert(name.to_string(), id);
         Ok(id)
@@ -246,6 +237,7 @@ impl RenderGraph {
             writers: Vec::new(),
             readers: Vec::new(),
             packed_alpha: None,
+            packed_color: None,
         });
         self.resource_names.insert(name.to_string(), id);
         Ok(id)
@@ -433,6 +425,11 @@ impl RenderGraph {
         }
         desc.color_clear(resource)
             .or(graph_clear)
+            .map(|clear| {
+                self.resources[resource.0 as usize]
+                    .packed_color
+                    .map_or(clear, |inputs| packed_color::clear(clear, inputs.kind))
+            })
             .map_or(LoadOp::Load, LoadOp::Clear)
     }
 
@@ -477,7 +474,8 @@ impl RenderGraph {
             .skip_while(|&pass| pass != writer)
             .nth(1)
             .map_or(u32::MAX, |pass| pass.0);
-        let nearest_alpha = self.resources[resource.0 as usize].packed_alpha.is_some();
+        let nearest_alpha = self.resources[resource.0 as usize].packed_alpha.is_some()
+            || self.resources[resource.0 as usize].packed_color.is_some();
         self.passes
             .iter()
             .enumerate()
@@ -582,54 +580,6 @@ impl RenderGraph {
         }
 
         Ok(pass_id)
-    }
-
-    fn capture_rollback(&self) -> RenderGraphRollback {
-        RenderGraphRollback {
-            pass_count: self.passes.len(),
-            resource_count: self.resources.len(),
-            resource_states: self
-                .resources
-                .iter()
-                .map(|resource| ResourceRollbackState {
-                    writer: resource.writer,
-                    writers_len: resource.writers.len(),
-                    readers_len: resource.readers.len(),
-                })
-                .collect(),
-            scene_color: self.scene_color,
-        }
-    }
-
-    fn rollback_to(&mut self, rollback: RenderGraphRollback) {
-        self.passes.truncate(rollback.pass_count);
-
-        for (resource, state) in self.resources.iter_mut().zip(rollback.resource_states) {
-            resource.writer = state.writer;
-            resource.writers.truncate(state.writers_len);
-            resource.readers.truncate(state.readers_len);
-        }
-
-        self.resources.truncate(rollback.resource_count);
-        self.resource_names
-            .retain(|_, id| (id.0 as usize) < rollback.resource_count);
-        if self
-            .output
-            .map(|id| id.0 as usize >= rollback.resource_count)
-            .unwrap_or(false)
-        {
-            self.output = None;
-        }
-        self.scene_color = rollback.scene_color;
-
-        self.render_callbacks
-            .retain(|pass_id, _| (pass_id.0 as usize) < rollback.pass_count);
-        self.compute_callbacks
-            .retain(|pass_id, _| (pass_id.0 as usize) < rollback.pass_count);
-        self.render_world_callbacks
-            .retain(|pass_id, _| (pass_id.0 as usize) < rollback.pass_count);
-        self.compute_world_callbacks
-            .retain(|pass_id, _| (pass_id.0 as usize) < rollback.pass_count);
     }
 }
 

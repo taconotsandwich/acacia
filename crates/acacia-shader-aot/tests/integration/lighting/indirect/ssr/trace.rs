@@ -30,7 +30,11 @@ impl Kernel {
             binding,
             visibility: ShaderStages::COMPUTE,
             ty: BindingType::Texture {
-                sample_type: TextureSampleType::Float { filterable: false },
+                sample_type: if matches!(binding, 1 | 2) {
+                    TextureSampleType::Uint
+                } else {
+                    TextureSampleType::Float { filterable: false }
+                },
                 view_dimension: TextureViewDimension::D2,
                 multisampled: false,
             },
@@ -106,18 +110,19 @@ impl Kernel {
             TextureFormat::R32Float,
             Some(bytemuck::cast_slice(&samples.depth)),
         );
+        let packed_normals = packed_normals(&samples.normals);
         let normals = texture(
             gpu,
             size,
-            TextureFormat::Rgba32Float,
-            Some(bytemuck::cast_slice(&samples.normals)),
+            TextureFormat::Rgba16Uint,
+            Some(bytemuck::cast_slice(&packed_normals)),
         );
         let material = texture(
             gpu,
             size,
-            TextureFormat::Rgba32Float,
+            TextureFormat::Rg16Uint,
             Some(bytemuck::cast_slice(&vec![
-                [0.0_f32, 0.1, 0.0, 0.0];
+                [26_u16 << 8, 0x3c00];
                 (size * size) as usize
             ])),
         );
@@ -189,6 +194,33 @@ impl Kernel {
         gpu.submit(encoder.finish()).unwrap();
         read_texture_center(gpu, &output, size, size)
     }
+}
+
+fn packed_normals(normals: &[[f32; 4]]) -> Vec<[u16; 4]> {
+    normals
+        .iter()
+        .map(|normal| {
+            let n = Vec3::new(normal[0], normal[1], normal[2]);
+            let length = n.length_squared();
+            if !length.is_finite() || length <= 1e-12 {
+                return [0; 4];
+            }
+            let scale = (n.x.abs() + n.y.abs() + n.z.abs()).recip();
+            let mut x = n.x * scale;
+            let mut y = n.y * scale;
+            if n.z < 0.0 {
+                let original_x = x;
+                x = (1.0 - y.abs()) * if x >= 0.0 { 1.0 } else { -1.0 };
+                y = (1.0 - original_x.abs()) * if y >= 0.0 { 1.0 } else { -1.0 };
+            }
+            [
+                ((x.clamp(-1.0, 1.0) * 32767.0) + 32768.0).round() as u16,
+                ((y.clamp(-1.0, 1.0) * 32767.0) + 32768.0).round() as u16,
+                0,
+                0,
+            ]
+        })
+        .collect()
 }
 
 fn whole(binding: u32, buffer: &Buffer) -> BindGroupEntry<'_> {

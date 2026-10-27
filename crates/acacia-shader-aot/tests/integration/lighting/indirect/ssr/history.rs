@@ -13,7 +13,9 @@ use acacia_gpu::api::{
 use acacia_gpu::{
     BufferUsages, Extent3d, GpuDevice, Origin3d, TexelCopyBufferLayout, TextureAspect,
 };
-use acacia_material::{DeferredLightingPipelineRes, MaterialStore, PbrMaterial};
+use acacia_material::{
+    DeferredLightingPipelineRes, DiffusionProfile, MaterialStore, PbrMaterial, SubsurfaceFeature,
+};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{SsrConfig, SsrTemporalState};
 use acacia_render::{FrameTarget, RenderTargetSettings, RenderingPath, ViewHistoryStore};
@@ -368,12 +370,21 @@ fn check_without_environment(fixture: &mut HitScene, gpu: &GpuDevice) {
         .scene
         .world_mut()
         .remove_resource::<acacia_light3d::EnvironmentLighting>();
-    let lookup = fixture
+    let lookup_size = fixture
         .scene
         .world_mut()
-        .remove_resource::<acacia_light3d::IblBrdfLut>()
-        .expect("positive probe control created the existing shared LUT");
-    drop(lookup);
+        .resource::<acacia_material::LightingGroup>()
+        .lookup()
+        .texture
+        .size();
+    assert_eq!(
+        lookup_size,
+        acacia_gpu::Extent3d {
+            width: 256,
+            height: 256,
+            depth_or_array_layers: 3,
+        }
+    );
     let empty = fixture.frame();
     assert!(
         physical_center(&empty).abs().max_element() < 0.0001,
@@ -388,11 +399,17 @@ fn check_without_environment(fixture: &mut HitScene, gpu: &GpuDevice) {
         .world_mut()
         .get_resource::<acacia_light3d::EnvironmentLighting>()
         .is_none());
-    assert!(fixture
-        .scene
-        .world_mut()
-        .get_resource::<acacia_light3d::IblBrdfLut>()
-        .is_none());
+    assert_eq!(
+        fixture
+            .scene
+            .world_mut()
+            .resource::<acacia_material::LightingGroup>()
+            .lookup()
+            .texture
+            .size(),
+        lookup_size,
+        "disabled SSR retains the one canonical lookup"
+    );
     let mut active = 0;
     fixture
         .scene
@@ -476,6 +493,57 @@ fn check_failed_producers(gpu: &GpuDevice) {
     fixture.scene.world_mut().insert_resource(original);
     fixture.fallback_frame("caught depth-copy encoding error cannot publish source history");
     fixture.hit(2, "depth producer recovery publishes a fresh source");
+
+    let profile = loaded(DiffusionProfile {
+        scatter_color: Vec3::new(1.0, 0.4, 0.15),
+        scatter_distance: 0.3,
+        ..Default::default()
+    });
+    {
+        let store = fixture.scene.world_mut().resource_mut::<MaterialStore>();
+        let material = store.get_mut::<PbrMaterial>(fixture.material).unwrap();
+        material.diffusion_profile = Some(profile);
+        material.subsurface_mask = 1.0;
+    }
+    acacia_render::config::insert_feature_in_canonical_order(
+        fixture
+            .scene
+            .world_mut()
+            .resource_mut::<acacia_render::RenderPipeline>(),
+        Box::new(SubsurfaceFeature::new()),
+    );
+    fixture.hit(2, "successful SSS producer retains the visible blue source");
+    let filtered = Arc::new(
+        ShaderLibrary::from_packages(
+            shaders
+                .iter()
+                .filter(|(key, _)| key.shader != "subsurface")
+                .map(|(key, package)| (key.clone(), package.clone())),
+        )
+        .unwrap(),
+    );
+    assert!(
+        filtered.len() < shaders.len(),
+        "omit the actual required SSS packages"
+    );
+    let original = fixture
+        .scene
+        .world_mut()
+        .remove_resource::<ShaderVariantCache>()
+        .unwrap();
+    fixture
+        .scene
+        .world_mut()
+        .insert_resource(ShaderVariantCache::new(filtered));
+    fixture.frame(); // The enabled real SSS callback catches its missing package.
+    fixture
+        .scene
+        .world_mut()
+        .remove_resource::<ShaderVariantCache>()
+        .unwrap();
+    fixture.scene.world_mut().insert_resource(original);
+    fixture.fallback_frame("caught SSS producer error cannot publish source history");
+    fixture.hit(2, "SSS producer recovery publishes a fresh source");
 }
 
 pub(super) fn each_device(check: fn(&GpuDevice)) {

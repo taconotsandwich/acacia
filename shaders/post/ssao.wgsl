@@ -1,5 +1,6 @@
 // post/ssao.wgsl - Ground Truth Ambient Occlusion (GTAO)
 #import "../common/screen_uv.wgsl"
+#import "../common/gbuffer_codec.wgsl"
 
 const PI: f32 = 3.14159265358979323846;
 const EPSILON: f32 = 1e-6;
@@ -19,7 +20,7 @@ struct SsaoParams {
 };
 
 @group(0) @binding(0) var depth_tex: texture_2d<f32>;
-@group(0) @binding(1) var normal_tex: texture_2d<f32>;
+@group(0) @binding(1) var normal_tex: texture_2d<u32>;
 @group(0) @binding(2) var output_tex: texture_storage_2d<r32float, write>;
 @group(0) @binding(3) var<uniform> params: SsaoParams;
 
@@ -78,7 +79,8 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // transform into view-space for the hemisphere kernel dot product below.
     // params.view is a rigid (rotation+translation) matrix, so the .xyz of
     // (view * vec4(n, 0)) is the correctly rotated normal without scale.
-    let world_normal = normalize(textureLoad(normal_tex, full_coord, 0).xyz);
+    let world_normal = gbuffer_normal(textureLoad(normal_tex, full_coord, 0));
+    if dot(world_normal, world_normal) == 0.0 { textureStore(output_tex, vec2<i32>(gid.xy), vec4<f32>(1.0, 0.0, 0.0, 0.0)); return; }
     let normal = normalize((params.view * vec4<f32>(world_normal, 0.0)).xyz);
 
     // Noise-based rotation for temporal/spatial variation

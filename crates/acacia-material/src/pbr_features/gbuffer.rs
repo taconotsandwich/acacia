@@ -51,15 +51,30 @@ impl RenderFeature for GBufferFeature {
         );
         graph.add_pass("gbuffer", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
-            b.write_color("albedo", acacia_gpu::api::TextureFormat::Rgba8Unorm);
-            b.write_color("normal", acacia_gpu::api::TextureFormat::Rgba16Float);
+            b.write_color("albedo", acacia_gpu::api::TextureFormat::Rgba16Uint);
+            b.write_color("normal", acacia_gpu::api::TextureFormat::Rgba16Uint);
             b.write_color(
                 "metallic_roughness",
-                acacia_gpu::api::TextureFormat::Rg8Unorm,
+                acacia_gpu::api::TextureFormat::Rg16Uint,
             );
             b.write_color("emissive", acacia_gpu::api::TextureFormat::Rgba16Float);
             b.write_color("model", acacia_gpu::api::TextureFormat::Rgba8Uint);
             b.write_depth("depth", depth_format);
+            b.set_packed_color(
+                "normal",
+                "depth",
+                acacia_render::resource::PackedColorKind::Normal,
+            );
+            b.set_packed_color(
+                "metallic_roughness",
+                "depth",
+                acacia_render::resource::PackedColorKind::MetallicRoughness,
+            );
+            b.set_packed_color(
+                "albedo",
+                "depth",
+                acacia_render::resource::PackedColorKind::Albedo,
+            );
             if packed {
                 b.set_packed_alpha("emissive", "model", "depth");
             }

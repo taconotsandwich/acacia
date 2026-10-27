@@ -38,7 +38,7 @@ fn dummy_mesh(format: VertexFormat) -> GpuMesh {
         vertex_count: 4,
         index_count: 6,
         vertex_format: format,
-        lightmap_uv_buffer: None,
+        has_lightmap_uvs: false,
     }
 }
 

@@ -54,12 +54,22 @@ impl RenderFeature for DepthNormalPrepassFeature {
         );
         graph.add_pass("depth_normal_prepass", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
-            b.write_color("normal", acacia_gpu::api::TextureFormat::Rgba16Float);
+            b.write_color("normal", acacia_gpu::api::TextureFormat::Rgba16Uint);
             b.write_color(
                 "metallic_roughness",
-                acacia_gpu::api::TextureFormat::Rg8Unorm,
+                acacia_gpu::api::TextureFormat::Rg16Uint,
             );
             b.write_depth("depth", depth_format);
+            b.set_packed_color(
+                "normal",
+                "depth",
+                acacia_render::resource::PackedColorKind::Normal,
+            );
+            b.set_packed_color(
+                "metallic_roughness",
+                "depth",
+                acacia_render::resource::PackedColorKind::MetallicRoughness,
+            );
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(pipeline_res) = world.get_resource::<PbrPipelineRes>() else {
                     tracing::warn!("depth_normal_prepass: PbrPipelineRes missing");

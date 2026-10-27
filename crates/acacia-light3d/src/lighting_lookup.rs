@@ -26,9 +26,18 @@ pub struct LightingLookup {
     pub texture: Texture,
     pub view: TextureView,
     pub sampler: Sampler,
+    pub(crate) extent: acacia_gpu::Extent3d,
+    pub(crate) revision: u64,
 }
 
 impl LightingLookup {
+    pub fn extent(&self) -> acacia_gpu::Extent3d {
+        self.extent
+    }
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
     pub fn new(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Result<Self, ShaderError> {
         let texture = gpu.create_texture(&TextureDescriptor {
             label: Some("lighting_lookup"),
@@ -93,6 +102,12 @@ impl LightingLookup {
             texture,
             view,
             sampler,
+            extent: acacia_gpu::Extent3d {
+                width: BRDF_LUT_SIZE,
+                height: BRDF_LUT_SIZE,
+                depth_or_array_layers: LOOKUP_LAYERS,
+            },
+            revision: 0,
         })
     }
 }

@@ -122,6 +122,7 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/pbr/brdf.wgsl"),
         include_pair!("shaders/pbr/gbuffer_material.wgsl"),
         include_pair!("shaders/pbr/gbuffer_encode.wgsl"),
+        include_pair!("shaders/common/gbuffer_codec.wgsl"),
         include_pair!("shaders/pbr/lighting_shadows.wgsl"),
         include_pair!("shaders/common/gbuffer_header.wgsl"),
         include_pair!("shaders/pbr/shading/surface.wgsl"),
@@ -135,6 +136,7 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/pbr/shading/indirect.wgsl"),
         include_pair!("shaders/pbr/shading/reflections.wgsl"),
         include_pair!("shaders/pbr/shading/probes.wgsl"),
+        include_pair!("shaders/pbr/shading/lightmaps.wgsl"),
         include_pair!("shaders/pbr/shading/sky.wgsl"),
         include_pair!("shaders/common/sh_l2.wgsl"),
         include_pair!("shaders/light/types.wgsl"),
@@ -203,6 +205,7 @@ pub const PBR_DEFERRED_LIGHTING: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/light/reflection_types.wgsl"),
         include_pair!("shaders/pbr/brdf.wgsl"),
         include_pair!("shaders/pbr/gbuffer_encode.wgsl"),
+        include_pair!("shaders/common/gbuffer_codec.wgsl"),
         include_pair!("shaders/pbr/lighting_shadows.wgsl"),
         include_pair!("shaders/common/gbuffer_header.wgsl"),
         include_pair!("shaders/pbr/shading/surface.wgsl"),
@@ -216,6 +219,7 @@ pub const PBR_DEFERRED_LIGHTING: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/pbr/shading/indirect.wgsl"),
         include_pair!("shaders/pbr/shading/reflections.wgsl"),
         include_pair!("shaders/pbr/shading/probes.wgsl"),
+        include_pair!("shaders/pbr/shading/lightmaps.wgsl"),
         include_pair!("shaders/pbr/shading/sky.wgsl"),
         include_pair!("shaders/common/sh_l2.wgsl"),
         include_pair!("shaders/fullscreen.wgsl"),
@@ -241,6 +245,7 @@ pub const SUBSURFACE: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/pbr/diffusion_profile.wgsl"),
         include_pair!("shaders/common/constants.wgsl"),
         include_pair!("shaders/common/gbuffer_header.wgsl"),
+        include_pair!("shaders/common/gbuffer_codec.wgsl"),
         include_pair!("shaders/common/screen_uv.wgsl"),
         include_pair!("shaders/public/render/camera.wgsl"),
         include_pair!("shaders/fullscreen.wgsl"),
@@ -295,6 +300,7 @@ pub const CONTACT_SHADOWS: ShaderVariantSet = ShaderVariantSet {
     root_source: embedded!("shaders/light/contact_shadows.wgsl"),
     includes: &[
         include_pair!("shaders/common/uniforms.wgsl"),
+        include_pair!("shaders/common/gbuffer_codec.wgsl"),
         include_pair!("shaders/public/render/camera.wgsl"),
         include_pair!("shaders/light/types.wgsl"),
         include_pair!("shaders/light/data.wgsl"),
@@ -385,6 +391,19 @@ pub const DECAL: ShaderVariantSet = ShaderVariantSet {
     define_sets: &[&[]],
 };
 
+pub const DECAL_CODEC: ShaderVariantSet = ShaderVariantSet {
+    name: "decal_codec",
+    root_path: "shaders/decal/codec.wgsl",
+    root_source: embedded!("shaders/decal/codec.wgsl"),
+    includes: &[include_pair!("shaders/common/gbuffer_codec.wgsl")],
+    define_sets: &[
+        &[],
+        &["DECODE"],
+        &["MULTISAMPLED"],
+        &["DECODE", "MULTISAMPLED"],
+    ],
+};
+
 /// The object motion pass (`object_motion.rs`).
 pub const OBJECT_MOTION: ShaderVariantSet = ShaderVariantSet {
     name: "object_motion",
@@ -420,6 +439,7 @@ pub const RENDER3D_VARIANT_SETS: &[ShaderVariantSet] = &[
     SHADOW_DEPTH_CUBE_MULTIVIEW,
     SHADOW_DEPTH_SPOT_MULTIVIEW,
     DECAL,
+    DECAL_CODEC,
     OBJECT_MOTION,
 ];
 
@@ -441,6 +461,7 @@ pub const SHADER_VARIANT_SETS: &[ShaderVariantSet] = &[
     SHADOW_DEPTH_CUBE_MULTIVIEW,
     SHADOW_DEPTH_SPOT_MULTIVIEW,
     DECAL,
+    DECAL_CODEC,
     OBJECT_MOTION,
 ];
 

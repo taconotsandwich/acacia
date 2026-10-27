@@ -22,7 +22,8 @@ struct DeformationParams {
     morph_position_offset: u32,
     morph_normal_offset: u32,
     matrix_offset: u32,
-    padding: [u32; 3],
+    vertex_words: u32,
+    padding: [u32; 2],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -457,7 +458,8 @@ fn deformation_params(
         morph_position_offset: layout.morph_position_words as u32,
         morph_normal_offset: layout.morph_normal_words as u32,
         matrix_offset: layout.matrix_words as u32,
-        padding: [0; 3],
+        vertex_words: (SURFACE_VERTEX_STRIDE / std::mem::size_of::<u32>() as u64) as u32,
+        padding: [0; 2],
     }
 }
 

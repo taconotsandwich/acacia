@@ -1,10 +1,12 @@
 //! Full-frame sunlight agrees with the CPU atmosphere model.
-use super::surface::SurfaceScene;
+use super::surface::{SurfaceRenderer, SurfaceScene};
 use acacia_gpu::GpuDevice;
 use acacia_light3d::AtmosphereLight;
 
 pub fn qualify(gpu: &GpuDevice) {
     let shaders = super::physical::library(gpu);
+    // This exact CPU twin compares independent first-frame worlds at each
+    // height and atmosphere-light role; the other matrix fixtures retain reuse.
     for samples in [1, 4] {
         for scale in [1.0, 0.75] {
             for forward in [false, true] {
@@ -22,15 +24,17 @@ pub fn qualify(gpu: &GpuDevice) {
                         altitude,
                         role,
                     };
-                    let actual = scene.render(gpu, &shaders, false);
-                    let reference = scene.render(gpu, &shaders, true);
+                    let actual = SurfaceRenderer::new(gpu, &shaders).render(&scene, false);
+                    let reference = SurfaceRenderer::new(gpu, &shaders).render(&scene, true);
                     let error = actual
                         .iter()
                         .zip(reference)
                         .map(|(a, b)| a.abs_diff(b))
                         .max()
                         .unwrap();
-                    eprintln!("atmosphere tint {samples}x scale={scale} forward={forward} altitude={altitude}: {actual:?} reference={reference:?} error={error}");
+                    eprintln!(
+                        "atmosphere tint {samples}x scale={scale} forward={forward} altitude={altitude}: {actual:?} reference={reference:?} error={error}"
+                    );
                     assert!(reference[0] > 20, "reference surface must receive light");
                     assert!(
                         error == 0,
@@ -52,6 +56,7 @@ pub fn qualify_zones(gpu: &GpuDevice) {
     use acacia_zone::{Zone3D, ZoneOverrideRegistry, ZoneShape3D};
     use glam::Vec3;
     let shaders = super::physical::library(gpu);
+    // Compare zoned and authored atmospheres in independent first-frame worlds.
     for samples in [1, 4] {
         for scale in [1.0, 0.75] {
             for path in [RenderingPath::Forward, RenderingPath::Deferred] {
@@ -67,7 +72,7 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                         base_color: [0.4, 0.4, 0.4, 1.0],
                     };
                     let render = |zoned| {
-                        scene.render_pixels(gpu, &shaders, false, |app| {
+                        SurfaceRenderer::new(gpu, &shaders).render_pixels(&scene, false, |app| {
                             app.world
                                 .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(
                                     |(camera,)| {
@@ -160,7 +165,9 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                         .map(|(a, b)| a.abs_diff(*b))
                         .max()
                         .unwrap();
-                    eprintln!("zoned frame {path:?} samples={samples} scale={scale} layers={layers}: error={worst}");
+                    eprintln!(
+                        "zoned frame {path:?} samples={samples} scale={scale} layers={layers}: error={worst}"
+                    );
                     assert_eq!(worst, 0, "camera zone must match the authored atmosphere");
                 }
             }

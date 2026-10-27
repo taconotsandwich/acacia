@@ -30,6 +30,7 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-loader = { path = "../acacia-loader" }
 acacia-shader = { path = "../acacia-shader" }
 bytemuck.workspace = true
+crunch = "=0.5.3"
 glam.workspace = true
 half.workspace = true
 serde.workspace = true

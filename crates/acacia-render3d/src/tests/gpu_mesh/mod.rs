@@ -11,7 +11,7 @@ fn cached_mesh() -> GpuMesh {
         vertex_count: 3,
         index_count: 3,
         vertex_format: VertexFormat::Position,
-        lightmap_uv_buffer: None,
+        has_lightmap_uvs: false,
     }
 }
 

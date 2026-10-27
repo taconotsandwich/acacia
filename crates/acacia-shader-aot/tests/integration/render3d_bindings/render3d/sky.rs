@@ -10,6 +10,7 @@ use glam::{Mat4, Vec3};
 pub mod aerial;
 pub mod clouds;
 pub mod fog;
+pub mod packed_carrier;
 pub mod physical;
 pub mod rays;
 pub mod subsurface;

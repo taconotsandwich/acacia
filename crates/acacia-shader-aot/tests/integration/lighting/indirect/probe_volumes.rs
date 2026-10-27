@@ -1,8 +1,6 @@
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::GpuDevice;
-use acacia_light3d::{
-    EnvironmentLighting, IblBrdfLut, ProbeVolume, ProbeVolumeData, ProbeVolumeSample,
-};
+use acacia_light3d::{EnvironmentLighting, ProbeVolume, ProbeVolumeData, ProbeVolumeSample};
 use acacia_material::PbrMaterial;
 use acacia_node::NodeInstanceSource;
 use glam::Vec3;
@@ -17,9 +15,15 @@ fn check_volume(gpu: &GpuDevice, role: &str) {
         let dark = scene.render();
         assert!(dark.pixel(dark.width / 2, dark.height / 2).max_element() < 0.0001);
 
-        scene
-            .world_mut()
-            .insert_resource(IblBrdfLut::new(gpu, &shaders).unwrap());
+        assert_eq!(
+            scene
+                .world_mut()
+                .resource::<acacia_material::LightingGroup>()
+                .lookup()
+                .texture
+                .format(),
+            acacia_gpu::TextureFormat::Rgba16Float
+        );
         let environment = super::reflection_assets::sky(gpu, Vec3::ZERO);
         let mut coefficients = [[0.0f32; 4]; 9];
         coefficients[0] = [0.5, 0.75, 1.0, 0.0];

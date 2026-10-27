@@ -404,9 +404,9 @@ impl PbrPipelineRes {
         let all = acacia_gpu::api::ColorWrites::ALL;
         // albedo, normal, metallic-roughness, emissive, model
         let gbuffer_targets = [
-            color(acacia_gpu::api::TextureFormat::Rgba8Unorm, None, all),
-            color(acacia_gpu::api::TextureFormat::Rgba16Float, None, all),
-            color(acacia_gpu::api::TextureFormat::Rg8Unorm, None, all),
+            color(acacia_gpu::api::TextureFormat::Rgba16Uint, None, all),
+            color(acacia_gpu::api::TextureFormat::Rgba16Uint, None, all),
+            color(acacia_gpu::api::TextureFormat::Rg16Uint, None, all),
             color(acacia_gpu::api::TextureFormat::Rgba16Float, None, all),
             color(acacia_gpu::api::TextureFormat::Rgba8Uint, None, all),
         ];
@@ -424,8 +424,8 @@ impl PbrPipelineRes {
         let composite = [color(hdr_format, None, acacia_gpu::api::ColorWrites::COLOR)];
         // normal, metallic-roughness, as the G-buffer lays them out
         let depth_normal_targets = [
-            color(acacia_gpu::api::TextureFormat::Rgba16Float, None, all),
-            color(acacia_gpu::api::TextureFormat::Rg8Unorm, None, all),
+            color(acacia_gpu::api::TextureFormat::Rgba16Uint, None, all),
+            color(acacia_gpu::api::TextureFormat::Rg16Uint, None, all),
         ];
         let less = acacia_gpu::api::CompareFunction::Less;
 

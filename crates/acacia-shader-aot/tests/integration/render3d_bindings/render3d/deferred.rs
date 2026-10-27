@@ -3,10 +3,11 @@ use acacia_light3d::{IblPrefilteredEnv, BRDF_LUT_SIZE};
 use acacia_material::{Environment, ShadowMaps};
 use geometry::Target;
 
-/// G-buffer inputs, each one texel colour over the target: albedo, normal
-/// (occlusion in alpha), metallic-roughness, emissive.
+mod inputs;
+
+/// Pack the fixture's physical surface through the renderer's canonical codec.
 fn gbuffer_inputs(fixture: &Fixture, colors: [[u8; 4]; 4]) -> [api::TextureView; 4] {
-    colors.map(|color| scene::sampled_texture(&fixture.gpu, color).create_view(&Default::default()))
+    inputs::packed_inputs(fixture, colors)
 }
 
 /// A depth buffer over the target holding a surface at NDC depth 0.5, in

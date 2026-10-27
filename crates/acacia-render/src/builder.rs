@@ -9,6 +9,7 @@ use crate::resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 
 mod depth_array;
 mod packed_alpha;
+mod packed_color;
 
 /// Builder for declaring a pass's resource inputs and outputs.
 ///
@@ -213,6 +214,12 @@ impl<'g> PassBuilder<'g> {
         let pass = &mut self.graph.passes[self.pass_id.0 as usize];
         pass.reads.push(res_id);
         pass.sampled.push(res_id);
+        if let Some(inputs) = self.graph.resources[res_id.0 as usize].packed_color {
+            self.sample_attachment(inputs.depth);
+            if let Some(normal) = inputs.normal {
+                self.sample_attachment(normal);
+            }
+        }
         if let Some(inputs) = self.graph.resources[res_id.0 as usize].packed_alpha {
             self.sample_attachment(inputs.model);
             self.sample_attachment(inputs.depth);
@@ -561,6 +568,7 @@ impl<'g> PassBuilder<'g> {
             writers: Vec::new(),
             readers: Vec::new(),
             packed_alpha: None,
+            packed_color: None,
         });
         self.graph.resource_names.insert(name.to_string(), id);
         Ok(id)

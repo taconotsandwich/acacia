@@ -206,3 +206,20 @@ fn odd_probe_counts_pad_only_the_end_of_the_gpu_buffer() {
     );
     assert_eq!(&bytes[1864..], &[0; 8]);
 }
+
+#[test]
+fn lightmap_metadata_follows_volume_payload_without_changing_its_bits() {
+    let row = crate::GpuLightmap {
+        rect: [3, 5, 7, 11],
+        layers: [12, 0, 0, 0],
+    };
+    let atlas = ProbeVolumeAtlas::empty().with_lightmaps(&[row]).unwrap();
+    assert_eq!(std::mem::size_of::<crate::GpuLightmap>(), 32);
+    assert_eq!(atlas.table()._pad, [1, 0]);
+    assert_eq!(atlas.table().count, 0);
+    assert_eq!(atlas.table().payload_texels, 0);
+    let bytes = atlas.gpu_bytes();
+    let start = std::mem::size_of::<GpuProbeVolumeTable>();
+    assert_eq!(&bytes[start..start + 32], bytemuck::bytes_of(&row));
+    assert_eq!(bytes.len() % 16, 0);
+}

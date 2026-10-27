@@ -93,7 +93,15 @@ impl RenderFeature for SubsurfaceFeature {
         ]
     }
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        if !enabled(graph, world) || !graph.has_resource("sss_irradiance") {
+        if !enabled(graph, world) {
+            return;
+        }
+        let ssr_attempt = acacia_post::SsrTemporalState::producer_attempt(
+            world,
+            graph,
+            acacia_post::ssr_temporal::SsrProducer::Subsurface,
+        );
+        if !graph.has_resource("sss_irradiance") {
             return;
         }
         let source = graph.scene_color().to_owned();
@@ -160,6 +168,9 @@ impl RenderFeature for SubsurfaceFeature {
                 pass.set_bind_group(0, camera_group, &[]);
                 pass.set_bind_group(1, &group, &[]);
                 pass.draw(0..3, 0..1);
+                if let Some(attempt) = &ssr_attempt {
+                    attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::Subsurface);
+                }
             });
         });
     }

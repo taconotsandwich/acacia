@@ -267,7 +267,7 @@ fn interleaved_data_position_only() {
         lods: Vec::new(),
     };
     let data = mesh.interleaved_vertex_data();
-    assert_eq!(data.len(), 3 * 64);
+    assert_eq!(data.len(), 3 * 72);
     let floats: &[f32] = bytemuck::cast_slice(&data);
     assert_eq!(&floats[0..3], &[0.0, 0.0, 0.0]);
     assert_eq!(&floats[3..6], &[0.0, -1.0, 0.0]);
@@ -293,20 +293,20 @@ fn interleaved_data_position_normal() {
         lods: Vec::new(),
     };
     let data = mesh.interleaved_vertex_data();
-    assert_eq!(data.len(), 2 * 64);
+    assert_eq!(data.len(), 2 * 72);
     let floats: &[f32] = bytemuck::cast_slice(&data);
     assert_eq!(&floats[0..3], &[1.0, 0.0, 0.0]);
     assert_eq!(&floats[3..6], &[0.0, 0.0, 1.0]);
     assert_eq!(&floats[6..8], &[0.0, 0.0]);
     assert_eq!(&floats[8..12], &[1.0, 1.0, 1.0, 1.0]);
-    assert_eq!(&floats[19..22], &[0.0, 1.0, 0.0]);
+    assert_eq!(&floats[21..24], &[0.0, 1.0, 0.0]);
 }
 
 #[test]
 fn interleaved_data_position_normal_uv() {
     let mesh = sample_mesh();
     let data = mesh.interleaved_vertex_data();
-    assert_eq!(data.len(), 3 * 64);
+    assert_eq!(data.len(), 3 * 72);
     let floats: &[f32] = bytemuck::cast_slice(&data);
     // First vertex: position, normal, UV0, color, and tangent.
     assert_eq!(
@@ -334,8 +334,8 @@ fn vertex_buffer_layout_is_canonical_for_every_authored_format() {
     ] {
         mesh.vertex_format = format;
         let layout = mesh.vertex_buffer_layout();
-        assert_eq!(layout.array_stride, 64);
-        assert_eq!(layout.attributes.len(), 5);
+        assert_eq!(layout.array_stride, 72);
+        assert_eq!(layout.attributes.len(), 6);
         assert_eq!(layout.attributes[0].offset, 0);
         assert_eq!(layout.attributes[1].offset, 12);
         assert_eq!(layout.attributes[2].offset, 24);

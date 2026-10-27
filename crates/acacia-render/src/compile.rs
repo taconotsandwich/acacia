@@ -239,6 +239,7 @@ impl RenderGraph {
         for resource in &self.resources {
             resource.name.hash(&mut hasher);
             resource.packed_alpha.hash(&mut hasher);
+            resource.packed_color.hash(&mut hasher);
             resource.writer.hash(&mut hasher);
             resource.writers.hash(&mut hasher);
             resource.readers.hash(&mut hasher);

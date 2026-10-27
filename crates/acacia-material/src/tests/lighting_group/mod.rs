@@ -49,6 +49,159 @@ fn each_variant_declares_its_bindings() {
 }
 
 #[test]
+fn fragment_layout_image_counts_match_the_variant_budget() {
+    for (variant, expected) in [
+        (LightingVariant::Lights, 0),
+        (LightingVariant::Unshadowed, 4),
+        (LightingVariant::Shadowed, 8),
+        (LightingVariant::UnshadowedReflections, 5),
+        (LightingVariant::ShadowedReflections, 9),
+    ] {
+        let entries = layout_entries(variant);
+        assert!(entries
+            .iter()
+            .all(|entry| entry.visibility == acacia_gpu::api::ShaderStages::FRAGMENT));
+        let images = entries
+            .iter()
+            .filter(|entry| matches!(entry.ty, acacia_gpu::api::BindingType::Texture { .. }))
+            .count();
+        assert_eq!(images, expected, "{variant:?}");
+        use acacia_gpu::api::{BindingType, BufferBindingType};
+        let storage = entries
+            .iter()
+            .filter(|entry| {
+                matches!(
+                    entry.ty,
+                    BindingType::Buffer {
+                        ty: BufferBindingType::Storage { .. },
+                        ..
+                    }
+                )
+            })
+            .count();
+        let uniform = entries
+            .iter()
+            .filter(|entry| {
+                matches!(
+                    entry.ty,
+                    BindingType::Buffer {
+                        ty: BufferBindingType::Uniform,
+                        ..
+                    }
+                )
+            })
+            .count();
+        assert_eq!(
+            storage,
+            if variant == LightingVariant::Lights {
+                3
+            } else {
+                4
+            }
+        );
+        assert_eq!(
+            uniform,
+            if variant == LightingVariant::Lights {
+                3
+            } else if variant.shadowed() {
+                7
+            } else {
+                6
+            }
+        );
+        assert!(entries.iter().any(|entry| entry.binding == 1
+            && matches!(
+                entry.ty,
+                BindingType::Buffer {
+                    ty: BufferBindingType::Uniform,
+                    ..
+                }
+            )));
+        println!("LI33 actual LightingLayouts {variant:?}: fragment images={images}, storage={storage}, uniform={uniform}");
+    }
+}
+
+#[test]
+fn thin_profiles_use_one_uniform_without_an_image_or_storage_binding() {
+    use acacia_gpu::api::{BindingType, BufferBindingType, ShaderStages};
+    assert_eq!(
+        std::mem::size_of::<[crate::GpuDiffusionProfile; crate::DIFFUSION_PROFILE_SLOTS]>(),
+        768
+    );
+    for (variant, uniforms, images, samplers) in [
+        (LightingVariant::Lights, 3, 0, 0),
+        (LightingVariant::Unshadowed, 6, 4, 2),
+        (LightingVariant::Shadowed, 7, 8, 4),
+    ] {
+        let entries = layout_entries(variant);
+        let count = |predicate: fn(&BindingType) -> bool| {
+            entries.iter().filter(|e| predicate(&e.ty)).count()
+        };
+        assert_eq!(
+            count(|ty| matches!(
+                ty,
+                BindingType::Buffer {
+                    ty: BufferBindingType::Uniform,
+                    ..
+                }
+            )),
+            uniforms
+        );
+        assert_eq!(
+            count(|ty| matches!(
+                ty,
+                BindingType::Buffer {
+                    ty: BufferBindingType::Storage { .. },
+                    ..
+                }
+            )),
+            if variant == LightingVariant::Lights {
+                3
+            } else {
+                4
+            }
+        );
+        assert_eq!(
+            count(|ty| matches!(ty, BindingType::Texture { .. })),
+            images
+        );
+        assert_eq!(count(|ty| matches!(ty, BindingType::Sampler(_))), samplers);
+        let profile = entries.iter().find(|e| e.binding == 23);
+        if variant == LightingVariant::Lights {
+            assert!(profile.is_none());
+        } else {
+            let profile = profile.unwrap();
+            assert_eq!(profile.visibility, ShaderStages::FRAGMENT);
+            assert!(matches!(
+                profile.ty,
+                BindingType::Buffer {
+                    ty: BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    ..
+                }
+            ));
+        }
+    }
+}
+
+#[test]
+fn screen_reflections_preserve_existing_shadows_and_probe_fallback() {
+    for (limit, others, eligible, expected) in [
+        (16, 10, true, LightingVariant::UnshadowedReflections),
+        (18, 10, true, LightingVariant::Shadowed),
+        (19, 10, true, LightingVariant::ShadowedReflections),
+        (14, 6, true, LightingVariant::Shadowed),
+        (15, 6, true, LightingVariant::ShadowedReflections),
+        (16, 11, false, LightingVariant::Unshadowed),
+    ] {
+        assert_eq!(
+            LightingVariant::choose(true, limit, others, eligible),
+            expected
+        );
+    }
+}
+
+#[test]
 fn lighting_variants_count_the_canonical_lookup_once() {
     use acacia_gpu::api::{BindingType, SamplerBindingType, ShaderStages};
     for (variant, images, samplers) in [

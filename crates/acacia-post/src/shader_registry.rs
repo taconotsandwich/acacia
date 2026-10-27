@@ -205,7 +205,16 @@ const SSAO_TEMPORAL_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ssao_temporal",
     root_path: "shaders/post/ssao_temporal.wgsl",
     root_source: SSAO_TEMPORAL,
-    includes: &[("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV)],
+    includes: &[
+        ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
+        (
+            "shaders/common/gbuffer_codec.wgsl",
+            include_str!(concat!(
+                env!("OUT_DIR"),
+                "/shaders/common/gbuffer_codec.wgsl"
+            )),
+        ),
+    ],
     define_sets: &[&[]],
 };
 const SSAO_HISTORY_COPY_VARIANTS: ShaderVariantSet = ShaderVariantSet {
@@ -229,6 +238,13 @@ const SSR_TEMPORAL_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     includes: &[
         ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
         ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
+        (
+            "shaders/common/gbuffer_codec.wgsl",
+            include_str!(concat!(
+                env!("OUT_DIR"),
+                "/shaders/common/gbuffer_codec.wgsl"
+            )),
+        ),
     ],
     define_sets: &[&[]],
 };
@@ -328,14 +344,32 @@ const SSAO_F16_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ssao_f16",
     root_path: "shaders/post/ssao.wgsl",
     root_source: SSAO_F16,
-    includes: &[("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV)],
+    includes: &[
+        ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
+        (
+            "shaders/common/gbuffer_codec.wgsl",
+            include_str!(concat!(
+                env!("OUT_DIR"),
+                "/shaders/common/gbuffer_codec.wgsl"
+            )),
+        ),
+    ],
     define_sets: &[&[]],
 };
 const SSAO_F32_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ssao_f32",
     root_path: "shaders/post/ssao.wgsl",
     root_source: SSAO_F32,
-    includes: &[("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV)],
+    includes: &[
+        ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
+        (
+            "shaders/common/gbuffer_codec.wgsl",
+            include_str!(concat!(
+                env!("OUT_DIR"),
+                "/shaders/common/gbuffer_codec.wgsl"
+            )),
+        ),
+    ],
     define_sets: &[&[]],
 };
 const SSR_F16_VARIANTS: ShaderVariantSet = ShaderVariantSet {
@@ -345,6 +379,13 @@ const SSR_F16_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     includes: &[
         ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
         ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
+        (
+            "shaders/common/gbuffer_codec.wgsl",
+            include_str!(concat!(
+                env!("OUT_DIR"),
+                "/shaders/common/gbuffer_codec.wgsl"
+            )),
+        ),
     ],
     define_sets: &[&[]],
 };
@@ -355,6 +396,13 @@ const SSR_F32_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     includes: &[
         ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
         ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
+        (
+            "shaders/common/gbuffer_codec.wgsl",
+            include_str!(concat!(
+                env!("OUT_DIR"),
+                "/shaders/common/gbuffer_codec.wgsl"
+            )),
+        ),
     ],
     define_sets: &[&[]],
 };

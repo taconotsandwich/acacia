@@ -306,6 +306,11 @@ fn build_cloth_vertex_bytes(positions: &[[f32; 3]], mesh: &Mesh) -> Option<Vec<u
                 .copied()
                 .unwrap_or([1.0, 1.0, 1.0, 1.0]),
             tangent: tangents[index],
+            lightmap_uv: mesh
+                .lightmap_uvs()
+                .and_then(|uvs| uvs.get(index))
+                .copied()
+                .unwrap_or([0.0; 2]),
         })
         .collect::<Vec<_>>();
     Some(SurfaceVertex::encode(&vertices))

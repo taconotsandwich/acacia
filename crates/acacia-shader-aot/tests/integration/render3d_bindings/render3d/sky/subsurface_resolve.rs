@@ -35,7 +35,13 @@ fn fs_main(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let rgb = textureLoad(ordinary, pixel, 0).rgb;
     let nearest = select(0u, 1u, u32(pixel.x) % 3u == 0u);
     let rgb_bad = any(sharp.rgb != rgb) || any(rgb != vec3<f32>(0.1875, 0.1875, 0.375));
-    let payload_bad = sharp.a != payload_for(nearest) || textureLoad(model, pixel, 0).r != ((nearest + 1u) << 4u);
+    // x4 is wholly ordinary. x6 selects ordinary sample1 beside packed
+    // sample0/sample2; only that ordinary coefficient contributes to alpha.
+    var expected_alpha = payload_for(nearest);
+    if pixel.x == 4 { expected_alpha = textureLoad(ordinary, pixel, 0).a; }
+    if pixel.x == 6 { expected_alpha = unpack2x16float(pack2x16float(vec2<f32>(payload_for(1u) * 0.25, 0.0))).x; }
+    let expected_model = select((nearest + 1u) << 4u, 0u, pixel.x == 4 || pixel.x == 6);
+    let payload_bad = sharp.a != expected_alpha || textureLoad(model, pixel, 0).r != expected_model;
     var samples_bad = false;
     for (var s = 0u; s < 4u; s += 1u) {
         var expected = vec4<f32>(0.0);
@@ -59,7 +65,9 @@ fn fs_main(@builtin(position) pos: vec4<f32>, @builtin(sample_index) sample: u32
     var result: Outputs;
     result.emissive = vec4<f32>(f32(sample + 1u) * 0.125, 0.25, 0.5, payload_for(sample));
     result.ordinary = result.emissive;
-    result.model = vec4<u32>((sample + 1u) << 4u, 0u, 0u, 0u);
+    let ordinary_sample = u32(pos.x) == 4u || ((u32(pos.x) == 5u || u32(pos.x) == 6u) && sample == 1u)
+        || (u32(pos.x) == 7u && sample == 2u);
+    result.model = vec4<u32>(select((sample + 1u) << 4u, 0u, ordinary_sample), 0u, 0u, 0u);
     result.depth = depth[sample];
     return result;
 }

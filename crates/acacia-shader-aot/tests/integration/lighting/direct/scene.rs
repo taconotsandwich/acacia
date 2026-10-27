@@ -283,6 +283,17 @@ impl LitScene {
         );
     }
 
+    pub(in crate::lighting) fn wall_entity(&self) -> Entity {
+        self.wall
+    }
+
+    pub(in crate::lighting) fn without_temporal_accumulation(&mut self) {
+        self.app
+            .world
+            .resource_mut::<RenderPipeline>()
+            .remove_feature("acacia::temporal_aa");
+    }
+
     pub(in crate::lighting) fn world_mut(&mut self) -> &mut acacia_ecs::World {
         &mut self.app.world
     }

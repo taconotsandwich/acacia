@@ -9,7 +9,7 @@ struct InstanceData {
     entity_index: u32,             // offset 88, size 4
     lod_level: u32,                // offset 92, size 4
     crossfade_factor: f32,         // offset 96, size 4
-    _padding0: f32,                // offset 100, size 4
+    gi_index: u32,                 // offset 100, size 4
     _padding1: f32,                // offset 104, size 4
     _padding2: f32,                // offset 108, size 4
     previous_model_matrix: mat4x4<f32>, // offset 112, size 64

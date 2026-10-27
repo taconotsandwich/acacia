@@ -23,7 +23,8 @@ fn make_instance(position: Vec3, radius: f32) -> InstanceData {
         entity_index: 0,
         lod_level: 0,
         crossfade_factor: 0.0,
-        _padding: [0.0; 3],
+        gi_index: 0,
+        _padding: [0.0; 2],
     }
 }
 

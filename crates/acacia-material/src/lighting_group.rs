@@ -426,6 +426,20 @@ impl LightingGroup {
         &self.lookup
     }
 
+    pub(crate) fn replace_lookup(
+        &mut self,
+        gpu: &GpuDevice,
+        lookup: LightingLookup,
+    ) -> Result<(), GpuError> {
+        let extent = lookup.extent();
+        // Construct both parameter buffers before publishing the new image.
+        // Old bind groups retain the matching old view and old parameters.
+        self.parameters
+            .replace_lookup_extent(gpu, [extent.width, extent.height])?;
+        self.lookup = lookup;
+        Ok(())
+    }
+
     /// A lighting group of `variant` binding `sources`.
     pub fn create_bind_group(
         &self,

@@ -12,9 +12,9 @@
 // The camera is group 0 and the lighting group 1, as in every lit pass.
 // GBuffer textures - group 2. The depth is the single-sampled depth
 // buffer: under multisampling, its resolve (each pixel's nearest sample).
-@group(2) @binding(0) var gbuffer_albedo: texture_2d<f32>;
-@group(2) @binding(1) var gbuffer_normal: texture_2d<f32>;
-@group(2) @binding(2) var gbuffer_metallic_roughness: texture_2d<f32>;
+@group(2) @binding(0) var gbuffer_albedo_texture: texture_2d<u32>;
+@group(2) @binding(1) var gbuffer_normal_texture: texture_2d<u32>;
+@group(2) @binding(2) var gbuffer_metallic_roughness: texture_2d<u32>;
 @group(2) @binding(3) var gbuffer_emissive: texture_2d<f32>;
 @group(2) @binding(4) var gbuffer_sampler: sampler;
 @group(2) @binding(5) var gbuffer_depth: texture_depth_2d;
@@ -42,9 +42,12 @@ struct DeferredLightingOutput {
 @fragment
 fn fs_main(in: FullscreenOutput) -> DeferredLightingOutput {
     let depth = textureLoad(gbuffer_depth, vec2<i32>(in.position.xy), 0);
-    let albedo = textureSample(gbuffer_albedo, gbuffer_sampler, in.uv);
-    let normal_sample = textureSample(gbuffer_normal, gbuffer_sampler, in.uv);
-    let mr = textureSample(gbuffer_metallic_roughness, gbuffer_sampler, in.uv).rg;
+    let pixel = vec2<i32>(in.position.xy);
+    let packed_albedo = textureLoad(gbuffer_albedo_texture, pixel, 0);
+    let albedo = gbuffer_albedo(packed_albedo);
+    let packed_normal = textureLoad(gbuffer_normal_texture, pixel, 0);
+    let normal_sample = gbuffer_normal(packed_normal);
+    let mr = gbuffer_mr(textureLoad(gbuffer_metallic_roughness, pixel, 0));
     let emissive_sample = textureSample(gbuffer_emissive, gbuffer_sampler, in.uv);
     let model = textureLoad(gbuffer_model, vec2<i32>(in.position.xy), 0);
     // The far plane holds no surface, and `hdr` keeps the clear there. A
@@ -56,14 +59,16 @@ fn fs_main(in: FullscreenOutput) -> DeferredLightingOutput {
     }
     let base = pbr_surface_base(
         vec4<f32>(albedo.rgb, 1.0),
-        normalize(normal_sample.rgb),
+        normal_sample,
         mr.r,
         max(mr.g, 0.04),
-        normal_sample.a,
+        mr.z,
         emissive_sample.rgb,
         decode_dielectric_f0(albedo.a),
     );
-    let surface = decode_gbuffer_slab(base, model, emissive_sample.a);
+    var surface = decode_gbuffer_slab(base, model, emissive_sample.a);
+    surface.gi_index = gbuffer_gi(packed_albedo);
+    surface.lightmap_uv = gbuffer_lightmap_uv(packed_normal);
 
     let world_pos = reconstruct_world_position(in.uv, depth, camera.inv_view_proj);
     let view_dir = normalize(camera.camera_position - world_pos);

@@ -55,6 +55,8 @@ struct PbrSurface {
     iris_mask:           f32,
     subsurface_profile:  u32,
     subsurface_mask:     f32,
+    gi_index:            u32,
+    lightmap_uv:         vec2<f32>,
 };
 
 // A Standard surface with every extension lobe at rest: no coat (its
@@ -96,6 +98,8 @@ fn pbr_surface_base(
         0.0,
         0u,
         0.0,
+        0u,
+        vec2<f32>(0.0),
     );
 }
 

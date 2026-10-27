@@ -5,16 +5,6 @@
 #import "reflections.wgsl"
 #import "lookup.wgsl"
 
-struct IblParams {
-    // (mip_count - 1) so the shader can avoid a divide.
-    mip_max: f32,
-    // 1 when the textures below are the scene's environment.
-    enabled: u32,
-    _pad0: u32,
-    _pad1: u32,
-};
-
-@group(1) @binding(10) var<uniform> ibl_params: IblParams;
 // `ibl_prefilter` is a mip-mapped specular cube; each mip is the
 // GGX-prefiltered convolution at a specific roughness. The shader picks
 // the mip via `lod = roughness * (PREFILTER_MIP_COUNT - 1)`.
@@ -54,15 +44,15 @@ fn shade_indirect(surface: PbrSurface, view_dir: vec3<f32>, world_position: vec3
     if surface.model == SHADING_MODEL_HAIR {
         let strand_normal = hair_normal(surface.aniso_t, view_dir);
         let sharp = hair_bsdf(surface, strand_normal, view_dir)
-            * baked_diffuse_irradiance(world_position, strand_normal, sky_diffuse_irradiance(strand_normal)) * PI * surface.occlusion;
-        return PbrLighting(vec3<f32>(0.0), sharp);
+            * baked_diffuse_irradiance(world_position, strand_normal, sky_diffuse_irradiance(strand_normal), surface.gi_index, surface.lightmap_uv) * PI * surface.occlusion;
+        return PbrLighting(vec3<f32>(0.0), sharp, vec3<f32>(0.0));
     }
     let n_dot_v = max(dot(surface.normal, view_dir), EPSILON);
     let f0 = surface_f0(surface);
     let f90 = surface_f90(surface);
     let fresnel = fresnel_schlick_color_f90(n_dot_v, f0, f90);
     let diffuse = (vec3<f32>(1.0) - fresnel) * (1.0 - surface.metallic)
-        * baked_diffuse_irradiance(world_position, surface_diffuse_normal(surface), sky_diffuse_irradiance(surface_diffuse_normal(surface)))
+        * baked_diffuse_irradiance(world_position, surface_diffuse_normal(surface), sky_diffuse_irradiance(surface_diffuse_normal(surface)), surface.gi_index, surface.lightmap_uv)
         * (1.0 - surface.transmission);
     var specular = vec3<f32>(0.0);
     if ibl_params.enabled != 0u {

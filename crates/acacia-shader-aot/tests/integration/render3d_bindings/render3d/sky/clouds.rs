@@ -5,10 +5,11 @@ use acacia_material::MaterialPipelineKind;
 use acacia_render::{CameraClearMode, EnvironmentEffects, RenderPipeline, RenderingPath};
 use acacia_render3d::Camera3D;
 
-use super::surface::SurfaceScene;
+use super::surface::{SurfaceRenderer, SurfaceScene};
 
 pub fn qualify(gpu: &GpuDevice) {
     let shaders = super::physical::library(gpu);
+    let mut renderer = SurfaceRenderer::new(gpu, &shaders);
     for samples in [1, 4] {
         for scale in [1.0, 0.75] {
             for path in [RenderingPath::Forward, RenderingPath::Deferred] {
@@ -22,8 +23,8 @@ pub fn qualify(gpu: &GpuDevice) {
                     role: AtmosphereLight::Primary,
                     base_color: [0.1, 0.1, 0.1, 1.0],
                 };
-                let render = |coverage: Option<f32>, enabled: bool| {
-                    scene.render_pixels(gpu, &shaders, false, |app| {
+                let mut render = |coverage: Option<f32>, enabled: bool| {
+                    renderer.render_pixels(&scene, false, |app| {
                         app.world
                             .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(
                                 |(camera,)| {

@@ -1,4 +1,5 @@
 #import "../common/uniforms.wgsl"
+#import "../common/gbuffer_codec.wgsl"
 #import "types.wgsl"
 
 struct ContactParams {
@@ -14,7 +15,7 @@ struct ContactParams {
 };
 
 @group(2) @binding(0) var scene_depth: texture_2d<f32>;
-@group(2) @binding(1) var scene_normal: texture_2d<f32>;
+@group(2) @binding(1) var scene_normal: texture_2d<u32>;
 @group(2) @binding(2) var contact_mask: texture_storage_2d<rg32uint, write>;
 @group(2) @binding(3) var<uniform> params: ContactParams;
 
@@ -148,7 +149,8 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     if depth < 1.0 && params.length > 0.0 && params.thickness > 0.0 {
         let position = world_position((vec2<f32>(texel) + 0.5) / vec2<f32>(depth_size), depth);
         let view_depth = -(camera.view * vec4<f32>(position, 1.0)).z;
-        let normal = normalize(textureLoad(scene_normal, texel, 0).xyz);
+        let decoded_normal = gbuffer_normal(textureLoad(scene_normal, texel, 0));
+        let normal = decoded_normal * inverseSqrt(max(dot(decoded_normal, decoded_normal), 1e-20));
         var plane = vec4<f32>(normal, 0.0);
         if params.backside_enabled != 0u {
             plane = receiver_plane(position, depth, normal, texel, vec2<i32>(depth_size), max(0.001, params.thickness * 0.05));

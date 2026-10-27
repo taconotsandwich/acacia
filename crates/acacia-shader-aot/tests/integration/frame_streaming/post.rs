@@ -91,8 +91,8 @@ fn draw(
         pass.write_color("hdr", TextureFormat::Rgba16Float);
         pass.write_depth("depth", TextureFormat::Depth32Float);
         pass.write_color("depth_linear", TextureFormat::R32Float);
-        pass.write_color("normal", TextureFormat::Rgba16Float);
-        pass.write_color("metallic_roughness", TextureFormat::Rg8Unorm);
+        pass.write_color("normal", TextureFormat::Rgba16Uint);
+        pass.write_color("metallic_roughness", TextureFormat::Rg16Uint);
         pass.write_buffer(
             "light_buffer",
             BufferUsages::STORAGE | BufferUsages::COPY_DST,

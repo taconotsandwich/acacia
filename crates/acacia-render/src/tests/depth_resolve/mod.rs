@@ -390,3 +390,5 @@ fn an_earlier_colour_reader_resolves_with_both_raw_material_inputs() {
 }
 
 mod packed_alpha;
+
+mod packed_color;

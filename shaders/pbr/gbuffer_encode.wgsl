@@ -16,6 +16,7 @@
 // iris normal in E0-E1 and the iris mask in E2, and the normal target its
 // cornea's normal.
 #import "../common/constants.wgsl"
+#import "../common/gbuffer_codec.wgsl"
 #import "shading/surface.wgsl"
 
 // The Standard model with no extension: the header and slab are all zero.

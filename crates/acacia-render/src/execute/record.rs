@@ -207,6 +207,10 @@ fn resolve_depth(
                 companion.target,
                 companion.format,
                 model.map(|model| model.source),
+                resolve
+                    .companion
+                    .and_then(|id| graph.resources[id.0 as usize].packed_color)
+                    .map(|inputs| inputs.kind),
                 layers,
             );
         }

@@ -4,7 +4,7 @@ struct DeformationParams {
     morph_position_offset: u32,
     morph_normal_offset: u32,
     matrix_offset: u32,
-    _padding0: u32,
+    vertex_words: u32,
     _padding1: u32,
     _padding2: u32,
 };
@@ -70,8 +70,8 @@ fn cs_main(@builtin(global_invocation_id) invocation: vec3<u32>) {
         return;
     }
 
-    let vertex_word = vertex * 16u;
-    for (var word = 0u; word < 16u; word += 1u) {
+    let vertex_word = vertex * params.vertex_words;
+    for (var word = 0u; word < params.vertex_words; word += 1u) {
         previous_vertices[vertex_word + word] = output_vertices[vertex_word + word];
         output_vertices[vertex_word + word] = base_vertices[vertex_word + word];
     }

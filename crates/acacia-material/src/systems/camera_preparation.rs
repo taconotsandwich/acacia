@@ -19,12 +19,25 @@ pub(super) fn finalize_camera_draws(world: &mut acacia_ecs::World) {
         let _ = flush_camera_uploads_for_job(world);
         return;
     }
+    let mut gi_indices = crate::baked_indirect::gi_indices(world);
     let mut draw_lists = world.remove_resource::<DrawLists>().unwrap();
     let mut buffers = world.remove_resource::<BufferStore>().unwrap();
     let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
+    if let Err(error) = crate::baked_indirect::upload_static_gi(
+        world,
+        &gpu,
+        &mut buffers,
+        &mut uploads,
+        &gi_indices,
+    ) {
+        tracing::warn!("static GI upload failed; withdrawing baked lighting: {error}");
+        world.remove_resource::<crate::baked_indirect::BakedIndirectLighting>();
+        gi_indices.clear();
+    }
     draw_lists.sort();
     if let Some(mut instances) = world.remove_resource::<InstanceBuffer>() {
         draw_lists.rebuild_instance_buffer(&mut instances);
+        draw_lists.apply_gi_indices(&mut instances, &gi_indices);
         if let Some(models) = world.get_resource::<ModelBindGroupStore>() {
             models.update_instance_history(&mut instances);
         }

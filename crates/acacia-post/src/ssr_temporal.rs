@@ -57,6 +57,7 @@ pub enum SsrProducer {
     DeferredLighting = 8,
     ForwardOpaquePbr = 16,
     OpaqueUnlit = 32,
+    Subsurface = 64,
 }
 
 const INPUTS: u32 = 1 | 2 | 4;

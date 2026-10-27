@@ -284,10 +284,19 @@ fn portable_subsurface_resolve_keeps_native_rgb_and_msaa_samples() {
 }
 
 #[test]
+fn packed_carrier_resolve_preserves_exact_metadata_and_normal_magnitudes() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::packed_carrier::qualify(&gpu);
+}
+
+#[test]
 fn subsurface_fixture_shaders_validate() {
     for set in render3d::sky::subsurface_storage::SHADERS
         .iter()
         .chain(render3d::sky::subsurface_resolve::SHADERS)
+        .chain(render3d::sky::packed_carrier::SHADERS)
         .chain(render3d::sky::subsurface_mixed::SHADERS)
         .chain(render3d::sky::subsurface_physical::SHADERS)
     {
@@ -469,4 +478,12 @@ fn portable_subsurface_transmission_obeys_contact_mask() {
         return;
     };
     render3d::sky::subsurface_physical::transmission::contacts(&gpu);
+}
+
+#[test]
+fn gpu_skinning_keeps_canonical_lightmap_uvs() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::vertex_uv::qualify(&gpu);
 }

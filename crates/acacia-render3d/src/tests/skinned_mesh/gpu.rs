@@ -102,6 +102,7 @@ fn deformation_params_match_packed_word_offsets() {
     let params = deformation_params(3, &renderer, layout);
     assert_eq!(std::mem::size_of::<DeformationParams>(), 32);
     assert_eq!(params.vertex_count, 3);
+    assert_eq!(params.vertex_words as u64 * 4, SURFACE_VERTEX_STRIDE);
     assert_eq!(params.matrix_count, 1);
     assert_eq!(
         params.morph_position_offset,

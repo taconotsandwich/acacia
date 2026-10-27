@@ -18,7 +18,7 @@ fn draw_command_prefers_vertex_buffer_override() {
         vertex_count: 3,
         index_count: 3,
         vertex_format: acacia_mesh::VertexFormat::Position,
-        lightmap_uv_buffer: None,
+        has_lightmap_uvs: false,
     };
     let override_buffer = unsafe { BufferHandle::from_bits(1 << 32) };
     let cmd = DrawCommand {
@@ -63,7 +63,7 @@ fn rebuild_instance_buffer_uses_sorted_draw_order() {
         vertex_count: 3,
         index_count: 3,
         vertex_format: acacia_mesh::VertexFormat::Position,
-        lightmap_uv_buffer: None,
+        has_lightmap_uvs: false,
     };
     let material_id = MaterialId(AssetId::NIL);
     let mut lists = DrawLists::new();
@@ -121,6 +121,19 @@ fn rebuild_instance_buffer_uses_sorted_draw_order() {
     let mut instances = InstanceBuffer::with_capacity(1);
     lists.rebuild_instance_buffer(&mut instances);
 
+    let rows = [(3, u32::MAX), (7, 0x1234_5678)].into_iter().collect();
+    lists.gbuffer[0].gpu_mesh.has_lightmap_uvs = true;
+    lists.apply_gi_indices(&mut instances, &rows);
+    assert_eq!(instances.data()[0].gi_index, u32::MAX);
+    assert_eq!(instances.data()[1].gi_index, 0);
+    lists.gbuffer[0].gpu_mesh.has_lightmap_uvs = false;
+    lists.apply_gi_indices(&mut instances, &rows);
+    assert_eq!(
+        instances.data()[0].gi_index,
+        0,
+        "a selected LOD without UV1 loses its baked row"
+    );
+
     assert_eq!(instances.len(), 2);
     assert_eq!(instances.data()[0].entity_index, 3);
     assert_eq!(instances.data()[0].bounds_center, [8.0, 9.0, 10.0]);
@@ -128,6 +141,13 @@ fn rebuild_instance_buffer_uses_sorted_draw_order() {
     assert_eq!(instances.data()[1].entity_index, 7);
     assert_eq!(instances.data()[1].bounds_center, [4.0, 5.0, 6.0]);
     assert_eq!(instances.data()[1].bounds_radius, 2.0);
+
+    let mut indirect = IndirectDrawBuffer::new();
+    lists.rebuild_indirect_draws(&mut indirect);
+    assert_eq!(indirect.args()[0].first_instance, 0);
+    assert_eq!(indirect.args()[1].first_instance, 1);
+    assert_eq!(lists.instance_indices().get(&3), Some(&0));
+    assert_eq!(lists.instance_indices().get(&7), Some(&1));
 }
 
 fn authored_command(entity_index: u32, phase: MaterialPassPhase) -> AuthoredDrawCommand {
@@ -140,7 +160,7 @@ fn authored_command(entity_index: u32, phase: MaterialPassPhase) -> AuthoredDraw
             vertex_count: 3,
             index_count: 3,
             vertex_format: acacia_mesh::VertexFormat::Position,
-            lightmap_uv_buffer: None,
+            has_lightmap_uvs: false,
         },
         vertex_buffer_override: None,
         model_matrix: Mat4::IDENTITY,
@@ -197,7 +217,7 @@ fn static_commands_keep_their_range_out_of_frame_buffers() {
             vertex_count: 3,
             index_count: 3,
             vertex_format: acacia_mesh::VertexFormat::Position,
-            lightmap_uv_buffer: None,
+            has_lightmap_uvs: false,
         },
         vertex_buffer_override: None,
         model_matrix: Mat4::IDENTITY,

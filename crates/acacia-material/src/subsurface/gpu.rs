@@ -32,8 +32,8 @@ impl Pipeline {
             texture(0, float, samples > 1),
             texture(1, float, samples > 1),
             texture(2, float, false),
-            texture(3, float, false),
-            texture(4, float, false),
+            texture(3, TextureSampleType::Uint, false),
+            texture(4, TextureSampleType::Uint, false),
             texture(5, TextureSampleType::Uint, false),
             texture(6, TextureSampleType::Depth, false),
         ];

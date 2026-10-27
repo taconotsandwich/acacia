@@ -43,7 +43,11 @@ impl DeferredLightingPipelineRes {
             binding,
             visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
             ty: acacia_gpu::api::BindingType::Texture {
-                sample_type: acacia_gpu::api::TextureSampleType::Float { filterable: true },
+                sample_type: if binding < 3 {
+                    acacia_gpu::api::TextureSampleType::Uint
+                } else {
+                    acacia_gpu::api::TextureSampleType::Float { filterable: true }
+                },
                 view_dimension: acacia_gpu::api::TextureViewDimension::D2,
                 multisampled: false,
             },

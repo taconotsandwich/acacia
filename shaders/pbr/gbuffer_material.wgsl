@@ -21,10 +21,10 @@ const MATERIAL_ANISOTROPY: u32 = 32u;
 // The encoding is pbr/gbuffer_encode.wgsl's.
 struct GBufferOutput {
     // alpha is the encoded dielectric F0.
-    @location(0) albedo: vec4<f32>,
+    @location(0) albedo: vec4<u32>,
     // alpha is the occlusion.
-    @location(1) normal: vec4<f32>,
-    @location(2) metallic_roughness: vec2<f32>,
+    @location(1) normal: vec4<u32>,
+    @location(2) metallic_roughness: vec2<u32>,
     // alpha is the extension slab's T.
     @location(3) emissive: vec4<f32>,
     @location(4) model: vec4<u32>,
@@ -394,6 +394,8 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         saturate(iris_mask),
         material.texture_flags.z,
         saturate(subsurface_mask),
+        in.gi_index,
+        in.lightmap_uv,
     );
 }
 

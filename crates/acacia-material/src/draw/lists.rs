@@ -93,35 +93,35 @@ fn material_instance_key(material_id: MaterialId) -> u32 {
     u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
 }
 
-fn instance_data_for_command(instance_index: usize, cmd: &DrawCommand) -> InstanceData {
-    let instance_key = instance_index.min(u32::MAX as usize) as u32;
+fn instance_data_for_command(cmd: &DrawCommand) -> InstanceData {
     InstanceData {
         model_matrix: cmd.model_matrix.to_cols_array_2d(),
         previous_model_matrix: cmd.model_matrix.to_cols_array_2d(),
         bounds_center: cmd.bounds_center.to_array(),
         bounds_radius: cmd.bounds_radius,
-        mesh_id: instance_key,
+        mesh_id: 0,
         material_id: material_instance_key(cmd.material_id),
         entity_index: cmd.entity_index,
         lod_level: 0,
         crossfade_factor: 0.0,
-        _padding: [0.0; 3],
+        gi_index: 0,
+        _padding: [0.0; 2],
     }
 }
 
-fn instance_data_for_authored(instance_index: usize, cmd: &AuthoredDrawCommand) -> InstanceData {
-    let instance_key = instance_index.min(u32::MAX as usize) as u32;
+fn instance_data_for_authored(cmd: &AuthoredDrawCommand) -> InstanceData {
     InstanceData {
         model_matrix: cmd.model_matrix.to_cols_array_2d(),
         previous_model_matrix: cmd.model_matrix.to_cols_array_2d(),
         bounds_center: cmd.bounds_center.to_array(),
         bounds_radius: cmd.bounds_radius,
-        mesh_id: instance_key,
+        mesh_id: 0,
         material_id: material_instance_key(cmd.material_id),
         entity_index: cmd.entity_index,
         lod_level: 0,
         crossfade_factor: 0.0,
-        _padding: [0.0; 3],
+        gi_index: 0,
+        _padding: [0.0; 2],
     }
 }
 
@@ -167,6 +167,7 @@ impl DrawLists {
 
     pub fn rebuild_indirect_draws(&mut self, indirect: &mut IndirectDrawBuffer) {
         indirect.clear();
+        let mut first_instance = 0;
         // `forward_pbr` / `transmissive` are chained last so existing draws
         // keep their indirect slots and instance indices; adding a lobe or
         // transmissive material never perturbs the byte layout of a frame
@@ -192,9 +193,10 @@ impl DrawLists {
                     instance_count: 1,
                     first_index: 0,
                     base_vertex: 0,
-                    first_instance: 0,
+                    first_instance,
                 },
             );
+            first_instance += 1;
         }
         for cmd in self
             .authored_opaque
@@ -208,16 +210,15 @@ impl DrawLists {
                     instance_count: 1,
                     first_index: 0,
                     base_vertex: 0,
-                    first_instance: 0,
+                    first_instance,
                 },
             );
+            first_instance += 1;
         }
     }
 
-    pub fn rebuild_instance_buffer(&self, instances: &mut InstanceBuffer) {
-        instances.clear();
-        let mut instance_index = 0;
-        for cmd in self
+    fn instance_records(&self) -> impl Iterator<Item = InstanceData> + '_ {
+        let ordinary = self
             .gbuffer
             .iter()
             .chain(self.unlit.iter())
@@ -226,21 +227,58 @@ impl DrawLists {
             .chain(self.transparent.iter())
             .chain(self.forward_pbr.iter())
             .chain(self.transmissive.iter())
-        {
-            if cmd.instances.is_some() {
-                continue;
-            }
-            instances.push(instance_data_for_command(instance_index, cmd));
-            instance_index += 1;
-        }
-        for cmd in self
+            .filter(|command| command.instances.is_none())
+            .map(instance_data_for_command);
+        let authored = self
             .authored_opaque
             .iter()
             .chain(self.authored_transparent.iter())
-        {
-            instances.push(instance_data_for_authored(instance_index, cmd));
-            instance_index += 1;
+            .map(instance_data_for_authored);
+        ordinary
+            .chain(authored)
+            .enumerate()
+            .map(|(index, mut record)| {
+                record.mesh_id = index.min(u32::MAX as usize) as u32;
+                record
+            })
+    }
+
+    pub fn rebuild_instance_buffer(&self, instances: &mut InstanceBuffer) {
+        instances.clear();
+        for record in self.instance_records() {
+            instances.push(record);
         }
+    }
+
+    pub(crate) fn instance_indices(&self) -> HashMap<u32, u32> {
+        self.instance_records()
+            .enumerate()
+            .map(|(index, record)| (record.entity_index, index as u32))
+            .collect()
+    }
+
+    pub fn apply_gi_indices(
+        &self,
+        instances: &mut InstanceBuffer,
+        indices: &std::collections::HashMap<u32, u32>,
+    ) {
+        let selected = self
+            .gbuffer
+            .iter()
+            .chain(self.unlit.iter())
+            .chain(self.lit.iter())
+            .chain(self.stylized.iter())
+            .chain(self.transparent.iter())
+            .chain(self.forward_pbr.iter())
+            .chain(self.transmissive.iter())
+            .filter(|command| command.gpu_mesh.has_lightmap_uvs)
+            .filter_map(|command| {
+                indices
+                    .get(&command.entity_index)
+                    .map(|&row| (command.entity_index, row))
+            })
+            .collect();
+        instances.set_gi_indices(&selected);
     }
 
     pub fn push_authored(&mut self, command: AuthoredDrawCommand) {

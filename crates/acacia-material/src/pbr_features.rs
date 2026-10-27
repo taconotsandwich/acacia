@@ -44,6 +44,10 @@ fn draw_pbr<'a, 'p>(
     } else {
         None
     };
+    let instance_indices = world
+        .get_resource::<DrawLists>()
+        .map(|draws| draws.instance_indices())
+        .unwrap_or_default();
     let mut encoded = true;
     let mut current_pipeline: Option<*const RenderPipeline> = None;
     for (cmd, pass_mask) in draws {
@@ -94,7 +98,17 @@ fn draw_pbr<'a, 'p>(
                 1,
             );
         } else {
-            pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, cmd.instance_range());
+            let range = cmd.instances.map_or_else(
+                || {
+                    let index = instance_indices
+                        .get(&cmd.entity_index)
+                        .copied()
+                        .unwrap_or(0);
+                    index..index + 1
+                },
+                |range| range.first..range.end(),
+            );
+            pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, range);
         }
     }
     encoded

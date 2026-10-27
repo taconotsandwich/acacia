@@ -164,6 +164,7 @@ fn unit_quad_vertices() -> [SurfaceVertex; 4] {
             uv: [0.0, 1.0],
             color: [1.0; 4],
             tangent: [1.0, 0.0, 0.0, 1.0],
+            lightmap_uv: [0.0; 2],
         },
         SurfaceVertex {
             position: [0.5, -0.5, 0.0],
@@ -171,6 +172,7 @@ fn unit_quad_vertices() -> [SurfaceVertex; 4] {
             uv: [1.0, 1.0],
             color: [1.0; 4],
             tangent: [1.0, 0.0, 0.0, 1.0],
+            lightmap_uv: [0.0; 2],
         },
         SurfaceVertex {
             position: [0.5, 0.5, 0.0],
@@ -178,6 +180,7 @@ fn unit_quad_vertices() -> [SurfaceVertex; 4] {
             uv: [1.0, 0.0],
             color: [1.0; 4],
             tangent: [1.0, 0.0, 0.0, 1.0],
+            lightmap_uv: [0.0; 2],
         },
         SurfaceVertex {
             position: [-0.5, 0.5, 0.0],
@@ -185,6 +188,7 @@ fn unit_quad_vertices() -> [SurfaceVertex; 4] {
             uv: [0.0, 0.0],
             color: [1.0; 4],
             tangent: [1.0, 0.0, 0.0, 1.0],
+            lightmap_uv: [0.0; 2],
         },
     ]
 }
@@ -214,7 +218,7 @@ fn upload_billboard_mesh(
         vertex_count: vertices.len() as u32,
         index_count: indices.len() as u32,
         vertex_format: VertexFormat::PositionNormalUv,
-        lightmap_uv_buffer: None,
+        has_lightmap_uvs: false,
     }
 }
 

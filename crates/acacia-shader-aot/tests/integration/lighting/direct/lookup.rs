@@ -48,7 +48,8 @@ fn cs_main(@builtin(global_invocation_id) id: vec3<u32>) {
     let uv = points[id.x];
     let at = id.x * 6u;
     values[at] = textureSampleLevel(
-        lighting_lookup, lighting_lookup_sampler, uv, 0, 0.0,
+        lighting_lookup, lighting_lookup_sampler,
+        clamp(uv * 256.0, vec2<f32>(0.5), vec2<f32>(255.5)) * ibl_params.lookup_inverse, 0, 0.0,
     );
     values[at + 1u] = textureSampleLevel(
         original_brdf, lighting_lookup_sampler, uv, 0.0,
@@ -178,7 +179,18 @@ fn same_bytes(actual: &[u8], expected: &[u8], label: &str) {
 
 fn check_bytes(gpu: &GpuDevice, lookup: &api::Texture, brdf: &api::Texture) {
     let ltc = ltc_bytes();
-    let bytes = texture_bytes(gpu, lookup, 0, api::Origin3d::default(), lookup.size(), 8);
+    let bytes = texture_bytes(
+        gpu,
+        lookup,
+        0,
+        api::Origin3d::default(),
+        api::Extent3d {
+            width: 256,
+            height: 256,
+            depth_or_array_layers: 3,
+        },
+        8,
+    );
     let original = texture_bytes(gpu, brdf, 0, api::Origin3d::default(), brdf.size(), 8);
     let side = BRDF_LUT_SIZE as usize;
     let layer_bytes = side * side * 8;
@@ -228,7 +240,7 @@ fn storage(binding: u32, read_only: bool) -> api::BindGroupLayoutEntry {
     }
 }
 
-fn check(gpu: &GpuDevice) {
+fn check(gpu: &GpuDevice, grow: bool) {
     let shaders = build_shader_library(
         &[
             (
@@ -244,6 +256,52 @@ fn check(gpu: &GpuDevice) {
     let lighting = LightingGroup::new(gpu, &shaders, &mut stores).unwrap();
     let brdf = original_brdf(gpu, &shaders);
     check_bytes(gpu, &lighting.lookup().texture, &brdf);
+    let map = acacia_light3d::LightmapData::new([1, 1], vec![0x3800; 16]).unwrap();
+    let grown = grow.then(|| {
+        let layout = acacia_light3d::LightmapAtlasLayout::pack(
+            &[&map],
+            gpu.limits().max_texture_dimension_2d,
+            gpu.limits().max_texture_array_layers,
+        )
+        .unwrap();
+        let grown = layout.upload(gpu, &[&map], lighting.lookup()).unwrap();
+        assert_eq!(grown.revision(), lighting.lookup().revision() + 1);
+        check_bytes(gpu, &grown.texture, &brdf);
+        let row = layout.rows()[0];
+        let bytes = texture_bytes(
+            gpu,
+            &grown.texture,
+            0,
+            api::Origin3d {
+                x: row.rect[0],
+                y: row.rect[1],
+                z: row.layers[0],
+            },
+            api::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 4,
+            },
+            8,
+        );
+        assert_eq!(bytes, bytemuck::cast_slice::<u16, u8>(map.rgba16_float()));
+        grown
+    });
+    let lookup = grown.as_ref().unwrap_or(lighting.lookup());
+    let extent = lookup.extent();
+    let parameters = gpu
+        .create_buffer_init(&api::BufferInitDescriptor {
+            label: Some("lookup_sample_parameters"),
+            contents: bytemuck::cast_slice(&[
+                0_u32,
+                1,
+                (1.0 / extent.width as f32).to_bits(),
+                (1.0 / extent.height as f32).to_bits(),
+            ]),
+            usage: api::BufferUsages::UNIFORM,
+        })
+        .unwrap();
+
     let ltc = texture(gpu, 64, 2, false);
     gpu.write_texture(
         api::TexelCopyTextureInfo {
@@ -319,6 +377,16 @@ fn check(gpu: &GpuDevice) {
         .create_bind_group_layout(&api::BindGroupLayoutDescriptor {
             label: Some("lookup_sample_array"),
             entries: &[
+                api::BindGroupLayoutEntry {
+                    binding: 10,
+                    visibility: api::ShaderStages::COMPUTE,
+                    ty: api::BindingType::Buffer {
+                        ty: api::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
                 sampled(18, api::TextureViewDimension::D2Array),
                 api::BindGroupLayoutEntry {
                     binding: 19,
@@ -335,12 +403,16 @@ fn check(gpu: &GpuDevice) {
             layout: &lookup_layout,
             entries: &[
                 api::BindGroupEntry {
+                    binding: 10,
+                    resource: parameters.as_entire_binding(),
+                },
+                api::BindGroupEntry {
                     binding: 18,
-                    resource: api::BindingResource::TextureView(&lighting.lookup().view),
+                    resource: api::BindingResource::TextureView(&lookup.view),
                 },
                 api::BindGroupEntry {
                     binding: 19,
-                    resource: api::BindingResource::Sampler(&lighting.lookup().sampler),
+                    resource: api::BindingResource::Sampler(&lookup.sampler),
                 },
             ],
         })
@@ -363,6 +435,8 @@ fn check(gpu: &GpuDevice) {
     drop(lookup_group);
     drop(group);
     drop(pipeline);
+    drop(grown);
+    drop(parameters);
     drop(lighting);
     let after = gpu
         .submit(command)
@@ -393,9 +467,11 @@ fn check(gpu: &GpuDevice) {
 #[test]
 fn shared_lookup_preserves_tables_filtering_and_encoded_lifetime() {
     if let Some(gpu) = acacia_gpu_test_support::linked_gpu() {
-        check(&gpu);
+        check(&gpu, false);
+        check(&gpu, true);
     }
     if let Some(gpu) = crate::render3d_bindings::render3d::portable_gpu() {
-        check(&gpu);
+        check(&gpu, false);
+        check(&gpu, true);
     }
 }

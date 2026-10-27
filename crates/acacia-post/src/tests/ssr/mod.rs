@@ -65,8 +65,8 @@ fn ssr_builds_trace_passes_before_lighting() {
         b.write_color("depth_linear", acacia_gpu::TextureFormat::R32Float);
     });
     graph.add_pass("gbuffer", |b| {
-        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Float);
-        b.write_color("metallic_roughness", acacia_gpu::TextureFormat::Rg8Unorm);
+        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Uint);
+        b.write_color("metallic_roughness", acacia_gpu::TextureFormat::Rg16Uint);
     });
 
     let before = graph.pass_count();
@@ -82,8 +82,8 @@ fn ssr_appears_in_compiled_graph() {
 
     // GBuffer writes normal + metallic_roughness
     graph.add_pass("gbuffer", |b| {
-        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Float);
-        b.write_color("metallic_roughness", acacia_gpu::TextureFormat::Rg8Unorm);
+        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Uint);
+        b.write_color("metallic_roughness", acacia_gpu::TextureFormat::Rg16Uint);
         b.write_color("emissive", acacia_gpu::TextureFormat::Rgba16Float);
     });
 
@@ -138,8 +138,8 @@ fn reflections_read_and_composite_the_published_scene_colour() {
     graph.add_pass("scene", |b| {
         b.write_color("hdr", TextureFormat::Rgba16Float);
         b.write_color("depth_linear", TextureFormat::R32Float);
-        b.write_color("normal", TextureFormat::Rgba16Float);
-        b.write_color("metallic_roughness", TextureFormat::Rg8Unorm);
+        b.write_color("normal", TextureFormat::Rgba16Uint);
+        b.write_color("metallic_roughness", TextureFormat::Rg16Uint);
     });
     graph.add_pass("diffusion", |b| {
         b.read("hdr");

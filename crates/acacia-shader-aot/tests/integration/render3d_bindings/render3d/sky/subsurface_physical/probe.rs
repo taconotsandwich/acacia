@@ -15,14 +15,16 @@ pub(super) const RECORDS: u32 = 34;
 const SOURCE: &str = "
 #import \"../public/render/camera.wgsl\"
 #import \"../common/screen_uv.wgsl\"
+#import \"../common/gbuffer_codec.wgsl\"
 @group(0) @binding(0) var sharp: texture_2d<f32>;
 @group(0) @binding(1) var irradiance: texture_2d<f32>;
-@group(0) @binding(2) var albedo: texture_2d<f32>;
-@group(0) @binding(3) var normal: texture_2d<f32>;
+@group(0) @binding(2) var albedo: texture_2d<u32>;
+@group(0) @binding(3) var normal: texture_2d<u32>;
 @group(0) @binding(4) var published: texture_2d<f32>;
 @group(0) @binding(5) var depth: texture_depth_2d;
 @group(0) @binding(6) var model: texture_2d<u32>;
 @group(0) @binding(7) var<uniform> camera: AcaciaCameraUniforms;
+@group(0) @binding(8) var mr: texture_2d<u32>;
 @vertex fn vs_main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
     return vec4<f32>(f32(i32(index & 1u) * 4 - 1), f32(i32(index & 2u) * 2 - 1), 0.0, 1.0);
 }
@@ -50,8 +52,8 @@ fn bytes(value: f32) -> vec4<u32> {
         switch record / 4u {
             case 0u: { value = textureLoad(sharp, pixel, 0); }
             case 1u: { value = textureLoad(irradiance, pixel, 0); }
-            case 2u: { value = textureLoad(albedo, pixel, 0); }
-            case 3u: { value = textureLoad(normal, pixel, 0); }
+            case 2u: { value = gbuffer_albedo(textureLoad(albedo, pixel, 0)); }
+            case 3u: { value = vec4<f32>(gbuffer_normal(textureLoad(normal, pixel, 0)), gbuffer_mr(textureLoad(mr, pixel, 0)).z); }
             default: { value = textureLoad(published, pixel, 0); }
         }
         return bytes(value[record % 4u]);
@@ -62,6 +64,9 @@ fn bytes(value: f32) -> vec4<u32> {
     let uv = (vec2<f32>(pixel) + 0.5) / vec2<f32>(size);
     let point = camera.inv_view_proj * vec4<f32>(uv_to_ndc(uv), z, 1.0);
     return bytes((point.xyz / point.w)[record - 22u]);
+}
+@fragment fn fs_normal(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    return vec4<f32>(gbuffer_normal(textureLoad(normal, vec2<i32>(pos.xy), 0)), 1.0);
 }
 ";
 
@@ -84,14 +89,15 @@ impl Probe {
             &[crate::render2d_frame::shader_backend(gpu)],
         )
         .unwrap();
-        let mut entries: Vec<_> = (0..7)
+        let mut entries: Vec<_> = [0, 1, 2, 3, 4, 5, 6, 8]
+            .into_iter()
             .map(|binding| BindGroupLayoutEntry {
                 binding,
                 visibility: ShaderStages::FRAGMENT,
                 ty: BindingType::Texture {
                     sample_type: match binding {
                         5 => TextureSampleType::Depth,
-                        6 => TextureSampleType::Uint,
+                        2 | 3 | 6 | 8 => TextureSampleType::Uint,
                         _ => TextureSampleType::Float { filterable: false },
                     },
                     view_dimension: TextureViewDimension::D2,
@@ -257,6 +263,7 @@ impl RenderFeature for Diagnostic {
                 &source,
                 "depth",
                 "model",
+                "metallic_roughness",
             ] {
                 b.read(name);
             }
@@ -271,6 +278,7 @@ impl RenderFeature for Diagnostic {
                     &source,
                     "depth",
                     "model",
+                    "metallic_roughness",
                 ];
                 let views: Vec<_> = names
                     .iter()
@@ -294,7 +302,7 @@ impl RenderFeature for Diagnostic {
                     .iter()
                     .enumerate()
                     .map(|(binding, view)| BindGroupEntry {
-                        binding: binding as u32,
+                        binding: if binding == 7 { 8 } else { binding as u32 },
                         resource: BindingResource::TextureView(view),
                     })
                     .collect();
@@ -321,4 +329,128 @@ impl RenderFeature for Diagnostic {
             });
         });
     }
+}
+
+pub(crate) fn read_normals(
+    gpu: &GpuDevice,
+    normal: &Texture,
+    width: u32,
+    height: u32,
+) -> Vec<[u16; 4]> {
+    let shaders = build_shader_library(
+        &[("subsurface-physical-probe", SHADERS)],
+        &[crate::render2d_frame::shader_backend(gpu)],
+    )
+    .unwrap();
+    let module = gpu
+        .create_shader_module(&ShaderModuleDescriptor {
+            label: Some("subsurface_normal_readback"),
+            package: shaders
+                .package(&VariantKey::new(
+                    "subsurface_physical_probe",
+                    BTreeSet::new(),
+                ))
+                .unwrap(),
+        })
+        .unwrap();
+    let layout = gpu
+        .create_bind_group_layout(&BindGroupLayoutDescriptor {
+            label: Some("subsurface_normal_readback"),
+            entries: &[BindGroupLayoutEntry {
+                binding: 3,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Texture {
+                    sample_type: TextureSampleType::Uint,
+                    view_dimension: TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            }],
+        })
+        .unwrap();
+    let pipeline_layout = gpu
+        .create_pipeline_layout(&PipelineLayoutDescriptor {
+            label: Some("subsurface_normal_readback"),
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        })
+        .unwrap();
+    let pipeline = gpu
+        .create_render_pipeline(&RenderPipelineDescriptor {
+            label: Some("subsurface_normal_readback"),
+            layout: Some(&pipeline_layout),
+            vertex: VertexState {
+                module: &module,
+                entry_point: Some("vs_main"),
+                buffers: &[],
+                compilation_options: Default::default(),
+            },
+            fragment: Some(FragmentState {
+                module: &module,
+                entry_point: Some("fs_normal"),
+                targets: &[Some(ColorTargetState {
+                    format: TextureFormat::Rgba16Float,
+                    blend: None,
+                    write_mask: ColorWrites::ALL,
+                })],
+                compilation_options: Default::default(),
+            }),
+            primitive: PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        })
+        .unwrap();
+    let source = normal.create_view(&TextureViewDescriptor::default());
+    let group = gpu
+        .create_bind_group(&BindGroupDescriptor {
+            label: Some("subsurface_normal_readback"),
+            layout: &layout,
+            entries: &[BindGroupEntry {
+                binding: 3,
+                resource: BindingResource::TextureView(&source),
+            }],
+        })
+        .unwrap();
+    let target = gpu
+        .create_texture(&TextureDescriptor {
+            label: Some("subsurface_normal_readback"),
+            size: Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: TextureDimension::D2,
+            format: TextureFormat::Rgba16Float,
+            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+            view_formats: &[],
+        })
+        .unwrap();
+    let view = target.create_view(&TextureViewDescriptor::default());
+    let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
+        label: Some("subsurface_normal_readback"),
+    });
+    {
+        let attachments = [Some(RenderPassColorAttachment {
+            view: &view,
+            depth_slice: None,
+            resolve_target: None,
+            ops: Operations {
+                load: LoadOp::Clear(Color::BLACK),
+                store: StoreOp::Store,
+            },
+        })];
+        let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
+            color_attachments: &attachments,
+            ..Default::default()
+        });
+        pass.set_pipeline(&pipeline);
+        pass.set_bind_group(0, &group, &[]);
+        pass.draw(0..3, 0..1);
+    }
+    gpu.submit(encoder.finish()).unwrap();
+    crate::capture_outputs::read_hdr(gpu, &target, width, height)
 }

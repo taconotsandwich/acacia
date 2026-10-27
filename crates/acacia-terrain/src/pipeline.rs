@@ -355,9 +355,9 @@ pub struct GBufferTargets {
 impl Default for GBufferTargets {
     fn default() -> Self {
         Self {
-            albedo_format: TextureFormat::Rgba8Unorm,
-            normal_format: TextureFormat::Rgba16Float,
-            metallic_roughness_format: TextureFormat::Rg8Unorm,
+            albedo_format: TextureFormat::Rgba16Uint,
+            normal_format: TextureFormat::Rgba16Uint,
+            metallic_roughness_format: TextureFormat::Rg16Uint,
             emissive_format: TextureFormat::Rgba16Float,
             model_format: TextureFormat::Rgba8Uint,
             depth_format: TextureFormat::Depth32Float,
@@ -395,17 +395,17 @@ pub fn create_gbuffer_pipeline(
             targets: &[
                 Some(ColorTargetState {
                     format: targets.albedo_format,
-                    blend: Some(BlendState::REPLACE),
+                    blend: None,
                     write_mask: ColorWrites::ALL,
                 }),
                 Some(ColorTargetState {
                     format: targets.normal_format,
-                    blend: Some(BlendState::REPLACE),
+                    blend: None,
                     write_mask: ColorWrites::ALL,
                 }),
                 Some(ColorTargetState {
                     format: targets.metallic_roughness_format,
-                    blend: Some(BlendState::REPLACE),
+                    blend: None,
                     write_mask: ColorWrites::ALL,
                 }),
                 Some(ColorTargetState {

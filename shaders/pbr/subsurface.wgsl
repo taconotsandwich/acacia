@@ -1,6 +1,7 @@
 // One gather and composite. Sharp radiance is never sampled at a neighbour.
 #import "../common/constants.wgsl"
 #import "../common/gbuffer_header.wgsl"
+#import "../common/gbuffer_codec.wgsl"
 #import "../common/screen_uv.wgsl"
 #import "../public/render/camera.wgsl"
 #import "../fullscreen.wgsl"
@@ -15,8 +16,8 @@
 @group(1) @binding(1) var center_texture: texture_2d<f32>;
 #endif
 @group(1) @binding(2) var irradiance_texture: texture_2d<f32>;
-@group(1) @binding(3) var albedo_texture: texture_2d<f32>;
-@group(1) @binding(4) var normal_texture: texture_2d<f32>;
+@group(1) @binding(3) var albedo_texture: texture_2d<u32>;
+@group(1) @binding(4) var normal_texture: texture_2d<u32>;
 @group(1) @binding(5) var model_texture: texture_2d<u32>;
 @group(1) @binding(6) var depth_texture: texture_depth_2d;
 @group(1) @binding(7) var<uniform> profiles: array<DiffusionProfile, 16>;
@@ -179,7 +180,7 @@ fn disc_frame(pixel: vec2<i32>, uv: vec2<f32>, step_x: vec2<f32>, step_y: vec2<f
     frame.tangent = normalize(dx.xyz);
     frame.plane_normal = normalize(perpendicular);
     frame.bitangent = normalize(cross(frame.plane_normal, frame.tangent));
-    frame.surface_normal = textureLoad(normal_texture, pixel, 0).rgb;
+    frame.surface_normal = gbuffer_normal(textureLoad(normal_texture, pixel, 0));
     if !disc_finite(vec4<f32>(frame.surface_normal, 1.0))
         || dot(frame.surface_normal, frame.surface_normal) <= 0.0 { return frame; }
     let footprint = max(length(dx.xyz), length(dy.xyz));
@@ -300,7 +301,7 @@ fn disc_diffuse(frame: DiscFrame, distance: vec3<f32>, support: vec3<f32>,
                 let point = disc_world(address.pixel, address.uv, frame.size);
                 if point.w == 0.0
                     || abs(dot(point.xyz - frame.world, frame.plane_normal)) > frame.plane_limit { continue; }
-                let normal = textureLoad(normal_texture, address.pixel, 0).rgb;
+                let normal = gbuffer_normal(textureLoad(normal_texture, address.pixel, 0));
                 if !disc_finite(vec4<f32>(normal, 1.0))
                     || !(dot(normal, frame.surface_normal) > 0.0) { continue; }
                 // Coverage is geometric sample area, not the material mask.
@@ -391,7 +392,7 @@ fn fs_main(in: FullscreenOutput,
     // Includes uncovered samples and profile0/Hair/metal/iris. This preserves
     // the source colour and alpha in DontClear and partial camera outputs.
     if center.a == 0.0 { return sharp; }
-    let albedo = textureLoad(albedo_texture, pixel, 0).rgb;
+    let albedo = gbuffer_albedo(textureLoad(albedo_texture, pixel, 0)).rgb;
     let diffuse = gather_diffuse(pixel, in.uv, step_x, step_y, center);
     var radiance = sharp.rgb;
     for (var channel = 0u; channel < 3u; channel++) {

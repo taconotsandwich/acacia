@@ -22,6 +22,7 @@
 
 #import "../common/screen_uv.wgsl"
 #import "../common/constants.wgsl"
+#import "../common/gbuffer_codec.wgsl"
 
 struct SsrParams {
     proj: mat4x4<f32>,
@@ -41,8 +42,8 @@ struct SsrParams {
 };
 
 @group(0) @binding(0) var depth_tex: texture_2d<f32>;
-@group(0) @binding(1) var normal_tex: texture_2d<f32>;
-@group(0) @binding(2) var mr_tex: texture_2d<f32>;
+@group(0) @binding(1) var normal_tex: texture_2d<u32>;
+@group(0) @binding(2) var mr_tex: texture_2d<u32>;
 @group(0) @binding(3) var hdr_tex: texture_2d<f32>;
 @group(0) @binding(4) var output_tex: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(5) var<uniform> params: SsrParams;
@@ -316,7 +317,7 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
 
     // Only reflect for somewhat reflective surfaces.
-    let mr = textureLoad(mr_tex, coord, 0).rg;
+    let mr = gbuffer_mr(textureLoad(mr_tex, coord, 0)).xy;
     let roughness = mr.g;
     if roughness > 0.5 {
         textureStore(output_tex, coord, vec4<f32>(0.0));
@@ -328,7 +329,8 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // so transform into view-space for the screen-space ray march below.
     // params.view is a rigid (rotation+translation) matrix, so the .xyz of
     // (view * vec4(n, 0)) is the correctly rotated normal without scale.
-    let world_normal = normalize(textureLoad(normal_tex, coord, 0).xyz);
+    let world_normal = gbuffer_normal(textureLoad(normal_tex, coord, 0));
+    if dot(world_normal, world_normal) == 0.0 { textureStore(output_tex, coord, vec4<f32>(0.0)); return; }
     let normal = normalize((params.view * vec4<f32>(world_normal, 0.0)).xyz);
 
     // Reflect view direction.

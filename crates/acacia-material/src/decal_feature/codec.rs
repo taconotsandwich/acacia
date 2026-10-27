@@ -1,0 +1,187 @@
+use super::*;
+use acacia_gpu::api::*;
+use acacia_render::{RenderPassContext, RenderResources};
+
+const SCRATCH: [(&str, TextureFormat); 6] = [
+    ("decal_albedo", TextureFormat::Rgba8Unorm),
+    ("decal_normal", TextureFormat::Rgba16Float),
+    ("decal_mr", TextureFormat::Rg8Unorm),
+    ("decal_metadata", TextureFormat::Rgba16Uint),
+    ("decal_original_normal", TextureFormat::Rg16Uint),
+    ("decal_normal_hit", TextureFormat::R8Uint),
+];
+const PACKED: [(&str, TextureFormat); 3] = [
+    ("albedo", TextureFormat::Rgba16Uint),
+    ("normal", TextureFormat::Rgba16Uint),
+    ("metallic_roughness", TextureFormat::Rg16Uint),
+];
+
+pub(super) fn build(graph: &mut RenderGraph, world: &World, decode: bool) {
+    let settings = world
+        .get_resource::<RenderTargetSettings>()
+        .map(|settings| *settings)
+        .unwrap_or_default();
+    let multisampled = settings.sample_count > 1;
+    let mut defines = BTreeSet::new();
+    if decode {
+        defines.insert("DECODE".to_owned());
+    }
+    if multisampled {
+        defines.insert("MULTISAMPLED".to_owned());
+    }
+    let package = world
+        .get_resource::<acacia_shader::ShaderVariantCache>()
+        .and_then(|cache| {
+            crate::shader_package::variant(cache.library(), "decal_codec", defines).ok()
+        });
+    graph.add_pass(
+        if decode {
+            "decal_decode"
+        } else {
+            "decal_encode"
+        },
+        |b| {
+            let inputs = if decode { &PACKED[..] } else { &SCRATCH[..] };
+            for &(name, _) in inputs {
+                if multisampled {
+                    b.read_multisampled(name);
+                } else {
+                    b.read(name);
+                }
+            }
+            let outputs = if decode { &SCRATCH[..] } else { &PACKED[..] };
+            for &(name, format) in outputs {
+                b.write_color(name, format);
+            }
+            if decode {
+                b.read_depth("depth");
+            } else {
+                b.set_packed_normal_source("normal", "decal_normal");
+            }
+            b.set_execute_with_world(move |ctx, _, resources| {
+                let Some(package) = package.as_ref() else {
+                    tracing::warn!("decal codec package missing");
+                    return;
+                };
+                if let Err(error) = draw(ctx, resources, package, settings, decode) {
+                    tracing::warn!("decal codec failed: {error}");
+                }
+            });
+        },
+    );
+}
+
+fn draw(
+    ctx: &mut RenderPassContext<'_>,
+    resources: &RenderResources<'_>,
+    package: &ShaderArtifactPackage,
+    settings: RenderTargetSettings,
+    decode: bool,
+) -> Result<(), acacia_gpu::GpuError> {
+    let inputs = if decode { &PACKED[..] } else { &SCRATCH[..] };
+    let outputs = if decode { &SCRATCH[..] } else { &PACKED[..] };
+    let entries = inputs
+        .iter()
+        .enumerate()
+        .map(|(index, _)| BindGroupLayoutEntry {
+            binding: index as u32,
+            visibility: ShaderStages::FRAGMENT,
+            ty: BindingType::Texture {
+                sample_type: if decode || index >= 3 {
+                    TextureSampleType::Uint
+                } else {
+                    TextureSampleType::Float { filterable: false }
+                },
+                view_dimension: TextureViewDimension::D2,
+                multisampled: settings.sample_count > 1,
+            },
+            count: None,
+        })
+        .collect::<Vec<_>>();
+    let gpu = resources.gpu;
+    let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
+        label: Some("decal_codec"),
+        entries: &entries,
+    })?;
+    let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
+        label: Some("decal_codec"),
+        bind_group_layouts: &[Some(&layout)],
+        immediate_size: 0,
+    })?;
+    let module = gpu.create_shader_module(&ShaderModuleDescriptor {
+        label: Some("decal_codec"),
+        package,
+    })?;
+    let targets = outputs
+        .iter()
+        .map(|&(_, format)| {
+            Some(ColorTargetState {
+                format,
+                blend: None,
+                write_mask: ColorWrites::ALL,
+            })
+        })
+        .collect::<Vec<_>>();
+    let pipeline = gpu.create_render_pipeline(&RenderPipelineDescriptor {
+        label: Some("decal_codec"),
+        layout: Some(&pipeline_layout),
+        vertex: VertexState {
+            module: &module,
+            entry_point: Some("vs_main"),
+            buffers: &[],
+            compilation_options: Default::default(),
+        },
+        fragment: Some(FragmentState {
+            module: &module,
+            entry_point: Some("fs_main"),
+            targets: &targets,
+            compilation_options: Default::default(),
+        }),
+        primitive: Default::default(),
+        depth_stencil: decode.then_some(DepthStencilState {
+            format: settings.depth_format,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(CompareFunction::Always),
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: MultisampleState {
+            count: settings.sample_count,
+            ..Default::default()
+        },
+        multiview_mask: None,
+        cache: None,
+    })?;
+    let mut views = Vec::new();
+    for &(name, _) in inputs {
+        let id = resources
+            .resource_names
+            .get(name)
+            .ok_or_else(|| acacia_gpu::GpuError::Command(format!("missing decal input {name}")))?;
+        let handle = if settings.sample_count > 1 {
+            resources.allocations.attachment_handle(*id)
+        } else {
+            resources.allocations.texture_handle(*id)
+        }
+        .ok_or_else(|| acacia_gpu::GpuError::Command(format!("missing decal allocation {name}")))?;
+        views.push(resources.textures.view(handle)?);
+    }
+    let entries = views
+        .iter()
+        .enumerate()
+        .map(|(index, view)| BindGroupEntry {
+            binding: index as u32,
+            resource: BindingResource::TextureView(view),
+        })
+        .collect::<Vec<_>>();
+    let group = gpu.create_bind_group(&BindGroupDescriptor {
+        label: Some("decal_codec"),
+        layout: &layout,
+        entries: &entries,
+    })?;
+    let pass = ctx.pass();
+    pass.set_pipeline(&pipeline);
+    pass.set_bind_group(0, &group, &[]);
+    pass.draw(0..3, 0..1);
+    Ok(())
+}
