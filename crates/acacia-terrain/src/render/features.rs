@@ -1,16 +1,15 @@
 use super::*;
 
-/// Terrain contribution to the shared shadow atlas.
-///
-/// Iterates [`ShadowState::cascades`] and runs one depth-only draw
-/// per cascade, each into its own atlas viewport with the cascade's
-/// light-space view-projection bound at group 0. When `ShadowState`
-/// is absent or has no cascades, the pass emits no terrain draws.
-///
-/// Spec the design notes §11.4 / §15 ("multi-cascade shadow"). The
-/// "coarser clipmap for distant shadows" optimisation in §15 is
-/// optional and still deferred — every cascade uses the same
-/// clipmap geometry as the GBuffer pass.
+use acacia_light3d::shadow::{
+    LocalShadowKind, MAX_CASCADES, MAX_SPOT_SHADOWS, POINT_CUBE_ARRAY_LAYERS,
+    POINT_SHADOW_FACE_COUNT,
+};
+use acacia_light3d::{ShadowConfig, ShadowState};
+use acacia_material::shadow_feature::{
+    cascade_array_resolution, point_cube_resolution, spot_array_resolution,
+};
+
+/// Terrain contribution to the existing directional and local shadow maps.
 #[derive(Debug, Default)]
 pub struct TerrainShadowFeature;
 
@@ -18,118 +17,206 @@ impl RenderFeature for TerrainShadowFeature {
     fn id(&self) -> &'static str {
         "acacia::terrain_shadow"
     }
+
     fn name(&self) -> &str {
         "Terrain Shadow"
     }
+
     fn description(&self) -> &str {
-        "Renders terrain depth into the shared shadow atlas per cascade."
+        "Renders terrain depth into the shared directional and local shadow maps."
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        // Only contribute when the shadow atlas is in use — without
-        // it the pass would have nothing to write into and the
-        // graph would fail validation.
+        if graph.has_resource("shadow_cascades") {
+            let Some(state) = world.get_resource::<ShadowState>() else {
+                return;
+            };
+            let config = world
+                .get_resource::<ShadowConfig>()
+                .map(|config| config.clone())
+                .unwrap_or_default();
+            let count = state.cascades.len() as u32;
+            let resolution = cascade_array_resolution(&config, count);
+            for (index, cascade) in state.cascades.iter().copied().enumerate() {
+                graph.add_pass(&format!("terrain_shadow_cascade_{index}"), move |builder| {
+                    builder.read_depth("shadow_cascades");
+                    builder.write_depth_array_layer(
+                        "shadow_cascades",
+                        TextureFormat::Depth32Float,
+                        resolution,
+                        count,
+                        index as u32,
+                    );
+                    builder.set_execute_with_world(move |context, world, res| {
+                        let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
+                            return;
+                        };
+                        draw_terrain_shadow_view(
+                            context,
+                            world,
+                            &resources,
+                            res.gpu,
+                            (
+                                index,
+                                cascade.view_proj,
+                                camera_xz(world),
+                                [0, 0, resolution, resolution],
+                            ),
+                            TerrainUniformUse::Output,
+                        );
+                    });
+                });
+            }
+            return;
+        }
         if !graph.has_resource(resources::SHADOW_ATLAS) {
             return;
         }
-        let _ = world;
-        graph.add_pass(TERRAIN_SHADOW_PASS, |b| {
-            // Reuse the mesh atlas as a depth writer so the graph keeps this
-            // contribution live and loads the depth already written by meshes.
-            b.write_depth(resources::SHADOW_ATLAS, TextureFormat::Depth32Float);
-            b.set_execute_with_world(|ctx, world, res| {
+        graph.add_pass(TERRAIN_SHADOW_PASS, |builder| {
+            builder.write_depth(resources::SHADOW_ATLAS, TextureFormat::Depth32Float);
+            builder.set_execute_with_world(|context, world, res| {
                 let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
                     return;
                 };
-                draw_terrain_shadow(ctx, world, &resources, res.gpu);
+                let Some(state) = world.get_resource::<ShadowState>() else {
+                    return;
+                };
+                let center = camera_xz(world);
+                for (index, cascade) in state.cascades.iter().enumerate() {
+                    draw_terrain_shadow_view(
+                        context,
+                        world,
+                        &resources,
+                        res.gpu,
+                        (index, cascade.view_proj, center, cascade.viewport),
+                        TerrainUniformUse::Output,
+                    );
+                }
             });
         });
     }
+
+    fn build_frame(&self, graph: &mut RenderGraph, world: &World) {
+        let Some(state) = world.get_resource::<ShadowState>() else {
+            return;
+        };
+        let config = world
+            .get_resource::<ShadowConfig>()
+            .map(|config| config.clone())
+            .unwrap_or_default();
+        for (index, shadow) in state.local_shadows.iter().copied().enumerate() {
+            let (resource, resolution, layers, layer, name) = match shadow.kind {
+                LocalShadowKind::PointFace => (
+                    "shadow_point_cubes",
+                    point_cube_resolution(&config),
+                    POINT_CUBE_ARRAY_LAYERS,
+                    shadow.point_cube_index * POINT_SHADOW_FACE_COUNT + shadow.face_index,
+                    format!(
+                        "terrain_shadow_point_{}_face_{}",
+                        shadow.point_cube_index, shadow.face_index
+                    ),
+                ),
+                LocalShadowKind::Spot => (
+                    "shadow_spot_array",
+                    spot_array_resolution(&config),
+                    MAX_SPOT_SHADOWS,
+                    shadow.spot_array_index,
+                    format!("terrain_shadow_spot_{}", shadow.spot_array_index),
+                ),
+            };
+            if !graph.has_resource(resource) {
+                continue;
+            }
+            graph.add_pass(&name, move |builder| {
+                builder.read_depth(resource);
+                builder.write_depth_array_layer(
+                    resource,
+                    TextureFormat::Depth32Float,
+                    resolution,
+                    layers,
+                    layer,
+                );
+                builder.set_execute_with_world(move |context, world, res| {
+                    let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
+                        return;
+                    };
+                    let center = Vec2::new(shadow.world_position.x, shadow.world_position.z);
+                    draw_terrain_shadow_view(
+                        context,
+                        world,
+                        &resources,
+                        res.gpu,
+                        (
+                            MAX_CASCADES + index,
+                            shadow.view_proj,
+                            center,
+                            shadow.viewport,
+                        ),
+                        TerrainUniformUse::FrameShadow(index),
+                    );
+                });
+            });
+        }
+    }
 }
 
-/// Run the terrain shadow pass, looping over every cascade in
-/// [`acacia_light3d::ShadowState`]. Each cascade gets its own atlas
-/// viewport + scissor, its own light-space view-projection uniform,
-/// and a fresh group-0 bind group; everything else (frame uniform,
-/// ring uniform, textures, per-terrain bindings) is bound inside
-/// [`draw_terrain_passes`] per terrain.
-///
-fn draw_terrain_shadow(
+fn draw_terrain_shadow_view(
     context: &mut acacia_render::RenderPassContext<'_>,
     world: &World,
     resources: &TerrainRenderResources,
     gpu: &GpuDevice,
+    view: (usize, Mat4, Vec2, [u32; 4]),
+    uniform_use: TerrainUniformUse,
 ) {
-    let shadow_state = world.get_resource::<acacia_light3d::ShadowState>();
-    let cascades: &[acacia_light3d::CascadeData] = shadow_state
-        .as_deref()
-        .map(|s| s.cascades.as_slice())
-        .unwrap_or(&[]);
-
-    // Each cascade: stream its view-projection uniform, make its bind
-    // group, set the atlas viewport, then issue the per-terrain draws.
-    for (index, cascade) in cascades.iter().enumerate() {
-        let [vx, vy, vw, vh] = cascade.viewport;
-        if vw == 0 || vh == 0 {
-            continue;
-        }
-        context
-            .pass()
-            .set_viewport(vx as f32, vy as f32, vw as f32, vh as f32, 0.0, 1.0);
-        context.pass().set_scissor_rect(vx, vy, vw, vh);
-
-        let cascade_bg = match build_cascade_view_bind_group(
-            context,
-            gpu,
-            resources,
-            index,
-            cascade.view_proj,
-        ) {
-            Ok(bind_group) => bind_group,
-            Err(error) => {
-                tracing::warn!(%error, "failed to create terrain cascade bind group");
-                continue;
-            }
-        };
-        draw_terrain_passes(
-            context,
-            world,
-            resources,
-            gpu,
-            TerrainPassKind::Shadow,
-            Some(&cascade_bg),
-            Some(cascade.view_proj),
-        );
+    let (index, view_projection, center, [x, y, width, height]) = view;
+    if width == 0 || height == 0 {
+        return;
     }
+    context
+        .pass()
+        .set_viewport(x as f32, y as f32, width as f32, height as f32, 0.0, 1.0);
+    context.pass().set_scissor_rect(x, y, width, height);
+    let group = match build_cascade_view_bind_group(context, gpu, resources, index, view_projection)
+    {
+        Ok(group) => group,
+        Err(error) => {
+            tracing::warn!(%error, "failed to create terrain shadow view bind group");
+            return;
+        }
+    };
+    draw_terrain_passes(
+        context,
+        world,
+        resources,
+        gpu,
+        TerrainPassKind::Shadow {
+            center,
+            uniform_use,
+        },
+        Some(&group),
+        Some(view_projection),
+    );
 }
 
-/// Build the group-0 bind group of cascade `cascade` that satisfies the
-/// terrain shadow pipeline's view-uniform layout. The shader only reads
-/// the 4x4 view-projection (first 64 bytes of `ViewUniform`); the
-/// remaining `camera_world` slot is left zeroed since the shadow
-/// shader does not sample it. The buffer holds the full `ViewUniform`
-/// so it matches the bind-group layout's binding-size expectations
-/// without needing a separate layout.
+/// Bind the canonical shadow projection. Shadow displacement uses its
+/// explicit clipmap centre; the shader does not read camera_world.
 pub(super) fn build_cascade_view_bind_group(
     context: &mut acacia_render::RenderPassContext<'_>,
     gpu: &GpuDevice,
     resources: &TerrainRenderResources,
-    cascade: usize,
-    view_proj: glam::Mat4,
+    index: usize,
+    view_projection: Mat4,
 ) -> Result<acacia_gpu::api::BindGroup, acacia_gpu::GpuError> {
-    let view_uniform = crate::pipeline::ViewUniform {
-        view_projection: view_proj.to_cols_array_2d(),
-        // `camera_world` is unused by the shadow shader — pad with
-        // zero. A non-zero w would be misleading; the shadow vertex
-        // stage never reads this field anyway.
-        camera_world: [0.0, 0.0, 0.0, 0.0],
+    let uniform = crate::pipeline::ViewUniform {
+        view_projection: view_projection.to_cols_array_2d(),
+        camera_world: [0.0; 4],
     };
     let buffer = stream_uniform(
         context,
         gpu,
         &resources.cascade_views,
-        cascade,
-        bytemuck::bytes_of(&view_uniform),
+        index,
+        bytemuck::bytes_of(&uniform),
     )?;
     gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
         label: Some("acacia.terrain.shadow.cascade_view_bg"),

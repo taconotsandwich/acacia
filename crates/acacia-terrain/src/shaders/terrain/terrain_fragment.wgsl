@@ -36,13 +36,13 @@
 // `terrain_common.wgsl`; this file owns the per-layer sample loop
 // that ties them to the `layer_albedo` binding.
 
-@group(1) @binding(2) var<uniform> layer_params_array: LayerParamsArray;
+@group(TERRAIN_FRAME_GROUP) @binding(2) var<uniform> layer_params_array: LayerParamsArray;
 
-@group(2) @binding(2) var splatmap_tex: texture_2d_array<f32>;
-@group(2) @binding(3) var splatmap_samp: sampler;
-@group(2) @binding(4) var layer_albedo: texture_2d_array<f32>;
-@group(2) @binding(5) var layer_normal: texture_2d_array<f32>;
-@group(2) @binding(6) var layer_samp: sampler;
+@group(TERRAIN_TEXTURE_GROUP) @binding(2) var splatmap_tex: texture_2d_array<f32>;
+@group(TERRAIN_TEXTURE_GROUP) @binding(3) var splatmap_samp: sampler;
+@group(TERRAIN_TEXTURE_GROUP) @binding(4) var layer_albedo: texture_2d_array<f32>;
+@group(TERRAIN_TEXTURE_GROUP) @binding(5) var layer_normal: texture_2d_array<f32>;
+@group(TERRAIN_TEXTURE_GROUP) @binding(6) var layer_samp: sampler;
 // Packed hole-mask bits for every resident tile slot. Per-tile word
 // range is `[slot * frame.hole_mask_words_per_slot ..
 // (slot + 1) * frame.hole_mask_words_per_slot)`. Bit
@@ -51,7 +51,7 @@
 // `TerrainGpuStorage::ensure_hole_mask_buffer` so the binding is
 // never empty — a terrain with no authored holes uses an all-zeros
 // buffer and pays only the bit-test cost.
-@group(2) @binding(8) var<storage, read> hole_mask_buffer: array<u32>;
+@group(TERRAIN_TEXTURE_GROUP) @binding(8) var<storage, read> hole_mask_buffer: array<u32>;
 
 // The deferred G-buffer the terrain shares with meshes, encoded as
 // shaders/pbr/gbuffer_encode.wgsl encodes it: albedo alpha holds the square

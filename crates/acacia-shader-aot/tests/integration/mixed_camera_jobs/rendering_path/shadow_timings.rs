@@ -1,11 +1,8 @@
 use acacia_app::{App, FrameExecution};
 use acacia_ecs::{Entity, GlobalTransform3D};
-use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, TextureStore};
-use acacia_light3d::shadow::ShadowUniformBuffer;
+use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::{DirectionalLight3D, ShadowConfig, ShadowFilter, ShadowState};
-use acacia_material::ShadowDepthPipelineRes;
 use acacia_render::{FrameTargetDescriptor, GpuProfiler, ScreenSize};
-use acacia_shader::ShaderVariantCache;
 use glam::{Quat, Vec3};
 
 use super::super::{world_space_app, NO_EXTRA};
@@ -64,27 +61,7 @@ fn scene(gpu: &GpuDevice, contact: bool) -> (App, Entity) {
         filter: ShadowFilter::Pcss,
         ..Default::default()
     };
-    let model_layout = app
-        .world
-        .resource::<ShadowDepthPipelineRes>()
-        .model_bg_layout;
-    let shaders = app.world.resource::<ShaderVariantCache>().library().clone();
-    let mut buffers = app.world.remove_resource::<BufferStore>().unwrap();
-    let pipeline = ShadowDepthPipelineRes::new(
-        gpu,
-        &shaders,
-        &mut buffers,
-        &app.world.resource::<BindGroupStore>(),
-        model_layout,
-        &config,
-    )
-    .unwrap();
-    app.world.insert_resource(ShadowUniformBuffer {
-        buffer: pipeline.shadow_uniform_buffer,
-    });
-    app.world.insert_resource(pipeline);
-    app.world.insert_resource(buffers);
-    app.world.insert_resource(config);
+    super::configure_shadows(&mut app, gpu, config);
     app.world
         .insert_resource(GpuProfiler::new(gpu).expect("GPU timestamps required for timing"));
     (app, light)

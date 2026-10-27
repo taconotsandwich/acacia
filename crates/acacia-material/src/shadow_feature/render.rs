@@ -61,6 +61,7 @@ impl RenderFeature for ShadowFeature {
                     cascade_resolution,
                     cascade_count,
                 );
+                b.clear_depth_attachment();
                 b.set_multiview(cascade_count);
                 b.set_execute_with_world(move |ctx, world, res| {
                     let Some(shadow_state) = world.get_resource::<ShadowState>() else {
@@ -137,6 +138,7 @@ impl RenderFeature for ShadowFeature {
                     depth_or_array_layers: 1,
                 },
             );
+            b.clear_depth_attachment();
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(shadow_state) = world.get_resource::<ShadowState>() else {
                     return;

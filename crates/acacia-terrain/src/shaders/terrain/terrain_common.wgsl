@@ -46,6 +46,14 @@
 // The exact group/binding numbers are mirrored in `pipeline.rs` so a
 // drift in either file causes the shader_parse test to fail.
 
+#ifdef TERRAIN_FORWARD
+const TERRAIN_FRAME_GROUP: u32 = 2u;
+const TERRAIN_TEXTURE_GROUP: u32 = 3u;
+#else
+const TERRAIN_FRAME_GROUP: u32 = 1u;
+const TERRAIN_TEXTURE_GROUP: u32 = 2u;
+#endif
+
 struct ViewUniform {
     view_projection: mat4x4<f32>,
     camera_world: vec4<f32>,

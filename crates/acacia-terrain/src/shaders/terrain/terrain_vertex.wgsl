@@ -52,19 +52,26 @@ struct VertexOutput {
     @location(4) @interpolate(flat) precomputed_normal: vec3<f32>,
 };
 
+#ifdef TERRAIN_FORWARD
+#define TERRAIN_VIEW_PROJECTION camera.view_proj
+#define TERRAIN_CAMERA_XZ camera.camera_position.xz
+#else
+#define TERRAIN_VIEW_PROJECTION view.view_projection
+#define TERRAIN_CAMERA_XZ view.camera_world.xz
 @group(0) @binding(0) var<uniform> view: ViewUniform;
-@group(1) @binding(0) var<uniform> frame: TerrainFrameUniform;
-@group(1) @binding(1) var<uniform> ring: RingPushConstants;
-@group(2) @binding(0) var heightmap_tex: texture_2d_array<f32>;
-@group(2) @binding(1) var heightmap_samp: sampler;
-@group(2) @binding(7) var<storage, read> tile_slot_map: array<u32>;
+#endif
+@group(TERRAIN_FRAME_GROUP) @binding(0) var<uniform> frame: TerrainFrameUniform;
+@group(TERRAIN_FRAME_GROUP) @binding(1) var<uniform> ring: RingPushConstants;
+@group(TERRAIN_TEXTURE_GROUP) @binding(0) var heightmap_tex: texture_2d_array<f32>;
+@group(TERRAIN_TEXTURE_GROUP) @binding(1) var heightmap_samp: sampler;
+@group(TERRAIN_TEXTURE_GROUP) @binding(7) var<storage, read> tile_slot_map: array<u32>;
 // Precomputed normal map — per-tile world-space normals encoded in
 // RGB (decoded `(rgb * 2.0 - 1.0)`). One array layer per resident
 // tile slot, indexed by the same `tile_slot_map` as the heightmap.
 // Sampled only when `frame.use_precomputed_normals == 1u`; the render
 // pass binds the dedicated normal texture populated by tile uploads.
 // Spec §5 / §11 `TERRAIN_PRECOMPUTED_NORMALS`.
-@group(2) @binding(9) var terrain_normal_tex: texture_2d_array<f32>;
+@group(TERRAIN_TEXTURE_GROUP) @binding(9) var terrain_normal_tex: texture_2d_array<f32>;
 
 // `TileLookup` / `lookup_tile` are defined in `terrain_common.wgsl`
 // (referenced here and in `terrain_fragment.wgsl` — both stages do
@@ -215,7 +222,7 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
     if (ring.is_outermost == 0u) {
         let ring_extent = f32(ring.base_resolution) * ring.cell_scale;
         let ring_outer = ring_extent * 0.5;
-        let delta = world_xz - view.camera_world.xz;
+        let delta = world_xz - TERRAIN_CAMERA_XZ;
         let dist = max(abs(delta.x), abs(delta.y));
         let band_inner = ring_outer * (1.0 - frame.lod_transition_width);
         let blend_factor = smoothstep(band_inner, ring_outer, dist);
@@ -264,6 +271,6 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
     out.splatmap_uv = uv;
     out.lod_level = f32(ring.lod_level);
     out.precomputed_normal = precomputed_normal;
-    out.clip_position = view.view_projection * vec4<f32>(world_position, 1.0);
+    out.clip_position = TERRAIN_VIEW_PROJECTION * vec4<f32>(world_position, 1.0);
     return out;
 }

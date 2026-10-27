@@ -30,11 +30,47 @@ const TERRAIN_RENDERER: Extra = Extra {
 
 /// The writes of the still frames of a deferred world space app with what
 /// `extra` adds.
-fn still_frame_writes(gpu: &GpuDevice, extra: Extra) -> Vec<BufferWrites> {
+fn still_frame_writes(gpu: &GpuDevice, extra: Extra, local_shadow: bool) -> Vec<BufferWrites> {
     let (mut app, _, _, _) = world_space_app(gpu, 1, PbrMaterial::default(), extra);
+    if local_shadow {
+        let config = acacia_render::config::PipelineConfig {
+            asset_type: Some("AcaciaRendererAsset3D".into()),
+            rendering_path: Some(0),
+            isometric_angle: None,
+            features: Vec::new(),
+        };
+        acacia_render::config::apply_authored_pipeline(&mut app.world, &config).unwrap();
+        let light = app.world.spawn();
+        app.world.add_component(
+            light,
+            acacia_light3d::PointLight3D {
+                intensity: 80000.0,
+                range: 1000.0,
+                casts_shadows: true,
+                ..Default::default()
+            },
+        );
+        app.world.add_component(
+            light,
+            acacia_ecs::GlobalTransform3D {
+                position: glam::Vec3::new(0.0, 200.0, 0.0),
+                ..Default::default()
+            },
+        );
+    }
     let written = frame_writes(gpu, FRAMES, || {
         app.run_frame(FrameExecution::UpdateAndRender);
     });
+    if local_shadow {
+        assert_eq!(
+            app.world
+                .resource::<acacia_light3d::ShadowState>()
+                .local_shadows
+                .len(),
+            6,
+            "the actual local shadow views must be prepared every measured frame"
+        );
+    }
     written[STILL_FROM..].to_vec()
 }
 
@@ -44,8 +80,8 @@ fn still_frames_write_no_terrain_view() {
         return;
     }
     let gpu = counting_device();
-    let bare = still_frame_writes(&gpu, NO_TERRAIN);
-    let renderer = still_frame_writes(&gpu, TERRAIN_RENDERER);
+    let bare = still_frame_writes(&gpu, NO_TERRAIN, false);
+    let renderer = still_frame_writes(&gpu, TERRAIN_RENDERER, false);
     // A still camera finds the view the renderer streamed the frame before
     // in place.
     assert_eq!(renderer, bare);
@@ -57,9 +93,23 @@ fn still_frames_write_no_terrain_uniforms() {
         return;
     }
     let gpu = counting_device();
-    let renderer = still_frame_writes(&gpu, TERRAIN_RENDERER);
-    let terrain = still_frame_writes(&gpu, TERRAIN);
+    let renderer = still_frame_writes(&gpu, TERRAIN_RENDERER, false);
+    let terrain = still_frame_writes(&gpu, TERRAIN, false);
     // Each still frame draws the terrain into the G-buffer from where the
     // frame before drew it, so it writes no more than the renderer alone.
     assert_eq!(terrain, renderer);
+}
+
+#[test]
+fn still_forward_terrain_with_local_shadows_writes_no_extra_uniform_data() {
+    if try_init_gpu().is_none() {
+        return;
+    }
+    let gpu = counting_device();
+    let renderer = still_frame_writes(&gpu, TERRAIN_RENDERER, true);
+    let terrain = still_frame_writes(&gpu, TERRAIN, true);
+    assert_eq!(
+        terrain, renderer,
+        "unchanged local-shadow and forward terrain views must reuse their streamed uniforms"
+    );
 }

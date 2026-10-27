@@ -73,6 +73,7 @@ fn local_shadow_state() -> ShadowState {
     for face_index in 0..POINT_SHADOW_FACE_COUNT {
         state.local_shadows.push(LocalShadowData {
             view_proj: Mat4::IDENTITY,
+            world_position: Vec3::ZERO,
             viewport: [0, 0, 64, 64],
             uv_rect: [0.0, 0.0, 1.0, 1.0],
             light_index: 0,
@@ -84,6 +85,7 @@ fn local_shadow_state() -> ShadowState {
     }
     state.local_shadows.push(LocalShadowData {
         view_proj: Mat4::IDENTITY,
+        world_position: Vec3::ZERO,
         viewport: [0, 0, 64, 64],
         uv_rect: [0.0; 4],
         light_index: 1,

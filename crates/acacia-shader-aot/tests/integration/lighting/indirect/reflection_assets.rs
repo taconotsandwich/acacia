@@ -148,7 +148,7 @@ pub(super) fn packed_probes(
         .collect()
 }
 
-pub(in crate::lighting) fn sky(gpu: &GpuDevice, color: Vec3) -> EnvironmentLighting {
+pub(crate) fn sky(gpu: &GpuDevice, color: Vec3) -> EnvironmentLighting {
     let texture = gpu
         .create_texture(&api::TextureDescriptor {
             label: Some("reflection fixture sky"),
