@@ -40,9 +40,11 @@ pub(crate) struct SurfaceUniforms {
     choppiness: f32,
     half_footprint: [f32; 2],
     _padding: [f32; 2],
+    previous_origin: [f32; 3],
+    _previous_padding: f32,
 }
 
-const _: () = assert!(std::mem::size_of::<SurfaceUniforms>() == 128);
+const _: () = assert!(std::mem::size_of::<SurfaceUniforms>() == 144);
 
 impl SurfaceUniforms {
     /// The waves of `authored` as the cascades of `field` carry them.
@@ -67,8 +69,9 @@ impl SurfaceUniforms {
     }
 
     /// These waves on `authored` resting at `origin`, over what it covers.
-    fn placed(mut self, authored: &WaterSurface, origin: Vec3) -> Self {
+    fn placed(mut self, authored: &WaterSurface, origin: Vec3, previous_origin: Vec3) -> Self {
         self.origin = origin.to_array();
+        self.previous_origin = previous_origin.to_array();
         self.absorption = authored.absorption.to_array();
         self.scattering = authored.scattering.to_array();
         // An ocean covers the whole plane.
@@ -159,6 +162,10 @@ pub(crate) fn surface_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuErro
             cascade(2),
             cascade(3),
             cascade(4),
+            cascade(5),
+            cascade(6),
+            cascade(7),
+            cascade(8),
         ],
     })
 }
@@ -185,11 +192,14 @@ impl SurfaceBinding {
         let views: Vec<_> = field
             .cascades
             .iter()
-            .map(|cascade| {
-                cascade
-                    .texture
-                    .create_view(&TextureViewDescriptor::default())
-            })
+            .map(|cascade| &cascade.texture)
+            .chain(
+                field
+                    .cascades
+                    .iter()
+                    .map(|cascade| &cascade.previous_texture),
+            )
+            .map(|texture| texture.create_view(&TextureViewDescriptor::default()))
             .collect();
         let mut entries = vec![BindGroupEntry {
             binding: 0,
@@ -217,8 +227,9 @@ impl SurfaceBinding {
         encoder: &mut CommandEncoder,
         authored: &WaterSurface,
         origin: Vec3,
+        previous_origin: Vec3,
     ) {
-        let uniforms = self.waves.placed(authored, origin);
+        let uniforms = self.waves.placed(authored, origin, previous_origin);
         encoder.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
     }
 }

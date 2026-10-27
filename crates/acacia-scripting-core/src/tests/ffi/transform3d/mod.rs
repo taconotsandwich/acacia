@@ -3,6 +3,7 @@ include!("local_batches.rs");
 include!("local_overlay.rs");
 
 include!("dual_path.rs");
+include!("teleport.rs");
 
 #[cfg(test)]
 mod world_space_read_your_writes_tests {

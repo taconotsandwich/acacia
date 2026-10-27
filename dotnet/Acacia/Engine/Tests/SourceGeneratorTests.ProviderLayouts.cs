@@ -9,6 +9,7 @@ namespace Acacia.Engine.Tests;
 public partial class SourceGeneratorTests
 {
     private const string ProviderLayout = """
+type = "InputDeviceLayoutAsset"
 name = "SpecialPad"
 extends = "Gamepad"
 controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
@@ -79,16 +80,16 @@ controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
     }
 
     [Theory]
-    [InlineData("name='Pad'\nextends='Missing'", "Missing")]
-    [InlineData("name='Pad'\nextends='Pad'", "cycle")]
-    [InlineData("name='Pad'\ncontrols=[{name='Paddle',value='unknown'}]", "unknown")]
-    [InlineData("name='Pad'\ncontrols=[{name='Paddle',value='button',usage=['Launch']}]", "usage")]
+    [InlineData("type='InputDeviceLayoutAsset'\nname='Pad'\nextends='Missing'", "Missing")]
+    [InlineData("type='InputDeviceLayoutAsset'\nname='Pad'\nextends='Pad'", "cycle")]
+    [InlineData("type='InputDeviceLayoutAsset'\nname='Pad'\ncontrols=[{name='Paddle',value='unknown'}]", "unknown")]
+    [InlineData("type='InputDeviceLayoutAsset'\nname='Pad'\ncontrols=[{name='Paddle',value='button',usage=['Launch']}]", "usage")]
     public void ProviderLayoutErrorsAreBuildDiagnostics(string layout, string detail)
     {
         var compilation = CSharpCompilation.Create("InvalidLayout", references: ProviderReferences(),
             options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() },
-            additionalTexts: new[] { new InMemoryAdditionalText("/provider/layouts/Pad.toml", layout) },
+            additionalTexts: new[] { new InMemoryAdditionalText("/provider/layouts/Pad.acaciadata", layout) },
             optionsProvider: new TestAnalyzerConfigOptionsProvider(new Dictionary<string, string>
             {
                 ["build_property.AcaciaGameAssembly"] = "true",
@@ -97,7 +98,7 @@ controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
         driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
         var error = Assert.Single(diagnostics, diagnostic => diagnostic.Id == "ACACIA802");
         Assert.Contains(detail, error.GetMessage());
-        Assert.Equal("/provider/layouts/Pad.toml", error.Location.GetLineSpan().Path);
+        Assert.Equal("/provider/layouts/Pad.acaciadata", error.Location.GetLineSpan().Path);
     }
 
     [Theory]
@@ -164,9 +165,9 @@ public class Pad : InputDeviceProvider
         };
         var files = new AdditionalText[]
         {
-            new InMemoryAdditionalText("/provider/layouts/SpecialPad.toml", ProviderLayout),
-            new InMemoryAdditionalText("/engine/layouts/Gamepad.toml", "name = 'Gamepad'\ncontrols = [{name='South',value='button'}]"),
-            new InMemoryAdditionalText("/other/layouts/Foreign.toml", "name = 'Foreign'\ncontrols = [{name='Extra',value='axis'}]"),
+            new InMemoryAdditionalText("/provider/layouts/SpecialPad.acaciadata", ProviderLayout),
+            new InMemoryAdditionalText("/engine/layouts/Gamepad.acaciadata", "type = 'InputDeviceLayoutAsset'\nname = 'Gamepad'\ncontrols = [{name='South',value='button'}]"),
+            new InMemoryAdditionalText("/other/layouts/Foreign.acaciadata", "type = 'InputDeviceLayoutAsset'\nname = 'Foreign'\ncontrols = [{name='Extra',value='axis'}]"),
         };
         driver = CSharpGeneratorDriver.Create(new[] { new BehaviourRegistrationGenerator().AsSourceGenerator(),
             new DataAssetGenerator().AsSourceGenerator(), new InputActionsGenerator().AsSourceGenerator() }, additionalTexts: files,

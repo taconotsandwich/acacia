@@ -47,6 +47,7 @@ pub mod transform2d;
 pub mod transform3d;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod transform_depth;
+mod transform_motion;
 pub mod world;
 pub mod world_access;
 
@@ -93,5 +94,6 @@ pub use tags::{Name, TagId, TagMatch, TagQuery, TagQueryMode, TagRegistry, Tags}
 pub use transform2d::{decompose_affine_2d, Affine2D, GlobalTransform2D, LocalTransform2D};
 #[cfg(feature = "dimension-3d")]
 pub use transform3d::{GlobalTransform3D, LocalTransform3D};
+pub use transform_motion::{TransformMotionResets, TransformTeleportError};
 pub use world::World;
 pub use world_access::{ComponentRow, ComponentRowMut, WorldAccess};

@@ -318,4 +318,63 @@ public class TransformFrameCacheTests
             TransformFrameCache.Discard();
         }
     }
+    [Fact]
+    public void TeleportCheckpointPreservesOrderAndInvalidatesDescendantWorldCache()
+    {
+        var entity = new Entity { Bits = 0x0000000100000950UL };
+        var child = new Entity { Bits = 0x0000000100000960UL };
+        var pose = new FfiTransform3D
+        {
+            Position = new Vec3 { X = 1f },
+            Rotation = new Quat { W = 1f },
+            Scale = new Vec3 { X = 1f, Y = 1f, Z = 1f },
+        };
+        var flushes = new List<float>();
+        TransformFrameCache.FlushOverrideForTests = (_, local3D) =>
+        {
+            foreach (var value in local3D.Values)
+                flushes.Add(value.Position.X);
+        };
+        try
+        {
+            TransformFrameCache.BeginPhase();
+            TransformFrameCache.Begin();
+            Assert.True(TransformFrameCache.TryQueueLocal3D(entity, pose));
+            TransformFrameCache.End();
+
+            TransformFrameCache.Begin();
+            pose.Position.X = 2f;
+            Assert.True(TransformFrameCache.TryQueueLocal3D(entity, pose));
+            TransformFrameCache.StoreWorld3D(child, pose);
+            Assert.True(TransformFrameCache.TryReadWorld3D(child, out _));
+            TransformFrameCache.CommitPendingWritesForTeleport();
+            Assert.Equal([1f, 2f], flushes);
+            Assert.Equal(0, TransformFrameCache.PendingLocal3DWriteCountForTests);
+            Assert.Equal(0, TransformFrameCache.PendingPhaseLocal3DWriteCountForTests);
+
+            pose.Position.X = 10f;
+            TransformFrameCache.RecordTeleport3D(entity, pose);
+            Assert.True(TransformFrameCache.TryReadLocal3D(entity, out var visible));
+            Assert.Equal(10f, visible.Position.X);
+            Assert.False(TransformFrameCache.TryReadWorld3D(child, out _));
+            Assert.True(TransformFrameCache.TryQueueLocal3D(entity, pose));
+            Assert.Equal(0, TransformFrameCache.PendingLocal3DWriteCountForTests);
+
+            pose.Position.X = 11f;
+            Assert.True(TransformFrameCache.TryQueueLocal3D(entity, pose));
+            TransformFrameCache.End();
+            TransformFrameCache.Begin();
+            Assert.True(TransformFrameCache.TryReadLocal3D(entity, out visible));
+            Assert.Equal(11f, visible.Position.X);
+            TransformFrameCache.End();
+            TransformFrameCache.EndPhase();
+            Assert.Equal([1f, 2f, 11f], flushes);
+        }
+        finally
+        {
+            TransformFrameCache.FlushOverrideForTests = null;
+            TransformFrameCache.Discard();
+        }
+    }
+
 }

@@ -12,6 +12,9 @@
 // only the cells near its footprint and only the pixels inside it.
 #import "../common/uniforms.wgsl"
 #import "../common/math.wgsl"
+#ifdef HAS_MOTION
+#import "../common/motion.wgsl"
+#endif
 #import "../light/types.wgsl"
 
 struct SurfaceUniforms {
@@ -39,6 +42,7 @@ struct SurfaceUniforms {
     // Half the size of a lake along world X and Z, m, about the origin; the
     // largest float for an ocean.
     half_footprint: vec2<f32>,
+    previous_origin: vec3<f32>,
 };
 
 @group(2) @binding(0) var<uniform> surface: SurfaceUniforms;
@@ -47,6 +51,12 @@ struct SurfaceUniforms {
 @group(2) @binding(2) var cascade1: texture_2d<f32>;
 @group(2) @binding(3) var cascade2: texture_2d<f32>;
 @group(2) @binding(4) var cascade3: texture_2d<f32>;
+#ifdef HAS_MOTION
+@group(2) @binding(5) var previous_cascade0: texture_2d<f32>;
+@group(2) @binding(6) var previous_cascade1: texture_2d<f32>;
+@group(2) @binding(7) var previous_cascade2: texture_2d<f32>;
+@group(2) @binding(8) var previous_cascade3: texture_2d<f32>;
+#endif
 // What the scene drew before the water (water/scene.wgsl): its colour, in
 // the units of `hdr`, and its depth.
 @group(3) @binding(0) var scene_color: texture_2d<f32>;
@@ -90,56 +100,13 @@ struct VertexOutput {
     @location(0) world_position: vec3<f32>,
     // The rest point under the vertex, m from the surface's origin.
     @location(1) local: vec2<f32>,
+#ifdef HAS_MOTION
+    @location(2) current_clip: vec4<f32>,
+    @location(3) previous_clip: vec4<f32>,
+#endif
 };
 
-fn texel(cascade: u32, coord: vec2<i32>) -> vec3<f32> {
-    switch cascade {
-        case 0u: {
-            return textureLoad(cascade0, coord, 0).xyz;
-        }
-        case 1u: {
-            return textureLoad(cascade1, coord, 0).xyz;
-        }
-        case 2u: {
-            return textureLoad(cascade2, coord, 0).xyz;
-        }
-        default: {
-            return textureLoad(cascade3, coord, 0).xyz;
-        }
-    }
-}
-
-// The cascade's displacement at `local`, bilinear between the texels of its
-// periodic patch. Resolutions are powers of two, so a mask wraps the patch.
-fn cascade_sample(cascade: u32, local: vec2<f32>) -> vec3<f32> {
-    let resolution = i32(surface.resolutions[cascade]);
-    let cell = fract(local / surface.patch_sizes[cascade]) * f32(resolution);
-    let base = floor(cell);
-    let blend = cell - base;
-    let wrap = vec2<i32>(resolution - 1);
-    let low = vec2<i32>(base) & wrap;
-    let high = (low + vec2<i32>(1)) & wrap;
-    let near = mix(texel(cascade, low), texel(cascade, vec2<i32>(high.x, low.y)), blend.x);
-    let far = mix(texel(cascade, vec2<i32>(low.x, high.y)), texel(cascade, high), blend.x);
-    return mix(near, far, blend.y);
-}
-
-// How much of the cascade a sample `footprint` m wide carries: all of it
-// while its shortest wave spans four footprints, none once it spans two.
-fn cascade_weight(cascade: u32, footprint: f32) -> f32 {
-    return saturate(surface.shortest_waves[cascade] / (2.0 * footprint) - 1.0);
-}
-
-fn displacement(local: vec2<f32>, footprint: f32) -> vec3<f32> {
-    var sum = vec3<f32>(0.0);
-    for (var cascade = 0u; cascade < CASCADES; cascade = cascade + 1u) {
-        let weight = cascade_weight(cascade, footprint);
-        if (weight > 0.0) {
-            sum = sum + weight * cascade_sample(cascade, local);
-        }
-    }
-    return sum;
-}
+#import "displacement.wgsl"
 
 // The cell of a ring level: the GRID x GRID square less the GRID / 2 square
 // hole at `hole` where the level inside it lies. The rows above and below
@@ -160,11 +127,7 @@ fn ring_cell(cell: u32, hole: vec2<i32>) -> vec2<i32> {
 
 // Level 0 is drawn by the vertices below LEVEL_ZERO_VERTICES; each ring by
 // one instance of the vertices above, level `instance + 1`.
-@vertex
-fn vs_main(
-    @builtin(vertex_index) vertex: u32,
-    @builtin(instance_index) instance: u32,
-) -> VertexOutput {
+fn surface_vertex(vertex: u32, instance: u32, history: bool) -> VertexOutput {
     var out: VertexOutput;
     var level = 0u;
     var cell = vertex / 6u;
@@ -208,13 +171,41 @@ fn vs_main(
     // both sides of the seam between two levels.
     let footprint = max(BASE_SPACING, length(rest - eye) * 4.0 / f32(GRID));
     let local = rest - surface.origin.xz;
-    let lift = displacement(local, footprint);
+    let lift = displacement(local, footprint, false);
     let world_position = vec3<f32>(rest.x + lift.x, surface.origin.y + lift.y, rest.y + lift.z);
     out.clip_position = camera.view_proj * vec4<f32>(world_position, 1.0);
     out.world_position = world_position;
     out.local = local;
+#ifdef HAS_MOTION
+    // The same material point and current footprint, independent of clipmap recentering.
+    var previous = world_position;
+    if history {
+        previous = surface.previous_origin + vec3<f32>(local.x, 0.0, local.y)
+            + displacement(local, footprint, true);
+    }
+    out.current_clip = camera.unjittered_view_proj * vec4<f32>(world_position, 1.0);
+    out.previous_clip = camera.prev_view_proj * vec4<f32>(previous, 1.0);
+#endif
     return out;
 }
+
+@vertex
+fn vs_main(
+    @builtin(vertex_index) vertex: u32,
+    @builtin(instance_index) instance: u32,
+) -> VertexOutput {
+    return surface_vertex(vertex, instance, true);
+}
+
+#ifdef HAS_MOTION
+@vertex
+fn vs_reset(
+    @builtin(vertex_index) vertex: u32,
+    @builtin(instance_index) instance: u32,
+) -> VertexOutput {
+    return surface_vertex(vertex, instance, false);
+}
+#endif
 
 fn fresnel(cos_theta: f32) -> f32 {
     return WATER_F0 + (1.0 - WATER_F0) * pow(1.0 - saturate(cos_theta), 5.0);
@@ -294,9 +285,9 @@ fn scene_point(uv: vec2<f32>, depth: f32) -> vec3<f32> {
 fn surface_height(place: vec2<f32>) -> f32 {
     var rest = place;
     for (var attempt = 0u; attempt < INVERSION_ROUNDS; attempt = attempt + 1u) {
-        rest = place - displacement(rest, BASE_SPACING).xz;
+        rest = place - displacement(rest, BASE_SPACING, false).xz;
     }
-    return surface.origin.y + displacement(rest, BASE_SPACING).y;
+    return surface.origin.y + displacement(rest, BASE_SPACING, false).y;
 }
 
 // Whether `point` lies under the surface, inside its footprint.
@@ -439,8 +430,24 @@ fn under_side(in: VertexOutput, normal: vec3<f32>, view_dir: vec3<f32>, foam: f3
     return seen * exp(-extinction * path) + in_scatter(eye, -view_dir, path) * camera.pre_exposure;
 }
 
+struct SurfaceOutput {
+    @location(0) color: vec4<f32>,
+#ifdef HAS_MOTION
+    @location(1) motion: vec2<f32>,
+#endif
+};
+
+fn surface_output(in: VertexOutput, color: vec4<f32>) -> SurfaceOutput {
+    var out: SurfaceOutput;
+    out.color = color;
+#ifdef HAS_MOTION
+    out.motion = object_motion(in.current_clip, in.previous_clip);
+#endif
+    return out;
+}
+
 @fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+fn fs_main(in: VertexOutput) -> SurfaceOutput {
     let footprint = max(length(dpdx(in.local)), length(dpdy(in.local)));
     // A lake holds no water outside its footprint.
     if (any(abs(in.local) > surface.half_footprint)) {
@@ -459,8 +466,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let step = surface.patch_sizes[cascade] / f32(surface.resolutions[cascade]);
         let along_x = vec2<f32>(step, 0.0);
         let along_z = vec2<f32>(0.0, step);
-        let d_dx = cascade_sample(cascade, in.local + along_x) - cascade_sample(cascade, in.local - along_x);
-        let d_dz = cascade_sample(cascade, in.local + along_z) - cascade_sample(cascade, in.local - along_z);
+        let d_dx = cascade_sample(cascade, in.local + along_x, false) - cascade_sample(cascade, in.local - along_x, false);
+        let d_dz = cascade_sample(cascade, in.local + along_z, false) - cascade_sample(cascade, in.local - along_z, false);
         tangent_x = tangent_x + weight * d_dx / (2.0 * step);
         tangent_z = tangent_z + weight * d_dz / (2.0 * step);
     }
@@ -477,7 +484,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let view_dir = normalize(camera.camera_position - in.world_position);
     // An eye under the surface sees its under side.
     if (dot(normal, view_dir) < 0.0 && camera.camera_position.y < in.world_position.y) {
-        return vec4<f32>(min(under_side(in, normal, view_dir, foam), vec3<f32>(MAX_RADIANCE)), 1.0);
+        return surface_output(in, vec4<f32>(min(under_side(in, normal, view_dir, foam), vec3<f32>(MAX_RADIANCE)), 1.0));
     }
     let n_dot_v = max(dot(normal, view_dir), 1e-4);
     let extinction = surface.absorption + surface.scattering;
@@ -559,5 +566,5 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // Where the scene rises to meet the water, the water fades out.
     let shore = select(saturate((in.world_position.y - behind.y) / SHORE_DEPTH), 1.0, behind_depth >= 1.0);
     let scene = textureSampleLevel(scene_color, scene_sampler, here, 0.0).rgb;
-    return vec4<f32>(mix(scene, lit, shore), 1.0);
+    return surface_output(in, vec4<f32>(mix(scene, lit, shore), 1.0));
 }

@@ -18,6 +18,9 @@ var<storage, read> deformation_inputs: array<u32>;
 @group(0) @binding(2)
 var<storage, read_write> output_vertices: array<u32>;
 
+@group(0) @binding(4)
+var<storage, read_write> previous_vertices: array<u32>;
+
 @group(0) @binding(3)
 var<uniform> params: DeformationParams;
 
@@ -69,6 +72,7 @@ fn cs_main(@builtin(global_invocation_id) invocation: vec3<u32>) {
 
     let vertex_word = vertex * 16u;
     for (var word = 0u; word < 16u; word += 1u) {
+        previous_vertices[vertex_word + word] = output_vertices[vertex_word + word];
         output_vertices[vertex_word + word] = base_vertices[vertex_word + word];
     }
 

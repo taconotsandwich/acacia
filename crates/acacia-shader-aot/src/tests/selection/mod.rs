@@ -160,5 +160,5 @@ fn water_selects_its_cascades_scene_copy_and_surface_without_other_draw_shaders(
         set_names(&registries),
         BTreeSet::from(["water_cascades", "water_scene", "water_surface"])
     );
-    assert_eq!(variant_count(&registries), 3);
+    assert_eq!(variant_count(&registries), 4);
 }

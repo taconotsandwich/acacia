@@ -46,3 +46,7 @@ mod network;
 #[cfg(feature = "acacia-terrain3d")]
 #[path = "script_lifecycle/terrain.rs"]
 mod terrain;
+
+#[cfg(feature = "dimension-3d")]
+#[path = "script_lifecycle/teleport.rs"]
+mod teleport;

@@ -344,7 +344,7 @@ fn sun_and_occluder(app: &mut App) {
     shadow_occluder(app, FACE + Vec3::new(-20.0, 0.0, 20.0), 8.0);
 }
 
-fn shadow_occluder(app: &mut App, position: Vec3, size: f32) {
+fn shadow_occluder(app: &mut App, position: Vec3, size: f32) -> acacia_ecs::Entity {
     let material = MaterialId(AssetId::new());
     app.world
         .resource_mut::<MaterialStore>()
@@ -372,6 +372,7 @@ fn shadow_occluder(app: &mut App, position: Vec3, size: f32) {
             scale: Vec3::splat(size),
         },
     );
+    occluder
 }
 
 #[test]

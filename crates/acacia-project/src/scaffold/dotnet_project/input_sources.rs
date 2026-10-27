@@ -34,22 +34,22 @@ pub(super) fn additional_files(
         for (name, source) in [
             (
                 "Keyboard",
-                include_str!("../../../../acacia-input/layouts/Keyboard.toml"),
+                include_str!("../../../../acacia-input/layouts/Keyboard.acaciadata"),
             ),
             (
                 "Mouse",
-                include_str!("../../../../acacia-input/layouts/Mouse.toml"),
+                include_str!("../../../../acacia-input/layouts/Mouse.acaciadata"),
             ),
             (
                 "Gamepad",
-                include_str!("../../../../acacia-input/layouts/Gamepad.toml"),
+                include_str!("../../../../acacia-input/layouts/Gamepad.acaciadata"),
             ),
             (
                 "TouchScreen",
-                include_str!("../../../../acacia-input/layouts/TouchScreen.toml"),
+                include_str!("../../../../acacia-input/layouts/TouchScreen.acaciadata"),
             ),
         ] {
-            let path = directory.join(format!("{name}.toml"));
+            let path = directory.join(format!("{name}.acaciadata"));
             if std::fs::read_to_string(&path).ok().as_deref() != Some(source) {
                 std::fs::write(&path, source)?;
             }
@@ -76,7 +76,7 @@ pub(super) fn additional_files(
         paths.extend(provider_layouts);
     }
     let own_layouts = if packages.contains("acacia-input") {
-        "\n    <AdditionalFiles Include=\"$(MSBuildProjectDirectory)/layouts/**/*.toml\" Exclude=\"@(AdditionalFiles)\" />"
+        "\n    <AdditionalFiles Include=\"$(MSBuildProjectDirectory)/layouts/**/*.acaciadata\" Exclude=\"@(AdditionalFiles)\" />"
     } else {
         ""
     };
@@ -102,7 +102,7 @@ fn collect_layouts(directory: &Path, paths: &mut Vec<PathBuf>) -> std::io::Resul
         } else if path.is_file()
             && path
                 .extension()
-                .is_some_and(|extension| extension == "toml")
+                .is_some_and(|extension| extension == "acaciadata")
         {
             paths.push(path.canonicalize()?);
         }

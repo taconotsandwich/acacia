@@ -36,7 +36,13 @@ impl Plugin for WaterPlugin {
         {
             app.world
                 .insert_resource(crate::gpu::WaterGpuFields::default());
-            app.add_exclusive_system(Phase::PreRender, crate::gpu::update_gpu_water);
+            app.add_exclusive_system_to_set(
+                Phase::PreRender,
+                "WaterGpu",
+                crate::gpu::update_gpu_water,
+            );
+            app.schedule
+                .configure_set_order(Phase::PreRender, "CollectDrawLists", "WaterGpu");
         }
     }
 }

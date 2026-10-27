@@ -271,6 +271,30 @@ internal static class TransformFrameCache
         state.PhaseDirtyLocal3D.Clear();
     }
 
+    internal static void CommitPendingWritesForTeleport()
+    {
+        FlushCommittedPhaseWritesForNativeRead();
+        var state = t_state;
+        if (state == null)
+            return;
+        if (state.DirtyLocal2D.Count == 0 && state.DirtyLocal3D.Count == 0)
+            return;
+        Flush(state.DirtyLocal2D, state.DirtyLocal3D);
+        state.DirtyLocal2D.Clear();
+        state.DirtyLocal3D.Clear();
+    }
+
+    internal static void RecordTeleport3D(Entity entity, FfiTransform3D transform)
+    {
+        var state = t_state;
+        if (state == null)
+            return;
+        state.Local3D[entity.Bits] = transform;
+        if (state.PhaseActive)
+            state.PhaseLatestLocal3D[entity.Bits] = transform;
+        state.World3D.Clear();
+    }
+
     private static void Flush(
         IReadOnlyDictionary<ulong, FfiTransform2D> dirtyLocal2D,
         IReadOnlyDictionary<ulong, FfiTransform3D> dirtyLocal3D)

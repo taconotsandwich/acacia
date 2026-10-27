@@ -107,6 +107,46 @@ pub unsafe extern "C" fn acacia_entity_set_transform_3d(
     }
 }
 
+/// Set the entity's local pose without its jump contributing object motion.
+///
+/// # Safety
+///
+/// `transform` must point to a valid, readable `FfiTransform3D`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_entity_teleport_transform_3d(
+    entity: FfiEntity,
+    transform: *const FfiTransform3D,
+) -> StatusCode {
+    if transform.is_null() {
+        set_last_error("null input pointer");
+        return StatusCode::InvalidArgument;
+    }
+    let entity = acacia_core::Entity::from(entity);
+    // Refusal must precede overlay/enqueue, not merely the eventual flush.
+    match with_world(|world| world.validate_transform_motion_write(entity)) {
+        Some(Ok(())) => {}
+        Some(Err(error)) => return teleport_status(Err(error)),
+        None => {
+            set_last_error("no world pointer set");
+            return StatusCode::InternalError;
+        }
+    }
+    if let Some(status) = access::guard_transform_insert(entity, crate::node_guard::DIMENSION_3D) {
+        return status;
+    }
+    let transform = unsafe { *transform };
+    if crate::script_commands::is_deferred() {
+        crate::script_commands::overlay_record_transform(entity, transform);
+        access::enqueue(crate::script_commands::CoreCommand::TeleportTransform { entity, transform });
+        return StatusCode::Ok;
+    }
+    with_world_mut(|world| teleport_status(world.teleport_transform_3d(entity, transform.into())))
+        .unwrap_or_else(|| {
+            set_last_error("no exclusive world access");
+            StatusCode::InternalError
+        })
+}
+
 /// Overwrite a batch of entities' `LocalTransform3D` components.
 ///
 /// Each item follows [`acacia_entity_set_transform_3d`] semantics, including

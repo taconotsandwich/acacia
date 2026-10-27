@@ -122,6 +122,11 @@ pub enum CoreCommand {
         transform: FfiTransform3D,
     },
     #[cfg(all(feature = "managed", feature = "dimension-3d"))]
+    TeleportTransform {
+        entity: Entity,
+        transform: FfiTransform3D,
+    },
+    #[cfg(all(feature = "managed", feature = "dimension-3d"))]
     SetPosition {
         entity: Entity,
         position: [f32; 3],

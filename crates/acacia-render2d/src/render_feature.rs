@@ -56,6 +56,7 @@ use crate::sprite_asset::{Sprite, TextureAtlas};
 use acacia_ecs::Active;
 
 mod contributor;
+pub(crate) mod motion;
 #[cfg(feature = "lighting-2d")]
 pub(crate) mod world_lighting;
 pub use contributor::{
@@ -68,6 +69,8 @@ pub use contributor::{
 /// right texture and pipeline without re-walking the world.
 #[derive(Debug, Clone)]
 pub struct CollectedSprite {
+    /// Renderable identity for the current view's motion history.
+    pub entity: Entity,
     /// Sort key (see [`crate::sort_key`]).
     pub sort_key: u128,
     /// The GPU-ready instance struct.
@@ -356,6 +359,7 @@ pub(crate) fn collect_sprites_into(
         scratch.sprites_with_entity.push((
             c.entity,
             CollectedSprite {
+                entity: c.entity,
                 sort_key,
                 instance,
                 atlas_asset: sprite.atlas.id(),

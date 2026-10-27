@@ -58,6 +58,10 @@ impl DeformationInputLayout {
 #[derive(Clone, Debug)]
 pub(super) struct SkinnedMeshGpuBuffer {
     pub(super) output: BufferHandle,
+    previous: BufferHandle,
+    seen_frame: u64,
+    history_valid: bool,
+    moving: bool,
     pub(super) output_capacity: usize,
     pub(super) deformation_inputs: BufferHandle,
     pub(super) deformation_capacity: usize,
@@ -86,6 +90,7 @@ pub struct SkinnedMeshGpuStore {
     deformer: Option<SkinnedMeshDeformerGpu>,
     deformer_generation: u64,
     pending_dispatches: Mutex<Vec<(Entity, SkinnedMeshDispatch)>>,
+    frame: u64,
 }
 
 impl Resource for SkinnedMeshGpuStore {}
@@ -97,7 +102,24 @@ impl SkinnedMeshGpuStore {
             deformer: None,
             deformer_generation: 0,
             pending_dispatches: Mutex::new(Vec::new()),
+            frame: 0,
         }
+    }
+
+    /// Advances deformation history once before any camera or shadow collection.
+    pub fn begin_frame(&mut self) {
+        self.frame = self.frame.wrapping_add(1);
+        for entry in self.buffers.values_mut() {
+            entry.history_valid = entry.seen_frame.wrapping_add(1) == self.frame;
+            entry.moving = false;
+        }
+    }
+
+    /// Previous vertices only when this frame changed a continuously visible mesh.
+    pub fn previous_vertices(&self, entity: Entity) -> Option<BufferHandle> {
+        self.buffers
+            .get(&entity)
+            .and_then(|entry| entry.moving.then_some(entry.previous))
     }
 
     pub fn install_deformer(&mut self, deformer: SkinnedMeshDeformerGpu) {
@@ -138,7 +160,7 @@ impl SkinnedMeshGpuStore {
 
         if needs_recreate {
             self.remove(entity, buffers);
-            let entry = create_entry(
+            let mut entry = create_entry(
                 mesh,
                 renderer,
                 base_vertices,
@@ -149,6 +171,7 @@ impl SkinnedMeshGpuStore {
                 gpu,
                 buffers,
             )?;
+            entry.seen_frame = self.frame;
             let output = entry.output;
             let dispatch = dispatch_for(&entry);
             self.buffers.insert(entity, entry);
@@ -161,6 +184,8 @@ impl SkinnedMeshGpuStore {
                 .buffers
                 .get_mut(&entity)
                 .expect("checked skinned GPU entry disappeared");
+            entry.seen_frame = self.frame;
+            entry.moving = entry.history_valid;
             update_entry(entry, renderer, buffers, uploads)
                 .map(|()| (entry.output, dispatch_for(entry)))
         };
@@ -208,6 +233,7 @@ impl SkinnedMeshGpuStore {
             return false;
         };
         let _ = buffers.destroy(entry.output);
+        let _ = buffers.destroy(entry.previous);
         let _ = buffers.destroy(entry.deformation_inputs);
         let _ = buffers.destroy(entry.params);
         self.pending_dispatches
@@ -226,7 +252,10 @@ impl SkinnedMeshGpuStore {
             .buffers
             .keys()
             .copied()
-            .filter(|entity| !live_entities.contains(entity))
+            .filter(|entity| {
+                !live_entities.contains(entity)
+                    && self.buffers[entity].seen_frame.wrapping_add(1) < self.frame
+            })
             .collect::<Vec<_>>();
         let count = stale.len();
         for entity in stale {
@@ -240,14 +269,17 @@ impl SkinnedMeshGpuStore {
     }
 
     pub fn get_current(
-        &self,
+        &mut self,
         entity: Entity,
         mesh: &Arc<Mesh>,
         geometry_revision: u64,
     ) -> Option<BufferHandle> {
-        self.buffers.get(&entity).and_then(|entry| {
-            (entry.geometry_revision == geometry_revision && Arc::ptr_eq(&entry.mesh, mesh))
-                .then_some(entry.output)
+        self.buffers.get_mut(&entity).and_then(|entry| {
+            if entry.geometry_revision != geometry_revision || !Arc::ptr_eq(&entry.mesh, mesh) {
+                return None;
+            }
+            entry.seen_frame = self.frame;
+            Some(entry.output)
         })
     }
 
@@ -286,6 +318,14 @@ fn create_entry(
             usage: BufferUsages::VERTEX | BufferUsages::STORAGE | BufferUsages::COPY_SRC,
         },
     );
+    let previous = buffers.create(
+        gpu,
+        &BufferDescriptor {
+            label: "skinned_mesh_previous_vertices",
+            size: output_size as u64,
+            usage: BufferUsages::VERTEX | BufferUsages::STORAGE,
+        },
+    );
     let deformation_words = pack_deformation_inputs(renderer, mesh.positions.len(), layout);
     let deformation_inputs = buffers.create_init(
         gpu,
@@ -306,11 +346,13 @@ fn create_entry(
         base_vertices,
         deformation_inputs,
         output,
+        previous,
         params,
     ) {
         Ok(bind_group) => bind_group,
         Err(_) => {
             let _ = buffers.destroy(output);
+            let _ = buffers.destroy(previous);
             let _ = buffers.destroy(deformation_inputs);
             let _ = buffers.destroy(params);
             return None;
@@ -318,6 +360,10 @@ fn create_entry(
     };
     Some(SkinnedMeshGpuBuffer {
         output,
+        previous,
+        seen_frame: 0,
+        history_valid: false,
+        moving: false,
         output_capacity: output_size,
         deformation_inputs,
         deformation_capacity: layout.total_bytes(),

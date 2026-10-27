@@ -41,6 +41,7 @@ fn build_prepared_atlases_dedups_and_preserves_order() {
     let atlas_a = AssetId::new();
     let atlas_b = AssetId::new();
     let mk = |asset_id, texture| CollectedSprite {
+        entity: acacia_core::Entity::new(0, 0),
         sort_key: 0,
         instance: SpriteInstance {
             affine2_row0: [0.0; 3],
@@ -82,6 +83,7 @@ fn build_prepared_atlases_reuses_metadata_scratch() {
     let atlas_b = AssetId::new();
     let atlas_c = AssetId::new();
     let mk = |asset_id| CollectedSprite {
+        entity: acacia_core::Entity::new(0, 0),
         sort_key: 0,
         instance: SpriteInstance {
             affine2_row0: [0.0; 3],
@@ -123,6 +125,7 @@ fn build_prepared_atlases_emits_placeholder_for_unresolved_texture() {
     use crate::instance::SpriteInstance;
     let atlas = AssetId::new();
     let sprite = CollectedSprite {
+        entity: acacia_core::Entity::new(0, 0),
         sort_key: 0,
         instance: SpriteInstance {
             affine2_row0: [0.0; 3],
@@ -158,6 +161,7 @@ fn resolves_sprite_normal_map_via_bindings() {
     let normal_image_id = AssetId::new();
     let normal_handle = Handle::<Texture>::new(normal_image_id);
     let sprite_with_normal = CollectedSprite {
+        entity: acacia_core::Entity::new(0, 0),
         sort_key: 0,
         instance: SpriteInstance {
             affine2_row0: [0.0; 3],
@@ -194,6 +198,7 @@ fn leaves_sprite_normal_none_without_normal_map() {
 
     let atlas = AssetId::new();
     let sprite = CollectedSprite {
+        entity: acacia_core::Entity::new(0, 0),
         sort_key: 0,
         instance: SpriteInstance {
             affine2_row0: [0.0; 3],

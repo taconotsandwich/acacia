@@ -1,0 +1,134 @@
+use super::*;
+use acacia_render3d::{SkinInfluence, SkinnedMeshRenderer3D};
+use glam::Mat4;
+
+fn skin_cube(app: &mut App, entity: Entity) {
+    let count = app
+        .world
+        .get_component::<MeshFilter3D>(entity)
+        .unwrap()
+        .mesh
+        .get()
+        .unwrap()
+        .positions
+        .len();
+    let mut skin = SkinnedMeshRenderer3D::default();
+    skin.set_skinning(
+        vec![Mat4::IDENTITY],
+        vec![
+            SkinInfluence {
+                joints: [0; 4],
+                weights: [1.0, 0.0, 0.0, 0.0],
+            };
+            count
+        ],
+    );
+    app.world.add_component(entity, skin);
+}
+
+fn assert_motion(image: &[u8], scale: f32, expected: Option<Vec2>) {
+    let coordinate = (16.0 * scale) as u32;
+    let offset = ((coordinate * SIZE + coordinate) * 4) as usize;
+    let pixel = &image[offset..offset + 4];
+    assert_eq!(pixel[3], 255, "the output probe must execute");
+    assert_eq!(
+        pixel[2],
+        if expected.is_some() { 255 } else { 0 },
+        "deformed surface motion ownership: {pixel:?}"
+    );
+    if let Some(expected) = expected {
+        let got = Vec2::new(f32::from(pixel[0]), f32::from(pixel[1])) / 255.0;
+        let want = Vec2::splat(0.5) + expected * scale / 16.0;
+        assert!(
+            got.distance(want) < 0.012,
+            "motion {got:?}, expected {want:?}"
+        );
+    }
+}
+
+#[test]
+fn skinned_motion_preserves_previous_deformation_for_each_output() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for (samples, scale) in [(1, 1.0), (4, 1.0), (1, 0.5), (4, 0.5)] {
+        let (mut app, target, camera) = composed_mixed_app(
+            &gpu,
+            false,
+            &[("motion-vectors-test", TEST_SHADERS)],
+            true,
+            samples,
+        );
+        look_orthographically(&mut app, camera);
+        app.world
+            .resource_mut::<acacia_render::RenderTargetSettings>()
+            .render_scale = scale;
+        let other = app.world.spawn();
+        let mut other_camera = app.world.get_component::<Camera3D>(camera).unwrap().clone();
+        other_camera.priority += 1;
+        let other_transform = *app
+            .world
+            .get_component::<GlobalTransform3D>(camera)
+            .unwrap();
+        app.world.add_component(other, other_camera);
+        app.world.add_component(other, other_transform);
+        install_probe(&mut app, &gpu);
+        let other_probe = super::super::render2d_frame::texture(
+            &gpu,
+            app.world.resource_mut::<TextureStore>(),
+            TextureFormat::Rgba8Unorm,
+        );
+        app.world
+            .resource_mut::<MotionProbe>()
+            .outputs
+            .insert(other, other_probe);
+        let moving = spawn_cube(&mut app, unlit_blue(), Vec2::new(4.0, 10.0));
+        skin_cube(&mut app, moving);
+        let (_, initial) = render_probed(&mut app, &target, &gpu);
+        assert_motion(&initial, scale, None);
+        {
+            let skin = app
+                .world
+                .get_component_mut::<SkinnedMeshRenderer3D>(moving)
+                .unwrap();
+            let count = skin.influences().len();
+            skin.set_skin_matrices(vec![Mat4::from_translation(Vec3::new(0.25, 0.0, 0.0))]);
+            skin.set_morph_deltas(vec![[0.0, 0.125, 0.0]; count], Vec::new());
+        }
+        app.world
+            .get_component_mut::<GlobalTransform3D>(other)
+            .unwrap()
+            .position
+            .x += 4.0;
+        let (_, moved) = render_probed(&mut app, &target, &gpu);
+        assert_motion(&moved, scale, Some(Vec2::new(4.0, -2.0)));
+        let textures = app.world.resource::<TextureStore>();
+        let second = pollster::block_on(acacia_gpu::read_texture_rgba8(
+            &gpu,
+            textures.texture(other_probe).unwrap(),
+            SIZE,
+            SIZE,
+        ));
+        drop(textures);
+        assert_motion(&second, scale, Some(Vec2::new(0.0, -2.0)));
+        let (_, stopped) = render_probed(&mut app, &target, &gpu);
+        assert_motion(&stopped, scale, None);
+
+        app.world.set_active(moving, false);
+        let (_, hidden) = render_probed(&mut app, &target, &gpu);
+        assert_motion(&hidden, scale, None);
+        app.world
+            .get_component_mut::<SkinnedMeshRenderer3D>(moving)
+            .unwrap()
+            .set_skin_matrices(vec![Mat4::from_translation(Vec3::new(0.5, 0.0, 0.0))]);
+        app.world.set_active(moving, true);
+        let (_, reappeared) = render_probed(&mut app, &target, &gpu);
+        assert_motion(&reappeared, scale, None);
+        app.world
+            .get_component_mut::<SkinnedMeshRenderer3D>(moving)
+            .unwrap()
+            .set_skin_matrices(vec![Mat4::from_translation(Vec3::new(0.75, 0.0, 0.0))]);
+        let (_, resumed) = render_probed(&mut app, &target, &gpu);
+        assert_motion(&resumed, scale, Some(Vec2::new(4.0, 0.0)));
+    }
+}

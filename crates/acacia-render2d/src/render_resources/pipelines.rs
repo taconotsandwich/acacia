@@ -25,6 +25,7 @@ impl SpritePipelines {
                     { None }
                 },
                 SpritePipelineDescriptor {
+                    motion_layout: None,
                     color_format,
                     sample_count,
                     depth_format,

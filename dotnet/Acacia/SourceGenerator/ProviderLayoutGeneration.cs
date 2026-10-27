@@ -20,7 +20,8 @@ namespace Acacia.SourceGenerator
             string ns = GeneratorNaming.ProjectNamespace(options);
             var layouts = new Dictionary<string, InputSource>(StringComparer.Ordinal);
             foreach (var source in sources)
-                if (source.Root?.String("name") is string name) layouts[name] = source;
+                if (source.Root is TomlTable layoutRoot && layoutRoot.String("type") == "InputDeviceLayoutAsset"
+                    && layoutRoot.String("name") is string name) layouts[name] = source;
             var registrations = new StringBuilder();
             var classes = new HashSet<string>(StringComparer.Ordinal);
             foreach (var source in sources.OrderBy(source => source.Path, StringComparer.Ordinal))
@@ -29,7 +30,8 @@ namespace Acacia.SourceGenerator
                 try
                 {
                     if (source.Error != null) throw new FormatException(source.Error);
-                    var root = source.Root ?? throw new FormatException("missing layout declaration");
+                    var root = source.Root;
+                    if (root == null || root.String("type") != "InputDeviceLayoutAsset") continue;
                     string name = Required(root, "name");
                     string type = InputActionsGenerator.SanitizeIdentifier(name + "Controls");
                     if (!classes.Add(type)) throw new FormatException($"layout '{name}' produces a conflicting type '{type}'");
@@ -68,7 +70,7 @@ namespace Acacia.SourceGenerator
 
         private static string Schema(TomlTable root)
         {
-            RequireFields(root, "name", "extends", "controls");
+            RequireFields(root, "type", "name", "extends", "controls");
             var result = new StringBuilder("{\"name\":" + Json(Required(root, "name")));
             if (root.String("extends") is string parent) result.Append(",\"extends\":" + Json(parent));
             result.Append(",\"controls\":[");

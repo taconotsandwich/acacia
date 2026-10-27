@@ -1,3 +1,4 @@
+type = "InputDeviceLayoutAsset"
 # The built-in touch screen: the touch count, the primary touch, and each
 # of the ten finger slots.
 name = "TouchScreen"

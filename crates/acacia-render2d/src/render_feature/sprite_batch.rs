@@ -1,11 +1,15 @@
+enum SpriteBatchPipeline<'a> {
+    Color { pipelines: &'a crate::render_resources::SpritePipelines, lit: bool },
+    Motion(&'a motion::MotionDraw),
+}
+
 fn submit_sprite_batch(
     world: &World,
     pass: &mut acacia_gpu::api::RenderPass<'_>,
     gpu: &acacia_gpu::GpuDevice,
     textures: &acacia_gpu::TextureStore,
     batch: std::ops::Range<usize>,
-    pipelines: &crate::render_resources::SpritePipelines,
-    lit: bool,
+    pipeline: SpriteBatchPipeline<'_>,
 ) {
     use crate::frame_prep::{SpriteInstanceBuffer, SpritePreparedFrame};
     use crate::render_resources::SpriteRenderResources;
@@ -44,7 +48,18 @@ fn submit_sprite_batch(
         return;
     };
 
-    pass.set_pipeline(pipelines.sprite(prepared_atlas.alpha_mode, lit));
+    let lit = match pipeline {
+        SpriteBatchPipeline::Color { pipelines, lit } => {
+            pass.set_pipeline(pipelines.sprite(prepared_atlas.alpha_mode, lit));
+            lit
+        }
+        SpriteBatchPipeline::Motion(motion) => {
+            pass.set_pipeline(&motion.pipeline);
+            pass.set_vertex_buffer(2, motion.previous.slice(..));
+            pass.set_bind_group(2, &motion.view, &[]);
+            false
+        }
+    };
     pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
     pass.set_vertex_buffer(1, instance_buffer.slice(..));
     pass.set_index_buffer(

@@ -99,7 +99,8 @@ fn physical_cascades_match_cpu_field() {
             )
             .expect("four GPU water cascades");
             assert_eq!(field.cascades.len(), 4);
-            for time in [0.0, 3.25, 1_000_000_000.125] {
+            let mut previous_samples: Vec<Option<Vec<Vec3>>> = vec![None; 4];
+            for time in [0.0, 3.25, 3.25, 1_000_000_000.125] {
                 let expected_physical = physical.evaluate(time);
                 let expected_visual = visual.evaluate(time);
                 let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor::default());
@@ -122,6 +123,19 @@ fn physical_cascades_match_cpu_field() {
                     };
                     assert_eq!(cascade.resolution as usize, resolution);
                     let samples = texture_samples(&gpu, &cascade.texture, cascade.resolution);
+                    let retained =
+                        texture_samples(&gpu, &cascade.previous_texture, cascade.resolution);
+                    assert_eq!(
+                        retained,
+                        previous_samples[index].as_ref().unwrap_or(&samples).as_slice(),
+                        "previous cascade {index} must be the prior evaluation, seeded on first use"
+                    );
+                    assert_eq!(
+                        retained,
+                        texture_samples(&gpu, &cascade.previous_texture, cascade.resolution),
+                        "readers must not consume previous deformation"
+                    );
+                    previous_samples[index] = Some(samples.clone());
                     for (cell, actual) in samples.into_iter().enumerate() {
                         let reference =
                             expected.grid_point(index, cell % resolution, cell / resolution);

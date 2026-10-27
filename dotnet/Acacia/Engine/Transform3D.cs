@@ -125,6 +125,27 @@ public sealed partial class Transform3D : Component3D
         }
     }
 
+    /// <summary>Set the full local-space pose without its jump contributing object motion.</summary>
+    /// <exception cref="InvalidOperationException">
+    /// The render motion snapshot is already in use. No teleport pose is applied;
+    /// retry before the next render preparation.
+    /// </exception>
+    public void Teleport(
+        System.Numerics.Vector3 position,
+        System.Numerics.Quaternion rotation,
+        System.Numerics.Vector3 scale)
+    {
+        EnsureAlive();
+        TransformFrameCache.CommitPendingWritesForTeleport();
+        unsafe
+        {
+            var transform = ToFfiTransform(position, rotation, scale);
+            var status = NativeMethods.acacia_entity_teleport_transform_3d(_entity, (IntPtr)(&transform));
+            ThrowIfFailed(status, "Failed to teleport local transform");
+            TransformFrameCache.RecordTeleport3D(_entity, transform);
+        }
+    }
+
     /// <summary>Read local-space positions for a batch of 3D transforms.</summary>
     internal static void GetLocalPositions(ReadOnlySpan<Transform3D> transforms, Span<System.Numerics.Vector3> positions)
     {

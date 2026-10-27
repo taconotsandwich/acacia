@@ -127,6 +127,12 @@ impl RenderFeature for ObjectMotionFeature {
                     let Ok(vb) = res.buffers.get(cmd.vertex_buffer()) else {
                         continue;
                     };
+                    let Ok(previous_vb) = res
+                        .buffers
+                        .get(cmd.previous_vertex_buffer.unwrap_or(cmd.vertex_buffer()))
+                    else {
+                        continue;
+                    };
                     let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
                         continue;
                     };
@@ -136,6 +142,7 @@ impl RenderFeature for ObjectMotionFeature {
                     }
                     pass.set_bind_group(1, model_bg, &[]);
                     pass.set_vertex_buffer(0, vb.slice(..));
+                    pass.set_vertex_buffer(1, previous_vb.slice(..));
                     pass.set_index_buffer(ib.slice(..), api::IndexFormat::Uint32);
                     pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
                 }
@@ -266,6 +273,16 @@ impl ObjectMotionGpu {
         key: PipelineKey,
     ) -> Result<[api::RenderPipeline; 3], GpuError> {
         let vertex_layout = SurfaceVertex::position_only_layout();
+        let previous_layout = api::VertexBufferLayout {
+            array_stride: vertex_layout.array_stride,
+            step_mode: api::VertexStepMode::Vertex,
+            attributes: &[api::VertexAttribute {
+                format: api::VertexFormat::Float32x3,
+                offset: 0,
+                shader_location: 1,
+            }],
+        };
+        let vertex_layouts = [vertex_layout, previous_layout];
         let pipeline = |label, cull_mode, variant: usize| {
             gpu.create_render_pipeline(&api::RenderPipelineDescriptor {
                 label: Some(label),
@@ -273,7 +290,7 @@ impl ObjectMotionGpu {
                 vertex: api::VertexState {
                     module: &self.modules[variant],
                     entry_point: Some("vs_main"),
-                    buffers: std::slice::from_ref(&vertex_layout),
+                    buffers: &vertex_layouts[..if variant == 0 { 2 } else { 1 }],
                     compilation_options: Default::default(),
                 },
                 fragment: Some(api::FragmentState {

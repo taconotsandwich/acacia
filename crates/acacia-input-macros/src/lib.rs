@@ -21,7 +21,7 @@ mod emit;
 ///
 /// Every binding path and composite part must name a control a layout
 /// declares: a built-in layout, or one of the files given as
-/// `layouts = ["Pad.toml"]`.
+/// `layouts = ["Pad.acaciadata"]`.
 #[proc_macro_attribute]
 pub fn controls(args: TokenStream, item: TokenStream) -> TokenStream {
     let source_file = proc_macro::Span::call_site().local_file();
@@ -32,7 +32,7 @@ pub fn controls(args: TokenStream, item: TokenStream) -> TokenStream {
         .into()
 }
 
-/// `"Asset.acaciadata"`, then optionally `layouts = ["A.toml", ...]`.
+/// `"Asset.acaciadata"`, then optionally `layouts = ["A.acaciadata", ...]`.
 struct Args {
     asset: LitStr,
     layouts: Vec<LitStr>,

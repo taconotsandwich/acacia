@@ -5,7 +5,7 @@ edition = "2021"
 publish = false
 
 [features]
-# Reading layout files from TOML text. The layout table itself needs no
+# Reading typed .acaciadata layout sources. The layout table itself needs no
 # parser, so a build that only reads raw controls leaves this off.
 layout-files = ["dep:toml"]
 

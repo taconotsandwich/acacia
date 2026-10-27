@@ -4,5 +4,10 @@
 // error spans stay meaningful.
 fn main() {
     acacia_wgsl_minify::mirror_minified_shaders("src/shaders", "shaders");
+    acacia_wgsl_minify::mirror_minified_shaders("../../shaders/common", "shaders/common");
+    acacia_wgsl_minify::mirror_minified_shaders(
+        "../../shaders/public/render",
+        "shaders/public/render",
+    );
     acacia_wgsl_minify::mirror_minified_shaders("../../shaders/light2d", "shaders/light2d");
 }

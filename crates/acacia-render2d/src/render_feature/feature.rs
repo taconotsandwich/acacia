@@ -495,8 +495,7 @@ impl RenderFeature for RenderFeature2D {
                                     resources.gpu,
                                     resources.textures,
                                     start..end,
-                                    pipelines,
-                                    lit || forward_lit,
+                                    SpriteBatchPipeline::Color { pipelines, lit: lit || forward_lit },
                                 );
                             }
                         }
@@ -504,6 +503,9 @@ impl RenderFeature for RenderFeature2D {
                 }
             });
         });
+        if self.layer == Render2DLayer::World3D {
+            motion::build(graph, world, depth_format);
+        }
     }
 }
 

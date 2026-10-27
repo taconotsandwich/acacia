@@ -187,6 +187,7 @@ pub(super) fn collect_draw_lists_for_camera(
                         bounds_radius,
                         material_bind_groups: prepared.material_bind_groups,
                         model_bind_group,
+                        previous_vertex_buffer: None,
                         moving,
                         alpha_mode: prepared.alpha_mode,
                         pipeline_kind: prepared.pipeline_kind,
@@ -310,7 +311,9 @@ pub(super) fn collect_draw_lists_for_camera(
                     unlit_pipeline.model_bg_layout,
                     &model_matrix,
                 );
-                let moving = model_bind_groups.is_moving(entity);
+                let previous_vertex_buffer = store.previous_vertices(entity);
+                let moving =
+                    model_bind_groups.is_moving(entity) || previous_vertex_buffer.is_some();
                 live_entities.insert(entity);
                 live_materials.insert(renderer.material);
 
@@ -341,6 +344,7 @@ pub(super) fn collect_draw_lists_for_camera(
                             bounds_radius,
                             material_bind_groups: prepared.material_bind_groups,
                             model_bind_group,
+                            previous_vertex_buffer,
                             moving,
                             alpha_mode: prepared.alpha_mode,
                             pipeline_kind: prepared.pipeline_kind,
@@ -471,6 +475,7 @@ pub(super) fn collect_draw_lists_for_camera(
                         bounds_radius: radius,
                         material_bind_groups: prepared.material_bind_groups,
                         model_bind_group,
+                        previous_vertex_buffer: None,
                         moving,
                         alpha_mode: prepared.alpha_mode,
                         pipeline_kind: prepared.pipeline_kind,

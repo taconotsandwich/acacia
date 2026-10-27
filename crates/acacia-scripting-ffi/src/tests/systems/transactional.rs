@@ -275,3 +275,115 @@ fn nested_dispatch_effects_follow_the_outer_transaction() {
     }
     clear_world_ptr();
 }
+
+#[cfg(feature = "acacia-rendering3d")]
+thread_local! {
+    static SEALED_TELEPORT: Cell<Option<(Entity, Entity)>> = const { Cell::new(None) };
+    static SEALED_TELEPORT_STATUS: Cell<Option<StatusCode>> = const { Cell::new(None) };
+}
+
+#[cfg(feature = "acacia-rendering3d")]
+fn hook_update_queues_history_before_teleport(_gc: u64, _entity: u64, _dt: f32) {
+    let (entity, overlay) = SEALED_TELEPORT.with(Cell::get).unwrap();
+    script_commands::push_world_command(World::begin_transform_motion_frame);
+    let destination: acacia_scripting_core::types::FfiTransform3D = acacia_ecs::LocalTransform3D {
+        position: glam::Vec3::new(10.0, 0.0, 0.0),
+        ..Default::default()
+    }
+    .into();
+    let status = unsafe {
+        acacia_scripting_core::ffi::transform3d::acacia_entity_teleport_transform_3d(
+            entity.into(),
+            &destination,
+        )
+    };
+    SEALED_TELEPORT_STATUS.with(|value| value.set(Some(status)));
+    assert_eq!(
+        status,
+        StatusCode::Ok,
+        "the snapshot is still open during dispatch"
+    );
+    assert_eq!(
+        script_commands::overlay_get(entity)
+            .unwrap()
+            .position
+            .unwrap()
+            .x,
+        10.0
+    );
+    crate::domain_commands::push_domain_command(
+        crate::domain_commands::Render3dCommand::AddCameraOverlay { entity, overlay },
+    );
+}
+
+#[cfg(feature = "acacia-rendering3d")]
+#[test]
+fn accepted_teleport_crossing_the_seal_fails_update_before_domain_effects() {
+    clear_world_ptr();
+    discard_script_commands();
+    reset_counts();
+    let mut world = setup_world_with_dispatcher();
+    acacia_node::register_node_runtime_components(&mut world);
+    let entity = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+    world.propagate_transforms_3d();
+    let overlay = world.spawn();
+    let tid = ScriptTypeId(586);
+    register_script_type(
+        &mut world,
+        tid,
+        "TeleportAcrossHistorySeal",
+        CallbackMask(CallbackMask::CB_UPDATE),
+    );
+    add_script(
+        &mut world,
+        entity,
+        tid,
+        5860,
+        CallbackMask(CallbackMask::CB_UPDATE),
+        true,
+        true,
+    );
+    SEALED_TELEPORT.with(|value| value.set(Some((entity, overlay))));
+    SEALED_TELEPORT_STATUS.with(|value| value.set(None));
+    HOOK_UPDATE.with(|value| value.set(Some(hook_update_queues_history_before_teleport)));
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        script_update(&mut world, 0.016);
+    }));
+    assert_eq!(SEALED_TELEPORT_STATUS.with(Cell::get), Some(StatusCode::Ok));
+    assert!(
+        result.is_err(),
+        "an accepted but refused teleport must not disappear at flush"
+    );
+    assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(&world));
+    assert_eq!(
+        world
+            .get_component::<acacia_ecs::LocalTransform3D>(entity)
+            .unwrap()
+            .position
+            .x,
+        0.0
+    );
+    assert_eq!(
+        world
+            .get_component::<acacia_ecs::GlobalTransform3D>(entity)
+            .unwrap()
+            .position
+            .x,
+        0.0
+    );
+    assert!(world
+        .resource::<acacia_ecs::TransformMotionResets>()
+        .get(entity)
+        .is_none());
+    assert!(script_commands::take_commands().is_empty());
+    assert!(crate::domain_commands::take_domain_commands().is_empty());
+    assert!(script_commands::overlay_get(entity).is_none());
+    assert!(!script_commands::is_deferred());
+    assert!(world_ptr::with_world(|_| ()).is_none());
+    assert!(world
+        .get_resource::<acacia_render3d::CameraOverlayStack>()
+        .is_none_or(|stack| stack.overlays(entity).is_empty()));
+    discard_script_commands();
+    clear_world_ptr();
+    acacia_scripting_core::script_fatal::clear();
+}

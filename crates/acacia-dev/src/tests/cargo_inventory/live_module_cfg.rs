@@ -346,6 +346,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
             (
                 "acacia-script-cs",
                 "script_lifecycle",
+                "teleport",
+                "+dimension-3d",
+            ),
+            (
+                "acacia-script-cs",
+                "script_lifecycle",
                 "terrain",
                 "+acacia-terrain3d",
             ),

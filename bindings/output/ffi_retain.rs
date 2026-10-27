@@ -723,6 +723,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_entity_set_transform_3d();
         #[cfg(feature = "dimension-3d")]
         fn acacia_entity_set_transform_3d_batch();
+        #[cfg(feature = "dimension-3d")]
+        fn acacia_entity_teleport_transform_3d();
         #[cfg(feature = "acacia-environment3d")]
         fn acacia_environment_atmosphere_get();
         #[cfg(feature = "acacia-environment3d")]
@@ -2984,6 +2986,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_entity_set_transform_3d as *const () as usize);
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_entity_set_transform_3d_batch as *const () as usize);
+    #[cfg(feature = "dimension-3d")]
+    black_box(acacia_entity_teleport_transform_3d as *const () as usize);
     #[cfg(feature = "acacia-environment3d")]
     black_box(acacia_environment_atmosphere_get as *const () as usize);
     #[cfg(feature = "acacia-environment3d")]

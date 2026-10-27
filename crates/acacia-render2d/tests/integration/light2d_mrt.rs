@@ -111,6 +111,7 @@ fn frame_prep_both_sprites_land_in_prepared_frame() {
     let atlas_b = AssetId::new();
     let normal_id = AssetId::new();
     let with_n = CollectedSprite {
+        entity: acacia_core::Entity::new(0, 0),
         sort_key: 0,
         instance: SpriteInstance {
             affine2_row0: [0.0; 3],
@@ -128,6 +129,7 @@ fn frame_prep_both_sprites_land_in_prepared_frame() {
         normal_texture: None,
     };
     let without_n = CollectedSprite {
+        entity: acacia_core::Entity::new(0, 0),
         sort_key: 1,
         instance: SpriteInstance {
             affine2_row0: [0.0; 3],

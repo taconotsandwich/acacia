@@ -21,9 +21,9 @@ pub enum StatusCode {
     ReferenceContractMismatch = 13,
     ReferenceTypeMismatch = 14,
     ReferenceLayoutMismatch = 15,
-    /// The operation needs a resource that is still loading, so it has nothing
-    /// to answer with yet. Not an error: retry on a later frame, once the load
-    /// has resolved.
+    /// The required resource is not ready for this operation: it may still be
+    /// loading or be in use by the current render snapshot. Retry once the
+    /// resource becomes available; the operation's diagnostic identifies when.
     NotReady = 16,
     /// The installed platform backend cannot perform the requested operation.
     Unsupported = 17,

@@ -237,6 +237,40 @@ pub fn apply_core_commands(
                 }
             }
             #[cfg(all(feature = "managed", feature = "dimension-3d"))]
+            CoreCommand::TeleportTransform { entity, transform } => {
+                let status = if !crate::node_guard::transform_insert_allowed(
+                    world,
+                    entity,
+                    crate::node_guard::DIMENSION_3D,
+                ) {
+                    crate::error_buffer::set_last_error(
+                        "cannot teleport a node of a different dimension",
+                    );
+                    StatusCode::DimensionMismatch
+                } else {
+                    crate::ffi::transform3d::teleport_status(
+                        world.teleport_transform_3d(entity, transform.into()),
+                    )
+                };
+                if first_error == StatusCode::Ok {
+                    first_error = status;
+                }
+                if status == StatusCode::NotReady {
+                    // An accepted teleport crossed the shared render seal.
+                    // Fail this batch through the existing managed fatal owner.
+                    crate::script_fatal::report(crate::script_fatal::EngineAccessFatal {
+                        violation: crate::script_fatal::EngineAccessViolation::Unknown,
+                        entity_bits: crate::types::FfiEntity::from(entity).0,
+                        script_type_id: 0,
+                        message: format!(
+                            "accepted transform teleport was refused during command flush: {}",
+                            crate::error_buffer::peek_last_error(),
+                        ),
+                    });
+                    break;
+                }
+            }
+            #[cfg(all(feature = "managed", feature = "dimension-3d"))]
             CoreCommand::SetPosition { entity, position } => {
                 if world.is_alive(entity) {
                     if let Some(lt) =

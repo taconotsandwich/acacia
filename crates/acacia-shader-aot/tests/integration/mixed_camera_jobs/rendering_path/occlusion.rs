@@ -405,3 +405,54 @@ fn local_pcss_uses_source_size_and_blocker_separation() {
 }
 
 mod casters;
+
+#[test]
+fn local_shadows_consume_current_skinned_deformation_each_frame() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for extra in [NO_EXTRA, FORWARD] {
+        for spot in [false, true] {
+            let (mut app, target, camera, _) = world_space_app(&gpu, 1, white(), extra);
+            super::face_view(&mut app, camera, 12.0);
+            local_shadow_scene(&mut app, spot, false, false, 0.0);
+            let occluder = super::shadow_occluder(&mut app, FACE + Vec3::new(-4.0, 0.0, 4.0), 4.0);
+            let count = app
+                .world
+                .get_component::<MeshFilter3D>(occluder)
+                .unwrap()
+                .mesh
+                .get()
+                .unwrap()
+                .positions
+                .len();
+            let mut skin = acacia_render3d::SkinnedMeshRenderer3D::default();
+            skin.set_skinning(
+                vec![glam::Mat4::IDENTITY],
+                vec![
+                    acacia_render3d::SkinInfluence {
+                        joints: [0; 4],
+                        weights: [1.0, 0.0, 0.0, 0.0],
+                    };
+                    count
+                ],
+            );
+            app.world.add_component(occluder, skin);
+            let shadowed = pixel(&render(&mut app, &target, &gpu), super::super::SIZE / 2);
+            app.world
+                .get_component_mut::<acacia_render3d::SkinnedMeshRenderer3D>(occluder)
+                .unwrap()
+                .set_skin_matrices(vec![glam::Mat4::from_translation(Vec3::Y * 3.0)]);
+            let lit = pixel(&render(&mut app, &target, &gpu), super::super::SIZE / 2);
+            app.world
+                .get_component_mut::<acacia_render3d::SkinnedMeshRenderer3D>(occluder)
+                .unwrap()
+                .set_skin_matrices(vec![glam::Mat4::IDENTITY]);
+            let returned = pixel(&render(&mut app, &target, &gpu), super::super::SIZE / 2);
+            assert!(lit[1] >= shadowed[1].saturating_add(64),
+                "spot={spot}: current deformation must uncover the receiver: {shadowed:?} -> {lit:?}");
+            assert!(near(returned, shadowed, 2),
+                "spot={spot}: the current deformation must restore its shadow: {returned:?}, initial={shadowed:?}");
+        }
+    }
+}
