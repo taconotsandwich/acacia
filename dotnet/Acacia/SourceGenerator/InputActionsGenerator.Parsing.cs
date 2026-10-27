@@ -12,7 +12,15 @@ namespace Acacia.SourceGenerator
             "ACACIA802", "Invalid input asset", "{0}", "Acacia.Input",
             DiagnosticSeverity.Error, isEnabledByDefault: true);
 
-        private static InputSource ReadInputSource(string path, string source)
+        internal static bool IsLayoutFile(string path)
+        {
+            string normalized = path.Replace('\\', '/');
+            return normalized.EndsWith(".acaciadata", StringComparison.OrdinalIgnoreCase)
+                && (normalized.StartsWith("layouts/", StringComparison.OrdinalIgnoreCase)
+                    || normalized.IndexOf("/layouts/", StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
+        internal static InputSource ReadInputSource(string path, string source)
         {
             try
             {

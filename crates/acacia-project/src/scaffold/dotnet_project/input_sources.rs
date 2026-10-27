@@ -69,23 +69,14 @@ pub(super) fn additional_files(
             if !directory.is_dir() {
                 continue;
             }
-            for entry in std::fs::read_dir(directory)? {
-                let path = entry?.path();
-                if path.is_file()
-                    && path
-                        .extension()
-                        .is_some_and(|extension| extension == "acaciadata")
-                {
-                    provider_layouts.push(path.canonicalize()?);
-                }
-            }
+            collect_layouts(&directory, &mut provider_layouts)?;
         }
         provider_layouts.sort();
         provider_layouts.dedup();
         paths.extend(provider_layouts);
     }
     let own_layouts = if packages.contains("acacia-input") {
-        "\n    <AdditionalFiles Include=\"$(MSBuildProjectDirectory)/layouts/**/*.toml\" Exclude=\"@(AdditionalFiles)\" />"
+        "\n    <AdditionalFiles Include=\"$(MSBuildProjectDirectory)/layouts/**/*.acaciadata\" Exclude=\"@(AdditionalFiles)\" />"
     } else {
         ""
     };
@@ -111,7 +102,7 @@ fn collect_layouts(directory: &Path, paths: &mut Vec<PathBuf>) -> std::io::Resul
         } else if path.is_file()
             && path
                 .extension()
-                .is_some_and(|extension| extension == "toml")
+                .is_some_and(|extension| extension == "acaciadata")
         {
             paths.push(path.canonicalize()?);
         }

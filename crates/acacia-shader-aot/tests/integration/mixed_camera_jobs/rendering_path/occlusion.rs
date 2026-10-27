@@ -404,6 +404,8 @@ fn local_pcss_uses_source_size_and_blocker_separation() {
     }
 }
 
+mod casters;
+
 #[test]
 fn local_shadows_consume_current_skinned_deformation_each_frame() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {

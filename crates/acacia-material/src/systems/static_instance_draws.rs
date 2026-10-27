@@ -104,32 +104,39 @@ pub(super) fn collect_static_instance_draws(
             continue;
         };
         live_materials.insert(batch.material);
-        push_draw_command(
-            draw_lists,
-            DrawCommand {
-                entity_index: draw.owner.entity.index(),
-                material_id: batch.material,
-                gpu_mesh,
-                vertex_buffer_override: None,
-                model_matrix: Mat4::IDENTITY,
-                bounds_center: center,
-                bounds_radius: radius,
-                material_bind_groups: prepared.material_bind_groups,
-                model_bind_group: draw.model_bind_group,
-                previous_vertex_buffer: None,
-                moving: false,
-                alpha_mode: prepared.alpha_mode,
-                pipeline_kind: prepared.pipeline_kind,
-                material_passes: prepared.material_passes,
-                casts_shadows: batch.casts_shadows,
-                indirect_args_offset: None,
-                sort_key: SortKey::encode(0, 0, 0, draw.owner.entity.index()),
-                crossfade: false,
-                double_sided: prepared.double_sided,
-                instances: Some(batch.range),
-            },
-            prepared.list,
-        );
+        let command = DrawCommand {
+            entity_index: draw.owner.entity.index(),
+            material_id: batch.material,
+            gpu_mesh,
+            vertex_buffer_override: None,
+            model_matrix: Mat4::IDENTITY,
+            bounds_center: center,
+            bounds_radius: radius,
+            material_bind_groups: prepared.material_bind_groups,
+            model_bind_group: draw.model_bind_group,
+            previous_vertex_buffer: None,
+            moving: false,
+            alpha_mode: prepared.alpha_mode,
+            pipeline_kind: prepared.pipeline_kind,
+            material_passes: prepared.material_passes,
+            casts_shadows: batch.casts_shadows,
+            indirect_args_offset: None,
+            sort_key: SortKey::encode(0, 0, 0, draw.owner.entity.index()),
+            crossfade: false,
+            double_sided: prepared.double_sided,
+            instances: Some(batch.range),
+        };
+        if shadow_owner {
+            resources
+                .shadows
+                .as_mut()
+                .unwrap()
+                .casters
+                .capture(&command);
+        }
+        if visible {
+            push_draw_command(draw_lists, command, prepared.list);
+        }
     }
 }
 
