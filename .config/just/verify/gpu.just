@@ -518,7 +518,7 @@ gpu-material-lod-mesh:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-render3d-mesh-lightmap-uv:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-render3d --lib gpu_mesh::tests::lightmap_uv::lightmap_uvs_upload_as_their_own_vertex_stream -- --exact
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-render3d --lib gpu_mesh::tests::lightmap_uv::lightmap_uvs_upload_in_the_canonical_surface_stream -- --exact
 
 # material instance buffer upload dedup contract
 [group("gpu"), group("general")]
