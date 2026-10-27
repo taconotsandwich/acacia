@@ -480,6 +480,7 @@ dependencies = [
  "acacia-engine-identity",
  "acacia-file-lock",
  "acacia-import-cli",
+ "acacia-light3d",
  "acacia-lightbake",
  "acacia-node",
  "acacia-paths",
