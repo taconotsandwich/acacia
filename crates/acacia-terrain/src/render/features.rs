@@ -116,7 +116,7 @@ impl RenderFeature for TerrainShadowFeature {
                         shadow.point_cube_index, shadow.face_index
                     ),
                 ),
-                LocalShadowKind::Spot => (
+                LocalShadowKind::Spot | LocalShadowKind::Area => (
                     "shadow_spot_array",
                     spot_array_resolution(&config),
                     MAX_SPOT_SHADOWS,
