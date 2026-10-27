@@ -3,13 +3,14 @@ use crate::cloud_noise_upload::CloudNoiseState;
 use crate::cloud_render::inputs::CloudInputs;
 use acacia_gpu::api::*;
 use acacia_shader::{ShaderVariantSet, VariantKey};
-use acacia_shader_aot::{build_shader_library, ShaderBackend};
-use std::collections::BTreeSet;
+use acacia_shader_aot::{ShaderBackend, build_shader_library};
+use std::{collections::BTreeSet, sync::LazyLock};
 
-const REFERENCE: ShaderVariantSet = ShaderVariantSet {
-    name: "cloud_shadow_direct_reference",
-    root_path: "tests/cloud_shadow_direct_reference.wgsl",
-    root_source: r#"
+static REFERENCE: LazyLock<[ShaderVariantSet; 1]> = LazyLock::new(|| {
+    [ShaderVariantSet {
+        name: "cloud_shadow_direct_reference",
+        root_path: "tests/cloud_shadow_direct_reference.wgsl",
+        root_source: r#"
 #import "../shaders/clouds/march.wgsl"
 @group(0) @binding(0) var<storage, read> points: array<vec4<f32>>;
 @group(0) @binding(1) var<storage, read_write> results: array<f32>;
@@ -20,26 +21,18 @@ fn cs_main(@builtin(global_invocation_id) id: vec3<u32>) {
     results[id.x] = exp(-cloud_light_optical_depth(points[id.x].xyz, direction.xyz));
 }
 "#,
-    includes: &[
-        (
-            "shaders/clouds/march.wgsl",
-            include_str!("../../../../../shaders/clouds/march.wgsl"),
-        ),
-        (
-            "shaders/sky/atmosphere.wgsl",
-            include_str!("../../../../../shaders/sky/atmosphere.wgsl"),
-        ),
-        (
-            "shaders/common/constants.wgsl",
-            include_str!("../../../../../shaders/common/constants.wgsl"),
-        ),
-        (
-            "shaders/common/sh_l2.wgsl",
-            include_str!("../../../../../shaders/common/sh_l2.wgsl"),
-        ),
-    ],
-    define_sets: &[&[]],
-};
+        includes: acacia_shader_aot::ENGINE_SHADER_REGISTRIES
+            .iter()
+            .find(|(name, _)| *name == "acacia-environment")
+            .unwrap()
+            .1
+            .iter()
+            .find(|set| set.name == "cloud_shadow_cache")
+            .unwrap()
+            .includes,
+        define_sets: &[&[]],
+    }]
+});
 
 pub(super) fn direct(
     gpu: &GpuDevice,
@@ -48,13 +41,12 @@ pub(super) fn direct(
     points: &[[f32; 4]],
 ) -> Vec<f32> {
     let backends = ShaderBackend::tool_backends_for_target_os(std::env::consts::OS);
-    let library =
-        build_shader_library(&[("cloud-direct-oracle", &[REFERENCE])], &backends).unwrap();
+    let library = build_shader_library(&[("cloud-direct-oracle", &*REFERENCE)], &backends).unwrap();
     let module = gpu
         .create_shader_module(&ShaderModuleDescriptor {
             label: Some("canonical cloud direct oracle"),
             package: library
-                .package(&VariantKey::new(REFERENCE.name, BTreeSet::new()))
+                .package(&VariantKey::new(REFERENCE[0].name, BTreeSet::new()))
                 .unwrap(),
         })
         .unwrap();
@@ -240,8 +232,10 @@ pub(super) fn qualify(gpu: &GpuDevice) {
         high - low > 0.05,
         "procedural optical-depth positive range: {low}..{high}"
     );
-    eprintln!("procedural cloud cache48 representative points: worst_abs={} at={:?} reference={} cached={} range={low}..{high}",
-        worst.0, points[worst.1], reference[worst.1], cached[worst.1][0]);
+    eprintln!(
+        "procedural cloud cache48 representative points: worst_abs={} at={:?} reference={} cached={} range={low}..{high}",
+        worst.0, points[worst.1], reference[worst.1], cached[worst.1][0]
+    );
     assert!(
         worst.0 <= 0.025,
         "procedural interpolation must meet the existing2.5% transmission bound"

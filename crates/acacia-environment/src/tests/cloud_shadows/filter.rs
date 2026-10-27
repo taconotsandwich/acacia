@@ -21,16 +21,7 @@ fn cs_main(@builtin(global_invocation_id) id: vec3<u32>) {
     );
 }
 "#,
-    includes: &[
-        (
-            "shaders/pbr/shading/cloud_shadow.wgsl",
-            include_str!("../../../../../shaders/pbr/shading/cloud_shadow.wgsl"),
-        ),
-        (
-            "shaders/light/cloud_shadow_types.wgsl",
-            include_str!("../../../../../shaders/light/cloud_shadow_types.wgsl"),
-        ),
-    ],
+    includes: acacia_material::shader_registry::PBR_DEFERRED_LIGHTING.includes,
     define_sets: &[&[]],
 };
 
