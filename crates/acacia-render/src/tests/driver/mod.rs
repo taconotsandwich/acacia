@@ -1,6 +1,7 @@
 use super::*;
 
 mod frame_passes;
+mod preparation;
 
 #[test]
 fn driver_noops_without_gpu() {

@@ -156,8 +156,7 @@ fn unchanged_lighting_bindings_and_cluster_parameters_write_nothing() {
             atmosphere_transmittance: Default::default(),
             diffusion_profiles: None,
             contact_mask: None,
-            screen_reflections: None,
-            probe_volumes: None,
+            cloud_shadow: None,
         };
         [LightingVariant::Lights, LightingVariant::Unshadowed].map(|variant| {
             let bind = || {

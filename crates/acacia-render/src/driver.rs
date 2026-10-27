@@ -244,14 +244,7 @@ impl RenderPipelineFrame<'_> {
         let viewport = output
             .viewport
             .pixel_rect(output_width.max(1), output_height.max(1));
-        let settings = if output.capture {
-            RenderTargetSettings {
-                render_scale: 1.0,
-                ..*self.target_settings
-            }
-        } else {
-            *self.target_settings
-        };
+        let settings = output_target_settings(self.target_settings, output.capture);
         configure_graph_extents(self.graph, viewport, &settings);
         self.graph
             .set_sample_count(self.target_settings.sample_count());
@@ -441,6 +434,38 @@ fn with_output_pipeline<R>(
     }
 }
 
+fn output_target_settings(settings: &RenderTargetSettings, capture: bool) -> RenderTargetSettings {
+    if capture {
+        RenderTargetSettings {
+            render_scale: 1.0,
+            ..*settings
+        }
+    } else {
+        *settings
+    }
+}
+
+/// The extent this actual output will render, through the same target and scale
+/// resolution used when its graph is configured. No view history is advanced.
+pub fn output_render_extent(
+    world: &mut World,
+    output: &RenderOutputDescriptor,
+) -> Option<(u32, u32)> {
+    let target = world
+        .get_resource::<FrameTarget>()
+        .map(|target| target.clone())?;
+    let (_, width, height) = resolve_output_target(world, &target, output.target_texture)?;
+    let viewport = output.viewport.pixel_rect(width.max(1), height.max(1));
+    let settings = world
+        .get_resource::<RenderTargetSettings>()
+        .map(|settings| *settings)
+        .unwrap_or_default();
+    Some(
+        output_target_settings(&settings, output.capture)
+            .scaled_extent(viewport.width, viewport.height),
+    )
+}
+
 pub(crate) fn configure_graph_extents(
     graph: &mut RenderGraph,
     viewport: crate::camera::CameraViewportPixels,
@@ -452,9 +477,10 @@ pub(crate) fn configure_graph_extents(
     graph.set_viewport_rect(viewport.x, viewport.y, render_width, render_height);
 }
 
-pub fn drive_render_pipeline(
+pub fn drive_render_pipeline<P>(
     world: &mut World,
-    render: impl FnOnce(&mut World, &mut RenderPipelineFrame<'_>),
+    prepare: impl FnOnce(&mut World) -> Result<P, String>,
+    render: impl FnOnce(&mut World, &mut RenderPipelineFrame<'_>, P),
 ) {
     let Some(frame_target) = world
         .get_resource::<FrameTarget>()
@@ -480,19 +506,43 @@ pub fn drive_render_pipeline(
         .map(|settings| *settings)
         .unwrap_or_default();
 
+    render_admitted_frame(world, &frame_target, &target_settings, prepare, render);
+}
+
+/// Execute one admitted attempt. Preparation owns its data and releases every
+/// world/store borrow before frame passes begin.
+fn render_admitted_frame<P>(
+    world: &mut World,
+    frame_target: &FrameTarget,
+    target_settings: &RenderTargetSettings,
+    prepare: impl FnOnce(&mut World) -> Result<P, String>,
+    render: impl FnOnce(&mut World, &mut RenderPipelineFrame<'_>, P),
+) {
+    world.remove_resource::<crate::FrameRenderViews>();
+    let plan = match prepare(world) {
+        Ok(plan) => plan,
+        Err(error) => {
+            frame_target.record_render_failure(error);
+            return;
+        }
+    };
     let mut graph = world.remove_resource::<RenderGraph>().unwrap();
     {
         let mut frame =
-            RenderPipelineFrame::begin(world, &mut graph, &frame_target, &target_settings);
-        render(world, &mut frame);
+            RenderPipelineFrame::begin(world, &mut graph, frame_target, target_settings);
+        render(world, &mut frame, plan);
     }
     world.insert_resource(graph);
 }
 
 pub fn render_pipeline_system(world: &mut World) {
-    drive_render_pipeline(world, |world, frame| {
-        frame.render_output(world, RenderOutputDescriptor::default());
-    });
+    drive_render_pipeline(
+        world,
+        |_| Ok(()),
+        |world, frame, ()| {
+            frame.render_output(world, RenderOutputDescriptor::default());
+        },
+    );
 }
 
 pub fn viewport_covers_target(

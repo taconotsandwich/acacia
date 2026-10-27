@@ -54,3 +54,30 @@ fn sliced_faces_restart_after_position_or_mask_change_and_publish_only_at_six() 
     finish(&mut cycle);
     assert!(!cycle.plan(key(), ReflectionProbeUpdate::OnLoad, false));
 }
+
+#[test]
+fn planning_failed_attempts_keeps_pending_faces_and_on_demand_work() {
+    let mut cycle = Cycle::default();
+    assert!(cycle.plan(key(), ReflectionProbeUpdate::OnDemand, true));
+    assert_eq!(cycle.planned_faces(1).collect::<Vec<_>>(), [0]);
+    assert_eq!(
+        cycle.planned_faces(6).collect::<Vec<_>>(),
+        [0, 1, 2, 3, 4, 5]
+    );
+    assert_eq!(cycle.next_face(), Some(0));
+    assert!(!cycle.ready_to_filter());
+    // An admitted attempt that fails before rendering completes no face.
+    assert!(cycle.plan(key(), ReflectionProbeUpdate::OnDemand, false));
+    assert_eq!(cycle.planned_faces(1).collect::<Vec<_>>(), [0]);
+    cycle.face_completed();
+    assert_eq!(cycle.planned_faces(6).collect::<Vec<_>>(), [1, 2, 3, 4, 5]);
+    assert_eq!(cycle.next_face(), Some(1));
+    assert!(!cycle.ready_to_filter());
+    assert!(cycle.plan(key(), ReflectionProbeUpdate::OnDemand, true));
+    for _ in 1..6 {
+        cycle.face_completed();
+    }
+    cycle.published();
+    assert!(cycle.plan(key(), ReflectionProbeUpdate::OnDemand, false));
+    assert_eq!(cycle.next_face(), Some(0));
+}

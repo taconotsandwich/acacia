@@ -50,6 +50,9 @@ impl TryFrom<u32> for CloudQuality {
 /// and the sky feature calls it while it builds its own graphs. The work
 /// then runs in exactly the pipelines that draw a sky.
 pub trait EnvironmentPassBuilder: Send + Sync + 'static {
+    /// Prepare immutable shared work from the one admitted frame receiver plan.
+    fn prepare_frame(&self, world: &mut World) -> Result<(), String>;
+
     /// Add the passes the frame's outputs share to the frame graph. See
     /// [`RenderFeature::build_frame`](acacia_render::RenderFeature::build_frame).
     /// `update` is when the pipeline drawing the sky wants the environment

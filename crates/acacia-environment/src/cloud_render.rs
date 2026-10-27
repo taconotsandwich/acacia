@@ -1,3 +1,4 @@
+mod field;
 mod gpu;
 mod history;
 pub(crate) mod inputs;
@@ -7,12 +8,8 @@ mod weather;
 
 use std::sync::Arc;
 
-use acacia_core::Entity;
-use acacia_ecs::{Active, GlobalTransform3D, Resource, World};
-use acacia_gpu::{
-    api::{BindGroup, Texture, TextureView},
-    GpuDevice, GpuDeviceId, TextureHandle, TextureStore,
-};
+use acacia_ecs::{GlobalTransform3D, Resource, World};
+use acacia_gpu::{api::BindGroup, GpuDevice, GpuDeviceId};
 use acacia_material::PipelineTarget;
 use acacia_render::{
     camera::CurrentRenderCameraOutput, CurrentRenderCamera, EnvironmentEffects, RenderGraph,
@@ -21,10 +18,10 @@ use acacia_render::{
 use acacia_render3d::{CloudQuality, SceneCameraBuffer};
 use acacia_shader::{ShaderError, ShaderVariantCache};
 
-use crate::cloud_noise_upload::CloudNoiseState;
-use crate::{Atmosphere, VolumetricClouds};
+use field::prepare_field;
+pub(crate) use field::{field_for_query, selected_clouds, CloudField, CloudKey, CloudQuery};
 use gpu::CloudGpu;
-use params::GpuClouds;
+pub(crate) use params::GpuClouds;
 use weather::CloudWeather;
 
 pub(crate) const TRANSPORT: &str = "cloud_transport";
@@ -41,34 +38,6 @@ pub(crate) struct CloudRender {
 }
 
 impl Resource for CloudRender {}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct CloudKey {
-    pub params: GpuClouds,
-    pub weather: TextureHandle,
-}
-
-struct PreparedCloudView {
-    attempt: Arc<history::CloudAttempt>,
-    inputs: BindGroup,
-    noise: Arc<[Texture; 2]>,
-    physical: GpuClouds,
-    weather: TextureHandle,
-    sky: history::CloudSkyKey,
-    wind: glam::Vec2,
-    time: f64,
-    delta: f32,
-    pre_exposure: f32,
-    capture: bool,
-}
-
-pub(crate) struct CloudField {
-    physical: GpuClouds,
-    wind: glam::Vec2,
-    pub key: CloudKey,
-    pub noise: Arc<[Texture; 2]>,
-    pub weather: TextureView,
-}
 
 pub(crate) fn prepare(world: &mut World) {
     let Some(mut state) = world.remove_resource::<CloudRender>() else {
@@ -107,8 +76,12 @@ fn prepare_view(
     {
         return Ok(None);
     }
-    let atmosphere = crate::atmosphere_luts::view_atmosphere(world);
-    let Some(field) = prepare_field(world, state, atmosphere.as_ref(), pre_exposure, false) else {
+    let query = CloudQuery::View(
+        world
+            .get_resource::<acacia_render::CurrentRenderZones>()
+            .map(|zones| *zones),
+    );
+    let Some(field) = prepare_field(world, state, query, pre_exposure)? else {
         return Ok(None);
     };
     let gpu = world.resource::<GpuDevice>();
@@ -167,54 +140,14 @@ fn prepare_view(
     }))
 }
 
-fn prepare_field(
-    world: &mut World,
-    state: &mut CloudRender,
-    atmosphere: Option<&Atmosphere>,
-    pre_exposure: f32,
-    capture: bool,
-) -> Option<CloudField> {
-    let clouds = select_clouds(world, capture)?;
-    let gpu = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone())?;
-    if state.device != Some(gpu.id()) {
-        *state = CloudRender {
-            device: Some(gpu.id()),
-            ..Default::default()
-        };
-    }
-    let noise = {
-        let noise = world.get_resource_mut::<CloudNoiseState>()?;
-        if let Err(error) = noise.ensure(&gpu) {
-            tracing::warn!("Cloud noise upload failed: {error}");
-            return None;
-        }
-        noise.textures.clone()?
-    };
-    let params = GpuClouds::for_scene(world, &clouds, atmosphere, pre_exposure);
-    let mut textures = world.remove_resource::<TextureStore>()?;
-    let weather = state
-        .weather
-        .resolve(world, &gpu, &mut textures, clouds.weather_map);
-    world.insert_resource(textures);
-    let (handle, weather) = weather?;
-    Some(CloudField {
-        physical: GpuClouds::for_scene(world, &clouds, atmosphere, 1.0),
-        wind: clouds.wind,
-        key: CloudKey {
-            params,
-            weather: handle,
-        },
-        noise,
-        weather,
-    })
-}
-
 pub(crate) fn capture_field(world: &mut World) -> Option<CloudField> {
-    let mut state = world.remove_resource::<CloudRender>()?;
-    let atmosphere = crate::atmosphere_luts::capture_atmosphere(world);
-    let field = prepare_field(world, &mut state, atmosphere.as_ref(), 1.0, true);
-    world.insert_resource(state);
-    field
+    match field_for_query(world, CloudQuery::EnvironmentOrigin, 1.0) {
+        Ok(field) => field,
+        Err(error) => {
+            tracing::warn!("Cloud capture field preparation failed: {error}");
+            None
+        }
+    }
 }
 
 pub(crate) fn build_march(graph: &mut RenderGraph, world: &World, quality: CloudQuality) {

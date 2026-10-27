@@ -23,7 +23,7 @@ pub fn qualify(gpu: &GpuDevice) {
                     role: AtmosphereLight::Primary,
                     base_color: [0.1, 0.1, 0.1, 1.0],
                 };
-                let mut render = |coverage: Option<f32>, enabled: bool, quality: CloudQuality| {
+                let mut render = |coverage: Option<f32>, enabled: bool| {
                     renderer.render_pixels(&scene, false, |app| {
                         app.world
                             .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(

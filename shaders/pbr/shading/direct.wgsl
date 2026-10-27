@@ -5,6 +5,7 @@
 #import "../../light/clusters.wgsl"
 #import "punctual.wgsl"
 #import "area.wgsl"
+#import "cloud_shadow.wgsl"
 
 @group(1) @binding(23) var<uniform> diffusion_profiles: array<DiffusionProfile, 16>;
 
@@ -39,22 +40,23 @@ fn shade_direct(
         profile = diffusion_profiles[surface.subsurface_profile];
     }
     var radiance = no_pbr_lighting();
+    var area_surface: AreaSurface;
+    var area_surface_ready = false;
     for (var i = 0u; i < list.count; i = i + 1u) {
-        var light = light_buffer.lights[light_list_light(list, i)];
-        light.color_intensity = vec4<f32>(light.color_intensity.rgb
-            * atmosphere_light_transmittance(light.direction_type.w, light.params.z),
-            light.color_intensity.w);
+        let light = light_buffer.lights[light_list_light(list, i)];
         if (light.direction_type.w > 2.5) {
-            let area = shade_area_light(surface, light, world_pos, view_dir, profile);
-            radiance = add_pbr_lighting(radiance, scale_pbr_lighting(area,
-                shadow_visibility(light, world_pos, view_depth, surface.normal)));
+            radiance = add_pbr_lighting(radiance, shade_area_light(surface, light, world_pos, view_dir, &area_surface, &area_surface_ready));
         } else {
-            let punctual = shade_light(surface, light, world_pos, view_depth, view_dir, profile);
-            let visibility = contact_visibility(light, world_pos);
-            radiance = add_pbr_lighting(radiance, PbrLighting(
-                punctual.diffuse_irradiance * visibility.x,
-                punctual.specular * visibility.x,
-                punctual.transmitted_irradiance * visibility.y));
+            var punctual_light = light;
+            if (light.direction_type.w == 0.0) {
+                punctual_light.color_intensity = vec4<f32>(light.color_intensity.rgb
+                    * atmosphere_light_transmittance(light.direction_type.w, light.params.z)
+                    * cloud_shadow_visibility(light.params.w, world_pos),
+                    light.color_intensity.w);
+            }
+            let punctual = shade_light(surface, punctual_light, world_pos, view_depth, view_dir);
+            radiance = add_pbr_lighting(radiance,
+                scale_pbr_lighting(punctual, contact_visibility(light, world_pos)));
         }
     }
     return radiance;

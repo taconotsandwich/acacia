@@ -4,13 +4,13 @@ use super::*;
 fn pbr_lighting_is_shadowed_where_the_shadow_maps_fit() {
     // Forward PBR samples ten material textures: with the four shadow maps,
     // the environment cube, shared BRDF/LTC lookup, ambient occlusion and
-    // contact mask that is eighteen.
+    // contact mask and cloud transmission that is nineteen.
     assert_eq!(
-        LightingVariant::choose(true, 17, 10, false),
+        LightingVariant::choose(true, 18, 10),
         LightingVariant::Unshadowed
     );
     assert_eq!(
-        LightingVariant::choose(true, 18, 10, false),
+        LightingVariant::choose(true, 19, 10),
         LightingVariant::Shadowed
     );
     assert_eq!(
@@ -38,12 +38,12 @@ fn each_variant_declares_its_bindings() {
     assert_eq!(bindings(LightingVariant::Lights), [0, 1, 2, 3, 15, 20]);
     assert_eq!(
         bindings(LightingVariant::Unshadowed),
-        [0, 1, 2, 3, 10, 11, 12, 16, 17, 18, 19, 23, 15, 20, 22, 25]
+        [0, 1, 2, 3, 10, 11, 12, 13, 14, 16, 17, 18, 19, 15, 20, 22]
     );
     assert_eq!(
         bindings(LightingVariant::Shadowed),
-        (0..=12)
-            .chain([16, 17, 18, 19, 23, 15, 20, 21, 22, 25])
+        (0..=14)
+            .chain([16, 17, 18, 19, 15, 20, 21, 22])
             .collect::<Vec<_>>()
     );
 }
@@ -206,8 +206,8 @@ fn lighting_variants_count_the_canonical_lookup_once() {
     use acacia_gpu::api::{BindingType, SamplerBindingType, ShaderStages};
     for (variant, images, samplers) in [
         (LightingVariant::Lights, 0, 0),
-        (LightingVariant::Unshadowed, 4, 2),
-        (LightingVariant::Shadowed, 8, 4),
+        (LightingVariant::Unshadowed, 5, 2),
+        (LightingVariant::Shadowed, 9, 4),
     ] {
         let entries = layout_entries(variant);
         assert_eq!(
@@ -227,10 +227,28 @@ fn lighting_variants_count_the_canonical_lookup_once() {
         assert!(entries
             .iter()
             .all(|entry| entry.visibility == ShaderStages::FRAGMENT));
-        assert!(entries
-            .iter()
-            .all(|entry| entry.binding != 13 && entry.binding != 14));
+        if variant == LightingVariant::Lights {
+            assert!(entries
+                .iter()
+                .all(|entry| entry.binding != 13 && entry.binding != 14));
+        }
         if variant.lit_by_environment() {
+            assert!(matches!(
+                entries.iter().find(|entry| entry.binding == 13).unwrap().ty,
+                BindingType::Texture {
+                    sample_type: acacia_gpu::api::TextureSampleType::Float { filterable: false },
+                    view_dimension: TextureViewDimension::D3,
+                    multisampled: false
+                }
+            ));
+            assert!(matches!(
+                entries.iter().find(|entry| entry.binding == 14).unwrap().ty,
+                BindingType::Buffer {
+                    ty: acacia_gpu::api::BufferBindingType::Uniform,
+                    ..
+                }
+            ));
+
             let lookup = entries.iter().find(|entry| entry.binding == 18).unwrap();
             assert!(matches!(
                 lookup.ty,
@@ -245,11 +263,11 @@ fn lighting_variants_count_the_canonical_lookup_once() {
                 BindingType::Sampler(SamplerBindingType::Filtering)
             );
             assert_eq!(
-                LightingVariant::choose(true, 16, 8, false),
+                LightingVariant::choose(true, 16, 7),
                 LightingVariant::Shadowed
             );
             assert_eq!(
-                LightingVariant::choose(true, 16, 9, false),
+                LightingVariant::choose(true, 16, 8),
                 LightingVariant::Unshadowed
             );
         }

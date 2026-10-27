@@ -337,6 +337,14 @@ impl std::fmt::Debug for Texture {
     }
 }
 
+impl PartialEq for Texture {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.inner, &other.inner)
+    }
+}
+
+impl Eq for Texture {}
+
 #[derive(Clone)]
 pub struct TextureView {
     inner: Arc<ObjectRef<acacia_rhi::TextureViewHandle>>,

@@ -148,6 +148,14 @@ fn view_radius(atmosphere: &Atmosphere, y: f32) -> Option<f32> {
 /// values, the lowest entity of each atmosphere role, the primary first,
 /// each with its disc. A role no light takes stays dark.
 pub(crate) fn atmosphere_lights(world: &World, pre_exposure: f32) -> [GpuSkyLight; 2] {
+    atmosphere_light_slots(world, pre_exposure)
+        .map(|slot| slot.map(|(_, light)| light).unwrap_or_default())
+}
+
+pub(crate) fn atmosphere_light_slots(
+    world: &World,
+    pre_exposure: f32,
+) -> [Option<(Entity, GpuSkyLight)>; 2] {
     let mut slots: [Option<(Entity, GpuSkyLight)>; 2] = [None, None];
     world.query_each::<(Entity, &DirectionalLight3D, &GlobalTransform3D), Active, ()>(
         |(entity, light, transform)| {
@@ -169,5 +177,5 @@ pub(crate) fn atmosphere_lights(world: &World, pre_exposure: f32) -> [GpuSkyLigh
             }
         },
     );
-    slots.map(|slot| slot.map(|(_, light)| light).unwrap_or_default())
+    slots
 }

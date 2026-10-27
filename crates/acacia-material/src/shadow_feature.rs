@@ -43,7 +43,9 @@ pub(crate) use prepare::prepare_shadows;
 pub use render::ShadowFeature;
 
 #[cfg(test)]
-use output::{frustum_corners_world, view_depth_to_ndc};
+use acacia_render::frustum_corners_world;
+#[cfg(test)]
+use output::view_depth_to_ndc;
 
 #[cfg(test)]
 #[path = "tests/shadow_feature/mod.rs"]

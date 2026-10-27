@@ -378,6 +378,10 @@ impl RenderPipeline {
             }
         }
     }
+    pub(crate) fn schedules_frame_feature(&self, id: &str) -> bool {
+        self.active_features().any(|entry| entry.feature.id() == id)
+    }
+
     fn active_features(&self) -> impl Iterator<Item = &FeatureEntry> {
         self.features
             .iter()

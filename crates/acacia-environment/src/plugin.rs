@@ -54,6 +54,17 @@ impl Plugin for EnvironmentPlugin {
             app.add_exclusive_system(acacia_ecs::Phase::PreRender, prepare_atmosphere_luts);
             app.add_resource(crate::cloud_noise_upload::CloudNoiseState::default());
             app.add_resource(crate::cloud_render::CloudRender::default());
+            app.add_resource(crate::cloud_shadows::CloudShadows::default());
+            app.schedule.add_exclusive_system_to_set(
+                acacia_ecs::Phase::PreRender,
+                "PrepareCloudSun",
+                crate::cloud_shadows::prepare_sun,
+            );
+            app.schedule.configure_set_order(
+                acacia_ecs::Phase::PreRender,
+                "PrepareCloudSun",
+                "PrepareLights",
+            );
             app.add_system(
                 acacia_ecs::Phase::PreRender,
                 crate::cloud_noise_upload::prepare_cloud_noise,
@@ -67,6 +78,7 @@ impl Plugin for EnvironmentPlugin {
                 .remove_resource::<RenderOutputPreparers>()
                 .unwrap_or_default();
             preparers.register(&[], crate::atmosphere_luts::prepare_atmosphere_lighting);
+            preparers.register(&[], crate::cloud_shadows::prepare_view);
             preparers.register(&["acacia::sky"], prepare_sky_view);
             preparers.register(&["acacia::sky"], crate::cloud_render::prepare);
             app.world.insert_resource(preparers);

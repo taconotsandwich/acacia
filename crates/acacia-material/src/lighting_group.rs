@@ -9,6 +9,7 @@
 //!   comparison sampler
 //! - 10-12, every PBR variant: environment parameters, prefiltered cube,
 //!   and its sampler
+//! - 13-14, every PBR variant: height-resolved cloud sun transmission and snapshot
 //! - 15: the sky irradiance in folded L2 spherical harmonics
 //! - 17, every PBR variant: the screen-space ambient occlusion, which
 //!   darkens the ambient light
@@ -31,7 +32,10 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{BindGroupLayoutHandle, BindGroupStore, GpuDevice, GpuError};
 use acacia_light3d::shadow::ShadowBuffer;
-use acacia_light3d::{AtmosphereTransmittance, LightingLookup, ENVIRONMENT_SH_COEFFICIENTS};
+use acacia_light3d::{
+    AtmosphereTransmittance, CloudShadowView, GpuCloudShadow, LightingLookup,
+    ENVIRONMENT_SH_COEFFICIENTS,
+};
 use acacia_shader::{ShaderError, ShaderLibrary};
 
 mod inputs;
@@ -40,7 +44,9 @@ pub use inputs::LightingInputs;
 mod placeholders;
 use placeholders::{constant_texture, view};
 mod parameters;
+mod placeholders;
 use parameters::LightingParameters;
+use placeholders::{constant_texture, view, EnvironmentPlaceholders, ShadowPlaceholders};
 
 /// Textures the shadow maps take: the atlas, cascades, point cubes and spots.
 const SHADOW_TEXTURES: u32 = 4;
@@ -48,6 +54,7 @@ const SHADOW_TEXTURES: u32 = 4;
 const PBR_TEXTURES: u32 = 3;
 /// The single BRDF/LTC lookup.
 const LOOKUP_TEXTURES: u32 = 1;
+const CLOUD_SHADOW_TEXTURES: u32 = 1;
 /// The graph buffers that hold the light clusters, in binding order.
 const CLUSTER_BUFFERS: [&str; 3] = [
     "light_cluster_params",
@@ -75,23 +82,16 @@ impl LightingVariant {
     /// The PBR variant for a pipeline that samples `other_textures` besides
     /// its lighting: shadowed when the device samples shadow maps and the
     /// shadow maps and ambient light fit in `texture_limit` with them.
-    pub fn choose(
-        shadow_maps_supported: bool,
-        texture_limit: u32,
-        other_textures: u32,
-        opaque_reflections: bool,
-    ) -> Self {
-        let shadowed = other_textures + SHADOW_TEXTURES + PBR_TEXTURES + LOOKUP_TEXTURES;
-        let shadows = shadow_maps_supported && shadowed <= texture_limit;
-        let images = other_textures
+    pub fn choose(shadow_maps_supported: bool, texture_limit: u32, other_textures: u32) -> Self {
+        let shadowed = other_textures
+            + SHADOW_TEXTURES
             + PBR_TEXTURES
             + LOOKUP_TEXTURES
-            + if shadows { SHADOW_TEXTURES } else { 0 };
-        match (shadows, opaque_reflections && images < texture_limit) {
-            (true, true) => Self::ShadowedReflections,
-            (false, true) => Self::UnshadowedReflections,
-            (true, false) => Self::Shadowed,
-            (false, false) => Self::Unshadowed,
+            + CLOUD_SHADOW_TEXTURES;
+        if shadow_maps_supported && shadowed <= texture_limit {
+            Self::Shadowed
+        } else {
+            Self::Unshadowed
         }
     }
 
@@ -238,6 +238,8 @@ fn layout_entries(variant: LightingVariant) -> Vec<BindGroupLayoutEntry> {
             entry(10, buffer(BufferBindingType::Uniform)),
             entry(11, color(true, TextureViewDimension::CubeArray)),
             entry(12, filtering),
+            entry(13, color(false, TextureViewDimension::D3)),
+            entry(14, buffer(BufferBindingType::Uniform)),
             entry(16, buffer(BufferBindingType::Uniform)),
             // R32Float, which only some devices filter.
             entry(17, color(false, TextureViewDimension::D2)),
@@ -309,28 +311,7 @@ pub struct LightingSources<'a> {
     pub atmosphere_transmittance: AtmosphereTransmittance,
     /// Per-light RG32Uint front/back contact masks; zero means unobstructed.
     pub contact_mask: Option<&'a TextureView>,
-    /// The existing sixteen-slot profile buffer, or neutral zero profiles.
-    pub diffusion_profiles: Option<&'a Buffer>,
-    /// Current depth-matched incoming specular radiance and confidence.
-    pub screen_reflections: Option<&'a TextureView>,
-    pub probe_volumes: Option<&'a Buffer>,
-}
-
-struct ShadowPlaceholders {
-    _single: Texture,
-    atlas: TextureView,
-    array: TextureView,
-    _cubes: Texture,
-    cube_array: TextureView,
-    comparison: Sampler,
-    depth: Sampler,
-}
-
-struct EnvironmentPlaceholders {
-    _cube: Texture,
-    cube: TextureView,
-    zero_confidence: TextureView,
-    sampler: Sampler,
+    pub cloud_shadow: Option<&'a CloudShadowView>,
 }
 
 /// The lighting layouts, the shared lookup, and the placeholders bound where a
@@ -350,7 +331,9 @@ pub struct LightingGroup {
     lookup: LightingLookup,
     _no_contacts: Texture,
     no_contacts: TextureView,
-    diffusion_profiles: Buffer,
+    _cloud_identity: Texture,
+    cloud_identity: TextureView,
+    cloud_parameters: Buffer,
 }
 
 impl Resource for LightingGroup {}
@@ -394,13 +377,27 @@ impl LightingGroup {
             gpu,
             "lighting_occlusion_placeholder",
             acacia_gpu::api::TextureFormat::R32Float,
+            acacia_gpu::api::TextureDimension::D2,
             &1.0_f32.to_ne_bytes(),
         )?;
         let no_contacts = constant_texture(
             gpu,
             "lighting_contact_placeholder",
-            acacia_gpu::api::TextureFormat::Rg32Uint,
-            bytemuck::bytes_of(&[0_u32; 2]),
+            acacia_gpu::api::TextureFormat::R32Uint,
+            acacia_gpu::api::TextureDimension::D2,
+            &0_u32.to_ne_bytes(),
+        )?;
+        let cloud_identity = constant_texture(
+            gpu,
+            "lighting_cloud_identity",
+            acacia_gpu::api::TextureFormat::R32Float,
+            acacia_gpu::api::TextureDimension::D3,
+            &0.0_f32.to_ne_bytes(),
+        )?;
+        let cloud_parameters = zeroed(
+            "lighting_cloud_disabled",
+            std::mem::size_of::<GpuCloudShadow>(),
+            acacia_gpu::api::BufferUsages::UNIFORM,
         )?;
         Ok(Self {
             layouts,
@@ -428,11 +425,9 @@ impl LightingGroup {
             lookup: LightingLookup::new(gpu, shaders)?,
             no_contacts: view(&no_contacts, TextureViewDimension::D2),
             _no_contacts: no_contacts,
-            diffusion_profiles: zeroed(
-                "lighting_diffusion_profiles_placeholder",
-                std::mem::size_of::<[crate::GpuDiffusionProfile; crate::DIFFUSION_PROFILE_SLOTS]>(),
-                acacia_gpu::api::BufferUsages::UNIFORM,
-            )?,
+            cloud_identity: view(&cloud_identity, TextureViewDimension::D3),
+            _cloud_identity: cloud_identity,
+            cloud_parameters,
         })
     }
 
@@ -520,6 +515,18 @@ impl LightingGroup {
                 buffer_entry(10, environment_params),
                 view_entry(11, prefiltered.0),
                 sampler_entry(12, prefiltered.1),
+                view_entry(
+                    13,
+                    sources
+                        .cloud_shadow
+                        .map_or(&self.cloud_identity, |value| &value.view),
+                ),
+                buffer_entry(
+                    14,
+                    sources
+                        .cloud_shadow
+                        .map_or(&self.cloud_parameters, |value| &value.parameters),
+                ),
                 buffer_entry(
                     16,
                     environment

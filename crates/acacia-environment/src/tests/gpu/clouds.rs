@@ -43,7 +43,7 @@ impl AssetLoader for WeatherLoader {
     }
 }
 
-pub(super) fn noise(app: &mut App, gpu: &GpuDevice, red: [u8; 2]) {
+pub(crate) fn noise(app: &mut App, gpu: &GpuDevice, red: [u8; 2]) {
     let base: Vec<u8> = (0..8).flat_map(|i| [red[i % 2], 0, 0, 0]).collect();
     let base = upload_volume(gpu, 2, &base).unwrap();
     let detail = upload_volume(gpu, 1, &[0; 4]).unwrap();
@@ -137,7 +137,7 @@ fn assert_transport(actual: Vec4, expected: Vec4, tolerance: f32) {
     );
 }
 
-pub(super) fn fixture(gpu: &GpuDevice) -> (App, Entity, Entity, VolumetricClouds) {
+pub(crate) fn fixture(gpu: &GpuDevice) -> (App, Entity, Entity, VolumetricClouds) {
     let mut app = super::app(gpu);
     super::sky::add_view(&mut app, gpu);
     let handle = app.world.resource::<CameraUniformBuffer>().buffer;

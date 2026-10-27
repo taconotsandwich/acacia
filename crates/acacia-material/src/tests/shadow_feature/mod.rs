@@ -39,7 +39,7 @@ fn shadow_feature_is_active_by_default() {
 #[test]
 fn frustum_corners_at_identity_are_finite() {
     let inv_vp = Mat4::IDENTITY;
-    let corners = frustum_corners_world(inv_vp, 0.0, 1.0);
+    let corners = frustum_corners_world(inv_vp, 0.0, 1.0, glam::Vec2::ZERO);
     for corner in &corners {
         assert!(corner.x.is_finite());
         assert!(corner.y.is_finite());

@@ -161,6 +161,10 @@ struct ProbePasses {
 }
 
 impl acacia_render3d::EnvironmentPassBuilder for ProbePasses {
+    fn prepare_frame(&self, _world: &mut World) -> Result<(), String> {
+        Ok(())
+    }
+
     /// Names its pass after the update it was given.
     fn build_frame(&self, graph: &mut RenderGraph, _world: &World, update: SkyEnvironmentUpdate) {
         let name = match update {

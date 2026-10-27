@@ -76,19 +76,30 @@ pub(crate) fn upload_volume(
     Ok(texture)
 }
 
+impl CloudNoiseState {
+    pub(crate) fn ensure(&mut self, gpu: &GpuDevice) -> Result<(), GpuError> {
+        if self.device != Some(gpu.id()) {
+            self.textures = None;
+            self.device = Some(gpu.id());
+        }
+        if self.textures.is_none() {
+            let base = upload_volume(gpu, BASE_SIZE, &volume(BASE_SIZE, false))?;
+            let detail = upload_volume(gpu, DETAIL_SIZE, &volume(DETAIL_SIZE, true))?;
+            self.textures = Some(Arc::new([base, detail]));
+        }
+        Ok(())
+    }
+}
+
 pub(crate) fn prepare_cloud_noise(
     clouds: Query<'_, (Entity, &VolumetricClouds), Active>,
     gpu: Option<Res<'_, GpuDevice>>,
     mut state: ResMut<'_, CloudNoiseState>,
 ) {
-    let Some(gpu) = gpu else {
-        return;
-    };
-    state.for_device(&gpu);
-    if state.textures.is_some()
-        || !clouds
-            .iter()
-            .any(|(_, cloud)| cloud.validate().is_ok() && cloud.coverage > 0.0)
+    let Some(gpu) = gpu else { return };
+    if !clouds
+        .iter()
+        .any(|(_, cloud)| cloud.validate().is_ok() && cloud.coverage > 0.0)
     {
         return;
     }

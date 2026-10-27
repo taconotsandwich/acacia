@@ -359,7 +359,6 @@ fn canonical_lookup_preserves_portable_pbr_binding_budget() {
                 if binding.group != 1 {
                     continue;
                 }
-                assert!(binding.binding != 13 && binding.binding != 14);
                 match module.types[global.ty].inner {
                     naga::TypeInner::Image {
                         class: naga::ImageClass::Sampled { .. } | naga::ImageClass::Depth { .. },
@@ -369,15 +368,7 @@ fn canonical_lookup_preserves_portable_pbr_binding_budget() {
                     _ => {}
                 }
             }
-            let reflections = u32::from(variant.defines.contains("HAS_SSR"));
-            assert_eq!(
-                declared,
-                if shadowed {
-                    (8 + reflections, 4)
-                } else {
-                    (4 + reflections, 2)
-                }
-            );
+            assert_eq!(declared, if shadowed { (9, 4) } else { (5, 2) });
             for (index, entry) in module.entry_points.iter().enumerate() {
                 if entry.stage != naga::ShaderStage::Fragment {
                     continue;

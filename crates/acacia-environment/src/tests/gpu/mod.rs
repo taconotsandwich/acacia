@@ -7,11 +7,7 @@ mod aerial_apply;
 mod capture;
 mod capture_clouds;
 mod capture_sh;
-mod cloud_depth;
-mod cloud_temporal;
-mod readback;
-use readback::read_texture_rgba;
-mod clouds;
+pub(crate) mod clouds;
 mod reference;
 mod sky;
 mod sky_view;
@@ -77,7 +73,12 @@ fn app(gpu: &GpuDevice) -> App {
 
 /// Run `graph` with the world's stores, allocating what it does not import
 /// from `pool`.
-fn execute(app: &mut App, gpu: &GpuDevice, graph: &mut RenderGraph, pool: &mut TexturePool) {
+pub(crate) fn execute(
+    app: &mut App,
+    gpu: &GpuDevice,
+    graph: &mut RenderGraph,
+    pool: &mut TexturePool,
+) {
     let mut textures = app.world.remove_resource::<TextureStore>().unwrap();
     let mut buffers = app.world.remove_resource::<BufferStore>().unwrap();
     let groups = app.world.remove_resource::<BindGroupStore>().unwrap();
@@ -141,6 +142,66 @@ fn read_texture(gpu: &GpuDevice, texture: &Texture, mip_level: u32, size: Extent
     read_texture_rgba(gpu, texture, mip_level, size)
         .into_iter()
         .map(Vec4::truncate)
+        .collect()
+}
+
+fn read_texture_rgba(
+    gpu: &GpuDevice,
+    texture: &Texture,
+    mip_level: u32,
+    size: Extent3d,
+) -> Vec<Vec4> {
+    read_texture_bytes(gpu, texture, mip_level, size, 8)
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|texel| {
+            let [r, g, b, a] = bytemuck::cast::<[u8; 8], [u16; 4]>(*texel)
+                .map(|bits| half::f16::from_bits(bits).to_f32());
+            Vec4::new(r, g, b, a)
+        })
+        .collect()
+}
+
+pub(crate) fn read_texture_bytes(
+    gpu: &GpuDevice,
+    texture: &Texture,
+    mip_level: u32,
+    size: Extent3d,
+    texel_bytes: u32,
+) -> Vec<u8> {
+    let row_bytes = (size.width * texel_bytes).div_ceil(256) * 256;
+    let staging = gpu
+        .create_buffer(&BufferDescriptor {
+            label: Some("environment readback"),
+            size: u64::from(row_bytes * size.height * size.depth_or_array_layers),
+            usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+        })
+        .expect("readback buffer");
+    let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor::default());
+    encoder.copy_texture_to_buffer(
+        TexelCopyTextureInfo {
+            texture,
+            mip_level,
+            origin: Origin3d::default(),
+            aspect: TextureAspect::All,
+        },
+        TexelCopyBufferInfo {
+            buffer: &staging,
+            layout: TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(row_bytes),
+                rows_per_image: Some(size.height),
+            },
+        },
+        size,
+    );
+    let submission = gpu.submit(encoder.finish()).expect("copy the texture");
+    let bytes = pollster::block_on(gpu.read_buffer(&staging, 0..staging.size(), Some(submission)))
+        .expect("read the texture back");
+    bytes
+        .chunks_exact(row_bytes as usize)
+        .flat_map(|row| row[..(size.width * texel_bytes) as usize].iter().copied())
         .collect()
 }
 
@@ -250,7 +311,7 @@ fn check_atmosphere_tables(gpu: &GpuDevice) {
 /// linked one is. A device of its own per test had libtest threads opening
 /// and closing devices while others named objects, and the Vulkan loader
 /// faults walking its device list then.
-fn portable_gpu() -> Option<GpuDevice> {
+pub(crate) fn portable_gpu() -> Option<GpuDevice> {
     static GPU: acacia_gpu_test_support::GpuTestHarness =
         acacia_gpu_test_support::GpuTestHarness::new();
     GPU.get_or_probe(|| {

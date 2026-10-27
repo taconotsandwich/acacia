@@ -16,6 +16,7 @@ pub mod execute;
 pub mod feature;
 mod frame_passes;
 pub mod frame_target;
+mod frame_views;
 #[cfg(feature = "profiler-gpu")]
 pub mod gpu_profiler;
 pub mod graph;
@@ -56,15 +57,18 @@ pub use context::{ComputePassContext, RenderPassContext, RenderResources};
 pub use convergence::{camera_is_converged, RenderConvergence};
 pub use depth_resolve::{prepare_depth_resolve_gpu, DepthResolveGpu};
 pub use driver::{
-    drive_render_pipeline, render_pipeline_system, InterleavedCameraJobs, PlannedOutput,
-    PrepareRenderOutput, RenderOutputDescriptor, RenderOutputPreparers, RenderPipelineFrame,
+    drive_render_pipeline, output_render_extent, render_pipeline_system, InterleavedCameraJobs,
+    PlannedOutput, PrepareRenderOutput, RenderOutputDescriptor, RenderOutputPreparers,
+    RenderPipelineFrame,
 };
 pub use error::RenderGraphError;
 pub use feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
+pub use frame_passes::frame_schedules_feature;
 pub use frame_target::{
     graph_output_format, FrameTarget, FrameTargetDescriptor, FrameTargetKind,
     FRAME_TARGET_GRAPH_OUTPUT,
 };
+pub use frame_views::{frustum_corners_world, FrameRenderViews, PlannedRenderView};
 #[cfg(feature = "profiler-gpu")]
 pub use gpu_profiler::GpuProfiler;
 pub use graph::RenderGraph;

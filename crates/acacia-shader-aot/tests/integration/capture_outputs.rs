@@ -94,25 +94,29 @@ impl RenderFeature for SceneFeature {
 fn render_outputs(world: &mut World) {
     let target = world.resource::<CaptureTarget>().handle.to_bits();
     let viewport = world.resource::<CaptureTarget>().viewport;
-    drive_render_pipeline(world, |world, frame| {
-        frame.render_output(
-            world,
-            RenderOutputDescriptor {
-                color_clear: Some(SCENE_CLEAR),
-                ..Default::default()
-            },
-        );
-        frame.render_output(
-            world,
-            RenderOutputDescriptor {
-                capture: true,
-                color_clear: Some(SCENE_CLEAR),
-                target_texture: Some(target),
-                viewport,
-                ..Default::default()
-            },
-        );
-    });
+    drive_render_pipeline(
+        world,
+        |_| Ok(()),
+        |world, frame, ()| {
+            frame.render_output(
+                world,
+                RenderOutputDescriptor {
+                    color_clear: Some(SCENE_CLEAR),
+                    ..Default::default()
+                },
+            );
+            frame.render_output(
+                world,
+                RenderOutputDescriptor {
+                    capture: true,
+                    color_clear: Some(SCENE_CLEAR),
+                    target_texture: Some(target),
+                    viewport,
+                    ..Default::default()
+                },
+            );
+        },
+    );
 }
 
 fn app(

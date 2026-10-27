@@ -590,12 +590,5 @@ fn contact_mask_bits_follow_uploaded_lights_and_stop_at_32() {
     check(&read_uploaded_lights(&mut world), 34);
 }
 
-mod shadow_slots;
-
-#[test]
-fn prepare_lights_keeps_shadow_slots_independent_for_co_resident_area_components() {
-    let Some(world) = light_upload_world() else {
-        return;
-    };
-    shadow_slots::check_co_resident_components(world);
-}
+#[path = "cloud_cookie.rs"]
+mod prepare_lights_cloud_cookie;

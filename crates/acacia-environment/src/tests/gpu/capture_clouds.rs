@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use acacia_gpu::GpuDevice;
 use acacia_light3d::EnvironmentLighting;
 use acacia_render::{camera::CurrentRenderCameraOutput, EnvironmentEffects};
@@ -9,7 +11,7 @@ use super::clouds::{aim, fixture};
 use super::sky_view::set_output;
 use super::{render, render_with, CAPTURE};
 use crate::environment_capture::EnvironmentCapture;
-use crate::VolumetricClouds;
+use crate::{cloud_noise_upload::CloudNoiseState, cloud_render, VolumetricClouds};
 
 fn check_cube(actual: &[Vec3], clear: &[Vec3], albedo: f32) {
     let mut error = 0.0f32;
@@ -66,6 +68,40 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     assert!(render(&mut app, gpu).is_empty());
     assert!(app.world.resource::<EnvironmentLighting>().version > clear_version);
     super::capture_sh::check_captured_coefficients(&app, gpu, "absorbing clouds");
+
+    {
+        let original = cloud_render::capture_field(&mut app.world).unwrap();
+        let count = app.world.resource::<EnvironmentCapture>().count();
+        let version = app.world.resource::<EnvironmentLighting>().version;
+        super::clouds::noise(&mut app, gpu, [0; 2]);
+        let replacement = cloud_render::capture_field(&mut app.world).unwrap();
+        assert_eq!(replacement.key, original.key);
+        assert!(!Arc::ptr_eq(&replacement.noise, &original.noise));
+        assert_eq!(
+            render(&mut app, gpu),
+            [CAPTURE],
+            "replacing noise on the same device must invalidate OnChange capture"
+        );
+        assert_eq!(
+            app.world.resource::<EnvironmentCapture>().count(),
+            count + 1
+        );
+        assert_eq!(read_capture(&app, gpu), clear);
+        assert!(render(&mut app, gpu).is_empty());
+        assert!(app.world.resource::<EnvironmentLighting>().version > version);
+
+        app.world.resource_mut::<CloudNoiseState>().textures = Some(Arc::clone(&original.noise));
+        let restored = cloud_render::capture_field(&mut app.world).unwrap();
+        assert_eq!(restored.key, replacement.key);
+        assert!(Arc::ptr_eq(&restored.noise, &original.noise));
+        assert_eq!(render(&mut app, gpu), [CAPTURE]);
+        assert_eq!(
+            app.world.resource::<EnvironmentCapture>().count(),
+            count + 2
+        );
+        assert_eq!(read_capture(&app, gpu), absorbing);
+        assert!(render(&mut app, gpu).is_empty());
+    }
 
     app.world
         .get_component_mut::<VolumetricClouds>(cloud)
