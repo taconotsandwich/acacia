@@ -8,6 +8,7 @@ use objc2_metal::{MTLCommandBuffer, MTLCommandQueue};
 use super::{
     device::{InflightSubmission, MetalDevice},
     resources::NativeBuffer,
+    timestamps::TimestampOrdering,
 };
 
 fn validate_submission<'a>(
@@ -45,6 +46,7 @@ impl MetalDevice {
             command_buffer.setLabel(Some(&NSString::from_str(label)));
         }
         let mut staging = Vec::<NativeBuffer>::new();
+        let mut timestamp_ordering = TimestampOrdering::default();
         let operations = submission
             .packets
             .iter()
@@ -52,13 +54,20 @@ impl MetalDevice {
         for (index, operation) in operations.enumerate() {
             match operation {
                 FrameOperation::Transfer(packet) => {
-                    self.encode_transfer(&command_buffer, packet, index, &direct, &mut staging)?;
+                    self.encode_transfer(
+                        &command_buffer,
+                        packet,
+                        index,
+                        &direct,
+                        &mut staging,
+                        &mut timestamp_ordering,
+                    )?;
                 }
                 FrameOperation::Compute(packet) => {
-                    self.encode_compute(&command_buffer, packet)?;
+                    self.encode_compute(&command_buffer, packet, &mut timestamp_ordering)?;
                 }
                 FrameOperation::Render(packet) => {
-                    self.encode_render(&command_buffer, packet)?;
+                    self.encode_render(&command_buffer, packet, &mut timestamp_ordering)?;
                 }
             }
         }
@@ -102,10 +111,12 @@ impl MetalDevice {
             submissions.latest_submitted = Some(id);
             command_buffer.commit();
             self.mark_buffers_used(&plan, id);
+            self.mark_timestamp_writes(&submission, id);
             submissions.inflight.push_back(InflightSubmission {
                 id,
                 command_buffer,
                 staging,
+                _timestamp_event: timestamp_ordering.into_event(),
             });
         }
         Ok(id)

@@ -12,7 +12,8 @@ use super::{
     bindings::{write_immediate_data, BoundGroup},
     device::MetalDevice,
     render_support::*,
-    resources::{NativeBuffer, NativeRenderPipeline},
+    resources::{NativeBuffer, NativeQueryStorage, NativeRenderPipeline},
+    timestamps::TimestampOrdering,
 };
 
 #[derive(Clone)]
@@ -34,8 +35,14 @@ impl MetalDevice {
         &self,
         command_buffer: &ProtocolObject<dyn MTLCommandBuffer>,
         packet: &RenderPassPacket,
+        timestamp_ordering: &mut TimestampOrdering,
     ) -> RhiResult<()> {
+        let sampled = self.has_stage_timestamp_writes(packet.descriptor.timestamp_writes);
+        if sampled {
+            timestamp_ordering.before_sampling(&self.native, command_buffer)?;
+        }
         let descriptor = self.make_render_pass(packet);
+        self.configure_render_timestamps(&descriptor, packet.descriptor.timestamp_writes)?;
         let encoder = command_buffer
             .renderCommandEncoderWithDescriptor(&descriptor)
             .ok_or_else(|| RhiError::DeviceLost {
@@ -44,6 +51,7 @@ impl MetalDevice {
         if let Some(label) = packet.descriptor.label.as_deref() {
             encoder.setLabel(Some(&NSString::from_str(label)));
         }
+        self.sample_render_boundary(&encoder, packet.descriptor.timestamp_writes, true)?;
         let mut pipeline: Option<NativeRenderPipeline> = None;
         let mut groups = vec![None; self.info.capabilities.limits.max_bind_groups as usize];
         let mut vertex_buffers =
@@ -278,7 +286,12 @@ impl MetalDevice {
                 }
             }
         }
+        self.sample_render_boundary(&encoder, packet.descriptor.timestamp_writes, false)?;
         encoder.endEncoding();
+        if self.stage_timestamps() && !sampled {
+            // An encoded render pass includes its attachment load/store operations.
+            timestamp_ordering.mark_ordinary_work();
+        }
         Ok(())
     }
 
@@ -336,7 +349,9 @@ impl MetalDevice {
                 .clone()
         });
         if let Some(query) = &query {
-            descriptor.setVisibilityResultBuffer(Some(&query.buffer.value));
+            if let NativeQueryStorage::Occlusion(buffer) = &query.storage {
+                descriptor.setVisibilityResultBuffer(Some(&buffer.value));
+            }
         }
         descriptor
     }

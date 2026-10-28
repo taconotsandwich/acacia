@@ -7,6 +7,7 @@ use super::{
     bindings::{bind_compute_resources, write_immediate_data, BoundGroup},
     device::MetalDevice,
     resources::NativeComputePipeline,
+    timestamps::TimestampOrdering,
 };
 
 impl MetalDevice {
@@ -14,19 +15,30 @@ impl MetalDevice {
         &self,
         command_buffer: &ProtocolObject<dyn MTLCommandBuffer>,
         packet: &ComputePassPacket,
+        timestamp_ordering: &mut TimestampOrdering,
     ) -> RhiResult<()> {
-        let encoder =
-            command_buffer
-                .computeCommandEncoder()
-                .ok_or_else(|| RhiError::DeviceLost {
-                    reason: "Metal could not create a compute encoder".to_string(),
-                })?;
+        let sampled = self.has_stage_timestamp_writes(packet.timestamp_writes);
+        if sampled {
+            timestamp_ordering.before_sampling(&self.native, command_buffer)?;
+        }
+        let timestamp_descriptor = self.compute_timestamp_descriptor(packet.timestamp_writes)?;
+        let encoder = timestamp_descriptor
+            .as_ref()
+            .map_or_else(
+                || command_buffer.computeCommandEncoder(),
+                |descriptor| command_buffer.computeCommandEncoderWithDescriptor(descriptor),
+            )
+            .ok_or_else(|| RhiError::DeviceLost {
+                reason: "Metal could not create a compute encoder".to_string(),
+            })?;
         if let Some(label) = packet.label.as_deref() {
             encoder.setLabel(Some(&NSString::from_str(label)));
         }
+        self.sample_compute_boundary(&encoder, packet.timestamp_writes, true)?;
         let mut pipeline: Option<NativeComputePipeline> = None;
         let mut groups = vec![None; self.info.capabilities.limits.max_bind_groups as usize];
         let mut immediates = Vec::new();
+        let mut dispatched = false;
         for command in &packet.commands {
             match command {
                 ComputeCommand::SetPipeline(handle) => {
@@ -85,6 +97,7 @@ impl MetalDevice {
                                 .expect("validated Metal compute ABI"),
                         ),
                     );
+                    dispatched |= counts.iter().all(|count| *count > 0);
                 }
                 ComputeCommand::DispatchWorkgroupsIndirect { buffer, offset } => {
                     let pipeline = pipeline
@@ -115,10 +128,15 @@ impl MetalDevice {
                             ),
                         );
                     }
+                    dispatched = true;
                 }
             }
         }
+        self.sample_compute_boundary(&encoder, packet.timestamp_writes, false)?;
         encoder.endEncoding();
+        if self.stage_timestamps() && !sampled && dispatched {
+            timestamp_ordering.mark_ordinary_work();
+        }
         Ok(())
     }
 }
