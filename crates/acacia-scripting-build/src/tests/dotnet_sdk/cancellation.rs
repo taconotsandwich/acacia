@@ -16,7 +16,7 @@ use crate::DotnetSdkControl;
 fn sdk_install_lock_obeys_the_callers_deadline_without_touching_the_cache() {
     let directory = tempfile::tempdir().unwrap();
     let manifest = fixture_resolved();
-    let (root, _) = seed_complete_install(directory.path(), &manifest, "10.0.401");
+    let (root, _) = seed_complete_install(directory.path(), &manifest, "10.0.402");
     let _lock = FileLock::lock(
         OpenOptions::new()
             .write(true)
@@ -49,7 +49,7 @@ fn sdk_install_lock_obeys_the_callers_deadline_without_touching_the_cache() {
 fn canceling_a_running_version_probe_preserves_the_sdk_and_cleans_its_child() {
     let directory = tempfile::tempdir().unwrap();
     let manifest = fixture_resolved();
-    let (root, _) = seed_complete_install(directory.path(), &manifest, "10.0.401");
+    let (root, _) = seed_complete_install(directory.path(), &manifest, "10.0.402");
     std::fs::write(root.join("dotnet"),
         "#!/bin/sh\nsleep 30 &\nchild=$!\nprintf '%s' \"$child\" > \"$DOTNET_ROOT/child-pid\"\nwait \"$child\"\n").unwrap();
     let canceled = Arc::new(AtomicBool::new(false));
@@ -90,7 +90,7 @@ fn canceling_a_running_version_probe_preserves_the_sdk_and_cleans_its_child() {
 fn workload_lock_can_be_canceled_before_starting_an_installer() {
     let directory = tempfile::tempdir().unwrap();
     let manifest = fixture_resolved();
-    let (root, _) = seed_complete_install(directory.path(), &manifest, "10.0.401");
+    let (root, _) = seed_complete_install(directory.path(), &manifest, "10.0.402");
     let sdk = install::ensure(directory.path(), manifest, &Default::default()).unwrap();
     let _lock = FileLock::lock(
         OpenOptions::new()

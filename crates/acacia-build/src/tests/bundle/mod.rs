@@ -567,7 +567,8 @@ fn test_bundle_android() {
     let app_gradle = std::fs::read_to_string(project.join("app/build.gradle")).unwrap();
     assert!(app_gradle.contains("namespace \"com.acacia.test_game\""));
     assert!(app_gradle.contains("minSdk 26"));
-    assert!(app_gradle.contains("targetSdk 35"));
+    assert!(app_gradle.contains("targetSdk 36"));
+    assert!(app_gradle.contains("buildToolsVersion \"36.0.0\""));
     let android_manifest = std::fs::read_to_string(main.join("AndroidManifest.xml")).unwrap();
     assert!(android_manifest.contains("android.app.NativeActivity"));
     assert!(android_manifest.contains("android:hasCode=\"false\""));

@@ -69,6 +69,7 @@ impl BodyIdleTimeout {
         NextTimeout {
             after: self.idle.into(),
             reason: ureq::Timeout::RecvBody,
+            ..timeout
         }
     }
 }
@@ -104,7 +105,7 @@ impl Transport for DownloadTransport {
             // keeping the same connection, HTTP parser, and absolute budget.
             let poll = NextTimeout {
                 after: remaining.min(Duration::from_millis(100)).into(),
-                reason: timeout.reason,
+                ..timeout
             };
             match self.transport.await_input(poll) {
                 Err(ureq::Error::Timeout(_)) => {}

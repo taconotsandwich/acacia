@@ -63,7 +63,7 @@ include ":app"
     std::fs::write(
         project_dir.join("build.gradle"),
         r#"plugins {
-    id "com.android.application" version "8.6.1" apply false
+    id "com.android.application" version "8.13.2" apply false
 }
 "#,
     )?;
@@ -76,12 +76,13 @@ include ":app"
 
 android {{
     namespace "com.acacia.{id}"
-    compileSdk 35
+    compileSdk 36
+    buildToolsVersion "36.0.0"
 
     defaultConfig {{
         applicationId "com.acacia.{id}"
         minSdk 26
-        targetSdk 35
+        targetSdk 36
         versionCode 1
         versionName "1.0"
     }}

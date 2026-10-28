@@ -91,6 +91,10 @@ ui-spikes project="" report="":
     env -u CARGO_BUILD_TARGET cargo test --release -p acacia-editor-ui --test integration -- \
         --exact ui_spikes::the_orbit_to_profiler_session_times_every_window --nocapture
 
+# Print digests of the glyph masks the UI text atlas draws from the repo fonts; compare runs across a font crate update.
+glyph-digest:
+    @cargo run --quiet -p acacia-ui-text --example glyph_digest
+
 # Build the full development bundle; install/reinstall/uninstall manage the normal app, dev manages slots.
 bundle *args:
     @cargo run --quiet -p acacia-dev-bundle -- "$@"

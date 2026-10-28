@@ -545,7 +545,7 @@ include ":app"
 
 fn reviewed_root_build_gradle() -> &'static str {
     r#"plugins {
-    id "com.android.application" version "8.6.1" apply false
+    id "com.android.application" version "8.13.2" apply false
 }
 "#
 }
@@ -569,12 +569,13 @@ fn reviewed_app_build_gradle() -> &'static str {
 
 android {
     namespace "com.acacia.c11_platform_probe"
-    compileSdk 35
+    compileSdk 36
+    buildToolsVersion "36.0.0"
 
     defaultConfig {
         applicationId "com.acacia.c11_platform_probe"
         minSdk 26
-        targetSdk 35
+        targetSdk 36
         versionCode 1
         versionName "1.0"
     }

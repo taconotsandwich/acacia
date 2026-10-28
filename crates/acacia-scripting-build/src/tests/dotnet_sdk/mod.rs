@@ -33,10 +33,10 @@ fn embedded_manifest_covers_every_supported_host_with_official_urls() {
         let host = Host::from_os_arch(os, arch).unwrap();
         let resolved = manifest::load_embedded(host).unwrap();
         assert_eq!(resolved.host.as_str(), expected);
-        assert_eq!(resolved.version, "10.0.401");
+        assert_eq!(resolved.version, "10.0.402");
         assert!(resolved
             .url
-            .starts_with("https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.401/"));
+            .starts_with("https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.402/"));
         assert_eq!(resolved.sha512.len(), 128);
         assert!(!resolved.allow_loopback_http);
     }
@@ -78,8 +78,8 @@ fn acceptance_manifest_requires_literal_loopback_and_canonical_sha512() {
 
 #[test]
 fn archive_paths_cannot_escape_the_temporary_install() {
-    assert!(super::archive::unsafe_path("sdk/10.0.401/dotnet.dll").is_ok());
-    assert!(super::archive::unsafe_path("./sdk/10.0.401/dotnet.dll").is_ok());
+    assert!(super::archive::unsafe_path("sdk/10.0.402/dotnet.dll").is_ok());
+    assert!(super::archive::unsafe_path("./sdk/10.0.402/dotnet.dll").is_ok());
     assert!(super::archive::unsafe_path(".").is_ok());
     for path in ["../dotnet", "/tmp/dotnet", "sdk/../dotnet.dll"] {
         assert!(
@@ -101,7 +101,7 @@ fn tar_gz_extraction_materializes_only_confined_regular_files() {
     );
     let mut builder = tar::Builder::new(encoder);
     append_tar_file(&mut builder, "dotnet", b"dotnet");
-    append_tar_file(&mut builder, "sdk/10.0.401/dotnet.dll", b"sdk");
+    append_tar_file(&mut builder, "sdk/10.0.402/dotnet.dll", b"sdk");
     let encoder = builder.into_inner().unwrap();
     encoder.finish().unwrap();
 
@@ -115,7 +115,7 @@ fn tar_gz_extraction_materializes_only_confined_regular_files() {
 
     assert_eq!(std::fs::read(output.join("dotnet")).unwrap(), b"dotnet");
     assert_eq!(
-        std::fs::read(output.join("sdk/10.0.401/dotnet.dll")).unwrap(),
+        std::fs::read(output.join("sdk/10.0.402/dotnet.dll")).unwrap(),
         b"sdk"
     );
 }
@@ -132,7 +132,7 @@ fn zip_extraction_materializes_only_confined_regular_files() {
     writer.start_file("dotnet.exe", options).unwrap();
     writer.write_all(b"dotnet").unwrap();
     writer
-        .start_file("sdk/10.0.401/dotnet.dll", options)
+        .start_file("sdk/10.0.402/dotnet.dll", options)
         .unwrap();
     writer.write_all(b"sdk").unwrap();
     writer.finish().unwrap();
@@ -147,7 +147,7 @@ fn zip_extraction_materializes_only_confined_regular_files() {
 
     assert_eq!(std::fs::read(output.join("dotnet.exe")).unwrap(), b"dotnet");
     assert_eq!(
-        std::fs::read(output.join("sdk/10.0.401/dotnet.dll")).unwrap(),
+        std::fs::read(output.join("sdk/10.0.402/dotnet.dll")).unwrap(),
         b"sdk"
     );
 }
@@ -165,11 +165,11 @@ fn archive_identity_uses_sha512() {
 fn complete_cached_install_is_reused_without_network() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
-    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.401");
+    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.402");
 
     let sdk = install::ensure(temporary.path(), resolved, &Default::default()).unwrap();
 
-    assert_eq!(sdk.version(), "10.0.401");
+    assert_eq!(sdk.version(), "10.0.402");
     assert_eq!(sdk.host(), "linux-x64");
     assert!(sdk.root().is_absolute());
     assert!(sdk.executable().is_absolute());
@@ -184,7 +184,7 @@ fn cache_identity_does_not_follow_owned_component_symlinks() {
     let temporary = tempfile::tempdir().unwrap();
     let target = temporary.path().join("outside");
     std::fs::create_dir(&target).unwrap();
-    let version = temporary.path().join("10.0.401");
+    let version = temporary.path().join("10.0.402");
     std::fs::create_dir(&version).unwrap();
     symlink(&target, version.join("linux-x64")).unwrap();
 
@@ -200,7 +200,7 @@ fn cache_identity_does_not_follow_owned_component_symlinks() {
 fn command_uses_only_the_absolute_private_sdk_identity() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
-    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.401");
+    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.402");
     let sdk = install::ensure(temporary.path(), resolved, &Default::default()).unwrap();
 
     let command = sdk.command_in(temporary.path());
@@ -237,7 +237,7 @@ fn command_uses_only_the_absolute_private_sdk_identity() {
 fn hostfxr_path_and_marker_are_exact_and_idempotent() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
-    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.401");
+    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.402");
     let sdk = install::ensure(temporary.path(), resolved, &Default::default()).unwrap();
     let output = temporary.path().join("player");
     std::fs::create_dir(&output).unwrap();
@@ -283,7 +283,7 @@ fn reported_sdk_version_must_match_the_exact_pin() {
 fn wasm_tools_install_is_private_exact_and_idempotent() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
-    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.401");
+    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.402");
     let sdk = install::ensure(temporary.path(), resolved, &Default::default()).unwrap();
 
     sdk.ensure_wasm_tools(&Default::default()).unwrap();
@@ -294,7 +294,7 @@ fn wasm_tools_install_is_private_exact_and_idempotent() {
     );
     assert_eq!(
         std::fs::read_to_string(sdk.root().join(super::workload::WASM_TOOLS_MARKER)).unwrap(),
-        "schema=1\nsdk_version=10.0.401\nworkload=wasm-tools\n"
+        "schema=1\nsdk_version=10.0.402\nworkload=wasm-tools\n"
     );
 
     sdk.ensure_wasm_tools(&Default::default()).unwrap();
@@ -309,7 +309,7 @@ fn wasm_tools_install_is_private_exact_and_idempotent() {
 fn failed_wasm_tools_install_does_not_publish_completion() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
-    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.401");
+    let _ = seed_complete_install(temporary.path(), &resolved, "10.0.402");
     let sdk = install::ensure(temporary.path(), resolved, &Default::default()).unwrap();
     std::fs::write(sdk.root().join("fail-workload"), b"").unwrap();
 
@@ -322,7 +322,7 @@ fn failed_wasm_tools_install_does_not_publish_completion() {
 
 fn fixture_manifest(url: &str, sha512: &str) -> String {
     format!(
-        "schema = 1\nsdk_version = \"10.0.401\"\n\n[[archives]]\nhost = \"linux-x64\"\nformat = \"tar-gz\"\nurl = \"{url}\"\nsha512 = \"{sha512}\"\n"
+        "schema = 1\nsdk_version = \"10.0.402\"\n\n[[archives]]\nhost = \"linux-x64\"\nformat = \"tar-gz\"\nurl = \"{url}\"\nsha512 = \"{sha512}\"\n"
     )
 }
 
@@ -362,7 +362,7 @@ fn seed_complete_install(
         .join(&manifest.identity_sha256);
     let root = identity.join("root");
     let cli_home = identity.join("cli-home");
-    std::fs::create_dir_all(root.join("sdk/10.0.401")).unwrap();
+    std::fs::create_dir_all(root.join("sdk/10.0.402")).unwrap();
     std::fs::create_dir_all(root.join("host/fxr/10.0.10")).unwrap();
     std::fs::create_dir_all(&cli_home).unwrap();
     let executable = root.join("dotnet");
@@ -374,7 +374,7 @@ fn seed_complete_install(
     )
     .unwrap();
     std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o755)).unwrap();
-    std::fs::write(root.join("sdk/10.0.401/dotnet.dll"), b"fixture sdk").unwrap();
+    std::fs::write(root.join("sdk/10.0.402/dotnet.dll"), b"fixture sdk").unwrap();
     std::fs::write(
         root.join("host/fxr/10.0.10/libhostfxr.so"),
         b"fixture hostfxr",

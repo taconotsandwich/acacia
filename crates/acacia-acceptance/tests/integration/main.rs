@@ -100,7 +100,7 @@ fn checked_in_automated_partitions_exactly_cover_the_approved_corpus() {
     assert!(fixtures["managed-sdk-project-pin-001"]
         .files
         .iter()
-        .any(|file| file.relative_path == "dotnet-10.0.401.sh"));
+        .any(|file| file.relative_path == "dotnet-10.0.402.sh"));
     assert!(fixtures["managed-sdk-provision-001"]
         .files
         .iter()

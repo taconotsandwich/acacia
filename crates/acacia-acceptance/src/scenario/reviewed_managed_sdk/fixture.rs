@@ -18,7 +18,7 @@ mod tar;
 
 use tar::{fixture_tar, TarEntry};
 
-pub(super) const SDK_VERSION: &str = "10.0.401";
+pub(super) const SDK_VERSION: &str = "10.0.402";
 const DISTRIBUTION_PATH: &str = "/dotnet-sdk.tar.gz";
 const COMPLETE_MARKER: &str = ".acacia-dotnet-sdk-complete";
 const ESCAPE_FILE: &str = "managed-sdk-escape";
@@ -456,7 +456,7 @@ fn archive_bytes(root: &Path, mutation: ArchiveMutation) -> Result<Vec<u8>, Stri
         ArchiveMutation::ReportedVersionMismatch => root.join("dotnet-10.0.301.sh"),
         ArchiveMutation::Valid
         | ArchiveMutation::Sha512Mismatch
-        | ArchiveMutation::ParentTraversal => root.join("dotnet-10.0.401.sh"),
+        | ArchiveMutation::ParentTraversal => root.join("dotnet-10.0.402.sh"),
     };
     let contents = fs::read(&script).map_err(|error| {
         format!(

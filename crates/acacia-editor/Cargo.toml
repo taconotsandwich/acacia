@@ -240,7 +240,7 @@ xxhash-rust.workspace = true
 # Unix-only: kill a build's whole process group on cancel/shutdown so the CLI's
 # heavy grandchildren (dotnet/gradle/xcodebuild) are reaped, not just `acacia`.
 [target.'cfg(unix)'.dependencies]
-libc = "=0.2.189"
+libc = "=0.2.191"
 
 [dev-dependencies]
 acacia-render = { path = "../acacia-render" }

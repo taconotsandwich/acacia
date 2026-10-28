@@ -65,7 +65,7 @@ fn rust_project_reaches_managed_boundary(world: &mut AcceptanceWorld) {
     require_reviewed_step(world.execute_rust_inert_managed_sdk_build());
 }
 
-#[then("the package global.json selects SDK 10.0.401 with rollForward disable")]
+#[then("the package global.json selects SDK 10.0.402 with rollForward disable")]
 fn exact_package_sdk_pin(world: &mut AcceptanceWorld) {
     record(world, ReviewedManagedSdkAssertion::PackagePin);
 }

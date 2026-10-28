@@ -477,7 +477,13 @@ ENV LANG=en_US.UTF-8 \
 # so each one costs a failed driver load on every instance creation. The Adreno
 # manifest alone reports VK_ERROR_INCOMPATIBLE_DRIVER ten times in one run of a
 # single crate's tests. Drop the manifests the loader can never use.
+#
+# The layer also copies the llvmpipe pins, which nothing in it reads: a Mesa or
+# LLVM pin change then installs the packages again, and dnf --refresh brings
+# the versions the image smoke test checks for, where a cached layer would keep
+# the ones it installed before.
 COPY --from=pins /pins/packages.list /tmp/acacia/packages.list
+COPY --from=pins /pins/llvmpipe.env /tmp/acacia/llvmpipe.env
 RUN --mount=type=cache,id=acacia-dnf,target=/var/cache/libdnf5,sharing=locked \
     set -eu \
     && dnf -y install --refresh --setopt=keepcache=True --setopt=install_weak_deps=False \

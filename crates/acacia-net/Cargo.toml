@@ -79,7 +79,7 @@ quinn = { workspace = true, optional = true }
 rcgen = { workspace = true, optional = true }
 rustls = { workspace = true, optional = true }
 # Mozilla roots used only by the explicit WebPKI client trust policy.
-webpki-roots = { version = "=1.0.9", optional = true }
+webpki-roots = { version = "=1.0.10", optional = true }
 serde = { workspace = true }
 sha2 = { workspace = true }
 thiserror = { workspace = true }

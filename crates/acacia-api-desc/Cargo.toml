@@ -12,6 +12,6 @@ authoring = ["std", "dep:serde", "dep:serde_json"]
 [dependencies]
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
-thiserror = { version = "=2.0.20", default-features = false }
-uuid = { version = "=1.26.1", default-features = false, features = ["v5"] }
+thiserror = { version = "=2.0.21", default-features = false }
+uuid = { version = "=1.28.0", default-features = false, features = ["v5"] }
 xxhash-rust.workspace = true

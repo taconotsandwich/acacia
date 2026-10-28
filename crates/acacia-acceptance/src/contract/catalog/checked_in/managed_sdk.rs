@@ -21,7 +21,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             observations: &[
                 text(
                     "package.sdk-pin",
-                    "the C# package global.json selects SDK 10.0.401 with rollForward disable and stable-only resolution",
+                    "the C# package global.json selects SDK 10.0.402 with rollForward disable and stable-only resolution",
                 ),
                 count("distribution-request.count", 0),
                 count("published-installation.count", 0),

@@ -1,7 +1,7 @@
 mod support;
 
 use acacia_editor_protocol::routes::api;
-use rmcp::model::{CallToolRequestParams, ClientInfo, ProtocolVersion};
+use rmcp::model::{CallToolRequestParams, ClientConfig, ProtocolVersion};
 use rmcp::transport::StreamableHttpClientTransport;
 use rmcp::{ClientLifecycleMode, ClientServiceExt};
 use serde_json::json;
@@ -140,7 +140,7 @@ async fn assert_http_clients_share_the_editor(
     let (process, uri) = McpProcess::http(&path).await;
     let first = timeout(
         DEADLINE,
-        ClientInfo::default()
+        ClientConfig::default()
             .with_protocol_version(version.clone())
             .serve_with_lifecycle(
                 StreamableHttpClientTransport::from_uri(uri.clone()),
@@ -152,7 +152,7 @@ async fn assert_http_clients_share_the_editor(
     .unwrap();
     let second = timeout(
         DEADLINE,
-        ClientInfo::default()
+        ClientConfig::default()
             .with_protocol_version(version.clone())
             .serve_with_lifecycle(StreamableHttpClientTransport::from_uri(uri), lifecycle),
     )
