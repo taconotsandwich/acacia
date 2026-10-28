@@ -741,7 +741,7 @@ gpu-shadow-timings:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-shader-aot --features gpu-timings --test integration -- rendering_path::shadow_timings:: --ignored --nocapture --test-threads=1
 
 
-[group("gpu"), group("general")]
+[group("gpu"), group("unix-desktop")]
 [metadata("id=gpu.subsurface-timings", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest", "exclusive=true")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]

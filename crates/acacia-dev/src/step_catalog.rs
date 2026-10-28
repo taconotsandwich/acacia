@@ -166,7 +166,19 @@ fn load(root: &Path) -> Result<Vec<CatalogStep>, String> {
     parse(root, &dump::read(root)?)
 }
 
+pub(crate) fn named_steps(root: &Path) -> Result<Vec<CatalogStep>, String> {
+    parse_steps(root, &dump::read(root)?, false)
+}
+
 fn parse(root: &Path, dump: &dump::Dump) -> Result<Vec<CatalogStep>, String> {
+    parse_steps(root, dump, true)
+}
+
+fn parse_steps(
+    root: &Path,
+    dump: &dump::Dump,
+    expand_rows: bool,
+) -> Result<Vec<CatalogStep>, String> {
     let module = dump.verify_module()?;
     let ids = module
         .recipes
@@ -183,7 +195,7 @@ fn parse(root: &Path, dump: &dump::Dump) -> Result<Vec<CatalogStep>, String> {
         let recipe = &module.recipes[*name];
         if attributes.metadata.contains_key("id") {
             steps.push(recipe_step(name, recipe, attributes, &step_ids)?);
-        } else if let Some(family) = attributes.metadata.get("rows") {
+        } else if let Some(family) = attributes.metadata.get("rows").filter(|_| expand_rows) {
             let family = rows_family(name, recipe, attributes, family)?;
             if inventory.is_none() {
                 inventory = Some(CargoInventory::workspace(root)?);

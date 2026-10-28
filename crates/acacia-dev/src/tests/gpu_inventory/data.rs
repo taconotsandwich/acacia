@@ -1,4 +1,4 @@
-const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
+pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/shadow_timings.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/subsurface_timings.rs",
     "crates/acacia-shader-aot/tests/integration/msaa_depth/nearest_sample.rs",
@@ -231,7 +231,8 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
 // Each GPU source and the required steps that run it: one step for a test
 // of the abstraction, which takes an adapter of either class, or a mac and a
 // linux step for a backend test that picks its adapter class itself.
-const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
+#[cfg(test)]
+pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/shadow_timings.rs", &["gpu.shadow-timings"]),
     ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/subsurface_timings.rs", &["gpu.subsurface-timings"]),
     ("crates/acacia-shader-aot/tests/integration/msaa_depth/nearest_sample.rs", &["gpu.msaa-depth"]),

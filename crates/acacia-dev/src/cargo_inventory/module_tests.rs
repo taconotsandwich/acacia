@@ -69,6 +69,19 @@ pub(super) fn module_tests(module: &TopModule) -> Result<Vec<ModuleTest>, String
     Ok(walk.tests)
 }
 
+/// Whether this root can contain the full libtest name without walking a
+/// production module. A matching module namespace remains unknown; root
+/// macros and attributes use the same fail-closed reader as the inventory.
+pub(crate) fn possibly_contains_test(root: &Path, name: &str) -> Result<bool, String> {
+    let source = parse_source(root)?;
+    let (tests, modules) = root_tests(root, &source.items)?;
+    Ok(tests.iter().any(|test| test.name == name)
+        || modules.iter().any(|module| {
+            name.strip_prefix(&module.item.ident.unraw().to_string())
+                .is_some_and(|rest| rest.starts_with("::"))
+        }))
+}
+
 struct TestWalk {
     tests: Vec<ModuleTest>,
     /// The top-level modules, collected instead of walked.
