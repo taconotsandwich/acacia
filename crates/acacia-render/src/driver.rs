@@ -372,7 +372,9 @@ impl RenderPipelineFrame<'_> {
                 .resource_names
                 .get(self.frame_target.output_resource())
                 .is_some_and(|id| !self.graph.resources[id.0 as usize].writers.is_empty());
-        let release_scene = output.capture && crate::capture::keep_capture_source(self.graph);
+        let capture_source = output
+            .capture
+            .then(|| crate::capture::keep_capture_source(self.graph));
         let mut succeeded = true;
         match execute::graph(self.graph, world) {
             Ok(()) if writes_frame => self.frame_target.record_rendered(),
@@ -384,14 +386,9 @@ impl RenderPipelineFrame<'_> {
             }
         }
         let kept = self.graph.take_kept_textures();
-        let kept = if output.capture {
-            let (kept, result) = crate::capture::finish_capture(
-                world,
-                kept,
-                output_texture,
-                viewport,
-                release_scene,
-            );
+        let kept = if let Some(source) = capture_source {
+            let (kept, result) =
+                crate::capture::finish_capture(world, kept, output_texture, viewport, source);
             if let Err(error) = result {
                 succeeded = false;
                 self.frame_target.record_render_failure(error.clone());

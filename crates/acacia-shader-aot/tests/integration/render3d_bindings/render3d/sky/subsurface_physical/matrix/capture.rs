@@ -45,7 +45,7 @@ fn output(scene: &mut Scene, gpu: &GpuDevice, target: u64) {
     };
     scene.trace.clear();
     drive_render_pipeline(&mut scene.app.world, |world, frame| {
-        frame.render_output(world, descriptor)
+        frame.render_output(world, descriptor);
     });
     gpu.poll_wait().unwrap();
     scene

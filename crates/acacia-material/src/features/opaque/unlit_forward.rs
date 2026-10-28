@@ -28,6 +28,7 @@ impl OpaqueUnlitFeature {
             .map(|g| g.enabled)
             .unwrap_or(false);
 
+        let scene = graph.scene_color().to_owned();
         let ssr_attempt = acacia_post::SsrTemporalState::producer_attempt(
             world,
             graph,

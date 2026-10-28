@@ -45,7 +45,9 @@ fn shade_direct(
             * atmosphere_light_transmittance(light.direction_type.w, light.params.z),
             light.color_intensity.w);
         if (light.direction_type.w > 2.5) {
-            radiance = add_pbr_lighting(radiance, shade_area_light(surface, light, world_pos, view_dir, profile));
+            let area = shade_area_light(surface, light, world_pos, view_dir, profile);
+            radiance = add_pbr_lighting(radiance, scale_pbr_lighting(area,
+                shadow_visibility(light, world_pos, view_depth, surface.normal)));
         } else {
             let punctual = shade_light(surface, light, world_pos, view_depth, view_dir, profile);
             let visibility = contact_visibility(light, world_pos);

@@ -44,6 +44,7 @@ impl RenderFeature for GBufferFeature {
             .unwrap_or_default()
             .depth_format;
 
+        let packed = crate::subsurface::profile_usage(world).packed;
         let ssr_attempt = acacia_post::SsrTemporalState::producer_attempt(
             world,
             graph,

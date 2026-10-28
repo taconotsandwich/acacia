@@ -65,6 +65,7 @@ pub(super) fn collect_draw_lists_for_camera(
     let mut billboard_quad = world
         .remove_resource::<BillboardQuadGpuMesh>()
         .unwrap_or_default();
+    let profiles = world.get_resource::<crate::DiffusionProfileTable>();
     draw_lists.clear();
 
     let mut live_entities: HashSet<Entity> = HashSet::new();

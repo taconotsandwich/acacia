@@ -75,12 +75,23 @@ impl LightingVariant {
     /// The PBR variant for a pipeline that samples `other_textures` besides
     /// its lighting: shadowed when the device samples shadow maps and the
     /// shadow maps and ambient light fit in `texture_limit` with them.
-    pub fn choose(shadow_maps_supported: bool, texture_limit: u32, other_textures: u32) -> Self {
+    pub fn choose(
+        shadow_maps_supported: bool,
+        texture_limit: u32,
+        other_textures: u32,
+        opaque_reflections: bool,
+    ) -> Self {
         let shadowed = other_textures + SHADOW_TEXTURES + PBR_TEXTURES + LOOKUP_TEXTURES;
-        if shadow_maps_supported && shadowed <= texture_limit {
-            Self::Shadowed
-        } else {
-            Self::Unshadowed
+        let shadows = shadow_maps_supported && shadowed <= texture_limit;
+        let images = other_textures
+            + PBR_TEXTURES
+            + LOOKUP_TEXTURES
+            + if shadows { SHADOW_TEXTURES } else { 0 };
+        match (shadows, opaque_reflections && images < texture_limit) {
+            (true, true) => Self::ShadowedReflections,
+            (false, true) => Self::UnshadowedReflections,
+            (true, false) => Self::Shadowed,
+            (false, false) => Self::Unshadowed,
         }
     }
 
@@ -298,6 +309,8 @@ pub struct LightingSources<'a> {
     pub atmosphere_transmittance: AtmosphereTransmittance,
     /// Per-light RG32Uint front/back contact masks; zero means unobstructed.
     pub contact_mask: Option<&'a TextureView>,
+    /// The existing sixteen-slot profile buffer, or neutral zero profiles.
+    pub diffusion_profiles: Option<&'a Buffer>,
     /// Current depth-matched incoming specular radiance and confidence.
     pub screen_reflections: Option<&'a TextureView>,
     pub probe_volumes: Option<&'a Buffer>,
@@ -316,6 +329,7 @@ struct ShadowPlaceholders {
 struct EnvironmentPlaceholders {
     _cube: Texture,
     cube: TextureView,
+    zero_confidence: TextureView,
     sampler: Sampler,
 }
 
@@ -454,8 +468,10 @@ impl LightingGroup {
             .transmittance(gpu, sources.atmosphere_transmittance)?;
         let environment = sources.environment;
         let environment_params = variant.lit_by_environment().then(|| {
-            &self.parameters.environment
-                [usize::from(environment.is_some_and(|env| env.prefiltered.is_some()))]
+            &self.parameters.environment[usize::from(
+                environment.is_some_and(|env| env.prefiltered.is_some())
+                    || sources.screen_reflections.is_some(),
+            )]
         });
         let [params, clusters, indices] =
             sources
@@ -513,6 +529,12 @@ impl LightingGroup {
                 view_entry(17, sources.occlusion.unwrap_or(&self.unoccluded)),
                 view_entry(18, &self.lookup.view),
                 sampler_entry(19, &self.lookup.sampler),
+                buffer_entry(
+                    23,
+                    sources
+                        .diffusion_profiles
+                        .unwrap_or(&self.diffusion_profiles),
+                ),
                 view_entry(22, sources.contact_mask.unwrap_or(&self.no_contacts)),
             ]);
         }
@@ -538,128 +560,6 @@ impl LightingGroup {
             entries: &entries,
         })
     }
-}
-
-impl ShadowPlaceholders {
-    fn new(gpu: &GpuDevice) -> Result<Self, GpuError> {
-        let single = depth_texture(gpu, "lighting_shadow_map_placeholder", 1)?;
-        let cubes = depth_texture(gpu, "lighting_shadow_cubes_placeholder", 6)?;
-        Ok(Self {
-            atlas: view(&single, TextureViewDimension::D2),
-            array: view(&single, TextureViewDimension::D2Array),
-            cube_array: view(&cubes, TextureViewDimension::CubeArray),
-            _single: single,
-            _cubes: cubes,
-            depth: gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
-                label: Some("shadow_depth_sampler"),
-                ..Default::default()
-            })?,
-            comparison: gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
-                label: Some("shadow_comparison_sampler"),
-                compare: Some(acacia_gpu::api::CompareFunction::LessEqual),
-                mag_filter: acacia_gpu::api::FilterMode::Linear,
-                min_filter: acacia_gpu::api::FilterMode::Linear,
-                ..Default::default()
-            })?,
-        })
-    }
-}
-
-impl EnvironmentPlaceholders {
-    fn new(gpu: &GpuDevice) -> Result<Self, GpuError> {
-        let texture = |label, layers| {
-            gpu.create_texture(&acacia_gpu::api::TextureDescriptor {
-                label: Some(label),
-                size: acacia_gpu::api::Extent3d {
-                    width: 1,
-                    height: 1,
-                    depth_or_array_layers: layers,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: acacia_gpu::api::TextureDimension::D2,
-                format: acacia_gpu::api::TextureFormat::Rgba8Unorm,
-                usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-            })
-        };
-        let cube = texture("lighting_environment_cube_placeholder", 6)?;
-        Ok(Self {
-            cube: view(&cube, TextureViewDimension::CubeArray),
-            _cube: cube,
-            sampler: gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
-                label: Some("lighting_environment_placeholder_sampler"),
-                mag_filter: acacia_gpu::api::FilterMode::Linear,
-                min_filter: acacia_gpu::api::FilterMode::Linear,
-                ..Default::default()
-            })?,
-        })
-    }
-}
-
-fn constant_texture(
-    gpu: &GpuDevice,
-    label: &'static str,
-    format: acacia_gpu::api::TextureFormat,
-    value: &[u8; 4],
-) -> Result<Texture, GpuError> {
-    let size = acacia_gpu::api::Extent3d {
-        width: 1,
-        height: 1,
-        depth_or_array_layers: 1,
-    };
-    let texture = gpu.create_texture(&acacia_gpu::api::TextureDescriptor {
-        label: Some(label),
-        size,
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: acacia_gpu::api::TextureDimension::D2,
-        format,
-        usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING
-            | acacia_gpu::api::TextureUsages::COPY_DST,
-        view_formats: &[],
-    })?;
-    gpu.write_texture(
-        acacia_gpu::api::TexelCopyTextureInfo {
-            texture: &texture,
-            mip_level: 0,
-            origin: acacia_gpu::api::Origin3d { x: 0, y: 0, z: 0 },
-            aspect: acacia_gpu::api::TextureAspect::All,
-        },
-        value,
-        acacia_gpu::api::TexelCopyBufferLayout {
-            offset: 0,
-            bytes_per_row: Some(4),
-            rows_per_image: Some(1),
-        },
-        size,
-    )?;
-    Ok(texture)
-}
-
-fn depth_texture(gpu: &GpuDevice, label: &'static str, layers: u32) -> Result<Texture, GpuError> {
-    gpu.create_texture(&acacia_gpu::api::TextureDescriptor {
-        label: Some(label),
-        size: acacia_gpu::api::Extent3d {
-            width: 1,
-            height: 1,
-            depth_or_array_layers: layers,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: acacia_gpu::api::TextureDimension::D2,
-        format: acacia_gpu::api::TextureFormat::Depth32Float,
-        usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING,
-        view_formats: &[],
-    })
-}
-
-fn view(texture: &Texture, dimension: TextureViewDimension) -> TextureView {
-    texture.create_view(&acacia_gpu::api::TextureViewDescriptor {
-        label: Some("lighting_placeholder_view"),
-        dimension: Some(dimension),
-        ..Default::default()
-    })
 }
 
 fn buffer_entry(binding: u32, buffer: &Buffer) -> BindGroupEntry<'_> {

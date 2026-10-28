@@ -234,6 +234,7 @@ impl LightingInputs {
                 .map(|value| *value)
                 .unwrap_or_default(),
             contact_mask: contact_mask.as_ref(),
+            diffusion_profiles,
             screen_reflections: screen_reflections.as_ref(),
             probe_volumes: probe_volumes.as_deref().map(|lighting| lighting.buffer()),
         };

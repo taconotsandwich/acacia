@@ -209,9 +209,6 @@ pub fn prepare_ssr_output(world: &mut World) {
             SsrCamera::of(world, &view),
         )
     };
-    // The shared specular evaluator needs the same BRDF lookup even when no
-    // sky or probe has created it. An unavailable prerequisite admits no SSR.
-    let camera = camera.filter(|_| ensure_brdf_lut(world));
     let mut inner = state.inner.lock().expect("ssr temporal state poisoned");
     inner.attempt = Some(Arc::new(SsrAttempt {
         frame,
@@ -222,30 +219,6 @@ pub fn prepare_ssr_output(world: &mut World) {
         encoded: AtomicU32::new(0),
         result: Mutex::new(None),
     }));
-}
-
-fn ensure_brdf_lut(world: &mut World) -> bool {
-    if world.get_resource::<acacia_light3d::IblBrdfLut>().is_some() {
-        return true;
-    }
-    let (Some(gpu), Some(shaders)) = (
-        world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()),
-        world
-            .get_resource::<acacia_shader::ShaderVariantCache>()
-            .map(|cache| cache.library().clone()),
-    ) else {
-        return false;
-    };
-    match acacia_light3d::IblBrdfLut::new(&gpu, &shaders) {
-        Ok(lookup) => {
-            world.insert_resource(lookup);
-            true
-        }
-        Err(error) => {
-            tracing::warn!("SSR BRDF lookup preparation failed: {error}");
-            false
-        }
-    }
 }
 
 /// Mutable interior of [`SsrTemporalState`].

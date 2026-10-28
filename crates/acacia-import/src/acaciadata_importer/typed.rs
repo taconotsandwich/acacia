@@ -53,3 +53,30 @@ pub(super) fn unsupported_typed_acaciadata(
         ctx.source_path()
     )))
 }
+#[cfg(any(
+    feature = "acacia-animation2d",
+    feature = "acacia-animation3d",
+    feature = "acacia-tilemap3d"
+))]
+pub(super) fn write_single_output(
+    ctx: &ImportExecuteRequest,
+    type_name: &str,
+    bytes: &[u8],
+    dependencies: Vec<AssetId>,
+) -> Result<ImportResult, AssetRegistryError> {
+    let output_path = ctx.output_path(ctx.asset_id());
+    let output_dir = Path::new(&output_path).parent().ok_or_else(|| {
+        AssetRegistryError::Import("acaciadata cache path has no parent".to_string())
+    })?;
+    fs::create_dir_all(output_dir)?;
+    fs::write(&output_path, bytes)?;
+    Ok(ImportResult {
+        outputs: vec![acacia_asset::ImportOutput {
+            asset_id: ctx.asset_id(),
+            subasset: None,
+            type_name: type_name.to_string(),
+            output_path,
+            dependencies,
+        }],
+    })
+}

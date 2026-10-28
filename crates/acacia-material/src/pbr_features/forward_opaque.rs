@@ -49,6 +49,7 @@ impl RenderFeature for ForwardOpaquePbrFeature {
             .unwrap_or_default();
         let hdr_format = target_settings.hdr_format;
 
+        let scene = graph.scene_color().to_owned();
         let ssr_attempt = acacia_post::SsrTemporalState::producer_attempt(
             world,
             graph,

@@ -16,6 +16,7 @@
 // area-light highlights. direct.wgsl applies their shared map visibility.
 #import "../brdf.wgsl"
 #import "surface.wgsl"
+#import "../diffusion_profile.wgsl"
 #import "lookup.wgsl"
 
 // The horizon-clipped form factor of a shape whose vector form factor has

@@ -28,14 +28,12 @@ pub(crate) fn finish_capture(
     mut kept: Vec<(String, TextureHandle)>,
     target: TextureHandle,
     viewport: CameraViewportPixels,
-    release_scene: bool,
+    source: CaptureSource,
 ) -> (Vec<(String, TextureHandle)>, Result<(), String>) {
-    let scene = kept
-        .iter()
-        .position(|(name, _)| name == SCENE_COLOR_GRAPH_TEXTURE);
+    let scene = kept.iter().position(|(name, _)| name == &source.name);
     let result = if let Some(index) = scene {
         let result = copy_scene(world, kept[index].1, target, viewport);
-        if release_scene {
+        if source.release {
             if let Some(pool) = world.get_resource_mut::<TexturePool>() {
                 let (_, texture) = kept.remove(index);
                 pool.release(texture);

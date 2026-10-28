@@ -76,17 +76,10 @@ impl EnvironmentPlaceholders {
             mip_level_count: Some(1),
             ..Default::default()
         });
-        let flat = texture(
-            "lighting_environment_lut_placeholder",
-            1,
-            acacia_gpu::TextureUsages::TEXTURE_BINDING,
-        )?;
         Ok(Self {
             cube: view(&cube, TextureViewDimension::CubeArray),
             zero_confidence,
-            flat: view(&flat, TextureViewDimension::D2),
             _cube: cube,
-            _flat: flat,
             sampler: gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
                 label: Some("lighting_environment_placeholder_sampler"),
                 mag_filter: acacia_gpu::api::FilterMode::Linear,
@@ -101,8 +94,10 @@ pub(super) fn constant_texture(
     gpu: &GpuDevice,
     label: &'static str,
     format: acacia_gpu::api::TextureFormat,
-    value: &[u8; 4],
+    value: &[u8],
 ) -> Result<Texture, GpuError> {
+    let bytes_per_row = u32::try_from(value.len())
+        .map_err(|_| GpuError::Command("placeholder texel exceeds the row-size limit".into()))?;
     let size = acacia_gpu::api::Extent3d {
         width: 1,
         height: 1,
@@ -129,7 +124,7 @@ pub(super) fn constant_texture(
         value,
         acacia_gpu::api::TexelCopyBufferLayout {
             offset: 0,
-            bytes_per_row: Some(4),
+            bytes_per_row: Some(bytes_per_row),
             rows_per_image: Some(1),
         },
         size,

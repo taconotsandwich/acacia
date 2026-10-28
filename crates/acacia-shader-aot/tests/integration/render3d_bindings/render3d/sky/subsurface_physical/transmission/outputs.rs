@@ -157,9 +157,43 @@ fn pixels(
                     .entities()
                     .find(|&e| app.world.get_component::<DirectionalLight3D>(e).is_some())
                     .unwrap();
+                let direction = app
+                    .world
+                    .get_component::<GlobalTransform3D>(e)
+                    .unwrap()
+                    .rotation
+                    * Vec3::Z;
+                let light_index = {
+                    let lights = app.world.resource::<acacia_material::LightBuffer3D>();
+                    let buffers = app.world.resource::<acacia_gpu::BufferStore>();
+                    let buffer = buffers.get(lights.buffer).unwrap();
+                    let record_size = std::mem::size_of::<acacia_material::GpuLight3D>();
+                    let end = 16 + u64::from(lights.count) * record_size as u64;
+                    let bytes = pollster::block_on(gpu.read_buffer(buffer, 16..end, None)).unwrap();
+                    assert_eq!(bytes.len(), lights.count as usize * record_size);
+                    let matching: Vec<_> = bytes
+                        .as_chunks::<{ std::mem::size_of::<acacia_material::GpuLight3D>() }>()
+                        .0
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(index, bytes)| {
+                            let record: acacia_material::GpuLight3D =
+                                bytemuck::pod_read_unaligned(bytes);
+                            (record.direction_type[3] == 0.0
+                                && record.direction_type[..3] == direction.to_array())
+                            .then_some(index as u32)
+                        })
+                        .collect();
+                    assert_eq!(
+                        matching.len(),
+                        1,
+                        "the actual directional light is uploaded once"
+                    );
+                    matching[0]
+                };
                 let state = app.world.resource::<ShadowState>();
                 assert!(
-                    state.slots_of(e).is_some(),
+                    state.slots_of(e, light_index).is_some(),
                     "real shadow slot assigned to backside light"
                 );
             }

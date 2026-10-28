@@ -2,7 +2,6 @@
 use super::*;
 use acacia_core::Entity;
 use acacia_light3d::{DiscLight, PointLight3D, RectLight, SpotLight3D};
-use acacia_shader::ShaderVariantCache;
 
 const LIT_TERRAIN: Extra = Extra {
     registries: &[
@@ -53,9 +52,6 @@ fn light(app: &mut App, gpu: &GpuDevice, camera: Entity, source: Source, control
                 .insert_resource(crate::lighting::uniform_sky(gpu, 0.8));
         }
         Source::SpecularSky => {
-            let shaders = app.world.resource::<ShaderVariantCache>().library().clone();
-            let brdf = acacia_light3d::IblBrdfLut::new(gpu, &shaders).unwrap();
-            app.world.insert_resource(brdf);
             app.world
                 .insert_resource(crate::lighting::reflection_sky(gpu, Vec3::splat(2.0)));
         }

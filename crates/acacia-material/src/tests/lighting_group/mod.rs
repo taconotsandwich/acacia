@@ -6,11 +6,11 @@ fn pbr_lighting_is_shadowed_where_the_shadow_maps_fit() {
     // the environment cube, shared BRDF/LTC lookup, ambient occlusion and
     // contact mask that is eighteen.
     assert_eq!(
-        LightingVariant::choose(true, 17, 10),
+        LightingVariant::choose(true, 17, 10, false),
         LightingVariant::Unshadowed
     );
     assert_eq!(
-        LightingVariant::choose(true, 18, 10),
+        LightingVariant::choose(true, 18, 10, false),
         LightingVariant::Shadowed
     );
     assert_eq!(
@@ -38,12 +38,12 @@ fn each_variant_declares_its_bindings() {
     assert_eq!(bindings(LightingVariant::Lights), [0, 1, 2, 3, 15, 20]);
     assert_eq!(
         bindings(LightingVariant::Unshadowed),
-        [0, 1, 2, 3, 10, 11, 12, 16, 17, 18, 19, 15, 20, 22]
+        [0, 1, 2, 3, 10, 11, 12, 16, 17, 18, 19, 23, 15, 20, 22, 25]
     );
     assert_eq!(
         bindings(LightingVariant::Shadowed),
         (0..=12)
-            .chain([16, 17, 18, 19, 15, 20, 21, 22])
+            .chain([16, 17, 18, 19, 23, 15, 20, 21, 22, 25])
             .collect::<Vec<_>>()
     );
 }
@@ -245,11 +245,11 @@ fn lighting_variants_count_the_canonical_lookup_once() {
                 BindingType::Sampler(SamplerBindingType::Filtering)
             );
             assert_eq!(
-                LightingVariant::choose(true, 16, 8),
+                LightingVariant::choose(true, 16, 8, false),
                 LightingVariant::Shadowed
             );
             assert_eq!(
-                LightingVariant::choose(true, 16, 9),
+                LightingVariant::choose(true, 16, 9, false),
                 LightingVariant::Unshadowed
             );
         }

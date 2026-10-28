@@ -61,9 +61,11 @@ impl RenderFeature for TerrainForwardFeature {
                 let Some(group) = world.get_resource::<LightingGroup>() else {
                     return;
                 };
-                let variant = group
-                    .layouts
-                    .variant(res.gpu, crate::pipeline::terrain_fragment_texture_count());
+                let variant = group.layouts.variant(
+                    res.gpu,
+                    crate::pipeline::terrain_fragment_texture_count(),
+                    false,
+                );
                 let lighting_key = group.layouts.layout(variant);
                 let Ok(camera_layout) = res.bind_groups.get_layout(camera.layout) else {
                     return;

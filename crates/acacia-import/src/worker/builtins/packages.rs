@@ -194,6 +194,7 @@ fn register_acaciadata_importer(
     let importer = crate::acaciadata_importer::AcaciaDataImporter::for_packages(
         package_enabled(PACKAGE_ANIMATION2D),
         package_enabled(PACKAGE_ANIMATION),
+        package_enabled(PACKAGE_TILEMAP3D),
         package_enabled("acacia-rendering3d"),
     );
 
