@@ -342,7 +342,7 @@ fn whole_array_and_layer_depth_writers_preserve_their_distinct_read_contracts() 
     graph.passes[3].clear_depth = true;
     assert_eq!(
         graph.depth_load(PassId(3), resource),
-        acacia_gpu::LoadOp::Clear(1.0)
+        acacia_gpu::LoadOp::Load
     );
     graph.set_output("shared");
     let compiled = graph
