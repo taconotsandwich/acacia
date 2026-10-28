@@ -42,3 +42,35 @@ fn table_rejects_missing_cells_unknown_fields_and_invalid_widths() {
         assert!(compile(&table(column)).is_err(), "{column}");
     }
 }
+
+#[test]
+fn formatted_table_columns_ignore_only_whitespace_and_keep_cell_order() {
+    let markup = |separator: &str, names: [&str; 2]| {
+        let row = format!(
+            r#"<ui-template name="row"><table-row data-item-key="$key">
+                <table-cell name="{}" data-bind-text="$item.label"></table-cell>{separator}
+                <table-cell name="{}" data-bind-text="$item.label"></table-cell>
+            </table-row></ui-template>"#,
+            names[0], names[1],
+        );
+        document(
+            &row,
+            &format!(
+                r#"<table-view data-items="rows" data-item-template="row" item-height="20">
+                    <table-column name="first" field="label">First</table-column>{separator}
+                    <table-column name="second" field="label">Second</table-column>
+                </table-view>"#
+            ),
+        )
+    };
+    for separator in [" ", "\n  "] {
+        let compiled = compile(&markup(separator, ["first", "second"])).unwrap();
+        let columns = &compiled.tables()[0].columns;
+        assert_eq!(columns.len(), 2);
+        for (column, name) in columns.iter().zip(["first", "second"]) {
+            assert_eq!(compiled.string(column.name), name);
+        }
+        assert!(compile(&markup(separator, ["second", "first"])).is_err());
+    }
+    assert!(compile(&markup("unexpected", ["first", "second"])).is_err());
+}
