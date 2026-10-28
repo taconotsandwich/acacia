@@ -2,6 +2,15 @@ use super::*;
 pub(super) use crate::native::SavedWindow;
 
 impl Windows {
+    pub(crate) fn stage(&self, windows: Vec<SavedWindow>) -> Result<(), String> {
+        self.ensure_running()?;
+        self.initializing.set(true);
+        self.restoration_ready.set(false);
+        self.closed_initializing.borrow_mut().clear();
+        *self.deferred.borrow_mut() = windows;
+        Ok(())
+    }
+
     pub(crate) fn call(&self, operation: &str, arguments: &Value) -> Result<Value, String> {
         self.ensure_running()?;
         let id = || {
@@ -11,14 +20,7 @@ impl Windows {
         };
         match operation {
             "windowStage" => {
-                self.initializing.set(true);
-                self.restoration_ready.set(false);
-                self.closed_initializing.borrow_mut().clear();
-                if !arguments.is_null() {
-                    *self.deferred.borrow_mut() =
-                        serde_json::from_value(arguments["windows"].clone())
-                            .map_err(|error| error.to_string())?;
-                }
+                self.stage(SavedWindow::decode_state(arguments)?)?;
                 Ok(Value::Null)
             }
             "windowSnapshot" => {

@@ -83,8 +83,9 @@ impl EditorPluginSession {
         host: impl Fn(crate::native::HostRequest) -> Result<Value, String> + 'static,
         state: &Value,
     ) -> Result<Rc<Self>, String> {
+        let windows = crate::native::SavedWindow::decode_state(state)?;
         let session = Rc::new(Self::scoped(plugins, project, host));
-        session.call("windowStage", state)?;
+        session.context.with(|| session.windows.stage(windows))?;
         Ok(session)
     }
 

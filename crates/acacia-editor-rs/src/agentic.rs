@@ -152,3 +152,7 @@ impl Invocations {
             .collect()
     }
 }
+
+#[cfg(test)]
+#[path = "tests/agentic_invocations.rs"]
+mod tests;
