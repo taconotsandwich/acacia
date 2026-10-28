@@ -86,6 +86,7 @@ impl DocumentBuilder<'_> {
         }
         if node.text().is_some_and(|text| text.trim().is_empty())
             && holds_elements(source, siblings)
+            && !separates_elements(source, index, siblings)
         {
             return;
         }
@@ -320,8 +321,8 @@ impl DocumentBuilder<'_> {
         Some(name)
     }
 
-    /// Compile every child of `index`, dropping the whitespace an author used
-    /// to indent element children.
+    /// Compile every child, dropping boundary indentation while retaining
+    /// whitespace that may separate inline siblings after styles resolve.
     fn compile_children(
         &mut self,
         source: &UiSourceDocument,
@@ -340,14 +341,28 @@ impl DocumentBuilder<'_> {
     }
 }
 
-/// Whether any of `children` is an element, which is what makes the text
-/// between them the author's indentation rather than content.
+/// Whether a child mounts or expands into content. Definitions do not
+/// contribute a box or text that neighboring whitespace could separate.
 fn holds_elements(source: &UiSourceDocument, children: &[u32]) -> bool {
     children.iter().any(|child| {
         source
             .node(*child)
-            .is_some_and(|child| child.element().is_some())
+            .and_then(|child| child.element())
+            .is_some_and(|element| {
+                !matches!(
+                    element.tag.as_str(),
+                    COMPONENT_TAG | FILL_TAG | TEMPLATE_TAG
+                )
+            })
     })
+}
+
+fn separates_elements(source: &UiSourceDocument, index: u32, siblings: &[u32]) -> bool {
+    let Some(position) = siblings.iter().position(|child| *child == index) else {
+        return false;
+    };
+    holds_elements(source, &siblings[..position])
+        && holds_elements(source, &siblings[position + 1..])
 }
 
 /// The parts of an element that are normalized out of its attribute list.

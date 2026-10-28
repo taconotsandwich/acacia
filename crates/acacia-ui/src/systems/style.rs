@@ -247,6 +247,20 @@ pub(crate) fn resolve_styles_for_canvas(
         let previous = state.last_style_environment.replace(media);
         restyle_surface_readers(state, previous, media);
     }
+    while resolve_dirty_styles(state, media, time_secs) {
+        // Display can move a span-only block between paragraph and flex/grid
+        // layout. Retain generated boxes while reconciling the new ownership.
+        state.queue_layout_subtree(state.root());
+        state.settle_layout_structure();
+    }
+}
+
+fn resolve_dirty_styles(
+    state: &mut MountedUiInstance,
+    media: MediaEnvironment,
+    time_secs: f64,
+) -> bool {
+    let mut resolved = false;
     let node_count = state.node_count();
     let mut clipping_changed = false;
     // Resolving a fragment costs a cascade of its own, so a document nobody
@@ -262,6 +276,8 @@ pub(crate) fn resolve_styles_for_canvas(
         if !state.nodes[i].dirty.intersects(DirtyFlags::STYLE_DIRTY) {
             continue;
         }
+
+        resolved = true;
 
         #[cfg(any(test, feature = "test-support"))]
         crate::test_support::record(crate::test_support::Work::Style(idx));
@@ -434,6 +450,7 @@ pub(crate) fn resolve_styles_for_canvas(
     if clipping_changed {
         super::scroll::invalidate_extents(state);
     }
+    resolved && super::inline_layout::structure_changed(state)
 }
 
 /// What a `::selection` rule says the selected run of one element's text is
@@ -496,7 +513,9 @@ fn generated_style(
 ) -> Option<ComputedStyle> {
     if !authored
         || !state.dom().nodes[node as usize].is_element()
-        || state.inline_layout.formats(node)
+        || (state.inline_layout.formats(node)
+            && (state.inline_layout.manages(node)
+                || !super::inline_layout::span_paragraph_candidate(state.view(), node)))
     {
         return None;
     }

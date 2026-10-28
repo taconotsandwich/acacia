@@ -269,13 +269,46 @@ struct Discovery {
     roots: HashSet<u32>,
     managed_by: HashMap<u32, u32>,
     box_owner: HashMap<u32, u32>,
+    boxed_generated: HashSet<u32>,
+}
+
+fn discovery_for(state: &MountedUiInstance) -> Discovery {
+    let mut discovery = Discovery::default();
+    for node in 0..state.node_count() as u32 {
+        if acacia_ui_style::PseudoElement::BOXES
+            .into_iter()
+            .any(|slot| {
+                state
+                    .generated
+                    .get(node, slot)
+                    .is_some_and(|generated| !text_sized(&generated.computed_style))
+            })
+        {
+            discovery.boxed_generated.insert(node);
+        }
+    }
+    discovery
+}
+
+pub(super) fn structure_changed(state: &MountedUiInstance) -> bool {
+    let view = state.view();
+    let current = &state.inline_layout;
+    let mut discovery = discovery_for(state);
+    discover_subtree(view, view.root(), &mut discovery);
+    discovery.roots.len() != current.contexts.len()
+        || discovery
+            .roots
+            .iter()
+            .any(|root| !current.contexts.contains_key(root))
+        || discovery.managed_by != current.managed_by
+        || discovery.box_owner != current.box_owner
 }
 
 fn discover_subtree(view: MountedDom<'_>, node: u32, discovery: &mut Discovery) {
     if view.node(node).is_text() {
         return;
     }
-    if establishes_inline_context(view, node) {
+    if establishes_inline_context(view, node, discovery) {
         discovery.roots.insert(node);
         collect_context_content(view, node, node, discovery);
         return;
@@ -304,7 +337,7 @@ fn collect_context_content(
     }
 }
 
-fn establishes_inline_context(view: MountedDom<'_>, node: u32) -> bool {
+fn establishes_inline_context(view: MountedDom<'_>, node: u32, discovery: &Discovery) -> bool {
     // A run held on an initially empty element uses the same anonymous
     // formatting context as authored text children, without adding DOM nodes.
     if view.text(node).is_some()
@@ -313,9 +346,50 @@ fn establishes_inline_context(view: MountedDom<'_>, node: u32) -> bool {
     {
         return true;
     }
-    view.dom
+    if view
+        .dom
         .direct_text_nodes(node)
         .any(|text| view.text(text).is_some_and(|text| !text.trim().is_empty()))
+    {
+        return true;
+    }
+
+    // A block's paragraph may consist entirely of styled or bound spans sized
+    // by their text. Explicitly sized elements remain boxes, as do flex/grid
+    // items; moving their contents into a paragraph would discard those sizes.
+    span_paragraph_candidate(view, node)
+        && !discovery.boxed_generated.contains(&node)
+        && view
+            .dom
+            .element_children(node)
+            .all(|child| !discovery.boxed_generated.contains(&child))
+}
+
+pub(super) fn span_paragraph_candidate(view: MountedDom<'_>, node: u32) -> bool {
+    view.text(node).is_none()
+        && !view
+            .dom
+            .direct_text_nodes(node)
+            .any(|text| view.text(text).is_some_and(|text| !text.trim().is_empty()))
+        && view.style(node).display == acacia_ui_style::Display::Block
+        && view.dom.element_children(node).next().is_some()
+        && view.dom.element_children(node).all(|child| {
+            is_inline_text_element(&view.node(child).tag) && text_sized(view.style(child))
+        })
+}
+
+fn text_sized(style: &acacia_ui_style::ComputedStyle) -> bool {
+    use acacia_ui_style::LengthPercentageAuto::Auto;
+    [
+        style.width,
+        style.height,
+        style.min_width,
+        style.min_height,
+        style.max_width,
+        style.max_height,
+    ]
+    .into_iter()
+    .all(|size| size == Auto)
 }
 
 pub(super) fn is_inline_text_element(tag: &str) -> bool {

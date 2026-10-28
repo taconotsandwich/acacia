@@ -64,11 +64,13 @@ impl DocumentBuilder<'_> {
         let root = self.item_templates[view.template as usize].root;
         let row = self.table_element(root, "table-row")?;
         let header = self.table_element(header, "table-header")?;
-        if header.children.is_empty() || header.children.len() != row.children.len() {
+        let header_children = self.table_children(header);
+        let row_children = self.table_children(row);
+        if header_children.is_empty() || header_children.len() != row_children.len() {
             return Err("every column requires exactly one matching cell".to_owned());
         }
         let mut columns = Vec::new();
-        for &id in &header.children {
+        for &id in &header_children {
             let node = self.table_element(id, "table-column")?;
             let name = self
                 .table_attribute(node, "name")
@@ -98,8 +100,7 @@ impl DocumentBuilder<'_> {
             }
             .filter(|width| width.is_valid())
             .ok_or("column-width requires a positive finite number or fraction")?;
-            let cells: Vec<_> = row
-                .children
+            let cells: Vec<_> = row_children
                 .iter()
                 .filter(|&&child| {
                     self.table_element(child, "table-cell")
@@ -110,7 +111,7 @@ impl DocumentBuilder<'_> {
             if cells.len() != 1 {
                 return Err(format!("column '{name}' requires one matching table-cell"));
             }
-            if cells[0] != row.children[columns.len()] {
+            if cells[0] != row_children[columns.len()] {
                 return Err("table cells must follow authored column order".to_owned());
             }
             let name = node
@@ -148,6 +149,13 @@ impl DocumentBuilder<'_> {
             });
         }
         Ok(columns)
+    }
+
+    fn table_children(&self, element: &CompiledElement) -> Vec<CompiledNodeId> {
+        element.children.iter().copied().filter(|id| {
+            !matches!(&self.nodes[id.index() as usize].kind,
+                CompiledNodeKind::Text(text) if self.strings.get(*text).is_some_and(|text| text.trim().is_empty()))
+        }).collect()
     }
 
     fn table_element(&self, id: CompiledNodeId, tag: &str) -> Result<&CompiledElement, String> {

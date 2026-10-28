@@ -4,7 +4,7 @@ use acacia_ui_layout::computed_to_taffy;
 
 use crate::mounted::MountedUiInstance;
 
-use super::{context_box, discover_subtree, Discovery};
+use super::{context_box, discover_subtree};
 
 impl MountedUiInstance {
     pub(crate) fn queue_layout_subtree(&mut self, root: u32) {
@@ -78,7 +78,7 @@ impl MountedUiInstance {
             nodes.insert(node);
             stack.extend_from_slice(&self.dom.nodes[node as usize].children);
         }
-        let mut discovery = Discovery::default();
+        let mut discovery = super::discovery_for(self);
         discover_subtree(self.view(), root, &mut discovery);
         let obsolete: Vec<_> = self
             .inline_layout
