@@ -114,6 +114,7 @@ async fn unacknowledged_mutations_are_not_replayed() {
         api::WORLD_WORLD_NODES_CREATE_NODE,
         api::GAME_VIEW_SEND_INPUT,
         "unknown.extension.command",
+        "agentic.run",
     ] {
         let dir = tempfile::tempdir().unwrap();
         let (socket, listener) = stub_socket(&dir);
@@ -137,6 +138,74 @@ async fn unacknowledged_mutations_are_not_replayed() {
             .expect("the next request must use a fresh connection");
         assert_eq!(response.message, "next request");
         shell.await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn waiting_reconnects_by_job_id_and_returns_retained_failures_without_events() {
+    let dir = tempfile::tempdir().unwrap();
+    let (socket, listener) = stub_socket(&dir);
+    let server = tokio::spawn(async move {
+        for status in ["running", "failed"] {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut conn = BufReader::new(stream);
+            let mut line = String::new();
+            conn.read_line(&mut line).await.unwrap();
+            let request: Value = serde_json::from_str(&line).unwrap();
+            assert_eq!(request["api"], "agentic.observe");
+            assert_eq!(request["arguments"]["jobId"], "session:1");
+            let job = json!({"jobId":"session:1","status":status,"cancellationRequested":false,"result":{"error":{"code":"fixture","message":"Expected"}}});
+            let reply = json!({"value":{"events":[],"cursor":"session:2","gap":false,"job":job},"error":null,"message":"","refreshHints":[]});
+            conn.get_mut()
+                .write_all(format!("{reply}\n").as_bytes())
+                .await
+                .unwrap();
+            // Closing the connection forces a query reconnect. A submission
+            // here would duplicate work and fail the request assertion above.
+        }
+    });
+    let mut client = EditorClient::new(socket);
+    let response = tokio::time::timeout(
+        std::time::Duration::from_secs(3),
+        client.wait_for_job("session:1"),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(!response.is_success());
+    let job = serde_json::to_value(response.value).unwrap();
+    assert_eq!(job["result"]["error"]["code"], "fixture");
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn a_wait_ends_at_every_terminal_status() {
+    for status in [
+        "succeeded",
+        "failed",
+        "cancelled",
+        "abandoned",
+        "interrupted",
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let (socket, listener) = stub_socket(&dir);
+        let job = json!({"jobId":"session:1","status":status,"cancellationRequested":false});
+        let reply = json!({"value":{"events":[],"cursor":"session:2","gap":false,"job":job},"error":null,"message":"","refreshHints":[]});
+        let server = tokio::spawn(serve(listener, vec![Some(format!("{reply}\n"))]));
+        let mut client = EditorClient::new(socket);
+        // No event to report, so only the status can end this wait early.
+        let response = tokio::time::timeout(
+            std::time::Duration::from_secs(3),
+            client.invoke(
+                "agentic.observe",
+                json!({"jobId":"session:1","waitMs":30000}),
+            ),
+        )
+        .await
+        .unwrap_or_else(|_| panic!("a {status} job left the wait running"))
+        .unwrap();
+        assert!(response.is_success(), "{status}: {response:?}");
+        server.await.unwrap();
     }
 }
 

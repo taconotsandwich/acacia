@@ -71,6 +71,18 @@ async fn serve_connection(stream: tokio::net::UnixStream, connection: usize, ide
         let request: Value = serde_json::from_str(&line).unwrap();
         let value = if request["api"] == "agentic.session" {
             json!({ "mode": "live", "session": identity, "project": null })
+        } else if request["arguments"]["operation"] == "fixture.async" {
+            json!({"jobId":"fixture:1","status":"queued","cancellationRequested":false})
+        } else if request["api"] == "agentic.observe"
+            && request["arguments"]["jobId"] == "fixture:1"
+        {
+            json!({"events":[],"cursor":"fixture:2","gap":false,"job":{"jobId":"fixture:1","status":"succeeded","cancellationRequested":false,"result":{"value":{"pngBase64":PNG}}}})
+        } else if let Some(status) = request["arguments"]["jobId"]
+            .as_str()
+            .and_then(|id| id.strip_prefix("fixture:"))
+            .filter(|_| request["api"] == "agentic.observe")
+        {
+            json!({"events":[],"cursor":"fixture:3","gap":false,"job":{"jobId":request["arguments"]["jobId"],"status":status,"cancellationRequested":false,"result":{"error":{"code":"fixture","message":"Expected failure"}}}})
         } else if request["arguments"]["operation"] == api::VIEWPORT_RENDER_FRAME {
             json!({ "width": 1, "height": 1, "pngBase64": PNG })
         } else {
@@ -226,5 +238,11 @@ impl StdioClient {
 
 pub fn tool_value(result: &Value) -> Value {
     assert_eq!(result["isError"], false, "{result}");
-    serde_json::from_str::<Value>(result["content"][0]["text"].as_str().unwrap()).unwrap()
+    let text = result["content"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find_map(|block| block["text"].as_str())
+        .unwrap();
+    serde_json::from_str::<Value>(text).unwrap()
 }

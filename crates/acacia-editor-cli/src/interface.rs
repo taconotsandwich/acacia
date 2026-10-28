@@ -1,6 +1,6 @@
 use crate::error::EditorCliError as Error;
 use acacia_editor_client::{resolve_target, HostMode, Target};
-use acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES;
+use acacia_editor_protocol::agentic::{AgenticJob, AgenticJobStatus, MAX_MESSAGE_BYTES};
 use clap::{Args, Subcommand};
 use serde_json::{json, Value};
 use std::{
@@ -53,6 +53,9 @@ enum Operation {
         batch: Option<String>,
         #[arg(long, default_value_t = 65536)]
         max_bytes: usize,
+        /// Return the job ID immediately; headless mode needs a persistent session.
+        #[arg(long)]
+        detach: bool,
     },
     /// Stream bounded event pages as NDJSON; cursors report missed events.
     Stream {
@@ -63,6 +66,9 @@ enum Operation {
         once: bool,
         #[arg(long, default_value_t = 64)]
         limit: usize,
+        /// Include the retained status and result of this invocation.
+        #[arg(long)]
+        job_id: Option<String>,
     },
 }
 
@@ -110,6 +116,12 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
         options.project = Some(std::env::current_dir().map_err(|e| e.to_string())?);
     }
     let explicit = options.socket.is_some() || options.session.is_some();
+    if mode == HostMode::Headless
+        && !explicit
+        && matches!(options.action, Operation::Run { detach: true, .. })
+    {
+        return Err("--detach requires a persistent headless --session or --socket; use run session.start first".into());
+    }
     let mut owned = None;
     let mut socket = options.socket;
     if mode == HostMode::Headless && !explicit {
@@ -155,6 +167,7 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
             args,
             batch,
             max_bytes,
+            detach,
         } => {
             let arguments = if let Some(batch) = batch {
                 json!({"batch":read_json(&batch)?,"maxBytes":max_bytes})
@@ -168,31 +181,55 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
             if stop && arguments["args"] != json!({}) {
                 return Err("session.stop takes no operation arguments".into());
             }
-            output(
-                client
-                    .invoke(
-                        if stop { "agentic.stop" } else { "agentic.run" },
-                        if stop { json!({}) } else { arguments },
-                    )
-                    .await?,
-            )
+            let response = client
+                .invoke(
+                    if stop { "agentic.stop" } else { "agentic.run" },
+                    if stop { json!({}) } else { arguments },
+                )
+                .await?;
+            // jobs.cancel answers with the state of the job it stopped, which is
+            // not this command's own to wait for.
+            if detach
+                || stop
+                || !response.is_success()
+                || operation.as_deref() == Some("jobs.cancel")
+            {
+                output(response)
+            } else {
+                let job: AgenticJob = serde_json::to_value(&response.value)
+                    .and_then(serde_json::from_value)
+                    .map_err(|error| format!("Host did not return an invocation: {error}"))?;
+                // A tool that belongs to no run answers finished, under an id
+                // nothing could observe.
+                if job.status.is_terminal() {
+                    output(response)
+                } else {
+                    // Print the handle to stderr before waiting so an interrupted
+                    // caller can reconnect without replaying its edit.
+                    eprintln!("Waiting for invocation {}", job.job_id);
+                    output(client.wait_for_job(&job.job_id).await?)
+                }
+            }
         }
         Operation::Stream {
             topic,
             mut cursor,
             once,
             limit,
+            job_id,
         } => {
             loop {
                 let response = tokio::select! {
-                    result = client.invoke("agentic.observe", json!({"topic":topic,"cursor":cursor,"limit":limit,"waitMs":if once {0} else {1000}})) => result?,
+                    result = client.invoke("agentic.observe", json!({"topic":topic,"jobId":job_id,"cursor":cursor,"limit":limit,"waitMs":if once {0} else {1000}})) => result?,
                     result = tokio::signal::ctrl_c() => { result.map_err(|error| error.to_string())?; break; }
                 };
                 let value =
                     serde_json::to_value(&response.value).map_err(|error| error.to_string())?;
                 cursor = value["cursor"].as_str().map(str::to_owned);
                 output(response)?;
-                if once {
+                if once
+                    || AgenticJobStatus::of_page(&value).is_some_and(|status| status.is_terminal())
+                {
                     break;
                 }
             }

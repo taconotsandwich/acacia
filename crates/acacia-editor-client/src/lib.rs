@@ -107,6 +107,8 @@ impl EditorClient {
                 let value =
                     serde_json::to_value(&response.value).map_err(|error| error.to_string())?;
                 if !response.is_success()
+                    || acacia_editor_protocol::agentic::AgenticJobStatus::of_page(&value)
+                        .is_some_and(|status| status.is_terminal())
                     || value["gap"] == true
                     || value["events"]
                         .as_array()
@@ -125,6 +127,41 @@ impl EditorClient {
         }
         self.request(&acacia_editor_protocol::agentic::request(api, arguments)?)
             .await
+    }
+
+    /// Wait using short observation requests. A dropped connection never
+    /// resubmits the invocation; its session-qualified id remains observable.
+    pub async fn wait_for_job(&mut self, id: &str) -> Result<EditorHostResponse, String> {
+        let mut cursor = None::<String>;
+        loop {
+            let response = self
+                .invoke(
+                    "agentic.observe",
+                    serde_json::json!({
+                        "jobId":id,"cursor":cursor,"topic":"job.completed","waitMs":1000
+                    }),
+                )
+                .await?;
+            if !response.is_success() {
+                return Ok(response);
+            }
+            let value = serde_json::to_value(&response.value).map_err(|error| error.to_string())?;
+            let job: acacia_editor_protocol::agentic::AgenticJob =
+                serde_json::from_value(value["job"].clone()).map_err(|error| error.to_string())?;
+            if job.status.is_terminal() {
+                let mut response = EditorHostResponse::success(Some(
+                    acacia_editor_protocol::EditorHostValue::from_json(value["job"].clone()),
+                ));
+                if job.status != acacia_editor_protocol::agentic::AgenticJobStatus::Succeeded {
+                    response.error = Some(acacia_editor_protocol::EditorHostError {
+                        kind: acacia_editor_protocol::EditorHostErrorKind::State,
+                        message: format!("Invocation {id} {:?}", job.status),
+                    });
+                }
+                return Ok(response);
+            }
+            cursor = value["cursor"].as_str().map(str::to_owned);
+        }
     }
 
     /// Reconnect once for queries or failures before any request bytes were

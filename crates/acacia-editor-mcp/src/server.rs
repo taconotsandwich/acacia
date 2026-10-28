@@ -56,7 +56,7 @@ impl ServerHandler for EditorMcpServer {
                 "acacia-editor-mcp",
                 env!("CARGO_PKG_VERSION"),
             ))
-            .with_instructions("Search editor.list, then request the chosen operation with schema=true before editor.run. This connection targets one explicit live or headless session. Live edits share unsaved editor state. Batches stop at the first error without rollback. Carry editor.observe cursors forward, re-query state after a gap, and use returned job IDs for long operations. Never replay an edit with an uncertain outcome automatically.")
+            .with_instructions("Search editor.list, then request the chosen operation with schema=true before editor.run. This connection targets one explicit live or headless session. Live edits share unsaved editor state. Batches stop at the first error without rollback. Carry editor.observe cursors forward, re-query state after a gap, and observe every returned jobId until terminal to obtain its result. Run session.status to learn whether the session is ready for work. Request cancellation through jobs.cancel; disconnects do not cancel work. An abandoned job ignored cancellation and may still be running; an interrupted job's session ended first, so its edits are partial. Never replay an edit with an uncertain outcome automatically.")
     }
 
     async fn list_tools(

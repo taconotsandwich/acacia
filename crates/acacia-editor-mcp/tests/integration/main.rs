@@ -12,6 +12,64 @@ use tokio::time::timeout;
 use support::{DEADLINE, EditorSocket, McpProcess, PNG, StdioClient, tool_value};
 
 #[tokio::test]
+async fn a_new_mcp_connection_observes_retained_job_results_images_and_failures() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("editor.sock");
+    let _editor = EditorSocket::start(&path);
+    let mut client = StdioClient::connect(&path).await;
+    let submitted = client
+        .request(
+            "tools/call",
+            json!({"name":"editor.run","arguments":{"operation":"fixture.async"}}),
+        )
+        .await;
+    assert_eq!(tool_value(&submitted["result"])["status"], "queued");
+    let id = tool_value(&submitted["result"])["jobId"].clone();
+    client.shutdown().await;
+    let mut client = StdioClient::connect(&path).await;
+    let completed = client
+        .request(
+            "tools/call",
+            json!({"name":"editor.observe","arguments":{"jobId":id,"waitMs":1000}}),
+        )
+        .await;
+    assert_eq!(
+        tool_value(&completed["result"])["job"]["status"],
+        "succeeded"
+    );
+    assert_eq!(completed["result"]["content"][0]["data"], PNG);
+    let failed = client
+        .request(
+            "tools/call",
+            json!({"name":"editor.observe","arguments":{"jobId":"fixture:failed"}}),
+        )
+        .await;
+    assert_eq!(failed["result"]["isError"], true);
+    let failure: serde_json::Value =
+        serde_json::from_str(failed["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(failure["job"]["result"]["error"]["code"], "fixture");
+    client.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_job_that_did_not_succeed_is_an_error_however_it_ended() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("editor.sock");
+    let _editor = EditorSocket::start(&path);
+    let mut client = StdioClient::connect(&path).await;
+    for status in ["failed", "cancelled", "abandoned", "interrupted"] {
+        let ended = client
+            .request(
+                "tools/call",
+                json!({"name":"editor.observe","arguments":{"jobId":format!("fixture:{status}")}}),
+            )
+            .await;
+        assert_eq!(ended["result"]["isError"], true, "{status}");
+    }
+    client.shutdown().await;
+}
+
+#[tokio::test]
 async fn stdio_process_forwards_tools_rejects_restarted_session_and_exits_on_eof() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("editor.sock");

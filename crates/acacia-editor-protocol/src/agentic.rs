@@ -98,6 +98,11 @@ impl AgenticJobStatus {
             Self::Succeeded | Self::Failed | Self::Cancelled | Self::Abandoned | Self::Interrupted
         )
     }
+
+    /// The status of the job an observed page carries, when it carries one.
+    pub fn of_page(page: &Value) -> Option<Self> {
+        Self::deserialize(&page["job"]["status"]).ok()
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

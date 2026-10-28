@@ -91,8 +91,13 @@ fn the_socket_comes_from_the_flag_then_the_environment() {
     )
     .unwrap();
     assert_eq!(separate.socket, Some(PathBuf::from("/one.sock")));
-    let joined =
-        parse_options(arguments(&["--host=live", "--socket=/two.sock"]), None, None, None).unwrap();
+    let joined = parse_options(
+        arguments(&["--host=live", "--socket=/two.sock"]),
+        None,
+        None,
+        None,
+    )
+    .unwrap();
     assert_eq!(joined.socket, Some(PathBuf::from("/two.sock")));
     let environment = parse_options(
         arguments(&host),
@@ -123,8 +128,13 @@ fn the_project_comes_from_the_flag_then_the_environment() {
     )
     .unwrap();
     assert_eq!(separate.target.project, Some(PathBuf::from("/one")));
-    let joined =
-        parse_options(arguments(&["--host=live", "--project=/two"]), None, None, None).unwrap();
+    let joined = parse_options(
+        arguments(&["--host=live", "--project=/two"]),
+        None,
+        None,
+        None,
+    )
+    .unwrap();
     assert_eq!(joined.target.project, Some(PathBuf::from("/two")));
     let environment = parse_options(
         arguments(&["--host=live"]),
@@ -157,7 +167,10 @@ fn the_command_line_replaces_the_environments_whole_target() {
         None,
     )
     .unwrap();
-    assert_eq!(flag_over_environment.socket, Some(PathBuf::from("/flag.sock")));
+    assert_eq!(
+        flag_over_environment.socket,
+        Some(PathBuf::from("/flag.sock"))
+    );
     assert_eq!(flag_over_environment.target.project, None);
 }
 
@@ -169,11 +182,5 @@ fn a_bad_address_or_unknown_argument_is_refused() {
     assert!(parse(&["--htp"], None).is_err());
     assert!(parse(&["--socket"], None).is_err());
     assert!(parse(&["--project"], None).is_err());
-    assert!(parse_options(
-        arguments(&["--host=wrong", "--socket=x"]),
-        None,
-        None,
-        None
-    )
-    .is_err());
+    assert!(parse_options(arguments(&["--host=wrong", "--socket=x"]), None, None, None).is_err());
 }

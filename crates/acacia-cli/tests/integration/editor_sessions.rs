@@ -135,13 +135,13 @@ fn persistent_headless_session_keeps_edits_and_ephemeral_authoring_is_independen
             snapshot,
         ],
     );
-    assert!(state["value"]["nodes"]
+    assert!(state["result"]["value"]["nodes"]
         .as_array()
         .unwrap()
         .iter()
         .any(|node| node["name"] == "Kept in session"));
     let ephemeral = success(project, &["editor", "headless", "run", snapshot]);
-    assert!(!ephemeral["value"]["nodes"]
+    assert!(!ephemeral["result"]["value"]["nodes"]
         .as_array()
         .unwrap()
         .iter()
@@ -190,6 +190,41 @@ fn persistent_headless_session_keeps_edits_and_ephemeral_authoring_is_independen
         ],
     );
     assert!(!events["events"].as_array().unwrap().is_empty());
+    let detached = success(
+        project,
+        &[
+            "editor",
+            "headless",
+            "--session",
+            &session.id,
+            "run",
+            snapshot,
+            "--detach",
+        ],
+    );
+    let id = detached["jobId"].as_str().unwrap();
+    let observed = success(
+        project,
+        &[
+            "editor",
+            "headless",
+            "--session",
+            &session.id,
+            "stream",
+            "job.completed",
+            "--job-id",
+            id,
+            "--once",
+        ],
+    );
+    assert_eq!(observed["job"]["status"], "succeeded");
+    assert!(observed["job"]["result"]["value"]["nodes"].is_array());
+    let detached_ephemeral = run(
+        project,
+        &["editor", "headless", "run", snapshot, "--detach"],
+    );
+    assert!(!detached_ephemeral.status.success());
+    assert!(String::from_utf8_lossy(&detached_ephemeral.stderr).contains("persistent headless"));
     let socket = session.socket.clone();
     drop(session);
     assert!(!Path::new(&socket).exists());

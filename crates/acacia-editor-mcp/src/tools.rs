@@ -1,6 +1,6 @@
 use acacia_editor_client::EditorClient;
 use acacia_editor_protocol::{
-    agentic::{self, ListArguments, ObserveArguments, RunArguments},
+    agentic::{self, AgenticJobStatus, ListArguments, ObserveArguments, RunArguments},
     EditorHostRequest,
 };
 use rmcp::model::{CallToolResult, ContentBlock, Tool};
@@ -10,8 +10,8 @@ pub fn tool_list() -> Vec<Tool> {
     let call = json!({"type":"object","properties":{"operation":{"type":"string","description":"Loaded operation name from editor.list."},"args":{"type":"object","description":"Typed operation arguments."}},"required":["operation"],"additionalProperties":false});
     [
         ("editor.list", "Search the selected host's loaded operations. Request one operation with schema=true for typed inputs and outputs. Results are paginated.", json!({"query":{"type":"string","description":"Search name and description."},"operation":{"type":"string","description":"Exact operation to describe."},"schema":{"type":"boolean","description":"Include schemas; defaults to false."},"offset":{"type":"integer","minimum":0,"description":"Offset from nextOffset."},"limit":{"type":"integer","minimum":1,"maximum":500,"description":"Maximum descriptors, default 100."}})),
-        ("editor.run", "Invoke one operation or an ordered batch. Batches stop on the first failure; previous edits remain applied. Long work may return a job handle. Output truncation is explicit; never replay an edit with an uncertain outcome.", json!({"operation":{"type":"string","description":"Loaded operation name."},"args":{"type":"object","description":"Typed arguments."},"batch":{"type":"array","items":call,"minItems":1,"maxItems":128,"description":"Sequential calls instead of operation and args."},"maxBytes":{"type":"integer","minimum":1024,"maximum":8388608,"description":"Text budget, default 65536 bytes; images have a separate 8 MiB allowance."}})),
-        ("editor.observe", "Read bounded session events. Carry cursor forward; gap=true means events were evicted. A cursor from another session is rejected. Observe job completion here or query the job API.", json!({"topic":{"type":"string","description":"Exact event topic, or * for all events."},"cursor":{"type":"string","description":"Cursor from the previous page."},"limit":{"type":"integer","minimum":1,"maximum":128,"description":"Maximum events, default 64."},"waitMs":{"type":"integer","minimum":0,"maximum":30000,"description":"Wait up to this many milliseconds for events."}})),
+        ("editor.run", "Submit one operation or an ordered batch and return its jobId immediately. Observe that job until its status is terminal: succeeded, failed, cancelled, abandoned or interrupted. jobs.cancel, jobs.artifact and session.status answer at once instead. Batches await each step and stop on the first failure; previous edits remain applied. A truncated result names an artifact to read with jobs.artifact; never replay an edit with an uncertain outcome.", json!({"operation":{"type":"string","description":"Loaded operation name."},"args":{"type":"object","description":"Typed arguments."},"batch":{"type":"array","items":call,"minItems":1,"maxItems":128,"description":"Sequential calls instead of operation and args."},"maxBytes":{"type":"integer","minimum":1024,"maximum":8388608,"description":"Text budget, default 65536 bytes; images have a separate 8 MiB allowance."}})),
+        ("editor.observe", "Read bounded session events. Carry cursor forward; gap=true means events were evicted. A cursor from another session is rejected. Pass jobId to read retained status and results, including after reconnecting or after the session has ended. Cancel through editor.run with operation jobs.cancel.", json!({"jobId":{"type":"string","description":"Session-qualified invocation ID returned by editor.run; terminal results are retained within bounded session history."},"topic":{"type":"string","description":"Exact event topic, or * for all events."},"cursor":{"type":"string","description":"Cursor from the previous page."},"limit":{"type":"integer","minimum":1,"maximum":128,"description":"Maximum events, default 64."},"waitMs":{"type":"integer","minimum":0,"maximum":30000,"description":"Wait up to this many milliseconds for events."}})),
     ].into_iter().map(|(name, description, properties)| {
         let mut schema = json!({"type":"object","properties":properties,"additionalProperties":false});
         if name == "editor.run" { schema["oneOf"] = json!([{"required":["operation"],"not":{"required":["batch"]}},{"required":["batch"],"not":{"anyOf":[{"required":["operation"]},{"required":["args"]}]}}]); }
@@ -56,7 +56,6 @@ pub async fn call_tool(
         Ok(response) => response,
         Err(error) => return error_result(&error),
     };
-    let failed = !response.is_success();
     let mut value = match serde_json::to_value(&response.value) {
         Ok(value) => value,
         Err(error) => return error_result(&error.to_string()),
@@ -64,6 +63,9 @@ pub async fn call_tool(
     if response.value.is_none() {
         value = json!(response);
     }
+    let failed = !response.is_success()
+        || AgenticJobStatus::of_page(&value)
+            .is_some_and(|status| status.is_terminal() && status != AgenticJobStatus::Succeeded);
     let mut content = Vec::new();
     extract_images(&mut value, &mut content);
     content.push(ContentBlock::text(value.to_string()));
