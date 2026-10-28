@@ -6,7 +6,15 @@ publish = false
 
 [features]
 default = ["render"]
+# The 2D asset lane is independent of the mesh-based Tilemap3D lane.
+tilemap2d = [
+    "dep:acacia-animation2d",
+    "dep:acacia-render2d",
+    "acacia-ecs/dimension-2d",
+    "acacia-node/dimension-2d",
+]
 authoring = [
+    "tilemap2d",
     "dep:toml",
     "acacia-api-desc/authoring",
     "acacia-binary/authoring",
@@ -17,6 +25,7 @@ authoring = [
 # defaults and retain only assets, hydration, descriptors, and optional
 # collider generation.
 render = [
+    "tilemap2d",
     "dep:acacia-gpu",
     "dep:acacia-image",
     "dep:acacia-render",
@@ -31,7 +40,7 @@ shader-authoring = ["render", "acacia-shader/authoring"]
 # in `acacia-physics2d`; the `acacia-physics2d` engine package weakly re-enables
 # this feature when both 2D rendering and 2D physics are selected. Mirrors the
 # `acacia-render2d` crate's own `lighting-2d = ["dep:acacia-light2d"]` gate.
-physics-2d = ["dep:acacia-physics2d"]
+physics-2d = ["tilemap2d", "dep:acacia-physics2d"]
 # The sparse, chunked 3D tile grid (`tilemap3d` module).
 tilemap3d = ["dimension-3d"]
 dimension-3d = ["acacia-ecs/dimension-3d", "acacia-node/dimension-3d"]
@@ -58,6 +67,8 @@ navigation-3d = ["tilemap3d", "dep:acacia-mesh", "dep:acacia-navigation-core", "
 # against. The ABI is data-only so managed scripts remain available in
 # dedicated-server builds without activating presentation dependencies.
 ffi = [
+    "tilemap2d",
+    "acacia-binary/typed-payload-encoding",
     "dep:acacia-scripting-core",
     "acacia-scripting-core/managed",
     "acacia-scripting-core/dimension-2d",
@@ -66,8 +77,8 @@ ffi = [
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-2d"] }
-acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["asset-data"] }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["asset-data"], optional = true }
 acacia-app = { path = "../acacia-app" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
@@ -75,11 +86,11 @@ acacia-image = { path = "../acacia-image", default-features = false, optional = 
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-navigation-core = { path = "../acacia-navigation-core", optional = true }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-2d"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
-acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"] }
+acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"], optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }

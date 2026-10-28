@@ -1,6 +1,8 @@
 set(commit_root "${TEST_ROOT}/commit-cases")
 if(DEFINED COMMIT_CHILD)
-    set(ACACIA_VENDOR_ROOT "${commit_root}/${CASE_NAME}/vendor")
+    if(NOT DEFINED ACACIA_VENDOR_ROOT)
+        set(ACACIA_VENDOR_ROOT "${commit_root}/${CASE_NAME}/vendor")
+    endif()
     set(tag_arguments)
     if(COMMIT_TAG)
         list(APPEND tag_arguments TAG "${COMMIT_TAG}")
@@ -65,7 +67,7 @@ function(run_commit_case expected)
 endfunction()
 
 set(commit_cases commit-pin warm-online warm-offline check-only wrong-commit
-    source-directory missing-header filter-selected filter-skipped filter-unknown stamp)
+    source-directory missing-header filter-selected filter-skipped filter-unknown stamp shared-cache)
 if(DEFINED NATIVE_CASE)
     if(NOT NATIVE_CASE IN_LIST commit_cases)
         message(FATAL_ERROR "Unknown native test case: ${NATIVE_CASE}")
@@ -118,6 +120,30 @@ foreach(case IN LISTS commit_cases)
             -DACACIA_VENDOR_OFFLINE=ON)
         if(NOT EXISTS "${prepared}/warm-marker")
             message(FATAL_ERROR "Wrong commit damaged prepared sources")
+        endif()
+    elseif(case STREQUAL "shared-cache")
+        run_commit_case(pass -DCOMMIT_TAG=)
+        set(shared "${commit_root}/${case}/vendor")
+        set(disposable "${commit_root}/${case}/snapshot/vendor")
+        file(RENAME "${commit_upstream}" "${commit_root}/unavailable-upstream")
+        run_commit_case(pass -DCOMMIT_TAG= -DACACIA_VENDOR_OFFLINE=ON
+            "-DACACIA_VENDOR_CACHE_ROOT=${shared}" "-DACACIA_VENDOR_ROOT=${disposable}")
+        run_commit_case(pass -DCOMMIT_TAG= -DACACIA_VENDOR_CHECK_ONLY=ON
+            "-DACACIA_VENDOR_ROOT=${disposable}")
+        run_commit_case("pinned Git commit unavailable in offline mode" -DCOMMIT_TAG=
+            -DCOMMIT_REVISION=0000000000000000000000000000000000000000
+            -DACACIA_VENDOR_OFFLINE=ON
+            "-DACACIA_VENDOR_CACHE_ROOT=${shared}" "-DACACIA_VENDOR_ROOT=${disposable}")
+        run_commit_case("external native Git cache requires offline mode" -DCOMMIT_TAG=
+            "-DACACIA_VENDOR_CACHE_ROOT=${shared}" "-DACACIA_VENDOR_ROOT=${disposable}")
+        file(RENAME "${commit_root}/unavailable-upstream" "${commit_upstream}")
+        file(READ "${disposable}/fixture/includes/fixture/value.h" value)
+        file(READ "${disposable}/fixture/.acacia-source" receipt)
+        file(READ "${shared}/fixture/.acacia-source" original_receipt)
+        if(NOT value STREQUAL "pinned header\n" OR NOT receipt STREQUAL original_receipt
+                OR NOT EXISTS "${disposable}/fixture/LICENSE"
+                OR EXISTS "${disposable}/.repos")
+            message(FATAL_ERROR "Offline cache reuse did not isolate the exact pinned sources")
         endif()
     elseif(case STREQUAL "source-directory")
         run_commit_case(pass -DCOMMIT_SOURCE_DIR=source/custom)

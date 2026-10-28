@@ -21,6 +21,21 @@ fn actual_engine_identity_build_uses_the_calling_checkout_stamp_without_git() {
         let snapshot = snapshot(root);
         assert!(!snapshot.source.join(".git").exists());
         assert_eq!(capture::from_source(&snapshot.source).unwrap(), expected);
+        if root.join("vendor/xatlas/.acacia-source").is_file() {
+            for relative in [
+                ".acacia-source",
+                "LICENSE",
+                "source/xatlas/xatlas.h",
+                "source/xatlas/xatlas.cpp",
+            ] {
+                assert_eq!(
+                    fs::read(root.join("vendor/xatlas").join(relative)).unwrap(),
+                    fs::read(snapshot.source.join("vendor/xatlas").join(relative)).unwrap(),
+                    "prepared native input must be copied exactly: {relative}"
+                );
+            }
+            assert!(!snapshot.source.join("vendor/.repos").exists());
+        }
 
         let target = "aarch64-unknown-none";
         let mut command = Command::new("cargo");

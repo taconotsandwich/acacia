@@ -21,6 +21,7 @@ runtime = [
     "dep:acacia-ecs",
     "dep:acacia-app",
     "dep:acacia-node",
+    "acacia-node/dimension-3d",
     "dep:serde",
 ]
 # The water domain's C ABI for the managed bridge. acacia-runtime turns it on

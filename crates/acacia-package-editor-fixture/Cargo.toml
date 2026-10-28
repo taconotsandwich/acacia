@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+# package_asset! expands acacia-script-rs linkme registration in this crate.
+[package.metadata.cargo-machete]
+ignored = ["acacia-script-rs"]
+
 # A package editor crate for the editor's tests: it embeds UI documents the
 # way an engine package's editor does.
 

@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+# package_asset! expands acacia-script-rs linkme registration in this crate.
+[package.metadata.cargo-machete]
+ignored = ["acacia-script-rs"]
+
 [dependencies]
 acacia-editor-rs = { path = "../acacia-editor-rs" }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }

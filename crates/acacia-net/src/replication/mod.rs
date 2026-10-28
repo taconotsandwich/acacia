@@ -45,7 +45,9 @@ pub mod input_progress;
 mod lookup;
 #[cfg(feature = "script-replication")]
 pub(crate) mod native_transport;
+#[cfg(feature = "script-replication")]
 pub use input_progress::{network_input_ack, NetworkInputAck, ScriptInputProgress};
+#[cfg(feature = "script-replication")]
 pub mod network_clock;
 #[cfg(feature = "script-replication")]
 pub use network_clock::{network_time, NetworkClock, NetworkTime};

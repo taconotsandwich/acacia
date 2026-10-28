@@ -21,6 +21,19 @@ pub fn bundle_android(
             std::io::Error::new(std::io::ErrorKind::NotFound, "missing Android runtime .so")
         })?;
 
+    let tools: toml::Table = toml::from_str(include_str!("../../../../.config/dev-tools.toml"))
+        .map_err(std::io::Error::other)?;
+    let build_tools = tools
+        .get("android-build-tools")
+        .and_then(toml::Value::as_str)
+        .filter(|version| !version.is_empty())
+        .ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "android-build-tools must be a nonempty string in .config/dev-tools.toml",
+            )
+        })?;
+
     // Re-stage the inputs we own from scratch so a rebuild never ships a stale
     // managed library or asset left behind by an earlier bundle (e.g. a `.so`
     // that has since moved from `assets/` to `jniLibs/`). Gradle's own build
@@ -77,7 +90,7 @@ include ":app"
 android {{
     namespace "com.acacia.{id}"
     compileSdk 36
-    buildToolsVersion "36.0.0"
+    buildToolsVersion "{build_tools}"
 
     defaultConfig {{
         applicationId "com.acacia.{id}"
