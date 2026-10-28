@@ -92,11 +92,50 @@ llvmpipe_versions() {
     rpm -q --queryformat ' (LLVM %{VERSION})\n' --whatprovides "$llvm"
 }
 
-# sdk_package <path>: the line `sdkmanager --list_installed` printed for the
-# package with that path, read from $sdk_installed.
+# Validate the installed package metadata and payloads without invoking the
+# command-line-tools launcher, which bootstraps Android CLI from the network.
 sdk_package() {
-    awk -v path="$1" '$1 == path { print; found = 1 }
-        END { if (!found) print path " is not installed"; exit !found }' <<<"$sdk_installed"
+    python3 - "$ANDROID_HOME" "$@" <<'PY'
+from pathlib import Path
+import os
+import sys
+import xml.etree.ElementTree as ET
+
+sdk, package, location, pinned_revision, api, *payloads = sys.argv[1:]
+directory = Path(sdk) / location
+properties = {}
+for line in (directory / "source.properties").read_text().splitlines():
+    if "=" in line:
+        key, value = line.split("=", 1)
+        properties[key.strip()] = value.strip()
+revision = properties["Pkg.Revision"]
+if pinned_revision:
+    assert revision == pinned_revision, f"{package}: revision {revision}, expected {pinned_revision}"
+if package.startswith("cmdline-tools;"):
+    assert properties["Pkg.Path"] == package, f"{package}: incorrect Pkg.Path"
+else:
+    root = ET.parse(directory / "package.xml").getroot()
+    local = root.find("localPackage")
+    assert local is not None and local.get("path") == package, f"{package}: incorrect package.xml identity"
+    xml_revision = local.find("revision")
+    assert xml_revision is not None, f"{package}: missing XML revision"
+    parts = [xml_revision.findtext(name, "0") for name in ("major", "minor", "micro")]
+    expected_parts = revision.split(".")
+    assert parts == expected_parts + ["0"] * (3 - len(expected_parts)), f"{package}: inconsistent XML revision"
+    if api:
+        assert properties["AndroidVersion.ApiLevel"] == api, f"{package}: incorrect API"
+        assert local.findtext("type-details/api-level") == api, f"{package}: inconsistent XML API"
+for payload in payloads:
+    kind, relative = payload.split(":", 1)
+    path = directory / relative
+    if kind == "executable":
+        assert path.is_file() and os.access(path, os.X_OK), f"{package}: missing executable {relative}"
+    elif kind == "file":
+        assert path.is_file() and path.stat().st_size > 0, f"{package}: missing payload {relative}"
+    else:
+        raise AssertionError(f"unknown payload kind {kind}")
+print(f"{package} revision {revision}: metadata and payloads verified")
+PY
 }
 
 # gradle_dist <gradle home>: the Gradle distribution the image holds, under
@@ -202,11 +241,19 @@ fi
 check jdk "JAVA_VERSION=\"$ACACIA_IMAGE_JDK" cat "$JAVA_HOME/release"
 check javac "javac $ACACIA_IMAGE_JDK" "$JAVA_HOME/bin/javac" -version
 check_file jmods "$JAVA_HOME/jmods/java.base.jmod"
-check sdkmanager "$ACACIA_IMAGE_ANDROID_CMDLINE_TOOLS" "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --version
-sdk_installed="$("$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --list_installed 2>&1 || true)"
-check platform "" sdk_package "platforms;$ACACIA_IMAGE_ANDROID_PLATFORM"
-check build-tools "" sdk_package "build-tools;$ACACIA_IMAGE_ANDROID_BUILD_TOOLS"
-check ndk "" sdk_package "ndk;$ACACIA_IMAGE_ANDROID_NDK"
+check cmdline-tools "" sdk_package "cmdline-tools;$ACACIA_IMAGE_ANDROID_CMDLINE_TOOLS" \
+    cmdline-tools/latest "$ACACIA_IMAGE_ANDROID_CMDLINE_TOOLS" "" \
+    executable:bin/android executable:bin/avdmanager executable:bin/lint
+check platform "" sdk_package "platforms;$ACACIA_IMAGE_ANDROID_PLATFORM" \
+    "platforms/$ACACIA_IMAGE_ANDROID_PLATFORM" "" "${ACACIA_IMAGE_ANDROID_PLATFORM#android-}" \
+    file:android.jar file:build.prop
+check build-tools "" sdk_package "build-tools;$ACACIA_IMAGE_ANDROID_BUILD_TOOLS" \
+    "build-tools/$ACACIA_IMAGE_ANDROID_BUILD_TOOLS" "$ACACIA_IMAGE_ANDROID_BUILD_TOOLS" "" \
+    executable:aapt2 executable:apksigner executable:zipalign file:lib/apksigner.jar
+check ndk "" sdk_package "ndk;$ACACIA_IMAGE_ANDROID_NDK" \
+    "ndk/$ACACIA_IMAGE_ANDROID_NDK" "$ACACIA_IMAGE_ANDROID_NDK" "" \
+    executable:ndk-build executable:toolchains/llvm/prebuilt/linux-x86_64/bin/clang \
+    file:toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/android/api-level.h
 check adb "Version $ACACIA_IMAGE_ANDROID_PLATFORM_TOOLS-" adb version
 # The Gradle the Android projects' wrapper names, and its copy in the Gradle
 # home, which containers/fedora/session makes.
