@@ -11,7 +11,7 @@ Feature: Acacia-owned managed SDK
   Scenario: A new C# package pins the exact Acacia SDK without downloading it
     Given an empty scenario-owned Acacia SDK cache
     When the retained Acacia CLI scaffolds the reviewed C# package
-    Then the package global.json selects SDK 10.0.402 with rollForward disable
+    Then the package global.json selects SDK 10.0.403 with rollForward disable
     And the managed SDK distribution received exactly 0 requests
     And the Acacia SDK cache contains exactly 0 published installations
 
@@ -23,7 +23,7 @@ Feature: Acacia-owned managed SDK
   Scenario: Repeated managed fixture builds share one verified Acacia-owned SDK
     Given an empty scenario-owned Acacia SDK cache
     And a poison dotnet is first on the retained CLI PATH
-    And the reviewed host SDK archive reports version 10.0.402
+    And the reviewed host SDK archive reports version 10.0.403
     When the retained Acacia CLI builds the reviewed managed fixture project
     And the managed SDK distribution goes offline
     And the retained Acacia CLI builds the reviewed managed fixture project again
