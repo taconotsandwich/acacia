@@ -81,8 +81,10 @@ impl PassBuilder<'_> {
 
     /// Declare one layer of a shared depth array as this pass's output.
     ///
-    /// The layer starts cleared independently of the camera depth policy.
-    /// Other layers keep their contents. The pass uses a D2 attachment view
+    /// The layer starts cleared independently of the camera depth policy,
+    /// unless this pass explicitly reads its prior depth. An explicit clear
+    /// still takes precedence. Other layers keep their contents. The pass uses
+    /// a D2 attachment view
     /// and a single-view pipeline. `layer` must be below `total_layers`.
     pub fn write_depth_array_layer(
         &mut self,
@@ -109,6 +111,6 @@ impl PassBuilder<'_> {
         let pass = &mut self.graph.passes[self.pass_id.0 as usize];
         pass.depth_output = Some(res_id);
         pass.depth_layer = Some(layer);
-        pass.clear_depth = true;
+        pass.clear_depth |= !pass.reads.contains(&res_id);
     }
 }
