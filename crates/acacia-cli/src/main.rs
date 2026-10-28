@@ -100,8 +100,8 @@ enum Commands {
 
     /// Build and run an Acacia project.
     ///
-    /// Android assembles a debug APK, installs it over `adb`, and launches the
-    /// NativeActivity. iOS Simulator builds the generated Xcode project,
+    /// Desktop launches the packaged application. Android installs an APK
+    /// over adb and launches its NativeActivity. iOS Simulator builds the generated Xcode project,
     /// installs the `.app`, and launches it via `simctl`. Web serves the bundle
     /// on localhost and opens it in the default browser.
     #[cfg(feature = "run")]
@@ -114,8 +114,7 @@ enum Commands {
         #[arg(long, default_value = "dev")]
         profile: String,
 
-        /// Target platform. Defaults to Android, or the host with --server.
-        /// Also supports `ios-sim` and `web`.
+        /// Target platform. Defaults to the native host.
         #[arg(long)]
         target: Option<String>,
 
@@ -357,14 +356,14 @@ enum PkgAction {
 }
 
 #[cfg(any(feature = "build", feature = "run"))]
-fn default_server_target() -> Result<TargetPlatform, CliError> {
+fn default_native_target() -> Result<TargetPlatform, CliError> {
     if let Some(target) = TargetPlatform::detect_native_host() {
         return Ok(target);
     }
 
     let os_target = TargetPlatform::detect_host();
     Err(CliError::Other(format!(
-        "default server target '{}' is {}, but this host is {}; pass --target explicitly to cross-build it",
+        "default native target '{}' is {}, but this host is {}; pass --target explicitly to cross-build it",
         os_target.package_token(),
         os_target
             .fixed_architecture()
@@ -417,7 +416,7 @@ fn main() {
                         std::process::exit(1);
                     }
                 },
-                None if server => match default_server_target() {
+                None if server => match default_native_target() {
                     Ok(target) => target,
                     Err(error) => {
                         eprintln!("error: {error}");
@@ -482,19 +481,18 @@ fn main() {
                         std::process::exit(1);
                     }
                 },
-                None if server => match default_server_target() {
+                None => match default_native_target() {
                     Ok(target) => target,
                     Err(error) => {
                         eprintln!("error: {error}");
                         std::process::exit(1);
                     }
                 },
-                None => TargetPlatform::Android,
             };
             if server {
                 if smoke_seconds.is_some() {
                     Err(CliError::Other(
-                        "--smoke-seconds is only available for device runs".to_string(),
+                        "--smoke-seconds is not available for dedicated server runs".to_string(),
                     ))
                 } else {
                     let overrides = acacia_build::EnvOverrides::read(|name| std::env::var_os(name));

@@ -208,9 +208,9 @@ fn run_keeps_client_default_and_accepts_server_mode() {
 
 #[test]
 #[cfg(all(feature = "build", feature = "run"))]
-fn default_server_target_requires_the_host_architecture() {
+fn default_native_target_requires_the_host_architecture() {
     let os_target = TargetPlatform::detect_host();
-    let resolved = default_server_target();
+    let resolved = default_native_target();
     if os_target.is_native_host() {
         assert_eq!(resolved.unwrap(), os_target);
     } else {

@@ -8,6 +8,9 @@ publish = false
 acacia-build = { path = "../acacia-build" }
 acacia-fs = { path = "../acacia-fs" }
 acacia-project = { path = "../acacia-project" }
+acacia-process-supervisor = { path = "../acacia-process-supervisor" }
+ctrlc.workspace = true
+wait-timeout = "=0.2.1"
 thiserror.workspace = true
 
 [dev-dependencies]
