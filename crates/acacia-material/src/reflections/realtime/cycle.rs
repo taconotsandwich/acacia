@@ -36,6 +36,15 @@ impl Cycle {
         self.active
     }
 
+    /// Retain the faces this attempt may finish without advancing its cycle.
+    pub fn planned_faces(&self, budget: u32) -> std::ops::Range<u32> {
+        if self.active {
+            self.face..self.face.saturating_add(budget).min(6)
+        } else {
+            0..0
+        }
+    }
+
     pub fn restart(&mut self, key: CaptureKey) {
         self.key = Some(key);
         self.face = 0;

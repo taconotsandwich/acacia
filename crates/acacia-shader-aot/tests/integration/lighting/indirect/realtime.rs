@@ -482,3 +482,4 @@ mod controls;
 mod geometry;
 
 mod bake;
+mod cloud_shadows;

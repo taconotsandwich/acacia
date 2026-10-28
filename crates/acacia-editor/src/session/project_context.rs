@@ -590,7 +590,7 @@ impl EditorSession {
     }
 
     pub fn world_document_uuid(&self) -> Option<uuid::Uuid> {
-        self.workspace.state.world_document_uuid()
+        self.workspace.state.world_document_id()
     }
 
     pub fn has_unsaved_world_changes(&self) -> bool {

@@ -98,22 +98,43 @@ impl RuntimeState {
     }
 }
 
-pub(crate) fn capture(world: &mut World, frame: &mut RenderPipelineFrame<'_>) {
+struct CaptureJob {
+    entity: Entity,
+    faces: Vec<crate::systems::ProbeFace>,
+}
+
+/// One admitted attempt's candidates and faces. Cycle/request state is back in
+/// the world before frame passes; planning itself completes or publishes none.
+pub(crate) struct CapturePlan {
+    gpu: GpuDevice,
+    shaders: Arc<acacia_shader::ShaderLibrary>,
+    jobs: Vec<CaptureJob>,
+}
+
+impl CapturePlan {
+    pub fn views(&self) -> impl Iterator<Item = acacia_render::PlannedRenderView> + '_ {
+        self.jobs
+            .iter()
+            .flat_map(|job| job.faces.iter().map(|face| face.receiver()))
+    }
+}
+
+pub(crate) fn plan_capture(world: &mut World) -> Option<CapturePlan> {
     bake::retire_readbacks();
     if world.get_resource::<ReflectionState>().is_none() {
         bake::fail_queued(world, "Reflection rendering is unavailable.");
-        return;
+        return None;
     }
     let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
         bake::fail_queued(world, "Reflection GPU is unavailable.");
-        return;
+        return None;
     };
     let Some(shaders) = world
         .get_resource::<ShaderVariantCache>()
         .map(|cache| cache.library().clone())
     else {
         bake::fail_queued(world, "Reflection shaders are unavailable.");
-        return;
+        return None;
     };
     let mut state = world.remove_resource::<ReflectionState>().unwrap();
     if state.device != Some(gpu.id()) {
@@ -209,9 +230,9 @@ pub(crate) fn capture(world: &mut World, frame: &mut RenderPipelineFrame<'_>) {
             jobs.push(CaptureJob { entity, faces });
         }
     }
-    jobs.retain(|(entity, _, _)| !state.runtime.bakes.contains_key(entity));
+    jobs.retain(|job| !state.runtime.bakes.contains_key(&job.entity));
     let mut bake_budget = 1;
-    for (entity, mut probe, transform) in authored {
+    for (entity, probe, transform) in authored {
         let Some(bake) = state.runtime.bakes.get_mut(&entity) else {
             continue;
         };
@@ -240,15 +261,19 @@ pub(crate) fn capture(world: &mut World, frame: &mut RenderPipelineFrame<'_>) {
                 .cycle
                 .plan(key, acacia_light3d::ReflectionProbeUpdate::OnDemand, false);
         }
-        probe.time_sliced = true;
-        if let Some(job) = jobs
-            .iter_mut()
-            .find(|(candidate, _, _)| *candidate == entity)
-        {
-            *job = (entity, probe, transform);
-        } else {
-            jobs.push((entity, probe, transform));
-        }
+        let faces = entry
+            .cycle
+            .planned_faces(1)
+            .map(|face| {
+                crate::systems::plan_probe_face(
+                    entity,
+                    transform.position,
+                    probe.culling_mask,
+                    face,
+                )
+            })
+            .collect();
+        jobs.push(CaptureJob { entity, faces });
     }
     if state.runtime.probes.is_empty() {
         state.runtime.retire_target(world);
@@ -277,16 +302,10 @@ pub(crate) fn capture(
             tracing::warn!("reflection capture setup failed: {error}");
         } else {
             crate::systems::with_probe_capture_state(world, |world| {
-                for (entity, probe, transform) in jobs {
-                    if let Err(error) = capture_probe(
-                        world,
-                        frame,
-                        &gpu,
-                        &mut state,
-                        entity,
-                        &probe,
-                        transform.position,
-                    ) {
+                for CaptureJob { entity, faces } in jobs {
+                    if let Err(error) =
+                        capture_probe(world, frame, &gpu, &mut state, entity, &faces)
+                    {
                         if let Some(bake) = state.runtime.bakes.remove(&entity) {
                             bake.request
                                 .finish(Err(ReflectionBakeError::Failed(error.clone())));

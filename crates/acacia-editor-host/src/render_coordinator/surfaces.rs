@@ -282,7 +282,7 @@ fn drive_world_viewport_surface(
     let should_render = *background_frames > 0
         || (*measured
             && editor_surface_should_render(
-                drive_continuously,
+                drive_continuously || (visible && renderer.needs_more_frames()),
                 visible,
                 requested_frames,
                 size_changed,
