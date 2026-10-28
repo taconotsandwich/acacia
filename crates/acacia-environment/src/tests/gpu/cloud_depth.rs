@@ -107,6 +107,12 @@ impl Fixture {
                         BTreeSet::from(["MOTION".into()]),
                     ))
                     .unwrap(),
+                library
+                    .package(&VariantKey::new(
+                        "depth_resolve",
+                        BTreeSet::from(["NEAREST_ALPHA".into()]),
+                    ))
+                    .unwrap(),
             )
             .unwrap(),
         );

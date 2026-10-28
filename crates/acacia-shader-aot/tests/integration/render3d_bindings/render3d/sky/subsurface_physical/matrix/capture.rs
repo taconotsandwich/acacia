@@ -3,7 +3,8 @@ use acacia_gpu::{
     GpuDevice, RenderTextureFormat, RenderTextureRegistry, TexturePool, TextureStore,
 };
 use acacia_render::{
-    drive_render_pipeline, CameraSourceKind, CameraViewport, RenderOutputDescriptor, RenderPipeline,
+    drive_render_pipeline, CameraSourceKind, CameraViewport, FrameRenderViews, PlannedRenderView,
+    RenderOutputDescriptor, RenderPipeline,
 };
 use acacia_render3d::{current_render_view_from_camera3d, Camera3D};
 use half::f16;
@@ -44,9 +45,34 @@ fn output(scene: &mut Scene, gpu: &GpuDevice, target: u64) {
         ..Default::default()
     };
     scene.trace.clear();
-    drive_render_pipeline(&mut scene.app.world, |world, frame| {
-        frame.render_output(world, descriptor);
-    });
+    drive_render_pipeline(
+        &mut scene.app.world,
+        |world| {
+            world.insert_resource(FrameRenderViews(vec![PlannedRenderView {
+                camera_entity: descriptor.camera_entity,
+                inverse_view_projection: view.unjittered_view_projection.inverse(),
+                clip_margin: glam::Vec2::ZERO,
+                zones: descriptor
+                    .zone_point
+                    .map(|point| acacia_render::CurrentRenderZones {
+                        point,
+                        layers: descriptor.zone_layers,
+                    }),
+                environment_effects: descriptor.environment_effects,
+                capture: descriptor.capture,
+            }]));
+            let environment = world
+                .get_resource::<acacia_render3d::EnvironmentPasses>()
+                .map(|passes| passes.0.clone());
+            if let Some(environment) = environment {
+                environment.prepare_frame(world)?;
+            }
+            Ok(descriptor)
+        },
+        |world, frame, descriptor| {
+            frame.render_output(world, descriptor);
+        },
+    );
     gpu.poll_wait().unwrap();
     scene
         .target

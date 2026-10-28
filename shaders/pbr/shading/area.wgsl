@@ -387,6 +387,7 @@ fn shade_area_light(
     light: GpuLight3D,
     world_pos: vec3<f32>,
     view_dir: vec3<f32>,
+    profile: DiffusionProfile,
     prepared_surface: ptr<function, AreaSurface>,
     surface_ready: ptr<function, bool>,
 ) -> PbrLighting {
@@ -414,7 +415,27 @@ fn shade_area_light(
     );
     let specular = (*prepared_surface).specular_weight * factors.x;
     let diffuse = (*prepared_surface).diffuse_weight * factors.y;
-    var base = PbrLighting(diffuse * luminance, specular * luminance);
+    var transmitted = vec3<f32>(0.0);
+    let thin_mask = surface_subsurface_mask(surface) * (1.0 - surface.metallic);
+    if thin_mask > 0.0 {
+        let back = -surface.normal;
+        var back_form: f32;
+        if light.direction_type.w < 3.5 {
+            back_form = ltc_rect(mat4x3<f32>(
+                centre - half_x - half_y, centre - half_x + half_y,
+                centre + half_x + half_y, centre + half_x - half_y,
+            ), back);
+        } else {
+            back_form = ltc_disc(centre, half_x, half_y, back);
+        }
+        if back_form > 0.0 {
+            transmitted = thin_transmittance(profile, surface.thickness,
+                thin_area_entry(light, world_pos, surface.normal, profile.transmission.w),
+                max(dot(surface.normal, view_dir), 0.0))
+                * (thin_mask * back_form) * luminance;
+        }
+    }
+    var base = PbrLighting(diffuse * luminance, specular * luminance, transmitted);
     if surface.model == SHADING_MODEL_HAIR {
         base = PbrLighting(vec3<f32>(0.0), pbr_radiance(surface, base), vec3<f32>(0.0));
     }

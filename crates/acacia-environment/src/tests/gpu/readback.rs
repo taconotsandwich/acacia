@@ -11,6 +11,28 @@ pub(super) fn read_texture_rgba(
         TextureFormat::Rgba32Float => 16,
         format => panic!("unsupported environment readback format {format:?}"),
     };
+    let bytes = read_texture_bytes(gpu, texture, mip_level, size, texel_bytes);
+    bytes
+        .chunks_exact(texel_bytes as usize)
+        .map(|texel| {
+            let values = if texel_bytes == 16 {
+                bytemuck::cast::<[u8; 16], [f32; 4]>(texel.try_into().unwrap())
+            } else {
+                bytemuck::cast::<[u8; 8], [u16; 4]>(texel.try_into().unwrap())
+                    .map(|bits| half::f16::from_bits(bits).to_f32())
+            };
+            Vec4::from_array(values)
+        })
+        .collect()
+}
+
+pub(crate) fn read_texture_bytes(
+    gpu: &GpuDevice,
+    texture: &Texture,
+    mip_level: u32,
+    size: Extent3d,
+    texel_bytes: u32,
+) -> Vec<u8> {
     let row_bytes = (size.width * texel_bytes).div_ceil(256) * 256;
     let staging = gpu
         .create_buffer(&BufferDescriptor {
@@ -42,17 +64,6 @@ pub(super) fn read_texture_rgba(
         .expect("read the texture back");
     bytes
         .chunks_exact(row_bytes as usize)
-        .flat_map(|row| {
-            row[..(size.width * texel_bytes) as usize].chunks_exact(texel_bytes as usize)
-        })
-        .map(|texel| {
-            let values = if texel_bytes == 16 {
-                bytemuck::cast::<[u8; 16], [f32; 4]>(texel.try_into().unwrap())
-            } else {
-                bytemuck::cast::<[u8; 8], [u16; 4]>(texel.try_into().unwrap())
-                    .map(|bits| half::f16::from_bits(bits).to_f32())
-            };
-            Vec4::from_array(values)
-        })
+        .flat_map(|row| row[..(size.width * texel_bytes) as usize].iter().copied())
         .collect()
 }

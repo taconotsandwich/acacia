@@ -9,7 +9,10 @@ mod weather;
 use std::sync::Arc;
 
 use acacia_ecs::{GlobalTransform3D, Resource, World};
-use acacia_gpu::{api::BindGroup, GpuDevice, GpuDeviceId};
+use acacia_gpu::{
+    api::{BindGroup, Texture},
+    GpuDevice, GpuDeviceId, TextureHandle,
+};
 use acacia_material::PipelineTarget;
 use acacia_render::{
     camera::CurrentRenderCameraOutput, CurrentRenderCamera, EnvironmentEffects, RenderGraph,
@@ -38,6 +41,20 @@ pub(crate) struct CloudRender {
 }
 
 impl Resource for CloudRender {}
+
+struct PreparedCloudView {
+    attempt: Arc<history::CloudAttempt>,
+    inputs: BindGroup,
+    noise: Arc<[Texture; 2]>,
+    physical: GpuClouds,
+    weather: TextureHandle,
+    sky: history::CloudSkyKey,
+    wind: glam::Vec2,
+    time: f64,
+    delta: f32,
+    pre_exposure: f32,
+    capture: bool,
+}
 
 pub(crate) fn prepare(world: &mut World) {
     let Some(mut state) = world.remove_resource::<CloudRender>() else {
@@ -231,6 +248,7 @@ pub(crate) fn build_composite(graph: &mut RenderGraph, world: &World) {
     else {
         return;
     };
+    let scene = graph.scene_color().to_owned();
     let fields = if graph.has_resource(history::FIELDS[0]) {
         history::FIELDS
     } else {
@@ -244,7 +262,7 @@ pub(crate) fn build_composite(graph: &mut RenderGraph, world: &World) {
         if gpu.target.sample_count > 1 {
             builder.read_depth("depth");
         }
-        builder.write_color("hdr", gpu.target.hdr_format);
+        builder.write_color(&scene, gpu.target.hdr_format);
         builder.set_execute(move |context, resources| {
             if !attempt.ready(needs_resolve) {
                 return;
@@ -256,23 +274,6 @@ pub(crate) fn build_composite(graph: &mut RenderGraph, world: &World) {
             }
         });
     });
-}
-
-fn select_clouds(world: &mut World, capture: bool) -> Option<VolumetricClouds> {
-    let mut selected: Option<(Entity, VolumetricClouds)> = None;
-    world.query_each::<(Entity, &VolumetricClouds), Active, ()>(|(entity, clouds)| {
-        if clouds.validate().is_ok() && selected.as_ref().is_none_or(|(lowest, _)| entity < *lowest)
-        {
-            selected = Some((entity, clouds.clone()));
-        }
-    });
-    let (_, clouds) = selected?;
-    let clouds = if capture {
-        crate::cloud_zone::at_point(world, &clouds, glam::Vec3::ZERO, u32::MAX)
-    } else {
-        crate::cloud_zone::for_view(world, &clouds)
-    };
-    (clouds.coverage > 0.0 && clouds.extinction > 0.0).then_some(clouds)
 }
 
 #[cfg(test)]

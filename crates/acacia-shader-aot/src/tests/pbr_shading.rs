@@ -308,7 +308,7 @@ fn pbr_selected_entries_fit_their_lighting_variant_budget() {
                     .1;
                 assert_eq!(params.space, naga::AddressSpace::Uniform);
                 let shadowed = variant.defines.contains("HAS_SHADOWS");
-                let lighting_images = (if shadowed { 8 } else { 4 }) + u32::from(reflections);
+                let lighting_images = (if shadowed { 9 } else { 5 }) + u32::from(reflections);
                 let other_images = if set.name == PBR_GBUFFER.name {
                     10 + u32::from(*name == "fs_transmissive")
                 } else {
@@ -368,7 +368,15 @@ fn canonical_lookup_preserves_portable_pbr_binding_budget() {
                     _ => {}
                 }
             }
-            assert_eq!(declared, if shadowed { (9, 4) } else { (5, 2) });
+            let reflections = u32::from(variant.defines.contains("HAS_SSR"));
+            assert_eq!(
+                declared,
+                if shadowed {
+                    (9 + reflections, 4)
+                } else {
+                    (5 + reflections, 2)
+                }
+            );
             for (index, entry) in module.entry_points.iter().enumerate() {
                 if entry.stage != naga::ShaderStage::Fragment {
                     continue;

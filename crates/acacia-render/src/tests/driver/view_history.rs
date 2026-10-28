@@ -418,5 +418,22 @@ fn the_camera_output_says_whether_its_view_jitters() {
     assert!(!prepared_as_jittered(true, true), "a capture is a still");
 }
 
+#[test]
+fn a_view_an_enabled_temporal_feature_does_not_draw_in_stays_unjittered() {
+    let mut pipeline = pipeline_of("live");
+    pipeline.add_feature(Box::new(JitterFeature));
+    let mut world = jitter_world(pipeline);
+    for x in [1.0, 2.0, 3.0] {
+        let mut output = camera_view_output(1, CameraViewport::FULL, moved(x));
+        output.kind = Some(CameraSourceKind::Camera2D);
+        output.view.as_mut().unwrap().space = RenderViewSpace::World2D;
+        let view = prepared_view(&mut world, output);
+        assert_eq!(
+            (view.jitter, view.view_projection),
+            (glam::Vec2::ZERO, moved(x))
+        );
+    }
+}
+
 #[path = "view_history/cut.rs"]
 mod cut;

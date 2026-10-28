@@ -21,6 +21,8 @@ pub(crate) struct CloudKey {
 
 #[derive(Clone)]
 pub(crate) struct CloudField {
+    pub(super) physical: GpuClouds,
+    pub(super) wind: glam::Vec2,
     pub key: CloudKey,
     pub noise: Arc<[Texture; 2]>,
     pub weather: TextureView,
@@ -46,15 +48,24 @@ pub(crate) fn selected_clouds(world: &World) -> Option<(Entity, VolumetricClouds
     selected
 }
 
+pub(crate) fn clouds_for_query(world: &World, query: CloudQuery) -> Option<VolumetricClouds> {
+    let (_, clouds) = selected_clouds(world)?;
+    let clouds = match query {
+        CloudQuery::View(zones) => crate::cloud_zone::for_query(world, &clouds, zones.as_ref()),
+        CloudQuery::EnvironmentOrigin => {
+            crate::cloud_zone::at_point(world, &clouds, glam::Vec3::ZERO, u32::MAX)
+        }
+    };
+    (clouds.coverage > 0.0 && clouds.extinction > 0.0).then_some(clouds)
+}
+
 pub(super) fn prepare_field(
     world: &mut World,
     state: &mut CloudRender,
     query: CloudQuery,
     pre_exposure: f32,
 ) -> Result<Option<CloudField>, ShaderError> {
-    let Some((_, clouds)) = selected_clouds(world)
-        .filter(|(_, clouds)| clouds.coverage > 0.0 && clouds.extinction > 0.0)
-    else {
+    let Some(clouds) = clouds_for_query(world, query) else {
         return Ok(None);
     };
     let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
@@ -94,6 +105,8 @@ pub(super) fn prepare_field(
         return Ok(None);
     };
     Ok(Some(CloudField {
+        physical: GpuClouds::for_scene(world, &clouds, atmosphere.as_ref(), 1.0),
+        wind: clouds.wind,
         key: CloudKey {
             params,
             weather: handle,

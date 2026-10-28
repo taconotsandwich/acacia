@@ -120,6 +120,10 @@ const CLOUD_INCLUDES: &[(&str, &str)] = &[
 ];
 
 const CLOUD_SHADOW_INCLUDES: &[(&str, &str)] = &[
+    (
+        "shaders/clouds/interval.wgsl",
+        include_str!("../../../shaders/clouds/interval.wgsl"),
+    ),
     ATMOSPHERE,
     CONSTANTS,
     SH_L2,
@@ -134,6 +138,13 @@ const CLOUD_SHADOW_INCLUDES: &[(&str, &str)] = &[
 ];
 
 pub const VARIANT_SETS: &[ShaderVariantSet] = &[
+    ShaderVariantSet {
+        name: "cloud_resolve",
+        root_path: "shaders/clouds/resolve.wgsl",
+        root_source: include_str!("../../../shaders/clouds/resolve.wgsl"),
+        includes: CLOUD_INCLUDES,
+        define_sets: &[&[]],
+    },
     ShaderVariantSet {
         name: "cloud_shadow_cache",
         root_path: "shaders/clouds/shadow.wgsl",

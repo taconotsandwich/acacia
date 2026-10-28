@@ -49,15 +49,17 @@ pub(crate) fn at_point(
 }
 
 #[cfg(feature = "runtime-render")]
-pub(crate) fn for_view(world: &acacia_ecs::World, base: &VolumetricClouds) -> VolumetricClouds {
-    world
-        .get_resource::<acacia_render::CurrentRenderZones>()
-        .map_or_else(
-            || base.clone(),
-            |zones| {
-                zones
-                    .evaluate(world, CloudCoverageOverride::inherit(base))
-                    .apply(base)
-            },
-        )
+pub(crate) fn for_query(
+    world: &acacia_ecs::World,
+    base: &VolumetricClouds,
+    zones: Option<&acacia_render::CurrentRenderZones>,
+) -> VolumetricClouds {
+    zones.map_or_else(
+        || base.clone(),
+        |zones| {
+            zones
+                .evaluate(world, CloudCoverageOverride::inherit(base))
+                .apply(base)
+        },
+    )
 }

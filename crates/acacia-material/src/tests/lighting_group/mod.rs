@@ -6,11 +6,11 @@ fn pbr_lighting_is_shadowed_where_the_shadow_maps_fit() {
     // the environment cube, shared BRDF/LTC lookup, ambient occlusion and
     // contact mask and cloud transmission that is nineteen.
     assert_eq!(
-        LightingVariant::choose(true, 18, 10),
+        LightingVariant::choose(true, 18, 10, false),
         LightingVariant::Unshadowed
     );
     assert_eq!(
-        LightingVariant::choose(true, 19, 10),
+        LightingVariant::choose(true, 19, 10, false),
         LightingVariant::Shadowed
     );
     assert_eq!(
@@ -38,12 +38,12 @@ fn each_variant_declares_its_bindings() {
     assert_eq!(bindings(LightingVariant::Lights), [0, 1, 2, 3, 15, 20]);
     assert_eq!(
         bindings(LightingVariant::Unshadowed),
-        [0, 1, 2, 3, 10, 11, 12, 13, 14, 16, 17, 18, 19, 15, 20, 22]
+        [0, 1, 2, 3, 10, 11, 12, 13, 14, 16, 17, 18, 19, 23, 15, 20, 22, 25]
     );
     assert_eq!(
         bindings(LightingVariant::Shadowed),
         (0..=14)
-            .chain([16, 17, 18, 19, 15, 20, 21, 22])
+            .chain([16, 17, 18, 19, 23, 15, 20, 21, 22, 25])
             .collect::<Vec<_>>()
     );
 }
@@ -52,10 +52,10 @@ fn each_variant_declares_its_bindings() {
 fn fragment_layout_image_counts_match_the_variant_budget() {
     for (variant, expected) in [
         (LightingVariant::Lights, 0),
-        (LightingVariant::Unshadowed, 4),
-        (LightingVariant::Shadowed, 8),
-        (LightingVariant::UnshadowedReflections, 5),
-        (LightingVariant::ShadowedReflections, 9),
+        (LightingVariant::Unshadowed, 5),
+        (LightingVariant::Shadowed, 9),
+        (LightingVariant::UnshadowedReflections, 6),
+        (LightingVariant::ShadowedReflections, 10),
     ] {
         let entries = layout_entries(variant);
         assert!(entries
@@ -104,9 +104,9 @@ fn fragment_layout_image_counts_match_the_variant_budget() {
             if variant == LightingVariant::Lights {
                 3
             } else if variant.shadowed() {
-                7
+                8
             } else {
-                6
+                7
             }
         );
         assert!(entries.iter().any(|entry| entry.binding == 1
@@ -130,8 +130,8 @@ fn thin_profiles_use_one_uniform_without_an_image_or_storage_binding() {
     );
     for (variant, uniforms, images, samplers) in [
         (LightingVariant::Lights, 3, 0, 0),
-        (LightingVariant::Unshadowed, 6, 4, 2),
-        (LightingVariant::Shadowed, 7, 8, 4),
+        (LightingVariant::Unshadowed, 7, 5, 2),
+        (LightingVariant::Shadowed, 8, 9, 4),
     ] {
         let entries = layout_entries(variant);
         let count = |predicate: fn(&BindingType) -> bool| {
@@ -188,10 +188,10 @@ fn thin_profiles_use_one_uniform_without_an_image_or_storage_binding() {
 fn screen_reflections_preserve_existing_shadows_and_probe_fallback() {
     for (limit, others, eligible, expected) in [
         (16, 10, true, LightingVariant::UnshadowedReflections),
-        (18, 10, true, LightingVariant::Shadowed),
-        (19, 10, true, LightingVariant::ShadowedReflections),
-        (14, 6, true, LightingVariant::Shadowed),
-        (15, 6, true, LightingVariant::ShadowedReflections),
+        (19, 10, true, LightingVariant::Shadowed),
+        (20, 10, true, LightingVariant::ShadowedReflections),
+        (15, 6, true, LightingVariant::Shadowed),
+        (16, 6, true, LightingVariant::ShadowedReflections),
         (16, 11, false, LightingVariant::Unshadowed),
     ] {
         assert_eq!(
@@ -263,11 +263,11 @@ fn lighting_variants_count_the_canonical_lookup_once() {
                 BindingType::Sampler(SamplerBindingType::Filtering)
             );
             assert_eq!(
-                LightingVariant::choose(true, 16, 7),
+                LightingVariant::choose(true, 16, 7, false),
                 LightingVariant::Shadowed
             );
             assert_eq!(
-                LightingVariant::choose(true, 16, 8),
+                LightingVariant::choose(true, 16, 8, false),
                 LightingVariant::Unshadowed
             );
         }

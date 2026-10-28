@@ -267,6 +267,37 @@ impl LitScene {
         }
     }
 
+    /// Install the existing SSR path while keeping the pixel observer last.
+    pub(in crate::lighting) fn add_ssr(&mut self, config: acacia_post::SsrConfig) {
+        self.app
+            .add_plugin(acacia_material::AdvancedRenderingPlugin::with_config(
+                acacia_material::AdvancedRenderingConfig {
+                    ssr: Some(config),
+                    ..Default::default()
+                },
+            ));
+        let pipeline = self.app.world.resource_mut::<RenderPipeline>();
+        let observer = acacia_render::RenderFeature::id(&PixelProbe);
+        assert!(pipeline.remove_feature(observer));
+        let tonemap = pipeline.feature_index("acacia::tonemap").unwrap();
+        pipeline.insert_feature(tonemap, Box::new(PixelProbe));
+        assert!(
+            pipeline.feature_index("acacia::ssr").unwrap()
+                < pipeline.feature_index(observer).unwrap()
+        );
+    }
+
+    pub(in crate::lighting) fn wall_entity(&self) -> Entity {
+        self.wall
+    }
+
+    pub(in crate::lighting) fn without_temporal_accumulation(&mut self) {
+        self.app
+            .world
+            .resource_mut::<RenderPipeline>()
+            .remove_feature("acacia::temporal_aa");
+    }
+
     pub(in crate::lighting) fn install_environment(&mut self) {
         self.app.add_plugin(acacia_environment::EnvironmentPlugin);
     }

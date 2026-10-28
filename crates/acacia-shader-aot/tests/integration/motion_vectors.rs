@@ -592,5 +592,14 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
 #[path = "motion_vectors/skinned.rs"]
 mod skinned;
 
+#[path = "motion_vectors/sprites.rs"]
+mod sprites;
+
+#[path = "motion_vectors/teleport.rs"]
+mod teleport;
+
+#[path = "motion_vectors/water.rs"]
+mod water;
+
 #[path = "motion_vectors/cut.rs"]
 mod cut;
