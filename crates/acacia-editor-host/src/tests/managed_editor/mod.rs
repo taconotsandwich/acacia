@@ -47,6 +47,7 @@ fn parses_managed_node_declarations() {
 #[test]
 fn rejects_unknown_node_dimension() {
     let declarations = ManagedEditorDeclarations {
+        agentic_tools: Vec::new(),
         windows: Vec::new(),
         commands: Vec::new(),
         menu_items: Vec::new(),

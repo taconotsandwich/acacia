@@ -146,6 +146,8 @@ impl From<u64> for EditorHostValue {
 pub struct EditorHostRequest {
     pub api: String,
     pub arguments: BTreeMap<String, EditorHostValue>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<agentic::SessionTarget>,
 }
 
 impl EditorHostRequest {
@@ -153,6 +155,7 @@ impl EditorHostRequest {
         Self {
             api: api.into(),
             arguments: BTreeMap::new(),
+            target: None,
         }
     }
 
@@ -271,3 +274,4 @@ pub fn encode_response_or_fallback(response: &EditorHostResponse) -> String {
         r#"{"value":null,"error":{"kind":"HostFailure","message":"Failed to encode editor response."},"message":"","refreshHints":[]}"#.to_string()
     })
 }
+pub mod agentic;

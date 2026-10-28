@@ -21,7 +21,7 @@ public static partial class EditorPluginBootstrap
     /// hooks, disables the tools, closes the windows, captures their fields
     /// and unloads the assemblies.
     /// </summary>
-    internal sealed class EditorPluginStartupSession : IDisposable
+    internal sealed partial class EditorPluginStartupSession : IDisposable
     {
         private readonly NativeEditorHost host;
         private readonly EditorWindowStateStore? stateStore;
@@ -132,6 +132,7 @@ public static partial class EditorPluginBootstrap
                     session.settingsPages = tables.SelectMany(source => source.Table.SettingsPages).ToArray();
                     session.SettingsPages = new ManagedEditorSettingsPageHost(session.settingsPages);
                     session.toolEntries = tables.SelectMany(source => source.Table.Tools).ToArray();
+                    session.Agentic = new Agentic.AgenticTools(tables.SelectMany(source => source.Table.AgenticTools));
                     session.validators = tables.SelectMany(source => source.Table.Validators).ToArray();
                     session.windowShortcuts = tables.SelectMany(source => source.Table.WindowShortcuts).ToArray();
                     session.buildProcessors = new ManagedBuildProcessors(
@@ -150,7 +151,8 @@ public static partial class EditorPluginBootstrap
                         session.settingsPages,
                         session.ComponentEditors,
                         session.buildProcessors.Types,
-                        session.assetPostprocessors.Types);
+                        session.assetPostprocessors.Types,
+                        session.Agentic.Declarations);
                 });
                 return session;
             }
@@ -203,7 +205,8 @@ public static partial class EditorPluginBootstrap
                     settingsPages,
                     ComponentEditors,
                     buildProcessors.Types,
-                    assetPostprocessors.Types);
+                    assetPostprocessors.Types,
+                    Agentic.Declarations);
             });
         }
 
@@ -307,6 +310,7 @@ public static partial class EditorPluginBootstrap
                 windowShortcuts = Array.Empty<EditorShortcutEntry>();
                 buildProcessors = ManagedBuildProcessors.Empty;
                 assetPostprocessors = ManagedAssetPostprocessors.Empty;
+                Agentic = new(Array.Empty<Agentic.AgenticToolEntry>());
                 assemblies = Array.Empty<Assembly>();
                 if (loadContext is not null)
                 {

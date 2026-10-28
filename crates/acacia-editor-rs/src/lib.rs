@@ -1,3 +1,5 @@
+#[cfg(feature = "plugin")]
+pub mod agentic;
 mod build;
 mod lighting;
 pub use lighting::EditorLighting;

@@ -1436,6 +1436,7 @@ name = "acacia-editor-protocol"
 version = "0.1.0"
 dependencies = [
  "acacia-bindgen",
+ "acacia-scripting-tools",
  "serde",
  "serde_json",
 ]
@@ -1452,10 +1453,12 @@ dependencies = [
  "acacia-graph",
  "acacia-script-manifest",
  "acacia-script-rs",
+ "acacia-scripting-tools",
  "acacia-terrain",
  "acacia-tilemap",
  "acacia-ui-api",
  "glam 0.34.2",
+ "schemars",
  "serde",
  "serde_json",
  "trybuild",

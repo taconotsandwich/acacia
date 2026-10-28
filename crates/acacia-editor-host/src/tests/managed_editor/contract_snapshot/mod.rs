@@ -8,7 +8,8 @@ use super::*;
 /// surface the contract claims to cover. `the_pinned_document_covers_every_field`
 /// fails the moment the struct and the list disagree, so a renamed, dropped,
 /// added or reordered field cannot slip past the snapshots unnoticed.
-const DOCUMENT_FIELDS: [&str; 18] = [
+const DOCUMENT_FIELDS: [&str; 19] = [
+    "agenticTools",
     "windows",
     "commands",
     "menuItems",
@@ -49,6 +50,7 @@ fn assert_declaration_snapshot(name: &'static str, document: &ManagedEditorDecla
 /// ordering tests rather than quietly rewrite this snapshot.
 fn sorted_document(document: &ManagedEditorDeclarations) -> ManagedEditorDeclarations {
     let mut document = document.clone();
+    document.agentic_tools.sort_by(|left, right| left.name.cmp(&right.name));
     document
         .windows
         .sort_by(|left, right| left.id.cmp(&right.id));

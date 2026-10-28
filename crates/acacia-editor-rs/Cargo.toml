@@ -25,8 +25,10 @@ acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std"], optional = true }
+acacia-scripting-tools = { path = "../acacia-scripting-tools" }
 serde_json.workspace = true
 serde.workspace = true
+schemars = "=1.2.3"
 
 [dev-dependencies]
 trybuild = "=1.0.122"

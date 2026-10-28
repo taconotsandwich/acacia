@@ -164,6 +164,8 @@ impl EditorPluginSession {
             return Err("The Rust editor session has unloaded".into());
         }
         self.context.with(|| match operation {
+            "agenticList" => crate::agentic::list(self.context.plugins()),
+            "agenticRun" => crate::agentic::run(self.context.plugins(), arguments),
             "guiOwns" if arguments["owner"]["kind"] == "inspector" => self.inspectors.call("inspectorOwns", arguments),
             operation if operation.starts_with("inspector") || operation == "componentHook" => self.inspectors.call(operation, arguments),
             "guiOwns" if arguments["owner"]["kind"] == "window" => self.windows.call("windowOwns", &serde_json::json!({"id": arguments["owner"]["id"], "instance": arguments["instance"], "canvas": arguments["canvas"]})),

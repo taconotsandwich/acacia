@@ -3,6 +3,7 @@ source: crates/acacia-editor-host/src/tests/managed_editor/contract_snapshot/mod
 expression: document
 ---
 {
+  "agenticTools": [],
   "windows": [
     {
       "id": "fixture.window.notes",

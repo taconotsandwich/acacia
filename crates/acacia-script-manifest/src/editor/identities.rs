@@ -59,6 +59,12 @@ fn declaration_identities(
         .map(|entry| ("window", entry.id.as_str()))
         .chain(
             declarations
+                .agentic_tools
+                .iter()
+                .map(|entry| ("agentic tool", entry.name.as_str())),
+        )
+        .chain(
+            declarations
                 .commands
                 .iter()
                 .map(|entry| ("command", entry.id.as_str())),

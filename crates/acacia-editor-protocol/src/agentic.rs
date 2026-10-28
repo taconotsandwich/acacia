@@ -1,0 +1,81 @@
+use acacia_scripting_tools::{empty_arguments, AgenticCall, AgenticError};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+mod catalog;
+pub use catalog::route_descriptor;
+
+pub const MAX_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
+pub const MAX_BATCH: usize = 128;
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ListArguments {
+    pub query: Option<String>,
+    pub operation: Option<String>,
+    #[serde(default)]
+    pub schema: bool,
+    #[serde(default)]
+    pub offset: usize,
+    pub limit: Option<usize>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RunArguments {
+    pub operation: Option<String>,
+    pub args: Option<Value>,
+    pub batch: Option<Vec<AgenticCall>>,
+    pub max_bytes: Option<usize>,
+}
+
+impl RunArguments {
+    pub fn calls(self) -> Result<Vec<AgenticCall>, AgenticError> {
+        let calls = match (self.operation, self.args, self.batch) {
+            (Some(operation), args, None) => vec![AgenticCall {
+                operation,
+                args: args.unwrap_or_else(empty_arguments),
+            }],
+            (None, None, Some(batch)) if !batch.is_empty() && batch.len() <= MAX_BATCH => batch,
+            _ => {
+                return Err(AgenticError::new(
+                    "invalid_arguments",
+                    "Supply operation with args, or a batch of 1–128 calls",
+                ))
+            }
+        };
+        if calls.iter().any(|call| !call.args.is_object()) {
+            return Err(AgenticError::new(
+                "invalid_arguments",
+                "Each call's args must be an object",
+            ));
+        }
+        Ok(calls)
+    }
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ObserveArguments {
+    pub topic: Option<String>,
+    pub cursor: Option<String>,
+    pub limit: Option<usize>,
+    pub wait_ms: Option<u64>,
+}
+
+pub fn request(api: &str, arguments: Value) -> Result<crate::EditorHostRequest, String> {
+    let arguments = serde_json::from_value(arguments).map_err(|error| error.to_string())?;
+    Ok(crate::EditorHostRequest {
+        api: api.into(),
+        arguments,
+        target: None,
+    })
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SessionTarget {
+    pub session: String,
+    pub mode: String,
+    pub project: Option<std::path::PathBuf>,
+}

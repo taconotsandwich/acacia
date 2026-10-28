@@ -44,6 +44,31 @@ public sealed class EditorPluginLiveHostTests
         }
     }
 
+    [Acacia.Editor.Agentic.AgenticTool("tests.live.clear")]
+    internal static void ClearFromTool() => EditorConsole.Clear();
+
+    [Fact]
+    public unsafe void Agentic_tool_calls_the_current_live_host_and_reports_unbinding()
+    {
+        delegate* unmanaged<nint, void> bind = &EditorPluginBootstrap.BindStartupHost;
+        delegate* unmanaged[Cdecl]<nint, int, nint, int, int> dispatch = &Dispatch;
+        requests = new List<string>();
+        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting([typeof(EditorPluginLiveHostTests).Assembly.Location]);
+        bind((nint)dispatch);
+        try
+        {
+            const string call = """{"operation":"agenticRun","arguments":{"operation":"tests.live.clear","args":{}}}""";
+            var result = JsonSerializer.SerializeToElement(session.InvokeAgentic(call));
+            Assert.True(result.TryGetProperty("value", out _));
+            Assert.Equal(new[] { EditorRoutes.DIAGNOSTICS_EDITOR_CONSOLE_CLEAR }, requests);
+            bind(0);
+            result = JsonSerializer.SerializeToElement(session.InvokeAgentic(call));
+            Assert.Equal("tool_failed", result.GetProperty("error").GetProperty("code").GetString());
+            Assert.Single(requests);
+        }
+        finally { bind(0); requests = null; response = null; }
+    }
+
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
     private static unsafe int Dispatch(byte* input, int length, byte* output, int capacity)
     {
