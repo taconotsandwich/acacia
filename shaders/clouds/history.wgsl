@@ -6,7 +6,8 @@ struct CloudTemporal {
     previous_inverse: mat4x4<f32>,
     wind_exposure: vec4<f32>,
     layer: vec4<f32>,
-    jitter: vec4<f32>,
+    jitter: vec2<f32>,
+    depth_jitter: vec2<u32>,
     control: vec4<u32>,
     output_size: vec4<u32>,
 };

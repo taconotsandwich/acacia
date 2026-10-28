@@ -14,14 +14,34 @@
 @group(0) @binding(9) var previous_depth: texture_2d<f32>;
 @group(0) @binding(10) var previous_metadata: texture_2d<f32>;
 
+// Anchor grid edges with exact integer division before applying jitter.
+// floor(N / D) = floor(floor(N) / D), with the analogous ceil identity.
+fn cloud_depth_footprint(cell: u32, full_size: u32, size: u32,
+    jitter: f32, depth_jitter: u32) -> vec2<u32> {
+    let begin = cell * full_size;
+    let end = (cell + 1u) * full_size;
+    let lower = i32(begin % size) - i32(select(0u, depth_jitter, jitter < 0.0));
+    let divisor = i32(size);
+    let lower_shift = lower / divisor - select(0i, 1i, lower % divisor < 0i);
+    let low = u32(max(i32(begin / size) + lower_shift, 0i));
+    let upper = end % size + select(0u, depth_jitter, jitter > 0.0);
+    let upper_shift = upper / size + select(0u, 1u, upper % size != 0u);
+    let upper_anchor = end / size;
+    let high = upper_anchor + min(full_size - upper_anchor, upper_shift);
+    return vec2<u32>(low, high);
+}
+
 @compute @workgroup_size(8, 8)
 fn cs_main(@builtin(global_invocation_id) cell: vec3<u32>) {
     let size = textureDimensions(cloud_output);
     if any(cell.xy >= size) { return; }
     let full_size = textureDimensions(scene_depth);
-    let ratio = vec2<f32>(full_size) / vec2<f32>(size);
-    let low = vec2<u32>(max(floor((vec2<f32>(cell.xy) + min(temporal.jitter.xy, vec2<f32>(0.0))) * ratio), vec2<f32>(0.0)));
-    let high = min(vec2<u32>(ceil((vec2<f32>(cell.xy) + 1.0 + max(temporal.jitter.xy, vec2<f32>(0.0))) * ratio)), full_size);
+    let x_bounds = cloud_depth_footprint(cell.x, full_size.x, size.x,
+        temporal.jitter.x, temporal.depth_jitter.x);
+    let y_bounds = cloud_depth_footprint(cell.y, full_size.y, size.y,
+        temporal.jitter.y, temporal.depth_jitter.y);
+    let low = vec2<u32>(x_bounds.x, y_bounds.x);
+    let high = vec2<u32>(x_bounds.y, y_bounds.y);
     var depth = 1.0;
     for (var y = low.y; y < high.y; y++) {
         for (var x = low.x; x < high.x; x++) {
