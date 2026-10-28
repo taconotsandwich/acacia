@@ -2,10 +2,11 @@
 
 use std::time::Duration;
 
+use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_environment::SkyCubemap;
 use acacia_image::{ImageFormat, Texture, ATEX_MAGIC, ATEX_V1};
 use acacia_loader::AssetServer;
-use acacia_render3d::ExposureSettings;
+use acacia_render3d::{ExposureSettings, Skybox};
 
 use super::*;
 
@@ -27,12 +28,8 @@ fn face(r: &ViewportRenderer, rgba: [u8; 4]) -> AssetId {
 }
 
 fn render_settled(r: &mut ViewportRenderer) -> Vec<u8> {
-    for _ in 0..3 {
-        r.render();
-    }
-    let fallback = r.render();
-    r.wait_for_pending_readback(Duration::from_secs(5))
-        .unwrap_or(fallback)
+    r.capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(5))
+        .expect("capture a current viewport frame")
 }
 
 fn green_pixels(frame: &[u8]) -> usize {
@@ -74,6 +71,19 @@ fn the_scene_view_draws_the_scenes_cubemap_sky() {
     };
     let entity = r.app.world.spawn();
     r.app.world.add_component(entity, sky);
+
+    r.render();
+    assert!(
+        r.app.world.is_active_in_hierarchy(entity),
+        "the authored sky entity is active"
+    );
+    assert!(
+        r.app
+            .world
+            .get_resource::<Skybox>()
+            .is_some_and(|skybox| skybox.enabled),
+        "the authored cubemap sky is loaded before capture"
+    );
 
     let with_sky = render_settled(&mut r);
     let pixels = with_sky.len() / 4;
