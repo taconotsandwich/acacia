@@ -32,6 +32,14 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Diagnose the local project and development toolchain.
+    Doctor {
+        /// Project to diagnose; defaults to the current directory when it contains a project.
+        #[arg(long)]
+        project: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
     /// Discover and run authored project tests.
     #[cfg(feature = "test")]
     Test {
@@ -375,6 +383,9 @@ fn main() {
     let cli = Cli::parse();
 
     let result = match cli.command {
+        Commands::Doctor { project, json } => {
+            acacia_cli::doctor::cmd_doctor(project.as_deref(), json)
+        }
         #[cfg(feature = "test")]
         Commands::Test { action } => acacia_cli::project_test::cmd_test(action),
         #[cfg(feature = "build")]

@@ -1,0 +1,112 @@
+use std::{
+    path::Path,
+    process::Command,
+    time::{Duration, Instant},
+};
+
+use serde::Serialize;
+
+use crate::{error::CliError, manifest::ProjectManifest};
+
+#[derive(Serialize)]
+struct Diagnostic {
+    name: String,
+    required: bool,
+    available: bool,
+    detail: String,
+}
+
+pub fn cmd_doctor(project: Option<&Path>, json: bool) -> Result<(), CliError> {
+    let current = std::env::current_dir()?;
+    let project = project.or_else(|| {
+        current
+            .join("acacia.toml")
+            .is_file()
+            .then_some(current.as_path())
+    });
+    let mut checks = Vec::new();
+    let mut managed = false;
+    if let Some(project) = project {
+        let manifest = ProjectManifest::load(project);
+        managed = project.join("assets/scripts/csharp").is_dir()
+            || manifest
+                .as_ref()
+                .is_ok_and(|manifest| manifest.scripting.entry_assembly.is_some());
+        checks.push(Diagnostic {
+            name: "project".into(),
+            required: true,
+            available: manifest.is_ok(),
+            detail: match manifest {
+                Ok(manifest) => format!("{} ({})", manifest.project.name, project.display()),
+                Err(error) => error.to_string(),
+            },
+        });
+    }
+    for (program, required) in [
+        ("cargo", true),
+        ("rustc", true),
+        ("dotnet", managed),
+        ("git", false),
+    ] {
+        checks.push(probe(program, required, project.unwrap_or(&current)));
+    }
+    let ready = checks
+        .iter()
+        .all(|check| !check.required || check.available);
+    if json {
+        println!(
+            "{}",
+            serde_json::json!({
+                "ready": ready,
+                "host": { "os": std::env::consts::OS, "architecture": std::env::consts::ARCH },
+                "checks": checks,
+            })
+        );
+    } else {
+        for check in &checks {
+            eprintln!(
+                "{}: {}{}",
+                check.name,
+                check.detail,
+                if check.required { "" } else { " (optional)" }
+            );
+        }
+    }
+    if ready {
+        Ok(())
+    } else {
+        Err(CliError::Other("required development checks failed".into()))
+    }
+}
+
+fn probe(program: &str, required: bool, directory: &Path) -> Diagnostic {
+    let mut command = Command::new(program);
+    command.arg("--version").current_dir(directory);
+    let result = acacia_process_supervisor::run_captured(
+        &mut command,
+        program,
+        Some(Instant::now() + Duration::from_secs(5)),
+        &|| false,
+    );
+    let (available, detail) = match result {
+        Ok(output) if output.status.success() => (
+            true,
+            String::from_utf8_lossy(&output.stdout).trim().to_owned(),
+        ),
+        Ok(output) => (
+            false,
+            format!(
+                "{}: {}",
+                output.status,
+                String::from_utf8_lossy(&output.stderr).trim()
+            ),
+        ),
+        Err(error) => (false, error.to_string()),
+    };
+    Diagnostic {
+        name: program.into(),
+        required,
+        available,
+        detail,
+    }
+}

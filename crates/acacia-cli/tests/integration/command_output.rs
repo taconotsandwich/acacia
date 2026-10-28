@@ -124,6 +124,28 @@ fn check_without_a_path_checks_the_project_instead_of_reading_stdin() {
     assert!(fs::read_dir(directory.path()).unwrap().next().is_none());
 }
 
+#[test]
+fn doctor_reports_missing_required_tools_without_modifying_the_project() {
+    let directory = tempfile::tempdir().unwrap();
+    let arguments = ["doctor", "--json"];
+    let (stdout, _) = finished(run_cli(directory.path(), &arguments), 1, &arguments);
+    let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(report["ready"], false);
+    let checks = report["checks"].as_array().unwrap();
+    let cargo = checks
+        .iter()
+        .find(|check| check["name"] == "cargo")
+        .unwrap();
+    assert_eq!(cargo["available"], false);
+    assert_eq!(cargo["required"], true);
+    let dotnet = checks
+        .iter()
+        .find(|check| check["name"] == "dotnet")
+        .unwrap();
+    assert_eq!(dotnet["required"], false);
+    assert!(fs::read_dir(directory.path()).unwrap().next().is_none());
+}
+
 /// Checks the exit code and returns stdout and stderr as text.
 fn finished(output: Output, code: i32, arguments: &[&str]) -> (String, String) {
     let stdout = String::from_utf8(output.stdout).unwrap();
