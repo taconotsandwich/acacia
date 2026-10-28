@@ -73,7 +73,8 @@ public abstract partial class AcaciaRendererAsset {
             AcaciaRenderFeatureIdValues.ColorGrading => true,
             AcaciaRenderFeatureIdValues.AntiAliasing => true,
             AcaciaRenderFeatureIdValues.Tonemap => true,
-            AcaciaRenderFeatureIdValues.Render2D => true,
+            AcaciaRenderFeatureIdValues.Sprites => true,
+            AcaciaRenderFeatureIdValues.WorldSprites => true,
             AcaciaRenderFeatureIdValues.UiOverlay => true,
             AcaciaRenderFeatureIdValues.UiScreenCamera => true,
             AcaciaRenderFeatureIdValues.UiWorldSpace => true,
@@ -107,7 +108,8 @@ public abstract partial class AcaciaRendererAsset {
             AcaciaRenderFeatureIdValues.ColorGrading => true,
             AcaciaRenderFeatureIdValues.AntiAliasing => true,
             AcaciaRenderFeatureIdValues.Tonemap => true,
-            AcaciaRenderFeatureIdValues.Render2D => true,
+            AcaciaRenderFeatureIdValues.Sprites => true,
+            AcaciaRenderFeatureIdValues.WorldSprites => true,
             AcaciaRenderFeatureIdValues.UiOverlay => true,
             AcaciaRenderFeatureIdValues.UiScreenCamera => true,
             AcaciaRenderFeatureIdValues.UiWorldSpace => true,
@@ -139,6 +141,11 @@ public abstract partial class AcaciaRendererAsset {
                 new PipelineSlot(PipelineSlotKind.Buffer, "light_buffer"),
             },
             AcaciaRenderFeatureIdValues.Transparent => new[]
+            {
+                new PipelineSlot(PipelineSlotKind.Color, "hdr"),
+                new PipelineSlot(PipelineSlotKind.Depth, "depth"),
+            },
+            AcaciaRenderFeatureIdValues.WorldSprites => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "hdr"),
                 new PipelineSlot(PipelineSlotKind.Depth, "depth"),
@@ -327,7 +334,11 @@ public abstract partial class AcaciaRendererAsset {
             {
                 new PipelineSlot(PipelineSlotKind.Color, "ldr"),
             },
-            AcaciaRenderFeatureIdValues.Render2D => new[]
+            AcaciaRenderFeatureIdValues.WorldSprites => new[]
+            {
+                new PipelineSlot(PipelineSlotKind.Color, "hdr"),
+            },
+            AcaciaRenderFeatureIdValues.Sprites => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "ldr"),
                 new PipelineSlot(PipelineSlotKind.Color, "sprite_normal"),

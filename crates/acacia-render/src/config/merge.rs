@@ -17,7 +17,7 @@ use super::{PipelineConfig, RendererContext};
 /// `acacia::world_sprites` draws the sprites a 3D camera sees into `hdr` among
 /// its meshes, so it sorts before the post effects; `acacia::exposure` meters
 /// that `hdr` once every scene pass drew it, before bloom spreads light over
-/// it; `acacia::render2d`, a `Camera2D`'s layer, draws on `ldr` after tonemap.
+/// it; `acacia::sprites`, a `Camera2D`'s layer, draws on `ldr` after tonemap.
 /// `acacia::temporal_aa` resolves the `hdr` every scene pass drew over frames
 /// and publishes `temporal_hdr` in its place, so it sorts after the sprites
 /// and the exposure meter, which meters the frame's own light, and before
@@ -76,7 +76,7 @@ pub(crate) fn canonical_feature_rank(id: &str) -> Option<u32> {
         "acacia::bloom" => 130,
         "acacia::color_grading" => 140,
         "acacia::tonemap" => 150,
-        "acacia::render2d" => 165,
+        "acacia::sprites" => 165,
         "acacia::light2d" => 166,
         "acacia::ui_world_space" => 170,
         "acacia::ui_screen_camera" => 180,
@@ -89,7 +89,7 @@ pub(crate) fn canonical_feature_rank(id: &str) -> Option<u32> {
 }
 
 /// Canonical ordering rank for a builtin feature id in a pure-2D pipeline, where
-/// `acacia::render2d` paints `hdr`, the shared post effects resolve it to `ldr`,
+/// `acacia::sprites` paints `hdr`, the shared post effects resolve it to `ldr`,
 /// and `acacia::composite` writes the frame the screen-space overlay paints over.
 ///
 /// Every id a 2D chain can host has an entry here. A dimension-neutral feature
@@ -106,7 +106,7 @@ pub(crate) fn canonical_feature_rank(id: &str) -> Option<u32> {
 /// anti-aliasing does not wait for.
 fn canonical_2d_feature_rank(id: &str) -> Option<u32> {
     let rank = match id {
-        "acacia::render2d" => 100,
+        "acacia::sprites" => 100,
         "acacia::bloom" => 105,
         "acacia::color_grading" => 110,
         "acacia::tonemap" => 115,
@@ -196,7 +196,7 @@ fn canonical_replacement_index_in_context(
 }
 
 /// True when the live pipeline is a *pure* 2D player shape: it hosts
-/// `acacia::render2d` and neither of the 3D `acacia::opaque_unlit` /
+/// `acacia::sprites` and neither of the 3D `acacia::opaque_unlit` /
 /// `acacia::gbuffer` passes. This is a player-boot property, not a merge
 /// precondition -- the editor's combined 2D+3D viewport hosts a 2D renderer
 /// alongside the 3D chain without being pure 2D. The additive merge derives its
@@ -204,7 +204,7 @@ fn canonical_replacement_index_in_context(
 /// swapchain-targeting variants; any other baseline builds the mid-chain "ldr"
 /// variants).
 fn baseline_is_pure_2d(info: &[FeatureInfo]) -> bool {
-    info.iter().any(|f| f.id == "acacia::render2d")
+    info.iter().any(|f| f.id == "acacia::sprites")
         && !info.iter().any(|f| f.id == "acacia::opaque_unlit")
         && !info.iter().any(|f| f.id == "acacia::gbuffer")
 }
@@ -212,20 +212,17 @@ fn baseline_is_pure_2d(info: &[FeatureInfo]) -> bool {
 /// Validate that the live pipeline can host an authored 2D renderer.
 ///
 /// The only invariant the additive merge requires of it is that the live
-/// pipeline hosts `acacia::render2d`: the baseline need not be a pure 2D player
+/// pipeline hosts `acacia::sprites`: the baseline need not be a pure 2D player
 /// shape, because a combined editor viewport pipeline is a legitimate host. A
 /// 3D renderer has no such check: the merge shapes the pipeline for the
 /// rendering path it names.
-fn validate_render2d_host(
-    config: &PipelineConfig,
-    pipeline: &RenderPipeline,
-) -> Result<(), String> {
-    if !is_2d_renderer_config(config) || pipeline.has_feature("acacia::render2d") {
+fn validate_sprites_host(config: &PipelineConfig, pipeline: &RenderPipeline) -> Result<(), String> {
+    if !is_2d_renderer_config(config) || pipeline.has_feature("acacia::sprites") {
         return Ok(());
     }
     Err(
         "authored AcaciaRendererAsset2D does not match the plugin-assembled baseline; \
-         the live pipeline does not host acacia::render2d"
+         the live pipeline does not host acacia::sprites"
             .to_string(),
     )
 }
@@ -293,7 +290,7 @@ where
     F: FnMut(&str, &Table, RendererContext) -> Result<Box<dyn RenderFeature>, String>,
 {
     validate_renderer_asset_type(config)?;
-    validate_render2d_host(config, pipeline)?;
+    validate_sprites_host(config, pipeline)?;
 
     let present_ids: Vec<String> = pipeline
         .feature_info()
@@ -324,7 +321,7 @@ where
         // participation, enablement, and order only. Keep the plugin-built
         // instance rather than reconstructing it from defaults: the constructor
         // cannot see the composition-sensitive choices the plugin baked in (e.g.
-        // a 2D-only render2d targeting the swapchain rather than the ldr
+        // a 2D-only sprites pass targeting the swapchain rather than the ldr
         // intermediate). `build_feature` is intentionally not consulted here.
         if present && feature_config.settings.is_empty() {
             ops.push(MergeOp::Keep {

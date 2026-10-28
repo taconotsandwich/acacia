@@ -231,7 +231,8 @@ public partial class ProjectSettingsTests
             new AcaciaColorGradingFeature(),
             new AcaciaAntiAliasingFeature(),
             new AcaciaTonemapFeature(),
-            new AcaciaRenderFeature2D(),
+            new AcaciaSpritesFeature(),
+            new AcaciaWorldSpritesFeature(),
             new AcaciaUiOverlayFeature(),
             new AcaciaUiScreenCameraFeature(),
             new AcaciaUiWorldSpaceFeature(),
@@ -268,7 +269,8 @@ public partial class ProjectSettingsTests
                 AcaciaRenderFeatureIds.ColorGrading,
                 AcaciaRenderFeatureIds.AntiAliasing,
                 AcaciaRenderFeatureIds.Tonemap,
-                AcaciaRenderFeatureIds.Render2D,
+                AcaciaRenderFeatureIds.Sprites,
+                AcaciaRenderFeatureIds.WorldSprites,
                 AcaciaRenderFeatureIds.UiOverlay,
                 AcaciaRenderFeatureIds.UiScreenCamera,
                 AcaciaRenderFeatureIds.UiWorldSpace,
@@ -299,7 +301,8 @@ public partial class ProjectSettingsTests
         Assert.True(new AcaciaColorGradingFeature().IsNativeBacked);
         Assert.True(new AcaciaAntiAliasingFeature().IsNativeBacked);
         Assert.True(new AcaciaTonemapFeature().IsNativeBacked);
-        Assert.True(new AcaciaRenderFeature2D().IsNativeBacked);
+        Assert.True(new AcaciaSpritesFeature().IsNativeBacked);
+        Assert.True(new AcaciaWorldSpritesFeature().IsNativeBacked);
         Assert.True(new AcaciaUiOverlayFeature().IsNativeBacked);
         Assert.True(new AcaciaUiScreenCameraFeature().IsNativeBacked);
         Assert.True(new AcaciaUiWorldSpaceFeature().IsNativeBacked);
@@ -352,7 +355,8 @@ public partial class ProjectSettingsTests
             AcaciaRenderFeatureIdValues.ColorGrading,
             AcaciaRenderFeatureIdValues.AntiAliasing,
             AcaciaRenderFeatureIdValues.Tonemap,
-            AcaciaRenderFeatureIdValues.Render2D,
+            AcaciaRenderFeatureIdValues.Sprites,
+            AcaciaRenderFeatureIdValues.WorldSprites,
             AcaciaRenderFeatureIdValues.UiOverlay,
             AcaciaRenderFeatureIdValues.UiScreenCamera,
             AcaciaRenderFeatureIdValues.UiWorldSpace,

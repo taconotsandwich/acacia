@@ -49,17 +49,13 @@ fn ldr_overlay_inserts_before_composite() {
 
 #[test]
 fn graph_output_overlay_inserts_after_composite() {
-    let mut pipeline = pipeline_with(&["acacia::render2d", "acacia::composite"]);
+    let mut pipeline = pipeline_with(&["acacia::sprites", "acacia::composite"]);
 
     insert_overlay_feature_into(&mut pipeline, FRAME_TARGET_GRAPH_OUTPUT);
 
     assert_eq!(
         feature_ids(&pipeline),
-        vec![
-            "acacia::render2d",
-            "acacia::composite",
-            "acacia::ui_overlay"
-        ]
+        vec!["acacia::sprites", "acacia::composite", "acacia::ui_overlay"]
     );
 }
 
@@ -188,14 +184,14 @@ fn the_current_view_crosses_as_the_ui_view_projection() {
 #[test]
 fn default_2d_ui_pipeline_places_world_text_before_composite_without_scene_depth() {
     let mut world = World::new();
-    world.insert_resource(pipeline_with(&["acacia::render2d", "acacia::composite"]));
+    world.insert_resource(pipeline_with(&["acacia::sprites", "acacia::composite"]));
     insert_ui_features(&mut world, FRAME_TARGET_GRAPH_OUTPUT);
     insert_ui_features(&mut world, FRAME_TARGET_GRAPH_OUTPUT);
     let pipeline = world.resource::<RenderPipeline>();
     assert_eq!(
         feature_ids(&pipeline),
         vec![
-            "acacia::render2d",
+            "acacia::sprites",
             "acacia::ui_world_space",
             "acacia::ui_screen_camera",
             "acacia::composite",

@@ -481,7 +481,7 @@ fn sprite_preparation_skips_outputs_that_do_not_draw_the_sprite_feature() {
             let mut pipeline = acacia_render::RenderPipeline::new();
             if mode == "disabled" {
                 pipeline
-                    .add_feature_enabled(Box::new(acacia_render2d::RenderFeature2D::new()), false);
+                    .add_feature_enabled(Box::new(acacia_render2d::SpritesFeature::new()), false);
             }
             assert!(pipeline.validate().is_ok());
             renderers.insert(id, pipeline);

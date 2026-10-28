@@ -1,5 +1,5 @@
 use super::*;
-use crate::render_feature::RenderFeature2D;
+use crate::render_feature::SpritesFeature;
 use acacia_ecs::World;
 
 #[test]
@@ -18,7 +18,7 @@ fn sprite_color_target_uses_hdr_format() {
         ..RenderTargetSettings::default()
     };
     let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(RenderFeature2D::with_target(SPRITE_COLOR_TARGET)));
+    pipeline.add_feature(Box::new(SpritesFeature::with_target(SPRITE_COLOR_TARGET)));
     world.insert_resource(pipeline);
 
     assert_eq!(

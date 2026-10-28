@@ -23,7 +23,7 @@ public sealed class AcaciaRendererAsset2D : AcaciaRendererAsset
     protected override bool IsRenderer2D => true;
     protected override IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds => new[]
     {
-        AcaciaRenderFeatureIds.Render2D,
+        AcaciaRenderFeatureIds.Sprites,
         AcaciaRenderFeatureIds.Composite,
     };
 
@@ -52,7 +52,7 @@ public sealed class AcaciaRendererAsset2D : AcaciaRendererAsset
             ["isometric_angle"] = renderer.isometric_angle,
         };
         var features = new List<object>();
-        AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Render2D);
+        AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Sprites);
         if (includeUi)
             AddDefaultFeature(features, AcaciaRenderFeatureIdValues.UiWorldSpace);
         AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Composite);
@@ -63,8 +63,12 @@ public sealed class AcaciaRendererAsset2D : AcaciaRendererAsset
     }
 }
 
-public sealed class AcaciaRenderFeature2D : AcaciaRendererFeatureAsset2D
+/// <summary>
+/// Draws the 2D scene in sort order: sprites and tilemaps in one
+/// painter-ordered pass, which the 2D lights then light.
+/// </summary>
+public sealed class AcaciaSpritesFeature : AcaciaRendererFeatureAsset2D
 {
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Render2D;
-    public override string DisplayName => "2D Renderer";
+    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Sprites;
+    public override string DisplayName => "Sprites";
 }

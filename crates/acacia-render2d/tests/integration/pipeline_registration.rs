@@ -1,9 +1,9 @@
-//! Verifies that `RenderPlugin2D` correctly wires `RenderFeature2D`
+//! Verifies that `RenderPlugin2D` correctly wires `SpritesFeature`
 //! into the active `RenderPipeline` resource.
 //!
 //! Complements `full_app_integration.rs`, which drives the prepare/draw
 //! schedule but explicitly bypasses the `RenderPlugin2D → RenderPipeline`
-//! registration step (it calls `RenderFeature2D.build` on the graph
+//! registration step (it calls `SpritesFeature.build` on the graph
 //! directly). Without this test the registration codepath is not exercised
 //! anywhere end-to-end — the plugin could stop calling `add_feature` entirely
 //! and every other test would still pass.
@@ -17,10 +17,10 @@ use acacia_app::App;
 use acacia_render::RenderPipeline;
 use acacia_render2d::RenderPlugin2D;
 
-/// Stable ID exported by `RenderFeature2D::id()`. Hard-coded here on
+/// Stable ID exported by `SpritesFeature::id()`. Hard-coded here on
 /// purpose: if someone renames the feature without considering the impact on
 /// scene serialization / editor IDs, this test will fail.
-const SPRITE_FEATURE_ID: &str = "acacia::render2d";
+const SPRITE_FEATURE_ID: &str = "acacia::sprites";
 
 #[test]
 fn render2d_plugin_registers_feature_into_render_pipeline() {
@@ -38,7 +38,7 @@ fn render2d_plugin_registers_feature_into_render_pipeline() {
         pipeline.feature_info().iter().map(|info| info.id).collect();
     assert!(
         registered_ids.contains(&SPRITE_FEATURE_ID),
-        "RenderPlugin2D did not register RenderFeature2D \
+        "RenderPlugin2D did not register SpritesFeature \
          (id = {SPRITE_FEATURE_ID:?}); pipeline features: {registered_ids:?}"
     );
     assert_eq!(

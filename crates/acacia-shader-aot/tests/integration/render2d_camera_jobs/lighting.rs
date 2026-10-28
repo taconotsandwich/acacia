@@ -401,7 +401,7 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
             );
             let mut chain = RenderPipeline::new();
             chain.add_feature(Box::new(super::post_chain::CompositeLdrInput(ldr)));
-            chain.add_feature(Box::new(acacia_render2d::RenderFeature2D::camera2d_layer(
+            chain.add_feature(Box::new(acacia_render2d::SpritesFeature::camera2d_layer(
                 "sprite_color",
             )));
             chain.add_feature(Box::new(acacia_light2d::LightRenderFeature2D::with_target(

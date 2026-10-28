@@ -328,7 +328,7 @@ impl SpriteRenderResources {
 /// is fresh — a single `matches()` check after the initial probe.
 ///
 /// Format selection: prefers the active `FrameTarget` format (the swapchain
-/// on a windowed runtime) so a 2D-only pipeline whose `RenderFeature2D`
+/// on a windowed runtime) so a 2D-only pipeline whose `SpritesFeature`
 /// writes to `"swapchain"` ends up with a pipeline matching the actual color
 /// attachment. Falls back to `RenderTargetSettings.hdr_format` for headless
 /// builds (tests, server, editor offscreen) where no swapchain exists yet.
@@ -382,7 +382,7 @@ fn sprite_target_format(
         if let Some(feature) = pipeline
             .feature_info()
             .into_iter()
-            .find(|feature| feature.id == "acacia::render2d")
+            .find(|feature| feature.id == "acacia::sprites")
         {
             if feature
                 .produces

@@ -30,15 +30,18 @@ pub(super) mod jitter;
 mod lighting;
 mod multisampling;
 mod output_preparation;
+mod pixels;
 mod vfx_depth;
 mod viewports;
 use multisampling::check_same_under_4x;
 mod rendering_path;
 mod target_settings;
 pub(super) mod terrain;
+mod world_sprites;
 mod zones;
 
 use emissive::glowing_blue;
+pub(super) use pixels::Pixel;
 
 use super::render2d_frame::{
     loaded, shader_backend, spawn_white_tile, white_atlas, RENDER2D_REGISTRIES, SIZE,
@@ -216,48 +219,6 @@ pub(super) fn read_frame(app: &App, target: &FrameTarget, gpu: &GpuDevice) -> Ve
 pub(super) fn pixel(pixels: &[u8], x: u32) -> [u8; 4] {
     let start = ((32 * SIZE + x) * 4) as usize;
     pixels[start..start + 4].try_into().unwrap()
-}
-
-#[derive(Debug, Clone, Copy)]
-pub(super) enum Pixel {
-    /// The 3D clear goes through tone mapping, so red stays only mostly red.
-    Reddish,
-    /// So does a blue 3D mesh.
-    Bluish,
-    /// And anything drawn green before the 3D image is anti-aliased.
-    Greenish,
-    /// A white sprite a Camera3D sees: tone mapping takes it below 255, to an
-    /// opaque light grey.
-    ToneMappedWhite,
-    Is([u8; 4]),
-}
-
-impl Pixel {
-    pub(super) fn matches(self, got: [u8; 4]) -> bool {
-        // An opaque pixel whose `main` channel is bright and well above the
-        // other colors.
-        let mostly = |main: usize| {
-            got[3] == 255
-                && got[main] >= 96
-                && (0..3)
-                    .filter(|&other| other != main)
-                    .all(|other| u16::from(got[main]) >= u16::from(got[other]) + 64)
-        };
-        match self {
-            Pixel::Reddish => mostly(0),
-            Pixel::Bluish => mostly(2),
-            Pixel::Greenish => mostly(1),
-            Pixel::ToneMappedWhite => {
-                got[3] == 255
-                    && (192..=250).contains(&got[0])
-                    && got[..3].iter().all(|channel| channel.abs_diff(got[0]) <= 1)
-            }
-            Pixel::Is(want) => got
-                .iter()
-                .zip(want)
-                .all(|(got, want)| got.abs_diff(want) <= 1),
-        }
-    }
 }
 
 /// For each case, draw a Camera2D of priority 1 over the Camera3D, then check

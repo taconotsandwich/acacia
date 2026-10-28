@@ -46,4 +46,29 @@ public partial class ProjectSettingsTests
 
         Assert.Contains("isometric_angle", diagnostic.Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void AcaciaRendererAsset2D_NamingEachDefaultFeature_CompilesToTheDefaultPipeline()
+    {
+        DataBridge.ClearCache();
+        string[] featureTypes =
+        {
+            "AcaciaSpritesFeature",
+            "AcaciaUiWorldSpaceFeature",
+            "AcaciaCompositeFeature",
+            "AcaciaUiOverlayFeature",
+        };
+        var featureIds = new string[featureTypes.Length];
+        for (int i = 0; i < featureTypes.Length; i++)
+        {
+            featureIds[i] = AssetId.New().ToString();
+            LoadDataAsset(featureIds[i], $"type = \"{featureTypes[i]}\"\norder = {i}");
+        }
+        var renderer = new AcaciaRendererAsset2D { feature_assets = featureIds };
+
+        Assert.Empty(renderer.Validate());
+        Assert.Equal(
+            AcaciaRendererAsset2D.CreateDefaultConfigPayload(),
+            renderer.ToPipelineConfigPayload());
+    }
 }

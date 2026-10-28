@@ -12,12 +12,12 @@ public partial class ProjectSettingsTests
     public void AcaciaRendererAsset2D_ValidateUiDepthRequirements(string featureType, bool requiresDepth)
     {
         DataBridge.ClearCache();
-        var render2dId = AssetId.New();
+        var spritesId = AssetId.New();
         var worldUiId = AssetId.New();
         var compositeId = AssetId.New();
         LoadDataAsset(
-            render2dId.ToString(),
-            "type = \"AcaciaRenderFeature2D\"");
+            spritesId.ToString(),
+            "type = \"AcaciaSpritesFeature\"");
         LoadDataAsset(
             worldUiId.ToString(),
             $"type = \"{featureType}\"\norder = 1");
@@ -26,7 +26,7 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaCompositeFeature\"\norder = 2");
         var s = new AcaciaRendererAsset2D
         {
-            feature_assets = new[] { render2dId.ToString(), worldUiId.ToString(), compositeId.ToString() },
+            feature_assets = new[] { spritesId.ToString(), worldUiId.ToString(), compositeId.ToString() },
         };
 
         var diagnostics = s.Validate();
@@ -39,28 +39,30 @@ public partial class ProjectSettingsTests
     public void AcaciaRendererAsset3D_ValidateRejects2DOnlyFeature()
     {
         DataBridge.ClearCache();
-        var render2dId = AssetId.New();
+        var spritesId = AssetId.New();
         LoadDataAsset(
-            render2dId.ToString(),
-            "type = \"AcaciaRenderFeature2D\"");
+            spritesId.ToString(),
+            "type = \"AcaciaSpritesFeature\"");
         var s = new AcaciaRendererAsset3D
         {
-            feature_assets = new[] { render2dId.ToString() },
+            feature_assets = new[] { spritesId.ToString() },
         };
 
         Assert.Contains(s.Validate(), d => d.Code == "ACRP113" && d.Message.Contains("2D-only", StringComparison.Ordinal));
     }
-    [Fact]
-    public void AcaciaRendererAsset2D_ValidateRejects3DOnlyFeature()
+    [Theory]
+    [InlineData("AcaciaOpaqueFeature")]
+    [InlineData("AcaciaWorldSpritesFeature")]
+    public void AcaciaRendererAsset2D_ValidateRejects3DOnlyFeature(string featureType)
     {
         DataBridge.ClearCache();
-        var opaqueId = AssetId.New();
+        var featureId = AssetId.New();
         LoadDataAsset(
-            opaqueId.ToString(),
-            "type = \"AcaciaOpaqueFeature\"");
+            featureId.ToString(),
+            $"type = \"{featureType}\"");
         var s = new AcaciaRendererAsset2D
         {
-            feature_assets = new[] { opaqueId.ToString() },
+            feature_assets = new[] { featureId.ToString() },
         };
 
         Assert.Contains(s.Validate(), d => d.Code == "ACRP113" && d.Message.Contains("3D-only", StringComparison.Ordinal));
@@ -295,5 +297,50 @@ public partial class ProjectSettingsTests
 
         Assert.Contains(diagnostics, d => d.Code == "ACRP112" && d.Message.Contains("unsupported feature", StringComparison.Ordinal));
         Assert.Contains("unsupported", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AcaciaRendererAsset3D_PipelineConfigPayloadSerializesDisabledWorldSprites()
+    {
+        var s = Renderer3DNaming(
+            ("AcaciaOpaqueFeature", true),
+            ("AcaciaWorldSpritesFeature", false),
+            ("AcaciaTonemapFeature", true),
+            ("AcaciaCompositeFeature", true));
+
+        s.RenderingPath = AcaciaRendererPath.Forward;
+
+        Assert.Empty(s.Validate());
+        var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
+        Assert.Equal(false, TestDataPayload.Feature(config, "acacia::world_sprites")["enabled"]);
+    }
+
+    [Fact]
+    public void AcaciaRendererAsset3D_ValidateOrdersWorldSpritesBeforeTonemap()
+    {
+        var s = Renderer3DNaming(
+            ("AcaciaOpaqueFeature", true),
+            ("AcaciaTonemapFeature", true),
+            ("AcaciaWorldSpritesFeature", true),
+            ("AcaciaCompositeFeature", true));
+
+        Assert.Contains(
+            s.Validate(),
+            d => d.Code == "ACRP109"
+                && d.Message.Contains("'acacia::world_sprites' must be ordered before 'acacia::tonemap'", StringComparison.Ordinal));
+    }
+
+    /// A 3D renderer naming one feature asset of each type, in order.
+    private static AcaciaRendererAsset3D Renderer3DNaming(params (string Type, bool Enabled)[] features)
+    {
+        DataBridge.ClearCache();
+        var featureIds = new string[features.Length];
+        for (int i = 0; i < features.Length; i++)
+        {
+            featureIds[i] = AssetId.New().ToString();
+            var enabled = features[i].Enabled ? "true" : "false";
+            LoadDataAsset(featureIds[i], $"type = \"{features[i].Type}\"\nenabled = {enabled}\norder = {i}");
+        }
+        return new AcaciaRendererAsset3D { feature_assets = featureIds };
     }
 }

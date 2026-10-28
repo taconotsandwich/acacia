@@ -65,7 +65,7 @@ fn a_3d_view_depth_tests_its_sprites_at_every_sample_count() {
             builder.write_color("hdr", TextureFormat::Rgba16Float);
             builder.write_depth("depth", TextureFormat::Depth32Float);
         });
-        RenderFeature2D::with_target("hdr").build(&mut graph, &world);
+        SpritesFeature::with_target("hdr").build(&mut graph, &world);
 
         let reads_depth = acacia_render::debug::to_dot(&graph).contains("[label=\"depth\"]");
         assert!(reads_depth, "{sample_count}x");

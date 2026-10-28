@@ -28,7 +28,8 @@ const CANONICAL: &[(&str, &str)] = &[
     ("AcaciaColorGradingFeature", "acacia::color_grading"),
     ("AcaciaTonemapFeature", "acacia::tonemap"),
     ("AcaciaAntiAliasingFeature", "acacia::anti_aliasing"),
-    ("AcaciaRenderFeature2D", "acacia::render2d"),
+    ("AcaciaSpritesFeature", "acacia::sprites"),
+    ("AcaciaWorldSpritesFeature", "acacia::world_sprites"),
     ("AcaciaUiWorldSpaceFeature", "acacia::ui_world_space"),
     ("AcaciaUiScreenCameraFeature", "acacia::ui_screen_camera"),
     ("AcaciaUiOverlayFeature", "acacia::ui_overlay"),
@@ -122,7 +123,11 @@ fn required_package_pins_representative_features() {
     // post effects by the dimension-neutral post package, and the 3D-only
     // effects by the 3D package.
     assert_eq!(
-        authored_feature_required_package("acacia::render2d"),
+        authored_feature_required_package("acacia::sprites"),
+        Some(PKG_RENDER2D)
+    );
+    assert_eq!(
+        authored_feature_required_package("acacia::world_sprites"),
         Some(PKG_RENDER2D)
     );
     assert_eq!(

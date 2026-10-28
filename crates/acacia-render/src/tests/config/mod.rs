@@ -35,7 +35,7 @@ fn pipeline_config_binary_roundtrip() {
         rendering_path: None,
         isometric_angle: Some(30.0),
         features: vec![FeatureConfig {
-            id: "acacia::render2d".into(),
+            id: "acacia::sprites".into(),
             enabled: true,
             settings: acacia_binary::Table::new(),
         }],
@@ -45,7 +45,7 @@ fn pipeline_config_binary_roundtrip() {
     assert_eq!(parsed.asset_type.as_deref(), Some("AcaciaRendererAsset2D"));
     assert_eq!(parsed.isometric_angle, Some(30.0));
     assert_eq!(parsed.features.len(), 1);
-    assert_eq!(parsed.features[0].id, "acacia::render2d");
+    assert_eq!(parsed.features[0].id, "acacia::sprites");
 }
 
 #[test]

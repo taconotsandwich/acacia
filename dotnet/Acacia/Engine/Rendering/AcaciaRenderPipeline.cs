@@ -118,7 +118,8 @@ internal static class AcaciaRenderFeatureIdValues
     internal const string ColorGrading = "acacia::color_grading";
     internal const string AntiAliasing = "acacia::anti_aliasing";
     internal const string Tonemap = "acacia::tonemap";
-    internal const string Render2D = "acacia::render2d";
+    internal const string Sprites = "acacia::sprites";
+    internal const string WorldSprites = "acacia::world_sprites";
     internal const string UiOverlay = "acacia::ui_overlay";
     internal const string UiScreenCamera = "acacia::ui_screen_camera";
     internal const string UiWorldSpace = "acacia::ui_world_space";
@@ -153,7 +154,8 @@ public static class AcaciaRenderFeatureIds
     public static AcaciaRenderFeatureId ColorGrading { get; } = new(AcaciaRenderFeatureIdValues.ColorGrading);
     public static AcaciaRenderFeatureId AntiAliasing { get; } = new(AcaciaRenderFeatureIdValues.AntiAliasing);
     public static AcaciaRenderFeatureId Tonemap { get; } = new(AcaciaRenderFeatureIdValues.Tonemap);
-    public static AcaciaRenderFeatureId Render2D { get; } = new(AcaciaRenderFeatureIdValues.Render2D);
+    public static AcaciaRenderFeatureId Sprites { get; } = new(AcaciaRenderFeatureIdValues.Sprites);
+    public static AcaciaRenderFeatureId WorldSprites { get; } = new(AcaciaRenderFeatureIdValues.WorldSprites);
     public static AcaciaRenderFeatureId UiOverlay { get; } = new(AcaciaRenderFeatureIdValues.UiOverlay);
     public static AcaciaRenderFeatureId UiScreenCamera { get; } = new(AcaciaRenderFeatureIdValues.UiScreenCamera);
     public static AcaciaRenderFeatureId UiWorldSpace { get; } = new(AcaciaRenderFeatureIdValues.UiWorldSpace);

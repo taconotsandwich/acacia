@@ -33,7 +33,7 @@ fn authored_2d_post_chain() -> PipelineConfig {
         rendering_path: None,
         isometric_angle: None,
         features: [
-            "acacia::render2d",
+            "acacia::sprites",
             "acacia::bloom",
             "acacia::tonemap",
             "acacia::anti_aliasing",
@@ -60,7 +60,7 @@ fn two_d_composition_schedules_the_shared_post_passes() {
     let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|f| f.id).collect();
     assert_eq!(
         ids,
-        vec!["acacia::render2d", "acacia::tonemap", "acacia::composite"],
+        vec!["acacia::sprites", "acacia::tonemap", "acacia::composite"],
         "the 2D painter must precede the shared post chain"
     );
     pipeline
@@ -75,7 +75,7 @@ fn two_d_composition_schedules_the_shared_post_passes() {
     let compiled = graph.compile().expect("2D post graph must compile");
     assert_eq!(
         compiled_pass_names(&graph, &compiled),
-        vec!["render2d_forward", "tonemap", "composite"],
+        vec!["sprites", "tonemap", "composite"],
         "both post passes must survive compilation of a 2D frame"
     );
 }
@@ -98,7 +98,7 @@ fn authored_2d_chain_schedules_anti_aliasing_between_tonemap_and_composite() {
     assert_eq!(
         ids,
         vec![
-            "acacia::render2d",
+            "acacia::sprites",
             "acacia::bloom",
             "acacia::tonemap",
             "acacia::anti_aliasing",

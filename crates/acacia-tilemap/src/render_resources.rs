@@ -18,7 +18,7 @@ use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::{FrameTarget, PipelineSlot, RenderPipeline, FRAME_TARGET_GRAPH_OUTPUT};
 use acacia_render2d::{
     atlas_bind_group_layout, RenderPassTarget2D, SpriteRenderResources, SpriteTargetSpace,
-    RENDER2D_FEATURE_ID,
+    SPRITES_FEATURE_ID,
 };
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
@@ -229,7 +229,7 @@ fn tilemap_target_format(
         if let Some(feature) = pipeline
             .feature_info()
             .into_iter()
-            .find(|feature| feature.id == RENDER2D_FEATURE_ID)
+            .find(|feature| feature.id == SPRITES_FEATURE_ID)
         {
             if feature
                 .produces

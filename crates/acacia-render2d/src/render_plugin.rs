@@ -1,4 +1,4 @@
-//! Plugins for the shared 2D render feature and sprite frame preparation.
+//! Plugins for the sprites feature and sprite frame preparation.
 //!
 //! Lives in the same crate as the data foundation (`SpritePlugin`) but is a
 //! distinct plugin so headless / server builds that don't initialise the GPU
@@ -17,7 +17,7 @@ use crate::camera_jobs::{
     render_interleaved_camera2d,
 };
 use crate::frame_prep::register_frame_prep_system;
-use crate::render_feature::{RenderDrawRegistry2D, RenderFeature2D, SPRITE_COLOR_TARGET};
+use crate::render_feature::{RenderDrawRegistry2D, SpritesFeature, SPRITE_COLOR_TARGET};
 use crate::render_resources::register_lazy_init_system;
 use crate::view_uniform::register_view_uniform_system;
 
@@ -36,14 +36,14 @@ impl Plugin for RenderPlugin2D {
     fn build(&self, app: &mut App) {
         let light2d_active = light2d_active(&app.world);
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
-            insert_render2d_feature(pipeline, light2d_active);
+            insert_sprites_features(pipeline, light2d_active);
         } else {
             tracing::warn!(
-                "RenderPlugin2D: RenderPipeline resource missing; 2D render feature not registered"
+                "RenderPlugin2D: RenderPipeline resource missing; sprites feature not registered"
             );
         }
         register_sprite_render_prep(app);
-        // Register the one authored feature this package owns. RenderPlugin2D is
+        // Register the authored sprite features this package owns. RenderPlugin2D is
         // only added when the composition includes acacia-rendering2d, so the
         // registry mirrors the compiled package composition by construction.
         register_authored_feature_constructors(RenderFeatureConstructorRegistry::ensure_in(
@@ -66,7 +66,7 @@ impl Plugin for InterleavedCamera2DPlugin {
         if light2d_active {
             acacia_light2d::add_light2d_render_features(&mut chain);
         }
-        insert_render2d_feature(&mut chain, light2d_active);
+        insert_sprites_features(&mut chain, light2d_active);
         if app.world.get_resource::<CameraRenderers>().is_none() {
             app.add_resource(CameraRenderers::default());
         }
@@ -81,13 +81,18 @@ impl Plugin for InterleavedCamera2DPlugin {
     }
 }
 
-/// Register the constructor for the one authored feature `acacia-rendering2d` owns
-/// (`acacia::render2d`) into `registry`.
+/// Register the 2D layer and 3D world-sprites constructors owned by this package.
 pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstructorRegistry) {
     // An authored 2D renderer configures the `Camera2D` layer; in a 3D chain
     // the sprites the 3D cameras see draw in their own feature.
-    registry.register("acacia::render2d", |_settings, _context| {
-        Ok(Box::new(RenderFeature2D::camera2d_layer("ldr")))
+    registry.register("acacia::sprites", |_settings, _context| {
+        Ok(Box::new(SpritesFeature::camera2d_layer("ldr")))
+    });
+    registry.register("acacia::world_sprites", |_settings, context| {
+        if context != acacia_render::config::RendererContext::Renderer3D {
+            return Err("world sprites require a 3D renderer".to_string());
+        }
+        Ok(Box::new(SpritesFeature::world_sprites()))
     });
 }
 
@@ -103,7 +108,7 @@ fn register_sprite_render_prep(app: &mut App) {
         app.add_resource(RenderOutputPreparers::default());
     }
     app.world.resource_mut::<RenderOutputPreparers>().register(
-        &["acacia::render2d", "acacia::world_sprites"],
+        &["acacia::sprites", "acacia::world_sprites"],
         prepare_render2d_output,
     );
 }
@@ -120,19 +125,19 @@ fn light2d_active(_world: &acacia_ecs::World) -> bool {
     false
 }
 
-fn insert_render2d_feature(pipeline: &mut RenderPipeline, light2d_active: bool) {
+fn insert_sprites_features(pipeline: &mut RenderPipeline, light2d_active: bool) {
     // In a 3D chain the sprites a 3D camera sees draw into `hdr` among its
     // meshes, and a `Camera2D`'s layer draws over the tone-mapped image.
     let has_3d =
         pipeline.has_feature("acacia::opaque_unlit") || pipeline.has_feature("acacia::gbuffer");
     if has_3d {
-        insert_feature_in_canonical_order(pipeline, Box::new(RenderFeature2D::world_sprites()));
+        insert_feature_in_canonical_order(pipeline, Box::new(SpritesFeature::world_sprites()));
     }
     let layer = |target: &'static str| {
         Box::new(if has_3d {
-            RenderFeature2D::camera2d_layer(target)
+            SpritesFeature::camera2d_layer(target)
         } else {
-            RenderFeature2D::with_target(target)
+            SpritesFeature::with_target(target)
         })
     };
     let lit_target = if light2d_active {

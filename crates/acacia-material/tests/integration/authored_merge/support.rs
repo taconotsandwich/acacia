@@ -77,7 +77,7 @@ fn baseline_deferred_pipeline(registry: &RenderFeatureConstructorRegistry) -> Re
 
 /// Build a combined 2D+3D viewport pipeline the way the editor Game View hosts
 /// authored renderers: a 3D chain (opaque -> tonemap into the ldr intermediate),
-/// a real `render2d` targeting that same ldr intermediate, and a `composite`
+/// a real `sprites` pass targeting that same ldr intermediate, and a `composite`
 /// last. It is a legitimate host for a 2D-only renderer without being a pure 2D
 /// player shape.
 pub(super) fn baseline_combined_pipeline(
@@ -87,7 +87,7 @@ pub(super) fn baseline_combined_pipeline(
     for id in ["acacia::opaque_unlit", "acacia::tonemap"] {
         pipeline.add_feature(construct(registry, id));
     }
-    pipeline.add_feature(Box::new(acacia_render2d::RenderFeature2D::with_target(
+    pipeline.add_feature(Box::new(acacia_render2d::SpritesFeature::with_target(
         "ldr",
     )));
     pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
