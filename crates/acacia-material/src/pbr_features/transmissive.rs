@@ -46,9 +46,10 @@ impl RenderFeature for ForwardTransmissiveFeature {
             .unwrap_or_default();
         let hdr_format = target_settings.hdr_format;
 
+        let scene = graph.scene_color().to_owned();
         graph.add_pass("forward_transmissive", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
-            b.write_color("hdr", hdr_format);
+            b.write_color(&scene, hdr_format);
             // Same read-not-write depth reasoning as forward_opaque_pbr: the
             // read edge yields a writable depth attachment (LoadOp::Load +
             // StoreOp::Store) without forming a second-writer cycle, so the

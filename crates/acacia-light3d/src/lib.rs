@@ -9,10 +9,13 @@
 mod area;
 mod bake_profile;
 pub mod components;
+#[cfg(any(feature = "authoring", test))]
+mod data_source;
 mod environment_lighting;
-pub mod ibl_brdf_lut;
 pub mod ibl_filter;
 pub mod ibl_prefilter;
+pub mod lighting_lookup;
+mod lightmap_atlas;
 mod lightmap_data;
 pub mod node_descriptors;
 mod probe_atlas;
@@ -32,9 +35,10 @@ pub use components::{AtmosphereLight, DirectionalLight3D, PointLight3D, SpotLigh
 pub use environment_lighting::{
     AtmosphereTransmittance, EnvironmentLighting, ENVIRONMENT_SH_COEFFICIENTS,
 };
-pub use ibl_brdf_lut::{IblBrdfLut, BRDF_LUT_SIZE};
 pub use ibl_filter::{IblFilter, IblFilterTargets};
 pub use ibl_prefilter::{IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};
+pub use lighting_lookup::{LightingLookup, BRDF_LUT_SIZE};
+pub use lightmap_atlas::{GpuLightmap, LightmapAtlasLayout};
 pub use lightmap_data::{LightmapData, LIGHTMAP_COEFFICIENT_LAYERS, MAX_LIGHTMAP_SIZE};
 pub use node_descriptors::{
     register_directional_light_descriptor, register_point_light_descriptor,
@@ -42,14 +46,15 @@ pub use node_descriptors::{
 };
 pub use probe_atlas::{
     GpuProbeVolume, GpuProbeVolumeTable, ProbeVolumeAtlas, ProbeVolumeAtlasEntry,
-    ProbeVolumeAtlasError, ProbeVolumeAtlasGpu, MAX_PROBE_VOLUMES, PROBE_VOLUME_IRRADIANCE_SLABS,
+    ProbeVolumeAtlasError, ProbeVolumeAtlasGpu, MAX_PROBE_VOLUMES,
 };
 pub use probe_volume::{
     register_probe_volume_descriptor, ProbeVolume, ProbeVolumeMode, MAX_PROBES_PER_AXIS,
 };
 pub use probe_volume_data::{ProbeVolumeData, ProbeVolumeSample, PROBE_VOLUME_TEXELS_PER_PROBE};
 pub use reflection::{
-    ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeUpdate,
+    ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeRequests,
+    ReflectionProbeUpdate,
 };
 pub use reflection_data::ReflectionProbeData;
 pub use scene_light_buffer::SceneLightBuffer;

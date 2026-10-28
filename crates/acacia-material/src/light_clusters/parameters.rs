@@ -21,7 +21,7 @@ impl ClusterParameters {
         }
         let buffer = Arc::new(PersistentBuffer::new(
             "light_cluster_params",
-            BufferUsages::STORAGE | BufferUsages::COPY_SRC,
+            BufferUsages::STORAGE | BufferUsages::UNIFORM | BufferUsages::COPY_SRC,
             bytemuck::bytes_of(&params).to_vec(),
         ));
         *slot = Some((params, Arc::clone(&buffer)));

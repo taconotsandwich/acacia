@@ -119,6 +119,7 @@ impl Material for StylizedMaterial {
     fn gpu_signature_for_textures(
         &self,
         texture_bindings: &MaterialTextureBindings,
+        _profiles: Option<&crate::DiffusionProfileTable>,
     ) -> MaterialGpuSignature {
         MaterialGpuSignature::new(
             MaterialPipelineKind::Stylized,
@@ -154,6 +155,7 @@ impl Material for StylizedMaterial {
         samplers: &SamplerCache,
         layout: BindGroupLayoutHandle,
         texture_bindings: MaterialTextureBindings,
+        _profiles: Option<&crate::DiffusionProfileTable>,
     ) -> Option<(BufferHandle, BindGroupHandle)> {
         let MaterialTextureBindings::Stylized(texture_bindings) = texture_bindings else {
             panic!("stylized material received non-stylized texture bindings");

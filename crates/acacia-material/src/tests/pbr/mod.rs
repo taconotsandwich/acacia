@@ -128,7 +128,7 @@ fn lighting_shader_preprocesses_successfully() {
 fn lighting_shader_binds_ibl_in_the_lighting_group() {
     let source = PbrMaterial::lighting_shader_source_with_defines(&BTreeSet::new());
     assert!(source.contains("ibl_prefilter"));
-    assert!(source.contains("ibl_brdf_lut"));
+    assert!(source.contains("lighting_lookup"));
     assert!(source.contains("IblParams"));
     assert!(source.contains("@group(1) @binding(10)"));
     assert!(!source.contains("@group(3)"));
@@ -166,18 +166,44 @@ fn render_flags_invalidate_the_uniform_signature() {
         anisotropy: binding,
     });
     let mut mat = PbrMaterial::default();
-    let original = mat.gpu_signature_for_textures(&textures);
+    let original = mat.gpu_signature_for_textures(&textures, None);
     mat.lobe_flags = MATERIAL_FLAG_CLEARCOAT;
-    assert_ne!(mat.gpu_signature_for_textures(&textures), original);
+    assert_ne!(mat.gpu_signature_for_textures(&textures, None), original);
     mat.lobe_flags = 0;
     mat.double_sided = true;
-    assert_ne!(mat.gpu_signature_for_textures(&textures), original);
+    assert_ne!(mat.gpu_signature_for_textures(&textures, None), original);
     mat.double_sided = false;
     mat.shading_model = crate::ShadingModel::Hair;
-    assert_ne!(mat.gpu_signature_for_textures(&textures), original);
+    assert_ne!(mat.gpu_signature_for_textures(&textures, None), original);
     mat.shading_model = crate::ShadingModel::Standard;
     mat.iris_depth = 0.3;
-    assert_ne!(mat.gpu_signature_for_textures(&textures), original);
+    assert_ne!(mat.gpu_signature_for_textures(&textures, None), original);
+
+    let original = mat.gpu_signature_for_textures(&textures, None);
+    mat.subsurface_mask = 0.5;
+    assert_ne!(mat.gpu_signature_for_textures(&textures, None), original);
+    mat.subsurface_mask = 1.0;
+    mat.subsurface_thickness = 0.25;
+    assert_ne!(mat.gpu_signature_for_textures(&textures, None), original);
+    mat.subsurface_thickness = 1.0;
+    let profile =
+        acacia_loader::Handle::<crate::DiffusionProfile>::new(acacia_core::AssetId::new());
+    mat.diffusion_profile = Some(profile.clone());
+    let mut profiles = crate::DiffusionProfileTable::new();
+    assert_eq!(
+        mat.gpu_signature_for_textures(&textures, Some(&profiles)),
+        original
+    );
+    profiles.insert(profile.id(), crate::DiffusionProfile::default());
+    assert_ne!(
+        mat.gpu_signature_for_textures(&textures, Some(&profiles)),
+        original
+    );
+    profiles.remove(profile.id());
+    assert_eq!(
+        mat.gpu_signature_for_textures(&textures, Some(&profiles)),
+        original
+    );
 }
 
 #[test]
@@ -359,3 +385,5 @@ fn an_eye_surface_draws_deferred_with_its_cornea_and_no_lobes() {
     assert_eq!(u.shading_model, ShadingModel::Eye as u32);
     assert_eq!([u.cornea_ior, u.iris_depth], [1.4, 0.3]);
 }
+
+mod subsurface;

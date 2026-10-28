@@ -39,7 +39,7 @@ fn ssao_builds_two_compute_passes() {
         b.write_color("depth_linear", acacia_gpu::TextureFormat::R32Float);
     });
     graph.add_pass("gbuffer", |b| {
-        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Uint);
     });
 
     SsaoFeature::new().build(&mut graph, &world);
@@ -56,7 +56,7 @@ fn ssao_both_passes_in_compiled_graph() {
     // GBuffer writes depth and normal
     graph.add_pass("gbuffer", |b| {
         b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
-        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Uint);
     });
 
     // Depth copy: depth -> depth_linear
@@ -94,7 +94,7 @@ fn full_gbuffer_depth_ssao_chain() {
 
     graph.add_pass("gbuffer", |b| {
         b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
-        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Uint);
     });
 
     crate::DepthCopyFeature.build(&mut graph, &world);

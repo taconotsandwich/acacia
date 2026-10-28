@@ -15,13 +15,13 @@ fn plugin_registers_resources_and_features() {
     let _ = app.world.resource::<IndirectDrawBuffer>();
     let _ = app.world.resource::<DrawLists>();
 
-    // Pipeline has 19 features (skinned_mesh_deform, shadow_csm,
+    // Pipeline has 20 features (skinned_mesh_deform, shadow_csm,
     // light_clusters, gbuffer, depth_normal_prepass, deferred_lighting,
     // unlit_gpu_cull, opaque_unlit, forward_opaque_pbr, object_motion, skybox,
-    // scene_color_copy, forward_transmissive, transparent, exposure, immediate_depth,
-    // tonemap, composite, immediate_overlay).
+    // scene_color_copy, forward_transmissive, transparent, ssr_scene_history,
+    // exposure, immediate_depth, tonemap, composite, immediate_overlay).
     let pipeline = app.world.resource::<RenderPipeline>();
-    assert_eq!(pipeline.feature_count(), 19);
+    assert_eq!(pipeline.feature_count(), 20);
     assert!(pipeline.validate().is_ok());
 
     // The transparent forward pass must be registered (alpha-blend draws are
@@ -40,6 +40,7 @@ fn plugin_registers_resources_and_features() {
     let opaque = pos("acacia::opaque_unlit").expect("opaque unlit pass registered");
     let skybox = pos("acacia::sky").expect("skybox pass registered");
     let transparent = pos("acacia::transparent").expect("transparent pass registered");
+    let history = pos("acacia::ssr_scene_history").expect("SSR scene history registered");
     let exposure = pos("acacia::exposure").expect("exposure meter registered");
     let immediate_depth = pos("acacia::immediate_depth").expect("immediate depth pass registered");
     let tonemap = pos("acacia::tonemap").expect("tonemap pass registered");
@@ -54,7 +55,8 @@ fn plugin_registers_resources_and_features() {
             && prepass < lighting
             && opaque < transparent
             && skybox < transparent
-            && transparent < exposure
+            && transparent < history
+            && history < exposure
             && exposure < immediate_depth
             && immediate_depth < tonemap
             && tonemap < composite

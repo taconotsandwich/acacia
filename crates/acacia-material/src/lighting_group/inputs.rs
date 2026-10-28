@@ -2,7 +2,7 @@
 
 use acacia_ecs::World;
 use acacia_gpu::api::{BindGroup, Texture, TextureViewDimension};
-use acacia_light3d::{EnvironmentLighting, IblBrdfLut};
+use acacia_light3d::EnvironmentLighting;
 use acacia_render::{PassBuilder, RenderResources};
 
 use super::{
@@ -17,7 +17,7 @@ const OCCLUSION: &str = "ao_blurred";
 
 /// The lighting inputs a pass declared on the render graph: the clusters,
 /// each shadow map the frame renders and the screen-space ambient occlusion.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct LightingInputs {
     clusters: bool,
     atlas: bool,
@@ -26,6 +26,8 @@ pub struct LightingInputs {
     spots: bool,
     occlusion: bool,
     contact_mask: bool,
+    screen_reflections: bool,
+    ssr_attempt: Option<std::sync::Arc<acacia_post::ssr_temporal::SsrAttempt>>,
 }
 
 impl LightingInputs {
@@ -53,6 +55,8 @@ impl LightingInputs {
             spots: read("shadow_spot_array"),
             occlusion: false,
             contact_mask: false,
+            screen_reflections: false,
+            ssr_attempt: None,
         }
     }
 
@@ -68,6 +72,26 @@ impl LightingInputs {
         inputs.contact_mask = b.has_resource(CONTACT_SHADOW_MASK);
         if inputs.contact_mask {
             b.read(CONTACT_SHADOW_MASK);
+        }
+        inputs
+    }
+
+    /// Opaque shading of the surfaces whose depth/normal SSR traced. Only
+    /// downstream shading reads the result; geometry prepasses never do.
+    pub fn read_opaque(
+        b: &mut PassBuilder<'_>,
+        attempt: Option<std::sync::Arc<acacia_post::ssr_temporal::SsrAttempt>>,
+        owns_depth: bool,
+    ) -> Self {
+        let mut inputs = if owns_depth {
+            Self::read_occluded(b)
+        } else {
+            Self::read(b)
+        };
+        inputs.screen_reflections = owns_depth && b.has_resource("ssr_result");
+        if inputs.screen_reflections {
+            b.read("ssr_result");
+            inputs.ssr_attempt = attempt;
         }
         inputs
     }
@@ -148,8 +172,20 @@ impl LightingInputs {
             .filter(|_| atlas.is_some())
             .and_then(|pipeline| res.buffers.get(pipeline.shadow_uniform_buffer).ok());
 
+        let screen_reflections = (self.screen_reflections && variant.reflections())
+            .then(|| {
+                let id = *res.resource_names.get("ssr_result")?;
+                let handle = res.allocations.texture_handle(id)?;
+                if !self.ssr_attempt.as_ref()?.result_ready(handle) {
+                    return None;
+                }
+                Some(array_view(
+                    res.textures.texture(handle).ok()?,
+                    TextureViewDimension::D2,
+                ))
+            })
+            .flatten();
         let sky = world.get_resource::<EnvironmentLighting>();
-        let brdf_lut = world.get_resource::<IblBrdfLut>();
         let capture = world
             .get_resource::<acacia_render::camera::CurrentRenderCameraOutput>()
             .is_some_and(|output| output.capture);
@@ -172,11 +208,15 @@ impl LightingInputs {
             });
         let environment = (sky.is_some() || reflections.is_some()).then_some(Environment {
             prefiltered,
-            brdf_lut: brdf_lut.as_deref(),
             irradiance: sky.as_deref().map(|sky| &sky.sh),
             reflection_probes: reflections.map(|lighting| &lighting.table),
         });
 
+        let profiles = world.get_resource::<crate::diffusion_profile::DiffusionProfileGpu>();
+        let diffusion_profiles = profiles
+            .as_deref()
+            .and_then(|profiles| res.buffers.get(profiles.buffer).ok());
+        let probe_volumes = world.get_resource::<crate::baked_indirect::BakedIndirectLighting>();
         let sources = LightingSources {
             lights,
             clusters,
@@ -194,6 +234,9 @@ impl LightingInputs {
                 .map(|value| *value)
                 .unwrap_or_default(),
             contact_mask: contact_mask.as_ref(),
+            diffusion_profiles,
+            screen_reflections: screen_reflections.as_ref(),
+            probe_volumes: probe_volumes.as_deref().map(|lighting| lighting.buffer()),
         };
         group
             .create_bind_group(res.gpu, res.bind_groups, variant, &sources)

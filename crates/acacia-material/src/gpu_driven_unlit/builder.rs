@@ -234,7 +234,8 @@ pub(crate) fn build_batch_resources(
             entity_index: 0,
             lod_level: 0,
             crossfade_factor: 0.0,
-            _padding: [0.0; 3],
+            gi_index: 0,
+            _padding: [0.0; 2],
         });
     }
 

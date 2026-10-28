@@ -23,7 +23,7 @@ use super::{bare_mixed_app_with, loaded, render, SIZE};
 const EDGE: Vec2 = Vec2::new(20.45, 20.39);
 
 /// A feature that resolves over frames and draws nothing.
-struct ResolveFeature;
+pub(crate) struct ResolveFeature;
 
 impl RenderFeature for ResolveFeature {
     fn id(&self) -> &'static str {

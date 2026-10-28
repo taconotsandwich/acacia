@@ -4,10 +4,10 @@
 // Heitz and Hill 2017). direct.wgsl sums it with the punctual lights.
 //
 // The table `just ltc-table` fits is lighting group 1's binding 18, its
-// sampler 19. Both layers are indexed by (perceptual roughness,
+// sampler 19, shared with the BRDF layer. Both LTC layers are indexed by (perceptual roughness,
 // sqrt(1 - NoV)):
-// - layer 0: M^-1 / M^-1[1][1], its elements (0,0), (0,2), (2,0), (2,2);
-// - layer 1: the GGX albedo, its Schlick Fresnel part, 0, and in .w the
+// - layer 1: M^-1 / M^-1[1][1], its elements (0,0), (0,2), (2,0), (2,2);
+// - layer 2: the GGX albedo, its Schlick Fresnel part, 0, and in .w the
 //   horizon-clipped form factor of a sphere cap over its unclipped one,
 //   indexed instead by (cap centre's cosine to the normal * 0.5 + 0.5, form
 //   factor).
@@ -16,17 +16,8 @@
 // area-light highlights. direct.wgsl applies their shared map visibility.
 #import "../brdf.wgsl"
 #import "surface.wgsl"
-
-@group(1) @binding(18) var ltc_table: texture_2d_array<f32>;
-@group(1) @binding(19) var ltc_sampler: sampler;
-
-const LTC_SIZE: f32 = 64.0;
-
-// The light loop is non-uniform control flow, so every read names its level.
-fn ltc_texel(uv: vec2<f32>, layer: i32) -> vec4<f32> {
-    let centred = uv * ((LTC_SIZE - 1.0) / LTC_SIZE) + 0.5 / LTC_SIZE;
-    return textureSampleLevel(ltc_table, ltc_sampler, centred, layer, 0.0);
-}
+#import "../diffusion_profile.wgsl"
+#import "lookup.wgsl"
 
 // The horizon-clipped form factor of a shape whose vector form factor has
 // length `form_factor` and `z` the cosine of its direction to the normal.
@@ -222,6 +213,110 @@ fn area_range_window(distance: f32, range: f32) -> f32 {
     return falloff * falloff;
 }
 
+// Diffuse-weighted entry transmission over the contributing back hemisphere.
+// LTC still owns geometry/form factor. This bounded GL4 ratio is an angular
+// approximation, not a replacement form-factor or specular integrator.
+const THIN_AREA_NODES = array<f32, 4>(-0.8611363, -0.33998105, 0.33998105, 0.8611363);
+const THIN_AREA_WEIGHTS = array<f32, 4>(0.34785485, 0.65214515, 0.65214515, 0.34785485);
+
+fn thin_area_sample(point: vec3<f32>, back: vec3<f32>, emitter: vec3<f32>, ior: f32) -> vec2<f32> {
+    let r2 = dot(point, point);
+    if r2 <= 1e-12 { return vec2<f32>(0.0); }
+    let direction = point * inverseSqrt(r2);
+    let cosine = max(dot(back, direction), 0.0);
+    let weight = cosine * max(-dot(emitter, direction), 0.0) / r2;
+    return vec2<f32>(weight * thin_interface(cosine, ior), weight);
+}
+
+fn thin_rect_strip(centre: vec3<f32>, x: vec3<f32>, y: vec3<f32>,
+    back: vec3<f32>, emitter: vec3<f32>, ior: f32, limits: vec2<f32>) -> vec2<f32> {
+    let cz = dot(back, centre);
+    let dx = dot(back, x);
+    let dy = dot(back, y);
+    let half_v = (limits.y - limits.x) * 0.5;
+    let mid_v = (limits.y + limits.x) * 0.5;
+    var integral = vec2<f32>(0.0);
+    for (var j = 0u; j < 4u; j += 1u) {
+        let v = mid_v + half_v * THIN_AREA_NODES[j];
+        var lower = -1.0;
+        if dx > 0.0 { lower = max(lower, (-cz - dy * v) / dx); }
+        let half_u = max(1.0 - lower, 0.0) * 0.5;
+        for (var i = 0u; i < 4u; i += 1u) {
+            let u = 1.0 - half_u + half_u * THIN_AREA_NODES[i];
+            integral += thin_area_sample(centre + x * u + y * v, back, emitter, ior)
+                * (THIN_AREA_WEIGHTS[i] * THIN_AREA_WEIGHTS[j] * half_u * half_v);
+        }
+    }
+    return integral;
+}
+
+fn thin_rect_entry(centre: vec3<f32>, half_x: vec3<f32>, half_y: vec3<f32>,
+    back: vec3<f32>, emitter: vec3<f32>, ior: f32) -> f32 {
+    var x = half_x;
+    var y = half_y;
+    if abs(dot(back, y)) > abs(dot(back, x)) { x = half_y; y = half_x; }
+    if dot(back, x) < 0.0 { x = -x; }
+    let cz = dot(back, centre);
+    let dx = dot(back, x);
+    let dy = dot(back, y);
+    var limits = vec2<f32>(-1.0, 1.0);
+    if dy > 0.0 { limits.x = max(limits.x, (-cz - dx) / dy); }
+    if dy < 0.0 { limits.y = min(limits.y, (-cz - dx) / dy); }
+    if limits.x >= limits.y || (dx == 0.0 && cz <= 0.0) { return 0.0; }
+    var split = limits.y;
+    if dy != 0.0 { split = clamp((dx - cz) / dy, limits.x, limits.y); }
+    var integral = thin_rect_strip(centre, x, y, back, emitter, ior, vec2<f32>(limits.x, split));
+    if split < limits.y {
+        integral += thin_rect_strip(centre, x, y, back, emitter, ior, vec2<f32>(split, limits.y));
+    }
+    if integral.y <= 0.0 { return 0.0; }
+    return clamp(integral.x / integral.y, 0.0, 1.0);
+}
+
+fn thin_disc_entry(centre: vec3<f32>, half_x: vec3<f32>, half_y: vec3<f32>,
+    back: vec3<f32>, emitter: vec3<f32>, ior: f32) -> f32 {
+    let dx = dot(back, half_x);
+    let dy = dot(back, half_y);
+    let gradient = length(vec2<f32>(dx, dy));
+    var x = half_x;
+    var y = half_y;
+    var lower = -1.0;
+    let cz = dot(back, centre);
+    if gradient > 0.0 {
+        x = (half_x * dx + half_y * dy) / gradient;
+        y = (-half_x * dy + half_y * dx) / gradient;
+        lower = max(lower, -cz / gradient);
+    } else if cz <= 0.0 { return 0.0; }
+    if lower >= 1.0 { return 0.0; }
+    // u=cos(theta), v=sin(theta)*s removes the clipped-disc endpoint
+    // square-root singularity. Its area Jacobian is sin(theta)^2.
+    let angle = acos(lower);
+    var integral = vec2<f32>(0.0);
+    for (var i = 0u; i < 4u; i += 1u) {
+        let theta = angle * (THIN_AREA_NODES[i] + 1.0) * 0.5;
+        let u = cos(theta);
+        let radius = sin(theta);
+        for (var j = 0u; j < 4u; j += 1u) {
+            let v = radius * THIN_AREA_NODES[j];
+            integral += thin_area_sample(centre + x * u + y * v, back, emitter, ior)
+                * (THIN_AREA_WEIGHTS[i] * THIN_AREA_WEIGHTS[j] * angle * 0.5 * radius * radius);
+        }
+    }
+    if integral.y <= 0.0 { return 0.0; }
+    return clamp(integral.x / integral.y, 0.0, 1.0);
+}
+
+fn thin_area_entry(light: GpuLight3D, world_pos: vec3<f32>, normal: vec3<f32>, ior: f32) -> f32 {
+    if ior <= 1.0 { return 1.0; }
+    let x = light.shape.xyz;
+    let y = cross(light.direction_type.xyz, normalize(x)) * light.shape.w;
+    let centre = light.position_range.xyz - world_pos;
+    if light.direction_type.w < 3.5 {
+        return thin_rect_entry(centre, x, y, -normal, light.direction_type.xyz, ior);
+    }
+    return thin_disc_entry(centre, x, y, -normal, light.direction_type.xyz, ior);
+}
+
 // Radiance the rect or disc `light` reflects off `surface` at `world_pos`
 // toward `view_dir`.
 fn shade_area_light(
@@ -229,6 +324,7 @@ fn shade_area_light(
     light: GpuLight3D,
     world_pos: vec3<f32>,
     view_dir: vec3<f32>,
+    profile: DiffusionProfile,
 ) -> PbrLighting {
     // A one-sided emitter lights only what lies in front of it.
     if (dot(world_pos - light.position_range.xyz, light.direction_type.xyz) <= 0.0) {
@@ -254,9 +350,20 @@ fn shade_area_light(
         * (1.0 - surface.metallic) * (1.0 - surface.transmission);
     let diffuse = kd
         * area_form_factor(light, world_pos, ltc_frame(surface_diffuse_normal(surface), view_dir));
-    var base = PbrLighting(diffuse * luminance, specular * luminance);
+    var transmitted = vec3<f32>(0.0);
+    let thin_mask = surface_subsurface_mask(surface) * (1.0 - surface.metallic);
+    if thin_mask > 0.0 {
+        let back_form = area_form_factor(light, world_pos, ltc_frame(-normal, view_dir));
+        if back_form > 0.0 {
+            transmitted = thin_transmittance(profile, surface.thickness,
+                thin_area_entry(light, world_pos, normal, profile.transmission.w),
+                max(dot(normal, view_dir), 0.0))
+                * (thin_mask * back_form) * luminance;
+        }
+    }
+    var base = PbrLighting(diffuse * luminance, specular * luminance, transmitted);
     if surface.model == SHADING_MODEL_HAIR {
-        base = PbrLighting(vec3<f32>(0.0), pbr_radiance(surface, base));
+        base = PbrLighting(vec3<f32>(0.0), pbr_radiance(surface, base), vec3<f32>(0.0));
     }
     if (surface.clearcoat <= 0.0) {
         return base;

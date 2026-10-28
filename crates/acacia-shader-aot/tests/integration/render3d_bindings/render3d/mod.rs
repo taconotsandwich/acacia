@@ -1,3 +1,4 @@
+pub(super) mod vertex_uv;
 use std::sync::Arc;
 
 use acacia_gpu::{api, BindGroupStore, BufferStore, GpuDevice, SamplerCache, TextureStore};
@@ -136,6 +137,7 @@ impl Fixture {
                 uv: [0.5, 0.5],
                 color: [1.0; 4],
                 tangent: [1.0, 0.0, 0.0, 1.0],
+                lightmap_uv: [0.0; 2],
             }
         });
         let vertices = buffers.create_init(
@@ -173,7 +175,10 @@ impl Fixture {
             environment: None,
             occlusion: None,
             atmosphere_transmittance: Default::default(),
+            diffusion_profiles: None,
             contact_mask: None,
+            screen_reflections: None,
+            probe_volumes: None,
         }
     }
 

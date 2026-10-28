@@ -201,7 +201,7 @@ impl MaterialPassInfo {
 }
 
 /// The most scalar parameters a material signature holds.
-const SIGNATURE_VALUES: usize = 42;
+const SIGNATURE_VALUES: usize = 45;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MaterialGpuSignature {
@@ -212,7 +212,8 @@ pub struct MaterialGpuSignature {
     material_flags: u32,
     // Change-detection payload of the material's scalar parameters. PBR
     // fills the most: its 36 surface and lobe scalars, the shading model,
-    // the three hair scalars and the two eye scalars. `new` refuses a
+    // the three hair scalars, the two eye scalars, and the subsurface mask,
+    // thickness and resolved profile slot. `new` refuses a
     // longer list, so an edit to a parameter past the end cannot skip the
     // bind group rebuild.
     pub values: [u32; SIGNATURE_VALUES],
@@ -365,6 +366,7 @@ pub trait Material: Send + Sync + 'static {
     fn gpu_signature_for_textures(
         &self,
         texture_bindings: &MaterialTextureBindings,
+        _profiles: Option<&crate::DiffusionProfileTable>,
     ) -> MaterialGpuSignature {
         MaterialGpuSignature::new(
             self.pipeline_kind(),
@@ -400,6 +402,7 @@ pub trait Material: Send + Sync + 'static {
         samplers: &SamplerCache,
         layout: BindGroupLayoutHandle,
         texture_bindings: MaterialTextureBindings,
+        _profiles: Option<&crate::DiffusionProfileTable>,
     ) -> Option<(BufferHandle, BindGroupHandle)> {
         let base = texture_bindings.base();
         self.create_gpu_bind_group(

@@ -1,11 +1,7 @@
 // pbr/shading/surface.wgsl - The PBR surface the deferred lighting pass and
 // forward PBR shade, with its extension lobe slots.
 
-// The shading models, as `PbrSurface::model` and the material's
-// `shading_model` hold them.
-const SHADING_MODEL_STANDARD: u32 = 0u;
-const SHADING_MODEL_HAIR: u32 = 1u;
-const SHADING_MODEL_EYE: u32 = 2u;
+#import "../../common/gbuffer_header.wgsl"
 
 struct PbrSurface {
     base_color: vec4<f32>,
@@ -57,6 +53,10 @@ struct PbrSurface {
     // which reflects, and where `iris_mask` is set the diffuse light
     // reaches the iris along `clearcoat_normal`, its coat lobe at rest.
     iris_mask:           f32,
+    subsurface_profile:  u32,
+    subsurface_mask:     f32,
+    gi_index:            u32,
+    lightmap_uv:         vec2<f32>,
 };
 
 // A Standard surface with every extension lobe at rest: no coat (its
@@ -96,6 +96,10 @@ fn pbr_surface_base(
         0.0,
         0.0,
         0.0,
+        0u,
+        0.0,
+        0u,
+        vec2<f32>(0.0),
     );
 }
 
@@ -130,20 +134,34 @@ fn surface_f90(surface: PbrSurface) -> f32 {
 struct PbrLighting {
     diffuse_irradiance: vec3<f32>,
     specular: vec3<f32>,
+    // Thin per-light E/PI after eligibility, before albedo; stays sharp.
+    transmitted_irradiance: vec3<f32>,
 };
 
 fn no_pbr_lighting() -> PbrLighting {
-    return PbrLighting(vec3<f32>(0.0), vec3<f32>(0.0));
+    return PbrLighting(vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0));
 }
 
 fn add_pbr_lighting(a: PbrLighting, b: PbrLighting) -> PbrLighting {
-    return PbrLighting(a.diffuse_irradiance + b.diffuse_irradiance, a.specular + b.specular);
+    return PbrLighting(a.diffuse_irradiance + b.diffuse_irradiance, a.specular + b.specular,
+        a.transmitted_irradiance + b.transmitted_irradiance);
 }
 
 fn scale_pbr_lighting(light: PbrLighting, scale: f32) -> PbrLighting {
-    return PbrLighting(light.diffuse_irradiance * scale, light.specular * scale);
+    return PbrLighting(light.diffuse_irradiance * scale, light.specular * scale, light.transmitted_irradiance * scale);
 }
 
 fn pbr_radiance(surface: PbrSurface, light: PbrLighting) -> vec3<f32> {
-    return light.diffuse_irradiance * surface.base_color.rgb + light.specular;
+    let reflected = light.diffuse_irradiance * surface.base_color.rgb + light.specular;
+    if all(light.transmitted_irradiance == vec3<f32>(0.0)) { return reflected; }
+    return reflected + light.transmitted_irradiance * surface.base_color.rgb;
+}
+
+
+fn surface_subsurface_mask(surface: PbrSurface) -> f32 {
+    if surface.subsurface_profile == 0u || surface.model == SHADING_MODEL_HAIR || surface.metallic >= 1.0 {
+        return 0.0;
+    }
+    let sclera = select(1.0, 1.0 - surface.iris_mask, surface.model == SHADING_MODEL_EYE);
+    return clamp(surface.subsurface_mask * sclera, 0.0, 1.0);
 }

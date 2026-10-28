@@ -53,6 +53,7 @@ serde.workspace = true
 tracing.workspace = true
 toml = { workspace = true, optional = true, features = ["parse", "display"] }
 smallvec.workspace = true
+half.workspace = true
 rayon = { workspace = true, optional = true }
 
 [build-dependencies]
@@ -67,6 +68,5 @@ acacia-rhi = { path = "../acacia-rhi" }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
-half.workspace = true
 insta.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }

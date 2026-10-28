@@ -1,6 +1,8 @@
 use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform3D, Resource, World};
-use acacia_render::camera::{CameraRenderType, CurrentRenderCamera};
+use acacia_render::camera::{
+    CameraRenderType, CurrentRenderCamera, CurrentRenderCameraOutput, CurrentRenderView,
+};
 
 use crate::camera3d::Camera3D;
 
@@ -82,11 +84,51 @@ pub fn main_camera3d(world: &World) -> Option<(Entity, Camera3D, GlobalTransform
     selector.selected
 }
 
+/// A probe face's camera snapshot, scoped to one capture output. The entity's
+/// authored components remain unchanged. The view and target must match exactly.
+#[derive(Clone)]
+pub struct CaptureCamera3D {
+    pub entity: Entity,
+    pub camera: Camera3D,
+    pub transform: GlobalTransform3D,
+}
+
+impl Resource for CaptureCamera3D {}
+
 /// Select the camera the render pipeline is drawing. Falls back to
 /// [`main_camera3d`] when no camera is being drawn or the recorded one is no
 /// longer an enabled `Camera3D` active in the hierarchy that an
 /// [`ExclusiveCamera3D`] admits.
 pub fn render_camera3d(world: &World) -> Option<(Entity, Camera3D, GlobalTransform3D)> {
+    let capture = world
+        .get_resource::<CurrentRenderCameraOutput>()
+        .is_some_and(|output| output.capture);
+    if capture {
+        let current = world.get_resource::<CurrentRenderCamera>();
+        if let Some(face) = world.get_resource::<CaptureCamera3D>() {
+            let view = world.get_resource::<CurrentRenderView>()?;
+            let current = current?;
+            let expected =
+                face.camera.projection_matrix() * face.camera.view_matrix(&face.transform);
+            return (current.kind == Some(acacia_render::CameraSourceKind::Camera3D)
+                && current.entity == Some(face.entity)
+                && view.entity == Some(face.entity)
+                && current.target_texture == Some(face.camera.target_texture)
+                && view.target_texture == current.target_texture
+                && view.unjittered_view_projection == expected)
+                .then(|| (face.entity, face.camera.clone(), face.transform));
+        }
+        // A probe entity without its scoped face must never borrow the primary
+        // camera. Real authored-camera captures retain their normal selection.
+        if current.is_some_and(|current| {
+            current.kind == Some(acacia_render::CameraSourceKind::Camera3D)
+                && current
+                    .entity
+                    .is_some_and(|entity| world.get_component::<Camera3D>(entity).is_none())
+        }) {
+            return None;
+        }
+    }
     let exclusive = ExclusiveCamera3D::of(world);
     let current = world
         .get_resource::<CurrentRenderCamera>()

@@ -8,6 +8,8 @@ use crate::pass::{MultiviewConfig, PassId, PassKind, StencilPassConfig};
 use crate::resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 
 mod depth_array;
+mod packed_alpha;
+mod packed_color;
 
 /// Builder for declaring a pass's resource inputs and outputs.
 ///
@@ -187,6 +189,17 @@ impl<'g> PassBuilder<'g> {
         self.sample(res_id);
     }
 
+    /// Sample an existing multisampled attachment instead of its resolve.
+    /// The attachment stays sampleable and resident through this pass.
+    pub fn read_multisampled(&mut self, name: &str) {
+        assert!(
+            self.graph.sample_count() > 1,
+            "multisampled reads need multisampling"
+        );
+        let resource = self.lookup_resource(name);
+        self.sample_attachment(resource);
+    }
+
     /// Fallible variant of `read`.
     pub fn try_read(&mut self, name: &str) -> Result<(), RenderGraphError> {
         let res_id = self.try_lookup_resource(name)?;
@@ -201,6 +214,31 @@ impl<'g> PassBuilder<'g> {
         let pass = &mut self.graph.passes[self.pass_id.0 as usize];
         pass.reads.push(res_id);
         pass.sampled.push(res_id);
+        if let Some(inputs) = self.graph.resources[res_id.0 as usize].packed_color {
+            self.sample_attachment(inputs.depth);
+            if let Some(normal) = inputs.normal {
+                self.sample_attachment(normal);
+            }
+        }
+        if let Some(inputs) = self.graph.resources[res_id.0 as usize].packed_alpha {
+            self.sample_attachment(inputs.model);
+            self.sample_attachment(inputs.depth);
+        }
+    }
+
+    // Raw attachment dependencies also survive building at1x and selecting MSAA later.
+    fn sample_attachment(&mut self, resource: VirtualResourceId) {
+        let readers = &mut self.graph.resources[resource.0 as usize].readers;
+        if !readers.contains(&self.pass_id) {
+            readers.push(self.pass_id);
+        }
+        let pass = &mut self.graph.passes[self.pass_id.0 as usize];
+        if !pass.reads.contains(&resource) {
+            pass.reads.push(resource);
+        }
+        if !pass.sampled_multisampled.contains(&resource) {
+            pass.sampled_multisampled.push(resource);
+        }
     }
 
     /// Read a previously written buffer resource.
@@ -529,6 +567,8 @@ impl<'g> PassBuilder<'g> {
             writer: None,
             writers: Vec::new(),
             readers: Vec::new(),
+            packed_alpha: None,
+            packed_color: None,
         });
         self.graph.resource_names.insert(name.to_string(), id);
         Ok(id)

@@ -38,7 +38,8 @@ impl RenderFeature for TerrainForwardFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        if graph.has_resource("albedo") || !graph.has_resource("hdr") {
+        let scene = graph.scene_color().to_owned();
+        if graph.has_resource("albedo") || !graph.has_resource(&scene) {
             return;
         }
         let format = world
@@ -47,7 +48,7 @@ impl RenderFeature for TerrainForwardFeature {
             .unwrap_or_default()
             .hdr_format;
         graph.add_pass("terrain_forward", |builder| {
-            builder.write_to("hdr");
+            builder.write_to(&scene);
             builder.read_depth("depth");
             let lighting = LightingInputs::read(builder);
             builder.set_execute_with_world(move |ctx, world, res| {
@@ -60,9 +61,11 @@ impl RenderFeature for TerrainForwardFeature {
                 let Some(group) = world.get_resource::<LightingGroup>() else {
                     return;
                 };
-                let variant = group
-                    .layouts
-                    .variant(res.gpu, crate::pipeline::terrain_fragment_texture_count());
+                let variant = group.layouts.variant(
+                    res.gpu,
+                    crate::pipeline::terrain_fragment_texture_count(),
+                    false,
+                );
                 let lighting_key = group.layouts.layout(variant);
                 let Ok(camera_layout) = res.bind_groups.get_layout(camera.layout) else {
                     return;

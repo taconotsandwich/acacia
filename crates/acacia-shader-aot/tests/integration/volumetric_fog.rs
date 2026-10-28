@@ -228,7 +228,9 @@ impl Resource for FogView {}
 
 fn render_fog_view(world: &mut World) {
     let view = world.resource::<FogView>().0;
-    drive_render_pipeline(world, |world, frame| frame.render_output(world, view));
+    drive_render_pipeline(world, |world, frame| {
+        frame.render_output(world, view);
+    });
 }
 
 /// The camera at the origin, looking down +Z with +Y up.

@@ -307,6 +307,21 @@ pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
         root_source: TERRAIN_FORWARD_WGSL,
         includes: &[
             (
+                "shaders/pbr/shading/lightmaps.wgsl",
+                include_str!(concat!(
+                    env!("OUT_DIR"),
+                    "/shaders/pbr/shading/lightmaps.wgsl"
+                )),
+            ),
+            (
+                "shaders/pbr/shading/lookup.wgsl",
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/pbr/shading/lookup.wgsl")),
+            ),
+            (
+                "shaders/pbr/shading/probes.wgsl",
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/pbr/shading/probes.wgsl")),
+            ),
+            (
                 "shaders/common/uniforms.wgsl",
                 include_str!(concat!(env!("OUT_DIR"), "/shaders/common/uniforms.wgsl")),
             ),
@@ -384,12 +399,26 @@ pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
                 include_str!(concat!(env!("OUT_DIR"), "/shaders/common/sh_l2.wgsl")),
             ),
             (
+                "shaders/common/gbuffer_codec.wgsl",
+                include_str!(concat!(
+                    env!("OUT_DIR"),
+                    "/shaders/common/gbuffer_codec.wgsl"
+                )),
+            ),
+            (
                 "shaders/light/data.wgsl",
                 include_str!(concat!(env!("OUT_DIR"), "/shaders/light/data.wgsl")),
             ),
             (
                 "shaders/pbr/brdf.wgsl",
                 include_str!(concat!(env!("OUT_DIR"), "/shaders/pbr/brdf.wgsl")),
+            ),
+            (
+                "shaders/common/gbuffer_header.wgsl",
+                include_str!(concat!(
+                    env!("OUT_DIR"),
+                    "/shaders/common/gbuffer_header.wgsl"
+                )),
             ),
             (
                 "shaders/pbr/shading/surface.wgsl",
@@ -408,6 +437,13 @@ pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
             (
                 "shaders/pbr/shading/hair.wgsl",
                 include_str!(concat!(env!("OUT_DIR"), "/shaders/pbr/shading/hair.wgsl")),
+            ),
+            (
+                "shaders/pbr/diffusion_profile.wgsl",
+                include_str!(concat!(
+                    env!("OUT_DIR"),
+                    "/shaders/pbr/diffusion_profile.wgsl"
+                )),
             ),
             (
                 "shaders/pbr/shading/punctual.wgsl",
@@ -450,9 +486,15 @@ pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
     },
     acacia_shader::ShaderVariantSet {
         name: "terrain_gbuffer",
-        root_path: "terrain/terrain_gbuffer.wgsl",
+        root_path: "shaders/terrain/terrain_gbuffer.wgsl",
         root_source: TERRAIN_GBUFFER_WGSL,
-        includes: &[],
+        includes: &[(
+            "shaders/common/gbuffer_codec.wgsl",
+            include_str!(concat!(
+                env!("OUT_DIR"),
+                "/shaders/common/gbuffer_codec.wgsl"
+            )),
+        )],
         define_sets: &[&[]],
     },
     acacia_shader::ShaderVariantSet {

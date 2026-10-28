@@ -172,6 +172,20 @@ impl LitScene {
         shaders: &Arc<ShaderLibrary>,
         config: Config,
     ) -> Self {
+        Self::with_hdr_format(
+            gpu,
+            shaders,
+            config,
+            RenderTargetSettings::default().hdr_format,
+        )
+    }
+
+    pub(in crate::lighting) fn with_hdr_format(
+        gpu: &GpuDevice,
+        shaders: &Arc<ShaderLibrary>,
+        config: Config,
+        hdr_format: acacia_gpu::TextureFormat,
+    ) -> Self {
         let mut app = App::new();
         app.add_plugins(DefaultPlugins);
         app.add_resource(ShaderVariantCache::new(shaders.clone()));
@@ -180,6 +194,7 @@ impl LitScene {
         // After the render core inserts the default settings, before the
         // plugins that build their pipelines at the sample count they name.
         app.add_resource(RenderTargetSettings {
+            hdr_format,
             sample_count: config.samples,
             render_scale: config.scale,
             ..Default::default()
@@ -248,6 +263,37 @@ impl LitScene {
         }
     }
 
+    /// Install the existing SSR path while keeping the pixel observer last.
+    pub(in crate::lighting) fn add_ssr(&mut self, config: acacia_post::SsrConfig) {
+        self.app
+            .add_plugin(acacia_material::AdvancedRenderingPlugin::with_config(
+                acacia_material::AdvancedRenderingConfig {
+                    ssr: Some(config),
+                    ..Default::default()
+                },
+            ));
+        let pipeline = self.app.world.resource_mut::<RenderPipeline>();
+        let observer = acacia_render::RenderFeature::id(&PixelProbe);
+        assert!(pipeline.remove_feature(observer));
+        let tonemap = pipeline.feature_index("acacia::tonemap").unwrap();
+        pipeline.insert_feature(tonemap, Box::new(PixelProbe));
+        assert!(
+            pipeline.feature_index("acacia::ssr").unwrap()
+                < pipeline.feature_index(observer).unwrap()
+        );
+    }
+
+    pub(in crate::lighting) fn wall_entity(&self) -> Entity {
+        self.wall
+    }
+
+    pub(in crate::lighting) fn without_temporal_accumulation(&mut self) {
+        self.app
+            .world
+            .resource_mut::<RenderPipeline>()
+            .remove_feature("acacia::temporal_aa");
+    }
+
     pub(in crate::lighting) fn world_mut(&mut self) -> &mut acacia_ecs::World {
         &mut self.app.world
     }
@@ -288,6 +334,69 @@ impl LitScene {
             .unwrap()
             .exposure
             .ev100 = ev100;
+    }
+
+    pub(in crate::lighting) fn orient_receiver(&mut self, rotation: Quat, culling_mask: u32) {
+        let (_, source) = camera();
+        *self
+            .app
+            .world
+            .get_component_mut::<GlobalTransform3D>(self.camera)
+            .unwrap() = GlobalTransform3D {
+            position: rotation * source.position,
+            rotation: rotation * source.rotation,
+            scale: source.scale,
+        };
+        self.app
+            .world
+            .get_component_mut::<Camera3D>(self.camera)
+            .unwrap()
+            .culling_mask = culling_mask;
+        let wall = self
+            .app
+            .world
+            .get_component_mut::<GlobalTransform3D>(self.wall)
+            .unwrap();
+        wall.position = rotation * Vec3::new(0.0, 0.0, -0.5);
+        wall.rotation = rotation;
+    }
+
+    /// Tilt only the receiver; the authored camera and its readback stay fixed.
+    pub(in crate::lighting) fn tilt_receiver(&mut self, rotation: Quat) {
+        let wall = self
+            .app
+            .world
+            .get_component_mut::<GlobalTransform3D>(self.wall)
+            .unwrap();
+        wall.position = rotation * Vec3::new(0.0, 0.0, -0.5);
+        wall.rotation = rotation;
+    }
+
+    pub(in crate::lighting) fn set_exposure(&mut self, ev100: f32) {
+        self.app
+            .world
+            .get_component_mut::<Camera3D>(self.camera)
+            .unwrap()
+            .exposure
+            .ev100 = ev100;
+    }
+
+    pub(in crate::lighting) fn duplicate_camera(&mut self) -> Entity {
+        let camera = self
+            .app
+            .world
+            .get_component::<Camera3D>(self.camera)
+            .unwrap()
+            .clone();
+        let transform = *self
+            .app
+            .world
+            .get_component::<GlobalTransform3D>(self.camera)
+            .unwrap();
+        let entity = self.app.world.spawn();
+        self.app.world.add_component(entity, camera);
+        self.app.world.add_component(entity, transform);
+        entity
     }
 
     pub(in crate::lighting) fn render(&mut self) -> Frame {

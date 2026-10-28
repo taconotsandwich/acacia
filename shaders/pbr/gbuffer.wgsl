@@ -42,11 +42,11 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> GBuff
 #endif
 
     // Deferred surfaces have no specular lobe, so their F0 is grey.
-    out.albedo = vec4<f32>(surface.base_color.rgb, encode_dielectric_f0(surface.specular_f0.r));
+    out.albedo = gbuffer_pack_albedo(vec4<f32>(surface.base_color.rgb, encode_dielectric_f0(surface.specular_f0.r)), surface.gi_index);
     // A Hair surface keeps its strand where the normal goes.
     let hair = surface.model == SHADING_MODEL_HAIR;
-    out.normal = vec4<f32>(select(surface.normal, surface.aniso_t, hair), surface.occlusion);
-    out.metallic_roughness = vec2<f32>(surface.metallic, surface.roughness);
+    out.normal = gbuffer_pack_normal(select(surface.normal, surface.aniso_t, hair), surface.lightmap_uv);
+    out.metallic_roughness = gbuffer_pack_mr(vec2<f32>(surface.metallic, surface.roughness), surface.occlusion);
     let slab = encode_gbuffer_slab(surface, gbuffer_extension());
     out.emissive = vec4<f32>(surface.emissive * camera.pre_exposure, slab.t);
     out.model = slab.model;
@@ -72,8 +72,8 @@ fn gbuffer_extension() -> u32 {
 // as the G-buffer lays them out, for the screen-space effects of the
 // forward paths.
 struct DepthNormalOutput {
-    @location(0) normal: vec4<f32>,
-    @location(1) metallic_roughness: vec2<f32>,
+    @location(0) normal: vec4<u32>,
+    @location(1) metallic_roughness: vec2<u32>,
 #ifdef ALPHA_TO_COVERAGE
     @builtin(sample_mask) coverage: u32,
 #endif
@@ -114,8 +114,8 @@ fn fs_depth_normal(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     let coverage = alpha_coverage(surface);
 
     var out: DepthNormalOutput;
-    out.normal = vec4<f32>(surface.normal, surface.occlusion);
-    out.metallic_roughness = vec2<f32>(surface.metallic, surface.roughness);
+    out.normal = gbuffer_pack_normal(surface.normal, surface.lightmap_uv);
+    out.metallic_roughness = gbuffer_pack_mr(vec2<f32>(surface.metallic, surface.roughness), surface.occlusion);
 #ifdef ALPHA_TO_COVERAGE
     out.coverage = coverage;
 #endif

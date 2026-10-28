@@ -1,3 +1,4 @@
+#import "../common/gbuffer_codec.wgsl"
 // Terrain fragment stage — writes the GBuffer.
 //
 // Spec the design notes §11.3. Samples up to 4 splatmaps (16 layers
@@ -56,7 +57,7 @@
 // The deferred G-buffer the terrain shares with meshes, encoded as
 // shaders/pbr/gbuffer_encode.wgsl encodes it: albedo alpha holds the square
 // root of the dielectric F0, and the model target the shading model header.
-struct GBufferOutput {
+struct TerrainSurface {
     @location(0) albedo: vec4<f32>,
     @location(1) normal: vec4<f32>,
     @location(2) metallic_roughness: vec2<f32>,
@@ -330,7 +331,7 @@ fn apply_lod_overlay(albedo: vec3<f32>, lod_level: f32) -> vec3<f32> {
     return mix(albedo, tint, LOD_OVERLAY_TINT_RATIO);
 }
 
-fn terrain_surface(in: VertexOutput) -> GBufferOutput {
+fn terrain_surface(in: VertexOutput) -> TerrainSurface {
     let world_xz = in.world_position.xz;
     // Hole discard (spec §3 "Hole Mask" + §11 `TERRAIN_HOLES`). A
     // fragment lands on a hole when any of its enclosing cell's four
@@ -378,7 +379,7 @@ fn terrain_surface(in: VertexOutput) -> GBufferOutput {
     let roughness = 0.5;
     let metallic = 0.0;
 
-    var out: GBufferOutput;
+    var out: TerrainSurface;
     // The world normal itself, and no occlusion, as the material G-buffer pass
     // writes them: the float target holds a signed normal, which the passes
     // that read the G-buffer take as it is.
@@ -525,7 +526,17 @@ fn terrain_surface(in: VertexOutput) -> GBufferOutput {
     return out;
 }
 
+struct GBufferOutput {
+    @location(0) albedo: vec4<u32>,
+    @location(1) normal: vec4<u32>,
+    @location(2) metallic_roughness: vec2<u32>,
+    @location(3) emissive: vec4<f32>,
+    @location(4) model: vec4<u32>,
+};
 @fragment
 fn fs_main(in: VertexOutput) -> GBufferOutput {
-    return terrain_surface(in);
+    let surface = terrain_surface(in);
+    return GBufferOutput(gbuffer_pack_albedo(surface.albedo, 0u),
+        gbuffer_pack_normal(surface.normal.xyz, vec2<f32>(0.0)),
+        gbuffer_pack_mr(surface.metallic_roughness, surface.normal.a), surface.emissive, surface.model);
 }

@@ -34,9 +34,10 @@ impl RenderFeature for TransparentFeature {
             .unwrap_or_default();
         let hdr_format = target_settings.hdr_format;
 
+        let scene = graph.scene_color().to_owned();
         graph.add_pass("transparent", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
-            b.write_color("hdr", hdr_format);
+            b.write_color(&scene, hdr_format);
             b.read_depth("depth");
             let lighting = LightingInputs::read(b);
             crate::vertex_media::VertexMedia::read(b);
@@ -76,6 +77,7 @@ impl RenderFeature for TransparentFeature {
                     .as_deref()
                     .and_then(|pipeline| lighting.bind(world, res, pipeline.forward_lighting));
 
+                let instance_indices = draw_lists.instance_indices();
                 let pass = ctx.pass();
                 // Track both the active kind (so we know whether to rebind the
                 // per-kind bind groups) and the exact pipeline pointer (so we
@@ -233,7 +235,11 @@ impl RenderFeature for TransparentFeature {
                             1,
                         );
                     } else {
-                        pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
+                        let index = instance_indices
+                            .get(&cmd.entity_index)
+                            .copied()
+                            .unwrap_or(0);
+                        pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, index..index + 1);
                     }
                 }
             });

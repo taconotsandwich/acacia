@@ -44,17 +44,41 @@ impl RenderFeature for GBufferFeature {
             .unwrap_or_default()
             .depth_format;
 
+        let packed = crate::subsurface::profile_usage(world).packed;
+        let ssr_attempt = acacia_post::SsrTemporalState::producer_attempt(
+            world,
+            graph,
+            acacia_post::ssr_temporal::SsrProducer::GBuffer,
+        );
         graph.add_pass("gbuffer", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
-            b.write_color("albedo", acacia_gpu::api::TextureFormat::Rgba8Unorm);
-            b.write_color("normal", acacia_gpu::api::TextureFormat::Rgba16Float);
+            b.write_color("albedo", acacia_gpu::api::TextureFormat::Rgba16Uint);
+            b.write_color("normal", acacia_gpu::api::TextureFormat::Rgba16Uint);
             b.write_color(
                 "metallic_roughness",
-                acacia_gpu::api::TextureFormat::Rg8Unorm,
+                acacia_gpu::api::TextureFormat::Rg16Uint,
             );
             b.write_color("emissive", acacia_gpu::api::TextureFormat::Rgba16Float);
             b.write_color("model", acacia_gpu::api::TextureFormat::Rgba8Uint);
             b.write_depth("depth", depth_format);
+            b.set_packed_color(
+                "normal",
+                "depth",
+                acacia_render::resource::PackedColorKind::Normal,
+            );
+            b.set_packed_color(
+                "metallic_roughness",
+                "depth",
+                acacia_render::resource::PackedColorKind::MetallicRoughness,
+            );
+            b.set_packed_color(
+                "albedo",
+                "depth",
+                acacia_render::resource::PackedColorKind::Albedo,
+            );
+            if packed {
+                b.set_packed_alpha("emissive", "model", "depth");
+            }
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(pipeline_res) = world.get_resource::<PbrPipelineRes>() else {
                     tracing::warn!("gbuffer: PbrPipelineRes missing");
@@ -74,6 +98,9 @@ impl RenderFeature for GBufferFeature {
                 };
 
                 if draw_lists.gbuffer.is_empty() {
+                    if let Some(attempt) = &ssr_attempt {
+                        attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::GBuffer);
+                    }
                     return;
                 }
 
@@ -85,7 +112,7 @@ impl RenderFeature for GBufferFeature {
                     .gbuffer
                     .iter()
                     .map(|cmd| (cmd, MaterialPassMask::GBUFFER));
-                draw_pbr(pass, world, res, draws, |cmd| {
+                let encoded = draw_pbr(pass, world, res, draws, |cmd| {
                     if cmd.instances.is_some() {
                         pipeline_res
                             .static_pipeline_for(cmd.alpha_mode, false, cmd.double_sided)
@@ -94,6 +121,11 @@ impl RenderFeature for GBufferFeature {
                         pipeline_res.opaque_pipeline(cmd.crossfade, cmd.double_sided)
                     }
                 });
+                if encoded {
+                    if let Some(attempt) = &ssr_attempt {
+                        attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::GBuffer);
+                    }
+                }
             });
         });
     }

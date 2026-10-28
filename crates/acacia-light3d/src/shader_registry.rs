@@ -6,7 +6,7 @@
 //! compilation via [`acacia_shader::validate_variant_set`].
 //!
 //! Feed sites covered:
-//! * `ibl_brdf_lut.rs` / `ibl_filter.rs` — plain static compute modules,
+//! * `lighting_lookup.rs` / `ibl_filter.rs` — plain static compute modules,
 //!   each with a single define-free variant.
 //!
 //! `components.rs`, `node_descriptors.rs` and `bake.rs` contain no shader

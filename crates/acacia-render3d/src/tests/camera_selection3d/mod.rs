@@ -151,3 +151,75 @@ fn a_disabled_exclusive_camera_leaves_no_camera_to_render() {
     world.remove_resource::<ExclusiveCamera3D>();
     assert_eq!(main_entity(&world), Some(authored));
 }
+
+#[test]
+fn probe_snapshot_is_scoped_and_missing_or_mismatched_faces_never_use_primary() {
+    let mut world = world();
+    let main = spawn_camera(&mut world, 3);
+    let probe = world.spawn();
+    world.add_component(probe, GlobalTransform3D::identity());
+    world.insert_resource(CurrentRenderCameraOutput {
+        clear_mode: acacia_render::CameraClearMode::Sky,
+        clears_color: true,
+        clears_depth: true,
+        draws_sky: true,
+        environment_effects: acacia_render::EnvironmentEffects::ALL,
+        pre_exposure: 1.0,
+        capture: true,
+        motion_vectors: false,
+        jitters: false,
+    });
+    draw(&mut world, probe);
+    assert_eq!(render_entity(&world), None);
+    let camera = Camera3D {
+        target_texture: 7,
+        ..Default::default()
+    };
+    let transform = GlobalTransform3D {
+        position: glam::Vec3::new(2.0, 3.0, 4.0),
+        ..Default::default()
+    };
+    let view = crate::current_render_view_from_camera3d(probe, &camera, &transform);
+    world.resource_mut::<CurrentRenderCamera>().target_texture = Some(7);
+    world.insert_resource(view);
+    world.insert_resource(CaptureCamera3D {
+        entity: probe,
+        camera,
+        transform,
+    });
+    let (entity, camera, got_transform) = render_camera3d(&world).unwrap();
+    assert_eq!(entity, probe);
+    assert_eq!(got_transform, transform);
+    assert_eq!(camera.target_texture, 7);
+    assert!(world.get_component::<Camera3D>(probe).is_none());
+    assert_eq!(
+        world
+            .get_component::<GlobalTransform3D>(probe)
+            .unwrap()
+            .position,
+        glam::Vec3::ZERO
+    );
+    world.resource_mut::<CurrentRenderCamera>().target_texture = Some(8);
+    assert_eq!(render_entity(&world), None);
+    world.resource_mut::<CurrentRenderCamera>().target_texture = Some(7);
+    world.resource_mut::<CurrentRenderView>().entity = Some(main);
+    assert_eq!(render_entity(&world), None);
+    world.insert_resource(view);
+    world
+        .resource_mut::<CurrentRenderView>()
+        .unjittered_view_projection = glam::Mat4::IDENTITY;
+    assert_eq!(render_entity(&world), None);
+    world.remove_resource::<CaptureCamera3D>();
+    draw(&mut world, main);
+    assert_eq!(
+        render_entity(&world),
+        Some(main),
+        "authored camera captures retain selection"
+    );
+    world.resource_mut::<CurrentRenderCameraOutput>().capture = false;
+    assert_eq!(
+        render_entity(&world),
+        Some(main),
+        "the following normal output uses its camera"
+    );
+}

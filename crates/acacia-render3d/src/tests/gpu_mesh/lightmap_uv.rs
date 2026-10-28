@@ -1,5 +1,5 @@
 use acacia_core::AssetId;
-use acacia_gpu::{BufferStore, BufferUsages};
+use acacia_gpu::BufferStore;
 use acacia_loader::Handle;
 use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
 
@@ -28,7 +28,7 @@ fn loaded_triangle(uv_sets: Vec<Vec<[f32; 2]>>) -> Handle<Mesh> {
 }
 
 #[test]
-fn lightmap_uvs_upload_as_their_own_vertex_stream() {
+fn lightmap_uvs_upload_in_the_canonical_surface_stream() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
@@ -42,19 +42,25 @@ fn lightmap_uvs_upload_as_their_own_vertex_stream() {
     let stream = store
         .get_or_upload(&lit, &gpu, &mut buffers)
         .expect("a loaded mesh uploads")
-        .lightmap_uv_buffer
-        .expect("the second UV set uploads as the lightmap stream");
-    let buffer = buffers.get(stream).expect("the stream buffer is live");
-    assert!(buffer.usage().contains(BufferUsages::VERTEX));
-    let expected = bytemuck::cast_slice::<[f32; 2], u8>(&lightmap);
+        .vertex_buffer;
+    let buffer = buffers.get(stream).expect("the vertex buffer is live");
+    let expected = lit.get().expect("loaded mesh").interleaved_vertex_data();
     let bytes = pollster::block_on(gpu.read_buffer(buffer, 0..expected.len() as u64, None))
         .expect("the stream reads back");
     assert_eq!(bytes, expected);
+    let vertices = bytemuck::cast_slice::<u8, acacia_mesh::SurfaceVertex>(&bytes);
+    assert_eq!(
+        vertices
+            .iter()
+            .map(|vertex| vertex.lightmap_uv)
+            .collect::<Vec<_>>(),
+        lightmap
+    );
 
-    let without = store
-        .get_or_upload(&plain, &gpu, &mut buffers)
-        .expect("a loaded mesh uploads");
-    assert!(without.lightmap_uv_buffer.is_none());
+    let plain_data = plain.get().expect("loaded mesh").surface_vertices();
+    assert!(plain_data
+        .iter()
+        .all(|vertex| vertex.lightmap_uv == [0.0; 2]));
 
     assert!(store.remove(lit.id(), &mut buffers));
     assert!(

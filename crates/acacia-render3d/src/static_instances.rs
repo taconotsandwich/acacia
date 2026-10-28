@@ -114,6 +114,7 @@ struct EntryGpu {
 struct Entry {
     /// The batches whose instances are on the GPU.
     batches: Vec<StaticInstanceBatch>,
+    instances: Vec<InstanceData>,
     pending: Option<PendingUpload>,
     gpu: Option<EntryGpu>,
 }
@@ -171,6 +172,47 @@ impl StaticInstanceBatches {
         true
     }
 
+    /// Refresh baked-lighting metadata without changing static geometry or material.
+    pub fn set_gi_indices(&mut self, indices: &std::collections::HashMap<u32, u32>) {
+        for entry in self.entries.values_mut() {
+            let (records, batches) = entry
+                .pending
+                .as_ref()
+                .map_or((&entry.instances, &entry.batches), |pending| {
+                    (&pending.instances, &pending.batches)
+                });
+            let mut updated = records.clone();
+            for record in &mut updated {
+                record.gi_index = 0;
+            }
+            for batch in batches {
+                let eligible = batch.mesh.get().is_some_and(|mesh| {
+                    mesh.lightmap_uvs().is_some_and(|uvs| {
+                        uvs.iter()
+                            .flatten()
+                            .all(|value| value.is_finite() && (0.0..=1.0).contains(value))
+                    })
+                });
+                if !eligible {
+                    continue;
+                }
+                for record in &mut updated[batch.range.first as usize..batch.range.end() as usize] {
+                    record.gi_index = indices.get(&record.entity_index).copied().unwrap_or(0);
+                }
+            }
+            if updated
+                .iter()
+                .zip(records)
+                .any(|(updated, original)| updated.gi_index != original.gi_index)
+            {
+                entry.pending = Some(PendingUpload {
+                    instances: updated,
+                    batches: batches.clone(),
+                });
+            }
+        }
+    }
+
     pub fn contains(&self, owner: StaticInstanceOwner) -> bool {
         self.entries.contains_key(&owner)
     }
@@ -226,6 +268,7 @@ impl StaticInstanceBatches {
             .filter_map(|(owner, entry)| {
                 let pending = entry.pending.take()?;
                 entry.batches = pending.batches;
+                entry.instances.clone_from(&pending.instances);
                 Some((*owner, pending.instances))
             })
             .collect()

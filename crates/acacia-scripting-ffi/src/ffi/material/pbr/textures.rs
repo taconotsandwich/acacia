@@ -1,8 +1,7 @@
-use acacia_core::AssetId;
-use acacia_image::Texture;
+use acacia_core::{Asset, AssetId};
 use acacia_loader::Handle;
 
-fn write_texture_words(texture: Option<&Handle<Texture>>, words: &mut [u32]) {
+fn write_asset_words<T: Asset>(texture: Option<&Handle<T>>, words: &mut [u32]) {
     let bytes = texture
         .map(|texture| *texture.id().uuid().as_bytes())
         .unwrap_or([0; 16]);
@@ -11,7 +10,7 @@ fn write_texture_words(texture: Option<&Handle<Texture>>, words: &mut [u32]) {
     }
 }
 
-fn read_texture_words(words: &[u32]) -> Option<Handle<Texture>> {
+fn read_asset_words<T: Asset>(words: &[u32]) -> Option<Handle<T>> {
     let mut bytes = [0; 16];
     for (bytes, word) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(words) {
         bytes.copy_from_slice(&word.to_be_bytes());

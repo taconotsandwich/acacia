@@ -115,7 +115,8 @@ LightmapScale = 2.0
     }
     baked.write().unwrap();
     assert_eq!(
-        LightmapData::decode(&std::fs::read(&baked.lightmaps[0].path).unwrap()).unwrap(),
+        LightmapData::from_source(&std::fs::read_to_string(&baked.lightmaps[0].path).unwrap())
+            .unwrap(),
         baked.lightmaps[0].data
     );
     std::fs::write(

@@ -76,6 +76,7 @@ impl Material for UnlitMaterial {
     fn gpu_signature_for_textures(
         &self,
         texture_bindings: &MaterialTextureBindings,
+        _profiles: Option<&crate::DiffusionProfileTable>,
     ) -> MaterialGpuSignature {
         MaterialGpuSignature::new(
             MaterialPipelineKind::Unlit,

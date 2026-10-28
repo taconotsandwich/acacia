@@ -29,3 +29,16 @@ impl RenderFeature for OpaqueUnlitFeature {
         Self::build_unlit_forward(graph, world);
     }
 }
+
+impl OpaqueUnlitFeature {
+    fn record_ssr_completion(
+        attempt: Option<&acacia_post::ssr_temporal::SsrAttempt>,
+        encoded: bool,
+    ) {
+        if encoded {
+            if let Some(attempt) = attempt {
+                attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::OpaqueUnlit);
+            }
+        }
+    }
+}

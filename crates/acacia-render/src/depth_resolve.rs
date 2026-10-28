@@ -9,6 +9,9 @@
 //! depth resolves with it, taking the nearest sample's motion, so a pixel
 //! moves with the surface it shows.
 
+mod packed;
+use packed::PackedResolveGpu;
+
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -40,6 +43,7 @@ pub(crate) const DEPTH_RESOLVE_SHADER: &str = "depth_resolve";
 
 /// The define of the variant that also resolves [`MOTION`].
 pub(crate) const MOTION_DEFINE: &str = "MOTION";
+pub(crate) const NEAREST_ALPHA_DEFINE: &str = "NEAREST_ALPHA";
 
 /// A resolve the graph draws before the pass at `position` in its pass
 /// order: of the multisampled `depth`, and of the multisampled `motion` when
@@ -51,6 +55,8 @@ pub(crate) struct DepthResolve {
     pub(crate) motion: Option<VirtualResourceId>,
     /// An integer target resolved independently from the same nearest sample.
     pub(crate) companion: Option<VirtualResourceId>,
+    /// Raw model source for a classified float-alpha companion.
+    pub(crate) alpha_model: Option<VirtualResourceId>,
 }
 
 /// A multisampled texture and the single-sampled one it resolves into.
@@ -73,6 +79,7 @@ impl ResolveShader {
         gpu: &GpuDevice,
         package: &ShaderArtifactPackage,
         companion: Option<TextureSampleType>,
+        material_alpha: bool,
     ) -> Result<Self, GpuError> {
         let texture = |binding, sample_type| BindGroupLayoutEntry {
             binding,
@@ -87,10 +94,17 @@ impl ResolveShader {
         let entries = [
             texture(0, TextureSampleType::Depth),
             texture(1, companion.unwrap_or(TextureSampleType::Uint)),
+            texture(2, TextureSampleType::Uint),
         ];
         let bind_group_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: Some("acacia.depth_resolve.layout"),
-            entries: &entries[..if companion.is_some() { 2 } else { 1 }],
+            entries: &entries[..if material_alpha {
+                3
+            } else if companion.is_some() {
+                2
+            } else {
+                1
+            }],
         })?;
         let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("acacia.depth_resolve.pipeline_layout"),
@@ -115,6 +129,8 @@ pub struct DepthResolveGpu {
     depth: ResolveShader,
     motion: ResolveShader,
     companion: ResolveShader,
+    nearest_alpha: ResolveShader,
+    packed: Option<PackedResolveGpu>,
     pipelines: Mutex<HashMap<(TextureFormat, Option<TextureFormat>), RenderPipeline>>,
 }
 
@@ -127,15 +143,24 @@ impl DepthResolveGpu {
         gpu: &GpuDevice,
         depth: &ShaderArtifactPackage,
         motion: &ShaderArtifactPackage,
+        nearest_alpha: &ShaderArtifactPackage,
     ) -> Result<Self, GpuError> {
         Ok(Self {
-            depth: ResolveShader::new(gpu, depth, None)?,
+            packed: None,
+            depth: ResolveShader::new(gpu, depth, None, false)?,
             motion: ResolveShader::new(
                 gpu,
                 motion,
                 Some(TextureSampleType::Float { filterable: false }),
+                false,
             )?,
-            companion: ResolveShader::new(gpu, depth, Some(TextureSampleType::Uint))?,
+            companion: ResolveShader::new(gpu, depth, Some(TextureSampleType::Uint), false)?,
+            nearest_alpha: ResolveShader::new(
+                gpu,
+                nearest_alpha,
+                Some(TextureSampleType::Float { filterable: false }),
+                true,
+            )?,
             pipelines: Mutex::new(HashMap::new()),
         })
     }
@@ -235,9 +260,36 @@ impl DepthResolveGpu {
         source: &Texture,
         target: &Texture,
         format: TextureFormat,
+        model: Option<&Texture>,
+        packed: Option<crate::resource::PackedColorKind>,
         layers: u32,
     ) -> Result<(), GpuError> {
+        if let Some(kind) = packed {
+            return self
+                .packed
+                .as_ref()
+                .ok_or_else(|| GpuError::Command("packed carrier resolver unavailable".into()))?
+                .record(
+                    gpu, encoder, depth, source, target, format, kind, model, layers,
+                );
+        }
         let pipeline = self.pipeline(gpu, format, None)?;
+        let model = if format.sample_class(TextureAspect::All)
+            == Some(acacia_gpu::TextureSampleClass::Float)
+        {
+            Some(model.ok_or_else(|| {
+                GpuError::Command("material alpha resolve needs its raw model source".into())
+            })?)
+        } else {
+            None
+        };
+        let resolve = if format.sample_class(TextureAspect::All)
+            == Some(acacia_gpu::TextureSampleClass::Float)
+        {
+            &self.nearest_alpha
+        } else {
+            &self.companion
+        };
         for layer in 0..layers {
             let layer_view = |aspect| TextureViewDescriptor {
                 dimension: Some(TextureViewDimension::D2),
@@ -248,19 +300,27 @@ impl DepthResolveGpu {
             };
             let depth = depth.create_view(&layer_view(TextureAspect::DepthOnly));
             let source = source.create_view(&layer_view(TextureAspect::All));
+            let model = model.map(|model| model.create_view(&layer_view(TextureAspect::All)));
+            let mut entries = vec![
+                BindGroupEntry {
+                    binding: 0,
+                    resource: BindingResource::TextureView(&depth),
+                },
+                BindGroupEntry {
+                    binding: 1,
+                    resource: BindingResource::TextureView(&source),
+                },
+            ];
+            if let Some(model) = &model {
+                entries.push(BindGroupEntry {
+                    binding: 2,
+                    resource: BindingResource::TextureView(model),
+                });
+            }
             let bind_group = gpu.create_bind_group(&BindGroupDescriptor {
                 label: Some("acacia.depth_resolve.companion_bind_group"),
-                layout: &self.companion.bind_group_layout,
-                entries: &[
-                    BindGroupEntry {
-                        binding: 0,
-                        resource: BindingResource::TextureView(&depth),
-                    },
-                    BindGroupEntry {
-                        binding: 1,
-                        resource: BindingResource::TextureView(&source),
-                    },
-                ],
+                layout: &resolve.bind_group_layout,
+                entries: &entries,
             })?;
             let target = target.create_view(&layer_view(TextureAspect::All));
             let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
@@ -269,9 +329,15 @@ impl DepthResolveGpu {
                     view: &target,
                     depth_slice: None,
                     resolve_target: None,
-                    // The triangle covers every pixel, so nothing is loaded.
+                    // A float companion keeps the native RGB resolve and overwrites alpha alone.
                     ops: Operations {
-                        load: LoadOp::Clear(Color::TRANSPARENT),
+                        load: if format.sample_class(TextureAspect::All)
+                            == Some(acacia_gpu::TextureSampleClass::Float)
+                        {
+                            LoadOp::Load
+                        } else {
+                            LoadOp::Clear(Color::TRANSPARENT)
+                        },
                         store: StoreOp::Store,
                     },
                 })],
@@ -296,7 +362,12 @@ impl DepthResolveGpu {
             return Ok(pipeline.clone());
         }
         let is_depth = format.has_depth_aspect();
-        let resolve = if !is_depth {
+        let resolve = if !is_depth
+            && format.sample_class(TextureAspect::All)
+                == Some(acacia_gpu::TextureSampleClass::Float)
+        {
+            &self.nearest_alpha
+        } else if !is_depth {
             &self.companion
         } else if motion_format.is_some() {
             &self.motion
@@ -310,7 +381,14 @@ impl DepthResolveGpu {
                 Some(ColorTargetState {
                     format,
                     blend: None,
-                    write_mask: ColorWrites::ALL,
+                    write_mask: if !is_depth
+                        && format.sample_class(TextureAspect::All)
+                            == Some(acacia_gpu::TextureSampleClass::Float)
+                    {
+                        ColorWrites::ALPHA
+                    } else {
+                        ColorWrites::ALL
+                    },
                 })
             })
             .collect();
@@ -365,11 +443,24 @@ pub fn prepare_depth_resolve_gpu(world: &mut World) {
                 .package(&VariantKey::new(DEPTH_RESOLVE_SHADER, defines))
                 .ok()
         };
-        let (Some(depth), Some(motion)) = (package(&[]), package(&[MOTION_DEFINE])) else {
+        let (Some(depth), Some(motion), Some(nearest_alpha)) = (
+            package(&[]),
+            package(&[MOTION_DEFINE]),
+            package(&[NEAREST_ALPHA_DEFINE]),
+        ) else {
             return;
         };
-        match DepthResolveGpu::new(&gpu, depth, motion) {
-            Ok(resolve) => resolve,
+        match DepthResolveGpu::new(&gpu, depth, motion, nearest_alpha) {
+            Ok(mut resolve) => {
+                resolve.packed = match PackedResolveGpu::new(&gpu, shaders.library()) {
+                    Ok(packed) => Some(packed),
+                    Err(error) => {
+                        tracing::error!("packed carrier resolve unavailable: {error}");
+                        return;
+                    }
+                };
+                resolve
+            }
             Err(error) => {
                 tracing::error!("multisampled depth resolve unavailable: {error}");
                 return;
@@ -406,6 +497,7 @@ pub(crate) fn plan_depth_resolves(graph: &RenderGraph, pass_order: &[PassId]) ->
                     depth,
                     motion: motion.filter(|_| motion_drawn),
                     companion: None,
+                    alpha_model: None,
                 });
                 (depth_drawn, motion_drawn) = (false, false);
             }
@@ -415,30 +507,48 @@ pub(crate) fn plan_depth_resolves(graph: &RenderGraph, pass_order: &[PassId]) ->
             }
         }
     }
-    // Integer material data must use the nearest depth sample too, but may
-    // be consumed before object motion is written.
-    if let Some(&depth) = graph.resource_names.get("depth") {
-        for index in 0..graph.resources.len() {
-            let resource = VirtualResourceId(index as u32);
-            if Some(resource) == motion
-                || sample_resolve(graph, resource) != Some(SampleResolve::NearestSample)
-            {
-                continue;
+    // Material companions use their producer's raw inputs. Changed inputs
+    // invalidate the prior result even when the colour itself was not drawn.
+    let default_depth = graph.resource_names.get("depth").copied();
+    for index in 0..graph.resources.len() {
+        let resource = VirtualResourceId(index as u32);
+        if Some(resource) == motion
+            || !matches!(
+                sample_resolve(graph, resource),
+                Some(SampleResolve::NearestSample | SampleResolve::AverageWithNearestAlpha)
+            )
+        {
+            continue;
+        }
+        let inputs = graph.resources[index].packed_alpha;
+        let packed = graph.resources[index].packed_color;
+        let extra = inputs
+            .map(|inputs| inputs.model)
+            .or_else(|| packed.and_then(|inputs| inputs.normal));
+        let Some(depth) = inputs
+            .map(|inputs| inputs.depth)
+            .or_else(|| packed.map(|inputs| inputs.depth))
+            .or(default_depth)
+        else {
+            continue;
+        };
+        let mut drawn = false;
+        for (position, &pass_id) in pass_order.iter().enumerate() {
+            let pass = &graph.passes[pass_id.0 as usize];
+            if drawn && pass.sampled.contains(&resource) {
+                resolves.push(DepthResolve {
+                    position,
+                    depth,
+                    motion: None,
+                    companion: Some(resource),
+                    alpha_model: extra,
+                });
+                drawn = false;
             }
-            let mut drawn = false;
-            for (position, pass) in pass_order.iter().enumerate() {
-                let pass = &graph.passes[pass.0 as usize];
-                if drawn && pass.sampled.contains(&resource) {
-                    resolves.push(DepthResolve {
-                        position,
-                        depth,
-                        motion: None,
-                        companion: Some(resource),
-                    });
-                    drawn = false;
-                }
-                drawn |= pass.color_outputs.contains(&resource);
-            }
+            drawn |= [Some(resource), Some(depth), extra]
+                .into_iter()
+                .flatten()
+                .any(|input| graph.resources[input.0 as usize].writers.contains(&pass_id));
         }
     }
     resolves.sort_unstable_by_key(|resolve| resolve.position);

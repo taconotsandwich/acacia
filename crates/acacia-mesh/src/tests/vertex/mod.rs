@@ -3,9 +3,9 @@ use super::*;
 #[test]
 fn surface_vertex_layout_is_canonical() {
     let layout = SurfaceVertex::layout();
-    assert_eq!(SURFACE_VERTEX_STRIDE, 64);
-    assert_eq!(layout.array_stride, 64);
-    assert_eq!(layout.attributes.len(), 5);
+    assert_eq!(SURFACE_VERTEX_STRIDE, 72);
+    assert_eq!(layout.array_stride, 72);
+    assert_eq!(layout.attributes.len(), 6);
     assert_eq!(layout.attributes[4].offset, 48);
     assert_eq!(layout.attributes[4].shader_location, 4);
 }
@@ -29,4 +29,25 @@ fn normals_follow_deformed_triangle() {
         &[0, 1, 2],
     );
     assert!(normals.iter().all(|normal| *normal == [0.0, -1.0, 0.0]));
+}
+
+#[test]
+fn canonical_vertices_keep_material_and_lightmap_uvs_independent() {
+    let mut mesh = crate::primitives::cube_mesh();
+    mesh.positions = vec![[0.0; 3], [1.0, 0.0, 0.0]];
+    mesh.indices.clear();
+    mesh.normals = vec![[0.0, 1.0, 0.0]; 2];
+    mesh.tangents.clear();
+    mesh.vertex_format = VertexFormat::PositionNormalUv;
+    mesh.uvs = vec![[0.1, 0.2], [0.3, 0.4]];
+    mesh.uv_sets = vec![mesh.uvs.clone(), vec![[0.25, 0.75], [0.5, 1.0]]];
+    let vertices = mesh.surface_vertices();
+    assert_eq!(vertices[0].uv, [0.1, 0.2]);
+    assert_eq!(vertices[0].lightmap_uv, [0.25, 0.75]);
+    assert_eq!(vertices[1].lightmap_uv, [0.5, 1.0]);
+    mesh.uv_sets[1].pop();
+    assert!(mesh
+        .surface_vertices()
+        .iter()
+        .all(|vertex| vertex.lightmap_uv == [0.0; 2]));
 }

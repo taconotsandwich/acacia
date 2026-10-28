@@ -1,12 +1,13 @@
 use super::*;
-use acacia_light3d::{IblBrdfLut, IblPrefilteredEnv};
+use acacia_light3d::{IblPrefilteredEnv, BRDF_LUT_SIZE};
 use acacia_material::{Environment, ShadowMaps};
 use geometry::Target;
 
-/// G-buffer inputs, each one texel colour over the target: albedo, normal
-/// (occlusion in alpha), metallic-roughness, emissive.
+mod inputs;
+
+/// Pack the fixture's physical surface through the renderer's canonical codec.
 fn gbuffer_inputs(fixture: &Fixture, colors: [[u8; 4]; 4]) -> [api::TextureView; 4] {
-    colors.map(|color| scene::sampled_texture(&fixture.gpu, color).create_view(&Default::default()))
+    inputs::packed_inputs(fixture, colors)
 }
 
 /// A depth buffer over the target holding a surface at NDC depth 0.5, in
@@ -294,12 +295,43 @@ pub fn optional_lighting_groups_render(fixture: &Fixture) {
             usage: api::BufferUsages::UNIFORM,
         })
         .unwrap();
-    let texture = scene::sampled_texture(gpu, [255, 0, 0, 255]);
-    let brdf_lut = IblBrdfLut {
-        view: texture.create_view(&Default::default()),
-        texture,
-        sampler: sampler(),
+    let lookup = fixture.init.lighting_group.lookup();
+    let brdf_size = api::Extent3d {
+        width: BRDF_LUT_SIZE,
+        height: BRDF_LUT_SIZE,
+        depth_or_array_layers: 1,
     };
+    let original = crate::lighting::readback::texture_bytes(
+        gpu,
+        &lookup.texture,
+        0,
+        api::Origin3d::default(),
+        brdf_size,
+        8,
+    );
+    let write_brdf = |bytes: &[u8]| {
+        gpu.write_texture(
+            api::TexelCopyTextureInfo {
+                texture: &lookup.texture,
+                mip_level: 0,
+                origin: api::Origin3d::default(),
+                aspect: api::TextureAspect::All,
+            },
+            bytes,
+            api::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(BRDF_LUT_SIZE * 8),
+                rows_per_image: Some(BRDF_LUT_SIZE),
+            },
+            brdf_size,
+        )
+        .unwrap();
+    };
+    let red: Vec<u8> = [1.0, 0.0, 0.0, 1.0]
+        .into_iter()
+        .flat_map(|channel| half::f16::from_f32(channel).to_le_bytes())
+        .collect();
+    write_brdf(&red.repeat((BRDF_LUT_SIZE * BRDF_LUT_SIZE) as usize));
     let cube_array = prefiltered
         .texture
         .create_view(&api::TextureViewDescriptor {
@@ -308,7 +340,6 @@ pub fn optional_lighting_groups_render(fixture: &Fixture) {
         });
     let environment = Environment {
         prefiltered: Some((&cube_array, &prefiltered.sampler)),
-        brdf_lut: Some(&brdf_lut),
         irradiance: Some(&irradiance),
         reflection_probes: None,
     };
@@ -329,7 +360,10 @@ pub fn optional_lighting_groups_render(fixture: &Fixture) {
         spots: Some(&array),
     };
 
-    let shadowed = pipeline.variant == LightingVariant::Shadowed;
+    let shadowed = matches!(
+        pipeline.variant,
+        LightingVariant::Shadowed | LightingVariant::ShadowedReflections
+    );
     for bound_shadows in [false, true] {
         if bound_shadows && !shadowed {
             continue;
@@ -359,6 +393,7 @@ pub fn optional_lighting_groups_render(fixture: &Fixture) {
             );
         }
     }
+    write_brdf(&original);
 }
 
 mod split;

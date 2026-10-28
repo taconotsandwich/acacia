@@ -143,7 +143,7 @@ impl Plugin for AdvancedRenderingPlugin {
         if let Some(ssr_cfg) = cfg.ssr.clone() {
             insert_before_or_append(
                 pipeline,
-                "acacia::tonemap",
+                "acacia::deferred_lighting",
                 Box::new(SsrFeature::with_config(ssr_cfg)),
             );
         }

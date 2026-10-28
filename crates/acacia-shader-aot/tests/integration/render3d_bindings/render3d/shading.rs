@@ -83,7 +83,6 @@ pub fn blended_glass_reflects_the_ambient_transmissive_glass_does(fixture: &mut 
     let sources = LightingSources {
         environment: Some(Environment {
             prefiltered: None,
-            brdf_lut: None,
             irradiance: Some(&sky.sh),
             reflection_probes: None,
         }),
@@ -213,7 +212,7 @@ fn shade(
         .get_group(fixture.init.camera_ub.bind_group)
         .unwrap();
     let pipelines = &fixture.init.pbr_pipeline;
-    let lighting = fixture.lighting(pipelines.forward_lighting, sources);
+    let lighting = fixture.lighting(pipelines.opaque_lighting, sources);
     let forward = draw_pbr(
         fixture,
         pipelines.forward_opaque_pipeline(false, false),

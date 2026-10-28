@@ -42,14 +42,47 @@ pub const DEPTH_RESOLVE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: crate::depth_resolve::DEPTH_RESOLVE_SHADER,
     root_path: "shaders/render/depth_resolve.wgsl",
     root_source: DEPTH_RESOLVE,
-    includes: &[],
-    define_sets: &[&[], &[crate::depth_resolve::MOTION_DEFINE]],
+    includes: &[(
+        "shaders/common/gbuffer_header.wgsl",
+        include_str!(concat!(
+            env!("OUT_DIR"),
+            "/shaders/common/gbuffer_header.wgsl"
+        )),
+    )],
+    define_sets: &[
+        &[],
+        &[crate::depth_resolve::MOTION_DEFINE],
+        &[crate::depth_resolve::NEAREST_ALPHA_DEFINE],
+    ],
+};
+
+pub const PACKED_COLOR_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "packed_color_resolve",
+    root_path: "shaders/render/packed_color_resolve.wgsl",
+    root_source: include_str!(concat!(
+        env!("OUT_DIR"),
+        "/shaders/render/packed_color_resolve.wgsl"
+    )),
+    includes: &[(
+        "shaders/common/gbuffer_codec.wgsl",
+        include_str!(concat!(
+            env!("OUT_DIR"),
+            "/shaders/common/gbuffer_codec.wgsl"
+        )),
+    )],
+    define_sets: &[
+        &["ALBEDO"],
+        &["NORMAL"],
+        &["METALLIC_ROUGHNESS"],
+        &["NORMAL_FLOAT"],
+    ],
 };
 
 /// Shader surface installed by the shared render package in both 2D and 3D
 /// players. Every render graph resolves the multisampled depth its passes
 /// sample.
-pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] = &[DEPTH_RESOLVE_VARIANTS];
+pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] =
+    &[DEPTH_RESOLVE_VARIANTS, PACKED_COLOR_VARIANTS];
 
 /// Shader surface installed only when the 3D render package is present.
 /// acacia-material is the only crate that turns on acacia-render's
@@ -58,4 +91,8 @@ pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] = &[DEPTH_RESOLVE_VARIANTS];
 pub const RENDER3D_VARIANT_SETS: &[ShaderVariantSet] = &[IMMEDIATE_VARIANTS];
 
 /// Every shader variant set acacia-render can feed to the GPU.
-pub const VARIANT_SETS: &[ShaderVariantSet] = &[IMMEDIATE_VARIANTS, DEPTH_RESOLVE_VARIANTS];
+pub const VARIANT_SETS: &[ShaderVariantSet] = &[
+    IMMEDIATE_VARIANTS,
+    DEPTH_RESOLVE_VARIANTS,
+    PACKED_COLOR_VARIANTS,
+];

@@ -293,7 +293,7 @@ fn cloth_vertex_bytes_always_match_pipeline_layout() {
 
     let bytes = build_cloth_vertex_bytes(&[[1.0, 2.0, 3.0]], &mesh).unwrap();
 
-    assert_eq!(bytes.len(), 64);
+    assert_eq!(bytes.len(), 72);
 }
 
 #[test]
@@ -303,7 +303,7 @@ fn cloth_vertex_bytes_rebuild_deformed_normal_and_tangent_frames() {
         positions: vec![[0.0; 3]; 3],
         normals: vec![[0.0, 0.0, 1.0]; 3],
         uvs: uvs.clone(),
-        uv_sets: vec![uvs],
+        uv_sets: vec![uvs, vec![[0.25, 0.75]; 3]],
         colors: vec![[0.25, 0.5, 0.75, 1.0]; 3],
         tangents: vec![[0.0, 1.0, 0.0, -1.0]; 3],
         indices: vec![0, 1, 2],
@@ -318,11 +318,13 @@ fn cloth_vertex_bytes_rebuild_deformed_normal_and_tangent_frames() {
 
     let bytes = build_cloth_vertex_bytes(&positions, &mesh).unwrap();
 
-    assert_eq!(bytes.len(), 3 * 64);
+    assert_eq!(bytes.len(), 3 * 72);
     assert_eq!(read_f32(&bytes, 16), -1.0);
     assert_eq!(read_f32(&bytes, 32), 0.25);
     assert_eq!(read_f32(&bytes, 48), 1.0);
     assert_eq!(read_f32(&bytes, 60), 1.0);
+    assert_eq!(read_f32(&bytes, 64), 0.25);
+    assert_eq!(read_f32(&bytes, 68), 0.75);
 }
 
 fn read_f32(bytes: &[u8], offset: usize) -> f32 {
@@ -347,7 +349,7 @@ fn test_mesh() -> Mesh {
         positions: vec![[0.0, 0.0, 0.0]],
         normals: vec![[0.0, 1.0, 0.0]],
         uvs: uvs.clone(),
-        uv_sets: vec![uvs],
+        uv_sets: vec![uvs, vec![[0.25, 0.75]; 3]],
         colors: Vec::new(),
         tangents: vec![[1.0, 0.0, 0.0, 1.0]],
         indices: vec![0],

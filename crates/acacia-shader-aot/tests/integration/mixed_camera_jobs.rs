@@ -91,6 +91,10 @@ pub(super) fn composed_mixed_app(
             acacia_material::shader_registry::SHADER_VARIANT_SETS,
         ),
         (
+            "acacia-light3d",
+            acacia_light3d::shader_registry::VARIANT_SETS,
+        ),
+        (
             "acacia-render3d",
             acacia_render3d::shader_registry::VARIANT_SETS,
         ),
@@ -332,6 +336,13 @@ fn a_lit_camera2d_draws_over_or_clears_the_camera3d_it_follows() {
         &[
             // Sees world x in [0, 64]: the sprite covers the left half.
             (CameraClearMode::DontClear, FULL, 32.0, WHITE, red),
+            (
+                CameraClearMode::DontClear,
+                [0.5, 0.0, 0.5, 1.0],
+                64.0,
+                red,
+                red,
+            ),
             (CameraClearMode::SolidColor, FULL, 32.0, WHITE, TEAL_PIXEL),
             (
                 CameraClearMode::SolidColor,

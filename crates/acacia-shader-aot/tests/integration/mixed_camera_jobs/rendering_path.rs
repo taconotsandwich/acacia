@@ -31,6 +31,8 @@ mod occlusion;
 mod shadow_clearing;
 #[cfg(feature = "gpu-timings")]
 mod shadow_timings;
+#[cfg(feature = "gpu-timings")]
+mod subsurface_timings;
 mod terrain_shadows;
 
 fn configure_shadows(app: &mut App, gpu: &GpuDevice, config: acacia_light3d::ShadowConfig) {

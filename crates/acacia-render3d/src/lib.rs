@@ -37,7 +37,7 @@ pub use camera3d::{
 pub use camera_effects::CameraEffects;
 pub use camera_lens::CameraLens;
 pub use camera_selection3d::{
-    main_camera3d, render_camera3d, select_main_camera3d, ExclusiveCamera3D,
+    main_camera3d, render_camera3d, select_main_camera3d, CaptureCamera3D, ExclusiveCamera3D,
 };
 pub use camera_serde::register_camera_descriptor;
 mod global_illumination;

@@ -122,15 +122,21 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/pbr/brdf.wgsl"),
         include_pair!("shaders/pbr/gbuffer_material.wgsl"),
         include_pair!("shaders/pbr/gbuffer_encode.wgsl"),
+        include_pair!("shaders/common/gbuffer_codec.wgsl"),
         include_pair!("shaders/pbr/lighting_shadows.wgsl"),
+        include_pair!("shaders/common/gbuffer_header.wgsl"),
         include_pair!("shaders/pbr/shading/surface.wgsl"),
+        include_pair!("shaders/pbr/diffusion_profile.wgsl"),
         include_pair!("shaders/pbr/shading/hair.wgsl"),
         include_pair!("shaders/pbr/shading/shadows.wgsl"),
         include_pair!("shaders/pbr/shading/direct.wgsl"),
         include_pair!("shaders/pbr/shading/punctual.wgsl"),
         include_pair!("shaders/pbr/shading/area.wgsl"),
+        include_pair!("shaders/pbr/shading/lookup.wgsl"),
         include_pair!("shaders/pbr/shading/indirect.wgsl"),
         include_pair!("shaders/pbr/shading/reflections.wgsl"),
+        include_pair!("shaders/pbr/shading/probes.wgsl"),
+        include_pair!("shaders/pbr/shading/lightmaps.wgsl"),
         include_pair!("shaders/pbr/shading/sky.wgsl"),
         include_pair!("shaders/common/sh_l2.wgsl"),
         include_pair!("shaders/light/types.wgsl"),
@@ -153,6 +159,28 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         &["ALPHA_TO_COVERAGE", "HAS_SHADOWS", "LOD_CROSSFADE"],
         &["ALPHA_TO_COVERAGE", "STORAGE_INSTANCES"],
         &["ALPHA_TO_COVERAGE", "HAS_SHADOWS", "STORAGE_INSTANCES"],
+        &["HAS_SSR"],
+        &["HAS_SSR", "LOD_CROSSFADE"],
+        &["HAS_SSR", "STORAGE_INSTANCES"],
+        &["HAS_SSR", "HAS_SHADOWS"],
+        &["HAS_SSR", "HAS_SHADOWS", "LOD_CROSSFADE"],
+        &["HAS_SSR", "HAS_SHADOWS", "STORAGE_INSTANCES"],
+        &["HAS_SSR", "ALPHA_TO_COVERAGE"],
+        &["HAS_SSR", "ALPHA_TO_COVERAGE", "LOD_CROSSFADE"],
+        &["HAS_SSR", "ALPHA_TO_COVERAGE", "HAS_SHADOWS"],
+        &[
+            "HAS_SSR",
+            "ALPHA_TO_COVERAGE",
+            "HAS_SHADOWS",
+            "LOD_CROSSFADE",
+        ],
+        &["HAS_SSR", "ALPHA_TO_COVERAGE", "STORAGE_INSTANCES"],
+        &[
+            "HAS_SSR",
+            "ALPHA_TO_COVERAGE",
+            "HAS_SHADOWS",
+            "STORAGE_INSTANCES",
+        ],
     ],
 };
 
@@ -177,15 +205,21 @@ pub const PBR_DEFERRED_LIGHTING: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/light/reflection_types.wgsl"),
         include_pair!("shaders/pbr/brdf.wgsl"),
         include_pair!("shaders/pbr/gbuffer_encode.wgsl"),
+        include_pair!("shaders/common/gbuffer_codec.wgsl"),
         include_pair!("shaders/pbr/lighting_shadows.wgsl"),
+        include_pair!("shaders/common/gbuffer_header.wgsl"),
         include_pair!("shaders/pbr/shading/surface.wgsl"),
+        include_pair!("shaders/pbr/diffusion_profile.wgsl"),
         include_pair!("shaders/pbr/shading/hair.wgsl"),
         include_pair!("shaders/pbr/shading/shadows.wgsl"),
         include_pair!("shaders/pbr/shading/direct.wgsl"),
         include_pair!("shaders/pbr/shading/punctual.wgsl"),
         include_pair!("shaders/pbr/shading/area.wgsl"),
+        include_pair!("shaders/pbr/shading/lookup.wgsl"),
         include_pair!("shaders/pbr/shading/indirect.wgsl"),
         include_pair!("shaders/pbr/shading/reflections.wgsl"),
+        include_pair!("shaders/pbr/shading/probes.wgsl"),
+        include_pair!("shaders/pbr/shading/lightmaps.wgsl"),
         include_pair!("shaders/pbr/shading/sky.wgsl"),
         include_pair!("shaders/common/sh_l2.wgsl"),
         include_pair!("shaders/fullscreen.wgsl"),
@@ -195,7 +229,28 @@ pub const PBR_DEFERRED_LIGHTING: ShaderVariantSet = ShaderVariantSet {
         &["HAS_SHADOWS"],
         &["HAS_SSS_SPLIT"],
         &["HAS_SHADOWS", "HAS_SSS_SPLIT"],
+        &["HAS_SSR"],
+        &["HAS_SSR", "HAS_SHADOWS"],
+        &["HAS_SSR", "HAS_SSS_SPLIT"],
+        &["HAS_SSR", "HAS_SHADOWS", "HAS_SSS_SPLIT"],
     ],
+};
+
+/// The single-pass subsurface gather/composite, with per-sample sharp colour.
+pub const SUBSURFACE: ShaderVariantSet = ShaderVariantSet {
+    name: "subsurface",
+    root_path: "shaders/pbr/subsurface.wgsl",
+    root_source: embedded!("shaders/pbr/subsurface.wgsl"),
+    includes: &[
+        include_pair!("shaders/pbr/diffusion_profile.wgsl"),
+        include_pair!("shaders/common/constants.wgsl"),
+        include_pair!("shaders/common/gbuffer_header.wgsl"),
+        include_pair!("shaders/common/gbuffer_codec.wgsl"),
+        include_pair!("shaders/common/screen_uv.wgsl"),
+        include_pair!("shaders/public/render/camera.wgsl"),
+        include_pair!("shaders/fullscreen.wgsl"),
+    ],
+    define_sets: &[&[], &["MULTISAMPLED"]],
 };
 
 /// Stylized (toon) forward shader, compiled by `StylizedPipelineRes::new`.
@@ -245,6 +300,7 @@ pub const CONTACT_SHADOWS: ShaderVariantSet = ShaderVariantSet {
     root_source: embedded!("shaders/light/contact_shadows.wgsl"),
     includes: &[
         include_pair!("shaders/common/uniforms.wgsl"),
+        include_pair!("shaders/common/gbuffer_codec.wgsl"),
         include_pair!("shaders/public/render/camera.wgsl"),
         include_pair!("shaders/light/types.wgsl"),
         include_pair!("shaders/light/data.wgsl"),
@@ -335,6 +391,19 @@ pub const DECAL: ShaderVariantSet = ShaderVariantSet {
     define_sets: &[&[]],
 };
 
+pub const DECAL_CODEC: ShaderVariantSet = ShaderVariantSet {
+    name: "decal_codec",
+    root_path: "shaders/decal/codec.wgsl",
+    root_source: embedded!("shaders/decal/codec.wgsl"),
+    includes: &[include_pair!("shaders/common/gbuffer_codec.wgsl")],
+    define_sets: &[
+        &[],
+        &["DECODE"],
+        &["MULTISAMPLED"],
+        &["DECODE", "MULTISAMPLED"],
+    ],
+};
+
 /// The object motion pass (`object_motion.rs`).
 pub const OBJECT_MOTION: ShaderVariantSet = ShaderVariantSet {
     name: "object_motion",
@@ -358,6 +427,7 @@ pub const RENDER3D_VARIANT_SETS: &[ShaderVariantSet] = &[
     UNLIT_FORWARD,
     PBR_GBUFFER,
     PBR_DEFERRED_LIGHTING,
+    SUBSURFACE,
     STYLIZED_FORWARD,
     LIGHT_CLUSTERS,
     CONTACT_SHADOWS,
@@ -369,6 +439,7 @@ pub const RENDER3D_VARIANT_SETS: &[ShaderVariantSet] = &[
     SHADOW_DEPTH_CUBE_MULTIVIEW,
     SHADOW_DEPTH_SPOT_MULTIVIEW,
     DECAL,
+    DECAL_CODEC,
     OBJECT_MOTION,
 ];
 
@@ -378,6 +449,7 @@ pub const SHADER_VARIANT_SETS: &[ShaderVariantSet] = &[
     UNLIT_FORWARD,
     PBR_GBUFFER,
     PBR_DEFERRED_LIGHTING,
+    SUBSURFACE,
     STYLIZED_FORWARD,
     LIGHT_CLUSTERS,
     CONTACT_SHADOWS,
@@ -389,6 +461,7 @@ pub const SHADER_VARIANT_SETS: &[ShaderVariantSet] = &[
     SHADOW_DEPTH_CUBE_MULTIVIEW,
     SHADOW_DEPTH_SPOT_MULTIVIEW,
     DECAL,
+    DECAL_CODEC,
     OBJECT_MOTION,
 ];
 

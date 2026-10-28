@@ -108,3 +108,36 @@ fn insert_rejects_an_overflowing_instance_range() {
     let mut batches = StaticInstanceBatches::new();
     batches.insert(owner(0), instances(2), vec![batch(u32::MAX, 2)]);
 }
+
+#[test]
+fn baked_row_changes_and_evictions_replace_static_metadata_in_the_current_upload() {
+    let mut batches = StaticInstanceBatches::new();
+    let mut records = instances(1);
+    records[0].entity_index = 7;
+    let mut geometry = acacia_mesh::cube_mesh();
+    geometry.uv_sets = vec![
+        geometry.uvs.clone(),
+        vec![[0.25, 0.75]; geometry.vertex_count()],
+    ];
+    let draw = batch(0, 1);
+    draw.mesh.set_loading();
+    draw.mesh.set_loaded(geometry);
+    batches.insert(owner(0), records, vec![draw]);
+    batches.take_pending();
+    let rows = [(7, u32::MAX)].into_iter().collect();
+    batches.set_gi_indices(&rows);
+    let uploaded = batches.take_pending();
+    assert_eq!(uploaded[0].1[0].gi_index, u32::MAX);
+    batches.set_gi_indices(&rows);
+    assert_eq!(
+        batches.pending_upload_count(),
+        0,
+        "stable rows keep the resident static buffer"
+    );
+    batches.set_gi_indices(&std::collections::HashMap::new());
+    let uploaded = batches.take_pending();
+    assert_eq!(
+        uploaded[0].1[0].gi_index, 0,
+        "eviction clears the prior atlas row before this upload"
+    );
+}

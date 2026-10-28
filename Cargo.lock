@@ -480,6 +480,7 @@ dependencies = [
  "acacia-engine-identity",
  "acacia-file-lock",
  "acacia-import-cli",
+ "acacia-light3d",
  "acacia-lightbake",
  "acacia-node",
  "acacia-paths",
@@ -1637,6 +1638,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
@@ -1645,9 +1647,11 @@ dependencies = [
  "acacia-shader",
  "acacia-wgsl-minify",
  "bytemuck",
+ "crunch",
  "glam 0.33.7",
  "half",
  "serde",
+ "toml",
  "uuid",
 ]
 

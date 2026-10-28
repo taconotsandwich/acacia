@@ -8,10 +8,11 @@ use acacia_render::{CameraClearMode, EnvironmentEffects, RenderPipeline, Renderi
 use acacia_render3d::{Camera3D, MeshRenderer3D, Projection};
 use glam::Vec3;
 
-use super::surface::SurfaceScene;
+use super::surface::{SurfaceRenderer, SurfaceScene};
 
 pub fn qualify(gpu: &GpuDevice, transparent: bool) {
     let shaders = super::physical::library(gpu);
+    let mut renderer = SurfaceRenderer::new(gpu, &shaders);
     let kinds = if transparent {
         &[
             MaterialPipelineKind::Pbr,
@@ -23,13 +24,12 @@ pub fn qualify(gpu: &GpuDevice, transparent: bool) {
         &[MaterialPipelineKind::Pbr][..]
     };
     for &kind in kinds {
-        qualify_material(gpu, &shaders, transparent, kind, 0.0);
+        qualify_material(&mut renderer, transparent, kind, 0.0);
     }
 }
 
 fn qualify_material(
-    gpu: &GpuDevice,
-    shaders: &std::sync::Arc<acacia_shader::ShaderLibrary>,
+    renderer: &mut SurfaceRenderer,
     transparent: bool,
     kind: MaterialPipelineKind,
     transmission: f32,
@@ -49,12 +49,12 @@ fn qualify_material(
             let mut path_colors = Vec::new();
             for path in [RenderingPath::Forward, RenderingPath::Deferred] {
                 for sky in [false, true] {
-                    let render = |fog, distance: f32, alpha: f32| {
+                    let mut render = |fog, distance: f32, alpha: f32| {
                         let scene = SurfaceScene {
                             base_color: [0.0, 0.0, 0.0, alpha],
                             ..scene
                         };
-                        scene.render_pixels(gpu, shaders, false, |app| {
+                        renderer.render_pixels(&scene, false, |app| {
                             let mut cameras = Vec::new();
                             app.world
                                 .query_each::<(Entity, &Camera3D), acacia_ecs::Active, ()>(
@@ -108,7 +108,11 @@ fn qualify_material(
                     let near = render(true, 4.0, 1.0);
                     let center = (16 * 32 + 16) * 4;
                     let color = &distant[center..center + 3];
-                    eprintln!("aerial frame {kind:?} transparent={transparent} transmission={transmission} {path:?} {samples}x scale={scale} sky={sky}: clear={:?} near={:?} distant={color:?}", &clear[center..center + 3], &near[center..center + 3]);
+                    eprintln!(
+                        "aerial frame {kind:?} transparent={transparent} transmission={transmission} {path:?} {samples}x scale={scale} sky={sky}: clear={:?} near={:?} distant={color:?}",
+                        &clear[center..center + 3],
+                        &near[center..center + 3]
+                    );
                     // Vertex interpolation changes this coarse cube by at least five
                     // display steps; require over half, rounded down.
                     assert!(
@@ -158,7 +162,11 @@ fn qualify_material(
                                 "fog preserves alpha blending"
                             );
                         }
-                        eprintln!("media alpha {kind:?} {path:?} {samples}x scale={scale} sky={sky}: zero={:?} half={:?} one={color:?}", &invisible[center..center + 3], &half[center..center + 3]);
+                        eprintln!(
+                            "media alpha {kind:?} {path:?} {samples}x scale={scale} sky={sky}: zero={:?} half={:?} one={color:?}",
+                            &invisible[center..center + 3],
+                            &half[center..center + 3]
+                        );
                     }
                     path_colors.push(color.to_vec());
                 }
@@ -177,5 +185,6 @@ fn qualify_material(
 
 pub fn qualify_glass(gpu: &GpuDevice) {
     let shaders = super::physical::library(gpu);
-    qualify_material(gpu, &shaders, true, MaterialPipelineKind::Pbr, 0.5);
+    let mut renderer = SurfaceRenderer::new(gpu, &shaders);
+    qualify_material(&mut renderer, true, MaterialPipelineKind::Pbr, 0.5);
 }

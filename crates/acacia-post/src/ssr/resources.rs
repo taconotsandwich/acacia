@@ -1,7 +1,6 @@
 struct SsrShaderPackages {
     trace_f16: Option<ShaderArtifactPackage>,
     trace_f32: Option<ShaderArtifactPackage>,
-    composite: Option<ShaderArtifactPackage>,
     temporal: Option<ShaderArtifactPackage>,
     history_copy: Option<ShaderArtifactPackage>,
     depth_copy: Option<ShaderArtifactPackage>,
@@ -13,7 +12,6 @@ impl SsrShaderPackages {
         Self {
             trace_f16: crate::shader_package::fixed(world, "ssr_f16"),
             trace_f32: crate::shader_package::fixed(world, "ssr_f32"),
-            composite: crate::shader_package::fixed(world, "ssr_composite"),
             temporal: crate::shader_package::fixed(world, "ssr_temporal"),
             history_copy: crate::shader_package::fixed(world, "ssr_history_copy"),
             depth_copy: crate::shader_package::fixed(world, "ssao_history_copy"),
@@ -62,7 +60,7 @@ impl SsrPipelines {
                     binding: 1,
                     visibility: ShaderStages::COMPUTE,
                     ty: BindingType::Texture {
-                        sample_type: TextureSampleType::Float { filterable: false },
+                        sample_type: TextureSampleType::Uint,
                         view_dimension: TextureViewDimension::D2,
                         multisampled: false,
                     },
@@ -73,7 +71,7 @@ impl SsrPipelines {
                     binding: 2,
                     visibility: ShaderStages::COMPUTE,
                     ty: BindingType::Texture {
-                        sample_type: TextureSampleType::Float { filterable: false },
+                        sample_type: TextureSampleType::Uint,
                         view_dimension: TextureViewDimension::D2,
                         multisampled: false,
                     },
@@ -112,24 +110,7 @@ impl SsrPipelines {
                     },
                     count: None,
                 },
-                // binding 6: env_cubemap (env-map fallback)
-                BindGroupLayoutEntry {
-                    binding: 6,
-                    visibility: ShaderStages::COMPUTE,
-                    ty: BindingType::Texture {
-                        sample_type: TextureSampleType::Float { filterable: true },
-                        view_dimension: TextureViewDimension::Cube,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                // binding 7: env_sampler
-                BindGroupLayoutEntry {
-                    binding: 7,
-                    visibility: ShaderStages::COMPUTE,
-                    ty: BindingType::Sampler(SamplerBindingType::Filtering),
-                    count: None,
-                },
+                sampled_tex_entry(6),
                 // binding 8: hiz_pyramid (SSR-owned, read-only)
                 BindGroupLayoutEntry {
                     binding: 8,
@@ -168,94 +149,6 @@ impl SsrPipelines {
             ssr_layout,
             ssr_pipeline,
         })
-    }
-}
-
-/// Build-once GPU pipeline for the SSR-composite render pass, which blends
-/// the resolved SSR over "hdr". It draws at the format and sample count of
-/// the "hdr" attachment, which is multisampled when a pass that tests the
-/// depth writes it too, so the bundle is keyed on both.
-struct SsrCompositePipeline {
-    layout: BindGroupLayout,
-    pipeline: RenderPipeline,
-}
-
-impl SsrCompositePipeline {
-    fn build(
-        gpu: &GpuDevice,
-        package: &ShaderArtifactPackage,
-        format: TextureFormat,
-        sample_count: u32,
-    ) -> Result<Self, GpuError> {
-        let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("ssr_composite_bgl"),
-            entries: &[
-                // binding 0: ssr_result texture
-                BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: ShaderStages::FRAGMENT,
-                    ty: BindingType::Texture {
-                        sample_type: TextureSampleType::Float { filterable: true },
-                        view_dimension: TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                // binding 1: sampler
-                BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: ShaderStages::FRAGMENT,
-                    ty: BindingType::Sampler(SamplerBindingType::Filtering),
-                    count: None,
-                },
-            ],
-        })?;
-
-        let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
-            label: Some("ssr_composite_layout"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        })?;
-
-        let module = gpu.create_shader_module(&ShaderModuleDescriptor {
-            label: Some("ssr_composite_shader"),
-            package,
-        })?;
-        let targets = [Some(ColorTargetState {
-            format,
-            blend: Some(BlendState::ALPHA_BLENDING),
-            write_mask: ColorWrites::ALL,
-        })];
-
-        let pipeline = gpu.create_render_pipeline(&RenderPipelineDescriptor {
-            label: Some("ssr_composite_pipeline"),
-            layout: Some(&pipeline_layout),
-            vertex: VertexState {
-                module: &module,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: PipelineCompilationOptions::default(),
-            },
-            primitive: PrimitiveState {
-                topology: PrimitiveTopology::TriangleList,
-                ..Default::default()
-            },
-            depth_stencil: None,
-            multisample: MultisampleState {
-                count: sample_count,
-                ..Default::default()
-            },
-            fragment: Some(FragmentState {
-                module: &module,
-                entry_point: Some("fs_main"),
-                targets: &targets,
-                compilation_options: PipelineCompilationOptions::default(),
-            }),
-            multiview_mask: None,
-            cache: None,
-        })?;
-
-        Ok(Self { layout, pipeline })
     }
 }
 
@@ -400,70 +293,6 @@ fn run_texture_copy(
     pass.set_bind_group(0, &bind_group, &[]);
     pass.dispatch_workgroups(width.div_ceil(8), height.div_ceil(8), 1);
     Ok(())
-}
-
-fn active_camera_view_projection(world: &World) -> (Mat4, Mat4, Mat4, Mat4) {
-    let (proj, view) = render_camera3d(world)
-        .map(|(_, camera, transform)| (camera.projection_matrix(), camera.view_matrix(&transform)))
-        .unwrap_or((Mat4::IDENTITY, Mat4::IDENTITY));
-    (proj, proj.inverse(), view.inverse(), view)
-}
-
-/// Build a neutral-grey 1x1x6 cubemap. Used as the env-map fallback when no
-/// `Skybox` resource is in the world (or its cubemap handle is the
-/// placeholder), so the SSR shader can always sample group-0 binding 6 even
-/// when the scene has no skybox configured. The texture is tiny (24 bytes of
-/// pixel data) and is rebuilt each frame the fallback is needed; SSR is the
-/// only consumer, so caching it would only matter under measurable
-/// allocator pressure.
-fn create_default_env_cubemap(
-    gpu: &GpuDevice,
-    ctx: &mut ComputePassContext<'_>,
-) -> Result<Texture, GpuError> {
-    let texture = gpu.create_texture(&TextureDescriptor {
-        label: Some("ssr_default_env_cubemap"),
-        size: Extent3d {
-            width: 1,
-            height: 1,
-            depth_or_array_layers: 6,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: TextureDimension::D2,
-        format: acacia_gpu::TextureFormat::Rgba8Unorm,
-        usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
-        view_formats: &[],
-    })?;
-    // Neutral grey on every face: bright enough that fallback reflections are
-    // visible without dominating the lighting, dim enough that they read as
-    // an absence of a real reflection rather than a coloured stage prop.
-    let grey: [u8; 4] = [128, 128, 128, 255];
-    for face in 0..6 {
-        ctx.write_texture(
-            TexelCopyTextureInfo {
-                texture: &texture,
-                mip_level: 0,
-                origin: Origin3d {
-                    x: 0,
-                    y: 0,
-                    z: face,
-                },
-                aspect: TextureAspect::All,
-            },
-            &grey,
-            TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(4),
-                rows_per_image: Some(1),
-            },
-            Extent3d {
-                width: 1,
-                height: 1,
-                depth_or_array_layers: 1,
-            },
-        );
-    }
-    Ok(texture)
 }
 
 /// Create the shared bind group layout and the two compute pipelines (mip-0

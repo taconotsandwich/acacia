@@ -24,9 +24,7 @@ fn directional_lightmap_round_trips_coefficients_coverage_and_node_path() {
     assert_eq!(data.sample(2), None);
     assert_eq!(
         LightmapData::baked_path(Path::new("room.acacia"), Uuid::from_u128(1)),
-        Path::new(
-            "room.lighting.acaciadata/lightmaps/00000000-0000-0000-0000-000000000001.lightmap"
-        )
+        Path::new("room.lighting-lightmap-00000000-0000-0000-0000-000000000001.acaciadata")
     );
     for normal in [Vec3::X, Vec3::Y, Vec3::NEG_Z] {
         let decoded = decoded.sample(0).unwrap();

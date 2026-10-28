@@ -10,30 +10,28 @@ public class ReflectionProbeTests
     public void CubeDataRoundTripsMipChainAndUsesSceneNodePath()
     {
         var channels = Enumerable.Repeat((ushort)0x3c00, 120).ToArray();
+        var expected = (ushort[])channels.Clone();
         var data = new ReflectionProbeData(2, 2, channels);
-        byte[] bytes = data.Encode();
-        Assert.Equal(new byte[] { 65, 67, 85, 66, 1, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0 }, bytes[..16]);
-        var decoded = ReflectionProbeData.Decode(bytes);
-        Assert.Equal(2u, decoded.FaceSize);
-        Assert.Equal(2u, decoded.MipCount);
-        Assert.Equal(channels, decoded.Rgba16Float);
+        Assert.Equal(2u, data.FaceSize);
+        Assert.Equal(2u, data.MipCount);
+        Assert.Equal(expected, data.Rgba16Float);
         var node = Guid.Parse("d30d537a-dc23-42ba-a417-063c6158d05a");
-        Assert.Equal(Path.Combine("scenes", "room.lighting.acaciadata", "reflections", $"{node:D}.cube"), ReflectionProbeData.BakedPath(Path.Combine("scenes", "room.acacia"), node));
+        Assert.Equal(Path.Combine("scenes", $"room.lighting-reflection-{node:D}.acaciadata"),
+            ReflectionProbeData.BakedPath(Path.Combine("scenes", "room.acacia"), node));
+        channels[0] ^= 255;
+        ushort[] returned = data.Rgba16Float;
+        returned[0] ^= 255;
+        Assert.Equal(expected, data.Rgba16Float);
     }
 
     [Fact]
-    public void CubeDataRejectsInvalidDimensionsHeadersAndLengths()
+    public void CubeDataRejectsInvalidDimensionsAndLengths()
     {
         Assert.Throws<ArgumentException>(() => new ReflectionProbeData(0, 1, new ushort[24]));
         Assert.Throws<ArgumentException>(() => new ReflectionProbeData(3, 1, new ushort[24]));
         Assert.Throws<ArgumentException>(() => new ReflectionProbeData(2, 3, new ushort[120]));
         Assert.Throws<ArgumentException>(() => new ReflectionProbeData(2, 2, new ushort[24]));
         Assert.Throws<ArgumentException>(() => new ReflectionProbeData(1u << 31, 1, Array.Empty<ushort>()));
-        var bytes = new ReflectionProbeData(1, 1, new ushort[24]).Encode();
-        Assert.Throws<ArgumentException>(() => ReflectionProbeData.Decode(bytes[..^1]));
-        Assert.Throws<ArgumentException>(() => ReflectionProbeData.Decode(bytes.Concat(new byte[] { 0 }).ToArray()));
-        bytes[4] = 2;
-        Assert.Throws<ArgumentException>(() => ReflectionProbeData.Decode(bytes));
     }
 
     [Fact]

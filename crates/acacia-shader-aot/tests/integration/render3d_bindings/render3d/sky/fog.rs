@@ -6,10 +6,11 @@ use acacia_post::{VolumetricConfig, VolumetricFeature};
 use acacia_render::{RenderPipeline, RenderingPath};
 use glam::UVec3;
 
-use super::surface::SurfaceScene;
+use super::surface::{SurfaceRenderer, SurfaceScene};
 
 pub fn qualify(gpu: &GpuDevice) {
     let shaders = super::physical::library(gpu);
+    let mut renderer = SurfaceRenderer::new(gpu, &shaders);
     for samples in [1, 4] {
         for scale in [1.0, 0.75] {
             let scene = SurfaceScene {
@@ -24,8 +25,8 @@ pub fn qualify(gpu: &GpuDevice) {
             };
             let mut path_colors = Vec::new();
             for path in [RenderingPath::Forward, RenderingPath::Deferred] {
-                let render = |density| {
-                    scene.render_with(gpu, &shaders, false, |app| {
+                let mut render = |density| {
+                    renderer.render_with(&scene, false, |app| {
                         let entity = app.world.spawn();
                         app.world.add_component(
                             entity,
@@ -87,6 +88,7 @@ fn qualify_media(gpu: &GpuDevice, transparent: bool, transmission: f32) {
     use acacia_render3d::Camera3D;
 
     let shaders = super::physical::library(gpu);
+    let mut renderer = SurfaceRenderer::new(gpu, &shaders);
     let kinds = if transparent && transmission == 0.0 {
         &[
             MaterialPipelineKind::Pbr,
@@ -118,8 +120,8 @@ fn qualify_media(gpu: &GpuDevice, transparent: bool, transmission: f32) {
                 ] {
                     let mut backgrounds = Vec::new();
                     for path in [RenderingPath::Forward, RenderingPath::Deferred] {
-                        let render = |density| {
-                            scene.render_pixels(gpu, &shaders, false, |app| {
+                        let mut render = |density| {
+                            renderer.render_pixels(&scene, false, |app| {
                                 if !atmosphere {
                                     let mut entities = Vec::new();
                                     app.world
@@ -171,10 +173,17 @@ fn qualify_media(gpu: &GpuDevice, transparent: bool, transmission: f32) {
                             .map(|(a, b)| a.abs_diff(*b))
                             .max()
                             .unwrap();
-                        eprintln!("sky fog {kind:?} transparent={transparent} transmission={transmission} {name} {path:?} {samples}x scale={scale}: clear={:?} fog={background:?} delta={delta}", &clear[..3]);
+                        eprintln!(
+                            "sky fog {kind:?} transparent={transparent} transmission={transmission} {name} {path:?} {samples}x scale={scale}: clear={:?} fog={background:?} delta={delta}",
+                            &clear[..3]
+                        );
                         assert!(delta > 8, "fog must reach the background after sky drawing");
                         let center = (16 * 32 + 16) * 4;
-                        eprintln!("fog surface {kind:?} transparent={transparent} transmission={transmission} {name} {path:?} {samples}x scale={scale}: clear={:?} fog={:?}", &clear[center..center + 3], &fog[center..center + 3]);
+                        eprintln!(
+                            "fog surface {kind:?} transparent={transparent} transmission={transmission} {name} {path:?} {samples}x scale={scale}: clear={:?} fog={:?}",
+                            &clear[center..center + 3],
+                            &fog[center..center + 3]
+                        );
                         assert!(
                             fog[center]
                                 > clear[center].saturating_add(if transparent { 10 } else { 8 }),

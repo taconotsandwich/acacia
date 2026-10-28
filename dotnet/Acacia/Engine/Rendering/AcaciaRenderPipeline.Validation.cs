@@ -317,6 +317,11 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Ssao, AcaciaRenderFeatureIds.DeferredLighting, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.GBuffer, AcaciaRenderFeatureIds.DeferredLighting, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.DeferredLighting, AcaciaRenderFeatureIds.Ssr, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.DeferredLighting, AcaciaRenderFeatureIds.Subsurface, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Subsurface, AcaciaRenderFeatureIds.OpaqueUnlit, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Subsurface, AcaciaRenderFeatureIds.Volumetric, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Subsurface, AcaciaRenderFeatureIds.Sky, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Subsurface, AcaciaRenderFeatureIds.Transparent, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Ssr, AcaciaRenderFeatureIds.Tonemap, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Transparent, AcaciaRenderFeatureIds.DepthOfField, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Ssr, AcaciaRenderFeatureIds.DepthOfField, diagnostics);

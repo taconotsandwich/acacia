@@ -8,6 +8,7 @@
 #import "surface.wgsl"
 #import "hair.wgsl"
 #import "shadows.wgsl"
+#import "../diffusion_profile.wgsl"
 
 fn distance_attenuation(distance: f32, range: f32) -> f32 {
     if (range <= 0.0) {
@@ -31,6 +32,7 @@ fn shade_light(
     world_pos: vec3<f32>,
     view_depth: f32,
     view_dir: vec3<f32>,
+    profile: DiffusionProfile,
 ) -> PbrLighting {
     let light_type = light.direction_type.w;
     // area.wgsl shades rect and disc lights; forward terrain leaves them out.
@@ -71,9 +73,19 @@ fn shade_light(
             );
         }
     }
-    attenuation = attenuation * shadow_visibility(light, world_pos, view_depth, normal);
+    let thin_mask = surface_subsurface_mask(surface) * (1.0 - surface.metallic);
+    let back_cosine = max(-dot(surface.normal, light_dir), 0.0);
+    var bias_normal = normal;
+    if thin_mask > 0.0 && back_cosine > 0.0 { bias_normal = -normal; }
+    attenuation = attenuation * shadow_visibility(light, world_pos, view_depth, bias_normal);
+    var transmitted = vec3<f32>(0.0);
+    if thin_mask > 0.0 && back_cosine > 0.0 {
+        transmitted = thin_transmittance(profile, surface.thickness, thin_interface(back_cosine, profile.transmission.w),
+            max(dot(surface.normal, view_dir), 0.0))
+            * (thin_mask * back_cosine / PI) * light_color * attenuation;
+    }
     if (hair) {
-        return PbrLighting(vec3<f32>(0.0), hair_bsdf(surface, light_dir, view_dir) * light_color * attenuation);
+        return PbrLighting(vec3<f32>(0.0), hair_bsdf(surface, light_dir, view_dir) * light_color * attenuation, vec3<f32>(0.0));
     }
 
     let n_dot_l = max(dot(normal, light_dir), 0.0);
@@ -83,11 +95,17 @@ fn shade_light(
     // `n_dot_l <= 0` (the coat normal equals the base normal).
     let coat_n_dot_l = max(dot(surface.clearcoat_normal, light_dir), 0.0);
     if (n_dot_l <= 0.0 && coat_n_dot_l <= 0.0) {
-        return no_pbr_lighting();
+        return PbrLighting(vec3<f32>(0.0), vec3<f32>(0.0), transmitted);
     }
 
     let n_dot_v = max(dot(normal, view_dir), EPSILON);
-    let half_vec = normalize(view_dir + light_dir);
+    let half_sum = view_dir + light_dir;
+    var half_vec = normal;
+    // A linked Eye may have an iris normal facing the opposite light.
+    // Avoid an undefined half-vector in that thin-only opposed direction.
+    if thin_mask == 0.0 || dot(half_sum, half_sum) > 1e-8 {
+        half_vec = normalize(half_sum);
+    }
     let n_dot_h = max(dot(normal, half_vec), 0.0);
     let h_dot_v = max(dot(half_vec, view_dir), 0.0);
     let f = fresnel_schlick_color_f90(h_dot_v, surface_f0(surface), surface_f90(surface));
@@ -138,7 +156,7 @@ fn shade_light(
     // Base layer radiance (Cook-Torrance). `n_dot_l` clamps the back hemisphere
     // to zero, so a coat-only lit fragment contributes nothing here.
     var base = PbrLighting(diffuse * light_color * attenuation * n_dot_l,
-        specular * light_color * attenuation * n_dot_l);
+        specular * light_color * attenuation * n_dot_l, transmitted);
 
     // An Eye's iris takes the diffuse light along its own normal, under the
     // cornea's reflection. Its coat normal is the iris normal, so the light

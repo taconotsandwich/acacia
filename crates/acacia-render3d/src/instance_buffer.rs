@@ -31,8 +31,10 @@ pub struct InstanceData {
     pub lod_level: u32,
     /// Crossfade factor for LOD transitions (0 = fully visible, 1 = fully discarded).
     pub crossfade_factor: f32,
+    /// Published baked-indirect metadata row, zero for ordinary indirect light.
+    pub gi_index: u32,
     /// Padding to align to 16 bytes.
-    pub _padding: [f32; 3],
+    pub _padding: [f32; 2],
     /// Model matrix from the previous rendered frame.
     pub previous_model_matrix: [[f32; 4]; 4],
 }
@@ -138,6 +140,13 @@ impl InstanceBuffer {
         }
     }
 
+    /// Assign published baked-lighting rows to this camera's packed records.
+    pub fn set_gi_indices(&mut self, indices: &std::collections::HashMap<u32, u32>) {
+        for instance in &mut self.data {
+            instance.gi_index = indices.get(&instance.entity_index).copied().unwrap_or(0);
+        }
+    }
+
     pub fn capacity(&self) -> u32 {
         self.capacity
     }
@@ -239,7 +248,8 @@ pub fn extract_instance_buffer_system(
             entity_index: entity.index(),
             lod_level: u32::from(lod.copied().unwrap_or_default().0),
             crossfade_factor: crossfade.copied().unwrap_or_default().0,
-            _padding: [0.0; 3],
+            gi_index: 0,
+            _padding: [0.0; 2],
         });
     }
 }

@@ -9,6 +9,8 @@ default = []
 authoring = [
     "acacia-api-desc/authoring",
     "acacia-node/authoring",
+    "acacia-binary/typed-payload-encoding",
+    "dep:toml",
 ]
 shader-authoring = ["acacia-shader/authoring"]
 # W7: workspace-wide `server` feature gate. See
@@ -20,6 +22,7 @@ server = ["acacia-gpu/server"]
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-app = { path = "../acacia-app" }
+acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-3d"] }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
@@ -27,15 +30,19 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-loader = { path = "../acacia-loader" }
 acacia-shader = { path = "../acacia-shader" }
 bytemuck.workspace = true
+crunch = "=0.5.3"
 glam.workspace = true
 half.workspace = true
 serde.workspace = true
 uuid.workspace = true
+toml = { workspace = true, features = ["parse", "display"], optional = true }
 
 [build-dependencies]
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-binary = { path = "../acacia-binary", features = ["typed-payload-encoding"] }
+toml = { workspace = true, features = ["parse", "display"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 
 [[test]]

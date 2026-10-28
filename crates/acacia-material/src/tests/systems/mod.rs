@@ -1,10 +1,12 @@
 use super::*;
+mod fixtures;
 use acacia_ecs::World;
 use acacia_render::camera::{CameraViewport, CameraViewportPixels};
 use acacia_render::graph::RenderGraph;
 use acacia_render::pipeline::RenderPipeline;
 use acacia_render3d::visibility::VisibilityBitset3D;
 use acacia_render3d::Projection;
+use fixtures::loaded_mesh_handle;
 use glam::{Quat, Vec2, Vec3};
 
 fn make_camera() -> Camera3D {
@@ -48,7 +50,7 @@ fn authored_draw_preparation_keeps_ordered_passes_in_each_render_phase() {
                 vertex_count: 3,
                 index_count: 3,
                 vertex_format: acacia_mesh::VertexFormat::Position,
-                lightmap_uv_buffer: None,
+                has_lightmap_uvs: false,
             },
             vertex_buffer_override: None,
             model_matrix: Mat4::IDENTITY,
@@ -509,32 +511,6 @@ fn billboard_model_matrix_faces_camera() {
 /// A loaded mesh handle whose `index_count` equals `index_count`, so the
 /// resolved `GpuMesh` is identifiable by its index count.
 #[cfg(test)]
-fn loaded_mesh_handle(index_count: usize) -> acacia_loader::Handle<acacia_mesh::Mesh> {
-    use acacia_core::AssetId;
-    use acacia_loader::Handle;
-    use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
-
-    let mesh = Mesh {
-        positions: vec![[0.0, 0.0, 0.0]],
-        normals: Vec::new(),
-        uvs: Vec::new(),
-        uv_sets: Vec::new(),
-        colors: Vec::new(),
-        tangents: Vec::new(),
-        indices: vec![0; index_count],
-        bounds: BoundingBox {
-            min: [0.0, 0.0, 0.0],
-            max: [0.0, 0.0, 0.0],
-        },
-        vertex_format: VertexFormat::Position,
-        lods: Vec::new(),
-    };
-    let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(mesh);
-    handle
-}
-
 /// The draw-build mesh resolution must return the GPU mesh for the selected
 /// LOD level (distinct `index_count`), fall back to the primary mesh at
 /// LOD 0 / when `lod_meshes` is empty, and fall back to the primary mesh

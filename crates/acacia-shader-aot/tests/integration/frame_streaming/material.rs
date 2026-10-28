@@ -5,12 +5,11 @@ use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::test_helpers::{gpu_test_graphics_config, try_init_gpu};
 use acacia_gpu::{GpuDevice, GraphicsFeatures};
-use acacia_light3d::{DirectionalLight3D, EnvironmentLighting, IblBrdfLut, IblPrefilteredEnv};
+use acacia_light3d::{DirectionalLight3D, EnvironmentLighting, IblPrefilteredEnv};
 use acacia_material::{
     AdvancedRenderingConfig, AdvancedRenderingPlugin, MaterialStore, PbrMaterial,
 };
 use acacia_render3d::{Decal, DecalChannels, MaterialId};
-use acacia_shader::ShaderVariantCache;
 use glam::{Quat, Vec3};
 
 use super::{counting_device_with, frame_writes, BufferWrites};
@@ -25,10 +24,7 @@ const STILL_FROM: usize = 4;
 /// The deferred path with decals, and the shaders the image-based lighting
 /// is built with.
 const DEFERRED: Extra = Extra {
-    registries: &[(
-        "acacia-light3d",
-        acacia_light3d::shader_registry::VARIANT_SETS,
-    )],
+    registries: &[],
     setup: |app| {
         app.add_plugin(AdvancedRenderingPlugin::with_config(
             AdvancedRenderingConfig {
@@ -91,9 +87,6 @@ fn deferred_app(gpu: &GpuDevice, lit: bool) -> App {
             ..Default::default()
         },
     );
-    let shaders = app.world.resource::<ShaderVariantCache>().library().clone();
-    let brdf = IblBrdfLut::new(gpu, &shaders).expect("build the BRDF table");
-    app.world.insert_resource(brdf);
     let prefiltered = IblPrefilteredEnv::new_empty(gpu).expect("make the prefiltered cube");
     let sh = gpu
         .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
@@ -161,7 +154,10 @@ fn unchanged_lighting_bindings_and_cluster_parameters_write_nothing() {
             environment: None,
             occlusion: None,
             atmosphere_transmittance: Default::default(),
+            diffusion_profiles: None,
             contact_mask: None,
+            screen_reflections: None,
+            probe_volumes: None,
         };
         [LightingVariant::Lights, LightingVariant::Unshadowed].map(|variant| {
             let bind = || {

@@ -82,7 +82,8 @@ impl AtmosphereApplyPipelines {
 /// The last of those features schedules this pass; standalone fog schedules
 /// it itself. Neither medium requires the other to be present.
 pub fn build_atmosphere_apply(graph: &mut RenderGraph, world: &World) {
-    if !graph.has_resource("hdr") || !graph.has_resource("depth") {
+    let scene = graph.scene_color().to_owned();
+    if !graph.has_resource(&scene) || !graph.has_resource("depth") {
         return;
     }
     let media = Media {
@@ -119,7 +120,7 @@ pub fn build_atmosphere_apply(graph: &mut RenderGraph, world: &World) {
         if target.samples > 1 {
             builder.read_depth("depth");
         }
-        builder.write_color("hdr", target.color);
+        builder.write_color(&scene, target.color);
         builder.set_execute_with_world(move |context, world, resources| {
             let Some(camera) = world.get_resource::<SceneCameraBuffer>() else {
                 return;

@@ -9,7 +9,7 @@ use crate::Mesh;
 
 pub const SURFACE_VERTEX_STRIDE: u64 = std::mem::size_of::<SurfaceVertex>() as u64;
 
-const SURFACE_VERTEX_ATTRIBUTES: [VertexAttribute; 5] = [
+const SURFACE_VERTEX_ATTRIBUTES: [VertexAttribute; 6] = [
     VertexAttribute {
         format: GpuVertexFormat::Float32x3,
         offset: 0,
@@ -35,6 +35,11 @@ const SURFACE_VERTEX_ATTRIBUTES: [VertexAttribute; 5] = [
         offset: 48,
         shader_location: 4,
     },
+    VertexAttribute {
+        format: GpuVertexFormat::Float32x2,
+        offset: 64,
+        shader_location: 5,
+    },
 ];
 
 const SURFACE_POSITION_ATTRIBUTE: [VertexAttribute; 1] = [VertexAttribute {
@@ -58,6 +63,7 @@ pub struct SurfaceVertex {
     pub uv: [f32; 2],
     pub color: [f32; 4],
     pub tangent: [f32; 4],
+    pub lightmap_uv: [f32; 2],
 }
 
 impl SurfaceVertex {
@@ -137,6 +143,11 @@ impl Mesh {
                         .copied()
                         .unwrap_or([1.0, 1.0, 1.0, 1.0]),
                     tangent: orthonormalize_tangent(normals[index], tangent),
+                    lightmap_uv: self
+                        .lightmap_uvs()
+                        .and_then(|uvs| uvs.get(index))
+                        .copied()
+                        .unwrap_or([0.0; 2]),
                 }
             })
             .collect()

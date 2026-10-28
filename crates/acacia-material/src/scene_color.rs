@@ -445,7 +445,7 @@ impl RenderFeature for SceneColorCopyFeature {
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         graph.add_compute_pass("scene_color_copy", |b| {
-            b.read("hdr");
+            let scene = b.read_scene_color();
             b.write_buffer(SCENE_COLOR_READY, acacia_gpu::api::BufferUsages::STORAGE, 4);
             b.set_compute_execute_with_world(move |ctx, world, res| {
                 let Some(draw_lists) = world.get_resource::<DrawLists>() else {
@@ -458,7 +458,7 @@ impl RenderFeature for SceneColorCopyFeature {
                     tracing::warn!("scene_color_copy: SceneColorTarget missing");
                     return;
                 };
-                let Some(&hdr_id) = res.resource_names.get("hdr") else {
+                let Some(&hdr_id) = res.resource_names.get(scene.as_str()) else {
                     tracing::warn!("scene_color_copy: hdr resource not found");
                     return;
                 };

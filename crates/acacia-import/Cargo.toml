@@ -201,7 +201,7 @@ acacia-tilemap3d = [
 ]
 
 [dependencies]
-acacia-light3d = { path = "../acacia-light3d", default-features = false, optional = true }
+acacia-light3d = { path = "../acacia-light3d", default-features = false, features = ["authoring"], optional = true }
 acacia-ui-text = { path = "../acacia-ui-text", default-features = false, optional = true }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }

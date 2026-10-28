@@ -194,9 +194,11 @@ fn resolve_depth(
     };
     let motion = resolve.motion.and_then(pair).map(|(motion, _)| motion);
     let companion = resolve.companion.and_then(pair).map(|(pair, _)| pair);
+    let model = resolve.alpha_model.and_then(pair).map(|(pair, _)| pair);
     let result = depth.and_then(|depth| {
         if let Some(companion) = companion {
             let companion = companion?;
+            let model = model.transpose()?;
             return depth_resolve.record_companion(
                 gpu,
                 encoder,
@@ -204,6 +206,11 @@ fn resolve_depth(
                 companion.source,
                 companion.target,
                 companion.format,
+                model.map(|model| model.source),
+                resolve
+                    .companion
+                    .and_then(|id| graph.resources[id.0 as usize].packed_color)
+                    .map(|inputs| inputs.kind),
                 layers,
             );
         }
@@ -253,14 +260,16 @@ fn record_render_pass(
                 attachment_views.push(texture.create_view(&TextureViewDescriptor::default()));
                 Some(index)
             });
-        // Later passes sample the resolve, so a resolved attachment keeps
-        // its samples only for the next pass that draws over them.
-        let store =
-            if resolve_index.is_some() && !graph.next_color_writer_loads(pass_id, resource_id) {
-                StoreOp::Discard
-            } else {
-                StoreOp::Store
-            };
+        // Keep samples for later attachment loads, explicit multisample reads
+        // and nearest-alpha resolution; ordinary readers need only the resolve.
+        let store = if resolve_index.is_some()
+            && !graph.next_color_writer_loads(pass_id, resource_id)
+            && !graph.color_samples_needed_after(pass_id, resource_id)
+        {
+            StoreOp::Discard
+        } else {
+            StoreOp::Store
+        };
         color_plans.push(ColorAttachmentPlan {
             view_index,
             resolve_index,
@@ -316,13 +325,7 @@ fn record_render_pass(
         depth_views.push(view);
         Some(DepthAttachmentPlan {
             view_index,
-            load: if pass_desc.reads.contains(&resource_id)
-                || (!graph.clear_depth && !pass_desc.clear_depth)
-            {
-                LoadOp::Load
-            } else {
-                LoadOp::Clear(1.0)
-            },
+            load: graph.depth_load(pass_id, resource_id),
             stencil_ops: pass_desc.stencil_config.as_ref().map(|config| Operations {
                 load: config.load,
                 store: config.store,

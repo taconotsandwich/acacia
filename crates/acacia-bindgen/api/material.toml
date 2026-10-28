@@ -592,3 +592,14 @@ fields = [
     { name = "CorneaIor", native = "cornea_ior", kind = "float", default = 1.376 },
     { name = "IrisDepth", native = "iris_depth", kind = "float", default = 0 },
 ]
+
+[[material_slots]]
+id = 22
+name = "Subsurface"
+group = true
+fields = [
+    { name = "Profile", native = "diffusion_profile", kind = "asset", asset = "DiffusionProfile" },
+    { name = "Mask", native = "subsurface_mask", kind = "float", default = 1 },
+    { name = "Thickness", native = "subsurface_thickness", kind = "float", default = 1 },
+    { name = "TextureAsset", native = "transmission_texture", kind = "texture", default = 0 },
+]

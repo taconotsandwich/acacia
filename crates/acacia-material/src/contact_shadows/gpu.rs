@@ -47,12 +47,19 @@ impl ContactPipeline {
                 label: Some("contact_shadows"),
                 entries: &[
                     entry(0, sampled),
-                    entry(1, sampled),
+                    entry(
+                        1,
+                        api::BindingType::Texture {
+                            sample_type: api::TextureSampleType::Uint,
+                            view_dimension: api::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                    ),
                     entry(
                         2,
                         api::BindingType::StorageTexture {
                             access: api::StorageTextureAccess::WriteOnly,
-                            format: api::TextureFormat::R32Uint,
+                            format: api::TextureFormat::Rg32Uint,
                             view_dimension: api::TextureViewDimension::D2,
                         },
                     ),

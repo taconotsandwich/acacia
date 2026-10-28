@@ -128,7 +128,7 @@ pub fn init_gpu_pipeline_resources(
 
     // PBR pipeline resources
     let light_buffer = LightBuffer3D::new(gpu, buffers, bind_groups);
-    let lighting_group = LightingGroup::new(gpu, bind_groups)?;
+    let lighting_group = LightingGroup::new(gpu, shaders, bind_groups)?;
     let forward_layouts = ForwardPipelineLayouts {
         media_camera_bg_layout: camera_ub.media.layout,
         camera_bg_layout: camera_ub.layout,

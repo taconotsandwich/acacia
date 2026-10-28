@@ -5,9 +5,7 @@ use std::collections::BTreeSet;
 
 use acacia_gpu::api::*;
 use acacia_gpu::{GpuDevice, GpuError, TextureStore};
-use acacia_light3d::{
-    IblBrdfLut, IblFilter, IblFilterTargets, IblPrefilteredEnv, PREFILTER_BASE_SIZE,
-};
+use acacia_light3d::{IblFilter, IblFilterTargets, IblPrefilteredEnv, PREFILTER_BASE_SIZE};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 use super::clouds::CloudCapture;
@@ -70,11 +68,8 @@ pub(super) struct CaptureGpu {
 }
 
 impl CaptureGpu {
-    /// The capture, and the BRDF table its lighting is read with.
-    pub(super) fn new(
-        gpu: &GpuDevice,
-        library: &ShaderLibrary,
-    ) -> Result<(Self, IblBrdfLut), ShaderError> {
+    /// The capture and the filtered lighting it produces.
+    pub(super) fn new(gpu: &GpuDevice, library: &ShaderLibrary) -> Result<Self, ShaderError> {
         let atmosphere_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: Some("environment capture atmosphere"),
             entries: &[
@@ -178,7 +173,7 @@ impl CaptureGpu {
             projection,
             clouds,
         };
-        Ok((capture, IblBrdfLut::new(gpu, library)?))
+        Ok(capture)
     }
 
     /// The group the atmosphere is captured from `tables` with.

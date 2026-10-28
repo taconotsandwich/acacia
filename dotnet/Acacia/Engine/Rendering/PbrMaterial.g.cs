@@ -101,12 +101,12 @@ public sealed partial class PbrMaterial
         get
         {
             uint[] words = ReadWords(6, 4);
-            return ReadTexture(words, 0);
+            return ReadAsset<TextureAsset>(words, 0);
         }
         set
         {
             uint[] words = new uint[4];
-            WriteTexture(words, 0, value);
+            WriteAsset(words, 0, value);
             WriteWords(6, words);
         }
     }
@@ -116,12 +116,12 @@ public sealed partial class PbrMaterial
         get
         {
             uint[] words = ReadWords(7, 4);
-            return ReadTexture(words, 0);
+            return ReadAsset<TextureAsset>(words, 0);
         }
         set
         {
             uint[] words = new uint[4];
-            WriteTexture(words, 0, value);
+            WriteAsset(words, 0, value);
             WriteWords(7, words);
         }
     }
@@ -131,12 +131,12 @@ public sealed partial class PbrMaterial
         get
         {
             uint[] words = ReadWords(8, 4);
-            return ReadTexture(words, 0);
+            return ReadAsset<TextureAsset>(words, 0);
         }
         set
         {
             uint[] words = new uint[4];
-            WriteTexture(words, 0, value);
+            WriteAsset(words, 0, value);
             WriteWords(8, words);
         }
     }
@@ -180,8 +180,8 @@ public sealed partial class PbrMaterial
             {
                 Factor = ReadFloat(words, 0),
                 Roughness = ReadFloat(words, 1),
-                TextureAsset = ReadTexture(words, 2),
-                NormalTextureAsset = ReadTexture(words, 6),
+                TextureAsset = ReadAsset<TextureAsset>(words, 2),
+                NormalTextureAsset = ReadAsset<TextureAsset>(words, 6),
             };
         }
         set
@@ -189,8 +189,8 @@ public sealed partial class PbrMaterial
             uint[] words = new uint[10];
             WriteFloat(words, 0, value.Factor);
             WriteFloat(words, 1, value.Roughness);
-            WriteTexture(words, 2, value.TextureAsset);
-            WriteTexture(words, 6, value.NormalTextureAsset);
+            WriteAsset(words, 2, value.TextureAsset);
+            WriteAsset(words, 6, value.NormalTextureAsset);
             WriteWords(11, words);
         }
     }
@@ -204,7 +204,7 @@ public sealed partial class PbrMaterial
             {
                 Color = ReadColor(words, 0),
                 Roughness = ReadFloat(words, 3),
-                TextureAsset = ReadTexture(words, 4),
+                TextureAsset = ReadAsset<TextureAsset>(words, 4),
             };
         }
         set
@@ -212,7 +212,7 @@ public sealed partial class PbrMaterial
             uint[] words = new uint[8];
             WriteColor(words, 0, value.Color);
             WriteFloat(words, 3, value.Roughness);
-            WriteTexture(words, 4, value.TextureAsset);
+            WriteAsset(words, 4, value.TextureAsset);
             WriteWords(12, words);
         }
     }
@@ -227,7 +227,7 @@ public sealed partial class PbrMaterial
                 Factor = ReadFloat(words, 0),
                 Color = ReadColor(words, 1),
                 Ior = ReadFloat(words, 4),
-                TextureAsset = ReadTexture(words, 5),
+                TextureAsset = ReadAsset<TextureAsset>(words, 5),
             };
         }
         set
@@ -236,7 +236,7 @@ public sealed partial class PbrMaterial
             WriteFloat(words, 0, value.Factor);
             WriteColor(words, 1, value.Color);
             WriteFloat(words, 4, value.Ior);
-            WriteTexture(words, 5, value.TextureAsset);
+            WriteAsset(words, 5, value.TextureAsset);
             WriteWords(13, words);
         }
     }
@@ -250,7 +250,7 @@ public sealed partial class PbrMaterial
             {
                 Strength = ReadFloat(words, 0),
                 Rotation = ReadFloat(words, 1),
-                TextureAsset = ReadTexture(words, 2),
+                TextureAsset = ReadAsset<TextureAsset>(words, 2),
             };
         }
         set
@@ -258,7 +258,7 @@ public sealed partial class PbrMaterial
             uint[] words = new uint[6];
             WriteFloat(words, 0, value.Strength);
             WriteFloat(words, 1, value.Rotation);
-            WriteTexture(words, 2, value.TextureAsset);
+            WriteAsset(words, 2, value.TextureAsset);
             WriteWords(14, words);
         }
     }
@@ -274,7 +274,7 @@ public sealed partial class PbrMaterial
                 Thickness = ReadFloat(words, 1),
                 AttenuationColor = ReadColor(words, 2),
                 AttenuationDistance = ReadFloat(words, 5),
-                TextureAsset = ReadTexture(words, 6),
+                TextureAsset = ReadAsset<TextureAsset>(words, 6),
             };
         }
         set
@@ -284,7 +284,7 @@ public sealed partial class PbrMaterial
             WriteFloat(words, 1, value.Thickness);
             WriteColor(words, 2, value.AttenuationColor);
             WriteFloat(words, 5, value.AttenuationDistance);
-            WriteTexture(words, 6, value.TextureAsset);
+            WriteAsset(words, 6, value.TextureAsset);
             WriteWords(15, words);
         }
     }
@@ -382,6 +382,30 @@ public sealed partial class PbrMaterial
             WriteFloat(words, 0, value.CorneaIor);
             WriteFloat(words, 1, value.IrisDepth);
             WriteWords(21, words);
+        }
+    }
+
+    public Subsurface Subsurface
+    {
+        get
+        {
+            uint[] words = ReadWords(22, 10);
+            return new Subsurface
+            {
+                Profile = ReadAsset<DiffusionProfileAsset>(words, 0),
+                Mask = ReadFloat(words, 4),
+                Thickness = ReadFloat(words, 5),
+                TextureAsset = ReadAsset<TextureAsset>(words, 6),
+            };
+        }
+        set
+        {
+            uint[] words = new uint[10];
+            WriteAsset(words, 0, value.Profile);
+            WriteFloat(words, 4, value.Mask);
+            WriteFloat(words, 5, value.Thickness);
+            WriteAsset(words, 6, value.TextureAsset);
+            WriteWords(22, words);
         }
     }
 

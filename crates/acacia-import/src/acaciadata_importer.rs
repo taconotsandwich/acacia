@@ -15,12 +15,6 @@ use acacia_animation2d::{
 use acacia_animation3d::clip::{LoopMode as LoopMode3D, RootMotionTrack};
 #[cfg(feature = "acacia-animation3d")]
 use acacia_animation3d::{AnimationCurve, BoneTrack, InterpolationMode, Keyframe, MorphTrack};
-#[cfg(any(
-    feature = "acacia-animation2d",
-    feature = "acacia-animation3d",
-    feature = "acacia-tilemap3d"
-))]
-use acacia_asset::ImportOutput;
 use acacia_asset::{
     read_acaciadata_type_header, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest,
     ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
@@ -34,11 +28,17 @@ use acacia_import_support::sprite_emit::encode_stored;
 use glam::{Quat, Vec3};
 #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
 use serde::Deserialize;
+#[cfg(any(
+    feature = "acacia-animation2d",
+    feature = "acacia-animation3d",
+    feature = "acacia-tilemap3d"
+))]
+use typed::write_single_output;
 
 use typed::{bake_typed_acaciadata, unsupported_typed_acaciadata};
 
 const ACACIADATA_IMPORTER_ALGORITHM: &str =
-    "binary-value-typed-payload-canonical-output-material-binding-visibility-tiledata3d-source";
+    "binary-value-typed-payload-canonical-output-material-binding-visibility-tiledata3d-source-lighting";
 const MATERIAL_INSTANCE_TYPE_NAME: &str = "acacia.material.materialinstance";
 const MATERIAL_INSTANCE_ACTION: &str = "resolved-shader-and-texture-references";
 const MATERIAL_SHADER_TYPE_NAME: &str = "acacia.material.materialshader";
@@ -250,6 +250,7 @@ pub struct AcaciaDataImporter {
     animation2d_enabled: bool,
     animation3d_enabled: bool,
     tilemap3d_enabled: bool,
+    rendering3d_enabled: bool,
     /// Domain compilers used to bake authored `type = "Graph"` sources. `Graph`
     /// stays reserved even when this registry is empty: an unmatched domain
     /// fails with an explicit error rather than copying the topology through.
@@ -262,11 +263,13 @@ impl AcaciaDataImporter {
         animation2d_enabled: bool,
         animation3d_enabled: bool,
         tilemap3d_enabled: bool,
+        rendering3d_enabled: bool,
     ) -> Self {
         Self {
             animation2d_enabled,
             animation3d_enabled,
             tilemap3d_enabled,
+            rendering3d_enabled,
             #[cfg(feature = "acacia-graph")]
             graph_compilers: GraphCompilerRegistry::new(),
         }
@@ -349,6 +352,7 @@ impl Default for AcaciaDataImporter {
             cfg!(feature = "acacia-animation2d"),
             cfg!(feature = "acacia-animation3d"),
             cfg!(feature = "acacia-tilemap3d"),
+            cfg!(feature = "acacia-rendering3d"),
         )
     }
 }
@@ -388,6 +392,21 @@ impl Importer for AcaciaDataImporter {
             MATERIAL_SHADER_TYPE_NAME => materials::import_material_shader(ctx),
             TILESET_3D_TYPE_NAME => tilesets3d::import_tileset3d(ctx),
             TILE_DATA_3D_TYPE_NAME => tiledata3d::import(self, ctx),
+            name @ ("acacia.light3d.reflectionprobedata"
+            | "acacia.light3d.probevolumedata"
+            | "acacia.light3d.lightmapdata") => {
+                if !self.rendering3d_enabled {
+                    return unsupported_typed_acaciadata(ctx, name, "acacia-rendering3d");
+                }
+                #[cfg(feature = "acacia-rendering3d")]
+                {
+                    lighting::import(ctx, name)
+                }
+                #[cfg(not(feature = "acacia-rendering3d"))]
+                {
+                    unsupported_typed_acaciadata(ctx, name, "acacia-rendering3d")
+                }
+            }
             "Graph" => self.import_graph(ctx),
             type_name => bake_typed_acaciadata(ctx, type_name.to_string()),
         }
@@ -588,39 +607,13 @@ fn import_animation_clip_3d(
     )
 }
 
-#[cfg(any(
-    feature = "acacia-animation2d",
-    feature = "acacia-animation3d",
-    feature = "acacia-tilemap3d"
-))]
-fn write_single_output(
-    ctx: &ImportExecuteRequest,
-    type_name: &str,
-    bytes: &[u8],
-    dependencies: Vec<AssetId>,
-) -> Result<ImportResult, AssetRegistryError> {
-    let output_path = ctx.output_path(ctx.asset_id());
-    let output_dir = Path::new(&output_path).parent().ok_or_else(|| {
-        AssetRegistryError::Import("acaciadata cache path has no parent".to_string())
-    })?;
-    fs::create_dir_all(output_dir)?;
-    fs::write(&output_path, bytes)?;
-    Ok(ImportResult {
-        outputs: vec![ImportOutput {
-            asset_id: ctx.asset_id(),
-            subasset: None,
-            type_name: type_name.to_string(),
-            output_path,
-            dependencies,
-        }],
-    })
-}
-
 #[cfg(test)]
 #[path = "tests/acaciadata_importer/mod.rs"]
 mod tests;
 
 mod analysis;
+#[cfg(feature = "acacia-rendering3d")]
+mod lighting;
 mod materials;
 mod tiledata3d;
 mod tilesets3d;

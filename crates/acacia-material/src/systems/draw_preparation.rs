@@ -17,6 +17,7 @@ pub(super) type CollectDrawGpuResources<'a> = (
 
 pub(super) type CollectDrawSceneResources<'a> = (
     Option<Res<'a, MaterialStore>>,
+    Option<Res<'a, crate::DiffusionProfileTable>>,
     Option<Res<'a, AuthoredMaterialGpuStore>>,
     Option<Res<'a, AuthoredMaterialStore>>,
     Option<Res<'a, MeshVertexOverrideStore>>,
@@ -173,6 +174,7 @@ pub(super) fn prepare_material_draw(
     entity: Entity,
     material_id: MaterialId,
     material_store: Option<&MaterialStore>,
+    profiles: Option<&crate::DiffusionProfileTable>,
     authored_materials: Option<&AuthoredMaterialGpuStore>,
     material_bind_groups: &mut MaterialBindGroupStore,
     gpu: &GpuDevice,
@@ -208,6 +210,7 @@ pub(super) fn prepare_material_draw(
     let Some(material_bind_group) = material_bind_groups.get_or_update(
         material_id,
         material,
+        profiles,
         gpu,
         buffers,
         bind_groups,

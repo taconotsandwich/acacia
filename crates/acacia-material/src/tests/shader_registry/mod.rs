@@ -92,6 +92,15 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
         sets.iter().map(|d| d.iter().copied().collect()).collect()
     }
 
+    fn with_reflections(sets: Vec<BTreeSet<&str>>) -> Vec<BTreeSet<&str>> {
+        let mut all = sets.clone();
+        for mut set in sets {
+            set.insert("HAS_SSR");
+            all.push(set);
+        }
+        all
+    }
+
     // lit/pipeline.rs `LitPipelineRes::new`
     assert_eq!(
         define_sets_of(&LIT_FORWARD),
@@ -115,7 +124,7 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
     // pbr/pipeline.rs `PbrPipelineRes::new`
     assert_eq!(
         define_sets_of(&PBR_GBUFFER),
-        as_sets(&[
+        with_reflections(as_sets(&[
             &[],
             &["LOD_CROSSFADE"],
             &["STORAGE_INSTANCES"],
@@ -128,17 +137,17 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
             &["ALPHA_TO_COVERAGE", "HAS_SHADOWS", "LOD_CROSSFADE"],
             &["ALPHA_TO_COVERAGE", "STORAGE_INSTANCES"],
             &["ALPHA_TO_COVERAGE", "HAS_SHADOWS", "STORAGE_INSTANCES"],
-        ])
+        ]))
     );
     // pbr/deferred.rs `DeferredLightingPipelineRes::new`
     assert_eq!(
         define_sets_of(&PBR_DEFERRED_LIGHTING),
-        as_sets(&[
+        with_reflections(as_sets(&[
             &[],
             &["HAS_SHADOWS"],
             &["HAS_SSS_SPLIT"],
             &["HAS_SHADOWS", "HAS_SSS_SPLIT"]
-        ])
+        ]))
     );
     // stylized/pipeline.rs `StylizedPipelineRes::new`
     assert_eq!(

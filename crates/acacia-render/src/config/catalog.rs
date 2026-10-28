@@ -118,6 +118,13 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
         true,
     ),
     descriptor(
+        "AcaciaSubsurfaceFeature",
+        "acacia::subsurface",
+        RENDERER_3D,
+        PKG_RENDER3D,
+        true,
+    ),
+    descriptor(
         "AcaciaDeferredLightingFeature",
         "acacia::deferred_lighting",
         RENDERER_3D,

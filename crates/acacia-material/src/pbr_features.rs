@@ -35,7 +35,7 @@ fn draw_pbr<'a, 'p>(
     res: &RenderResources<'_>,
     draws: impl Iterator<Item = (&'a DrawCommand, MaterialPassMask)>,
     pipeline_for: impl Fn(&DrawCommand) -> &'p RenderPipeline,
-) {
+) -> bool {
     let indirect_args = if res.gpu.supports_multi_draw_indirect() {
         world
             .get_resource::<IndirectDrawBuffer>()
@@ -44,6 +44,11 @@ fn draw_pbr<'a, 'p>(
     } else {
         None
     };
+    let instance_indices = world
+        .get_resource::<DrawLists>()
+        .map(|draws| draws.instance_indices())
+        .unwrap_or_default();
+    let mut encoded = true;
     let mut current_pipeline: Option<*const RenderPipeline> = None;
     for (cmd, pass_mask) in draws {
         if !cmd.material_passes.contains(pass_mask) {
@@ -57,24 +62,29 @@ fn draw_pbr<'a, 'p>(
         }
 
         let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {
+            encoded = false;
             continue;
         };
         pass.set_bind_group(2, model_bg, &[]);
 
         let Some(material_bind_group) = cmd.material_bind_group_for(pass_mask) else {
+            encoded = false;
             continue;
         };
         let Ok(mat_bg) = res.bind_groups.get_group(material_bind_group) else {
+            encoded = false;
             continue;
         };
         pass.set_bind_group(3, mat_bg, &[]);
 
         let Ok(vb) = res.buffers.get(cmd.vertex_buffer()) else {
+            encoded = false;
             continue;
         };
         pass.set_vertex_buffer(0, vb.slice(..));
 
         let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
+            encoded = false;
             continue;
         };
         pass.set_index_buffer(ib.slice(..), acacia_gpu::api::IndexFormat::Uint32);
@@ -88,9 +98,20 @@ fn draw_pbr<'a, 'p>(
                 1,
             );
         } else {
-            pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, cmd.instance_range());
+            let range = cmd.instances.map_or_else(
+                || {
+                    let index = instance_indices
+                        .get(&cmd.entity_index)
+                        .copied()
+                        .unwrap_or(0);
+                    index..index + 1
+                },
+                |range| range.first..range.end(),
+            );
+            pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, range);
         }
     }
+    encoded
 }
 
 #[cfg(test)]

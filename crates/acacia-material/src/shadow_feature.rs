@@ -37,7 +37,7 @@ mod render;
 use casters::draw_shadow_casters;
 pub use casters::ShadowCasters;
 pub(crate) use local_maps::LocalShadowMaps;
-pub(crate) use output::prepare_shadow_output;
+pub(crate) use output::{prepare_shadow_output, restore_cascades};
 pub use pipeline::ShadowDepthPipelineRes;
 pub(crate) use prepare::prepare_shadows;
 pub use render::ShadowFeature;

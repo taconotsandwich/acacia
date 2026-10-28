@@ -53,6 +53,7 @@ fn material_slots_keep_distinct_instances_of_the_same_texture_alive() {
             .get_or_update(
                 material_id,
                 material,
+                None,
                 &gpu,
                 &mut buffers,
                 &mut bind_groups,
@@ -92,6 +93,7 @@ fn material_slots_keep_distinct_instances_of_the_same_texture_alive() {
     store.get_or_update(
         material_id,
         &material,
+        None,
         &gpu,
         &mut buffers,
         &mut bind_groups,
@@ -116,6 +118,7 @@ fn material_slots_keep_distinct_instances_of_the_same_texture_alive() {
     store.get_or_update(
         material_id,
         &material,
+        None,
         &gpu,
         &mut buffers,
         &mut bind_groups,

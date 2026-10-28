@@ -61,6 +61,10 @@ pub struct CameraUniformBuffer {
 impl Resource for CameraUniformBuffer {}
 
 impl CameraUniformBuffer {
+    pub(crate) fn snapshot(&self) -> Option<CameraUniforms> {
+        bytemuck::try_pod_read_unaligned(self.upload_snapshot.bytes()?).ok()
+    }
+
     pub fn new(
         gpu: &GpuDevice,
         buffers: &mut BufferStore,

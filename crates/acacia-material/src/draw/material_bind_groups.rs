@@ -80,12 +80,14 @@ struct MaterialBindGroupEntry {
     buffer: BufferHandle,
     bind_group: BindGroupHandle,
     signature: MaterialGpuSignature,
+    last_used_frame: u64,
 }
 
 pub struct MaterialBindGroupStore {
     entries: HashMap<MaterialId, MaterialBindGroupEntry>,
     reported_unsupported_static: HashSet<MaterialId>,
     textures: HashMap<MaterialTextureKey, MaterialTextureEntry>,
+    frame: u64,
 }
 
 impl Resource for MaterialBindGroupStore {}
@@ -96,7 +98,12 @@ impl MaterialBindGroupStore {
             entries: HashMap::new(),
             reported_unsupported_static: HashSet::new(),
             textures: HashMap::new(),
+            frame: 0,
         }
+    }
+
+    pub(crate) fn begin_frame(&mut self) {
+        self.frame = self.frame.wrapping_add(1);
     }
 
     pub(crate) fn report_unsupported_static_material(&mut self, id: MaterialId) -> bool {
@@ -108,6 +115,7 @@ impl MaterialBindGroupStore {
         &mut self,
         material_id: MaterialId,
         material: &dyn Material,
+        profiles: Option<&crate::DiffusionProfileTable>,
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
         bind_groups: &mut BindGroupStore,
@@ -117,6 +125,13 @@ impl MaterialBindGroupStore {
         layout: BindGroupLayoutHandle,
         white_texture: TextureHandle,
     ) -> Option<BindGroupHandle> {
+        if material
+            .as_any()
+            .downcast_ref::<crate::PbrMaterial>()
+            .is_some_and(|material| material.validate_subsurface().is_err())
+        {
+            return None;
+        }
         let texture_bindings = self.resolve_pipeline_textures(
             material,
             gpu,
@@ -125,7 +140,7 @@ impl MaterialBindGroupStore {
             samplers,
             white_texture,
         );
-        let signature = material.gpu_signature_for_textures(&texture_bindings);
+        let signature = material.gpu_signature_for_textures(&texture_bindings, profiles);
 
         if let Some(bind_group) = self.cached_bind_group(material_id, &signature) {
             return Some(bind_group);
@@ -144,6 +159,7 @@ impl MaterialBindGroupStore {
             samplers,
             layout,
             texture_bindings,
+            profiles,
         )?;
 
         self.entries.insert(
@@ -152,20 +168,25 @@ impl MaterialBindGroupStore {
                 buffer,
                 bind_group,
                 signature,
+                last_used_frame: self.frame,
             },
         );
         Some(bind_group)
     }
 
     fn cached_bind_group(
-        &self,
+        &mut self,
         material_id: MaterialId,
         signature: &MaterialGpuSignature,
     ) -> Option<BindGroupHandle> {
+        let frame = self.frame;
         self.entries
-            .get(&material_id)
+            .get_mut(&material_id)
             .filter(|entry| entry.signature == *signature)
-            .map(|entry| entry.bind_group)
+            .map(|entry| {
+                entry.last_used_frame = frame;
+                entry.bind_group
+            })
     }
 
     pub fn cleanup_stale(
@@ -177,11 +198,16 @@ impl MaterialBindGroupStore {
         bind_groups: &mut BindGroupStore,
         texture_store: &mut TextureStore,
     ) -> usize {
+        let frame = self.frame;
         let stale = self
             .entries
-            .keys()
-            .copied()
-            .filter(|material| !live_materials.contains(material))
+            .iter()
+            .filter_map(|(material, entry)| {
+                (!live_materials.contains(material)
+                    && entry.last_used_frame != frame
+                    && entry.last_used_frame.wrapping_add(1) != frame)
+                    .then_some(*material)
+            })
             .collect::<Vec<_>>();
         let count = stale.len();
         for material in stale {

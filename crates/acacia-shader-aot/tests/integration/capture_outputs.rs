@@ -171,7 +171,7 @@ fn app(
     app
 }
 
-fn initialize_capture(
+pub(crate) fn initialize_capture(
     world: &mut World,
     gpu: &GpuDevice,
     handle: Handle<RenderTexture>,
@@ -286,7 +286,7 @@ fn captures_keep_raw_scene_color_at_their_own_size_without_retaining_it() {
     }
 }
 
-fn read_hdr(
+pub(crate) fn read_hdr(
     gpu: &GpuDevice,
     texture: &acacia_gpu::api::Texture,
     width: u32,

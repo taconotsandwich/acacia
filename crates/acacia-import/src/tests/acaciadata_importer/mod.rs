@@ -29,10 +29,13 @@ fn importer_rejects_untyped_acaciadata() {
 #[test]
 fn importer_requires_enabled_packages_for_specialized_clips() {
     let dir = tempfile::tempdir().unwrap();
-    let importer = AcaciaDataImporter::for_packages(false, false, false);
+    let importer = AcaciaDataImporter::for_packages(false, false, false, false);
     for (type_name, package) in [
         ("acacia.animation2d.animationclip2d", "acacia-animation2d"),
         ("acacia.animation3d.animationclip3d", "acacia-animation3d"),
+        ("acacia.light3d.reflectionprobedata", "acacia-rendering3d"),
+        ("acacia.light3d.probevolumedata", "acacia-rendering3d"),
+        ("acacia.light3d.lightmapdata", "acacia-rendering3d"),
     ] {
         let source = dir.path().join(format!("{type_name}.acaciadata"));
         fs::write(&source, format!("type = \"{type_name}\"\n")).unwrap();
@@ -63,7 +66,7 @@ fn importer_keeps_generic_typed_data_available_without_optional_packages() {
         acacia_asset::ImporterSettings::empty(),
     );
 
-    let result = AcaciaDataImporter::for_packages(false, false, false)
+    let result = AcaciaDataImporter::for_packages(false, false, false, false)
         .execute(&context, &mut ())
         .expect("generic typed data must not require an optional package");
 
@@ -396,7 +399,7 @@ fn animation_clip2d_importer_rejects_noncanonical_schema_identity() {
         acacia_asset::ImporterSettings::empty(),
     );
 
-    let error = AcaciaDataImporter::for_packages(true, false, false)
+    let error = AcaciaDataImporter::for_packages(true, false, false, false)
         .execute(&context, &mut ())
         .expect_err("noncanonical schema identity must be rejected");
 

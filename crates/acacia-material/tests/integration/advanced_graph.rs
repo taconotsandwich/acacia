@@ -34,8 +34,8 @@ fn full_advanced_pipeline_compiles() {
     DepthCopyFeature.build(&mut graph, &world);
     SsaoFeature::new().build(&mut graph, &world);
     DecalFeature::new().build(&mut graph, &world);
-    DeferredLightingFeature.build(&mut graph, &world);
     SsrFeature::new().build(&mut graph, &world);
+    DeferredLightingFeature.build(&mut graph, &world);
     // Fog lands on the lit, reflected scene in `hdr`.
     VolumetricFeature::new().build(&mut graph, &world);
     TonemapFeature::new().build(&mut graph, &world);
@@ -55,6 +55,7 @@ fn full_advanced_pipeline_compiles() {
     let ssao_pos = names.iter().position(|&n| n == "ssao").unwrap();
     let ssao_blur_pos = names.iter().position(|&n| n == "ssao_blur").unwrap();
     let decals_pos = names.iter().position(|&n| n == "decals").unwrap();
+    let ssr_pos = names.iter().position(|&n| n == "ssr").unwrap();
     let lighting_pos = names
         .iter()
         .position(|&n| n == "deferred_lighting")
@@ -71,6 +72,18 @@ fn full_advanced_pipeline_compiles() {
         "ssao_blur before deferred_lighting"
     );
     assert!(decals_pos < lighting_pos, "decals before deferred_lighting");
+    assert!(
+        ssr_pos < lighting_pos,
+        "SSR radiance before deferred_lighting"
+    );
+    let ssr_id = compiled.pass_order[ssr_pos].index();
+    let lighting_id = compiled.pass_order[lighting_pos].index();
+    let edge = format!("p{ssr_id} -> p{lighting_id} [label=\"ssr_result\"];");
+    let dot = acacia_render::debug::compiled_to_dot(&graph, &compiled);
+    assert!(
+        dot.lines().any(|line| line.trim() == edge),
+        "opaque lighting must read SSR result: {dot}"
+    );
     assert!(
         lighting_pos < fog_pos,
         "deferred_lighting before atmosphere_apply"
@@ -139,8 +152,8 @@ fn render_graph_pass_order_snapshot() {
     DepthCopyFeature.build(&mut graph, &world);
     SsaoFeature::new().build(&mut graph, &world);
     DecalFeature::new().build(&mut graph, &world);
-    DeferredLightingFeature.build(&mut graph, &world);
     SsrFeature::new().build(&mut graph, &world);
+    DeferredLightingFeature.build(&mut graph, &world);
     // Fog lands on the lit, reflected scene in `hdr`.
     VolumetricFeature::new().build(&mut graph, &world);
     TonemapFeature::new().build(&mut graph, &world);

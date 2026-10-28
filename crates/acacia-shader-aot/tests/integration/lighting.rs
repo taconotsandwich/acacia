@@ -3,6 +3,7 @@
 
 mod direct;
 mod indirect;
+pub(crate) mod readback;
 
 pub(crate) use indirect::reflection_assets::sky as reflection_sky;
 

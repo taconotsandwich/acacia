@@ -231,3 +231,164 @@ fn a_pass_sampling_a_multisampled_integer_target_resolves_it_first() {
         .collect();
     assert_eq!(resolves, [("lighting", "model")]);
 }
+
+#[test]
+fn packed_alpha_uses_the_existing_nearest_sample_resolve() {
+    let mut graph = RenderGraph::new(64, 64);
+    graph.set_sample_count(4);
+    graph.add_pass("geometry", |b| {
+        b.write_color("emissive", TextureFormat::Rgba16Float);
+        b.write_color("model", TextureFormat::Rgba8Uint);
+        b.write_depth("depth", TextureFormat::Depth32Float);
+        b.set_packed_alpha("emissive", "model", "depth");
+    });
+    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.add_pass("consumer", |b| {
+        b.read("emissive");
+        b.read("model");
+        b.write_to("swap");
+    });
+    graph.set_output("swap");
+    let color = graph.resource_names["emissive"];
+    assert!(graph.color_samples_needed_after(crate::pass::PassId(0), color));
+    assert_eq!(
+        crate::allocator::sample_resolve(&graph, color),
+        Some(crate::allocator::SampleResolve::AverageWithNearestAlpha)
+    );
+    let compiled = graph.compile().unwrap();
+    assert!(compiled
+        .depth_resolves
+        .iter()
+        .any(|resolve| resolve.companion == Some(color)));
+    let model = graph.resource_names["model"];
+    assert!(graph.color_samples_needed_after(crate::pass::PassId(0), model));
+    assert!(compiled
+        .depth_resolves
+        .iter()
+        .any(|resolve| resolve.companion == Some(color) && resolve.alpha_model == Some(model)));
+    assert!(compiled
+        .depth_resolves
+        .iter()
+        .any(|resolve| resolve.companion == Some(model)));
+    for resolve in &compiled.depth_resolves {
+        assert_eq!(
+            graph.passes[compiled.pass_order[resolve.position].0 as usize].name,
+            "consumer"
+        );
+    }
+}
+
+#[test]
+fn an_explicit_multisample_reader_keeps_samples_until_its_read() {
+    let mut graph = RenderGraph::new(64, 64);
+    graph.set_sample_count(4);
+    graph.add_pass("first", |b| {
+        b.write_color("hdr", TextureFormat::Rgba16Float);
+        b.write_depth("depth", TextureFormat::Depth32Float);
+    });
+    graph.add_pass("sample", |b| {
+        b.read_multisampled("hdr");
+        b.write_color("sampled", TextureFormat::Rgba16Float);
+    });
+    graph.add_pass("overwrite", |b| {
+        b.write_color("hdr", TextureFormat::Rgba16Float);
+        b.read_depth("depth");
+    });
+    let color = graph.resource_names["hdr"];
+    assert!(graph.color_samples_needed_after(crate::pass::PassId(0), color));
+    assert!(!graph.color_samples_needed_after(crate::pass::PassId(2), color));
+}
+
+#[test]
+fn changing_the_alpha_model_association_invalidates_the_compiled_plan() {
+    let mut graph = RenderGraph::new(16, 16);
+    graph.set_sample_count(4);
+    graph.add_pass("geometry", |b| {
+        b.write_color("emissive", TextureFormat::Rgba16Float);
+        b.write_color("model", TextureFormat::Rgba8Uint);
+        b.write_color("other", TextureFormat::Rgba8Uint);
+        b.write_depth("depth", TextureFormat::Depth32Float);
+        b.set_packed_alpha("emissive", "model", "depth");
+    });
+    graph.add_pass("read", |b| {
+        b.read("emissive");
+        b.read_multisampled("other");
+        b.write_color("output", TextureFormat::Rgba16Float);
+    });
+    graph.set_output("output");
+    let first = graph.compile_cached().unwrap();
+    let other = graph.resource_names["other"];
+    let color = graph.resource_names["emissive"];
+    graph.resources[color.0 as usize]
+        .packed_alpha
+        .as_mut()
+        .unwrap()
+        .model = other;
+    let changed = graph.compile_cached().unwrap();
+    assert!(!Arc::ptr_eq(&first, &changed));
+    assert!(changed
+        .depth_resolves
+        .iter()
+        .any(|resolve| resolve.alpha_model == Some(other)));
+}
+
+#[test]
+fn an_earlier_colour_reader_resolves_with_both_raw_material_inputs() {
+    let mut graph = RenderGraph::new(32, 32);
+    graph.set_sample_count(4);
+    graph.add_pass("geometry", |b| {
+        b.write_color("emissive", TextureFormat::Rgba16Float);
+        b.write_color("model", TextureFormat::Rgba8Uint);
+        b.write_depth("depth", TextureFormat::Depth32Float);
+        b.set_packed_alpha("emissive", "model", "depth");
+    });
+    graph.add_pass("early", |b| {
+        b.read("emissive");
+        b.write_color("early", TextureFormat::Rgba16Float);
+    });
+    graph.add_pass("classified", |b| {
+        b.read("early");
+        b.read("emissive");
+        b.write_color("output", TextureFormat::Rgba16Float);
+    });
+    graph.set_output("output");
+    let compiled = graph.compile().unwrap();
+    let color = graph.resource_names["emissive"];
+    let model = graph.resource_names["model"];
+    let depth = graph.resource_names["depth"];
+    let resolves: Vec<_> = compiled
+        .depth_resolves
+        .iter()
+        .filter(|resolve| resolve.companion == Some(color))
+        .collect();
+    assert_eq!(
+        resolves.len(),
+        1,
+        "unchanged source data needs one alpha resolve"
+    );
+    let resolve = resolves[0];
+    assert_eq!(
+        graph.passes[compiled.pass_order[resolve.position].0 as usize].name,
+        "early"
+    );
+    assert_eq!(
+        resolve.alpha_model,
+        Some(model),
+        "the first ordinary reader needs the producer's raw model"
+    );
+    assert_eq!(resolve.depth, depth);
+    assert!(graph.passes[1].sampled_multisampled.contains(&model));
+    assert!(graph.passes[1].sampled_multisampled.contains(&depth));
+    assert!(graph.resources[model.0 as usize]
+        .readers
+        .contains(&crate::pass::PassId(1)));
+    assert!(graph.resources[depth.0 as usize]
+        .readers
+        .contains(&crate::pass::PassId(1)));
+    assert!(graph.color_samples_needed_after(crate::pass::PassId(0), color));
+    assert!(graph.color_samples_needed_after(crate::pass::PassId(0), model));
+}
+
+mod packed_alpha;
+
+mod packed_color;

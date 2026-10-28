@@ -9,28 +9,26 @@ public class ProbeVolumeTests
     [Fact]
     public void ProbeDataRoundTripsCountsAndUsesSceneNodePath()
     {
-        var channels = Enumerable.Range(0, 2 * 3 * 2 * 20).Select(i => (ushort)i).ToArray();
+        var channels = Enumerable.Range(0, 240).Select(i => (ushort)i).ToArray();
+        var expected = (ushort[])channels.Clone();
         var data = new ProbeVolumeData(2, 3, 2, channels);
-        byte[] bytes = data.Encode();
-        Assert.Equal(new byte[] { 65, 80, 82, 86, 2, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 2, 0, 0, 0 }, bytes[..20]);
-        var decoded = ProbeVolumeData.Decode(bytes);
-        Assert.Equal((2u, 3u, 2u), decoded.Counts);
-        Assert.Equal(channels, decoded.Rgba16Float);
+        Assert.Equal((2u, 3u, 2u), data.Counts);
+        Assert.Equal(expected, data.Rgba16Float);
         var node = Guid.Parse("d30d537a-dc23-42ba-a417-063c6158d05a");
-        Assert.Equal(Path.Combine("scenes", "room.lighting.acaciadata", "probes", $"{node:D}.probes"), ProbeVolumeData.BakedPath(Path.Combine("scenes", "room.acacia"), node));
+        Assert.Equal(Path.Combine("scenes", $"room.lighting-probes-{node:D}.acaciadata"),
+            ProbeVolumeData.BakedPath(Path.Combine("scenes", "room.acacia"), node));
+        channels[0] ^= 255;
+        ushort[] returned = data.Rgba16Float;
+        returned[0] ^= 255;
+        Assert.Equal(expected, data.Rgba16Float);
     }
 
     [Fact]
-    public void ProbeDataRejectsInvalidCountsHeadersAndLengths()
+    public void ProbeDataRejectsInvalidCountsAndLengths()
     {
         Assert.Throws<ArgumentException>(() => new ProbeVolumeData(1, 2, 2, new ushort[64]));
         Assert.Throws<ArgumentException>(() => new ProbeVolumeData(2, 65, 2, new ushort[4160]));
         Assert.Throws<ArgumentException>(() => new ProbeVolumeData(2, 2, 2, new ushort[127]));
-        var bytes = new ProbeVolumeData(2, 2, 2, new ushort[160]).Encode();
-        Assert.Throws<ArgumentException>(() => ProbeVolumeData.Decode(bytes[..^1]));
-        Assert.Throws<ArgumentException>(() => ProbeVolumeData.Decode(bytes.Concat(new byte[] { 0 }).ToArray()));
-        bytes[4] = 1;
-        Assert.Throws<ArgumentException>(() => ProbeVolumeData.Decode(bytes));
     }
 
     [Fact]

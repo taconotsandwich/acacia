@@ -9,6 +9,7 @@ struct VertexInput {
     @location(2) uv:       vec2<f32>,
     @location(3) color:    vec4<f32>,
     @location(4) tangent:  vec4<f32>,
+    @location(5) lightmap_uv: vec2<f32>,
 };
 
 struct VertexOutput {
@@ -23,6 +24,8 @@ struct VertexOutput {
     @location(5) crossfade_factor: f32,
     @location(7) media_luminance: vec3<f32>,
     @location(8) media_transmittance: vec3<f32>,
+    @location(9) lightmap_uv: vec2<f32>,
+    @location(10) @interpolate(flat) gi_index: u32,
 #ifdef BINDLESS
     // Per-instance material slot into the bindless `binding_array` of albedo
     // textures. Flat-interpolated (an integer index, never blended across the
@@ -82,6 +85,8 @@ fn transform_vertex(
     out.uv = in.uv;
     out.color = in.color;
     out.crossfade_factor = instances[inst].crossfade_factor;
+    out.gi_index = instances[inst].gi_index;
+    out.lightmap_uv = in.lightmap_uv;
 #ifdef BINDLESS
     // Carry this instance's material slot to the fragment stage so it can pick
     // its own albedo from the bindless texture array -- the key to drawing N
@@ -103,6 +108,8 @@ fn transform_vertex(
     out.uv = in.uv;
     out.color = in.color;
     out.crossfade_factor = instances[instance_index].crossfade_factor;
+    out.gi_index = instances[instance_index].gi_index;
+    out.lightmap_uv = in.lightmap_uv;
 #ifdef BINDLESS
     out.material_index = instances[instance_index].material_id;
 #endif

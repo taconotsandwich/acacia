@@ -198,6 +198,12 @@ public sealed class AcaciaDeferredLightingFeature : AcaciaRendererFeatureAsset3D
     public override string DisplayName => "Deferred Lighting";
 }
 
+public sealed class AcaciaSubsurfaceFeature : AcaciaRendererFeatureAsset3D
+{
+    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Subsurface;
+    public override string DisplayName => "Subsurface Scattering";
+}
+
 public sealed class AcaciaDecalFeature : AcaciaRendererFeatureAsset3D
 {
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Decals;

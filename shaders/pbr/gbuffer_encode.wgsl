@@ -16,6 +16,7 @@
 // iris normal in E0-E1 and the iris mask in E2, and the normal target its
 // cornea's normal.
 #import "../common/constants.wgsl"
+#import "../common/gbuffer_codec.wgsl"
 #import "shading/surface.wgsl"
 
 // The Standard model with no extension: the header and slab are all zero.
@@ -26,10 +27,6 @@ const GBUFFER_MODEL_STANDARD: vec4<u32> = vec4<u32>(0u);
 //   in T;
 // - a sheen holds its color in E0-E2 and its roughness in T;
 // - an anisotropy holds its signed strength in E0 and its tangent in E1-E2.
-const GBUFFER_EXTENSION_NONE: u32 = 0u;
-const GBUFFER_EXTENSION_COAT: u32 = 1u;
-const GBUFFER_EXTENSION_SHEEN: u32 = 2u;
-const GBUFFER_EXTENSION_ANISOTROPY: u32 = 3u;
 
 // The model target and emissive alpha of one surface.
 struct GBufferSlab {
@@ -92,6 +89,21 @@ fn decode_direction8(encoded: vec2<u32>) -> vec3<f32> {
     return decode_octahedral(vec2<f32>(decode_snorm8(encoded.x), decode_snorm8(encoded.y)));
 }
 
+// One shared 15-bit payload for Standard/Eye: eight mask bits and seven
+// normalized thickness bits. Every mapped half is finite NORMAL; none is a
+// subnormal, infinity or NaN. Float targets resolve alpha from nearest depth.
+fn encode_subsurface_payload(mask: f32, thickness: f32) -> f32 {
+    let value = (encode_unorm8(mask) << 7u) | u32(round(clamp(thickness, 0.0, 1.0) * 127.0));
+    let bits = select(0x0400u + value, 0x8400u + value - 30720u, value >= 30720u);
+    return unpack2x16float(bits).x;
+}
+
+fn decode_subsurface_payload(t: f32) -> vec2<f32> {
+    let bits = pack2x16float(vec2<f32>(t, 0.0)) & 65535u;
+    let value = select(bits - 0x0400u, bits - 0x8400u + 30720u, bits >= 0x8000u);
+    return vec2<f32>(f32(value >> 7u) / 255.0, f32(value & 127u) / 127.0);
+}
+
 // The slab of `surface`: a Hair one's strands, an Eye one's iris, or a
 // Standard one carrying `extension`.
 fn encode_gbuffer_slab(surface: PbrSurface, extension: u32) -> GBufferSlab {
@@ -101,9 +113,15 @@ fn encode_gbuffer_slab(surface: PbrSurface, extension: u32) -> GBufferSlab {
     }
     if surface.model == SHADING_MODEL_EYE {
         let iris = encode_direction8(surface.clearcoat_normal);
-        return GBufferSlab(vec4<u32>(SHADING_MODEL_EYE, iris, encode_unorm8(surface.iris_mask)), 0.0);
+        let profile = surface.subsurface_profile;
+        let payload = select(0.0, encode_subsurface_payload(surface.subsurface_mask, surface.thickness), profile != 0u);
+        return GBufferSlab(vec4<u32>(gbuffer_header(SHADING_MODEL_EYE, GBUFFER_EXTENSION_NONE, profile), iris, encode_unorm8(surface.iris_mask)), payload);
     }
-    let header = extension << 2u;
+    if extension == GBUFFER_EXTENSION_NONE && surface.subsurface_profile != 0u {
+        return GBufferSlab(vec4<u32>(gbuffer_header(SHADING_MODEL_STANDARD, GBUFFER_EXTENSION_NONE, surface.subsurface_profile), 0u, 0u, 0u),
+            encode_subsurface_payload(surface.subsurface_mask, surface.thickness));
+    }
+    let header = gbuffer_header(SHADING_MODEL_STANDARD, extension, 0u);
     if extension == GBUFFER_EXTENSION_COAT {
         let normal = encode_direction8(surface.clearcoat_normal);
         return GBufferSlab(
@@ -129,7 +147,7 @@ fn encode_gbuffer_slab(surface: PbrSurface, extension: u32) -> GBufferSlab {
 // extension of the `model` target and emissive alpha `t` it was drawn with.
 fn decode_gbuffer_slab(surface: PbrSurface, model: vec4<u32>, t: f32) -> PbrSurface {
     var decoded = surface;
-    if (model.r & 3u) == SHADING_MODEL_HAIR {
+    if gbuffer_header_model(model.r) == SHADING_MODEL_HAIR {
         // The normal target held the strand.
         decoded.model = SHADING_MODEL_HAIR;
         decoded.aniso_t = surface.normal;
@@ -138,13 +156,19 @@ fn decode_gbuffer_slab(surface: PbrSurface, model: vec4<u32>, t: f32) -> PbrSurf
         decoded.hair_shift = t;
         return decoded;
     }
-    if (model.r & 3u) == SHADING_MODEL_EYE {
+    if gbuffer_has_subsurface_payload(model.r) {
+        let payload = decode_subsurface_payload(t);
+        decoded.subsurface_profile = gbuffer_header_profile(model.r);
+        decoded.subsurface_mask = payload.x;
+        decoded.thickness = payload.y;
+    }
+    if gbuffer_header_model(model.r) == SHADING_MODEL_EYE {
         decoded.model = SHADING_MODEL_EYE;
         decoded.clearcoat_normal = decode_direction8(model.gb);
         decoded.iris_mask = decode_unorm8(model.a);
         return decoded;
     }
-    let extension = (model.r >> 2u) & 3u;
+    let extension = gbuffer_header_extension(model.r);
     if extension == GBUFFER_EXTENSION_COAT {
         decoded.clearcoat = decode_unorm8(model.g);
         decoded.clearcoat_normal = decode_direction8(model.ba);

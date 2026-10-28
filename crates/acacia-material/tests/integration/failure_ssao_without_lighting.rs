@@ -29,7 +29,7 @@ fn build_graph_with_ssao_but_no_lighting() -> RenderGraph {
     // GBuffer-like producer for the depth/normal that SSAO requires.
     graph.add_pass("gbuffer", |b| {
         b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
-        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Uint);
     });
     DepthCopyFeature.build(&mut graph, &world);
     SsaoFeature::with_config(SsaoConfig::default()).build(&mut graph, &world);
@@ -76,7 +76,7 @@ fn ssao_with_consumer_survives_compilation() {
 
     graph.add_pass("gbuffer", |b| {
         b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
-        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Uint);
     });
     DepthCopyFeature.build(&mut graph, &world);
     SsaoFeature::with_config(SsaoConfig::default()).build(&mut graph, &world);

@@ -89,3 +89,12 @@ public record struct Eye
     public Eye() { }
 }
 
+public record struct Subsurface
+{
+    public AssetRef<DiffusionProfileAsset> Profile { get; set; } = default;
+    public float Mask { get; set; } = 1f;
+    public float Thickness { get; set; } = 1f;
+    public AssetRef<TextureAsset> TextureAsset { get; set; } = default;
+    public Subsurface() { }
+}
+

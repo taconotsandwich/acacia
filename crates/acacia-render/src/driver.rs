@@ -176,7 +176,25 @@ impl RenderPipelineFrame<'_> {
         self.drawn_targets.contains(&target)
     }
 
-    pub fn render_output(&mut self, world: &mut World, output: RenderOutputDescriptor) {
+    /// Execute work between outputs through this frame's graph and resource pools.
+    pub fn execute_graph(
+        &mut self,
+        world: &mut World,
+        build: impl FnOnce(&mut RenderGraph, &World),
+    ) -> Result<(), String> {
+        let frame_scoped = self.graph.frame_scoped;
+        self.graph.frame_scoped = true;
+        self.graph.clear();
+        build(self.graph, world);
+        let result = execute::graph(self.graph, world).inspect_err(|error| {
+            self.frame_target.record_render_failure(error.clone());
+        });
+        self.graph.frame_scoped = frame_scoped;
+        result
+    }
+
+    /// Render and copy this output, returning whether both submissions succeeded.
+    pub fn render_output(&mut self, world: &mut World, output: RenderOutputDescriptor) -> bool {
         if let Err(errors) = with_output_pipeline(world, output.renderer, output.kind, |pipeline| {
             pipeline.validate_for_output(self.frame_target.output_resource())
         }) {
@@ -190,14 +208,14 @@ impl RenderPipelineFrame<'_> {
             for error in errors {
                 tracing::error!("render pipeline validation failed: {error}");
             }
-            return;
+            return false;
         }
         let Some((output_texture, output_width, output_height)) =
             resolve_output_target(world, self.frame_target, output.target_texture)
         else {
             self.frame_target
                 .record_render_failure("camera render target is unavailable".to_string());
-            return;
+            return false;
         };
         if !self.has_drawn(output.target_texture) {
             self.drawn_targets.push(output.target_texture);
@@ -247,7 +265,7 @@ impl RenderPipelineFrame<'_> {
         self.graph.color_start = match output.color_clear {
             Some(color) if covers => ColorStart::Clear(color),
             Some(color) => ColorStart::ClearAllocated(color),
-            None => ColorStart::Load,
+            None => ColorStart::LoadImported,
         };
         self.graph.set_depth_clear(output.clear_depth);
         self.graph
@@ -294,6 +312,7 @@ impl RenderPipelineFrame<'_> {
                 renderer: selected_renderer(world, output.renderer, output.kind),
             },
             jitters,
+            output.capture,
         );
 
         crate::zones::set_output_zones(world, output.zone_point, output.zone_layers);
@@ -353,22 +372,34 @@ impl RenderPipelineFrame<'_> {
                 .resource_names
                 .get(self.frame_target.output_resource())
                 .is_some_and(|id| !self.graph.resources[id.0 as usize].writers.is_empty());
-        let release_scene = output.capture && crate::capture::keep_capture_source(self.graph);
+        let capture_source = output
+            .capture
+            .then(|| crate::capture::keep_capture_source(self.graph));
+        let mut succeeded = true;
         match execute::graph(self.graph, world) {
             Ok(()) if writes_frame => self.frame_target.record_rendered(),
             Ok(()) => {}
             Err(error) => {
+                succeeded = false;
                 tracing::error!("render graph execution failed: {error}");
                 self.frame_target.record_render_failure(error);
             }
         }
         let kept = self.graph.take_kept_textures();
-        let kept = if output.capture {
-            crate::capture::finish_capture(world, kept, output_texture, viewport, release_scene)
+        let kept = if let Some(source) = capture_source {
+            let (kept, result) =
+                crate::capture::finish_capture(world, kept, output_texture, viewport, source);
+            if let Err(error) = result {
+                succeeded = false;
+                self.frame_target.record_render_failure(error.clone());
+                tracing::error!("capture output failed: {error}");
+            }
+            kept
         } else {
             kept
         };
-        keep_view_history(world, view, kept);
+        keep_view_history(world, view, kept, output.capture);
+        succeeded
     }
 }
 

@@ -83,6 +83,7 @@ fn sampler_or_extension_texture_only_change_invalidates_same_id_cached_bind_grou
             buffer: BufferHandle::PLACEHOLDER,
             bind_group,
             signature: initial_signature,
+            last_used_frame: 0,
         },
     );
     assert_eq!(

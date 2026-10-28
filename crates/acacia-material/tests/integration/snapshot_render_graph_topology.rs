@@ -39,8 +39,8 @@ fn base_pipeline() -> RenderPipeline {
 ///
 ///   * `gbuffer` writes albedo/normal/metallic_roughness/depth/motion.
 ///   * The advanced pass set added by `AdvancedRenderingPlugin`.
-///   * `deferred_lighting` consumes `ao_blurred` (SSAO), and `ssr_composite`
-///     consumes the lit HDR target and `ssr_result`.
+///   * `ssr` produces incoming radiance before opaque lighting.
+///   * `deferred_lighting` consumes `ao_blurred` (SSAO) and `ssr_result`.
 ///   * `composite` writes to the swapchain.
 fn build_full_advanced_graph(app: &App) -> RenderGraph {
     let mut graph = RenderGraph::new(1920, 1080);

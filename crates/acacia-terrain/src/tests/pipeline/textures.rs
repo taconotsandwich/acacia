@@ -21,7 +21,7 @@ fn terrain_texture_layout_matches_forward_stage_budget() {
         .count();
     assert_eq!(vertex_textures, 2);
     assert_eq!(
-        acacia_material::LightingVariant::choose(true, 16, terrain_fragment_texture_count()),
+        acacia_material::LightingVariant::choose(true, 16, terrain_fragment_texture_count(), false,),
         acacia_material::LightingVariant::Shadowed
     );
 }

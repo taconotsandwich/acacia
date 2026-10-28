@@ -60,9 +60,12 @@ fn plugin_with_all_features_compiles_advanced_graph() {
     let decals = position("decals").expect("decals missing");
     let lighting = position("deferred_lighting").expect("deferred_lighting missing");
     let ssr = position("ssr").expect("ssr missing");
-    let ssr_composite = position("ssr_composite").expect("ssr_composite missing");
     let tonemap = position("tonemap").expect("tonemap missing");
     let composite = position("composite").expect("composite missing");
+    assert!(
+        !names.contains(&"ssr_composite"),
+        "SSR must not add a final-colour blend: {names:?}"
+    );
 
     assert!(gbuffer < depth_copy, "gbuffer must precede depth_copy");
     assert!(depth_copy < ssao, "depth_copy must precede ssao");
@@ -70,8 +73,8 @@ fn plugin_with_all_features_compiles_advanced_graph() {
     assert!(ssao < ssao_blur, "ssao must precede ssao_blur");
     assert!(decals < lighting, "decals must precede deferred_lighting");
     assert!(
-        lighting < ssr && ssr < ssr_composite && ssr_composite < tonemap && tonemap < composite,
-        "SSR must composite the lit HDR target before tonemapping: {names:?}"
+        ssr < lighting && lighting < tonemap && tonemap < composite,
+        "SSR incoming radiance must precede opaque lighting and tonemapping: {names:?}"
     );
 }
 

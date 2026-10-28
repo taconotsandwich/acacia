@@ -60,6 +60,36 @@ impl Default for ReflectionProbe {
     }
 }
 
+/// Coalesced runtime capture requests, consumed once by the reflection owner.
+#[derive(Default)]
+pub struct ReflectionProbeRequests(std::collections::HashSet<acacia_core::Entity>);
+impl acacia_ecs::Resource for ReflectionProbeRequests {}
+
+impl ReflectionProbeRequests {
+    pub fn contains(&self, entity: acacia_core::Entity) -> bool {
+        self.0.contains(&entity)
+    }
+}
+
+impl ReflectionProbe {
+    /// Request a complete realtime capture, coalescing repeated requests. An
+    /// in-progress cycle finishes before the next requested cycle begins.
+    pub fn request_capture(world: &mut acacia_ecs::World, entity: acacia_core::Entity) -> bool {
+        if !world
+            .get_component::<Self>(entity)
+            .is_some_and(|probe| probe.mode == ReflectionProbeMode::Realtime)
+        {
+            return false;
+        }
+        let mut requests = world
+            .remove_resource::<ReflectionProbeRequests>()
+            .unwrap_or_default();
+        requests.0.insert(entity);
+        world.insert_resource(requests);
+        true
+    }
+}
+
 pub(crate) fn register_descriptor(registry: &mut acacia_node::NodeComponentRegistry) {
     use acacia_api_desc as desc;
     let field = |name, _display, ty| desc::field_descriptor!(name, _display, ty);
@@ -106,3 +136,7 @@ pub(crate) fn register_descriptor(registry: &mut acacia_node::NodeComponentRegis
         descriptor,
     );
 }
+
+#[cfg(test)]
+#[path = "tests/reflection/mod.rs"]
+mod tests;

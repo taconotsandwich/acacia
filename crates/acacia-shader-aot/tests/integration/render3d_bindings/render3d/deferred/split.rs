@@ -129,6 +129,9 @@ pub fn split_diffuse_preserves_specular_and_emission(fixture: &mut Fixture) {
                 [4, 128, 128, 128],
                 [8, 64, 32, 16],
                 [12, 255, 128, 192],
+                [16, 0, 0, 0],
+                [18, 128, 128, 0],
+                [18, 128, 128, 255],
             ] {
                 for metallic in [0, 255] {
                     let colors = [
@@ -137,17 +140,24 @@ pub fn split_diffuse_preserves_specular_and_emission(fixture: &mut Fixture) {
                         [metallic, 128, 0, 255],
                         [32, 16, 8, 128],
                     ];
-                    let inputs = gbuffer_inputs(fixture, colors);
+                    let inputs = split_inputs(fixture, colors, model[0] >> 4 != 0);
                     let depth = surface_depth(&fixture.gpu);
                     let gbuffer = gbuffer_group_model(fixture, &inputs, &depth, model);
                     let full = draw_variant(fixture, &gbuffer, false)[0];
                     let split = draw_variant(fixture, &gbuffer, true);
                     let (specular, irradiance) = (split[0], split[1]);
-                    if metallic == 0 && model[0] == 0 && !area {
+                    if metallic == 0 && model[0] == 16 && !area {
                         assert!(
                             irradiance[0] > 16,
                             "diffuse irradiance was not separated: {irradiance:?}"
                         );
+                    }
+                    if model[0] >> 4 == 0 || metallic == 255 || model[3] == 255 {
+                        assert_eq!(
+                            specular, full,
+                            "ineligible pixels retain ordinary radiance exactly"
+                        );
+                        assert_eq!(irradiance, [0; 4], "ineligible pixels do not diffuse");
                     }
                     if model[0] == 1 {
                         assert_eq!(
@@ -202,12 +212,13 @@ fn expose(fixture: &mut Fixture, pre_exposure: f32) {
 
 fn split_units(fixture: &mut Fixture) {
     let render = |fixture: &Fixture, albedo| {
-        let inputs = gbuffer_inputs(
+        let inputs = split_inputs(
             fixture,
             [albedo, [0, 0, 255, 255], [0, 128, 0, 255], [32, 16, 8, 0]],
+            true,
         );
         let depth = surface_depth(&fixture.gpu);
-        let gbuffer = gbuffer_group(fixture, &inputs, &depth);
+        let gbuffer = gbuffer_group_model(fixture, &inputs, &depth, [16, 0, 0, 0]);
         draw_variant(fixture, &gbuffer, true)
     };
     let white = render(fixture, [255, 255, 255, 51]);
@@ -232,4 +243,56 @@ fn split_units(fixture: &mut Fixture) {
         );
     }
     expose(fixture, 1.0);
+}
+
+fn split_inputs(fixture: &Fixture, colors: [[u8; 4]; 4], profile: bool) -> [api::TextureView; 4] {
+    let mut inputs = gbuffer_inputs(fixture, colors);
+    if !profile {
+        return inputs;
+    }
+    // The known full-mask/full-thickness endpoint, not an authoring codec.
+    let pixel: [u16; 4] = std::array::from_fn(|channel| {
+        if channel == 3 {
+            0x8bff
+        } else {
+            half::f16::from_f32(f32::from(colors[3][channel]) / 255.0).to_bits()
+        }
+    });
+    let texture = fixture
+        .gpu
+        .create_texture(&api::TextureDescriptor {
+            label: Some("split_lighting_profile_payload"),
+            size: api::Extent3d {
+                width: geometry::SIZE,
+                height: geometry::SIZE,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: api::TextureDimension::D2,
+            format: api::TextureFormat::Rgba16Float,
+            usage: api::TextureUsages::TEXTURE_BINDING | api::TextureUsages::COPY_DST,
+            view_formats: &[],
+        })
+        .unwrap();
+    fixture
+        .gpu
+        .write_texture(
+            api::TexelCopyTextureInfo {
+                texture: &texture,
+                mip_level: 0,
+                origin: Default::default(),
+                aspect: api::TextureAspect::All,
+            },
+            bytemuck::cast_slice(&pixel.repeat((geometry::SIZE * geometry::SIZE) as usize)),
+            api::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(geometry::SIZE * 8),
+                rows_per_image: Some(geometry::SIZE),
+            },
+            texture.size(),
+        )
+        .unwrap();
+    inputs[3] = texture.create_view(&Default::default());
+    inputs
 }

@@ -5,7 +5,11 @@
 
 use std::f64::consts::{FRAC_PI_2, PI};
 
-use super::{math, table, texel, texel_bytes, TABLE_PATH, TEXELS, TEXEL_BYTES};
+use super::{math, table, texel, texel_bits, TEXELS, TEXEL_CHANNELS};
+use sha2::{Digest as _, Sha256};
+
+#[path = "../../../../acacia-light3d/src/lighting_lookup/ltc.rs"]
+mod fitted;
 
 type Vec3 = [f64; 3];
 
@@ -24,11 +28,26 @@ const QUAD_TOLERANCES: [(usize, f64); 3] = [(44, 0.11), (54, 0.2), (62, 0.4)];
 /// Absolute error of the clipped sphere cap over its form factor.
 const SPHERE_TOLERANCE: f64 = 5e-4;
 
-fn checked_in() -> Vec<u8> {
-    let path = crate::workspace_root().unwrap().join(TABLE_PATH);
-    let bytes = std::fs::read(&path).unwrap_or_else(|err| panic!("read {}: {err}", path.display()));
-    assert_eq!(bytes.len(), 2 * TEXELS * TEXEL_BYTES, "{TABLE_PATH} size");
-    bytes
+fn checked_in() -> Vec<u16> {
+    let channels: Vec<_> = fitted::CHANNELS
+        .iter()
+        .flat_map(|part| part.iter())
+        .copied()
+        .collect();
+    assert_eq!(channels.len(), 2 * TEXELS * TEXEL_CHANNELS);
+    let bytes: Vec<_> = channels
+        .iter()
+        .flat_map(|value| value.to_le_bytes())
+        .collect();
+    assert_eq!(
+        Sha256::digest(&bytes)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>(),
+        "ad779ad4936d0420f9d3ee1729c5147b80c2d1e75c0e18f687c423f81cd4573f",
+        "all original fitted half-float values"
+    );
+    channels
 }
 
 fn dot(a: Vec3, b: Vec3) -> f64 {
@@ -289,16 +308,16 @@ fn the_fitter_reproduces_the_first_entries_it_fits() {
         let entry = table::fit_entry(63, t, start);
         start = entry.params;
         let index = t * 64 + 63;
-        let layer0 = index * TEXEL_BYTES;
-        let layer1 = (TEXELS + index) * TEXEL_BYTES;
+        let layer0 = index * TEXEL_CHANNELS;
+        let layer1 = (TEXELS + index) * TEXEL_CHANNELS;
         assert_eq!(
-            texel_bytes(entry.inverse),
-            bytes[layer0..layer0 + TEXEL_BYTES],
+            texel_bits(entry.inverse),
+            bytes[layer0..layer0 + TEXEL_CHANNELS],
             "inverse of a 63 t {t}"
         );
         assert_eq!(
-            texel_bytes([entry.norm, entry.fresnel, 0.0, 0.0])[..4],
-            bytes[layer1..layer1 + 4],
+            texel_bits([entry.norm, entry.fresnel, 0.0, 0.0])[..2],
+            bytes[layer1..layer1 + 2],
             "albedo of a 63 t {t}"
         );
     }

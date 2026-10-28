@@ -107,6 +107,7 @@ internal static class AcaciaRenderFeatureIdValues
     internal const string Ssao = "acacia::ssao";
     internal const string ContactShadows = "acacia::contact_shadows";
     internal const string DeferredLighting = "acacia::deferred_lighting";
+    internal const string Subsurface = "acacia::subsurface";
     internal const string Sky = "acacia::sky";
     internal const string HizBuild = "acacia::hiz_build";
     internal const string Ssr = "acacia::ssr";
@@ -141,6 +142,7 @@ public static class AcaciaRenderFeatureIds
     public static AcaciaRenderFeatureId Ssao { get; } = new(AcaciaRenderFeatureIdValues.Ssao);
     public static AcaciaRenderFeatureId ContactShadows { get; } = new(AcaciaRenderFeatureIdValues.ContactShadows);
     public static AcaciaRenderFeatureId DeferredLighting { get; } = new(AcaciaRenderFeatureIdValues.DeferredLighting);
+    public static AcaciaRenderFeatureId Subsurface { get; } = new(AcaciaRenderFeatureIdValues.Subsurface);
     public static AcaciaRenderFeatureId Sky { get; } = new(AcaciaRenderFeatureIdValues.Sky);
     internal static AcaciaRenderFeatureId HizBuild { get; } = new(AcaciaRenderFeatureIdValues.HizBuild);
     internal static AcaciaRenderFeatureId Ssr { get; } = new(AcaciaRenderFeatureIdValues.Ssr);

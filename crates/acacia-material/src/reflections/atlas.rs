@@ -1,29 +1,29 @@
+use super::copy::ReflectionCopy;
 use acacia_gpu::{api, GpuDevice};
 use acacia_light3d::{ReflectionProbeData, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};
-use acacia_shader::{ShaderError, ShaderLibrary};
 use glam::Vec4;
+use std::sync::Arc;
 
 pub(crate) struct ReflectionAtlas {
     pub texture: api::Texture,
     pub view: api::TextureView,
     pub sampler: api::Sampler,
     blank: api::Texture,
-    layout: api::BindGroupLayout,
-    pub pipeline: api::ComputePipeline,
+    pub copy: Arc<ReflectionCopy>,
 }
 
 impl ReflectionAtlas {
-    pub fn new<'a>(
+    pub fn new(
         gpu: &GpuDevice,
-        shaders: &ShaderLibrary,
-        probes: impl ExactSizeIterator<Item = &'a ReflectionProbeData>,
-    ) -> Result<Self, ShaderError> {
+        count: usize,
+        copy: Arc<ReflectionCopy>,
+    ) -> Result<Self, acacia_gpu::GpuError> {
         let texture = gpu.create_texture(&api::TextureDescriptor {
             label: Some("reflection_probe_array"),
             size: api::Extent3d {
                 width: PREFILTER_BASE_SIZE,
                 height: PREFILTER_BASE_SIZE,
-                depth_or_array_layers: (probes.len() as u32 + 1) * 6,
+                depth_or_array_layers: (count as u32 + 1) * 6,
             },
             mip_level_count: PREFILTER_MIP_COUNT,
             sample_count: 1,
@@ -35,9 +35,6 @@ impl ReflectionAtlas {
                 | api::TextureUsages::COPY_SRC,
             view_formats: &[],
         })?;
-        for (probe, data) in probes.enumerate() {
-            upload(gpu, &texture, probe as u32 + 1, data)?;
-        }
         let blank = gpu.create_texture(&api::TextureDescriptor {
             label: Some("reflection_empty_sky"),
             size: api::Extent3d {
@@ -67,55 +64,6 @@ impl ReflectionAtlas {
             },
             blank.size(),
         )?;
-        let layout = gpu.create_bind_group_layout(&api::BindGroupLayoutDescriptor {
-            label: Some("reflection_array_copy"),
-            entries: &[
-                api::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: api::ShaderStages::COMPUTE,
-                    ty: api::BindingType::Texture {
-                        sample_type: api::TextureSampleType::Float { filterable: true },
-                        view_dimension: api::TextureViewDimension::D2Array,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                api::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: api::ShaderStages::COMPUTE,
-                    ty: api::BindingType::StorageTexture {
-                        access: api::StorageTextureAccess::WriteOnly,
-                        format: api::TextureFormat::Rgba16Float,
-                        view_dimension: api::TextureViewDimension::D2Array,
-                    },
-                    count: None,
-                },
-                api::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: api::ShaderStages::COMPUTE,
-                    ty: api::BindingType::Sampler(api::SamplerBindingType::Filtering),
-                    count: None,
-                },
-            ],
-        })?;
-        let pipeline_layout = gpu.create_pipeline_layout(&api::PipelineLayoutDescriptor {
-            label: Some("reflection_array_copy"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        })?;
-        let package = crate::shader_package::fixed(shaders, "reflection_array_copy")?;
-        let module = gpu.create_shader_module(&api::ShaderModuleDescriptor {
-            label: Some("reflection_array_copy"),
-            package: &package,
-        })?;
-        let pipeline = gpu.create_compute_pipeline(&api::ComputePipelineDescriptor {
-            label: Some("reflection_array_copy"),
-            layout: Some(&pipeline_layout),
-            module: &module,
-            entry_point: Some("cs_main"),
-            compilation_options: Default::default(),
-            cache: None,
-        })?;
         let view = texture.create_view(&api::TextureViewDescriptor {
             dimension: Some(api::TextureViewDimension::CubeArray),
             ..Default::default()
@@ -132,15 +80,24 @@ impl ReflectionAtlas {
             view,
             sampler,
             blank,
-            layout,
-            pipeline,
+            copy,
         })
     }
 
-    pub fn sky_groups(
+    pub fn upload(
+        &self,
+        gpu: &GpuDevice,
+        layer: u32,
+        data: &ReflectionProbeData,
+    ) -> Result<(), acacia_gpu::GpuError> {
+        upload(gpu, &self.texture, layer, data)
+    }
+
+    pub fn copy_groups(
         &self,
         gpu: &GpuDevice,
         sky: Option<&api::Texture>,
+        layer: u32,
     ) -> Result<Vec<api::BindGroup>, acacia_gpu::GpuError> {
         (0..PREFILTER_MIP_COUNT)
             .map(|mip| {
@@ -157,27 +114,11 @@ impl ReflectionAtlas {
                     dimension: Some(api::TextureViewDimension::D2Array),
                     base_mip_level: mip,
                     mip_level_count: Some(1),
+                    base_array_layer: layer * 6,
                     array_layer_count: Some(6),
                     ..Default::default()
                 });
-                gpu.create_bind_group(&api::BindGroupDescriptor {
-                    label: Some("reflection_sky_copy"),
-                    layout: &self.layout,
-                    entries: &[
-                        api::BindGroupEntry {
-                            binding: 0,
-                            resource: api::BindingResource::TextureView(&source),
-                        },
-                        api::BindGroupEntry {
-                            binding: 1,
-                            resource: api::BindingResource::TextureView(&destination),
-                        },
-                        api::BindGroupEntry {
-                            binding: 2,
-                            resource: api::BindingResource::Sampler(&self.sampler),
-                        },
-                    ],
-                })
+                self.copy.group(gpu, &source, &destination, false)
             })
             .collect()
     }

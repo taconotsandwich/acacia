@@ -331,3 +331,58 @@ fn camera_local_color_clears_preserve_imports_and_follow_explicit_policies() {
     assert_eq!(graph.color_load(first, hdr), LoadOp::Load);
     assert_eq!(graph.color_load(output, imported), LoadOp::Load);
 }
+
+#[test]
+fn imported_and_fresh_attachment_loads_follow_reads_and_explicit_clears() {
+    use acacia_gpu::LoadOp;
+
+    let mut graph = RenderGraph::new(32, 32);
+    graph.set_allocated_color_clear(Color::BLACK);
+    graph.set_depth_clear(false);
+    let color = graph.import_texture("persistent_color", TextureHandle::PLACEHOLDER);
+    let depth = graph.import_texture("persistent_depth", TextureHandle::PLACEHOLDER);
+    let explicit_color = graph.import_texture("explicit_color", TextureHandle::PLACEHOLDER);
+    let first = graph.add_pass("first", |b| {
+        b.write_to("persistent_color");
+        b.write_depth("persistent_depth", TextureFormat::Depth32Float);
+    });
+    let fresh = graph.add_pass("fresh", |b| {
+        b.write_color("normal", TextureFormat::Rgba16Float);
+        b.write_depth("fresh_depth", TextureFormat::Depth32Float);
+    });
+    let normal = graph.resource_names["normal"];
+    let fresh_depth = graph.resource_names["fresh_depth"];
+    assert_eq!(graph.color_load(first, color), LoadOp::Load);
+    assert_eq!(graph.depth_load(first, depth), LoadOp::Load);
+    assert_eq!(graph.color_load(fresh, normal), LoadOp::Clear(Color::BLACK));
+    assert_eq!(graph.depth_load(fresh, fresh_depth), LoadOp::Clear(1.0));
+
+    let later = graph.add_pass("same_frame_readers", |b| {
+        b.write_to("persistent_color");
+        b.write_color("normal", TextureFormat::Rgba16Float);
+        b.write_depth("fresh_depth", TextureFormat::Depth32Float);
+    });
+    assert_eq!(graph.color_load(later, color), LoadOp::Load);
+    assert_eq!(graph.color_load(later, normal), LoadOp::Load);
+    assert_eq!(graph.depth_load(later, fresh_depth), LoadOp::Load);
+    let named_clear = graph.add_pass("named_import_clear", |b| {
+        b.write_color_with_clear("explicit_color", TextureFormat::Rgba16Float, Color::WHITE);
+    });
+    assert_eq!(graph.color_load(named_clear, explicit_color), LoadOp::Load);
+    let reset = graph.add_pass("explicit_import_reset", |b| {
+        b.write_to("persistent_color");
+        b.read_depth("persistent_depth");
+    });
+    graph.passes[reset.0 as usize].clear_depth = true;
+    assert_eq!(graph.color_load(reset, color), LoadOp::Load);
+    assert_eq!(graph.depth_load(reset, depth), LoadOp::Clear(1.0));
+    let read_after_reset = graph.add_pass("read_after_reset", |b| {
+        b.write_to("persistent_color");
+        b.read_depth("persistent_depth");
+    });
+    assert_eq!(graph.color_load(read_after_reset, color), LoadOp::Load);
+    assert_eq!(graph.depth_load(read_after_reset, depth), LoadOp::Load);
+    graph.set_depth_clear(true);
+    assert_eq!(graph.depth_load(first, depth), LoadOp::Clear(1.0));
+    assert_eq!(graph.depth_load(read_after_reset, depth), LoadOp::Load);
+}

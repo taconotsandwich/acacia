@@ -9,7 +9,7 @@ use acacia_light3d::{AtmosphereTransmittance, PREFILTER_MIP_COUNT};
 struct IblParamsGpu {
     mip_max: f32,
     enabled: u32,
-    _pad: [u32; 2],
+    lookup_inverse: [f32; 2],
 }
 
 pub(super) struct LightingParameters {
@@ -19,22 +19,21 @@ pub(super) struct LightingParameters {
 
 impl LightingParameters {
     pub fn new(gpu: &GpuDevice) -> Result<Self, GpuError> {
-        let environment = |enabled| {
-            gpu.create_buffer_init(&BufferInitDescriptor {
-                label: Some("lighting_environment_params"),
-                contents: bytemuck::bytes_of(&IblParamsGpu {
-                    mip_max: (PREFILTER_MIP_COUNT - 1) as f32,
-                    enabled,
-                    _pad: [0; 2],
-                }),
-                usage: BufferUsages::UNIFORM,
-            })
-        };
         let value = AtmosphereTransmittance::default();
         Ok(Self {
-            environment: [environment(0)?, environment(1)?],
+            environment: environment_buffers(gpu, [256, 256])?,
             transmittance: Mutex::new((value, transmittance_buffer(gpu, &value)?)),
         })
+    }
+
+    pub fn replace_lookup_extent(
+        &mut self,
+        gpu: &GpuDevice,
+        extent: [u32; 2],
+    ) -> Result<(), GpuError> {
+        let environment = environment_buffers(gpu, extent)?;
+        self.environment = environment;
+        Ok(())
     }
 
     pub fn transmittance(
@@ -62,4 +61,19 @@ fn transmittance_buffer(
         contents: bytemuck::bytes_of(value),
         usage: BufferUsages::UNIFORM,
     })
+}
+
+fn environment_buffers(gpu: &GpuDevice, extent: [u32; 2]) -> Result<[Buffer; 2], GpuError> {
+    let create = |enabled| {
+        gpu.create_buffer_init(&BufferInitDescriptor {
+            label: Some("lighting_environment_params"),
+            contents: bytemuck::bytes_of(&IblParamsGpu {
+                mip_max: (PREFILTER_MIP_COUNT - 1) as f32,
+                enabled,
+                lookup_inverse: [1.0 / extent[0] as f32, 1.0 / extent[1] as f32],
+            }),
+            usage: BufferUsages::UNIFORM,
+        })
+    };
+    Ok([create(0)?, create(1)?])
 }

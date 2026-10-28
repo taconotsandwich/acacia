@@ -20,9 +20,7 @@ fn probe_volume_data_is_keyed_by_scene_and_node() {
     let node = "d30d537a-dc23-42ba-a417-063c6158d05a".parse().unwrap();
     assert_eq!(
         ProbeVolumeData::baked_path(Path::new("scenes/room.acacia"), node),
-        Path::new(
-            "scenes/room.lighting.acaciadata/probes/d30d537a-dc23-42ba-a417-063c6158d05a.probes"
-        )
+        Path::new("scenes/room.lighting-probes-d30d537a-dc23-42ba-a417-063c6158d05a.acaciadata")
     );
 }
 
@@ -52,8 +50,9 @@ fn probe_volume_data_packs_coefficient_blocks_and_round_trips() {
 
     let bytes = data.encode();
     assert_eq!(
-        &bytes[..20],
-        &[65, 80, 82, 86, 2, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 2, 0, 0, 0]
+        acacia_binary::typed_payload::decode::<ProbeVolumeData>(ProbeVolumeData::TYPE_NAME, &bytes)
+            .unwrap(),
+        data
     );
     assert_eq!(ProbeVolumeData::decode(&bytes).unwrap(), data);
     let mut context = acacia_loader::LoadContext::new(acacia_core::AssetId::new());
@@ -92,7 +91,7 @@ fn probe_volume_data_rejects_invalid_counts_lengths_and_headers() {
     let mut trailing = bytes.clone();
     trailing.push(0);
     let mut version = bytes.clone();
-    version[4] = 1;
+    version[4] = 2;
     for invalid in [&bytes[..bytes.len() - 1], &trailing, &version, &bytes[..19]] {
         assert!(ProbeVolumeData::decode(invalid).is_err());
     }

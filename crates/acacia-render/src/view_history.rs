@@ -326,7 +326,17 @@ fn with_texture_pool<R>(world: &mut World, f: impl FnOnce(&mut TexturePool) -> R
 /// its [`CurrentViewHistory`], and resolve the world's current view against
 /// it: its previous frame, and the jitter of its projection when `jitters`.
 /// Without a [`ViewHistoryStore`] no view keeps a history.
-pub(crate) fn begin_view_history(world: &mut World, key: ViewKey, shape: ViewShape, jitters: bool) {
+pub(crate) fn begin_view_history(
+    world: &mut World,
+    key: ViewKey,
+    shape: ViewShape,
+    jitters: bool,
+    capture: bool,
+) {
+    if capture {
+        world.remove_resource::<CurrentViewHistory>();
+        return;
+    }
     let Some(mut store) = world.remove_resource::<ViewHistoryStore>() else {
         world.remove_resource::<CurrentViewHistory>();
         return;
@@ -351,7 +361,12 @@ pub(crate) fn keep_view_history(
     world: &mut World,
     key: ViewKey,
     mut textures: Vec<(String, TextureHandle)>,
+    capture: bool,
 ) {
+    if capture {
+        with_texture_pool(world, |pool| release(&mut textures, pool));
+        return;
+    }
     let Some(mut store) = world.remove_resource::<ViewHistoryStore>() else {
         with_texture_pool(world, |pool| release(&mut textures, pool));
         return;

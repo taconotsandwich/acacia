@@ -22,6 +22,10 @@ public sealed class RenderTexture : IDisposable
         Rgba16Float = 1,
         /// Depth-only / shadow maps.
         R32Float = 2,
+        /// Full-precision HDR rendering.
+        Rgba32Float = 3,
+        /// Packed HDR rendering.
+        Rg11B10Ufloat = 4,
     }
 
     public RenderTexture(RenderTextureDescriptor descriptor)
@@ -96,13 +100,13 @@ public sealed class RenderTexture : IDisposable
         }
     }
 
-    /// <summary>True for RGBA16Float render textures.</summary>
+    /// <summary>True for floating-point HDR render textures.</summary>
     public bool IsHdr
     {
         get
         {
             ThrowIfDisposed();
-            return _format == Format.Rgba16Float;
+            return _format is Format.Rgba16Float or Format.Rgba32Float or Format.Rg11B10Ufloat;
         }
     }
 
@@ -203,7 +207,8 @@ public readonly record struct RenderTextureDescriptor
     public int Width { get; }
     public int Height { get; }
     public RenderTexture.Format Format { get; }
-    public bool IsHdr => Format == RenderTexture.Format.Rgba16Float;
+    public bool IsHdr => Format is RenderTexture.Format.Rgba16Float
+        or RenderTexture.Format.Rgba32Float or RenderTexture.Format.Rg11B10Ufloat;
 
     public static RenderTextureDescriptor Hdr(int width, int height)
     {

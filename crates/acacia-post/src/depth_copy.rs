@@ -48,6 +48,11 @@ impl RenderFeature for DepthCopyFeature {
         let vp_height = graph.viewport_height();
         let shader_package = crate::shader_package::fixed(world, "depth_copy");
 
+        let ssr_attempt = crate::SsrTemporalState::producer_attempt(
+            world,
+            graph,
+            crate::ssr_temporal::SsrProducer::DepthCopy,
+        );
         graph.add_compute_pass("depth_copy", |b| {
             b.read("depth");
             b.write_color("depth_linear", TextureFormat::R32Float);
@@ -169,6 +174,9 @@ impl RenderFeature for DepthCopyFeature {
                 pass.set_pipeline(&pipeline);
                 pass.set_bind_group(0, &bind_group, &[]);
                 pass.dispatch_workgroups(wg_x, wg_y, 1);
+                if let Some(attempt) = &ssr_attempt {
+                    attempt.producer_encoded(crate::ssr_temporal::SsrProducer::DepthCopy);
+                }
 
                 tracing::trace!(
                     "depth_copy: dispatched {}x{} workgroups ({}x{} pixels)",

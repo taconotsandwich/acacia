@@ -60,12 +60,18 @@ pub unsafe extern "C" fn acacia_material_set_pbr_slot(
             set_last_error("PBR material not found in store");
             return StatusCode::InternalError;
         };
-        if !write_slot(mat, slot, unsafe {
+        let mut candidate = mat.clone();
+        if !write_slot(&mut candidate, slot, unsafe {
             std::slice::from_raw_parts(words, word_count)
         }) {
             set_last_error("invalid PBR slot value");
             return StatusCode::InvalidArgument;
         }
+        if let Err(error) = candidate.validate_subsurface() {
+            set_last_error(error);
+            return StatusCode::InvalidArgument;
+        }
+        *mat = candidate;
         StatusCode::Ok
     }))
 }

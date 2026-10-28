@@ -139,6 +139,21 @@ impl RenderFeature for TerrainGBufferFeature {
             // first, each target loading it, so the passes that read the
             // G-buffer and its depth see both.
             b.write_depth(resources::DEPTH, depth_format);
+            b.set_packed_color(
+                resources::ALBEDO,
+                resources::DEPTH,
+                acacia_render::resource::PackedColorKind::Albedo,
+            );
+            b.set_packed_color(
+                resources::NORMAL,
+                resources::DEPTH,
+                acacia_render::resource::PackedColorKind::Normal,
+            );
+            b.set_packed_color(
+                resources::METALLIC_ROUGHNESS,
+                resources::DEPTH,
+                acacia_render::resource::PackedColorKind::MetallicRoughness,
+            );
             b.set_execute_with_world(|ctx, world, res| {
                 let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
                     return;

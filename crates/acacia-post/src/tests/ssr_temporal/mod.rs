@@ -1,3 +1,5 @@
+mod provenance;
+
 use super::*;
 use acacia_ecs::World;
 use acacia_gpu::TexturePool;
@@ -78,14 +80,39 @@ fn each_camera_resolves_ssr_against_its_own_history() {
         .state()
         .get_or_default::<SsrTemporalState>()
         .seed_history(SIZE.0, SIZE.1);
+    // CPU metadata fixture only: the sentinel stands for a kept texture identity;
+    // actual GPU producer/copy completion is covered by rendered regressions.
+    let source = SsrSourceFrame {
+        frame: history.frame_index(),
+        handle: acacia_gpu::TextureHandle::PLACEHOLDER,
+        width: SIZE.0,
+        height: SIZE.1,
+        pre_exposure: 2.0,
+        view_proj: Mat4::IDENTITY,
+    };
+    history
+        .state()
+        .get::<SsrTemporalState>()
+        .unwrap()
+        .inner
+        .lock()
+        .unwrap()
+        .source = Some(source);
+    store.keep(
+        camera_view(1),
+        vec![("ssr_scene_color".into(), source.handle)],
+        &mut TexturePool::new(),
+    );
     store.end_frame(&mut TexturePool::new());
 
     let again = frame_of(&mut store, camera_view(1));
     let other = frame_of(&mut store, camera_view(2));
 
-    assert_eq!(
-        ssr_passes(&again),
-        ["ssr_hiz", "ssr", "ssr_temporal", "ssr_composite"]
-    );
-    assert_eq!(ssr_passes(&other), ["ssr_hiz", "ssr", "ssr_composite"]);
+    assert_eq!(ssr_passes(&again), ["ssr_hiz", "ssr", "ssr_temporal"]);
+    assert_eq!(ssr_passes(&other), ["ssr_hiz", "ssr"]);
+    // Losing the successfully kept source invalidates the still-present private
+    // reflection history; its presence alone must not resolve a later frame.
+    store.keep(camera_view(1), Vec::new(), &mut TexturePool::new());
+    let missing = frame_of(&mut store, camera_view(1));
+    assert_eq!(ssr_passes(&missing), ["ssr_hiz", "ssr"]);
 }

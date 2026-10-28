@@ -100,24 +100,121 @@ fn reflection_probe_round_trips_settings_discovery_and_deferred_writes() {
 }
 
 #[test]
-fn reflection_probe_asset_bytes_match_the_baked_cube_codec() {
+fn reflection_asset_values_preserve_dimensions_half_bits_and_buffer_bounds() {
     use acacia_loader::{Handle, UntypedHandle};
     let data = acacia_light3d::ReflectionProbeData::new(1, 1, vec![0x3c00; 24]).unwrap();
-    let expected = data.encode();
+    let expected = data.rgba16_float().to_vec();
     let handle = Handle::new(acacia_core::AssetId::new());
     handle.set_loading();
     assert!(handle.set_loaded(data));
     let handle =
         acacia_scripting_core::assets::alloc_asset_handle(UntypedHandle::from_typed(&handle));
-    let length = unsafe { acacia_reflection_probe_data_bytes(handle, std::ptr::null_mut(), 0) };
-    let mut bytes = vec![0; length as usize];
+    let mut dimensions = [0; 2];
+    let count = unsafe {
+        acacia_reflection_probe_data_values(
+            handle,
+            dimensions.as_mut_ptr(),
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    assert_eq!(dimensions, [1, 1]);
+    assert_eq!(count as usize, expected.len());
+    let mut values = vec![0; count as usize];
     assert_eq!(
-        unsafe { acacia_reflection_probe_data_bytes(handle, bytes.as_mut_ptr(), length) },
-        length
+        unsafe {
+            acacia_reflection_probe_data_values(
+                handle,
+                dimensions.as_mut_ptr(),
+                values.as_mut_ptr(),
+                count,
+            )
+        },
+        count
     );
-    assert_eq!(bytes, expected);
+    assert_eq!(values, expected);
+    let mut too_small = [0xbeef];
+    assert_eq!(
+        unsafe {
+            acacia_reflection_probe_data_values(
+                handle,
+                std::ptr::null_mut(),
+                too_small.as_mut_ptr(),
+                1,
+            )
+        },
+        -1
+    );
+    assert_eq!(too_small, [0xbeef]);
     assert_eq!(
         crate::ffi::asset::acacia_handle_release(handle),
         StatusCode::Ok
     );
+}
+
+#[test]
+fn reflection_capture_requests_follow_immediate_and_deferred_probe_lifecycle() {
+    let mut world = acacia_ecs::World::new();
+    world.register_component::<ReflectionProbe>("ReflectionProbe");
+    let entity = world.spawn();
+    assert!(set_world_ptr(&mut world));
+    assert_eq!(
+        acacia_reflection_probe_request_capture(entity.into()),
+        StatusCode::ComponentNotFound
+    );
+    world.add_component(entity, ReflectionProbe::default());
+    assert_eq!(
+        acacia_reflection_probe_request_capture(entity.into()),
+        StatusCode::InvalidArgument
+    );
+    let mut data = encode(&ReflectionProbe {
+        mode: ReflectionProbeMode::Realtime,
+        ..Default::default()
+    });
+    script_commands::enter_deferred();
+    script_commands::begin_script_overlay();
+    assert_eq!(
+        unsafe { acacia_reflection_probe_set(entity.into(), &data) },
+        StatusCode::Ok
+    );
+    assert_eq!(
+        acacia_reflection_probe_request_capture(entity.into()),
+        StatusCode::Ok
+    );
+    assert!(world
+        .get_resource::<acacia_light3d::ReflectionProbeRequests>()
+        .is_none());
+    script_commands::end_script_overlay();
+    script_commands::exit_deferred();
+    assert_eq!(
+        script_commands::flush_core_commands(&mut world),
+        StatusCode::Ok
+    );
+    let requests = world
+        .remove_resource::<acacia_light3d::ReflectionProbeRequests>()
+        .unwrap();
+    assert!(requests.contains(entity));
+    assert_eq!(
+        acacia_reflection_probe_request_capture(entity.into()),
+        StatusCode::Ok
+    );
+    assert!(world
+        .remove_resource::<acacia_light3d::ReflectionProbeRequests>()
+        .unwrap()
+        .contains(entity));
+    data.mode = FfiReflectionProbeMode::BAKED;
+    assert_eq!(
+        unsafe { acacia_reflection_probe_set(entity.into(), &data) },
+        StatusCode::Ok
+    );
+    assert_eq!(
+        acacia_reflection_probe_request_capture(entity.into()),
+        StatusCode::InvalidArgument
+    );
+    world.despawn(entity);
+    assert_eq!(
+        acacia_reflection_probe_request_capture(entity.into()),
+        StatusCode::EntityDead
+    );
+    assert!(clear_world_ptr());
 }

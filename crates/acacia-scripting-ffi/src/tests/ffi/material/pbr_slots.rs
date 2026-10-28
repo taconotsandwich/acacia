@@ -242,3 +242,45 @@ fn the_eye_model_round_trips_and_keeps_the_eye_in_the_g_buffer() {
     assert_eq!([mat.cornea_ior, mat.iris_depth], [1.4, 0.3]);
     clear_world_ptr();
 }
+
+#[test]
+fn subsurface_profile_round_trips_and_invalid_edits_are_atomic() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world);
+    let (lo, hi) = (97, 17);
+    unsafe { acacia_material_create_pbr(lo, hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5) };
+    let default = [0, 0, 0, 0, 1_f32.to_bits(), 1_f32.to_bits(), 0, 0, 0, 0];
+    assert_eq!(read(lo, hi, 22, 10), default);
+    let profile = [
+        1,
+        2,
+        3,
+        4,
+        0.625_f32.to_bits(),
+        0.25_f32.to_bits(),
+        5,
+        6,
+        7,
+        8,
+    ];
+    assert_eq!(write(lo, hi, 22, &profile), StatusCode::Ok);
+    assert_eq!(read(lo, hi, 22, 10), profile);
+    assert_eq!(read(lo, hi, 18, 1), [0]);
+    assert_eq!(
+        write(lo, hi, 18, &[acacia_material::MATERIAL_FLAG_CLEARCOAT]),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(read(lo, hi, 18, 1), [0]);
+    let mut invalid = profile;
+    invalid[4] = f32::NAN.to_bits();
+    assert_eq!(write(lo, hi, 22, &invalid), StatusCode::InvalidArgument);
+    assert_eq!(read(lo, hi, 22, 10), profile);
+    assert_eq!(write(lo, hi, 22, &default), StatusCode::Ok);
+    assert_eq!(
+        write(lo, hi, 18, &[acacia_material::MATERIAL_FLAG_TRANSMISSION]),
+        StatusCode::Ok
+    );
+    assert_eq!(write(lo, hi, 22, &profile), StatusCode::InvalidArgument);
+    assert_eq!(read(lo, hi, 22, 10), default);
+    clear_world_ptr();
+}

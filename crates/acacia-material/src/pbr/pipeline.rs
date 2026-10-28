@@ -62,6 +62,7 @@ pub struct PbrPipelineRes {
     pub lighting: LightingLayouts,
     /// The lighting group the forward-opaque and transparent pipelines bind.
     pub forward_lighting: LightingVariant,
+    pub opaque_lighting: LightingVariant,
     /// The lighting group the transmissive pipelines bind.
     pub transmissive_lighting: LightingVariant,
     pub model_bg_layout: BindGroupLayoutHandle,
@@ -168,8 +169,9 @@ impl PbrPipelineRes {
         let material_layout = bind_groups.get_layout(material_bg_layout)?;
         // Sampled textures beside the lighting group: the material's ten,
         // and the scene-color snapshot for transmission.
-        let forward_lighting = layouts.lighting.variant(gpu, 10);
-        let transmissive_lighting = layouts.lighting.variant(gpu, 11);
+        let forward_lighting = layouts.lighting.variant(gpu, 10, false);
+        let opaque_lighting = layouts.lighting.variant(gpu, 10, true);
+        let transmissive_lighting = layouts.lighting.variant(gpu, 11, false);
         let shadowed = if LightingVariant::Shadowed == forward_lighting
             || LightingVariant::Shadowed == transmissive_lighting
         {
@@ -187,6 +189,35 @@ impl PbrPipelineRes {
             (Some(shadowed), LightingVariant::Shadowed) => [&shadowed[0], &shadowed[1]],
             _ => [&plain[0], &plain[1]],
         };
+
+        let opaque_module = |label, crossfade, storage| {
+            let mut defines = Vec::new();
+            if opaque_lighting.shadowed() {
+                defines.push("HAS_SHADOWS");
+            }
+            if opaque_lighting.reflections() {
+                defines.push("HAS_SSR");
+            }
+            if crossfade {
+                defines.push("LOD_CROSSFADE");
+            }
+            if storage {
+                defines.push("STORAGE_INSTANCES");
+            }
+            module(label, &defines)
+        };
+        let reflected_modules = if opaque_lighting.reflections() {
+            Some([
+                opaque_module("pbr_opaque_ssr", false, false)?,
+                opaque_module("pbr_opaque_ssr_crossfade", true, false)?,
+            ])
+        } else {
+            None
+        };
+        let opaque_modules = reflected_modules.as_ref().map_or_else(
+            || modules(opaque_lighting),
+            |modules| [&modules[0], &modules[1]],
+        );
 
         let empty_layout =
             gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
@@ -209,7 +240,7 @@ impl PbrPipelineRes {
         .create(gpu, "pbr_gbuffer_pipeline")?;
         let forward_pipeline_layout = crate::binding_layouts::GeometryLayouts {
             camera: camera_layout,
-            scene: bind_groups.get_layout(layouts.lighting.layout(forward_lighting))?,
+            scene: bind_groups.get_layout(layouts.lighting.layout(opaque_lighting))?,
             model: model_layout,
             material: material_layout,
         }
@@ -373,9 +404,9 @@ impl PbrPipelineRes {
         let all = acacia_gpu::api::ColorWrites::ALL;
         // albedo, normal, metallic-roughness, emissive, model
         let gbuffer_targets = [
-            color(acacia_gpu::api::TextureFormat::Rgba8Unorm, None, all),
-            color(acacia_gpu::api::TextureFormat::Rgba16Float, None, all),
-            color(acacia_gpu::api::TextureFormat::Rg8Unorm, None, all),
+            color(acacia_gpu::api::TextureFormat::Rgba16Uint, None, all),
+            color(acacia_gpu::api::TextureFormat::Rgba16Uint, None, all),
+            color(acacia_gpu::api::TextureFormat::Rg16Uint, None, all),
             color(acacia_gpu::api::TextureFormat::Rgba16Float, None, all),
             color(acacia_gpu::api::TextureFormat::Rgba8Uint, None, all),
         ];
@@ -393,8 +424,8 @@ impl PbrPipelineRes {
         let composite = [color(hdr_format, None, acacia_gpu::api::ColorWrites::COLOR)];
         // normal, metallic-roughness, as the G-buffer lays them out
         let depth_normal_targets = [
-            color(acacia_gpu::api::TextureFormat::Rgba16Float, None, all),
-            color(acacia_gpu::api::TextureFormat::Rg8Unorm, None, all),
+            color(acacia_gpu::api::TextureFormat::Rgba16Uint, None, all),
+            color(acacia_gpu::api::TextureFormat::Rg16Uint, None, all),
         ];
         let less = acacia_gpu::api::CompareFunction::Less;
 
@@ -418,7 +449,7 @@ impl PbrPipelineRes {
         let [forward, forward_fade, forward_two_sided, forward_fade_two_sided] = family(
             "pbr_forward_opaque",
             &forward_pipeline_layout,
-            modules(forward_lighting),
+            opaque_modules,
             "fs_forward_main",
             &composite,
             (true, acacia_gpu::api::CompareFunction::LessEqual),
@@ -441,15 +472,12 @@ impl PbrPipelineRes {
         )?;
 
         let storage_module = module("pbr_static_instances", &["STORAGE_INSTANCES"])?;
-        let storage_shadowed = if forward_lighting == LightingVariant::Shadowed {
-            Some(module(
-                "pbr_static_instances_shadowed",
-                &["HAS_SHADOWS", "STORAGE_INSTANCES"],
-            )?)
+        let storage_opaque = if opaque_lighting.shadowed() || opaque_lighting.reflections() {
+            Some(opaque_module("pbr_static_instances_forward", false, true)?)
         } else {
             None
         };
-        let storage_forward = storage_shadowed.as_ref().unwrap_or(&storage_module);
+        let storage_forward = storage_opaque.as_ref().unwrap_or(&storage_module);
         let back = Some(acacia_gpu::api::Face::Back);
         let static_pipelines = [
             make(
@@ -531,6 +559,7 @@ impl PbrPipelineRes {
             media_camera_bg_layout: layouts.media_camera_bg_layout,
             lighting: layouts.lighting,
             forward_lighting,
+            opaque_lighting,
             transmissive_lighting,
             model_bg_layout: layouts.model_bg_layout,
             material_bg_layout,

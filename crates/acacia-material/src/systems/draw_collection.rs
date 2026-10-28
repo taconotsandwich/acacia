@@ -99,6 +99,7 @@ pub fn collect_draw_lists(
     ) = gpu_resources;
     let (
         material_store,
+        profiles,
         authored_materials,
         authored_assets,
         vertex_overrides,
@@ -150,6 +151,7 @@ pub fn collect_draw_lists(
             model_bind_groups.reset_previous_model_matrix(entity, destination);
         }
     }
+    material_bind_groups.begin_frame();
     let instances = instance_gpu_buffer.buffer;
     let mut live_entities: HashSet<Entity> = HashSet::new();
     let mut live_materials = HashSet::new();
@@ -170,6 +172,7 @@ pub fn collect_draw_lists(
             entity,
             renderer.material,
             material_store.as_deref(),
+            profiles.as_deref(),
             authored_materials.as_deref(),
             &mut material_bind_groups,
             &gpu,
@@ -306,6 +309,7 @@ pub fn collect_draw_lists(
                 entity,
                 renderer.material,
                 material_store.as_deref(),
+                profiles.as_deref(),
                 authored_materials.as_deref(),
                 &mut material_bind_groups,
                 &gpu,
@@ -479,6 +483,7 @@ pub fn collect_draw_lists(
                 meshes: &mut mesh_gpu_store,
                 materials: &mut material_bind_groups,
                 material_store: material_store.as_deref(),
+                profiles: profiles.as_deref(),
                 authored_materials: authored_materials.as_deref(),
                 defaults: &default_materials,
                 shadows: Some(static_instance_draws::ShadowCollection {

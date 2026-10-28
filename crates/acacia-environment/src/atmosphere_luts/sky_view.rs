@@ -108,10 +108,17 @@ pub(crate) fn sky_view(world: &World, atmosphere: &Atmosphere) -> Option<GpuSkyV
     let pre_exposure = world
         .get_resource::<CurrentRenderCameraOutput>()
         .map_or(1.0, |output| output.pre_exposure);
-    Some(GpuSkyView::new(
-        view_radius(atmosphere, position.y)?,
-        atmosphere_lights(world, pre_exposure),
-    ))
+    Some(GpuSkyView::new(view_radius(atmosphere, position.y)?, {
+        let lights = atmosphere_lights(world, pre_exposure);
+        if world
+            .get_resource::<CurrentRenderCameraOutput>()
+            .is_some_and(|output| output.capture)
+        {
+            lights.map(GpuSkyLight::without_disc)
+        } else {
+            lights
+        }
+    }))
 }
 
 /// What the environment the scene is lit by is captured from under

@@ -220,6 +220,7 @@ public partial class ProjectSettingsTests
             new AcaciaVolumetricFeature(),
             new AcaciaContactShadowFeature(),
             new AcaciaDeferredLightingFeature(),
+            new AcaciaSubsurfaceFeature(),
             new AcaciaSkyFeature(),
             new AcaciaHizFeature(),
             new AcaciaSsrFeature(),
@@ -256,6 +257,7 @@ public partial class ProjectSettingsTests
                 AcaciaRenderFeatureIds.Volumetric,
                 AcaciaRenderFeatureIds.ContactShadows,
                 AcaciaRenderFeatureIds.DeferredLighting,
+                AcaciaRenderFeatureIds.Subsurface,
                 AcaciaRenderFeatureIds.Sky,
                 AcaciaRenderFeatureIds.HizBuild,
                 AcaciaRenderFeatureIds.Ssr,
@@ -288,6 +290,7 @@ public partial class ProjectSettingsTests
         Assert.True(new AcaciaVolumetricFeature().IsNativeBacked);
         Assert.True(new AcaciaContactShadowFeature().IsNativeBacked);
         Assert.True(new AcaciaDeferredLightingFeature().IsNativeBacked);
+        Assert.True(new AcaciaSubsurfaceFeature().IsNativeBacked);
         Assert.True(new AcaciaSkyFeature().IsNativeBacked);
         Assert.True(new AcaciaDepthOfFieldFeature().IsNativeBacked);
         Assert.True(new AcaciaMotionBlurFeature().IsNativeBacked);
@@ -339,6 +342,7 @@ public partial class ProjectSettingsTests
             AcaciaRenderFeatureIdValues.Ssao,
             AcaciaRenderFeatureIdValues.ContactShadows,
             AcaciaRenderFeatureIdValues.DeferredLighting,
+            AcaciaRenderFeatureIdValues.Subsurface,
             AcaciaRenderFeatureIdValues.Sky,
             AcaciaRenderFeatureIdValues.DepthOfField,
             AcaciaRenderFeatureIdValues.MotionBlur,

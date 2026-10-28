@@ -505,7 +505,10 @@ fn a_saved_scene_bakes_its_enabled_volumes_beside_it() {
     }
     bake.write().unwrap();
     let written = std::fs::read(&volume.path).unwrap();
-    assert_eq!(ProbeVolumeData::decode(&written).unwrap(), volume.data);
+    assert_eq!(
+        ProbeVolumeData::from_source(std::str::from_utf8(&written).unwrap()).unwrap(),
+        volume.data
+    );
 
     let none = LightingBakeProfile {
         samples: 0,

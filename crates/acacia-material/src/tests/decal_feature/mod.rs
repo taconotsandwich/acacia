@@ -227,15 +227,7 @@ fn graph_compiles_with_decals_pass() {
     let mut graph = RenderGraph::new(1920, 1080);
     let world = World::new();
 
-    graph.add_pass("gbuffer", |b| {
-        b.write_color("albedo", acacia_gpu::api::TextureFormat::Rgba8Unorm);
-        b.write_color("normal", acacia_gpu::api::TextureFormat::Rgba16Float);
-        b.write_color(
-            "metallic_roughness",
-            acacia_gpu::api::TextureFormat::Rg8Unorm,
-        );
-        b.write_color("emissive", acacia_gpu::api::TextureFormat::Rgba16Float);
-    });
+    crate::pbr_features::GBufferFeature.build(&mut graph, &world);
 
     graph.add_compute_pass("depth_copy", |b| {
         b.read("emissive");

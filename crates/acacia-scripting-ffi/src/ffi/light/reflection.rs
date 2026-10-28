@@ -163,34 +163,88 @@ pub unsafe extern "C" fn acacia_reflection_probe_set(
     .unwrap_or(StatusCode::InternalError)
 }
 
-/// # Safety
-/// When non-null, `out_ptr` must be writable for `out_len` bytes.
+/// Queue one complete realtime probe capture through the existing reflection owner.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_reflection_probe_data_bytes(
+pub extern "C" fn acacia_reflection_probe_request_capture(entity: FfiEntity) -> StatusCode {
+    let entity = entity.into();
+    if script_commands::is_deferred() {
+        return read_world(|world| {
+            if !world.is_alive(entity) {
+                return StatusCode::EntityDead;
+            }
+            let pending: Option<FfiReflectionProbe> =
+                script_commands::overlay_get_value(entity, KEY);
+            let mode = pending.map(|probe| probe.mode).or_else(|| {
+                world
+                    .get_component::<ReflectionProbe>(entity)
+                    .map(|probe| encode(&probe).mode)
+            });
+            let Some(mode) = mode else {
+                return StatusCode::ComponentNotFound;
+            };
+            if mode != FfiReflectionProbeMode::REALTIME {
+                return StatusCode::InvalidArgument;
+            }
+            script_commands::push_world_command(move |world| {
+                ReflectionProbe::request_capture(world, entity);
+            });
+            StatusCode::Ok
+        })
+        .unwrap_or(StatusCode::InternalError);
+    }
+    write_world(|world| {
+        if !world.is_alive(entity) {
+            return StatusCode::EntityDead;
+        }
+        if world.get_component::<ReflectionProbe>(entity).is_none() {
+            return StatusCode::ComponentNotFound;
+        }
+        if ReflectionProbe::request_capture(world, entity) {
+            StatusCode::Ok
+        } else {
+            StatusCode::InvalidArgument
+        }
+    })
+    .unwrap_or(StatusCode::InternalError)
+}
+
+/// # Safety
+/// `out_dimensions`, when non-null, holds 2 u32 values. `out_ptr`, when
+/// non-null with positive `out_len`, holds that many non-overlapping u16 values.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_reflection_probe_data_values(
     handle: u64,
-    out_ptr: *mut u8,
+    out_dimensions: *mut u32,
+    out_ptr: *mut u16,
     out_len: i32,
 ) -> i32 {
     if out_len < 0 {
+        set_last_error("invalid lighting data output length");
         return -1;
     }
     let Some(data) =
         acacia_scripting_core::assets::loaded_asset::<acacia_light3d::ReflectionProbeData>(handle)
     else {
-        set_last_error("handle is not loaded reflection probe data");
+        set_last_error("handle is not loaded reflection data");
         return -1;
     };
-    let bytes = data.encode();
-    if !out_ptr.is_null() && out_len > 0 {
+    let channels = data.rgba16_float();
+    if !out_ptr.is_null() && out_len > 0 && (out_len as usize) < channels.len() {
+        set_last_error("lighting data output is too small");
+        return -1;
+    }
+    let dimensions = [data.face_size(), data.mip_count()];
+    if !out_dimensions.is_null() {
         unsafe {
-            std::ptr::copy_nonoverlapping(
-                bytes.as_ptr(),
-                out_ptr,
-                bytes.len().min(out_len as usize),
-            );
+            std::ptr::copy_nonoverlapping(dimensions.as_ptr(), out_dimensions, dimensions.len());
         }
     }
-    bytes.len() as i32
+    if !out_ptr.is_null() && out_len > 0 {
+        unsafe {
+            std::ptr::copy_nonoverlapping(channels.as_ptr(), out_ptr, channels.len());
+        }
+    }
+    channels.len() as i32
 }
 
 #[cfg(test)]
