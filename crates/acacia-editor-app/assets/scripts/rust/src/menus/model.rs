@@ -4,12 +4,13 @@ use acacia_window::{WindowMenu, WindowMenuEntry as Entry, WindowMenuItem, Window
 
 use crate::{authoring::EditorAuthoring, dock::DockFrame, workflow::EditorWorkflow};
 
-pub const GROUPS: [(&str, &str); 13] = [
+pub const GROUPS: [(&str, &str); 14] = [
     ("File", "menu-file"),
     ("New World", "menu-world"),
     ("Open Recent", "menu-recent"),
     ("Edit", "menu-edit"),
     ("Play", "menu-play"),
+    ("Lighting", "menu-lighting"),
     ("Node", "menu-node"),
     ("Create", "menu-node-create"),
     ("Assets", "menu-assets"),
@@ -229,6 +230,65 @@ pub fn build(
         file,
         edit,
         play,
+        WindowMenu::new(
+            "menu-lighting",
+            "Lighting",
+            vec![
+                item(
+                    "bake-reflections",
+                    "Bake Reflection Probes",
+                    world_3d && world,
+                    None,
+                    true,
+                ),
+                item(
+                    "bake-lighting",
+                    "Bake Scene Lighting",
+                    world_3d && world,
+                    None,
+                    true,
+                ),
+                Entry::Separator,
+                item(
+                    "create-lighting-profile",
+                    "Create Bake Profile",
+                    world_3d && editing,
+                    None,
+                    true,
+                ),
+                item(
+                    "use-lighting-profile",
+                    "Use Selected Bake Profile",
+                    world_3d
+                        && editing
+                        && snapshot.assets.iter().any(|asset| {
+                            asset.id == snapshot.selected_asset_id
+                                && asset.kind == "LightingBakeProfile"
+                        }),
+                    None,
+                    true,
+                ),
+                item(
+                    "default-lighting-profile",
+                    "Use Default Bake Profile",
+                    world_3d && editing,
+                    None,
+                    true,
+                ),
+                Entry::Separator,
+                {
+                    let mut toggle = command(
+                        "show-texel-density",
+                        "Show Texel Density",
+                        world_3d && editing,
+                        None,
+                        true,
+                    );
+                    toggle.checked = Some(snapshot.presentation.show_texel_density);
+                    Entry::Item(toggle)
+                },
+            ],
+        ),
         super::nodes::menu(snapshot, capabilities, authoring),
         assets,
         WindowMenu::new("menu-window", "Window", panels),

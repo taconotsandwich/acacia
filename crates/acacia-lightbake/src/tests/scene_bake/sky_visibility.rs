@@ -3,7 +3,13 @@ use crate::scene_bake::tests::{closed_box, wall};
 use crate::{BakeScene, CpuBackend};
 
 fn visibility(scene: &BakeScene) -> [f32; 4] {
-    bake(&CpuBackend::new(scene), &[Vec3::ZERO], 4096)[0]
+    bake(
+        &CpuBackend::new(scene),
+        &[Vec3::ZERO],
+        4096,
+        &crate::BakeControl::default(),
+    )
+    .unwrap()[0]
 }
 
 fn evaluate(sh: [f32; 4], normal: Vec3) -> f32 {

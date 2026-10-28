@@ -6,7 +6,9 @@ use std::collections::BTreeMap;
 
 use crate::EditorHostValue;
 
-pub use live::{validate_live_arguments, LiveArguments, PlayAction, TimelineScrubAction};
+pub use live::{
+    validate_live_arguments, LightingBakeAction, LiveArguments, PlayAction, TimelineScrubAction,
+};
 pub use registry::{
     api, ApplicationRoute, AssetsRoute, AuthoringRoute, BuildRoute, DiagnosticsRoute, GraphRoute,
     HeadlessRoute, HostRoute, InspectionRoute, JobsRoute, LauncherRoute, PackagesRoute, UndoRoute,
@@ -150,6 +152,9 @@ pub enum LiveRoute {
     GameViewInputState,
     DockSelectPanel,
     BuildScripts,
+    BakeReflectionProbes,
+    BakeSceneLighting,
+    CancelJob,
     ReloadScripts,
     SelectAsset,
     TimelineScrub,

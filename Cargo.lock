@@ -836,6 +836,7 @@ dependencies = [
  "acacia-import",
  "acacia-input",
  "acacia-light3d",
+ "acacia-lightbake",
  "acacia-line",
  "acacia-loader",
  "acacia-material",

@@ -11,7 +11,7 @@ use super::{transform_section_title, EditorState, Node, NodeDimension, Selection
 impl EditorState {
     pub fn snapshot(&self) -> EditorPanelSnapshot {
         let dirty_state = EditorDirtyState {
-            world: self.nodes != self.saved_nodes,
+            world: self.has_unsaved_world_changes(),
             asset_registry: self.assets != self.saved_assets,
             project_settings: self.project_settings_dirty,
             scripts: self.scripts_dirty,

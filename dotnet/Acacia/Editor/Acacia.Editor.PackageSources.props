@@ -12,6 +12,7 @@
     <Compile Include="EditorApi.cs" />
     <Compile Include="EditorEvents.cs" />
     <Compile Include="EditorHostBridge.cs" />
+    <Compile Include="EditorLighting.cs" />
     <Compile Include="EditorReports.cs" />
     <Compile Include="EditorRoutes.g.cs" />
     <Compile Include="Inspection.cs" />

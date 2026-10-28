@@ -481,4 +481,5 @@ fn realtime_probe_six_faces_and_asymmetric_patch_keep_cube_orientation_and_captu
 mod controls;
 mod geometry;
 
+mod bake;
 mod cloud_shadows;

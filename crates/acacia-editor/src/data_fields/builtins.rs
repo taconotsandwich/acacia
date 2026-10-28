@@ -16,6 +16,48 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
         None => return None,
     };
     match short {
+        #[cfg(feature = "editor-package-acacia-rendering3d")]
+        "LightingBakeProfile" => {
+            let profile = acacia_light3d::LightingBakeProfile::default();
+            Some(schema(
+                type_header,
+                "LightingBakeProfile",
+                vec![
+                    defaulted(
+                        "samples",
+                        FieldType::U32,
+                        toml::Value::Integer(i64::from(profile.samples)),
+                    ),
+                    defaulted(
+                        "bounces",
+                        FieldType::U32,
+                        toml::Value::Integer(i64::from(profile.bounces)),
+                    ),
+                    defaulted(
+                        "seed",
+                        FieldType::U64,
+                        toml::Value::Integer(
+                            profile.seed.try_into().expect("default seed fits TOML"),
+                        ),
+                    ),
+                    defaulted(
+                        "lightmap_texels_per_unit",
+                        FieldType::U32,
+                        toml::Value::Integer(i64::from(profile.lightmap_texels_per_unit)),
+                    ),
+                    defaulted(
+                        "lightmap_max_size",
+                        FieldType::U32,
+                        toml::Value::Integer(i64::from(profile.lightmap_max_size)),
+                    ),
+                    defaulted(
+                        "denoise_lightmaps",
+                        FieldType::Bool,
+                        toml::Value::Boolean(profile.denoise_lightmaps),
+                    ),
+                ],
+            ))
+        }
         "RenderTextureAsset" => Some(schema(
             type_header,
             "RenderTextureAsset",

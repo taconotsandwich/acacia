@@ -86,3 +86,17 @@ pub fn scrub_timeline(
     }
     response
 }
+
+pub fn bake_lighting(
+    services: &crate::editor_services::EditorServices,
+    action: acacia_editor_protocol::routes::LightingBakeAction,
+) -> EditorHostResponse {
+    match services.start_lighting_bake(action) {
+        Ok(id) => {
+            let mut response = EditorHostResponse::success(Some(id.as_u64().into()));
+            response.refresh_hints = vec!["Jobs".into()];
+            response
+        }
+        Err(error) => live_error_response(&error),
+    }
+}

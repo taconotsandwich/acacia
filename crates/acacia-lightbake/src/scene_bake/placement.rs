@@ -16,6 +16,7 @@ use glam::Vec3;
 use crate::backend::{Hit, Ray, TraceBackend};
 use crate::integrator::fibonacci_direction;
 use crate::scene::BakeScene;
+use crate::{BakeCancelled, BakeControl};
 
 /// The rays each probe casts to measure its validity.
 const VALIDITY_RAYS: usize = 64;
@@ -53,8 +54,9 @@ pub(crate) fn place_probes<B: TraceBackend + ?Sized>(
     backend: &B,
     positions: &[Vec3],
     step: f32,
-) -> Vec<PlacedProbe> {
-    let surveys = survey(scene, backend, positions);
+    control: &BakeControl,
+) -> Result<Vec<PlacedProbe>, BakeCancelled> {
+    let surveys = survey(scene, backend, positions, control)?;
     let mut placed: Vec<PlacedProbe> = positions
         .iter()
         .zip(&surveys)
@@ -77,7 +79,7 @@ pub(crate) fn place_probes<B: TraceBackend + ?Sized>(
             }
         }
     }
-    let moved = survey(scene, backend, &candidates);
+    let moved = survey(scene, backend, &candidates, control)?;
     for ((index, position), survey) in moves.into_iter().zip(candidates).zip(moved) {
         if survey.validity > placed[index].validity {
             placed[index] = PlacedProbe {
@@ -86,7 +88,8 @@ pub(crate) fn place_probes<B: TraceBackend + ?Sized>(
             };
         }
     }
-    placed
+    control.checkpoint()?;
+    Ok(placed)
 }
 
 /// Survey each of `positions`, spread over the available threads. Every
@@ -95,7 +98,8 @@ fn survey<B: TraceBackend + ?Sized>(
     scene: &BakeScene,
     backend: &B,
     positions: &[Vec3],
-) -> Vec<Survey> {
+    control: &BakeControl,
+) -> Result<Vec<Survey>, BakeCancelled> {
     let directions: Vec<Vec3> = (0..VALIDITY_RAYS)
         .map(|index| fibonacci_direction(index, VALIDITY_RAYS, 0.0))
         .collect();
@@ -105,16 +109,17 @@ fn survey<B: TraceBackend + ?Sized>(
     std::thread::scope(|scope| {
         let workers: Vec<_> = positions
             .chunks(per_thread)
-            .map(|part| scope.spawn(move || survey_part(scene, backend, directions, part)))
+            .map(|part| scope.spawn(move || survey_part(scene, backend, directions, part, control)))
             .collect();
         workers
             .into_iter()
-            .flat_map(|worker| {
+            .map(|worker| {
                 worker
                     .join()
                     .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
             })
-            .collect()
+            .collect::<Result<Vec<_>, _>>()
+            .map(|parts| parts.into_iter().flatten().collect())
     })
 }
 
@@ -123,11 +128,13 @@ fn survey_part<B: TraceBackend + ?Sized>(
     backend: &B,
     directions: &[Vec3],
     positions: &[Vec3],
-) -> Vec<Survey> {
+    control: &BakeControl,
+) -> Result<Vec<Survey>, BakeCancelled> {
     let mut surveys = Vec::with_capacity(positions.len());
     let mut rays = Vec::with_capacity(PROBES_PER_BATCH * directions.len());
     let mut hits = Vec::with_capacity(rays.capacity());
     for batch in positions.chunks(PROBES_PER_BATCH) {
+        control.checkpoint()?;
         rays.clear();
         rays.extend(batch.iter().flat_map(|&origin| {
             directions.iter().map(move |&direction| Ray {
@@ -144,7 +151,7 @@ fn survey_part<B: TraceBackend + ?Sized>(
                 .map(|hits| survey_probe(scene, directions, hits)),
         );
     }
-    surveys
+    Ok(surveys)
 }
 
 fn survey_probe(scene: &BakeScene, directions: &[Vec3], hits: &[Option<Hit>]) -> Survey {

@@ -66,6 +66,7 @@ struct RenderState {
     asset_preview: ViewportRenderer,
     game_view: ViewportRenderer,
     viewport_requests: u8,
+    background_capture_requests: u8,
     asset_preview_requests: u8,
     game_view_requests: u8,
     /// Whether the frontend has reported the Viewport's and the Asset
@@ -103,6 +104,7 @@ impl RenderCoordinator {
                 asset_preview,
                 game_view,
                 viewport_requests: initial_requests,
+                background_capture_requests: 0,
                 asset_preview_requests: initial_requests,
                 game_view_requests: initial_requests,
                 viewport_measured: false,
@@ -131,6 +133,42 @@ impl RenderCoordinator {
 
     pub fn shutdown(&self) {
         drop(self.state.borrow_mut().take());
+    }
+
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    pub(crate) fn request_reflection_bakes(
+        &self,
+    ) -> Result<Vec<(uuid::Uuid, acacia_material::ReflectionBakeTicket)>, String> {
+        self.state_mut().viewport.request_reflection_bakes()
+    }
+
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    pub(crate) fn lighting_status(
+        &self,
+        profile: &acacia_light3d::LightingBakeProfile,
+        node: &str,
+    ) -> String {
+        self.state().viewport.lighting_status(profile, node)
+    }
+
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    pub fn update_lighting_guides(
+        &self,
+        profile: acacia_light3d::LightingBakeProfile,
+        density: bool,
+    ) {
+        let changed = self
+            .state_mut()
+            .viewport
+            .set_lighting_guide_view(profile, density);
+        if changed {
+            self.request_viewport(2);
+        }
+    }
+
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    pub(crate) fn request_reflection_bake_frame(&self) {
+        self.state_mut().background_capture_requests = 2;
     }
 
     pub fn frame_viewport_selection(&self) -> bool {

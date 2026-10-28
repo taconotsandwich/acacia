@@ -57,7 +57,14 @@ fn add_floor(scene: &mut BakeScene, half: f32, height: f32, material: MaterialId
 }
 
 fn bake(scene: &BakeScene, positions: &[Vec3], settings: BakeSettings) -> Vec<ShL1> {
-    bake_probes(scene, &CpuBackend::new(scene), positions, &settings)
+    bake_probes(
+        scene,
+        &CpuBackend::new(scene),
+        positions,
+        &settings,
+        &crate::BakeControl::default(),
+    )
+    .unwrap()
 }
 
 fn settings(samples: u32, bounces: u32) -> BakeSettings {
@@ -255,3 +262,5 @@ fn no_samples_or_no_probes_bake_nothing() {
     );
     assert!(bake(&scene, &[], settings(16, 3)).is_empty());
 }
+
+mod cancellation;

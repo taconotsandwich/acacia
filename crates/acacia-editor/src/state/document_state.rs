@@ -300,6 +300,10 @@ impl EditorState {
         self.world_document.as_ref().map(|document| document.id)
     }
 
+    pub fn has_unsaved_world_changes(&self) -> bool {
+        self.nodes != self.saved_nodes
+    }
+
     pub fn world_document_name(&self) -> Option<&str> {
         self.world_document
             .as_ref()

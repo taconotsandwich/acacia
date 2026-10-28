@@ -64,6 +64,13 @@ fn lightmap_raster_uses_uv1_world_transforms_and_density() {
         Ok(8)
     );
     assert_eq!(lightmap_raster::resolution(&mesh, transform, 4.0, 8), Ok(8));
+    let report = lightmap_raster::lightmap_density(&mesh, transform, 4.0, 8).unwrap();
+    assert_eq!(report.resolution, 8);
+    assert!(report.capped);
+    assert_eq!(report.requested_texels_per_unit, 4.0);
+    assert!((report.actual_texels_per_unit - 8.0 / 6.0_f32.sqrt()).abs() < 1e-5);
+    assert!(lightmap_raster::lightmap_density(&mesh, transform, f32::NAN, 8).is_err());
+    assert!(lightmap_raster::lightmap_density(&mesh, transform, 4.0, 0).is_err());
     let texels = lightmap_raster::rasterize(&mesh, transform, 4).unwrap();
     for y in 0..4 {
         for x in 0..4 {
@@ -99,7 +106,15 @@ fn directional_lightmaps_preserve_emission_direction_coverage_and_output() {
     };
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("room.acacia");
-    let maps = bake(&app.world, &nodes, &path, &scene, &profile).unwrap();
+    let maps = bake(
+        &app.world,
+        &nodes,
+        &path,
+        &scene,
+        &profile,
+        &crate::BakeControl::default(),
+    )
+    .unwrap();
     assert_eq!(maps.len(), 1);
     assert_eq!(maps[0].data.size(), [5, 5]);
     assert_eq!(maps[0].path, LightmapData::baked_path(&path, node));
@@ -131,7 +146,15 @@ fn directional_lightmaps_preserve_emission_direction_coverage_and_output() {
         maps[0].data
     );
     assert_eq!(
-        bake(&app.world, &nodes, &path, &scene, &profile).unwrap(),
+        bake(
+            &app.world,
+            &nodes,
+            &path,
+            &scene,
+            &profile,
+            &crate::BakeControl::default()
+        )
+        .unwrap(),
         maps
     );
 }
@@ -161,6 +184,7 @@ fn analytic_lights_do_not_bake_direct_diffuse_and_disabled_targets_are_skipped()
         Path::new("room.acacia"),
         &scene,
         &profile,
+        &crate::BakeControl::default(),
     )
     .unwrap();
     assert!(maps[0]
@@ -177,7 +201,8 @@ fn analytic_lights_do_not_bake_direct_diffuse_and_disabled_targets_are_skipped()
         &nodes,
         Path::new("room.acacia"),
         &scene,
-        &profile
+        &profile,
+        &crate::BakeControl::default()
     )
     .unwrap()
     .is_empty());
@@ -246,6 +271,7 @@ fn a_low_sample_lightmap_smooths_noise_on_a_flat_surface() {
         Path::new("room.acacia"),
         &scene,
         &profile,
+        &crate::BakeControl::default(),
     )
     .unwrap();
     let error = |data: &LightmapData| {
@@ -267,6 +293,7 @@ fn a_low_sample_lightmap_smooths_noise_on_a_flat_surface() {
             denoise_lightmaps: false,
             ..profile
         },
+        &crate::BakeControl::default(),
     )
     .unwrap();
     let raw_error = error(&raw[0].data);
@@ -283,7 +310,8 @@ fn a_low_sample_lightmap_smooths_noise_on_a_flat_surface() {
             &nodes,
             Path::new("room.acacia"),
             &scene,
-            &profile
+            &profile,
+            &crate::BakeControl::default()
         )
         .unwrap()
     );

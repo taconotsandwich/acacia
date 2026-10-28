@@ -407,3 +407,23 @@ fn snapshot_includes_live_jobs() {
     assert_eq!(snapshot.jobs[0].kind, EditorJobKind::BuildScripts);
     assert_eq!(snapshot.jobs[0].status, EditorJobStatus::Queued);
 }
+
+#[test]
+fn running_a_background_owned_job_cannot_complete_it_before_its_worker() {
+    let mut session = EditorSession::new();
+    let id = session.enqueue_job_request(
+        EditorJobRequest::new(
+            EditorJobKind::Custom("LightingBake".into()),
+            "Bake lighting",
+        )
+        .with_operation(EditorJobOperation::Background),
+    );
+    session.start_job(id);
+    assert_eq!(session.run_job(id).status, EditorCommandStatus::NoOp);
+    assert_eq!(session.jobs()[0].status, EditorJobStatus::Running);
+    session.update_job_progress(id, 42, "Captured faces");
+    assert_eq!(session.run_next_job().status, EditorCommandStatus::NoOp);
+    assert_eq!(session.jobs()[0].progress_percent, 42);
+    session.complete_job(id, "Published");
+    assert_eq!(session.jobs()[0].status, EditorJobStatus::Succeeded);
+}

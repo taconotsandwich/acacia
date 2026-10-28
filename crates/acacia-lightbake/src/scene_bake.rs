@@ -10,6 +10,7 @@
 mod gather;
 mod lightmap_denoise;
 mod lightmap_raster;
+pub use lightmap_raster::{lightmap_density, LightmapDensity};
 mod lightmaps;
 mod load;
 mod placement;
@@ -25,7 +26,9 @@ use acacia_light3d::{
 use glam::Vec3;
 use uuid::Uuid;
 
-use crate::{bake_probes, BakeSceneError, BakeSettings, CpuBackend, ShL1};
+use crate::{
+    bake_probes, BakeCancelled, BakeControl, BakeSceneError, BakeSettings, CpuBackend, ShL1,
+};
 
 /// One probe volume's baked probes and where they belong.
 #[derive(Debug, Clone, PartialEq)]
@@ -81,21 +84,31 @@ impl SceneBake {
 /// Why a scene could not be baked.
 #[derive(Debug)]
 pub enum SceneBakeError {
+    Cancelled,
     /// The profile traces no paths.
     InvalidProfile,
     /// A file could not be read.
-    Read { path: PathBuf, error: io::Error },
+    Read {
+        path: PathBuf,
+        error: io::Error,
+    },
     /// The scene, its instances or the project's imports did not load.
     Load(String),
     /// A renderer's mesh is not in the project's import store.
-    MissingMesh { node: String },
+    MissingMesh {
+        node: String,
+    },
     /// A mesh did not fit the bake scene.
-    Scene { node: String, error: BakeSceneError },
+    Scene {
+        node: String,
+        error: BakeSceneError,
+    },
 }
 
 impl fmt::Display for SceneBakeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Cancelled => f.write_str("Lighting bake cancelled."),
             Self::InvalidProfile => {
                 f.write_str("the lighting bake profile has invalid samples or lightmap resolution")
             }
@@ -111,6 +124,11 @@ impl fmt::Display for SceneBakeError {
 }
 
 impl std::error::Error for SceneBakeError {}
+impl From<BakeCancelled> for SceneBakeError {
+    fn from(_: BakeCancelled) -> Self {
+        Self::Cancelled
+    }
+}
 
 /// Read a `LightingBakeProfile` `.acaciadata` document. Missing fields
 /// keep their defaults; unknown fields are an error.
@@ -140,11 +158,15 @@ pub fn bake_scene_lighting(
     project: &Path,
     scene: &Path,
     profile: &LightingBakeProfile,
+    control: &BakeControl,
 ) -> Result<SceneBake, SceneBakeError> {
+    control.checkpoint()?;
     if !profile.is_valid() {
         return Err(SceneBakeError::InvalidProfile);
     }
+    control.phase("Loading scene").report(0, 1);
     let mut loaded = load::load_scene(project, scene)?;
+    control.checkpoint()?;
     let bake_scene = gather::gather_scene(&loaded.app.world, &loaded.names)?;
     let volumes = gather::gather_volumes(
         &loaded.app.world,
@@ -158,7 +180,7 @@ pub fn bake_scene_lighting(
             volumes.len()
         ));
     }
-    let volumes = bake_volumes(&bake_scene, &volumes, profile)
+    let volumes = bake_volumes(&bake_scene, &volumes, profile, control)?
         .into_iter()
         .map(|(node, data)| BakedProbeVolume {
             node,
@@ -172,7 +194,9 @@ pub fn bake_scene_lighting(
         scene,
         &bake_scene,
         profile,
+        control,
     )?;
+    control.checkpoint()?;
     Ok(SceneBake {
         volumes,
         lightmaps,
@@ -186,22 +210,25 @@ pub(crate) fn bake_volumes(
     scene: &crate::BakeScene,
     volumes: &[gather::VolumeToBake],
     profile: &LightingBakeProfile,
-) -> Vec<(Uuid, ProbeVolumeData)> {
+    control: &BakeControl,
+) -> Result<Vec<(Uuid, ProbeVolumeData)>, SceneBakeError> {
+    control.checkpoint()?;
     let backend = CpuBackend::new(scene);
-    let placed: Vec<placement::PlacedProbe> = volumes
-        .iter()
-        .flat_map(|volume| {
-            let grid: Vec<Vec3> = volume
-                .volume
-                .probe_positions()
-                .into_iter()
-                .map(|local| volume.position + volume.rotation * local)
-                .collect();
-            let cells = Vec3::from_array(volume.volume.probe_counts().map(|n| (n - 1) as f32));
-            let step = (volume.volume.size / cells).min_element();
-            placement::place_probes(scene, &backend, &grid, step)
-        })
-        .collect();
+    let mut placed = Vec::new();
+    for volume in volumes {
+        control.checkpoint()?;
+        let grid: Vec<Vec3> = volume
+            .volume
+            .probe_positions()
+            .into_iter()
+            .map(|local| volume.position + volume.rotation * local)
+            .collect();
+        let cells = Vec3::from_array(volume.volume.probe_counts().map(|n| (n - 1) as f32));
+        let step = (volume.volume.size / cells).min_element();
+        placed.extend(placement::place_probes(
+            scene, &backend, &grid, step, control,
+        )?);
+    }
     let positions: Vec<Vec3> = placed.iter().map(|probe| probe.position).collect();
     let settings = BakeSettings {
         samples: profile.samples,
@@ -211,10 +238,21 @@ pub(crate) fn bake_volumes(
     };
     let mut static_scene = scene.clone();
     static_scene.environment = Vec3::ZERO;
-    let probes = bake_probes(&static_scene, &backend, &positions, &settings);
-    let sky = sky_visibility::bake(&backend, &positions, settings.samples);
+    let probes = bake_probes(
+        &static_scene,
+        &backend,
+        &positions,
+        &settings,
+        &control.phase("Probe volumes"),
+    )?;
+    let sky = sky_visibility::bake(
+        &backend,
+        &positions,
+        settings.samples,
+        &control.phase("Sky visibility"),
+    )?;
     let mut rest = probes.iter().zip(&placed).zip(&sky);
-    volumes
+    Ok(volumes
         .iter()
         .map(|volume| {
             let counts = volume.volume.probe_counts();
@@ -232,7 +270,7 @@ pub(crate) fn bake_volumes(
                 .expect("probe counts come from the volume");
             (volume.node, data)
         })
-        .collect()
+        .collect())
 }
 
 /// The radiance a white Lambertian surface reflects, as a probe stores it:

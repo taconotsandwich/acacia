@@ -283,6 +283,9 @@ impl EditorSession {
         self.animation_view.clear();
         self.timeline_view.clear();
         self.presentation.reparent_marked_node.clear();
+        self.presentation.lighting_profile = None;
+        self.presentation.lighting_status.clear();
+        self.presentation.show_texel_density = false;
         self.presentation.structure_selection = Default::default();
         self.presentation.inspector.ui_document = Default::default();
         self.jobs.reset_project();
@@ -584,6 +587,14 @@ impl EditorSession {
 
     pub fn world_document_path(&self) -> Option<&str> {
         self.workspace.state.world_document_path()
+    }
+
+    pub fn world_document_uuid(&self) -> Option<uuid::Uuid> {
+        self.workspace.state.world_document_id()
+    }
+
+    pub fn has_unsaved_world_changes(&self) -> bool {
+        self.workspace.state.has_unsaved_world_changes()
     }
 
     pub fn world_document_name(&self) -> Option<&str> {

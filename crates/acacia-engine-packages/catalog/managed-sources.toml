@@ -951,6 +951,7 @@ files = [
   "EditorApi.cs",
   "EditorEvents.cs",
   "EditorHostBridge.cs",
+  "EditorLighting.cs",
   "EditorReports.cs",
   "EditorRoutes.g.cs",
   "Inspection.cs",

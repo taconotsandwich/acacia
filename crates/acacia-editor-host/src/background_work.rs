@@ -29,6 +29,8 @@ const IMPORT_ACTION_SCAN_INTERVAL: Duration = Duration::from_millis(400);
 struct BackgroundWorkState {
     logs: LogService,
     builds: BuildService,
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    lighting: crate::lighting_bakes::LightingBakes,
     import_watcher: Option<ImportWatcher>,
     script_refresh: ScriptRefresh,
     imported_asset_actions: ImportedAssetActionTracker,
@@ -63,6 +65,8 @@ impl BackgroundWorkCoordinator {
             state: RefCell::new(Some(BackgroundWorkState {
                 logs: LogService::new(logs),
                 builds: BuildService::new(),
+                #[cfg(feature = "editor-package-acacia-rendering3d")]
+                lighting: crate::lighting_bakes::LightingBakes::default(),
                 import_watcher: build_import_watcher(session),
                 script_refresh: ScriptRefresh::new(session),
                 imported_asset_actions: ImportedAssetActionTracker::new(session.assets()),
@@ -71,6 +75,21 @@ impl BackgroundWorkCoordinator {
                 project_windows,
             })),
         }
+    }
+
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    pub fn start_lighting_bake(
+        &self,
+        session: &mut EditorSession,
+        render: &RenderCoordinator,
+        request: crate::lighting_bakes::LightingBakeRequest,
+    ) -> Result<EditorJobId, String> {
+        self.state
+            .borrow_mut()
+            .as_mut()
+            .ok_or("Background work is shut down.")?
+            .lighting
+            .start(session, render, request)
     }
 
     pub fn is_building(&self) -> bool {
@@ -274,6 +293,10 @@ impl BackgroundWorkCoordinator {
         let Some(state) = owner.as_mut() else {
             return Vec::new();
         };
+        #[cfg(feature = "editor-package-acacia-rendering3d")]
+        if state.lighting.cancel(session, job_id, None) {
+            return vec![EditorRefreshHint::Jobs, EditorRefreshHint::Console];
+        }
         if state.builds.cancel_job(session, job_id) {
             return vec![EditorRefreshHint::Jobs, EditorRefreshHint::Console];
         }
@@ -311,6 +334,11 @@ impl BackgroundWorkCoordinator {
         if state.logs.drain_into(session, 256) > 0 {
             update.refresh_hints.push(EditorRefreshHint::Console);
         }
+        #[cfg(feature = "editor-package-acacia-rendering3d")]
+        extend_hints(
+            &mut update.refresh_hints,
+            &state.lighting.tick(session, render),
+        );
         update.builds = state.builds.poll(session);
         update.is_building = state.builds.is_building();
         state.script_refresh.observe(session, now);
@@ -331,6 +359,35 @@ impl BackgroundWorkCoordinator {
         // Another window rewriting the recents reports itself nowhere, so
         // their file is checked as often as the assets: a metadata read, and
         // a read of the file only once that moved.
+        #[cfg(feature = "editor-package-acacia-rendering3d")]
+        if scan_due {
+            let profile = match session.presentation().lighting_profile.as_deref() {
+                None => Ok(acacia_light3d::LightingBakeProfile::default()),
+                Some(path) => {
+                    std::fs::read_to_string(std::path::Path::new(session.project_path()).join(path))
+                        .map_err(|error| error.to_string())
+                        .and_then(|source| acacia_lightbake::parse_lighting_bake_profile(&source))
+                }
+            };
+            let status = match profile {
+                Ok(profile) => {
+                    render
+                        .update_lighting_guides(profile, session.presentation().show_texel_density);
+                    render.lighting_status(&profile, &session.snapshot().inspector_target_id)
+                }
+                Err(error) => {
+                    render.update_lighting_guides(
+                        acacia_light3d::LightingBakeProfile::default(),
+                        false,
+                    );
+                    format!("Bake profile: {error}")
+                }
+            };
+            if session.presentation().lighting_status != status {
+                session.presentation_mut().lighting_status = status;
+                extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Inspector]);
+            }
+        }
         if scan_due && session.reread_recent_projects() {
             extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Project]);
         }
@@ -377,6 +434,8 @@ impl BackgroundWorkCoordinator {
         let Some(mut state) = self.state.borrow_mut().take() else {
             return Vec::new();
         };
+        #[cfg(feature = "editor-package-acacia-rendering3d")]
+        state.lighting.shutdown();
         state.builds.shutdown();
         if let Some(watcher) = state.import_watcher.as_mut() {
             watcher.shutdown();

@@ -20,6 +20,7 @@
 
 mod backend;
 mod bvh;
+mod control;
 mod integrator;
 mod light;
 mod rng;
@@ -30,12 +31,13 @@ mod scene_bake;
 mod sh;
 
 pub use backend::{CpuBackend, Hit, Ray, TraceBackend};
+pub use control::{BakeCancelled, BakeControl, BakeProgress};
 pub use integrator::{bake_probes, BakeSettings};
 pub use light::BakeLight;
 pub use scene::{BakeMaterial, BakeScene, BakeSceneError, MaterialId};
 #[cfg(feature = "scene")]
 pub use scene_bake::{
-    bake_scene_lighting, parse_lighting_bake_profile, BakedLightmap, BakedProbeVolume, SceneBake,
-    SceneBakeError,
+    bake_scene_lighting, lightmap_density, parse_lighting_bake_profile, BakedLightmap,
+    BakedProbeVolume, LightmapDensity, SceneBake, SceneBakeError,
 };
 pub use sh::ShL1;

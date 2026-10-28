@@ -50,6 +50,7 @@ mod guides2d;
 mod guides3d;
 #[path = "viewport/interaction.rs"]
 mod interaction;
+mod lighting;
 #[path = "viewport/navigation.rs"]
 mod navigation;
 #[path = "viewport/navigation_overlay.rs"]

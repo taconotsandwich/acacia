@@ -8,7 +8,7 @@ use glam::{Affine3A, Vec3};
 use uuid::Uuid;
 
 use super::{gather, lightmap_raster, probe_sample, BakedLightmap, SceneBakeError};
-use crate::{bake_probes, BakeScene, BakeSettings, CpuBackend};
+use crate::{bake_probes, BakeControl, BakeScene, BakeSettings, CpuBackend};
 
 pub(super) fn bake(
     world: &World,
@@ -16,7 +16,9 @@ pub(super) fn bake(
     scene_path: &Path,
     scene: &BakeScene,
     profile: &LightingBakeProfile,
+    control: &BakeControl,
 ) -> Result<Vec<BakedLightmap>, SceneBakeError> {
+    control.checkpoint()?;
     let mut targets = gather::instances::<MeshRenderer3D, _>(world, Clone::clone);
     targets.retain(|(_, renderer)| renderer.global_illumination == GlobalIllumination::Lightmap);
     targets.sort_by_key(|(entity, _)| nodes.get(entity).copied());
@@ -31,6 +33,7 @@ pub(super) fn bake(
     };
     let mut baked = Vec::new();
     for (entity, renderer) in targets {
+        control.checkpoint()?;
         let Some(&node) = nodes.get(&entity) else {
             continue;
         };
@@ -67,7 +70,13 @@ pub(super) fn bake(
                     + surface.normal * (surface.position.abs().max_element() * 1e-5).max(1e-4)
             })
             .collect();
-        let irradiance = bake_probes(&static_scene, &backend, &positions, &settings);
+        let irradiance = bake_probes(
+            &static_scene,
+            &backend,
+            &positions,
+            &settings,
+            &control.phase("Lightmaps"),
+        )?;
         let mut irradiance = irradiance.iter();
         let mut samples: Vec<ProbeVolumeSample> = surface
             .iter()
@@ -82,6 +91,7 @@ pub(super) fn bake(
         if profile.denoise_lightmaps {
             super::lightmap_denoise::denoise([side, side], &surface, &mut samples);
         }
+        control.checkpoint()?;
         let data = LightmapData::from_samples([side, side], &samples).map_err(error)?;
         baked.push(BakedLightmap {
             node,

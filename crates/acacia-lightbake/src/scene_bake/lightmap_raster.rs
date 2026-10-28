@@ -9,12 +9,37 @@ pub(super) struct SurfaceTexel {
     pub world_step: [Vec3; 2],
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LightmapDensity {
+    pub resolution: u32,
+    pub requested_texels_per_unit: f32,
+    pub actual_texels_per_unit: f32,
+    pub capped: bool,
+}
+
 pub(super) fn resolution(
     mesh: &Mesh,
     transform: Affine3A,
     density: f32,
     limit: u32,
 ) -> Result<u32, &'static str> {
+    lightmap_density(mesh, transform, density, limit).map(|report| report.resolution)
+}
+
+/// The same world/UV-area calculation used by the baker and editor inspection.
+pub fn lightmap_density(
+    mesh: &Mesh,
+    transform: Affine3A,
+    density: f32,
+    limit: u32,
+) -> Result<LightmapDensity, &'static str> {
+    if !density.is_finite()
+        || density <= 0.0
+        || limit == 0
+        || limit > acacia_light3d::MAX_LIGHTMAP_SIZE
+    {
+        return Err("lightmap density and size limit must be positive and supported");
+    }
     let uvs = mesh
         .lightmap_uvs()
         .ok_or("requires a complete lightmap UV set")?;
@@ -46,9 +71,15 @@ pub(super) fn resolution(
     if !world_area.is_finite() || world_area <= 0.0 || uv_area <= 0.0 {
         return Err("lightmap mesh must have a finite nonzero area");
     }
-    Ok(((world_area / uv_area).sqrt() * density)
-        .ceil()
-        .clamp(1.0, limit as f32) as u32)
+    let world_per_uv = (world_area / uv_area).sqrt();
+    let requested_side = (world_per_uv * density).ceil();
+    let resolution = requested_side.clamp(1.0, limit as f32) as u32;
+    Ok(LightmapDensity {
+        resolution,
+        requested_texels_per_unit: density,
+        actual_texels_per_unit: resolution as f32 / world_per_uv,
+        capped: requested_side > limit as f32,
+    })
 }
 
 pub(super) fn rasterize(

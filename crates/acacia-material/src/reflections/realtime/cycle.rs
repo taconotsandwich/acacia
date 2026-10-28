@@ -45,6 +45,17 @@ impl Cycle {
         }
     }
 
+    pub fn restart(&mut self, key: CaptureKey) {
+        self.key = Some(key);
+        self.face = 0;
+        self.active = true;
+        self.queued = false;
+    }
+
+    pub fn completed_faces(&self) -> u8 {
+        self.face as u8
+    }
+
     pub fn next_face(&self) -> Option<u32> {
         (self.active && self.face < 6).then_some(self.face)
     }

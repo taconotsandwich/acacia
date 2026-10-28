@@ -1,0 +1,65 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BakeProgress {
+    pub completed: u64,
+    pub total: u64,
+    pub phase: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BakeCancelled;
+
+impl std::fmt::Display for BakeCancelled {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("Lighting bake cancelled.")
+    }
+}
+impl std::error::Error for BakeCancelled {}
+
+/// Cooperative control shared by the CLI, saved-scene baker and editor worker.
+#[derive(Clone, Default)]
+pub struct BakeControl {
+    cancelled: Arc<AtomicBool>,
+    progress: Option<mpsc::Sender<BakeProgress>>,
+    phase: &'static str,
+}
+
+impl BakeControl {
+    pub fn with_progress(progress: mpsc::Sender<BakeProgress>) -> Self {
+        Self {
+            progress: Some(progress),
+            ..Self::default()
+        }
+    }
+
+    pub fn cancel(&self) {
+        self.cancelled.store(true, Ordering::Release);
+    }
+
+    pub fn checkpoint(&self) -> Result<(), BakeCancelled> {
+        if self.cancelled.load(Ordering::Acquire) {
+            Err(BakeCancelled)
+        } else {
+            Ok(())
+        }
+    }
+
+    pub(crate) fn phase(&self, phase: &'static str) -> Self {
+        Self {
+            phase,
+            ..self.clone()
+        }
+    }
+
+    pub(crate) fn report(&self, completed: usize, total: usize) {
+        if let Some(progress) = &self.progress {
+            let _ = progress.send(BakeProgress {
+                completed: completed as u64,
+                total: total as u64,
+                phase: self.phase.to_string(),
+            });
+        }
+    }
+}
