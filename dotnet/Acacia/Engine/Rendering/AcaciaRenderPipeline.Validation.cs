@@ -348,6 +348,8 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Volumetric, AcaciaRenderFeatureIds.Transparent, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Volumetric, AcaciaRenderFeatureIds.Tonemap, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.OpaqueUnlit, AcaciaRenderFeatureIds.Tonemap, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.OpaqueUnlit, AcaciaRenderFeatureIds.WorldSprites, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.WorldSprites, AcaciaRenderFeatureIds.Tonemap, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Sky, AcaciaRenderFeatureIds.Tonemap, diagnostics);
         if (!IsRenderer2D)
             RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Tonemap, AcaciaRenderFeatureIds.Sprites, diagnostics);

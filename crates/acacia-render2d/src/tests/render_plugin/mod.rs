@@ -138,7 +138,31 @@ fn plugin_inserts_before_light2d_when_lighting_feature_present() {
 }
 
 #[test]
-fn registers_exactly_the_render2d_catalog_feature() {
+fn constructs_world_sprites_feature_from_empty_settings() {
+    use acacia_render::config::RendererContext;
+
+    let mut registry = RenderFeatureConstructorRegistry::new();
+    register_authored_feature_constructors(&mut registry);
+    let feature = registry
+        .construct(
+            "acacia::world_sprites",
+            &acacia_binary::Table::new(),
+            RendererContext::Renderer3D,
+        )
+        .expect("world sprites construct from empty settings");
+    assert_eq!(feature.id(), "acacia::world_sprites");
+    assert_eq!(feature.name(), "World Sprites");
+    assert!(registry
+        .construct(
+            "acacia::world_sprites",
+            &acacia_binary::Table::new(),
+            RendererContext::Renderer2D,
+        )
+        .is_err());
+}
+
+#[test]
+fn registers_exactly_the_rendering2d_catalog_features() {
     use acacia_render::config::authored_feature_catalog;
 
     let mut registry = RenderFeatureConstructorRegistry::new();

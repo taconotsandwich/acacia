@@ -166,6 +166,7 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/terrain/views.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/viewports.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/vfx_depth.rs",
+    "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/world_sprites.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/zones.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_ui.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_ui/formats.rs",
@@ -502,6 +503,10 @@ const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         &["gpu.mixed-camera-jobs"],
     ),
     ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/vfx_depth.rs", &["gpu.mixed-camera-jobs"]),
+    (
+        "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/world_sprites.rs",
+        &["gpu.mixed-camera-jobs"],
+    ),
     (
         "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/zones.rs",
         &["gpu.mixed-camera-jobs"],

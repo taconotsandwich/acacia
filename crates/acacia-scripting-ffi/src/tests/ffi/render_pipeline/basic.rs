@@ -245,6 +245,12 @@ fn apply_config_preserves_plugin_features_with_enabled_state() {
         }),
         false,
     );
+    // Full replacement drops an omitted native feature while carrying
+    // the plugin-only terrain passes with their enabled state.
+    pipeline.add_feature(Box::new(TestFeature {
+        id: "acacia::world_sprites",
+        display_name: "World Sprites",
+    }));
     world.insert_resource(pipeline);
     world.insert_resource(populated_registry());
     set_world_ptr(&mut world as *mut World);

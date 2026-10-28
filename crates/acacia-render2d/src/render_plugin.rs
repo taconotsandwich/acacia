@@ -43,7 +43,7 @@ impl Plugin for RenderPlugin2D {
             );
         }
         register_sprite_render_prep(app);
-        // Register the one authored feature this package owns. RenderPlugin2D is
+        // Register the authored sprite features this package owns. RenderPlugin2D is
         // only added when the composition includes acacia-rendering2d, so the
         // registry mirrors the compiled package composition by construction.
         register_authored_feature_constructors(RenderFeatureConstructorRegistry::ensure_in(
@@ -81,13 +81,18 @@ impl Plugin for InterleavedCamera2DPlugin {
     }
 }
 
-/// Register the constructor for the one authored feature `acacia-rendering2d` owns
-/// (`acacia::sprites`) into `registry`.
+/// Register the 2D layer and 3D world-sprites constructors owned by this package.
 pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstructorRegistry) {
     // An authored 2D renderer configures the `Camera2D` layer; in a 3D chain
     // the sprites the 3D cameras see draw in their own feature.
     registry.register("acacia::sprites", |_settings, _context| {
         Ok(Box::new(SpritesFeature::camera2d_layer("ldr")))
+    });
+    registry.register("acacia::world_sprites", |_settings, context| {
+        if context != acacia_render::config::RendererContext::Renderer3D {
+            return Err("world sprites require a 3D renderer".to_string());
+        }
+        Ok(Box::new(SpritesFeature::world_sprites()))
     });
 }
 

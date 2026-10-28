@@ -232,6 +232,7 @@ public partial class ProjectSettingsTests
             new AcaciaAntiAliasingFeature(),
             new AcaciaTonemapFeature(),
             new AcaciaSpritesFeature(),
+            new AcaciaWorldSpritesFeature(),
             new AcaciaUiOverlayFeature(),
             new AcaciaUiScreenCameraFeature(),
             new AcaciaUiWorldSpaceFeature(),
@@ -269,6 +270,7 @@ public partial class ProjectSettingsTests
                 AcaciaRenderFeatureIds.AntiAliasing,
                 AcaciaRenderFeatureIds.Tonemap,
                 AcaciaRenderFeatureIds.Sprites,
+                AcaciaRenderFeatureIds.WorldSprites,
                 AcaciaRenderFeatureIds.UiOverlay,
                 AcaciaRenderFeatureIds.UiScreenCamera,
                 AcaciaRenderFeatureIds.UiWorldSpace,
@@ -300,6 +302,7 @@ public partial class ProjectSettingsTests
         Assert.True(new AcaciaAntiAliasingFeature().IsNativeBacked);
         Assert.True(new AcaciaTonemapFeature().IsNativeBacked);
         Assert.True(new AcaciaSpritesFeature().IsNativeBacked);
+        Assert.True(new AcaciaWorldSpritesFeature().IsNativeBacked);
         Assert.True(new AcaciaUiOverlayFeature().IsNativeBacked);
         Assert.True(new AcaciaUiScreenCameraFeature().IsNativeBacked);
         Assert.True(new AcaciaUiWorldSpaceFeature().IsNativeBacked);
@@ -353,6 +356,7 @@ public partial class ProjectSettingsTests
             AcaciaRenderFeatureIdValues.AntiAliasing,
             AcaciaRenderFeatureIdValues.Tonemap,
             AcaciaRenderFeatureIdValues.Sprites,
+            AcaciaRenderFeatureIdValues.WorldSprites,
             AcaciaRenderFeatureIdValues.UiOverlay,
             AcaciaRenderFeatureIdValues.UiScreenCamera,
             AcaciaRenderFeatureIdValues.UiWorldSpace,

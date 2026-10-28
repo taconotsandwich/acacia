@@ -62,6 +62,10 @@ id = "acacia::transparent"
 enabled = true
 
 [[features]]
+id = "acacia::world_sprites"
+enabled = true
+
+[[features]]
 id = "acacia::temporal_aa"
 enabled = true
 
@@ -78,7 +82,10 @@ enabled = true
 fn apply_config_carries_plugin_features_to_where_the_merge_places_them() {
     clear_world_ptr();
     let mut baseline = RenderPipeline::new();
-    for id in PLUGIN_BASELINE.into_iter().filter(|&id| id != WORLD_SPRITES) {
+    for id in PLUGIN_BASELINE
+        .into_iter()
+        .filter(|&id| id != WORLD_SPRITES)
+    {
         baseline.add_feature(Box::new(TestFeature {
             id,
             display_name: id,
@@ -92,6 +99,18 @@ fn apply_config_carries_plugin_features_to_where_the_merge_places_them() {
         }),
     );
     let registry = populated_registry();
+    // This fixture seeds a fake plugin pass even without the 2D package.
+    #[cfg(not(feature = "acacia-rendering2d"))]
+    let registry = {
+        let mut registry = registry;
+        registry.register(WORLD_SPRITES, |_, _| {
+            Ok(Box::new(TestFeature {
+                id: WORLD_SPRITES,
+                display_name: WORLD_SPRITES,
+            }))
+        });
+        registry
+    };
     let source = std::str::from_utf8(BUILTIN_RENDERER).unwrap();
     let value: acacia_binary::Value = toml::from_str(source).unwrap();
     let config =
@@ -110,7 +129,10 @@ fn apply_config_carries_plugin_features_to_where_the_merge_places_them() {
     world.insert_resource(registry);
     set_world_ptr(&mut world as *mut World);
     let status = unsafe {
-        acacia_render_pipeline_apply_config(BUILTIN_RENDERER.as_ptr(), BUILTIN_RENDERER.len() as i32)
+        acacia_render_pipeline_apply_config(
+            BUILTIN_RENDERER.as_ptr(),
+            BUILTIN_RENDERER.len() as i32,
+        )
     };
     let replaced: Vec<String> = (0..acacia_render_pipeline_get_feature_count())
         .map(feature_id)
@@ -121,4 +143,50 @@ fn apply_config_carries_plugin_features_to_where_the_merge_places_them() {
     let merged: Vec<&str> = merged.feature_info().iter().map(|f| f.id).collect();
     assert_eq!(merged, PLUGIN_BASELINE);
     assert_eq!(replaced, PLUGIN_BASELINE);
+}
+
+/// [`BUILTIN_RENDERER`] also naming the world sprites, turned off, where a
+/// renderer asset orders them: after the transparent pass.
+#[cfg(feature = "acacia-rendering2d")]
+fn renderer_naming_world_sprites_off() -> String {
+    std::str::from_utf8(BUILTIN_RENDERER).unwrap().replace(
+        "[[features]]\nid = \"acacia::world_sprites\"\nenabled = true",
+        "[[features]]\nid = \"acacia::world_sprites\"\nenabled = false",
+    )
+}
+
+#[cfg(feature = "acacia-rendering2d")]
+#[test]
+fn apply_config_takes_the_state_of_a_plugin_feature_it_names() {
+    clear_world_ptr();
+    let mut baseline = RenderPipeline::new();
+    for id in PLUGIN_BASELINE {
+        baseline.add_feature(Box::new(TestFeature {
+            id,
+            display_name: id,
+        }));
+    }
+    let config = renderer_naming_world_sprites_off();
+
+    let mut world = World::new();
+    world.insert_resource(baseline);
+    world.insert_resource(populated_registry());
+    set_world_ptr(&mut world as *mut World);
+    let status =
+        unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+    let replaced: Vec<(String, bool)> = (0..acacia_render_pipeline_get_feature_count())
+        .map(|index| {
+            (
+                feature_id(index),
+                acacia_render_pipeline_get_feature_enabled(index) == 1,
+            )
+        })
+        .collect();
+    clear_world_ptr();
+
+    assert_eq!(status, StatusCode::Ok);
+    let ids: Vec<&str> = replaced.iter().map(|(id, _)| id.as_str()).collect();
+    assert_eq!(ids, PLUGIN_BASELINE);
+    let world_sprites = replaced.iter().find(|(id, _)| id == WORLD_SPRITES);
+    assert_eq!(world_sprites, Some(&(WORLD_SPRITES.to_string(), false)));
 }

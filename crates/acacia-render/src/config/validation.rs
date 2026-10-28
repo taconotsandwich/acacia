@@ -88,6 +88,8 @@ pub fn validate_authored_pipeline_order(config: &PipelineConfig) -> Result<(), S
         ("acacia::volumetric", "acacia::transparent"),
         ("acacia::volumetric", "acacia::tonemap"),
         ("acacia::opaque_unlit", "acacia::tonemap"),
+        ("acacia::opaque_unlit", "acacia::world_sprites"),
+        ("acacia::world_sprites", "acacia::tonemap"),
         ("acacia::sky", "acacia::tonemap"),
         ("acacia::opaque_unlit", "acacia::transparent"),
         ("acacia::sky", "acacia::transparent"),

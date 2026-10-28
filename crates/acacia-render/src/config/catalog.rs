@@ -209,6 +209,13 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
         true,
     ),
     descriptor(
+        "AcaciaWorldSpritesFeature",
+        "acacia::world_sprites",
+        RENDERER_3D,
+        PKG_RENDER2D,
+        true,
+    ),
+    descriptor(
         "AcaciaUiWorldSpaceFeature",
         "acacia::ui_world_space",
         SHARED,

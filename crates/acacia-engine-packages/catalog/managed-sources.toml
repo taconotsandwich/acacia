@@ -755,6 +755,7 @@ files = [
   "Rendering3D/CameraEffectOverrides.cs",
   "Rendering3D/ZoneProfileEncoding.cs",
   "Rendering3D/AcaciaRenderPipeline.BuiltInFeatures3D.cs",
+  "Rendering3D/AcaciaWorldSpritesFeature.cs",
   "Rendering3D/AcaciaVolumetricFeature.cs",
   "Rendering3D/AcaciaRenderPipeline.RendererTypes3D.cs",
   "Rendering3D/BillboardRenderer.cs",

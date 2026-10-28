@@ -74,6 +74,7 @@ public abstract partial class AcaciaRendererAsset {
             AcaciaRenderFeatureIdValues.AntiAliasing => true,
             AcaciaRenderFeatureIdValues.Tonemap => true,
             AcaciaRenderFeatureIdValues.Sprites => true,
+            AcaciaRenderFeatureIdValues.WorldSprites => true,
             AcaciaRenderFeatureIdValues.UiOverlay => true,
             AcaciaRenderFeatureIdValues.UiScreenCamera => true,
             AcaciaRenderFeatureIdValues.UiWorldSpace => true,
@@ -108,6 +109,7 @@ public abstract partial class AcaciaRendererAsset {
             AcaciaRenderFeatureIdValues.AntiAliasing => true,
             AcaciaRenderFeatureIdValues.Tonemap => true,
             AcaciaRenderFeatureIdValues.Sprites => true,
+            AcaciaRenderFeatureIdValues.WorldSprites => true,
             AcaciaRenderFeatureIdValues.UiOverlay => true,
             AcaciaRenderFeatureIdValues.UiScreenCamera => true,
             AcaciaRenderFeatureIdValues.UiWorldSpace => true,
@@ -139,6 +141,11 @@ public abstract partial class AcaciaRendererAsset {
                 new PipelineSlot(PipelineSlotKind.Buffer, "light_buffer"),
             },
             AcaciaRenderFeatureIdValues.Transparent => new[]
+            {
+                new PipelineSlot(PipelineSlotKind.Color, "hdr"),
+                new PipelineSlot(PipelineSlotKind.Depth, "depth"),
+            },
+            AcaciaRenderFeatureIdValues.WorldSprites => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "hdr"),
                 new PipelineSlot(PipelineSlotKind.Depth, "depth"),
@@ -326,6 +333,10 @@ public abstract partial class AcaciaRendererAsset {
             AcaciaRenderFeatureIdValues.Tonemap => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "ldr"),
+            },
+            AcaciaRenderFeatureIdValues.WorldSprites => new[]
+            {
+                new PipelineSlot(PipelineSlotKind.Color, "hdr"),
             },
             AcaciaRenderFeatureIdValues.Sprites => new[]
             {

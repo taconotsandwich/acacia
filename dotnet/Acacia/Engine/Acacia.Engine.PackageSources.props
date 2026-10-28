@@ -651,6 +651,7 @@
     <Compile Include="Rendering3D/CameraEffectOverrides.cs" />
     <Compile Include="Rendering3D/ZoneProfileEncoding.cs" />
     <Compile Include="Rendering3D/AcaciaRenderPipeline.BuiltInFeatures3D.cs" />
+    <Compile Include="Rendering3D/AcaciaWorldSpritesFeature.cs" />
     <Compile Include="Rendering3D/AcaciaVolumetricFeature.cs" />
     <Compile Include="Rendering3D/AcaciaRenderPipeline.RendererTypes3D.cs" />
     <Compile Include="Rendering3D/BillboardRenderer.cs" />

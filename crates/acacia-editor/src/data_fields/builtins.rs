@@ -258,6 +258,7 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
         | "AcaciaDeferredLightingFeature"
         | "AcaciaDecalFeature"
         | "AcaciaSpritesFeature"
+        | "AcaciaWorldSpritesFeature"
         | "AcaciaUiOverlayFeature"
         | "AcaciaUiScreenCameraFeature"
         | "AcaciaUiWorldSpaceFeature"

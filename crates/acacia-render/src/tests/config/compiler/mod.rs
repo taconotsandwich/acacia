@@ -196,7 +196,10 @@ feature_assets = ["bloom"]
     assert!(error.contains("scatter"));
 }
 
-fn compile_naming_each(asset_type: &str, feature_types: &[&str]) -> PipelineConfig {
+fn try_compile_naming_each(
+    asset_type: &str,
+    feature_types: &[&str],
+) -> Result<PipelineConfig, String> {
     let references = (0..feature_types.len())
         .map(|index| format!("\"feature{index}\""))
         .collect::<Vec<_>>()
@@ -211,7 +214,10 @@ fn compile_naming_each(asset_type: &str, feature_types: &[&str]) -> PipelineConf
             feature_types[index]
         )))
     })
-    .unwrap()
+}
+
+fn compile_naming_each(asset_type: &str, feature_types: &[&str]) -> PipelineConfig {
+    try_compile_naming_each(asset_type, feature_types).unwrap()
 }
 
 fn enabled_ids(config: &PipelineConfig) -> Vec<&str> {
@@ -255,4 +261,69 @@ fn renderer_naming_each_2d_feature_compiles_to_the_pinned_pipeline() {
         ]
     );
     assert!(config.features[0].settings.is_empty());
+}
+
+#[test]
+fn renderer_naming_each_3d_pass_with_world_sprites_compiles_to_the_pinned_pipeline() {
+    let config = compile_naming_each(
+        "AcaciaRendererAsset3D",
+        &[
+            "AcaciaOpaqueFeature",
+            "AcaciaSkyFeature",
+            "AcaciaTransparentFeature",
+            "AcaciaWorldSpritesFeature",
+            "AcaciaTonemapFeature",
+            "AcaciaCompositeFeature",
+        ],
+    );
+
+    assert_eq!(
+        enabled_ids(&config),
+        [
+            "acacia::opaque_unlit",
+            "acacia::sky",
+            "acacia::transparent",
+            "acacia::world_sprites",
+            "acacia::tonemap",
+            "acacia::composite",
+        ]
+    );
+}
+
+#[test]
+fn world_sprites_draw_after_the_opaque_pass_and_before_the_tone_map() {
+    for (features, rule) in [
+        (
+            [
+                "AcaciaWorldSpritesFeature",
+                "AcaciaOpaqueFeature",
+                "AcaciaTonemapFeature",
+            ],
+            "acacia::opaque_unlit must be enabled before acacia::world_sprites",
+        ),
+        (
+            [
+                "AcaciaOpaqueFeature",
+                "AcaciaTonemapFeature",
+                "AcaciaWorldSpritesFeature",
+            ],
+            "acacia::world_sprites must be enabled before acacia::tonemap",
+        ),
+    ] {
+        let error = try_compile_naming_each("AcaciaRendererAsset3D", &features).unwrap_err();
+        assert!(error.contains(rule), "{error}");
+    }
+}
+
+#[test]
+fn a_2d_renderer_refuses_world_sprites() {
+    let error = try_compile_naming_each(
+        "AcaciaRendererAsset2D",
+        &["AcaciaSpritesFeature", "AcaciaWorldSpritesFeature"],
+    )
+    .unwrap_err();
+    assert!(
+        error.contains("\"AcaciaWorldSpritesFeature\" cannot be used by AcaciaRendererAsset2D"),
+        "{error}"
+    );
 }
