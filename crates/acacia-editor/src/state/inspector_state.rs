@@ -9,6 +9,18 @@ use super::value_format::{
 use super::{transform_section_title, EditorState, Node, NodeDimension, SelectionState};
 
 impl EditorState {
+    pub(crate) fn inspector_target_id(&self) -> String {
+        if self.project_settings_target {
+            return String::new();
+        }
+        let target = self.inspector_target();
+        if !target.node_id.is_empty() {
+            target.node_id
+        } else {
+            target.asset_id
+        }
+    }
+
     pub fn snapshot(&self) -> EditorPanelSnapshot {
         let dirty_state = EditorDirtyState {
             world: self.has_unsaved_world_changes(),
@@ -17,13 +29,7 @@ impl EditorState {
             scripts: self.scripts_dirty,
         };
         let inspector_target = self.inspector_target();
-        let inspector_target_id = if self.project_settings_target {
-            String::new()
-        } else if !inspector_target.node_id.is_empty() {
-            inspector_target.node_id.clone()
-        } else {
-            inspector_target.asset_id.clone()
-        };
+        let inspector_target_id = self.inspector_target_id();
         let inspector_target_type = if self.project_settings_target {
             "project-settings"
         } else if !inspector_target.node_id.is_empty() {

@@ -7,7 +7,6 @@
     <Compile Include="AssetPostprocessing.cs" />
     <Compile Include="Build.cs" />
     <Compile Include="ComponentEditor.cs" />
-    <Compile Include="ComponentEditorRegistry.cs" />
     <Compile Include="Diagnostics.cs" />
     <Compile Include="EditorApi.cs" />
     <Compile Include="EditorEvents.cs" />
@@ -38,6 +37,7 @@
     <Compile Include="CallbackEditorHostTransport.cs" />
     <Compile Include="ComponentEditor.InspectorGui.cs" />
     <Compile Include="ComponentEditorRegistry.Sections.cs" />
+    <Compile Include="ComponentEditorRegistry.cs" />
     <Compile Include="EditorAssets.cs" />
     <Compile Include="EditorCodeUnloadWatch.cs" />
     <Compile Include="EditorDeclarations.cs" />

@@ -193,7 +193,7 @@ impl Script {
             Script::Orbit { center, frames } => {
                 let last = index + 1 == *frames;
                 if index == 0 {
-                    keys(app, &[("LeftAlt", true)]);
+                    keys(app, &[("AltLeft", true)]);
                 }
                 let turn = (index.saturating_sub(1)) as f32 * std::f32::consts::TAU / ORBIT_TURN;
                 let at = [
@@ -207,7 +207,7 @@ impl Script {
                 };
                 pointer(app, at, held);
                 if last {
-                    keys(app, &[("LeftAlt", false)]);
+                    keys(app, &[("AltLeft", false)]);
                 }
             }
             Script::Inspector {
@@ -275,10 +275,10 @@ fn edit(app: &mut App, at: [f32; 2], step: usize) {
         3 => keys(
             app,
             &[
-                ("LeftShift", true),
+                ("ShiftLeft", true),
                 ("Home", true),
                 ("Home", false),
-                ("LeftShift", false),
+                ("ShiftLeft", false),
             ],
         ),
         4..=6 => {

@@ -183,6 +183,11 @@ fn hierarchy_row(
     selected_id: Option<&str>,
     has_children: bool,
 ) -> UiHierarchyRowProjection {
+    let icon_token = match id {
+        WORLD_ROOT_ID | CAMERA_ID | WORLD_CHILD_ID => "editor:cube",
+        SPRITE_ID => "editor:squares-2x2",
+        _ => unreachable!("unknown reviewed hierarchy fixture node {id}"),
+    };
     UiHierarchyRowProjection {
         id: id.to_owned(),
         name: name.to_owned(),
@@ -195,7 +200,7 @@ fn hierarchy_row(
         script_count: 0,
         issue_count: 0,
         issue_tooltip: String::new(),
-        icon_token: "document".to_owned(),
+        icon_token: icon_token.to_owned(),
     }
 }
 

@@ -241,6 +241,8 @@ fn reconcile_source_assets(
     service: &ProjectImportService,
 ) -> Result<bool, EditorProjectError> {
     service.validate_registry(registry)?;
+    let project_dir = project_dir.canonicalize()?;
+    let project_dir = project_dir.as_path();
     let assets_dir = project_dir.join("assets");
     if !assets_dir.is_dir() {
         return Ok(false);

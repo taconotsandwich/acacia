@@ -1,6 +1,10 @@
 use super::{EditorCommandResult, EditorRefreshHint, EditorSession};
 
 impl EditorSession {
+    pub fn inspector_target_id(&self) -> String {
+        self.workspace.state.inspector_target_id()
+    }
+
     /// The selected world nodes; the first is the active one.
     pub fn selected_node_ids(&self) -> &[String] {
         self.workspace.state.selected_node_ids()

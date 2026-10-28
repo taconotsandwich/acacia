@@ -3,13 +3,6 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Editor.Assets;
 
-public enum AssetChangeKind
-{
-    Imported,
-    Moved,
-    Deleted,
-}
-
 public sealed record AssetInfo(
     AssetId Id,
     string Name,
@@ -61,12 +54,6 @@ public sealed record AssetRefreshResult(
     int AssetCount,
     int StaleCount,
     int ImportedCount);
-
-public sealed record AssetChangeEvent(
-    AssetChangeKind Kind,
-    AssetId Asset,
-    string Path,
-    string? OldPath);
 
 public enum AssetImportStage
 {

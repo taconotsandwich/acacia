@@ -113,6 +113,7 @@ fn package_filtered_manifest_requires_explicit_environment_package() {
 
     assert!(component_opt(&manifest, "Atmosphere").is_none());
     assert!(component_opt(&manifest, "SkyCubemap").is_none());
+    assert!(component_opt(&manifest, "VolumetricFog").is_none());
 
     let packages =
         acacia_engine_packages::resolve_engine_packages(["acacia-environment3d"]).unwrap();
@@ -120,9 +121,14 @@ fn package_filtered_manifest_requires_explicit_environment_package() {
 
     component(&manifest, "Atmosphere");
     component(&manifest, "SkyCubemap");
+    component(&manifest, "VolumetricFog");
     component(&manifest, "DirectionalLight3D");
     assert_eq!(component_package_id("Atmosphere"), "acacia-environment3d");
     assert_eq!(component_package_id("SkyCubemap"), "acacia-environment3d");
+    assert_eq!(
+        component_package_id("VolumetricFog"),
+        "acacia-environment3d"
+    );
 }
 
 #[test]
