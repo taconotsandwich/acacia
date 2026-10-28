@@ -10,8 +10,8 @@ path = "src/main.rs"
 
 [dependencies]
 ctrlc = { workspace = true, optional = true }
-serde = { workspace = true, optional = true }
-serde_json = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
 acacia-test = { path = "../acacia-test", default-features = false, optional = true }
 acacia-test-runner = { path = "../acacia-test-runner", default-features = false, optional = true }
 acacia-engine-identity = { path = "../acacia-engine-identity" }
@@ -52,7 +52,7 @@ libc = "=0.2.191"
 wayland-client = "=0.31.15"
 
 [features]
-test = ["dep:acacia-test", "dep:acacia-test-runner", "dep:serde", "dep:serde_json", "dep:ctrlc", "acacia-test-runner/build"]
+test = ["dep:acacia-test", "dep:acacia-test-runner", "dep:ctrlc", "acacia-test-runner/build"]
 default = ["build", "run", "test", "lighting"]
 full = ["build", "run", "import", "editor", "test", "lighting"]
 build = ["dep:acacia-build"]

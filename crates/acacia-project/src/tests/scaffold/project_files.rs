@@ -363,8 +363,8 @@ fn pre_commit_validates_the_staged_node_without_using_the_merge_driver() {
 
     let content = std::fs::read_to_string(project_path.join("hooks/pre-commit")).unwrap();
     assert!(content.contains("git show \":$file\""));
-    assert!(content.contains("acacia validate-node - --path-label \"$file\""));
-    assert!(!content.contains("acacia merge-tool"));
+    assert!(content.contains("acacia check - --path-label \"$file\""));
+    assert!(!content.contains("acacia internal merge-driver"));
 }
 
 #[test]
@@ -386,7 +386,7 @@ fn gitconfig_has_merge_driver() {
     create_project(&project_path, "gitconfig-test", ScaffoldOptions::default()).unwrap();
 
     let content = std::fs::read_to_string(project_path.join(".gitconfig")).unwrap();
-    assert!(content.contains("acacia merge-tool %O %A %B %P"));
+    assert!(content.contains("acacia internal merge-driver %O %A %B --path-label %P"));
     assert!(content.contains("hooksPath = hooks"));
 }
 

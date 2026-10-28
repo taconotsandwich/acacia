@@ -8,18 +8,18 @@ use acacia_asset::ImportRole;
 use acacia_build::TargetPlatform;
 #[cfg(feature = "build")]
 use acacia_build::{
-    BuildOptions, ManagedRuntimeRequest, SizeReportOptions, cmd_build_with_options, validate_dlc,
+    BuildOptions, ManagedRuntimeRequest, SizeReportOptions, cmd_build_with_options,
 };
+use acacia_cli::check::{cmd_check, CheckArgs};
 #[cfg(any(feature = "build", feature = "run"))]
 use acacia_cli::error::CliError;
 use acacia_cli::merge_tool::cmd_merge_tool;
 use acacia_cli::new_project::cmd_new;
 use acacia_cli::pkg;
-use acacia_cli::validate_node::cmd_validate_node;
 #[cfg(feature = "editor")]
 use acacia_editor_cli::{EditorAction, cmd_editor};
 #[cfg(feature = "import")]
-use acacia_import_cli::{cmd_import, cmd_import_model};
+use acacia_import_cli::{cmd_import, cmd_import_source};
 #[cfg(feature = "run")]
 use acacia_run::{cmd_run, cmd_run_server};
 
@@ -60,14 +60,6 @@ enum Commands {
         /// Build the dedicated server instead of the normal client project.
         #[arg(long)]
         server: bool,
-
-        /// Path to a DLC catalog to validate. Requires --validate-against.
-        #[arg(long)]
-        dlc: Option<PathBuf>,
-
-        /// Path to the base catalog to validate the DLC against. Requires --dlc.
-        #[arg(long, requires = "dlc")]
-        validate_against: Option<PathBuf>,
 
         /// Print the per-component bundle size report after the build.
         #[arg(long)]
@@ -154,51 +146,26 @@ enum Commands {
         no_git: bool,
     },
 
-    /// Three-way merge driver for .acacia node files.
-    MergeTool {
-        /// Base (ancestor) file.
-        base: PathBuf,
-
-        /// Ours (current) file.
-        ours: PathBuf,
-
-        /// Theirs (other) file.
-        theirs: PathBuf,
-
-        /// Path label for diagnostics.
-        #[arg(long)]
-        path_label: Option<String>,
+    /// Internal integrations.
+    #[command(hide = true)]
+    Internal {
+        #[command(subcommand)]
+        action: InternalAction,
     },
 
-    /// Validate an .acacia node file without modifying it.
-    ValidateNode {
-        /// Node file to validate, or - to read the staged contents from stdin.
-        #[arg(default_value = "-")]
-        path: PathBuf,
-
-        /// Path label used in validation diagnostics.
-        #[arg(long)]
-        path_label: Option<String>,
-    },
-
-    /// Import an external model file (.fbx, .gltf, .glb, .obj) into this
-    /// project's assets/imported folder with its discovered dependencies.
-    #[cfg(feature = "import")]
-    ImportModel {
-        /// Path to an external .fbx, .gltf, .glb, or .obj source file.
-        path: PathBuf,
-
-        /// Path to the project directory.
-        #[arg(long, default_value = ".")]
-        project: PathBuf,
-    },
+    /// Check a project, node file, staged input, or DLC catalog without modifying it.
+    Check(CheckArgs),
 
     /// Import every asset in `<project>/assets` for the exact target.
     /// Publishes the registry, target manifests, and artifacts as one project
     /// import-store generation under `<project>/caches/imports/`.
     #[cfg(feature = "import")]
     Import {
+        /// External model source to stage with its dependencies before importing.
+        source: Option<PathBuf>,
+
         /// Path to the project directory (must contain an `assets/` folder).
+        #[arg(long, default_value = ".")]
         project: PathBuf,
 
         /// Exact target platform to import for.
@@ -250,6 +217,18 @@ enum Commands {
 
         #[command(subcommand)]
         action: EditorAction,
+    },
+}
+
+#[derive(Subcommand)]
+enum InternalAction {
+    /// Three-way merge driver for .acacia node files.
+    MergeDriver {
+        base: PathBuf,
+        ours: PathBuf,
+        theirs: PathBuf,
+        #[arg(long)]
+        path_label: Option<String>,
     },
 }
 
@@ -405,8 +384,6 @@ fn main() {
             target,
             host,
             server,
-            dlc,
-            validate_against,
             size_report,
             size_reference,
             managed_mode,
@@ -414,76 +391,59 @@ fn main() {
             startup_node_asset,
             aot,
         } => {
-            if let (Some(dlc_path), Some(base_path)) = (dlc, validate_against) {
-                match validate_dlc(&dlc_path, &base_path) {
-                    Ok(errors) if errors.is_empty() => {
-                        eprintln!("DLC validation passed: no errors found");
-                        Ok(())
-                    }
-                    Ok(errors) => {
-                        for err in &errors {
-                            eprintln!("error: {err}");
-                        }
-                        eprintln!("{} validation error(s) found", errors.len());
-                        std::process::exit(1);
-                    }
-                    Err(e) => Err(e.into()),
+            let profile = match profile.parse() {
+                Ok(p) => p,
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    std::process::exit(1);
                 }
-            } else {
-                let profile = match profile.parse() {
-                    Ok(p) => p,
+            };
+            let target = match target {
+                Some(t) => match t.parse() {
+                    Ok(t) => t,
                     Err(e) => {
                         eprintln!("error: {e}");
                         std::process::exit(1);
                     }
-                };
-                let target = match target {
-                    Some(t) => match t.parse() {
-                        Ok(t) => t,
-                        Err(e) => {
-                            eprintln!("error: {e}");
-                            std::process::exit(1);
-                        }
-                    },
-                    None if server => match default_server_target() {
-                        Ok(target) => target,
-                        Err(error) => {
-                            eprintln!("error: {error}");
-                            std::process::exit(1);
-                        }
-                    },
-                    None => TargetPlatform::detect_host(),
-                };
-                let role = if server {
-                    ImportRole::Server
-                } else {
-                    ImportRole::Client
-                };
-                let managed_mode = match managed_mode {
-                    Some(value) => match value.parse::<ManagedRuntimeRequest>() {
-                        Ok(mode) => Some(mode),
-                        Err(e) => {
-                            eprintln!("error: {e}");
-                            std::process::exit(1);
-                        }
-                    },
-                    None => None,
-                };
-                let build_options = BuildOptions {
-                    size_report: size_report.then_some(SizeReportOptions {
-                        reference_bytes: size_reference,
-                    }),
-                    managed_mode,
-                    bundle_dir: output_path,
-                    startup_node_asset,
-                    aot,
-                    host,
-                    overrides: acacia_build::EnvOverrides::read(|name| std::env::var_os(name)),
-                    ..Default::default()
-                };
-                cmd_build_with_options(&project, profile, target, role, build_options)
-                    .map_err(Into::into)
-            }
+                },
+                None if server => match default_server_target() {
+                    Ok(target) => target,
+                    Err(error) => {
+                        eprintln!("error: {error}");
+                        std::process::exit(1);
+                    }
+                },
+                None => TargetPlatform::detect_host(),
+            };
+            let role = if server {
+                ImportRole::Server
+            } else {
+                ImportRole::Client
+            };
+            let managed_mode = match managed_mode {
+                Some(value) => match value.parse::<ManagedRuntimeRequest>() {
+                    Ok(mode) => Some(mode),
+                    Err(e) => {
+                        eprintln!("error: {e}");
+                        std::process::exit(1);
+                    }
+                },
+                None => None,
+            };
+            let build_options = BuildOptions {
+                size_report: size_report.then_some(SizeReportOptions {
+                    reference_bytes: size_reference,
+                }),
+                managed_mode,
+                bundle_dir: output_path,
+                startup_node_asset,
+                aot,
+                host,
+                overrides: acacia_build::EnvOverrides::read(|name| std::env::var_os(name)),
+                ..Default::default()
+            };
+            cmd_build_with_options(&project, profile, target, role, build_options)
+                .map_err(Into::into)
         }
 
         #[cfg(feature = "run")]
@@ -542,44 +502,48 @@ fn main() {
             no_git,
         } => cmd_new(&name, force, &template, no_git),
 
-        Commands::MergeTool {
-            base,
-            ours,
-            theirs,
-            path_label,
-        } => cmd_merge_tool(&base, &ours, &theirs, path_label.as_deref()),
+        Commands::Internal { action } => match action {
+            InternalAction::MergeDriver {
+                base,
+                ours,
+                theirs,
+                path_label,
+            } => cmd_merge_tool(&base, &ours, &theirs, path_label.as_deref()),
+        },
 
-        Commands::ValidateNode { path, path_label } => {
-            cmd_validate_node(&path, path_label.as_deref())
-        }
+        Commands::Check(args) => cmd_check(args),
 
         #[cfg(feature = "import")]
         Commands::Import {
+            source,
             project,
             target,
             role,
             publish_baseline,
-        } => cmd_import(&project, &target, role, publish_baseline).map_err(Into::into),
-
-        #[cfg(feature = "import")]
-        Commands::ImportModel { path, project } => cmd_import_model(&project, &path)
-            .map_err(Into::into)
-            .map(|report| {
-                eprintln!("imported model: {}", report.staged_path.display());
-                eprintln!("  asset id: {}", report.asset_id);
-                if !report.staged_dependencies.is_empty() {
-                    eprintln!(
-                        "  staged {} dependency file(s)",
-                        report.staged_dependencies.len()
-                    );
-                }
-                if !report.imported_texture_ids.is_empty() {
-                    eprintln!(
-                        "  imported {} texture asset(s)",
-                        report.imported_texture_ids.len()
-                    );
-                }
-            }),
+        } => {
+            if let Some(path) = source {
+                cmd_import_source(&project, &path, &target, role, publish_baseline)
+                    .map_err(Into::into)
+                    .map(|report| {
+                        eprintln!("imported model: {}", report.staged_path.display());
+                        eprintln!("  asset id: {}", report.asset_id);
+                        if !report.staged_dependencies.is_empty() {
+                            eprintln!(
+                                "  staged {} dependency file(s)",
+                                report.staged_dependencies.len()
+                            );
+                        }
+                        if !report.imported_texture_ids.is_empty() {
+                            eprintln!(
+                                "  imported {} texture asset(s)",
+                                report.imported_texture_ids.len()
+                            );
+                        }
+                    })
+            } else {
+                cmd_import(&project, &target, role, publish_baseline).map_err(Into::into)
+            }
+        }
 
         #[cfg(feature = "lighting")]
         Commands::BakeLighting {

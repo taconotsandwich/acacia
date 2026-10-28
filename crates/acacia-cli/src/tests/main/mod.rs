@@ -3,6 +3,30 @@ use super::*;
 #[cfg(feature = "build")]
 mod profile_options;
 
+#[cfg(feature = "build")]
+#[test]
+fn dlc_check_requires_both_catalogs_and_excludes_node_inputs() {
+    assert!(Cli::try_parse_from(["acacia", "check", "--dlc", "dlc"]).is_err());
+    assert!(Cli::try_parse_from(["acacia", "check", "--against", "base"]).is_err());
+    let cli =
+        Cli::try_parse_from(["acacia", "check", "--dlc", "dlc", "--against", "base"]).unwrap();
+    let Commands::Check(args) = cli.command else {
+        panic!("expected check")
+    };
+    assert_eq!(args.dlc, Some(PathBuf::from("dlc")));
+    assert_eq!(args.against, Some(PathBuf::from("base")));
+    assert!(Cli::try_parse_from([
+        "acacia",
+        "check",
+        "world.acacia",
+        "--dlc",
+        "dlc",
+        "--against",
+        "base"
+    ])
+    .is_err());
+}
+
 #[test]
 fn minimal_cli_commands_parse_without_optional_features() {
     let new_project = Cli::try_parse_from([
@@ -18,13 +42,25 @@ fn minimal_cli_commands_parse_without_optional_features() {
         if name == "my-game" && template == "sample-3d-minimal")
     );
 
-    let merge = Cli::try_parse_from(["acacia", "merge-tool", "base", "ours", "theirs"])
-        .expect("merge-tool should remain available without optional features");
-    assert!(matches!(merge.command, Commands::MergeTool { .. }));
+    let merge = Cli::try_parse_from([
+        "acacia",
+        "internal",
+        "merge-driver",
+        "base",
+        "ours",
+        "theirs",
+    ])
+    .expect("merge-driver should remain available without optional features");
+    assert!(matches!(
+        merge.command,
+        Commands::Internal {
+            action: InternalAction::MergeDriver { .. }
+        }
+    ));
 
-    let validate = Cli::try_parse_from(["acacia", "validate-node", "world.acacia"])
-        .expect("validate-node should remain available without optional features");
-    assert!(matches!(validate.command, Commands::ValidateNode { .. }));
+    let validate = Cli::try_parse_from(["acacia", "check", "world.acacia"])
+        .expect("check should remain available without optional features");
+    assert!(matches!(validate.command, Commands::Check(_)));
 
     let packages = Cli::try_parse_from(["acacia", "pkg", "list"])
         .expect("pkg should remain available without optional features");
@@ -90,16 +126,29 @@ fn bake_lighting_subcommand_parses_the_scene_project_and_profile() {
 #[cfg(feature = "import")]
 #[test]
 fn import_model_subcommand_parses() {
-    let cli = Cli::try_parse_from(["acacia", "import-model", "model.fbx"])
-        .expect("import-model should parse");
-    assert!(matches!(cli.command, Commands::ImportModel { .. }));
+    let cli =
+        Cli::try_parse_from(["acacia", "import", "model.fbx"]).expect("source import should parse");
+    assert!(matches!(
+        cli.command,
+        Commands::Import {
+            source: Some(_),
+            ..
+        }
+    ));
 }
 
 #[cfg(feature = "import")]
 #[test]
 fn import_role_flag_and_default_select_the_target_texture_policy() {
     let editor = Cli::try_parse_from([
-        "acacia", "import", ".", "--target", "linux", "--role", "editor",
+        "acacia",
+        "import",
+        "--project",
+        ".",
+        "--target",
+        "linux",
+        "--role",
+        "editor",
     ])
     .expect("editor import role should parse");
     let Commands::Import { target, role, .. } = editor.command else {
@@ -112,7 +161,7 @@ fn import_role_flag_and_default_select_the_target_texture_policy() {
         acacia_asset::TextureFormatOverride::Original
     );
 
-    let default = Cli::try_parse_from(["acacia", "import", ".", "--target", "linux"])
+    let default = Cli::try_parse_from(["acacia", "import", "--project", ".", "--target", "linux"])
         .expect("default import role should parse");
     let Commands::Import { target, role, .. } = default.command else {
         panic!("expected import command");

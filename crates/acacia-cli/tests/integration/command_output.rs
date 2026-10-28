@@ -10,10 +10,7 @@ fn help_and_version_work_without_a_project_or_external_tools() {
     let directory = tempfile::tempdir().unwrap();
     for (arguments, usage) in [
         (&["--help"][..], "Usage: acacia <COMMAND>"),
-        (
-            &["validate-node", "--help"][..],
-            "Usage: acacia validate-node",
-        ),
+        (&["check", "--help"][..], "Usage: acacia check"),
         (&["pkg", "--help"][..], "Usage: acacia pkg <COMMAND>"),
     ] {
         let (stdout, stderr) = finished(run_cli(directory.path(), arguments), 0, arguments);
@@ -66,7 +63,7 @@ fn invalid_node_reports_the_requested_label_without_rewriting_the_source() {
     fs::write(&path, source).unwrap();
 
     let arguments = [
-        "validate-node",
+        "check",
         "staged node.acacia",
         "--path-label",
         "assets/world.acacia",
@@ -80,6 +77,51 @@ fn invalid_node_reports_the_requested_label_without_rewriting_the_source() {
 
     assert_eq!(fs::read(path).unwrap(), source);
     assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 1);
+}
+
+#[test]
+fn project_check_collects_node_errors_and_returns_a_json_report() {
+    let directory = tempfile::tempdir().unwrap();
+    fs::write(
+        directory.path().join("acacia.toml"),
+        r#"
+[project]
+name = "check-fixture"
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+    fs::create_dir_all(directory.path().join("assets/nested")).unwrap();
+    fs::write(directory.path().join("assets/first.acacia"), "invalid node").unwrap();
+    fs::write(
+        directory.path().join("assets/nested/second.acacia"),
+        "invalid node",
+    )
+    .unwrap();
+    fs::write(directory.path().join("assets/texture.png"), "not a node").unwrap();
+    let arguments = ["check", "--json"];
+    let (stdout, _) = finished(run_cli(directory.path(), &arguments), 1, &arguments);
+    let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(report["checked"], 3);
+    let errors = report["errors"].as_array().unwrap();
+    assert_eq!(errors.len(), 2, "{report}");
+    assert!(errors[0].as_str().unwrap().contains("first.acacia"));
+    assert!(errors[1].as_str().unwrap().contains("second.acacia"));
+}
+
+#[test]
+fn check_without_a_path_checks_the_project_instead_of_reading_stdin() {
+    let directory = tempfile::tempdir().unwrap();
+    let arguments = ["check", "--json"];
+    let (stdout, _) = finished(run_cli(directory.path(), &arguments), 1, &arguments);
+    let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(report["checked"], 1);
+    assert!(report["errors"][0]
+        .as_str()
+        .unwrap()
+        .contains("acacia.toml"));
+    assert!(fs::read_dir(directory.path()).unwrap().next().is_none());
 }
 
 /// Checks the exit code and returns stdout and stderr as text.

@@ -1,4 +1,4 @@
-//! Standalone `import-model` CLI subcommand.
+//! External model staging for `acacia import <source>`.
 //!
 //! Stages an external model source plus its discovered local dependencies into
 //! the project's `assets/imported/` directory, configures the model importer's
@@ -106,14 +106,36 @@ pub struct StagedModel {
     pub staged_dependencies: Vec<StagedDependency>,
 }
 
-pub fn cmd_import_model(
+pub fn cmd_import_source(
     project_dir: &Path,
     source_path: &Path,
+    platform: &str,
+    role: acacia_asset::ImportRole,
+    publish_baseline: bool,
+) -> Result<ImportModelReport, CliError> {
+    let target = ImportTarget::for_role(platform, role)
+        .map_err(|error| CliError::Other(error.to_string()))?;
+    let host_role = match role {
+        acacia_asset::ImportRole::Editor | acacia_asset::ImportRole::Client => {
+            HostPluginRole::Client
+        }
+        acacia_asset::ImportRole::Server => HostPluginRole::Server,
+    };
+    let report = import_model_for_target(project_dir, source_path, &target, host_role)?;
+    if publish_baseline {
+        acacia_asset::ProjectImportStore::publish_baseline(project_dir)?;
+    }
+    Ok(report)
+}
+
+fn import_model_for_target(
+    project_dir: &Path,
+    source_path: &Path,
+    target: &ImportTarget,
+    role: HostPluginRole,
 ) -> Result<ImportModelReport, CliError> {
     let staged = stage_external_model(project_dir, source_path)?;
-    let target = ImportTarget::default();
-    let import_service = ProjectImportService::open(project_dir, HostPluginRole::Client, &target)?;
-    validate_import_service(project_dir, &import_service)?;
+    let import_service = ProjectImportService::open(project_dir, role, target)?;
     import_staged_model(project_dir, staged, &import_service)
 }
 
@@ -128,6 +150,7 @@ pub fn cmd_import_model_with_service(
     import_staged_model(project_dir, staged, import_service)
 }
 
+#[cfg(feature = "import-worker-fixtures")]
 fn validate_import_service(
     project_dir: &Path,
     import_service: &ProjectImportService,

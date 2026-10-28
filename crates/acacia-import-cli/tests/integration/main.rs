@@ -1,4 +1,4 @@
-//! End-to-end coverage for the `import-model` subcommand across every model
+//! End-to-end coverage for `import <source>` across every model
 //! format it accepts. Each test stages a source and its discovered dependencies
 //! under `assets/imported/`, verifies registry-backed importer settings, and
 //! confirms that the staged model imports successfully.
@@ -8,9 +8,9 @@ use std::path::{Path, PathBuf};
 
 #[cfg(feature = "import-worker-fixtures")]
 use acacia_asset::Importer;
-use acacia_import_cli::cmd_import_model;
 #[cfg(feature = "import-worker-fixtures")]
 use acacia_import_cli::cmd_import_model_with_service;
+use acacia_import_cli::cmd_import_source;
 use acacia_import_cli::import_model::stage_external_model;
 
 /// A project directory with every model importer enabled.
@@ -349,8 +349,14 @@ fn rejects_unsupported_extension() {
     let source = external.path().join("model.png");
     fs::write(&source, b"not a model").expect("write source");
 
-    let error = cmd_import_model(project.path(), &source)
-        .expect_err("a non-model extension must be rejected before starting an import worker");
+    let error = cmd_import_source(
+        project.path(),
+        &source,
+        "linux",
+        acacia_asset::ImportRole::Client,
+        false,
+    )
+    .expect_err("a non-model extension must be rejected before starting an import worker");
 
     assert_eq!(
         error.to_string(),
