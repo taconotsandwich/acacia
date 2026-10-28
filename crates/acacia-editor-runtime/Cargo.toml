@@ -4,8 +4,9 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+# These dependencies are activated by catalog-generated package feature edges.
 [package.metadata.cargo-machete]
-ignored = ["acacia-graph-view", "acacia-physics2d"]
+ignored = ["acacia-animation3d", "acacia-graph-view", "acacia-line", "acacia-physics2d", "acacia-post", "acacia-tilemap"]
 
 [lib]
 name = "acacia_editor_runtime"
@@ -423,9 +424,6 @@ acacia-runtime = { path = "../acacia-runtime", default-features = false, feature
 ] }
 # The script ABI, for the in-process native play path alone; see `native-play`.
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std"], optional = true }
-# The published script manifest, which the editor reads to list a project's Rust
-# scripts. Document only: it carries no engine dependency at all.
-acacia-script-manifest = { path = "../acacia-script-manifest" }
 acacia-test = { path = "../acacia-test", features = ["native"], optional = true }
 acacia-test-host = { path = "../acacia-test-host", default-features = false, features = ["native"], optional = true }
 acacia-script-cs = { path = "../acacia-script-cs" }
@@ -445,7 +443,6 @@ acacia-window = { path = "../acacia-window", features = ["input-injection"], opt
 acacia-world-hydrate = { path = "../acacia-world-hydrate", optional = true }
 glam = { workspace = true }
 image = { workspace = true }
-serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
 tracing.workspace = true
