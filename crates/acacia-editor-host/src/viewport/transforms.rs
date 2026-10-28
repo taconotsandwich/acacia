@@ -7,7 +7,8 @@ pub(super) fn apply_live_node_transform(
     world: &mut World,
     entity: Entity,
     node: &NodeData,
-) -> Result<(), String> {
+) -> Result<bool, String> {
+    let mut changed = false;
     if let Some(transform) = &node.transform_3d {
         let live = local_transform_3d_from_data(node, transform)?;
         let Some(target) = world.get_component_mut::<LocalTransform3D>(entity) else {
@@ -16,7 +17,13 @@ pub(super) fn apply_live_node_transform(
                 node.id, node.name
             ));
         };
-        *target = live;
+        if target.position != live.position
+            || target.rotation != live.rotation
+            || target.scale != live.scale
+        {
+            *target = live;
+            changed = true;
+        }
     }
 
     if let Some(transform) = &node.transform_2d {
@@ -27,10 +34,16 @@ pub(super) fn apply_live_node_transform(
                 node.id, node.name
             ));
         };
-        *target = live;
+        if target.position != live.position
+            || target.rotation != live.rotation
+            || target.scale != live.scale
+        {
+            *target = live;
+            changed = true;
+        }
     }
 
-    Ok(())
+    Ok(changed)
 }
 
 fn local_transform_3d_from_data(

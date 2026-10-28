@@ -275,3 +275,6 @@ fn the_post_effects_register_their_zone_overrides() {
         TonemapOverride::inherit(&TonemapConfig::default())
     );
 }
+
+#[cfg(feature = "post3d")]
+mod camera;

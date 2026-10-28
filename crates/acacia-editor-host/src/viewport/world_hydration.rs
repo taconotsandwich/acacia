@@ -132,6 +132,9 @@ impl ViewportRenderer {
             }
         }
         finish_import_reads(import_error)?;
+        if !changed.is_empty() || !removed.is_empty() {
+            self.invalidate_convergence();
+        }
         Ok(refreshed)
     }
 

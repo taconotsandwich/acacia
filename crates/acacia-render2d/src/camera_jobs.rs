@@ -168,18 +168,22 @@ pub(crate) fn prepare_render2d_output(world: &mut World) {
 /// `Render` system for 2D compositions: renders each active `Camera2D` as its
 /// own job, or the pipeline once with the default output when there is none.
 pub fn render2d_pipeline_system(world: &mut World) {
-    drive_render_pipeline(world, |world, frame| {
-        let jobs = camera2d_render_jobs(world);
-        if jobs.is_empty() {
-            frame.render_output(world, RenderOutputDescriptor::default());
-            return;
-        }
-        frame.plan(world, jobs.iter().map(camera2d_planned_output));
-        let last = jobs.len() - 1;
-        for (index, job) in jobs.iter().enumerate() {
-            render_camera2d_job(world, frame, job, index == last);
-        }
-    });
+    drive_render_pipeline(
+        world,
+        |_| Ok(()),
+        |world, frame, ()| {
+            let jobs = camera2d_render_jobs(world);
+            if jobs.is_empty() {
+                frame.render_output(world, RenderOutputDescriptor::default());
+                return;
+            }
+            frame.plan(world, jobs.iter().map(camera2d_planned_output));
+            let last = jobs.len() - 1;
+            for (index, job) in jobs.iter().enumerate() {
+                render_camera2d_job(world, frame, job, index == last);
+            }
+        },
+    );
 }
 
 /// The active `Camera2D`s and their priorities, in render order, for a

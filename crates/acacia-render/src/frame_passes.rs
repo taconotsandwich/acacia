@@ -29,6 +29,32 @@ impl FrameRenderGraph {
     }
 }
 
+fn for_each_frame_pipeline(
+    world: &World,
+    live: &RenderPipeline,
+    mut visit: impl FnMut(&RenderPipeline),
+) {
+    visit(live);
+    if let Some(renderers) = world.get_resource::<CameraRenderers>() {
+        for pipeline in renderers.pipelines() {
+            visit(pipeline);
+        }
+    }
+}
+
+/// Whether the same live, authored or camera-kind traversal will build this
+/// frame feature. Capture/output filters do not suppress shared frame work.
+pub fn frame_schedules_feature(world: &World, id: &str) -> bool {
+    let Some(live) = world.get_resource::<RenderPipeline>() else {
+        return false;
+    };
+    let mut scheduled = false;
+    for_each_frame_pipeline(world, &live, |pipeline| {
+        scheduled |= pipeline.schedules_frame_feature(id);
+    });
+    scheduled
+}
+
 /// Build the frame passes of the live pipeline, then of each camera
 /// renderer's and camera kind's pipeline, and run them. Of the features
 /// with one id, the first builds its frame passes.
@@ -55,14 +81,10 @@ pub(crate) fn run_frame_passes(
     {
         let world: &World = world;
         let mut built = Vec::new();
-        world
-            .resource::<RenderPipeline>()
-            .build_frame_graph(graph, world, &mut built);
-        if let Some(renderers) = world.get_resource::<CameraRenderers>() {
-            for pipeline in renderers.pipelines() {
-                pipeline.build_frame_graph(graph, world, &mut built);
-            }
-        }
+        let live = world.resource::<RenderPipeline>();
+        for_each_frame_pipeline(world, &live, |pipeline| {
+            pipeline.build_frame_graph(graph, world, &mut built);
+        });
     }
     if graph.pass_count() > 0 {
         if let Err(error) = execute_graph(graph, world) {

@@ -345,9 +345,16 @@ fn visible_live_profiler_drives_frames_after_request_budget_is_empty() {
     render.set_profiling_enabled(true);
     measure_viewport(&render, &mut session, &dock);
     assert!(dock.float_panel(PROFILER));
-    for _ in 0..16 {
-        tick(&render, &mut session, &dock);
+    for _ in 0..128 {
+        let update = tick(&render, &mut session, &dock);
+        if update.surfaces.renderer_advanced && !render.state().viewport.needs_more_frames() {
+            break;
+        }
     }
+    assert!(
+        !render.state().viewport.needs_more_frames(),
+        "profiling continues after temporal work has converged"
+    );
     let update = tick(&render, &mut session, &dock);
     assert!(update.surfaces.renderer_advanced);
     let profiler = update.profiler.unwrap();
@@ -383,8 +390,13 @@ fn a_default_profiler_tab_does_not_drive_the_viewport() {
     measure_viewport(&render, &mut session, &dock);
     assert!(dock.float_panel(PROFILER));
     assert!(dock.is_viewport_visible() && dock.is_profiler_visible());
-    for _ in 0..16 {
-        tick(&render, &mut session, &dock);
+    for _ in 0..128 {
+        if !tick(&render, &mut session, &dock)
+            .surfaces
+            .renderer_advanced
+        {
+            break;
+        }
     }
     let update = tick(&render, &mut session, &dock);
     assert!(
@@ -614,3 +626,7 @@ fn startup_frames_run_while_drawn_content_waits_on_its_atlas() {
     };
     assert!(viewport_needs_startup_render(&loading));
 }
+
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+#[path = "render_tick/convergence.rs"]
+mod convergence;

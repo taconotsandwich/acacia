@@ -97,7 +97,7 @@ impl ViewportRenderer {
                 }
             }
             let ready_after_render = self.capture_assets_ready()?;
-            if ready_before_render && ready_after_render {
+            if ready_before_render && ready_after_render && !self.needs_more_convergence_frames() {
                 break;
             }
             // A load can finish after frame preparation. Render again with the
@@ -199,6 +199,7 @@ impl ViewportRenderer {
         let direct = self.select_project_composition(surface);
         match surface {
             RenderSurface::Editor => {
+                self.sync_camera_effects();
                 self.prepare_editor_2d_view_for_render();
                 // Render from the editor cameras alone: the authored runtime
                 // cameras keep their enable state for the Game View.
@@ -278,6 +279,7 @@ impl ViewportRenderer {
         if let Err(error) = result {
             return SurfaceUpdate::Failed(error);
         }
+        self.track_asset_convergence();
         SurfaceUpdate::Rendered
     }
 

@@ -1,7 +1,7 @@
 use acacia_app::{App, Time};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::GlobalTransform3D;
-use acacia_gpu::{api::Extent3d, BufferStore, GpuDevice, TexturePool, TextureStore};
+use acacia_gpu::{api::Extent3d, GpuDevice, TexturePool, TextureStore};
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::AtmosphereLight;
 use acacia_loader::{AssetError, AssetLoader, AssetServer, LoadContext};
@@ -43,11 +43,12 @@ impl AssetLoader for WeatherLoader {
     }
 }
 
-pub(super) fn noise(app: &mut App, gpu: &GpuDevice, red: [u8; 2]) {
+pub(crate) fn noise(app: &mut App, gpu: &GpuDevice, red: [u8; 2]) {
     let base: Vec<u8> = (0..8).flat_map(|i| [red[i % 2], 0, 0, 0]).collect();
     let base = upload_volume(gpu, 2, &base).unwrap();
     let detail = upload_volume(gpu, 1, &[0; 4]).unwrap();
-    app.world.resource_mut::<CloudNoiseState>().textures = Some([base, detail]);
+    app.world.resource_mut::<CloudNoiseState>().textures =
+        Some(std::sync::Arc::new([base, detail]));
 }
 
 pub(super) fn aim(app: &mut App, gpu: &GpuDevice, entity: Entity, position: Vec3, direction: Vec3) {
@@ -84,24 +85,33 @@ pub(super) fn aim(app: &mut App, gpu: &GpuDevice, entity: Entity, position: Vec3
         jitter: [0.0; 2],
         prev_jitter: [0.0; 2],
     };
-    let handle = app.world.resource::<CameraUniformBuffer>().buffer;
-    gpu.write_buffer(
-        app.world.resource::<BufferStore>().get(handle).unwrap(),
-        0,
-        bytemuck::bytes_of(&uniforms),
-    )
-    .unwrap();
+    super::sky::write_camera(app, gpu, &uniforms);
 }
 
 fn transport(app: &mut App, gpu: &GpuDevice) -> Option<Vec4> {
     cloud_render::prepare(&mut app.world);
     let mut graph = RenderGraph::frame_scoped(1, 1);
-    cloud_render::build_march(&mut graph, &app.world);
-    if graph.pass_count() == 0 {
+    graph.set_depth_clear(true);
+    graph.add_pass("scene_depth", |builder| {
+        builder.write_depth("depth", acacia_gpu::api::TextureFormat::Depth32Float);
+    });
+    cloud_render::build_march(
+        &mut graph,
+        &app.world,
+        acacia_render3d::CloudQuality::Reference,
+    );
+    if !graph.has_resource(cloud_render::TRANSPORT) {
         return None;
     }
     graph.set_output("cloud_transport");
-    graph.keep_texture("cloud_transport");
+    for name in [
+        cloud_render::TRANSPORT,
+        cloud_render::BACKGROUND,
+        cloud_render::DEPTH,
+        cloud_render::METADATA,
+    ] {
+        graph.keep_texture(name);
+    }
     super::execute(app, gpu, &mut graph, &mut TexturePool::new());
     let kept = graph.take_kept_textures();
     let handle = kept
@@ -112,10 +122,10 @@ fn transport(app: &mut App, gpu: &GpuDevice) -> Option<Vec4> {
     let textures = app.world.resource::<TextureStore>();
     let result = super::read_texture_rgba(gpu, textures.texture(handle).unwrap(), 0, SIZE)[0];
     drop(textures);
-    app.world
-        .resource_mut::<TextureStore>()
-        .release(handle)
-        .unwrap();
+    let textures = app.world.resource_mut::<TextureStore>();
+    for (_, handle) in kept {
+        textures.release(handle).unwrap();
+    }
     Some(result)
 }
 
@@ -127,7 +137,7 @@ fn assert_transport(actual: Vec4, expected: Vec4, tolerance: f32) {
     );
 }
 
-pub(super) fn fixture(gpu: &GpuDevice) -> (App, Entity, Entity, VolumetricClouds) {
+pub(crate) fn fixture(gpu: &GpuDevice) -> (App, Entity, Entity, VolumetricClouds) {
     let mut app = super::app(gpu);
     super::sky::add_view(&mut app, gpu);
     let handle = app.world.resource::<CameraUniformBuffer>().buffer;

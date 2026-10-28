@@ -112,11 +112,15 @@ fn labelled_pipeline(label: &'static str, log: &Arc<Mutex<Vec<&'static str>>>) -
     pipeline
 }
 
+#[path = "publication.rs"]
+mod publication;
+
 #[test]
 fn render3d_pipeline_builds_each_camera_with_its_renderer() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
+    publication::prove(&gpu);
     let mut textures = TextureStore::new();
     let frame_target = FrameTargetDescriptor::game_view(4, 4).create(&gpu, &mut textures);
     let log = Arc::new(Mutex::new(Vec::new()));

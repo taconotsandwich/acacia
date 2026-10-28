@@ -39,9 +39,12 @@ mod camera_jobs;
 mod camera_preparation;
 mod draw_collection;
 mod draw_preparation;
+mod frame_plan;
 mod material_assets;
 mod probe_capture;
-pub(crate) use probe_capture::{render_probe_face, with_probe_capture_state};
+pub(crate) use probe_capture::{
+    plan_probe_face, render_probe_face, with_probe_capture_state, ProbeFace,
+};
 mod static_instance_draws;
 
 pub(crate) use static_instance_draws::prepare_static_instance_layout;
@@ -61,58 +64,7 @@ pub use material_assets::sync_referenced_material_assets;
 /// renders among them, or the pipeline once with the active camera's
 /// settings when there is no Camera3D job.
 pub fn render3d_pipeline_system(world: &mut acacia_ecs::World) {
-    acacia_render::drive_render_pipeline(world, |world, frame| {
-        let interleaved = world
-            .get_resource::<acacia_render::InterleavedCameraJobs>()
-            .map(|jobs| *jobs);
-        let jobs = camera_render_jobs(world);
-        let default_output = jobs
-            .is_empty()
-            .then(|| active_camera_settings(world).render_output(None, true, None));
-        let others = interleaved
-            .map(|interleaved| (interleaved.cameras)(world))
-            .unwrap_or_default();
-        let jobs = frame_jobs(jobs, others);
-        let planned = jobs.iter().filter_map(|job| match (job, interleaved) {
-            (FrameJob::Camera3D(job), _) => {
-                Some(acacia_render::PlannedOutput::from(&job.render_output(None)))
-            }
-            (FrameJob::Interleaved(entity), Some(interleaved)) => {
-                (interleaved.plan)(world, *entity)
-            }
-            (FrameJob::Interleaved(_), None) => None,
-        });
-        frame.plan(
-            world,
-            default_output
-                .iter()
-                .map(acacia_render::PlannedOutput::from)
-                .chain(planned),
-        );
-
-        crate::reflections::realtime::capture(world, frame);
-
-        if let Some(output) = default_output {
-            frame.render_output(world, output);
-        }
-        for job in jobs {
-            match (job, interleaved) {
-                (FrameJob::Camera3D(job), _) => {
-                    prepare_camera_render_job(world, &job);
-                    let current_view = acacia_render3d::current_render_view_from_camera3d(
-                        job.entity,
-                        &job.camera,
-                        &job.transform,
-                    );
-                    frame.render_output(world, job.render_output(Some(current_view)));
-                }
-                (FrameJob::Interleaved(entity), Some(interleaved)) => {
-                    (interleaved.render)(world, frame, entity);
-                }
-                (FrameJob::Interleaved(_), None) => {}
-            }
-        }
-    });
+    acacia_render::drive_render_pipeline(world, frame_plan::prepare, frame_plan::render);
 }
 
 #[cfg(test)]

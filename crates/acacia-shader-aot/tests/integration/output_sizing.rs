@@ -182,15 +182,19 @@ fn assert_size(resources: &RenderResources, name: &str, expected: (u32, u32)) {
 
 fn render(world: &mut World) {
     let viewport = world.resource::<NativePipeline>().viewport;
-    drive_render_pipeline(world, |world, frame| {
-        frame.render_output(
-            world,
-            RenderOutputDescriptor {
-                viewport,
-                ..Default::default()
-            },
-        );
-    });
+    drive_render_pipeline(
+        world,
+        |_| Ok(()),
+        |world, frame, ()| {
+            frame.render_output(
+                world,
+                RenderOutputDescriptor {
+                    viewport,
+                    ..Default::default()
+                },
+            );
+        },
+    );
 }
 
 fn app(

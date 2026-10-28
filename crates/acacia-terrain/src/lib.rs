@@ -307,6 +307,20 @@ pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
         root_source: TERRAIN_FORWARD_WGSL,
         includes: &[
             (
+                "shaders/light/cloud_shadow_types.wgsl",
+                include_str!(concat!(
+                    env!("OUT_DIR"),
+                    "/shaders/light/cloud_shadow_types.wgsl"
+                )),
+            ),
+            (
+                "shaders/pbr/shading/cloud_shadow.wgsl",
+                include_str!(concat!(
+                    env!("OUT_DIR"),
+                    "/shaders/pbr/shading/cloud_shadow.wgsl"
+                )),
+            ),
+            (
                 "shaders/pbr/shading/lightmaps.wgsl",
                 include_str!(concat!(
                     env!("OUT_DIR"),

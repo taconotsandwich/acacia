@@ -99,13 +99,17 @@ fn aim(app: &mut App, gpu: &GpuDevice, camera: Entity, position: Vec3, forward: 
         jitter: [0.0; 2],
         prev_jitter: [0.0; 2],
     };
-    let handle = app.world.resource::<CameraUniformBuffer>().buffer;
-    let buffers = app.world.resource::<BufferStore>();
-    let buffer = buffers.get(handle).expect("the camera buffer");
-    gpu.write_buffer(buffer, 0, bytemuck::bytes_of(&uniforms))
-        .expect("write the camera");
+    write_camera(app, gpu, &uniforms);
     let rotation = DMat4::from_mat3(DMat3::from_mat4(view.as_dmat4()));
     (projection.as_dmat4() * rotation).inverse()
+}
+
+pub(super) fn write_camera(app: &mut App, gpu: &GpuDevice, uniforms: &CameraUniforms) {
+    let mut camera = app.world.remove_resource::<CameraUniformBuffer>().unwrap();
+    camera
+        .write_uniforms(gpu, &app.world.resource::<BufferStore>(), uniforms)
+        .unwrap();
+    app.world.insert_resource(camera);
 }
 
 /// Run a frame, then the view's share of its graph after a scene that

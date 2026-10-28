@@ -176,11 +176,15 @@ impl Resource for FrameOutputs {}
 
 fn render_frame_outputs(world: &mut World) {
     let outputs = world.resource::<FrameOutputs>().0.clone();
-    drive_render_pipeline(world, |world, frame| {
-        for output in outputs {
-            frame.render_output(world, output);
-        }
-    });
+    drive_render_pipeline(
+        world,
+        |_| Ok(()),
+        |world, frame, ()| {
+            for output in outputs {
+                frame.render_output(world, output);
+            }
+        },
+    );
 }
 
 fn renderer() -> AssetId {

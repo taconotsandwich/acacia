@@ -130,6 +130,7 @@ fn wait_for_revision_after(handle: &SessionHandle, revision: u64) -> bool {
 fn frame() -> SessionFrame {
     SessionFrame {
         viewport_view: (ViewportViewMode::D3, false),
+        viewport_follows_game_camera_effects: false,
         declarations: Default::default(),
         world_frame: None,
         asset_preview: None,

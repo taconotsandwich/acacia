@@ -175,3 +175,197 @@ fn half_resolution_contact_shadow_cost() {
         "contact shadow budget is 250 us, measured median {cost_us:.3} us"
     );
 }
+
+fn area_timing_scene(gpu: &GpuDevice, forward: bool) -> (App, [Entity; 8]) {
+    use acacia_light3d::RectLight;
+    use acacia_render3d::{Camera3D, Projection};
+    use glam::Vec2;
+
+    let extra = if forward {
+        super::FORWARD_PLUS
+    } else {
+        NO_EXTRA
+    };
+    let (mut app, _, camera, _) = world_space_app(gpu, 1, white(), extra);
+    let target = FrameTargetDescriptor::game_view(1920, 1080)
+        .with_debug_readback()
+        .create(gpu, app.world.resource_mut::<TextureStore>());
+    app.add_resource(target);
+    app.add_resource(ScreenSize {
+        width: 1920,
+        height: 1080,
+    });
+    super::face_view(&mut app, camera, 12.0);
+    app.world
+        .get_component_mut::<Camera3D>(camera)
+        .unwrap()
+        .projection = Projection::Perspective {
+        fov_y: std::f32::consts::FRAC_PI_3,
+        aspect: 1920.0 / 1080.0,
+        near: 0.1,
+        far: 1000.0,
+    };
+    let half_height = 12.0 * (std::f32::consts::FRAC_PI_3 * 0.5).tan();
+    let half_width = half_height * 1920.0 / 1080.0;
+    assert!(
+        half_width < 16.0 && half_height < 16.0,
+        "the PBR wall must fill the view"
+    );
+    let corners = [
+        Vec3::new(-half_width, -half_height, 0.0),
+        Vec3::new(half_width, -half_height, 0.0),
+        Vec3::new(-half_width, half_height, 0.0),
+        Vec3::new(half_width, half_height, 0.0),
+    ];
+    let lights = std::array::from_fn(|index| {
+        let light = RectLight {
+            intensity: 800.0,
+            size: Vec2::new(2.0, 1.0),
+            casts_shadows: false,
+            contact_shadows: false,
+            ..Default::default()
+        };
+        let transform = GlobalTransform3D {
+            position: FACE
+                + Vec3::new(
+                    index as f32 % 4.0 - 1.5,
+                    (index / 4) as f32 * 1.5 - 0.75,
+                    6.0,
+                ),
+            rotation: Quat::from_rotation_y(std::f32::consts::PI),
+            ..Default::default()
+        };
+        // The sphere and emitter half-space are convex; their four corners
+        // enclose every point of the planar receiver in this camera's view.
+        for corner in corners {
+            let delta = FACE + corner - transform.position;
+            assert!(delta.length() < light.range());
+            assert!(delta.dot(transform.rotation * Vec3::Z) > 0.0);
+        }
+        let entity = app.world.spawn();
+        app.world.add_component(entity, light);
+        app.world.add_component(entity, transform);
+        entity
+    });
+    app.world
+        .insert_resource(GpuProfiler::new(gpu).expect("GPU timestamps required for timing"));
+    (app, lights)
+}
+
+fn area_timing_pixels(app: &App, gpu: &GpuDevice) -> Vec<u8> {
+    let target = app.world.resource::<acacia_render::FrameTarget>();
+    target
+        .render_result()
+        .expect("timed output must actually render");
+    assert_eq!((target.width, target.height), (1920, 1080));
+    let textures = app.world.resource::<TextureStore>();
+    pollster::block_on(acacia_gpu::read_texture_rgba8(
+        gpu,
+        textures.texture(target.texture).unwrap(),
+        target.width,
+        target.height,
+    ))
+}
+
+#[test]
+#[ignore = "GPU performance measurement; run just verify gpu-shadow-timings in a quiet window"]
+fn eight_screen_covering_rect_lights_cost() {
+    use acacia_light3d::RectLight;
+    use acacia_material::light_buffer::LightBuffer3D;
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for forward in [false, true] {
+        let (mut app, lights) = area_timing_scene(&gpu, forward);
+        let pass_name = if forward {
+            "forward_opaque_pbr"
+        } else {
+            "deferred_lighting"
+        };
+        let mut baseline = Vec::new();
+        let mut illuminated = Vec::new();
+        let mut clusters = Vec::new();
+        let mut baseline_pixels = None;
+        let mut illuminated_pixels = None;
+        for batch in 0..3 {
+            for enabled in [false, true] {
+                for entity in lights {
+                    assert!(app
+                        .world
+                        .set_component_enabled::<RectLight>(entity, enabled));
+                }
+                for index in 0..24 {
+                    let passes = frame_times(&mut app, &gpu);
+                    app.world
+                        .resource::<acacia_render::FrameTarget>()
+                        .render_result()
+                        .expect("timed frame must render");
+                    let lighting = passes
+                        .iter()
+                        .filter(|(name, _)| name == pass_name)
+                        .map(|(_, us)| us)
+                        .sum::<f64>();
+                    let cluster = passes
+                        .iter()
+                        .filter(|(name, _)| name == "light_clusters")
+                        .map(|(_, us)| us)
+                        .sum::<f64>();
+                    assert!(
+                        lighting > 0.0 && cluster > 0.0,
+                        "lighting and clusters require timestamps"
+                    );
+                    assert_eq!(
+                        app.world.resource::<LightBuffer3D>().count,
+                        if enabled { 8 } else { 0 }
+                    );
+                    assert_eq!(app.world.resource::<GpuProfiler>().dropped_frames(), 0);
+                    if index >= 8 {
+                        if enabled {
+                            illuminated.push(lighting);
+                            clusters.push(cluster);
+                        } else {
+                            baseline.push(lighting);
+                        }
+                    }
+                }
+                // Full-resolution readbacks are outside measured frames. The
+                // next batch discards eight warm-up frames after this copy.
+                if batch == 0 {
+                    if enabled {
+                        illuminated_pixels = Some(area_timing_pixels(&app, &gpu));
+                    } else {
+                        baseline_pixels = Some(area_timing_pixels(&app, &gpu));
+                    }
+                }
+            }
+        }
+        let baseline_pixels = baseline_pixels.unwrap();
+        let illuminated_pixels = illuminated_pixels.unwrap();
+        assert_eq!(baseline_pixels.len(), 1920 * 1080 * 4);
+        assert_eq!(illuminated_pixels.len(), baseline_pixels.len());
+        for (plain, lit) in baseline_pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(illuminated_pixels.as_chunks::<4>().0)
+        {
+            assert_eq!(lit[3], 255);
+            assert!(
+                u16::from(lit[1]) >= u16::from(plain[1]) + 16,
+                "eight actual lights must illuminate every receiver pixel: {plain:?} to {lit:?}"
+            );
+        }
+        let baseline_us = median(&mut baseline);
+        let lighting_us = median(&mut illuminated);
+        let clusters_us = median(&mut clusters);
+        let incremental_us = lighting_us - baseline_us;
+        println!("eight rects 1920x1080 1x scale1, full-screen PBR wall, eight 2x1m 800lm emitters, maps/contact off, path={pass_name}: baseline_median_us={baseline_us:.3}, eight_light_median_us={lighting_us:.3}, incremental_median_us={incremental_us:.3}, cluster_median_us={clusters_us:.3}");
+        // The absolute pass bound includes fixed work; the separate baseline
+        // delta isolates the additional cost of these eight area lights.
+        assert!(
+            lighting_us <= 400.0,
+            "eight rect budget is400us, measured {lighting_us:.3}us on {pass_name}"
+        );
+    }
+}

@@ -100,6 +100,11 @@ impl ViewportRenderer {
         acacia_console::register_builtin_commands(&mut command_registry);
         acacia_node::register_node_console_commands(&mut command_registry);
 
+        app.world
+            .insert_resource(acacia_post::CameraEffectAvailability {
+                camera,
+                enabled: false,
+            });
         Self {
             app,
             camera,
@@ -130,6 +135,9 @@ impl ViewportRenderer {
             navigation_overlay_visible: false,
             command_registry,
             poisoned: false,
+            convergence_assets_pending: false,
+            follow_game_camera_effects: false,
+            followed_camera_effects: None,
             last_frame: opaque_black(width, height),
             pending_readback: None,
             completed_readbacks: 0,

@@ -162,7 +162,7 @@ fn world_tools_float_in_a_pill_over_the_world_view() {
     );
     assert_eq!(
         place(&app, entity, "viewport-tools", view),
-        [8.0, 8.0, 154.0, 24.0]
+        [8.0, 8.0, 175.0, 24.0]
     );
     let pill = rect(&app, entity, "viewport-tools");
     for (id, x) in [
@@ -172,7 +172,8 @@ fn world_tools_float_in_a_pill_over_the_world_view() {
         ("viewport-tool-scale", 65.0),
         ("viewport-view-3d", 88.0),
         ("viewport-view-2d", 109.0),
-        ("viewport-frame", 132.0),
+        ("viewport-camera-effects", 130.0),
+        ("viewport-frame", 153.0),
     ] {
         assert_eq!(place(&app, entity, id, pill), [x, 2.0, 20.0, 20.0], "{id}");
     }
@@ -184,6 +185,7 @@ fn world_tools_float_in_a_pill_over_the_world_view() {
         ("viewport-tool-scale", "Scale tool"),
         ("viewport-view-3d", "3D view"),
         ("viewport-view-2d", "2D view"),
+        ("viewport-camera-effects", "Follow Game camera effects"),
         ("viewport-frame", "Frame selected node"),
     ] {
         assert_eq!(hint(&mut app, entity, id).as_deref(), Some(words), "{id}");
@@ -422,6 +424,44 @@ fn the_game_stage_letterboxes_the_frame_at_the_players_aspect() {
         (frame.x, frame.y, frame.width.get(), frame.height.get()),
         (stage.x, stage.y, stage.width.get(), stage.height.get())
     );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn camera_effects_chip_follows_the_host_and_project_capability() {
+    let (temp, mut app, thread, entity) = project(&["acacia-rendering", "acacia-rendering3d"]);
+    let id = "viewport-camera-effects";
+    let follows = || {
+        thread
+            .handle()
+            .with_services(|services| services.render().follows_game_camera_effects())
+            .unwrap()
+    };
+    assert_eq!(state(&app, entity, id), (true, true, false));
+    assert!(!follows());
+    press(&mut app, entity, id);
+    assert!(follows(), "the authored action reaches viewport state");
+    assert!(
+        !state(&app, entity, id).2,
+        "the chip waits for the host frame"
+    );
+    app.world
+        .resource_mut::<EditorSurfaces>()
+        .viewport_follows_game_camera_effects = follows();
+    run_until_idle(&mut app);
+    assert!(state(&app, entity, id).2);
+
+    let point = menus::point(&app, entity, id, None);
+    pointer_frame(&mut app, point, true);
+    manifest(temp.path(), &[]);
+    pointer_frame(&mut app, point, false);
+    assert!(!follows(), "a missing 3D package leaves effects off");
+    app.world
+        .resource_mut::<EditorSurfaces>()
+        .viewport_follows_game_camera_effects = follows();
+    run_until_idle(&mut app);
+    assert!(!state(&app, entity, id).0);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

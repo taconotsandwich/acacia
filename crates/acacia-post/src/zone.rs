@@ -9,6 +9,11 @@
 //! A zone cannot add an effect the camera's renderer leaves out or
 //! switches off.
 
+#[cfg(feature = "post3d")]
+mod camera;
+#[cfg(feature = "post3d")]
+pub use camera::{DepthOfFieldOverride, MotionBlurOverride};
+
 use acacia_ecs::World;
 use acacia_render::CurrentRenderZones;
 use acacia_zone::{register_zone_override, ZoneOverride, ZoneParameters, ZoneValue};
@@ -23,6 +28,11 @@ pub fn register_zone_overrides(world: &mut World) {
     register_zone_override::<BloomOverride>(world);
     register_zone_override::<ColorGradingOverride>(world);
     register_zone_override::<TonemapOverride>(world);
+    #[cfg(feature = "post3d")]
+    {
+        register_zone_override::<DepthOfFieldOverride>(world);
+        register_zone_override::<MotionBlurOverride>(world);
+    }
 }
 
 /// `base` with the zones of the view being built blended in. Outside a view,

@@ -648,6 +648,8 @@
     <Compile Include="Rendering3D/AcaciaMotionBlurFeature.cs" />
     <Compile Include="Rendering3D/AcaciaContactShadowFeature.cs" />
     <Compile Include="Rendering3D/ContactShadowOverride.cs" />
+    <Compile Include="Rendering3D/CameraEffectOverrides.cs" />
+    <Compile Include="Rendering3D/ZoneProfileEncoding.cs" />
     <Compile Include="Rendering3D/AcaciaRenderPipeline.BuiltInFeatures3D.cs" />
     <Compile Include="Rendering3D/AcaciaVolumetricFeature.cs" />
     <Compile Include="Rendering3D/AcaciaRenderPipeline.RendererTypes3D.cs" />

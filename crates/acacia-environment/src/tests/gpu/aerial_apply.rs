@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use acacia_gpu::api::*;
-use acacia_gpu::{BufferStore, GpuDevice, TexturePool, TextureStore};
+use acacia_gpu::{GpuDevice, TexturePool, TextureStore};
 use acacia_material::{CameraUniformBuffer, CameraUniforms, PipelineTarget};
 use acacia_render::RenderGraph;
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet, VariantKey};
@@ -53,15 +53,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     let camera_handle = app.world.resource::<CameraUniformBuffer>().buffer;
     app.add_resource(acacia_render3d::SceneCameraBuffer(camera_handle));
     app.add_resource(acacia_post::AtmosphereApplyPipelines::default());
-    gpu.write_buffer(
-        app.world
-            .resource::<BufferStore>()
-            .get(camera_handle)
-            .unwrap(),
-        0,
-        bytemuck::bytes_of(&camera),
-    )
-    .unwrap();
+    super::sky::write_camera(&mut app, gpu, &camera);
     let library = build_shader_library(
         &[
             ("fixture", SET),
@@ -92,6 +84,12 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 .package(&VariantKey::new(
                     "depth_resolve",
                     BTreeSet::from(["MOTION".into()]),
+                ))
+                .unwrap(),
+            library
+                .package(&VariantKey::new(
+                    "depth_resolve",
+                    BTreeSet::from(["NEAREST_ALPHA".into()]),
                 ))
                 .unwrap(),
         )

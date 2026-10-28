@@ -11,6 +11,11 @@ impl UploadSnapshot {
         self.initialized.then_some(self.bytes.as_slice())
     }
 
+    pub(crate) fn invalidate(&mut self) {
+        self.initialized = false;
+        self.bytes.clear();
+    }
+
     pub(crate) fn update(&mut self, data: &[u8]) -> bool {
         if self.initialized && self.bytes == data {
             return false;

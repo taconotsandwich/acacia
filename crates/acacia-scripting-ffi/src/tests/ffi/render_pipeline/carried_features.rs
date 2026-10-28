@@ -5,7 +5,7 @@ const WORLD_SPRITES: &str = "acacia::world_sprites";
 /// it, the passes a config cannot name between the builtin ones
 /// `BUILTIN_RENDERER` names. The 2D render plugin inserts the world sprites
 /// at their canonical rank, before the exposure meter.
-const PLUGIN_BASELINE: [&str; 20] = [
+const PLUGIN_BASELINE: [&str; 21] = [
     "acacia::skinned_mesh_deform",
     "acacia::shadow_csm",
     "acacia::light_clusters",
@@ -23,6 +23,7 @@ const PLUGIN_BASELINE: [&str; 20] = [
     WORLD_SPRITES,
     "acacia::exposure",
     "acacia::immediate_depth",
+    "acacia::temporal_aa",
     "acacia::tonemap",
     "acacia::composite",
     "acacia::immediate_overlay",
@@ -58,6 +59,10 @@ enabled = true
 
 [[features]]
 id = "acacia::transparent"
+enabled = true
+
+[[features]]
+id = "acacia::temporal_aa"
 enabled = true
 
 [[features]]

@@ -356,7 +356,7 @@ impl Parity {
     /// Game View as the editor's ticks step Play until the frame settles,
     /// and hand the session, the editor's renderers and that frame to `then`
     /// before Play stops.
-    fn play_in_editor_through<T>(
+    pub(super) fn play_in_editor_through<T>(
         &self,
         storage: FrameStorage,
         then: impl FnOnce(&mut EditorSession, &RenderCoordinator, Vec<u8>) -> T,
@@ -416,7 +416,7 @@ impl Parity {
             "Play presents through {expected:?}"
         );
 
-        let shown = settle("the Game View", self.shows, || {
+        let shown = settle("the Game View", self.shows, |_| {
             session.step_play_mode(1).expect("step play");
             assert!(
                 session.play_frames().is_some(),

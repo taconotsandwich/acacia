@@ -8,6 +8,7 @@
 
 mod area;
 mod bake_profile;
+mod cloud_shadow;
 pub mod components;
 #[cfg(any(feature = "authoring", test))]
 mod data_source;
@@ -31,6 +32,7 @@ pub mod units;
 
 pub use area::{DiscLight, RectLight, AREA_LIGHT_CUTOFF_LUX};
 pub use bake_profile::LightingBakeProfile;
+pub use cloud_shadow::{CloudShadowSun, CloudShadowView, GpuCloudShadow, CLOUD_SHADOW_COOKIE_SLOT};
 pub use components::{AtmosphereLight, DirectionalLight3D, PointLight3D, SpotLight3D};
 pub use environment_lighting::{
     AtmosphereTransmittance, EnvironmentLighting, ENVIRONMENT_SH_COEFFICIENTS,

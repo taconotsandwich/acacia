@@ -191,17 +191,21 @@ impl RenderFeature for KeptFeature {
 }
 
 fn render_camera(world: &mut World) {
-    drive_render_pipeline(world, |world, frame| {
-        frame.render_output(
-            world,
-            RenderOutputDescriptor {
-                camera_entity: Some(Entity::new(1, 1)),
-                viewport: CameraViewport::FULL,
-                kind: Some(CameraSourceKind::Camera3D),
-                ..RenderOutputDescriptor::default()
-            },
-        );
-    });
+    drive_render_pipeline(
+        world,
+        |_| Ok(()),
+        |world, frame, ()| {
+            frame.render_output(
+                world,
+                RenderOutputDescriptor {
+                    camera_entity: Some(Entity::new(1, 1)),
+                    viewport: CameraViewport::FULL,
+                    kind: Some(CameraSourceKind::Camera3D),
+                    ..RenderOutputDescriptor::default()
+                },
+            );
+        },
+    );
 }
 
 struct KeptApp {

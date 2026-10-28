@@ -5,6 +5,42 @@ use std::sync::Arc;
 use acacia_ecs::{Resource, World};
 use acacia_render::RenderGraph;
 
+/// The authored cloud quality, shared by the sky feature and its environment builder.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[repr(u32)]
+pub enum CloudQuality {
+    #[default]
+    Reference,
+    Low,
+    Medium,
+    High,
+}
+
+impl CloudQuality {
+    /// The fraction of the scene-depth extent marched along each axis.
+    pub fn resolution_scale(self) -> f32 {
+        match self {
+            Self::Reference => 1.0,
+            Self::Low => 0.25,
+            Self::Medium | Self::High => 0.5,
+        }
+    }
+}
+
+impl TryFrom<u32> for CloudQuality {
+    type Error = &'static str;
+
+    fn try_from(value: u32) -> Result<Self, Self::Error> {
+        match value {
+            0 => Ok(Self::Reference),
+            1 => Ok(Self::Low),
+            2 => Ok(Self::Medium),
+            3 => Ok(Self::High),
+            _ => Err("clouds_quality must be Reference, Low, Medium, or High"),
+        }
+    }
+}
+
 /// Adds the environment's passes to the graphs the sky feature builds.
 ///
 /// The environment owns its GPU work: the atmosphere's lookup tables and,
@@ -14,6 +50,9 @@ use acacia_render::RenderGraph;
 /// and the sky feature calls it while it builds its own graphs. The work
 /// then runs in exactly the pipelines that draw a sky.
 pub trait EnvironmentPassBuilder: Send + Sync + 'static {
+    /// Prepare immutable shared work from the one admitted frame receiver plan.
+    fn prepare_frame(&self, world: &mut World) -> Result<(), String>;
+
     /// Add the passes the frame's outputs share to the frame graph. See
     /// [`RenderFeature::build_frame`](acacia_render::RenderFeature::build_frame).
     /// `update` is when the pipeline drawing the sky wants the environment
@@ -36,7 +75,7 @@ pub trait EnvironmentPassBuilder: Send + Sync + 'static {
     fn build_sky(&self, graph: &mut RenderGraph, world: &World) -> bool;
 
     /// March the available cloud layer for this view.
-    fn build_clouds(&self, graph: &mut RenderGraph, world: &World);
+    fn build_clouds(&self, graph: &mut RenderGraph, world: &World, quality: CloudQuality);
 
     /// Compose the marched cloud transport after the view background.
     fn composite_clouds(&self, graph: &mut RenderGraph, world: &World);

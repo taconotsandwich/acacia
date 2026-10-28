@@ -3,22 +3,9 @@ use super::*;
 fn mirrored_face_camera_rays_match_the_shared_cube_convention() {
     let uv = Vec2::new(0.37, -0.21);
     for face in 0..6 {
-        let (direction, up) = face_axes(face);
-        let transform = GlobalTransform3D {
-            rotation: Quat::from_mat3(&Mat3::from_cols(up.cross(direction), up, direction)),
-            ..Default::default()
-        };
-        let camera = Camera3D {
-            projection: Projection::Perspective {
-                fov_y: std::f32::consts::FRAC_PI_2,
-                aspect: 1.0,
-                near: 0.05,
-                far: 1000.0,
-            },
-            ..Default::default()
-        };
-        // The copy mirrors X; texture V down maps to clip Y up.
-        let inverse = (camera.projection_matrix() * camera.view_matrix(&transform)).inverse();
+        let entity = World::new().spawn();
+        let planned = plan_probe_face(entity, Vec3::ZERO, u32::MAX, face);
+        let inverse = planned.receiver().inverse_view_projection;
         let got = inverse
             .project_point3(Vec3::new(-uv.x, -uv.y, 0.5))
             .normalize();
@@ -36,4 +23,28 @@ fn mirrored_face_camera_rays_match_the_shared_cube_convention() {
             "face{face}: {got:?} vs {expected:?}"
         );
     }
+}
+
+#[test]
+fn planned_probe_receiver_retains_actual_query_and_unjittered_camera() {
+    let entity = World::new().spawn();
+    let position = Vec3::new(12.0, 7.0, -4.0);
+    let planned = plan_probe_face(entity, position, 3, 4);
+    let receiver = planned.receiver();
+    assert!(receiver.capture);
+    assert_eq!(receiver.clip_margin, Vec2::ZERO);
+    assert_eq!(receiver.camera_entity, Some(entity));
+    assert_eq!(
+        receiver.zones,
+        Some(CurrentRenderZones {
+            point: acacia_render::ZonePoint::Point3D(position),
+            layers: u32::MAX,
+        })
+    );
+    assert_eq!(planned.job.camera.culling_mask, 3);
+    assert_eq!(
+        receiver.inverse_view_projection,
+        planned.view.view_projection.inverse()
+    );
+    assert!(receiver.corners().iter().all(|corner| corner.is_finite()));
 }

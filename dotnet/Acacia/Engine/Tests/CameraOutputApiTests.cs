@@ -114,6 +114,15 @@ public class CameraOutputApiTests
     }
 
     [Fact]
+    public void Camera3D_CutRejectsAnInvalidEntityBeforeFfi()
+    {
+        var camera = new Camera3D(FakeEntity(3));
+        camera.Entity = default;
+
+        Assert.Throws<InvalidEntityException>(() => camera.Cut());
+    }
+
+    [Fact]
     public void CameraLens_RoundTripsThroughNativeCameraData()
     {
         var lens = new CameraLens(18.66f, 1.4f, 3.5f, 9, 15.0f);

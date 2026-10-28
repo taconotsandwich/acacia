@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use acacia_core::Entity;
 use acacia_ecs::{Active, Query, Res, ResMut, Resource};
 use acacia_gpu::{api, GpuDevice, GpuError};
@@ -7,11 +9,32 @@ use crate::VolumetricClouds;
 
 #[derive(Default)]
 pub(crate) struct CloudNoiseState {
-    pub(crate) textures: Option<[api::Texture; 2]>,
+    pub(crate) textures: Option<Arc<[api::Texture; 2]>>,
     device: Option<acacia_gpu::GpuDeviceId>,
 }
 
 impl Resource for CloudNoiseState {}
+
+impl CloudNoiseState {
+    fn for_device(&mut self, gpu: &GpuDevice) {
+        if self.device != Some(gpu.id()) {
+            self.textures = None;
+            self.device = Some(gpu.id());
+        }
+    }
+
+    /// The pre-frame scan and an actually positive resolved field share
+    /// this one device/noise cache, while preparation still owns the stores.
+    pub(crate) fn ensure(&mut self, gpu: &GpuDevice) -> Result<(), GpuError> {
+        self.for_device(gpu);
+        if self.textures.is_none() {
+            let base = upload_volume(gpu, BASE_SIZE, &volume(BASE_SIZE, false))?;
+            let detail = upload_volume(gpu, DETAIL_SIZE, &volume(DETAIL_SIZE, true))?;
+            self.textures = Some(Arc::new([base, detail]));
+        }
+        Ok(())
+    }
+}
 
 pub(crate) fn upload_volume(
     gpu: &GpuDevice,
@@ -61,10 +84,7 @@ pub(crate) fn prepare_cloud_noise(
     let Some(gpu) = gpu else {
         return;
     };
-    if state.device != Some(gpu.id()) {
-        state.textures = None;
-        state.device = Some(gpu.id());
-    }
+    state.for_device(&gpu);
     if state.textures.is_some()
         || !clouds
             .iter()
@@ -72,11 +92,8 @@ pub(crate) fn prepare_cloud_noise(
     {
         return;
     }
-    let base = upload_volume(&gpu, BASE_SIZE, &volume(BASE_SIZE, false));
-    let detail = upload_volume(&gpu, DETAIL_SIZE, &volume(DETAIL_SIZE, true));
-    match (base, detail) {
-        (Ok(base), Ok(detail)) => state.textures = Some([base, detail]),
-        (Err(error), _) | (_, Err(error)) => tracing::warn!("Cloud noise upload failed: {error}"),
+    if let Err(error) = state.ensure(&gpu) {
+        tracing::warn!("Cloud noise upload failed: {error}");
     }
 }
 

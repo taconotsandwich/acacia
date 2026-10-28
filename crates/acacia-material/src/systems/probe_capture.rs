@@ -25,6 +25,7 @@ pub(crate) fn with_probe_capture_state<R>(
     let output = world.remove_resource::<CurrentRenderCameraOutput>();
     let zones = world.remove_resource::<CurrentRenderZones>();
     let history = world.remove_resource::<CurrentViewHistory>();
+    let cloud_shadow = world.remove_resource::<acacia_light3d::CloudShadowView>();
     let snapshot = world.remove_resource::<CaptureCamera3D>();
     let draws = world.remove_resource::<DrawLists>();
     let visibility = world.remove_resource::<VisibilityBitset3D>();
@@ -45,6 +46,7 @@ pub(crate) fn with_probe_capture_state<R>(
     restore(world, output);
     restore(world, zones);
     restore(world, history);
+    restore(world, cloud_shadow);
     restore(world, draws);
     restore(world, visibility);
     if let Some(uniforms) = uniforms {
@@ -57,15 +59,35 @@ pub(crate) fn with_probe_capture_state<R>(
     result
 }
 
-pub(crate) fn render_probe_face(
-    world: &mut World,
-    frame: &mut RenderPipelineFrame<'_>,
+pub(crate) struct ProbeFace {
+    pub face: u32,
+    job: CameraRenderJob,
+    view: CurrentRenderView,
+}
+
+impl ProbeFace {
+    pub fn receiver(&self) -> acacia_render::PlannedRenderView {
+        acacia_render::PlannedRenderView {
+            camera_entity: Some(self.job.entity),
+            inverse_view_projection: self.view.view_projection.inverse(),
+            clip_margin: Vec2::ZERO,
+            zones: Some(CurrentRenderZones {
+                point: acacia_render::ZonePoint::Point3D(self.job.transform.position),
+                layers: u32::MAX,
+            }),
+            environment_effects: self.job.settings.environment_effects,
+            capture: true,
+        }
+    }
+}
+
+/// Construct each retained face once for both receiver planning and rendering.
+pub(crate) fn plan_probe_face(
     entity: Entity,
     position: Vec3,
     culling_mask: u32,
     face: u32,
-    target: u64,
-) -> bool {
+) -> ProbeFace {
     let (direction, up) = face_axes(face);
     let transform = GlobalTransform3D {
         position,
@@ -80,7 +102,7 @@ pub(crate) fn render_probe_face(
             far: 1000.0,
         },
         culling_mask,
-        target_texture: target,
+        target_texture: 0,
         ..Default::default()
     };
     let settings = ActiveCameraSettings {
@@ -91,7 +113,7 @@ pub(crate) fn render_probe_face(
         draws_sky: true,
         environment_effects: acacia_render::EnvironmentEffects::ALL,
         pre_exposure: 1.0,
-        target_texture: Some(target),
+        target_texture: None,
         renderer: None,
         culling_mask,
     };
@@ -104,12 +126,26 @@ pub(crate) fn render_probe_face(
     };
     let view =
         acacia_render3d::current_render_view_from_camera3d(entity, &job.camera, &job.transform);
+    ProbeFace { face, job, view }
+}
+
+pub(crate) fn render_probe_face(
+    world: &mut World,
+    frame: &mut RenderPipelineFrame<'_>,
+    face: &ProbeFace,
+    target: u64,
+) -> bool {
+    let mut job = face.job.clone();
+    job.camera.target_texture = target;
+    job.settings.target_texture = Some(target);
+    let mut view = face.view;
+    view.target_texture = Some(target);
     let mut output = job.render_output(Some(view));
     output.capture = true;
-    output.zone_point = Some(acacia_render::ZonePoint::Point3D(position));
+    output.zone_point = Some(acacia_render::ZonePoint::Point3D(job.transform.position));
     output.zone_layers = u32::MAX;
     world.insert_resource(CaptureCamera3D {
-        entity,
+        entity: job.entity,
         camera: job.camera.clone(),
         transform: job.transform,
     });

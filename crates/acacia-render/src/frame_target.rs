@@ -195,6 +195,16 @@ impl FrameTarget {
         }
     }
 
+    /// The current failure, before outputs have necessarily rendered. External
+    /// features can keep failed shared producers from binding stale data.
+    pub fn render_failure(&self) -> Option<String> {
+        self.render_state
+            .lock()
+            .expect("frame render state poisoned")
+            .failure
+            .clone()
+    }
+
     pub(crate) fn begin_frame(&self) {
         *self
             .render_state
@@ -209,7 +219,7 @@ impl FrameTarget {
             .rendered = true;
     }
 
-    pub(crate) fn record_render_failure(&self, error: String) {
+    pub fn record_render_failure(&self, error: String) {
         self.render_state
             .lock()
             .expect("frame render state poisoned")

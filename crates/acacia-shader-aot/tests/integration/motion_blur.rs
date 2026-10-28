@@ -163,3 +163,59 @@ fn physical_shutter_setting_does_not_control_blur_amount() {
     );
     assert!(trails[0][2] >= 24);
 }
+
+#[test]
+fn zones_enable_motion_blur_and_control_amount_and_radius() {
+    use super::render2d_frame::loaded;
+    use acacia_post::MotionBlurOverride;
+    use acacia_zone::{Zone3D, ZoneProfile, ZoneValue};
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for samples in [1, 4] {
+        let mut view = BlurView::new(&gpu, samples, 1.0);
+        view.app
+            .world
+            .get_component_mut::<Camera3D>(view.camera)
+            .unwrap()
+            .effects = CameraEffects::NONE;
+        acacia_zone::install(&mut view.app.world);
+        acacia_post::register_zone_overrides(&mut view.app.world);
+        let zone = view.app.world.spawn();
+        let profile = |amount, radius| {
+            ZoneProfile::new().with(MotionBlurOverride {
+                enabled: ZoneValue::set(true),
+                amount: ZoneValue::set(amount),
+                max_blur_radius: ZoneValue::set(radius),
+            })
+        };
+        view.app.world.add_component(
+            zone,
+            Zone3D {
+                profile: loaded(profile(1.0, 0.1)),
+                ..Default::default()
+            },
+        );
+        view.app
+            .world
+            .add_component(zone, GlobalTransform3D::default());
+        view.frame(&gpu);
+        view.move_cube(16.0);
+        let edge = pixel(&view.frame(&gpu), 15);
+        assert!(
+            edge[0] >= 48 && edge[2] >= 24,
+            "zone blur at {samples}x: {edge:?}"
+        );
+        for (x, amount, radius) in [(24.0, 0.0, 0.1), (32.0, 1.0, 0.0)] {
+            view.app
+                .world
+                .get_component_mut::<Zone3D>(zone)
+                .unwrap()
+                .profile = loaded(profile(amount, radius));
+            view.move_cube(x);
+            let sharp = view.frame(&gpu);
+            assert!(Pixel::Reddish.matches(pixel(&sharp, x as u32 - 1)));
+            assert!(Pixel::Bluish.matches(pixel(&sharp, x as u32)));
+        }
+    }
+}

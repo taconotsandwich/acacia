@@ -65,6 +65,7 @@ fn receive(world: &mut World) {
     };
     let surfaces = world.resource_mut::<EditorSurfaces>();
     surfaces.viewport_view = (frame.viewport_view.0.index(), frame.viewport_view.1);
+    surfaces.viewport_follows_game_camera_effects = frame.viewport_follows_game_camera_effects;
     if let Some(status) = frame.game_view_camera_status {
         surfaces.camera_status = status;
     }

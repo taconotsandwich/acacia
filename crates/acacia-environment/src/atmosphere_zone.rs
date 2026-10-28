@@ -107,17 +107,25 @@ pub(crate) fn at_point(
 }
 
 #[cfg(feature = "runtime-render")]
+pub(crate) fn for_query(
+    world: &acacia_ecs::World,
+    base: &Atmosphere,
+    zones: Option<&acacia_render::CurrentRenderZones>,
+) -> Option<Atmosphere> {
+    zones.map_or_else(
+        || Some(base.clone()),
+        |zones| {
+            zones
+                .evaluate(world, AtmosphereOverride::inherit(base))
+                .apply(base)
+        },
+    )
+}
+
+#[cfg(feature = "runtime-render")]
 pub(crate) fn for_view(world: &acacia_ecs::World, base: &Atmosphere) -> Option<Atmosphere> {
-    world
-        .get_resource::<acacia_render::CurrentRenderZones>()
-        .map_or_else(
-            || Some(base.clone()),
-            |zones| {
-                zones
-                    .evaluate(world, AtmosphereOverride::inherit(base))
-                    .apply(base)
-            },
-        )
+    let zones = world.get_resource::<acacia_render::CurrentRenderZones>();
+    for_query(world, base, zones.as_deref())
 }
 
 #[cfg(all(test, feature = "runtime-render"))]

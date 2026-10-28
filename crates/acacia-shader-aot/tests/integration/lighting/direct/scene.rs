@@ -9,8 +9,8 @@ use std::sync::Arc;
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_core::AssetId;
 use acacia_ecs::{Entity, GlobalTransform3D};
-use acacia_gpu::{GpuDevice, TextureStore};
-use acacia_material::{MaterialStore, PbrMaterial};
+use acacia_gpu::{BufferStore, FrameUploadBatch, GpuDevice, TextureStore};
+use acacia_material::{CameraUniformBuffer, CameraUniforms, DrawLists, MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::camera::ExposureMode;
 use acacia_render::{
@@ -97,6 +97,10 @@ pub(in crate::lighting) fn shader_library(gpu: &GpuDevice) -> Arc<ShaderLibrary>
         (
             "acacia-light3d",
             acacia_light3d::shader_registry::VARIANT_SETS,
+        ),
+        (
+            "acacia-environment",
+            acacia_environment::shader_registry::VARIANT_SETS,
         ),
         ("lighting-direct-test", PROBE_SHADERS),
     ];
@@ -294,6 +298,10 @@ impl LitScene {
             .remove_feature("acacia::temporal_aa");
     }
 
+    pub(in crate::lighting) fn install_environment(&mut self) {
+        self.app.add_plugin(acacia_environment::EnvironmentPlugin);
+    }
+
     pub(in crate::lighting) fn world_mut(&mut self) -> &mut acacia_ecs::World {
         &mut self.app.world
     }
@@ -397,6 +405,75 @@ impl LitScene {
         self.app.world.add_component(entity, camera);
         self.app.world.add_component(entity, transform);
         entity
+    }
+
+    pub(in crate::lighting) fn render_retained_default(&mut self) -> (Frame, Mat4) {
+        {
+            let draws = self.app.world.resource::<DrawLists>();
+            assert!(
+                !draws.lit.is_empty() || !draws.gbuffer.is_empty() || !draws.forward_pbr.is_empty(),
+                "retained default output requires actual prepared PBR geometry"
+            );
+        }
+        let authored = self
+            .app
+            .world
+            .get_component::<Camera3D>(self.camera)
+            .unwrap()
+            .clone();
+        let transform = *self
+            .app
+            .world
+            .get_component::<GlobalTransform3D>(self.camera)
+            .unwrap();
+        let view = authored.view_matrix(&transform);
+        let proj = authored.projection_matrix();
+        let view_proj = proj * view;
+        let inverse = view_proj.inverse();
+        let (near, far) = match &authored.projection {
+            Projection::Perspective { near, far, .. } => (*near, *far),
+            _ => panic!("the existing direct-light scene uses a perspective camera"),
+        };
+        let uploaded = CameraUniforms {
+            view: view.to_cols_array_2d(),
+            proj: proj.to_cols_array_2d(),
+            view_proj: view_proj.to_cols_array_2d(),
+            inv_view_proj: inverse.to_cols_array_2d(),
+            camera_position: transform.position.to_array(),
+            near,
+            far,
+            frame_index: 0,
+            _pad_before_vec3: [0.0; 2],
+            _padding: [0.0; 3],
+            pre_exposure: 1.0,
+            unjittered_view_proj: view_proj.to_cols_array_2d(),
+            prev_view_proj: view_proj.to_cols_array_2d(),
+            jitter: [0.0; 2],
+            prev_jitter: [0.0; 2],
+        };
+        assert!(self.app.world.remove_component::<Camera3D>(self.camera));
+        let mut camera_buffer = self
+            .app
+            .world
+            .remove_resource::<CameraUniformBuffer>()
+            .unwrap();
+        let mut uploads = self
+            .app
+            .world
+            .remove_resource::<FrameUploadBatch>()
+            .unwrap();
+        camera_buffer.queue_upload(
+            &mut uploads,
+            &self.app.world.resource::<BufferStore>(),
+            &uploaded,
+        );
+        self.app.world.insert_resource(camera_buffer);
+        self.app.world.insert_resource(uploads);
+        acacia_material::render3d_pipeline_system(&mut self.app.world);
+        self.gpu.poll_wait().unwrap();
+        let frame = self.probe.frame(&self.gpu, self.clustered);
+        self.app.world.insert(self.camera, authored);
+        (frame, inverse)
     }
 
     pub(in crate::lighting) fn render(&mut self) -> Frame {

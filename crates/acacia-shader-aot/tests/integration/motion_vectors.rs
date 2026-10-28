@@ -600,3 +600,6 @@ mod teleport;
 
 #[path = "motion_vectors/water.rs"]
 mod water;
+
+#[path = "motion_vectors/cut.rs"]
+mod cut;

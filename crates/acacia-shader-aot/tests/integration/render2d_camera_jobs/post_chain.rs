@@ -146,15 +146,19 @@ fn a_2d_post_chain_tone_maps_the_linear_light_of_its_sprites() {
 /// Renders the frame once through an output pre-exposed by [`EXPOSURE`] that
 /// draws the active `Camera2D`'s layer.
 fn render_at_exposure(world: &mut World) {
-    drive_render_pipeline(world, |world, frame| {
-        frame.render_output(
-            world,
-            RenderOutputDescriptor {
-                pre_exposure: EXPOSURE,
-                ..Default::default()
-            },
-        );
-    });
+    drive_render_pipeline(
+        world,
+        |_| Ok(()),
+        |world, frame, ()| {
+            frame.render_output(
+                world,
+                RenderOutputDescriptor {
+                    pre_exposure: EXPOSURE,
+                    ..Default::default()
+                },
+            );
+        },
+    );
 }
 
 #[test]

@@ -5,7 +5,7 @@ use acacia_render::camera::{CameraRenderType, CurrentRenderCameraOutput};
 use acacia_render::{FrameTarget, RenderFeature, RenderGraph, RenderPipeline, RenderingPath};
 use acacia_render3d::{Camera3D, DrawIndexedIndirectArgs, IndirectDrawBuffer};
 
-struct CaptureError;
+pub(super) struct CaptureError;
 
 impl RenderFeature for CaptureError {
     fn id(&self) -> &'static str {

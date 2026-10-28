@@ -9,6 +9,17 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Render3dCommand) {
                 }
             }
         }
+        Render3dCommand::CutCamera3D { entity } => {
+            if world.is_alive(entity)
+                && world
+                    .get_component::<acacia_render3d::Camera3D>(entity)
+                    .is_some()
+            {
+                if let Some(store) = world.get_resource_mut::<acacia_render::ViewHistoryStore>() {
+                    store.cut_camera(entity);
+                }
+            }
+        }
         Render3dCommand::SetCameraOverlayStack { entity, overlays } => {
             if world.is_alive(entity) {
                 ensure_camera_overlay_stack(world).set_overlays(entity, overlays);

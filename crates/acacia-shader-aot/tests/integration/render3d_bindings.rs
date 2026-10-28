@@ -487,3 +487,19 @@ fn gpu_skinning_keeps_canonical_lightmap_uvs() {
     };
     render3d::vertex_uv::qualify(&gpu);
 }
+
+#[test]
+fn reduced_clouds_reach_surfaces_in_each_rendering_path() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::sky::clouds::qualify_depth(&gpu);
+}
+
+#[test]
+fn portable_reduced_clouds_reach_surfaces_in_each_rendering_path() {
+    let Some(gpu) = render3d::portable_gpu() else {
+        return;
+    };
+    render3d::sky::clouds::qualify_depth(&gpu);
+}

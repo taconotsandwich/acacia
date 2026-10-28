@@ -48,6 +48,18 @@ impl EditorServices {
         }
     }
 
+    pub fn set_follow_game_camera_effects(&self, enabled: bool) -> bool {
+        let enabled = enabled
+            && self
+                .project_root()
+                .and_then(|root| render_authoring_capabilities_for_project(&root).ok())
+                .is_some_and(|capabilities| capabilities.2);
+        self.render().set_follow_game_camera_effects(enabled);
+        self.render()
+            .request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+        self.render().follows_game_camera_effects()
+    }
+
     pub fn set_navigation_overlay_visible(&self, visible: bool) -> bool {
         let visible = visible
             && self

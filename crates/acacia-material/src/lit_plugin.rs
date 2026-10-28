@@ -3,8 +3,8 @@ use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Entity, GlobalTransform3D, Phase};
 use acacia_gpu::{BufferStore, FrameUploadBatch};
 use acacia_light3d::{
-    luminous_intensity, AtmosphereLight, DirectionalLight3D, DiscLight, PointLight3D, RectLight,
-    ShadowState, SpotLight3D,
+    luminous_intensity, AtmosphereLight, CloudShadowSun, DirectionalLight3D, DiscLight,
+    PointLight3D, RectLight, ShadowState, SpotLight3D, CLOUD_SHADOW_COOKIE_SLOT,
 };
 use acacia_render::RenderPipeline;
 use glam::{Vec2, Vec3};
@@ -66,7 +66,7 @@ impl Plugin for LitPlugin {
 }
 
 /// `GpuLight3D::params` for a light's authored shadow settings and
-/// atmosphere role. No light has a contact mask bit or a cookie yet.
+/// atmosphere role. The upload assigns the selected sun its cloud cookie.
 fn light_params(casts_shadows: bool, contact_shadows: bool, atmosphere_role: u32) -> [u32; 4] {
     let mut flags = 0;
     if casts_shadows {
@@ -127,6 +127,7 @@ pub fn prepare_lights(
     uploads: Option<ResMut<FrameUploadBatch>>,
     light_buf: Option<ResMut<LightBuffer3D>>,
     shadows: Option<Res<ShadowState>>,
+    cloud_sun: Option<Res<CloudShadowSun>>,
 ) {
     let (Some(buffers), Some(mut uploads), Some(mut light_buf)) = (buffers, uploads, light_buf)
     else {
@@ -163,11 +164,17 @@ pub fn prepare_lights(
                 color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
                 spot_angles: [0.0, 0.0, 0.0, 0.0],
                 shape: [0.0, 0.0, 0.0, (light.angular_diameter * 0.5).to_radians()],
-                params: light_params(
-                    light.casts_shadows,
-                    light.contact_shadows,
-                    atmosphere_role(light.atmosphere_light),
-                ),
+                params: {
+                    let mut params = light_params(
+                        light.casts_shadows,
+                        light.contact_shadows,
+                        atmosphere_role(light.atmosphere_light),
+                    );
+                    if cloud_sun.as_deref().is_some_and(|sun| sun.entity == entity) {
+                        params[3] = CLOUD_SHADOW_COOKIE_SLOT;
+                    }
+                    params
+                },
             },
         ));
     }

@@ -308,7 +308,7 @@ fn pbr_selected_entries_fit_their_lighting_variant_budget() {
                     .1;
                 assert_eq!(params.space, naga::AddressSpace::Uniform);
                 let shadowed = variant.defines.contains("HAS_SHADOWS");
-                let lighting_images = (if shadowed { 8 } else { 4 }) + u32::from(reflections);
+                let lighting_images = (if shadowed { 9 } else { 5 }) + u32::from(reflections);
                 let other_images = if set.name == PBR_GBUFFER.name {
                     10 + u32::from(*name == "fs_transmissive")
                 } else {
@@ -359,7 +359,6 @@ fn canonical_lookup_preserves_portable_pbr_binding_budget() {
                 if binding.group != 1 {
                     continue;
                 }
-                assert!(binding.binding != 13 && binding.binding != 14);
                 match module.types[global.ty].inner {
                     naga::TypeInner::Image {
                         class: naga::ImageClass::Sampled { .. } | naga::ImageClass::Depth { .. },
@@ -373,9 +372,9 @@ fn canonical_lookup_preserves_portable_pbr_binding_budget() {
             assert_eq!(
                 declared,
                 if shadowed {
-                    (8 + reflections, 4)
+                    (9 + reflections, 4)
                 } else {
-                    (4 + reflections, 2)
+                    (5 + reflections, 2)
                 }
             );
             for (index, entry) in module.entry_points.iter().enumerate() {

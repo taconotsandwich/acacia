@@ -405,6 +405,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_camera3d_clear_overlays();
         #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_camera3d_cut();
+        #[cfg(feature = "acacia-rendering3d")]
         fn acacia_camera3d_get();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_camera3d_get_convergence();
@@ -2669,6 +2671,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_camera3d_add_overlay as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_camera3d_clear_overlays as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_camera3d_cut as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_camera3d_get as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]

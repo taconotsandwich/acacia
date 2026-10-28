@@ -249,6 +249,46 @@ fn check_split_screen(
             );
         }
     }
+
+    set_lens(app, camera3d, blur, 0.1);
+    set_lens(app, right, blur, 0.1);
+    let features = app
+        .world
+        .resource::<RenderPipeline>()
+        .feature_info()
+        .into_iter()
+        .map(|feature| (feature.id, feature.enabled))
+        .collect::<Vec<_>>();
+    for suppressed in [camera3d, right] {
+        app.world
+            .insert_resource(acacia_post::CameraEffectAvailability {
+                camera: suppressed,
+                enabled: false,
+            });
+        let pixels = render(app, target, gpu);
+        for (camera, columns) in [camera3d, right].into_iter().zip(HALF_COLUMNS) {
+            let got = columns.map(|x| pixel(&pixels, x));
+            assert!(
+                shows_edge(got, camera != suppressed),
+                "view gate changed another output at {config}: {got:?}"
+            );
+            assert_eq!(
+                app.world.get_component::<Camera3D>(camera).unwrap().effects,
+                blur
+            );
+        }
+    }
+    app.world
+        .remove_resource::<acacia_post::CameraEffectAvailability>();
+    assert_eq!(
+        app.world
+            .resource::<RenderPipeline>()
+            .feature_info()
+            .into_iter()
+            .map(|feature| (feature.id, feature.enabled))
+            .collect::<Vec<_>>(),
+        features
+    );
 }
 
 #[test]
@@ -341,4 +381,58 @@ fn a_camera3d_spreads_highlights_out_of_focus_into_the_shape_of_its_lens_blades(
         left >= right + 6,
         "a triangle pointing right stands {left} pixels tall left of its middle and {right} right"
     );
+}
+
+#[test]
+fn zones_enable_and_cap_depth_of_field_for_each_camera_layer() {
+    use acacia_post::DepthOfFieldOverride;
+    use acacia_zone::{Zone3D, ZoneProfile, ZoneValue};
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for samples in [1, 4] {
+        let (mut app, target, camera) = composed_mixed_app(&gpu, false, &[], true, samples);
+        look_at_z0_from_z2(&mut app, camera, 1.0);
+        spawn_blue_plane(&mut app);
+        add_depth_of_field(&mut app, 0.1);
+        set_lens(&mut app, camera, CameraEffects::NONE, 0.1);
+        acacia_zone::install(&mut app.world);
+        acacia_post::register_zone_overrides(&mut app.world);
+        let zone = app.world.spawn();
+        let profile = |radius| {
+            ZoneProfile::new().with(DepthOfFieldOverride {
+                enabled: ZoneValue::set(true),
+                max_blur_radius: ZoneValue::set(radius),
+            })
+        };
+        app.world.add_component(
+            zone,
+            Zone3D {
+                profile: loaded(profile(0.1)),
+                ..Default::default()
+            },
+        );
+        app.world.add_component(zone, GlobalTransform3D::default());
+        let blurred = render(&mut app, &target, &gpu);
+        assert!(
+            shows_edge(COLUMNS.map(|x| pixel(&blurred, x)), true),
+            "the zone enables depth of field at {samples}x"
+        );
+        app.world
+            .get_component_mut::<Camera3D>(camera)
+            .unwrap()
+            .zone_layers = 2;
+        let outside = render(&mut app, &target, &gpu);
+        assert!(
+            shows_edge(COLUMNS.map(|x| pixel(&outside, x)), false),
+            "the other layer remains sharp at {samples}x"
+        );
+        app.world
+            .get_component_mut::<Camera3D>(camera)
+            .unwrap()
+            .zone_layers = 1;
+        app.world.get_component_mut::<Zone3D>(zone).unwrap().profile = loaded(profile(0.0));
+        let capped = render(&mut app, &target, &gpu);
+        assert_eq!(outside, capped, "a zero zone radius removes the blur");
+    }
 }

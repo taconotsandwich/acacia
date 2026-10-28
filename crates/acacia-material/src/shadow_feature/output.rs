@@ -1,5 +1,6 @@
 use super::*;
 use acacia_light3d::shadow::ShadowAtlasLayout;
+use acacia_render::frustum_corners_world;
 use acacia_render::{CurrentRenderView, RenderViewSpace};
 
 #[derive(Clone, Copy)]
@@ -115,6 +116,7 @@ fn fit_cascades(
             inverse,
             view_depth_to_ndc(splits[i], projection),
             view_depth_to_ndc(splits[i + 1], projection),
+            glam::Vec2::ZERO,
         );
         let (viewport, uv_rect) = if setup.cascade_array {
             (
@@ -134,20 +136,6 @@ fn fit_cascades(
             uv_rect,
         });
     }
-}
-
-pub(super) fn frustum_corners_world(inverse: Mat4, near_ndc: f32, far_ndc: f32) -> [Vec3; 8] {
-    [
-        Vec3::new(-1.0, -1.0, near_ndc),
-        Vec3::new(1.0, -1.0, near_ndc),
-        Vec3::new(-1.0, 1.0, near_ndc),
-        Vec3::new(1.0, 1.0, near_ndc),
-        Vec3::new(-1.0, -1.0, far_ndc),
-        Vec3::new(1.0, -1.0, far_ndc),
-        Vec3::new(-1.0, 1.0, far_ndc),
-        Vec3::new(1.0, 1.0, far_ndc),
-    ]
-    .map(|corner| inverse.project_point3(corner))
 }
 
 pub(super) fn view_depth_to_ndc(depth: f32, projection: Mat4) -> f32 {

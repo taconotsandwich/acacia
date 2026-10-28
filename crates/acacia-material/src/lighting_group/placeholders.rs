@@ -94,6 +94,7 @@ pub(super) fn constant_texture(
     gpu: &GpuDevice,
     label: &'static str,
     format: acacia_gpu::api::TextureFormat,
+    dimension: acacia_gpu::api::TextureDimension,
     value: &[u8],
 ) -> Result<Texture, GpuError> {
     let bytes_per_row = u32::try_from(value.len())
@@ -108,7 +109,7 @@ pub(super) fn constant_texture(
         size,
         mip_level_count: 1,
         sample_count: 1,
-        dimension: acacia_gpu::api::TextureDimension::D2,
+        dimension,
         format,
         usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING
             | acacia_gpu::api::TextureUsages::COPY_DST,

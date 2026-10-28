@@ -304,7 +304,11 @@ pub(in crate::lighting) struct Frame {
 
 impl Frame {
     pub(in crate::lighting) fn pixel(&self, x: u32, y: u32) -> glam::Vec3 {
-        self.pixels[(y * self.width + x) as usize].truncate()
+        self.rgba(x, y).truncate()
+    }
+
+    pub(in crate::lighting) fn rgba(&self, x: u32, y: u32) -> Vec4 {
+        self.pixels[(y * self.width + x) as usize]
     }
 }
 

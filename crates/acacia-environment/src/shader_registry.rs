@@ -80,6 +80,23 @@ const AERIAL_INCLUDES: &[(&str, &str)] = &[
 ];
 
 const CLOUD_INCLUDES: &[(&str, &str)] = &[
+    (
+        "shaders/clouds/history.wgsl",
+        include_str!("../../../shaders/clouds/history.wgsl"),
+    ),
+    (
+        "shaders/clouds/reconstruct.wgsl",
+        include_str!("../../../shaders/clouds/reconstruct.wgsl"),
+    ),
+    (
+        "shaders/clouds/interval.wgsl",
+        include_str!("../../../shaders/clouds/interval.wgsl"),
+    ),
+    FULLSCREEN,
+    (
+        "shaders/clouds/ray.wgsl",
+        include_str!("../../../shaders/clouds/ray.wgsl"),
+    ),
     CUBE_FACE,
     SH_L2,
     ATMOSPHERE,
@@ -102,7 +119,39 @@ const CLOUD_INCLUDES: &[(&str, &str)] = &[
     ),
 ];
 
+const CLOUD_SHADOW_INCLUDES: &[(&str, &str)] = &[
+    (
+        "shaders/clouds/interval.wgsl",
+        include_str!("../../../shaders/clouds/interval.wgsl"),
+    ),
+    ATMOSPHERE,
+    CONSTANTS,
+    SH_L2,
+    (
+        "shaders/clouds/march.wgsl",
+        include_str!("../../../shaders/clouds/march.wgsl"),
+    ),
+    (
+        "shaders/light/cloud_shadow_types.wgsl",
+        include_str!("../../../shaders/light/cloud_shadow_types.wgsl"),
+    ),
+];
+
 pub const VARIANT_SETS: &[ShaderVariantSet] = &[
+    ShaderVariantSet {
+        name: "cloud_resolve",
+        root_path: "shaders/clouds/resolve.wgsl",
+        root_source: include_str!("../../../shaders/clouds/resolve.wgsl"),
+        includes: CLOUD_INCLUDES,
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "cloud_shadow_cache",
+        root_path: "shaders/clouds/shadow.wgsl",
+        root_source: include_str!("../../../shaders/clouds/shadow.wgsl"),
+        includes: CLOUD_SHADOW_INCLUDES,
+        define_sets: &[&[]],
+    },
     ShaderVariantSet {
         name: "cloud_capture",
         root_path: "shaders/clouds/capture.wgsl",
@@ -121,7 +170,7 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
         name: "cloud_composite",
         root_path: "shaders/clouds/composite.wgsl",
         root_source: include_str!("../../../shaders/clouds/composite.wgsl"),
-        includes: &[FULLSCREEN],
+        includes: CLOUD_INCLUDES,
         define_sets: &[&[]],
     },
     ShaderVariantSet {

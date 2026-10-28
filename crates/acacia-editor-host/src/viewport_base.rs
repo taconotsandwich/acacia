@@ -33,6 +33,7 @@ pub struct ViewportRenderer {
     scale_factor: f64,
     frame: Vec<u8>,
     view_mode: ViewportViewMode,
+    follow_game_camera_effects: bool,
     selected_node: Option<String>,
     extension_gizmos: Vec<GizmoLine>,
 }
@@ -47,6 +48,7 @@ impl ViewportRenderer {
             scale_factor: 1.0,
             frame: opaque_black(width, height),
             view_mode: ViewportViewMode::D3,
+            follow_game_camera_effects: false,
             selected_node: None,
             extension_gizmos: Vec::new(),
         }
@@ -211,6 +213,18 @@ impl ViewportRenderer {
 
     pub fn gpu_ready(&self) -> bool {
         false
+    }
+
+    pub fn needs_more_frames(&self) -> bool {
+        false
+    }
+
+    pub fn follows_game_camera_effects(&self) -> bool {
+        self.follow_game_camera_effects
+    }
+
+    pub fn set_follow_game_camera_effects(&mut self, enabled: bool) {
+        self.follow_game_camera_effects = enabled;
     }
 
     pub fn has_pending_readback(&self) -> bool {

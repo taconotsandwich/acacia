@@ -32,36 +32,45 @@ fn ltc_edge(a: vec3<f32>, b: vec3<f32>) -> vec3<f32> {
     let y = abs(x);
     let fit = (0.8543985 + (0.4965155 + 0.0145206 * y) * y)
         / (3.4175940 + (4.1616724 + y) * y);
-    let theta_over_sin = select(0.5 * inverseSqrt(max(1.0 - x * x, 1e-7)) - fit, fit, x > 0.0);
+    if (x > 0.0) {
+        return cross(a, b) * fit;
+    }
+    let theta_over_sin = 0.5 * inverseSqrt(max(1.0 - x * x, 1e-7)) - fit;
     return cross(a, b) * theta_over_sin;
 }
 
-// The clipped form factor of the rect at `centre` with half extents
-// `half_x` and `half_y` along its axes, seen through `m` from the shaded
-// point. The corners wind so the sum points toward a rect that faces the
-// point.
-fn ltc_rect(m: mat3x3<f32>, centre: vec3<f32>, half_x: vec3<f32>, half_y: vec3<f32>) -> f32 {
-    let p0 = normalize(m * (centre - half_x - half_y));
-    let p1 = normalize(m * (centre - half_x + half_y));
-    let p2 = normalize(m * (centre + half_x + half_y));
-    let p3 = normalize(m * (centre + half_x - half_y));
+// The clipped form factor of ordered corner rays, projected onto normal.
+// The same vector integral works in world space for diffuse and in the
+// transformed lobe's coordinates for specular and coat.
+fn ltc_rect(corners: mat4x3<f32>, normal: vec3<f32>) -> f32 {
+    let heights = vec4<f32>(
+        dot(corners[0], normal),
+        dot(corners[1], normal),
+        dot(corners[2], normal),
+        dot(corners[3], normal),
+    );
+    if (all(heights <= vec4<f32>(0.0))) {
+        return 0.0;
+    }
+    let p0 = normalize(corners[0]);
+    let p1 = normalize(corners[1]);
+    let p2 = normalize(corners[2]);
+    let p3 = normalize(corners[3]);
     let sum = ltc_edge(p0, p1) + ltc_edge(p1, p2) + ltc_edge(p2, p3) + ltc_edge(p3, p0);
+    if (all(heights >= vec4<f32>(0.0))) {
+        return max(dot(sum, normal), 0.0);
+    }
     let form_factor = length(sum);
     if (form_factor <= 0.0) {
         return 0.0;
     }
-    return ltc_clipped(form_factor, sum.z / form_factor);
+    return ltc_clipped(form_factor, dot(sum, normal) / form_factor);
 }
 
-// The clipped form factor of the disc at `centre` with radii `radius_x` and
-// `radius_y` along its axes, seen through `m` from the shaded point. Through
-// `m` the disc is an ellipse and the directions to it an elliptic cone
-// w^T Q w <= 0, whose vector form factor follows from Q's eigenvalues: two
-// positive, e1 and e2, and one negative, e3, along the cone's axis.
-fn ltc_disc(m: mat3x3<f32>, centre: vec3<f32>, radius_x: vec3<f32>, radius_y: vec3<f32>) -> f32 {
-    let c = m * centre;
-    let v1 = m * radius_x;
-    let v2 = m * radius_y;
+// The clipped form factor of an ellipse with centre c and conjugate
+// radii v1 and v2, projected onto normal. Its directions form an elliptic
+// cone whose vector form factor follows from its quadratic eigenvalues.
+fn ltc_disc(c: vec3<f32>, v1: vec3<f32>, v2: vec3<f32>, normal: vec3<f32>) -> f32 {
     // The ellipse's principal axes from the eigenvectors of the Gram matrix
     // of its conjugate radii v1 and v2.
     let d11 = dot(v1, v1);
@@ -137,7 +146,7 @@ fn ltc_disc(m: mat3x3<f32>, centre: vec3<f32>, radius_x: vec3<f32>, radius_y: ve
     let direction = normalize(
         axis1 * (a * x0 / (a - e3)) + axis2 * (b * y0 / (b - e3)) + axis3,
     );
-    return ltc_clipped(form_factor, direction.z);
+    return ltc_clipped(form_factor, dot(direction, normal));
 }
 
 // The tangent frame of `normal` with `view_dir` in its xz plane, which the
@@ -170,34 +179,88 @@ fn ltc_albedo(roughness: f32, n_dot_v: f32) -> vec2<f32> {
     return ltc_texel(vec2<f32>(roughness, sqrt(1.0 - n_dot_v)), 1).xy;
 }
 
-// The clipped form factor of `light` seen from `world_pos` through `m`.
-fn area_form_factor(light: GpuLight3D, world_pos: vec3<f32>, m: mat3x3<f32>) -> f32 {
-    let half_x = light.shape.xyz;
-    let half_y = cross(light.direction_type.xyz, normalize(half_x)) * light.shape.w;
-    let centre = light.position_range.xyz - world_pos;
-    if (light.direction_type.w < 3.5) {
-        return ltc_rect(m, centre, half_x, half_y);
-    }
-    return ltc_disc(m, centre, half_x, half_y);
-}
-
-// The specular lobe's form factor and its F0 and F90 weights, for a GGX
-// lobe of perceptual `roughness` about `normal`.
-struct AreaLobe {
-    form_factor: f32,
-    albedo: vec2<f32>,
+// Material and view terms shared by every accepted area light at this pixel.
+struct AreaSurface {
+    specular_transform: mat3x3<f32>,
+    diffuse_normal: vec3<f32>,
+    specular_weight: vec3<f32>,
+    diffuse_weight: vec3<f32>,
+    coat_transform: mat3x3<f32>,
+    coat_weight: f32,
+    coat_transmission: f32,
 };
 
-fn area_lobe(
-    light: GpuLight3D,
-    world_pos: vec3<f32>,
-    normal: vec3<f32>,
-    view_dir: vec3<f32>,
-    roughness: f32,
-) -> AreaLobe {
+fn prepare_area_surface(surface: PbrSurface, view_dir: vec3<f32>) -> AreaSurface {
+    let normal = surface.normal;
     let n_dot_v = clamp(dot(normal, view_dir), 1e-4, 1.0);
-    let m = ltc_inverse(roughness, n_dot_v) * ltc_frame(normal, view_dir);
-    return AreaLobe(area_form_factor(light, world_pos, m), ltc_albedo(roughness, n_dot_v));
+    let f0 = surface_f0(surface);
+    let f90 = surface_f90(surface);
+    let albedo = ltc_albedo(surface.roughness, n_dot_v);
+    var prepared: AreaSurface;
+    prepared.specular_transform = ltc_inverse(surface.roughness, n_dot_v)
+        * ltc_frame(normal, view_dir);
+    prepared.diffuse_normal = surface_diffuse_normal(surface);
+    prepared.specular_weight = f0 * (albedo.x - albedo.y) + vec3<f32>(f90) * albedo.y;
+    prepared.diffuse_weight = (vec3<f32>(1.0) - fresnel_schlick_color_f90(n_dot_v, f0, f90))
+        * (1.0 - surface.metallic) * (1.0 - surface.transmission);
+    prepared.coat_transmission = 1.0;
+    if (!(surface.clearcoat <= 0.0)) {
+        let coat_normal = surface.clearcoat_normal;
+        let coat_n_dot_v = clamp(dot(coat_normal, view_dir), 1e-4, 1.0);
+        let coat_roughness = max(surface.clearcoat_roughness, 0.04);
+        let coat_albedo = ltc_albedo(coat_roughness, coat_n_dot_v);
+        prepared.coat_transform = ltc_inverse(coat_roughness, coat_n_dot_v)
+            * ltc_frame(coat_normal, view_dir);
+        prepared.coat_weight = surface.clearcoat
+            * (0.04 * (coat_albedo.x - coat_albedo.y) + coat_albedo.y);
+        prepared.coat_transmission = 1.0
+            - fresnel_schlick_f90(coat_n_dot_v, 0.04, 1.0) * surface.clearcoat;
+    }
+    return prepared;
+}
+
+// Only the fitted specular lobes need a coordinate transform. Diffuse's
+// orthonormal tangent frame would leave this vector integral unchanged.
+fn area_form_factors(
+    light_kind: f32,
+    centre: vec3<f32>,
+    half_x: vec3<f32>,
+    half_y: vec3<f32>,
+    prepared: ptr<function, AreaSurface>,
+    has_coat: bool,
+) -> vec3<f32> {
+    let normal = vec3<f32>(0.0, 0.0, 1.0);
+    var factors: vec3<f32>;
+    if (light_kind < 3.5) {
+        let corners = mat4x3<f32>(
+            centre - half_x - half_y,
+            centre - half_x + half_y,
+            centre + half_x + half_y,
+            centre + half_x - half_y,
+        );
+        factors.x = ltc_rect((*prepared).specular_transform * corners, normal);
+        factors.y = ltc_rect(corners, (*prepared).diffuse_normal);
+        if (has_coat) {
+            factors.z = ltc_rect((*prepared).coat_transform * corners, normal);
+        }
+    } else {
+        let specular = (*prepared).specular_transform;
+        factors.x = ltc_disc(specular * centre, specular * half_x, specular * half_y, normal);
+        let diffuse_normal = (*prepared).diffuse_normal;
+        let diffuse_height = dot(centre, diffuse_normal);
+        let diffuse_radius = length(vec2<f32>(
+            dot(half_x, diffuse_normal),
+            dot(half_y, diffuse_normal),
+        ));
+        if (diffuse_height + diffuse_radius > 0.0) {
+            factors.y = ltc_disc(centre, half_x, half_y, diffuse_normal);
+        }
+        if (has_coat) {
+            let coat = (*prepared).coat_transform;
+            factors.z = ltc_disc(coat * centre, coat * half_x, coat * half_y, normal);
+        }
+    }
+    return factors;
 }
 
 // How much of an area light reaches `distance` from its centre: all of it
@@ -325,6 +388,8 @@ fn shade_area_light(
     world_pos: vec3<f32>,
     view_dir: vec3<f32>,
     profile: DiffusionProfile,
+    prepared_surface: ptr<function, AreaSurface>,
+    surface_ready: ptr<function, bool>,
 ) -> PbrLighting {
     // A one-sided emitter lights only what lies in front of it.
     if (dot(world_pos - light.position_range.xyz, light.direction_type.xyz) <= 0.0) {
@@ -337,27 +402,36 @@ fn shade_area_light(
     if (window <= 0.0) {
         return no_pbr_lighting();
     }
+    let half_x = light.shape.xyz;
+    let half_y = cross(light.direction_type.xyz, normalize(half_x)) * light.shape.w;
+    let centre = light.position_range.xyz - world_pos;
     let luminance = light.color_intensity.xyz * light.color_intensity.w * window;
-    let normal = surface.normal;
-    let n_dot_v = clamp(dot(normal, view_dir), 1e-4, 1.0);
-    let f0 = surface_f0(surface);
-    let f90 = surface_f90(surface);
-
-    let lobe = area_lobe(light, world_pos, normal, view_dir, surface.roughness);
-    let specular = (f0 * (lobe.albedo.x - lobe.albedo.y) + vec3<f32>(f90) * lobe.albedo.y)
-        * lobe.form_factor;
-    let kd = (vec3<f32>(1.0) - fresnel_schlick_color_f90(n_dot_v, f0, f90))
-        * (1.0 - surface.metallic) * (1.0 - surface.transmission);
-    let diffuse = kd
-        * area_form_factor(light, world_pos, ltc_frame(surface_diffuse_normal(surface), view_dir));
+    if (!*surface_ready) {
+        *prepared_surface = prepare_area_surface(surface, view_dir);
+        *surface_ready = true;
+    }
+    let factors = area_form_factors(
+        light.direction_type.w, centre, half_x, half_y, prepared_surface, !(surface.clearcoat <= 0.0),
+    );
+    let specular = (*prepared_surface).specular_weight * factors.x;
+    let diffuse = (*prepared_surface).diffuse_weight * factors.y;
     var transmitted = vec3<f32>(0.0);
     let thin_mask = surface_subsurface_mask(surface) * (1.0 - surface.metallic);
     if thin_mask > 0.0 {
-        let back_form = area_form_factor(light, world_pos, ltc_frame(-normal, view_dir));
+        let back = -surface.normal;
+        var back_form: f32;
+        if light.direction_type.w < 3.5 {
+            back_form = ltc_rect(mat4x3<f32>(
+                centre - half_x - half_y, centre - half_x + half_y,
+                centre + half_x + half_y, centre + half_x - half_y,
+            ), back);
+        } else {
+            back_form = ltc_disc(centre, half_x, half_y, back);
+        }
         if back_form > 0.0 {
             transmitted = thin_transmittance(profile, surface.thickness,
-                thin_area_entry(light, world_pos, normal, profile.transmission.w),
-                max(dot(normal, view_dir), 0.0))
+                thin_area_entry(light, world_pos, surface.normal, profile.transmission.w),
+                max(dot(surface.normal, view_dir), 0.0))
                 * (thin_mask * back_form) * luminance;
         }
     }
@@ -369,16 +443,9 @@ fn shade_area_light(
         return base;
     }
 
-    // Clearcoat: a GGX lobe of the coat's roughness about its own normal,
-    // F0 0.04, over the base dimmed by the coat's Fresnel at the view.
-    let coat_normal = surface.clearcoat_normal;
-    let coat_n_dot_v = clamp(dot(coat_normal, view_dir), 1e-4, 1.0);
-    let coat_roughness = max(surface.clearcoat_roughness, 0.04);
-    let coat_lobe = area_lobe(light, world_pos, coat_normal, view_dir, coat_roughness);
-    let coat = surface.clearcoat * (0.04 * (coat_lobe.albedo.x - coat_lobe.albedo.y)
-        + coat_lobe.albedo.y) * coat_lobe.form_factor * luminance;
-    let fcc = fresnel_schlick_f90(coat_n_dot_v, 0.04, 1.0) * surface.clearcoat;
-    base = scale_pbr_lighting(base, 1.0 - fcc);
+    // The coat's geometry still depends on this light; its material terms do not.
+    let coat = (*prepared_surface).coat_weight * factors.z * luminance;
+    base = scale_pbr_lighting(base, (*prepared_surface).coat_transmission);
     base.specular = base.specular + coat;
     return base;
 }

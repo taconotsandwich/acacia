@@ -1,0 +1,102 @@
+use super::*;
+use acacia_ecs::World;
+use acacia_gpu::{TextureFormat, TextureHandle};
+use acacia_render::{FrameTarget, FrameTargetKind, RenderTargetSettings};
+
+fn target_world() -> World {
+    let mut world = World::new();
+    world.insert_resource(FrameTarget::imported(
+        FrameTargetKind::Test,
+        TextureHandle::PLACEHOLDER,
+        1920,
+        1080,
+        TextureFormat::Rgba8UnormSrgb,
+    ));
+    world.insert_resource(RenderTargetSettings {
+        render_scale: 0.5,
+        ..Default::default()
+    });
+    world.register_component::<Camera3D>("Camera3D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world
+}
+
+#[test]
+fn exclusive_camera_receiver_matches_the_retained_output_and_actual_scaled_extent() {
+    let mut world = target_world();
+    for (priority, layers) in [(1, 3), (10, 7)] {
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            Camera3D {
+                priority,
+                zone_layers: layers,
+                viewport: CameraViewport {
+                    width: 0.5,
+                    ..CameraViewport::FULL
+                },
+                ..Default::default()
+            },
+        );
+        world.add_component(
+            entity,
+            GlobalTransform3D {
+                position: Vec3::new(7.0, 12.0, -4.0),
+                ..Default::default()
+            },
+        );
+        if priority == 1 {
+            world.insert_resource(ExclusiveCamera3D(entity));
+        }
+    }
+    let plan = prepare(&mut world).unwrap();
+    assert_eq!(plan.jobs.len(), 1);
+    assert!(plan.default_output.is_none());
+    let output = plan.jobs[0].1.as_ref().unwrap();
+    let receivers = world.resource::<FrameRenderViews>();
+    assert_eq!(receivers.0.len(), 1);
+    let receiver = receivers.0[0];
+    assert_eq!(receiver.camera_entity, output.camera_entity);
+    assert_eq!(
+        receiver.zones,
+        Some(acacia_render::CurrentRenderZones {
+            point: acacia_render::ZonePoint::Point3D(Vec3::new(7.0, 12.0, -4.0)),
+            layers: 3,
+        })
+    );
+    assert_eq!(receiver.clip_margin, Vec2::new(1.0 / 480.0, 1.0 / 540.0));
+    assert_eq!(
+        receiver.inverse_view_projection,
+        output.view.unwrap().unjittered_view_projection.inverse()
+    );
+    assert!(receiver.corners().iter().all(|point| point.is_finite()));
+}
+
+#[test]
+fn retained_fallback_uses_the_uploaded_inverse_and_no_invented_zone_query() {
+    let inverse = Mat4::from_translation(Vec3::new(11.0, 17.0, -23.0));
+    let mut uniforms: CameraUniforms = bytemuck::Zeroable::zeroed();
+    uniforms.inv_view_proj = inverse.to_cols_array_2d();
+    uniforms.view_proj = inverse.inverse().to_cols_array_2d();
+    uniforms.unjittered_view_proj = Mat4::IDENTITY.to_cols_array_2d();
+    let output = RenderOutputDescriptor::default();
+    let receiver = retained_receiver(&uniforms, &output);
+    assert_eq!(receiver.inverse_view_projection, inverse);
+    assert_eq!(receiver.clip_margin, Vec2::ZERO);
+    assert!(receiver.zones.is_none());
+    assert!(receiver.camera_entity.is_none());
+    assert_eq!(
+        receiver.corners()[0],
+        inverse.project_point3(Vec3::new(-1.0, -1.0, 0.0))
+    );
+    assert_eq!(receiver.environment_effects, output.environment_effects);
+}
+
+#[test]
+fn no_camera_or_retained_upload_publishes_no_fabricated_3d_receiver() {
+    let mut world = target_world();
+    let plan = prepare(&mut world).unwrap();
+    assert!(plan.default_output.is_some());
+    assert!(plan.jobs.is_empty());
+    assert!(world.resource::<FrameRenderViews>().0.is_empty());
+}

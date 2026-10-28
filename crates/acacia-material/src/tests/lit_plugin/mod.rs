@@ -599,3 +599,6 @@ fn prepare_lights_keeps_shadow_slots_independent_for_co_resident_area_components
     };
     shadow_slots::check_co_resident_components(world);
 }
+
+#[path = "cloud_cookie.rs"]
+mod prepare_lights_cloud_cookie;

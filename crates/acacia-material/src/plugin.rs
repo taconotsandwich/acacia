@@ -5,7 +5,7 @@ use acacia_light3d::shadow::{ShadowConfig, ShadowState};
 use acacia_loader::AssetServer;
 use acacia_post::{
     adapt_camera_exposure, install_exposure_meter, read_back_view_luminance, CompositeFeature,
-    ExposureMeterFeature, TonemapFeature,
+    ExposureMeterFeature, TemporalAaFeature, TonemapFeature,
 };
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::{
@@ -176,6 +176,7 @@ impl Plugin for UnlitPlugin {
         // and the post effects; it adds nothing for the other cameras.
         pipeline.add_feature(Box::new(ExposureMeterFeature));
         pipeline.add_feature(Box::new(ImmediateDepthFeature));
+        pipeline.add_feature(Box::new(TemporalAaFeature::new()));
         pipeline.add_feature(Box::new(TonemapFeature::new()));
         pipeline.add_feature(Box::new(CompositeFeature));
         pipeline.add_feature(Box::new(ImmediateOverlayFeature));

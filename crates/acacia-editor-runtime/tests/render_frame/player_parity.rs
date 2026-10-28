@@ -31,11 +31,15 @@ use super::{compiled_ui_document, one_render_at_a_time, project_manifest};
 #[path = "scene_readiness.rs"]
 mod scene_readiness;
 
+#[path = "player_parity/player.rs"]
+mod player;
+pub(super) use player::start_player;
+
 pub(super) const WIDTH: u32 = 64;
 pub(super) const HEIGHT: u32 = 48;
 const GENERATION: u64 = 1;
 /// How long either side may take to load what the world names.
-const SETTLE_TIMEOUT: Duration = Duration::from_secs(30);
+pub(super) const SETTLE_TIMEOUT: Duration = Duration::from_secs(30);
 
 const TEXTURE_ID: &str = "22222222-2222-4222-8222-222222222222";
 const ATLAS_ID: &str = "33333333-3333-4333-8333-333333333333";
@@ -397,7 +401,7 @@ fn publish(project: &Path, assets: &[ImportedAsset]) {
 }
 
 /// Where the asset's source would sit in the project.
-fn source_path(asset: &ImportedAsset) -> String {
+pub(super) fn source_path(asset: &ImportedAsset) -> String {
     format!("assets/{}.source", asset.id)
 }
 
@@ -463,7 +467,7 @@ fn present_in_play_child(world: &NodeFile, project: &Path, temp: &Path) -> Vec<u
     backend
         .enter(world, project)
         .unwrap_or_else(|error| panic!("enter play: {error}"));
-    let pixels = settle("the play child", shows_the_fixture, || {
+    let pixels = settle("the play child", shows_the_fixture, |_| {
         backend.step(1).expect("step");
         let frame = ring.begin_read(0).expect("the session presented a frame");
         tight_rows(frame.bytes(), ring.row_stride())
@@ -485,101 +489,8 @@ pub(super) fn render_in_built_player(
     (width, height): (u32, u32),
     shows: fn(&[u8]) -> bool,
 ) -> Option<Vec<u8>> {
-    let manifest =
-        acacia_project::manifest::ProjectManifest::load(project).expect("load project manifest");
-    let packages = manifest
-        .resolve_engine_packages()
-        .expect("resolve engine packages")
-        .enabled()
-        .to_vec();
-    let renderers = acacia_render::config::compile_project_renderers(
-        project,
-        &acacia_asset::ImportTarget::editor(),
-        &packages,
-    )
-    .expect("compile project renderers");
-    std::fs::create_dir_all(data).expect("create data");
-    std::fs::write(
-        data.join("runtime.bin"),
-        acacia_loader::binary_manifest::encode(&RuntimeManifest {
-            engine_identity: acacia_engine_identity::compiled(),
-            project_name: "PlayerParity".to_string(),
-            startup_world: None,
-            startup_node_bin: None,
-            engine_packages: packages,
-            project_settings: Vec::new(),
-            graphics: GraphicsManifest {
-                device_preference: GraphicsPreference::Auto,
-                software_adapter: ManifestAdapterPolicy::Forbid,
-            },
-            max_save_slots: 10,
-            persistence_encryption: "none".to_string(),
-            persistence_integrity: "none".to_string(),
-            persistence_secret_key_env: None,
-            embedded_native_plugins: Vec::new(),
-            native_plugins: Vec::new(),
-            renderers,
-        }),
-    )
-    .expect("write runtime manifest");
-    pack(data, assets);
-
-    let config = super::graphics_config();
-    let device = gpu_or_skip(GpuDevice::new_with_config(&config))?;
-    let shaders = Arc::new(
-        acacia_shader::ShaderLibrary::decode(include_bytes!(env!(
-            "ACACIA_EDITOR_RUNTIME_SHADER_LIBRARY_PATH"
-        )))
-        .expect("decode shader library"),
-    );
-    let world = world.clone();
-    let mut app = acacia_runtime::build_app(
-        acacia_runtime::AppBoot::at(data)
-            .graphics(acacia_runtime::PlayerGraphics::Device { device, shaders })
-            .prepare(move |app, _| {
-                let (canonical, issues) = canonicalize_node_components(
-                    &world,
-                    &app.world.resource::<NodeComponentRegistry>(),
-                );
-                if !issues.is_empty() {
-                    return Err(issues.join("; "));
-                }
-                load_node_file_into_world(&mut app.world, &canonical)
-                    .map_err(|error| error.to_string())?;
-                let primary = {
-                    let window = app.world.resource_mut::<WindowState>();
-                    window.width = width;
-                    window.height = height;
-                    window.clone()
-                };
-                app.world
-                    .resource_mut::<Windows>()
-                    .sync_primary_state(&primary);
-                app.world.insert_resource(ScreenSize { width, height });
-                let target = {
-                    let gpu = app.world.resource::<GpuDevice>().clone();
-                    let textures = app.world.resource_mut::<TextureStore>();
-                    FrameTargetDescriptor::game_view(width, height)
-                        .with_debug_readback()
-                        .create(&gpu, textures)
-                };
-                app.world.insert_resource(target);
-                Ok(())
-            }),
-    )
-    .unwrap_or_else(|error| panic!("boot the player: {error}"));
-
-    let pixels = settle("the built player", shows, || {
-        app.update();
-        let gpu = app.world.resource::<GpuDevice>().clone();
-        let target = app.world.resource::<FrameTarget>();
-        let textures = app.world.resource::<TextureStore>();
-        let texture = textures
-            .texture(target.texture)
-            .expect("frame target texture");
-        pollster::block_on(read_texture_rgba8(&gpu, texture, width, height))
-    });
-    Some(pixels)
+    let mut player = start_player(world, project, assets, data, (width, height))?;
+    Some(settle("the built player", shows, |_| player.next_frame()))
 }
 
 /// Tick until a frame `shows` the world and the next frame is the same,
@@ -587,19 +498,21 @@ pub(super) fn render_in_built_player(
 pub(super) fn settle(
     side: &str,
     shows: fn(&[u8]) -> bool,
-    mut next_frame: impl FnMut() -> Vec<u8>,
+    mut next_frame: impl FnMut(Instant) -> Vec<u8>,
 ) -> Vec<u8> {
     let deadline = Instant::now() + SETTLE_TIMEOUT;
-    let mut previous = next_frame();
+    let mut previous = next_frame(deadline);
     loop {
-        let frame = next_frame();
+        let frame = next_frame(deadline);
         if frame == previous && shows(&frame) {
             return frame;
         }
         assert!(
             Instant::now() < deadline,
             "{side} never settled on a frame showing the world; \
-             the last frame's colours were {:?}",
+             consecutive_equal={}, shows_world={}; the last frame's colours were {:?}",
+            frame == previous,
+            shows(&frame),
             colour_counts(&frame)
         );
         previous = frame;

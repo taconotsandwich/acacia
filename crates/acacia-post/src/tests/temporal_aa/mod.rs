@@ -369,3 +369,13 @@ fn temporal_resolve_requests_frames_until_it_settles_and_restarts_after_a_change
         "an inactive effect leaves no stale request"
     );
 }
+
+#[test]
+fn a_2d_view_keeps_its_unresolved_scene_color() {
+    let mut world = World::new();
+    render_view(&mut world, perspective_view());
+    world.resource_mut::<CurrentRenderView>().space = RenderViewSpace::World2D;
+    let mut graph = scene_graph(true, false);
+    TemporalAaFeature::new().build(&mut graph, &world);
+    assert_eq!(graph.scene_color(), "hdr");
+}

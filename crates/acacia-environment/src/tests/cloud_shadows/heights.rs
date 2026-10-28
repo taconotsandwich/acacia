@@ -1,0 +1,165 @@
+use super::*;
+use acacia_core::AssetId;
+use acacia_ecs::GlobalTransform3D;
+use acacia_gpu::TexturePool;
+use acacia_loader::Handle;
+use acacia_render::{PlannedRenderView, ZonePoint};
+use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D, ZoneValue};
+use glam::{Mat4, Quat, Vec2};
+
+fn qualify(gpu: &GpuDevice) {
+    let (mut app, camera, cloud, mut component) = fixture(gpu);
+    component.cast_shadows = true;
+    component.extinction = 0.001;
+    app.world.insert(cloud, component);
+    acacia_zone::install(&mut app.world);
+    let atmosphere = app.world.spawn();
+    app.world.insert(atmosphere, crate::Atmosphere::default());
+    let query_point = Vec3::new(1000.0, 1500.0, 0.0);
+    let profile = Handle::new(AssetId::new());
+    assert!(profile.set_loading());
+    assert!(profile.set_loaded(ZoneProfile::new().with(
+        crate::atmosphere_zone::AtmosphereOverride {
+            sea_level: ZoneValue::set(500.0),
+            ..Default::default()
+        }
+    )));
+    let zone = app.world.spawn();
+    app.world.insert(
+        zone,
+        Zone3D {
+            shape: ZoneShape3D::Box,
+            box_size: Vec3::splat(10.0),
+            layers: 1,
+            profile,
+            ..Default::default()
+        },
+    );
+    app.world.insert(
+        zone,
+        GlobalTransform3D {
+            position: query_point,
+            ..Default::default()
+        },
+    );
+    app.update();
+    let zones = |layers| CurrentRenderZones {
+        point: ZonePoint::Point3D(query_point),
+        layers,
+    };
+    let other_camera = app.world.spawn();
+    let receiver = |camera_entity, layers| PlannedRenderView {
+        camera_entity: Some(camera_entity),
+        inverse_view_projection: Mat4::from_scale_rotation_translation(
+            Vec3::new(1000.0, 2000.0, 1000.0),
+            Quat::IDENTITY,
+            query_point,
+        ),
+        clip_margin: Vec2::ZERO,
+        zones: Some(zones(layers)),
+        environment_effects: EnvironmentEffects::CLOUDS,
+        capture: false,
+    };
+    app.world.insert_resource(FrameRenderViews(vec![
+        receiver(camera, 1),
+        receiver(other_camera, 2),
+    ]));
+    let sun = app.world.spawn();
+    app.world.insert_resource(CloudShadowSun {
+        entity: sun,
+        direction: Vec3::NEG_Y,
+    });
+
+    let scene_field = field_for_query(&mut app.world, CloudQuery::View(Some(zones(1))), 1.0)
+        .unwrap()
+        .unwrap();
+    let environment_field = field_for_query(&mut app.world, CloudQuery::EnvironmentOrigin, 1.0)
+        .unwrap()
+        .unwrap();
+    assert_eq!(scene_field.key.params.layer[0], 1500.0);
+    assert_eq!(environment_field.key.params.layer[0], 1000.0);
+    assert!(Arc::ptr_eq(&scene_field.noise, &environment_field.noise));
+
+    prepare_frame(&mut app.world).unwrap();
+    let mut graph = RenderGraph::frame_scoped(64, 64);
+    build_frame(&mut graph, &app.world);
+    build_frame(&mut graph, &app.world);
+    assert_eq!(graph.pass_count(), 1);
+    crate::gpu_tests::execute(&mut app, gpu, &mut graph, &mut TexturePool::new());
+    let state = app.world.resource::<CloudShadows>();
+    assert_eq!(state.fields.len(), 2);
+    assert_eq!(state.produced_frames.load(Ordering::Relaxed), 1);
+    assert_eq!(state.field_dispatches.load(Ordering::Relaxed), 2);
+    assert_ne!(state.fields[0].metadata.tile, state.fields[1].metadata.tile);
+    let volume = state.volume.as_ref().unwrap();
+    assert_eq!(volume.side, 128);
+    for field in &state.fields {
+        let values = super::filter::sample(
+            gpu,
+            &volume.view,
+            &field.metadata,
+            &[[1000.0, 1400.0, 500.0, 0.0]],
+        );
+        if field.key.density[0] == 1500.0 {
+            assert_eq!(
+                values[0][0], 1.0,
+                "the shifted layer is wholly above a downward ray"
+            );
+        } else {
+            assert_eq!(field.key.density[0], 1000.0);
+            assert!(
+                values[0][0] < 0.9,
+                "the other output remains inside its own layer"
+            );
+        }
+    }
+    let retained = state.fields[0].key.clone();
+    drop(state);
+
+    // Scene captures keep their actual query; capture=true never selects
+    // EnvironmentOrigin or changes the density height to the origin's field.
+    app.world
+        .resource_mut::<CurrentRenderCameraOutput>()
+        .capture = true;
+    app.world.insert_resource(CurrentRenderZones {
+        point: ZonePoint::Point3D(query_point),
+        layers: 1,
+    });
+    let scene_capture = field_for_query(&mut app.world, CloudQuery::View(Some(zones(1))), 1.0)
+        .unwrap()
+        .unwrap();
+    assert_eq!(scene_capture.key.params.layer[0], 1500.0);
+    crate::gpu_tests::clouds::noise(&mut app, gpu, [128; 2]);
+    let replacement = field_for_query(&mut app.world, CloudQuery::View(Some(zones(1))), 1.0)
+        .unwrap()
+        .unwrap();
+    assert!(!Arc::ptr_eq(&retained.noise, &replacement.noise));
+    assert!(
+        OpticalKey::new(
+            &replacement,
+            CloudShadowSun {
+                entity: sun,
+                direction: Vec3::NEG_Y
+            }
+        )
+        .unwrap()
+            != retained
+    );
+}
+
+#[test]
+fn distinct_resolved_heights_share_one_producer_and_keep_capture_queries_and_noise_identity() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    qualify(&gpu);
+}
+
+#[test]
+fn portable_distinct_resolved_heights_share_one_producer_and_keep_capture_queries_and_noise_identity(
+) {
+    let Some(gpu) = crate::gpu_tests::portable_gpu() else {
+        return;
+    };
+    qualify(&gpu);
+}

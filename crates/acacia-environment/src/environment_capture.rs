@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_ecs::{Resource, World};
-use acacia_gpu::api::{BindGroup, TextureViewDescriptor, TextureViewDimension};
+use acacia_gpu::api::{BindGroup, Texture, TextureViewDescriptor, TextureViewDimension};
 use acacia_gpu::{GpuDevice, GpuDeviceId, TextureHandle, TextureStore};
 use acacia_light3d::{EnvironmentLighting, IblPrefilteredEnv};
 use acacia_render::RenderGraph;
@@ -58,7 +58,7 @@ impl Resource for EnvironmentCapture {}
 /// What one capture holds: the medium the atmosphere's tables hold and the
 /// view it is seen from, or a cubemap with its rotation and luminance.
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum SkyKey {
+pub(crate) enum SkyKey {
     Black,
     Atmosphere {
         generation: u64,
@@ -71,10 +71,23 @@ enum SkyKey {
     },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone)]
 struct CaptureKey {
     sky: SkyKey,
-    clouds: Option<CloudKey>,
+    clouds: Option<(CloudKey, Arc<[Texture; 2]>)>,
+}
+
+impl PartialEq for CaptureKey {
+    fn eq(&self, other: &Self) -> bool {
+        self.sky == other.sky
+            && match (&self.clouds, &other.clouds) {
+                (None, None) => true,
+                (Some((left, left_noise)), Some((right, right_noise))) => {
+                    left == right && Arc::ptr_eq(left_noise, right_noise)
+                }
+                _ => false,
+            }
+    }
 }
 
 /// The sky a source group was made for.
@@ -172,9 +185,11 @@ impl EnvironmentCapture {
             .transpose()?;
         let key = CaptureKey {
             sky: source.key(),
-            clouds: clouds.as_ref().map(|field| field.key),
+            clouds: clouds
+                .as_ref()
+                .map(|field| (field.key, Arc::clone(&field.noise))),
         };
-        if self.written != Some(key) {
+        if self.written.as_ref() != Some(&key) {
             match source {
                 Source::Black => {}
                 Source::Atmosphere { view, .. } => capture.write_view(&gpu, &view)?,
@@ -270,9 +285,14 @@ impl EnvironmentCapture {
         }
         let gpu = self.gpu.as_ref()?;
         let (bound, group) = self.bound.as_ref()?;
-        let key = self.written?;
-        let captured = *self.captured.lock().unwrap_or_else(PoisonError::into_inner);
-        (update == SkyEnvironmentUpdate::EveryFrame || captured != Some(key)).then(|| CaptureRun {
+        let key = self.written.as_ref()?;
+        let changed = self
+            .captured
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            != Some(key);
+        (update == SkyEnvironmentUpdate::EveryFrame || changed).then(|| CaptureRun {
             gpu: Arc::clone(gpu),
             kind: match bound {
                 Bound::Atmosphere(_) => CaptureKind::Atmosphere,
@@ -281,7 +301,7 @@ impl EnvironmentCapture {
             },
             group: group.clone(),
             clouds: self.clouds.clone(),
-            key,
+            key: key.clone(),
             captured: Arc::clone(&self.captured),
             count: Arc::clone(&self.count),
         })
@@ -334,7 +354,8 @@ impl CaptureRun {
             b.set_compute_execute(move |context, _| {
                 self.gpu
                     .dispatch(context.pass(), self.kind, &self.group, self.clouds.as_ref());
-                *self.captured.lock().unwrap_or_else(PoisonError::into_inner) = Some(self.key);
+                *self.captured.lock().unwrap_or_else(PoisonError::into_inner) =
+                    Some(self.key.clone());
                 self.count.fetch_add(1, Ordering::Release);
             });
         });
@@ -426,4 +447,19 @@ pub(crate) fn cloud_sky(world: &World) -> Option<acacia_gpu::api::Buffer> {
         .coefficients
         .clone(),
     )
+}
+
+/// The clear sky whose coefficients the cloud view currently samples.
+pub(crate) fn cloud_sky_key(world: &World) -> Option<SkyKey> {
+    let capture = world.get_resource::<EnvironmentCapture>()?;
+    if !capture.active || capture.count.load(Ordering::Acquire) == 0 {
+        return None;
+    }
+    let key = capture
+        .captured
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .as_ref()
+        .map(|key| key.sky);
+    key
 }

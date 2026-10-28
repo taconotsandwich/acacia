@@ -39,6 +39,16 @@ mod player_parity;
 #[path = "render_frame/game_view.rs"]
 mod game_view;
 
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-ui",
+    feature = "editor-package-acacia-rendering3d",
+    feature = "editor-package-acacia-post",
+    feature = "editor-package-acacia-window"
+))]
+#[path = "render_frame/game_view_camera_effects.rs"]
+mod game_view_camera_effects;
+
 // The Game View showing the sky the play child draws.
 #[cfg(all(
     feature = "editor-package-acacia-environment3d",

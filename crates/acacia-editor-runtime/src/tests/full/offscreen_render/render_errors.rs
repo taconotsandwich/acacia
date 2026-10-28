@@ -130,19 +130,23 @@ fn a_successful_output_does_not_hide_another_outputs_render_error() {
     app.add_resource(valid);
     app.add_exclusive_system(acacia_ecs::Phase::Render, |world: &mut World| {
         let order = *world.resource::<FrameOutcomeOrder>();
-        acacia_render::drive_render_pipeline(world, |world, frame| {
-            let bad = acacia_render::RenderOutputDescriptor {
-                renderer: Some(order.invalid),
-                ..Default::default()
-            };
-            if order.include_invalid && order.first {
-                frame.render_output(world, bad);
-            }
-            frame.render_output(world, acacia_render::RenderOutputDescriptor::default());
-            if order.include_invalid && !order.first {
-                frame.render_output(world, bad);
-            }
-        });
+        acacia_render::drive_render_pipeline(
+            world,
+            |_| Ok(()),
+            |world, frame, ()| {
+                let bad = acacia_render::RenderOutputDescriptor {
+                    renderer: Some(order.invalid),
+                    ..Default::default()
+                };
+                if order.include_invalid && order.first {
+                    frame.render_output(world, bad);
+                }
+                frame.render_output(world, acacia_render::RenderOutputDescriptor::default());
+                if order.include_invalid && !order.first {
+                    frame.render_output(world, bad);
+                }
+            },
+        );
     });
     for (first, include_invalid) in [(true, true), (false, true), (false, false)] {
         app.add_resource(FrameOutcomeOrder {

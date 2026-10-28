@@ -1,3 +1,5 @@
+mod temporal;
+
 use std::collections::BTreeSet;
 
 use acacia_gpu::api::*;
@@ -6,16 +8,17 @@ use acacia_material::PipelineTarget;
 use acacia_render::{RenderResources, RenderTargetSettings};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
-use super::inputs::{sampler, texture, uniform, CloudInputs};
-use super::TRANSPORT;
+use super::inputs::{sampler, uniform, CloudInputs};
+use super::{BACKGROUND, DEPTH, METADATA, TRANSPORT};
 
 pub(super) struct CloudGpu {
     pub target: PipelineTarget,
     pub inputs: CloudInputs,
+    pub(super) temporal: temporal::TemporalGpu,
     view: BindGroupLayout,
     march: ComputePipeline,
     composite_layout: BindGroupLayout,
-    composite: RenderPipeline,
+    composite: Vec<RenderPipeline>,
     clamp: Sampler,
 }
 
@@ -30,22 +33,35 @@ impl CloudGpu {
             label: Some("cloud view"),
             entries: &[
                 uniform(0),
-                BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: ShaderStages::COMPUTE,
-                    ty: BindingType::StorageTexture {
-                        access: StorageTextureAccess::WriteOnly,
-                        format: TextureFormat::Rgba16Float,
-                        view_dimension: TextureViewDimension::D2,
-                    },
-                    count: None,
-                },
+                storage(1, TextureFormat::Rgba16Float),
+                sampled(2, TextureSampleType::Depth, ShaderStages::COMPUTE),
+                storage(3, TextureFormat::Rgba16Float),
+                storage(4, TextureFormat::Rgba32Float),
+                storage(5, TextureFormat::Rgba32Float),
+                uniform(6),
+                sampled(
+                    7,
+                    TextureSampleType::Float { filterable: false },
+                    ShaderStages::COMPUTE,
+                ),
+                sampled(
+                    8,
+                    TextureSampleType::Float { filterable: false },
+                    ShaderStages::COMPUTE,
+                ),
+                sampled(
+                    9,
+                    TextureSampleType::Float { filterable: false },
+                    ShaderStages::COMPUTE,
+                ),
+                sampled(
+                    10,
+                    TextureSampleType::Float { filterable: false },
+                    ShaderStages::COMPUTE,
+                ),
             ],
         })?;
-        let module = gpu.create_shader_module(&ShaderModuleDescriptor {
-            label: Some("cloud march"),
-            package: library.package(&VariantKey::new("cloud_view", BTreeSet::new()))?,
-        })?;
+        let module = shader_module(gpu, library, "cloud_view")?;
         let layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("cloud march"),
             bind_group_layouts: &[Some(&view), Some(&inputs.layout)],
@@ -59,73 +75,61 @@ impl CloudGpu {
             compilation_options: Default::default(),
             cache: None,
         })?;
-        let mut entries = [texture(0, TextureViewDimension::D2), sampler(1)];
-        for entry in &mut entries {
-            entry.visibility = ShaderStages::FRAGMENT;
-        }
+        let mut camera = uniform(0);
+        camera.visibility = ShaderStages::FRAGMENT;
+        let mut filtering = sampler(5);
+        filtering.visibility = ShaderStages::FRAGMENT;
+        let float = TextureSampleType::Float { filterable: true };
         let composite_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: Some("cloud composite"),
-            entries: &entries,
+            entries: &[
+                camera,
+                sampled(1, float, ShaderStages::FRAGMENT),
+                sampled(2, float, ShaderStages::FRAGMENT),
+                sampled(
+                    3,
+                    TextureSampleType::Float { filterable: false },
+                    ShaderStages::FRAGMENT,
+                ),
+                sampled(4, TextureSampleType::Depth, ShaderStages::FRAGMENT),
+                filtering,
+            ],
         })?;
-        let module = gpu.create_shader_module(&ShaderModuleDescriptor {
-            label: Some("cloud composite"),
-            package: library.package(&VariantKey::new("cloud_composite", BTreeSet::new()))?,
-        })?;
+        let module = shader_module(gpu, library, "cloud_composite")?;
         let layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("cloud composite"),
             bind_group_layouts: &[Some(&composite_layout)],
             immediate_size: 0,
         })?;
-        let composite = gpu.create_render_pipeline(&RenderPipelineDescriptor {
-            label: Some("cloud composite"),
-            layout: Some(&layout),
-            vertex: VertexState {
-                module: &module,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: Default::default(),
-            },
-            fragment: Some(FragmentState {
-                module: &module,
-                entry_point: Some("fs_main"),
-                compilation_options: Default::default(),
-                targets: &[Some(ColorTargetState {
-                    format: settings.hdr_format,
-                    blend: Some(BlendState {
-                        color: BlendComponent {
-                            src_factor: BlendFactor::One,
-                            dst_factor: BlendFactor::SrcAlpha,
-                            operation: BlendOperation::Add,
-                        },
-                        alpha: BlendComponent::REPLACE,
-                    }),
-                    write_mask: ColorWrites::RED | ColorWrites::GREEN | ColorWrites::BLUE,
-                })],
-            }),
-            primitive: PrimitiveState::default(),
-            depth_stencil: Some(DepthStencilState {
-                format: settings.depth_format,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(CompareFunction::LessEqual),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: MultisampleState {
-                count: settings.sample_count(),
-                ..Default::default()
-            },
-            multiview_mask: None,
-            cache: None,
-        })?;
+        let mut composite = vec![composite_pipeline(
+            gpu,
+            &module,
+            &layout,
+            settings,
+            "fs_surface",
+            CompareFunction::Greater,
+        )?];
+        if settings.sample_count() > 1 {
+            composite.push(composite_pipeline(
+                gpu,
+                &module,
+                &layout,
+                settings,
+                "fs_background",
+                CompareFunction::LessEqual,
+            )?);
+        }
         let clamp = gpu.create_sampler(&SamplerDescriptor {
-            label: Some("cloud transport"),
+            label: Some("cloud background"),
             min_filter: FilterMode::Linear,
             mag_filter: FilterMode::Linear,
             ..Default::default()
         })?;
+        let temporal = temporal::TemporalGpu::new(gpu, library, &inputs.layout)?;
         Ok(Self {
             target: PipelineTarget::of(settings),
             inputs,
+            temporal,
             view,
             march,
             composite_layout,
@@ -140,23 +144,50 @@ impl CloudGpu {
         resources: &RenderResources<'_>,
         camera: BufferHandle,
         inputs: &BindGroup,
+        temporal: &super::temporal::TemporalPass,
     ) -> Result<(), GpuError> {
-        let target = output(resources)?;
+        let size = resources
+            .textures
+            .texture(resource(resources, TRANSPORT)?)?
+            .size();
+        temporal.populate_march_params(resources, (size.width, size.height))?;
+        let views = [
+            (1, TRANSPORT),
+            (2, "depth"),
+            (3, BACKGROUND),
+            (4, DEPTH),
+            (5, METADATA),
+        ]
+        .map(|(binding, name)| resource_view(resources, name).map(|view| (binding, view)))
+        .into_iter()
+        .collect::<Result<Vec<_>, _>>()?;
+        let mut entries = vec![BindGroupEntry {
+            binding: 0,
+            resource: resources.buffers.get(camera)?.as_entire_binding(),
+        }];
+        entries.extend(views.iter().map(|(binding, view)| BindGroupEntry {
+            binding: *binding,
+            resource: BindingResource::TextureView(view),
+        }));
+        let previous = self.temporal.previous_views(resources, temporal)?;
+        entries.push(BindGroupEntry {
+            binding: 6,
+            resource: temporal.buffer.as_entire_binding(),
+        });
+        entries.extend(
+            previous
+                .iter()
+                .enumerate()
+                .map(|(index, view)| BindGroupEntry {
+                    binding: index as u32 + 7,
+                    resource: BindingResource::TextureView(view),
+                }),
+        );
         let group = resources.gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("cloud view"),
             layout: &self.view,
-            entries: &[
-                BindGroupEntry {
-                    binding: 0,
-                    resource: resources.buffers.get(camera)?.as_entire_binding(),
-                },
-                BindGroupEntry {
-                    binding: 1,
-                    resource: BindingResource::TextureView(resources.textures.view(target)?),
-                },
-            ],
+            entries: &entries,
         })?;
-        let size = resources.textures.texture(target)?.size();
         pass.set_pipeline(&self.march);
         pass.set_bind_group(0, &group, &[]);
         pass.set_bind_group(1, inputs, &[]);
@@ -168,33 +199,151 @@ impl CloudGpu {
         &self,
         pass: &mut RenderPass<'_>,
         resources: &RenderResources<'_>,
+        camera: BufferHandle,
+        fields: [&str; 4],
     ) -> Result<(), GpuError> {
-        let target = output(resources)?;
+        let views = [(1, fields[0]), (2, fields[1]), (3, fields[2]), (4, "depth")]
+            .map(|(binding, name)| resource_view(resources, name).map(|view| (binding, view)))
+            .into_iter()
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut entries = vec![
+            BindGroupEntry {
+                binding: 0,
+                resource: resources.buffers.get(camera)?.as_entire_binding(),
+            },
+            BindGroupEntry {
+                binding: 5,
+                resource: BindingResource::Sampler(&self.clamp),
+            },
+        ];
+        entries.extend(views.iter().map(|(binding, view)| BindGroupEntry {
+            binding: *binding,
+            resource: BindingResource::TextureView(view),
+        }));
         let group = resources.gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("cloud composite"),
             layout: &self.composite_layout,
-            entries: &[
-                BindGroupEntry {
-                    binding: 0,
-                    resource: BindingResource::TextureView(resources.textures.view(target)?),
-                },
-                BindGroupEntry {
-                    binding: 1,
-                    resource: BindingResource::Sampler(&self.clamp),
-                },
-            ],
+            entries: &entries,
         })?;
-        pass.set_pipeline(&self.composite);
         pass.set_bind_group(0, &group, &[]);
-        pass.draw(0..3, 0..1);
+        for pipeline in &self.composite {
+            pass.set_pipeline(pipeline);
+            pass.draw(0..3, 0..1);
+        }
         Ok(())
     }
 }
 
-fn output(resources: &RenderResources<'_>) -> Result<TextureHandle, GpuError> {
+fn shader_module(
+    gpu: &GpuDevice,
+    library: &ShaderLibrary,
+    name: &str,
+) -> Result<ShaderModule, ShaderError> {
+    Ok(gpu.create_shader_module(&ShaderModuleDescriptor {
+        label: Some(name),
+        package: library.package(&VariantKey::new(name, BTreeSet::new()))?,
+    })?)
+}
+
+fn sampled(
+    binding: u32,
+    sample_type: TextureSampleType,
+    visibility: ShaderStages,
+) -> BindGroupLayoutEntry {
+    BindGroupLayoutEntry {
+        binding,
+        visibility,
+        ty: BindingType::Texture {
+            sample_type,
+            view_dimension: TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
+    }
+}
+
+fn storage(binding: u32, format: TextureFormat) -> BindGroupLayoutEntry {
+    BindGroupLayoutEntry {
+        binding,
+        visibility: ShaderStages::COMPUTE,
+        ty: BindingType::StorageTexture {
+            access: StorageTextureAccess::WriteOnly,
+            format,
+            view_dimension: TextureViewDimension::D2,
+        },
+        count: None,
+    }
+}
+
+fn composite_pipeline(
+    gpu: &GpuDevice,
+    module: &ShaderModule,
+    layout: &PipelineLayout,
+    settings: &RenderTargetSettings,
+    entry_point: &str,
+    compare: CompareFunction,
+) -> Result<RenderPipeline, GpuError> {
+    gpu.create_render_pipeline(&RenderPipelineDescriptor {
+        label: Some("cloud composite"),
+        layout: Some(layout),
+        vertex: VertexState {
+            module,
+            entry_point: Some("vs_main"),
+            buffers: &[],
+            compilation_options: Default::default(),
+        },
+        fragment: Some(FragmentState {
+            module,
+            entry_point: Some(entry_point),
+            compilation_options: Default::default(),
+            targets: &[Some(ColorTargetState {
+                format: settings.hdr_format,
+                blend: Some(BlendState {
+                    color: BlendComponent {
+                        src_factor: BlendFactor::One,
+                        dst_factor: BlendFactor::SrcAlpha,
+                        operation: BlendOperation::Add,
+                    },
+                    alpha: BlendComponent::REPLACE,
+                }),
+                write_mask: ColorWrites::RED | ColorWrites::GREEN | ColorWrites::BLUE,
+            })],
+        }),
+        primitive: PrimitiveState::default(),
+        depth_stencil: (settings.sample_count() > 1).then_some(DepthStencilState {
+            format: settings.depth_format,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(compare),
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: MultisampleState {
+            count: settings.sample_count(),
+            ..Default::default()
+        },
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+fn resource(resources: &RenderResources<'_>, name: &str) -> Result<TextureHandle, GpuError> {
     resources
         .resource_names
-        .get(TRANSPORT)
+        .get(name)
         .and_then(|id| resources.allocations.texture_handle(*id))
-        .ok_or_else(|| GpuError::Command("missing cloud transport".into()))
+        .ok_or_else(|| GpuError::Command(format!("missing cloud input {name}")))
+}
+
+fn resource_view(resources: &RenderResources<'_>, name: &str) -> Result<TextureView, GpuError> {
+    Ok(resources
+        .textures
+        .texture(resource(resources, name)?)?
+        .create_view(&TextureViewDescriptor {
+            aspect: if name == "depth" {
+                TextureAspect::DepthOnly
+            } else {
+                TextureAspect::All
+            },
+            ..Default::default()
+        }))
 }

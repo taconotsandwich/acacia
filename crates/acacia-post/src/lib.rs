@@ -10,6 +10,8 @@ pub mod atmosphere_apply;
 pub use atmosphere_apply::{build_atmosphere_apply, AtmosphereApplyPipelines};
 mod authored_features;
 pub mod bloom;
+#[cfg(feature = "post3d")]
+mod camera_effect_availability;
 pub mod color_grading;
 pub mod composite;
 #[cfg(feature = "post3d")]
@@ -51,6 +53,8 @@ pub mod zone;
 pub use anti_aliasing::{AntiAliasingConfig, AntiAliasingFeature, AntiAliasingMode};
 pub use authored_features::register_authored_feature_constructors;
 pub use bloom::{BloomConfig, BloomFeature};
+#[cfg(feature = "post3d")]
+pub use camera_effect_availability::CameraEffectAvailability;
 pub use color_grading::{ColorGradingConfig, ColorGradingFeature, ColorGradingMode};
 pub use composite::CompositeFeature;
 #[cfg(feature = "post3d")]
@@ -91,6 +95,8 @@ pub use volumetric::VolumetricFeature;
 #[cfg(feature = "post3d")]
 pub use volumetric_config::VolumetricConfig;
 pub use zone::{register_zone_overrides, BloomOverride, ColorGradingOverride, TonemapOverride};
+#[cfg(feature = "post3d")]
+pub use zone::{DepthOfFieldOverride, MotionBlurOverride};
 
 mod uniforms;
 

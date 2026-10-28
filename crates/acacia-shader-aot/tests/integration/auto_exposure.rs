@@ -165,11 +165,15 @@ impl Resource for FrameOutputs {}
 
 fn render_frame_outputs(world: &mut World) {
     let outputs = std::mem::take(&mut world.resource_mut::<FrameOutputs>().0);
-    drive_render_pipeline(world, |world, frame| {
-        for output in outputs {
-            frame.render_output(world, output);
-        }
-    });
+    drive_render_pipeline(
+        world,
+        |_| Ok(()),
+        |world, frame, ()| {
+            for output in outputs {
+                frame.render_output(world, output);
+            }
+        },
+    );
 }
 
 const LEFT: CameraViewport = CameraViewport {

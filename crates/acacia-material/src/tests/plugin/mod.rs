@@ -15,13 +15,13 @@ fn plugin_registers_resources_and_features() {
     let _ = app.world.resource::<IndirectDrawBuffer>();
     let _ = app.world.resource::<DrawLists>();
 
-    // Pipeline has 20 features (skinned_mesh_deform, shadow_csm,
+    // Pipeline has 21 features (skinned_mesh_deform, shadow_csm,
     // light_clusters, gbuffer, depth_normal_prepass, deferred_lighting,
     // unlit_gpu_cull, opaque_unlit, forward_opaque_pbr, object_motion, skybox,
     // scene_color_copy, forward_transmissive, transparent, ssr_scene_history,
-    // exposure, immediate_depth, tonemap, composite, immediate_overlay).
+    // exposure, immediate_depth, temporal_aa, tonemap, composite, immediate_overlay).
     let pipeline = app.world.resource::<RenderPipeline>();
-    assert_eq!(pipeline.feature_count(), 20);
+    assert_eq!(pipeline.feature_count(), 21);
     assert!(pipeline.validate().is_ok());
 
     // The transparent forward pass must be registered (alpha-blend draws are
@@ -43,6 +43,7 @@ fn plugin_registers_resources_and_features() {
     let history = pos("acacia::ssr_scene_history").expect("SSR scene history registered");
     let exposure = pos("acacia::exposure").expect("exposure meter registered");
     let immediate_depth = pos("acacia::immediate_depth").expect("immediate depth pass registered");
+    let temporal = pos("acacia::temporal_aa").expect("temporal resolve registered");
     let tonemap = pos("acacia::tonemap").expect("tonemap pass registered");
     let composite = pos("acacia::composite").expect("composite pass registered");
     let immediate_overlay =
@@ -58,7 +59,8 @@ fn plugin_registers_resources_and_features() {
             && transparent < history
             && history < exposure
             && exposure < immediate_depth
-            && immediate_depth < tonemap
+            && immediate_depth < temporal
+            && temporal < tonemap
             && tonemap < composite
             && composite < immediate_overlay,
         "the meter must measure the scene before the immediate passes bracket \

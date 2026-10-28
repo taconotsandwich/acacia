@@ -58,6 +58,6 @@ fn vs_main(
 
 @fragment
 fn fs_main(in: MotionOutput) -> @location(0) vec4<f32> {
-    if in.moving == 0u { discard; }
+    if camera.frame_index == 0u || in.moving == 0u { discard; }
     return vec4<f32>(object_motion(in.current_clip, in.previous_clip), 0.0, 0.0);
 }

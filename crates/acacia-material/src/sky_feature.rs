@@ -13,29 +13,7 @@ use acacia_shader::{ShaderError, ShaderLibrary};
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::retarget::PipelineTarget;
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-#[repr(u32)]
-pub enum CloudQuality {
-    #[default]
-    Reference,
-    Low,
-    Medium,
-    High,
-}
-
-impl TryFrom<u32> for CloudQuality {
-    type Error = &'static str;
-
-    fn try_from(value: u32) -> Result<Self, Self::Error> {
-        match value {
-            0 => Ok(Self::Reference),
-            1 => Ok(Self::Low),
-            2 => Ok(Self::Medium),
-            3 => Ok(Self::High),
-            _ => Err("clouds_quality must be Reference, Low, Medium, or High"),
-        }
-    }
-}
+pub use acacia_render3d::CloudQuality;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SkyFeature {
@@ -124,7 +102,7 @@ impl RenderFeature for SkyFeature {
             .get_resource::<EnvironmentPasses>()
             .map(|passes| Arc::clone(&passes.0));
         if let Some(passes) = &passes {
-            passes.build_clouds(graph, world);
+            passes.build_clouds(graph, world, self.clouds_quality);
         }
         if draws_sky {
             let physical = passes.as_ref().is_some_and(|passes| {

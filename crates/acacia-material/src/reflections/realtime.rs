@@ -46,19 +46,33 @@ impl RuntimeState {
     }
 }
 
-pub(crate) fn capture(world: &mut World, frame: &mut RenderPipelineFrame<'_>) {
-    if world.get_resource::<ReflectionState>().is_none() {
-        return;
+struct CaptureJob {
+    entity: Entity,
+    faces: Vec<crate::systems::ProbeFace>,
+}
+
+/// One admitted attempt's candidates and faces. Cycle/request state is back in
+/// the world before frame passes; planning itself completes or publishes none.
+pub(crate) struct CapturePlan {
+    gpu: GpuDevice,
+    shaders: Arc<acacia_shader::ShaderLibrary>,
+    jobs: Vec<CaptureJob>,
+}
+
+impl CapturePlan {
+    pub fn views(&self) -> impl Iterator<Item = acacia_render::PlannedRenderView> + '_ {
+        self.jobs
+            .iter()
+            .flat_map(|job| job.faces.iter().map(|face| face.receiver()))
     }
-    let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
-        return;
-    };
-    let Some(shaders) = world
+}
+
+pub(crate) fn plan_capture(world: &mut World) -> Option<CapturePlan> {
+    drop(world.get_resource::<ReflectionState>()?);
+    let gpu = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone())?;
+    let shaders = world
         .get_resource::<ShaderVariantCache>()
-        .map(|cache| cache.library().clone())
-    else {
-        return;
-    };
+        .map(|cache| cache.library().clone())?;
     let mut state = world.remove_resource::<ReflectionState>().unwrap();
     if state.device != Some(gpu.id()) {
         state.runtime.retire_target(world);
@@ -109,28 +123,50 @@ pub(crate) fn capture(world: &mut World, frame: &mut RenderPipelineFrame<'_>) {
             .cycle
             .plan(key, probe.update, requests.contains(entity))
         {
-            jobs.push((entity, probe, transform));
+            let budget = if probe.time_sliced { 1 } else { 6 };
+            let faces = entry
+                .cycle
+                .planned_faces(budget)
+                .map(|face| {
+                    crate::systems::plan_probe_face(
+                        entity,
+                        transform.position,
+                        probe.culling_mask,
+                        face,
+                    )
+                })
+                .collect();
+            jobs.push(CaptureJob { entity, faces });
         }
     }
     if state.runtime.probes.is_empty() {
         state.runtime.retire_target(world);
     }
+    world.insert_resource(state);
+    Some(CapturePlan { gpu, shaders, jobs })
+}
+
+pub(crate) fn capture(
+    world: &mut World,
+    frame: &mut RenderPipelineFrame<'_>,
+    plan: Option<CapturePlan>,
+) {
+    let Some(CapturePlan { gpu, shaders, jobs }) = plan else {
+        return;
+    };
+    let Some(mut state) = world.remove_resource::<ReflectionState>() else {
+        return;
+    };
     if !jobs.is_empty() {
         let result = ensure_gpu(world, &gpu, &shaders, &mut state);
         if let Err(error) = result {
             tracing::warn!("reflection capture setup failed: {error}");
         } else {
             crate::systems::with_probe_capture_state(world, |world| {
-                for (entity, probe, transform) in jobs {
-                    if let Err(error) = capture_probe(
-                        world,
-                        frame,
-                        &gpu,
-                        &mut state,
-                        entity,
-                        &probe,
-                        transform.position,
-                    ) {
+                for CaptureJob { entity, faces } in jobs {
+                    if let Err(error) =
+                        capture_probe(world, frame, &gpu, &mut state, entity, &faces)
+                    {
                         tracing::warn!("reflection capture failed: {error}");
                     }
                 }
@@ -208,8 +244,7 @@ fn capture_probe(
     gpu: &GpuDevice,
     state: &mut ReflectionState,
     entity: Entity,
-    probe: &ReflectionProbe,
-    position: glam::Vec3,
+    faces: &[crate::systems::ProbeFace],
 ) -> Result<(), String> {
     let target = state
         .runtime
@@ -249,20 +284,12 @@ fn capture_probe(
         );
     }
     let raw = entry.raw.as_ref().unwrap();
-    let budget = if probe.time_sliced { 1 } else { 6 };
-    for _ in 0..budget {
-        let Some(face) = entry.cycle.next_face() else {
-            break;
-        };
-        if !crate::systems::render_probe_face(
-            world,
-            frame,
-            entity,
-            position,
-            probe.culling_mask,
-            face,
-            target.to_bits(),
-        ) {
+    for planned in faces {
+        let face = planned.face;
+        if entry.cycle.next_face() != Some(face) {
+            return Err("planned reflection face no longer matches its pending cycle".into());
+        }
+        if !crate::systems::render_probe_face(world, frame, planned, target.to_bits()) {
             return Err("probe face graph or scene-color copy failed".into());
         }
         let texture = {

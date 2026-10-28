@@ -59,6 +59,9 @@ impl EditorShell {
             .resource::<EditorSurfaces>()
             .map(|surfaces| (surfaces.viewport_view, surfaces.camera_status.clone()))
             .unwrap_or_default();
+        let viewport_follows_game_camera_effects = cx
+            .resource::<EditorSurfaces>()
+            .is_some_and(|surfaces| surfaces.viewport_follows_game_camera_effects);
         let game_display_scale = window
             .and_then(|window| {
                 cx.resource::<acacia_window::Windows>()
@@ -74,6 +77,7 @@ impl EditorShell {
         if self.document == Some((document, generation))
             && self.revision == revision
             && self.viewport_view == viewport_view
+            && self.viewport_follows_game_camera_effects == viewport_follows_game_camera_effects
             && self.viewport.game.fitted(game_stage)
             && self.viewport.game.shows(self.viewport.game_cursor())
             && !changed
@@ -184,7 +188,13 @@ impl EditorShell {
             commands.declare_access(element);
         }
         presentation::publish(&mut commands, document, &snapshot.snapshot);
-        viewport::toolbar::publish(&mut commands, document, &snapshot.snapshot, viewport_view.0);
+        viewport::toolbar::publish(
+            &mut commands,
+            document,
+            &snapshot.snapshot,
+            viewport_view.0,
+            viewport_follows_game_camera_effects,
+        );
         self.viewport.tools.publish(
             &mut commands,
             document,
@@ -371,5 +381,6 @@ impl EditorShell {
         self.document = Some((document, generation));
         self.revision = revision;
         self.viewport_view = viewport_view;
+        self.viewport_follows_game_camera_effects = viewport_follows_game_camera_effects;
     }
 }

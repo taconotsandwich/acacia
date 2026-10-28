@@ -19,7 +19,9 @@ use acacia_gpu::api::BindGroupLayout;
 use acacia_gpu::{BindGroupStore, GpuDevice, GpuDeviceId, TextureHandle, TextureStore};
 use acacia_material::CameraUniformBuffer;
 use acacia_render::{RenderGraph, RenderTargetSettings};
-use acacia_render3d::{AuthoredSkyCubemap, EnvironmentPassBuilder, SkyEnvironmentUpdate};
+use acacia_render3d::{
+    AuthoredSkyCubemap, CloudQuality, EnvironmentPassBuilder, SkyEnvironmentUpdate,
+};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
 use crate::{Atmosphere, AtmosphereMedium};
@@ -30,7 +32,7 @@ pub(crate) use gpu::SKY_VIEW_SIZE;
 pub(crate) use gpu::{MULTISCATTERING_SIZE, TRANSMITTANCE_SIZE};
 use sky::SkyGpu;
 pub(crate) use sky_view::GpuSkyView;
-pub(crate) use sky_view::{atmosphere_lights, GpuSkyLight};
+pub(crate) use sky_view::{atmosphere_light_slots, atmosphere_lights, GpuSkyLight};
 
 /// The frame graph's names for the tables.
 pub(crate) const TRANSMITTANCE_LUT: &str = "atmosphere_transmittance_lut";
@@ -244,7 +246,12 @@ impl LutBuild {
 pub(crate) struct AtmospherePasses;
 
 impl EnvironmentPassBuilder for AtmospherePasses {
+    fn prepare_frame(&self, world: &mut World) -> Result<(), String> {
+        crate::cloud_shadows::prepare_frame(world)
+    }
+
     fn build_frame(&self, graph: &mut RenderGraph, world: &World, update: SkyEnvironmentUpdate) {
+        crate::cloud_shadows::build_frame(graph, world);
         if let Some(build) = world
             .get_resource::<AtmosphereLuts>()
             .and_then(|luts| luts.pending())
@@ -254,8 +261,8 @@ impl EnvironmentPassBuilder for AtmospherePasses {
         crate::environment_capture::add_capture(graph, world, update);
     }
 
-    fn build_clouds(&self, graph: &mut RenderGraph, world: &World) {
-        crate::cloud_render::build_march(graph, world);
+    fn build_clouds(&self, graph: &mut RenderGraph, world: &World, quality: CloudQuality) {
+        crate::cloud_render::build_march(graph, world, quality);
     }
 
     fn composite_clouds(&self, graph: &mut RenderGraph, world: &World) {
@@ -457,13 +464,6 @@ pub(crate) fn prepare_atmosphere_lighting(world: &mut World) {
 #[path = "tests/atmosphere_lighting.rs"]
 mod lighting_tests;
 
-pub(crate) fn view_atmosphere(world: &World) -> Option<Atmosphere> {
-    world.get_resource::<AtmosphereLuts>()?.view_scene.clone()
-}
-
-pub(crate) fn capture_atmosphere(world: &World) -> Option<Atmosphere> {
-    world
-        .get_resource::<AtmosphereLuts>()?
-        .capture_scene
-        .clone()
+pub(crate) fn scene_atmosphere(world: &World) -> Option<Atmosphere> {
+    world.get_resource::<AtmosphereLuts>()?.scene.clone()
 }

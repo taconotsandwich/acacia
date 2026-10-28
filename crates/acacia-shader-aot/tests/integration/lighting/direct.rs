@@ -3,6 +3,7 @@
 //! each pixel shades.
 
 mod area;
+mod cloud_shadows;
 mod clusters;
 mod compare;
 mod cone;

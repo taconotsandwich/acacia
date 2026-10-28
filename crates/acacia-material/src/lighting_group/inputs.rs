@@ -217,6 +217,7 @@ impl LightingInputs {
             .as_deref()
             .and_then(|profiles| res.buffers.get(profiles.buffer).ok());
         let probe_volumes = world.get_resource::<crate::baked_indirect::BakedIndirectLighting>();
+        let cloud_shadow = world.get_resource::<acacia_light3d::CloudShadowView>();
         let sources = LightingSources {
             lights,
             clusters,
@@ -237,6 +238,7 @@ impl LightingInputs {
             diffusion_profiles,
             screen_reflections: screen_reflections.as_ref(),
             probe_volumes: probe_volumes.as_deref().map(|lighting| lighting.buffer()),
+            cloud_shadow: cloud_shadow.as_deref(),
         };
         group
             .create_bind_group(res.gpu, res.bind_groups, variant, &sources)

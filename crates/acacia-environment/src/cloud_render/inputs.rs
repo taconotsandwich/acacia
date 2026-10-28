@@ -64,6 +64,34 @@ impl CloudInputs {
         sky: Option<&Buffer>,
     ) -> Result<BindGroup, GpuError> {
         gpu.write_buffer(&self.params, 0, bytemuck::bytes_of(params))?;
+        self.group(gpu, &self.params, noise, weather, sky)
+    }
+
+    /// Retain one immutable medium for dispatches encoded before any submit.
+    pub fn snapshot(
+        &self,
+        gpu: &GpuDevice,
+        params: &GpuClouds,
+        noise: &[Texture; 2],
+        weather: &TextureView,
+        sky: Option<&Buffer>,
+    ) -> Result<BindGroup, GpuError> {
+        let buffer = gpu.create_buffer_init(&BufferInitDescriptor {
+            label: Some("cloud field snapshot"),
+            contents: bytemuck::bytes_of(params),
+            usage: BufferUsages::UNIFORM,
+        })?;
+        self.group(gpu, &buffer, noise, weather, sky)
+    }
+
+    fn group(
+        &self,
+        gpu: &GpuDevice,
+        params: &Buffer,
+        noise: &[Texture; 2],
+        weather: &TextureView,
+        sky: Option<&Buffer>,
+    ) -> Result<BindGroup, GpuError> {
         let views = noise
             .each_ref()
             .map(|texture| texture.create_view(&TextureViewDescriptor::default()));
@@ -73,7 +101,7 @@ impl CloudInputs {
             entries: &[
                 BindGroupEntry {
                     binding: 0,
-                    resource: self.params.as_entire_binding(),
+                    resource: params.as_entire_binding(),
                 },
                 BindGroupEntry {
                     binding: 1,

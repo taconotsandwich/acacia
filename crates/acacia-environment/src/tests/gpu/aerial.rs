@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_ecs::GlobalTransform3D;
-use acacia_gpu::{api::Extent3d, BufferStore, GpuDevice, TexturePool};
+use acacia_gpu::{api::Extent3d, GpuDevice, TexturePool};
 use acacia_light3d::AtmosphereLight;
-use acacia_material::{CameraUniformBuffer, CameraUniforms};
+use acacia_material::CameraUniforms;
 use acacia_render::{EnvironmentEffects, RenderGraph};
 use acacia_render3d::EnvironmentPasses;
 use glam::camera::rh::proj::directx::{orthographic, perspective};
@@ -65,13 +65,7 @@ fn camera(app: &mut App, gpu: &GpuDevice, altitude: f32, ortho: bool) -> (Mat4, 
         jitter: if ortho { [0.03, -0.02] } else { [-0.03, 0.02] },
         prev_jitter: if ortho { [0.03, -0.02] } else { [-0.03, 0.02] },
     };
-    let handle = app.world.resource::<CameraUniformBuffer>().buffer;
-    gpu.write_buffer(
-        app.world.resource::<BufferStore>().get(handle).unwrap(),
-        0,
-        bytemuck::bytes_of(&uniforms),
-    )
-    .unwrap();
+    super::sky::write_camera(app, gpu, &uniforms);
     let rotation = DMat4::from_mat3(DMat3::from_mat4(view.as_dmat4()));
     (view, (projection.as_dmat4() * rotation).inverse())
 }

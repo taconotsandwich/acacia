@@ -1768,6 +1768,7 @@ acacia_status_code acacia_behavior_snapshot_len(acacia_entity entity, uint64_t s
 acacia_status_code acacia_behavior_snapshot_copy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, uint8_t* buffer, int32_t buffer_len, int32_t* out_written);
 acacia_status_code acacia_camera3d_get(acacia_entity entity, acacia_camera3_d* out);
 acacia_status_code acacia_camera3d_set(acacia_entity entity, const acacia_camera3_d* data);
+acacia_status_code acacia_camera3d_cut(acacia_entity entity);
 acacia_status_code acacia_camera3d_get_main(acacia_entity* out);
 int32_t acacia_camera3d_get_overlay_count(acacia_entity entity);
 acacia_status_code acacia_camera3d_get_overlay(acacia_entity entity, int32_t index, acacia_entity* out);

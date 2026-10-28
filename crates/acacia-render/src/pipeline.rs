@@ -350,8 +350,9 @@ impl RenderPipeline {
 
     /// Whether an active feature resolves over frames from a jittered
     /// projection, so the views drawn with this pipeline jitter.
-    pub(crate) fn jitters(&self) -> bool {
-        self.active_features().any(|entry| entry.feature.jitter())
+    pub(crate) fn jitters(&self, world: &World) -> bool {
+        self.active_features()
+            .any(|entry| entry.feature.jitter() && entry.feature.draws_in_output(world))
     }
 
     /// Whether an active feature that draws in the current output samples
@@ -377,6 +378,10 @@ impl RenderPipeline {
             }
         }
     }
+    pub(crate) fn schedules_frame_feature(&self, id: &str) -> bool {
+        self.active_features().any(|entry| entry.feature.id() == id)
+    }
+
     fn active_features(&self) -> impl Iterator<Item = &FeatureEntry> {
         self.features
             .iter()

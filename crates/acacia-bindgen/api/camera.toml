@@ -106,6 +106,12 @@ params = [
 doc = "Write the Camera3D component on an entity."
 
 [[functions]]
+name = "acacia_camera3d_cut"
+returns = "StatusCode"
+params = [{ name = "entity", type = "Entity" }]
+doc = "Restart this camera's temporal history on every output when it next renders."
+
+[[functions]]
 name = "acacia_camera3d_get_main"
 returns = "StatusCode"
 params = [

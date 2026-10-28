@@ -103,3 +103,47 @@ fn a_frame_runs_the_frame_passes_of_every_pipeline_once_before_its_outputs() {
     assert_eq!(frame_graph.sample_count(), 1);
     assert_eq!(frame_graph.compile().unwrap().pass_order.len(), 4);
 }
+
+#[test]
+fn frame_feature_availability_matches_live_authored_and_kind_traversal_before_begin() {
+    let mut world = World::new();
+    let mut live = pipeline_with(&["acacia::sky"]);
+    assert!(live.set_feature_enabled("acacia::sky", false));
+    world.insert_resource(live);
+    assert!(!crate::frame_schedules_feature(&world, "acacia::sky"));
+
+    let renderer = AssetId::from_stable_name("driver.frame_passes.availability");
+    let mut renderers = CameraRenderers::default();
+    renderers.insert(renderer, pipeline_with(&["acacia::sky"]));
+    world.insert_resource(renderers);
+    assert!(crate::frame_schedules_feature(&world, "acacia::sky"));
+    let mut renderers = world.remove_resource::<CameraRenderers>().unwrap();
+    let mut disabled = pipeline_with(&["acacia::sky"]);
+    assert!(disabled.set_feature_enabled("acacia::sky", false));
+    renderers.insert(renderer, disabled);
+    renderers.insert_kind(CameraSourceKind::Camera3D, pipeline_with(&["acacia::sky"]));
+    world.insert_resource(renderers);
+    assert!(crate::frame_schedules_feature(&world, "acacia::sky"));
+
+    // Shared frame hooks precede all outputs, including captures; output
+    // flags do not suppress an active kind pipeline's frame hook.
+    world.insert_resource(CurrentRenderCameraOutput {
+        clear_mode: crate::CameraClearMode::DontClear,
+        clears_color: false,
+        clears_depth: false,
+        draws_sky: false,
+        environment_effects: crate::EnvironmentEffects::NONE,
+        pre_exposure: 1.0,
+        capture: true,
+        motion_vectors: false,
+        jitters: false,
+    });
+    assert!(crate::frame_schedules_feature(&world, "acacia::sky"));
+    assert!(world
+        .resource_mut::<CameraRenderers>()
+        .kind_pipeline_mut(CameraSourceKind::Camera3D)
+        .unwrap()
+        .set_feature_enabled("acacia::sky", false));
+    assert!(!crate::frame_schedules_feature(&world, "acacia::sky"));
+    assert!(world.get_resource::<RenderPipeline>().is_some());
+}

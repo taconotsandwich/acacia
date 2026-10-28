@@ -168,9 +168,13 @@ fn extent() -> Extent3d {
     }
 }
 fn render(world: &mut World) {
-    drive_render_pipeline(world, |world, frame| {
-        frame.render_output(world, RenderOutputDescriptor::default());
-    });
+    drive_render_pipeline(
+        world,
+        |_| Ok(()),
+        |world, frame, ()| {
+            frame.render_output(world, RenderOutputDescriptor::default());
+        },
+    );
 }
 
 fn app(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32, scale: f32) -> App {

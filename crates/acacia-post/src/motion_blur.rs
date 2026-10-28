@@ -103,28 +103,35 @@ impl Pass {
     }
 }
 
-fn current_params(
+pub(crate) fn current_params(
     world: &World,
     graph: &RenderGraph,
     config: MotionBlurConfig,
 ) -> Option<MotionBlurParamsGpu> {
-    if !config.amount.is_finite()
-        || config.amount <= 0.0
-        || !config.max_blur_radius.is_finite()
-        || config.max_blur_radius <= 0.0
-    {
-        return None;
-    }
     let camera = world.get_resource::<CurrentRenderCamera>()?.entity?;
-    let camera = world.get_component::<Camera3D>(camera)?;
-    if !camera.effects.contains(CameraEffects::MOTION_BLUR) {
+    if !crate::camera_effect_availability::available_in_view(world) {
         return None;
     }
+    let camera = world.get_component::<Camera3D>(camera)?;
+    let config = crate::zone::in_view(
+        world,
+        crate::MotionBlurOverride::inherit(
+            camera.effects.contains(CameraEffects::MOTION_BLUR),
+            config,
+        ),
+    )
+    .applied_to(config)?;
     let history = world.get_resource::<CurrentViewHistory>()?;
+    let view = world.get_resource::<CurrentRenderView>()?;
+    let convergence = history
+        .state()
+        .get_or_default::<acacia_render::RenderConvergence>();
+    if convergence.stable_frames() == 0 {
+        convergence.request_frames(1);
+    }
     if !history.is_valid() {
         return None;
     }
-    let view = world.get_resource::<CurrentRenderView>()?;
     let view_size = Vec2::new(
         graph.viewport_width().max(1) as f32,
         graph.viewport_height().max(1) as f32,
@@ -150,6 +157,10 @@ fn current_params(
 }
 
 impl RenderFeature for MotionBlurFeature {
+    fn draws_in_output(&self, world: &World) -> bool {
+        crate::camera_effect_availability::available_in_view(world)
+    }
+
     fn id(&self) -> &'static str {
         "acacia::motion_blur"
     }
