@@ -3,10 +3,9 @@
 //! another machine can reach, and what stdio over a locally launched child
 //! process cannot offer at all.
 //!
-//! Every HTTP session shares one [`EditorMcpServer`], and so one [`ShellProxy`]
-//! and its idle connections: there is one live editor behind this process, and
-//! concurrent agents' calls each hold a connection of their own to it while
-//! they are in flight.
+//! Every HTTP session shares one [`EditorMcpServer`]: there is one host behind
+//! this process, and concurrent agents' calls each hold a connection of their
+//! own to it while they are in flight.
 //!
 //! Whoever reaches this endpoint controls the editor, so a listener bound
 //! anywhere but loopback requires `Authorization: Bearer <token>` on every
@@ -29,8 +28,8 @@ use rmcp::transport::streamable_http_server::session::local::LocalSessionManager
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 use tokio::net::TcpListener;
 
-use crate::proxy::{EditorTarget, ShellProxy};
 use crate::server::EditorMcpServer;
+use acacia_editor_client::EditorClient;
 
 /// The path the MCP endpoint is mounted at, so a client's URL is
 /// `http://<address>/mcp`.
@@ -99,23 +98,23 @@ pub async fn bind(address: SocketAddr) -> Result<TcpListener, String> {
         .map_err(|err| format!("cannot bind the HTTP transport to {address}: {err}"))
 }
 
-/// Serve MCP on an already bound listener, for the editor `editor` names.
+/// Serve MCP on an already bound listener, for the host `client` targets.
 pub async fn serve_on(
     listener: TcpListener,
-    editor: impl Into<EditorTarget>,
+    client: EditorClient,
     token: Option<HttpToken>,
 ) -> Result<(), String> {
     let address = listener
         .local_addr()
         .map_err(|err| format!("the HTTP transport listener has no address: {err}"))?;
     eprintln!("acacia-editor-mcp: serving MCP on http://{address}{MCP_PATH}");
-    axum::serve(listener, router(editor.into(), address, token))
+    axum::serve(listener, router(client, address, token))
         .await
         .map_err(|err| format!("the HTTP transport stopped: {err}"))
 }
 
-fn router(editor: EditorTarget, address: SocketAddr, token: Option<HttpToken>) -> Router {
-    let server = EditorMcpServer::new(ShellProxy::new(editor));
+fn router(client: EditorClient, address: SocketAddr, token: Option<HttpToken>) -> Router {
+    let server = EditorMcpServer::new(client);
     let service: StreamableHttpService<EditorMcpServer, LocalSessionManager> =
         StreamableHttpService::new(
             move || Ok(server.clone()),

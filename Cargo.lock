@@ -1276,6 +1276,7 @@ name = "acacia-editor-client"
 version = "0.1.0"
 dependencies = [
  "acacia-editor-protocol",
+ "acacia-paths",
  "serde",
  "serde_json",
  "tempfile",
@@ -1421,6 +1422,7 @@ dependencies = [
  "acacia-api-desc",
  "acacia-api-manifest",
  "acacia-editor",
+ "acacia-editor-client",
  "acacia-editor-protocol",
  "acacia-editor-test-support",
  "acacia-paths",

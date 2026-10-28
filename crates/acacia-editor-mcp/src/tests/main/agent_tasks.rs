@@ -38,23 +38,50 @@ fn lamp_manifest(_project: &Path) -> Result<DescriptorManifest, String> {
 }
 
 /// A freshly started editor that knows the lamp component, for every project
-/// it opens.
+/// it opens. `editor.run` reaches it as an `agentic.run` request; it runs the
+/// operation at once and answers with the route's reply, where a real host would
+/// queue the operation on its invocation runner.
 fn lamp_editor() -> impl FnMut(&str) -> String {
     let host = EditorHost::new();
     let mut session = EditorSession::new();
     session.set_component_manifest_resolver(lamp_manifest);
     session.set_component_manifest(lamp_manifest(Path::new("")).unwrap());
-    move |line: &str| dispatch_session_line(&host, &mut session, line).json
+    move |line: &str| {
+        let request: Value = serde_json::from_str(line).unwrap();
+        assert_eq!(request["api"], "agentic.run", "{request}");
+        let run = &request["arguments"];
+        let route = json!({ "api": run["operation"], "arguments": run["args"] });
+        dispatch_session_line(&host, &mut session, &route.to_string()).json
+    }
 }
 
-/// One `editor.dispatch` call: the editor's value, or the failure text.
+/// Serve `lamp_editor` at `socket`, one connection after another: every tool call
+/// opens a connection of its own, and the editor behind them stays the same. The
+/// thread outlives the test, as an idle editor would.
+fn lamp_socket(socket: &Path) {
+    let listener = UnixListener::bind(socket).unwrap();
+    std::thread::spawn(move || {
+        let mut editor = lamp_editor();
+        for stream in listener.incoming() {
+            let stream = stream.unwrap();
+            let mut writer = stream.try_clone().unwrap();
+            for line in BufReader::new(stream).lines() {
+                let reply = editor(line.unwrap().trim());
+                writeln!(writer, "{reply}").unwrap();
+                writer.flush().unwrap();
+            }
+        }
+    });
+}
+
+/// One `editor.run` call: the editor's value, or the failure text.
 async fn call(client: &mut McpClient, api: &str, arguments: Value) -> Result<Value, String> {
     let reply = client
         .request(
             "tools/call",
             json!({
-                "name": "editor.dispatch",
-                "arguments": { "api": api, "arguments": arguments }
+                "name": "editor.run",
+                "arguments": { "operation": api, "args": arguments }
             }),
         )
         .await;
@@ -66,12 +93,7 @@ fn tool_outcome(result: &Value) -> Result<Value, String> {
     if result["isError"] == true {
         return Err(text.to_owned());
     }
-    let editor: Value = serde_json::from_str(text).map_err(|err| err.to_string())?;
-    if editor["error"].is_null() {
-        Ok(editor["value"].clone())
-    } else {
-        Err(editor["error"].to_string())
-    }
+    serde_json::from_str(text).map_err(|err| err.to_string())
 }
 
 async fn brightness(client: &mut McpClient, node: &str) -> f64 {
@@ -121,20 +143,17 @@ async fn an_agent_sets_a_value_takes_it_back_and_keeps_it_on_disk() {
     let dir = tempfile::tempdir().unwrap();
     let project = dir.path().join("agent-project");
     let socket = dir.path().join("editor.sock");
-    let editor = stub_editor_socket(&socket, lamp_editor);
-    let (mut client, _) = McpClient::connect(ShellProxy::new(socket)).await;
+    lamp_socket(&socket);
+    let (mut client, _) = McpClient::connect(EditorClient::new(socket)).await;
 
     // Learn what the property route takes before using it.
-    let described = client
-        .request(
-            "tools/call",
-            json!({
-                "name": "editor.describe",
-                "arguments": { "api": api::INSPECTION_INSPECTOR_SET_VALUE }
-            }),
-        )
-        .await;
-    let described = tool_outcome(&described["result"]).unwrap();
+    let described = call(
+        &mut client,
+        api::HEADLESS_DESCRIBE_ROUTE,
+        json!({ "api": api::INSPECTION_INSPECTOR_SET_VALUE }),
+    )
+    .await
+    .unwrap();
     let arguments: Vec<&str> = described["arguments"]
         .as_array()
         .unwrap()
@@ -145,19 +164,16 @@ async fn an_agent_sets_a_value_takes_it_back_and_keeps_it_on_disk() {
 
     let lamp = create_lamp(&mut client, &project).await;
     assert_eq!(brightness(&mut client, &lamp).await, BRIGHTNESS_DEFAULT);
-    let set = client
-        .request(
-            "tools/call",
-            json!({
-                "name": "editor.set_property",
-                "arguments": {
-                    "node": lamp, "componentType": LAMP, "path": "brightness",
-                    "value": { "kind": "Double", "doubleValue": 0.25 }
-                }
-            }),
-        )
-        .await;
-    tool_outcome(&set["result"]).unwrap();
+    call(
+        &mut client,
+        api::INSPECTION_INSPECTOR_SET_VALUE,
+        json!({
+            "node": lamp, "componentType": LAMP, "path": "brightness",
+            "value": { "kind": "Double", "doubleValue": 0.25 }
+        }),
+    )
+    .await
+    .unwrap();
     assert_eq!(brightness(&mut client, &lamp).await, 0.25);
 
     call(&mut client, api::UNDO_EDITOR_UNDO_UNDO, json!({}))
@@ -188,12 +204,11 @@ async fn an_agent_sets_a_value_takes_it_back_and_keeps_it_on_disk() {
     .unwrap();
     assert_eq!(dirty, false);
     client.shutdown().await;
-    editor.join().unwrap();
 
     // A freshly started editor opening the project finds the work.
     let socket = dir.path().join("reopened.sock");
-    let editor = stub_editor_socket(&socket, lamp_editor);
-    let (mut client, _) = McpClient::connect(ShellProxy::new(socket)).await;
+    lamp_socket(&socket);
+    let (mut client, _) = McpClient::connect(EditorClient::new(socket)).await;
     call(
         &mut client,
         api::LAUNCHER_LAUNCHER_OPEN_PROJECT,
@@ -211,7 +226,6 @@ async fn an_agent_sets_a_value_takes_it_back_and_keeps_it_on_disk() {
     let lamp = lamp.as_str().expect("the saved world holds the lamp");
     assert_eq!(brightness(&mut client, lamp).await, 0.25);
     client.shutdown().await;
-    editor.join().unwrap();
 }
 
 #[tokio::test]
@@ -219,8 +233,8 @@ async fn an_agents_failed_calls_leave_the_world_as_it_was() {
     let dir = tempfile::tempdir().unwrap();
     let project = dir.path().join("agent-project");
     let socket = dir.path().join("editor.sock");
-    let editor = stub_editor_socket(&socket, lamp_editor);
-    let (mut client, _) = McpClient::connect(ShellProxy::new(socket)).await;
+    lamp_socket(&socket);
+    let (mut client, _) = McpClient::connect(EditorClient::new(socket)).await;
     let lamp = create_lamp(&mut client, &project).await;
 
     async fn observe(client: &mut McpClient, lamp: &str) -> (Value, Value, f64) {
@@ -258,19 +272,18 @@ async fn an_agents_failed_calls_leave_the_world_as_it_was() {
         .await
         .is_err()
     );
-    let wrong_kind = client
-        .request(
-            "tools/call",
+    assert!(
+        call(
+            &mut client,
+            api::INSPECTION_INSPECTOR_SET_VALUE,
             json!({
-                "name": "editor.set_property",
-                "arguments": {
-                    "node": lamp, "componentType": LAMP, "path": "brightness",
-                    "value": { "kind": "Double", "doubleValue": "bright" }
-                }
-            }),
+                "node": lamp, "componentType": LAMP, "path": "brightness",
+                "value": { "kind": "Double", "doubleValue": "bright" }
+            })
         )
-        .await;
-    assert!(tool_outcome(&wrong_kind["result"]).is_err());
+        .await
+        .is_err()
+    );
     let no_tool = client
         .request(
             "tools/call",
@@ -297,5 +310,4 @@ async fn an_agents_failed_calls_leave_the_world_as_it_was() {
     .unwrap();
     assert_eq!(node["name"], "Desk Lamp");
     client.shutdown().await;
-    editor.join().unwrap();
 }

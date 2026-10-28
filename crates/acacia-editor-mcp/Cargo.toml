@@ -9,6 +9,7 @@ name = "acacia-editor-mcp"
 path = "src/main.rs"
 
 [dependencies]
+acacia-editor-client = { path = "../acacia-editor-client" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-paths = { path = "../acacia-paths" }
 axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio"] }

@@ -12,33 +12,38 @@ use tokio::time::timeout;
 use support::{DEADLINE, EditorSocket, McpProcess, PNG, StdioClient, tool_value};
 
 #[tokio::test]
-async fn stdio_process_forwards_tools_recovers_after_restart_and_exits_on_eof() {
+async fn stdio_process_forwards_tools_rejects_restarted_session_and_exits_on_eof() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("editor.sock");
     let editor = EditorSocket::start(&path);
     let mut client = StdioClient::connect(&path).await;
     let listed = client.request("tools/list", json!({})).await;
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 7);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 3);
     let arguments = json!({ "node": "node-42" });
     let reply = client
         .request(
             "tools/call",
             json!({
-                "name": "editor.dispatch",
-                "arguments": { "api": api::WORLD_SELECTION_SET, "arguments": arguments }
+                "name": "editor.run",
+                "arguments": { "operation": api::WORLD_SELECTION_SET, "args": arguments }
             }),
         )
         .await;
     let value = tool_value(&reply["result"]);
+    assert_eq!(value["request"]["api"], "agentic.run");
     assert_eq!(
-        value["request"],
-        json!({ "api": api::WORLD_SELECTION_SET, "arguments": arguments })
+        value["request"]["arguments"],
+        json!({"operation":api::WORLD_SELECTION_SET,"args":arguments})
     );
+    assert_eq!(value["request"]["target"]["mode"], "live");
+    assert!(value["request"]["target"]["session"]
+        .as_str()
+        .is_some_and(|id| !id.is_empty()));
     let frame = client
         .request(
             "tools/call",
             json!({
-                "name": "editor.viewport.render_frame", "arguments": { "width": 1, "height": 1 }
+                "name": "editor.run", "arguments": {"operation":api::VIEWPORT_RENDER_FRAME,"args":{ "width": 1, "height": 1 }}
             }),
         )
         .await;
@@ -52,13 +57,14 @@ async fn stdio_process_forwards_tools_recovers_after_restart_and_exits_on_eof() 
     std::fs::remove_file(&path).unwrap();
     let restarted = EditorSocket::start(&path);
     let reply = client
-        .request("tools/call", json!({ "name": "editor.describe" }))
+        .request("tools/call", json!({ "name": "editor.list" }))
         .await;
-    assert_eq!(
-        tool_value(&reply["result"])["request"]["api"],
-        api::HEADLESS_DESCRIBE_ROUTES
-    );
-    assert_eq!(restarted.connection_count(), 1);
+    assert_eq!(reply["result"]["isError"], true);
+    assert!(reply["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("session changed"));
+    assert!(restarted.connection_count() > 0);
     client.shutdown().await;
 }
 
@@ -67,7 +73,7 @@ async fn stdio_process_reports_missing_editor_as_a_tool_error() {
     let dir = tempfile::tempdir().unwrap();
     let mut client = StdioClient::connect(&dir.path().join("missing.sock")).await;
     let reply = client
-        .request("tools/call", json!({ "name": "editor.describe" }))
+        .request("tools/call", json!({ "name": "editor.list" }))
         .await;
     assert!(reply.get("error").is_none(), "{reply}");
     assert_eq!(reply["result"]["isError"], true);
@@ -89,7 +95,7 @@ async fn stdio_process_exits_and_closes_a_stalled_editor_connection_on_eof() {
     client
         .send(json!({
             "jsonrpc": "2.0", "id": 100, "method": "tools/call",
-            "params": { "name": "editor.select", "arguments": { "node": "n1" } }
+            "params": { "name": "editor.run", "arguments": {"operation": "fixture.edit", "args": { "node": "n1" }} }
         }))
         .await;
     let (connection, _) = timeout(DEADLINE, listener.accept()).await.unwrap().unwrap();
@@ -101,7 +107,7 @@ async fn stdio_process_exits_and_closes_a_stalled_editor_connection_on_eof() {
         .unwrap();
     assert_eq!(
         serde_json::from_str::<serde_json::Value>(&line).unwrap()["api"],
-        api::WORLD_SELECTION_SET
+        "agentic.session"
     );
     client.shutdown().await;
     line.clear();
@@ -115,7 +121,7 @@ async fn stdio_process_exits_and_closes_a_stalled_editor_connection_on_eof() {
 }
 
 #[tokio::test]
-async fn http_process_serves_concurrent_sessions_against_one_editor() {
+async fn http_process_serves_concurrent_sessions_on_independent_connections() {
     for (version, lifecycle) in [
         (
             ProtocolVersion::V_2025_06_18,
@@ -164,8 +170,8 @@ async fn assert_http_clients_share_the_editor(
     assert_eq!(first.peer_info().unwrap().protocol_version, version);
     assert_eq!(second.peer_info().unwrap().protocol_version, version);
     let request = |marker| {
-        CallToolRequestParams::new("editor.dispatch").with_arguments(
-            json!({ "api": api::HEADLESS_SNAPSHOT, "arguments": { "marker": marker } })
+        CallToolRequestParams::new("editor.run").with_arguments(
+            json!({ "operation": api::HEADLESS_SNAPSHOT, "args": { "marker": marker } })
                 .as_object()
                 .unwrap()
                 .clone(),
@@ -181,15 +187,10 @@ async fn assert_http_clients_share_the_editor(
     .expect("concurrent HTTP sessions must both reach the editor");
     for (response, marker) in [(left, "first"), (right, "second")] {
         let value = tool_value(&serde_json::to_value(response.unwrap()).unwrap());
-        assert_eq!(value["request"]["arguments"]["marker"], marker);
+        assert_eq!(value["request"]["arguments"]["args"]["marker"], marker);
+        assert!(value["connection"].as_u64().unwrap() >= 1);
     }
-    // Each call in flight holds a connection of its own; two calls never need
-    // more than two.
-    assert!(
-        (1..=2).contains(&editor.connection_count()),
-        "{} connections",
-        editor.connection_count()
-    );
+    assert!(editor.connection_count() >= 2);
     timeout(DEADLINE, first.cancel()).await.unwrap().unwrap();
     timeout(DEADLINE, second.cancel()).await.unwrap().unwrap();
     process.stop().await;

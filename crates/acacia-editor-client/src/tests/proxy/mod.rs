@@ -159,6 +159,33 @@ async fn malformed_mutation_replies_are_not_replayed() {
 }
 
 #[tokio::test]
+async fn a_socket_another_user_serves_gets_no_request() {
+    let dir = tempfile::tempdir().unwrap();
+    let (socket, listener) = stub_socket(&dir);
+    let shell = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let mut line = String::new();
+        BufReader::new(stream).read_line(&mut line).await.unwrap();
+        line
+    });
+    let mut proxy = EditorClient::new(socket);
+    proxy.user = acacia_paths::runtime::current_user().wrapping_add(1);
+
+    let error = proxy
+        .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
+        .await
+        .unwrap_err();
+
+    assert!(error.contains("is served by another user"), "{error}");
+    drop(proxy);
+    assert_eq!(
+        shell.await.unwrap(),
+        "",
+        "the endpoint must not receive a single request byte"
+    );
+}
+
+#[tokio::test]
 async fn targeted_edits_carry_identity_and_forks_reject_replacement_sessions() {
     let dir = tempfile::tempdir().unwrap();
     let (socket, listener) = stub_socket(&dir);

@@ -8,6 +8,9 @@
 //! The socket is a `tokio::net::UnixStream`, so a call in flight parks the task
 //! instead of a thread: the MCP service loop keeps answering pings and
 //! notifications while the editor works on a `render_frame`.
+//!
+//! A socket at the expected path is no proof that it is this user's editor, so
+//! an endpoint another user serves is refused before it is sent anything.
 
 #![forbid(unsafe_code)]
 
@@ -28,6 +31,8 @@ pub struct EditorClient {
     conn: Option<BufReader<UnixStream>>,
     target: Option<Target>,
     identity: std::sync::Arc<std::sync::OnceLock<String>>,
+    /// The only user whose process this client sends requests to.
+    user: u32,
 }
 
 impl EditorClient {
@@ -37,15 +42,14 @@ impl EditorClient {
             conn: None,
             target: None,
             identity: Default::default(),
+            user: acacia_paths::runtime::current_user(),
         }
     }
 
     pub fn targeted(socket_path: PathBuf, target: Target) -> Self {
         Self {
-            socket_path,
-            conn: None,
             target: Some(target),
-            identity: Default::default(),
+            ..Self::new(socket_path)
         }
     }
 
@@ -56,6 +60,7 @@ impl EditorClient {
             conn: None,
             target: self.target.clone(),
             identity: self.identity.clone(),
+            user: self.user,
         }
     }
     pub fn disconnect(&mut self) {
@@ -165,7 +170,10 @@ impl EditorClient {
             let mut conn = match self.conn.take() {
                 Some(conn) => conn,
                 None => match UnixStream::connect(&self.socket_path).await {
-                    Ok(stream) => BufReader::new(stream),
+                    Ok(stream) => {
+                        self.verify_peer(&stream)?;
+                        BufReader::new(stream)
+                    }
                     Err(err) => {
                         return Err(format!(
                             "cannot connect to editor control socket {}: {err}",
@@ -195,6 +203,24 @@ impl EditorClient {
             }
         }
         Err(last_err)
+    }
+
+    /// Refuse an endpoint another user serves before sending it anything.
+    fn verify_peer(&self, stream: &UnixStream) -> Result<(), String> {
+        let peer = stream.peer_cred().map_err(|err| {
+            format!(
+                "cannot identify the process serving {}: {err}",
+                self.socket_path.display()
+            )
+        })?;
+        if peer.uid() != self.user {
+            return Err(format!(
+                "editor control socket {} is served by another user (uid {}); no request was sent",
+                self.socket_path.display(),
+                peer.uid()
+            ));
+        }
+        Ok(())
     }
 
     async fn exchange(

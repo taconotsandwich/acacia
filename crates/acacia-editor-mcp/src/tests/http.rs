@@ -10,7 +10,7 @@ async fn initialize_status(bind: &str, host: &str, origin: Option<&str>) -> Stat
     let cancellation = config.cancellation_token.clone();
     let service = StreamableHttpService::new(
         || {
-            Ok(EditorMcpServer::new(ShellProxy::new(PathBuf::from(
+            Ok(EditorMcpServer::new(EditorClient::new(PathBuf::from(
                 "/unused.sock",
             ))))
         },
