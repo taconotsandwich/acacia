@@ -249,9 +249,9 @@ pub(crate) fn resolve_styles_for_canvas(
     }
     while resolve_dirty_styles(state, media, time_secs) {
         // Display can move a span-only block between paragraph and flex/grid
-        // layout. Rebuild after the cascade settles, then resolve derived boxes
-        // against the new ownership before this frame is laid out.
-        state.rebuild_layout_scaffold();
+        // layout. Retain generated boxes while reconciling the new ownership.
+        state.queue_layout_subtree(state.root());
+        state.settle_layout_structure();
     }
 }
 
@@ -450,7 +450,7 @@ fn resolve_dirty_styles(
     if clipping_changed {
         super::scroll::invalidate_extents(state);
     }
-    resolved && super::inline_layout::structure_changed(state.view(), &state.inline_layout)
+    resolved && super::inline_layout::structure_changed(state)
 }
 
 /// What a `::selection` rule says the selected run of one element's text is
@@ -513,7 +513,9 @@ fn generated_style(
 ) -> Option<ComputedStyle> {
     if !authored
         || !state.dom().nodes[node as usize].is_element()
-        || state.inline_layout.formats(node)
+        || (state.inline_layout.formats(node)
+            && (state.inline_layout.manages(node)
+                || !super::inline_layout::span_paragraph_candidate(state.view(), node)))
     {
         return None;
     }
