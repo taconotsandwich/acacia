@@ -48,6 +48,9 @@ impl ScriptTest for WorldCase {
         Expect::equal("victim", cx.get_on::<Name>(target).unwrap().0.as_str())?;
         cx.get_on_mut::<Name>(target).unwrap().0 = "prepared".to_owned();
         self.target = Some(target);
+        cx.resource_mut::<InputResource>()
+            .ok_or_else(|| TestFailure::assertion("production input resource unavailable"))?
+            .set_text_input_claimed(true);
         test.observe("setup", true)
     }
 
@@ -106,11 +109,14 @@ impl ScriptTest for WorldCase {
 
     fn after_each(
         &mut self,
-        _: &mut ScriptCtx<'_>,
+        cx: &mut ScriptCtx<'_>,
         test: &mut TestContext,
     ) -> Result<(), TestFailure> {
         Expect::equal(TestPhase::Teardown, test.phase())?;
         test.input.release_all();
+        cx.resource_mut::<InputResource>()
+            .ok_or_else(|| TestFailure::assertion("production input resource unavailable"))?
+            .set_text_input_claimed(false);
         test.observe("teardown", true)
     }
 }

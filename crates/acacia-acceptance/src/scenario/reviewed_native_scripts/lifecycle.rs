@@ -67,7 +67,7 @@ pub(super) fn prepare(scope: &ScenarioScope) -> Result<(), String> {
         .ok_or_else(|| "native lifecycle preparation requires an installed workspace".to_owned())?;
     let bytes = "[project]\nname = \"native-script-lifecycle\"\nversion = \"0.1.0\"\n\n\
          [engine]\nversion = \"0.1.0\"\n\n\
-         [engine.packages]\nenabled = []\n";
+         [engine.packages]\nenabled = [\"acacia-script-rs\"]\n";
     if bytes.len() > PROJECT_MANIFEST_LIMIT {
         return Err(format!(
             "native lifecycle project manifest exceeds {PROJECT_MANIFEST_LIMIT} bytes"

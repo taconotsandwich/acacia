@@ -26,19 +26,20 @@ use acacia::{
     navigation3d::{NavMesh3D, NavMeshAgent3D},
     networking::NetPlugin,
     node::NodePlugin,
-    physics3d::Rigidbody3D,
+    particles::VfxPlugin,
+    persistence::PersistenceManager,
     physics2d::Rigidbody2D,
+    physics3d::Rigidbody3D,
     post::BloomConfig,
     rendering::RenderGraph,
     rendering2d::Camera2D,
     rendering3d::Camera3D,
     shader::ComputeShaderMetadata,
-    persistence::PersistenceManager,
+    terrain2d::Terrain2D,
     terrain3d::TerrainData,
     tilemap2d::Tilemap2D,
     tweening::TweenPlugin,
     ui::UiPlugin,
-    particles::VfxPlugin,
     video::VideoPlugin,
     water::{Buoyancy, WaterSurface},
     window::WindowId,
@@ -85,6 +86,7 @@ fn main() {
     existing_public_symbol::<Camera3D>();
     existing_public_symbol::<ComputeShaderMetadata>();
     existing_public_symbol::<PersistenceManager>();
+    existing_public_symbol::<Terrain2D>();
     existing_public_symbol::<TerrainData>();
     existing_public_symbol::<Tilemap2D>();
     existing_public_symbol::<TweenPlugin>();

@@ -41,6 +41,7 @@ pub(super) const REVIEWED_FACADE_FEATURES: &[&str] = &[
     "acacia-rendering2d",
     "acacia-rendering3d",
     "acacia-persistence",
+    "acacia-terrain2d",
     "acacia-terrain3d",
     "acacia-tilemap",
     "acacia-tilemap3d",
