@@ -4,20 +4,11 @@ use acacia_core::Entity;
 use acacia_light3d::{DiscLight, PointLight3D, RectLight, SpotLight3D};
 
 const LIT_TERRAIN: Extra = Extra {
-    registries: &[
-        ("acacia-terrain3d", acacia_terrain::TERRAIN_SHADER_VARIANTS),
-        (
-            "acacia-light3d",
-            acacia_light3d::shader_registry::VARIANT_SETS,
-        ),
-    ],
+    registries: TERRAIN_REGISTRIES,
     setup: TERRAIN.setup,
 };
 const LIT_FLOOR: Extra = Extra {
-    registries: &[(
-        "acacia-light3d",
-        acacia_light3d::shader_registry::VARIANT_SETS,
-    )],
+    registries: GREY_FLOOR.registries,
     setup: GREY_FLOOR.setup,
 };
 

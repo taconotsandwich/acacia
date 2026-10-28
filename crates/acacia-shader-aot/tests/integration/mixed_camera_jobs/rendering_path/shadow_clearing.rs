@@ -355,6 +355,53 @@ impl RenderFeature for ReceiverObserver {
     }
 }
 
+fn packed_albedo_pixel(gpu: &GpuDevice, texture: &Texture, x: u32, y: u32) -> [u8; 4] {
+    let staging = gpu
+        .create_buffer(&BufferDescriptor {
+            label: Some("packed receiver albedo"),
+            size: 8,
+            usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+        })
+        .unwrap();
+    let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
+        label: Some("read packed receiver albedo"),
+    });
+    encoder.copy_texture_to_buffer(
+        TexelCopyTextureInfo {
+            texture,
+            mip_level: 0,
+            origin: acacia_gpu::Origin3d { x, y, z: 0 },
+            aspect: TextureAspect::All,
+        },
+        TexelCopyBufferInfo {
+            buffer: &staging,
+            layout: TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: None,
+                rows_per_image: None,
+            },
+        },
+        Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+    );
+    let submission = gpu.submit(encoder.finish()).unwrap();
+    let mut albedo = [0; 4];
+    pollster::block_on(
+        gpu.map_buffer(&staging, 0..8, Some(submission), |bytes: &[u8]| {
+            // gbuffer_pack_albedo stores RG and BA as two packed 16-bit words.
+            // The remaining two words carry GI metadata rather than color.
+            let rg = u16::from_le_bytes([bytes[0], bytes[1]]);
+            let ba = u16::from_le_bytes([bytes[2], bytes[3]]);
+            albedo = [rg as u8, (rg >> 8) as u8, ba as u8, (ba >> 8) as u8];
+        }),
+    )
+    .unwrap();
+    albedo
+}
+
 fn receiver_sample(
     app: &acacia_app::App,
     gpu: &GpuDevice,
@@ -377,13 +424,7 @@ fn receiver_sample(
         super::super::SIZE,
         1,
     )[(32 * super::super::SIZE + 32) as usize];
-    let albedo = pollster::block_on(acacia_gpu::read_texture_rgba8(
-        gpu,
-        textures.texture(frame.albedo).unwrap(),
-        super::super::SIZE,
-        super::super::SIZE,
-    ));
-    let albedo = pixel(&albedo, 32);
+    let albedo = packed_albedo_pixel(gpu, textures.texture(frame.albedo).unwrap(), 32, 32);
     println!(
         "receiver witness: submitted={}, clears_depth={}, depth={depth}, albedo={albedo:?}",
         receiver.index(),
