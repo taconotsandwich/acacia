@@ -4,4 +4,3 @@
 # its row is the only way out. A path, a tab and the count; sorted by path.
 crates/acacia-graph/src/command.rs	764
 crates/acacia-shader/src/graph_authoring.rs	1068
-crates/acacia-shader/src/graph_compiler/emit.rs	867
