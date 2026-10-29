@@ -7,6 +7,7 @@ fn tilemap_managed_server_features_are_data_only() {
         cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, "internal-server-tilemap"),
         [
             "dep:acacia-tilemap",
+            "acacia-tilemap/tilemap2d",
             "dimension-2d",
             "acacia-script-cs?/acacia-tilemap",
         ]
@@ -17,7 +18,11 @@ fn tilemap_managed_server_features_are_data_only() {
     );
     assert_eq!(
         cargo_feature_entries(ACACIA_SCRIPTING_FFI_CARGO_TOML, "acacia-tilemap"),
-        ["dimension-2d", "dep:acacia-tilemap"]
+        [
+            "dimension-2d",
+            "dep:acacia-tilemap",
+            "acacia-tilemap/tilemap2d",
+        ]
     );
 
     let tilemap_ffi = cargo_feature_entries(ACACIA_TILEMAP_CARGO_TOML, "ffi");
