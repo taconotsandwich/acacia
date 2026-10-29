@@ -43,6 +43,7 @@ impl EditorViewport {
         self.renderer.reload_world(&world).map_err(infrastructure)?;
         self.renderer
             .set_selection((!selected.is_empty()).then_some(selected));
+        self.renderer.cut_editor_camera();
         let bytes = self
             .renderer
             .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(2))

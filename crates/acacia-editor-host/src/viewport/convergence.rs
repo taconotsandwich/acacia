@@ -5,6 +5,13 @@ use acacia_render::ViewHistoryStore;
 use super::ViewportRenderer;
 
 impl ViewportRenderer {
+    /// Restart the editor camera's output histories for a new authored snapshot.
+    pub fn cut_editor_camera(&mut self) {
+        if let Some(store) = self.app.world.get_resource_mut::<ViewHistoryStore>() {
+            store.cut_camera(self.camera);
+        }
+    }
+
     /// Whether the last rendered views need another frame on a usable device.
     pub fn needs_more_frames(&self) -> bool {
         !self.poisoned
