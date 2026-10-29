@@ -181,8 +181,8 @@ impl HitScene {
             },
             GlobalTransform3D {
                 position: Vec3::new(1.15, 0.0, -0.44),
+                rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
                 scale: Vec3::new(0.12, 3.0, 1.4),
-                ..Default::default()
             },
         );
         scene.world_mut().add_component(
@@ -324,10 +324,8 @@ fn check_previous_color(gpu: &GpuDevice) {
         enabled(&mut fixture.scene, true);
         fixture.fallback_frame("a gapped source frame cannot be reused");
         fixture.hit(1, "successful frame after the gap restores green");
-        // Preserve the original narrow-box64px regression above. At32px its
-        // grazing left face is under-resolved by the unchanged0.1m depth slab;
-        // use the same green emitter's visible constant-depth face for this
-        // separate shape-history recovery positive.
+        // Give the resized green card its own camera-facing orientation for
+        // this separate shape-history recovery positive.
         {
             let entity = fixture.source;
             let source = fixture
@@ -336,6 +334,7 @@ fn check_previous_color(gpu: &GpuDevice) {
                 .get_component_mut::<GlobalTransform3D>(entity)
                 .unwrap();
             source.position = Vec3::new(1.05, 0.0, -0.44);
+            source.rotation = Quat::IDENTITY;
             source.scale = Vec3::new(0.5, 3.0, 0.02);
         }
         fixture
@@ -355,6 +354,16 @@ fn check_previous_color(gpu: &GpuDevice) {
 }
 
 fn check_without_environment(fixture: &mut HitScene, gpu: &GpuDevice) {
+    // Compare the source and BRDF at the current HDR stage, before TAA mixes
+    // this newly enabled reflection with the preceding black fallback.
+    let observer = crate::lighting::direct::probe::PixelProbe;
+    let pipeline = fixture
+        .scene
+        .world_mut()
+        .resource_mut::<acacia_render::RenderPipeline>();
+    assert!(pipeline.remove_feature(acacia_render::RenderFeature::id(&observer)));
+    let temporal = pipeline.feature_index("acacia::temporal_aa").unwrap();
+    pipeline.insert_feature(temporal, Box::new(observer));
     enabled(&mut fixture.scene, false);
     let reference = physical_center(&fixture.frame());
     assert!(

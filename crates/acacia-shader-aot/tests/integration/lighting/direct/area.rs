@@ -56,6 +56,7 @@ fn rect_and_disc_lights_shade_pbr_surfaces_as_their_integrated_area() {
     let mut tally = Tally::default();
     for config in configs() {
         let mut scene = LitScene::new(&gpu, &shaders, config);
+        scene.without_temporal_accumulation();
         for finish in &FINISHES {
             scene.paint(finish.material());
             let unlit = scene.render();
@@ -157,6 +158,7 @@ fn eye_iris_normal_changes_area_diffuse_without_changing_cornea() {
     let mut least_reduction = 1.0_f32;
     for config in configs() {
         let mut scene = LitScene::new(&gpu, &shaders, config);
+        scene.without_temporal_accumulation();
         for lamp in &lamps()[..2] {
             let values = [
                 centre_light(&mut scene, lamp, iris_material(Eye, false, false)),
@@ -269,6 +271,7 @@ fn coat_hair_and_eye_area_lights_add_their_individual_hdr_contributions() {
     };
     for config in configs() {
         let mut scene = LitScene::new(&gpu, &shaders, config);
+        scene.without_temporal_accumulation();
         for (label, material) in &materials {
             scene.paint(material.clone());
             let unlit = render(&mut scene);
@@ -384,6 +387,7 @@ fn diffuse_area_integral_preserves_rotated_front_and_horizon_receivers() {
                     Quat::from_euler(EulerRot::XYZ, 0.4, -0.6, 0.2),
                 ] {
                     let mut scene = LitScene::new(&gpu, &shaders, config);
+                    scene.without_temporal_accumulation();
                     scene.orient_receiver(rotation, u32::MAX);
                     for (case, z) in [0.6, edge + 0.01, edge - 0.01, 0.0, -edge - 0.01]
                         .into_iter()

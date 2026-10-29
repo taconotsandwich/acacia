@@ -104,6 +104,8 @@ fn realtime_probe_captures_geometry_outside_the_primary_frustum() {
 
 fn runtime_scene(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, config: Config) -> LitScene {
     let mut scene = LitScene::new(gpu, shaders, config);
+    // Publication oracles measure this frame, before temporal reconstruction.
+    scene.without_temporal_accumulation();
     scene.paint(PbrMaterial {
         metallic: 1.0,
         roughness: 0.05,

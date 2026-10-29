@@ -114,8 +114,12 @@ enabled = ["acacia-rendering2d"]
         .map(|(key, _)| key.shader.as_str())
         .collect::<std::collections::BTreeSet<_>>();
 
-    assert_eq!(library.len(), 5);
-    assert_eq!(names, std::collections::BTreeSet::from(["depth_resolve", "sprite"]));
+    // Shared graph resolves contribute seven variants; sprites contribute four.
+    assert_eq!(library.len(), 11);
+    assert_eq!(
+        names,
+        std::collections::BTreeSet::from(["depth_resolve", "packed_color_resolve", "sprite"])
+    );
 }
 
 /// The backend ids of each package a Linux build of a 2D project of `kind`
@@ -285,7 +289,10 @@ fn fs_main(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
         .iter()
         .map(|entry| entry.name.as_str())
         .collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(entry_names, std::collections::BTreeSet::from(["fs_main", "vs_main"]));
+    assert_eq!(
+        entry_names,
+        std::collections::BTreeSet::from(["fs_main", "vs_main"])
+    );
 }
 
 #[test]
@@ -557,9 +564,8 @@ fn pack_fails_on_invalid_particle_effect_import_output() {
     write_shader_test_manifest(project_dir);
 
     let id = AssetId::new();
-    let imported = bake_acaciadata(
-        "type = \"acacia.vfx.particleeffect\"\nspawn_rate = \"not a number\"\n",
-    );
+    let imported =
+        bake_acaciadata("type = \"acacia.vfx.particleeffect\"\nspawn_rate = \"not a number\"\n");
     write_import_output(
         project_dir,
         &test_target(),
