@@ -215,7 +215,7 @@ tracy-client = { version = "=0.19.0", default-features = false, features = ["ena
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "tga", "bmp", "hdr", "exr", "gif"] }
 base64 = "=0.23.1"
 lz4_flex = "=0.14.0"
-zstd = { version = "=0.13.3", default-features = false }
+zstd = { version = "=0.14.3", default-features = false }
 tokio = { version = "=1.54.1", default-features = false }
 tokio-tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
 tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring"] }

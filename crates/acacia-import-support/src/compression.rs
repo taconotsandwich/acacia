@@ -2,8 +2,8 @@ use crate::sprite_settings::TextureCompression;
 use acacia_asset::{ImportTarget, TextureFormatOverride};
 use ctt::encoders::Encoder;
 use ctt::{
-    AlphaMode, ColorSpace, Container, ConvertSettings, Format, Image, PipelineOutput, Surface,
-    TargetFormat, TextureKind,
+    AlphaMode, ColorSpace, Container, ConvertSettings, Format, FormatDesc, FormatExt, Image,
+    PipelineOutput, Surface, TargetFormat, TextureKind,
 };
 use std::sync::{Mutex, OnceLock};
 use std::thread;
@@ -334,20 +334,22 @@ fn compress_mip_on_worker(
         depth: 1,
         stride: surface_w * 4,
         slice_stride: 0,
-        format: Format::R8G8B8A8_UNORM,
-        color_space: input_space,
-        alpha: AlphaMode::Straight,
     };
     let image = Image {
         surfaces: vec![vec![surface]],
         kind: TextureKind::Texture2D,
+        desc: FormatDesc {
+            format: Format::R8G8B8A8_UNORM.with_color_space(input_space),
+            color_space: input_space,
+            alpha: AlphaMode::Straight,
+        },
     };
 
     let output = ctt::convert(
-        image,
+        image.to_ref(),
         ConvertSettings {
             format: Some(TargetFormat::Compressed {
-                format: gpu_format,
+                format: gpu_format.with_color_space(input_space),
                 encoder: Encoder::Auto,
             }),
             container: Container::Raw,
