@@ -148,10 +148,26 @@ pub(super) fn check(fixture: &mut HitScene) {
     let camera = original
         .camera
         .expect("the positive control is an authored output");
+    let extent = (original.extent[0], original.extent[1]);
+    let expected_jitter = acacia_render::jitter::jitter_clip(
+        acacia_render::jitter::jitter_pixels(
+            original.frame,
+            acacia_render::jitter::jitter_phase_count(extent, extent),
+        ),
+        extent,
+    );
+    assert_eq!(original.view.jitter, expected_jitter);
     assert_eq!(
-        original.view.jitter,
-        glam::Vec2::ZERO,
-        "this fixture uses a non-temporal scene pipeline"
+        original.canonical,
+        Some(original.view.unjittered_view_projection)
+    );
+    assert_eq!(
+        original.view.view_projection,
+        acacia_render::jitter::jitter_projection(
+            original.view.unjittered_view_projection,
+            expected_jitter,
+        ),
+        "the authored output uses its canonical pose with the current temporal jitter"
     );
     let authored = fixture
         .scene

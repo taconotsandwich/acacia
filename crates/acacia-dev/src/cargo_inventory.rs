@@ -10,7 +10,7 @@ use crate::process::{run_captured_command, VERIFIER_HELPER_TIMEOUT};
 
 #[path = "cargo_inventory/feature_gate.rs"]
 mod feature_gate;
-pub(crate) use feature_gate::{FeaturePredicate, GatedModule, ModuleTest};
+pub(crate) use feature_gate::{possibly_contains_test, FeaturePredicate, GatedModule, ModuleTest};
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum InventoryKind {

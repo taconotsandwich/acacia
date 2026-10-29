@@ -137,9 +137,28 @@ fn validate_unix_observation(
 
     let mut lineage = Vec::new();
     let mut current = process_pid;
+    let mut namespace_terminal = false;
     for _ in 0..MAX_ANCESTOR_DEPTH {
         let parent = parent_of(current)?;
-        if parent <= 0 || parent == current {
+        if parent == 0 {
+            let owner_rank = lineage.iter().position(|pid| *pid == marker_owner_pid);
+            let group_rank = if process_group == process_pid {
+                Some(0)
+            } else {
+                lineage
+                    .iter()
+                    .position(|pid| *pid == process_group)
+                    .map(|rank| rank + 1)
+            };
+            if owner_rank
+                .zip(group_rank)
+                .is_some_and(|(owner, group)| group < owner + 1)
+            {
+                namespace_terminal = true;
+                break;
+            }
+        }
+        if parent <= 0 || parent == current || parent == process_pid || lineage.contains(&parent) {
             return Err(format!(
                 "{boundary} observed invalid parent PID {parent} for process {current}"
             ));
@@ -150,7 +169,7 @@ fn validate_unix_observation(
         }
         current = parent;
     }
-    if lineage.last() != Some(&1) {
+    if lineage.last() != Some(&1) && !namespace_terminal {
         return Err(format!(
             "{boundary} process ancestry exceeded {MAX_ANCESTOR_DEPTH} entries"
         ));

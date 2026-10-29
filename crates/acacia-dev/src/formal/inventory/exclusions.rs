@@ -395,6 +395,13 @@ const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-ui example `platform_conformance` is excluded until a qualified verifier step executes its synthetic UI assertions and binds the executable transcript; Cargo test does not execute this example main and cannot establish platform conformance.",
     },
     ExclusionRow {
+        package: "acacia-ui-text",
+        target: "glyph_digest",
+        target_kind: "example",
+        target_class: "example",
+        rationale: "acacia-ui-text example `glyph_digest` is excluded from libtest correctness evidence because it only prints glyph-mask digests for manual A/B comparison through `just glyph-digest`; it has no fixed pass/fail oracle, and Cargo test does not execute this example main.",
+    },
+    ExclusionRow {
         package: "acacia-winit",
         target: "ios_scene_lifecycle",
         target_kind: "example",

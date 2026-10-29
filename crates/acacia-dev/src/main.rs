@@ -34,6 +34,7 @@ mod external_texture;
 mod fixtures;
 mod formal;
 mod git_source_files;
+mod gpu_sources;
 mod import_artifacts;
 mod inspect;
 mod kani;
@@ -46,8 +47,6 @@ mod probe;
 mod process;
 mod process_helpers;
 mod rows;
-#[cfg(test)]
-#[path = "tests/source_modules/mod.rs"]
 mod source_modules;
 #[cfg(test)]
 #[path = "tests/source_text_ratchet/mod.rs"]

@@ -7,8 +7,14 @@ use acacia_input_core::layout::{LayoutFile, LayoutTable};
 // Embedded as bytes, as acacia-input embeds them: data the layout parser
 // reads, not text a test inspects.
 const LAYOUTS: [&[u8]; 2] = [
-    include_bytes!("../../../../../acacia-input/layouts/Keyboard.toml"),
-    include_bytes!("../../../../../acacia-input/layouts/Mouse.toml"),
+    include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../acacia-input/layouts/Keyboard.acaciadata"
+    )),
+    include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../acacia-input/layouts/Mouse.acaciadata"
+    )),
 ];
 
 #[test]

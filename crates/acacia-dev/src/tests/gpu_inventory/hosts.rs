@@ -22,11 +22,21 @@ pub(super) fn source_runs_here(source: &str) -> bool {
 }
 
 pub(super) fn gate_holds(host: Option<&str>) -> bool {
-    match host {
-        None => true,
-        Some("unix-desktop") => cfg!(any(target_os = "macos", target_os = "linux")),
-        Some("macos-aarch64") => cfg!(all(target_os = "macos", target_arch = "aarch64")),
-        Some("linux-x86_64") => cfg!(all(target_os = "linux", target_arch = "x86_64")),
-        Some(host) => panic!("unknown GPU host `{host}`"),
+    use crate::rows::Host;
+
+    let here = if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        Some(Host::MacOsAarch64)
+    } else if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        Some(Host::LinuxX86_64)
+    } else {
+        None
+    };
+    match here {
+        Some(here) => here.admits(host),
+        None => match host {
+            None => true,
+            Some("unix-desktop" | "macos" | "macos-aarch64" | "linux" | "linux-x86_64") => false,
+            Some(host) => panic!("unknown GPU host `{host}`"),
+        },
     }
 }

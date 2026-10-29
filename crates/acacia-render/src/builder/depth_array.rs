@@ -82,8 +82,9 @@ impl PassBuilder<'_> {
     /// Declare one layer of a shared depth array as this pass's output.
     ///
     /// The layer starts cleared independently of the camera depth policy,
-    /// unless this pass explicitly reads its prior depth. An explicit clear
-    /// still takes precedence. Other layers keep their contents. The pass uses
+    /// unless this pass explicitly reads its prior depth. Depth reads preserve
+    /// their contents even with a clear request. Other layers keep their contents.
+    /// The pass uses
     /// a D2 attachment view
     /// and a single-view pipeline. `layer` must be below `total_layers`.
     pub fn write_depth_array_layer(

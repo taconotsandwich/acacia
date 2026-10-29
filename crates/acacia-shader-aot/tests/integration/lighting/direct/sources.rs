@@ -227,6 +227,7 @@ fn compare(gpu: &GpuDevice, bulbs: &[Bulb], finishes: &[Finish], allowance: Allo
     let mut tally = Tally::default();
     for config in configs() {
         let mut scene = LitScene::new(gpu, &shaders, config);
+        scene.without_temporal_accumulation();
         for finish in finishes {
             scene.paint(finish.material());
             let unlit = scene.render();
@@ -308,6 +309,7 @@ fn very_glossy_point_highlights_match_the_unclipped_reference() {
     let mut failures = Vec::new();
     for config in configs() {
         let mut scene = LitScene::new(&gpu, &shaders, config);
+        scene.without_temporal_accumulation();
         // Exact 8-bit values avoid roughness quantization differences;
         // 0.04 exercises the shared minimum on both paths.
         for roughness in [0.04, 20.0 / 255.0, 32.0 / 255.0, 0.2] {
@@ -347,6 +349,7 @@ fn point_highlights_saturate_only_after_camera_pre_exposure() {
     let mut failures = Vec::new();
     for config in configs() {
         let mut scene = LitScene::new(&gpu, &shaders, config);
+        scene.without_temporal_accumulation();
         for roughness in [0.04, 0.2] {
             let mut material = POLISHED_METAL.material();
             material.roughness = roughness;

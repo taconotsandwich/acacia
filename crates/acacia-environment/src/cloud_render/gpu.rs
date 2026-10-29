@@ -150,7 +150,15 @@ impl CloudGpu {
             .textures
             .texture(resource(resources, TRANSPORT)?)?
             .size();
-        temporal.populate_march_params(resources, (size.width, size.height))?;
+        let depth_size = resources
+            .textures
+            .texture(resource(resources, "depth")?)?
+            .size();
+        temporal.populate_march_params(
+            resources,
+            (size.width, size.height),
+            (depth_size.width, depth_size.height),
+        )?;
         let views = [
             (1, TRANSPORT),
             (2, "depth"),

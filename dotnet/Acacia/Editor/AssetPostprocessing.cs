@@ -3,6 +3,19 @@ using Acacia.Engine;
 
 namespace Acacia.Editor.Assets;
 
+public enum AssetChangeKind
+{
+    Imported,
+    Moved,
+    Deleted,
+}
+
+public sealed record AssetChangeEvent(
+    AssetChangeKind Kind,
+    AssetId Asset,
+    string Path,
+    string? OldPath);
+
 /// <summary>
 /// Imported, deleted and moved assets, including paths retained before removal
 /// and the previous path of each move.

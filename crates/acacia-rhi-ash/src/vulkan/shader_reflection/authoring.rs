@@ -45,7 +45,7 @@ pub(super) fn validate_spirv_module(
         .map_err(|error| rejected(format!("SPIR-V parsing failed: {error}")))?;
     let info = naga::valid::Validator::new(naga::valid::ValidationFlags::all(), capabilities)
         .validate(&module)
-        .map_err(|error| rejected(format!("SPIR-V validation failed: {error}")))?;
+        .map_err(|error| rejected(format!("SPIR-V validation failed: {error:?}")))?;
     if module.entry_points.len() != abi.shader.entry_points.len() {
         return Err(rejected(
             "SPIR-V entry point count differs from its Vulkan ABI",

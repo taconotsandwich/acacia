@@ -1,4 +1,4 @@
-include!("gpu_inventory/data.rs");
+use crate::gpu_sources::{GPU_PROBE_TEST_SOURCE_INVENTORY, GPU_SOURCE_BINDINGS};
 
 #[path = "gpu_inventory/hosts.rs"]
 mod gpu_hosts;
@@ -159,18 +159,22 @@ fn every_discovered_gpu_source_has_one_required_step() {
                 .expect("a classified GPU test command parses");
             let package = owning_package(&gpu_workspace_root(), source);
             let metadata = &inventory.packages[&package];
-            let enabled = crate::cargo_selection::enabled_features(
-                &package, metadata, &selection.cargo,
-            ).expect("the GPU step's features resolve");
+            let enabled =
+                crate::cargo_selection::enabled_features(&package, metadata, &selection.cargo)
+                    .expect("the GPU step's features resolve");
             let timestamps = enabled.iter().any(|feature| {
                 metadata.features.get(feature).is_some_and(|members| {
-                    members.iter().any(|member| member.ends_with("/profiler-gpu"))
+                    members
+                        .iter()
+                        .any(|member| member.ends_with("/profiler-gpu"))
                 })
             });
             let literal = |name: &str, value: &str| {
                 step.env.get(name) == Some(&crate::step_catalog::EnvValue::Literal(value.into()))
             };
-            let hardware_timing = selection.ignored_only && timestamps && step.exclusive
+            let hardware_timing = selection.ignored_only
+                && timestamps
+                && step.exclusive
                 && literal("ACACIA_REQUIRE_GPU", "1")
                 && literal("ACACIA_GPU_TEST_ADAPTER", "hardware");
             assert_eq!(
@@ -182,8 +186,7 @@ fn every_discovered_gpu_source_has_one_required_step() {
         let here = steps
             .iter()
             .filter(|step| {
-                ids.contains(&step.id.as_str())
-                    && gpu_hosts::gate_holds(step.host.as_deref())
+                ids.contains(&step.id.as_str()) && gpu_hosts::gate_holds(step.host.as_deref())
             })
             .count();
         let expected_here = usize::from(gpu_hosts::source_runs_here(source));

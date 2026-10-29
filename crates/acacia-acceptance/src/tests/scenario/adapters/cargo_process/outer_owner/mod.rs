@@ -52,3 +52,85 @@ fn macos_process_accessors_observe_the_current_process() {
     let process = unsafe { libc::getpid() };
     assert_eq!(parent_pid(process).unwrap(), unsafe { libc::getppid() });
 }
+
+fn namespace_parent_of(pid: i32) -> Result<i32, String> {
+    if pid == 7 {
+        Ok(0)
+    } else {
+        parent_of(pid)
+    }
+}
+
+#[test]
+fn namespace_boundary_requires_complete_outer_ownership() {
+    let valid = OsStr::new("acacia-verify-41-2-3");
+    for group in [73, 52] {
+        assert_eq!(
+            validate_unix_observation(BOUNDARY, Some(valid), 73, group, namespace_parent_of)
+                .unwrap(),
+            41
+        );
+    }
+    for (marker, group) in [
+        ("acacia-verify-99-2-3", 52),
+        ("acacia-verify-41-2-3", 70),
+        ("acacia-verify-41-2-3", 41),
+        ("acacia-verify-41-2-3", 7),
+    ] {
+        assert!(validate_unix_observation(
+            BOUNDARY,
+            Some(OsStr::new(marker)),
+            73,
+            group,
+            namespace_parent_of
+        )
+        .unwrap_err()
+        .contains("invalid parent PID 0"));
+    }
+    assert!(
+        validate_unix_observation(BOUNDARY, Some(valid), 73, 52, |_| Ok(0))
+            .unwrap_err()
+            .contains("invalid parent PID 0")
+    );
+}
+
+#[test]
+fn namespace_boundary_does_not_hide_broken_ancestry() {
+    let valid = OsStr::new("acacia-verify-41-2-3");
+    for terminal in [73, 52, 7] {
+        assert!(
+            validate_unix_observation(BOUNDARY, Some(valid), 73, 52, |pid| {
+                if pid == 7 {
+                    Ok(terminal)
+                } else {
+                    parent_of(pid)
+                }
+            })
+            .unwrap_err()
+            .contains("invalid parent PID")
+        );
+    }
+    assert!(
+        validate_unix_observation(BOUNDARY, Some(valid), 73, 52, |pid| {
+            if pid == 7 {
+                Err("ancestry unavailable".into())
+            } else {
+                parent_of(pid)
+            }
+        })
+        .unwrap_err()
+        .contains("ancestry unavailable")
+    );
+    assert!(
+        validate_unix_observation(BOUNDARY, Some(valid), 73, 52, |pid| {
+            match pid {
+                73 => Ok(52),
+                52 => Ok(41),
+                41 => Ok(100),
+                _ => Ok(pid + 1),
+            }
+        })
+        .unwrap_err()
+        .contains("ancestry exceeded")
+    );
+}

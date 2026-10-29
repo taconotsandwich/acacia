@@ -91,6 +91,8 @@ fn check_blending(gpu: &GpuDevice) {
         // Exercise the shared unclustered fallback as well as compute-selected lists.
         config.clustered = config.samples == 1;
         let mut scene = LitScene::new(gpu, &shaders, config);
+        // Influence weights are evaluated at the unjittered pixel center.
+        scene.without_temporal_accumulation();
         scene.paint(PbrMaterial {
             metallic: 1.0,
             roughness: 0.1,

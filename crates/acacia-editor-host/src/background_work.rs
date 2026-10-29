@@ -373,7 +373,7 @@ impl BackgroundWorkCoordinator {
                 Ok(profile) => {
                     render
                         .update_lighting_guides(profile, session.presentation().show_texel_density);
-                    render.lighting_status(&profile, &session.snapshot().inspector_target_id)
+                    render.lighting_status(&profile, &session.inspector_target_id())
                 }
                 Err(error) => {
                     render.update_lighting_guides(

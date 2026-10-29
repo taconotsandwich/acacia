@@ -1,6 +1,7 @@
 use super::value_format::read_settings_table;
 use acacia_binary::Value;
 use acacia_ecs::TagRegistry;
+use acacia_project::classification::renamed_membership;
 use std::path::Path;
 
 pub(super) fn registered_tags(project: &Path) -> Vec<String> {
@@ -125,25 +126,6 @@ fn rewrite_tag_names(
         *value = Value::String(name);
     }
     Ok(())
-}
-
-fn renamed_membership(
-    name: Option<&str>,
-    used: &mut Vec<String>,
-    old: &str,
-    new: &str,
-) -> Result<String, &'static str> {
-    let name = name.ok_or("tag names must be strings")?;
-    let renamed = acacia_project::classification::renamed_tag(name, old, new);
-    if renamed.is_some() && new.is_empty() {
-        return Err("tag is used in the open world or a cached instance");
-    }
-    let name = renamed.unwrap_or_else(|| name.to_string());
-    if used.contains(&name) {
-        return Err("rename would duplicate a tag membership");
-    }
-    used.push(name.clone());
-    Ok(name)
 }
 
 fn rewrite_source(
@@ -445,7 +427,3 @@ impl super::EditorState {
 #[cfg(test)]
 #[path = "../tests/state/classification.rs"]
 mod tests;
-
-#[cfg(kani)]
-#[path = "../proofs/classification.rs"]
-mod proofs;

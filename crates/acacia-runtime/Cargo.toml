@@ -281,6 +281,7 @@ dimension-3d = [
 # engine-package catalog and are never exposed as user-facing build switches.
 internal-server-tilemap = [
     "dep:acacia-tilemap",
+    "acacia-tilemap/tilemap2d",
     "dimension-2d",
     "acacia-script-cs?/acacia-tilemap",
 ]

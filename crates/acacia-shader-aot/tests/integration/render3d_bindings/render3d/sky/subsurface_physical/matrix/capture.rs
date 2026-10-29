@@ -118,7 +118,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 "positive ordinary-output temporal-jitter control"
             );
             let capture = probe.install(&mut scene.app, gpu, 24);
-            let mut previous = None;
+            let mut previous: Option<Vec<[u16; 4]>> = None;
             let mut copied = 0;
             let mut outside = 0;
             let mut diffused = 0;

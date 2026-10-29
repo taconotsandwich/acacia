@@ -41,11 +41,11 @@ pub(super) const GROUPS: &[Group] = &[
         Proof { name: "backend::group_proofs::contact_group_mapping", scope: "all four u32 masks; actual Rapier interaction groups and defaults" },
         Proof { name: "backend::query::proofs::query_membership_predicate", scope: "all u32 masks; actual ball collider and query predicate" },
     ] },
-    Group { package: "acacia-editor", no_default_features: false, proofs: &[
-        Proof { name: "state::classification_fields::proofs::exact_membership_rename_and_reverse", scope: "names A and AB; forward and inverse membership edits; unrelated AB preserved" },
-        Proof { name: "state::classification_fields::proofs::descendant_membership_rename_and_reverse", scope: "names A.B and AB; forward and inverse descendant membership edits; unrelated AB preserved" },
-        Proof { name: "state::classification_fields::proofs::non_string_membership_rejected", scope: "missing string membership; rejection preserves the existing membership accumulator" },
-        Proof { name: "state::classification_fields::proofs::rejected_tag_edits", scope: "one used tag deletion or two-member duplicate rename; production edit rejection" },
+    Group { package: "acacia-project", no_default_features: false, proofs: &[
+        Proof { name: "classification::proofs::exact_membership_rename_and_reverse", scope: "names A and AB; forward and inverse membership edits; unrelated AB preserved" },
+        Proof { name: "classification::proofs::descendant_membership_rename_and_reverse", scope: "names A.B and AB; forward and inverse descendant membership edits; unrelated AB preserved" },
+        Proof { name: "classification::proofs::non_string_membership_rejected", scope: "missing string membership; rejection preserves the existing membership accumulator" },
+        Proof { name: "classification::proofs::rejected_tag_edits", scope: "one used tag deletion or two-member duplicate rename; production edit rejection" },
     ] },
 ];
 

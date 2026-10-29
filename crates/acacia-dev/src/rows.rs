@@ -117,6 +117,15 @@ fn feature_rows(_root: &Path, inventory: &CargoInventory) -> Result<Vec<Row>, St
 }
 
 impl Host {
+    pub(crate) fn admits(self, gate: Option<&str>) -> bool {
+        match gate {
+            None | Some("unix-desktop") => true,
+            Some("macos" | "macos-aarch64") => self == Self::MacOsAarch64,
+            Some("linux" | "linux-x86_64") => self == Self::LinuxX86_64,
+            Some(gate) => panic!("unknown verifier host `{gate}`"),
+        }
+    }
+
     pub(crate) const fn name(self) -> &'static str {
         match self {
             Self::LinuxX86_64 => "linux-x86_64",

@@ -3,8 +3,8 @@ source: crates/acacia-editor/tests/integration/ux_snapshots.rs
 expression: value
 ---
 {
-  "describedRouteCount": 186,
-  "registeredRouteCount": 186,
+  "describedRouteCount": 189,
+  "registeredRouteCount": 189,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
@@ -3964,6 +3964,69 @@ expression: value
       "result": "list<EditorJobSnapshot>",
       "surfaces": [
         "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Lighting.BakeReflections",
+      "arguments": [],
+      "kind": "command+value",
+      "refresh": [
+        "jobs",
+        "console"
+      ],
+      "requirements": [
+        "visible-editor",
+        "open-project"
+      ],
+      "result": "u64 EditorJobId",
+      "surfaces": [
+        "live"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Lighting.BakeScene",
+      "arguments": [
+        {
+          "name": "profile",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "jobs",
+        "console"
+      ],
+      "requirements": [
+        "visible-editor",
+        "open-project"
+      ],
+      "result": "u64 EditorJobId",
+      "surfaces": [
+        "live"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Session.Jobs.Cancel",
+      "arguments": [
+        {
+          "name": "id",
+          "required": true,
+          "type": "u64"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "jobs",
+        "console"
+      ],
+      "requirements": [
+        "visible-editor",
+        "open-project"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "live"
       ]
     },
     {

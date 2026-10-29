@@ -13,6 +13,7 @@ use crate::{
 
 use super::{Host, Libtest, Row, RowKind, Suite};
 
+mod ownership;
 mod partition;
 pub(crate) use partition::{
     breadth_packages, coverage_partition, EXCLUDED_PACKAGES, NAMED_STEP_PACKAGES,
@@ -126,7 +127,11 @@ impl RowGroup {
 pub(crate) fn breadth_rows(root: &Path, inventory: &CargoInventory) -> Result<Vec<Row>, String> {
     let catalog = policy::load(root)?;
     let packages = breadth_packages(inventory)?;
-    generate_rows(inventory, &catalog, &packages)
+    ownership::partition(
+        root,
+        inventory,
+        generate_rows(inventory, &catalog, &packages)?,
+    )
 }
 
 fn generate_rows(

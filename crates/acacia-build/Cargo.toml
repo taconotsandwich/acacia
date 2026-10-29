@@ -61,7 +61,7 @@ acacia-physics3d = { path = "../acacia-physics3d" }
 acacia-animation2d = { path = "../acacia-animation2d", features = ["authoring"] }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"] }
 acacia-terrain = { path = "../acacia-terrain", default-features = false }
-acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["tilemap3d"] }
+acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["tilemap2d", "tilemap3d"] }
 acacia-ui = { path = "../acacia-ui" }
 acacia-water = { path = "../acacia-water", features = ["runtime"] }
 # Both particle emitters must register so their descriptors can be attributed

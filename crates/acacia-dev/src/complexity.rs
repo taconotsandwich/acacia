@@ -42,7 +42,7 @@ const VENDORED_ROOT: &str = "third_party";
 // forgotten. Reducing a function under the ceiling and deleting its entry is
 // the sole exit path. Keep sorted by path and then function name.
 const LEGACY_OVER_CEILING: &[(&str, &str, usize)] = &[(
-    "crates/acacia-shader/src/graph_compiler/emit.rs",
+    "crates/acacia-shader/src/graph_compiler/emit/nodes.rs",
     "EmitCtx::emit_node",
     210,
 )];

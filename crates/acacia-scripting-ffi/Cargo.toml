@@ -136,6 +136,7 @@ acacia-graph = ["acacia-ui"]
 acacia-tilemap = [
     "dimension-2d",
     "dep:acacia-tilemap",
+    "acacia-tilemap/tilemap2d",
 ]
 acacia-compute = [
     "acacia-rendering",

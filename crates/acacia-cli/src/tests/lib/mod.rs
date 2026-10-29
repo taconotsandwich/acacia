@@ -42,7 +42,12 @@ fn default_features_expose_project_commands() {
 
     assert_eq!(
         feature_members(&manifest, "default"),
-        BTreeSet::from(["build".to_string(), "run".to_string(), "test".to_string()]),
+        BTreeSet::from([
+            "build".to_string(),
+            "lighting".to_string(),
+            "run".to_string(),
+            "test".to_string(),
+        ]),
     );
     assert_eq!(
         feature_members(&manifest, "run"),
@@ -61,6 +66,7 @@ fn full_feature_exposes_every_optional_command_family() {
             "build".to_string(),
             "editor".to_string(),
             "import".to_string(),
+            "lighting".to_string(),
             "run".to_string(),
             "test".to_string(),
         ]),

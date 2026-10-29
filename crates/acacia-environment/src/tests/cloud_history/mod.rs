@@ -326,6 +326,24 @@ fn cloud_sampling_uses_the_actual_raw_extent_for_odd_outputs() {
         crate::cloud_render::temporal::sampling((3, 3), (3, 3), 0),
         (8, Vec2::ZERO, 0)
     );
+
+    for (jitter, extent, expected) in [
+        (0.0, 12, 0),
+        (-0.0, 12, 0),
+        (0.5, 12, 6),
+        (-0.5, 13, 7),
+        (0.125, 20, 3),
+        (-0.125, 20, 3),
+        (f32::from_bits(0.25_f32.to_bits() - 1), 4, 1),
+        (f32::from_bits(0.25_f32.to_bits() + 1), 4, 2),
+        (f32::from_bits(1), 16_384, 1),
+        (0.5, 65_535, 32_768),
+    ] {
+        assert_eq!(
+            crate::cloud_render::temporal::depth_jitter(jitter, extent),
+            expected
+        );
+    }
 }
 
 #[test]

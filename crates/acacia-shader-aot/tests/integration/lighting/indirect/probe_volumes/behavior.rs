@@ -255,6 +255,8 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
     let shaders = shader_library(gpu);
     for config in configs().filter(|config| config.samples == 1 && config.scale == 1.0) {
         let mut scene = LitScene::new(gpu, &shaders, config);
+        // The field oracle uses unjittered pixel-center world coordinates.
+        scene.without_temporal_accumulation();
         scene.paint(PbrMaterial::default());
         let sky = Vec3::new(0.2, 0.4, 0.6);
         set_sky(&mut scene, gpu, sky);

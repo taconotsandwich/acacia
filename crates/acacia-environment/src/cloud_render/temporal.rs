@@ -26,12 +26,18 @@ pub(super) struct CloudTemporalParams {
     previous_inverse: [[f32; 4]; 4],
     wind_exposure: [f32; 4],
     layer: [f32; 4],
-    jitter: [f32; 4],
+    jitter: [f32; 2],
+    depth_jitter: [u32; 2],
     control: [u32; 4],
     output_size: [u32; 4],
 }
 
-const _: () = assert!(std::mem::size_of::<CloudTemporalParams>() == 208);
+const _: () = {
+    assert!(std::mem::size_of::<CloudTemporalParams>() == 208);
+    assert!(std::mem::offset_of!(CloudTemporalParams, jitter) == 160);
+    assert!(std::mem::offset_of!(CloudTemporalParams, depth_jitter) == 168);
+    assert!(std::mem::offset_of!(CloudTemporalParams, control) == 176);
+};
 
 pub(super) struct TemporalPass {
     pub buffer: Buffer,
@@ -128,7 +134,8 @@ impl TemporalPass {
                 prepared.physical.optics[2],
                 0.25,
             ],
-            jitter: [0.0; 4],
+            jitter: [0.0; 2],
+            depth_jitter: [0; 2],
             control: [
                 u32::from(previous.is_some())
                     | (u32::from(reprojection.is_some_and(|p| p.stationary_background)) << 1)
@@ -173,7 +180,15 @@ impl TemporalPass {
         &self,
         resources: &acacia_render::RenderResources<'_>,
         raw_size: (u32, u32),
+        depth_size: (u32, u32),
     ) -> Result<(), GpuError> {
+        if raw_size.0.checked_mul(depth_size.0).is_none()
+            || raw_size.1.checked_mul(depth_size.1).is_none()
+        {
+            return Err(GpuError::Command(
+                "cloud depth footprint exceeds the exact integer coordinate range".into(),
+            ));
+        }
         let output_size = (self.params.output_size[0], self.params.output_size[1]);
         let (phases, jitter, checkerboard) = sampling(
             raw_size,
@@ -181,7 +196,11 @@ impl TemporalPass {
             self.frame.as_ref().map_or(0, |frame| frame.frame_index),
         );
         let mut params = self.params;
-        params.jitter = [jitter.x, jitter.y, 0.0, 0.0];
+        params.jitter = [jitter.x, jitter.y];
+        params.depth_jitter = [
+            depth_jitter(jitter.x, depth_size.0),
+            depth_jitter(jitter.y, depth_size.1),
+        ];
         params.control[2] = checkerboard;
         params.control[3] = phases;
         params.output_size[2] = raw_size.0;
@@ -259,6 +278,12 @@ impl TemporalPass {
             graph.keep_texture(name);
         }
     }
+}
+
+// The checked grid products and current quality scales bound extents below
+// 2^18, so a 24-bit f32 significand times the integer extent is exact in f64.
+pub(super) fn depth_jitter(jitter: f32, extent: u32) -> u32 {
+    (f64::from(jitter.abs()) * f64::from(extent)).ceil() as u32
 }
 
 pub(super) fn sampling(

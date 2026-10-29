@@ -29,7 +29,7 @@ pub(super) fn expected_sequence_responses() -> Vec<EditorHostResponse> {
             &["Inspector", "Console", "History"],
         ),
         successful_command(
-            "Renamed selected node to Main Camera.",
+            &format!("Renamed node {CAMERA_ID} to Main Camera."),
             &["World", "Inspector", "Console", "History"],
         ),
         successful_command(

@@ -433,16 +433,18 @@ impl RenderGraph {
             .map_or(LoadOp::Load, LoadOp::Clear)
     }
 
-    /// Initialize scratch depth; explicit clears precede imported/same-frame loads.
+    /// Preserve depth reads; otherwise clear scratch depth and explicit clear requests.
     pub(crate) fn depth_load(&self, pass: PassId, resource: VirtualResourceId) -> LoadOp<f32> {
         let desc = &self.passes[pass.0 as usize];
         let imported = matches!(
             self.resources[resource.0 as usize].desc,
             VirtualResourceDesc::ImportedTexture { .. }
         );
-        if desc.clear_depth {
+        if desc.reads.contains(&resource) {
+            LoadOp::Load
+        } else if desc.clear_depth {
             LoadOp::Clear(1.0)
-        } else if desc.reads.contains(&resource) || (imported && !self.clear_depth) {
+        } else if imported && !self.clear_depth {
             LoadOp::Load
         } else {
             LoadOp::Clear(1.0)

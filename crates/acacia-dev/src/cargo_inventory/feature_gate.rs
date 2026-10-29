@@ -10,7 +10,7 @@ use syn::{
 };
 
 use module_tests::{module_tests, root_tests};
-pub(crate) use module_tests::{GatedModule, ModuleTest};
+pub(crate) use module_tests::{possibly_contains_test, GatedModule, ModuleTest};
 
 #[path = "module_tests.rs"]
 mod module_tests;

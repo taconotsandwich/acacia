@@ -10,6 +10,12 @@ set -u
 exe=$1
 shift
 folder=${exe%/*}
+if [ "${folder##*/}" = deps ] && [ -z "${DYLD_FALLBACK_LIBRARY_PATH+x}" ]; then
+    # The system-shell boundary purges Cargo's dyld environment. Proc-macro
+    # test binaries still need the selected compiler's dynamically linked std.
+    rustlib=$(RUSTUP_AUTO_INSTALL=0 "${RUSTC:-rustc}" --print target-libdir) || exit 1
+    export DYLD_FALLBACK_LIBRARY_PATH="$folder:${folder%/deps}:$rustlib:$HOME/lib:/usr/local/lib:/usr/lib"
+fi
 if [ "$folder" = "$exe" ] || [ ! -d "$folder/deps" ]; then
     exec "$exe" "$@"
 fi

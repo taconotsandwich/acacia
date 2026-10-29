@@ -52,10 +52,13 @@ pub mod ffi;
 pub mod frame_prep;
 #[cfg(feature = "render")]
 pub mod gpu_frame;
+#[cfg(feature = "tilemap2d")]
 pub mod hydration;
+#[cfg(feature = "tilemap2d")]
 pub mod loader;
 #[cfg(feature = "render")]
 pub mod pipeline;
+#[cfg(feature = "tilemap2d")]
 pub mod plugin;
 pub mod rect_int;
 #[cfg(feature = "render")]
@@ -67,14 +70,21 @@ pub mod render_resources;
 #[cfg(feature = "render")]
 pub mod sort;
 pub mod tile_data;
+#[cfg(feature = "tilemap2d")]
 pub mod tilemap;
 #[cfg(feature = "tilemap3d")]
 pub mod tilemap3d;
+#[cfg(feature = "tilemap2d")]
 pub mod tilemap_animation;
+#[cfg(feature = "tilemap2d")]
 pub mod tilemap_animation_loader;
+#[cfg(feature = "tilemap2d")]
 pub mod tilemap_animation_serde;
+#[cfg(feature = "tilemap2d")]
 pub mod tilemap_serde;
+#[cfg(feature = "tilemap2d")]
 pub mod tileset;
+#[cfg(feature = "tilemap2d")]
 pub mod visible_range;
 
 pub use bounds_int::BoundsInt;
@@ -89,13 +99,16 @@ pub use frame_prep::{
 };
 #[cfg(feature = "render")]
 pub use gpu_frame::{upload_tilemap_gpu_frame_system, TilemapGpuPreparedFrame};
+#[cfg(feature = "tilemap2d")]
 pub use hydration::hydrate_tilemap_tiles_system;
+#[cfg(feature = "tilemap2d")]
 pub use loader::TilesetLoader;
 #[cfg(feature = "render")]
 pub use pipeline::{
     compile_tilemap_shader, create_tilemap_pipeline, info_tiles_bind_group_layout,
     TilemapPipelineDescriptor,
 };
+#[cfg(feature = "tilemap2d")]
 pub use plugin::TilemapPlugin;
 pub use rect_int::RectInt;
 #[cfg(feature = "render")]
@@ -110,22 +123,29 @@ pub use tile_data::{
     TileCell, TileData, TileDataDecodeError, TileDataLenMismatch, TileDataLoader,
     TilemapBoundsError,
 };
+#[cfg(feature = "tilemap2d")]
 pub use tilemap::{iso_grid_to_local, iso_local_to_grid, Projection, Tilemap2D};
 #[cfg(feature = "physics-2d")]
 pub use tilemap::{TilemapCollisionChunk, TILEMAP_COLLISION_CHUNK_SIZE};
+#[cfg(feature = "tilemap2d")]
 pub use tilemap_animation::{
     tilemap_animator_tick_system, AnimationClip, AnimationClipError, TilemapAnimationFrame,
     TilemapAnimator,
 };
+#[cfg(feature = "tilemap2d")]
 pub use tilemap_animation_loader::{
     AnimationClipLoader, StoredAnimationClip, StoredTilemapAnimationFrame,
 };
+#[cfg(feature = "tilemap2d")]
 pub use tilemap_animation_serde::register_tilemap_animator_descriptor;
+#[cfg(feature = "tilemap2d")]
 pub use tilemap_serde::register_tilemap_descriptor;
+#[cfg(feature = "tilemap2d")]
 pub use tileset::{
     canonical_tileset_handle, StoredTileCollision, StoredTileDef, StoredTileset,
     TileAnimationFrame, TileCollision, TileDef, Tileset,
 };
+#[cfg(feature = "tilemap2d")]
 pub use visible_range::{visible_tile_range, TileRange};
 
 /// Source for `tilemap.wgsl` — embedded into the binary at compile time so

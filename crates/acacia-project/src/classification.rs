@@ -160,6 +160,25 @@ pub fn renamed_tag(name: &str, old: &str, new: &str) -> Option<String> {
     Some(renamed)
 }
 
+pub fn renamed_membership(
+    name: Option<&str>,
+    used: &mut Vec<String>,
+    old: &str,
+    new: &str,
+) -> Result<String, &'static str> {
+    let name = name.ok_or("tag names must be strings")?;
+    let renamed = renamed_tag(name, old, new);
+    if renamed.is_some() && new.is_empty() {
+        return Err("tag is used in the open world or a cached instance");
+    }
+    let name = renamed.unwrap_or_else(|| name.to_string());
+    if used.contains(&name) {
+        return Err("rename would duplicate a tag membership");
+    }
+    used.push(name.clone());
+    Ok(name)
+}
+
 pub fn tag_reference_changes(
     project: &Path,
     old: &str,
@@ -227,3 +246,7 @@ pub fn tag_reference_changes(
 #[cfg(test)]
 #[path = "tests/classification.rs"]
 mod tests;
+
+#[cfg(kani)]
+#[path = "proofs/classification.rs"]
+mod proofs;

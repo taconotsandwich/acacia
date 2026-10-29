@@ -375,7 +375,7 @@ fn imported_and_fresh_attachment_loads_follow_reads_and_explicit_clears() {
     });
     graph.passes[reset.0 as usize].clear_depth = true;
     assert_eq!(graph.color_load(reset, color), LoadOp::Load);
-    assert_eq!(graph.depth_load(reset, depth), LoadOp::Clear(1.0));
+    assert_eq!(graph.depth_load(reset, depth), LoadOp::Load);
     let read_after_reset = graph.add_pass("read_after_reset", |b| {
         b.write_to("persistent_color");
         b.read_depth("persistent_depth");
