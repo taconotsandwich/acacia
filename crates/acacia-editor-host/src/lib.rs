@@ -34,7 +34,10 @@ pub mod graph_projection;
 pub mod graph_surface;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod import_watcher;
-#[cfg(feature = "editor-package-acacia-rendering3d")]
+#[cfg(all(
+    feature = "editor-package-acacia-editor",
+    feature = "editor-package-acacia-rendering3d"
+))]
 pub mod lighting_bakes;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod live_response;
