@@ -4,7 +4,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::{
     GraphDiagnostics, GraphDocument, GraphNode, GraphPort, GraphSchema, GraphValue, PortCapacity,
-    PortDirection,
+    PortDirection, PropertyMap,
 };
 
 pub(crate) mod descriptor_ref_serde {
@@ -244,9 +244,22 @@ pub struct NodeKindDescriptor {
         with = "optional_descriptor_ref_serde"
     )]
     pub instance_kind: Option<DescriptorRef>,
+    /// Whether the order of a node's children means something to the domain,
+    /// so that authors arrange it and a compiler may read it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ordered_children: bool,
 }
 
 impl NodeKindDescriptor {
+    /// Whether a node of this kind may stand inside a node of kind `parent`,
+    /// or at the top level for `None`.
+    pub fn allows_parent(&self, parent: Option<&DescriptorRef>) -> bool {
+        match parent {
+            None => self.semantic_parents.is_empty(),
+            Some(parent) => self.semantic_parents.contains(parent),
+        }
+    }
+
     /// A new node at `position` of the kind this entry creates, with fresh
     /// node and port ids: every declared port, and every property that has a
     /// default set to it. Required properties without defaults stay unset
@@ -293,6 +306,7 @@ impl NodeKindDescriptor {
             position,
             authored_size: None,
             parent: parent.map(|parent| parent.id),
+            order: None,
             properties: self
                 .properties
                 .iter()
@@ -333,6 +347,21 @@ pub struct EdgeKindDescriptor {
     pub port_types: Vec<DescriptorRef>,
 }
 
+impl EdgeKindDescriptor {
+    /// What a new edge of this kind holds: every property that has a default.
+    /// Required properties without defaults stay unset until the author
+    /// supplies them.
+    pub fn default_properties(&self) -> PropertyMap {
+        self.properties
+            .iter()
+            .filter_map(|property| {
+                let value = property.default_value.clone()?;
+                Some((property.reference.key.clone(), value))
+            })
+            .collect()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ConnectionDecision {
@@ -348,14 +377,28 @@ pub struct ConnectionEnd<'a> {
     pub port: &'a GraphPort,
 }
 
-/// Allow a connection whose ends carry the same data type. A domain whose
-/// ports accept more decides in its own
+/// Refuse a connection from a node to itself. A domain whose edges may loop
+/// allows it in its own [`GraphSchemaProvider::connection_policy`].
+pub fn refuse_self_connection(
+    output: ConnectionEnd<'_>,
+    input: ConnectionEnd<'_>,
+) -> Option<ConnectionDecision> {
+    (output.node.id == input.node.id).then(|| ConnectionDecision::Rejected {
+        code: "graph.self_connection".to_string(),
+        message: "a node cannot connect to itself".to_string(),
+    })
+}
+
+/// Allow a connection between two nodes whose ends carry the same data type. A
+/// domain whose ports accept more decides in its own
 /// [`GraphSchemaProvider::connection_policy`].
 pub fn exact_type_connection(
     output: ConnectionEnd<'_>,
     input: ConnectionEnd<'_>,
 ) -> ConnectionDecision {
-    if output.port.data_type == input.port.data_type {
+    if let Some(refused) = refuse_self_connection(output, input) {
+        refused
+    } else if output.port.data_type == input.port.data_type {
         ConnectionDecision::Allowed
     } else {
         ConnectionDecision::Rejected {
@@ -378,8 +421,8 @@ pub trait GraphSchemaProvider: Send + Sync {
     fn validate(&self, _graph: &GraphDocument, _out: &mut GraphDiagnostics) {}
 
     /// Decide whether `output` may feed `input` in `graph`. The editor has
-    /// already checked that they are an output and an input on two of its
-    /// nodes.
+    /// already checked that they are an output and an input of its nodes,
+    /// which may be one node.
     fn connection_policy(
         &self,
         _graph: &GraphDocument,

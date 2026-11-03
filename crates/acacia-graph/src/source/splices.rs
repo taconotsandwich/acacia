@@ -419,6 +419,7 @@ fn node_base_equal(left: &GraphNode, right: &GraphNode) -> bool {
         && left.position == right.position
         && left.authored_size == right.authored_size
         && left.parent == right.parent
+        && left.order == right.order
         && left.properties == right.properties
         && left.extensions == right.extensions
 }
@@ -439,6 +440,8 @@ struct NodeBase {
     authored_size: Option<[f32; 2]>,
     #[serde(skip_serializing_if = "Option::is_none")]
     parent: Option<NodeId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    order: Option<i32>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     properties: PropertyMap,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
@@ -499,6 +502,7 @@ fn serialize_node_base(node: &GraphNode) -> Result<String, toml::ser::Error> {
             position: node.position,
             authored_size: node.authored_size,
             parent: node.parent,
+            order: node.order,
             properties: node.properties.clone(),
             extensions: node.extensions.clone(),
         }],

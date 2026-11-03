@@ -7,6 +7,7 @@ use std::sync::Arc;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::{
     graph_projection::{GraphPropertyProjection, list_element},
+    graph_surface::commands,
     session_thread::SessionHandle,
 };
 use acacia_ui::script::UiActionEvent;
@@ -38,7 +39,7 @@ impl ReferenceTarget for PropertyReference {
 
 impl Graph {
     fn shown_property(&self, event: &UiActionEvent) -> Option<(&GraphPropertyProjection, Target)> {
-        let (node, property) = event
+        let (owner, property) = event
             .item_text_key()?
             .strip_prefix("property:")?
             .split_once(':')?;
@@ -47,11 +48,11 @@ impl Graph {
             .projection
             .properties
             .iter()
-            .find(|row| row.node.to_string() == node && row.property == property)?;
+            .find(|row| row.owner_id() == owner && row.property == property)?;
         let target = Target {
             asset: panel.asset,
             revision: panel.revision,
-            node: node.into(),
+            owner: owner.into(),
             property: property.into(),
             component: -1,
         };
@@ -93,9 +94,7 @@ impl Graph {
             target.property = list.to_owned();
         }
         Some(commit_edit(target, session, move |session, target| {
-            session
-                .edit_graph_node_list(&target.node, &target.property, operation)
-                .0
+            commands::edit_list(session, &target.owner, &target.property, operation)
         }))
     }
 }

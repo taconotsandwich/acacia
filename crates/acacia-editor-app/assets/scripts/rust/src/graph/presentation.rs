@@ -5,7 +5,7 @@ use acacia_editor_host::graph_projection::{GraphRect, minimap_fit_region};
 use acacia_ui::script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::UiDocumentInstanceId;
 
-use super::{Graph, geometry, rows};
+use super::{Graph, geometry, regions, rows};
 use crate::{
     elements::Elements,
     presentation::{flag, text},
@@ -105,6 +105,7 @@ impl Graph {
                 "graph-map-visible",
                 panel.is_some() && self.view.minimap_visible,
             ),
+            ("graph-nested", panel.is_some_and(regions::nested)),
         ] {
             flag(commands, document, name, value);
         }
@@ -165,12 +166,14 @@ impl Graph {
                 "graph-guides",
                 "graph-items",
                 "graph-minimap-nodes",
+                "graph-crumbs",
             ] {
                 frame.publish(name, Vec::new(), Vec::new());
             }
             self.items.retain(commands, |_, _, _| false);
             return;
         };
+        frame.publish("graph-crumbs", regions::crumbs(panel), Vec::new());
         let mut projection = panel.projection.clone();
         self.editing.preserve(&mut projection);
         let projection = &projection;
@@ -327,7 +330,7 @@ impl Graph {
         let mut paints = Vec::new();
         for item in rows::items(projection, panel.zoom, assets) {
             let property = projection.properties.iter().find(|property| {
-                item.key == format!("property:{}:{}", property.node, property.property)
+                item.key == format!("property:{}:{}", property.owner_id(), property.property)
                     && property.control_kind == "slider"
             });
             records.push(self.sliders.row(&item.key, property, item.row));
@@ -367,7 +370,7 @@ impl Graph {
             // `node.slint` strokes the node's edge, its header rule and its
             // property rules in screen pixels over the zoomed body.
             let hairline = 1.0 / panel.zoom;
-            if item.key.starts_with("node:") {
+            if item.key.starts_with("node:") || item.key.starts_with("edge:") {
                 let edge = if item.selected || dragged { 2.0 } else { 1.0 } * hairline;
                 let mut body = Paint::new(&item.key, "graph-node");
                 body.lengths.extend(BORDER_WIDTHS.map(|name| (name, edge)));
@@ -472,7 +475,7 @@ impl Graph {
             .filter(|property| property.control_kind == "slider")
         {
             self.sliders.paint(
-                &format!("property:{}:{}", property.node, property.property),
+                &format!("property:{}:{}", property.owner_id(), property.property),
                 property,
                 frame.commands,
                 frame.graph,

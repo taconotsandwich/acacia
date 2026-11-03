@@ -141,10 +141,25 @@ impl EditorSession {
         self.apply_graph_commands(label, vec![GraphCommand::MoveNodes { positions }])
     }
 
+    /// Delete `elements`, and every node inside a node among them, as one edit.
     pub fn delete_graph_elements(
         &mut self,
         elements: Vec<GraphElementId>,
     ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let elements = match self.graph.session.as_ref() {
+            Some(session) => {
+                let graph = session.source().graph();
+                let mut expanded = BTreeSet::new();
+                for element in elements {
+                    expanded.insert(element);
+                    if let GraphElementId::Node(id) = element {
+                        expanded.extend(graph.subtree(id).into_iter().map(GraphElementId::Node));
+                    }
+                }
+                expanded.into_iter().collect()
+            }
+            None => elements,
+        };
         self.apply_graph_commands(
             "Delete Graph elements",
             vec![GraphCommand::DeleteElements { elements }],

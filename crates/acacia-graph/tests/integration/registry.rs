@@ -30,6 +30,7 @@ fn node_descriptor(title: &str) -> NodeKindDescriptor {
         semantic_parents: Vec::new(),
         view_key: None,
         instance_kind: None,
+        ordered_children: false,
     }
 }
 

@@ -15,7 +15,7 @@ fn node_point(app: &App, entity: acacia_core::Entity) -> [f32; 2] {
     [rect.x + 40.0, rect.y + 12.0]
 }
 
-fn open_context(app: &mut App, point: [f32; 2]) {
+pub(super) fn open_context(app: &mut App, point: [f32; 2]) {
     for buttons in [&["RightButton"][..], &[][..]] {
         let frames = app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
@@ -26,7 +26,7 @@ fn open_context(app: &mut App, point: [f32; 2]) {
     run_until_idle(app);
 }
 
-fn context_command(app: &mut App, entity: acacia_core::Entity, key: &str) {
+pub(super) fn context_command(app: &mut App, entity: acacia_core::Entity, key: &str) {
     let command = item(app, entity, "graph-context", key, "menu-command");
     let point = {
         let store = app.world.resource::<UiDocumentStore>();

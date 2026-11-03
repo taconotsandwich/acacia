@@ -43,6 +43,7 @@ fn node_kind(key: &str, ports: Vec<PortDescriptor>) -> NodeKindDescriptor {
         semantic_parents: Vec::new(),
         view_key: None,
         instance_kind: None,
+        ordered_children: false,
     }
 }
 

@@ -8,8 +8,8 @@
 use std::sync::Arc;
 
 use acacia_graph::{
-    exact_type_connection, ConnectionDecision, ConnectionEnd, GraphDiagnostic, GraphDocument,
-    GraphSchema, PropertyDescriptor,
+    ConnectionDecision, ConnectionEnd, GraphDiagnostic, GraphDocument, GraphEdge, GraphSchema,
+    PropertyDescriptor, exact_type_connection,
 };
 
 use super::*;
@@ -32,8 +32,8 @@ pub trait GraphSchemaHooks: std::fmt::Debug {
     -> Result<Vec<GraphDiagnostic>, String>;
 }
 
-/// A connection the editor asks a domain about: an output and an input on
-/// two nodes of the graph.
+/// A connection the editor asks a domain about: an output and an input of
+/// the graph's nodes, which may be one node.
 #[derive(Clone, Copy, Debug)]
 pub struct GraphConnectionProposal<'a> {
     pub output: ConnectionEnd<'a>,
@@ -85,6 +85,34 @@ impl GraphSchemas {
             .get(property)
             .cloned()
             .or_else(|| self.declared_property(graph, node, property)?.field_value())
+    }
+
+    /// What the schema of `graph` declares for `property` on `edge`.
+    pub(super) fn declared_edge_property(
+        &self,
+        graph: &GraphDocument,
+        edge: &GraphEdge,
+        property: &DescriptorKey,
+    ) -> Option<&PropertyDescriptor> {
+        self.get(&graph.domain.key)?
+            .edge_kind(&edge.kind.key)?
+            .properties
+            .iter()
+            .find(|declared| &declared.reference.key == property)
+    }
+
+    /// What an editor field for `property` on `edge` edits, as
+    /// [`field_value`](Self::field_value) does for a node.
+    pub(super) fn edge_field_value(
+        &self,
+        graph: &GraphDocument,
+        edge: &GraphEdge,
+        property: &DescriptorKey,
+    ) -> Option<GraphValue> {
+        edge.properties.get(property).cloned().or_else(|| {
+            self.declared_edge_property(graph, edge, property)?
+                .field_value()
+        })
     }
 
     /// Decide each proposal in `graph`. A domain whose editor runs decides
@@ -150,7 +178,8 @@ impl GraphSchemas {
     }
 }
 
-/// One error per required property a node of `graph` holds no value for.
+/// One error per required property a node or edge of `graph` holds no value
+/// for.
 fn missing_required_properties(
     schema: &GraphSchema,
     graph: &GraphDocument,
@@ -168,6 +197,26 @@ fn missing_required_properties(
                         format!("{} needs a value for {}", kind.title, declared.display_name),
                     )
                     .with_element(GraphElementId::Node(node.id))
+                    .with_property(declared.reference.clone()),
+                );
+            }
+        }
+    }
+    for edge in &graph.edges {
+        let Some(kind) = schema.edge_kind(&edge.kind.key) else {
+            continue;
+        };
+        for declared in &kind.properties {
+            if declared.required && !edge.properties.contains_key(&declared.reference.key) {
+                missing.push(
+                    GraphDiagnostic::error(
+                        "graph.required_property",
+                        format!(
+                            "{} needs a value for {}",
+                            kind.display_name, declared.display_name
+                        ),
+                    )
+                    .with_element(GraphElementId::Edge(edge.id))
                     .with_property(declared.reference.clone()),
                 );
             }

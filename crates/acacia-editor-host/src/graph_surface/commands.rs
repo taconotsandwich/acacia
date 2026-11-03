@@ -1,29 +1,50 @@
 use super::GraphSurfaceState;
 use crate::graph_projection::list_element;
 use acacia_editor::session::{EditorCommandResult, EditorSession};
+use acacia_editor::state::ComponentArrayOp;
 
+/// Commit a field's text to the node or edge that owns it.
 pub fn commit_property(
     session: &mut EditorSession,
-    node: &str,
+    owner: &str,
     property: &str,
     component: i32,
     text: &str,
 ) -> EditorCommandResult {
-    if let Some((list, index)) = list_element(property) {
-        let component = (component >= 0).then_some(component as usize);
-        return session
-            .set_graph_node_list_element_by_text(node, list, index, component, text)
-            .0;
-    }
-    if component < 0 {
-        session
-            .set_graph_node_property_by_text(node, property, text)
-            .0
+    let edge = session.graph_has_edge(owner);
+    let component = (component >= 0).then_some(component as usize);
+    let committed = match (list_element(property), component) {
+        (Some((list, index)), component) if edge => {
+            session.set_graph_edge_list_element_by_text(owner, list, index, component, text)
+        }
+        (Some((list, index)), component) => {
+            session.set_graph_node_list_element_by_text(owner, list, index, component, text)
+        }
+        (None, None) if edge => session.set_graph_edge_property_by_text(owner, property, text),
+        (None, None) => session.set_graph_node_property_by_text(owner, property, text),
+        (None, Some(component)) if edge => {
+            session.set_graph_edge_property_component_by_text(owner, property, component, text)
+        }
+        (None, Some(component)) => {
+            session.set_graph_node_property_component_by_text(owner, property, component, text)
+        }
+    };
+    committed.0
+}
+
+/// Insert, remove or move an element of the list the node or edge `owner` holds.
+pub fn edit_list(
+    session: &mut EditorSession,
+    owner: &str,
+    property: &str,
+    operation: ComponentArrayOp,
+) -> EditorCommandResult {
+    let edited = if session.graph_has_edge(owner) {
+        session.edit_graph_edge_list(owner, property, operation)
     } else {
-        session
-            .set_graph_node_property_component_by_text(node, property, component as usize, text)
-            .0
-    }
+        session.edit_graph_node_list(owner, property, operation)
+    };
+    edited.0
 }
 
 impl GraphSurfaceState {

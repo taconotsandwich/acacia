@@ -14,6 +14,8 @@ mod controls;
 mod editing;
 #[path = "graph/fields.rs"]
 mod fields;
+#[path = "graph/hierarchy.rs"]
+mod hierarchy;
 #[path = "graph/navigation.rs"]
 mod navigation;
 #[path = "graph/parity.rs"]

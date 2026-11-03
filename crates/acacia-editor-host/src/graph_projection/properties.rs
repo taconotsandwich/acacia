@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 
 use acacia_core::AssetId;
-use acacia_graph::{GraphValue, PropertyDescriptor};
+use acacia_graph::{GraphEdge, GraphValue, PropertyDescriptor, PropertyMap};
 
 use super::*;
 
@@ -72,27 +72,38 @@ pub(super) fn property_panel_top(node: &GraphNode) -> f32 {
     NODE_HEADER_HEIGHT + 18.0 + port_rows * PORT_ROW_HEIGHT
 }
 
-/// One row of a node's property panel: a value the node holds, or a field its
+/// One row of a node's or edge's property panel: a value it holds, or a field its
 /// schema declares that it does not hold yet.
 struct PropertyField<'a> {
     key: &'a DescriptorKey,
     value: Cow<'a, GraphValue>,
     declared: Option<&'a PropertyDescriptor>,
-    /// The node holds no value and the schema names no default, so `value` only
+    /// The owner holds no value and the schema names no default, so `value` only
     /// gives the field its shape and the row reads empty.
     blank: bool,
 }
 
 /// The fields a node shows, ascending by descriptor key.
-fn property_fields<'a>(
-    node: &'a GraphNode,
-    schema: Option<&'a GraphSchema>,
-) -> Vec<PropertyField<'a>> {
+fn node_fields<'a>(node: &'a GraphNode, schema: Option<&'a GraphSchema>) -> Vec<PropertyField<'a>> {
     let declared = schema
         .and_then(|schema| schema.node_kind(&node.kind.key))
         .map_or(&[][..], |kind| &kind.properties[..]);
-    let mut fields: Vec<_> = node
-        .properties
+    property_fields(&node.properties, declared)
+}
+
+/// The fields an edge shows, ascending by descriptor key.
+fn edge_fields<'a>(edge: &'a GraphEdge, schema: Option<&'a GraphSchema>) -> Vec<PropertyField<'a>> {
+    let declared = schema
+        .and_then(|schema| schema.edge_kind(&edge.kind.key))
+        .map_or(&[][..], |kind| &kind.properties[..]);
+    property_fields(&edge.properties, declared)
+}
+
+fn property_fields<'a>(
+    properties: &'a PropertyMap,
+    declared: &'a [PropertyDescriptor],
+) -> Vec<PropertyField<'a>> {
+    let mut fields: Vec<_> = properties
         .iter()
         .map(|(key, value)| PropertyField {
             key,
@@ -106,7 +117,7 @@ fn property_fields<'a>(
     fields.extend(
         declared
             .iter()
-            .filter(|declared| !node.properties.contains_key(&declared.reference.key))
+            .filter(|declared| !properties.contains_key(&declared.reference.key))
             .filter_map(|declared| {
                 Some(PropertyField {
                     key: &declared.reference.key,
@@ -120,15 +131,23 @@ fn property_fields<'a>(
     fields
 }
 
-/// How many rows a node's fields take: one each, plus one per list element.
-pub(super) fn property_row_count(node: &GraphNode, schema: Option<&GraphSchema>) -> usize {
-    property_fields(node, schema)
+/// How many rows fields take: one each, plus one per list element.
+fn row_count(fields: &[PropertyField<'_>]) -> usize {
+    fields
         .iter()
         .map(|field| match field.value.as_ref() {
             GraphValue::List(list) => 1 + list.values.len(),
             _ => 1,
         })
         .sum()
+}
+
+pub(super) fn property_row_count(node: &GraphNode, schema: Option<&GraphSchema>) -> usize {
+    row_count(&node_fields(node, schema))
+}
+
+pub(super) fn edge_property_row_count(edge: &GraphEdge, schema: Option<&GraphSchema>) -> usize {
+    row_count(&edge_fields(edge, schema))
 }
 
 /// Flat property rows for one node, ascending by descriptor key, each list followed
@@ -141,16 +160,43 @@ pub(super) fn node_property_rows(
     layout: GraphRect,
     schema: Option<&GraphSchema>,
 ) -> Vec<GraphPropertyProjection> {
-    let top = property_panel_top(node);
+    field_rows(
+        GraphElementId::Node(node.id),
+        node_fields(node, schema),
+        layout,
+        property_panel_top(node),
+    )
+}
+
+/// Flat property rows for one edge's card, below its header.
+pub(super) fn edge_property_rows(
+    edge: &GraphEdge,
+    card: GraphRect,
+    schema: Option<&GraphSchema>,
+) -> Vec<GraphPropertyProjection> {
+    field_rows(
+        GraphElementId::Edge(edge.id),
+        edge_fields(edge, schema),
+        card,
+        NODE_HEADER_HEIGHT + 4.0,
+    )
+}
+
+fn field_rows(
+    owner: GraphElementId,
+    fields: Vec<PropertyField<'_>>,
+    layout: GraphRect,
+    top: f32,
+) -> Vec<GraphPropertyProjection> {
     let x = layout.x + 8.0;
     let width = layout.width - 16.0;
     let mut rows = Vec::new();
     let next_y = |rows: &Vec<GraphPropertyProjection>| {
         layout.y + top + rows.len() as f32 * PROPERTY_ROW_HEIGHT
     };
-    for field in property_fields(node, schema) {
+    for field in fields {
         let y = next_y(&rows);
-        let mut row = classify_property_row(node.id, field.key, &field.value, x, y, width);
+        let mut row = classify_property_row(owner, field.key, &field.value, x, y, width);
         if let Some(declared) = field.declared {
             apply_declared_names(&mut row, declared, &field.value);
         }
@@ -162,7 +208,7 @@ pub(super) fn node_property_rows(
             for (index, element) in list.values.iter().enumerate() {
                 let y = next_y(&rows);
                 rows.push(list_element_row(
-                    node.id, field.key, index, element, x, y, width,
+                    owner, field.key, index, element, x, y, width,
                 ));
             }
         }
@@ -173,7 +219,7 @@ pub(super) fn node_property_rows(
 /// One element's row. An enum or nested list has no element control of its own,
 /// since their popups and buttons address a whole property, so they read as text.
 fn list_element_row(
-    node: NodeId,
+    owner: GraphElementId,
     key: &DescriptorKey,
     index: usize,
     element: &GraphValue,
@@ -181,7 +227,7 @@ fn list_element_row(
     y: f32,
     width: f32,
 ) -> GraphPropertyProjection {
-    let mut row = classify_property_row(node, key, element, x, y, width);
+    let mut row = classify_property_row(owner, key, element, x, y, width);
     row.property = format!("{key}{LIST_ELEMENT_SEPARATOR}{index}");
     row.label = format!("Element {index}");
     row.list_index = index as i32;
@@ -220,7 +266,7 @@ fn apply_declared_names(
 /// Value/channel texts come from `graph_value_text`/`f64::to_string` so the
 /// by-text setters parse them back.
 pub(super) fn classify_property_row(
-    node: NodeId,
+    owner: GraphElementId,
     key: &DescriptorKey,
     value: &GraphValue,
     x: f32,
@@ -228,7 +274,7 @@ pub(super) fn classify_property_row(
     width: f32,
 ) -> GraphPropertyProjection {
     let mut row = GraphPropertyProjection {
-        node,
+        owner,
         property: key.as_str().to_string(),
         label: descriptor_label(key).to_string(),
         x,

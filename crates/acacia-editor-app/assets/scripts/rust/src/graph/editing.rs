@@ -14,7 +14,7 @@ use acacia_ui_controls::field::{FieldContext, FieldEdit, FieldEvent};
 pub(super) struct Target {
     pub asset: AssetId,
     pub revision: u64,
-    pub node: String,
+    pub owner: String,
     pub property: String,
     pub component: i32,
 }
@@ -27,7 +27,7 @@ impl Target {
     pub fn stamp(&self) -> String {
         format!(
             "{}:{}:{}:{}:{}",
-            self.asset, self.revision, self.node, self.property, self.component
+            self.asset, self.revision, self.owner, self.property, self.component
         )
     }
 }
@@ -96,7 +96,7 @@ impl Editing {
             // discarded draft gives way to the value the document has now.
             let target = &draft.target;
             if let Some(value) = graph
-                .and_then(|graph| shown(graph, &target.node, &target.property, target.component))
+                .and_then(|graph| shown(graph, &target.owner, &target.property, target.component))
             {
                 self.replacements.push((draft.source, value));
             }
@@ -109,8 +109,7 @@ impl Editing {
     pub fn preserve(&self, projection: &mut GraphProjection) {
         let Some(draft) = &self.draft else { return };
         let Some(property) = projection.properties.iter_mut().find(|property| {
-            property.node.to_string() == draft.target.node
-                && property.property == draft.target.property
+            property.owner_id() == draft.target.owner && property.property == draft.target.property
         }) else {
             return;
         };
@@ -149,7 +148,7 @@ impl Editing {
             _ => return None,
         };
         let key = event.item_text_key()?.strip_prefix("property:")?;
-        let (node, property) = key.split_once(':')?;
+        let (owner, property) = key.split_once(':')?;
         if matches!(
             event.what(),
             (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Press, UiEventPhase::Start)
@@ -162,13 +161,13 @@ impl Editing {
             {
                 let state = session.read();
                 let snapshot = state.snapshot.graph_editor.as_ref()?;
-                let bound = shown(snapshot, node, property, component)?;
+                let bound = shown(snapshot, owner, property, component)?;
                 let mut draft = Draft {
                     source: event.source(),
                     target: Target {
                         asset: snapshot.asset_id,
                         revision: snapshot.revision,
-                        node: node.into(),
+                        owner: owner.into(),
                         property: property.into(),
                         component,
                     },
@@ -241,7 +240,7 @@ impl Editing {
 /// The text a property's field shows for `component` in `snapshot`.
 fn shown(
     snapshot: &GraphEditorSnapshot,
-    node: &str,
+    owner: &str,
     property: &str,
     component: i32,
 ) -> Option<String> {
@@ -249,7 +248,7 @@ fn shown(
     let row = projection
         .properties
         .into_iter()
-        .find(|row| row.node.to_string() == node && row.property == property)?;
+        .find(|row| row.owner_id() == owner && row.property == property)?;
     Some(match component {
         0 => row.value_x,
         1 => row.value_y,
@@ -271,7 +270,7 @@ pub(super) fn commit_value(
     commit_edit(target, session, move |session, target| {
         acacia_editor_host::graph_surface::commands::commit_property(
             session,
-            &target.node,
+            &target.owner,
             &target.property,
             target.component,
             &value,

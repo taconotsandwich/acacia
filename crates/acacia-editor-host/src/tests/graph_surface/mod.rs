@@ -91,6 +91,7 @@ fn snapshot_projection_gives_the_fields_its_schema_declares_rows_and_room() {
         semantic_parents: Vec::new(),
         view_key: None,
         instance_kind: None,
+        ordered_children: false,
     };
     snapshot.schema = Some(Arc::new(GraphSchema {
         domain: snapshot.document.domain.clone(),
@@ -106,7 +107,10 @@ fn snapshot_projection_gives_the_fields_its_schema_declares_rows_and_room() {
             .unwrap()
             .properties
             .into_iter()
-            .filter(|row| row.node == node.id && row.property.starts_with("acacia.test."))
+            .filter(|row| {
+                row.owner == GraphElementId::Node(node.id)
+                    && row.property.starts_with("acacia.test.")
+            })
             .map(|row| (row.label, row.control_kind, row.value))
             .collect::<Vec<_>>()
     };
@@ -139,6 +143,7 @@ fn graph_status_reports_last_good_retention_on_compile_failure() {
     assert!(status.contains("bad edge"));
 }
 
+mod hierarchy;
 mod origin;
 
 pub(crate) mod fixture;

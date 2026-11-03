@@ -102,7 +102,7 @@ fn node_property_rows_step_below_the_port_stack_in_stable_order() {
         ["a.one", "a.three", "a.two"],
     );
     for row in &rows {
-        assert_eq!(row.node, node.id);
+        assert_eq!(row.owner, GraphElementId::Node(node.id));
     }
 
     // The first row clears the port stack: it sits at exactly the panel top
@@ -119,7 +119,7 @@ fn node_property_rows_step_below_the_port_stack_in_stable_order() {
 
 #[test]
 fn property_row_control_kind_matches_each_graph_value_kind() {
-    let node = NodeId::new();
+    let node = GraphElementId::Node(NodeId::new());
     let key = DescriptorKey::new("k.prop").unwrap();
     // The slider predicate is `(0.0..=1.0).contains`: a unit-range F64
     // (including the 0.0/1.0 bounds) is a slider; any other F64 is plain text.
@@ -152,7 +152,7 @@ fn property_row_control_kind_matches_each_graph_value_kind() {
 
 #[test]
 fn asset_property_row_carries_its_id_and_the_kind_it_offers() {
-    let node = NodeId::new();
+    let node = GraphElementId::Node(NodeId::new());
     let key = DescriptorKey::new("k.prop").unwrap();
     let asset = AssetId::new();
     let value = GraphValue::Asset(GraphAssetValue {
@@ -188,6 +188,7 @@ fn a_list_property_flattens_into_a_header_and_one_row_per_element() {
         position: [0.0, 0.0],
         authored_size: None,
         parent: None,
+        order: None,
         properties: Default::default(),
         ports: Vec::new(),
         extensions: Default::default(),
@@ -246,7 +247,7 @@ fn a_list_property_flattens_into_a_header_and_one_row_per_element() {
 
 #[test]
 fn scalar_property_rows_carry_the_expected_value_text() {
-    let node = NodeId::new();
+    let node = GraphElementId::Node(NodeId::new());
     let key = DescriptorKey::new("k.prop").unwrap();
     // Slider and text rows carry the whole-value text `graph_value_text` renders;
     // an enum row carries the current option's short label; a bool row leaves the
@@ -268,7 +269,7 @@ fn scalar_property_rows_carry_the_expected_value_text() {
 
 #[test]
 fn color_property_row_carries_swatch_and_four_channels() {
-    let node = NodeId::new();
+    let node = GraphElementId::Node(NodeId::new());
     let key = DescriptorKey::new("k.tint").unwrap();
     let value = GraphValue::Color([1.0, 0.0, 0.5, 1.0]);
     let row = classify_property_row(node, &key, &value, 0.0, 0.0, 100.0);
@@ -289,7 +290,7 @@ fn color_property_row_carries_swatch_and_four_channels() {
 
 #[test]
 fn vector_property_row_channels_round_trip_through_the_component_setter() {
-    let node = NodeId::new();
+    let node = GraphElementId::Node(NodeId::new());
     let key = DescriptorKey::new("k.offset").unwrap();
     let components = [1.5f64, -2.0, 3.25];
     let value = GraphValue::Vec3(components);
@@ -327,13 +328,17 @@ fn projection_property_rows_span_every_node_in_ascending_node_order() {
     // id-sorted before projection) then property index -- the same ordering the
     // other row vectors carry.
     assert_eq!(projection.properties.len(), graph.nodes.len());
-    let mut expected_ids = graph.nodes.iter().map(|node| node.id).collect::<Vec<_>>();
+    let mut expected_ids = graph
+        .nodes
+        .iter()
+        .map(|node| GraphElementId::Node(node.id))
+        .collect::<Vec<_>>();
     expected_ids.sort();
     assert_eq!(
         projection
             .properties
             .iter()
-            .map(|row| row.node)
+            .map(|row| row.owner)
             .collect::<Vec<_>>(),
         expected_ids,
     );
@@ -380,7 +385,8 @@ fn node_projection_slices_partition_the_port_and_property_vectors() {
         }
         for prop in &projection.properties[node.prop_start..node.prop_start + node.prop_count] {
             assert_eq!(
-                prop.node, node.id,
+                prop.owner,
+                GraphElementId::Node(node.id),
                 "a property in a node's slice must carry its id"
             );
         }

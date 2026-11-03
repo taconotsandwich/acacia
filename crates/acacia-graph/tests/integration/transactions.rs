@@ -13,6 +13,7 @@ fn graph() -> acacia_graph::GraphDocument {
     GraphSourceDocument::parse(RICH).unwrap().into_graph()
 }
 
+mod hierarchy;
 mod paste;
 
 #[test]
@@ -358,6 +359,7 @@ fn remaining_initial_commands_compose_and_undo_exactly() {
         position: [700.0, 80.0],
         authored_size: None,
         parent: None,
+        order: None,
         properties: Default::default(),
         ports: Vec::new(),
         extensions: Default::default(),

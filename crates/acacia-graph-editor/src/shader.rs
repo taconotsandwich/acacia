@@ -5,13 +5,13 @@
 use acacia_core::AssetId;
 use acacia_editor_rs::graph_schema;
 use acacia_graph::{
-    descriptor, exact_type_connection, ConnectionDecision, ConnectionEnd, DescriptorRef,
-    DynamicPortPolicy, EdgeKindDescriptor, GraphAssetResolveError, GraphAssetResolver,
-    GraphCapabilities, GraphCompileContext, GraphCompiler, GraphDiagnostic, GraphDiagnostics,
-    GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphSchema, GraphSchemaProvider,
-    GraphTargetProfile, GraphTemplate, GraphTypeDescriptor, GraphValue, NodeCapabilities,
-    NodeKindDescriptor, PortCapacity, PortDescriptor, PortDirection, PortFlags, PortOrientation,
-    PropertyDescriptor,
+    ConnectionDecision, ConnectionEnd, DescriptorRef, DynamicPortPolicy, EdgeKindDescriptor,
+    GraphAssetResolveError, GraphAssetResolver, GraphCapabilities, GraphCompileContext,
+    GraphCompiler, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphEdge, GraphEndpoint,
+    GraphId, GraphSchema, GraphSchemaProvider, GraphTargetProfile, GraphTemplate,
+    GraphTypeDescriptor, GraphValue, NodeCapabilities, NodeKindDescriptor, PortCapacity,
+    PortDescriptor, PortDirection, PortFlags, PortOrientation, PropertyDescriptor, descriptor,
+    exact_type_connection, refuse_self_connection,
 };
 use acacia_shader::{
     SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphCompiler, ShaderGraphDescriptorKeys as Keys,
@@ -92,6 +92,9 @@ impl GraphSchemaProvider for ShaderGraphSchema {
         output: ConnectionEnd<'_>,
         input: ConnectionEnd<'_>,
     ) -> ConnectionDecision {
+        if let Some(refused) = refuse_self_connection(output, input) {
+            return refused;
+        }
         let numeric =
             |end: ConnectionEnd<'_>| NUMERIC_TYPES.contains(&end.port.data_type.key.as_str());
         let arithmetic_input = matches!(
@@ -179,6 +182,7 @@ fn node_kind(
         semantic_parents: Vec::new(),
         view_key: None,
         instance_kind: None,
+        ordered_children: false,
     }
 }
 

@@ -19,19 +19,22 @@ use acacia_graph::{
 mod bounds;
 mod interaction;
 mod properties;
+mod wires;
 
 pub use bounds::{MinimapTransform, graph_bounds, minimap_fit_region, minimap_transform};
 pub use interaction::{
     GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID, GraphCreateCandidate, GraphGuide, GraphHit, GraphSnap,
-    graph_drag_snap, graph_elements_in_rect, graph_hit_at, graph_wire_segment,
-    rank_graph_create_options,
+    graph_drag_snap, graph_elements_in_rect, graph_hit_at, rank_graph_create_options,
 };
 #[cfg(test)]
 use interaction::{cubic_point, graph_wire_at};
+pub(crate) use interaction::{graph_edge_panel_at, graph_node_at};
 pub use properties::list_element;
 #[cfg(test)]
 use properties::{classify_property_row, component_values, property_panel_top};
 use properties::{node_property_rows, property_row_count};
+use wires::WireViews;
+pub use wires::graph_wire_segment;
 
 const NODE_WIDTH: f32 = 216.0;
 const NODE_HEADER_HEIGHT: f32 = 28.0;
@@ -98,11 +101,25 @@ pub struct GraphWireProjection {
     pub id: EdgeId,
     pub path: String,
     pub(crate) start: [f32; 2],
+    pub(crate) control_a: [f32; 2],
+    pub(crate) control_b: [f32; 2],
     pub(crate) end: [f32; 2],
     pub selected: bool,
     /// Inherited from the source (output) port so a wire reads as the data type
     /// it carries.
     pub tint: [u8; 3],
+}
+
+/// The card a selected edge's property fields stand on, beside its wire.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GraphEdgePanelProjection {
+    pub id: EdgeId,
+    pub title: String,
+    pub kind: String,
+    pub rect: GraphRect,
+    /// Half-open range of this card's rows in the flat `properties` vector.
+    pub prop_start: usize,
+    pub prop_count: usize,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -122,14 +139,14 @@ pub struct GraphNoteProjection {
     pub selected: bool,
 }
 
-/// Flat data model for one node property row. Rows do not nest, so -- exactly
-/// like `GraphPortProjection` -- every row carries its own absolute
-/// surface-space geometry instead of hanging off its node. `classify_property_row`
+/// Flat data model for one property row of a node or edge. Rows do not nest, so --
+/// exactly like `GraphPortProjection` -- every row carries its own absolute
+/// surface-space geometry instead of hanging off its owner. `classify_property_row`
 /// derives the control kind and value text so the native field controls render and
 /// the by-text setters parse the value strings back.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GraphPropertyProjection {
-    pub node: NodeId,
+    pub owner: GraphElementId,
     /// Descriptor key of the property and the commit callback's target.
     pub property: String,
     pub label: String,
@@ -161,6 +178,13 @@ pub struct GraphPropertyProjection {
     pub is_color: bool,
 }
 
+impl GraphPropertyProjection {
+    /// The id the by-text setters and an item's key name the row's owner by.
+    pub fn owner_id(&self) -> String {
+        self.owner.uuid().to_string()
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct GraphProjection {
     pub surface_size: [u32; 2],
@@ -175,8 +199,10 @@ pub struct GraphProjection {
     pub notes: Vec<GraphNoteProjection>,
     /// Flat property rows across every node, ordered ascending by node id then by
     /// property index (nodes are id-sorted and each node's map iterates in key
-    /// order), matching the ordering the other row vectors use.
+    /// order), matching the ordering the other row vectors use. The rows of
+    /// `edge_panels` follow them.
     pub properties: Vec<GraphPropertyProjection>,
+    pub edge_panels: Vec<GraphEdgePanelProjection>,
 }
 
 /// Projects a Graph, showing the property fields its domain's schema declares
@@ -258,7 +284,7 @@ impl<'a> GraphProjector<'a> {
             let prop_count = property_views.len() - prop_start;
             node_views.push(GraphNodeProjection {
                 id: node.id,
-                title: descriptor_label(&node.kind.key).to_string(),
+                title: node_title(graph, node),
                 kind: node.kind.key.to_string(),
                 rect: layout,
                 selected: node_selected,
@@ -320,33 +346,16 @@ impl<'a> GraphProjector<'a> {
             .iter()
             .map(|port| (port.id, port.tint))
             .collect::<HashMap<PortId, [u8; 3]>>();
-        let mut wire_views = Vec::with_capacity(graph.edges.len());
         let mut edges = graph.edges.iter().collect::<Vec<_>>();
         edges.sort_by_key(|edge| edge.id);
-        for edge in edges {
-            if let (Some(from), Some(to)) = (edge.from.port, edge.to.port)
-                && let (Some(start), Some(end)) = (port_anchors.get(&from), port_anchors.get(&to))
-            {
-                let path = graph_wire_segment(*start, *end);
-                wire_views.push(GraphWireProjection {
-                    id: edge.id,
-                    path,
-                    start: *start,
-                    end: *end,
-                    selected: selected.contains(&GraphElementId::Edge(edge.id)),
-                    tint: port_tints.get(&from).copied().unwrap_or(TINT_PALETTE[0]),
-                });
-                element_rects.insert(
-                    GraphElementId::Edge(edge.id),
-                    GraphRect {
-                        x: start[0].min(end[0]),
-                        y: start[1].min(end[1]),
-                        width: (start[0] - end[0]).abs(),
-                        height: (start[1] - end[1]).abs(),
-                    },
-                );
-            }
+        let (wire_views, edge_panels) = WireViews {
+            edges,
+            selected,
+            port_anchors: &port_anchors,
+            port_tints: &port_tints,
+            schema: self.schema,
         }
+        .project(&mut element_rects, &mut property_views);
 
         Ok(GraphProjection {
             surface_size: [surface_width, surface_height],
@@ -359,7 +368,23 @@ impl<'a> GraphProjector<'a> {
             groups: group_views,
             notes: note_views,
             properties: property_views,
+            edge_panels,
         })
+    }
+}
+
+/// A node reads by its kind and, when it stands among ordered children, its rank.
+fn node_title(graph: &GraphDocument, node: &GraphNode) -> String {
+    let label = descriptor_label(&node.kind.key);
+    let rank = node.order.and_then(|_| {
+        graph
+            .children(node.parent)
+            .iter()
+            .position(|child| child.id == node.id)
+    });
+    match rank {
+        Some(rank) => format!("{}. {label}", rank + 1),
+        None => label.to_string(),
     }
 }
 

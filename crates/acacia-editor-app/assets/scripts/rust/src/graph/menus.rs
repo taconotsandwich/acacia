@@ -27,10 +27,18 @@ pub(super) struct Menus {
 }
 
 impl Menus {
-    pub(super) fn context_menu(&self, clipboard: bool) -> acacia_window::WindowMenu {
+    pub(super) fn context_menu(&self, clipboard: bool, nested: bool) -> acacia_window::WindowMenu {
         // An empty key is Slint's separator line between the node's copy
         // and its destructive commands.
         let context = match self.kind.as_str() {
+            "node" if nested => vec![
+                ("copy", "Copy"),
+                ("duplicate", "Duplicate"),
+                ("move-out", "Move Out of Region"),
+                ("", ""),
+                ("delete", "Delete"),
+                ("disconnect", "Disconnect All"),
+            ],
             "node" => vec![
                 ("copy", "Copy"),
                 ("duplicate", "Duplicate"),
@@ -215,14 +223,14 @@ impl Menus {
                 Some(self.choose(session, Some(self.view.filter.clone())))
             }
             "graph-property-enum" => {
-                let (node, property) = event
+                let (element, property) = event
                     .item_text_key()?
                     .strip_prefix("property:")?
                     .split_once(':')?;
-                let node = node.to_owned();
+                let element = element.to_owned();
                 let property = property.to_owned();
                 self.cancel(session);
-                // The node's property position is stable for the captured
+                // The field's property position is stable for the captured
                 // revision. Slint anchors the popover at the value field's
                 // top-left: 86 right of the row and 4 + 22 down it.
                 let point = session.with_services(move |services| {
@@ -234,14 +242,14 @@ impl Menus {
                     let row = projection
                         .properties
                         .iter()
-                        .find(|row| row.node.to_string() == node && row.property == property)?;
+                        .find(|row| row.owner_id() == element && row.property == property)?;
                     let point = [
                         (row.x + 86.0) * snapshot.view.zoom + snapshot.view.pan[0],
                         (row.y + 26.0) * snapshot.view.zoom + snapshot.view.pan[1],
                     ];
                     services
                         .graph_surface()
-                        .open_enum(&session, &owner, &node, &property, point);
+                        .open_enum(&session, &owner, &element, &property, point);
                     Some(point)
                 })??;
                 self.point = point;
@@ -281,6 +289,7 @@ impl Menus {
             "duplicate" => Some(ContextAction::Duplicate),
             "delete" => Some(ContextAction::Delete),
             "disconnect" => Some(ContextAction::Disconnect),
+            "move-out" => Some(ContextAction::MoveOut),
             "paste" | "frame" | "select-all" => None,
             _ => return None,
         };

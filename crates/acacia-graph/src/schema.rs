@@ -122,6 +122,24 @@ impl GraphSchema {
             .find(|template| &template.reference.key == key)
     }
 
+    pub fn edge_kind(&self, key: &DescriptorKey) -> Option<&EdgeKindDescriptor> {
+        self.edges.iter().find(|edge| &edge.reference.key == key)
+    }
+
+    /// Whether a node of `kind` holds a nested region: some kind may stand
+    /// inside it.
+    pub fn holds_region(&self, kind: &DescriptorRef) -> bool {
+        self.nodes
+            .iter()
+            .any(|node| node.semantic_parents.contains(kind))
+    }
+
+    /// Whether the children of a node of `kind` are ordered.
+    pub fn orders_children(&self, kind: &DescriptorRef) -> bool {
+        self.node_kind(&kind.key)
+            .is_some_and(|kind| kind.ordered_children)
+    }
+
     /// The edge kind that joins ports of `data_type`: the first that names
     /// the type, else the first that names none.
     pub fn edge_kind_for(&self, data_type: &DescriptorRef) -> Option<&EdgeKindDescriptor> {

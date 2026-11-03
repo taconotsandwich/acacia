@@ -12,7 +12,7 @@ struct GraphConnection {
 }
 
 impl EditorSession {
-    /// Drag targets reuse connection validation and exclude the source node.
+    /// Drag targets reuse connection validation.
     pub fn graph_ports_can_connect(&self, from: &str, to: &str) -> bool {
         !self
             .graph_connectable_ports(from, &[to.to_string()])
@@ -28,10 +28,7 @@ impl EditorSession {
         let graph = session.source().graph();
         let ends: Vec<_> = candidates
             .iter()
-            .filter_map(|to| {
-                let ends = oriented_ends(graph, from, to).ok()?;
-                (ends.0.node.id != ends.1.node.id).then_some((to, ends))
-            })
+            .filter_map(|to| Some((to, oriented_ends(graph, from, to).ok()?)))
             .collect();
         let proposals: Vec<_> = ends
             .iter()
@@ -110,11 +107,11 @@ impl EditorSession {
         };
         let edge = GraphEdge {
             id: EdgeId::new(),
+            properties: self.new_edge_properties(&edge_kind),
             kind: edge_kind,
             from: connection.output,
             to: connection.input,
             order: None,
-            properties: Default::default(),
             extensions: Default::default(),
         };
         let command = if connection.replace {
@@ -123,6 +120,17 @@ impl EditorSession {
             GraphCommand::Connect { edge }
         };
         self.apply_graph_commands("Connect Graph ports", vec![command])
+    }
+
+    /// What a new edge of `kind` starts with: the defaults its schema declares.
+    fn new_edge_properties(&self, kind: &DescriptorRef) -> acacia_graph::PropertyMap {
+        let declared = self.graph.session.as_ref().and_then(|session| {
+            self.graph
+                .schemas
+                .get(&session.source().graph().domain.key)?
+                .edge_kind(&kind.key)
+        });
+        declared.map_or_else(Default::default, |kind| kind.default_properties())
     }
 
     /// The edge kind the domain's schema names for ports of `data_type`. A

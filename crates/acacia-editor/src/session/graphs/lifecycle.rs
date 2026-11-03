@@ -1,3 +1,5 @@
+use acacia_graph::PropertyDescriptor;
+
 use super::*;
 
 impl EditorSession {
@@ -15,18 +17,19 @@ impl EditorSession {
     }
 
     /// The node palette for the open Graph: the node kinds its domain's
-    /// schema declares that stand at the top level of a graph. A domain no
-    /// editor declares offers the kinds the document already holds.
+    /// schema declares that may stand in the region the view stands in. A
+    /// domain no editor declares offers the kinds the document already holds.
     pub fn graph_node_create_options(&self) -> Vec<GraphNodeCreateOption> {
         let Some(session) = self.graph.session.as_ref() else {
             return Vec::new();
         };
         let graph = session.source().graph();
         if let Some(schema) = self.graph.schemas.get(&graph.domain.key) {
+            let container = session.region().and_then(|region| graph.node(region));
             return schema
                 .nodes
                 .iter()
-                .filter(|kind| kind.semantic_parents.is_empty())
+                .filter(|kind| kind.allows_parent(container.map(|node| &node.kind)))
                 .map(|kind| {
                     GraphNodeCreateOption::new(
                         kind.reference.key.to_string(),
@@ -73,55 +76,16 @@ impl EditorSession {
         let Some(target) = graph.node(node_id) else {
             return Vec::new();
         };
-        let current = match target.properties.get(&property_key) {
-            Some(GraphValue::Enum(current)) => Some(current),
-            Some(_) => return Vec::new(),
-            None => None,
-        };
-        let declared = self
-            .graph
-            .schemas
-            .declared_property(graph, target, &property_key)
-            .filter(|declared| !declared.choices.is_empty());
-        if let Some(declared) = declared {
-            let mut options: Vec<_> = declared
-                .choices
+        enum_options(
+            target.properties.get(&property_key),
+            self.graph
+                .schemas
+                .declared_property(graph, target, &property_key),
+            graph
+                .nodes
                 .iter()
-                .map(|choice| GraphEnumOption {
-                    selected: current == Some(&choice.value.key),
-                    label: choice.display_name.clone(),
-                    value: choice.value.key.to_string(),
-                })
-                .collect();
-            if let Some(current) = current {
-                if !options.iter().any(|option| option.selected) {
-                    options.push(GraphEnumOption {
-                        selected: true,
-                        label: descriptor_display_label(current.as_str()),
-                        value: current.to_string(),
-                    });
-                }
-            }
-            return options;
-        }
-        let Some(current) = current else {
-            return Vec::new();
-        };
-        let mut values = BTreeSet::<DescriptorKey>::new();
-        values.insert(current.clone());
-        for node in &graph.nodes {
-            if let Some(GraphValue::Enum(value)) = node.properties.get(&property_key) {
-                values.insert(value.clone());
-            }
-        }
-        values
-            .into_iter()
-            .map(|value| GraphEnumOption {
-                selected: &value == current,
-                label: descriptor_display_label(value.as_str()),
-                value: value.to_string(),
-            })
-            .collect()
+                .filter_map(|node| node.properties.get(&property_key)),
+        )
     }
 
     /// Select and open a Graph source. Ordinary runtime assets cannot be opened
@@ -394,6 +358,61 @@ impl EditorSession {
         self.workspace.state.report_error(&message, "graph");
         EditorCommandResult::failed(message, "graph", kind, GRAPH_REFRESH_HINTS.to_vec())
     }
+}
+
+/// The options of an enum field: the choices `declared` names, else the values
+/// `authored` across the document. A value the field's owner holds is always among
+/// them and flagged `selected`; while it holds none, nothing is. Empty for a value
+/// that is not an enum.
+pub(super) fn enum_options<'a>(
+    held: Option<&GraphValue>,
+    declared: Option<&PropertyDescriptor>,
+    authored: impl Iterator<Item = &'a GraphValue>,
+) -> Vec<GraphEnumOption> {
+    let current = match held {
+        Some(GraphValue::Enum(current)) => Some(current),
+        Some(_) => return Vec::new(),
+        None => None,
+    };
+    if let Some(declared) = declared.filter(|declared| !declared.choices.is_empty()) {
+        let mut options: Vec<_> = declared
+            .choices
+            .iter()
+            .map(|choice| GraphEnumOption {
+                selected: current == Some(&choice.value.key),
+                label: choice.display_name.clone(),
+                value: choice.value.key.to_string(),
+            })
+            .collect();
+        if let Some(current) = current
+            && !options.iter().any(|option| option.selected)
+        {
+            options.push(GraphEnumOption {
+                selected: true,
+                label: descriptor_display_label(current.as_str()),
+                value: current.to_string(),
+            });
+        }
+        return options;
+    }
+    let Some(current) = current else {
+        return Vec::new();
+    };
+    let mut values = BTreeSet::<DescriptorKey>::new();
+    values.insert(current.clone());
+    for value in authored {
+        if let GraphValue::Enum(value) = value {
+            values.insert(value.clone());
+        }
+    }
+    values
+        .into_iter()
+        .map(|value| GraphEnumOption {
+            selected: &value == current,
+            label: descriptor_display_label(value.as_str()),
+            value: value.to_string(),
+        })
+        .collect()
 }
 
 fn descriptor_display_label(key: &str) -> String {

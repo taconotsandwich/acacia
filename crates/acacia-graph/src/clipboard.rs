@@ -47,7 +47,8 @@ impl GraphFragment {
     /// Capture the elements a selection names within `document` into a fragment.
     ///
     /// Nodes, variables, groups, and notes are captured whenever their id is in
-    /// the selection. An edge is captured only when BOTH of its endpoints resolve
+    /// the selection, and a node brings every node inside it. An edge is captured
+    /// only when BOTH of its endpoints resolve
     /// to selected nodes; a wire that would dangle to an unselected node is
     /// dropped so the fragment stays internally consistent (every edge endpoint
     /// has a node to land on when it is later pasted). Ports are never selected
@@ -67,7 +68,7 @@ impl GraphFragment {
         for element in selection {
             match element {
                 GraphElementId::Node(id) => {
-                    nodes.insert(id);
+                    nodes.extend(document.subtree(id));
                 }
                 GraphElementId::Variable(id) => {
                     variables.insert(id);

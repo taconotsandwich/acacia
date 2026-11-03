@@ -29,8 +29,10 @@ impl EditorSession {
         };
         let document = session.source().graph();
         let schema = self.graph.schemas.get(&document.domain.key);
-        let node = match node_for_domain(schema, kind, [x, y]) {
-            Ok(node) => node,
+        let parent = session.region().and_then(|region| document.node(region));
+        let order = self.next_child_order(document, parent);
+        let node = match node_for_domain(schema, kind, [x, y], parent) {
+            Ok(node) => GraphNode { order, ..node },
             Err(error) => {
                 return (
                     self.report_graph_error("Graph node create failed", error),
@@ -78,18 +80,19 @@ impl EditorSession {
                 None,
             );
         }
-        self.move_graph_nodes(
-            format!("Move Graph node {node}"),
-            BTreeMap::from([(node, [x, y])]),
-        )
+        let positions = BTreeMap::from([(node, [x, y])]);
+        let mut commands = vec![GraphCommand::MoveNodes { positions }];
+        commands.extend(self.reorder_after_move(node, y));
+        self.apply_graph_commands(format!("Move Graph node {node}"), commands)
     }
 }
-/// A new node of `kind`: one the domain's schema declares, with its ports
-/// and defaults, or for a domain no editor declares, a bare node.
+/// A new node of `kind` inside `parent`: one the domain's schema declares, with
+/// its ports and defaults, or for a domain no editor declares, a bare node.
 fn node_for_domain(
     schema: Option<&acacia_graph::GraphSchema>,
     kind: &str,
     position: [f32; 2],
+    parent: Option<&GraphNode>,
 ) -> Result<GraphNode, GraphAuthoringError> {
     if kind.trim().is_empty() {
         return Err(GraphAuthoringError::InvalidEdit(
@@ -108,7 +111,8 @@ fn node_for_domain(
             kind_version: 1,
             position,
             authored_size: None,
-            parent: None,
+            parent: parent.map(|parent| parent.id),
+            order: None,
             properties: Default::default(),
             ports: Vec::new(),
             extensions: Default::default(),
@@ -121,6 +125,6 @@ fn node_for_domain(
         ))
     })?;
     declared
-        .instantiate(position, None)
+        .instantiate(position, parent)
         .map_err(|error| GraphAuthoringError::InvalidEdit(error.to_string()))
 }

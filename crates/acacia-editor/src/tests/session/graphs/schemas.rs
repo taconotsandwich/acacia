@@ -55,6 +55,7 @@ pub(super) fn kind(
         semantic_parents: Vec::new(),
         view_key: None,
         instance_kind: None,
+        ordered_children: false,
     }
 }
 

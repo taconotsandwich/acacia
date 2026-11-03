@@ -1,6 +1,6 @@
 use acacia_core::AssetId;
 use acacia_editor::session::{EditorCommandResult, EditorSession};
-use acacia_graph::PortDirection;
+use acacia_graph::{NodeId, PortDirection};
 
 use super::GraphSurfaceState;
 use crate::graph_projection::{GraphGuide, GraphHit, GraphRect};
@@ -38,12 +38,15 @@ pub struct GraphGestureEnd {
     pub canvas_click: bool,
     pub context_menu: bool,
     pub rejected_port: String,
+    /// The node a press released without moving, for a caller counting clicks.
+    pub node_click: Option<String>,
 }
 
 #[derive(Clone)]
 struct Capture {
     document: AssetId,
     revision: u64,
+    region: Vec<NodeId>,
     start: [f32; 2],
     cursor: [f32; 2],
     pan: [f32; 2],
@@ -146,6 +149,7 @@ impl GraphGesture {
         self.capture = Some(Capture {
             document: snapshot.asset_id,
             revision: snapshot.revision,
+            region: snapshot.view.region.clone(),
             start: point,
             cursor: point,
             pan: snapshot.view.pan,
@@ -194,7 +198,9 @@ impl GraphGesture {
         };
         if cancelled
             || !session.graph_snapshot().is_some_and(|snapshot| {
-                snapshot.asset_id == capture.document && snapshot.revision == capture.revision
+                snapshot.asset_id == capture.document
+                    && snapshot.revision == capture.revision
+                    && snapshot.view.region == capture.region
             })
         {
             return GraphGestureEnd::default();
@@ -228,7 +234,15 @@ impl GraphGesture {
                 }
             }
             Gesture::Node { id, .. } => {
-                if capture.moved {
+                let landing = surface
+                    .node_at(
+                        surface_point(capture.cursor, capture.pan, capture.zoom),
+                        &id,
+                    )
+                    .filter(|parent| capture.moved && session.graph_node_accepts(parent, &id));
+                if let Some(parent) = landing {
+                    Some(session.move_graph_node_to_region(&id, Some(&parent)).0)
+                } else if capture.moved {
                     let (_, position) = preview.node.expect("captured node preview");
                     let result = session
                         .move_graph_node(
@@ -242,7 +256,10 @@ impl GraphGesture {
                     }
                     Some(result)
                 } else {
-                    Some(session.select_graph_element_by_id("node", &id, capture.additive))
+                    let selected =
+                        session.select_graph_element_by_id("node", &id, capture.additive);
+                    end.node_click = Some(id);
+                    Some(selected)
                 }
             }
             Gesture::Port { id, .. } => {

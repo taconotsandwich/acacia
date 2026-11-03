@@ -42,6 +42,7 @@ fn graph_edges_fixture() -> GraphEdgeFixture {
         position,
         authored_size: None,
         parent: None,
+        order: None,
         properties: Default::default(),
         ports,
         extensions: Default::default(),

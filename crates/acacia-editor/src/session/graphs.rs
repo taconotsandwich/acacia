@@ -20,6 +20,8 @@ use crate::state::AssetLifecycleState;
 
 #[path = "graphs/connections.rs"]
 mod connections;
+#[path = "graphs/edges.rs"]
+mod edges;
 #[path = "graphs/editing.rs"]
 mod editing;
 #[path = "graphs/lifecycle.rs"]
@@ -28,6 +30,8 @@ mod lifecycle;
 mod lists;
 #[path = "graphs/nodes.rs"]
 mod nodes;
+#[path = "graphs/regions.rs"]
+mod regions;
 #[path = "graphs/schemas.rs"]
 mod schemas;
 #[path = "graphs/view.rs"]

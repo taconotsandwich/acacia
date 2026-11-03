@@ -100,6 +100,7 @@ fn blend_node() -> NodeKindDescriptor {
         semantic_parents: Vec::new(),
         view_key: None,
         instance_kind: None,
+        ordered_children: false,
     }
 }
 
@@ -252,6 +253,7 @@ fn a_preset_entry_creates_a_node_of_the_kind_it_names() {
     let preset = NodeKindDescriptor {
         reference: descriptor("acacia.test.call.jump").unwrap(),
         instance_kind: Some(shared.clone()),
+        ordered_children: false,
         ..blend_node()
     };
 
@@ -302,5 +304,18 @@ fn connections_default_to_ports_of_one_type() {
     assert!(matches!(
         exact_type_connection(end(0, 1), end(2, 0)),
         ConnectionDecision::Rejected { code, .. } if code == "graph.port_type"
+    ));
+}
+
+#[test]
+fn no_connection_runs_from_a_node_to_itself_unless_a_policy_says_so() {
+    let node = blend_node().instantiate([0.0, 0.0], None).unwrap();
+    let end = |port: usize| ConnectionEnd {
+        node: &node,
+        port: &node.ports[port],
+    };
+    assert!(matches!(
+        exact_type_connection(end(1), end(0)),
+        ConnectionDecision::Rejected { code, .. } if code == "graph.self_connection"
     ));
 }

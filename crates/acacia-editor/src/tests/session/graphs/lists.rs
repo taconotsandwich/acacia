@@ -54,6 +54,7 @@ fn list_fixture(schemas: Vec<GraphSchema>) -> ListFixture {
         position: [12.0, 24.0],
         authored_size: None,
         parent: None,
+        order: None,
         properties: Default::default(),
         ports: Vec::new(),
         extensions: Default::default(),
@@ -189,6 +190,7 @@ fn declared_list_schema(key: &str, default: GraphValue) -> GraphSchema {
         semantic_parents: Vec::new(),
         view_key: None,
         instance_kind: None,
+        ordered_children: false,
     };
     node.properties.push(PropertyDescriptor {
         reference: descriptor(key).unwrap(),
