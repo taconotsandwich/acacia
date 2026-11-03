@@ -8,11 +8,34 @@ use super::tick::EventTick;
 use super::{
     AudioEventDefinition, AudioEventId, AudioEvents, EventInstance, EventState, Instrument,
 };
-use crate::{AudioError, Placement};
+use crate::{AudioError, Fade, Placement};
 
 pub(super) mod parameters;
 mod routing;
 pub(super) mod storage;
+
+/// The children an event owns. Only `current` projects its state onto the
+/// parent and follows its controls. A retiring child was told to stop and
+/// finishes its fade alone; the parent ends only after the last one is gone.
+pub(super) struct ChildSet {
+    pub current: Option<AudioEventId>,
+    pub retiring: crate::memory::vector::DspVec<AudioEventId>,
+}
+
+impl Default for ChildSet {
+    fn default() -> Self {
+        Self {
+            current: None,
+            retiring: crate::memory::vector::DspVec::retaining_capacity(),
+        }
+    }
+}
+
+impl ChildSet {
+    pub fn is_empty(&self) -> bool {
+        self.current.is_none() && self.retiring.is_empty()
+    }
+}
 
 #[derive(Default)]
 pub(super) struct NestedState {
@@ -22,7 +45,7 @@ pub(super) struct NestedState {
     pub inherited_parameters: crate::memory::buffer::DspBuffer<Option<f32>>,
     pub parent: Option<AudioEventId>,
     pub reference: String,
-    pub child: Option<AudioEventId>,
+    pub children: ChildSet,
     pub ancestors: crate::memory::buffer::DspBuffer<Arc<AudioEventDefinition>>,
     pub pending: Option<Handle<AudioEventDefinition>>,
     pub _reference_storage: Option<crate::memory::MemoryReservation>,
@@ -62,6 +85,55 @@ impl AudioEvents {
         }
     }
 
+    fn reap_retiring_children(&mut self, instance: &mut EventInstance) {
+        instance.nested.children.retiring.retain(|child| {
+            let stopped = self.state(*child) == EventState::Stopped;
+            if stopped {
+                self.retire_child(*child);
+            }
+            !stopped
+        });
+    }
+
+    /// Start a child owned by the event `id`. The event's current child stays
+    /// current until `replace_child`, so a failure here leaves it playing.
+    pub(super) fn start_child(
+        &mut self,
+        id: AudioEventId,
+        instance: &EventInstance,
+        definition: Arc<AudioEventDefinition>,
+        event: &str,
+        parameters: &BTreeMap<String, f32>,
+    ) -> Result<AudioEventId, AudioError> {
+        let child = self.start_referenced(
+            instance,
+            definition,
+            event,
+            parameters,
+            instance.start_at.clone(),
+        )?;
+        let child_instance = self.instances.get_mut(&child).expect("created child");
+        child_instance.nested.parent = Some(id);
+        Ok(child)
+    }
+
+    /// Make `next` the current child. The previous child, if any, retires with
+    /// `fade`. Replacing one requires room for it in `children.retiring`:
+    /// prepare that growth before `start_child` and commit it afterwards.
+    pub(super) fn replace_child(
+        &mut self,
+        instance: &mut EventInstance,
+        next: AudioEventId,
+        fade: Fade,
+    ) -> Result<(), AudioError> {
+        if let Some(previous) = instance.nested.children.current {
+            self.stop(previous, fade)?;
+            instance.nested.children.retiring.push_reserved(previous);
+        }
+        instance.nested.children.current = Some(next);
+        Ok(())
+    }
+
     #[cfg(feature = "ffi")]
     pub(crate) fn marker(&self, id: AudioEventId, index: u32) -> Option<&super::Marker> {
         self.instance(id)
@@ -80,7 +152,7 @@ impl AudioEvents {
             .instance(id)
             .filter(|instance| !instance.released)
             .ok_or_else(|| invalid("unknown or released event"))?;
-        Ok(instance.nested.child)
+        Ok(instance.nested.children.current)
     }
 
     pub(super) fn voice_instance_mut(
@@ -106,18 +178,20 @@ impl AudioEvents {
             return Ok(());
         }
         if instance.state == EventState::Stopping {
-            if let Some(child_id) = instance.nested.child {
+            if let Some(child_id) = instance.nested.children.current {
                 if self.state(child_id) != EventState::Stopped {
                     self.stop(child_id, instance.stop_fade)?;
                     return Ok(());
                 }
                 self.retire_child(child_id);
-                instance.nested.child = None;
+                instance.nested.children.current = None;
             }
-            self.finish_instance(id, instance);
+            if instance.nested.children.retiring.is_empty() {
+                self.finish_instance(id, instance);
+            }
             return Ok(());
         }
-        if instance.nested.child.is_none() {
+        if instance.nested.children.current.is_none() {
             if instance.paused() {
                 return Ok(());
             }
@@ -138,20 +212,16 @@ impl AudioEvents {
             let Some(definition) = handle.get() else {
                 return Ok(());
             };
-            let child = self.start_referenced(
-                instance,
-                definition,
-                event,
-                parameters,
-                instance.start_at.clone(),
-            )?;
-            let child_instance = self.instances.get_mut(&child).expect("created child");
-            child_instance.nested.parent = Some(id);
-            instance.nested.child = Some(child);
+            let child = self.start_child(id, instance, definition, event, parameters)?;
+            self.replace_child(instance, child, Fade::NONE)?;
             instance.nested.pending = None;
             instance.spawned = 1;
         }
-        let child_id = instance.nested.child.expect("created nested event");
+        let child_id = instance
+            .nested
+            .children
+            .current
+            .expect("created nested event");
         if let Some(seconds) = instance.seek {
             self.set_timeline_position(child_id, seconds)?;
             instance.seek = None;
@@ -189,34 +259,42 @@ impl AudioEvents {
     }
 
     pub(super) fn refresh_nested(&mut self, id: AudioEventId, instance: &mut EventInstance) {
-        let Some(child_id) = instance.nested.child else {
-            return;
-        };
-        let Some(child) = self.instances.get(&child_id) else {
-            return;
-        };
-        let state = child.state;
-        instance.last_transition = child.last_transition.clone();
-        instance.timeline = child.timeline_position();
-        instance.start_at = child.start_at.clone();
-        let delta = (child.played_seconds - instance.played_seconds).max(0.0);
-        instance.played_seconds = child.played_seconds;
-        for value in &mut instance.parameters {
-            value.advance(delta as f32);
-        }
-        if let Some(error) = &child.error {
-            instance.error = Some(error.clone());
-        }
-        if state == EventState::Stopped {
-            self.retire_child(child_id);
-            instance.nested.child = None;
-            self.finish_instance(id, instance);
-        } else if instance.state != EventState::Stopping {
-            instance.state = if state == EventState::Sustaining {
-                EventState::Sustaining
-            } else {
-                EventState::Playing
+        self.reap_retiring_children(instance);
+        if let Some(child_id) = instance.nested.children.current {
+            let Some(child) = self.instances.get(&child_id) else {
+                return;
             };
+            let state = child.state;
+            instance.last_transition = child.last_transition.clone();
+            instance.timeline = child.timeline_position();
+            instance.start_at = child.start_at.clone();
+            let delta = (child.played_seconds - instance.played_seconds).max(0.0);
+            instance.played_seconds = child.played_seconds;
+            for value in &mut instance.parameters {
+                value.advance(delta as f32);
+            }
+            if let Some(error) = &child.error {
+                instance.error = Some(error.clone());
+            }
+            if state != EventState::Stopped {
+                if instance.state != EventState::Stopping {
+                    instance.state = if state == EventState::Sustaining {
+                        EventState::Sustaining
+                    } else {
+                        EventState::Playing
+                    };
+                }
+                return;
+            }
+            self.retire_child(child_id);
+            instance.nested.children.current = None;
+        }
+        if instance.nested.children.retiring.is_empty() {
+            self.finish_instance(id, instance);
+        } else {
+            // The content has ended; only fades remain. Starting a new child
+            // here would replay the event under its own tail.
+            instance.state = EventState::Stopping;
         }
     }
 }

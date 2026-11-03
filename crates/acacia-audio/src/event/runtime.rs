@@ -211,7 +211,7 @@ impl AudioEvents {
     pub fn key_off(&mut self, id: AudioEventId) -> Result<(), AudioError> {
         let instance = self.instance_mut(id)?;
         instance.key_off_modulators();
-        if let Some(child) = instance.nested.child
+        if let Some(child) = instance.nested.children.current
             && self
                 .instances
                 .get(&child)
@@ -319,7 +319,7 @@ impl AudioEvents {
                 "scatterer, snapshot and command events have no seekable timeline",
             ));
         }
-        let child = instance.nested.child;
+        let child = instance.nested.children.current;
         if let Some(child) = child {
             self.set_timeline_position(child, seconds)?;
         }

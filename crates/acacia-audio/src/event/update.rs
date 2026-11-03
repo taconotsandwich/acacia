@@ -126,7 +126,7 @@ impl AudioEvents {
                 instance.error = Some(error.to_string());
                 instance.state = EventState::Stopping;
                 instance.stop_fade = Fade::NONE;
-                if let Some(child) = instance.nested.child {
+                if let Some(child) = instance.nested.children.current {
                     let _ = self.stop(child, Fade::NONE);
                 }
             }
@@ -141,7 +141,7 @@ impl AudioEvents {
                 .instances
                 .range_before(&cursor)
                 .rev()
-                .find_map(|(id, instance)| instance.nested.child.is_some().then_some(*id))
+                .find_map(|(id, instance)| (!instance.nested.children.is_empty()).then_some(*id))
             else {
                 break;
             };

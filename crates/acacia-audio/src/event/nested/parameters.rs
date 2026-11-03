@@ -29,7 +29,12 @@ impl AudioEvents {
     ) -> Result<(), AudioError> {
         self.inherit_parameters(id)?;
         let instance = self.instance(id).expect("validated event");
-        if let Some(child) = instance.nested.child.and_then(|id| self.instance(id)) {
+        if let Some(child) = instance
+            .nested
+            .children
+            .current
+            .and_then(|id| self.instance(id))
+        {
             validate(instance, &child.definition, enabled)?;
         }
         self.instance_mut(id)?.nested.inherit_parameters = enabled;

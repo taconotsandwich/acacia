@@ -118,7 +118,7 @@ impl AudioEvents {
             .instance(id)
             .filter(|instance| !instance.released)
             .ok_or_else(|| invalid("unknown or released event"))?;
-        if let Some(child) = instance.nested.child {
+        if let Some(child) = instance.nested.children.current {
             return self.trigger_transition(child, name, late_policy);
         }
         if !matches!(instance.state, EventState::Playing | EventState::Sustaining) {

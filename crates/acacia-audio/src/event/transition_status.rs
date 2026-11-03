@@ -251,7 +251,7 @@ impl AudioEvents {
             .instance(id)
             .filter(|instance| !instance.released)
             .ok_or_else(|| AudioError::InvalidEvent("unknown or released event".into()))?;
-        if let Some(child) = instance.nested.child {
+        if let Some(child) = instance.nested.children.current {
             return self.transition_status(child);
         }
         let mut status = instance

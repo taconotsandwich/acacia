@@ -8,7 +8,7 @@ impl AudioEvents {
     /// cancellable request. Cancellation keeps the original source playing.
     pub fn cancel_transition(&mut self, id: AudioEventId) -> Result<bool, AudioError> {
         let instance = self.instance_mut(id)?;
-        if let Some(child) = instance.nested.child {
+        if let Some(child) = instance.nested.children.current {
             return self.cancel_transition(child);
         }
         if !matches!(instance.state, EventState::Playing | EventState::Sustaining) {

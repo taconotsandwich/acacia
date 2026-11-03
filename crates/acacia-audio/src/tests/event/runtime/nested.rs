@@ -1,5 +1,7 @@
 use super::*;
 
+#[path = "nested/children.rs"]
+mod children;
 #[path = "nested/parameters.rs"]
 mod parameters;
 #[path = "nested/routing.rs"]
