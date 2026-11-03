@@ -224,11 +224,12 @@ impl Harness {
                     self.trace.push(Trace::Condition(name));
                     FsmResponse::Condition(value)
                 }
-                FsmRequest::Action(leaf) => {
+                FsmRequest::Action(leaf) | FsmRequest::ExitAction(leaf) => {
                     let name = self.leaf_name(leaf.index()).to_owned();
                     self.trace.push(Trace::Action(name));
                     FsmResponse::ActionComplete
                 }
+                FsmRequest::StateEntered => FsmResponse::StateEntered,
                 FsmRequest::CreateBody(region) => {
                     let name = self.graph.region(region).name().to_owned();
                     self.trace.push(Trace::CreateBody(name));

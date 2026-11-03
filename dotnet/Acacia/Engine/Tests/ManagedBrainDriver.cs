@@ -26,7 +26,7 @@ internal sealed class ManagedBrainDriver<T>
                 ?? throw new InvalidOperationException("Behavior graph asset has no descriptor."),
             leaves);
         _oracle.OnStateChanged += (_, e) => OnStateChanged?.Invoke(Brain, e);
-        _oracle.OnLeafAbort += leaf => OnLeafAbort?.Invoke(leaf);
+        _oracle.OnTaskExit += (_, e) => OnTaskExit?.Invoke(Brain, e);
     }
 
     internal T Brain { get; }
@@ -45,7 +45,7 @@ internal sealed class ManagedBrainDriver<T>
 
     internal event EventHandler<GraphChangedEventArgs>? OnGraphChanged;
 
-    internal event Action<string>? OnLeafAbort;
+    internal event EventHandler<TaskExitEventArgs>? OnTaskExit;
 
     internal void Tick(float dt = 0.016f)
     {

@@ -33,6 +33,8 @@ internal sealed partial class ManagedBehaviorOracle
         private string? _previousState;
         private RegionRuntime? _bodyRuntime;
         private LayerStatus _bodyStatus = LayerStatus.Running;
+        private ulong _execution;
+        private bool _exited;
 
         public FsmRegionRuntime(ManagedBehaviorOracle runner, RegionDescriptor descriptor)
             : base(runner, descriptor)
@@ -76,7 +78,8 @@ internal sealed partial class ManagedBehaviorOracle
 
         public string? PreviousState => _previousState;
 
-        public RegionRuntime? ActiveBodyRuntime => _bodyRuntime;
+        public override IReadOnlyList<RegionRuntime> ActiveChildren() =>
+            _bodyRuntime is null ? [] : [_bodyRuntime];
 
         public bool HasState(string state) => _states.ContainsKey(state);
 
@@ -188,7 +191,7 @@ internal sealed partial class ManagedBehaviorOracle
             var transition = entry.Descriptor;
 
             if (transition.Condition is not null
-                && !Runner.RequireCondition(transition.Condition)())
+                && !EvaluateCondition(transition.Condition))
             {
                 entry.Timer = 0f;
                 return false;
@@ -205,7 +208,7 @@ internal sealed partial class ManagedBehaviorOracle
             }
 
             if (transition.Guard is not null
-                && !Runner.RequireCondition(transition.Guard)())
+                && !EvaluateCondition(transition.Guard))
             {
                 entry.Timer = 0f;
                 return false;
@@ -231,14 +234,11 @@ internal sealed partial class ManagedBehaviorOracle
         {
             var fromState = _currentState;
 
-            if (fromState is not null && _states.TryGetValue(fromState, out var fromDefinition))
-            {
-                TearDownBody();
-                InvokeActions(fromDefinition.OnExit);
-            }
+            ExitCurrentState();
 
             _previousState = fromState;
             _currentState = toState;
+            BeginActivation();
             ResetAllTimers();
 
             if (_states.TryGetValue(toState, out var toDefinition))
@@ -247,13 +247,14 @@ internal sealed partial class ManagedBehaviorOracle
                 InvokeActions(toDefinition.OnEnter);
             }
 
-            Runner.RaiseStateChanged(RegionName, fromState, toState, priority, forced);
+            Runner.RaiseStateChanged(RegionName, fromState, toState, priority, forced, _execution);
         }
 
         private void EnterInitialState()
         {
             var initial = Descriptor.InitialState!;
             _currentState = initial;
+            BeginActivation();
             ResetAllTimers();
 
             if (_states.TryGetValue(initial, out var definition))
@@ -262,7 +263,7 @@ internal sealed partial class ManagedBehaviorOracle
                 InvokeActions(definition.OnEnter);
             }
 
-            Runner.RaiseStateChanged(RegionName, null, initial, 0, false);
+            Runner.RaiseStateChanged(RegionName, null, initial, 0, false, _execution);
         }
 
         private void EnterBody(StateDescriptor state)
@@ -286,15 +287,77 @@ internal sealed partial class ManagedBehaviorOracle
             }
         }
 
-        private void InvokeActions(IReadOnlyList<string> actions)
+        private void BeginActivation()
         {
-            for (var i = 0; i < actions.Count; i++)
+            _execution = Runner.NextExecution();
+            _exited = false;
+        }
+
+        // Children first, then the state's exit actions, at most once per activation.
+        private void ExitCurrentState()
+        {
+            TearDownBody();
+            if (_exited
+                || _currentState is null
+                || !_states.TryGetValue(_currentState, out var definition))
             {
-                Runner.RequireAction(actions[i])();
+                return;
+            }
+
+            _exited = true;
+            var previous = Runner._activeLeafExecution;
+            Runner._activeLeafExecution = _execution;
+            for (var i = 0; i < definition.OnExit.Count; i++)
+            {
+                try
+                {
+                    Runner.RequireAction(definition.OnExit[i])();
+                }
+                catch (Exception failure)
+                {
+                    Runner.HoldExitFailure(failure);
+                }
+            }
+
+            Runner._activeLeafExecution = previous;
+        }
+
+        private bool EvaluateCondition(string name)
+        {
+            var previous = Runner._activeLeafExecution;
+            Runner._activeLeafExecution = _execution;
+            try
+            {
+                return Runner.RequireCondition(name)();
+            }
+            finally
+            {
+                Runner._activeLeafExecution = previous;
             }
         }
 
-        public override void Abort() => TearDownBody();
+        private void InvokeActions(IReadOnlyList<string> actions)
+        {
+            var previous = Runner._activeLeafExecution;
+            Runner._activeLeafExecution = _execution;
+            try
+            {
+                for (var i = 0; i < actions.Count; i++)
+                {
+                    Runner.RequireAction(actions[i])();
+                }
+            }
+            finally
+            {
+                Runner._activeLeafExecution = previous;
+            }
+        }
+
+        public override void Abort()
+        {
+            ExitCurrentState();
+            _execution = 0;
+        }
 
         public override void Capture(
             List<string> path,

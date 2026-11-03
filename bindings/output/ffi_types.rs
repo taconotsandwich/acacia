@@ -124,6 +124,7 @@ pub struct FfiAudioCone {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiBehaviorYield {
     pub graph_revision: u64,
+    pub execution: u64,
     pub leaf_index: u32,
     pub region_index: u32,
     pub from_state: i32,
@@ -134,9 +135,9 @@ pub struct FfiBehaviorYield {
     pub leaf_kind: u8,
     pub just_entered: u8,
     pub forced: u8,
+    pub cause: u8,
+    pub exit_action: u8,
     pub reserved0: u8,
-    pub reserved1: u8,
-    pub reserved2: u8,
 }
 
 #[repr(C)]
@@ -146,13 +147,13 @@ pub struct FfiBehaviorState {
     pub current_state: i32,
     pub previous_state: i32,
     pub status: u8,
+    pub paused: u8,
+    pub phase: u8,
     pub reserved0: u8,
     pub reserved1: u8,
     pub reserved2: u8,
     pub reserved3: u8,
     pub reserved4: u8,
-    pub reserved5: u8,
-    pub reserved6: u8,
 }
 
 #[repr(C)]

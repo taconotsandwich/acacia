@@ -42,6 +42,8 @@ internal sealed partial class ManagedBehaviorOracle
 
     private sealed class TaskRuntime : BtNodeRuntime
     {
+        private ulong _execution;
+
         public TaskRuntime(ManagedBehaviorOracle runner, BtNode node, string path)
             : base(runner, node, path)
         {
@@ -50,30 +52,41 @@ internal sealed partial class ManagedBehaviorOracle
         public override LayerStatus Tick(float dt)
         {
             var justEntered = !IsActive;
+            if (justEntered)
+            {
+                _execution = Runner.NextExecution();
+            }
+
             IsActive = true;
 
             var task = Runner.RequireTask(Node.LeafName!);
 
             var prevName = Runner._activeLeafName;
             var prevEntered = Runner._activeLeafJustEntered;
+            var prevExecution = Runner._activeLeafExecution;
             Runner._activeLeafName = Node.LeafName;
             Runner._activeLeafJustEntered = justEntered;
+            Runner._activeLeafExecution = _execution;
+            LayerStatus status;
             try
             {
-                var status = task();
+                status = task();
                 BehaviorGuards.RequireLayerStatus(status, Node.LeafName!);
-                if (status != LayerStatus.Running)
-                {
-                    IsActive = false;
-                }
-
-                return LastStatus = status;
             }
             finally
             {
                 Runner._activeLeafName = prevName;
                 Runner._activeLeafJustEntered = prevEntered;
+                Runner._activeLeafExecution = prevExecution;
             }
+
+            if (status != LayerStatus.Running)
+            {
+                IsActive = false;
+                Runner.RaiseTaskExit(Node.LeafName!, _execution, status, ExitCause.Completed);
+            }
+
+            return LastStatus = status;
         }
 
         public override void Abort()
@@ -81,10 +94,11 @@ internal sealed partial class ManagedBehaviorOracle
             if (IsActive)
             {
                 IsActive = false;
-                if (Node.LeafName is not null)
-                {
-                    Runner.RaiseLeafAbort(Node.LeafName);
-                }
+                Runner.RaiseTaskExit(
+                    Node.LeafName!,
+                    _execution,
+                    LayerStatus.Running,
+                    Runner._teardownCause);
             }
         }
     }
@@ -140,6 +154,14 @@ internal sealed partial class ManagedBehaviorOracle
                 _region?.Abort();
                 _region = null;
                 IsActive = false;
+            }
+        }
+
+        public override void CollectRuns(List<RegionRuntime> runs)
+        {
+            if (_region is not null)
+            {
+                runs.Add(_region);
             }
         }
     }

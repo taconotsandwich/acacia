@@ -114,6 +114,7 @@ internal struct FfiAudioCone
 internal struct FfiBehaviorYield
 {
     public ulong GraphRevision;
+    public ulong Execution;
     public uint LeafIndex;
     public uint RegionIndex;
     public int FromState;
@@ -124,9 +125,9 @@ internal struct FfiBehaviorYield
     public byte LeafKind;
     public byte JustEntered;
     public byte Forced;
+    public byte Cause;
+    public byte ExitAction;
     public byte Reserved0;
-    public byte Reserved1;
-    public byte Reserved2;
 }
 
 #endif
@@ -138,13 +139,13 @@ internal struct FfiBehaviorState
     public int CurrentState;
     public int PreviousState;
     public byte Status;
+    public byte Paused;
+    public byte Phase;
     public byte Reserved0;
     public byte Reserved1;
     public byte Reserved2;
     public byte Reserved3;
     public byte Reserved4;
-    public byte Reserved5;
-    public byte Reserved6;
 }
 
 #endif

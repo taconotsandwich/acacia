@@ -16,6 +16,54 @@ public enum LayerStatus
     Failure,
 }
 
+/// <summary>Determines what an execution does when its root region reaches a terminal status.</summary>
+public enum RootCompletion
+{
+    /// <summary>The execution stays active and the next tick evaluates the root again.</summary>
+    Repeat,
+
+    /// <summary>The execution ends its remaining activations and stops evaluating.</summary>
+    Finish,
+}
+
+/// <summary>Why a task or FSM state activation ended.</summary>
+public enum ExitCause
+{
+    /// <summary>The activation reported its own terminal status.</summary>
+    Completed,
+
+    /// <summary>The graph itself ended the activation through a transition, abort, or finish.</summary>
+    Preempted,
+
+    /// <summary>The execution was stopped explicitly.</summary>
+    Cancelled,
+
+    /// <summary>The execution was stopped because its owner was disabled.</summary>
+    Disabled,
+
+    /// <summary>The execution was restarted.</summary>
+    Reset,
+
+    /// <summary>The graph was replaced.</summary>
+    Replaced,
+
+    /// <summary>The owner was destroyed.</summary>
+    OwnerLost,
+}
+
+/// <summary>Whether an execution can still advance.</summary>
+public enum ExecutionPhase
+{
+    /// <summary>The execution is live and ticks evaluate it.</summary>
+    Active,
+
+    /// <summary>The execution was stopped; only a reset or graph replacement revives it.</summary>
+    Stopped,
+
+    /// <summary>The root completed under <see cref="RootCompletion.Finish"/>.</summary>
+    Finished,
+}
+
 /// <summary>Determines when a <c>Parallel</c> behavior-tree node resolves.</summary>
 public enum ParallelPolicy
 {

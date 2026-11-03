@@ -194,12 +194,18 @@ public sealed class BehaviorGraphDescriptor
     /// <summary>Initializes a new instance of the <see cref="BehaviorGraphDescriptor"/> class.</summary>
     /// <param name="rootRegion">The name of the root region.</param>
     /// <param name="regions">The regions comprising the graph.</param>
+    /// <param name="rootCompletion">What an execution does when the root reaches a terminal status.</param>
     /// <exception cref="ArgumentException">No region matches <paramref name="rootRegion"/>, or region names collide.</exception>
-    public BehaviorGraphDescriptor(string rootRegion, IReadOnlyList<RegionDescriptor> regions)
+    public BehaviorGraphDescriptor(
+        string rootRegion,
+        IReadOnlyList<RegionDescriptor> regions,
+        RootCompletion rootCompletion = RootCompletion.Repeat)
     {
         BehaviorGuards.RequireName(rootRegion, nameof(rootRegion));
         ArgumentNullException.ThrowIfNull(regions);
+        BehaviorGuards.RequireRootCompletion(rootCompletion, nameof(rootCompletion));
         RootRegion = rootRegion;
+        RootCompletion = rootCompletion;
         Regions = BehaviorGuards.CopyList(regions, nameof(regions));
 
         _regionsByName = new Dictionary<string, RegionDescriptor>(StringComparer.Ordinal);
@@ -223,6 +229,9 @@ public sealed class BehaviorGraphDescriptor
 
     /// <summary>Gets the name of the root region.</summary>
     public string RootRegion { get; }
+
+    /// <summary>Gets what an execution does when the root reaches a terminal status.</summary>
+    public RootCompletion RootCompletion { get; }
 
     /// <summary>Gets the regions comprising the graph.</summary>
     public IReadOnlyList<RegionDescriptor> Regions { get; }

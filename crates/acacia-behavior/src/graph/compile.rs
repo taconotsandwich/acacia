@@ -69,6 +69,7 @@ fn compile(raw: RawGraph) -> Result<BehaviorGraph, GraphError> {
     }
 
     let graph = BehaviorGraph {
+        root_completion: raw.root_completion,
         target_brain: raw.target_brain,
         root_region,
         regions,

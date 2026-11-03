@@ -1,4 +1,4 @@
-use crate::{AbortPolicy, BtNodeKind, LayerStatus, ParallelPolicy, RegionKind};
+use crate::{AbortPolicy, BtNodeKind, LayerStatus, ParallelPolicy, RegionKind, RootCompletion};
 
 use super::GraphError;
 
@@ -7,6 +7,7 @@ const BEHAVIOR_GRAPH_V1: u16 = 1;
 const MAX_BT_DEPTH: usize = 1024;
 
 pub(super) struct RawGraph {
+    pub root_completion: RootCompletion,
     pub target_brain: Option<String>,
     pub root_region: String,
     pub regions: Vec<RawRegion>,
@@ -66,7 +67,7 @@ pub(super) fn read(bytes: &[u8]) -> Result<RawGraph, GraphError> {
     if version != BEHAVIOR_GRAPH_V1 {
         return Err(GraphError::UnsupportedVersion(version));
     }
-    let _reserved = reader.read_u16()?;
+    let root_completion = root_completion(reader.read_u16()?)?;
     let target_brain = reader.read_nullable_string()?;
     let root_region = reader.read_string()?;
     let region_count = reader.read_count("region")?;
@@ -78,10 +79,22 @@ pub(super) fn read(bytes: &[u8]) -> Result<RawGraph, GraphError> {
         return Err(GraphError::TrailingBytes);
     }
     Ok(RawGraph {
+        root_completion,
         target_brain,
         root_region,
         regions,
     })
+}
+
+fn root_completion(value: u16) -> Result<RootCompletion, GraphError> {
+    match value {
+        0 => Ok(RootCompletion::Repeat),
+        1 => Ok(RootCompletion::Finish),
+        _ => Err(GraphError::UnknownEnum(
+            "root completion",
+            u8::try_from(value).unwrap_or(u8::MAX),
+        )),
+    }
 }
 
 fn read_region(reader: &mut Reader<'_>) -> Result<RawRegion, GraphError> {

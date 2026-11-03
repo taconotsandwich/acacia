@@ -1,10 +1,36 @@
-use crate::{LayerStatus, LeafKind, RegionId, StateId};
+use crate::{ExitCause, LayerStatus, LeafKind, RegionId, StateId};
+
+/// One activation of a task or FSM state. A VM never reuses an identity, so re-entering a node,
+/// restarting and replacing the graph all produce new ones.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct ExecutionId(u64);
+
+impl ExecutionId {
+    pub const fn from_bits(bits: u64) -> Self {
+        Self(bits)
+    }
+
+    pub const fn to_bits(self) -> u64 {
+        self.0
+    }
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct LeafRequest {
     pub index: u32,
     pub kind: LeafKind,
     pub just_entered: bool,
+    pub execution: Option<ExecutionId>,
+    pub exit_action: bool,
+}
+
+/// `status` is the result the task reported, or `Running` when it was ended before reporting one.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct TaskExit {
+    pub index: u32,
+    pub execution: ExecutionId,
+    pub status: LayerStatus,
+    pub cause: ExitCause,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -21,13 +47,14 @@ pub struct VmStateChange {
     pub to: StateId,
     pub priority: i32,
     pub forced: bool,
+    pub execution: ExecutionId,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum VmYield {
     Leaf(LeafRequest),
     StateChanged(VmStateChange),
-    LeafAborted(u32),
+    TaskExited(TaskExit),
     Complete(LayerStatus),
 }
 
@@ -45,10 +72,16 @@ pub enum VmError {
     WrongLeafResultKind,
     #[error("the behavior VM has no operation to cancel")]
     NoOperation,
+    #[error("the behavior execution is not active")]
+    NotActive,
+    #[error("a behavior execution cannot be stopped with exit cause {0:?}")]
+    InvalidStopCause(ExitCause),
     #[error("behavior graph has no region named '{0}'")]
     UnknownRegion(String),
     #[error("behavior region '{0}' is not active")]
     InactiveRegion(String),
+    #[error("behavior region '{0}' is active more than once, so it cannot be named alone")]
+    AmbiguousRegion(String),
     #[error("behavior region '{0}' is not an FSM")]
     RegionNotFsm(String),
     #[error("FSM region '{region}' has no state named '{state}'")]

@@ -4951,6 +4951,52 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_stop")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_behavior_stop_native(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, byte cause, IntPtr out_yield);
+
+    internal static StatusCode acacia_behavior_stop(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, byte cause, IntPtr out_yield)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_behavior_stop_native(entity, script_type_id, attachment_identity, handle, cause, out_yield);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_behavior_stop_native(entity, script_type_id, attachment_identity, handle, cause, out_yield);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Behavior", FfiCallMode.Direct, "acacia_behavior_stop", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_set_paused")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_behavior_set_paused_native(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, byte paused);
+
+    internal static StatusCode acacia_behavior_set_paused(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, byte paused)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_behavior_set_paused_native(entity, script_type_id, attachment_identity, handle, paused);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_behavior_set_paused_native(entity, script_type_id, attachment_identity, handle, paused);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Behavior", FfiCallMode.Direct, "acacia_behavior_set_paused", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_force_state")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_behavior_force_state_native(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, IntPtr region_ptr, int region_len, IntPtr state_ptr, int state_len, IntPtr out_yield);

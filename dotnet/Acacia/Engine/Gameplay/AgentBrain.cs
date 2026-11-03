@@ -24,12 +24,16 @@ namespace Acacia.Engine.Gameplay;
 /// graph is never mutated mid-tick.
 /// </para>
 /// <para>
+/// <b>Lifecycle.</b> Disabling the brain stops its execution, because a disabled brain no longer
+/// ticks; enabling it again starts a new execution. Destroying the brain releases the execution.
+/// </para>
+/// <para>
 /// <b>Blackboard vs ECS.</b> Leaves may read and write ECS components on the owning node through the
 /// inherited <c>Get&lt;T&gt;()</c>/<c>Require&lt;T&gt;()</c>/<c>TryGet&lt;T&gt;()</c> accessors, or use
 /// <see cref="Scratch"/> for graph-private working memory.
 /// </para>
 /// </remarks>
-public abstract class AgentBrain : AcaciaScript, IUpdate
+public abstract class AgentBrain : AcaciaScript, IUpdate, IOnEnable, IOnDisable, IOnDestroy
 {
     [SerializeField]
     protected AssetRef<BehaviorGraphAsset> _graph;
@@ -37,6 +41,7 @@ public abstract class AgentBrain : AcaciaScript, IUpdate
     private BehaviorRunner? _runner;
     private BehaviorGraphAsset? _activeAsset;
     private bool _initialized;
+    private bool _stoppedByDisable;
 
     // A swap requested via SetGraph, applied at the top of the next Update.
     private PendingSwap? _pendingSwap;
@@ -47,8 +52,8 @@ public abstract class AgentBrain : AcaciaScript, IUpdate
     /// <summary>Raised after the brain's graph is replaced via a successful <see cref="SetGraph"/>.</summary>
     public event EventHandler<GraphChangedEventArgs>? OnGraphChanged;
 
-    /// <summary>Invoked when a running leaf or subtree is torn down before completing (forwarded from the runner).</summary>
-    public event Action<string>? OnLeafAbort;
+    /// <summary>Raised once for every task that started, when that activation ends (forwarded from the runner).</summary>
+    public event EventHandler<TaskExitEventArgs>? OnTaskExit;
 
     /// <summary>Gets or sets the assigned graph asset reference. Assigning routes through <see cref="SetGraph"/>.</summary>
     /// <remarks>
@@ -83,11 +88,23 @@ public abstract class AgentBrain : AcaciaScript, IUpdate
     /// <summary>Gets the root region's most recently reported status, or <see cref="LayerStatus.Running"/> before the first tick.</summary>
     public LayerStatus Status => _runner?.Status ?? LayerStatus.Running;
 
+    /// <summary>Gets whether the execution can still advance, or <see cref="ExecutionPhase.Active"/> before initialization.</summary>
+    public ExecutionPhase Phase => _runner?.Phase ?? ExecutionPhase.Active;
+
+    /// <summary>Gets whether ticks are frozen by <see cref="Pause"/>.</summary>
+    public bool IsPaused => _runner?.IsPaused ?? false;
+
     /// <summary>
     /// Gets a value indicating whether the leaf currently being ticked became active this tick. Only
     /// meaningful when queried from within one of this brain's task leaves.
     /// </summary>
     protected bool LeafJustEntered => _runner?.LeafJustEntered ?? false;
+
+    /// <summary>
+    /// Gets the identity of the activation the leaf currently being invoked runs for. Only meaningful
+    /// when queried from within one of this brain's leaves.
+    /// </summary>
+    protected ulong LeafExecution => _runner?.LeafExecution ?? 0;
 
     /// <summary>Gets the elapsed time, in seconds, of the current frame (convenience for leaves).</summary>
     protected float DeltaTime => Time.DeltaTime;
@@ -100,7 +117,42 @@ public abstract class AgentBrain : AcaciaScript, IUpdate
     {
         EnsureInitialized();
         ApplyPendingSwap();
-        _runner?.Tick(Time.DeltaTime);
+        if (_runner is { } runner && runner.Phase != ExecutionPhase.Stopped)
+        {
+            runner.Tick(Time.DeltaTime);
+        }
+    }
+
+    /// <summary>Starts a new execution when this brain's own disable stopped the previous one.</summary>
+    void IOnEnable.OnEnable()
+    {
+        if (_stoppedByDisable)
+        {
+            _stoppedByDisable = false;
+            _runner?.Reset();
+        }
+    }
+
+    /// <summary>Stops the execution, because a disabled brain no longer ticks it.</summary>
+    void IOnDisable.OnDisable()
+    {
+        if (_runner is { } runner &&
+            runner.TryGetPhase(out ExecutionPhase phase) &&
+            phase == ExecutionPhase.Active)
+        {
+            _stoppedByDisable = true;
+            runner.StopIfOwnerLive(ExitCause.Disabled);
+        }
+    }
+
+    /// <summary>Releases the execution. The native owner cleanup does not depend on this callback.</summary>
+    void IOnDestroy.OnDestroy()
+    {
+        BehaviorRunner? runner = _runner;
+        _runner = null;
+        _activeAsset = null;
+        _pendingSwap = null;
+        runner?.Dispose();
     }
 
     /// <summary>
@@ -126,12 +178,44 @@ public abstract class AgentBrain : AcaciaScript, IUpdate
         RequireRunner().ForceState(region, state);
     }
 
-    /// <summary>Resets the graph to its uninitialized state, aborting any running leaves/subtrees.</summary>
+    /// <summary>
+    /// Restarts the graph from its initial state with new execution identities, ending any running
+    /// leaves/subtrees. A disabled brain restarts when it is enabled again.
+    /// </summary>
     /// <exception cref="InvalidOperationException">The brain has no graph.</exception>
     public void Reset()
     {
         EnsureInitialized();
-        RequireRunner().Reset();
+        BehaviorRunner runner = RequireRunner();
+        if (!_stoppedByDisable)
+        {
+            runner.Reset();
+        }
+    }
+
+    /// <summary>Freezes the execution; every activation stays alive until <see cref="Resume"/>.</summary>
+    /// <exception cref="InvalidOperationException">The brain has no graph.</exception>
+    public void Pause()
+    {
+        EnsureInitialized();
+        RequireRunner().Pause();
+    }
+
+    /// <summary>Continues the same execution after <see cref="Pause"/>.</summary>
+    /// <exception cref="InvalidOperationException">The brain has no graph.</exception>
+    public void Resume()
+    {
+        EnsureInitialized();
+        RequireRunner().Resume();
+    }
+
+    /// <summary>Ends every activation and stops the execution until <see cref="Reset"/> or a graph replacement.</summary>
+    /// <exception cref="InvalidOperationException">The brain has no graph.</exception>
+    public void Stop()
+    {
+        EnsureInitialized();
+        _stoppedByDisable = false;
+        RequireRunner().Stop();
     }
 
     /// <summary>Captures a debugging snapshot of the current runtime.</summary>
@@ -286,13 +370,13 @@ public abstract class AgentBrain : AcaciaScript, IUpdate
         // Events are bound once per runner instance. Native graph swaps retain this runner and its
         // handlers; only first adoption constructs and binds a new runner.
         runner.OnStateChanged += ForwardStateChanged;
-        runner.OnLeafAbort += ForwardLeafAbort;
+        runner.OnTaskExit += ForwardTaskExit;
     }
 
     private void ForwardStateChanged(object? sender, Behavior.StateChangedEventArgs e) =>
         OnStateChanged?.Invoke(this, e);
 
-    private void ForwardLeafAbort(string leaf) => OnLeafAbort?.Invoke(leaf);
+    private void ForwardTaskExit(object? sender, TaskExitEventArgs e) => OnTaskExit?.Invoke(this, e);
 
     private LeafTable BuildLeafTable()
     {

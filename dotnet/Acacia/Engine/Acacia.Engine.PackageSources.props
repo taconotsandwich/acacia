@@ -314,6 +314,7 @@
     <Compile Include="Behavior/BehaviorRunner.cs" />
     <Compile Include="Behavior/BehaviorSnapshotParser.cs" />
     <Compile Include="Behavior/BehaviorStateChangedEventArgs.cs" />
+    <Compile Include="Behavior/BehaviorTaskExitEventArgs.cs" />
     <Compile Include="Behavior/Blackboard.cs" />
     <Compile Include="Behavior/BtNode.cs" />
     <Compile Include="Behavior/GraphBuilder.cs" />

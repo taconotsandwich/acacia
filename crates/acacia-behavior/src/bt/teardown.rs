@@ -33,7 +33,7 @@ impl BtRegionRuntime {
                     if self.node(node).active {
                         let leaf = self.node(node).leaf.expect("task leaf is missing");
                         self.node_mut(node).active = false;
-                        Self::yielded(BtRequest::LeafAbort { leaf }, Pending::LeafAbort)
+                        Self::yielded(BtRequest::LeafAbort { node, leaf }, Pending::LeafAbort)
                     } else {
                         None
                     }

@@ -1,6 +1,9 @@
+mod driver;
+mod lifecycle;
+
 use crate::{
-    AbortPolicy, BehaviorGraph, BehaviorVm, BtNodeKind, LayerStatus, LeafKind, LeafResult,
-    ParallelPolicy, VmYield,
+    AbortPolicy, BehaviorGraph, BehaviorVm, BtNodeKind, ExitCause, LayerStatus, LeafKind,
+    LeafResult, ParallelPolicy, VmYield,
 };
 
 #[test]
@@ -10,9 +13,11 @@ fn coordinator_runs_nested_regions_and_preserves_event_order() {
 
     let work = vm.begin_tick(0.25).expect("second tick");
     assert_leaf(work, 1, LeafKind::Task, true);
-    let check = vm
+    let exited = vm
         .submit(LeafResult::Task(LayerStatus::Success))
         .expect("complete Work");
+    assert_exit(exited, 1, LayerStatus::Success, ExitCause::Completed);
+    let check = vm.continue_event().expect("deliver Work exit");
     assert_leaf(check, 2, LeafKind::Condition, false);
     let finish = vm
         .submit(LeafResult::Condition(true))
@@ -45,10 +50,12 @@ fn coordinator_runs_nested_regions_and_preserves_event_order() {
         .submit(LeafResult::Task(LayerStatus::Running))
         .expect("running Work");
     assert_leaf(finish, 0, LeafKind::Condition, false);
-    assert_eq!(
+    assert_exit(
         vm.submit(LeafResult::Condition(true))
             .expect("request Work abort"),
-        VmYield::LeafAborted(1)
+        1,
+        LayerStatus::Running,
+        ExitCause::Preempted,
     );
     let changed = vm.continue_event().expect("deliver Work abort");
     let VmYield::StateChanged(changed) = changed else {
@@ -128,6 +135,15 @@ fn assert_leaf(value: VmYield, index: u32, kind: LeafKind, just_entered: bool) {
     assert_eq!(request.index, index);
     assert_eq!(request.kind, kind);
     assert_eq!(request.just_entered, just_entered);
+}
+
+fn assert_exit(value: VmYield, index: u32, status: LayerStatus, cause: ExitCause) {
+    let VmYield::TaskExited(exit) = value else {
+        panic!("expected task exit, received {value:?}");
+    };
+    assert_eq!(exit.index, index);
+    assert_eq!(exit.status, status);
+    assert_eq!(exit.cause, cause);
 }
 
 fn vm() -> BehaviorVm {

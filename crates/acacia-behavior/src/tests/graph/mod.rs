@@ -1,4 +1,4 @@
-use crate::{AbortPolicy, BtNodeKind, LayerStatus, LeafKind, ParallelPolicy};
+use crate::{AbortPolicy, BtNodeKind, LayerStatus, LeafKind, ParallelPolicy, RootCompletion};
 
 use super::{BehaviorGraph, GraphError, RegionBody};
 
@@ -47,6 +47,32 @@ fn compiles_csharp_runtime_format_and_stable_leaf_ordinals() {
             .name(),
         "Sub"
     );
+}
+
+#[test]
+fn reads_the_authored_root_completion_and_rejects_unknown_values() {
+    const OFFSET: usize = 6;
+    let mut bytes = fixture();
+    assert_eq!(
+        BehaviorGraph::from_runtime_bytes(&bytes)
+            .expect("repeat graph")
+            .root_completion(),
+        RootCompletion::Repeat
+    );
+
+    bytes[OFFSET] = RootCompletion::Finish as u8;
+    assert_eq!(
+        BehaviorGraph::from_runtime_bytes(&bytes)
+            .expect("finish graph")
+            .root_completion(),
+        RootCompletion::Finish
+    );
+
+    bytes[OFFSET] = 2;
+    assert!(matches!(
+        BehaviorGraph::from_runtime_bytes(&bytes),
+        Err(GraphError::UnknownEnum("root completion", 2))
+    ));
 }
 
 #[test]

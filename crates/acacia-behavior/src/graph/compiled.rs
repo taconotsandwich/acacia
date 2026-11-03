@@ -1,4 +1,4 @@
-use crate::{AbortPolicy, BtNodeKind, LayerStatus, LeafKind, ParallelPolicy};
+use crate::{AbortPolicy, BtNodeKind, LayerStatus, LeafKind, ParallelPolicy, RootCompletion};
 
 macro_rules! index_id {
     ($name:ident) => {
@@ -39,6 +39,7 @@ impl LeafRequirement {
 
 #[derive(Clone, Debug)]
 pub struct BehaviorGraph {
+    pub(crate) root_completion: RootCompletion,
     pub(crate) target_brain: Option<String>,
     pub(crate) root_region: RegionId,
     pub(crate) regions: Vec<Region>,
@@ -46,6 +47,10 @@ pub struct BehaviorGraph {
 }
 
 impl BehaviorGraph {
+    pub fn root_completion(&self) -> RootCompletion {
+        self.root_completion
+    }
+
     pub fn target_brain(&self) -> Option<&str> {
         self.target_brain.as_deref()
     }

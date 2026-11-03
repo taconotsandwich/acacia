@@ -7,7 +7,7 @@ namespace Acacia.Engine.Tests;
 /// <summary>
 /// Exercises behavior-tree region semantics: composites (Sequence/Selector/Parallel), every
 /// decorator (Invert/Repeat/Cooldown/Timeout/Guard), the Wait/Task/Condition leaves, reactive guard
-/// abort (OnLeafAbort), and the LeafJustEntered stateful-leaf hook.
+/// abort (OnTaskExit), and the LeafJustEntered stateful-leaf hook.
 /// </summary>
 public class BehaviorTreeTests
 {
@@ -140,14 +140,14 @@ public class BehaviorTreeTests
     }
 
     [Fact]
-    public void Parallel_AbortsRunningChildrenWhenResolved_OnLeafAbortFires()
+    public void Parallel_AbortsRunningChildrenWhenResolved_OnTaskExitFires()
     {
         var leaves = new LeafTable();
         var aborted = new List<string>();
         leaves.Task("LongRunner", () => LayerStatus.Running);
         leaves.Condition("True", () => true);
         var runner = BuildBt(leaves, Parallel(ParallelPolicy.RequireOne, Task("LongRunner"), Condition("True")));
-        runner.OnLeafAbort += aborted.Add;
+        runner.CollectAborts(aborted);
 
         runner.Tick(0.1f);
         Assert.Equal(LayerStatus.Success, runner.Status);
@@ -256,7 +256,7 @@ public class BehaviorTreeTests
         var aborted = new List<string>();
         leaves.Task("Forever", () => LayerStatus.Running);
         var runner = BuildBt(leaves, Timeout(0.3f, Task("Forever")));
-        runner.OnLeafAbort += aborted.Add;
+        runner.CollectAborts(aborted);
 
         runner.Tick(0.1f);
         Assert.Equal(LayerStatus.Running, runner.Status);
@@ -308,7 +308,7 @@ public class BehaviorTreeTests
     }
 
     [Fact]
-    public void Guard_ReactiveAbort_TearsDownRunningChild_OnLeafAbortFires()
+    public void Guard_ReactiveAbort_TearsDownRunningChild_OnTaskExitFires()
     {
         bool allow = true;
         var aborted = new List<string>();
@@ -316,7 +316,7 @@ public class BehaviorTreeTests
         leaves.Condition("Allow", () => allow);
         leaves.Task("LongTask", () => LayerStatus.Running);
         var runner = BuildBt(leaves, Guard("Allow", Task("LongTask"), abort: AbortPolicy.Self));
-        runner.OnLeafAbort += aborted.Add;
+        runner.CollectAborts(aborted);
 
         // Child starts running while the guard allows.
         runner.Tick(0.1f);
@@ -331,7 +331,7 @@ public class BehaviorTreeTests
     }
 
     [Fact]
-    public void Guard_AbortNone_DoesNotInvokeOnLeafAbort()
+    public void Guard_AbortNone_DoesNotEndTheRunningTask()
     {
         bool allow = true;
         var aborted = new List<string>();
@@ -339,7 +339,7 @@ public class BehaviorTreeTests
         leaves.Condition("Allow", () => allow);
         leaves.Task("LongTask", () => LayerStatus.Running);
         var runner = BuildBt(leaves, Guard("Allow", Task("LongTask"), abort: AbortPolicy.None));
-        runner.OnLeafAbort += aborted.Add;
+        runner.CollectAborts(aborted);
 
         runner.Tick(0.1f);
         allow = false;
@@ -364,7 +364,7 @@ public class BehaviorTreeTests
             Selector(
                 Guard("HighPriorityReady", Task("HighTask"), abort: AbortPolicy.LowerPriority),
                 Task("LowTask")));
-        runner.OnLeafAbort += aborted.Add;
+        runner.CollectAborts(aborted);
 
         runner.Tick(0.1f);
         Assert.Equal(LayerStatus.Running, runner.Status);
@@ -442,13 +442,13 @@ public class BehaviorTreeTests
     // ---- Reset -----------------------------------------------------------
 
     [Fact]
-    public void Reset_AbortsRunningLeaf_OnLeafAbortFires()
+    public void Reset_AbortsRunningLeaf_OnTaskExitFires()
     {
         var leaves = new LeafTable();
         var aborted = new List<string>();
         leaves.Task("Runner", () => LayerStatus.Running);
         var runner = BuildBt(leaves, Task("Runner"));
-        runner.OnLeafAbort += aborted.Add;
+        runner.CollectAborts(aborted);
 
         runner.Tick(0.1f);
         Assert.Equal(LayerStatus.Running, runner.Status);

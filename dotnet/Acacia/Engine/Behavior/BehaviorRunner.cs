@@ -20,6 +20,7 @@ public sealed partial class BehaviorRunner : IDisposable
     private LeafTable _leafTable;
     private LayerStatus _status = LayerStatus.Running;
     private bool _leafJustEntered;
+    private ulong _leafExecution;
     private bool _driving;
     private bool _disposed;
 
@@ -58,8 +59,8 @@ public sealed partial class BehaviorRunner : IDisposable
     /// <summary>Raised after an FSM region changes state.</summary>
     public event EventHandler<StateChangedEventArgs>? OnStateChanged;
 
-    /// <summary>Invoked when a running leaf is torn down before completing.</summary>
-    public event Action<string>? OnLeafAbort;
+    /// <summary>Raised once for every task that started, when that activation ends for any reason.</summary>
+    public event EventHandler<TaskExitEventArgs>? OnTaskExit;
 
     /// <summary>Gets the root FSM's current state from the native runtime.</summary>
     public string? CurrentState => QueryState().CurrentState;
@@ -81,6 +82,18 @@ public sealed partial class BehaviorRunner : IDisposable
     /// Gets whether the task delegate currently being invoked became active on this tick.
     /// </summary>
     public bool LeafJustEntered => _leafJustEntered;
+
+    /// <summary>
+    /// Gets the identity of the activation the leaf currently being invoked runs for: the task's own,
+    /// or the FSM state's for its actions and conditions. Zero when there is none.
+    /// </summary>
+    public ulong LeafExecution => _leafExecution;
+
+    /// <summary>Gets whether the execution can still advance.</summary>
+    public ExecutionPhase Phase => QueryState().Phase;
+
+    /// <summary>Gets whether ticks are currently frozen by <see cref="Pause"/>.</summary>
+    public bool IsPaused => QueryState().IsPaused;
 
     /// <summary>Gets the descriptor whose revision is currently active in native execution.</summary>
     public BehaviorGraphDescriptor Descriptor => _active.Descriptor;
@@ -111,11 +124,70 @@ public sealed partial class BehaviorRunner : IDisposable
         Drive(ForceStateNative(region, state));
     }
 
-    /// <summary>Resets native execution, aborting running leaves and clearing runtime state.</summary>
+    /// <summary>
+    /// Restarts execution: tears down every activation, then begins again from the initial state with
+    /// new identities. A stopped or finished execution becomes active again.
+    /// </summary>
     public void Reset()
     {
         RequireMutable();
         Drive(ResetNative());
+    }
+
+    /// <summary>Freezes the execution: ticks evaluate nothing and every activation stays alive.</summary>
+    public void Pause()
+    {
+        RequireMutable();
+        SetPausedNative(true);
+    }
+
+    /// <summary>Continues the same execution after <see cref="Pause"/>.</summary>
+    public void Resume()
+    {
+        RequireMutable();
+        SetPausedNative(false);
+    }
+
+    /// <summary>
+    /// Ends every activation and stops the execution. Ticking a stopped execution fails until
+    /// <see cref="Reset"/> or a graph replacement starts a new one.
+    /// </summary>
+    public void Stop()
+    {
+        RequireMutable();
+        ThrowIfNativeFailed(StopNative(ExitCause.Cancelled, out FfiBehaviorYield next), "Native behavior stop failed");
+        Drive(next);
+    }
+
+    /// <summary>
+    /// Stops the execution for an owner lifecycle change. An owner the native side already retired has
+    /// released its execution, so there is nothing left to end.
+    /// </summary>
+    internal void StopIfOwnerLive(ExitCause cause)
+    {
+        RequireMutable();
+        StatusCode status = StopNative(cause, out FfiBehaviorYield next);
+        if (status != StatusCode.InvalidHandle && status != StatusCode.EntityDead)
+        {
+            ThrowIfNativeFailed(status, "Native behavior stop failed");
+            Drive(next);
+        }
+    }
+
+    /// <summary>Reads the phase unless the native side already retired the owner.</summary>
+    internal bool TryGetPhase(out ExecutionPhase phase)
+    {
+        RequireNotDisposed();
+        StatusCode status = GetStateNative(out FfiBehaviorState state);
+        if (status == StatusCode.InvalidHandle || status == StatusCode.EntityDead)
+        {
+            phase = default;
+            return false;
+        }
+
+        ThrowIfNativeFailed(status, "Native behavior state query failed");
+        phase = ReadPhase(state.Phase);
+        return true;
     }
 
     /// <summary>
@@ -149,7 +221,7 @@ public sealed partial class BehaviorRunner : IDisposable
         return BehaviorSnapshotParser.Parse(payload, _active.Revision);
     }
 
-    /// <summary>Destroys the native instance if it is still attached.</summary>
+    /// <summary>Stops the execution and destroys the native instance if it is still attached.</summary>
     public void Dispose()
     {
         if (_disposed)
@@ -163,20 +235,27 @@ public sealed partial class BehaviorRunner : IDisposable
                 "A behavior runner cannot be disposed from one of its suspended callbacks.");
         }
 
-        _disposed = true;
-        _leafJustEntered = false;
-        ulong handle = _handle;
-        _handle = 0;
-
-        StatusCode status = DestroyNative(handle);
-        if (status != StatusCode.Ok &&
-            status != StatusCode.InvalidHandle &&
-            status != StatusCode.EntityDead)
+        try
         {
-            throw NativeFailure("Native behavior destroy failed", status);
+            StopIfOwnerLive(ExitCause.Cancelled);
         }
+        finally
+        {
+            _disposed = true;
+            _leafJustEntered = false;
+            ulong handle = _handle;
+            _handle = 0;
 
-        GC.SuppressFinalize(this);
+            StatusCode status = DestroyNative(handle);
+            if (status != StatusCode.Ok &&
+                status != StatusCode.InvalidHandle &&
+                status != StatusCode.EntityDead)
+            {
+                throw NativeFailure("Native behavior destroy failed", status);
+            }
+
+            GC.SuppressFinalize(this);
+        }
     }
 
     private bool SwapPrepared(BehaviorGraphBinding candidate, bool preserveState)

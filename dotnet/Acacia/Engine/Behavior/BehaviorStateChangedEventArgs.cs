@@ -17,12 +17,14 @@ public sealed class StateChangedEventArgs : EventArgs
     /// <param name="toState">The new state key.</param>
     /// <param name="transitionPriority">The priority of the transition that fired.</param>
     /// <param name="wasForced">Whether the transition was forced via <see cref="BehaviorRunner.ForceState(string)"/>.</param>
+    /// <param name="execution">The identity of the state activation that began.</param>
     public StateChangedEventArgs(
         string region,
         string? fromState,
         string toState,
         int transitionPriority,
-        bool wasForced)
+        bool wasForced,
+        ulong execution)
     {
         BehaviorGuards.RequireName(region, nameof(region));
         BehaviorGuards.RequireOptionalName(fromState, nameof(fromState));
@@ -32,6 +34,7 @@ public sealed class StateChangedEventArgs : EventArgs
         ToState = toState;
         TransitionPriority = transitionPriority;
         WasForced = wasForced;
+        Execution = execution;
     }
 
     /// <summary>Gets the name of the FSM region that changed state.</summary>
@@ -48,4 +51,7 @@ public sealed class StateChangedEventArgs : EventArgs
 
     /// <summary>Gets a value indicating whether the transition was forced.</summary>
     public bool WasForced { get; }
+
+    /// <summary>Gets the identity of the state activation that began; re-entering a state yields a new one.</summary>
+    public ulong Execution { get; }
 }

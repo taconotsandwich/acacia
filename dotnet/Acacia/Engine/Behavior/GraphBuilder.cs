@@ -15,6 +15,9 @@ public sealed class GraphBuilder
     private readonly HashSet<string> _regionNames = new(StringComparer.Ordinal);
     private string? _rootRegion;
 
+    /// <summary>Gets or sets what an execution does when the root reaches a terminal status.</summary>
+    public RootCompletion RootCompletion { get; set; } = RootCompletion.Repeat;
+
     /// <summary>Begins an FSM region.</summary>
     /// <param name="name">The unique region name.</param>
     /// <param name="initial">The initial state name.</param>
@@ -68,7 +71,7 @@ public sealed class GraphBuilder
             regions.Add(region.BuildRegion());
         }
 
-        return new BehaviorGraphDescriptor(_rootRegion, regions);
+        return new BehaviorGraphDescriptor(_rootRegion, regions, RootCompletion);
     }
 
     private void SetRoot(string name)

@@ -224,7 +224,7 @@ internal static class BehaviorGraphBinary
 
         writer.Write(Magic);
         writer.Write(BinaryV1);
-        writer.Write((ushort)0);
+        writer.Write((ushort)descriptor.RootCompletion);
 
         WriteNullableString(writer, targetBrain);
         WriteString(writer, descriptor.RootRegion);
@@ -259,7 +259,7 @@ internal static class BehaviorGraphBinary
                 throw new InvalidDataException($"Behavior graph blob: unsupported version {version}; expected {BinaryV1}.");
             }
 
-            _ = reader.ReadUInt16(); // reserved/padding
+            var rootCompletion = (RootCompletion)reader.ReadUInt16();
 
             var targetBrain = ReadNullableString(reader);
             var rootRegion = ReadString(reader);
@@ -276,7 +276,7 @@ internal static class BehaviorGraphBinary
                 throw new InvalidDataException("Behavior graph blob contains trailing bytes.");
             }
 
-            var descriptor = new BehaviorGraphDescriptor(rootRegion, regions);
+            var descriptor = new BehaviorGraphDescriptor(rootRegion, regions, rootCompletion);
             BehaviorGraphShapeValidator.Validate(descriptor);
             return (descriptor, targetBrain);
         }

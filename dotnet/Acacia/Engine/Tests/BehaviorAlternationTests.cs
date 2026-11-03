@@ -172,7 +172,7 @@ public class BehaviorAlternationTests
         builder.Bt("BusyTree").Root(Task("BodyTask"));
 
         var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
-        runner.OnLeafAbort += aborted.Add;
+        runner.CollectAborts(aborted);
 
         runner.Tick(0.1f); // enter Busy, body task running
         runner.Tick(0.1f);
@@ -204,5 +204,53 @@ public class BehaviorAlternationTests
         var snapshot = runner.CaptureSnapshot();
         Assert.Contains("Inner:B", snapshot.ActivePath);
         Assert.Contains("Outer:Parent", snapshot.ActivePath);
+    }
+
+    private static ManagedBehaviorOracle HostedOracle(params BtNode[] runs)
+    {
+        var leaves = new LeafTable();
+        leaves.Task("Work", () => LayerStatus.Running);
+
+        var builder = new GraphBuilder();
+        builder.Bt("Root", root: true).Root(Parallel(ParallelPolicy.RequireAll, runs));
+        var hosted = builder.Fsm("Hosted", "A");
+        hosted.State("A", body: "WorkTree");
+        hosted.State("B");
+        builder.Bt("WorkTree").Root(Task("Work"));
+
+        return new ManagedBehaviorOracle(builder.Build(), leaves);
+    }
+
+    [Fact]
+    public void ForceState_ReachesARegionARunNodeHoldsOpen()
+    {
+        var runner = HostedOracle(Run("Hosted"));
+        runner.Tick(0.1f);
+
+        runner.ForceState("Hosted", "B");
+
+        Assert.Equal(new[] { "Root:bt", "Hosted:B" }, runner.CaptureSnapshot().ActivePath);
+    }
+
+    [Fact]
+    public void ForceState_RefusesARegionRunNodesHoldOpenTwice()
+    {
+        var runner = HostedOracle(Run("Hosted"), Run("Hosted"));
+        runner.Tick(0.1f);
+
+        var failure = Assert.Throws<ArgumentException>(() => runner.ForceState("Hosted", "B"));
+        Assert.Contains("more than once", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Snapshot_ReportsStatesOfRegionsUnderRun_ButNotTheirNodes()
+    {
+        var runner = HostedOracle(Run("Hosted"));
+        runner.Tick(0.1f);
+
+        var snapshot = runner.CaptureSnapshot();
+
+        Assert.Equal(new[] { "Root:bt", "Hosted:A", "WorkTree:bt" }, snapshot.ActivePath);
+        Assert.Equal(new[] { "0", "0/0" }, snapshot.NodeStatuses.Select(node => node.Path));
     }
 }

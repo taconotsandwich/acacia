@@ -30,6 +30,9 @@ internal static class BehaviorGuards
             RequireLayerStatus(status, name);
     }
 
+    internal static void RequireRootCompletion(RootCompletion value, string name) =>
+        global::Acacia.Engine.EnumGuards.ThrowIfUndefined(value, name);
+
     internal static void RequireParallelPolicy(ParallelPolicy value, string name) =>
         global::Acacia.Engine.EnumGuards.ThrowIfUndefined(value, name);
 

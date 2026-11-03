@@ -365,6 +365,7 @@ public class BehaviorGraphAssetTests
         var b = actual.Descriptor!;
 
         Assert.Equal(a.RootRegion, b.RootRegion);
+        Assert.Equal(a.RootCompletion, b.RootCompletion);
         Assert.Equal(a.Regions.Count, b.Regions.Count);
 
         for (var i = 0; i < a.Regions.Count; i++)

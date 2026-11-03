@@ -346,6 +346,7 @@ files = [
   "Behavior/BehaviorRunner.cs",
   "Behavior/BehaviorSnapshotParser.cs",
   "Behavior/BehaviorStateChangedEventArgs.cs",
+  "Behavior/BehaviorTaskExitEventArgs.cs",
   "Behavior/Blackboard.cs",
   "Behavior/BtNode.cs",
   "Behavior/GraphBuilder.cs",

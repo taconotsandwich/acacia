@@ -7,6 +7,7 @@ generate_ffi = true
 csharp_name = "FfiBehaviorYield"
 fields = [
     { name = "graph_revision", type = "u64" },
+    { name = "execution", type = "u64" },
     { name = "leaf_index", type = "u32" },
     { name = "region_index", type = "u32" },
     { name = "from_state", type = "i32" },
@@ -17,9 +18,9 @@ fields = [
     { name = "leaf_kind", type = "u8" },
     { name = "just_entered", type = "u8" },
     { name = "forced", type = "u8" },
+    { name = "cause", type = "u8" },
+    { name = "exit_action", type = "u8" },
     { name = "reserved0", type = "u8" },
-    { name = "reserved1", type = "u8" },
-    { name = "reserved2", type = "u8" },
 ]
 
 [[types]]
@@ -32,13 +33,13 @@ fields = [
     { name = "current_state", type = "i32" },
     { name = "previous_state", type = "i32" },
     { name = "status", type = "u8" },
+    { name = "paused", type = "u8" },
+    { name = "phase", type = "u8" },
     { name = "reserved0", type = "u8" },
     { name = "reserved1", type = "u8" },
     { name = "reserved2", type = "u8" },
     { name = "reserved3", type = "u8" },
     { name = "reserved4", type = "u8" },
-    { name = "reserved5", type = "u8" },
-    { name = "reserved6", type = "u8" },
 ]
 
 [[functions]]
@@ -149,6 +150,31 @@ params = [
     { name = "attachment_identity", type = "u64" },
     { name = "handle", type = "u64" },
     { name = "out_yield", type = "*mut BehaviorYield" },
+]
+
+[[functions]]
+name = "acacia_behavior_stop"
+package = "acacia-behavior"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "script_type_id", type = "u64" },
+    { name = "attachment_identity", type = "u64" },
+    { name = "handle", type = "u64" },
+    { name = "cause", type = "u8" },
+    { name = "out_yield", type = "*mut BehaviorYield" },
+]
+
+[[functions]]
+name = "acacia_behavior_set_paused"
+package = "acacia-behavior"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "script_type_id", type = "u64" },
+    { name = "attachment_identity", type = "u64" },
+    { name = "handle", type = "u64" },
+    { name = "paused", type = "u8" },
 ]
 
 [[functions]]

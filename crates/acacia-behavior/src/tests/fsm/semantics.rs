@@ -461,7 +461,7 @@ fn force_before_tick_and_same_state_reentry_leave_cached_status_unchanged() {
 }
 
 #[test]
-fn abort_and_reset_only_tear_down_the_body() {
+fn abort_and_reset_run_state_exit_once_after_the_body() {
     let states = [
         StateSpec::new("A")
             .enter(&["enter"])
@@ -490,6 +490,7 @@ fn abort_and_reset_only_tear_down_the_body() {
         harness.take_trace(),
         vec![
             Trace::AbortBody("Body".into()),
+            Trace::Action("exit".into()),
             Trace::Complete(super::super::FsmCompletion::Abort),
         ]
     );
@@ -515,6 +516,7 @@ fn abort_and_reset_only_tear_down_the_body() {
         harness.take_trace(),
         vec![
             Trace::AbortBody("Body".into()),
+            Trace::Action("exit".into()),
             Trace::Complete(super::super::FsmCompletion::Reset),
         ]
     );

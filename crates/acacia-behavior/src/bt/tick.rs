@@ -243,7 +243,14 @@ impl BtRegionRuntime {
                 runtime.active = true;
                 let leaf = runtime.leaf.expect("task leaf is missing");
                 self.push(Action::TaskAfter { node });
-                Self::yielded(BtRequest::Task { leaf, just_entered }, Pending::Task)
+                Self::yielded(
+                    BtRequest::Task {
+                        node,
+                        leaf,
+                        just_entered,
+                    },
+                    Pending::Task,
+                )
             }
             BtNodeKind::Condition => {
                 let leaf = self.node(node).leaf.expect("condition leaf is missing");

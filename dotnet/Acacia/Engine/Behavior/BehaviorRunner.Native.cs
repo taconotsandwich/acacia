@@ -124,6 +124,31 @@ public sealed partial class BehaviorRunner
         return next;
     }
 
+    private unsafe StatusCode StopNative(ExitCause cause, out FfiBehaviorYield next)
+    {
+        FfiBehaviorYield yielded = default;
+        StatusCode status = NativeMethods.acacia_behavior_stop(
+            _owner.Entity,
+            _owner.ScriptTypeId,
+            _owner.AttachmentIdentity,
+            _handle,
+            (byte)cause,
+            (IntPtr)(&yielded));
+        next = yielded;
+        return status;
+    }
+
+    private void SetPausedNative(bool paused)
+    {
+        StatusCode status = NativeMethods.acacia_behavior_set_paused(
+            _owner.Entity,
+            _owner.ScriptTypeId,
+            _owner.AttachmentIdentity,
+            _handle,
+            (byte)(paused ? 1 : 0));
+        ThrowIfNativeFailed(status, "Native behavior pause change failed");
+    }
+
     private unsafe FfiBehaviorYield ForceStateNative(string region, string state)
     {
         byte[] regionBytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(region);
@@ -182,16 +207,23 @@ public sealed partial class BehaviorRunner
         return next;
     }
 
-    private unsafe BehaviorStateView QueryState()
+    private unsafe StatusCode GetStateNative(out FfiBehaviorState state)
     {
-        RequireNotDisposed();
-        FfiBehaviorState state = default;
+        FfiBehaviorState value = default;
         StatusCode status = NativeMethods.acacia_behavior_get_state(
             _owner.Entity,
             _owner.ScriptTypeId,
             _owner.AttachmentIdentity,
             _handle,
-            (IntPtr)(&state));
+            (IntPtr)(&value));
+        state = value;
+        return status;
+    }
+
+    private BehaviorStateView QueryState()
+    {
+        RequireNotDisposed();
+        StatusCode status = GetStateNative(out FfiBehaviorState state);
         ThrowIfNativeFailed(status, "Native behavior state query failed");
         ValidateStatePadding(state);
         if (state.GraphRevision != _active.Revision)
@@ -205,7 +237,9 @@ public sealed partial class BehaviorRunner
         return new BehaviorStateView(
             _active.GetRootState(state.CurrentState, "current"),
             _active.GetRootState(state.PreviousState, "previous"),
-            statusValue);
+            statusValue,
+            ReadBool(state.Paused, "paused flag"),
+            ReadPhase(state.Phase));
     }
 
     private unsafe byte[] CopySnapshotNative()
@@ -280,6 +314,18 @@ public sealed partial class BehaviorRunner
             $"Native behavior {field} reported invalid layer status {value}."),
     };
 
+    private static ExitCause ReadExitCause(byte value) =>
+        value <= (byte)ExitCause.OwnerLost
+            ? (ExitCause)value
+            : throw new InvalidOperationException(
+                $"Native behavior reported invalid exit cause {value}.");
+
+    private static ExecutionPhase ReadPhase(byte value) =>
+        value <= (byte)ExecutionPhase.Finished
+            ? (ExecutionPhase)value
+            : throw new InvalidOperationException(
+                $"Native behavior reported invalid execution phase {value}.");
+
     private static bool ReadBool(byte value, string field) => value switch
     {
         0 => false,
@@ -291,8 +337,7 @@ public sealed partial class BehaviorRunner
     private static void ValidateStatePadding(FfiBehaviorState state)
     {
         if (state.Reserved0 != 0 || state.Reserved1 != 0 || state.Reserved2 != 0 ||
-            state.Reserved3 != 0 || state.Reserved4 != 0 || state.Reserved5 != 0 ||
-            state.Reserved6 != 0)
+            state.Reserved3 != 0 || state.Reserved4 != 0)
         {
             throw new InvalidOperationException(
                 "Native behavior state contained non-zero reserved bytes.");
@@ -304,11 +349,15 @@ public sealed partial class BehaviorRunner
         internal BehaviorStateView(
             string? currentState,
             string? previousState,
-            LayerStatus status)
+            LayerStatus status,
+            bool isPaused,
+            ExecutionPhase phase)
         {
             CurrentState = currentState;
             PreviousState = previousState;
             Status = status;
+            IsPaused = isPaused;
+            Phase = phase;
         }
 
         internal string? CurrentState { get; }
@@ -316,5 +365,9 @@ public sealed partial class BehaviorRunner
         internal string? PreviousState { get; }
 
         internal LayerStatus Status { get; }
+
+        internal bool IsPaused { get; }
+
+        internal ExecutionPhase Phase { get; }
     }
 }

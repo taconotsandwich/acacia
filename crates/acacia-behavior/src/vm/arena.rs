@@ -6,7 +6,7 @@ use crate::bt::{
 use crate::fsm::{FsmCompletion, FsmError, FsmRequest, FsmResponse, FsmRuntime};
 use crate::{BehaviorGraph, RegionBody, RegionId, StateId};
 
-use super::{VmError, VmStateChange};
+use super::{ExecutionId, VmError, VmStateChange};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct RuntimeId(usize);
@@ -23,7 +23,9 @@ pub(super) struct RuntimeEntry {
     pub(super) region: RegionId,
     pub(super) machine: RegionMachine,
     pub(super) fsm_body: Option<RuntimeId>,
+    pub(super) state_execution: Option<ExecutionId>,
     bt_runs: HashMap<BtRuntimeNodeId, RuntimeId>,
+    bt_tasks: HashMap<BtRuntimeNodeId, ExecutionId>,
 }
 
 #[derive(Clone, Debug)]
@@ -82,7 +84,9 @@ impl RuntimeArena {
             region,
             machine,
             fsm_body: None,
+            state_execution: None,
             bt_runs: HashMap::new(),
+            bt_tasks: HashMap::new(),
         };
 
         if let Some(index) = self.free.pop() {
@@ -101,6 +105,7 @@ impl RuntimeArena {
             .expect("behavior runtime entry was already removed");
         debug_assert!(entry.fsm_body.is_none());
         debug_assert!(entry.bt_runs.is_empty());
+        debug_assert!(entry.bt_tasks.is_empty());
         self.free.push(id.0);
     }
 
@@ -237,18 +242,49 @@ impl RuntimeArena {
         assert_eq!(removed, Some(child), "Run node runtime does not match");
     }
 
-    pub(super) fn active_fsm(&self, target: RegionId) -> Option<RuntimeId> {
-        let mut current = self.root;
-        loop {
+    pub(super) fn bt_task(&self, parent: RuntimeId, node: BtRuntimeNodeId) -> Option<ExecutionId> {
+        self.entry(parent).bt_tasks.get(&node).copied()
+    }
+
+    pub(super) fn begin_bt_task(
+        &mut self,
+        parent: RuntimeId,
+        node: BtRuntimeNodeId,
+        execution: ExecutionId,
+    ) {
+        let previous = self.entry_mut(parent).bt_tasks.insert(node, execution);
+        assert!(previous.is_none(), "task node already has an execution");
+    }
+
+    pub(super) fn end_bt_task(
+        &mut self,
+        parent: RuntimeId,
+        node: BtRuntimeNodeId,
+    ) -> Option<ExecutionId> {
+        self.entry_mut(parent).bt_tasks.remove(&node)
+    }
+
+    /// The regions this one's `Run` nodes hold open, in node order.
+    pub(super) fn bt_run_children(&self, parent: RuntimeId) -> Vec<RuntimeId> {
+        let mut runs: Vec<_> = self.entry(parent).bt_runs.iter().collect();
+        runs.sort_unstable_by_key(|(node, _)| **node);
+        runs.into_iter().map(|(_, child)| *child).collect()
+    }
+
+    /// Every active runtime of `target`, through state bodies and `Run` nodes. More than one means
+    /// `Run` nodes hold the same region open side by side.
+    pub(super) fn active_runtimes(&self, target: RegionId) -> Vec<RuntimeId> {
+        let mut found = Vec::new();
+        let mut pending = vec![self.root];
+        while let Some(current) = pending.pop() {
             let entry = self.entry(current);
-            let RegionMachine::Fsm(_) = &entry.machine else {
-                return None;
-            };
             if entry.region == target {
-                return Some(current);
+                found.push(current);
             }
-            current = entry.fsm_body?;
+            pending.extend(entry.fsm_body);
+            pending.extend(entry.bt_runs.values().copied());
         }
+        found
     }
 }
 
@@ -271,14 +307,15 @@ impl RegionRequest {
     }
 }
 
-impl From<crate::fsm::FsmStateChange> for VmStateChange {
-    fn from(change: crate::fsm::FsmStateChange) -> Self {
+impl VmStateChange {
+    pub(super) fn new(change: crate::fsm::FsmStateChange, execution: ExecutionId) -> Self {
         Self {
             region: change.region,
             from: change.from,
             to: change.to,
             priority: change.priority,
             forced: change.forced,
+            execution,
         }
     }
 }

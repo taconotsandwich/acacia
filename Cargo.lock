@@ -2615,6 +2615,7 @@ dependencies = [
  "acacia-api-desc",
  "acacia-api-manifest",
  "acacia-app",
+ "acacia-behavior",
  "acacia-binary",
  "acacia-core",
  "acacia-dylib",

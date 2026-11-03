@@ -25,6 +25,35 @@ pub enum AbortPolicy {
     Both = 3,
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+#[repr(u8)]
+pub enum RootCompletion {
+    #[default]
+    Repeat = 0,
+    Finish = 1,
+}
+
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[repr(u8)]
+pub enum ExitCause {
+    Completed = 0,
+    Preempted = 1,
+    Cancelled = 2,
+    Disabled = 3,
+    Reset = 4,
+    Replaced = 5,
+    OwnerLost = 6,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+#[repr(u8)]
+pub enum ExecutionPhase {
+    #[default]
+    Active = 0,
+    Stopped = 1,
+    Finished = 2,
+}
+
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[repr(u8)]
 pub enum RegionKind {

@@ -1,6 +1,6 @@
 use crate::{BtNodeKind, LayerStatus, LeafId, RegionId};
 
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub(crate) struct BtRuntimeNodeId(u32);
 
 impl BtRuntimeNodeId {
@@ -27,6 +27,7 @@ pub(crate) enum BtRequest {
         just_entered: bool,
     },
     Task {
+        node: BtRuntimeNodeId,
         leaf: LeafId,
         just_entered: bool,
     },
@@ -42,6 +43,7 @@ pub(crate) enum BtRequest {
         node: BtRuntimeNodeId,
     },
     LeafAbort {
+        node: BtRuntimeNodeId,
         leaf: LeafId,
     },
     Complete(BtCompletion),

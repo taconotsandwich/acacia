@@ -10,11 +10,17 @@ mod vm;
 
 pub use ecs::{
     BehaviorInstance, BehaviorInstanceId, BehaviorOwner, BehaviorPlugin, BehaviorRuntimeSet,
+    ReleasedOwner,
 };
 pub use graph::{
     BehaviorGraph, BtNode, FsmRegion, FsmState, FsmTransition, GraphError, LeafId, LeafRequirement,
     Region, RegionBody, RegionId, StateId,
 };
-pub use model::{AbortPolicy, BtNodeKind, LayerStatus, LeafKind, ParallelPolicy, RegionKind};
+pub use model::{
+    AbortPolicy, BtNodeKind, ExecutionPhase, ExitCause, LayerStatus, LeafKind, ParallelPolicy,
+    RegionKind, RootCompletion,
+};
 pub use snapshot::{ActiveDelayTimer, BehaviorSnapshot, BtNodeStatus, StateChange};
-pub use vm::{BehaviorVm, LeafRequest, LeafResult, VmError, VmStateChange, VmYield};
+pub use vm::{
+    BehaviorVm, ExecutionId, LeafRequest, LeafResult, TaskExit, VmError, VmStateChange, VmYield,
+};
