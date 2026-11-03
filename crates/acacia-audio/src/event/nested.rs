@@ -1,18 +1,21 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use acacia_loader::{Handle, HandleState};
+use acacia_loader::Handle;
 
 use super::parameter_value::invalid;
 use super::tick::EventTick;
 use super::{
     AudioEventDefinition, AudioEventId, AudioEvents, EventInstance, EventState, Instrument,
 };
-use crate::{AudioError, Fade, Placement};
+use crate::{AudioError, Fade, Placement, ScheduledTime};
 
 pub(super) mod parameters;
+mod reselect;
 mod routing;
 pub(super) mod storage;
+
+pub(super) use reselect::ChildRequest;
 
 /// The children an event owns. Only `current` projects its state onto the
 /// parent and follows its controls. A retiring child was told to stop and
@@ -37,6 +40,14 @@ impl ChildSet {
     }
 }
 
+/// What a selecting container wants to play and what it plays now. They differ
+/// while the wanted child loads, and for as long as it cannot start.
+#[derive(Default)]
+pub(super) struct ChildSelection {
+    pub wanted: Option<usize>,
+    pub applied: Option<usize>,
+}
+
 #[derive(Default)]
 pub(super) struct NestedState {
     pub inherit_parameters: bool,
@@ -48,6 +59,10 @@ pub(super) struct NestedState {
     pub children: ChildSet,
     pub ancestors: crate::memory::buffer::DspBuffer<Arc<AudioEventDefinition>>,
     pub pending: Option<Handle<AudioEventDefinition>>,
+    pub selection: ChildSelection,
+    /// Fade of the first voice this event starts, in place of its own `fade_in`,
+    /// when its parent brings it in through a crossfade.
+    pub entry_fade: Option<Fade>,
     pub _reference_storage: Option<crate::memory::MemoryReservation>,
 }
 
@@ -105,15 +120,25 @@ impl AudioEvents {
         event: &str,
         parameters: &BTreeMap<String, f32>,
     ) -> Result<AudioEventId, AudioError> {
-        let child = self.start_referenced(
-            instance,
-            definition,
-            event,
-            parameters,
-            instance.start_at.clone(),
-        )?;
+        let at = instance.start_at.clone();
+        self.start_child_at(id, instance, definition, event, parameters, at)
+    }
+
+    /// `start_child` at a time of the caller's choosing. None takes the next
+    /// time the child's start quantization allows.
+    pub(super) fn start_child_at(
+        &mut self,
+        id: AudioEventId,
+        instance: &EventInstance,
+        definition: Arc<AudioEventDefinition>,
+        event: &str,
+        parameters: &BTreeMap<String, f32>,
+        at: Option<ScheduledTime>,
+    ) -> Result<AudioEventId, AudioError> {
+        let child = self.start_referenced(instance, definition, event, parameters, at)?;
         let child_instance = self.instances.get_mut(&child).expect("created child");
         child_instance.nested.parent = Some(id);
+        child_instance.nested.entry_fade = instance.nested.entry_fade;
         Ok(child)
     }
 
@@ -178,50 +203,67 @@ impl AudioEvents {
             return Ok(());
         }
         if instance.state == EventState::Stopping {
-            if let Some(child_id) = instance.nested.children.current {
-                if self.state(child_id) != EventState::Stopped {
-                    self.stop(child_id, instance.stop_fade)?;
-                    return Ok(());
-                }
-                self.retire_child(child_id);
-                instance.nested.children.current = None;
-            }
-            if instance.nested.children.retiring.is_empty() {
-                self.finish_instance(id, instance);
-            }
-            return Ok(());
+            return self.stop_children(id, instance);
         }
         if instance.nested.children.current.is_none() {
             if instance.paused() {
                 return Ok(());
             }
-            if instance.nested.pending.is_none() {
-                instance.nested.pending = Some((tick.resolve_event)(event)?);
-            }
-            let handle = instance
-                .nested
-                .pending
-                .as_ref()
-                .expect("resolved child handle");
-            if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
-                return Err(AudioError::InvalidEvent(handle.error().map_or_else(
-                    || "nested event asset is missing".into(),
-                    |error| error.to_string(),
-                )));
-            }
-            let Some(definition) = handle.get() else {
-                return Ok(());
+            let request = ChildRequest {
+                event,
+                parameters,
+                fade: Fade::NONE,
+                at: None,
             };
-            let child = self.start_child(id, instance, definition, event, parameters)?;
-            self.replace_child(instance, child, Fade::NONE)?;
-            instance.nested.pending = None;
-            instance.spawned = 1;
+            if !self.reselect_child(id, instance, tick, request)? {
+                return Ok(());
+            }
         }
-        let child_id = instance
+        let child = instance
             .nested
             .children
             .current
             .expect("created nested event");
+        self.project_controls(instance, tick, child)
+    }
+
+    /// The tick of a stopping parent: stop the current child, then wait for it
+    /// and every retiring child before the parent ends.
+    pub(super) fn stop_children(
+        &mut self,
+        id: AudioEventId,
+        instance: &mut EventInstance,
+    ) -> Result<(), AudioError> {
+        if let Some(child_id) = instance.nested.children.current {
+            if self.state(child_id) != EventState::Stopped {
+                self.stop(child_id, instance.stop_fade)?;
+                return Ok(());
+            }
+            self.retire_child(child_id);
+            instance.nested.children.current = None;
+        }
+        if instance.nested.children.retiring.is_empty() {
+            self.finish_parent(id, instance);
+        }
+        Ok(())
+    }
+
+    /// A parent's lifetime ends with its children, and its next start selects
+    /// again from nothing.
+    pub(super) fn finish_parent(&mut self, id: AudioEventId, instance: &mut EventInstance) {
+        instance.nested.selection = Default::default();
+        self.finish_instance(id, instance);
+    }
+
+    /// Bring the current child up to date with the parent's controls. A child
+    /// created in this tick is ticked later in the same update, so it starts
+    /// from these values.
+    pub(super) fn project_controls(
+        &mut self,
+        instance: &mut EventInstance,
+        tick: &mut EventTick<'_>,
+        child_id: AudioEventId,
+    ) -> Result<(), AudioError> {
         if let Some(seconds) = instance.seek {
             self.set_timeline_position(child_id, seconds)?;
             instance.seek = None;
@@ -290,7 +332,7 @@ impl AudioEvents {
             instance.nested.children.current = None;
         }
         if instance.nested.children.retiring.is_empty() {
-            self.finish_instance(id, instance);
+            self.finish_parent(id, instance);
         } else {
             // The content has ended; only fades remain. Starting a new child
             // here would replay the event under its own tail.

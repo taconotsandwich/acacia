@@ -51,7 +51,7 @@ impl AudioEvents {
             playback_rate,
             seconds: seek,
             at: start,
-            fade: instance.definition.fade_in,
+            fade: instance.entry_fade(),
         };
         let prepared =
             crate::memory::buffer::DspBuffer::try_from_fn(layers.len(), &self.memory, |index| {
@@ -106,6 +106,7 @@ impl AudioEvents {
             });
         }
         instance.spawned = 1;
+        instance.nested.entry_fade = None;
         instance.layer_start = Some(group_start);
         instance.start_at = None;
         instance.requested_start = None;

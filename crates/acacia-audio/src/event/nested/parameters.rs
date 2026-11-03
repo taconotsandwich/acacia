@@ -46,8 +46,10 @@ fn source_parameter<'a>(
     source: &'a EventInstance,
     child: &ParameterDefinition,
 ) -> Option<(usize, &'a ParameterDefinition)> {
-    let Instrument::Nested { parameters, .. } = &source.definition.instrument else {
-        return None;
+    let parameters = match &source.definition.instrument {
+        Instrument::Nested { parameters, .. } => parameters,
+        Instrument::Switch(switch) => &switch.child.parameters,
+        _ => return None,
     };
     if child
         .flags

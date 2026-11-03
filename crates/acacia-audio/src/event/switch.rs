@@ -27,6 +27,31 @@ pub struct SwitchContainer {
 }
 
 impl SwitchContainer {
+    /// What `label` selects, as a position for `event_at`: its case, else the
+    /// default. Cases naming one event share a position, so moving between them
+    /// leaves that event playing.
+    pub(super) fn slot(&self, label: &str) -> Option<usize> {
+        let event = self
+            .cases
+            .iter()
+            .find(|case| case.label == label)
+            .map(|case| case.event.as_str())
+            .or(self.default_event.as_deref())?;
+        Some(
+            self.cases
+                .iter()
+                .position(|case| case.event == event)
+                .unwrap_or(self.cases.len()),
+        )
+    }
+
+    pub(super) fn event_at(&self, slot: usize) -> Option<&str> {
+        match self.cases.get(slot) {
+            Some(case) => Some(&case.event),
+            None => self.default_event.as_deref(),
+        }
+    }
+
     pub(super) fn references(&self) -> Vec<&str> {
         self.cases
             .iter()

@@ -4,7 +4,6 @@ use crate::event::{AudioEventDefinition, AutomationTarget, Instrument};
 
 pub(in crate::event) fn check(definition: &AudioEventDefinition) -> Result<(), AudioError> {
     match &definition.instrument {
-        Instrument::Switch(_) => return Err(switch()),
         Instrument::Multi { events, .. } if !events.is_empty() => {
             return Err(unsupported("multi entry naming an event"));
         }
@@ -25,6 +24,7 @@ pub(in crate::event) fn check(definition: &AudioEventDefinition) -> Result<(), A
         | Instrument::Single { .. }
         | Instrument::Multi { .. }
         | Instrument::Scatterer { .. }
+        | Instrument::Switch(_)
         | Instrument::Playlist(_)
         | Instrument::MusicSwitch(_)
         | Instrument::Dialogue(_)
@@ -39,8 +39,4 @@ pub(in crate::event) fn check(definition: &AudioEventDefinition) -> Result<(), A
         return Err(unsupported("layer automation target"));
     }
     Ok(())
-}
-
-pub(in crate::event) fn switch() -> AudioError {
-    unsupported("switch container")
 }

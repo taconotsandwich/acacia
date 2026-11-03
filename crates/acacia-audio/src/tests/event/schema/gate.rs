@@ -58,10 +58,6 @@ fn gated() -> Vec<(&'static str, AudioEventDefinition)> {
             }),
         ),
         (
-            "switch container",
-            surface_event(Instrument::Switch(switch())),
-        ),
-        (
             "multi entry naming an event",
             event(Instrument::Multi {
                 clips: Vec::new(),

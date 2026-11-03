@@ -98,7 +98,7 @@ impl AudioEvents {
             playback_rate: controls.playback_rate,
             seconds: instance.seek.unwrap_or(0.0),
             at: start.offset_frames((instance.next_spawn * rate) as u64),
-            fade: instance.definition.fade_in,
+            fade: instance.entry_fade(),
         }
         .build(
             instance,
@@ -135,6 +135,7 @@ impl AudioEvents {
             offset: instance.pending_offset,
         });
         instance.start_at = Some(start);
+        instance.nested.entry_fade = None;
         instance.requested_start = None;
         instance.seek = None;
         instance.spawned += 1;

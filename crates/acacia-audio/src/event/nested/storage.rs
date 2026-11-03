@@ -3,6 +3,28 @@ use crate::memory::{MemoryReservation, buffer::DspBuffer};
 use crate::{AudioError, AudioMemory, AudioMemoryCategory};
 use std::sync::Arc;
 
+/// The bus and parameter inheritance an instrument authors for its children.
+pub(in crate::event) fn child_inheritance(instrument: &Instrument) -> (bool, bool) {
+    match instrument {
+        Instrument::Nested {
+            inherit_bus,
+            inherit_parameters,
+            ..
+        } => (*inherit_bus, *inherit_parameters),
+        Instrument::Switch(switch) => (switch.child.inherit_bus, switch.child.inherit_parameters),
+        Instrument::Command { .. }
+        | Instrument::Snapshot { .. }
+        | Instrument::Layered { .. }
+        | Instrument::Single { .. }
+        | Instrument::Multi { .. }
+        | Instrument::Scatterer { .. }
+        | Instrument::Programmer { .. }
+        | Instrument::Playlist(_)
+        | Instrument::MusicSwitch(_)
+        | Instrument::Dialogue(_) => (false, false),
+    }
+}
+
 pub(in crate::event) struct PreparedReference {
     reference: String,
     inherited_bus: Option<String>,
@@ -18,8 +40,7 @@ impl PreparedReference {
         reference: &str,
         memory: &AudioMemory,
     ) -> Result<Self, AudioError> {
-        let nested = matches!(source.definition.instrument, Instrument::Nested { .. });
-        let bus = (nested && source.nested.inherit_bus).then(|| source.bus());
+        let bus = source.nested.inherit_bus.then(|| source.bus());
         let bytes = reference
             .len()
             .checked_add(bus.map_or(0, str::len))
@@ -39,7 +60,10 @@ impl PreparedReference {
                 ))
             })?;
         let inherited_parameters = DspBuffer::filled(
-            if nested {
+            if matches!(
+                source.definition.instrument,
+                Instrument::Nested { .. } | Instrument::Switch(_)
+            ) {
                 definition.parameters.len()
             } else {
                 0

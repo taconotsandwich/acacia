@@ -94,6 +94,11 @@ pub struct EventInstance {
 }
 
 impl EventInstance {
+    /// Fade of the next voice: a crossfade the parent asked for, else `fade_in`.
+    pub(super) fn entry_fade(&self) -> Fade {
+        self.nested.entry_fade.unwrap_or(self.definition.fade_in)
+    }
+
     pub(super) fn scheduled_start(
         &self,
         audio: &crate::AudioState,
@@ -135,22 +140,14 @@ impl EventInstance {
             transition_matches,
             layer_start: None,
             auto_release: false,
-            nested: super::nested::NestedState {
-                inherit_bus: matches!(
-                    definition.instrument,
-                    super::Instrument::Nested {
-                        inherit_bus: true,
-                        ..
-                    }
-                ),
-                inherit_parameters: matches!(
-                    definition.instrument,
-                    super::Instrument::Nested {
-                        inherit_parameters: true,
-                        ..
-                    }
-                ),
-                ..Default::default()
+            nested: {
+                let (inherit_bus, inherit_parameters) =
+                    super::nested::storage::child_inheritance(&definition.instrument);
+                super::nested::NestedState {
+                    inherit_bus,
+                    inherit_parameters,
+                    ..Default::default()
+                }
             },
             snapshot: Default::default(),
             inherited: Default::default(),

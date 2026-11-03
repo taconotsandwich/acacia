@@ -11,6 +11,8 @@ mod banks;
 mod commands;
 #[path = "runtime/concurrency.rs"]
 mod concurrency;
+#[path = "runtime/container.rs"]
+mod container;
 #[path = "runtime/ducking.rs"]
 mod ducking;
 #[path = "runtime/effects.rs"]

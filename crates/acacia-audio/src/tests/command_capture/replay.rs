@@ -35,6 +35,8 @@ mod checkpoint_streams;
 mod checkpoint_transition_sources;
 #[path = "checkpoint_transitions.rs"]
 mod checkpoint_transitions;
+#[path = "container.rs"]
+mod container;
 #[path = "effect_snapshots.rs"]
 mod effect_snapshots;
 #[path = "effects.rs"]
