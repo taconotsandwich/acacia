@@ -206,6 +206,8 @@ fn constant(
             default_value: Some(value),
             required: true,
             choices: Vec::new(),
+            blank: None,
+            element: None,
         }],
     )
 }

@@ -25,7 +25,7 @@ const NOTE: &str = "test.editor.authored.property.note";
 const ADD: &str = "test.editor.authored.mode.add";
 const MULTIPLY: &str = "test.editor.authored.mode.multiply";
 
-fn property(
+pub(super) fn property(
     key: &str,
     label: &str,
     default_value: Option<GraphValue>,
@@ -38,12 +38,14 @@ fn property(
         default_value,
         required: true,
         choices,
+        blank: None,
+        element: None,
     }
 }
 
 /// Sources feed sinks by type. A source's gain has a default; a sink's mode
 /// has only choices and its note neither; a child needs a sink to live in.
-fn schema() -> GraphSchema {
+pub(super) fn schema() -> GraphSchema {
     let mut child = kind(CHILD, "Child", Vec::new(), Vec::new());
     child.semantic_parents = vec![descriptor(SINK).unwrap()];
     GraphSchema {
@@ -114,7 +116,7 @@ fn schema() -> GraphSchema {
 
 /// A project that has just created its graph from the schema's template. No
 /// hooks are installed: the domain is its schema alone.
-fn created_from(schema: GraphSchema) -> (tempfile::TempDir, EditorSession) {
+pub(super) fn created_from(schema: GraphSchema) -> (tempfile::TempDir, EditorSession) {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
@@ -124,11 +126,11 @@ fn created_from(schema: GraphSchema) -> (tempfile::TempDir, EditorSession) {
     (temp, session)
 }
 
-fn key(text: &str) -> DescriptorKey {
+pub(super) fn key(text: &str) -> DescriptorKey {
     DescriptorKey::new(text).unwrap()
 }
 
-fn node(session: &EditorSession, id: NodeId) -> GraphNode {
+pub(super) fn node(session: &EditorSession, id: NodeId) -> GraphNode {
     session
         .graph_snapshot()
         .unwrap()
@@ -139,7 +141,7 @@ fn node(session: &EditorSession, id: NodeId) -> GraphNode {
 }
 
 /// The properties the session reports `node` as needing a value for.
-fn missing(session: &EditorSession, node: NodeId) -> Vec<String> {
+pub(super) fn missing(session: &EditorSession, node: NodeId) -> Vec<String> {
     session
         .graph_snapshot()
         .unwrap()

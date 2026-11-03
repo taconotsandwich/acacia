@@ -132,18 +132,30 @@ pub struct PropertyDescriptor {
     /// them. Empty for a property that is not an enum.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub choices: Vec<PropertyChoice>,
+    /// The value a field for this property edits from while it has no default:
+    /// it gives the field its kind and is never written to a node until the
+    /// author commits an edit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blank: Option<GraphValue>,
+    /// The value a new element of this list property starts as.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub element: Option<GraphValue>,
 }
 
 impl PropertyDescriptor {
     /// What an editor field for this property edits while a node holds no
-    /// value for it: its default, else the first of its choices. `None` when
-    /// the schema does not say what kind of value the property takes.
+    /// value for it: its default, else the first of its choices, else its
+    /// blank. `None` when the schema does not say what kind of value the
+    /// property takes.
     pub fn field_value(&self) -> Option<GraphValue> {
-        self.default_value.clone().or_else(|| {
-            self.choices
-                .first()
-                .map(|choice| GraphValue::Enum(choice.value.key.clone()))
-        })
+        self.default_value
+            .clone()
+            .or_else(|| {
+                self.choices
+                    .first()
+                    .map(|choice| GraphValue::Enum(choice.value.key.clone()))
+            })
+            .or_else(|| self.blank.clone())
     }
 }
 

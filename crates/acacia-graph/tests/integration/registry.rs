@@ -133,6 +133,8 @@ fn instantiated_nodes_keep_schema_contracts_and_can_be_connected() {
         default_value: Some(GraphValue::F64(0.75)),
         required: true,
         choices: Vec::new(),
+        blank: None,
+        element: None,
     });
     let mut first = definition.instantiate([10.0, 20.0], None).unwrap();
     let second = definition.instantiate([250.0, 20.0], None).unwrap();
@@ -193,6 +195,8 @@ fn instantiation_does_not_fabricate_required_or_optional_references() {
             default_value: None,
             required,
             choices: Vec::new(),
+            blank: None,
+            element: None,
         });
     }
     let node = definition.instantiate([0.0; 2], None).unwrap();
@@ -293,7 +297,7 @@ fn instantiation_rejects_dynamic_ports_outside_the_dynamic_port_policy() {
 }
 
 #[test]
-fn a_property_field_edits_its_default_else_its_first_choice() {
+fn a_property_field_edits_its_default_else_its_first_choice_else_its_blank() {
     use acacia_graph::{GraphValue, PropertyChoice, PropertyDescriptor};
 
     let add = descriptor("acacia.test.mode.add").unwrap();
@@ -304,8 +308,13 @@ fn a_property_field_edits_its_default_else_its_first_choice() {
         default_value: None,
         required: true,
         choices: Vec::new(),
+        blank: None,
+        element: None,
     };
     assert_eq!(property.field_value(), None);
+    let blank = GraphValue::String(String::new());
+    property.blank = Some(blank.clone());
+    assert_eq!(property.field_value(), Some(blank));
     property.choices.push(PropertyChoice {
         value: add.clone(),
         display_name: "Add".into(),
@@ -313,4 +322,84 @@ fn a_property_field_edits_its_default_else_its_first_choice() {
     assert_eq!(property.field_value(), Some(GraphValue::Enum(add.key)));
     property.default_value = Some(GraphValue::F64(1.0));
     assert_eq!(property.field_value(), Some(GraphValue::F64(1.0)));
+}
+
+#[test]
+fn a_nil_reference_is_a_reference_of_any_kind_that_names_nothing() {
+    use acacia_core::AssetId;
+    use acacia_graph::{GraphAssetValue, GraphId, GraphValue, NodeId, VariableId};
+
+    let asset = |asset| {
+        GraphValue::Asset(GraphAssetValue {
+            asset,
+            expected: None,
+        })
+    };
+    for (nil, named) in [
+        (asset(AssetId::NIL), asset(AssetId::new())),
+        (
+            GraphValue::Graph(GraphId::NIL),
+            GraphValue::Graph(GraphId::new()),
+        ),
+        (
+            GraphValue::Node(NodeId::NIL),
+            GraphValue::Node(NodeId::new()),
+        ),
+        (
+            GraphValue::Variable(VariableId::NIL),
+            GraphValue::Variable(VariableId::new()),
+        ),
+    ] {
+        assert!(nil.is_reference() && nil.is_nil_reference(), "{nil:?}");
+        assert!(
+            named.is_reference() && !named.is_nil_reference(),
+            "{named:?}"
+        );
+    }
+    for value in [GraphValue::String(String::new()), GraphValue::U64(0)] {
+        assert!(
+            !value.is_reference() && !value.is_nil_reference(),
+            "{value:?}"
+        );
+    }
+}
+
+#[test]
+fn a_blank_stays_out_of_a_new_node_and_out_of_a_schema_that_declares_none() {
+    use acacia_graph::{GraphValue, PropertyDescriptor};
+
+    let mut property = PropertyDescriptor {
+        reference: descriptor("acacia.test.property.note").unwrap(),
+        display_name: "Note".into(),
+        value_type: descriptor("acacia.test.text").unwrap(),
+        default_value: None,
+        required: true,
+        choices: Vec::new(),
+        blank: None,
+        element: None,
+    };
+    let bare = serde_json::to_value(&property).unwrap();
+    assert!(bare.get("blank").is_none(), "{bare}");
+    assert!(bare.get("element").is_none(), "{bare}");
+    assert_eq!(
+        serde_json::from_value::<PropertyDescriptor>(bare).unwrap(),
+        property
+    );
+
+    property.blank = Some(GraphValue::String(String::new()));
+    property.element = Some(GraphValue::F64(1.0));
+    let declared = serde_json::to_value(&property).unwrap();
+    assert_eq!(
+        serde_json::from_value::<PropertyDescriptor>(declared).unwrap(),
+        property
+    );
+
+    let mut kind = node_descriptor("Holder");
+    kind.properties = vec![property];
+    assert!(
+        kind.instantiate([0.0, 0.0], None)
+            .unwrap()
+            .properties
+            .is_empty()
+    );
 }

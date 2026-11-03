@@ -85,6 +85,8 @@ fn blend_node() -> NodeKindDescriptor {
                         display_name: "Multiply".to_string(),
                     },
                 ],
+                blank: None,
+                element: None,
             },
             PropertyDescriptor {
                 reference: descriptor("acacia.test.property.label").unwrap(),
@@ -93,6 +95,8 @@ fn blend_node() -> NodeKindDescriptor {
                 default_value: None,
                 required: false,
                 choices: Vec::new(),
+                blank: None,
+                element: None,
             },
         ],
         capabilities: NodeCapabilities::SELECTABLE | NodeCapabilities::MOVABLE,

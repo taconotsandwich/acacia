@@ -179,7 +179,7 @@ impl GraphSchemas {
 }
 
 /// One error per required property a node or edge of `graph` holds no value
-/// for.
+/// for. A reference that names nothing is no value; compilers reject it.
 fn missing_required_properties(
     schema: &GraphSchema,
     graph: &GraphDocument,
@@ -190,7 +190,8 @@ fn missing_required_properties(
             continue;
         };
         for declared in &kind.properties {
-            if declared.required && !node.properties.contains_key(&declared.reference.key) {
+            let held = node.properties.get(&declared.reference.key);
+            if declared.required && held.is_none_or(GraphValue::is_nil_reference) {
                 missing.push(
                     GraphDiagnostic::error(
                         "graph.required_property",
@@ -207,7 +208,8 @@ fn missing_required_properties(
             continue;
         };
         for declared in &kind.properties {
-            if declared.required && !edge.properties.contains_key(&declared.reference.key) {
+            let held = edge.properties.get(&declared.reference.key);
+            if declared.required && held.is_none_or(GraphValue::is_nil_reference) {
                 missing.push(
                     GraphDiagnostic::error(
                         "graph.required_property",

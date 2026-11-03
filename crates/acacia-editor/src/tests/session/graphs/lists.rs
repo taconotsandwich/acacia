@@ -199,6 +199,8 @@ fn declared_list_schema(key: &str, default: GraphValue) -> GraphSchema {
         default_value: Some(default),
         required: false,
         choices: Vec::new(),
+        blank: None,
+        element: None,
     });
     GraphSchema {
         domain: descriptor("test.editor.graph").unwrap(),

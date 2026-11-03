@@ -200,7 +200,8 @@ fn field_rows(
         if let Some(declared) = field.declared {
             apply_declared_names(&mut row, declared, &field.value);
         }
-        if field.blank {
+        // A list's row counts its elements, and a blank list has none to hide.
+        if field.blank && !matches!(field.value.as_ref(), GraphValue::List(_)) {
             row.value.clear();
         }
         rows.push(row);

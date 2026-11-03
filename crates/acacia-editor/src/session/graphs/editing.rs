@@ -246,6 +246,15 @@ impl EditorSession {
                 None,
             );
         };
+        let unsets = value.trim().is_empty()
+            && self
+                .graph
+                .schemas
+                .declared_property(graph, node_model, &property)
+                .is_some_and(|declared| empty_text_unsets(declared, &current));
+        if unsets {
+            return self.set_graph_node_property(node, property, None);
+        }
         let parsed = match parse_graph_value_text(&current, value) {
             Ok(value) => value,
             Err(error) => {
@@ -365,6 +374,16 @@ pub(super) fn parse_element_id(
     }
 }
 
+/// Whether empty text returns a declared property to unset instead of parsing as
+/// a value: a reference then names nothing, and a field edited from its blank
+/// goes back to it.
+pub(super) fn empty_text_unsets(
+    declared: &acacia_graph::PropertyDescriptor,
+    current: &GraphValue,
+) -> bool {
+    current.is_reference() || (declared.default_value.is_none() && declared.blank.is_some())
+}
+
 pub(super) fn parse_graph_value_text(
     current: &GraphValue,
     text: &str,
@@ -399,7 +418,8 @@ pub(super) fn parse_graph_value_text(
         GraphValue::Vec4(_) => GraphValue::Vec4(parse_number_array::<4>(text)?),
         GraphValue::Color(_) => GraphValue::Color(parse_number_array::<4>(text)?),
         GraphValue::Rect(_) => GraphValue::Rect(parse_number_array::<4>(text)?),
-        // Empty text clears the reference, as a picker's None entry does.
+        // A list element or a property no schema declares cannot go unset, so
+        // empty text, a picker's None entry, leaves the reference naming nothing.
         GraphValue::Asset(asset) => GraphValue::Asset(acacia_graph::GraphAssetValue {
             asset: match text.trim() {
                 "" => acacia_core::AssetId::NIL,

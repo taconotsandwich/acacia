@@ -1,5 +1,6 @@
 //! A fixture domain's node edits a reference, a list of references and an ordered
-//! list through the shared reference and list controls.
+//! list through the shared reference and list controls, and fields its schema
+//! declares without a default through the same controls.
 
 use super::*;
 
@@ -112,8 +113,12 @@ fn reference_label(app: &App, entity: acacia_core::Entity, row: &str) -> String 
     acacia_ui::presentation_text(store.get(entity).unwrap(), element).unwrap()
 }
 
-/// The element values the list rows show, in row order.
+/// The element values the rows of `sequence` show, in row order.
 fn shown_sequence(app: &App, entity: acacia_core::Entity) -> Vec<String> {
+    shown_list(app, entity, "sequence")
+}
+
+fn shown_list(app: &App, entity: acacia_core::Entity, list: &str) -> Vec<String> {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let view = document.element_handle("graph-items").unwrap();
@@ -121,7 +126,7 @@ fn shown_sequence(app: &App, entity: acacia_core::Entity) -> Vec<String> {
         .map_while(|index| {
             document.collection_item_handle(
                 view,
-                &acacia_ui::UiSelectionKey::Text(format!("{ROW}:sequence\n{index}")),
+                &acacia_ui::UiSelectionKey::Text(format!("{ROW}:{list}\n{index}")),
                 "graph-property-value",
             )
         })
@@ -142,6 +147,191 @@ fn external_edit(thread: &SessionThread) {
                 .0
         })
         .unwrap();
+}
+
+const BLANK_CLIP: &str = "acacia.test.a_clip";
+const BLANK_SLOT: &str = "acacia.test.b_slot";
+const BLANK_STEPS: &str = "acacia.test.c_steps";
+
+/// The fixture once the source node's schema declares three required fields the
+/// node does not hold, each with a blank and no default.
+fn declared_fixture() -> (
+    tempfile::TempDir,
+    App,
+    SessionThread,
+    acacia_core::Entity,
+    std::path::PathBuf,
+) {
+    use acacia_graph::{
+        DynamicPortPolicy, GraphAssetValue, GraphCapabilities, GraphListValue, GraphSchema,
+        GraphValue, NodeCapabilities, NodeKindDescriptor, PropertyDescriptor, descriptor,
+    };
+
+    let property = |key: &str, label: &str, blank, element| PropertyDescriptor {
+        reference: descriptor(key).unwrap(),
+        display_name: label.to_string(),
+        value_type: descriptor("acacia.test.field").unwrap(),
+        default_value: None,
+        required: true,
+        choices: Vec::new(),
+        blank: Some(blank),
+        element,
+    };
+    let schema = GraphSchema {
+        domain: descriptor("acacia.test").unwrap(),
+        version: 1,
+        capabilities: GraphCapabilities::empty(),
+        types: Vec::new(),
+        edges: Vec::new(),
+        nodes: vec![NodeKindDescriptor {
+            reference: descriptor("acacia.test.node.source").unwrap(),
+            version: 1,
+            title: "Source".to_string(),
+            category: "Test".to_string(),
+            icon: None,
+            search_terms: Vec::new(),
+            documentation: None,
+            ports: Vec::new(),
+            properties: vec![
+                property(
+                    BLANK_CLIP,
+                    "Clip",
+                    GraphValue::Asset(GraphAssetValue {
+                        asset: acacia_core::AssetId::NIL,
+                        expected: None,
+                    }),
+                    None,
+                ),
+                property(BLANK_SLOT, "Slot", GraphValue::String(String::new()), None),
+                property(
+                    BLANK_STEPS,
+                    "Steps",
+                    GraphValue::List(GraphListValue {
+                        element_type: descriptor("acacia.test.step").unwrap(),
+                        values: Vec::new(),
+                    }),
+                    Some(GraphValue::F64(1.5)),
+                ),
+            ],
+            capabilities: NodeCapabilities::SELECTABLE,
+            dynamic_ports: DynamicPortPolicy::None,
+            semantic_parents: Vec::new(),
+            view_key: None,
+            instance_kind: None,
+            ordered_children: false,
+        }],
+        templates: Vec::new(),
+    };
+    let (temp, mut app, thread, entity, source) = fixture();
+    thread
+        .handle()
+        .command(|session| session.replace_graph_schemas(vec![schema], None))
+        .unwrap();
+    run_until_idle(&mut app);
+    (temp, app, thread, entity, source)
+}
+
+/// The required properties the session reports the source node as lacking.
+fn missing(thread: &SessionThread) -> Vec<String> {
+    let mut missing = thread
+        .handle()
+        .with_session(|session| {
+            session
+                .graph_snapshot()
+                .unwrap()
+                .diagnostics
+                .iter()
+                .filter(|diagnostic| diagnostic.code == "graph.required_property")
+                .map(|diagnostic| diagnostic.property.as_ref().unwrap().key.to_string())
+                .collect::<Vec<_>>()
+        })
+        .unwrap();
+    missing.sort();
+    missing
+}
+
+#[test]
+fn a_declared_reference_without_a_default_picks_and_clears_to_unset_one_undo_each() {
+    let (_temp, mut app, thread, entity, source) = declared_fixture();
+    let before = std::fs::read(&source).unwrap();
+    let asset = asset_id(&thread);
+    assert_eq!(reference_label(&app, entity, BLANK_CLIP), "None");
+    assert_eq!(missing(&thread), [BLANK_CLIP, BLANK_SLOT, BLANK_STEPS]);
+
+    open_picker(&mut app, entity, BLANK_CLIP);
+    let point = option(&app, entity, &asset);
+    click_at(&mut app, point);
+    assert!(!is_open(&app, entity));
+    let picked = std::fs::read_to_string(&source).unwrap();
+    assert!(picked.contains(&asset), "{picked}");
+    let label = reference_label(&app, entity, BLANK_CLIP);
+    assert!(label.contains("example"), "{label}");
+    assert_eq!(missing(&thread), [BLANK_SLOT, BLANK_STEPS]);
+
+    undo(&thread);
+    run_until_idle(&mut app);
+    assert_eq!(std::fs::read(&source).unwrap(), before);
+    assert_eq!(reference_label(&app, entity, BLANK_CLIP), "None");
+    assert_eq!(missing(&thread), [BLANK_CLIP, BLANK_SLOT, BLANK_STEPS]);
+
+    open_picker(&mut app, entity, BLANK_CLIP);
+    let point = option(&app, entity, &asset);
+    click_at(&mut app, point);
+    let picked = std::fs::read(&source).unwrap();
+    open_picker(&mut app, entity, BLANK_CLIP);
+    let point = option(&app, entity, "");
+    click_at(&mut app, point);
+    assert!(!is_open(&app, entity));
+    let cleared = std::fs::read_to_string(&source).unwrap();
+    assert!(!cleared.contains(BLANK_CLIP), "{cleared}");
+    assert_eq!(reference_label(&app, entity, BLANK_CLIP), "None");
+    assert_eq!(missing(&thread), [BLANK_CLIP, BLANK_SLOT, BLANK_STEPS]);
+
+    undo(&thread);
+    assert_eq!(std::fs::read(&source).unwrap(), picked);
+    assert_eq!(missing(&thread), [BLANK_SLOT, BLANK_STEPS]);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn a_declared_string_without_a_default_edits_from_an_empty_field_with_one_undo() {
+    let (_temp, mut app, thread, entity, source) = declared_fixture();
+    let before = std::fs::read(&source).unwrap();
+    let point = control(&app, entity, BLANK_SLOT, "graph-property-value");
+    editing::type_at(&mut app, point, "Upper Body");
+    viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
+    run_until_idle(&mut app);
+    let typed = std::fs::read_to_string(&source).unwrap();
+    assert!(typed.contains("Upper Body"), "{typed}");
+    assert_eq!(missing(&thread), [BLANK_CLIP, BLANK_STEPS]);
+
+    undo(&thread);
+    assert_eq!(std::fs::read(&source).unwrap(), before);
+    assert_eq!(missing(&thread), [BLANK_CLIP, BLANK_SLOT, BLANK_STEPS]);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn an_empty_declared_list_gets_its_first_element_from_the_add_button_with_one_undo() {
+    let (_temp, mut app, thread, entity, source) = declared_fixture();
+    let before = std::fs::read(&source).unwrap();
+    assert!(shown_list(&app, entity, BLANK_STEPS).is_empty());
+
+    let point = control(&app, entity, BLANK_STEPS, "graph-list-add");
+    click_at(&mut app, point);
+    assert_eq!(shown_list(&app, entity, BLANK_STEPS), ["1.5"]);
+    assert_ne!(std::fs::read(&source).unwrap(), before);
+    assert_eq!(missing(&thread), [BLANK_CLIP, BLANK_SLOT]);
+
+    undo(&thread);
+    run_until_idle(&mut app);
+    assert_eq!(std::fs::read(&source).unwrap(), before);
+    assert!(shown_list(&app, entity, BLANK_STEPS).is_empty());
+    assert_eq!(missing(&thread), [BLANK_CLIP, BLANK_SLOT, BLANK_STEPS]);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
 }
 
 #[test]

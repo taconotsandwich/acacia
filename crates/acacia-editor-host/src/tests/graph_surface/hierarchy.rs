@@ -75,6 +75,8 @@ fn schema() -> GraphSchema {
         default_value,
         required: false,
         choices,
+        blank: None,
+        element: None,
     };
     GraphSchema {
         domain: descriptor(DOMAIN).unwrap(),

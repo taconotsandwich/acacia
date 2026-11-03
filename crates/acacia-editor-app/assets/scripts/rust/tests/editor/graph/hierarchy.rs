@@ -81,6 +81,8 @@ fn schema() -> GraphSchema {
                 default_value: Some(GraphValue::F64(0.5)),
                 required: false,
                 choices: Vec::new(),
+                blank: None,
+                element: None,
             }],
             port_types: Vec::new(),
         }],

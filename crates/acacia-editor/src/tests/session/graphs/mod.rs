@@ -9,6 +9,8 @@ use acacia_graph::{
 use super::*;
 use crate::session::EditorCommandStatus;
 
+#[path = "blanks.rs"]
+mod blanks;
 #[path = "clipboard.rs"]
 mod clipboard;
 #[path = "connections.rs"]

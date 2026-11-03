@@ -85,6 +85,8 @@ fn schema() -> GraphSchema {
                 default_value: Some(GraphValue::F64(1.0)),
                 required: true,
                 choices: Vec::new(),
+                blank: None,
+                element: None,
             }],
         ),
         kind(
@@ -127,6 +129,8 @@ fn schema() -> GraphSchema {
                     choice("test.editor.graph.mode.add", "Add"),
                     choice("test.editor.graph.mode.multiply", "Multiply"),
                 ],
+                blank: None,
+                element: None,
             }],
         ),
     ];

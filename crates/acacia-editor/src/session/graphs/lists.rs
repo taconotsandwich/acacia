@@ -6,10 +6,9 @@ use crate::state::ComponentArrayOp;
 
 impl EditorSession {
     /// Insert, remove or move one element of a list property as one Graph
-    /// transaction and one exact-byte history entry. A list's element type
-    /// declares no default, so an insert copies the last element; an empty list
-    /// takes the first element of the default its schema declares and is refused
-    /// when there is none.
+    /// transaction and one exact-byte history entry. An insert adds the element
+    /// the schema declares, else a copy of the last element, else the first
+    /// element of the list's declared default, and is refused when there is none.
     pub fn edit_graph_node_list(
         &mut self,
         node: &str,
@@ -19,8 +18,8 @@ impl EditorSession {
         let edited = self
             .authored_list(node, property)
             .and_then(|(node, key, list)| {
-                let (label, list) =
-                    apply_list_op(&key, list, op, self.schema_list_element(node, &key))?;
+                let element = self.new_node_list_element(node, &key, &list);
+                let (label, list) = apply_list_op(&key, list, op, element)?;
                 Ok((label, node, key, list))
             });
         match edited {
@@ -100,31 +99,39 @@ impl EditorSession {
         }
     }
 
-    /// The first element of the list default the node's schema declares.
-    fn schema_list_element(&self, node: NodeId, key: &DescriptorKey) -> Option<GraphValue> {
-        let graph = self.graph.session.as_ref()?.source().graph();
-        let declared = self
-            .graph
-            .schemas
-            .get(&graph.domain.key)?
-            .node_kind(&graph.node(node)?.kind.key)?
-            .properties
-            .iter()
-            .find(|declared| declared.reference.key == *key)?;
-        first_list_element(declared)
+    /// What a new element of the list on `node` starts as.
+    fn new_node_list_element(
+        &self,
+        node: NodeId,
+        key: &DescriptorKey,
+        list: &GraphListValue,
+    ) -> Option<GraphValue> {
+        let declared = self.graph.session.as_ref().and_then(|session| {
+            let graph = session.source().graph();
+            self.graph
+                .schemas
+                .declared_property(graph, graph.node(node)?, key)
+        });
+        new_list_element(declared, list)
     }
 }
 
-/// The first element of the list default `declared` names.
-pub(super) fn first_list_element(declared: &PropertyDescriptor) -> Option<GraphValue> {
-    match declared.default_value.as_ref()? {
-        GraphValue::List(list) => list.values.first().cloned(),
-        _ => None,
-    }
+/// What a new element of `list` starts as: the element `declared` names, else
+/// a copy of the last element, else the first element of its declared default.
+pub(super) fn new_list_element(
+    declared: Option<&PropertyDescriptor>,
+    list: &GraphListValue,
+) -> Option<GraphValue> {
+    declared
+        .and_then(|declared| declared.element.clone())
+        .or_else(|| list.values.last().cloned())
+        .or_else(|| match declared?.default_value.as_ref()? {
+            GraphValue::List(list) => list.values.first().cloned(),
+            _ => None,
+        })
 }
 
-/// `list` after `op`, and the label of the edit. An insert copies the last
-/// element, else takes `element`.
+/// `list` after `op`, and the label of the edit. An insert adds `element`.
 pub(super) fn apply_list_op(
     key: &DescriptorKey,
     mut list: GraphListValue,
@@ -134,7 +141,7 @@ pub(super) fn apply_list_op(
     let len = list.values.len();
     let label = match op {
         ComponentArrayOp::Insert => {
-            let element = list.values.last().cloned().or(element).ok_or_else(|| {
+            let element = element.ok_or_else(|| {
                 GraphAuthoringError::InvalidEdit(format!(
                     "list '{key}' is empty and its schema declares no element to add"
                 ))

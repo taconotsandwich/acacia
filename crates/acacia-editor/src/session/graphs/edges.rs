@@ -1,9 +1,11 @@
 //! What an edge holds: the properties its schema declares, edited the way a
 //! node's fields are.
 
-use super::editing::{parse_graph_value_component_text, parse_graph_value_text};
+use acacia_graph::PropertyDescriptor;
+
+use super::editing::{empty_text_unsets, parse_graph_value_component_text, parse_graph_value_text};
 use super::lifecycle::enum_options;
-use super::lists::{apply_list_op, first_list_element};
+use super::lists::{apply_list_op, new_list_element};
 use super::*;
 use crate::state::ComponentArrayOp;
 
@@ -47,9 +49,27 @@ impl EditorSession {
         property: &str,
         value: &str,
     ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
-        self.commit_edge_field(edge, property, |current| {
-            parse_graph_value_text(current, value)
-        })
+        let edited = self
+            .edge_field(edge, property)
+            .and_then(|(id, key, current)| {
+                let unsets = value.trim().is_empty()
+                    && self
+                        .declared_edge_property(id, &key)
+                        .is_some_and(|declared| empty_text_unsets(declared, &current));
+                let value = if unsets {
+                    None
+                } else {
+                    Some(parse_graph_value_text(&current, value)?)
+                };
+                Ok((id, key, value))
+            });
+        match edited {
+            Ok((edge, property, value)) => self.set_graph_edge_property(edge, property, value),
+            Err(error) => (
+                self.report_graph_error("Graph property edit failed", error),
+                None,
+            ),
+        }
     }
 
     /// Commit one component of a multi-component property, as
@@ -80,7 +100,7 @@ impl EditorSession {
                 let GraphValue::List(list) = current else {
                     return Err(not_a_list(id, &key));
                 };
-                let element = self.declared_edge_list_element(id, &key);
+                let element = new_list_element(self.declared_edge_property(id, &key), &list);
                 let (label, list) = apply_list_op(&key, list, op, element)?;
                 Ok((label, id, key, list))
             });
@@ -210,14 +230,14 @@ impl EditorSession {
         Ok((edge, key, value))
     }
 
-    fn declared_edge_list_element(&self, edge: EdgeId, key: &DescriptorKey) -> Option<GraphValue> {
+    fn declared_edge_property(
+        &self,
+        edge: EdgeId,
+        key: &DescriptorKey,
+    ) -> Option<&PropertyDescriptor> {
         let graph = self.graph.session.as_ref()?.source().graph();
         let model = graph.edges.iter().find(|candidate| candidate.id == edge)?;
-        first_list_element(
-            self.graph
-                .schemas
-                .declared_edge_property(graph, model, key)?,
-        )
+        self.graph.schemas.declared_edge_property(graph, model, key)
     }
 }
 

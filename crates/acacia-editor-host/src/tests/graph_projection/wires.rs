@@ -131,6 +131,8 @@ fn a_selected_edge_shows_the_fields_its_schema_declares_on_a_card_of_its_own() {
                 default_value: Some(GraphValue::F64(0.5)),
                 required: false,
                 choices: Vec::new(),
+                blank: None,
+                element: None,
             }],
             port_types: Vec::new(),
         }],

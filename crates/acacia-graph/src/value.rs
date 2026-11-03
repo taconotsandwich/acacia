@@ -67,6 +67,25 @@ pub enum GraphValue {
 }
 
 impl GraphValue {
+    /// Whether this value names another element rather than holding data.
+    pub fn is_reference(&self) -> bool {
+        matches!(
+            self,
+            Self::Asset(_) | Self::Graph(_) | Self::Node(_) | Self::Variable(_)
+        )
+    }
+
+    /// Whether this is a reference that names nothing.
+    pub fn is_nil_reference(&self) -> bool {
+        match self {
+            Self::Asset(value) => value.asset == AssetId::NIL,
+            Self::Graph(id) => id.is_nil(),
+            Self::Node(id) => id.is_nil(),
+            Self::Variable(id) => id.is_nil(),
+            _ => false,
+        }
+    }
+
     pub fn is_finite(&self) -> bool {
         match self {
             Self::F64(value) => value.is_finite(),
