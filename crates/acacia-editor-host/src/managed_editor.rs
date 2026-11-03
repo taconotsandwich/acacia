@@ -189,6 +189,15 @@ pub(crate) fn complete_window_close(
     invoke_startup_string("CompleteStartupWindowClose", &json)
 }
 
+pub(crate) fn window_asset_opened(
+    window_id: &str,
+    asset: &str,
+    path: &str,
+) -> Result<(), ManagedEditorInvokeError> {
+    let json = serde_json::json!({ "id": window_id, "asset": asset, "path": path }).to_string();
+    invoke_startup_string("OpenStartupWindowAsset", &json)
+}
+
 pub(crate) fn set_window_visibility(ids: &[String]) -> Result<(), ManagedEditorInvokeError> {
     let json = serde_json::to_string(ids).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
     invoke_startup_string("SetStartupWindowVisibility", &json)

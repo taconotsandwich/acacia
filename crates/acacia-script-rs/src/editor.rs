@@ -32,6 +32,7 @@
 //!         category: "General",
 //!         default_dock_area: "Right",
 //!         instances: EditorWindowInstances::Single,
+//!         opens: &[],
 //!     }),
 //! };
 //! ```
@@ -130,6 +131,17 @@ pub struct EditorWindow {
     pub default_dock_area: &'static str,
     /// Whether a request may open another instance of this window type.
     pub instances: EditorWindowInstances,
+    /// The assets this window opens from the asset browser.
+    pub opens: &'static [EditorWindowOpens],
+}
+
+/// An asset a window opens: its data type and its file extension, without the
+/// dot. When several windows open one asset, the lowest `order` opens it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorWindowOpens {
+    pub data_type: &'static str,
+    pub extension: &'static str,
+    pub order: i32,
 }
 
 /// Compile-time field metadata for generated window state codecs.

@@ -40,6 +40,7 @@ static FIXTURE_WINDOW: EditorDeclaration = EditorDeclaration {
         category: "Fixture",
         default_dock_area: "Right",
         instances: acacia_script_rs::editor::EditorWindowInstances::Single,
+        opens: &[],
     }),
 };
 

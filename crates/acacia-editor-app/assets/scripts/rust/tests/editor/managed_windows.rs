@@ -7,7 +7,12 @@ use acacia_editor_host::managed_editor::{
     fixture::{build_fixture_assembly, managed_editor_dir},
     presentation::EditorDeclarationSnapshot,
 };
-use acacia_editor_ui::{authoring::EditorAuthoring, dock::EditorDock};
+use acacia_editor_ui::{
+    authoring::EditorAuthoring,
+    dock::EditorDock,
+    platform::{EditorPlatform, PlatformRequest},
+};
+use acacia_window::WindowMenus;
 
 const PALETTE: &str = "fixture.palette";
 const PALETTE_DOCUMENT: &str = "assets/editor/Palette.html";
@@ -18,6 +23,13 @@ const PALETTE_WINDOW: &str = include_str!("managed_windows/palette_window.cs");
 
 /// The palette document, in the project's Editor folder.
 const PALETTE_MARKUP: &str = include_str!("managed_windows/Palette.html");
+
+/// A data asset the palette declares it opens, the document the palette shows
+/// for it, and a data asset of a type no window declares.
+const SWATCH_ASSET: &str = "assets/editor/Swatch.acaciadata";
+const SWATCH_DOCUMENT: &str = "assets/editor/Swatch.html";
+const SWATCH_MARKUP: &str = include_str!("managed_windows/Swatch.html");
+const OTHER_ASSET: &str = "assets/editor/Other.acaciadata";
 
 #[derive(Clone, Copy)]
 enum Backend {
@@ -43,6 +55,7 @@ fn palette_editor(
     .unwrap();
     std::fs::create_dir_all(project.path().join("assets/editor")).unwrap();
     std::fs::write(project.path().join(PALETTE_DOCUMENT), PALETTE_MARKUP).unwrap();
+    std::fs::write(project.path().join(SWATCH_DOCUMENT), SWATCH_MARKUP).unwrap();
     let worker = std::path::PathBuf::from(
         std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
             .expect("the editor UI recipe supplies the fixture worker"),
@@ -55,6 +68,16 @@ fn palette_editor(
     )
     .unwrap();
     imports.import_all().unwrap();
+    let mut editor = EditorState::default();
+    editor.set_project("Palette", project.path().display().to_string(), "Loaded");
+    for (asset, data_type) in [(SWATCH_ASSET, "PaletteSwatch"), (OTHER_ASSET, "OtherData")] {
+        std::fs::write(
+            project.path().join(asset),
+            format!("type = \"{data_type}\"\n"),
+        )
+        .unwrap();
+        acacia_editor::project::register_project_asset(&imports, &mut editor, asset).unwrap();
+    }
     imports.shutdown().unwrap();
     let build = tempfile::tempdir().unwrap();
     let assembly = match backend {
@@ -91,8 +114,6 @@ fn palette_editor(
             None
         }
     };
-    let mut editor = EditorState::default();
-    editor.set_project("Palette", project.path().display().to_string(), "Loaded");
     let (mut app, thread, entity) = service_fixture_with(EditorSession::from_state(editor));
     thread
         .handle()
@@ -116,13 +137,22 @@ fn palette_editor(
 /// session frame; this driver has no app, so it carries both over the way the
 /// app does.
 fn open_palette(app: &mut App, thread: &SessionThread) -> [f32; 4] {
-    let declarations = thread
+    thread
         .handle()
         .with_services(|services| {
             services.dock().borrow_mut().open_or_select_panel(PALETTE);
             services.sync_extension_windows();
-            EditorDeclarationSnapshot::from_services(services)
         })
+        .unwrap();
+    show_palette(app, thread)
+}
+
+/// Bring the palette the session has opened into the leaf that shows the
+/// viewport, and return the panel's content rect within the dock area.
+fn show_palette(app: &mut App, thread: &SessionThread) -> [f32; 4] {
+    let declarations = thread
+        .handle()
+        .with_services(|services| EditorDeclarationSnapshot::from_services(services))
         .unwrap();
     app.world.resource_mut::<EditorAuthoring>().declarations = declarations;
     let frame = app
@@ -358,6 +388,101 @@ fn window_document_in_the_same_frame(backend: Backend) {
             .iter()
             .all(|view| view.declaration_id == PALETTE && view.error.is_none())
     );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// Choose Open from the asset browser's context menu of `asset`.
+fn open_from_asset_menu(app: &mut App, entity: acacia_core::Entity, asset: &str) {
+    asset_actions::context(app, entity, Some(asset));
+    let request = app
+        .world
+        .resource_mut::<WindowMenus>()
+        .take_context_requests()
+        .pop()
+        .unwrap();
+    assert!(app.world.resource_mut::<WindowMenus>().finish_context(
+        request.window,
+        request.id,
+        Ok(Some("asset-open".into()))
+    ));
+    run_until_idle(app);
+}
+
+/// Open from the asset menu hands an asset the palette declares to the palette:
+/// the window opens for it and loads its document, and once that document is
+/// mounted the same window answers the asset again. An asset no window declares
+/// still opens in the operating system.
+#[test]
+fn managed_window_opens_the_asset_it_declares() {
+    window_opens_the_asset_it_declares(Backend::CoreClr);
+}
+
+#[test]
+fn rust_window_opens_the_asset_it_declares() {
+    window_opens_the_asset_it_declares(Backend::Rust);
+}
+
+fn window_opens_the_asset_it_declares(backend: Backend) {
+    let _turn = managed_session_turn();
+    let (_dirs, mut app, thread, entity) = palette_editor(backend);
+    app.world.resource_mut::<WindowMenus>().set_native(true);
+    run_until_idle(&mut app);
+    let snapshot = thread.handle().read().snapshot;
+    let asset_id = |path: &str| {
+        snapshot
+            .assets
+            .iter()
+            .find(|asset| asset.path == path)
+            .unwrap()
+            .id
+            .clone()
+    };
+    let (swatch, other) = (asset_id(SWATCH_ASSET), asset_id(OTHER_ASSET));
+    let window = |thread: &SessionThread| {
+        thread
+            .handle()
+            .with_services(|services| services.extension_window_content(PALETTE).unwrap())
+            .unwrap()
+    };
+
+    open_from_asset_menu(&mut app, entity, &other);
+    assert!(
+        matches!(
+            app.world.resource_mut::<EditorPlatform>().requests.pop(),
+            Some(PlatformRequest::AssetSource { relative, reveal: false, .. }) if relative == OTHER_ASSET
+        ),
+        "an asset no window declares opens in the operating system"
+    );
+
+    open_from_asset_menu(&mut app, entity, &swatch);
+    assert!(
+        app.world.resource::<EditorPlatform>().requests.is_empty(),
+        "a declared asset does not reach the operating system"
+    );
+    let opened = window(&thread);
+    assert_eq!(opened.document.as_deref(), Some(SWATCH_DOCUMENT));
+    assert_eq!(opened.repaints, 1);
+    show_palette(&mut app, &thread);
+    let status = |app: &App| {
+        let store = app.world.resource::<UiDocumentStore>();
+        let (_, document) = store
+            .iter()
+            .find(|(_, document)| document.element_handle("swatch-status").is_some())
+            .unwrap_or_else(|| panic!("no canvas presents {SWATCH_DOCUMENT} in its panel"));
+        let status = document.element_handle("swatch-status").unwrap();
+        acacia_ui::presentation_text(document, status).unwrap()
+    };
+    assert_eq!(status(&app), "idle", "the window's document mounts");
+
+    open_from_asset_menu(&mut app, entity, &swatch);
+    let answered = window(&thread);
+    assert_eq!(
+        answered.instance, opened.instance,
+        "the open window answers"
+    );
+    assert_eq!(answered.repaints, 2);
+    assert_eq!(status(&app), format!("{swatch} {SWATCH_ASSET}"));
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

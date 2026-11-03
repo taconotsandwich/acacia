@@ -38,6 +38,24 @@ impl EditorServices {
             }
         }
     }
+    pub(super) fn provider_window_asset_opened(
+        &self,
+        id: &str,
+        asset: &str,
+        path: &str,
+    ) -> Result<(), String> {
+        match self.extension_window_provider(id)? {
+            ExtensionProvider::CoreClr => managed_editor::window_asset_opened(id, asset, path)
+                .map_err(|error| error.to_string()),
+            provider => self
+                .call_rust_editor(
+                    provider,
+                    "windowAssetOpened",
+                    json!({"id": id, "asset": asset, "path": path}),
+                )
+                .map(|_| ()),
+        }
+    }
     pub(super) fn complete_provider_window_close(
         &self,
         prompt: &WindowClosePrompt,

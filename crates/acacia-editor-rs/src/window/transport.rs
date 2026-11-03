@@ -56,6 +56,16 @@ impl Windows {
                 self.complete_close(arguments)?;
                 Ok(Value::Null)
             }
+            "windowAssetOpened" => {
+                let window = arguments["id"].as_str().ok_or("Missing window id")?;
+                let asset = arguments["asset"].as_str().ok_or("Missing asset id")?;
+                let path = arguments["path"].as_str().ok_or("Missing asset path")?;
+                let entry = self
+                    .get(window)
+                    .ok_or_else(|| format!("Editor window '{window}' is not open"))?;
+                self.with_code(&entry, |code| code.asset_opened(asset, path))?;
+                Ok(Value::Null)
+            }
             "windowVisibility" => {
                 let ids = serde_json::from_value::<Vec<String>>(arguments.clone())
                     .map_err(|error| error.to_string())?;

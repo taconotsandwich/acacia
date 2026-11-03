@@ -86,6 +86,17 @@ pub trait EditorWindow: Sized + 'static {
     fn on_became_invisible(&mut self, _window: &WindowHandle) -> Result<(), String> {
         Ok(())
     }
+    /// The asset browser opened an asset this window declares in `opens`:
+    /// its id and its project-relative path. A window opened for the asset
+    /// has run `create_gui`, but its document is not mounted yet.
+    fn on_asset_opened(
+        &mut self,
+        _window: &WindowHandle,
+        _asset: &str,
+        _path: &str,
+    ) -> Result<(), String> {
+        Ok(())
+    }
     fn save_changes_message(&self) -> String {
         "Save your changes before closing?".into()
     }
@@ -175,6 +186,7 @@ impl WindowHandle {
 #[doc(hidden)]
 pub trait WindowInstance {
     fn invoke(&mut self, callback: &str) -> Result<(), String>;
+    fn asset_opened(&mut self, asset: &str, path: &str) -> Result<(), String>;
     fn action(&mut self, action: UiAction<'_>) -> Result<(), String>;
     fn capture(&mut self) -> Result<Vec<u8>, String>;
     fn restore(&mut self, value: &[u8]) -> Result<(), String>;
@@ -206,6 +218,9 @@ impl<T: EditorWindow> WindowInstance for Instance<T> {
             "closed" => self.value.on_closed(window),
             _ => Err("Unknown editor window callback".into()),
         }
+    }
+    fn asset_opened(&mut self, asset: &str, path: &str) -> Result<(), String> {
+        self.value.on_asset_opened(self.gui.window(), asset, path)
     }
     fn action(&mut self, action: UiAction<'_>) -> Result<(), String> {
         self.gui.dispatch(&mut self.value, action)

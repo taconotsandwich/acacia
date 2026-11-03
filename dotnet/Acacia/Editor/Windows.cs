@@ -27,7 +27,14 @@ public sealed record EditorWindowDescriptor(
     string Title,
     string Category,
     DockArea DefaultDockArea,
-    EditorWindowInstances Instances = EditorWindowInstances.Single);
+    EditorWindowInstances Instances = EditorWindowInstances.Single,
+    IReadOnlyList<EditorWindowOpens>? Opens = null);
+
+/// <summary>
+/// An asset a window opens: its data type and its file extension, without the
+/// dot. When several windows open one asset, the lowest <paramref name="Order"/> opens it.
+/// </summary>
+public sealed record EditorWindowOpens(string DataType, string Extension, int Order = 0);
 
 public sealed record CommandDescriptor(
     string Id,
@@ -111,10 +118,19 @@ public abstract class EditorWindow
     protected virtual void OnBecameVisible() { }
     protected virtual void OnBecameInvisible() { }
 
+    /// <summary>
+    /// The asset browser opened an asset this window declares in
+    /// <see cref="EditorWindowDescriptor.Opens"/>: its id and its
+    /// project-relative path. A window opened for the asset has run
+    /// <see cref="CreateGUI"/>, but its document is not mounted yet.
+    /// </summary>
+    protected virtual void OnAssetOpened(string assetId, string path) { }
+
     internal void HierarchyChanged() => OnHierarchyChanged();
     internal void ProjectChanged() => OnProjectChanged();
     internal void BecameVisible() => OnBecameVisible();
     internal void BecameInvisible() => OnBecameInvisible();
+    internal void AssetOpened(string assetId, string path) => OnAssetOpened(assetId, path);
 
     public void Repaint() => EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT, EditorApi.Arg("window", this));
 

@@ -37,6 +37,7 @@ fn window_entry(plugin: &'static str, id: &'static str) -> EditorDeclaration {
             category: "Fixture",
             default_dock_area: "Left",
             instances: Default::default(),
+            opens: &[],
         }),
     }
 }

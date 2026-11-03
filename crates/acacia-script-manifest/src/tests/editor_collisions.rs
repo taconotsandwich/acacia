@@ -324,6 +324,7 @@ fn command_references_and_ids_from_different_kinds_do_not_conflict() {
             category: "Game".to_string(),
             default_dock_area: "Left".to_string(),
             instances: Default::default(),
+            opens: vec![],
         }],
         menu_items: vec![MenuItemDeclaration {
             path: "Tools/Command".to_string(),
@@ -373,12 +374,49 @@ fn invalid_incoming_declaration_leaves_original_unchanged() {
             category: "Game".to_string(),
             default_dock_area: "Unknown".to_string(),
             instances: Default::default(),
+            opens: vec![],
         }],
         ..ManagedEditorDeclarations::default()
     };
 
     assert!(left.append(right, "managed plugin", "Rust plugin").is_err());
     assert_eq!(left, before);
+}
+
+#[test]
+fn window_opens_parse_with_defaults_and_need_a_data_type_and_a_bare_extension() {
+    let document = |opens: serde_json::Value| {
+        parse_declarations(
+            &json!({
+                "windows": [{"id": "palette", "title": "Palette", "category": "Tools", "defaultDockArea": "Left", "opens": opens}]
+            })
+            .to_string(),
+        )
+    };
+    assert_eq!(
+        document(json!([{"dataType": "PaletteData", "extension": "acaciadata"}]))
+            .unwrap()
+            .windows[0]
+            .opens,
+        [EditorWindowOpens {
+            data_type: "PaletteData".to_string(),
+            extension: "acaciadata".to_string(),
+            order: 0,
+        }]
+    );
+    for (data_type, extension) in [
+        ("", "acaciadata"),
+        (" ", "acaciadata"),
+        ("PaletteData", ""),
+        ("PaletteData", ".acaciadata"),
+        ("PaletteData", "a/b"),
+    ] {
+        let error = document(json!([{"dataType": data_type, "extension": extension}])).unwrap_err();
+        assert!(
+            matches!(error, DeclarationError::InvalidWindowOpens { .. }),
+            "{error}"
+        );
+    }
 }
 
 #[test]

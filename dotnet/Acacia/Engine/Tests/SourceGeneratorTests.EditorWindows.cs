@@ -76,6 +76,48 @@ public partial class SourceGeneratorTests
     }
 
     [Fact]
+    public void EditorWindowAttribute_DeclaresTheAssetsItOpens()
+    {
+        EditorFixture fixture = RunEditorGenerator("""
+            using Acacia.Editor;
+            using Acacia.Editor.Windows;
+
+            [EditorWindow("acme.palette", Opens = new[] { "PaletteData|acaciadata|2", "SwatchData|swatch|-1" })]
+            public sealed class Palette : EditorWindow { }
+            """);
+
+        Assert.Empty(fixture.Errors);
+        fixture.Run(declared => Assert.Equal(new[]
+        {
+            "window Palette creatable []",
+            "declared acme.palette|Palette|General|Right|Single",
+            "opens acme.palette|PaletteData|acaciadata|2",
+            "opens acme.palette|SwatchData|swatch|-1",
+        }, declared.Entries));
+    }
+
+    [Theory]
+    [InlineData("PaletteData|acaciadata")]
+    [InlineData("PaletteData|acaciadata|2|extra")]
+    [InlineData(" |acaciadata|2")]
+    [InlineData("PaletteData||2")]
+    [InlineData("PaletteData|.acaciadata|2")]
+    [InlineData("PaletteData|acacia/data|2")]
+    [InlineData("PaletteData|acaciadata|first")]
+    public void InvalidEditorWindowOpens_IsCompileError(string entry)
+    {
+        EditorFixture fixture = RunEditorGenerator($$"""
+            using Acacia.Editor;
+            using Acacia.Editor.Windows;
+
+            [EditorWindow("acme.palette", Opens = new[] { "{{entry}}" })]
+            public sealed class Palette : EditorWindow { }
+            """);
+
+        Assert.Single(fixture.Errors, error => error.Id == "ACACIA701" && error.GetMessage().Contains("Opens entry"));
+    }
+
+    [Fact]
     public void InvalidEditorWindowAttribute_IsCompileError()
     {
         EditorFixture fixture = RunEditorGenerator("""

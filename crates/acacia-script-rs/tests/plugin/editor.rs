@@ -84,7 +84,8 @@ fn declared(kind: EditorDeclarationKind) -> EditorDeclaration {
     title = "Palette",
     category = "Tools",
     dock = "Left",
-    instances = "Multiple"
+    instances = "Multiple",
+    opens = [("PaletteData", "acaciadata", 2), ("SwatchData", "swatch", -1)]
 )]
 #[allow(dead_code)]
 struct PaletteWindow;
@@ -95,15 +96,38 @@ struct NotesWindow;
 
 #[test]
 fn editor_window_attributes_declare_options_and_defaults() {
-    use acacia_script_rs::editor::EditorWindowInstances::{Multiple, Single};
-    for (id, title, category, dock, instances) in [
-        ("tests.window.palette", "Palette", "Tools", "Left", Multiple),
+    use acacia_script_rs::editor::{
+        EditorWindowInstances::{Multiple, Single},
+        EditorWindowOpens,
+    };
+    const PALETTE_OPENS: &[EditorWindowOpens] = &[
+        EditorWindowOpens {
+            data_type: "PaletteData",
+            extension: "acaciadata",
+            order: 2,
+        },
+        EditorWindowOpens {
+            data_type: "SwatchData",
+            extension: "swatch",
+            order: -1,
+        },
+    ];
+    for (id, title, category, dock, instances, opens) in [
+        (
+            "tests.window.palette",
+            "Palette",
+            "Tools",
+            "Left",
+            Multiple,
+            PALETTE_OPENS,
+        ),
         (
             "tests.window.notes",
             "NotesWindow",
             "General",
             "Right",
             Single,
+            &[],
         ),
     ] {
         assert!(
@@ -114,6 +138,7 @@ fn editor_window_attributes_declare_options_and_defaults() {
                     category,
                     default_dock_area: dock,
                     instances,
+                    opens,
                 }
             )))
         );

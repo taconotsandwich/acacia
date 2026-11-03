@@ -48,7 +48,8 @@ public static partial class EditorPluginBootstrap
             descriptor.Title,
             descriptor.Category,
             descriptor.DefaultDockArea.ToString(),
-            descriptor.Instances.ToString());
+            descriptor.Instances.ToString(),
+            descriptor.Opens ?? []);
 
     private static CommandDeclaration ToDto(CommandDescriptor descriptor) =>
         new(descriptor.Id, descriptor.DisplayName, descriptor.Category, descriptor.Description);
@@ -193,7 +194,8 @@ internal sealed record EditorWindowDeclaration(
     string Title,
     string Category,
     string DefaultDockArea,
-    string Instances);
+    string Instances,
+    IReadOnlyList<EditorWindowOpens> Opens);
 
 internal sealed record CommandDeclaration(
     string Id,

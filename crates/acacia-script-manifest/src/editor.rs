@@ -126,6 +126,20 @@ pub struct EditorWindowDeclaration {
     pub default_dock_area: String,
     #[serde(default)]
     pub instances: EditorWindowInstances,
+    /// The assets this window opens from the asset browser.
+    #[serde(default)]
+    pub opens: Vec<EditorWindowOpens>,
+}
+
+/// An asset a window opens: its data type and its file extension, without the
+/// dot. When several windows open one asset, the lowest `order` opens it.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EditorWindowOpens {
+    pub data_type: String,
+    pub extension: String,
+    #[serde(default)]
+    pub order: i32,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -374,6 +388,20 @@ fn validate_declarations_as(
     validate_declaration_identities([(declarations, producer)], true)
 }
 
+/// Why a window cannot open this data type and extension, if it cannot.
+pub fn window_opens_error(data_type: &str, extension: &str) -> Option<&'static str> {
+    if data_type.trim().is_empty() {
+        return Some("the data type is empty");
+    }
+    if extension.is_empty()
+        || extension.starts_with('.')
+        || extension.contains(|c: char| c.is_whitespace() || c == '/' || c == '\\')
+    {
+        return Some("the extension must be a file extension without its dot");
+    }
+    None
+}
+
 fn validate_declaration_values(
     declarations: &ManagedEditorDeclarations,
 ) -> Result<(), DeclarationError> {
@@ -429,6 +457,16 @@ fn validate_declaration_values(
                 });
             }
         }
+        for opens in &declaration.opens {
+            if let Some(reason) = window_opens_error(&opens.data_type, &opens.extension) {
+                return Err(DeclarationError::InvalidWindowOpens {
+                    id: declaration.id.clone(),
+                    data_type: opens.data_type.clone(),
+                    extension: opens.extension.clone(),
+                    reason,
+                });
+            }
+        }
     }
     for declaration in &declarations.tools {
         let builtin = declaration.engine
@@ -469,6 +507,15 @@ pub enum DeclarationError {
     UnsupportedDimension { id: String, dimension: String },
     #[error("editor window '{id}' has unsupported dock area '{area}'")]
     UnsupportedDockArea { id: String, area: String },
+    #[error(
+        "editor window '{id}' opens '{data_type}' assets with extension '{extension}': {reason}"
+    )]
+    InvalidWindowOpens {
+        id: String,
+        data_type: String,
+        extension: String,
+        reason: &'static str,
+    },
     #[error(
         "editor tool '{id}' has icon '{icon}', which is not a project or package asset path: {reason}"
     )]

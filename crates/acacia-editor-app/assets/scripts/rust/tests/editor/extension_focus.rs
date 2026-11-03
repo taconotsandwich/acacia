@@ -227,6 +227,7 @@ fn native_menu_accelerators_follow_the_focused_declared_binding() {
                             category: "Test".into(),
                             default_dock_area: "Right".into(),
                             instances: Default::default(),
+                            opens: vec![],
                         }],
                         commands: ["fixture.next", "fixture.global"]
                             .into_iter()

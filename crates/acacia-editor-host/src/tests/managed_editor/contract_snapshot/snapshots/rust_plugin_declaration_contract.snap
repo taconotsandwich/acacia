@@ -9,7 +9,8 @@ expression: document
       "title": "Fixture Notes",
       "category": "Fixture",
       "defaultDockArea": "Right",
-      "instances": "Single"
+      "instances": "Single",
+      "opens": []
     }
   ],
   "commands": [

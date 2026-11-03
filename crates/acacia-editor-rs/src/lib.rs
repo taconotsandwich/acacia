@@ -25,6 +25,7 @@ pub use panels::{EditorOverlay, EditorOverlayDeclaration, EditorOverlayRegistry,
 mod window;
 #[cfg(feature = "plugin")]
 mod window_state;
+pub use acacia_script_manifest::editor::EditorWindowOpens;
 #[cfg(feature = "plugin")]
 pub use acacia_script_rs::editor::editor_window;
 #[cfg(feature = "plugin")]

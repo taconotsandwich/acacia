@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -60,6 +61,7 @@ namespace Acacia.SourceGenerator
             string category = "General";
             string? dock = "Right";
             string? instances = "Single";
+            string opens = "";
             foreach (KeyValuePair<string, TypedConstant> argument in attribute.NamedArguments)
             {
                 if (argument.Key == "Title" && argument.Value.Value is string value && !string.IsNullOrWhiteSpace(value))
@@ -70,6 +72,17 @@ namespace Acacia.SourceGenerator
                     dock = area >= 0 && area < EditorDockAreas.Length ? EditorDockAreas[area] : null;
                 else if (argument.Key == "Instances" && argument.Value.Value is int policy)
                     instances = policy >= 0 && policy < EditorWindowPolicies.Length ? EditorWindowPolicies[policy] : null;
+                else if (argument.Key == "Opens" && argument.Value.Kind == TypedConstantKind.Array)
+                {
+                    foreach (TypedConstant entry in argument.Value.Values)
+                    {
+                        string? literal = WindowOpensLiteral(entry.Value as string);
+                        if (literal is null)
+                            error ??= $"[EditorWindow] class '{name}': Opens entry '{entry.Value}' must be \"DataType|extension|order\", with a data type, an extension without its dot and a whole order.";
+                        else
+                            opens += (opens.Length == 0 ? "" : ", ") + literal;
+                    }
+                }
             }
 
             if (error is null && dock is null)
@@ -87,7 +100,29 @@ namespace Acacia.SourceGenerator
                 + SymbolDisplay.FormatLiteral(title, true) + ", "
                 + SymbolDisplay.FormatLiteral(category, true) + ", global::"
                 + EditorWindowsNamespace + ".DockArea." + dock + ", global::"
-                + EditorWindowsNamespace + ".EditorWindowInstances." + instances + ")";
+                + EditorWindowsNamespace + ".EditorWindowInstances." + instances
+                + (opens.Length == 0
+                    ? ""
+                    : ", new global::" + EditorWindowsNamespace + ".EditorWindowOpens[] { " + opens + " }")
+                + ")";
+        }
+
+        // One "DataType|extension|order" entry of EditorWindowAttribute.Opens as
+        // a constructor call, or null when it does not read as one.
+        private static string? WindowOpensLiteral(string? entry)
+        {
+            string[] parts = (entry ?? "").Split('|');
+            if (parts.Length != 3
+                || string.IsNullOrWhiteSpace(parts[0])
+                || parts[1].Length == 0
+                || parts[1].StartsWith(".", StringComparison.Ordinal)
+                || parts[1].IndexOfAny(new[] { ' ', '\t', '/', '\\' }) >= 0
+                || !int.TryParse(parts[2], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int order))
+                return null;
+            return "new global::" + EditorWindowsNamespace + ".EditorWindowOpens("
+                + SymbolDisplay.FormatLiteral(parts[0], true) + ", "
+                + SymbolDisplay.FormatLiteral(parts[1], true) + ", "
+                + order.ToString(CultureInfo.InvariantCulture) + ")";
         }
     }
 }
