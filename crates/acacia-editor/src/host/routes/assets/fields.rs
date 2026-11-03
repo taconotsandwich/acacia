@@ -50,7 +50,7 @@ impl EditorSession {
 }
 
 /// One item of the `edits` argument.
-struct RouteEdit {
+pub(in crate::host) struct RouteEdit {
     path: String,
     action: RouteAction,
 }
@@ -61,7 +61,7 @@ enum RouteAction {
 }
 
 impl RouteEdit {
-    fn parse(item: &EditorHostValue) -> Result<Self, String> {
+    pub(in crate::host) fn parse(item: &EditorHostValue) -> Result<Self, String> {
         let EditorHostValue::Object(fields) = item else {
             return Err("requires every 'edits' item to be an object".to_string());
         };
@@ -91,7 +91,7 @@ impl RouteEdit {
         Ok(Self { path, action })
     }
 
-    fn edit(&self) -> DataFieldEdit<'_> {
+    pub(in crate::host) fn edit(&self) -> DataFieldEdit<'_> {
         match &self.action {
             RouteAction::Set(value) => DataFieldEdit::Set {
                 path: &self.path,
@@ -118,7 +118,7 @@ fn index(
     .ok_or_else(|| format!("requires the edit of '{path}' to give '{name}' as an index"))
 }
 
-fn invalid(request: &EditorHostRequest, message: String) -> EditorHostResponse {
+pub(in crate::host) fn invalid(request: &EditorHostRequest, message: String) -> EditorHostResponse {
     EditorHostResponse::error(
         EditorHostErrorKind::InvalidArguments,
         format!("Route '{}' {message}.", request.api),

@@ -13,9 +13,9 @@ use acacia_editor_protocol::routes::{
 };
 
 /// Every route spec declared across `ROUTE_GROUPS`.
-const TOTAL_ROUTES: usize = 191;
+const TOTAL_ROUTES: usize = 193;
 /// Routes reachable on the host surface (`Host` plus `Override` bindings).
-const HOST_BOUND_ROUTES: usize = 178;
+const HOST_BOUND_ROUTES: usize = 180;
 /// Routes reachable on the live surface (`Live` plus `Override` bindings).
 const LIVE_BOUND_ROUTES: usize = 15;
 /// Routes that only exist on the live surface (`Live` bindings).
@@ -25,14 +25,14 @@ const OVERRIDE_ROUTES: usize = 2;
 
 /// Host-bound routes per kind.
 const HOST_QUERY: usize = 55;
-const HOST_COMMAND: usize = 69;
-const HOST_COMMAND_VALUE: usize = 52;
+const HOST_COMMAND: usize = 70;
+const HOST_COMMAND_VALUE: usize = 53;
 const HOST_JOB: usize = 2;
 
 /// Every route per kind, live-only routes included.
 const TOTAL_QUERY: usize = 58;
-const TOTAL_COMMAND: usize = 70;
-const TOTAL_COMMAND_VALUE: usize = 61;
+const TOTAL_COMMAND: usize = 71;
+const TOTAL_COMMAND_VALUE: usize = 62;
 const TOTAL_JOB: usize = 2;
 
 /// Managed route ids carry no spec; `route_ids` chains them after the specs.
@@ -51,7 +51,7 @@ const GROUP_LENGTHS: [(&str, usize); 15] = [
     ("assets", 40),
     ("undo", 11),
     ("world", 23),
-    ("inspection", 16),
+    ("inspection", 18),
     ("diagnostics", 7),
     ("graph", 14),
     ("jobs", 4),

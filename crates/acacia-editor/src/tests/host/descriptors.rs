@@ -89,8 +89,8 @@ fn describe_route_accepts_only_the_canonical_api_argument() {
 #[test]
 fn registry_has_one_spec_per_route_and_expected_surface_distribution() {
     let specs = route_specs().collect::<Vec<_>>();
-    assert_eq!(route_count(), 191);
-    assert_eq!(specs.len(), 191);
+    assert_eq!(route_count(), 193);
+    assert_eq!(specs.len(), 193);
 
     let apis = specs.iter().map(|spec| spec.api).collect::<BTreeSet<_>>();
     assert_eq!(apis.len(), specs.len());
@@ -112,7 +112,7 @@ fn registry_has_one_spec_per_route_and_expected_surface_distribution() {
         .iter()
         .filter(|spec| matches!(spec.binding, RouteBinding::Override { .. }))
         .count();
-    assert_eq!((host_only, live_only, overrides), (176, 13, 2));
+    assert_eq!((host_only, live_only, overrides), (178, 13, 2));
 
     assert!(matches!(
         route_spec(api::BUILD_BUILD_SCRIPTS).unwrap().binding,

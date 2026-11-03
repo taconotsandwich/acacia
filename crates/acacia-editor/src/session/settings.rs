@@ -69,12 +69,45 @@ impl EditorSession {
         )
     }
 
-    /// Journal a settings edit of `field_key` for undo/redo, or report why it
-    /// failed.
+    /// The revision of the settings file of category `category_key`, to pass to
+    /// [`Self::edit_project_settings`].
+    pub fn project_settings_revision(
+        &self,
+        category_key: &str,
+    ) -> Result<acacia_asset::Sha256Digest, project::EditorProjectError> {
+        project::project_settings_revision(&self.workspace.state, category_key)
+    }
+
+    /// Apply `edits` to the settings of `category_key` as one undo step labelled
+    /// `label`. With `expected`, they are refused unless the file still holds
+    /// that revision.
+    pub fn edit_project_settings(
+        &mut self,
+        category_key: &str,
+        expected: Option<&acacia_asset::Sha256Digest>,
+        label: &str,
+        edits: &[project::DataFieldEdit<'_>],
+    ) -> EditorCommandResult {
+        let edit = project::edit_project_settings_journaled(
+            &mut self.workspace.state,
+            category_key,
+            expected,
+            label,
+            edits,
+        );
+        self.record_setting_edit(
+            edit,
+            category_key,
+            format!("Settings {category_key} did not change."),
+        )
+    }
+
+    /// Journal a settings edit of `key`, a qualified field key or a category
+    /// key, for undo/redo, or report why it failed.
     fn record_setting_edit(
         &mut self,
         edit: Result<project::SettingsFileRewrite, project::EditorProjectError>,
-        field_key: &str,
+        key: &str,
         unchanged: String,
     ) -> EditorCommandResult {
         let operation = match edit {
@@ -90,25 +123,21 @@ impl EditorSession {
             return EditorCommandResult::no_op(unchanged, "settings", refresh_hints);
         }
         self.workspace.record_settings_operation(operation);
-        let user_preference = field_key.split_once('/').is_some_and(|(key, _)| {
-            self.workspace
-                .state
-                .settings_categories()
-                .iter()
-                .any(|category| {
-                    category.key == key && category.scope == acacia_app::SettingsScope::User
-                })
-        });
+        let category_key = key.split_once('/').map_or(key, |(category, _)| category);
+        let user_preference = self
+            .workspace
+            .state
+            .settings_categories()
+            .iter()
+            .any(|category| {
+                category.key == category_key && category.scope == acacia_app::SettingsScope::User
+            });
         if self.play_session_state().is_active() && !user_preference {
             self.push_console_entry(crate::state::ConsoleEntry::info(
                 "Settings change applies on next play.",
                 "settings",
             ));
         }
-        EditorCommandResult::succeeded(
-            format!("Edited setting {field_key}."),
-            "settings",
-            refresh_hints,
-        )
+        EditorCommandResult::succeeded(format!("Edited setting {key}."), "settings", refresh_hints)
     }
 }
