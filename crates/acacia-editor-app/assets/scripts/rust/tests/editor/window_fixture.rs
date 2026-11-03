@@ -3,7 +3,6 @@
 //! window to the same behavior.
 
 use super::*;
-use acacia_editor::{session::EditorSession, state::EditorState};
 use acacia_editor_host::managed_editor::{
     fixture::{build_fixture_assembly, managed_editor_dir},
     presentation::EditorDeclarationSnapshot,
@@ -34,10 +33,15 @@ pub(super) struct WindowEditor {
     pub app: App,
     pub thread: SessionThread,
     pub canvas: acacia_core::Entity,
-    _dirs: [tempfile::TempDir; 2],
+    project: tempfile::TempDir,
+    _build: tempfile::TempDir,
 }
 
 impl WindowEditor {
+    pub fn project(&self) -> &std::path::Path {
+        self.project.path()
+    }
+
     /// Read the window's document back.
     pub fn read<R>(&self, read: impl FnOnce(&acacia_ui::MountedUiInstance) -> R) -> R {
         let store = self.app.world.resource::<UiDocumentStore>();
@@ -126,9 +130,8 @@ pub(super) fn open_plugin_window(
             None
         }
     };
-    let mut editor = EditorState::default();
-    editor.set_project("Window", project.path().display().to_string(), "Loaded");
-    let (mut app, thread, entity) = service_fixture_with(EditorSession::from_state(editor));
+    let (_, session) = acacia_editor_host::project_init::open_project(project.path()).unwrap();
+    let (mut app, thread, entity) = service_fixture_with(session);
     thread
         .handle()
         .with_services(move |services| {
@@ -166,7 +169,8 @@ pub(super) fn open_plugin_window(
         app,
         thread,
         canvas,
-        _dirs: [project, build],
+        project,
+        _build: build,
     }
 }
 

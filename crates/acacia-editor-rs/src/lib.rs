@@ -3,6 +3,8 @@ mod lighting;
 pub use lighting::EditorLighting;
 mod context;
 #[cfg(feature = "plugin")]
+mod curve;
+#[cfg(feature = "plugin")]
 mod gui;
 #[cfg(feature = "plugin")]
 mod inspectors;
@@ -28,6 +30,11 @@ pub use acacia_script_rs::editor::editor_window;
 #[cfg(feature = "plugin")]
 pub use acacia_script_rs::serializable;
 pub use acacia_ui_api as ui;
+#[cfg(feature = "plugin")]
+pub use curve::{
+    CurveAxis, CurveDomain, CurveEdit, CurveEditKind, CurveEditor, CurvePoint, CurveSurface,
+    CurveView, bind_curve,
+};
 #[cfg(feature = "plugin")]
 pub use gui::{
     BindingWrite, CollectionChange, CollectionField, CollectionKey, CollectionRecord, EditorGui,

@@ -1,0 +1,279 @@
+use super::{CurveDomain, CurveEditor, CurveSurface, editor::CurveEdit};
+use crate::{EditorGui, StyleValue, UiAction, UiPresentation};
+use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton};
+use std::rc::Rc;
+
+/// One pooled handle as last written: where it stands, and whether selected.
+type Slot = Option<([f32; 2], bool)>;
+
+/// The elements of one mounted document, and what was last written to them.
+pub(super) struct Presented {
+    points: Vec<UiElementId>,
+    inserts: Vec<UiElementId>,
+    sent_points: Vec<Slot>,
+    sent_inserts: Vec<Slot>,
+    line: Option<String>,
+    readout: Option<String>,
+}
+
+fn pool(
+    ui: &UiPresentation,
+    id: &str,
+    part: &str,
+    count: usize,
+) -> Result<Vec<UiElementId>, String> {
+    (0..count)
+        .map(|index| {
+            let name = format!("{id}-{part}-{index}");
+            ui.find_element(&name)?
+                .ok_or_else(|| format!("The curve document has no element '{name}'"))
+        })
+        .collect()
+}
+
+impl<D: CurveDomain> CurveEditor<D> {
+    /// Bring the document up to date, writing only what changed. A window
+    /// calls this once its document can have mounted, as from `on_update`; a
+    /// control bound with [`bind_curve`] then keeps itself current. Before the
+    /// document mounts there is nothing to write.
+    pub fn present(&mut self, ui: &UiPresentation) -> Result<(), String> {
+        let Some(document) = ui.document_instance()? else {
+            return Ok(());
+        };
+        let id = self.surface.id.clone();
+        if self.mounted != Some(document) || self.presented.is_none() {
+            let capacity = self.surface.capacity;
+            self.presented = Some(Presented {
+                points: pool(ui, &id, "point", capacity)?,
+                inserts: pool(ui, &id, "insert", capacity.saturating_sub(1))?,
+                sent_points: vec![None; capacity],
+                sent_inserts: vec![None; capacity.saturating_sub(1)],
+                line: None,
+                readout: None,
+            });
+            self.mounted = Some(document);
+            // A fresh document shows every pooled handle until told otherwise.
+            let presented = self.presented.as_mut().unwrap();
+            for element in presented.points.iter().chain(&presented.inserts) {
+                ui.set_visible(*element, false)?;
+            }
+        }
+        let points = self.point_handles();
+        let inserts = self.insert_handles();
+        let selected = self.selected();
+        let line = self.line_path();
+        let readout = self.readout();
+        let (left, top) = (self.surface.left, self.surface.top);
+        let half = self.surface.handle / 2.0;
+        let presented = self.presented.as_mut().unwrap();
+        if presented.line.as_ref() != Some(&line) {
+            ui.set_binding(&format!("{id}-line"), line.as_str())?;
+            presented.line = Some(line);
+        }
+        if presented.readout.as_ref() != Some(&readout) {
+            ui.set_binding(&format!("{id}-readout"), readout.as_str())?;
+            presented.readout = Some(readout);
+        }
+        let place = |element: UiElementId, sent: &mut Slot, wanted: Slot| {
+            if *sent == wanted {
+                return Ok::<_, String>(());
+            }
+            match wanted {
+                None => {
+                    ui.set_visible(element, false)?;
+                }
+                Some(([x, y], chosen)) => {
+                    if sent.is_none() {
+                        ui.set_visible(element, true)?;
+                    }
+                    if sent.is_none_or(|(at, _)| at != [x, y]) {
+                        ui.set(element, left, &StyleValue::Pixels(x - half))?;
+                        ui.set(element, top, &StyleValue::Pixels(y - half))?;
+                    }
+                    if sent.is_none_or(|(_, was)| was != chosen) {
+                        ui.set_class(element, "selected", chosen)?;
+                    }
+                }
+            }
+            *sent = wanted;
+            Ok(())
+        };
+        for (index, element) in presented.points.iter().enumerate() {
+            let wanted = points
+                .get(index)
+                .copied()
+                .flatten()
+                .map(|at| (at, selected == Some(index)));
+            place(*element, &mut presented.sent_points[index], wanted)?;
+        }
+        if let Some(inserts) = inserts {
+            for (index, element) in presented.inserts.iter().enumerate() {
+                let wanted = inserts.get(index).copied().flatten().map(|at| (at, false));
+                place(*element, &mut presented.sent_inserts[index], wanted)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// How much one zoom button multiplies the view's zoom by.
+const ZOOM_STEP: f64 = 2.0;
+
+/// Answer the document's curve actions: `editor` reaches the window's control,
+/// and `commit` writes each finished gesture through the journaled route that
+/// owns the curve. A commit that fails puts the curve back as the document
+/// still holds it, and reports the failure.
+pub fn bind_curve<T, D>(
+    gui: &EditorGui<T>,
+    surface: &CurveSurface,
+    editor: fn(&mut T) -> &mut CurveEditor<D>,
+    commit: impl Fn(&mut T, &EditorGui<T>, &CurveEdit<D::Interpolation>) -> Result<(), String> + 'static,
+) -> Result<(), String>
+where
+    T: 'static,
+    D: CurveDomain,
+{
+    let (id, capacity) = (surface.id.as_str(), surface.capacity);
+    let commit = Rc::new(commit);
+    let finish = move |window: &mut T,
+                       gui: &EditorGui<T>,
+                       edit: Option<CurveEdit<D::Interpolation>>|
+          -> Result<(), String> {
+        let written = edit.map_or(Ok(()), |edit| {
+            commit(window, gui, &edit).inspect_err(|_| {
+                let _ = editor(window).set_points(edit.previous.clone());
+            })
+        });
+        editor(window).present(&gui.presentation()?)?;
+        written
+    };
+    for index in 0..capacity {
+        let finish = finish.clone();
+        gui.on_action(
+            &format!("{id}-point-{index}"),
+            move |window, gui, action| match gesture(editor(window), action, |editor, at| {
+                editor.press_point(index, at)
+            }) {
+                Gesture::Unrelated => Ok(()),
+                Gesture::Preview => finish(window, gui, None),
+                Gesture::Finished(edit) => finish(window, gui, edit),
+            },
+        )?;
+    }
+    for index in 0..capacity.saturating_sub(1) {
+        let finish = finish.clone();
+        gui.on_action(
+            &format!("{id}-insert-{index}"),
+            move |window, gui, action| match gesture(editor(window), action, |editor, at| {
+                editor.press_insert(index, at)
+            }) {
+                Gesture::Unrelated => Ok(()),
+                Gesture::Preview => finish(window, gui, None),
+                Gesture::Finished(edit) => finish(window, gui, edit),
+            },
+        )?;
+    }
+    let cancel = finish.clone();
+    gui.on_action(&format!("{id}-cancel"), move |window, gui, action| {
+        if action.event.what() == (UiEventId::Command, UiEventPhase::End) && editor(window).cancel()
+        {
+            cancel(window, gui, None)?;
+        }
+        Ok(())
+    })?;
+    let delete = finish.clone();
+    gui.on_action(&format!("{id}-delete"), move |window, gui, action| {
+        if action.event.what() == (UiEventId::Command, UiEventPhase::End)
+            && let Some(edit) = editor(window).delete_selected()
+        {
+            delete(window, gui, Some(edit))?;
+        }
+        Ok(())
+    })?;
+    for (name, factor) in [("in", ZOOM_STEP), ("out", 1.0 / ZOOM_STEP)] {
+        let finish = finish.clone();
+        gui.on_action(&format!("{id}-zoom-{name}"), move |window, gui, action| {
+            if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
+                editor(window).zoom(factor)?;
+                finish(window, gui, None)?;
+            }
+            Ok(())
+        })?;
+    }
+    gui.on_action(&format!("{id}-surface"), move |window, gui, action| {
+        if pan(editor(window), action) {
+            finish(window, gui, None)?;
+        }
+        Ok(())
+    })
+}
+
+enum Gesture<I> {
+    Unrelated,
+    Preview,
+    Finished(Option<CurveEdit<I>>),
+}
+
+fn gesture<D: CurveDomain>(
+    editor: &mut CurveEditor<D>,
+    action: UiAction<'_>,
+    press: impl FnOnce(&mut CurveEditor<D>, [f32; 2]) -> bool,
+) -> Gesture<D::Interpolation> {
+    let what = action.event.what();
+    if matches!(
+        what,
+        (UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End)
+    ) {
+        return if editor.cancel() {
+            Gesture::Preview
+        } else {
+            Gesture::Unrelated
+        };
+    }
+    let Ok(UiActionPayloadData::Pointer(pointer)) = action.event.payload.data() else {
+        return Gesture::Unrelated;
+    };
+    let at = [pointer.window_x, pointer.window_y];
+    match what {
+        (UiEventId::Press, UiEventPhase::Start) if pointer.button == UiPointerButton::Primary => {
+            if press(editor, at) {
+                Gesture::Preview
+            } else {
+                Gesture::Unrelated
+            }
+        }
+        (UiEventId::Hover, UiEventPhase::Update) if editor.is_dragging() => {
+            if editor.drag_to(at) {
+                Gesture::Preview
+            } else {
+                Gesture::Unrelated
+            }
+        }
+        (UiEventId::Press, UiEventPhase::End)
+            if pointer.button == UiPointerButton::Primary && editor.is_dragging() =>
+        {
+            editor.drag_to(at);
+            Gesture::Finished(editor.release())
+        }
+        _ => Gesture::Unrelated,
+    }
+}
+
+/// Follow a press on the surface itself: its travel slides the view.
+fn pan<D: CurveDomain>(editor: &mut CurveEditor<D>, action: UiAction<'_>) -> bool {
+    match action.event.what() {
+        (UiEventId::Press, UiEventPhase::Start) => editor.panning = true,
+        (UiEventId::Press, UiEventPhase::End | UiEventPhase::Cancel)
+        | (UiEventId::Mount, UiEventPhase::End) => {
+            editor.panning = false;
+        }
+        (UiEventId::Hover, UiEventPhase::Update) if editor.panning => {
+            if let Ok(UiActionPayloadData::Pointer(pointer)) = action.event.payload.data() {
+                editor.pan([pointer.delta_x, pointer.delta_y]);
+                return true;
+            }
+        }
+        _ => {}
+    }
+    false
+}
