@@ -19,9 +19,6 @@ pub enum ProjectReplacementError {
     PackageRefreshRecoveryPending,
     #[error("project replacement is unavailable: {title}")]
     UnsavedPreview { title: &'static str },
-    #[cfg(feature = "editor-package-acacia-animation3d")]
-    #[error("project replacement would discard the unsaved retarget map draft")]
-    UnsavedRetargetDraft,
     #[error(transparent)]
     Project(Box<EditorProjectError>),
     #[error("component manifest resolution failed: {0}")]
@@ -195,10 +192,6 @@ impl EditorSession {
             return Err(ProjectReplacementError::UnsavedPreview {
                 title: unsaved.prompt.title,
             });
-        }
-        #[cfg(feature = "editor-package-acacia-animation3d")]
-        if self.has_unsaved_retarget() {
-            return Err(ProjectReplacementError::UnsavedRetargetDraft);
         }
         Ok(())
     }
@@ -573,10 +566,6 @@ impl EditorSession {
         // What it shows from files the session does not own comes as read,
         // so a build from facts it already has touches no disk.
         files.fill(&mut snapshot);
-        #[cfg(feature = "editor-package-acacia-animation3d")]
-        {
-            snapshot.retarget_panel = self.retarget_snapshot();
-        }
         snapshot.log_panel = self.log_view.project(&snapshot);
         snapshot.animation_selection = self.animation_view.project(&snapshot);
         snapshot.timeline_selection = self.timeline_view.project(&snapshot);

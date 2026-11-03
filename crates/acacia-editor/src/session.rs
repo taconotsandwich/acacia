@@ -68,9 +68,6 @@ mod project_context;
 #[path = "session/query_facts.rs"]
 mod query_facts;
 mod rename;
-#[cfg(feature = "editor-package-acacia-animation3d")]
-#[path = "session/retarget.rs"]
-mod retarget;
 #[path = "session/scripts.rs"]
 mod scripts;
 #[path = "session/selection.rs"]

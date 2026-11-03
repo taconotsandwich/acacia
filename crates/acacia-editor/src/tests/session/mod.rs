@@ -68,6 +68,9 @@ mod preview_sessions;
 mod project_context;
 #[path = "project_import_service.rs"]
 mod project_import_service;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+#[path = "retarget_preview.rs"]
+mod retarget_preview;
 #[path = "settings_animation.rs"]
 mod settings_animation;
 #[path = "workflows_nodes.rs"]

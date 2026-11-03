@@ -1,5 +1,8 @@
 use super::{EditorCommandResult, EditorProjectError, EditorRefreshHint, EditorSession, project};
 
+#[path = "animation/retarget.rs"]
+mod retarget;
+
 impl EditorSession {
     pub fn select_animation_key(
         &mut self,

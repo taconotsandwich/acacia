@@ -31,8 +31,6 @@ pub enum DocumentRequest {
     None,
     SaveChanges(DocumentIntent),
     ApplyPreview(UnsavedPreview),
-    #[cfg(feature = "editor-package-acacia-animation3d")]
-    ApplyRetarget(DocumentIntent),
     ChooseWorld,
     Quit,
 }
@@ -49,8 +47,6 @@ pub struct DocumentWorkflow {
     pending: Option<DocumentIntent>,
     pending_preview: Option<PreviewOwnerId>,
     choosing_world: bool,
-    #[cfg(feature = "editor-package-acacia-animation3d")]
-    pending_retarget: bool,
 }
 
 impl DocumentWorkflow {
@@ -64,15 +60,6 @@ impl DocumentWorkflow {
             self.pending_preview = Some(unsaved.owner);
             return DocumentUpdate {
                 request: DocumentRequest::ApplyPreview(unsaved),
-                ..Default::default()
-            };
-        }
-        #[cfg(feature = "editor-package-acacia-animation3d")]
-        if session.has_unsaved_retarget() {
-            self.pending = Some(intent);
-            self.pending_retarget = true;
-            return DocumentUpdate {
-                request: DocumentRequest::ApplyRetarget(intent),
                 ..Default::default()
             };
         }
@@ -103,21 +90,6 @@ impl DocumentWorkflow {
             };
             // The answer settled this preview only: another, or the world
             // itself, may still need one before the intent can go ahead.
-            let mut update = if result.status == EditorCommandStatus::Failed {
-                DocumentUpdate::default()
-            } else {
-                self.begin(session, intent)
-            };
-            update.commands.insert(0, result);
-            return update;
-        }
-        #[cfg(feature = "editor-package-acacia-animation3d")]
-        if std::mem::take(&mut self.pending_retarget) {
-            let result = match decision {
-                SaveDecision::Cancel => return DocumentUpdate::default(),
-                SaveDecision::Save => session.apply_retarget_map(),
-                SaveDecision::Discard => session.close_retarget_map(true),
-            };
             let mut update = if result.status == EditorCommandStatus::Failed {
                 DocumentUpdate::default()
             } else {

@@ -129,8 +129,6 @@ pub(super) struct WorkspaceDomain {
     pub(super) state: EditorState,
     history: OperationHistory,
     import_service: Option<ProjectImportService>,
-    #[cfg(feature = "editor-package-acacia-animation3d")]
-    pub(super) retarget: Option<crate::retarget_authoring::RetargetEditorSession>,
     /// What the project's player settings file stamped as when the workspace
     /// last read it, and the window size it gave, so it is read again only
     /// once it changed.
@@ -158,8 +156,6 @@ impl WorkspaceDomain {
             state,
             history: OperationHistory::default(),
             import_service,
-            #[cfg(feature = "editor-package-acacia-animation3d")]
-            retarget: None,
             player_settings_stamp: None,
             player_window_size: project::player_window_size(None),
         };
@@ -176,10 +172,6 @@ impl WorkspaceDomain {
         self.state = state;
         self.history = OperationHistory::default();
         self.import_service = Some(import_service);
-        #[cfg(feature = "editor-package-acacia-animation3d")]
-        {
-            self.retarget = None;
-        }
         self.player_settings_stamp = None;
         self.reread_player_settings();
     }

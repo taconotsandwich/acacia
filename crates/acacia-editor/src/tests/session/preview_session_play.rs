@@ -8,7 +8,7 @@ use super::*;
 
 /// A Play backend whose enter or step can be told to fail.
 #[derive(Debug, Default)]
-struct FixtureBackend {
+pub(in crate::session::tests) struct FixtureBackend {
     active: bool,
     world: Option<NodeFile>,
     fail_enter: bool,
@@ -65,7 +65,9 @@ impl PlayModeBackend for FixtureBackend {
     }
 }
 
-fn play_session(backend: FixtureBackend) -> (tempfile::TempDir, EditorSession) {
+pub(in crate::session::tests) fn play_session(
+    backend: FixtureBackend,
+) -> (tempfile::TempDir, EditorSession) {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("play-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();

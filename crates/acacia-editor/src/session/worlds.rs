@@ -197,8 +197,6 @@ impl EditorSession {
         self.reload_graph_after_history_replay(history_replay.as_ref());
         self.previews_history_replayed(history_replay.as_ref());
         self.reconcile_presentation_selection();
-        #[cfg(feature = "editor-package-acacia-animation3d")]
-        self.reload_retarget_after_history_replay(history_replay.as_ref());
         EditorCommandResult::succeeded(
             "Undo requested.",
             "history",
@@ -231,8 +229,6 @@ impl EditorSession {
         self.reload_graph_after_history_replay(history_replay.as_ref());
         self.previews_history_replayed(history_replay.as_ref());
         self.reconcile_presentation_selection();
-        #[cfg(feature = "editor-package-acacia-animation3d")]
-        self.reload_retarget_after_history_replay(history_replay.as_ref());
         EditorCommandResult::succeeded(
             "Redo requested.",
             "history",

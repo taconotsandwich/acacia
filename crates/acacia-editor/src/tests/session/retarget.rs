@@ -1,5 +1,5 @@
 use super::*;
-use crate::retarget_authoring::RetargetMapDocument;
+use crate::session::ProjectReplacementError;
 use acacia_animation3d::retarget::{RetargetMapDescriptor, UnmappedBonePolicy};
 
 fn document() -> RetargetMapDocument {
@@ -18,7 +18,7 @@ fn document() -> RetargetMapDocument {
 
 fn session_with(draft: RetargetEditorSession) -> EditorSession {
     let mut session = EditorSession::default();
-    session.install_retarget_draft(draft);
+    session.open_retarget_preview(draft);
     session
 }
 
@@ -48,6 +48,7 @@ fn selection_and_failed_reload_cannot_drop_unsaved_mapping_work() {
     );
     assert!(session.close_retarget_map(true).is_success());
     assert!(!session.has_unsaved_retarget());
+    assert!(session.preview_owners().is_empty());
 }
 
 #[test]
@@ -55,7 +56,9 @@ fn replacement_preflight_preserves_draft_and_apply_failure_keeps_undo_available(
     let mut session = session_with_draft();
     assert!(matches!(
         session.preflight_project_replacement(),
-        Err(super::super::ProjectReplacementError::UnsavedRetargetDraft)
+        Err(ProjectReplacementError::UnsavedPreview {
+            title: "Unapplied Retarget Map"
+        })
     ));
     assert!(!session.apply_retarget_map().is_success());
     assert!(session.has_unsaved_retarget());
@@ -97,14 +100,123 @@ fn undoing_creation_closes_a_clean_map_but_retains_an_unsaved_draft() {
     );
     replay.add_asset(asset_id);
     replay.add_path(missing_path);
-    session.reload_retarget_after_history_replay(Some(&replay));
+    session.previews_history_replayed(Some(&replay));
     assert!(session.retarget_snapshot().is_none());
+    assert!(session.preview_owners().is_empty());
 
     let mut session = session_with_draft();
     let before = session.retarget_snapshot().unwrap();
     replay.add_asset(before.asset_id);
-    session.reload_retarget_after_history_replay(Some(&replay));
+    session.previews_history_replayed(Some(&replay));
     let after = session.retarget_snapshot().unwrap();
     assert_eq!(after.descriptor, before.descriptor);
     assert!(after.dirty && after.can_undo);
+    assert!(
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.starts_with("The retarget source changed."))
+    );
+}
+
+#[test]
+fn an_unreadable_source_under_a_clean_map_keeps_it_open_and_says_why() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("map.acaciadata");
+    std::fs::write(&path, b"not a retarget map").unwrap();
+    let asset_id = AssetId::new();
+    let mut session = session_with(RetargetEditorSession::new(asset_id, path, document()));
+
+    session.previews_assets_replaced(&[asset_id], &[]);
+
+    assert_eq!(session.preview_owners().len(), 1);
+    assert!(session.retarget_snapshot().is_some());
+    assert!(
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.source == "retarget")
+    );
+}
+
+#[test]
+fn the_draft_asks_only_while_it_holds_unapplied_work() {
+    let mut session = session_with_draft();
+    let unsaved = session.unsaved_preview().unwrap();
+    assert_eq!(unsaved.prompt.title, "Unapplied Retarget Map");
+    assert_eq!(
+        unsaved.prompt.description,
+        "Apply the retarget draft? No discards it; Cancel keeps editing."
+    );
+    assert_eq!(unsaved.owner, session.preview_owners()[0].id);
+
+    assert!(session.undo_retarget_draft().is_success());
+    assert_eq!(session.unsaved_preview(), None);
+}
+
+#[test]
+fn discarding_through_the_preview_closes_the_draft() {
+    let mut session = session_with_draft();
+    let unsaved = session.unsaved_preview().unwrap();
+
+    assert!(session.close_preview(unsaved.owner).is_success());
+
+    assert!(session.retarget_snapshot().is_none());
+    assert!(session.preflight_project_replacement().is_ok());
+}
+
+#[test]
+fn applying_through_the_preview_reports_failure_and_stays_open() {
+    let mut session = session_with_draft();
+    let unsaved = session.unsaved_preview().unwrap();
+
+    assert!(!session.apply_preview(unsaved.owner).is_success());
+
+    assert_eq!(session.preview_owners()[0].id, unsaved.owner);
+    assert!(session.has_unsaved_retarget());
+}
+
+#[test]
+fn the_panel_shows_the_draft_only_while_it_is_open() {
+    let mut session = session_with_draft();
+    assert_eq!(
+        session.snapshot().retarget_panel,
+        session.retarget_snapshot()
+    );
+    assert!(session.retarget_snapshot().is_some());
+    assert_eq!(session.preview_owners()[0].domain, "retarget");
+
+    assert!(session.close_retarget_map(true).is_success());
+    assert_eq!(session.snapshot().retarget_panel, None);
+}
+
+#[test]
+fn replacing_the_project_ends_a_clean_draft() {
+    let directory = tempfile::tempdir().unwrap();
+    let (mut session, _) =
+        EditorSession::create_project(directory.path().join("first"), None).unwrap();
+    session.open_retarget_preview(RetargetEditorSession::new(
+        AssetId::new(),
+        "map.acaciadata".into(),
+        document(),
+    ));
+    let second = directory.path().join("second");
+    EditorSession::create_project(&second, None).unwrap();
+
+    session.replace_project(&second).unwrap();
+
+    assert!(session.preview_owners().is_empty());
+    assert_eq!(session.snapshot().retarget_panel, None);
+}
+
+#[test]
+fn closing_when_nothing_is_open_changes_nothing() {
+    let mut session = EditorSession::default();
+    assert_eq!(
+        session.close_retarget_map(false).status,
+        crate::session::EditorCommandStatus::NoOp
+    );
+    assert!(!session.apply_retarget_map().is_success());
 }

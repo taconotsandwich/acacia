@@ -10,7 +10,7 @@ use super::*;
 mod assets;
 
 #[path = "preview_session_play.rs"]
-mod play;
+pub(super) mod play;
 
 const PROMPT: PreviewPrompt = PreviewPrompt {
     title: "Unapplied Fixture",
