@@ -13,24 +13,7 @@ impl MixerEngine {
             {
                 continue;
             }
-            let ambient_gain = if voice.ambisonic.is_some() {
-                self.listeners
-                    .select(voice.listeners, glam::Vec3::ZERO)
-                    .iter()
-                    .map(|(_, listener, weight)| f64::from(weight) * f64::from(listener.volume))
-                    .sum::<f64>()
-                    .min(f64::from(f32::MAX)) as f32
-            } else {
-                1.0
-            };
-            let attenuation = voice.spatial.as_ref().map_or(ambient_gain, |spatial| {
-                self.listeners
-                    .select(voice.listeners, spatial.position)
-                    .gain(spatial)
-            });
-            let volume = voice.volume_fade.current
-                * voice.gain_automation.value_at(sample).unwrap_or(1.0)
-                * attenuation;
+            let volume = voice.audibility(&self.listeners, sample);
             let score = if voice.state == VoiceState::Paused || self.graph.paused(voice.bus) {
                 f32::NEG_INFINITY
             } else {
@@ -82,6 +65,29 @@ impl MixerEngine {
 }
 
 impl ActiveVoice {
+    /// Gain this voice reaches the listeners with at `sample`, from its own
+    /// fade, automation, and listener attenuation. Bus gains are not included.
+    pub(super) fn audibility(&self, listeners: &ListenerSet, sample: u64) -> f32 {
+        let ambient_gain = if self.ambisonic.is_some() {
+            listeners
+                .select(self.listeners, glam::Vec3::ZERO)
+                .iter()
+                .map(|(_, listener, weight)| f64::from(weight) * f64::from(listener.volume))
+                .sum::<f64>()
+                .min(f64::from(f32::MAX)) as f32
+        } else {
+            1.0
+        };
+        let attenuation = self.spatial.as_ref().map_or(ambient_gain, |spatial| {
+            listeners
+                .select(self.listeners, spatial.position)
+                .gain(spatial)
+        });
+        self.volume_fade.current
+            * self.gain_automation.value_at(sample).unwrap_or(1.0)
+            * attenuation
+    }
+
     fn discard_virtual_history(&mut self) {
         // Virtual voices advance their source and controls, but skip inserts and
         // spatial processing. Discard that history rather than replaying it at
