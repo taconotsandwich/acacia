@@ -87,7 +87,7 @@ pub(super) fn prepare_script_class_rename(
             file: target_file.to_path_buf(),
             reimport_file: target_file.to_path_buf(),
             asset_id,
-            before_bytes,
+            before_bytes: Some(before_bytes),
             after_bytes,
         }),
         outcome: Some(ScriptClassRenameOutcome::Rewritten {

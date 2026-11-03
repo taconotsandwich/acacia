@@ -92,7 +92,7 @@ pub fn edit_ui_document_stylesheet_field_journaled(
             file: stylesheet_file,
             reimport_file: source_file,
             asset_id: id,
-            before_bytes,
+            before_bytes: Some(before_bytes),
             after_bytes,
         }],
     })
@@ -254,7 +254,7 @@ pub fn set_ui_document_style_property_journaled(
                 file: source_file.clone(),
                 reimport_file: source_file.clone(),
                 asset_id: id,
-                before_bytes: before_markup_bytes,
+                before_bytes: Some(before_markup_bytes),
                 after_bytes,
             });
         }
@@ -268,7 +268,7 @@ pub fn set_ui_document_style_property_journaled(
             file,
             reimport_file: source_file.clone(),
             asset_id: id,
-            before_bytes,
+            before_bytes: Some(before_bytes),
             after_bytes,
         });
     }

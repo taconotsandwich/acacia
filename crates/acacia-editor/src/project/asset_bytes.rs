@@ -198,7 +198,7 @@ pub fn write_project_asset_bytes_journaled(
                 file: file.clone(),
                 reimport_file: file,
                 asset_id,
-                before_bytes,
+                before_bytes: Some(before_bytes),
                 after_bytes: bytes.to_vec(),
             }],
         ),

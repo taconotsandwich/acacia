@@ -138,7 +138,7 @@ pub(crate) fn commit_graph_edit_journaled(
                 file: source_file.clone(),
                 reimport_file: source_file,
                 asset_id,
-                before_bytes: current_bytes,
+                before_bytes: Some(current_bytes),
                 after_bytes,
             }],
         },
