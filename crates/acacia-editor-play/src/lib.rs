@@ -64,6 +64,10 @@ mod text_input;
 // last heard, and only while one of its panels shows it.
 mod world_diff;
 
+// A panel asks a session what it holds through the backend, wherever the
+// session runs, and only the domain that captured the answer can read it.
+mod inspection;
+
 pub use cursor::{PlayCursor, PlayCursorIcon, PlayCursorLock};
 pub use frame_descriptor::FrameDescriptor;
 pub use frame_handles::SharedFrameSlots;
@@ -73,6 +77,10 @@ pub use input::{
     PlayInputTraceEntry, PlayInputUser,
 };
 pub use input_diff::{PlayInputDiff, PlayInputMirror, PlayInputQuery, PlayInputTracker};
+pub use inspection::{
+    GraphRevision, InspectionIdentity, InspectionRecord, InspectionReply, InspectionRequest,
+    InspectionSnapshot, InspectionUnavailable, PlaySessionId,
+};
 pub use play_child::PlayChild;
 pub use text_input::PlayTextInput;
 pub use world_diff::{

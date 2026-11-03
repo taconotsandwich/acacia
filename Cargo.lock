@@ -2265,6 +2265,7 @@ dependencies = [
 name = "acacia-play-child"
 version = "0.1.0"
 dependencies = [
+ "acacia-ecs",
  "acacia-editor",
  "acacia-editor-play",
  "acacia-editor-runtime",

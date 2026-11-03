@@ -7,6 +7,7 @@ mod backend_equivalence;
 mod frame_handles;
 mod frame_ring;
 mod input_diff;
+mod inspection;
 mod ipc;
 mod ipc_backend;
 mod play_child;

@@ -28,6 +28,7 @@ mod configuration;
 mod cursor;
 mod enter_hooks;
 mod enter_hydration;
+mod inspection;
 mod logs;
 mod native_plugins;
 mod package_parity;

@@ -13,6 +13,7 @@ mod frames;
 mod game_window;
 mod hierarchy;
 mod input;
+mod inspection;
 mod live_edits;
 mod running_node;
 mod world;

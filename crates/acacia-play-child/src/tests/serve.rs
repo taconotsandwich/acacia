@@ -7,9 +7,9 @@ use std::io::Cursor;
 use acacia_editor_play::backend_contract::{ROOT_NODE_NAME, minimal_node, minimal_world};
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use acacia_editor_play::{
-    FrameDescriptor, LiveNodeEdit, NavBakeParams, PlayError, PlayInput, PlayLogLevel,
-    PlayModeBackend, PlayRunMode, PlayViewport, PlayWorldQuery, PlayWorldView, PresentTarget,
-    ScriptReloadMode,
+    FrameDescriptor, InspectionRequest, InspectionUnavailable, LiveNodeEdit, NavBakeParams,
+    PlayError, PlayInput, PlayLogLevel, PlayModeBackend, PlayRunMode, PlaySessionId, PlayViewport,
+    PlayWorldQuery, PlayWorldView, PresentTarget, ScriptReloadMode,
 };
 
 use crate::serve;
@@ -588,5 +588,37 @@ fn shutdown_is_acknowledged_and_stops_the_loop() {
         backend.calls,
         ["step(1)"],
         "a request after shutdown must never reach the backend"
+    );
+}
+
+#[test]
+fn a_backend_without_inspection_says_so_over_the_wire() {
+    let envelopes = drive(
+        vec![
+            Request::InspectionSession,
+            Request::Inspect {
+                request: InspectionRequest {
+                    session: PlaySessionId::fresh(),
+                    domain: "fixture".to_owned(),
+                    query: Vec::new(),
+                },
+            },
+        ],
+        &mut DefaultOnlyBackend,
+    );
+
+    assert_eq!(envelopes.len(), 2, "both calls must be answered");
+    assert!(
+        matches!(envelopes[0].response, Response::InspectionSession(None)),
+        "no session must be reported, got {:?}",
+        envelopes[0].response
+    );
+    assert!(
+        matches!(
+            envelopes[1].response,
+            Response::Inspection(Err(InspectionUnavailable::Unsupported))
+        ),
+        "the request must be refused, got {:?}",
+        envelopes[1].response
     );
 }

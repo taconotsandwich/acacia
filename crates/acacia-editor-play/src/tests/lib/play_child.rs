@@ -1,7 +1,10 @@
 use std::path::Path;
 
 use crate::play_child::reload_needs_restart;
-use crate::{PlayChild, PlayError, PlayModeBackend, PlayViewport};
+use crate::{
+    InspectionRequest, InspectionUnavailable, PlayChild, PlayError, PlayModeBackend, PlaySessionId,
+    PlayViewport,
+};
 
 #[test]
 fn editor_defers_child_selection_until_a_project_is_known() {
@@ -31,4 +34,19 @@ fn a_reload_restarts_the_child_only_for_a_new_executable() {
     );
     assert!(reload_needs_restart(Some(running), rebuilt));
     assert!(reload_needs_restart(None, running));
+}
+
+#[test]
+fn nothing_can_be_inspected_before_a_child_is_selected() {
+    let mut backend = PlayChild::new();
+
+    assert_eq!(backend.inspection_session(), None);
+    assert_eq!(
+        backend.inspect(InspectionRequest {
+            session: PlaySessionId::fresh(),
+            domain: "fixture".to_owned(),
+            query: Vec::new(),
+        }),
+        Err(InspectionUnavailable::NoSession)
+    );
 }

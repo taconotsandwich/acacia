@@ -11,10 +11,10 @@ use acacia_paths::install::{InstallLayout, Tool};
 
 use crate::ipc_backend::{CHILD_PATH_VAR, IpcPlayBackend};
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
-    PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
-    PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult,
-    SharedFrameSlots,
+    InspectionReply, InspectionRequest, InspectionUnavailable, LiveNodeEdit, NavBakeParams,
+    NavBakeReport, PlayError, PlayInput, PlayInputState, PlayModeBackend, PlayProgress,
+    PlayRunMode, PlaySessionId, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff,
+    PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
 
 /// A lazily selected child belonging to the project being played.
@@ -141,6 +141,19 @@ impl PlayModeBackend for PlayChild {
         query: crate::PlayInputQuery,
     ) -> Result<crate::PlayInputDiff, PlayError> {
         self.proxy_mut()?.input_state_since(query)
+    }
+
+    fn inspection_session(&self) -> Option<PlaySessionId> {
+        self.child
+            .as_ref()
+            .and_then(|child| child.inspection_session())
+    }
+
+    fn inspect(&mut self, request: InspectionRequest) -> InspectionReply {
+        match &mut self.child {
+            Some(child) => child.inspect(request),
+            None => Err(InspectionUnavailable::NoSession),
+        }
     }
 
     fn input_state(&self) -> Result<PlayInputState, PlayError> {

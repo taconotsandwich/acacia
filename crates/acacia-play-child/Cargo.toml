@@ -52,6 +52,8 @@ acacia-script-rs = { path = "../acacia-script-rs", default-features = false, fea
 serde_json.workspace = true
 
 [dev-dependencies]
+# Only the fixture inspection provider names the world it reads.
+acacia-ecs = { path = "../acacia-ecs" }
 acacia-editor = { path = "../acacia-editor" }
 acacia-project = { path = "../acacia-project" }
 # Only the test doubles name the node-file types the trait passes by reference.

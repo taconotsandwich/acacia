@@ -24,9 +24,10 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    FrameDescriptor, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput,
-    PlayInputState, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
-    PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult,
+    FrameDescriptor, InspectionReply, InspectionRequest, LiveNodeEdit, NavBakeParams,
+    NavBakeReport, PlayError, PlayInput, PlayInputState, PlayProgress, PlayRunMode, PlaySessionId,
+    PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery,
+    PresentTarget, RenderedFrame, ScriptReloadResult,
 };
 
 /// A request paired with the id its answer must echo, or with no id when the
@@ -159,6 +160,10 @@ pub enum Request {
         world: Option<PlayWorldQuery>,
     },
     TargetFrameRate,
+    InspectionSession,
+    Inspect {
+        request: InspectionRequest,
+    },
     IsActive,
     ScriptsLoaded,
     /// Leave the service loop. The child answers [`Response::ShutdownAck`] and
@@ -193,6 +198,8 @@ pub enum Response {
     ReloadScripts(Result<ScriptReloadResult, PlayError>),
     Progress(Result<PlayProgress, PlayError>),
     FrameRate(Option<u32>),
+    InspectionSession(Option<PlaySessionId>),
+    Inspection(InspectionReply),
     /// Answer to the infallible predicates `is_active` and `scripts_loaded`.
     Flag(bool),
     ShutdownAck,

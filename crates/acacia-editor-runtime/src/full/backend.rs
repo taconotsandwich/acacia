@@ -1,9 +1,10 @@
 use std::path::Path;
 
 use acacia_editor_play::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
-    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff,
-    PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
+    InspectionReply, InspectionRequest, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError,
+    PlayInput, PlayInputState, PlayModeBackend, PlaySessionId, PlayStepResult,
+    PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget,
+    RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
 use acacia_node::{NodeData, NodeFile};
 use acacia_scripting_ffi::ffi::debug::set_current_frame;
@@ -320,6 +321,14 @@ impl PlayModeBackend for RuntimePlayBackend {
         u32::try_from(config.target_frame_rate)
             .ok()
             .filter(|rate| *rate > 0)
+    }
+
+    fn inspection_session(&self) -> Option<PlaySessionId> {
+        self.session.as_ref().map(|session| session.id)
+    }
+
+    fn inspect(&mut self, request: InspectionRequest) -> InspectionReply {
+        self.answer_inspection(request)
     }
 
     fn is_active(&self) -> bool {

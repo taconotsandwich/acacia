@@ -54,6 +54,8 @@ mod play;
 mod play_frames;
 #[path = "play_history.rs"]
 mod play_history;
+#[path = "play_inspection.rs"]
+mod play_inspection;
 #[path = "play_node_actions.rs"]
 mod play_node_actions;
 #[path = "play_world.rs"]
