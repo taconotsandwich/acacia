@@ -152,22 +152,29 @@ impl SnapshotMix {
                 ramp.start_at.trigger();
             }
         }
+        // Each layer takes its weight out of what the layers above left, so a
+        // falling layer under a rising one sums to a straight crossfade, and the
+        // uncovered rest stays at the 0 dB identity.
+        let mut db = 0.0;
+        let mut remaining = 1.0_f32;
         for layer in self.layers().iter().rev() {
             let weight = layer
                 .ramps
                 .iter()
                 .map(|ramp| ramp.weight_at(sample))
                 .fold(0.0, f32::max);
-            if weight > 0.0 {
-                let db = layer.volume_db * weight;
-                return if db == 0.0 {
-                    1.0
-                } else {
-                    crate::config::db_to_linear(db)
-                };
+            let share = weight.min(remaining);
+            db += layer.volume_db * share;
+            remaining -= share;
+            if remaining <= 0.0 {
+                break;
             }
         }
-        1.0
+        if db == 0.0 {
+            1.0
+        } else {
+            crate::config::db_to_linear(db)
+        }
     }
 }
 

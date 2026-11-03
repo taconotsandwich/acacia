@@ -5,6 +5,7 @@ use acacia_loader::Handle;
 use std::{collections::HashMap, sync::Arc};
 
 mod owners;
+mod snapshot_blend;
 
 /// Drives one `AudioEvents` through a real mixer, the way a game frame does.
 struct Harness {
@@ -76,10 +77,14 @@ impl Harness {
         );
     }
 
-    fn render(&mut self, frames: usize) -> Vec<f32> {
+    fn drain(&mut self) {
         while let Ok(command) = self.receiver.try_recv() {
             self.engine.apply_command(command).unwrap();
         }
+    }
+
+    fn render(&mut self, frames: usize) -> Vec<f32> {
+        self.drain();
         let mut output = vec![0.0; frames * 2];
         self.engine.render(&mut output, frames, 2, 48_000);
         self.engine.advance_clock(frames as u64);

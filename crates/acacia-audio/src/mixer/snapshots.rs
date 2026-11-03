@@ -147,6 +147,9 @@ impl Snapshots {
         Ok(())
     }
 
+    /// The blended value of one effect parameter and how much of the base it
+    /// replaces. Layers blend as in `SnapshotMix::gain_at`, and a layer that does
+    /// not set the parameter takes nothing.
     pub fn effect_value(
         &self,
         bus: &str,
@@ -154,24 +157,45 @@ impl Snapshots {
         index: usize,
         sample: u64,
     ) -> Option<(f32, f32)> {
-        self.active
-            .iter()
-            .filter_map(|active| {
-                let weight = active.weight(sample);
-                if weight <= 0.0 {
-                    return None;
+        let mut above = None;
+        let mut blended: Option<(f32, f32)> = None;
+        while blended.is_none_or(|(_, covered)| covered < 1.0) {
+            let layer = self
+                .active
+                .iter()
+                .filter_map(|active| {
+                    let key = (active.data.priority, active.order);
+                    if above.is_some_and(|above| key >= above) {
+                        return None;
+                    }
+                    let weight = active.weight(sample);
+                    if weight <= 0.0 {
+                        return None;
+                    }
+                    let (_, _, _, value) = active.data.effect_params.iter().rev().find(
+                        |(path, effect, parameter, _)| {
+                            path == bus
+                                && usize::from(*effect) == slot
+                                && usize::from(*parameter) == index
+                        },
+                    )?;
+                    Some((key, *value, weight.min(1.0)))
+                })
+                .max_by_key(|(key, _, _)| *key);
+            let Some((key, value, weight)) = layer else {
+                break;
+            };
+            above = Some(key);
+            blended = Some(match blended {
+                None => (value, weight),
+                Some((current, covered)) => {
+                    let share = weight.min(1.0 - covered);
+                    let total = covered + share;
+                    ((current * covered + value * share) / total, total)
                 }
-                let (_, _, _, value) = active.data.effect_params.iter().rev().find(
-                    |(path, effect, parameter, _)| {
-                        path == bus
-                            && usize::from(*effect) == slot
-                            && usize::from(*parameter) == index
-                    },
-                )?;
-                Some((active.data.priority, active.order, *value, weight.min(1.0)))
-            })
-            .max_by_key(|(priority, order, _, _)| (*priority, *order))
-            .map(|(_, _, value, weight)| (value, weight))
+            });
+        }
+        blended
     }
 
     pub fn bus_mix(

@@ -45,7 +45,9 @@ fn snapshot_priority_restores_the_current_lower_fade_at_the_exact_release_sample
     // block without another game-thread snapshot update.
     for (index, sample) in h.render(300).into_iter().enumerate() {
         let db = if index < 100 {
-            -12.0 * (1.0 - index as f32 / 100.0)
+            let high = 1.0 - index as f32 / 100.0;
+            let low = (100 + index) as f32 / 1000.0;
+            -12.0 * high - 6.0 * low.min(1.0 - high)
         } else {
             -6.0 * (100 + index) as f32 / 1000.0
         };
