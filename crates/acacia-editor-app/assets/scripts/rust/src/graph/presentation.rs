@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 
+use acacia_editor::state::AssetEntry;
 use acacia_editor_host::graph_projection::{GraphRect, minimap_fit_region};
 use acacia_ui::script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::UiDocumentInstanceId;
@@ -62,6 +63,7 @@ impl Graph {
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
         generation: u32,
+        assets: &[AssetEntry],
         elements: &Elements,
         collections: &mut UiCollectionRows,
     ) {
@@ -323,7 +325,7 @@ impl Graph {
 
         let mut records = Vec::new();
         let mut paints = Vec::new();
-        for item in rows::items(projection, panel.zoom) {
+        for item in rows::items(projection, panel.zoom, assets) {
             let property = projection.properties.iter().find(|property| {
                 item.key == format!("property:{}:{}", property.node, property.property)
                     && property.control_kind == "slider"

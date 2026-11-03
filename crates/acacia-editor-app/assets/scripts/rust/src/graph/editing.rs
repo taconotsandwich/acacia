@@ -1,5 +1,8 @@
 use acacia_core::AssetId;
-use acacia_editor::graph_authoring::GraphEditorSnapshot;
+use acacia_editor::{
+    graph_authoring::GraphEditorSnapshot,
+    session::{EditorCommandResult, EditorSession},
+};
 use acacia_editor_host::{graph_projection::GraphProjection, session_thread::SessionHandle};
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{
@@ -265,6 +268,23 @@ pub(super) fn commit_value(
     value: String,
     session: &SessionHandle,
 ) -> Result<(), String> {
+    commit_edit(target, session, move |session, target| {
+        acacia_editor_host::graph_surface::commands::commit_property(
+            session,
+            &target.node,
+            &target.property,
+            target.component,
+            &value,
+        )
+    })
+}
+
+/// Runs `edit` unless the graph moved on from the revision `target` was shown at.
+pub(super) fn commit_edit(
+    target: Target,
+    session: &SessionHandle,
+    edit: impl FnOnce(&mut EditorSession, &Target) -> EditorCommandResult + Send + 'static,
+) -> Result<(), String> {
     session
         .with_services(move |services| {
             let mut session = services.session().borrow_mut();
@@ -274,13 +294,7 @@ pub(super) fn commit_value(
             {
                 return Err("The graph changed; the property edit was discarded.".into());
             }
-            let result = acacia_editor_host::graph_surface::commands::commit_property(
-                &mut session,
-                &target.node,
-                &target.property,
-                target.component,
-                &value,
-            );
+            let result = edit(&mut session, &target);
             services
                 .render()
                 .refresh_editor(&mut session, &result.refresh_hints);

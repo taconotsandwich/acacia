@@ -77,7 +77,7 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
     let ranged = super::range::shows(row);
     let invalid =
         (feedback.stamp == row.stamp && !feedback.message.is_empty()) || !row.diagnostic.is_empty();
-    UiCollectionRow::new(&row.key)
+    let ui_row = UiCollectionRow::new(&row.key)
         .text(
             "kind",
             if section {
@@ -288,19 +288,8 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
         .flag("z-visible", channels >= 3)
         .flag("w-visible", channels == 4)
         .flag("revert", row.is_overridden)
-        .text("revert-tooltip", format!("Revert {}", row.name))
-        .flag("array-add", array)
-        .text(
-            "array-count",
-            if array {
-                structure.count_label
-            } else {
-                String::new()
-            },
-        )
-        .text("array-add-tooltip", format!("Add {} element", row.name))
-        .flag("array-element", field && structure.structure)
-        .flag("array-up", structure.move_up)
+        .text("revert-tooltip", format!("Revert {}", row.name));
+    crate::list_field::row(ui_row, &row.name, array, field, &structure)
 }
 
 /// The class that makes room for a section header's buttons, which sit from

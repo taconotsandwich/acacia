@@ -1,3 +1,7 @@
+use acacia_editor::{
+    presentation::inspector::{ArrayActions, asset_reference_label},
+    state::AssetEntry,
+};
 use acacia_editor_host::graph_projection::{GraphProjection, GraphPropertyProjection, GraphRect};
 use acacia_graph::PortDirection;
 use acacia_ui::script::UiCollectionRow;
@@ -12,12 +16,12 @@ pub(super) struct Item {
     pub swatch: Option<[u8; 4]>,
 }
 
-pub(super) fn items(projection: &GraphProjection, zoom: f32) -> Vec<Item> {
+pub(super) fn items(projection: &GraphProjection, zoom: f32, assets: &[AssetEntry]) -> Vec<Item> {
     let mut items = Vec::new();
     for node in &projection.nodes {
         let key = format!("node:{}", node.id);
         items.push(Item {
-            row: row(&key, &node.title, &node.kind, "node", None, ""),
+            row: row(&key, &node.title, &node.kind, "node", None, "", assets),
             key,
             rect: node.rect,
             selected: node.selected,
@@ -37,6 +41,7 @@ pub(super) fn items(projection: &GraphProjection, zoom: f32) -> Vec<Item> {
                     "port",
                     None,
                     &format!("{} : {}", port.label, port.type_label),
+                    assets,
                 ),
                 key,
                 rect: GraphRect {
@@ -53,7 +58,15 @@ pub(super) fn items(projection: &GraphProjection, zoom: f32) -> Vec<Item> {
         for property in &projection.properties[node.prop_start..node.prop_start + node.prop_count] {
             let key = format!("property:{}:{}", property.node, property.property);
             items.push(Item {
-                row: row(&key, &property.label, "", "property", Some(property), ""),
+                row: row(
+                    &key,
+                    &property.label,
+                    "",
+                    "property",
+                    Some(property),
+                    "",
+                    assets,
+                ),
                 key,
                 rect: GraphRect {
                     x: property.x,
@@ -78,10 +91,12 @@ fn row(
     category: &str,
     property: Option<&GraphPropertyProjection>,
     tooltip: &str,
+    assets: &[AssetEntry],
 ) -> UiCollectionRow {
     let control = property.map_or("", |property| property.control_kind);
     let count = property.map_or(0, |property| property.component_count);
-    UiCollectionRow::new(key)
+    let list = control == "list";
+    let row = UiCollectionRow::new(key)
         .text("title", title)
         .text("kind", kind)
         .text("tooltip", tooltip)
@@ -102,4 +117,22 @@ fn row(
         .text("y", property.map_or("", |property| &property.value_y))
         .text("z", property.map_or("", |property| &property.value_z))
         .text("w", property.map_or("", |property| &property.value_w))
+        .flag("asset", control == "asset")
+        .text(
+            "reference",
+            property
+                .filter(|_| control == "asset")
+                .map_or(String::new(), |property| {
+                    asset_reference_label(assets, &property.value)
+                }),
+        );
+    let index = property.map_or(-1, |property| property.list_index);
+    let elements = property.filter(|_| list).map_or("", |row| &row.value);
+    crate::list_field::row(
+        row,
+        title,
+        list,
+        true,
+        &ArrayActions::new(index, false, true, elements),
+    )
 }

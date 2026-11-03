@@ -23,6 +23,8 @@ mod connections;
 mod editing;
 #[path = "graphs/lifecycle.rs"]
 mod lifecycle;
+#[path = "graphs/lists.rs"]
+mod lists;
 #[path = "graphs/nodes.rs"]
 mod nodes;
 #[path = "graphs/schemas.rs"]

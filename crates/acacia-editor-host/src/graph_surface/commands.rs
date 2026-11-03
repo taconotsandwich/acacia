@@ -1,4 +1,5 @@
 use super::GraphSurfaceState;
+use crate::graph_projection::list_element;
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 
 pub fn commit_property(
@@ -8,6 +9,12 @@ pub fn commit_property(
     component: i32,
     text: &str,
 ) -> EditorCommandResult {
+    if let Some((list, index)) = list_element(property) {
+        let component = (component >= 0).then_some(component as usize);
+        return session
+            .set_graph_node_list_element_by_text(node, list, index, component, text)
+            .0;
+    }
     if component < 0 {
         session
             .set_graph_node_property_by_text(node, property, text)

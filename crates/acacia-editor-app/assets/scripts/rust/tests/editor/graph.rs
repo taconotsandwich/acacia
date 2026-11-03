@@ -12,6 +12,8 @@ mod context_menus;
 mod controls;
 #[path = "graph/editing.rs"]
 mod editing;
+#[path = "graph/fields.rs"]
+mod fields;
 #[path = "graph/navigation.rs"]
 mod navigation;
 #[path = "graph/parity.rs"]

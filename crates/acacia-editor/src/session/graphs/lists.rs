@@ -1,0 +1,159 @@
+use acacia_graph::GraphListValue;
+
+use super::editing::{parse_graph_value_component_text, parse_graph_value_text};
+use super::*;
+use crate::state::ComponentArrayOp;
+
+impl EditorSession {
+    /// Insert, remove or move one element of a list property as one Graph
+    /// transaction and one exact-byte history entry. A list's element type
+    /// declares no default, so an insert copies the last element; an empty list
+    /// takes the first element of the default its schema declares and is refused
+    /// when there is none.
+    pub fn edit_graph_node_list(
+        &mut self,
+        node: &str,
+        property: &str,
+        op: ComponentArrayOp,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let edited = self
+            .authored_list(node, property)
+            .and_then(|(node, key, list)| {
+                let (label, list) = self.apply_list_op(node, &key, list, op)?;
+                Ok((label, node, key, list))
+            });
+        match edited {
+            Ok((label, node, property, list)) => self.apply_graph_commands(
+                label,
+                vec![GraphCommand::SetNodeProperty {
+                    node,
+                    property,
+                    value: Some(GraphValue::List(list)),
+                }],
+            ),
+            Err(error) => (
+                self.report_graph_error("Graph list edit failed", error),
+                None,
+            ),
+        }
+    }
+
+    /// Commit one list element from a control's text, or one `component` of a
+    /// multi-component element, parsed against the element's existing variant.
+    /// The whole list commits through the same transaction as any property edit.
+    pub fn set_graph_node_list_element_by_text(
+        &mut self,
+        node: &str,
+        property: &str,
+        index: usize,
+        component: Option<usize>,
+        text: &str,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let edited = self
+            .authored_list(node, property)
+            .and_then(|(node, key, mut list)| {
+                let element = list.values.get_mut(index).ok_or_else(|| {
+                    GraphAuthoringError::InvalidEdit(format!("list '{key}' has no element {index}"))
+                })?;
+                *element = match component {
+                    Some(component) => parse_graph_value_component_text(element, component, text)?,
+                    None => parse_graph_value_text(element, text)?,
+                };
+                Ok((node, key, list))
+            });
+        match edited {
+            Ok((node, property, list)) => {
+                self.set_graph_node_property(node, property, Some(GraphValue::List(list)))
+            }
+            Err(error) => (
+                self.report_graph_error("Graph list edit failed", error),
+                None,
+            ),
+        }
+    }
+
+    fn authored_list(
+        &self,
+        node: &str,
+        property: &str,
+    ) -> Result<(NodeId, DescriptorKey, GraphListValue), GraphAuthoringError> {
+        let id = node
+            .parse::<NodeId>()
+            .map_err(|_| GraphAuthoringError::InvalidElementId(node.to_string()))?;
+        let key = DescriptorKey::new(property)
+            .map_err(|error| GraphAuthoringError::InvalidEdit(error.to_string()))?;
+        let session = self
+            .graph
+            .session
+            .as_ref()
+            .ok_or(GraphAuthoringError::NoOpenGraph)?;
+        let graph = session.source().graph();
+        let model = graph
+            .node(id)
+            .ok_or_else(|| GraphAuthoringError::InvalidElementId(node.to_string()))?;
+        match self.graph.schemas.field_value(graph, model, &key) {
+            Some(GraphValue::List(list)) => Ok((id, key, list)),
+            _ => Err(GraphAuthoringError::InvalidEdit(format!(
+                "node {id} has no list property '{key}'"
+            ))),
+        }
+    }
+
+    fn apply_list_op(
+        &self,
+        node: NodeId,
+        key: &DescriptorKey,
+        mut list: GraphListValue,
+        op: ComponentArrayOp,
+    ) -> Result<(&'static str, GraphListValue), GraphAuthoringError> {
+        let len = list.values.len();
+        let label = match op {
+            ComponentArrayOp::Insert => {
+                let element = list
+                    .values
+                    .last()
+                    .cloned()
+                    .or_else(|| self.schema_list_element(node, key))
+                    .ok_or_else(|| {
+                        GraphAuthoringError::InvalidEdit(format!(
+                            "list '{key}' is empty and its schema declares no element to add"
+                        ))
+                    })?;
+                list.values.push(element);
+                "Add list element"
+            }
+            ComponentArrayOp::Remove(index) if index < len => {
+                list.values.remove(index);
+                "Remove list element"
+            }
+            ComponentArrayOp::Move { from, to } if from < len && to < len => {
+                let element = list.values.remove(from);
+                list.values.insert(to, element);
+                "Move list element"
+            }
+            _ => {
+                return Err(GraphAuthoringError::InvalidEdit(format!(
+                    "list '{key}' has {len} elements; the edit is out of range"
+                )))
+            }
+        };
+        Ok((label, list))
+    }
+
+    /// The first element of the list default the node's schema declares.
+    fn schema_list_element(&self, node: NodeId, key: &DescriptorKey) -> Option<GraphValue> {
+        let graph = self.graph.session.as_ref()?.source().graph();
+        let declared = self
+            .graph
+            .schemas
+            .get(&graph.domain.key)?
+            .node_kind(&graph.node(node)?.kind.key)?
+            .properties
+            .iter()
+            .find(|declared| declared.reference.key == *key)?;
+        match declared.default_value.as_ref()? {
+            GraphValue::List(list) => list.values.first().cloned(),
+            _ => None,
+        }
+    }
+}

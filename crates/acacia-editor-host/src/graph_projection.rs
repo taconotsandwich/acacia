@@ -28,6 +28,7 @@ pub use interaction::{
 };
 #[cfg(test)]
 use interaction::{cubic_point, graph_wire_at};
+pub use properties::list_element;
 #[cfg(test)]
 use properties::{classify_property_row, component_values, property_panel_top};
 use properties::{node_property_rows, property_row_count};
@@ -137,11 +138,16 @@ pub struct GraphPropertyProjection {
     pub x: f32,
     pub y: f32,
     pub width: f32,
-    /// "text" | "slider" | "bool" | "enum" | "vector" | "color".
+    /// "text" | "slider" | "bool" | "enum" | "vector" | "color" | "asset" | "list".
     pub control_kind: &'static str,
-    /// Whole-value text for text/slider; the current enum label for enum; empty
+    /// Whole-value text for text/slider; the current enum label for enum; the
+    /// asset id for asset, empty when unset; the element count for list; empty
     /// for bool/vector/color (whose state rides `checked`/the channel texts).
     pub value: String,
+    /// The asset kind an "asset" row offers, empty for any.
+    pub asset_kind: String,
+    /// The element's index on a list element's row, -1 on any other row.
+    pub list_index: i32,
     pub checked: bool,
     /// 0 for scalars; 2/3/4 for a vector; 4 for a color's channels.
     pub component_count: i32,

@@ -1,11 +1,22 @@
 //! The property panel of a projected node: which fields it shows, and the native
-//! control row each one becomes.
+//! control row each one becomes, a list followed by one row per element.
 
 use std::borrow::Cow;
 
+use acacia_core::AssetId;
 use acacia_graph::{GraphValue, PropertyDescriptor};
 
 use super::*;
+
+/// Parts an element row's property. Descriptor keys take no control characters,
+/// so no property of its own reads as an element.
+const LIST_ELEMENT_SEPARATOR: char = '\n';
+
+/// The list property and element index an element row's `property` names.
+pub fn list_element(property: &str) -> Option<(&str, usize)> {
+    let (list, index) = property.split_once(LIST_ELEMENT_SEPARATOR)?;
+    Some((list, index.parse().ok()?))
+}
 
 fn component_layout(value: &GraphValue) -> Option<(&'static [&'static str], bool)> {
     match value {
@@ -109,14 +120,22 @@ fn property_fields<'a>(
     fields
 }
 
+/// How many rows a node's fields take: one each, plus one per list element.
 pub(super) fn property_row_count(node: &GraphNode, schema: Option<&GraphSchema>) -> usize {
-    property_fields(node, schema).len()
+    property_fields(node, schema)
+        .iter()
+        .map(|field| match field.value.as_ref() {
+            GraphValue::List(list) => 1 + list.values.len(),
+            _ => 1,
+        })
+        .sum()
 }
 
-/// Flat property rows for one node, ascending by descriptor key. Geometry is
-/// absolute surface space: the row insets the node rect by 8px on each side and
-/// steps down by `PROPERTY_ROW_HEIGHT` below `property_panel_top`. Pure and
-/// unit-testable; the push side merely copies fields onto `GraphPropertyRow`.
+/// Flat property rows for one node, ascending by descriptor key, each list followed
+/// by its elements in order. Geometry is absolute surface space: the row insets the
+/// node rect by 8px on each side and steps down by `PROPERTY_ROW_HEIGHT` below
+/// `property_panel_top`. Pure and unit-testable; the push side merely copies fields
+/// onto `GraphPropertyRow`.
 pub(super) fn node_property_rows(
     node: &GraphNode,
     layout: GraphRect,
@@ -125,21 +144,52 @@ pub(super) fn node_property_rows(
     let top = property_panel_top(node);
     let x = layout.x + 8.0;
     let width = layout.width - 16.0;
-    property_fields(node, schema)
-        .iter()
-        .enumerate()
-        .map(|(index, field)| {
-            let y = layout.y + top + index as f32 * PROPERTY_ROW_HEIGHT;
-            let mut row = classify_property_row(node.id, field.key, &field.value, x, y, width);
-            if let Some(declared) = field.declared {
-                apply_declared_names(&mut row, declared, &field.value);
+    let mut rows = Vec::new();
+    let next_y = |rows: &Vec<GraphPropertyProjection>| {
+        layout.y + top + rows.len() as f32 * PROPERTY_ROW_HEIGHT
+    };
+    for field in property_fields(node, schema) {
+        let y = next_y(&rows);
+        let mut row = classify_property_row(node.id, field.key, &field.value, x, y, width);
+        if let Some(declared) = field.declared {
+            apply_declared_names(&mut row, declared, &field.value);
+        }
+        if field.blank {
+            row.value.clear();
+        }
+        rows.push(row);
+        if let GraphValue::List(list) = field.value.as_ref() {
+            for (index, element) in list.values.iter().enumerate() {
+                let y = next_y(&rows);
+                rows.push(list_element_row(
+                    node.id, field.key, index, element, x, y, width,
+                ));
             }
-            if field.blank {
-                row.value.clear();
-            }
-            row
-        })
-        .collect()
+        }
+    }
+    rows
+}
+
+/// One element's row. An enum or nested list has no element control of its own,
+/// since their popups and buttons address a whole property, so they read as text.
+fn list_element_row(
+    node: NodeId,
+    key: &DescriptorKey,
+    index: usize,
+    element: &GraphValue,
+    x: f32,
+    y: f32,
+    width: f32,
+) -> GraphPropertyProjection {
+    let mut row = classify_property_row(node, key, element, x, y, width);
+    row.property = format!("{key}{LIST_ELEMENT_SEPARATOR}{index}");
+    row.label = format!("Element {index}");
+    row.list_index = index as i32;
+    if matches!(row.control_kind, "enum" | "list") {
+        row.control_kind = "text";
+        row.value = graph_value_text(element);
+    }
+    row
 }
 
 /// A row reads as its schema names it: the property's display name and, for an
@@ -163,10 +213,12 @@ fn apply_declared_names(
 /// Classify one property into its native control row:
 /// `Bool` -> "bool" (state on `checked`); a `0..=1` `F64` -> "slider" and any other
 /// `F64` -> "text" (the `(0.0..=1.0).contains` slider predicate); `Enum` ->
-/// "enum" carrying the current option's short label; the `component_layout` kinds
-/// (Vec2/3/4, Rect, Color) -> "vector" or, for Color, "color" with a swatch and
-/// four channel texts; every other value -> "text". Value/channel texts come from
-/// `graph_value_text`/`f64::to_string` so the by-text setters parse them back.
+/// "enum" carrying the current option's short label; `Asset` -> "asset" carrying
+/// the id a picker commits; `List` -> "list" carrying the element count; the
+/// `component_layout` kinds (Vec2/3/4, Rect, Color) -> "vector" or, for Color,
+/// "color" with a swatch and four channel texts; every other value -> "text".
+/// Value/channel texts come from `graph_value_text`/`f64::to_string` so the
+/// by-text setters parse them back.
 pub(super) fn classify_property_row(
     node: NodeId,
     key: &DescriptorKey,
@@ -184,6 +236,8 @@ pub(super) fn classify_property_row(
         width,
         control_kind: "text",
         value: String::new(),
+        asset_kind: String::new(),
+        list_index: -1,
         checked: false,
         component_count: 0,
         value_x: String::new(),
@@ -205,6 +259,19 @@ pub(super) fn classify_property_row(
         GraphValue::Enum(current) => {
             row.control_kind = "enum";
             row.value = descriptor_label(current).to_string();
+        }
+        GraphValue::Asset(asset) => {
+            row.control_kind = "asset";
+            if asset.asset != AssetId::NIL {
+                row.value = asset.asset.to_string();
+            }
+            if let Some(expected) = &asset.expected {
+                row.asset_kind = expected.key.to_string();
+            }
+        }
+        GraphValue::List(list) => {
+            row.control_kind = "list";
+            row.value = list.values.len().to_string();
         }
         _ if component_layout(value).is_some() => {
             let (labels, is_color) = component_layout(value).unwrap();

@@ -19,7 +19,7 @@ fn property(app: &App, entity: acacia_core::Entity) -> acacia_ui_api::UiElementI
     )
 }
 
-fn type_at(app: &mut App, position: [f32; 2], value: &str) {
+pub(super) fn type_at(app: &mut App, position: [f32; 2], value: &str) {
     click_at(app, position);
     viewport::keys(app, &[("End", true), ("End", false)]);
     viewport::keys(

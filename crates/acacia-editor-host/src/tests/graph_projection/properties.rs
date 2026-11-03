@@ -1,3 +1,6 @@
+use acacia_core::AssetId;
+use acacia_graph::{GraphAssetValue, GraphListValue, descriptor};
+
 use super::*;
 
 #[test]
@@ -145,6 +148,100 @@ fn property_row_control_kind_matches_each_graph_value_kind() {
         let row = classify_property_row(node, &key, value, 0.0, 0.0, 100.0);
         assert_eq!(&row.control_kind, expected, "kind for {value:?}");
     }
+}
+
+#[test]
+fn asset_property_row_carries_its_id_and_the_kind_it_offers() {
+    let node = NodeId::new();
+    let key = DescriptorKey::new("k.prop").unwrap();
+    let asset = AssetId::new();
+    let value = GraphValue::Asset(GraphAssetValue {
+        asset,
+        expected: Some(descriptor("k.kind").unwrap()),
+    });
+    let row = classify_property_row(node, &key, &value, 0.0, 0.0, 100.0);
+    assert_eq!(row.control_kind, "asset");
+    assert_eq!(row.value, asset.to_string());
+    assert_eq!(row.asset_kind, "k.kind");
+    assert_eq!(row.list_index, -1);
+
+    // A nil reference reads as unset, so a picker opens on its None entry.
+    let value = GraphValue::Asset(GraphAssetValue {
+        asset: AssetId::NIL,
+        expected: None,
+    });
+    let row = classify_property_row(node, &key, &value, 0.0, 0.0, 100.0);
+    assert_eq!(row.control_kind, "asset");
+    assert_eq!(row.value, "");
+    assert_eq!(row.asset_kind, "");
+}
+
+#[test]
+fn a_list_property_flattens_into_a_header_and_one_row_per_element() {
+    let list_key = DescriptorKey::new("k.a.list").unwrap();
+    let after = DescriptorKey::new("k.b.after").unwrap();
+    let asset = AssetId::new();
+    let mut node = GraphNode {
+        id: NodeId::new(),
+        kind: descriptor("k.node").unwrap(),
+        kind_version: 1,
+        position: [0.0, 0.0],
+        authored_size: None,
+        parent: None,
+        properties: Default::default(),
+        ports: Vec::new(),
+        extensions: Default::default(),
+    };
+    let flat_height = node_layout(&node, [0.0, 0.0], None).height;
+    node.properties.insert(
+        list_key.clone(),
+        GraphValue::List(GraphListValue {
+            element_type: descriptor("k.type").unwrap(),
+            values: vec![
+                GraphValue::Asset(GraphAssetValue {
+                    asset,
+                    expected: None,
+                }),
+                GraphValue::Vec2([1.0, 2.0]),
+                GraphValue::Enum(DescriptorKey::new("k.mode.linear").unwrap()),
+            ],
+        }),
+    );
+    node.properties.insert(after, GraphValue::Bool(true));
+
+    let layout = node_layout(&node, [0.0, 0.0], None);
+    let rows = node_property_rows(&node, layout, None);
+    let shape: Vec<_> = rows
+        .iter()
+        .map(|row| (row.control_kind, row.list_index, row.label.as_str()))
+        .collect();
+    assert_eq!(
+        shape,
+        [
+            ("list", -1, descriptor_label(&list_key)),
+            ("asset", 0, "Element 0"),
+            ("vector", 1, "Element 1"),
+            // An enum element has no popup of its own, so it reads as text.
+            ("text", 2, "Element 2"),
+            (
+                "bool",
+                -1,
+                descriptor_label(&DescriptorKey::new("k.b.after").unwrap())
+            ),
+        ]
+    );
+    assert_eq!(rows[0].value, "3");
+    assert_eq!(rows[1].value, asset.to_string());
+    assert_eq!(rows[3].value, "k.mode.linear");
+    for pair in rows.windows(2) {
+        assert_eq!(pair[1].y - pair[0].y, PROPERTY_ROW_HEIGHT);
+    }
+    assert!(layout.height >= flat_height + 5.0 * PROPERTY_ROW_HEIGHT);
+
+    // An element row names its list and index, and no other row reads as one.
+    assert_eq!(list_element(&rows[2].property), Some(("k.a.list", 1)));
+    assert_eq!(list_element(&rows[0].property), None);
+    assert_eq!(list_element(&rows[4].property), None);
 }
 
 #[test]

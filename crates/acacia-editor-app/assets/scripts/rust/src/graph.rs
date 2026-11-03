@@ -9,6 +9,7 @@ use crate::{collection_elements::CollectionElements, elements::Elements};
 
 mod commands;
 mod editing;
+mod fields;
 mod geometry;
 mod input;
 mod menus;

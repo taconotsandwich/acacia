@@ -211,14 +211,7 @@ pub fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Insp
         }
         "asset" => {
             raw_value = String::from(field.value.as_str());
-            value = resolve_reference_label(
-                &field.value,
-                options
-                    .assets
-                    .iter()
-                    .map(|asset| (asset.id.as_str(), asset)),
-                asset_object_label,
-            );
+            value = asset_reference_label(options.assets, &field.value);
         }
         "node" => {
             raw_value = String::from(field.value.as_str());
@@ -456,6 +449,15 @@ pub fn blank_inspector_row(editor_kind: &str) -> InspectorRow {
         hints: FieldHints::default(),
         diagnostic: String::new(),
     }
+}
+
+/// The label a stored asset reference shows, however its field is drawn.
+pub fn asset_reference_label(assets: &[AssetEntry], id: &str) -> String {
+    resolve_reference_label(
+        id,
+        assets.iter().map(|asset| (asset.id.as_str(), asset)),
+        asset_object_label,
+    )
 }
 
 /// Resolve a stored reference UUID to its display label. An empty id is the

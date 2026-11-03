@@ -350,7 +350,7 @@ pub(super) fn parse_element_id(
     }
 }
 
-fn parse_graph_value_text(
+pub(super) fn parse_graph_value_text(
     current: &GraphValue,
     text: &str,
 ) -> Result<GraphValue, GraphAuthoringError> {
@@ -384,8 +384,12 @@ fn parse_graph_value_text(
         GraphValue::Vec4(_) => GraphValue::Vec4(parse_number_array::<4>(text)?),
         GraphValue::Color(_) => GraphValue::Color(parse_number_array::<4>(text)?),
         GraphValue::Rect(_) => GraphValue::Rect(parse_number_array::<4>(text)?),
+        // Empty text clears the reference, as a picker's None entry does.
         GraphValue::Asset(asset) => GraphValue::Asset(acacia_graph::GraphAssetValue {
-            asset: text.trim().parse().map_err(|_| invalid("asset UUID"))?,
+            asset: match text.trim() {
+                "" => acacia_core::AssetId::NIL,
+                id => id.parse().map_err(|_| invalid("asset UUID"))?,
+            },
             expected: asset.expected.clone(),
         }),
         GraphValue::Graph(_) => {
@@ -424,7 +428,7 @@ fn parse_graph_value_text(
 /// number is parsed exactly like one token of `parse_number_array` (trimmed,
 /// `f64`). Scalar/string/bool properties (no editable components) and an
 /// out-of-range component index both fail with an `InvalidEdit`.
-fn parse_graph_value_component_text(
+pub(super) fn parse_graph_value_component_text(
     current: &GraphValue,
     component: usize,
     text: &str,

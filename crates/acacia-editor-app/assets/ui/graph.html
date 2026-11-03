@@ -48,6 +48,9 @@
 .graph-property-controls > .graph-enum:hover { background-color: #0c0c0c; }
 .graph-enum label { flex-grow: 1; min-width: 0; font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .graph-enum img { position: relative; top: -1px; width: 12px; height: 12px; flex-shrink: 0; pointer-events: none; }
+.graph-property-controls > .graph-list-count { flex-grow: 1; min-width: 0; color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.graph-property-controls > .graph-list-button { display: flex; align-items: center; justify-content: center; flex-grow: 0; flex-shrink: 0; width: 18px; padding: 0; pointer-events: box-only; }
+.graph-list-button img { width: 12px; height: 12px; pointer-events: none; }
 .graph-backdrop { background-color: #080808; border-width: 1px; border-color: #343434; border-radius: 2px; }
 .graph-backdrop.selected { border-width: 2px; border-color: #ffffff; }
 .graph-backdrop.note { background-color: #111111; border-color: #505050; }
@@ -115,10 +118,16 @@
         <div class="graph-slider" data-bind-visible="$item.slider"><ui-use component="flat-slider" id="graph-property-slider" binding="$item.slider-value" sliding="$item.slider-sliding" editing="$item.slider-editing" draft="$item.slider-draft" label="Graph property value"></ui-use></div>
         <toggle id="graph-property-toggle" focusable="false" data-bind-visible="$item.toggle" data-bind-checked="$item.checked"></toggle>
         <button id="graph-property-enum" class="graph-enum" data-action="graph-property-enum" data-bind-visible="$item.enum" focusable="false"><label data-bind-text="$item.value"></label><img src="project://assets/ui/icons/chevron-down.png"></button>
+        <button id="graph-property-asset" class="graph-enum" data-action="graph-property-asset" data-bind-visible="$item.asset" focusable="false"><label id="graph-property-reference" data-bind-text="$item.reference"></label><img src="project://assets/ui/icons/chevron-down.png"></button>
         <input id="graph-property-0" class="graph-channel" data-bind-visible="$item.vector" data-bind-value="$item.x">
         <input id="graph-property-1" class="graph-channel" data-bind-visible="$item.vector" data-bind-value="$item.y">
         <input id="graph-property-2" class="graph-channel" data-bind-visible="$item.z-visible" data-bind-value="$item.z">
         <input id="graph-property-3" class="graph-channel" data-bind-visible="$item.w-visible" data-bind-value="$item.w">
+        <label class="graph-list-count" data-bind-visible="$item.array-add" data-bind-text="$item.array-count"></label>
+        <button id="graph-list-add" class="graph-list-button" data-action="graph-list-add" data-bind-visible="$item.array-add" focusable="false"><img src="project://assets/ui/icons/plus.png"><ui-use component="bound-tooltip" text="$item.array-add-tooltip"></ui-use></button>
+        <button id="graph-list-up" class="graph-list-button" data-action="graph-list-up" data-bind-visible="$item.array-element" data-bind-enabled="$item.array-up" focusable="false"><img src="project://assets/ui/icons/chevron-up.png"><ui-use component="tooltip" text="Move up"></ui-use></button>
+        <button id="graph-list-down" class="graph-list-button" data-action="graph-list-down" data-bind-visible="$item.array-element" focusable="false"><img src="project://assets/ui/icons/chevron-down.png"><ui-use component="tooltip" text="Move down"></ui-use></button>
+        <button id="graph-list-remove" class="graph-list-button" data-action="graph-list-remove" data-bind-visible="$item.array-element" focusable="false"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Remove"></ui-use></button>
       </div>
     </div>
   </div>

@@ -192,7 +192,11 @@ impl Graph {
             }
             return Some(result);
         }
-        if let Some(result) = self.menus.handle(event, session, self.bounds) {
+        if let Some(result) = self
+            .menus
+            .handle(event, session, self.bounds)
+            .or_else(|| self.handle_list(event, session))
+        {
             return Some(result);
         }
         let canvas_control = matches!(
