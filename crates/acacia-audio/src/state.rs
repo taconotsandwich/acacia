@@ -110,6 +110,23 @@ pub struct AudioState {
     pending_output_device: Option<output::OutputRequest>,
     pending_output_mode: Option<crate::AudioOutputMode>,
     output_error: Option<String>,
+    #[allow(dead_code)] // Empty until a domain adds its first field.
+    pub(crate) lanes: AudioLaneStates,
+}
+
+/// State owned by each audio domain, added in `state/<domain>.rs`.
+#[derive(Default)]
+#[allow(dead_code)] // Empty until a domain adds its first field.
+pub(crate) struct AudioLaneStates {
+    pub(crate) sync: sync::SyncState,
+    pub(crate) container: container::ContainerState,
+    pub(crate) mix: mix::MixState,
+    pub(crate) spatial: spatial::SpatialState,
+    pub(crate) reflect: reflect::ReflectState,
+    pub(crate) music: music::MusicState,
+    pub(crate) delivery: delivery::DeliveryState,
+    pub(crate) output: output::OutputState,
+    pub(crate) synth: synth::SynthState,
 }
 
 #[derive(Debug)]
@@ -331,6 +348,7 @@ impl AudioState {
             pending_output_device: None,
             pending_output_mode: None,
             output_error: None,
+            lanes: Default::default(),
         })
     }
 
@@ -526,13 +544,17 @@ mod automation;
 mod channel_mix;
 mod command_capture;
 mod concurrency;
+mod container;
+mod delivery;
 mod effects;
 pub(crate) mod geometry;
 mod granular;
 mod inspection;
 mod listeners;
 mod midi;
+mod mix;
 mod modulation;
+mod music;
 mod options;
 pub(crate) mod oscillator;
 pub(crate) mod output;
@@ -548,10 +570,13 @@ pub(crate) use source_tracking::tests::track_source;
 mod playback;
 mod playhead;
 mod preset;
+mod reflect;
 mod reverb_zones;
 mod routing;
 mod spatial;
 mod stream;
+mod sync;
+mod synth;
 mod tape;
 mod time_stretch;
 pub use options::{Placement, PlayOptions};

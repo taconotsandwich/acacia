@@ -89,3 +89,6 @@ impl AudioState {
             .map_err(|_| AudioError::CommandQueueFull)
     }
 }
+
+#[derive(Default)]
+pub(crate) struct SpatialState;

@@ -413,6 +413,14 @@ files = [
   "AudioModulator.cs",
   "AudioModulation.cs",
   "AudioVoiceMonitor.cs",
+  "AudioSync.cs",
+  "AudioContainer.cs",
+  "AudioMix.cs",
+  "AudioSpatial.cs",
+  "AudioReflect.cs",
+  "AudioMusic.cs",
+  "AudioDelivery.cs",
+  "AudioSynth.cs",
 ]
 
 [[projects.groups]]

@@ -54,8 +54,16 @@ use spatial_systems::{
     AudioCleanupScratch, audio_source_cleanup, audio_source_spatial_update, update_source_spatial,
 };
 
+mod container;
+mod delivery;
+mod mix;
+mod music;
 pub(crate) mod output;
 mod output_mode;
+mod reflect;
+mod spatial;
+mod sync;
+mod synth;
 pub use output_mode::switch_audio_output_mode;
 mod process;
 #[cfg(not(target_arch = "wasm32"))]
@@ -354,6 +362,15 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         }
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
         spatial_systems::install_systems(app);
+        sync::install_sync(app);
+        container::install_container(app);
+        mix::install_mix(app);
+        spatial::install_spatial(app);
+        reflect::install_reflect(app);
+        music::install_music(app);
+        delivery::install_delivery(app);
+        output::install_output(app);
+        synth::install_synth(app);
     }
 }
 

@@ -213,3 +213,6 @@ pub(crate) fn validate_device_request(
 pub(crate) fn web_error() -> AudioError {
     AudioError::Device("output device selection is not supported by this browser output".into())
 }
+
+#[derive(Default)]
+pub(crate) struct OutputState;

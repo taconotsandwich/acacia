@@ -339,6 +339,8 @@ impl Command for PollWebSelection {
     }
 }
 
+pub(super) fn install_output(_app: &mut App) {}
+
 #[cfg(test)]
 #[path = "../tests/plugin/output.rs"]
 pub(crate) mod tests;
