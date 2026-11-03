@@ -10,6 +10,25 @@ use crate::{
     VoiceId, VoiceSend, VoiceStatus,
 };
 
+mod container;
+pub use container::ContainerInspection;
+mod delivery;
+pub use delivery::DeliveryInspection;
+mod mix;
+pub use mix::MixInspection;
+mod music;
+pub use music::MusicInspection;
+mod output;
+pub use output::OutputInspection;
+mod reflect;
+pub use reflect::ReflectInspection;
+mod spatial;
+pub use spatial::SpatialInspection;
+mod sync;
+pub use sync::SyncInspection;
+mod synth;
+pub use synth::SynthInspection;
+
 pub const MAX_AUDIO_INSPECTION_BYTES: usize = 16 * 1024 * 1024;
 
 /// An owned control-thread view. Controls are the last accepted values; meters,
@@ -34,6 +53,24 @@ pub struct AudioInspection {
     pub beat: Option<AudioBeatInspection>,
     pub input: Option<crate::AudioInputInspection>,
     pub processors: Option<AudioProcessorsInspection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sync: Option<SyncInspection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub container: Option<ContainerInspection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mix: Option<MixInspection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spatial: Option<SpatialInspection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reflect: Option<ReflectInspection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub music: Option<MusicInspection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delivery: Option<DeliveryInspection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output: Option<OutputInspection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub synth: Option<SynthInspection>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -239,6 +276,15 @@ impl AudioInspection {
             }),
             input: None,
             processors: None,
+            sync: sync::capture(audio, mixer, events, beat),
+            container: container::capture(audio, mixer, events, beat),
+            mix: mix::capture(audio, mixer, events, beat),
+            spatial: spatial::capture(audio, mixer, events, beat),
+            reflect: reflect::capture(audio, mixer, events, beat),
+            music: music::capture(audio, mixer, events, beat),
+            delivery: delivery::capture(audio, mixer, events, beat),
+            output: output::capture(audio, mixer, events, beat),
+            synth: synth::capture(audio, mixer, events, beat),
         }
     }
 

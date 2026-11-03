@@ -2,12 +2,30 @@ use serde::{Deserialize, Serialize};
 
 use crate::{AudioCommand, BusId, Fade, VoiceId};
 
+#[path = "container.rs"]
+mod container;
+#[path = "delivery.rs"]
+mod delivery;
 mod finite;
+#[path = "mix.rs"]
+mod mix;
+#[path = "music.rs"]
+mod music;
+#[path = "output.rs"]
+mod output;
 mod payload;
+#[path = "reflect.rs"]
+mod reflect;
+#[path = "spatial.rs"]
+mod spatial;
+#[path = "sync.rs"]
+mod sync;
+#[path = "synth.rs"]
+mod synth;
 pub(super) use payload::{EncodedCommand, Kind, encoded_size};
 
 macro_rules! value_commands {
-    ($($name:ident { $($field:ident: $ty:ty),* $(,)? }),* $(,)?) => {
+    (lanes: [$($lane:ident: $module:ident),* $(,)?], $($name:ident { $($field:ident: $ty:ty),* $(,)? }),* $(,)?) => {
         #[derive(Debug, Clone, Serialize, Deserialize)]
         #[serde(tag = "operation", rename_all = "snake_case")]
         pub enum RecordedAudioCommand {
@@ -27,6 +45,7 @@ macro_rules! value_commands {
             Mixer { command: Box<super::RecordedMixerCommand> },
             StreamReplacement { replacement: Box<super::RecordedStreamReplacement> },
             Analyzer { command: Box<super::RecordedAnalyzerCommand> },
+            $($lane { command: $module::Recorded },)*
             /// A command whose owned replay recipe is not available.
             Unavailable { command: String },
         }
@@ -51,6 +70,7 @@ macro_rules! value_commands {
             Mixer { command: super::mixer::BorrowedMixer<'a> },
             StreamReplacement { replacement: super::RecordedStreamReplacement },
             Analyzer { command: super::RecordedAnalyzerCommand },
+            $($lane { command: $module::Borrowed<'a> },)*
             Unavailable { command: &'static str },
         }
 
@@ -62,6 +82,10 @@ macro_rules! value_commands {
                 AudioCommand::SetVoiceEffectParam { voice_id, slot, index, value } => BorrowedCommand::SetVoiceEffectParam { voice_id, slot, index, value: value.borrowed() },
                 AudioCommand::SetBusEffectParam { bus, slot, index, value } => BorrowedCommand::SetBusEffectParam { bus, slot, index, value: value.borrowed() },
                 $(AudioCommand::$name { $($field),* } => BorrowedCommand::$name { $($field),* },)*
+                $(other @ AudioCommand::$lane(lane) => match $module::capture(lane) {
+                    Some(command) => BorrowedCommand::$lane { command },
+                    None => BorrowedCommand::Unavailable { command: unavailable_kind(other) },
+                },)*
                 other @ (AudioCommand::SetBusAnalyzer { .. } | AudioCommand::SetVoiceAnalyzer { .. }) =>
                     match super::RecordedAnalyzerCommand::capture(other) {
                         Some(command) => BorrowedCommand::Analyzer { command },
@@ -124,6 +148,7 @@ macro_rules! value_commands {
                     Self::Mixer { command } => return command.prepare(&mut context.analyzers, &mut context.schedule),
                     Self::Analyzer { command } => return command.prepare(&mut context.analyzers),
                     Self::StreamReplacement { replacement } => return replacement.prepare(&mut context.streams),
+                    $(Self::$lane { command } => return command.prepare(layout, rate, context),)*
                     Self::Unavailable { .. } => return Err(super::replay::invalid("recording contains an unavailable replay recipe")),
                 })
             }
@@ -132,6 +157,7 @@ macro_rules! value_commands {
 }
 
 value_commands! {
+    lanes: [Sync: sync, Container: container, Mix: mix, Spatial: spatial, Reflect: reflect, Music: music, Delivery: delivery, Output: output, Synth: synth],
     ClearMidiMessages { voice_id: VoiceId },
     SetMidiLooping { voice_id: VoiceId, looping: bool },
     SetAmbisonicRotation { voice_id: VoiceId, rotation: glam::Quat },
@@ -211,6 +237,61 @@ fn unavailable_kind(command: &AudioCommand) -> &'static str {
         AudioCommand::SetBusSidechain { .. } => "set_bus_sidechain",
         AudioCommand::ReplaceStream { .. } => "replace_stream",
         AudioCommand::Captured(_) => "capture_envelope",
-        _ => "unavailable",
+        // `encode` records these directly, so they never become unavailable.
+        AudioCommand::SetAmbisonicRotation { .. }
+        | AudioCommand::SetVoiceMixMatrix { .. }
+        | AudioCommand::ClearMidiMessages { .. }
+        | AudioCommand::SetMidiLooping { .. }
+        | AudioCommand::SetGranular { .. }
+        | AudioCommand::SeekGranular { .. }
+        | AudioCommand::SetOscillator { .. }
+        | AudioCommand::ResetOscillatorPhase { .. }
+        | AudioCommand::KeyOffVoice { .. }
+        | AudioCommand::StopVoice { .. }
+        | AudioCommand::PauseVoice { .. }
+        | AudioCommand::ResumeVoice { .. }
+        | AudioCommand::SetVoiceVolume { .. }
+        | AudioCommand::SetVoiceDucking { .. }
+        | AudioCommand::SetBusModulator { .. }
+        | AudioCommand::SetVoiceTapeSpeed { .. }
+        | AudioCommand::SetVoicePlaybackRate { .. }
+        | AudioCommand::SetVoicePan { .. }
+        | AudioCommand::SetVoiceSpatial { .. }
+        | AudioCommand::SetVoicePosition { .. }
+        | AudioCommand::SetVoiceCone { .. }
+        | AudioCommand::SetVoiceOcclusion { .. }
+        | AudioCommand::SetVoiceListenerOcclusion { .. }
+        | AudioCommand::SetVoiceListenerOcclusions { .. }
+        | AudioCommand::UpdateVoice { .. }
+        | AudioCommand::SetBusVolume { .. }
+        | AudioCommand::SetVoiceSend { .. }
+        | AudioCommand::SetVoiceReverbLevel { .. }
+        | AudioCommand::SetEffectSidechain { .. }
+        | AudioCommand::MoveEffect { .. }
+        | AudioCommand::SetVoiceEffectParam { .. }
+        | AudioCommand::SetVoiceEffectBypass { .. }
+        | AudioCommand::SetBusEffectParam { .. }
+        | AudioCommand::SetBusEffectBypass { .. }
+        | AudioCommand::SetBusSend { .. }
+        | AudioCommand::SetVcaVolume { .. }
+        | AudioCommand::SetBusMute { .. }
+        | AudioCommand::SetBusSolo { .. }
+        | AudioCommand::SetBusPause { .. }
+        | AudioCommand::SetListener { .. }
+        | AudioCommand::SetVoiceListeners { .. }
+        | AudioCommand::SetMasterVolume { .. }
+        | AudioCommand::SetSpeedOfSound { .. }
+        | AudioCommand::SetDspClockPause { .. }
+        | AudioCommand::SeekVoice { .. }
+        | AudioCommand::SetVoiceLoop { .. } => "recorded",
+        AudioCommand::Sync(command) => sync::kind(command),
+        AudioCommand::Container(command) => container::kind(command),
+        AudioCommand::Mix(command) => mix::kind(command),
+        AudioCommand::Spatial(command) => spatial::kind(command),
+        AudioCommand::Reflect(command) => reflect::kind(command),
+        AudioCommand::Music(command) => music::kind(command),
+        AudioCommand::Delivery(command) => delivery::kind(command),
+        AudioCommand::Output(command) => output::kind(command),
+        AudioCommand::Synth(command) => synth::kind(command),
     }
 }

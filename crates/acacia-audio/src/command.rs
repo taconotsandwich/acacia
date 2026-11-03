@@ -6,8 +6,24 @@ use crate::voice::stream::StreamingVoiceConsumer;
 use crate::{BusId, VoiceId};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
+mod container;
+pub use container::ContainerCommand;
+mod delivery;
+pub use delivery::DeliveryCommand;
+mod mix;
+pub use mix::MixCommand;
+mod music;
+pub use music::MusicCommand;
+mod output;
+pub use output::OutputCommand;
+mod reflect;
+pub use reflect::ReflectCommand;
+mod sync;
+pub use sync::SyncCommand;
+mod synth;
+pub use synth::SynthCommand;
 mod spatial;
-pub use spatial::{PreparedSpatialParams, SpatialParams};
+pub use spatial::{PreparedSpatialParams, SpatialCommand, SpatialParams};
 mod transition;
 pub(crate) use transition::TransitionBridge;
 pub use transition::VoiceTransition;
@@ -112,6 +128,18 @@ mod storage;
 
 impl AudioCommand {
     pub(crate) fn route_delivery(&mut self, queue: crate::voice::monitor::delivery::DeliveryQueue) {
+        match self {
+            Self::Sync(command) => return command.route_delivery(queue),
+            Self::Container(command) => return command.route_delivery(queue),
+            Self::Mix(command) => return command.route_delivery(queue),
+            Self::Spatial(command) => return command.route_delivery(queue),
+            Self::Reflect(command) => return command.route_delivery(queue),
+            Self::Music(command) => return command.route_delivery(queue),
+            Self::Delivery(command) => return command.route_delivery(queue),
+            Self::Output(command) => return command.route_delivery(queue),
+            Self::Synth(command) => return command.route_delivery(queue),
+            _ => {}
+        }
         if let Self::TransitionGroup(group) = self {
             group.route_delivery(queue.clone());
         }
@@ -144,6 +172,18 @@ impl AudioCommand {
         }
     }
     pub(crate) fn report_retired(&self, state: crate::PlaybackState, sample: u64) {
+        match self {
+            Self::Sync(command) => return command.report_retired(state, sample),
+            Self::Container(command) => return command.report_retired(state, sample),
+            Self::Mix(command) => return command.report_retired(state, sample),
+            Self::Spatial(command) => return command.report_retired(state, sample),
+            Self::Reflect(command) => return command.report_retired(state, sample),
+            Self::Music(command) => return command.report_retired(state, sample),
+            Self::Delivery(command) => return command.report_retired(state, sample),
+            Self::Output(command) => return command.report_retired(state, sample),
+            Self::Synth(command) => return command.report_retired(state, sample),
+            _ => {}
+        }
         if let Self::Captured(captured) = self {
             captured.receipt.discarded();
             if let Some(command) = &captured.command {
@@ -537,6 +577,15 @@ pub enum AudioCommand {
         loop_region: Option<std::ops::Range<u64>>,
         offset_seconds: f64,
     },
+    Sync(SyncCommand),
+    Container(ContainerCommand),
+    Mix(MixCommand),
+    Spatial(SpatialCommand),
+    Reflect(ReflectCommand),
+    Music(MusicCommand),
+    Delivery(DeliveryCommand),
+    Output(OutputCommand),
+    Synth(SynthCommand),
 }
 
 #[cfg(test)]

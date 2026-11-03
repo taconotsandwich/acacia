@@ -6,6 +6,16 @@ use crate::{
     VcaId, VoiceId,
 };
 
+mod container;
+mod delivery;
+mod mix;
+mod music;
+mod output;
+mod reflect;
+mod spatial;
+mod sync;
+mod synth;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
 pub enum AudioLiveEdit {
@@ -162,6 +172,33 @@ pub enum AudioLiveEdit {
         name: String,
         at: u64,
     },
+    Sync {
+        edit: sync::SyncLiveEdit,
+    },
+    Container {
+        edit: container::ContainerLiveEdit,
+    },
+    Mix {
+        edit: mix::MixLiveEdit,
+    },
+    Spatial {
+        edit: spatial::SpatialLiveEdit,
+    },
+    Reflect {
+        edit: reflect::ReflectLiveEdit,
+    },
+    Music {
+        edit: music::MusicLiveEdit,
+    },
+    Delivery {
+        edit: delivery::DeliveryLiveEdit,
+    },
+    Output {
+        edit: output::OutputLiveEdit,
+    },
+    Synth {
+        edit: synth::SynthLiveEdit,
+    },
 }
 
 pub struct AudioLiveContext<'a> {
@@ -277,38 +314,16 @@ impl AudioLiveEdit {
             | Self::EffectMove { .. }
             | Self::EffectRemove { .. }
             | Self::EffectAdd { .. } => return self.apply_effect(context),
-            Self::EventStart {
-                event,
-                quantization,
-            } => context.events()?.start(*event, *quantization)?,
-            Self::EventStop { event, fade } => context.events()?.stop(*event, *fade)?,
-            Self::EventVolume { event, volume } => context.events()?.set_volume(*event, *volume)?,
-            Self::EventRate {
-                event,
-                playback_rate,
-            } => context
-                .events()?
-                .set_playback_rate(*event, *playback_rate)?,
-            Self::EventPause { event, paused } => {
-                if *paused {
-                    context.events()?.pause(*event)?
-                } else {
-                    context.events()?.resume(*event)?
-                }
-            }
-            Self::EventSeek { event, seconds } => {
-                context.events()?.set_timeline_position(*event, *seconds)?
-            }
-            Self::EventKeyOff { event } => context.events()?.key_off(*event)?,
-            Self::EventParameter { event, name, value } => {
-                context.events()?.set_parameter(*event, name, *value)?
-            }
-            Self::EventLabel { event, name, label } => {
-                context.events()?.set_parameter_label(*event, name, label)?
-            }
-            Self::GlobalParameter { name, value } => {
-                context.events()?.set_global_parameter(name, *value)?
-            }
+            Self::EventStart { .. }
+            | Self::EventStop { .. }
+            | Self::EventVolume { .. }
+            | Self::EventRate { .. }
+            | Self::EventPause { .. }
+            | Self::EventSeek { .. }
+            | Self::EventKeyOff { .. }
+            | Self::EventParameter { .. }
+            | Self::EventLabel { .. }
+            | Self::GlobalParameter { .. } => return self.apply_event(context),
             Self::Tempo { bpm } => context
                 .beat
                 .as_deref_mut()
@@ -331,6 +346,15 @@ impl AudioLiveEdit {
             } => context
                 .audio
                 .send_graph_edit(*voice, *graph_id, name, None, *at)?,
+            Self::Sync { edit } => return edit.apply(context),
+            Self::Container { edit } => return edit.apply(context),
+            Self::Mix { edit } => return edit.apply(context),
+            Self::Spatial { edit } => return edit.apply(context),
+            Self::Reflect { edit } => return edit.apply(context),
+            Self::Music { edit } => return edit.apply(context),
+            Self::Delivery { edit } => return edit.apply(context),
+            Self::Output { edit } => return edit.apply(context),
+            Self::Synth { edit } => return edit.apply(context),
         }
         Ok(AudioLiveEditResult::Accepted)
     }
@@ -360,6 +384,43 @@ impl AudioLiveEdit {
             _ => {}
         }
         Ok(())
+    }
+
+    fn apply_event(
+        &self,
+        context: &mut AudioLiveContext<'_>,
+    ) -> Result<AudioLiveEditResult, AudioError> {
+        let events = context.events()?;
+        match self {
+            Self::EventStart {
+                event,
+                quantization,
+            } => events.start(*event, *quantization)?,
+            Self::EventStop { event, fade } => events.stop(*event, *fade)?,
+            Self::EventVolume { event, volume } => events.set_volume(*event, *volume)?,
+            Self::EventRate {
+                event,
+                playback_rate,
+            } => events.set_playback_rate(*event, *playback_rate)?,
+            Self::EventPause { event, paused } => {
+                if *paused {
+                    events.pause(*event)?
+                } else {
+                    events.resume(*event)?
+                }
+            }
+            Self::EventSeek { event, seconds } => events.set_timeline_position(*event, *seconds)?,
+            Self::EventKeyOff { event } => events.key_off(*event)?,
+            Self::EventParameter { event, name, value } => {
+                events.set_parameter(*event, name, *value)?
+            }
+            Self::EventLabel { event, name, label } => {
+                events.set_parameter_label(*event, name, label)?
+            }
+            Self::GlobalParameter { name, value } => events.set_global_parameter(name, *value)?,
+            _ => unreachable!("event edits are routed by apply"),
+        }
+        Ok(AudioLiveEditResult::Accepted)
     }
 
     fn apply_effect(

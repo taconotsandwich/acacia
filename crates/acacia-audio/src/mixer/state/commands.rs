@@ -7,6 +7,7 @@ use crate::voice::fade::FadeState;
 
 mod capture;
 mod generators;
+mod lane;
 mod limits;
 mod listeners;
 mod modulation;
@@ -278,6 +279,15 @@ impl MixerEngine {
             AudioCommand::SetDspClockPause { paused } => {
                 self.clock.set_paused(paused);
             }
+            command @ (AudioCommand::Sync(_)
+            | AudioCommand::Container(_)
+            | AudioCommand::Mix(_)
+            | AudioCommand::Spatial(_)
+            | AudioCommand::Reflect(_)
+            | AudioCommand::Music(_)
+            | AudioCommand::Delivery(_)
+            | AudioCommand::Output(_)
+            | AudioCommand::Synth(_)) => self.apply_lane_command(command),
         }
     }
 
