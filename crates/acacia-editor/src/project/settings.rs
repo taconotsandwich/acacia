@@ -12,7 +12,7 @@ use crate::state::{ComponentArrayOp, EditorState, FieldPathSeg, parse_field_path
 
 use super::document_edit::{DocumentEditOp, apply_document_edit, array_len};
 use super::paths::{open_project_dir_from_state, write_project_file_atomically};
-use super::{EditorProjectError, SettingsFileRewrite};
+use super::{DataFieldEdit, EditorProjectError, SettingsFileRewrite};
 
 /// The player settings file of the project at `project_dir`, or none for a
 /// session without a project.
@@ -79,35 +79,13 @@ pub fn set_project_setting_journaled(
         return edit_tag(state, field_key, *index, value);
     }
 
-    if let (Some(len), [FieldPathSeg::Index(index)]) = (indexed_csv_len(category_key, root), rest) {
-        let index = *index;
-        if index >= len {
-            return Err(EditorProjectError::InvalidSettingsFieldValue {
-                field: field_part.to_string(),
-                message: format!("index {index} out of range (max {})", len - 1),
-            });
-        }
-        return edit_settings_document_journaled(state, category_key, field_part, |document| {
-            splice_csv_slot(document, root, len, index, value);
-            Ok(())
-        });
-    }
-
-    let leaf = settings_field_at(&field_def, rest).ok_or_else(|| {
-        EditorProjectError::UnknownSettingsField {
-            category: category_key.to_string(),
-            field: field_part.to_string(),
-        }
-    })?;
-    let normalized = normalize_scalar_value(leaf, value).map_err(|message| {
-        EditorProjectError::InvalidSettingsFieldValue {
-            field: field_part.to_string(),
-            message,
-        }
-    })?;
-    edit_settings_document_journaled(state, category_key, field_part, |document| {
-        apply_settings_edit(document, field_part, &DocumentEditOp::Set(normalized))
-    })
+    let planned = PlannedSettingEdit::set(category_key, &field_def, field_part, rest, value)?;
+    edit_settings_document_journaled(
+        state,
+        category_key,
+        SettingsEditScope::field(category_key, field_part),
+        |document| planned.apply(document),
+    )
 }
 
 /// Insert, remove or move an element of the settings list at `field_key`
@@ -125,36 +103,260 @@ pub fn edit_project_setting_list_journaled(
     let segments = parse_field_path(field_part).ok_or_else(invalid_key)?;
     let (root, rest) = split_root(&segments);
     let field_def = settings_field(state, category_key, root)?;
-    let Some(SettingsFieldType::List { element }) =
-        settings_field_at(&field_def, rest).map(|field| &field.field_type)
-    else {
+    let planned = PlannedSettingEdit::list(&field_def, field_part, rest, op)?;
+    edit_settings_document_journaled(
+        state,
+        category_key,
+        SettingsEditScope::field(category_key, field_part),
+        |document| planned.apply(document),
+    )
+}
+
+/// The revision of the settings source of `category_key`: the digest of the
+/// file's bytes, or of no bytes while the file does not exist yet. Pass it back
+/// to [`edit_project_settings_journaled`] so an edit made against what was read
+/// cannot overwrite a change made since.
+pub fn project_settings_revision(
+    state: &EditorState,
+    category_key: &str,
+) -> Result<acacia_asset::Sha256Digest, EditorProjectError> {
+    let (_, settings_path) = settings_source(state, category_key)?;
+    let (bytes, _) = read_settings_source(&settings_path)?;
+    Ok(acacia_asset::hash_bytes(&bytes))
+}
+
+/// Apply `edits` to the settings of `category_key` as one journaled rewrite
+/// labelled `label`, so one undo step reverts them all. Paths are relative to
+/// the category, such as `buses[2].volume_db`. Every edit is checked against
+/// the schema before any is applied. With `expected`, the edits are refused
+/// unless the file still holds that revision (see
+/// [`project_settings_revision`]).
+///
+/// A registered tag, a collision preset field or a control scheme field rewrites
+/// other state with it, so it stays a [`set_project_setting_journaled`] edit of
+/// its own.
+pub fn edit_project_settings_journaled(
+    state: &mut EditorState,
+    category_key: &str,
+    expected: Option<&acacia_asset::Sha256Digest>,
+    label: &str,
+    edits: &[DataFieldEdit<'_>],
+) -> Result<SettingsFileRewrite, EditorProjectError> {
+    if edits.is_empty() {
         return Err(EditorProjectError::InvalidSettingsFieldValue {
-            field: field_part.to_string(),
-            message: "the field is not a list".to_string(),
+            field: category_key.to_string(),
+            message: "there is nothing to edit".to_string(),
         });
-    };
-    let element = default_settings_value(element);
-    let top_level = rest.is_empty();
-    edit_settings_document_journaled(state, category_key, field_part, |document| {
-        let edit = match (op, array_len(document, field_part)) {
-            (ComponentArrayOp::Insert, Some(len)) => DocumentEditOp::Insert {
-                index: len,
-                value: element,
-            },
-            (ComponentArrayOp::Insert, None) if top_level => {
-                DocumentEditOp::Set(acacia_binary::Value::Array(vec![element]))
+    }
+    let planned = edits
+        .iter()
+        .map(|edit| PlannedSettingEdit::of(state, category_key, *edit))
+        .collect::<Result<Vec<_>, _>>()?;
+    let paths = edits
+        .iter()
+        .map(|edit| {
+            let (DataFieldEdit::Set { path, .. } | DataFieldEdit::Array { path, .. }) = edit;
+            *path
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    edit_settings_document_journaled(
+        state,
+        category_key,
+        SettingsEditScope {
+            fields: &paths,
+            label: label.to_string(),
+            expected,
+        },
+        |document| {
+            planned
+                .into_iter()
+                .try_for_each(|edit| edit.apply(document))
+        },
+    )
+}
+
+/// A settings edit checked against the schema, ready to apply.
+enum PlannedSettingEdit<'a> {
+    /// Splice `value` into slot `index` of the `len`-slot CSV field `key`.
+    Slot {
+        key: String,
+        len: usize,
+        index: usize,
+        value: &'a str,
+    },
+    /// Set the value at `path`.
+    Set {
+        path: &'a str,
+        value: acacia_binary::Value,
+    },
+    /// Edit the list at `path`, whose new elements hold `element`.
+    List {
+        path: &'a str,
+        op: ComponentArrayOp,
+        element: acacia_binary::Value,
+        top_level: bool,
+    },
+}
+
+impl<'a> PlannedSettingEdit<'a> {
+    /// Check `edit` of a category, refusing what cannot join a batch.
+    fn of(
+        state: &EditorState,
+        category_key: &str,
+        edit: DataFieldEdit<'a>,
+    ) -> Result<Self, EditorProjectError> {
+        let (DataFieldEdit::Set { path, .. } | DataFieldEdit::Array { path, .. }) = edit;
+        let segments = parse_field_path(path).ok_or_else(|| {
+            EditorProjectError::InvalidSettingFieldKey(format!("{category_key}/{path}"))
+        })?;
+        let (root, rest) = split_root(&segments);
+        let field_def = settings_field(state, category_key, root)?;
+        match edit {
+            DataFieldEdit::Set { value, .. } => {
+                let rewrites_other_state = (category_key == "tags" && root == "tags")
+                    || (category_key == "collision" && path.starts_with("presets["))
+                    || (category_key == "input" && path.starts_with("schemes["));
+                if rewrites_other_state {
+                    return Err(EditorProjectError::InvalidSettingsFieldValue {
+                        field: path.to_string(),
+                        message: "the field rewrites other state, so it is edited alone"
+                            .to_string(),
+                    });
+                }
+                Self::set(category_key, &field_def, path, rest, value)
             }
-            (ComponentArrayOp::Remove(index), Some(_)) => DocumentEditOp::Remove { index },
-            (ComponentArrayOp::Move { from, to }, Some(_)) => DocumentEditOp::Move { from, to },
-            _ => {
+            DataFieldEdit::Array { op, .. } => Self::list(&field_def, path, rest, op),
+        }
+    }
+
+    /// Check setting the value at `path`, whose segments after the top-level
+    /// field `field_def` are `rest`, from its inspector text.
+    fn set(
+        category_key: &str,
+        field_def: &SettingsFieldDef,
+        path: &'a str,
+        rest: &[FieldPathSeg],
+        value: &'a str,
+    ) -> Result<Self, EditorProjectError> {
+        if let (Some(len), [FieldPathSeg::Index(index)]) =
+            (indexed_csv_len(category_key, &field_def.key), rest)
+        {
+            let index = *index;
+            if index >= len {
                 return Err(EditorProjectError::InvalidSettingsFieldValue {
-                    field: field_part.to_string(),
-                    message: "the settings hold no list there".to_string(),
+                    field: path.to_string(),
+                    message: format!("index {index} out of range (max {})", len - 1),
                 });
             }
+            return Ok(Self::Slot {
+                key: field_def.key.clone(),
+                len,
+                index,
+                value,
+            });
+        }
+        let leaf = settings_field_at(field_def, rest).ok_or_else(|| {
+            EditorProjectError::UnknownSettingsField {
+                category: category_key.to_string(),
+                field: path.to_string(),
+            }
+        })?;
+        let value = normalize_scalar_value(leaf, value).map_err(|message| {
+            EditorProjectError::InvalidSettingsFieldValue {
+                field: path.to_string(),
+                message,
+            }
+        })?;
+        Ok(Self::Set { path, value })
+    }
+
+    /// Check editing the list at `path`, whose segments after the top-level
+    /// field `field_def` are `rest`.
+    fn list(
+        field_def: &SettingsFieldDef,
+        path: &'a str,
+        rest: &[FieldPathSeg],
+        op: ComponentArrayOp,
+    ) -> Result<Self, EditorProjectError> {
+        let Some(SettingsFieldType::List { element }) =
+            settings_field_at(field_def, rest).map(|field| &field.field_type)
+        else {
+            return Err(EditorProjectError::InvalidSettingsFieldValue {
+                field: path.to_string(),
+                message: "the field is not a list".to_string(),
+            });
         };
-        apply_settings_edit(document, field_part, &edit)
-    })
+        Ok(Self::List {
+            path,
+            op,
+            element: default_settings_value(element),
+            top_level: rest.is_empty(),
+        })
+    }
+
+    fn apply(self, document: &mut toml_edit::DocumentMut) -> Result<(), EditorProjectError> {
+        match self {
+            Self::Slot {
+                key,
+                len,
+                index,
+                value,
+            } => {
+                splice_csv_slot(document, &key, len, index, value);
+                Ok(())
+            }
+            Self::Set { path, value } => {
+                apply_settings_edit(document, path, &DocumentEditOp::Set(value))
+            }
+            Self::List {
+                path,
+                op,
+                element,
+                top_level,
+            } => {
+                let edit = match (op, array_len(document, path)) {
+                    (ComponentArrayOp::Insert, Some(len)) => DocumentEditOp::Insert {
+                        index: len,
+                        value: element,
+                    },
+                    (ComponentArrayOp::Insert, None) if top_level => {
+                        DocumentEditOp::Set(acacia_binary::Value::Array(vec![element]))
+                    }
+                    (ComponentArrayOp::Remove(index), Some(_)) => DocumentEditOp::Remove { index },
+                    (ComponentArrayOp::Move { from, to }, Some(_)) => {
+                        DocumentEditOp::Move { from, to }
+                    }
+                    _ => {
+                        return Err(EditorProjectError::InvalidSettingsFieldValue {
+                            field: path.to_string(),
+                            message: "the settings hold no list there".to_string(),
+                        });
+                    }
+                };
+                apply_settings_edit(document, path, &edit)
+            }
+        }
+    }
+}
+
+/// What a settings rewrite names and records: the fields it edits, its undo
+/// label, and the revision of the file it was made against.
+struct SettingsEditScope<'a> {
+    fields: &'a str,
+    label: String,
+    expected: Option<&'a acacia_asset::Sha256Digest>,
+}
+
+impl<'a> SettingsEditScope<'a> {
+    /// An edit of one field, whatever the file holds now.
+    fn field(category_key: &str, field_part: &'a str) -> Self {
+        Self {
+            fields: field_part,
+            label: format!("Edit setting {category_key}/{field_part}"),
+            expected: None,
+        }
+    }
 }
 
 /// The top-level field a parsed settings path starts with, and the rest.
@@ -267,32 +469,56 @@ fn apply_settings_edit(
     })
 }
 
-/// Journal what `mutate` does to the settings file of `category_key`: read
-/// it (or start it empty), give it the category's type header, check the
-/// categories whose loaders validate, write it atomically, and record the edit
-/// of `field_part` in the engine history.
-fn edit_settings_document_journaled(
-    state: &mut EditorState,
+/// The type header and the source file of the settings of `category_key`.
+fn settings_source(
+    state: &EditorState,
     category_key: &str,
-    field_part: &str,
-    mutate: impl FnOnce(&mut toml_edit::DocumentMut) -> Result<(), EditorProjectError>,
-) -> Result<SettingsFileRewrite, EditorProjectError> {
+) -> Result<(Option<String>, PathBuf), EditorProjectError> {
     let category = state
         .settings_categories()
         .iter()
         .find(|category| category.key == category_key)
         .ok_or_else(|| EditorProjectError::UnknownSettingsCategory(category_key.to_string()))?;
-    let category_type_name = category.type_name.clone();
     let settings_path = state
         .settings_file(category.scope, category_key)
         .ok_or_else(|| EditorProjectError::UserSettingsUnavailable(category_key.to_string()))?;
-    let (before_bytes, created) = match std::fs::read(&settings_path) {
-        Ok(bytes) => (bytes, false),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => (Vec::new(), true),
-        Err(err) => return Err(EditorProjectError::Io(err)),
-    };
+    Ok((category.type_name.clone(), settings_path))
+}
+
+/// The bytes of a settings file and whether it is yet to be created.
+fn read_settings_source(settings_path: &Path) -> Result<(Vec<u8>, bool), EditorProjectError> {
+    match std::fs::read(settings_path) {
+        Ok(bytes) => Ok((bytes, false)),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok((Vec::new(), true)),
+        Err(err) => Err(EditorProjectError::Io(err)),
+    }
+}
+
+/// Journal what `mutate` does to the settings file of `category_key`: read
+/// it (or start it empty), refuse it if it no longer holds the revision the
+/// edit expects, give it the category's type header, check the categories whose
+/// loaders validate, write it atomically, and record the edit in the engine
+/// history.
+fn edit_settings_document_journaled(
+    state: &mut EditorState,
+    category_key: &str,
+    scope: SettingsEditScope<'_>,
+    mutate: impl FnOnce(&mut toml_edit::DocumentMut) -> Result<(), EditorProjectError>,
+) -> Result<SettingsFileRewrite, EditorProjectError> {
+    let SettingsEditScope {
+        fields,
+        label,
+        expected,
+    } = scope;
+    let (category_type_name, settings_path) = settings_source(state, category_key)?;
+    let (before_bytes, created) = read_settings_source(&settings_path)?;
+    if expected.is_some_and(|revision| *revision != acacia_asset::hash_bytes(&before_bytes)) {
+        return Err(EditorProjectError::ExternalAssetChange(
+            settings_path.display().to_string(),
+        ));
+    }
     let invalid = |message: String| EditorProjectError::InvalidSettingsFieldValue {
-        field: field_part.to_string(),
+        field: fields.to_string(),
         message,
     };
     let before_text = std::str::from_utf8(&before_bytes)
@@ -320,7 +546,6 @@ fn edit_settings_document_journaled(
     }
 
     let after_bytes = document.to_string().into_bytes();
-    let label = format!("Edit setting {category_key}/{field_part}");
 
     if after_bytes == before_bytes {
         // No-op: the file already holds this value (and was not freshly created,
@@ -339,7 +564,7 @@ fn edit_settings_document_journaled(
     write_project_file_atomically(&settings_path, &after_bytes)?;
     let transaction_id = state.record_settings_edit(label.clone());
     state.report_info(
-        format!("Edited setting {category_key}/{field_part}."),
+        format!("Edited setting {category_key}/{fields}."),
         "settings",
     );
 

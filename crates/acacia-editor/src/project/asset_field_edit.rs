@@ -65,8 +65,9 @@ pub(super) fn set_project_material_field_journaled(
     )
 }
 
-/// One edit of a data asset's fields, as an Inspector row or an extension
-/// makes it. Paths use the component path syntax, such as `waves[2].delay`.
+/// One edit of the fields of a data asset or a settings category, as an
+/// Inspector row or an extension makes it. Paths use the component path syntax,
+/// such as `waves[2].delay`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DataFieldEdit<'a> {
     /// Set the value at `path` from its inspector text.
