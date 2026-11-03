@@ -60,6 +60,8 @@ mod play_node_actions;
 mod play_world;
 #[path = "presets.rs"]
 mod presets;
+#[path = "preview_sessions.rs"]
+mod preview_sessions;
 #[path = "project_context.rs"]
 mod project_context;
 #[path = "project_import_service.rs"]

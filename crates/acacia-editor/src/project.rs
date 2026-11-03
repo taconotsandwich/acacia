@@ -215,8 +215,8 @@ use paths::apply_asset_file_moves;
     feature = "editor-package-acacia-timeline"
 ))]
 use paths::resolve_asset_source_file;
-pub(crate) use paths::write_project_file_atomically;
 use paths::{existing_project_relative_file, normalize_asset_stem, writable_project_relative_file};
+pub(crate) use paths::{registered_asset_source_file, write_project_file_atomically};
 pub use script_freshness::{ScriptBuildState, built_script_assembly, script_build_state};
 pub use scripts::DATA_MANIFEST_FILE;
 pub(crate) use scripts::load_native_script_behaviors;

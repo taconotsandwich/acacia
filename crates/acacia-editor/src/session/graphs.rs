@@ -8,7 +8,8 @@ use acacia_graph::{
 };
 
 use super::{
-    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, project,
+    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, PreviewSubject,
+    project,
 };
 use crate::EditorHistoryReplay;
 use crate::graph_authoring::{

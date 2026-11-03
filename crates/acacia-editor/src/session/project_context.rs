@@ -17,6 +17,8 @@ pub enum ProjectReplacementError {
     ActivePlay,
     #[error("project replacement is unavailable while package refresh recovery is pending")]
     PackageRefreshRecoveryPending,
+    #[error("project replacement is unavailable: {title}")]
+    UnsavedPreview { title: &'static str },
     #[error(transparent)]
     Project(Box<EditorProjectError>),
     #[error("component manifest resolution failed: {0}")]
@@ -184,6 +186,10 @@ impl EditorSession {
             Err(ProjectReplacementError::ActivePlay)
         } else if self.package_refresh_recovery_pending() {
             Err(ProjectReplacementError::PackageRefreshRecoveryPending)
+        } else if let Some(unsaved) = self.unsaved_preview() {
+            Err(ProjectReplacementError::UnsavedPreview {
+                title: unsaved.prompt.title,
+            })
         } else {
             Ok(())
         }
@@ -276,6 +282,7 @@ impl EditorSession {
         &mut self,
         replacement: PreparedProjectReplacement,
     ) -> LoadedProjectInfo {
+        self.previews_project_switched();
         self.workspace
             .replace_project(replacement.candidate_state, replacement.import_service);
         self.log_view.clear_selection();
@@ -434,11 +441,13 @@ impl EditorSession {
         let assets = asset_registry
             .commit(&import_service)
             .map_err(|error| error.to_string())?;
+        let rows = self.previewed_asset_rows();
         self.workspace.state.set_assets_preserving_history(assets);
         self.workspace.replace_import_service(import_service);
         if let Some(manifest) = resolved_component_manifest {
             self.set_component_manifest(manifest);
         }
+        self.previews_rows_changed(rows);
         Ok(())
     }
 
@@ -466,12 +475,14 @@ impl EditorSession {
             generation_sha256: _,
             import_lease,
         } = refresh;
+        let rows = self.previewed_asset_rows();
         self.workspace.state.set_assets_preserving_history(assets);
         self.workspace.replace_import_service(import_service);
         if let Some(manifest) = resolved_component_manifest {
             self.set_component_manifest(manifest);
         }
         drop(import_lease);
+        self.previews_rows_changed(rows);
     }
 
     /// The current panel snapshot, as an owned value.
@@ -557,6 +568,7 @@ impl EditorSession {
         snapshot.log_panel = self.log_view.project(&snapshot);
         snapshot.animation_selection = self.animation_view.project(&snapshot);
         snapshot.timeline_selection = self.timeline_view.project(&snapshot);
+        self.project_previews(&mut snapshot);
         snapshot
     }
 

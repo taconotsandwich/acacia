@@ -113,7 +113,7 @@ impl EditorSession {
                     EditorRefreshHint::History,
                 ];
                 if operation.has_effect() {
-                    self.workspace.record_asset_operation(operation);
+                    self.record_asset_operation(operation);
                     EditorCommandResult::succeeded(format!("{label}."), "animation", refresh_hints)
                 } else {
                     EditorCommandResult::no_op(

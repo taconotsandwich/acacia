@@ -113,6 +113,15 @@ pub(super) fn editor_asset_trash_file(project_dir: &Path, entry: &RegistryEntry)
         .join(format!("{}-{}", entry.id(), asset_name(entry.path())))
 }
 
+/// The absolute source file of the registered asset `asset_id`, while that
+/// file exists.
+pub(crate) fn registered_asset_source_file(state: &EditorState, asset_id: &str) -> Option<PathBuf> {
+    let asset = state.assets().iter().find(|asset| asset.id == asset_id)?;
+    let project_dir = open_project_dir_from_state(state).ok()?;
+    let source_path = source_path_from_registry_path(&asset.path);
+    resolve_asset_source_file(&project_dir, &source_path).ok()?
+}
+
 pub(super) fn open_project_dir_from_state(
     state: &EditorState,
 ) -> Result<PathBuf, EditorProjectError> {

@@ -98,7 +98,7 @@ impl EditorSession {
 
         let transaction_id = committed.operation.transaction_id;
         let import_state = committed.import_state.clone();
-        self.workspace.record_asset_operation(committed.operation);
+        self.record_asset_operation(committed.operation);
         if let Some(session) = self.graph.session.as_mut() {
             session.replace_source(
                 source_path,

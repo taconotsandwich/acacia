@@ -182,7 +182,7 @@ impl EditorSession {
     }
 
     pub fn close_graph_asset(&mut self) -> EditorCommandResult {
-        let had_session = self.graph.session.take().is_some();
+        let had_session = self.clear_graph_session();
         if had_session {
             EditorCommandResult::succeeded(
                 "Closed Graph asset.",
@@ -259,15 +259,20 @@ impl EditorSession {
                 && asset.data_type_name.as_deref() == Some(acacia_graph::GRAPH_SOURCE_TYPE)
         });
         if !is_graph {
-            self.graph.session = None;
+            self.clear_graph_session();
             return Ok(false);
         }
         self.open_graph_session(asset_id, true)?;
         Ok(true)
     }
 
-    pub(in crate::session) fn clear_graph_session(&mut self) {
-        self.graph.session = None;
+    /// End the open Graph's session, if any, and the previews of its document.
+    pub(in crate::session) fn clear_graph_session(&mut self) -> bool {
+        let Some(session) = self.graph.session.take() else {
+            return false;
+        };
+        self.previews_document_closed(PreviewSubject::Asset(session.asset_id()));
+        true
     }
 
     /// Keep an open Graph aligned with registry refreshes, moves, renames, and
@@ -313,7 +318,7 @@ impl EditorSession {
             return;
         }
         if let Err(error) = self.open_graph_session(&asset_id.to_string(), true) {
-            self.graph.session = None;
+            self.clear_graph_session();
             self.workspace.state.report_warn(
                 format!("Graph session closed after history replay: {error}"),
                 "graph",
@@ -342,6 +347,10 @@ impl EditorSession {
             })
             .unwrap_or(GraphImportState::NotAttempted);
         let existing = self.graph.session.take();
+        let closed = existing
+            .as_ref()
+            .map(GraphEditorSession::asset_id)
+            .filter(|existing| *existing != id);
         self.graph.session = Some(match existing {
             Some(mut session) if preserve_view && session.asset_id() == id => {
                 let revision = session.revision().saturating_add(1);
@@ -357,6 +366,9 @@ impl EditorSession {
             _ => GraphEditorSession::new(id, source_path, source, import_state),
         });
         self.refresh_graph_diagnostics();
+        if let Some(closed) = closed {
+            self.previews_document_closed(PreviewSubject::Asset(closed));
+        }
         Ok(())
     }
 

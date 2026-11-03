@@ -1,6 +1,6 @@
 use super::{
     EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint,
-    EditorSession, project,
+    EditorSession, PreviewSubject, project,
 };
 
 impl EditorSession {
@@ -36,6 +36,7 @@ impl EditorSession {
         let path = relative_path
             .filter(|path| !path.trim().is_empty())
             .unwrap_or_else(|| "assets/worlds/untitled.acacia".to_string());
+        self.previews_document_closed(PreviewSubject::World);
         self.workspace
             .state
             .new_world_with_root(path, root_dimension);
@@ -72,6 +73,7 @@ impl EditorSession {
                 if let Err(error) = self.workspace.state.load_world_document(path, node_file) {
                     return self.report_project_error("Open world failed", "project", error.into());
                 }
+                self.previews_document_closed(PreviewSubject::World);
                 self.presentation.reparent_marked_node.clear();
                 if let Err(error) = self.workspace.state.validate_and_sweep_reference_graphs() {
                     let message = format!("Open world failed: {error}");
@@ -138,6 +140,7 @@ impl EditorSession {
                 vec![EditorRefreshHint::Console],
             );
         }
+        self.previews_document_closed(PreviewSubject::World);
         self.workspace.state.close_world_document();
         self.presentation.reparent_marked_node.clear();
         EditorCommandResult::succeeded(
@@ -192,6 +195,7 @@ impl EditorSession {
         });
         #[cfg(feature = "editor-package-acacia-graph")]
         self.reload_graph_after_history_replay(history_replay.as_ref());
+        self.previews_history_replayed(history_replay.as_ref());
         self.reconcile_presentation_selection();
         EditorCommandResult::succeeded(
             "Undo requested.",
@@ -223,6 +227,7 @@ impl EditorSession {
         });
         #[cfg(feature = "editor-package-acacia-graph")]
         self.reload_graph_after_history_replay(history_replay.as_ref());
+        self.previews_history_replayed(history_replay.as_ref());
         self.reconcile_presentation_selection();
         EditorCommandResult::succeeded(
             "Redo requested.",

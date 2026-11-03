@@ -41,6 +41,20 @@ pub(super) struct AssetFileRewrite {
 }
 
 impl AssetFilesystemOperation {
+    /// The assets and files this operation changed when it was applied.
+    pub(crate) fn touched(&self) -> (Vec<AssetId>, Vec<PathBuf>) {
+        let asset_ids = self.rewrites.iter().map(|rewrite| rewrite.asset_id);
+        let moved = self
+            .moves
+            .iter()
+            .flat_map(|file_move| [file_move.from.clone(), file_move.to.clone()]);
+        let rewritten = self
+            .rewrites
+            .iter()
+            .flat_map(|rewrite| [rewrite.file.clone(), rewrite.reimport_file.clone()]);
+        (asset_ids.collect(), moved.chain(rewritten).collect())
+    }
+
     pub fn has_effect(&self) -> bool {
         self.before_generation_sha256 != self.after_generation_sha256
             || !self.moves.is_empty()

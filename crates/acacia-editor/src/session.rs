@@ -21,6 +21,7 @@ mod animation;
 mod asset_browser;
 #[path = "session/asset_bytes.rs"]
 mod asset_bytes;
+mod asset_imports;
 #[path = "session/assets.rs"]
 mod assets;
 pub use asset_browser::AssetCreation;
@@ -61,6 +62,7 @@ mod node_assets;
 mod nodes;
 #[path = "session/play/mod.rs"]
 mod play;
+mod preview_sessions;
 #[path = "session/project_context.rs"]
 mod project_context;
 #[path = "session/query_facts.rs"]
@@ -104,6 +106,11 @@ use play::PlayDomain;
 pub use play::{
     ExportedFrameSlots, FrameSlotExporter, PlayFrame, PlayStatus, SlotTextures,
     overlay_live_transforms,
+};
+use preview_sessions::PreviewDomain;
+pub use preview_sessions::{
+    PreviewDisposition, PreviewEvent, PreviewHooks, PreviewOwner, PreviewOwnerId, PreviewPrompt,
+    PreviewSubject, UnsavedPreview,
 };
 pub use project_context::ProjectReplacementError;
 use scripts::ScriptDomain;
@@ -231,6 +238,7 @@ pub struct EditorSession {
     jobs: JobDomain,
     scripts: ScriptDomain,
     play: PlayDomain,
+    previews: PreviewDomain,
     pending_package_refresh_recovery: Option<project::PendingPackageRefreshRecovery>,
     package_refresh_recovery_error: Option<String>,
     #[cfg(test)]
@@ -262,6 +270,7 @@ impl Default for EditorSession {
             jobs: JobDomain::default(),
             scripts: ScriptDomain::default(),
             play: PlayDomain::default(),
+            previews: PreviewDomain::default(),
             pending_package_refresh_recovery: None,
             package_refresh_recovery_error: None,
             #[cfg(test)]
