@@ -108,6 +108,7 @@ mod inspector;
 
 mod game_view;
 mod panels;
+mod preview_providers;
 
 mod selection;
 

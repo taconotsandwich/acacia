@@ -227,6 +227,7 @@ impl EditorServices {
         *self.extension_invocations.borrow_mut() = loaded.invocations;
         self.replace_rust_editor(rust_image, &loaded.linked_plugins, loaded.window_state);
         self.install_graph_schemas();
+        self.install_asset_preview_providers();
         self.connect_extension_events();
         *self.extension_windows.borrow_mut() = Default::default();
         self.viewport_overlays.borrow_mut().reset_session();
@@ -322,6 +323,7 @@ impl EditorServices {
     }
 
     pub(super) fn shutdown_extensions(&self) {
+        self.retire_asset_previews();
         self.render.set_extension_gizmos(None);
         self.editor_events.disconnect();
         self.shutdown_rust_editor();

@@ -8,6 +8,8 @@ use crate::authoring_source::{
 use crate::authoring_source::{is_image_path, is_node_asset, read_node_asset_nodes};
 use crate::state::{AssetEntry, EditorPanelSnapshot};
 
+pub mod provider;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[cfg(feature = "editor-package-acacia-ui")]
 pub enum UiDocumentPreviewMode {
@@ -102,6 +104,15 @@ pub fn asset_preview_context(
     } else {
         structure_kind
     };
+    if let Some(preview) = snapshot
+        .presentation
+        .asset_preview
+        .as_ref()
+        .filter(|preview| preview.asset_id == asset.id)
+    {
+        let (detail, message) = preview.panel_text();
+        return (format!("{kind}: {}", asset.name), detail, message, false);
+    }
     let image_preview = is_image_path(&asset.path);
     let component_summary =
         node_asset_preview_component_summary(snapshot, asset, selected_id.as_str());

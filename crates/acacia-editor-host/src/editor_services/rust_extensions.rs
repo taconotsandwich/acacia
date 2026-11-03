@@ -242,6 +242,7 @@ impl EditorServices {
     pub(super) fn retire_rust_editor_for_reload(
         &self,
     ) -> Result<(), crate::managed_editor::ManagedEditorLoadError> {
+        self.retire_asset_previews();
         let providers = self.rust_providers();
         if providers.is_empty() {
             return Ok(());

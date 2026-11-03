@@ -39,6 +39,8 @@ pub struct EditorPresentation {
     pub lighting_status: String,
     #[cfg(feature = "editor-package-acacia-ui")]
     pub ui_preview_mode: preview::UiDocumentPreviewMode,
+    /// What the Asset Preview panel shows of a provider's preview.
+    pub asset_preview: Option<preview::provider::AssetPreviewStatus>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

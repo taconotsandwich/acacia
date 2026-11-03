@@ -44,6 +44,7 @@ pub struct ExtensionInvocations {
     settings_pages: BTreeMap<String, Result<ExtensionProvider, String>>,
     field_drawers: BTreeMap<String, Result<ExtensionProvider, String>>,
     graph_schemas: BTreeMap<String, Result<ExtensionProvider, String>>,
+    asset_preview_providers: BTreeMap<String, Result<ExtensionProvider, String>>,
 }
 
 /// Producer ownership belongs to the loaded session, not the declaration artifact.
@@ -99,6 +100,13 @@ impl LoadedEditorDeclarations {
         for schema in &document.graph_schemas {
             insert(&mut invocations.graph_schemas, &schema.domain, Ok(provider));
         }
+        for preview in &document.asset_preview_providers {
+            insert(
+                &mut invocations.asset_preview_providers,
+                &preview.id,
+                Ok(provider),
+            );
+        }
         Self {
             document,
             invocations,
@@ -150,6 +158,9 @@ impl LoadedEditorDeclarations {
         }
         for (domain, provider) in other.invocations.graph_schemas {
             insert(&mut self.invocations.graph_schemas, &domain, provider);
+        }
+        for (id, provider) in other.invocations.asset_preview_providers {
+            insert(&mut self.invocations.asset_preview_providers, &id, provider);
         }
         // The composed document keeps one entry per target; it came from
         // `other` exactly when `self` did not have it.
@@ -236,6 +247,10 @@ impl ExtensionInvocations {
     }
     pub fn settings_page(&self, path: &str) -> Result<ExtensionProvider, String> {
         resolve(&self.settings_pages, path, "settings page")
+    }
+
+    pub fn asset_preview_provider(&self, id: &str) -> Result<ExtensionProvider, String> {
+        resolve(&self.asset_preview_providers, id, "asset preview provider")
     }
     pub(crate) fn register_overlays(
         &mut self,
