@@ -416,9 +416,8 @@ fn missing_or_undeclared_dependencies_fail_the_import() {
     let error = fixture.import_error();
     assert!(
         error.contains(&format!(
-            "{}: import analysis could not resolve",
-            fixture.path
-        )) && error.contains(&map.to_string()),
+            "clips[1].retarget.map: '{map}' names no asset in the project"
+        )),
         "{error}"
     );
 

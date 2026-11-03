@@ -113,8 +113,10 @@ fn skeleton_preview_rasterizes_both_poses_and_replaces_previous_markers() {
     assert_eq!(renderer.world_entity_count(), root_entities + 3);
     let bind = render(&mut renderer);
     let changed = rest
-        .chunks_exact(4)
-        .zip(bind.chunks_exact(4))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(bind.as_chunks::<4>().0)
         .filter(|(rest, bind)| rest != bind)
         .count();
     assert!(
@@ -126,13 +128,17 @@ fn skeleton_preview_rasterizes_both_poses_and_replaces_previous_markers() {
     let empty = render(&mut renderer);
     let blue = |pixels: &[u8]| {
         pixels
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .filter(|rgba| u16::from(rgba[2]) > u16::from(rgba[0]) + 30 && rgba[2] > rgba[1])
             .count()
     };
     let orange = |pixels: &[u8]| {
         pixels
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .filter(|rgba| u16::from(rgba[0]) > u16::from(rgba[2]) + 30 && rgba[0] > rgba[1])
             .count()
     };

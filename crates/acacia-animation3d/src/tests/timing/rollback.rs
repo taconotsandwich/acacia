@@ -23,6 +23,10 @@ fn world_snapshot_restores_root_pose_morphs_and_next_evaluation() {
 }
 
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks the enable bit a restore writes"
+)]
 fn world_snapshot_restores_animator_enablement_and_tick_behavior() {
     for mode in [AnimationUpdateMode::Frame, AnimationUpdateMode::Fixed] {
         for enabled in [false, true] {
@@ -109,6 +113,10 @@ fn switching_to_fixed_draws_the_live_pose_until_the_first_tick() {
 }
 
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks the enable bit a restore writes"
+)]
 fn changed_world_bindings_reject_restore_without_partial_changes() {
     let (mut app, entity) = scene(AnimationUpdateMode::Frame);
     tick(&mut app, 0.25, FrameExecution::UpdateOnly);

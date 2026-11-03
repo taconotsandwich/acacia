@@ -73,7 +73,7 @@ pub fn skeleton_rows(
         let id = format!("bone:{index}");
         let expanded = !filter.is_empty() || !collapsed.contains(&id);
         rows.push(HierarchyRow {
-            id: id.into(),
+            id,
             name: bone.path.last().map(String::as_str).unwrap_or("").into(),
             depth,
             selected: selected == Some(index),

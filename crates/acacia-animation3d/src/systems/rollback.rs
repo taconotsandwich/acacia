@@ -44,6 +44,10 @@ pub struct AnimationSnapshot {
 impl AnimationSnapshot {
     const TYPE_NAME: &'static str = "acacia.animation.snapshot";
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a rollback snapshot saves the enable bit it restores"
+    )]
     pub fn capture(world: &World, entity: Entity) -> Result<Self, AnimationStateError> {
         let controller = component::<Animator3D>(world, entity)?;
         if !world.component_is_enableable(acacia_core::ComponentTypeId::of::<Animator3D>()) {

@@ -22,7 +22,7 @@ impl Fixture {
         let directory = tempfile::tempdir().unwrap();
         let root = directory.path().canonicalize().unwrap();
         std::fs::create_dir(root.join("assets")).unwrap();
-        std::fs::write(root.join("acacia.toml"), "[project]\nname = \"Retarget authoring\"\n[engine]\nversion = \"test\"\n[engine.packages]\nenabled = [\"acacia-animation3d\", \"acacia-import-gltf\"]\n").unwrap();
+        std::fs::write(root.join("acacia.toml"), "[project]\nname = \"retarget-authoring\"\n[engine]\nversion = \"test\"\n[engine.packages]\nenabled = [\"acacia-animation3d\", \"acacia-import-gltf\"]\n").unwrap();
         let worker = crate::project::asset_lifecycle::fixture_worker_executable();
         let target = ImportTarget::editor();
         let service =

@@ -15,9 +15,9 @@ pub fn path_label(path: &[String]) -> String {
 pub fn bone_label(pose: Option<&SkeletonPoseView>, path: &[String]) -> (String, i32) {
     match pose.and_then(|pose| pose.bones.iter().find(|bone| bone.path == path)) {
         Some(bone) => (
-            format!("{}: {}", bone.index, path_label(path)).into(),
+            format!("{}: {}", bone.index, path_label(path)),
             bone.index as i32,
         ),
-        None => (format!("Missing: {}", path_label(path)).into(), -1),
+        None => (format!("Missing: {}", path_label(path)), -1),
     }
 }

@@ -158,7 +158,7 @@ fn authored_clip_bakes_compression_and_explicit_lossless_track_overrides() {
 }
 
 #[test]
-fn authored_overrides_naming_unknown_bones_or_absent_tracks_fail_with_the_source() {
+fn authored_overrides_naming_unknown_bones_or_absent_tracks_fail_on_the_field() {
     for (bone_names, compression, expected) in [
         (
             &["hips", "spine"][..],
@@ -185,18 +185,22 @@ fn authored_overrides_naming_unknown_bones_or_absent_tracks_fail_with_the_source
             "[compression.bone_tracks.hips]\ntranslation = 0.0",
             r#"names bone "hips", which the skeleton has more than once"#,
         ),
-        (
-            &["hips"],
-            "[compression.morph_tracks]\n\"a/b/c\" = 0.0",
-            r#"invalid morph compression key "a/b/c""#,
-        ),
     ] {
         let error = import_with_skeleton(bone_names, compression).unwrap_err();
         assert!(
-            error.contains("clip.acaciadata") && error.contains(expected),
+            error.contains("compression: ") && error.contains(expected),
             "{error}"
         );
     }
+
+    // A key the document cannot parse has no field yet: parsing names the source.
+    let error =
+        import_with_skeleton(&["hips"], "[compression.morph_tracks]\n\"a/b/c\" = 0.0").unwrap_err();
+    assert!(
+        error.contains("clip.acaciadata")
+            && error.contains(r#"invalid morph compression key "a/b/c""#),
+        "{error}"
+    );
 }
 
 #[test]
@@ -241,14 +245,14 @@ fn authored_clips_without_a_skeleton_accept_only_clip_level_morph_overrides() {
     ] {
         let error = import(name, compression).unwrap_err();
         assert!(
-            error.contains(&format!("{name}.acaciadata")) && error.contains("set `skeleton`"),
+            error.contains("compression: ") && error.contains("set `skeleton`"),
             "{error}"
         );
     }
 }
 
 #[test]
-fn invalid_authored_compression_reports_the_source_and_setting() {
+fn invalid_authored_compression_reports_the_field_and_setting() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("invalid.acaciadata");
     fs::write(&path, source("[compression]\ndefault_morph = -1.0")).unwrap();
@@ -262,7 +266,7 @@ fn invalid_authored_compression_reports_the_source_and_setting() {
         .execute(&request, &mut ())
         .unwrap_err()
         .to_string();
-    assert!(error.contains("invalid.acaciadata"), "{error}");
+    assert!(error.contains("compression: "), "{error}");
     assert!(error.contains("default_morph"), "{error}");
 }
 
@@ -316,7 +320,7 @@ fn authored_streaming_emits_lazy_segments_with_canonical_subasset_ids() {
 }
 
 #[test]
-fn invalid_authored_streaming_names_the_source_and_setting() {
+fn invalid_authored_streaming_names_the_field_and_setting() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("invalid-stream.acaciadata");
     fs::write(
@@ -335,7 +339,7 @@ fn invalid_authored_streaming_names_the_source_and_setting() {
         .unwrap_err()
         .to_string();
     assert!(
-        error.contains("invalid-stream.acaciadata") && error.contains("segment_seconds"),
+        error.contains("streaming: ") && error.contains("segment_seconds"),
         "{error}"
     );
 }
