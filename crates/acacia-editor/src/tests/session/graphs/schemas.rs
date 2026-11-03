@@ -17,7 +17,7 @@ const BLEND: &str = "test.editor.graph.node.blend";
 const MODE: &str = "test.editor.graph.property.mode";
 const TEMPLATE: &str = "test.editor.graph.template.counter";
 
-fn port(key: &str, direction: PortDirection, data_type: &str) -> PortDescriptor {
+pub(super) fn port(key: &str, direction: PortDirection, data_type: &str) -> PortDescriptor {
     PortDescriptor {
         reference: descriptor(key).unwrap(),
         display_name: key.to_string(),
@@ -34,7 +34,7 @@ fn port(key: &str, direction: PortDirection, data_type: &str) -> PortDescriptor 
     }
 }
 
-fn kind(
+pub(super) fn kind(
     key: &str,
     title: &str,
     ports: Vec<PortDescriptor>,
@@ -58,7 +58,7 @@ fn kind(
     }
 }
 
-fn choice(key: &str, label: &str) -> PropertyChoice {
+pub(super) fn choice(key: &str, label: &str) -> PropertyChoice {
     PropertyChoice {
         value: descriptor(key).unwrap(),
         display_name: label.to_string(),
@@ -130,7 +130,9 @@ fn schema() -> GraphSchema {
         ),
     ];
     let mut document = GraphDocument::new(GraphId::new(), descriptor(DOMAIN).unwrap(), 1);
-    document.nodes.push(nodes[0].instantiate([0.0, 0.0]));
+    document
+        .nodes
+        .push(nodes[0].instantiate([0.0, 0.0], None).unwrap());
     GraphSchema {
         domain: descriptor(DOMAIN).unwrap(),
         version: 1,
@@ -251,7 +253,7 @@ fn project(hooks: Box<dyn GraphSchemaHooks + Send>) -> (tempfile::TempDir, Edito
     (temp, session)
 }
 
-fn created_node(session: &mut EditorSession, kind: &str) -> GraphNode {
+pub(super) fn created_node(session: &mut EditorSession, kind: &str) -> GraphNode {
     let (result, outcome) = session.create_graph_node(kind, 0.0, 0.0);
     assert!(result.is_success(), "{}", result.message);
     let id = outcome
@@ -272,7 +274,7 @@ fn created_node(session: &mut EditorSession, kind: &str) -> GraphNode {
         .clone()
 }
 
-fn port_id(node: &GraphNode) -> String {
+pub(super) fn port_id(node: &GraphNode) -> String {
     node.ports[0].id.to_string()
 }
 

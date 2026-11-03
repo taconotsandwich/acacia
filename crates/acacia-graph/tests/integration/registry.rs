@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use acacia_graph::{
-    DynamicPortPolicy, GraphCapabilities, GraphRegistryError, GraphSchema, GraphSchemaProvider,
-    GraphSchemaRegistry, GraphTypeDescriptor, GraphTypeRegistry, NodeCapabilities,
-    NodeKindDescriptor, NodeKindRegistry, RegisterOutcome, descriptor,
+    DynamicPortPolicy, GraphCapabilities, GraphDocument, GraphEndpoint, GraphRegistryError,
+    GraphSchema, GraphSchemaProvider, GraphSchemaRegistry, GraphTypeDescriptor, GraphTypeRegistry,
+    NodeCapabilities, NodeKindDescriptor, NodeKindRegistry, RegisterOutcome, descriptor,
 };
 
 fn type_descriptor(label: &str) -> GraphTypeDescriptor {
@@ -89,4 +89,227 @@ fn schema_registry_rejects_two_providers_for_one_domain() {
         registry.register(Arc::new(Schema)),
         Err(GraphRegistryError::SchemaConflict(_))
     ));
+}
+
+#[test]
+fn instantiated_nodes_keep_schema_contracts_and_can_be_connected() {
+    use acacia_graph::{
+        EdgeId, GraphEdge, GraphId, GraphValue, PortCapacity, PortDescriptor, PortDirection,
+        PortFlags, PortOrientation, PropertyDescriptor, validate_core,
+    };
+
+    let mut definition = node_descriptor("Blend");
+    definition.version = 3;
+    definition.ports = [PortDirection::Input, PortDirection::Output]
+        .into_iter()
+        .enumerate()
+        .map(|(index, direction)| PortDescriptor {
+            reference: descriptor(if direction == PortDirection::Input {
+                "acacia.test.port.input"
+            } else {
+                "acacia.test.port.output"
+            })
+            .unwrap(),
+            display_name: format!("Port {index}"),
+            direction,
+            data_type: type_descriptor("Float").reference,
+            capacity: if direction == PortDirection::Input {
+                PortCapacity::Single
+            } else {
+                PortCapacity::Multi
+            },
+            order: index as i32,
+            orientation: PortOrientation::Horizontal,
+            default_value: Some(GraphValue::F64(0.5)),
+            flags: PortFlags::empty(),
+        })
+        .collect();
+    let weight = descriptor("acacia.test.property.weight").unwrap();
+    definition.properties.push(PropertyDescriptor {
+        reference: weight.clone(),
+        display_name: "Weight".into(),
+        value_type: type_descriptor("Float").reference,
+        default_value: Some(GraphValue::F64(0.75)),
+        required: true,
+        choices: Vec::new(),
+    });
+    let mut first = definition.instantiate([10.0, 20.0], None).unwrap();
+    let second = definition.instantiate([250.0, 20.0], None).unwrap();
+    assert_eq!(first.kind, definition.reference);
+    assert_eq!(first.kind_version, 3);
+    assert_eq!(first.position, [10.0, 20.0]);
+    assert_eq!(first.properties[&weight.key], GraphValue::F64(0.75));
+    for (port, expected) in first.ports.iter().zip(&definition.ports) {
+        assert_eq!(port.definition, expected.reference);
+        assert_eq!(port.direction, expected.direction);
+        assert_eq!(port.data_type, expected.data_type);
+        assert_eq!(port.capacity, expected.capacity);
+        assert_eq!(port.order, expected.order);
+        assert_eq!(port.default_value, expected.default_value);
+    }
+    first
+        .properties
+        .insert(weight.key.clone(), GraphValue::F64(0.25));
+    first.ports[0].default_value = Some(GraphValue::F64(1.0));
+    assert_eq!(second.properties[&weight.key], GraphValue::F64(0.75));
+    assert_eq!(second.ports[0].default_value, Some(GraphValue::F64(0.5)));
+    assert_eq!(
+        definition.ports[0].default_value,
+        Some(GraphValue::F64(0.5))
+    );
+
+    let mut graph = GraphDocument::new(GraphId::new(), descriptor("acacia.test").unwrap(), 1);
+    graph.edges.push(GraphEdge {
+        id: EdgeId::new(),
+        kind: descriptor("acacia.test.edge.value").unwrap(),
+        from: GraphEndpoint {
+            node: first.id,
+            port: Some(first.ports[1].id),
+        },
+        to: GraphEndpoint {
+            node: second.id,
+            port: Some(second.ports[0].id),
+        },
+        order: None,
+        properties: Default::default(),
+        extensions: Default::default(),
+    });
+    graph.nodes = vec![first, second];
+    let diagnostics = validate_core(&graph);
+    assert!(!diagnostics.has_errors(), "{diagnostics:?}");
+}
+
+#[test]
+fn instantiation_does_not_fabricate_required_or_optional_references() {
+    use acacia_graph::PropertyDescriptor;
+
+    let mut definition = node_descriptor("Clip");
+    for (key, required) in [("acacia.test.clip", true), ("acacia.test.retarget", false)] {
+        definition.properties.push(PropertyDescriptor {
+            reference: descriptor(key).unwrap(),
+            display_name: key.into(),
+            value_type: descriptor("acacia.test.asset").unwrap(),
+            default_value: None,
+            required,
+            choices: Vec::new(),
+        });
+    }
+    let node = definition.instantiate([0.0; 2], None).unwrap();
+    assert!(node.properties.is_empty());
+}
+
+#[test]
+fn instantiation_places_nodes_only_under_declared_semantic_parents() {
+    use acacia_graph::{GraphId, NodeInstantiateError, validate_core};
+
+    let mut container = node_descriptor("Container");
+    container.reference = descriptor("acacia.test.node.container").unwrap();
+    let mut child = node_descriptor("Child");
+    child.reference = descriptor("acacia.test.node.child").unwrap();
+    child.semantic_parents = vec![container.reference.clone()];
+    let top_level = node_descriptor("Constant");
+
+    let parent = container.instantiate([0.0; 2], None).unwrap();
+    let stranger = top_level.instantiate([0.0; 2], None).unwrap();
+    assert_eq!(
+        child.instantiate([0.0; 2], None),
+        Err(NodeInstantiateError::ParentRequired {
+            kind: child.reference.key.clone()
+        })
+    );
+    assert_eq!(
+        child.instantiate([0.0; 2], Some(&stranger)),
+        Err(NodeInstantiateError::ParentNotAllowed {
+            kind: child.reference.key.clone(),
+            parent: top_level.reference.key.clone(),
+        })
+    );
+    assert_eq!(
+        top_level.instantiate([0.0; 2], Some(&parent)),
+        Err(NodeInstantiateError::ParentNotAllowed {
+            kind: top_level.reference.key.clone(),
+            parent: container.reference.key.clone(),
+        })
+    );
+
+    let nested = child.instantiate([4.0, 8.0], Some(&parent)).unwrap();
+    assert_eq!(nested.parent, Some(parent.id));
+    let mut graph = GraphDocument::new(GraphId::new(), descriptor("acacia.test").unwrap(), 1);
+    graph.nodes = vec![parent, nested];
+    let diagnostics = validate_core(&graph);
+    assert!(!diagnostics.has_errors(), "{diagnostics:?}");
+}
+
+#[test]
+fn instantiation_rejects_dynamic_ports_outside_the_dynamic_port_policy() {
+    use acacia_graph::{
+        NodeInstantiateError, PortCapacity, PortDescriptor, PortDirection, PortFlags,
+        PortOrientation,
+    };
+
+    for (policy, input, output) in [
+        (DynamicPortPolicy::None, false, false),
+        (DynamicPortPolicy::Inputs, true, false),
+        (DynamicPortPolicy::Outputs, false, true),
+        (DynamicPortPolicy::InputsAndOutputs, true, true),
+    ] {
+        assert_eq!(policy.allows(PortDirection::Input), input, "{policy:?}");
+        assert_eq!(policy.allows(PortDirection::Output), output, "{policy:?}");
+    }
+
+    let mut definition = node_descriptor("Select");
+    definition.ports.push(PortDescriptor {
+        reference: descriptor("acacia.test.port.branch").unwrap(),
+        display_name: "Branch".into(),
+        direction: PortDirection::Input,
+        data_type: type_descriptor("Float").reference,
+        capacity: PortCapacity::Single,
+        order: 0,
+        orientation: PortOrientation::Horizontal,
+        default_value: None,
+        flags: PortFlags::DYNAMIC,
+    });
+    for policy in [DynamicPortPolicy::None, DynamicPortPolicy::Outputs] {
+        definition.dynamic_ports = policy;
+        assert_eq!(
+            definition.instantiate([0.0; 2], None),
+            Err(NodeInstantiateError::DynamicPortNotAllowed {
+                kind: definition.reference.key.clone(),
+                port: definition.ports[0].reference.key.clone(),
+                policy,
+            })
+        );
+    }
+    for policy in [
+        DynamicPortPolicy::Inputs,
+        DynamicPortPolicy::InputsAndOutputs,
+    ] {
+        definition.dynamic_ports = policy;
+        let node = definition.instantiate([0.0; 2], None).unwrap();
+        assert_eq!(node.ports.len(), 1);
+        assert_eq!(node.ports[0].definition, definition.ports[0].reference);
+    }
+}
+
+#[test]
+fn a_property_field_edits_its_default_else_its_first_choice() {
+    use acacia_graph::{GraphValue, PropertyChoice, PropertyDescriptor};
+
+    let add = descriptor("acacia.test.mode.add").unwrap();
+    let mut property = PropertyDescriptor {
+        reference: descriptor("acacia.test.property.mode").unwrap(),
+        display_name: "Mode".into(),
+        value_type: descriptor("acacia.test.mode").unwrap(),
+        default_value: None,
+        required: true,
+        choices: Vec::new(),
+    };
+    assert_eq!(property.field_value(), None);
+    property.choices.push(PropertyChoice {
+        value: add.clone(),
+        display_name: "Add".into(),
+    });
+    assert_eq!(property.field_value(), Some(GraphValue::Enum(add.key)));
+    property.default_value = Some(GraphValue::F64(1.0));
+    assert_eq!(property.field_value(), Some(GraphValue::F64(1.0)));
 }

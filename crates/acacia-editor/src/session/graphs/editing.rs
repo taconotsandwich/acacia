@@ -210,7 +210,8 @@ impl EditorSession {
                 None,
             );
         };
-        let Some(node_model) = session.source().graph().node(node) else {
+        let graph = session.source().graph();
+        let Some(node_model) = graph.node(node) else {
             return (
                 self.report_graph_error(
                     "Graph property edit failed",
@@ -219,7 +220,7 @@ impl EditorSession {
                 None,
             );
         };
-        let Some(current) = node_model.properties.get(&property) else {
+        let Some(current) = self.graph.schemas.field_value(graph, node_model, &property) else {
             return (
                 self.report_graph_error(
                     "Graph property edit failed",
@@ -230,7 +231,7 @@ impl EditorSession {
                 None,
             );
         };
-        let parsed = match parse_graph_value_text(current, value) {
+        let parsed = match parse_graph_value_text(&current, value) {
             Ok(value) => value,
             Err(error) => {
                 return (
@@ -290,7 +291,8 @@ impl EditorSession {
                 None,
             );
         };
-        let Some(node_model) = session.source().graph().node(node) else {
+        let graph = session.source().graph();
+        let Some(node_model) = graph.node(node) else {
             return (
                 self.report_graph_error(
                     "Graph property edit failed",
@@ -299,7 +301,7 @@ impl EditorSession {
                 None,
             );
         };
-        let Some(current) = node_model.properties.get(&property) else {
+        let Some(current) = self.graph.schemas.field_value(graph, node_model, &property) else {
             return (
                 self.report_graph_error(
                     "Graph property edit failed",
@@ -310,7 +312,7 @@ impl EditorSession {
                 None,
             );
         };
-        let parsed = match parse_graph_value_component_text(current, component, value) {
+        let parsed = match parse_graph_value_component_text(&current, component, value) {
             Ok(value) => value,
             Err(error) => {
                 return (

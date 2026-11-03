@@ -105,7 +105,9 @@ fn blend_node() -> NodeKindDescriptor {
 
 fn template(domain: &str, version: u32) -> GraphTemplate {
     let mut document = GraphDocument::new(GraphId::new(), descriptor(domain).unwrap(), version);
-    document.nodes.push(blend_node().instantiate([0.0, 0.0]));
+    document
+        .nodes
+        .push(blend_node().instantiate([0.0, 0.0], None).unwrap());
     GraphTemplate {
         reference: descriptor("acacia.test.template.blend").unwrap(),
         display_name: "Blend Graph".to_string(),
@@ -135,8 +137,8 @@ fn schema() -> GraphSchema {
 #[test]
 fn a_node_kind_instantiates_its_ports_and_defaults() {
     let kind = blend_node();
-    let first = kind.instantiate([4.0, 8.0]);
-    let second = kind.instantiate([4.0, 8.0]);
+    let first = kind.instantiate([4.0, 8.0], None).unwrap();
+    let second = kind.instantiate([4.0, 8.0], None).unwrap();
 
     assert_eq!(first.kind, kind.reference);
     assert_eq!(first.kind_version, 2);
@@ -253,12 +255,12 @@ fn a_preset_entry_creates_a_node_of_the_kind_it_names() {
         ..blend_node()
     };
 
-    let node = preset.instantiate([0.0, 0.0]);
+    let node = preset.instantiate([0.0, 0.0], None).unwrap();
 
     assert_eq!(node.kind, shared);
     assert_eq!(node.ports.len(), 2);
     assert_eq!(
-        blend_node().instantiate([0.0, 0.0]).kind,
+        blend_node().instantiate([0.0, 0.0], None).unwrap().kind,
         blend_node().reference
     );
 }
@@ -283,9 +285,9 @@ fn connections_default_to_ports_of_one_type() {
     let blend = blend_node();
     let mut graph = GraphDocument::new(GraphId::new(), descriptor("acacia.test").unwrap(), 1);
     graph.nodes = vec![
-        blend.instantiate([0.0, 0.0]),
-        blend.instantiate([0.0, 0.0]),
-        blend.instantiate([0.0, 0.0]),
+        blend.instantiate([0.0, 0.0], None).unwrap(),
+        blend.instantiate([0.0, 0.0], None).unwrap(),
+        blend.instantiate([0.0, 0.0], None).unwrap(),
     ];
     graph.nodes[2].ports[0].data_type = descriptor("acacia.test.type.flow").unwrap();
     let end = |node: usize, port: usize| ConnectionEnd {

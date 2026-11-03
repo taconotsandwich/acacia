@@ -13,6 +13,8 @@ use crate::session::EditorCommandStatus;
 mod clipboard;
 #[path = "connections.rs"]
 mod connections;
+#[path = "empty_domain.rs"]
+mod empty_domain;
 #[path = "properties.rs"]
 mod properties;
 #[path = "schemas.rs"]

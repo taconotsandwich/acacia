@@ -134,6 +134,19 @@ pub struct PropertyDescriptor {
     pub choices: Vec<PropertyChoice>,
 }
 
+impl PropertyDescriptor {
+    /// What an editor field for this property edits while a node holds no
+    /// value for it: its default, else the first of its choices. `None` when
+    /// the schema does not say what kind of value the property takes.
+    pub fn field_value(&self) -> Option<GraphValue> {
+        self.default_value.clone().or_else(|| {
+            self.choices
+                .first()
+                .map(|choice| GraphValue::Enum(choice.value.key.clone()))
+        })
+    }
+}
+
 /// One value an enum property may take.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PropertyChoice {
@@ -165,6 +178,38 @@ pub enum DynamicPortPolicy {
     Inputs,
     Outputs,
     InputsAndOutputs,
+}
+
+impl DynamicPortPolicy {
+    /// Whether authors may add or remove ports of `direction` on the node.
+    pub fn allows(self, direction: PortDirection) -> bool {
+        matches!(
+            (self, direction),
+            (Self::Inputs | Self::InputsAndOutputs, PortDirection::Input)
+                | (
+                    Self::Outputs | Self::InputsAndOutputs,
+                    PortDirection::Output
+                )
+        )
+    }
+}
+
+/// Why a node kind could not be instantiated with the requested placement.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum NodeInstantiateError {
+    #[error("node kind '{kind}' must be placed inside one of its semantic parents")]
+    ParentRequired { kind: DescriptorKey },
+    #[error("node kind '{kind}' cannot be placed inside node kind '{parent}'")]
+    ParentNotAllowed {
+        kind: DescriptorKey,
+        parent: DescriptorKey,
+    },
+    #[error("node kind '{kind}' declares dynamic port '{port}' outside its {policy:?} policy")]
+    DynamicPortNotAllowed {
+        kind: DescriptorKey,
+        port: DescriptorKey,
+        policy: DynamicPortPolicy,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -202,11 +247,43 @@ pub struct NodeKindDescriptor {
 }
 
 impl NodeKindDescriptor {
-    /// A new node at `position` of the kind this entry creates: every
-    /// declared port, each with a fresh id, and every property that has a
-    /// default set to it.
-    pub fn instantiate(&self, position: [f32; 2]) -> GraphNode {
-        GraphNode {
+    /// A new node at `position` of the kind this entry creates, with fresh
+    /// node and port ids: every declared port, and every property that has a
+    /// default set to it. Required properties without defaults stay unset
+    /// until the author supplies them.
+    ///
+    /// A kind with `semantic_parents` exists only inside a node of one of
+    /// those kinds, and a kind without them only at the top level, so
+    /// `parent` must match. A port flagged [`PortFlags::DYNAMIC`] must lie in
+    /// a direction `dynamic_ports` allows.
+    pub fn instantiate(
+        &self,
+        position: [f32; 2],
+        parent: Option<&GraphNode>,
+    ) -> Result<GraphNode, NodeInstantiateError> {
+        let kind = || self.reference.key.clone();
+        match parent {
+            None if !self.semantic_parents.is_empty() => {
+                return Err(NodeInstantiateError::ParentRequired { kind: kind() });
+            }
+            Some(parent) if !self.semantic_parents.contains(&parent.kind) => {
+                return Err(NodeInstantiateError::ParentNotAllowed {
+                    kind: kind(),
+                    parent: parent.kind.key.clone(),
+                });
+            }
+            _ => {}
+        }
+        if let Some(port) = self.ports.iter().find(|port| {
+            port.flags.contains(PortFlags::DYNAMIC) && !self.dynamic_ports.allows(port.direction)
+        }) {
+            return Err(NodeInstantiateError::DynamicPortNotAllowed {
+                kind: kind(),
+                port: port.reference.key.clone(),
+                policy: self.dynamic_ports,
+            });
+        }
+        Ok(GraphNode {
             id: crate::NodeId::new(),
             kind: self
                 .instance_kind
@@ -215,7 +292,7 @@ impl NodeKindDescriptor {
             kind_version: self.version,
             position,
             authored_size: None,
-            parent: None,
+            parent: parent.map(|parent| parent.id),
             properties: self
                 .properties
                 .iter()
@@ -239,7 +316,7 @@ impl NodeKindDescriptor {
                 })
                 .collect(),
             extensions: Default::default(),
-        }
+        })
     }
 }
 

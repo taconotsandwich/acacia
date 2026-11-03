@@ -86,8 +86,8 @@ fn node_property_rows_step_below_the_port_stack_in_stable_order() {
         );
     }
     let node = &graph.nodes[0];
-    let layout = node_layout(node, [0.0, 0.0]);
-    let rows = node_property_rows(node, layout);
+    let layout = node_layout(node, [0.0, 0.0], None);
+    let rows = node_property_rows(node, layout, None);
 
     // One row per property, in ascending descriptor-key order (BTreeMap order):
     // "a.one" < "a.three" < "a.two".

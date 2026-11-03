@@ -57,6 +57,11 @@ impl GraphDiagnostic {
         self.element = Some(element);
         self
     }
+
+    pub fn with_property(mut self, property: DescriptorRef) -> Self {
+        self.property = Some(property);
+        self
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

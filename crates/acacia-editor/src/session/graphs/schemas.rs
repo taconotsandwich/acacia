@@ -5,9 +5,11 @@
 //! palette offers the kinds a document already holds and ports connect by
 //! type.
 
+use std::sync::Arc;
+
 use acacia_graph::{
     exact_type_connection, ConnectionDecision, ConnectionEnd, GraphDiagnostic, GraphDocument,
-    GraphSchema,
+    GraphSchema, PropertyDescriptor,
 };
 
 use super::*;
@@ -41,15 +43,48 @@ pub struct GraphConnectionProposal<'a> {
 /// The installed schemas and the hooks that run them.
 #[derive(Debug, Default)]
 pub(super) struct GraphSchemas {
-    schemas: Vec<GraphSchema>,
+    schemas: Vec<Arc<GraphSchema>>,
     hooks: Option<Hooks>,
 }
 
 impl GraphSchemas {
     pub(super) fn get(&self, domain: &DescriptorKey) -> Option<&GraphSchema> {
+        self.shared(domain).map(Arc::as_ref)
+    }
+
+    /// The schema as a snapshot carries it off the session.
+    pub(super) fn shared(&self, domain: &DescriptorKey) -> Option<&Arc<GraphSchema>> {
         self.schemas
             .iter()
             .find(|schema| &schema.domain.key == domain)
+    }
+
+    /// What the schema of `graph` declares for `property` on `node`.
+    pub(super) fn declared_property(
+        &self,
+        graph: &GraphDocument,
+        node: &GraphNode,
+        property: &DescriptorKey,
+    ) -> Option<&PropertyDescriptor> {
+        self.get(&graph.domain.key)?
+            .node_kind(&node.kind.key)?
+            .properties
+            .iter()
+            .find(|declared| &declared.reference.key == property)
+    }
+
+    /// What an editor field for `property` on `node` edits: the value the
+    /// node holds, else what its schema starts an unset field from.
+    pub(super) fn field_value(
+        &self,
+        graph: &GraphDocument,
+        node: &GraphNode,
+        property: &DescriptorKey,
+    ) -> Option<GraphValue> {
+        node.properties
+            .get(property)
+            .cloned()
+            .or_else(|| self.declared_property(graph, node, property)?.field_value())
     }
 
     /// Decide each proposal in `graph`. A domain whose editor runs decides
@@ -91,24 +126,54 @@ impl GraphSchemas {
         }
     }
 
-    /// What the domain's editor reports for `graph`; nothing for a domain
-    /// none runs.
+    /// What `graph` leaves unset that its schema requires, then what the
+    /// domain's editor reports; nothing for a domain none declares.
     fn validate(&self, graph: &GraphDocument) -> Vec<GraphDiagnostic> {
-        let Some(hooks) = self.get(&graph.domain.key).and(self.hooks.as_ref()) else {
+        let Some(schema) = self.get(&graph.domain.key) else {
             return Vec::new();
         };
-        hooks
-            .validate(graph.domain.key.as_str(), graph)
-            .unwrap_or_else(|error| {
-                vec![GraphDiagnostic::warning(
-                    "graph.domain_unavailable",
-                    format!(
-                        "the '{}' graph editor could not validate the graph: {error}",
-                        graph.domain.key
-                    ),
-                )]
-            })
+        let mut diagnostics = missing_required_properties(schema, graph);
+        let Some(hooks) = self.hooks.as_ref() else {
+            return diagnostics;
+        };
+        match hooks.validate(graph.domain.key.as_str(), graph) {
+            Ok(reported) => diagnostics.extend(reported),
+            Err(error) => diagnostics.push(GraphDiagnostic::warning(
+                "graph.domain_unavailable",
+                format!(
+                    "the '{}' graph editor could not validate the graph: {error}",
+                    graph.domain.key
+                ),
+            )),
+        }
+        diagnostics
     }
+}
+
+/// One error per required property a node of `graph` holds no value for.
+fn missing_required_properties(
+    schema: &GraphSchema,
+    graph: &GraphDocument,
+) -> Vec<GraphDiagnostic> {
+    let mut missing = Vec::new();
+    for node in &graph.nodes {
+        let Some(kind) = schema.node_kind(&node.kind.key) else {
+            continue;
+        };
+        for declared in &kind.properties {
+            if declared.required && !node.properties.contains_key(&declared.reference.key) {
+                missing.push(
+                    GraphDiagnostic::error(
+                        "graph.required_property",
+                        format!("{} needs a value for {}", kind.title, declared.display_name),
+                    )
+                    .with_element(GraphElementId::Node(node.id))
+                    .with_property(declared.reference.clone()),
+                );
+            }
+        }
+    }
+    missing
 }
 
 impl EditorSession {
@@ -119,7 +184,10 @@ impl EditorSession {
         schemas: Vec<GraphSchema>,
         hooks: Option<Hooks>,
     ) -> EditorCommandResult {
-        self.graph.schemas = GraphSchemas { schemas, hooks };
+        self.graph.schemas = GraphSchemas {
+            schemas: schemas.into_iter().map(Arc::new).collect(),
+            hooks,
+        };
         self.refresh_graph_diagnostics();
         EditorCommandResult::succeeded(
             "Graph schemas refreshed.",

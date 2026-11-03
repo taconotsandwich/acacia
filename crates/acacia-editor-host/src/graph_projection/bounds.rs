@@ -1,13 +1,13 @@
 use super::*;
 
-pub fn graph_bounds(graph: &GraphDocument) -> GraphRect {
+pub fn graph_bounds(graph: &GraphDocument, schema: Option<&GraphSchema>) -> GraphRect {
     let mut min_x = 0.0f32;
     let mut min_y = 0.0f32;
     let mut max_x = 0.0f32;
     let mut max_y = 0.0f32;
     let mut initialized = false;
     for node in &graph.nodes {
-        let layout = node_layout(node, [0.0, 0.0]);
+        let layout = node_layout(node, [0.0, 0.0], schema);
         include_rect(
             &mut min_x,
             &mut min_y,

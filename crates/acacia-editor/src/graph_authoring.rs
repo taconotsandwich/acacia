@@ -6,11 +6,12 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use acacia_core::AssetId;
 use acacia_graph::{
-    GraphCommandOutcome, GraphDiagnostic, GraphDocument, GraphElementId, GraphSourceDocument,
-    GraphSourceError,
+    GraphCommandOutcome, GraphDiagnostic, GraphDocument, GraphElementId, GraphSchema,
+    GraphSourceDocument, GraphSourceError,
 };
 
 use crate::EditorTransactionId;
@@ -125,6 +126,8 @@ pub struct GraphEditorSnapshot {
     pub source_hash: acacia_asset::Sha256Digest,
     pub revision: u64,
     pub document: GraphDocument,
+    /// What the document's domain declares, when a loaded editor declares it.
+    pub schema: Option<Arc<GraphSchema>>,
     pub view: GraphViewState,
     pub diagnostics: Vec<GraphDiagnostic>,
     pub import_state: GraphImportState,
@@ -353,6 +356,7 @@ impl GraphEditorSession {
             source_hash: self.source_hash(),
             revision: self.revision,
             document: self.source.graph().clone(),
+            schema: None,
             view: self.view.clone(),
             diagnostics: self
                 .diagnostics

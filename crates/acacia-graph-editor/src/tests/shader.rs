@@ -17,7 +17,8 @@ fn node(key: &str) -> GraphNode {
     schema()
         .node_kind(&descriptor(key).unwrap().key)
         .unwrap()
-        .instantiate([0.0, 0.0])
+        .instantiate([0.0, 0.0], None)
+        .unwrap()
 }
 
 fn diagnostics(graph: &GraphDocument) -> GraphDiagnostics {
@@ -122,7 +123,7 @@ fn every_node_kind_makes_ports_the_compiler_accepts() {
     graph.nodes = schema()
         .nodes
         .iter()
-        .map(|kind| kind.instantiate([0.0, 0.0]))
+        .map(|kind| kind.instantiate([0.0, 0.0], None).unwrap())
         .collect();
 
     let port_errors: Vec<_> = diagnostics(&graph)

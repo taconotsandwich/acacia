@@ -55,7 +55,7 @@ impl GraphSurfaceState {
             || !snapshot.document.groups.is_empty()
             || !snapshot.document.notes.is_empty();
         let content = if has_content {
-            let bounds = graph_bounds(&snapshot.document);
+            let bounds = graph_bounds(&snapshot.document, snapshot.schema.as_deref());
             GraphRect {
                 x: bounds.x + projection.origin[0],
                 y: bounds.y + projection.origin[1],
@@ -129,7 +129,7 @@ pub fn project_graph_snapshot(snapshot: &GraphEditorSnapshot) -> Result<GraphPro
         .iter()
         .copied()
         .collect::<HashSet<_>>();
-    GraphProjector::default().project(&snapshot.document, &selected)
+    GraphProjector::new(snapshot.schema.as_deref()).project(&snapshot.document, &selected)
 }
 
 pub fn project_node_preview(
@@ -145,7 +145,7 @@ pub fn project_node_preview(
         .find(|candidate| candidate.id.to_string() == node)
         .ok_or("The dragged graph node no longer exists")?;
     node.position = [position[0] - origin[0], position[1] - origin[1]];
-    GraphProjector::default().project_at_origin(
+    GraphProjector::new(snapshot.schema.as_deref()).project_at_origin(
         &document,
         &snapshot.view.selection.iter().copied().collect(),
         origin,

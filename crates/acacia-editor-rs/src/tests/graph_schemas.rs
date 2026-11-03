@@ -142,7 +142,8 @@ fn node(schema: &GraphSchema, key: &str) -> GraphNode {
     schema
         .node_kind(&descriptor(key).unwrap().key)
         .unwrap()
-        .instantiate([0.0, 0.0])
+        .instantiate([0.0, 0.0], None)
+        .unwrap()
 }
 
 fn first_port(node: &GraphNode) -> Value {

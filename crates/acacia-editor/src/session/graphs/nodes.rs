@@ -114,13 +114,13 @@ fn node_for_domain(
             extensions: Default::default(),
         });
     };
-    schema
-        .node_kind(&kind.key)
-        .map(|declared| declared.instantiate(position))
-        .ok_or_else(|| {
-            GraphAuthoringError::InvalidEdit(format!(
-                "'{}' is not a node kind of the '{}' graph domain",
-                kind.key, schema.domain.key
-            ))
-        })
+    let declared = schema.node_kind(&kind.key).ok_or_else(|| {
+        GraphAuthoringError::InvalidEdit(format!(
+            "'{}' is not a node kind of the '{}' graph domain",
+            kind.key, schema.domain.key
+        ))
+    })?;
+    declared
+        .instantiate(position, None)
+        .map_err(|error| GraphAuthoringError::InvalidEdit(error.to_string()))
 }

@@ -318,12 +318,16 @@ fn unlit_template() -> GraphTemplate {
             .find(|kind| kind.reference.key.as_str() == key)
             .expect("the template's node kinds are in the schema")
     };
-    let mut color = kind(Keys::NODE_CONSTANT_COLOR).instantiate([64.0, 96.0]);
+    let mut color = kind(Keys::NODE_CONSTANT_COLOR)
+        .instantiate([64.0, 96.0], None)
+        .expect("a top-level shader node");
     color.properties.insert(
         key_ref(Keys::PROPERTY_VALUE).key,
         GraphValue::Color([0.18, 0.48, 0.92, 1.0]),
     );
-    let output = kind(Keys::NODE_OUTPUT_UNLIT).instantiate([408.0, 96.0]);
+    let output = kind(Keys::NODE_OUTPUT_UNLIT)
+        .instantiate([408.0, 96.0], None)
+        .expect("a top-level shader node");
     let edge = GraphEdge {
         id: acacia_graph::EdgeId::new(),
         kind: key_ref(Keys::EDGE_VALUE),

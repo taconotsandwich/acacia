@@ -5,15 +5,18 @@ impl EditorSession {
     /// `type = "Graph"` source. The snapshot is a clone so render projections
     /// cannot mutate editor authoring state behind the transaction boundary.
     pub fn graph_snapshot(&self) -> Option<GraphEditorSnapshot> {
-        self.graph
-            .session
-            .as_ref()
-            .map(GraphEditorSession::snapshot)
+        let mut snapshot = self.graph.session.as_ref()?.snapshot();
+        snapshot.schema = self
+            .graph
+            .schemas
+            .shared(&snapshot.document.domain.key)
+            .cloned();
+        Some(snapshot)
     }
 
     /// The node palette for the open Graph: the node kinds its domain's
-    /// schema declares. A domain no editor declares offers the kinds the
-    /// document already holds.
+    /// schema declares that stand at the top level of a graph. A domain no
+    /// editor declares offers the kinds the document already holds.
     pub fn graph_node_create_options(&self) -> Vec<GraphNodeCreateOption> {
         let Some(session) = self.graph.session.as_ref() else {
             return Vec::new();
@@ -23,6 +26,7 @@ impl EditorSession {
             return schema
                 .nodes
                 .iter()
+                .filter(|kind| kind.semantic_parents.is_empty())
                 .map(|kind| {
                     GraphNodeCreateOption::new(
                         kind.reference.key.to_string(),
@@ -50,11 +54,11 @@ impl EditorSession {
     ///
     /// Pure read-only query: the choices the domain's schema declares for the
     /// property, else the distinct `GraphValue::Enum` values authored for it
-    /// across the document. The target node's current value is always
-    /// included and flagged `selected`. Returns an empty vec when no graph is
-    /// open, the node or property id is invalid or unknown, or the property
-    /// is not an enum, so a bad id simply never opens the popover. Never
-    /// commits, transacts, or reprojects.
+    /// across the document. A value the target node holds is always included
+    /// and flagged `selected`; while it holds none, nothing is. Returns an
+    /// empty vec when no graph is open, the node or property id is invalid or
+    /// unknown, or the property is not an enum, so a bad id simply never opens
+    /// the popover. Never commits, transacts, or reprojects.
     pub fn graph_node_property_options(&self, node: &str, property: &str) -> Vec<GraphEnumOption> {
         let Ok(node_id) = node.parse::<NodeId>() else {
             return Vec::new();
@@ -69,39 +73,40 @@ impl EditorSession {
         let Some(target) = graph.node(node_id) else {
             return Vec::new();
         };
-        let Some(GraphValue::Enum(current)) = target.properties.get(&property_key) else {
-            return Vec::new();
+        let current = match target.properties.get(&property_key) {
+            Some(GraphValue::Enum(current)) => Some(current),
+            Some(_) => return Vec::new(),
+            None => None,
         };
         let declared = self
             .graph
             .schemas
-            .get(&graph.domain.key)
-            .and_then(|schema| schema.node_kind(&target.kind.key))
-            .and_then(|kind| {
-                kind.properties
-                    .iter()
-                    .find(|declared| declared.reference.key == property_key)
-            })
+            .declared_property(graph, target, &property_key)
             .filter(|declared| !declared.choices.is_empty());
         if let Some(declared) = declared {
             let mut options: Vec<_> = declared
                 .choices
                 .iter()
                 .map(|choice| GraphEnumOption {
-                    selected: &choice.value.key == current,
+                    selected: current == Some(&choice.value.key),
                     label: choice.display_name.clone(),
                     value: choice.value.key.to_string(),
                 })
                 .collect();
-            if !options.iter().any(|option| option.selected) {
-                options.push(GraphEnumOption {
-                    selected: true,
-                    label: descriptor_display_label(current.as_str()),
-                    value: current.to_string(),
-                });
+            if let Some(current) = current {
+                if !options.iter().any(|option| option.selected) {
+                    options.push(GraphEnumOption {
+                        selected: true,
+                        label: descriptor_display_label(current.as_str()),
+                        value: current.to_string(),
+                    });
+                }
             }
             return options;
         }
+        let Some(current) = current else {
+            return Vec::new();
+        };
         let mut values = BTreeSet::<DescriptorKey>::new();
         values.insert(current.clone());
         for node in &graph.nodes {
