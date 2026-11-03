@@ -1,5 +1,5 @@
 use super::*;
-use acacia_animation2d::{AnimationClip2D, Animator2D};
+use acacia_animation2d::{Animator2D, SpriteAnimationClip};
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::Handle;
@@ -153,7 +153,7 @@ fn methods_report_component_not_found_without_player() {
 
         // Keep an unused import honest in case `Handle` is only needed by
         // direct-construction helpers in future tests.
-        let _ = Handle::<AnimationClip2D>::new(AssetId::new());
+        let _ = Handle::<SpriteAnimationClip>::new(AssetId::new());
     })
     .expect("no world is bound");
 }

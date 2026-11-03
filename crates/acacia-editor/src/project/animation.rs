@@ -8,8 +8,8 @@ use super::paths::{
     write_project_file_atomically,
 };
 use super::{
-    ANIMATION_CLIP_2D_DATA_TYPE, ANIMATION_CLIP_3D_DATA_TYPE, AssetFileRewrite,
-    AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
+    ANIMATION_CLIP_3D_DATA_TYPE, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan,
+    EditorProjectError, ProjectImportOptions, SPRITE_ANIMATION_CLIP_DATA_TYPE,
     asset_entries_from_store, begin_journaled_asset_write, committed_generation,
     import_project_file, load_asset_registry, normalize_asset_stem, resolve_asset_source_file,
 };
@@ -72,7 +72,7 @@ fn animation_positive_value(value: &str, field: &str) -> Result<f64, EditorProje
     Ok(parsed)
 }
 
-fn animation_clip2d_frames_mut(
+fn sprite_animation_clip_frames_mut(
     document: &mut toml_edit::DocumentMut,
 ) -> Result<&mut toml_edit::ArrayOfTables, EditorProjectError> {
     document
@@ -81,7 +81,7 @@ fn animation_clip2d_frames_mut(
         .and_then(toml_edit::Item::as_array_of_tables_mut)
         .ok_or_else(|| {
             EditorProjectError::InvalidAnimationClipEdit(
-                "AnimationClip2D.frames must be an array of frame tables".to_string(),
+                "SpriteAnimationClip.frames must be an array of frame tables".to_string(),
             )
         })
 }
@@ -182,7 +182,7 @@ fn edit_animation_clip_document_journaled(
     })
 }
 
-pub(crate) fn animation_clip2d_set_sample_rate(
+pub(crate) fn sprite_animation_clip_set_sample_rate(
     service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
@@ -194,11 +194,11 @@ pub(crate) fn animation_clip2d_set_sample_rate(
         service,
         state,
         asset_id,
-        ANIMATION_CLIP_2D_DATA_TYPE,
+        SPRITE_ANIMATION_CLIP_DATA_TYPE,
         format!("Edit animation clip {asset_id}.sample_rate"),
         false,
         move |document| {
-            for frame in animation_clip2d_frames_mut(document)?.iter_mut() {
+            for frame in sprite_animation_clip_frames_mut(document)?.iter_mut() {
                 frame["duration"] = toml_edit::value(frame_duration);
             }
             Ok(())
@@ -227,7 +227,7 @@ pub(crate) fn animation_clip3d_set_sample_rate(
     )
 }
 
-pub(crate) fn animation_clip2d_set_key_duration(
+pub(crate) fn sprite_animation_clip_set_key_duration(
     service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
@@ -239,14 +239,14 @@ pub(crate) fn animation_clip2d_set_key_duration(
         service,
         state,
         asset_id,
-        ANIMATION_CLIP_2D_DATA_TYPE,
+        SPRITE_ANIMATION_CLIP_DATA_TYPE,
         format!("Edit animation clip {asset_id}.frames[{key_index}].duration"),
         false,
         move |document| {
-            let frames = animation_clip2d_frames_mut(document)?;
+            let frames = sprite_animation_clip_frames_mut(document)?;
             let frame = frames.get_mut(key_index).ok_or_else(|| {
                 EditorProjectError::InvalidAnimationClipEdit(format!(
-                    "frame index {key_index} is outside the AnimationClip2D frame range"
+                    "frame index {key_index} is outside the SpriteAnimationClip frame range"
                 ))
             })?;
             frame["duration"] = toml_edit::value(duration);

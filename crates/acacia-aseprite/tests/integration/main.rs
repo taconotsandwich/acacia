@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::Path;
 
-use acacia_animation2d::{PlaybackDirection, StoredAnimationClip2D};
+use acacia_animation2d::{PlaybackDirection, StoredSpriteAnimationClip};
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{
     ImportAnalyzeRequest, ImportExecuteRequest, ImportRole, ImportTarget, Importer,
@@ -558,7 +558,7 @@ fn aseprite_settings(
     .expect("valid Aseprite settings")
 }
 
-fn read_animation(output: &acacia_asset::ImportOutput) -> StoredAnimationClip2D {
+fn read_animation(output: &acacia_asset::ImportOutput) -> StoredSpriteAnimationClip {
     read_stored(output)
 }
 

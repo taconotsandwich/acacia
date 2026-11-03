@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::Path;
 
-use acacia_animation2d::{PlaybackDirection, StoredAnimationClip2D};
+use acacia_animation2d::{PlaybackDirection, StoredSpriteAnimationClip};
 use acacia_asset::{ImportExecuteRequest, ImportOutput};
 use acacia_core::AssetId;
 use acacia_import_support::compression::{
@@ -200,7 +200,7 @@ fn write_animation(
     direction: PlaybackDirection,
 ) -> Result<ImportOutput, AsepriteError> {
     let fragment = animation_fragment(basis);
-    let stored = StoredAnimationClip2D {
+    let stored = StoredSpriteAnimationClip {
         frames: frames.to_vec(),
         frame_durations: durations.to_vec(),
         repeat_count,
@@ -215,7 +215,7 @@ fn write_animation(
     Ok(ImportOutput {
         asset_id,
         subasset: Some(fragment),
-        type_name: <acacia_animation2d::AnimationClip2D as acacia_core::Asset>::TYPE_NAME
+        type_name: <acacia_animation2d::SpriteAnimationClip as acacia_core::Asset>::TYPE_NAME
             .to_string(),
         output_path: path,
         dependencies: frames.to_vec(),

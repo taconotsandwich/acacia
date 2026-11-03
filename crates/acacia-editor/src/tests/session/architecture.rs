@@ -14,9 +14,9 @@ fn animation_and_timeline_session_modules_are_package_split() {
     );
     for token in [
         "create_animation_clip",
-        "animation_clip2d_set_sample_rate",
+        "sprite_animation_clip_set_sample_rate",
         "animation_clip3d_set_sample_rate",
-        "animation_clip2d_set_key_duration",
+        "sprite_animation_clip_set_key_duration",
     ] {
         assert!(
             animation_src.contains(token),

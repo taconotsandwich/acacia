@@ -56,7 +56,7 @@ public static partial class Assets
         RegisterAssetServerAsset<Sprite>("acacia.render2d.sprite", static (id, handle) => new Sprite(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-        RegisterAssetServerAsset<AnimationClip2D>("acacia.animation2d.animationclip2d", static (id, handle) => new AnimationClip2D(id, handle));
+        RegisterAssetServerAsset<SpriteAnimationClip>("acacia.animation2d.spriteanimationclip", static (id, handle) => new SpriteAnimationClip(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
         RegisterDataAssetType<Behavior.BehaviorGraphAsset>("BehaviorGraphAsset");

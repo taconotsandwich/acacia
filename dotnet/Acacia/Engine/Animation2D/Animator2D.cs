@@ -23,7 +23,7 @@ public sealed partial class Animator2D : Component2D
             : throw new InvalidOperationException("Entity does not have an Animator2D component.");
 
     /// <summary>
-    /// Bind an <see cref="AnimationClip2D"/> clip and start playback from the
+    /// Bind a <see cref="SpriteAnimationClip"/> and start playback from the
     /// first frame.
     /// </summary>
     /// <remarks>
@@ -32,7 +32,7 @@ public sealed partial class Animator2D : Component2D
     /// pre-load the clip to keep it alive; the animator holds the reference
     /// once set.
     /// </remarks>
-    public unsafe void Play(AssetRef<AnimationClip2D> clip)
+    public unsafe void Play(AssetRef<SpriteAnimationClip> clip)
     {
         if (clip.IsEmpty)
             throw new ArgumentException("Animation clip reference must not be empty.", nameof(clip));

@@ -1174,7 +1174,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Bind an AnimationClip2D clip (by asset id) to an entity's Animator2D and start playback from time 0. Inserts the native Animator2D component when absent.</summary>
+    /// <summary>Bind a SpriteAnimationClip (by asset id) to an entity's Animator2D and start playback from time 0. Inserts the native Animator2D component when absent.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_play")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_animator2d_play_native(Entity entity, IntPtr asset_id_ptr);

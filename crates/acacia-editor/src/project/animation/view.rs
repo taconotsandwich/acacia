@@ -6,7 +6,9 @@ use crate::state::{
 };
 
 use super::super::paths::open_project_dir_from_state;
-use super::super::{ANIMATION_CLIP_2D_DATA_TYPE, ANIMATION_CLIP_3D_DATA_TYPE, read_data_document};
+use super::super::{
+    ANIMATION_CLIP_3D_DATA_TYPE, SPRITE_ANIMATION_CLIP_DATA_TYPE, read_data_document,
+};
 
 pub(in crate::project) fn animation_clip_inspector_fields(
     project_dir: &Path,
@@ -16,20 +18,20 @@ pub(in crate::project) fn animation_clip_inspector_fields(
         return Vec::new();
     };
     match type_header.as_str() {
-        ANIMATION_CLIP_2D_DATA_TYPE => animation_clip2d_inspector_fields(&table),
+        SPRITE_ANIMATION_CLIP_DATA_TYPE => sprite_animation_clip_inspector_fields(&table),
         ANIMATION_CLIP_3D_DATA_TYPE => animation_clip3d_inspector_fields(&table),
         _ => Vec::new(),
     }
 }
 
-fn animation_clip2d_inspector_fields(table: &acacia_binary::Table) -> Vec<InspectorField> {
+fn sprite_animation_clip_inspector_fields(table: &acacia_binary::Table) -> Vec<InspectorField> {
     let frames = table
         .get("frames")
         .and_then(acacia_binary::Value::as_array)
         .cloned()
         .unwrap_or_default();
-    let frame_duration = animation_clip2d_uniform_frame_duration(&frames);
-    let duration = animation_clip2d_duration(&frames);
+    let frame_duration = sprite_animation_clip_uniform_frame_duration(&frames);
+    let duration = sprite_animation_clip_duration(&frames);
     let frame_timing = if frame_duration > 0.0 {
         format_seconds(frame_duration)
     } else {
@@ -69,7 +71,7 @@ fn animation_clip2d_inspector_fields(table: &acacia_binary::Table) -> Vec<Inspec
             .get("sprite")
             .and_then(acacia_binary::Value::as_str)
             .unwrap_or_default();
-        let duration = format_seconds(animation_clip2d_frame_duration(frame));
+        let duration = format_seconds(sprite_animation_clip_frame_duration(frame));
         rows.push(InspectorField::new(
             "Animation Clip",
             format!("Frame {index}"),
@@ -128,21 +130,21 @@ fn animation_clip3d_inspector_fields(table: &acacia_binary::Table) -> Vec<Inspec
     ]
 }
 
-fn animation_clip2d_frame_duration(frame: &acacia_binary::Table) -> f64 {
+fn sprite_animation_clip_frame_duration(frame: &acacia_binary::Table) -> f64 {
     timeline_number_f64(frame.get("duration")).max(0.0)
 }
 
-fn animation_clip2d_uniform_frame_duration(frames: &[acacia_binary::Value]) -> f64 {
+fn sprite_animation_clip_uniform_frame_duration(frames: &[acacia_binary::Value]) -> f64 {
     let Some(first) = frames
         .first()
         .and_then(acacia_binary::Value::as_table)
-        .map(animation_clip2d_frame_duration)
+        .map(sprite_animation_clip_frame_duration)
     else {
         return 0.0;
     };
     if frames
         .iter()
-        .all(|frame| frame.as_table().map(animation_clip2d_frame_duration) == Some(first))
+        .all(|frame| frame.as_table().map(sprite_animation_clip_frame_duration) == Some(first))
     {
         first
     } else {
@@ -150,11 +152,11 @@ fn animation_clip2d_uniform_frame_duration(frames: &[acacia_binary::Value]) -> f
     }
 }
 
-fn animation_clip2d_duration(frames: &[acacia_binary::Value]) -> f64 {
+fn sprite_animation_clip_duration(frames: &[acacia_binary::Value]) -> f64 {
     frames
         .iter()
         .filter_map(acacia_binary::Value::as_table)
-        .map(animation_clip2d_frame_duration)
+        .map(sprite_animation_clip_frame_duration)
         .sum()
 }
 
@@ -446,12 +448,12 @@ fn selected_animation_clip3d_view(
     })
 }
 
-fn selected_animation_clip2d_view(
+fn selected_sprite_animation_clip_view(
     asset: &AssetEntry,
     project_dir: &Path,
 ) -> Option<AnimationPanelView> {
     let (type_header, table) = read_data_document(project_dir, &asset.path)?;
-    if type_header != ANIMATION_CLIP_2D_DATA_TYPE {
+    if type_header != SPRITE_ANIMATION_CLIP_DATA_TYPE {
         return None;
     }
     let frames = table
@@ -459,15 +461,15 @@ fn selected_animation_clip2d_view(
         .and_then(acacia_binary::Value::as_array)
         .cloned()
         .unwrap_or_default();
-    let frame_duration = animation_clip2d_uniform_frame_duration(&frames);
-    let duration = animation_clip2d_duration(&frames) as f32;
+    let frame_duration = sprite_animation_clip_uniform_frame_duration(&frames);
+    let duration = sprite_animation_clip_duration(&frames) as f32;
     let mut start = 0.0_f32;
     let keys = frames
         .iter()
         .enumerate()
         .filter_map(|(index, frame)| {
             let frame = frame.as_table()?;
-            let duration = animation_clip2d_frame_duration(frame) as f32;
+            let duration = sprite_animation_clip_frame_duration(frame) as f32;
             let source = frame
                 .get("sprite")
                 .and_then(acacia_binary::Value::as_str)
@@ -499,9 +501,9 @@ fn selected_animation_clip2d_view(
     Some(AnimationPanelView {
         asset_id: asset.id.clone(),
         asset_name: asset.name.clone(),
-        context_label: "Animation Clip2D".to_string(),
+        context_label: "Sprite Animation Clip".to_string(),
         status_label: format!("Editable sprite clip · {key_count} keys"),
-        clip_kind: ANIMATION_CLIP_2D_DATA_TYPE.to_string(),
+        clip_kind: SPRITE_ANIMATION_CLIP_DATA_TYPE.to_string(),
         editable: true,
         duration,
         frame_duration: frame_duration as f32,
@@ -530,7 +532,7 @@ fn selected_animation_asset_view(
     asset: &AssetEntry,
     project_dir: &Path,
 ) -> Option<AnimationPanelView> {
-    selected_animation_clip2d_view(asset, project_dir)
+    selected_sprite_animation_clip_view(asset, project_dir)
         .or_else(|| selected_animation_clip3d_view(asset, project_dir))
 }
 
@@ -562,7 +564,7 @@ fn animation_node_error_view(
         asset_name: node_label(node),
         context_label: "Animator2D".to_string(),
         status_label: status_label.into(),
-        clip_kind: ANIMATION_CLIP_2D_DATA_TYPE.to_string(),
+        clip_kind: SPRITE_ANIMATION_CLIP_DATA_TYPE.to_string(),
         editable: false,
         duration: 0.0,
         frame_duration: 0.0,
@@ -589,11 +591,11 @@ fn selected_animation_node_view(
         ));
     };
 
-    let Some(mut view) = selected_animation_clip2d_view(asset, project_dir) else {
+    let Some(mut view) = selected_sprite_animation_clip_view(asset, project_dir) else {
         return Some(animation_node_error_view(
             node,
             asset.id.clone(),
-            format!("Animator2D clip is not AnimationClip2D: {}", asset.path),
+            format!("Animator2D clip is not SpriteAnimationClip: {}", asset.path),
         ));
     };
 
@@ -605,9 +607,9 @@ fn selected_animation_node_view(
 }
 
 /// Parse the active selection into an [`AnimationPanelView`]. Direct
-/// `AnimationClip2D`/`AnimationClip3D` asset selection opens the clip asset;
+/// `SpriteAnimationClip`/`AnimationClip3D` asset selection opens the clip asset;
 /// selected world nodes with an explicit `Animator2D.Clip` binding open the
-/// bound `AnimationClip2D` in node context.
+/// bound `SpriteAnimationClip` in node context.
 pub(crate) fn selected_animation_view(state: &EditorState) -> Option<AnimationPanelView> {
     let project_dir = open_project_dir_from_state(state).ok()?;
     state

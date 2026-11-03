@@ -7,7 +7,7 @@ pub(super) fn assert_canonical_output_suffixes(outputs: &[acacia_asset::ImportOu
             "acacia.image.texture"
             | "acacia.render2d.textureatlas"
             | "acacia.render2d.sprite"
-            | "acacia.animation2d.animationclip2d"
+            | "acacia.animation2d.spriteanimationclip"
             | "acacia.tilemap.tiledata"
             | "acacia.tilemap.tileset"
             | "acacia.tilemap.animationclip" => "acaciadata",

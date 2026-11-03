@@ -111,7 +111,7 @@ pub struct EditorPanelSnapshot {
     pub timeline_panel: Option<TimelinePanelView>,
     pub timeline_selection: crate::presentation::timeline::TimelineSelection,
     /// The selected animation clip asset, parsed for the Animation panel. `None`
-    /// unless the active asset selection is an `AnimationClip2D` or
+    /// unless the active asset selection is a `SpriteAnimationClip` or
     /// `AnimationClip3D` `.acaciadata`.
     pub animation_panel: Option<AnimationPanelView>,
     pub animation_selection: crate::presentation::animation::AnimationSelection,

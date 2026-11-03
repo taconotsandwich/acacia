@@ -5,7 +5,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "asset_id_ptr", type = "*const u8" },
 ]
-doc = "Bind an AnimationClip2D clip (by asset id) to an entity's Animator2D and start playback from time 0. Inserts the native Animator2D component when absent."
+doc = "Bind a SpriteAnimationClip (by asset id) to an entity's Animator2D and start playback from time 0. Inserts the native Animator2D component when absent."
 
 [[functions]]
 name = "acacia_animator2d_pause"

@@ -413,7 +413,7 @@ fn reference_options_search_matches_subasset_owner_path() {
         AssetEntry::new(
             "clip-goblin",
             "goblin__idle_down.acaciadata",
-            "acacia.animation2d.animationclip2d",
+            "acacia.animation2d.spriteanimationclip",
             "sprites/goblin__idle_down.acaciadata",
         ),
     ]);

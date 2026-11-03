@@ -142,8 +142,8 @@ use animation::animation_clip_inspector_fields;
 pub use animation::create_animation_clip_asset;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 pub(crate) use animation::{
-    animation_clip2d_set_key_duration, animation_clip2d_set_sample_rate,
     animation_clip3d_set_sample_rate, selected_animation_view,
+    sprite_animation_clip_set_key_duration, sprite_animation_clip_set_sample_rate,
 };
 pub use asset_bytes::{
     project_asset_source_revision, read_project_asset_bytes, write_project_asset_bytes_journaled,
@@ -196,7 +196,7 @@ use data_inspector::{DATA_HINT_GROUP, data_inspector_fields, data_kind_label};
 #[cfg(any(test, feature = "editor-package-acacia-timeline"))]
 use data_types::TIMELINE_DATA_TYPE;
 #[cfg(any(test, feature = "editor-package-acacia-animation3d"))]
-use data_types::{ANIMATION_CLIP_2D_DATA_TYPE, ANIMATION_CLIP_3D_DATA_TYPE};
+use data_types::{ANIMATION_CLIP_3D_DATA_TYPE, SPRITE_ANIMATION_CLIP_DATA_TYPE};
 use data_types::{is_animation_clip_data_type, is_timeline_type};
 pub use error::EditorProjectError;
 #[cfg(feature = "editor-package-acacia-graph")]

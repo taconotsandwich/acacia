@@ -9,10 +9,10 @@ fn load_stored<T: serde::Serialize>(stored: &T) -> Vec<u8> {
 }
 
 #[test]
-fn animation_clip2d_loader_resolves_handles_and_records_dependencies() {
+fn sprite_animation_clip_loader_resolves_handles_and_records_dependencies() {
     let frame_a = AssetId::new();
     let frame_b = AssetId::new();
-    let stored = StoredAnimationClip2D {
+    let stored = StoredSpriteAnimationClip {
         frames: vec![frame_a, frame_b],
         frame_durations: vec![0.125, 0.125],
         repeat_count: 0,
@@ -21,7 +21,7 @@ fn animation_clip2d_loader_resolves_handles_and_records_dependencies() {
     let bytes = load_stored(&stored);
 
     let mut ctx = LoadContext::new(AssetId::new());
-    let anim = AnimationClipLoader2D
+    let anim = SpriteAnimationClipLoader
         .load(&bytes, &mut ctx)
         .expect("load sprite animation");
     assert_eq!(anim.frames.len(), 2);
@@ -34,11 +34,11 @@ fn animation_clip2d_loader_resolves_handles_and_records_dependencies() {
 }
 
 #[test]
-fn animation_clip2d_loader_converts_frame_durations_to_offsets() {
+fn sprite_animation_clip_loader_converts_frame_durations_to_offsets() {
     let frame_a = AssetId::new();
     let frame_b = AssetId::new();
     let frame_c = AssetId::new();
-    let stored = StoredAnimationClip2D {
+    let stored = StoredSpriteAnimationClip {
         frames: vec![frame_a, frame_b, frame_c],
         frame_durations: vec![0.1, 0.2, 0.05],
         repeat_count: 3,
@@ -47,7 +47,7 @@ fn animation_clip2d_loader_converts_frame_durations_to_offsets() {
     let bytes = load_stored(&stored);
 
     let mut ctx = LoadContext::new(AssetId::new());
-    let anim = AnimationClipLoader2D
+    let anim = SpriteAnimationClipLoader
         .load(&bytes, &mut ctx)
         .expect("load sprite animation");
 
@@ -69,10 +69,10 @@ fn animation_clip2d_loader_converts_frame_durations_to_offsets() {
 }
 
 #[test]
-fn animation_clip2d_loader_rejects_mismatched_frame_durations() {
+fn sprite_animation_clip_loader_rejects_mismatched_frame_durations() {
     let frame_a = AssetId::new();
     let frame_b = AssetId::new();
-    let stored = StoredAnimationClip2D {
+    let stored = StoredSpriteAnimationClip {
         frames: vec![frame_a, frame_b],
         frame_durations: vec![0.1, 0.2, 0.3],
         repeat_count: 0,
@@ -81,14 +81,14 @@ fn animation_clip2d_loader_rejects_mismatched_frame_durations() {
     let bytes = load_stored(&stored);
 
     let mut ctx = LoadContext::new(AssetId::new());
-    let err = AnimationClipLoader2D
+    let err = SpriteAnimationClipLoader
         .load(&bytes, &mut ctx)
         .expect_err("mismatched timing must fail");
     assert!(err.to_string().contains("2 frames but 3 frame durations"));
 }
 
 #[test]
-fn animation_clip2d_loader_rejects_text_payload() {
+fn sprite_animation_clip_loader_rejects_text_payload() {
     let frame_a = AssetId::new();
     let frame_b = AssetId::new();
     let schema_less_toml = format!(
@@ -99,15 +99,15 @@ fn animation_clip2d_loader_rejects_text_payload() {
     );
 
     let mut ctx = LoadContext::new(AssetId::new());
-    AnimationClipLoader2D
+    SpriteAnimationClipLoader
         .load(schema_less_toml.as_bytes(), &mut ctx)
         .expect_err("text payload must be rejected");
 }
 
 #[test]
-fn animation_clip2d_loader_preserves_ping_pong_reverse_and_repeat_count() {
+fn sprite_animation_clip_loader_preserves_ping_pong_reverse_and_repeat_count() {
     let frame = AssetId::new();
-    let stored = StoredAnimationClip2D {
+    let stored = StoredSpriteAnimationClip {
         frames: vec![frame],
         frame_durations: vec![0.1],
         repeat_count: 7,
@@ -115,7 +115,7 @@ fn animation_clip2d_loader_preserves_ping_pong_reverse_and_repeat_count() {
     };
     let payload = load_stored(&stored);
     let mut ctx = LoadContext::new(AssetId::new());
-    let animation = AnimationClipLoader2D
+    let animation = SpriteAnimationClipLoader
         .load(&payload, &mut ctx)
         .expect("canonical animation payload");
     assert_eq!(animation.repeat_count, 7);
@@ -124,8 +124,8 @@ fn animation_clip2d_loader_preserves_ping_pong_reverse_and_repeat_count() {
 }
 
 #[test]
-fn animation_clip2d_loader_rejects_nonfinite_authored_repeat_duration() {
-    let stored = StoredAnimationClip2D {
+fn sprite_animation_clip_loader_rejects_nonfinite_authored_repeat_duration() {
+    let stored = StoredSpriteAnimationClip {
         frames: vec![AssetId::new(), AssetId::new()],
         frame_durations: vec![f32::MAX / 4.0, f32::MAX / 4.0],
         repeat_count: 3,
@@ -133,7 +133,7 @@ fn animation_clip2d_loader_rejects_nonfinite_authored_repeat_duration() {
     };
     let payload = load_stored(&stored);
     let mut ctx = LoadContext::new(AssetId::new());
-    let error = AnimationClipLoader2D
+    let error = SpriteAnimationClipLoader
         .load(&payload, &mut ctx)
         .expect_err("nonfinite authored repeat duration must fail");
     assert!(
@@ -146,6 +146,6 @@ fn animation_clip2d_loader_rejects_nonfinite_authored_repeat_duration() {
 #[test]
 fn asset_server_accepts_animation_loader_registration() {
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClipLoader2D);
+    server.register_loader(SpriteAnimationClipLoader);
     let _ = server;
 }

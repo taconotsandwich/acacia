@@ -15,7 +15,7 @@ use acacia_ecs::{Active, Component};
 use acacia_loader::Handle;
 use acacia_render2d::sprite_asset::Sprite;
 
-use crate::clip::AnimationClip2D;
+use crate::clip::SpriteAnimationClip;
 
 /// Frame-based sprite-animation playback component.
 ///
@@ -33,7 +33,7 @@ use crate::clip::AnimationClip2D;
 #[component(enableable)]
 pub struct Animator2D {
     #[node_component(rename = "Clip")]
-    animation: Handle<AnimationClip2D>,
+    animation: Handle<SpriteAnimationClip>,
     /// Part of the runtime cursor, not of the authored intent: an editor saves
     /// which clip to play, not where the playhead had got to. Loading a node
     /// file starts the cursor where [`Animator2D::new`] starts it.
@@ -52,7 +52,7 @@ pub struct Animator2D {
 
 impl Animator2D {
     /// New player bound to `animation`, paused at time 0, speed 1.0.
-    pub fn new(animation: Handle<AnimationClip2D>) -> Self {
+    pub fn new(animation: Handle<SpriteAnimationClip>) -> Self {
         Self {
             animation,
             time: 0.0,
@@ -64,7 +64,7 @@ impl Animator2D {
 
     /// Bind a new animation handle, reset `time` to 0, and start playback.
     /// Equivalent to construction + `resume()`.
-    pub fn play(&mut self, animation: Handle<AnimationClip2D>) {
+    pub fn play(&mut self, animation: Handle<SpriteAnimationClip>) {
         self.animation = animation;
         self.time = 0.0;
         self.playing = true;
@@ -93,7 +93,7 @@ impl Animator2D {
         self.speed = speed;
     }
 
-    pub fn animation(&self) -> &Handle<AnimationClip2D> {
+    pub fn animation(&self) -> &Handle<SpriteAnimationClip> {
         &self.animation
     }
 
@@ -150,11 +150,11 @@ impl Animator2D {
         self.finished_pulse
     }
 
-    fn resolve_frame(&self, anim: &AnimationClip2D) -> usize {
+    fn resolve_frame(&self, anim: &SpriteAnimationClip) -> usize {
         anim.frame_at(self.time)
     }
 
-    fn advance(&mut self, anim: &AnimationClip2D, dt: f32) {
+    fn advance(&mut self, anim: &SpriteAnimationClip, dt: f32) {
         self.finished_pulse = false;
         if !self.playing || dt == 0.0 {
             return;

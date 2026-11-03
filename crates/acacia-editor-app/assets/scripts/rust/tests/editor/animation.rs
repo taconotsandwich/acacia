@@ -31,8 +31,8 @@ fn project_fixture() -> (
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(
             path,
-            r#"type = "acacia.animation2d.animationclip2d"
-schema = "acacia.animation_clip_2d"
+            r#"type = "acacia.animation2d.spriteanimationclip"
+schema = "acacia.sprite_animation_clip"
 name = "idle"
 repeat_count = 0
 direction = "forward"

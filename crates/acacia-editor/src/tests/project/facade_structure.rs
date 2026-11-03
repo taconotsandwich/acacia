@@ -136,7 +136,7 @@ fn project_engine_data_type_classifiers_are_split_from_facade() {
     );
     for token in [
         "pub(super) const TIMELINE_DATA_TYPE",
-        "pub(super) const ANIMATION_CLIP_2D_DATA_TYPE",
+        "pub(super) const SPRITE_ANIMATION_CLIP_DATA_TYPE",
         "pub(super) const ANIMATION_CLIP_3D_DATA_TYPE",
         "pub(super) fn is_timeline_type(",
         "pub(super) fn is_animation_clip_data_type(",
@@ -148,7 +148,7 @@ fn project_engine_data_type_classifiers_are_split_from_facade() {
     }
     for token in [
         "const TIMELINE_DATA_TYPE",
-        "const ANIMATION_CLIP_2D_DATA_TYPE",
+        "const SPRITE_ANIMATION_CLIP_DATA_TYPE",
         "const ANIMATION_CLIP_3D_DATA_TYPE",
         "fn is_timeline_type(",
         "fn is_animation_clip_data_type(",

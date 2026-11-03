@@ -1,5 +1,5 @@
 #[cfg(feature = "acacia-animation2d")]
-use super::animation_clips::AnimationClip2DDocument;
+use super::animation_clips::SpriteAnimationClipDocument;
 #[cfg(feature = "acacia-animation3d")]
 use super::animation_clips::quat_from_array;
 use super::materials::{
@@ -55,7 +55,10 @@ fn importer_requires_enabled_packages_for_specialized_clips() {
     let dir = tempfile::tempdir().unwrap();
     let importer = AcaciaDataImporter::for_packages(false, false, false, false);
     for (type_name, package) in [
-        ("acacia.animation2d.animationclip2d", "acacia-animation2d"),
+        (
+            "acacia.animation2d.spriteanimationclip",
+            "acacia-animation2d",
+        ),
         ("acacia.animation3d.animationclip3d", "acacia-animation3d"),
         ("acacia.light3d.reflectionprobedata", "acacia-rendering3d"),
         ("acacia.light3d.probevolumedata", "acacia-rendering3d"),
@@ -350,45 +353,45 @@ fn material_instance_import_resolves_shader_and_texture_properties() {
 
 #[cfg(feature = "acacia-animation2d")]
 #[test]
-fn animation_clip2d_document_requires_canonical_playback_fields() {
+fn sprite_animation_clip_document_requires_canonical_playback_fields() {
     let frame = "[[frames]]\nsprite = \"hero.png#sprite/idle\"\nduration = 0.1\n";
     let missing_repeat = format!(
-        "type = \"acacia.animation2d.animationclip2d\"\n\
-         schema = \"acacia.animation_clip_2d\"\n\
+        "type = \"acacia.animation2d.spriteanimationclip\"\n\
+         schema = \"acacia.sprite_animation_clip\"\n\
          direction = \"forward\"\n\
          {frame}"
     );
     let missing_direction = format!(
-        "type = \"acacia.animation2d.animationclip2d\"\n\
-         schema = \"acacia.animation_clip_2d\"\n\
+        "type = \"acacia.animation2d.spriteanimationclip\"\n\
+         schema = \"acacia.sprite_animation_clip\"\n\
          repeat_count = 0\n\
          {frame}"
     );
     let unknown_loop_mode = format!(
-        "type = \"acacia.animation2d.animationclip2d\"\n\
-         schema = \"acacia.animation_clip_2d\"\n\
+        "type = \"acacia.animation2d.spriteanimationclip\"\n\
+         schema = \"acacia.sprite_animation_clip\"\n\
          repeat_count = 0\n\
          direction = \"forward\"\n\
          loop_mode = \"Loop\"\n\
          {frame}"
     );
 
-    assert!(toml::from_str::<AnimationClip2DDocument>(&missing_repeat).is_err());
-    assert!(toml::from_str::<AnimationClip2DDocument>(&missing_direction).is_err());
-    assert!(toml::from_str::<AnimationClip2DDocument>(&unknown_loop_mode).is_err());
+    assert!(toml::from_str::<SpriteAnimationClipDocument>(&missing_repeat).is_err());
+    assert!(toml::from_str::<SpriteAnimationClipDocument>(&missing_direction).is_err());
+    assert!(toml::from_str::<SpriteAnimationClipDocument>(&unknown_loop_mode).is_err());
 }
 
 #[cfg(feature = "acacia-animation2d")]
 #[test]
-fn animation_clip2d_document_requires_exactly_one_duration_per_frame() {
-    let missing_duration = "type = \"acacia.animation2d.animationclip2d\"\n\
-                            schema = \"acacia.animation_clip_2d\"\n\
+fn sprite_animation_clip_document_requires_exactly_one_duration_per_frame() {
+    let missing_duration = "type = \"acacia.animation2d.spriteanimationclip\"\n\
+                            schema = \"acacia.sprite_animation_clip\"\n\
                             repeat_count = 0\n\
                             direction = \"forward\"\n\
                             [[frames]]\n\
                             sprite = \"hero.png#sprite/idle\"\n";
-    let uniform_duration_field = "type = \"acacia.animation2d.animationclip2d\"\n\
-                                  schema = \"acacia.animation_clip_2d\"\n\
+    let uniform_duration_field = "type = \"acacia.animation2d.spriteanimationclip\"\n\
+                                  schema = \"acacia.sprite_animation_clip\"\n\
                                   frame_duration = 0.1\n\
                                   repeat_count = 0\n\
                                   direction = \"forward\"\n\
@@ -396,19 +399,19 @@ fn animation_clip2d_document_requires_exactly_one_duration_per_frame() {
                                   sprite = \"hero.png#sprite/idle\"\n\
                                   duration = 0.1\n";
 
-    assert!(toml::from_str::<AnimationClip2DDocument>(missing_duration).is_err());
-    assert!(toml::from_str::<AnimationClip2DDocument>(uniform_duration_field).is_err());
+    assert!(toml::from_str::<SpriteAnimationClipDocument>(missing_duration).is_err());
+    assert!(toml::from_str::<SpriteAnimationClipDocument>(uniform_duration_field).is_err());
 }
 
 #[cfg(feature = "acacia-animation2d")]
 #[test]
-fn animation_clip2d_importer_rejects_noncanonical_schema_identity() {
+fn sprite_animation_clip_importer_rejects_noncanonical_schema_identity() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("wrong-schema.acaciadata");
     fs::write(
         &source,
-        "type = \"acacia.animation2d.animationclip2d\"\n\
-         schema = \"other.animation_clip_2d\"\n\
+        "type = \"acacia.animation2d.spriteanimationclip\"\n\
+         schema = \"other.sprite_animation_clip\"\n\
          repeat_count = 0\n\
          direction = \"forward\"\n\
          [[frames]]\n\
@@ -431,7 +434,7 @@ fn animation_clip2d_importer_rejects_noncanonical_schema_identity() {
     assert!(
         error
             .to_string()
-            .contains("must be acacia.animation_clip_2d"),
+            .contains("must be acacia.sprite_animation_clip"),
         "{error}"
     );
 }
@@ -536,13 +539,13 @@ fn typed_importers_name_the_field_they_refuse() {
 
 #[cfg(feature = "acacia-animation2d")]
 #[test]
-fn animation_clip2d_names_the_frame_whose_sprite_is_no_asset() {
+fn sprite_animation_clip_names_the_frame_whose_sprite_is_no_asset() {
     let dir = tempfile::tempdir().unwrap();
     let request = analyze_source(
         dir.path(),
         "clip.acaciadata",
-        "type = \"acacia.animation2d.animationclip2d\"\n\
-         schema = \"acacia.animation_clip_2d\"\n\
+        "type = \"acacia.animation2d.spriteanimationclip\"\n\
+         schema = \"acacia.sprite_animation_clip\"\n\
          repeat_count = 0\n\
          direction = \"forward\"\n\
          [[frames]]\n\

@@ -173,7 +173,7 @@ public class AnimationGraphApiTests
     {
         var animator = new Animator2D(TestEntity);
 
-        Assert.Throws<ArgumentException>(() => animator.Play(AssetRef<AnimationClip2D>.Empty));
+        Assert.Throws<ArgumentException>(() => animator.Play(AssetRef<SpriteAnimationClip>.Empty));
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.Speed = float.NaN);
     }
 

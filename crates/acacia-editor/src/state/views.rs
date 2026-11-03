@@ -65,7 +65,7 @@ pub struct AnimationKeyView {
     pub duration: f32,
 }
 
-/// One editable/readable animation property lane. 2D sprite clips expose
+/// One editable/readable animation property lane. Sprite clips expose
 /// `SpriteRenderer/Sprite`; 3D clips expose authored bone, morph, and
 /// root-motion curve lanes when those curves exist in the clip source.
 #[derive(Clone, Debug, PartialEq)]
@@ -81,7 +81,7 @@ pub struct AnimationLaneView {
 
 /// The selected animation context parsed for the Animation panel. `None` in
 /// [`super::EditorState::snapshot`]; the session snapshot populates it from
-/// selected `AnimationClip2D`/`AnimationClip3D` assets or from an explicit
+/// selected `SpriteAnimationClip`/`AnimationClip3D` assets or from an explicit
 /// animator component binding on the selected world node.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AnimationPanelView {
@@ -94,10 +94,10 @@ pub struct AnimationPanelView {
     pub duration: f32,
     pub frame_duration: f32,
     pub sample_rate: f32,
-    /// Exact `AnimationClip2D` traversal count as authored; empty for other
+    /// Exact `SpriteAnimationClip` traversal count as authored; empty for other
     /// clip types. `0` means indefinite playback.
     pub repeat_count: String,
-    /// `AnimationClip3D` loop mode; empty for 2D clips.
+    /// `AnimationClip3D` loop mode; empty for sprite clips.
     pub loop_mode: String,
     pub direction: String,
     pub lanes: Vec<AnimationLaneView>,

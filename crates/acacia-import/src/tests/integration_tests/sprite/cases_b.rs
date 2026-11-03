@@ -158,9 +158,9 @@ path = "ui/*.png"
     fs::remove_dir_all(&cache).ok();
 }
 
-/// `AnimationClip2D` `.acaciadata` resolves frame URIs to AssetIds + records dependencies.
+/// `SpriteAnimationClip` `.acaciadata` resolves frame URIs to AssetIds + records dependencies.
 #[test]
-fn animation_clip2d_acaciadata_resolves_frames_and_records_deps() {
+fn sprite_animation_clip_acaciadata_resolves_frames_and_records_deps() {
     let project = temp_dir("anim-project");
     let asset_dir = project.join("assets");
     fs::create_dir_all(asset_dir.join("textures")).expect("textures dir");
@@ -172,8 +172,8 @@ fn animation_clip2d_acaciadata_resolves_frames_and_records_deps() {
     fs::write(
         &anim_path,
         r#"
-type = "acacia.animation2d.animationclip2d"
-schema = "acacia.animation_clip_2d"
+type = "acacia.animation2d.spriteanimationclip"
+schema = "acacia.sprite_animation_clip"
 repeat_count = 0
 direction = "forward"
 
@@ -235,7 +235,7 @@ duration = 0.25
         .expect("resolve animation output")
         .expect("animation output path");
     let anim_bytes = fs::read(anim_path).expect("read anim cache");
-    let stored: StoredAnimationClip2D = acacia_binary::from_value(
+    let stored: StoredSpriteAnimationClip = acacia_binary::from_value(
         acacia_binary::binary_value::decode(&anim_bytes).expect("decode anim AVAL"),
     )
     .expect("parse anim");

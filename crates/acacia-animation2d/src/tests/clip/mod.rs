@@ -1,17 +1,17 @@
 use super::*;
 
 #[test]
-fn stored_animation_clip2d_toml_round_trip() {
+fn stored_sprite_animation_clip_toml_round_trip() {
     let frame_a = AssetId::new();
     let frame_b = AssetId::new();
-    let stored = StoredAnimationClip2D {
+    let stored = StoredSpriteAnimationClip {
         frames: vec![frame_a, frame_b],
         frame_durations: vec![0.125, 0.125],
         repeat_count: 2,
         direction: PlaybackDirection::PingPongReverse,
     };
     let toml = toml::to_string(&stored).expect("serialize");
-    let parsed: StoredAnimationClip2D = toml::from_str(&toml).expect("deserialize");
+    let parsed: StoredSpriteAnimationClip = toml::from_str(&toml).expect("deserialize");
     assert_eq!(parsed.frames, vec![frame_a, frame_b]);
     assert_eq!(parsed.frame_durations, vec![0.125, 0.125]);
     assert_eq!(parsed.repeat_count, 2);
@@ -25,8 +25,8 @@ fn stored_animation_requires_repeat_count_and_direction() {
         format!("frames = [\"{frame}\"]\nframe_durations = [0.1]\ndirection = \"forward\"\n");
     let missing_direction =
         format!("frames = [\"{frame}\"]\nframe_durations = [0.1]\nrepeat_count = 0\n");
-    assert!(toml::from_str::<StoredAnimationClip2D>(&missing_repeat).is_err());
-    assert!(toml::from_str::<StoredAnimationClip2D>(&missing_direction).is_err());
+    assert!(toml::from_str::<StoredSpriteAnimationClip>(&missing_repeat).is_err());
+    assert!(toml::from_str::<StoredSpriteAnimationClip>(&missing_direction).is_err());
 }
 
 #[test]
@@ -39,12 +39,12 @@ fn stored_animation_rejects_fields_outside_canonical_shape() {
          direction = \"forward\"\n\
          loop_mode = \"Loop\"\n"
     );
-    assert!(toml::from_str::<StoredAnimationClip2D>(&payload).is_err());
+    assert!(toml::from_str::<StoredSpriteAnimationClip>(&payload).is_err());
 }
 
 #[test]
 fn cumulative_animation_offsets_wrap_indefinitely() {
-    let anim = AnimationClip2D {
+    let anim = SpriteAnimationClip {
         frames: sprite_handles(3),
         frame_offsets: vec![0.0, 0.25, 0.5, 0.75],
         repeat_count: 0,
@@ -59,7 +59,7 @@ fn cumulative_animation_offsets_wrap_indefinitely() {
 
 #[test]
 fn variable_animation_samples_and_clamps_finite_playback() {
-    let anim = AnimationClip2D {
+    let anim = SpriteAnimationClip {
         frames: sprite_handles(3),
         frame_offsets: vec![0.0, 0.1, 0.6, 0.7],
         repeat_count: 1,
@@ -75,7 +75,7 @@ fn variable_animation_samples_and_clamps_finite_playback() {
 
 #[test]
 fn reverse_sampling_uses_each_frames_authored_duration() {
-    let anim = AnimationClip2D {
+    let anim = SpriteAnimationClip {
         frames: sprite_handles(3),
         frame_offsets: vec![0.0, 0.1, 0.3, 0.6],
         repeat_count: 1,
@@ -239,7 +239,7 @@ fn playback_helpers_reject_invalid_time_and_offsets() {
 
 #[test]
 fn empty_animation_frame_at_returns_zero() {
-    let anim = AnimationClip2D::default();
+    let anim = SpriteAnimationClip::default();
     assert_eq!(anim.frame_at(0.0), 0);
     assert_eq!(anim.frame_at(1.0), 0);
 }

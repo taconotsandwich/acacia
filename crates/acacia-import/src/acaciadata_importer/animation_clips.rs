@@ -1,11 +1,11 @@
-//! The 2D and 3D animation clip types of `.acaciadata`, which bake to the
+//! The sprite and 3D animation clip types of `.acaciadata`, which bake to the
 //! narrower stored clip formats of their engine packages.
 
 use std::sync::Arc;
 
 #[cfg(feature = "acacia-animation2d")]
 use acacia_animation2d::{
-    PlaybackDirection, StoredAnimationClip2D, playback_cycle_duration, playback_repeat_duration,
+    PlaybackDirection, StoredSpriteAnimationClip, playback_cycle_duration, playback_repeat_duration,
 };
 #[cfg(feature = "acacia-animation3d")]
 use acacia_animation3d::clip::{LoopMode as LoopMode3D, RootMotionTrack};
@@ -34,24 +34,24 @@ use super::source::AcaciaDataSource;
 #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
 use super::typed::write_single_output;
 
-const ANIMATION_CLIP_2D_TYPE_NAME: &str = "acacia.animation2d.animationclip2d";
+const SPRITE_ANIMATION_CLIP_TYPE_NAME: &str = "acacia.animation2d.spriteanimationclip";
 const ANIMATION_CLIP_3D_TYPE_NAME: &str = "acacia.animation3d.animationclip3d";
 #[cfg(feature = "acacia-animation2d")]
-const ANIMATION_CLIP_2D_SCHEMA: &str = "acacia.animation_clip_2d";
+const SPRITE_ANIMATION_CLIP_SCHEMA: &str = "acacia.sprite_animation_clip";
 #[cfg(feature = "acacia-animation3d")]
 const ANIMATION_CLIP_3D_SCHEMA_V1: &str = "acacia.animation_clip_3d.v1";
 
-/// The importer of 2D animation clips, when the project enables their
+/// The importer of sprite animation clips, when the project enables their
 /// package.
-pub(super) fn animation_clip_2d(enabled: bool) -> Arc<dyn TypedDataImporter> {
+pub(super) fn sprite_animation_clip(enabled: bool) -> Arc<dyn TypedDataImporter> {
     #[cfg(feature = "acacia-animation2d")]
     if enabled {
-        return Arc::new(AnimationClip2DImporter);
+        return Arc::new(SpriteAnimationClipImporter);
     }
     #[cfg(not(feature = "acacia-animation2d"))]
     let _ = enabled;
     Arc::new(UnavailableTypedData {
-        type_name: ANIMATION_CLIP_2D_TYPE_NAME,
+        type_name: SPRITE_ANIMATION_CLIP_TYPE_NAME,
         package: "acacia-animation2d",
     })
 }
@@ -72,19 +72,19 @@ pub(super) fn animation_clip_3d(enabled: bool) -> Arc<dyn TypedDataImporter> {
 }
 
 #[cfg(feature = "acacia-animation2d")]
-struct AnimationClip2DImporter;
+struct SpriteAnimationClipImporter;
 
 #[cfg(feature = "acacia-animation2d")]
-impl TypedDataImporter for AnimationClip2DImporter {
+impl TypedDataImporter for SpriteAnimationClipImporter {
     fn type_name(&self) -> &'static str {
-        ANIMATION_CLIP_2D_TYPE_NAME
+        SPRITE_ANIMATION_CLIP_TYPE_NAME
     }
 
     fn references(
         &self,
         source: AcaciaDataSource<'_>,
     ) -> Result<Vec<FieldReference>, AssetRegistryError> {
-        let document: AnimationClip2DDocument = source.deserialize()?;
+        let document: SpriteAnimationClipDocument = source.deserialize()?;
         Ok(document
             .frames
             .into_iter()
@@ -100,7 +100,7 @@ impl TypedDataImporter for AnimationClip2DImporter {
         request: &ImportExecuteRequest,
         source: AcaciaDataSource<'_>,
     ) -> Result<ImportResult, AssetRegistryError> {
-        import_animation_clip_2d(request, source)
+        import_sprite_animation_clip(request, source)
     }
 }
 
@@ -138,7 +138,7 @@ impl TypedDataImporter for AnimationClip3DImporter {
 #[cfg(feature = "acacia-animation2d")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct AnimationClip2DDocument {
+pub(super) struct SpriteAnimationClipDocument {
     #[serde(rename = "type")]
     type_name: String,
     schema: String,
@@ -147,13 +147,13 @@ pub(super) struct AnimationClip2DDocument {
     repeat_count: u32,
     #[serde(deserialize_with = "authored_enum::playback_direction")]
     direction: PlaybackDirection,
-    frames: Vec<AnimationClip2DFrame>,
+    frames: Vec<SpriteAnimationClipFrame>,
 }
 
 #[cfg(feature = "acacia-animation2d")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct AnimationClip2DFrame {
+struct SpriteAnimationClipFrame {
     sprite: String,
     duration: f32,
 }
@@ -329,18 +329,19 @@ fn animation_curve_f32_from_document(
 }
 
 #[cfg(feature = "acacia-animation2d")]
-fn import_animation_clip_2d(
+fn import_sprite_animation_clip(
     ctx: &ImportExecuteRequest,
     source: AcaciaDataSource<'_>,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let file: AnimationClip2DDocument = source.deserialize()?;
-    if file.type_name != <acacia_animation2d::AnimationClip2D as acacia_core::Asset>::TYPE_NAME {
-        return Err(field_error("type", "must be AnimationClip2D"));
+    let file: SpriteAnimationClipDocument = source.deserialize()?;
+    if file.type_name != <acacia_animation2d::SpriteAnimationClip as acacia_core::Asset>::TYPE_NAME
+    {
+        return Err(field_error("type", "must be SpriteAnimationClip"));
     }
-    if file.schema != ANIMATION_CLIP_2D_SCHEMA {
+    if file.schema != SPRITE_ANIMATION_CLIP_SCHEMA {
         return Err(field_error(
             "schema",
-            format!("must be {ANIMATION_CLIP_2D_SCHEMA}"),
+            format!("must be {SPRITE_ANIMATION_CLIP_SCHEMA}"),
         ));
     }
     if file.frames.is_empty() {
@@ -380,7 +381,7 @@ fn import_animation_clip_2d(
         ));
     }
 
-    let stored = StoredAnimationClip2D {
+    let stored = StoredSpriteAnimationClip {
         frames: frame_ids,
         frame_durations,
         repeat_count: file.repeat_count,
@@ -388,7 +389,7 @@ fn import_animation_clip_2d(
     };
 
     let bytes = encode_stored(&stored).map_err(|err| {
-        AssetRegistryError::Import(format!("failed to serialize AnimationClip2D: {err}"))
+        AssetRegistryError::Import(format!("failed to serialize SpriteAnimationClip: {err}"))
     })?;
     let dependencies = ctx
         .asset_dependencies()
@@ -397,7 +398,7 @@ fn import_animation_clip_2d(
         .collect();
     write_single_output(
         ctx,
-        <acacia_animation2d::AnimationClip2D as acacia_core::Asset>::TYPE_NAME,
+        <acacia_animation2d::SpriteAnimationClip as acacia_core::Asset>::TYPE_NAME,
         &bytes,
         dependencies,
     )

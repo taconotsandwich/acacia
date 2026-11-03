@@ -44,7 +44,7 @@ fn animation_panel(lanes: Vec<AnimationLaneView>) -> AnimationPanelView {
         asset_name: "goblin__idle_down.acaciadata".to_string(),
         context_label: "Animator2D: goblin_24153".to_string(),
         status_label: "2 keys | 8 Hz".to_string(),
-        clip_kind: "acacia.animation2d.animationclip2d".to_string(),
+        clip_kind: "acacia.animation2d.spriteanimationclip".to_string(),
         editable: true,
         duration: 0.25,
         frame_duration: 0.125,

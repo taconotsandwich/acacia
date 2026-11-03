@@ -121,10 +121,10 @@ impl AnimationView {
             sample_rate_editable: view.editable
                 && matches!(
                     view.clip_kind.as_str(),
-                    "acacia.animation2d.animationclip2d" | "acacia.animation3d.animationclip3d"
+                    "acacia.animation2d.spriteanimationclip" | "acacia.animation3d.animationclip3d"
                 ),
             key_duration_editable: view.editable
-                && view.clip_kind == "acacia.animation2d.animationclip2d"
+                && view.clip_kind == "acacia.animation2d.spriteanimationclip"
                 && state.selected.is_some(),
         }
     }

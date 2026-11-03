@@ -30,19 +30,19 @@ public class AnimationApiNamingTests
     }
 
     [Fact]
-    public void AnimationClips_Are_Dimensioned()
+    public void AnimationClips_Name_Their_Domains()
     {
         var id = AssetId.FromStableName("clip:test");
 
-        var clip2D = new AnimationClip2D(id, handle: 1);
+        var spriteClip = new SpriteAnimationClip(id, handle: 1);
         var clip3D = new AnimationClip3D(id, handle: 2);
 
-        Assert.Equal(id, clip2D.Id);
+        Assert.Equal(id, spriteClip.Id);
         Assert.Equal(id, clip3D.Id);
 
         (Type Type, string Namespace)[] movedTypes =
         {
-            (typeof(AnimationClip2D), "Acacia.Engine.Animation2D"),
+            (typeof(SpriteAnimationClip), "Acacia.Engine.Animation2D"),
             (typeof(Animator2D), "Acacia.Engine.Animation2D"),
             (typeof(Animator3D), "Acacia.Engine.Animation3D"),
             (typeof(AnimationGraph), "Acacia.Engine.Animation3D"),

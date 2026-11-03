@@ -264,15 +264,15 @@ fn create_timeline_asset_exposes_timeline_inspector_section() {
 
 #[test]
 #[cfg(feature = "editor-package-acacia-animation3d")]
-fn animation_clip2d_asset_exposes_engine_clip_section_not_data_hint() {
+fn sprite_animation_clip_asset_exposes_engine_clip_section_not_data_hint() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let asset_path = project_dir.join("assets/sprites/idle.acaciadata");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(
         &asset_path,
-        "type = \"acacia.animation2d.animationclip2d\"\n\
-         schema = \"acacia.animation_clip_2d\"\n\
+        "type = \"acacia.animation2d.spriteanimationclip\"\n\
+         schema = \"acacia.sprite_animation_clip\"\n\
          name = \"idle\"\n\
          repeat_count = 0\n\
          direction = \"forward\"\n\n\

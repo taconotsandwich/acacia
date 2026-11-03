@@ -1,5 +1,5 @@
-//! Loader bridging on-disk `StoredAnimationClip2D` records and the runtime
-//! [`AnimationClip2D`].
+//! Loader bridging on-disk `StoredSpriteAnimationClip` records and the runtime
+//! [`SpriteAnimationClip`].
 //!
 //! Same pattern as `acacia-render2d`'s sprite loaders: deserialize the stored
 //! form, resolve every `AssetId` field through `LoadContext::add_dependency`,
@@ -15,7 +15,8 @@ use acacia_render2d::atlas_loader::decode_stored;
 use acacia_render2d::sprite_asset::Sprite;
 
 use crate::clip::{
-    AnimationClip2D, StoredAnimationClip2D, playback_cycle_duration, playback_repeat_duration,
+    SpriteAnimationClip, StoredSpriteAnimationClip, playback_cycle_duration,
+    playback_repeat_duration,
 };
 
 fn parse_sprite_handle(id: AssetId, ctx: &mut LoadContext) -> Handle<Sprite> {
@@ -23,18 +24,18 @@ fn parse_sprite_handle(id: AssetId, ctx: &mut LoadContext) -> Handle<Sprite> {
     Handle::<Sprite>::new(id)
 }
 
-/// Loads baked binary `.acaciadata` records into [`AnimationClip2D`].
-pub struct AnimationClipLoader2D;
+/// Loads baked binary `.acaciadata` records into [`SpriteAnimationClip`].
+pub struct SpriteAnimationClipLoader;
 
-impl AssetLoader for AnimationClipLoader2D {
-    type Asset = AnimationClip2D;
+impl AssetLoader for SpriteAnimationClipLoader {
+    type Asset = SpriteAnimationClip;
 
-    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<AnimationClip2D, AssetError> {
-        let stored: StoredAnimationClip2D = decode_stored(bytes)?;
+    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<SpriteAnimationClip, AssetError> {
+        let stored: StoredSpriteAnimationClip = decode_stored(bytes)?;
 
         if stored.frame_durations.len() != stored.frames.len() {
             return Err(AssetError::Deserialize(format!(
-                "AnimationClip2D has {} frames but {} frame durations",
+                "SpriteAnimationClip has {} frames but {} frame durations",
                 stored.frames.len(),
                 stored.frame_durations.len()
             )));
@@ -45,7 +46,8 @@ impl AssetLoader for AnimationClipLoader2D {
             .any(|duration| !duration.is_finite() || *duration <= 0.0)
         {
             return Err(AssetError::Deserialize(
-                "AnimationClip2D frame durations must be finite and greater than zero".to_string(),
+                "SpriteAnimationClip frame durations must be finite and greater than zero"
+                    .to_string(),
             ));
         }
 
@@ -56,7 +58,7 @@ impl AssetLoader for AnimationClipLoader2D {
             elapsed += duration;
             if !elapsed.is_finite() {
                 return Err(AssetError::Deserialize(
-                    "AnimationClip2D traversal duration must be finite".to_string(),
+                    "SpriteAnimationClip traversal duration must be finite".to_string(),
                 ));
             }
             frame_offsets.push(elapsed);
@@ -64,7 +66,7 @@ impl AssetLoader for AnimationClipLoader2D {
         if !stored.frames.is_empty() {
             playback_cycle_duration(&frame_offsets, stored.direction).ok_or_else(|| {
                 AssetError::Deserialize(
-                    "AnimationClip2D playback duration must be finite".to_string(),
+                    "SpriteAnimationClip playback duration must be finite".to_string(),
                 )
             })?;
             if stored.repeat_count != 0
@@ -72,7 +74,7 @@ impl AssetLoader for AnimationClipLoader2D {
                     .is_none()
             {
                 return Err(AssetError::Deserialize(
-                    "AnimationClip2D playback duration must be finite".to_string(),
+                    "SpriteAnimationClip playback duration must be finite".to_string(),
                 ));
             }
         }
@@ -83,7 +85,7 @@ impl AssetLoader for AnimationClipLoader2D {
             .map(|id| parse_sprite_handle(id, ctx))
             .collect();
 
-        Ok(AnimationClip2D {
+        Ok(SpriteAnimationClip {
             frames,
             frame_offsets,
             repeat_count: stored.repeat_count,

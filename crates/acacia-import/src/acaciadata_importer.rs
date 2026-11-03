@@ -48,7 +48,7 @@ impl AcaciaDataImporter {
         for importer in lighting::lighting_data(rendering3d_enabled) {
             typed.insert(importer);
         }
-        typed.insert(animation_clips::animation_clip_2d(animation2d_enabled));
+        typed.insert(animation_clips::sprite_animation_clip(animation2d_enabled));
         typed.insert(animation_clips::animation_clip_3d(animation3d_enabled));
         typed.insert(retarget::retarget_map(animation3d_enabled));
         typed.insert(motion_database::motion_database(animation3d_enabled));

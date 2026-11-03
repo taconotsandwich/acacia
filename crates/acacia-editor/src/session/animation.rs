@@ -33,8 +33,8 @@ impl EditorSession {
             return animation_edit_rejected();
         };
         match view.clip_kind.as_str() {
-            "acacia.animation2d.animationclip2d" => {
-                self.animation_clip2d_set_sample_rate(&view.asset_id, value)
+            "acacia.animation2d.spriteanimationclip" => {
+                self.sprite_animation_clip_set_sample_rate(&view.asset_id, value)
             }
             "acacia.animation3d.animationclip3d" => {
                 self.animation_clip3d_set_sample_rate(&view.asset_id, value)
@@ -56,7 +56,7 @@ impl EditorSession {
         ) else {
             return animation_edit_rejected();
         };
-        self.animation_clip2d_set_key_duration(&view.asset_id, key.index, value)
+        self.sprite_animation_clip_set_key_duration(&view.asset_id, key.index, value)
     }
 
     /// Create an empty animation-clip asset for inspection in the Animation window.
@@ -130,13 +130,13 @@ impl EditorSession {
         }
     }
 
-    pub fn animation_clip2d_set_sample_rate(
+    pub fn sprite_animation_clip_set_sample_rate(
         &mut self,
         asset_id: &str,
         sample_rate: &str,
     ) -> EditorCommandResult {
         let outcome = self.project_import_service().and_then(|service| {
-            project::animation_clip2d_set_sample_rate(
+            project::sprite_animation_clip_set_sample_rate(
                 &service,
                 &mut self.workspace.state,
                 asset_id,
@@ -162,14 +162,14 @@ impl EditorSession {
         self.commit_animation_edit(outcome, "Set animation sample rate failed")
     }
 
-    pub fn animation_clip2d_set_key_duration(
+    pub fn sprite_animation_clip_set_key_duration(
         &mut self,
         asset_id: &str,
         key_index: usize,
         duration: &str,
     ) -> EditorCommandResult {
         let outcome = self.project_import_service().and_then(|service| {
-            project::animation_clip2d_set_key_duration(
+            project::sprite_animation_clip_set_key_duration(
                 &service,
                 &mut self.workspace.state,
                 asset_id,
