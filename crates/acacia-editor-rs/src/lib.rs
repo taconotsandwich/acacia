@@ -29,7 +29,10 @@ pub use acacia_script_rs::editor::editor_window;
 pub use acacia_script_rs::serializable;
 pub use acacia_ui_api as ui;
 #[cfg(feature = "plugin")]
-pub use gui::{EditorGui, UiAction, UiPresentation};
+pub use gui::{
+    BindingWrite, CollectionChange, CollectionField, CollectionKey, CollectionRecord, EditorGui,
+    PresentationValue, StyleValue, UiAction, UiPresentation,
+};
 #[cfg(feature = "plugin")]
 pub use window::{
     DeclaredEditorWindow, EditorWindow, EditorWindowDeclaration, EditorWindowInstances,

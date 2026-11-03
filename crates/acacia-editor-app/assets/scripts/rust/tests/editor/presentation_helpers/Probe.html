@@ -1,0 +1,24 @@
+<html>
+  <head>
+    <style>
+      #probe-note { display: block; width: 180px; height: 24px; }
+      #probe-note.tall { height: 48px; }
+      list-view { width: 180px; height: 60px; overflow-y: scroll; }
+      .row { display: block; height: 20px; }
+      slider, toggle { display: block; width: 100px; height: 16px; }
+    </style>
+    <ui-template name="row"><div class="row" data-item-key="$key"><label data-bind-text="$item.label">row</label></div></ui-template>
+  </head>
+  <body>
+    <button id="probe-apply">Apply</button>
+    <button id="probe-restore">Restore</button>
+    <button id="probe-refused">Refused</button>
+    <label id="probe-status">idle</label>
+    <label id="probe-title" data-bind-text="caption">authored title</label>
+    <label id="probe-detail" data-bind-text="detail">authored detail</label>
+    <label id="probe-note">authored note</label>
+    <slider id="probe-gain" min="0" max="1"></slider>
+    <toggle id="probe-mute"></toggle>
+    <list-view id="probe-rows" data-items="rows" data-item-template="row" item-height="20"></list-view>
+  </body>
+</html>

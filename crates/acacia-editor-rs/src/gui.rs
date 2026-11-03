@@ -15,9 +15,15 @@ use std::{
 };
 
 mod owner;
+mod records;
+mod writes;
 pub(crate) use owner::GuiOwner;
 #[doc(hidden)]
 pub use owner::Surface;
+pub use records::{
+    BindingWrite, CollectionChange, CollectionField, CollectionKey, CollectionRecord,
+    PresentationValue, StyleValue,
+};
 
 type ClearActions = Rc<dyn Fn() -> Vec<String>>;
 

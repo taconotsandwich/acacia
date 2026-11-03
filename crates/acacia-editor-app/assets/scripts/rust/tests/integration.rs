@@ -513,8 +513,12 @@ mod dock_view;
 mod field_drawers;
 #[path = "editor/managed_windows.rs"]
 mod managed_windows;
+#[path = "editor/presentation_helpers.rs"]
+mod presentation_helpers;
 #[path = "editor/session_presentation.rs"]
 mod session_presentation;
+#[path = "editor/window_fixture.rs"]
+mod window_fixture;
 
 #[path = "editor/activity.rs"]
 mod activity;
