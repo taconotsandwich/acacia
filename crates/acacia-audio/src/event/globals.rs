@@ -23,7 +23,9 @@ impl PreparedGlobals {
         memory: &AudioMemory,
     ) -> Result<Self, AudioError> {
         let mut missing = definition.parameters.iter().filter(|parameter| {
-            parameter.flags.contains(ParameterFlags::GLOBAL)
+            parameter
+                .flags
+                .intersects(ParameterFlags::GLOBAL | ParameterFlags::OWNER)
                 && !globals.contains_key(&parameter.name)
         });
         let count = missing.clone().count();

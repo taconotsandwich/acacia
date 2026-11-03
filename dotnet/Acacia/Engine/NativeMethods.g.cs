@@ -16249,6 +16249,195 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Register a game object. Fails once the owner budget is reached. Ids are never reissued.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_sync_register_owner")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_sync_register_owner_native(IntPtr @out);
+
+    internal static StatusCode acacia_audio_sync_register_owner(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_sync_register_owner_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_sync_register_owner_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_sync_register_owner", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Release a game object. Its playing instances keep playing and read the global fallback.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_sync_release_owner")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_sync_release_owner_native(ulong owner);
+
+    internal static StatusCode acacia_audio_sync_release_owner(ulong owner)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_sync_release_owner_native(owner);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_sync_release_owner_native(owner);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_sync_release_owner", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_sync_owner_live")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_audio_sync_owner_live_native(ulong owner);
+
+    internal static byte acacia_audio_sync_owner_live(ulong owner)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_sync_owner_live_native(owner);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_sync_owner_live_native(owner);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_sync_owner_live", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Set the live owner limit. Fails when it is below the current live count.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_sync_set_owner_budget")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_sync_set_owner_budget_native(uint budget);
+
+    internal static StatusCode acacia_audio_sync_set_owner_budget(uint budget)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_sync_set_owner_budget_native(budget);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_sync_set_owner_budget_native(budget);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_sync_set_owner_budget", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Bind an event instance to a live owner before starting or after stopping.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_sync_set_event_owner")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_sync_set_event_owner_native(uint @event, ulong owner);
+
+    internal static StatusCode acacia_audio_sync_set_event_owner(uint @event, ulong owner)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_sync_set_event_owner_native(@event, owner);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_sync_set_event_owner_native(@event, owner);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_sync_set_event_owner", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_sync_set_owner_parameter")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_sync_set_owner_parameter_native(ulong owner, IntPtr name, int len, float value);
+
+    internal static StatusCode acacia_audio_sync_set_owner_parameter(ulong owner, IntPtr name, int len, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_sync_set_owner_parameter_native(owner, name, len, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_sync_set_owner_parameter_native(owner, name, len, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_sync_set_owner_parameter", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read the value this owner hears, falling back to the global value. NaN when the parameter is unknown.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_sync_get_owner_parameter")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial float acacia_audio_sync_get_owner_parameter_native(ulong owner, IntPtr name, int len);
+
+    internal static float acacia_audio_sync_get_owner_parameter(ulong owner, IntPtr name, int len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_sync_get_owner_parameter_native(owner, name, len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_sync_get_owner_parameter_native(owner, name, len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_sync_get_owner_parameter", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_sync_clear_owner_parameter")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_sync_clear_owner_parameter_native(ulong owner, IntPtr name, int len);
+
+    internal static StatusCode acacia_audio_sync_clear_owner_parameter(ulong owner, IntPtr name, int len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_sync_clear_owner_parameter_native(owner, name, len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_sync_clear_owner_parameter_native(owner, name, len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_sync_clear_owner_parameter", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

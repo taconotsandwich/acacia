@@ -224,6 +224,9 @@ pub use event::{
     TransitionCondition, TransitionDestination, TransitionLatePolicy, TransitionPhase,
     TransitionStatus, blend,
 };
+pub use event::{
+    AudioOwnerId, AudioOwnerInspection, AudioOwnerParameterInspection, DEFAULT_AUDIO_OWNER_BUDGET,
+};
 #[cfg(all(not(test), target_os = "android"))]
 pub use input::set_android_activity;
 pub use input::{

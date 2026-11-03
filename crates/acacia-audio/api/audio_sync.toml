@@ -1,1 +1,67 @@
 namespace = "Acacia.Engine"
+
+[[functions]]
+name = "acacia_audio_sync_register_owner"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut u64" }]
+doc = "Register a game object. Fails once the owner budget is reached. Ids are never reissued."
+
+[[functions]]
+name = "acacia_audio_sync_release_owner"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "owner", type = "u64" }]
+doc = "Release a game object. Its playing instances keep playing and read the global fallback."
+
+[[functions]]
+name = "acacia_audio_sync_owner_live"
+ffi_group = "Audio"
+returns = "bool"
+params = [{ name = "owner", type = "u64" }]
+
+[[functions]]
+name = "acacia_audio_sync_set_owner_budget"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "budget", type = "u32" }]
+doc = "Set the live owner limit. Fails when it is below the current live count."
+
+[[functions]]
+name = "acacia_audio_sync_set_event_owner"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "event", type = "u32" }, { name = "owner", type = "u64" }]
+doc = "Bind an event instance to a live owner before starting or after stopping."
+
+[[functions]]
+name = "acacia_audio_sync_set_owner_parameter"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "owner", type = "u64" },
+    { name = "name", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "value", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_audio_sync_get_owner_parameter"
+ffi_group = "Audio"
+returns = "f32"
+params = [
+    { name = "owner", type = "u64" },
+    { name = "name", type = "*const u8" },
+    { name = "len", type = "i32" },
+]
+doc = "Read the value this owner hears, falling back to the global value. NaN when the parameter is unknown."
+
+[[functions]]
+name = "acacia_audio_sync_clear_owner_parameter"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "owner", type = "u64" },
+    { name = "name", type = "*const u8" },
+    { name = "len", type = "i32" },
+]

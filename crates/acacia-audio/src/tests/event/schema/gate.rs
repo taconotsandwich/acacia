@@ -31,12 +31,9 @@ fn single_with(edit: impl FnOnce(&mut Timeline)) -> AudioEventDefinition {
 
 /// Every event feature the runtime cannot play yet, with the name it refuses by.
 fn gated() -> Vec<(&'static str, AudioEventDefinition)> {
-    let mut owner = single();
-    owner.parameters = vec![continuous("level", ParameterFlags::OWNER)];
     let mut shaped = automated(AutomationTarget::Volume);
     shaped.automation[0].shape = CurveShape::Exponential;
     vec![
-        ("owner parameter scope", owner),
         ("automation curve shape", shaped),
         (
             "bus automation target",

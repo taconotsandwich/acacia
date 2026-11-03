@@ -115,6 +115,12 @@ impl AudioEvents {
                     ParameterValue::new(parameter).set(parameter, *value)?;
                     if parameter.flags.contains(ParameterFlags::GLOBAL) {
                         self.set_global_parameter(&parameter.name, *value)?;
+                    } else if parameter.flags.contains(ParameterFlags::OWNER) {
+                        self.set_instance_owner_parameter(
+                            instance.concurrency_owner,
+                            &parameter.name,
+                            *value,
+                        )?;
                     } else {
                         for target in self
                             .instances

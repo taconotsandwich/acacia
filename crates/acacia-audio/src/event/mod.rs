@@ -76,6 +76,9 @@ pub use instrument::{EventLayer, Instrument, SelectionMode};
 pub use layer_crossfade::LayerCrossfade;
 pub use music_switch::{MusicRuleMatch, MusicSwitchContainer, MusicTransitionRule};
 pub use parameter::{BuiltinParameter, ParameterDefinition, ParameterFlags, ParameterKind};
+pub use parameters::{
+    AudioOwnerId, AudioOwnerInspection, AudioOwnerParameterInspection, DEFAULT_AUDIO_OWNER_BUDGET,
+};
 pub use playlist::{MusicPlaylist, PlaylistItem};
 pub use sequence::{SequenceMode, SequenceSettings};
 pub use snapshot::{

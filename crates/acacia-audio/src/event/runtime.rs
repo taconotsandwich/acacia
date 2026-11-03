@@ -17,6 +17,7 @@ pub struct AudioEvents {
     pub(super) retired_definitions:
         crate::memory::table::Table<AudioEventId, Arc<AudioEventDefinition>>,
     pub(super) globals: super::globals::GlobalTable,
+    pub(super) syncs: super::parameters::GameSyncs,
     pub(super) selections: Selections,
     pub(super) random: Random,
     pub(super) notices: Notices,
@@ -47,6 +48,7 @@ impl AudioEvents {
             instances: crate::memory::table::Table::retaining_capacity(),
             retired_definitions: crate::memory::table::Table::retaining_capacity(),
             globals: Default::default(),
+            syncs: Default::default(),
             selections: Default::default(),
             random: Random::new(seed),
             notices,
@@ -69,7 +71,9 @@ impl AudioEvents {
             return Err(invalid("event capacity exhausted"));
         }
         for parameter in &definition.parameters {
-            if parameter.flags.contains(ParameterFlags::GLOBAL)
+            if parameter
+                .flags
+                .intersects(ParameterFlags::GLOBAL | ParameterFlags::OWNER)
                 && let Some(global) = self.globals.get(&parameter.name)
                 && global.definition != *parameter
             {

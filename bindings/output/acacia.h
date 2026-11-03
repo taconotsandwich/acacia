@@ -3281,6 +3281,14 @@ int32_t acacia_audio_plugin_get_name(uint64_t id, uint8_t* out, int32_t capacity
 int32_t acacia_audio_plugin_get_path(uint64_t id, uint8_t* out, int32_t capacity);
 int32_t acacia_audio_plugin_get_processor_count(uint64_t id);
 acacia_status_code acacia_audio_plugin_get_processor_at(uint64_t id, uint32_t index, uint64_t* out);
+acacia_status_code acacia_audio_sync_register_owner(uint64_t* out);
+acacia_status_code acacia_audio_sync_release_owner(uint64_t owner);
+uint8_t acacia_audio_sync_owner_live(uint64_t owner);
+acacia_status_code acacia_audio_sync_set_owner_budget(uint32_t budget);
+acacia_status_code acacia_audio_sync_set_event_owner(uint32_t event, uint64_t owner);
+acacia_status_code acacia_audio_sync_set_owner_parameter(uint64_t owner, const uint8_t* name, int32_t len, float value);
+float acacia_audio_sync_get_owner_parameter(uint64_t owner, const uint8_t* name, int32_t len);
+acacia_status_code acacia_audio_sync_clear_owner_parameter(uint64_t owner, const uint8_t* name, int32_t len);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

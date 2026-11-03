@@ -33,6 +33,12 @@ impl AudioEvents {
                         definition: definition.clone(),
                         value: if definition.flags.contains(ParameterFlags::GLOBAL) {
                             self.global_parameter(&definition.name).unwrap_or_default()
+                        } else if definition.flags.contains(ParameterFlags::OWNER) {
+                            self.owner_parameter(
+                                super::AudioOwnerId(instance.concurrency_owner),
+                                &definition.name,
+                            )
+                            .unwrap_or_default()
                         } else {
                             instance.local_parameter(index)
                         },

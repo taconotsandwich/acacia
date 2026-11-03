@@ -53,14 +53,18 @@ fn source_parameter<'a>(
     };
     if child
         .flags
-        .intersects(ParameterFlags::GLOBAL | ParameterFlags::READ_ONLY)
+        .intersects(ParameterFlags::GLOBAL | ParameterFlags::OWNER | ParameterFlags::READ_ONLY)
         || parameters.contains_key(&child.name)
     {
         return None;
     }
     source
         .parameter_definition(&child.name)
-        .filter(|(_, parameter)| !parameter.flags.contains(ParameterFlags::GLOBAL))
+        .filter(|(_, parameter)| {
+            !parameter
+                .flags
+                .intersects(ParameterFlags::GLOBAL | ParameterFlags::OWNER)
+        })
 }
 
 pub(in crate::event) fn validate(

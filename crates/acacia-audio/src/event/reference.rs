@@ -46,7 +46,10 @@ impl AudioEvents {
                 .iter()
                 .find(|parameter| &parameter.name == name)
                 .ok_or_else(|| invalid("unknown event parameter override"))?;
-            if parameter.flags.contains(ParameterFlags::GLOBAL) {
+            if parameter
+                .flags
+                .intersects(ParameterFlags::GLOBAL | ParameterFlags::OWNER)
+            {
                 return Err(invalid("event parameter overrides must be local"));
             }
             ParameterValue::new(parameter).set(parameter, *value)?;
@@ -62,7 +65,9 @@ impl AudioEvents {
             &self.memory,
             |index| {
                 let parameter = &definition.parameters[index];
-                Ok(parameter.flags.contains(ParameterFlags::GLOBAL)
+                Ok(parameter
+                    .flags
+                    .intersects(ParameterFlags::GLOBAL | ParameterFlags::OWNER)
                     && !self.globals.contains_key(&parameter.name))
             },
         )?;

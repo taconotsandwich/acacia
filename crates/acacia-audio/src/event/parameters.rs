@@ -4,6 +4,19 @@ use super::runtime::AudioEvents;
 use super::{BuiltinParameter, ParameterFlags, ParameterKind};
 use crate::AudioError;
 
+pub(super) mod owners;
+
+pub use owners::{
+    AudioOwnerId, AudioOwnerInspection, AudioOwnerParameterInspection, DEFAULT_AUDIO_OWNER_BUDGET,
+};
+
+/// Game sync state of `AudioEvents`. It lives on the main thread, so the audio
+/// thread and replay only ever see the commands it causes.
+#[derive(Default)]
+pub(super) struct GameSyncs {
+    pub(super) owners: owners::OwnerTable,
+}
+
 impl AudioEvents {
     pub fn set_parameter(
         &mut self,
@@ -18,6 +31,10 @@ impl AudioEvents {
         if definition.flags.contains(ParameterFlags::GLOBAL) {
             return self.set_global_parameter(name, value);
         }
+        if definition.flags.contains(ParameterFlags::OWNER) {
+            let owner = instance.concurrency_owner;
+            return self.set_instance_owner_parameter(owner, name, value);
+        }
         let definition = &instance.definition.parameters[index];
         instance.parameters[index].set(definition, value)
     }
@@ -31,6 +48,9 @@ impl AudioEvents {
         if let Some((index, definition)) = instance.parameter_definition(name) {
             if definition.flags.contains(ParameterFlags::GLOBAL) {
                 return self.global_parameter(name);
+            }
+            if definition.flags.contains(ParameterFlags::OWNER) {
+                return self.owner_parameter(AudioOwnerId(instance.concurrency_owner), name);
             }
             return Some(instance.local_parameter(index));
         }
@@ -84,6 +104,10 @@ impl AudioEvents {
         if definition.flags.contains(ParameterFlags::GLOBAL) {
             return self.set_global_parameter_velocity(name, units_per_second);
         }
+        if definition.flags.contains(ParameterFlags::OWNER) {
+            let owner = instance.concurrency_owner;
+            return self.set_instance_owner_velocity(owner, name, units_per_second);
+        }
         instance.parameters[index].velocity = units_per_second;
         Ok(())
     }
@@ -126,3 +150,15 @@ fn validate_velocity(value: f32) -> Result<(), AudioError> {
         Err(invalid("velocity must be finite and positive"))
     }
 }
+
+impl AudioEvents {
+    /// Per-frame game sync work. Installed as a system by the audio plugin,
+    /// ahead of `audio_event_update`, so events read this frame's values.
+    pub fn update_game_syncs(&mut self) {
+        self.advance_owner_parameters();
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/event/sync/mod.rs"]
+mod sync_tests;
