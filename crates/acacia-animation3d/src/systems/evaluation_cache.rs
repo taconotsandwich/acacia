@@ -6,8 +6,8 @@ struct AnimationEntityEvaluationScratch {
     reported_sampling_errors: HashSet<String>,
     arena: PoseArena,
     model_space: Vec<Mat4>,
-    active_montages: HashMap<String, ActiveMontageSample>,
-    finished_montage_slots: Vec<String>,
+    active_montages: HashMap<String, Vec<ActiveMontageSample>>,
+    ended_montages: Vec<(String, PlaybackResult)>,
     sampled_assets: Vec<(Arc<AnimationClip3D>, f32, f32)>,
     combined_morph_weights: HashMap<String, f32>,
     last_seen_frame: u64,
@@ -15,6 +15,7 @@ struct AnimationEntityEvaluationScratch {
     skeleton_identity: usize,
     parameter_revision: u64,
     restore_revision: u64,
+    playback_revision: u64,
     speed_bits: u32,
     lod_level: u8,
     has_evaluated: bool,
@@ -35,7 +36,7 @@ impl Default for AnimationEntityEvaluationScratch {
             arena: PoseArena::new(0, 0),
             model_space: Vec::new(),
             active_montages: HashMap::new(),
-            finished_montage_slots: Vec::new(),
+            ended_montages: Vec::new(),
             sampled_assets: Vec::new(),
             combined_morph_weights: HashMap::new(),
             last_seen_frame: 0,
@@ -43,6 +44,7 @@ impl Default for AnimationEntityEvaluationScratch {
             skeleton_identity: 0,
             parameter_revision: 0,
             restore_revision: 0,
+            playback_revision: 0,
             speed_bits: 0,
             lod_level: 0,
             has_evaluated: false,
@@ -71,6 +73,8 @@ impl AnimationEntityEvaluationScratch {
             || !self.settled
             || graph_is_continuous
             || !animator.montage_instances().is_empty()
+            || !animator.outgoing_montages().is_empty()
+            || animator.playback_revision != self.playback_revision
             || graph_identity != self.graph_identity
             || std::ptr::from_ref(skeleton).addr() != self.skeleton_identity
             || animator.parameters.revision() != self.parameter_revision
@@ -95,6 +99,7 @@ impl AnimationEntityEvaluationScratch {
             .is_some_and(|binding| binding.continuous);
         self.parameter_revision = animator.parameters.revision();
         self.restore_revision = animator.restore_revision;
+        self.playback_revision = animator.playback_revision;
         self.speed_bits = animator.speed.to_bits();
         self.lod_level = animator.lod_level;
         self.has_evaluated = true;
@@ -115,6 +120,7 @@ impl AnimationEntityEvaluationScratch {
         self.graph_is_continuous = false;
         self.parameter_revision = animator.parameters.revision();
         self.restore_revision = animator.restore_revision;
+        self.playback_revision = animator.playback_revision;
         self.speed_bits = animator.speed.to_bits();
         self.lod_level = animator.lod_level;
         self.has_evaluated = true;

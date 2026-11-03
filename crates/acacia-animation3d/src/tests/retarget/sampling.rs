@@ -101,7 +101,7 @@ fn fixture() -> Fixture {
 
 fn context<'a>(
     fixture: &'a Fixture,
-    montages: Option<&'a HashMap<String, ActiveMontageSample>>,
+    montages: Option<&'a HashMap<String, Vec<ActiveMontageSample>>>,
 ) -> EvalContext<'a> {
     EvalContext {
         sampling: ClipSamplingContext::new(fixture.descriptor.target_skeleton, Default::default())
@@ -165,13 +165,14 @@ fn clips_blend_spaces_and_montages_retarget_before_blending() {
     ];
     let montages = HashMap::from([(
         "upper".into(),
-        ActiveMontageSample {
+        vec![ActiveMontageSample {
+            handle: acacia_core::playback::PlaybackHandle::from_raw(1),
             clip,
             previous_cursor: 0.0,
             cursor: 0.5,
             weight: 1.0,
             root_motion: true,
-        },
+        }],
     )]);
     for consumer in consumers {
         let mut arena = PoseArena::new(2, 3);

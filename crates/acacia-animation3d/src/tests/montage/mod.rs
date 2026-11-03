@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::playback::PlaybackHandle;
 
 fn clip_id() -> AssetId {
     AssetId::NIL
@@ -55,7 +56,7 @@ fn test_montage(blend_in_dur: f32, blend_out_dur: f32) -> Montage {
 #[test]
 fn test_montage_blend_in() {
     let montage = test_montage(0.5, 0.0);
-    let handle = MontageHandle(1);
+    let handle = PlaybackHandle::from_raw(1);
     let mut inst = MontageInstance::new(&montage, handle, montage_id(), 1.0);
 
     assert_eq!(inst.phase, MontagePhase::BlendIn);
@@ -79,7 +80,7 @@ fn test_montage_blend_in() {
 #[test]
 fn test_montage_section_transition() {
     let montage = test_montage(0.0, 0.0);
-    let handle = MontageHandle(2);
+    let handle = PlaybackHandle::from_raw(2);
     let mut inst = MontageInstance::new(&montage, handle, montage_id(), 1.0);
 
     assert_eq!(inst.phase, MontagePhase::Playing);
@@ -101,7 +102,7 @@ fn test_montage_section_transition() {
 #[test]
 fn test_montage_combo_relink() {
     let montage = test_montage(0.0, 0.0);
-    let handle = MontageHandle(3);
+    let handle = PlaybackHandle::from_raw(3);
     let mut inst = MontageInstance::new(&montage, handle, montage_id(), 1.0);
 
     // Default: WindUp -> Strike -> Recover.
@@ -120,7 +121,7 @@ fn test_montage_combo_relink() {
 #[test]
 fn test_montage_stop_blend_out() {
     let montage = test_montage(0.0, 0.4);
-    let handle = MontageHandle(4);
+    let handle = PlaybackHandle::from_raw(4);
     let mut inst = MontageInstance::new(&montage, handle, montage_id(), 1.0);
 
     assert_eq!(inst.phase, MontagePhase::Playing);
@@ -171,4 +172,95 @@ fn test_blend_curve_evaluate() {
     // Clamping
     assert!((BlendCurve::Linear.evaluate(-1.0) - 0.0).abs() < 1e-5);
     assert!((BlendCurve::Linear.evaluate(2.0) - 1.0).abs() < 1e-5);
+}
+
+#[test]
+fn a_section_ends_during_a_blend_in_that_outlasts_it() {
+    let mut montage = test_montage(10.0, 0.0);
+    montage.blend_out_trigger = 0.0;
+    let mut inst = MontageInstance::new(&montage, PlaybackHandle::from_raw(1), montage_id(), 1.0);
+    inst.tick(1.0, &montage);
+    assert_eq!(inst.current_section, 1);
+    assert_eq!(inst.phase, MontagePhase::BlendIn);
+    inst.tick(1.0, &montage);
+    inst.tick(1.0, &montage);
+    assert!(inst.is_finished());
+}
+
+#[test]
+fn stopping_during_a_blend_in_fades_from_the_current_weight() {
+    let montage = test_montage(1.0, 1.0);
+    let mut inst = MontageInstance::new(&montage, PlaybackHandle::from_raw(1), montage_id(), 1.0);
+    inst.tick(0.25, &montage);
+    assert!((inst.blend_weight - 0.25).abs() < 1e-5);
+    inst.stop();
+    inst.tick(0.5, &montage);
+    assert!((inst.blend_weight - 0.125).abs() < 1e-5);
+}
+
+#[test]
+fn stop_keeps_the_weight_it_started_from_across_a_second_stop() {
+    let montage = test_montage(1.0, 1.0);
+    let mut inst = MontageInstance::new(&montage, PlaybackHandle::from_raw(1), montage_id(), 1.0);
+    inst.tick(0.5, &montage);
+    inst.stop();
+    inst.tick(0.5, &montage);
+    inst.stop();
+    inst.tick(0.25, &montage);
+    assert!((inst.blend_weight - 0.125).abs() < 1e-5);
+}
+
+#[test]
+fn reverse_playback_enters_at_section_ends_and_completes() {
+    let mut montage = test_montage(0.0, 0.0);
+    montage.sections[0].next_section = None;
+    montage.sections[0].clip_end = 1.0;
+    montage.blend_out_trigger = 0.0;
+    let mut inst = MontageInstance::new(&montage, PlaybackHandle::from_raw(1), montage_id(), -1.0);
+    inst.section_links = vec![None, None, None];
+    assert_eq!(inst.cursor, 1.0);
+    inst.tick(0.5, &montage);
+    assert!((inst.cursor - 0.5).abs() < 1e-5);
+    assert!(!inst.has_ended());
+    inst.tick(0.5, &montage);
+    assert!(inst.is_finished());
+}
+
+#[test]
+fn reverse_playback_triggers_its_blend_out_near_the_start() {
+    let mut montage = test_montage(0.0, 1.0);
+    montage.blend_out_trigger = 0.25;
+    let mut inst = MontageInstance::new(&montage, PlaybackHandle::from_raw(1), montage_id(), -1.0);
+    inst.section_links = vec![None, None, None];
+    inst.tick(0.5, &montage);
+    assert_eq!(inst.phase, MontagePhase::Playing);
+    inst.tick(0.3, &montage);
+    assert_eq!(inst.phase, MontagePhase::BlendOut);
+}
+
+#[test]
+fn a_fading_cursor_stays_inside_its_section() {
+    let montage = test_montage(0.0, 5.0);
+    let mut inst = MontageInstance::new(&montage, PlaybackHandle::from_raw(1), montage_id(), 1.0);
+    inst.stop();
+    inst.tick(3.0, &montage);
+    assert_eq!(inst.cursor, 1.0);
+    let mut reverse =
+        MontageInstance::new(&montage, PlaybackHandle::from_raw(2), montage_id(), -1.0);
+    reverse.stop();
+    reverse.tick(3.0, &montage);
+    assert_eq!(reverse.cursor, 0.0);
+}
+
+#[test]
+fn section_requests_report_whether_the_section_exists() {
+    let montage = test_montage(0.0, 0.0);
+    let mut inst = MontageInstance::new(&montage, PlaybackHandle::from_raw(1), montage_id(), 1.0);
+    assert!(inst.jump_to_section(&montage, "Strike"));
+    assert_eq!(inst.cursor, 1.0);
+    assert!(!inst.jump_to_section(&montage, "Missing"));
+    assert_eq!(inst.current_section, 1);
+    assert!(inst.set_next_section(&montage, "Recover", "WindUp"));
+    assert!(!inst.set_next_section(&montage, "Recover", "Missing"));
+    assert!(!inst.set_next_section(&montage, "Missing", "WindUp"));
 }

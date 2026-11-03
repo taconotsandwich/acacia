@@ -141,7 +141,7 @@ public class AnimationGraphApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.UpdateMode = (AnimationUpdateMode)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.Set(speed, float.PositiveInfinity));
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.Set(target, new Vector3(float.NaN, 0f, 0f)));
-        Assert.Throws<ArgumentException>(() => animator.StopMontage(default));
+        Assert.Throws<ArgumentException>(() => animator.StopPlayback(default));
         Assert.Throws<ArgumentException>(() => animator.JumpToMontageSection(default, MontageSection.From("Intro")));
         Assert.Throws<ArgumentException>(() => animator.IsMontageActive(default));
         Assert.Throws<ArgumentException>(() => animator.TryGetBoneIndex("", out _));

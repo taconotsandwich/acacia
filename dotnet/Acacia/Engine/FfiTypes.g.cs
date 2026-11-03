@@ -52,6 +52,19 @@ internal struct FfiRagdollBone
     public float PhysicsWeight;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiPlaybackHandle
+{
+    public ulong Id;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiPlaybackStatus
+{
+    public byte Result;
+    public byte Contribution;
+}
+
 public enum HandleState : byte
 {
     NotLoaded = 0,

@@ -1,0 +1,245 @@
+#nullable enable
+using System.Numerics;
+using Acacia.Engine.Animation;
+using Acacia.Engine.Mathematics;
+
+namespace Acacia.Engine.Animation3D;
+
+public sealed partial class Animator3D
+{
+    // -----------------------------------------------------------------------
+    // Montage control
+    // -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Play a montage on this animator. The montage asset must already be loaded.
+    /// The playback is valid at once, also from a behaviour whose commands apply later.
+    /// </summary>
+    /// <param name="montage">Loaded montage asset.</param>
+    /// <param name="replacement">What happens to a montage already holding the slot.</param>
+    /// <param name="speed">Playback speed multiplier; negative plays backwards.</param>
+    /// <param name="owner">Who is running this montage, if anyone.</param>
+    /// <param name="onOwnerExit">How the montage leaves when its owner is released.</param>
+    public AnimationPlayback PlayMontage(
+        AssetHandle<MontageAsset> montage,
+        SlotReplacement replacement,
+        float speed = 1f,
+        PlaybackOwner owner = default,
+        PlaybackStop onOwnerExit = PlaybackStop.BlendOut)
+    {
+        ArgumentNullException.ThrowIfNull(montage);
+        EnumGuards.ThrowIfUndefined(replacement, nameof(replacement));
+        EnumGuards.ThrowIfUndefined(onOwnerExit, nameof(onOwnerExit));
+        AnimationGraph.RequireFinite(speed, nameof(speed));
+        var handle = montage.Handle;
+        if (handle == 0)
+            throw new InvalidOperationException($"Montage asset '{montage.Ref}' is not loaded.");
+
+        unsafe
+        {
+            FfiPlaybackHandle result;
+            ThrowIfFailed(
+                NativeMethods.acacia_animator3d_play_montage(
+                    Entity.Inner, handle, speed, owner.Id, (byte)replacement, (byte)onOwnerExit, (nint)(&result)),
+                "Montage play failed");
+            var playback = new PlaybackHandle(result.Id);
+            if (!playback.IsValid)
+                throw new InvalidOperationException("Montage play returned an invalid handle.");
+            return new AnimationPlayback(this, playback);
+        }
+    }
+
+    /// <summary>Check if a montage holds the given slot. One that is only fading does not.</summary>
+    public bool IsMontageActive(AnimationSlot slot)
+    {
+        RequireSlot(slot, nameof(slot));
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(slot.Name);
+        unsafe
+        {
+            byte result;
+            fixed (byte* ptr = bytes)
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_animator3d_is_montage_active(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
+                    "Montage active query failed");
+            }
+            return ReadBoolByte(result, nameof(IsMontageActive));
+        }
+    }
+
+    /// <summary>
+    /// Jump to a named section within an active montage. It stays active and
+    /// completes when the sections it now follows end.
+    /// </summary>
+    public void JumpToMontageSection(PlaybackHandle handle, MontageSection section)
+    {
+        RequireHandle(handle, nameof(handle));
+        RequireName(section.Name, nameof(section));
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(section.Name);
+        unsafe
+        {
+            fixed (byte* ptr = bytes)
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_animator3d_montage_jump(Entity.Inner, Ffi(handle), (nint)ptr, bytes.Length),
+                    "Montage section jump failed");
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Playback handles
+    // -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Read a playback's result and remaining contribution. A target that is gone
+    /// reads <see cref="PlaybackResult.TargetLost"/> instead of failing.
+    /// </summary>
+    public PlaybackStatus QueryPlayback(PlaybackHandle handle)
+    {
+        if (!handle.IsValid)
+            return PlaybackStatus.Unknown;
+        unsafe
+        {
+            FfiPlaybackStatus result;
+            ThrowIfFailed(
+                NativeMethods.acacia_animator3d_query_playback(Entity.Inner, Ffi(handle), (nint)(&result)),
+                "Playback query failed");
+            var playbackResult = (PlaybackResult)result.Result;
+            var contribution = (PlaybackContribution)result.Contribution;
+            EnumGuards.ThrowIfUndefined(playbackResult, nameof(PlaybackStatus.Result));
+            EnumGuards.ThrowIfUndefined(contribution, nameof(PlaybackStatus.Contribution));
+            return new PlaybackStatus(playbackResult, contribution);
+        }
+    }
+
+    /// <summary>
+    /// End a playback, whose result then reads <see cref="PlaybackResult.Cancelled"/>.
+    /// One that has already ended keeps its result; an immediate stop still ends its fade.
+    /// Nothing happens when the target is gone.
+    /// </summary>
+    public void StopPlayback(PlaybackHandle handle, PlaybackStop stop = PlaybackStop.BlendOut)
+    {
+        RequireHandle(handle, nameof(handle));
+        EnumGuards.ThrowIfUndefined(stop, nameof(stop));
+        ThrowIfFailed(
+            NativeMethods.acacia_animator3d_stop_playback(Entity.Inner, Ffi(handle), (byte)stop),
+            "Playback stop failed");
+    }
+
+    /// <summary>
+    /// Give up a handle and reclaim its result, which then reads
+    /// <see cref="PlaybackResult.Unknown"/>. A running playback keeps playing.
+    /// </summary>
+    public void ReleasePlayback(PlaybackHandle handle)
+    {
+        RequireHandle(handle, nameof(handle));
+        ThrowIfFailed(
+            NativeMethods.acacia_animator3d_release_playback(Entity.Inner, Ffi(handle)),
+            "Playback release failed");
+    }
+
+    /// <summary>
+    /// An owner has exited: stop its playbacks the way each was started, reclaim
+    /// its results and withdraw its parameter overrides.
+    /// </summary>
+    public void ReleaseOwner(PlaybackOwner owner)
+    {
+        RequireOwner(owner, nameof(owner));
+        ThrowIfFailed(
+            NativeMethods.acacia_animator3d_release_playback_owner(Entity.Inner, owner.Id),
+            "Playback owner release failed");
+    }
+
+    // -----------------------------------------------------------------------
+    // Owned parameters
+    // -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Override a parameter until <paramref name="owner"/> is released. When it
+    /// leaves the previous value returns, unless something newer has been written.
+    /// </summary>
+    public void Set(PlaybackOwner owner, AnimationFloat parameter, float value)
+    {
+        RequireOwner(owner, nameof(owner));
+        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        AnimationGraph.RequireFinite(value, nameof(value));
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(parameter.Name);
+        unsafe
+        {
+            fixed (byte* ptr = bytes)
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_animator3d_set_owned_float(Entity.Inner, owner.Id, (nint)ptr, bytes.Length, value),
+                    $"Animation parameter '{parameter.Name}' override failed");
+            }
+        }
+    }
+
+    /// <inheritdoc cref="Set(PlaybackOwner, AnimationFloat, float)"/>
+    public void Set(PlaybackOwner owner, AnimationBool parameter, bool value)
+    {
+        RequireOwner(owner, nameof(owner));
+        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(parameter.Name);
+        unsafe
+        {
+            fixed (byte* ptr = bytes)
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_animator3d_set_owned_bool(Entity.Inner, owner.Id, (nint)ptr, bytes.Length, value ? (byte)1 : (byte)0),
+                    $"Animation parameter '{parameter.Name}' override failed");
+            }
+        }
+    }
+
+    /// <inheritdoc cref="Set(PlaybackOwner, AnimationFloat, float)"/>
+    public void Set(PlaybackOwner owner, AnimationInt parameter, int value)
+    {
+        RequireOwner(owner, nameof(owner));
+        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(parameter.Name);
+        unsafe
+        {
+            fixed (byte* ptr = bytes)
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_animator3d_set_owned_int(Entity.Inner, owner.Id, (nint)ptr, bytes.Length, value),
+                    $"Animation parameter '{parameter.Name}' override failed");
+            }
+        }
+    }
+
+    /// <inheritdoc cref="Set(PlaybackOwner, AnimationFloat, float)"/>
+    public void Set(PlaybackOwner owner, AnimationVector3 parameter, Vector3 value)
+    {
+        RequireOwner(owner, nameof(owner));
+        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        AnimationGraph.RequireFinite(value, nameof(value));
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(parameter.Name);
+        var native = new Vec3 { X = value.X, Y = value.Y, Z = value.Z };
+        unsafe
+        {
+            fixed (byte* ptr = bytes)
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_animator3d_set_owned_vec3(Entity.Inner, owner.Id, (nint)ptr, bytes.Length, (nint)(&native)),
+                    $"Animation parameter '{parameter.Name}' override failed");
+            }
+        }
+    }
+
+    private static FfiPlaybackHandle Ffi(PlaybackHandle handle) => new() { Id = handle._id };
+
+    private static void RequireHandle(PlaybackHandle handle, string argumentName)
+    {
+        if (!handle.IsValid)
+            throw new ArgumentException("Playback handle is invalid.", argumentName);
+    }
+
+    private static void RequireOwner(PlaybackOwner owner, string argumentName)
+    {
+        if (owner == PlaybackOwner.None)
+            throw new ArgumentException("Playback owner is empty.", argumentName);
+    }
+}

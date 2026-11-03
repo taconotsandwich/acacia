@@ -251,6 +251,9 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE'))))">
     <Compile Include="Animation/AnimationCurve.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))))">
+    <Compile Include="Animation/Playback.cs" />
+  </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))))">
     <Compile Include="Animation3D/AnimationClip3D.cs" />
     <Compile Include="Animation3D/AnimationClipSource.cs" />
@@ -268,7 +271,8 @@
     <Compile Include="Animation3D/Animator3D.Timing.cs" />
     <Compile Include="Animation3D/Animator3D.cs" />
     <Compile Include="Enablement/Animator3D.g.cs" />
-    <Compile Include="Animation3D/MontageHandle.cs" />
+    <Compile Include="Animation3D/AnimationPlayback.cs" />
+    <Compile Include="Animation3D/Animator3D.Playback.cs" />
     <Compile Include="Animation3D/MontageAsset.cs" />
     <Compile Include="Animation3D/RootMotionMode.cs" />
   </ItemGroup>

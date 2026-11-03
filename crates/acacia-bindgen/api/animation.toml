@@ -153,13 +153,24 @@ fields = [
 ]
 
 [[types]]
-name = "MontageHandle"
-namespace = "Acacia.Engine.Animation3D"
+name = "PlaybackHandle"
+namespace = "Acacia.Engine"
 kind = "struct"
 generate_ffi = true
-csharp_name = "FfiMontageHandle"
+csharp_name = "FfiPlaybackHandle"
 fields = [
     { name = "id", type = "u64" },
+]
+
+[[types]]
+name = "PlaybackStatus"
+namespace = "Acacia.Engine"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiPlaybackStatus"
+fields = [
+    { name = "result", type = "u8" },
+    { name = "contribution", type = "u8" },
 ]
 
 # ---------------------------------------------------------------------------
@@ -411,18 +422,98 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "montage_handle", type = "u64" },
     { name = "speed", type = "f32" },
-    { name = "out", type = "*mut MontageHandle" },
+    { name = "owner", type = "u64" },
+    { name = "replacement", type = "u8" },
+    { name = "on_owner_exit", type = "u8" },
+    { name = "out", type = "*mut PlaybackHandle" },
 ]
-doc = "Play a montage on the entity's Animator3D. Returns a MontageHandle."
+doc = "Play a montage on the entity's Animator3D. Writes a handle that is valid at once, for a deferred call too."
 
 [[functions]]
-name = "acacia_animator3d_stop_montage"
+name = "acacia_animator3d_stop_playback"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "handle", type = "MontageHandle" },
+    { name = "handle", type = "PlaybackHandle" },
+    { name = "stop", type = "u8" },
 ]
-doc = "Stop a playing montage, initiating its blend-out phase."
+doc = "End a playback: its result reads Cancelled. Stop 0 fades it out, 1 removes its pose at once."
+
+[[functions]]
+name = "acacia_animator3d_query_playback"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "handle", type = "PlaybackHandle" },
+    { name = "out", type = "*mut PlaybackStatus" },
+]
+doc = "Read a playback's result and remaining pose contribution. A target that is gone reads TargetLost."
+
+[[functions]]
+name = "acacia_animator3d_release_playback"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "handle", type = "PlaybackHandle" },
+]
+doc = "Give up a handle and reclaim its result. A playback still running keeps playing."
+
+[[functions]]
+name = "acacia_animator3d_release_playback_owner"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "owner", type = "u64" },
+]
+doc = "An owner has exited: stop its playbacks the way each was started, reclaim its results and withdraw its overrides."
+
+[[functions]]
+name = "acacia_animator3d_set_owned_float"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "owner", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "value", type = "f32" },
+]
+doc = "Override a float parameter until the owner is released."
+
+[[functions]]
+name = "acacia_animator3d_set_owned_bool"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "owner", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "value", type = "u8" },
+]
+doc = "Override a bool parameter until the owner is released."
+
+[[functions]]
+name = "acacia_animator3d_set_owned_int"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "owner", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "value", type = "i32" },
+]
+doc = "Override an int parameter until the owner is released."
+
+[[functions]]
+name = "acacia_animator3d_set_owned_vec3"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "owner", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "value", type = "*const Vec3" },
+]
+doc = "Override a vec3 parameter until the owner is released."
 
 [[functions]]
 name = "acacia_animator3d_is_montage_active"
@@ -433,18 +524,18 @@ params = [
     { name = "slot_len", type = "i32" },
     { name = "out", type = "*mut u8" },
 ]
-doc = "Check if a montage is active on the given slot (writes 0 or 1)."
+doc = "Check if a montage holds the given slot (writes 0 or 1). One that is only fading does not."
 
 [[functions]]
 name = "acacia_animator3d_montage_jump"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "handle", type = "MontageHandle" },
+    { name = "handle", type = "PlaybackHandle" },
     { name = "section_ptr", type = "*const u8" },
     { name = "section_len", type = "i32" },
 ]
-doc = "Jump to a named section within an active montage."
+doc = "Jump to a named section within an active montage. It stays active and completes when the sections it now follows end."
 
 # ---------------------------------------------------------------------------
 # Skeleton queries

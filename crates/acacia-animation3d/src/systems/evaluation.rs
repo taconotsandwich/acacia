@@ -305,13 +305,17 @@ fn evaluate_single_entity_with_runtime(
         .ensure_capacity_and_reset(max_slots, bone_count);
 
     let effective_dt = options.dt * animator.speed;
-    collect_active_montage_samples(
-        animator,
-        options.asset_server,
-        effective_dt,
-        &mut scratch.active_montages,
-        &mut scratch.finished_montage_slots,
-    );
+    for samples in scratch.active_montages.values_mut() {
+        samples.clear();
+    }
+    if let Some(server) = options.asset_server {
+        animator.advance_montages(
+            effective_dt,
+            |montage_id| montage_asset_state(server, montage_id),
+            &mut scratch.active_montages,
+            &mut scratch.ended_montages,
+        );
+    }
     let mut travel_scale = 0.0;
     if let (Some((prefetch, shared_graph)), Some(server)) = (&mut prefetch, options.asset_server) {
         prefetch.enter(shared_graph, animator.montage_instances(), server);

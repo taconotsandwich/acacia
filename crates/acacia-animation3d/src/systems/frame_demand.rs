@@ -18,7 +18,7 @@ impl AnimationFrameDemandSnapshot {
             skeleton_id: skeleton_ref.skeleton.id(),
             graph_id: animator.graph_instance.graph_id(),
             parameter_revision: animator.parameters.revision(),
-            montage_count: animator.montage_instances().len(),
+            montage_count: animator.montage_instances().len() + animator.outgoing_montages().len(),
             speed_bits: animator.speed.to_bits(),
             lod_level: animator.lod_level,
             root_motion_mode: animator.root_motion_mode,

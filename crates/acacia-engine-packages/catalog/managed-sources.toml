@@ -276,6 +276,12 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-animation2d", "acacia-animation3d"]]
+files = [
+  "Animation/Playback.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-animation3d"]]
 files = [
   "Animation3D/AnimationClip3D.cs",
@@ -294,7 +300,8 @@ files = [
   "Animation3D/Animator3D.Timing.cs",
   "Animation3D/Animator3D.cs",
   "Enablement/Animator3D.g.cs",
-  "Animation3D/MontageHandle.cs",
+  "Animation3D/AnimationPlayback.cs",
+  "Animation3D/Animator3D.Playback.cs",
   "Animation3D/MontageAsset.cs",
   "Animation3D/RootMotionMode.cs",
 ]

@@ -1,20 +1,25 @@
+use std::sync::Arc;
+
+use acacia_animation3d::montage::{
+    Montage, MontagePlayOptions, MontageSectionError, SlotReplacement,
+};
+use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
 use acacia_scripting_core::abi::{ArgError, Out, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::{FfiEntity, FfiMontageHandle, StatusCode, report};
+use acacia_scripting_core::{FfiEntity, FfiPlaybackHandle, StatusCode, report};
 
-fn resolve_montage_asset(
-    ffi_handle: u64,
-) -> Option<(
-    std::sync::Arc<acacia_animation3d::montage::Montage>,
-    acacia_core::AssetId,
-)> {
+fn resolve_montage_asset(ffi_handle: u64) -> Option<(Arc<Montage>, acacia_core::AssetId)> {
     let untyped = acacia_scripting_core::assets::asset_handles().get(&ffi_handle)?;
-    let typed: acacia_loader::Handle<acacia_animation3d::montage::Montage> =
-        untyped.value().handle().typed()?;
+    let typed: acacia_loader::Handle<Montage> = untyped.value().handle().typed()?;
     let id = typed.id();
     let arc = typed.get()?;
     Some((arc, id))
+}
+
+fn invalid_argument(message: &str) -> StatusCode {
+    set_last_error(message);
+    StatusCode::InvalidArgument
 }
 
 // ===========================================================================
@@ -23,72 +28,69 @@ fn resolve_montage_asset(
 
 /// Play a montage on the entity's Animator3D.
 ///
-/// `montage_handle` is the asset handle (u64) for the Montage asset.
+/// `montage_handle` is the asset handle (u64) for the Montage asset. The
+/// handle written to `out` is valid at once, for a deferred call too. A refused
+/// request still gets a handle, whose result reads `Rejected`.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_play_montage(
     entity: FfiEntity,
     montage_handle: u64,
     speed: f32,
-    out: Out<'_, FfiMontageHandle>,
+    owner: u64,
+    replacement: u8,
+    on_owner_exit: u8,
+    out: Out<'_, FfiPlaybackHandle>,
 ) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
+    if !speed.is_finite() {
+        return invalid_argument("montage speed must be finite");
+    }
+    let Some(replacement) = SlotReplacement::from_raw(replacement) else {
+        return invalid_argument("unknown slot replacement policy");
+    };
+    let Some(on_owner_exit) = PlaybackStop::from_raw(on_owner_exit) else {
+        return invalid_argument("unknown playback stop mode");
+    };
+    let options = MontagePlayOptions {
+        speed,
+        owner: PlaybackOwner::from_raw(owner),
+        replacement,
+        on_owner_exit,
+    };
 
     // Look up the montage asset via the FFI handle table.
-    let montage_result = resolve_montage_asset(montage_handle);
-    let (montage_arc, montage_id) = match montage_result {
-        Some(pair) => pair,
-        None => {
-            set_last_error("montage asset not loaded or invalid handle");
-            return StatusCode::InvalidArgument;
-        }
+    let Some((montage, montage_id)) = resolve_montage_asset(montage_handle) else {
+        return invalid_argument("montage asset not loaded or invalid handle");
     };
 
     if acacia_scripting_core::script_commands::is_deferred() {
-        // When deferred, we can't return a handle synchronously. Write a
-        // placeholder handle of 0 and queue the command.
-        out.write(FfiMontageHandle { id: 0 });
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::AnimationCommand::PlayMontage {
-                entity: acacia_core::Entity::from(entity),
-                montage_id,
-                speed,
-            },
-        );
-        return StatusCode::Ok;
+        return with_animator!(entity, |animator| {
+            let handle = animator.issue_playback();
+            out.write(FfiPlaybackHandle { id: handle.id() });
+            crate::domain_commands::push_domain_command(
+                crate::domain_commands::AnimationCommand::PlayMontage {
+                    entity: acacia_core::Entity::from(entity),
+                    handle,
+                    montage: Arc::clone(&montage),
+                    montage_id,
+                    options,
+                },
+            );
+            StatusCode::Ok
+        });
     }
 
     with_animator_mut!(entity, |animator| {
-        let handle = animator.play_montage(&montage_arc, montage_id, speed);
-        out.write(FfiMontageHandle { id: handle.id() });
+        let handle = animator.play_montage(&montage, montage_id, options);
+        out.write(FfiPlaybackHandle { id: handle.id() });
         StatusCode::Ok
     })
 }
 
-/// Stop a playing montage, initiating its blend-out phase.
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_animator3d_stop_montage(
-    entity: FfiEntity,
-    handle: FfiMontageHandle,
-) -> StatusCode {
-    if acacia_scripting_core::script_commands::is_deferred() {
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::AnimationCommand::StopMontage {
-                entity: acacia_core::Entity::from(entity),
-                handle: handle.id,
-            },
-        );
-        return StatusCode::Ok;
-    }
-
-    with_animator_mut!(entity, |animator| {
-        animator.montage_stop(acacia_animation3d::MontageHandle::from_raw(handle.id));
-        StatusCode::Ok
-    })
-}
-
-/// Check if a montage is active on the given slot.
+/// Check if a montage holds the given slot. A playback that has ended and is
+/// only fading does not.
 ///
 /// # Safety
 ///
@@ -116,7 +118,8 @@ pub unsafe extern "C" fn acacia_animator3d_is_montage_active(
     })
 }
 
-/// Jump to a named section within an active montage.
+/// Jump to a named section within an active montage. The playback stays active
+/// and completes when the section chain it now follows ends.
 ///
 /// # Safety
 ///
@@ -124,7 +127,7 @@ pub unsafe extern "C" fn acacia_animator3d_is_montage_active(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_montage_jump(
     entity: FfiEntity,
-    handle: FfiMontageHandle,
+    handle: FfiPlaybackHandle,
     section_ptr: *const u8,
     section_len: i32,
 ) -> StatusCode {
@@ -140,59 +143,26 @@ pub unsafe extern "C" fn acacia_animator3d_montage_jump(
         crate::domain_commands::push_domain_command(
             crate::domain_commands::AnimationCommand::MontageJumpToSection {
                 entity: acacia_core::Entity::from(entity),
-                handle: handle.id,
+                handle: PlaybackHandle::from_raw(handle.id),
                 section: section.to_string(),
             },
         );
         return StatusCode::Ok;
     }
 
-    // Non-deferred path: need the Montage asset. Find which montage asset is
-    // active for this handle by looking at the animator's montage instances.
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-
-        let mh = acacia_animation3d::MontageHandle::from_raw(handle.id);
-
-        // First pass (read-only): find the montage asset ID.
-        let montage_id = match world.get_component::<acacia_animation3d::components::Animator3D>(e)
-        {
-            Some(a) => a
-                .montage_instances()
-                .values()
-                .find(|inst| inst.handle == mh)
-                .map(|inst| inst.montage_id),
-            None => {
-                set_last_error("entity has no Animator3D");
-                return StatusCode::ComponentNotFound;
+        match jump_to_section(world, e, PlaybackHandle::from_raw(handle.id), section) {
+            Some(Ok(())) => StatusCode::Ok,
+            Some(Err(MontageSectionError::NotActive)) => {
+                invalid_argument("playback is not the active montage of any slot")
             }
-        };
-
-        let Some(montage_id) = montage_id else {
-            set_last_error("montage handle not found");
-            return StatusCode::InvalidArgument;
-        };
-
-        // Resolve montage asset from the asset server.
-        let montage_arc = world
-            .get_resource::<acacia_loader::AssetServer>()
-            .and_then(|srv| srv.get_handle::<acacia_animation3d::montage::Montage>(montage_id))
-            .and_then(|h| h.get());
-
-        let Some(montage_arc) = montage_arc else {
-            set_last_error("montage asset not loaded");
-            return StatusCode::InvalidArgument;
-        };
-
-        // Second pass (mutable): perform the jump.
-        match world.get_component_mut::<acacia_animation3d::components::Animator3D>(e) {
-            Some(animator) => {
-                animator.montage_jump_to_section(mh, &montage_arc, section);
-                StatusCode::Ok
+            Some(Err(MontageSectionError::UnknownSection)) => {
+                invalid_argument("montage has no such section")
             }
             None => {
                 set_last_error("entity has no Animator3D");
@@ -206,4 +176,29 @@ pub unsafe extern "C" fn acacia_animator3d_montage_jump(
             StatusCode::InternalError
         }
     }
+}
+
+/// Jump `handle` to `section`, or `None` when the entity has no Animator3D. A
+/// playback whose asset is gone holds no sections to jump to.
+pub(crate) fn jump_to_section(
+    world: &mut acacia_ecs::World,
+    entity: acacia_core::Entity,
+    handle: PlaybackHandle,
+    section: &str,
+) -> Option<Result<(), MontageSectionError>> {
+    type Animator = acacia_animation3d::components::Animator3D;
+    let montage_id = world
+        .get_component::<Animator>(entity)?
+        .active_montage_id(handle);
+    let montage = montage_id.and_then(|id| {
+        world
+            .get_resource::<acacia_loader::AssetServer>()?
+            .get_handle::<Montage>(id)?
+            .get()
+    });
+    let animator = world.get_component_mut::<Animator>(entity)?;
+    Some(match montage {
+        Some(montage) => animator.montage_jump_to_section(handle, &montage, section),
+        None => Err(MontageSectionError::NotActive),
+    })
 }

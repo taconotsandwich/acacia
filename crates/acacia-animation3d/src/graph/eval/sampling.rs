@@ -248,7 +248,7 @@ pub(super) fn blend_sides(
 
 pub(super) fn sample_clip_at_cursor(
     source: ClipSource,
-    sampler: ClipSampler<'_>,
+    sampler: ClipSampler,
     previous_cursor: f32,
     cursor: f32,
     ctx: &EvalContext<'_>,

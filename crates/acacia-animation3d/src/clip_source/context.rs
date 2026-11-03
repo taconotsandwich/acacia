@@ -116,7 +116,7 @@ impl ClipSamplingContext {
     #[allow(clippy::too_many_arguments)]
     pub fn sample(
         &self,
-        sampler: ClipSampler<'_>,
+        sampler: ClipSampler,
         source: ClipSource,
         server: Option<&AssetServer>,
         skeleton: &Skeleton,

@@ -11,16 +11,16 @@ fn cross_namespace_using_is_guarded_by_the_requesting_function_package() {
             kind = "primitive"
 
             [[types]]
-            name = "MontageHandle"
+            name = "PlaybackHandle"
             namespace = "Acacia.Engine.Animation3D"
             kind = "struct"
-            csharp_name = "FfiMontageHandle"
+            csharp_name = "FfiPlaybackHandle"
             fields = [{ name = "id", type = "u64" }]
 
             [[functions]]
-            name = "acacia_animator3d_stop_montage"
+            name = "acacia_animator3d_stop_playback"
             package = "acacia-animation3d"
-            params = [{ name = "handle", type = "MontageHandle" }]
+            params = [{ name = "handle", type = "PlaybackHandle" }]
         "#,
     )
     .unwrap();

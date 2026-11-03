@@ -1,4 +1,9 @@
+use std::sync::Arc;
+
+use acacia_animation3d::components::ParameterValue;
+use acacia_animation3d::montage::{Montage, MontagePlayOptions};
 use acacia_animation3d::root_motion::RootMotionMode;
+use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
 use acacia_core::{AssetId, Entity};
 
 #[derive(Debug)]
@@ -70,16 +75,33 @@ pub enum AnimationCommand {
     },
     PlayMontage {
         entity: Entity,
+        handle: PlaybackHandle,
+        montage: Arc<Montage>,
         montage_id: AssetId,
-        speed: f32,
+        options: MontagePlayOptions,
     },
-    StopMontage {
+    StopPlayback {
         entity: Entity,
-        handle: u64,
+        handle: PlaybackHandle,
+        stop: PlaybackStop,
+    },
+    ReleasePlayback {
+        entity: Entity,
+        handle: PlaybackHandle,
+    },
+    ReleasePlaybackOwner {
+        entity: Entity,
+        owner: PlaybackOwner,
+    },
+    SetOwnedParameter {
+        entity: Entity,
+        owner: PlaybackOwner,
+        name: String,
+        value: ParameterValue,
     },
     MontageJumpToSection {
         entity: Entity,
-        handle: u64,
+        handle: PlaybackHandle,
         section: String,
     },
 }

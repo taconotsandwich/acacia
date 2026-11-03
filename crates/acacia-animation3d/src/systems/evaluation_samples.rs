@@ -1,63 +1,22 @@
-fn collect_active_montage_samples(
-    animator: &mut Animator3D,
-    asset_server: Option<&AssetServer>,
-    dt: f32,
-    samples: &mut HashMap<String, ActiveMontageSample>,
-    finished_slots: &mut Vec<String>,
-) {
-    samples.clear();
-    finished_slots.clear();
-    let Some(server) = asset_server else {
-        return;
-    };
-
-    for (slot, instance) in animator.montage_instances_mut() {
-        let Some(montage) = resolve_montage_asset(server, instance.montage_id) else {
-            continue;
-        };
-        let previous_section = instance.current_section;
-        let previous_cursor = instance.cursor;
-        instance.tick(dt, &montage);
-        if instance.is_finished() {
-            finished_slots.push(slot.clone());
-            continue;
-        }
-        let Some(section) = montage.sections.get(instance.current_section as usize) else {
-            finished_slots.push(slot.clone());
-            continue;
-        };
-        samples.insert(
-            slot.clone(),
-            ActiveMontageSample {
-                clip: section.clip,
-                previous_cursor: if previous_section == instance.current_section {
-                    previous_cursor
-                } else {
-                    section.clip_start
-                },
-                cursor: instance.cursor,
-                weight: instance.blend_weight,
-                root_motion: montage.root_motion,
-            },
-        );
-    }
-
-    for slot in finished_slots.drain(..) {
-        animator.montage_instances_mut().remove(&slot);
-    }
-}
-
-fn resolve_montage_asset(server: &AssetServer, montage_id: AssetId) -> Option<Arc<Montage>> {
+fn montage_asset_state(server: &AssetServer, montage_id: AssetId) -> MontageAssetState {
     if montage_id == AssetId::NIL {
-        return None;
+        return MontageAssetState::Lost;
     }
-    if let Some(handle) = server.get_handle::<Montage>(montage_id) {
-        return handle.get();
+    let handle = server.get_handle::<Montage>(montage_id).or_else(|| {
+        server
+            .has_catalog_entry(montage_id)
+            .then(|| server.load::<Montage>(montage_id))
+    });
+    let Some(handle) = handle else {
+        return MontageAssetState::Lost;
+    };
+    match handle.get() {
+        Some(montage) => MontageAssetState::Ready(montage),
+        None if matches!(handle.state(), HandleState::Failed | HandleState::Missing) => {
+            MontageAssetState::Lost
+        }
+        None => MontageAssetState::Loading,
     }
-    if server.has_catalog_entry(montage_id) {
-        return server.load::<Montage>(montage_id).get();
-    }
-    None
 }
 
 fn resolve_animation_clip_asset(

@@ -428,7 +428,9 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
     };
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
-    animator.play_montage(&montage, montage_id, 1.0);
+    use crate::montage::{MontagePlayOptions, SlotReplacement};
+    let options = MontagePlayOptions::new(SlotReplacement::BlendOut);
+    animator.play_montage(&montage, montage_id, options);
     let mut pose_output = PoseOutput::new(1);
     let mut skinning = SkinningData {
         matrices: Vec::new(),

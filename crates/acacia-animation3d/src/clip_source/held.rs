@@ -1,15 +1,17 @@
 use std::collections::HashMap;
 
+use acacia_core::playback::PlaybackHandle;
+
 use crate::pose::PoseBuffer;
 use crate::skeleton::{BoneTransform, Skeleton};
 
 /// One sampler of a graph evaluation: a clip sampler by the state-blob offset
-/// of its cursor, a montage by its slot. Samplers of one clip hold poses
-/// independently.
+/// of its cursor, a montage by its playback. Samplers of one clip hold poses
+/// independently, and two playbacks fading on one slot do too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ClipSampler<'a> {
+pub enum ClipSampler {
     Cursor(u32),
-    Montage(&'a str),
+    Montage(PlaybackHandle),
 }
 
 /// The last pose each sampler produced, shown while its next pose segment
@@ -19,7 +21,7 @@ pub enum ClipSampler<'a> {
 pub(super) struct HeldPoses {
     skeleton: usize,
     cursors: HashMap<u32, HeldPose>,
-    montages: HashMap<String, HeldPose>,
+    montages: HashMap<PlaybackHandle, HeldPose>,
 }
 
 #[derive(Default)]
@@ -44,21 +46,11 @@ impl HeldPoses {
         self.montages.retain(|_, held| held.used);
     }
 
-    pub(super) fn store(
-        &mut self,
-        sampler: ClipSampler<'_>,
-        skeleton: &Skeleton,
-        pose: &PoseBuffer,
-    ) {
+    pub(super) fn store(&mut self, sampler: ClipSampler, skeleton: &Skeleton, pose: &PoseBuffer) {
         self.bind(skeleton);
         let held = match sampler {
             ClipSampler::Cursor(offset) => self.cursors.entry(offset).or_default(),
-            ClipSampler::Montage(slot) => {
-                if !self.montages.contains_key(slot) {
-                    self.montages.insert(slot.to_owned(), HeldPose::default());
-                }
-                self.montages.get_mut(slot).expect("slot inserted above")
-            }
+            ClipSampler::Montage(handle) => self.montages.entry(handle).or_default(),
         };
         held.transforms.clone_from(&pose.transforms);
         held.used = true;
@@ -68,14 +60,14 @@ impl HeldPoses {
     /// for the current layout.
     pub(super) fn restore(
         &mut self,
-        sampler: ClipSampler<'_>,
+        sampler: ClipSampler,
         skeleton: &Skeleton,
         pose: &mut PoseBuffer,
     ) -> bool {
         self.bind(skeleton);
         let held = match sampler {
             ClipSampler::Cursor(offset) => self.cursors.get_mut(&offset),
-            ClipSampler::Montage(slot) => self.montages.get_mut(slot),
+            ClipSampler::Montage(handle) => self.montages.get_mut(&handle),
         };
         match held {
             Some(held) if held.transforms.len() == pose.transforms.len() => {

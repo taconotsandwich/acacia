@@ -281,7 +281,7 @@ fn to_pascal_case(name: &str) -> String {
 }
 
 fn is_manually_defined_csharp_type(name: &str) -> bool {
-    matches!(name, "RootMotionMode" | "RootMotionDelta" | "MontageHandle")
+    matches!(name, "RootMotionMode" | "RootMotionDelta")
 }
 
 fn parse_fixed_array_type(ty: &str) -> Option<(&str, usize)> {

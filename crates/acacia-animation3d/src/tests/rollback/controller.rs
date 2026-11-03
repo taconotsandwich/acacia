@@ -3,13 +3,19 @@ use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, RootMotionT
 use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::graph::descriptor::*;
 use crate::graph::node::GraphNode;
-use crate::montage::{BlendCurve, BlendParams, MontageLoader, MontageSection};
+use crate::montage::{
+    BlendCurve, BlendParams, Montage, MontageInstance, MontageLoader, MontagePhase, MontageSection,
+};
 use crate::morph::{MorphTrack, MorphWeights};
 use crate::skinning::SkinningData;
 use crate::systems::{
     AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_with_outputs,
 };
 use crate::tags::{AnimationTag, TagPayload, TagPayloadValue};
+use acacia_core::playback::{
+    PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStatus,
+    PlaybackStop, PlaybackTable,
+};
 use acacia_loader::{AssetServer, Handle};
 use glam::{Mat4, Quat, Vec3};
 
@@ -187,7 +193,14 @@ fn fixture() -> Fixture {
         }],
     };
     crate::test_assets::load(&mut server, montage_id, &montage);
-    animator.play_montage(&montage, montage_id, 0.8);
+    animator.play_montage(
+        &montage,
+        montage_id,
+        crate::montage::MontagePlayOptions {
+            speed: 0.8,
+            ..crate::montage::MontagePlayOptions::new(crate::montage::SlotReplacement::BlendOut)
+        },
+    );
     Fixture {
         skeleton,
         animator,
@@ -245,10 +258,79 @@ fn controller_restore_replays_transition_montage_and_look_at_exactly() {
     assert_eq!(checkpoint.to_bytes().unwrap(), bytes);
     let expected: Vec<_> = (0..16).map(|_| advance(&mut f)).collect();
     f.animator.speed = 4.0;
-    f.animator.montage_stop(MontageHandle::from_raw(1));
+    f.animator
+        .stop_playback(PlaybackHandle::from_raw(1), PlaybackStop::BlendOut);
     f.animator.restore_state(&checkpoint).unwrap();
     let actual: Vec<_> = (0..16).map(|_| advance(&mut f)).collect();
     assert_eq!(actual, expected);
+}
+
+#[test]
+fn restore_replays_outgoing_fades_results_and_overrides_exactly() {
+    let mut f = fixture();
+    advance(&mut f);
+    let cancelled = PlaybackHandle::from_raw(1);
+    f.animator.stop_playback(cancelled, PlaybackStop::BlendOut);
+    let checkpoint = f.animator.capture_state().unwrap();
+    let state = f.animator.playback_status(cancelled);
+    assert_eq!(state.result, PlaybackResult::Cancelled);
+    assert_eq!(state.contribution, PlaybackContribution::Outgoing);
+    let bytes = checkpoint.to_bytes().unwrap();
+    assert_eq!(
+        AnimatorState::from_bytes(&bytes)
+            .unwrap()
+            .to_bytes()
+            .unwrap(),
+        bytes
+    );
+
+    let expected: Vec<_> = (0..16).map(|_| advance(&mut f)).collect();
+    assert_eq!(
+        f.animator.playback_status(cancelled).contribution,
+        PlaybackContribution::None
+    );
+    f.animator.release_playback(cancelled);
+    assert_eq!(
+        f.animator.playback_status(cancelled),
+        PlaybackStatus::UNKNOWN
+    );
+
+    f.animator.restore_state(&checkpoint).unwrap();
+    assert_eq!(f.animator.playback_status(cancelled), state);
+    assert_eq!(f.animator.outgoing_montages().len(), 1);
+    let actual: Vec<_> = (0..16).map(|_| advance(&mut f)).collect();
+    assert_eq!(actual, expected);
+}
+
+#[test]
+fn a_handle_issued_after_a_checkpoint_is_issued_again_after_restore() {
+    let mut f = fixture();
+    advance(&mut f);
+    let checkpoint = f.animator.capture_state().unwrap();
+    let first = f.animator.issue_playback();
+    f.animator.restore_state(&checkpoint).unwrap();
+    assert_eq!(f.animator.issue_playback(), first);
+}
+
+#[test]
+fn parameter_overrides_survive_a_snapshot_and_still_leave_with_their_owner() {
+    let mut f = fixture();
+    advance(&mut f);
+    let owner = PlaybackOwner::from_raw(5);
+    assert!(
+        f.animator
+            .set_owned_parameter(owner, "switch", ParameterValue::Bool(true))
+    );
+    let bytes = f.animator.capture_state().unwrap().to_bytes().unwrap();
+    f.animator.release_owner(owner);
+    assert!(!f.animator.parameters.bool_val(0));
+
+    f.animator
+        .restore_state(&AnimatorState::from_bytes(&bytes).unwrap())
+        .unwrap();
+    assert!(f.animator.parameters.bool_val(0));
+    f.animator.release_owner(owner);
+    assert!(!f.animator.parameters.bool_val(0));
 }
 
 #[test]
@@ -263,6 +345,28 @@ fn malformed_or_different_graph_state_never_partially_restores() {
         |s: &mut AnimatorState| s.parameters.vec3s.clear(),
         |s: &mut AnimatorState| s.graph_identity ^= 1,
         |s: &mut AnimatorState| s.montages.get_mut("overlay").unwrap().section_links[0] = Some(999),
+        |s: &mut AnimatorState| s.playbacks = PlaybackTable::new(),
+        |s: &mut AnimatorState| {
+            s.montages.get_mut("overlay").unwrap().phase = MontagePhase::BlendOut
+        },
+        |s: &mut AnimatorState| {
+            let overlay = s.montages.get("overlay").unwrap().clone();
+            s.outgoing_montages.push(OutgoingMontage {
+                slot: "overlay".into(),
+                instance: overlay,
+            });
+        },
+        |s: &mut AnimatorState| {
+            let overlay = s.montages.remove("overlay").unwrap();
+            s.outgoing_montages.push(OutgoingMontage {
+                slot: "overlay".into(),
+                instance: MontageInstance {
+                    phase: MontagePhase::BlendOut,
+                    blend_out_from: f32::NAN,
+                    ..overlay
+                },
+            });
+        },
     ] {
         let mut bad = saved.clone();
         mutate(&mut bad);

@@ -188,7 +188,11 @@ fn animator3d_round_trips_the_complete_on_disk_table() {
     let handle = world
         .get_component_mut::<Animator3D>(entity)
         .unwrap()
-        .play_montage(&empty_montage(), AssetId::NIL, 1.0);
+        .play_montage(
+            &empty_montage(),
+            AssetId::NIL,
+            crate::montage::MontagePlayOptions::new(crate::montage::SlotReplacement::BlendOut),
+        );
     assert_eq!(handle.id(), 1);
 
     let encoded = encoded_table(descriptor, &world, entity);

@@ -275,10 +275,18 @@ pub unsafe extern "C" fn acacia_animator3d_is_tag_active(
     })
 }
 
-mod montage;
+pub(crate) mod montage;
 pub use montage::{
     acacia_animator3d_is_montage_active, acacia_animator3d_montage_jump,
-    acacia_animator3d_play_montage, acacia_animator3d_stop_montage,
+    acacia_animator3d_play_montage,
+};
+
+mod playback;
+pub use playback::{
+    acacia_animator3d_query_playback, acacia_animator3d_release_playback,
+    acacia_animator3d_release_playback_owner, acacia_animator3d_set_owned_bool,
+    acacia_animator3d_set_owned_float, acacia_animator3d_set_owned_int,
+    acacia_animator3d_set_owned_vec3, acacia_animator3d_stop_playback,
 };
 
 mod skeleton;

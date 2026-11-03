@@ -18,8 +18,10 @@ pub struct AnimatorState {
     parameters: AnimationParameters,
     #[serde(serialize_with = "crate::state_codec::ordered_map")]
     montages: HashMap<String, MontageInstance>,
+    outgoing_montages: Vec<OutgoingMontage>,
+    playbacks: PlaybackTable,
+    parameter_overrides: Vec<OverriddenParameter>,
     tags: ActiveTagTracker,
-    next_montage_id: u64,
     root_motion_mode: RootMotionMode,
     speed: f32,
     update_mode: AnimationUpdateMode,
@@ -39,7 +41,7 @@ pub enum AnimationStateError {
 
 impl AnimatorState {
     const TYPE_NAME: &'static str = "acacia.animation.animatorstate";
-    const VERSION: u16 = 1;
+    const VERSION: u16 = 2;
     const MAX_BYTES: usize = 16 * 1024 * 1024;
 
     pub fn to_bytes(&self) -> Result<Vec<u8>, AnimationStateError> {
@@ -85,8 +87,9 @@ impl AnimatorState {
 }
 
 impl Animator3D {
-    /// Capture graph cursors, parameters/triggers, transition/procedural history,
-    /// montage cursors and section links, tags and playback controls. No clocks
+    /// Capture graph cursors, parameters/triggers and their overrides,
+    /// transition/procedural history, montage cursors and section links,
+    /// outgoing fades, playback results, tags and playback controls. No clocks
     /// or asynchronous tasks are read or advanced by capture.
     pub fn capture_state(&self) -> Result<AnimatorState, AnimationStateError> {
         let graph = self
@@ -107,8 +110,10 @@ impl Animator3D {
             runtime: self.graph_instance.runtime.clone(),
             parameters: self.parameters.clone(),
             montages: self.montage_instances.clone(),
+            outgoing_montages: self.outgoing_montages.clone(),
+            playbacks: self.playbacks.clone(),
+            parameter_overrides: self.parameter_overrides.clone(),
             tags: self.tag_tracker.clone(),
-            next_montage_id: self.next_montage_id,
             root_motion_mode: self.root_motion_mode,
             speed: self.speed,
             update_mode: self.update_mode,
@@ -138,8 +143,10 @@ impl Animator3D {
         self.parameters = state.parameters.clone();
         self.parameter_layout = graph.parameter_layout.clone();
         self.montage_instances = state.montages.clone();
+        self.outgoing_montages = state.outgoing_montages.clone();
+        self.playbacks = state.playbacks.clone();
+        self.parameter_overrides = state.parameter_overrides.clone();
         self.tag_tracker = state.tags.clone();
-        self.next_montage_id = state.next_montage_id;
         self.root_motion_mode = state.root_motion_mode;
         self.speed = state.speed;
         self.update_mode = state.update_mode;

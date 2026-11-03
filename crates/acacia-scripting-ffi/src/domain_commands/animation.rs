@@ -147,64 +147,56 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
         }
         AnimationCommand::PlayMontage {
             entity,
+            handle,
+            montage,
             montage_id,
-            speed,
-        } => {
-            if world.is_alive(entity) {
-                let montage_arc = world
-                    .get_resource::<acacia_loader::AssetServer>()
-                    .and_then(|srv| {
-                        srv.get_handle::<acacia_animation3d::montage::Montage>(montage_id)
-                    })
-                    .and_then(|h| h.get());
-                if let (Some(montage_arc), Some(animator)) = (
-                    montage_arc,
-                    world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity),
-                ) {
-                    animator.play_montage(&montage_arc, montage_id, speed);
-                }
-            }
+            options,
+        } => with_animator(world, entity, |animator| {
+            animator.play_montage_as(handle, &montage, montage_id, options);
+        }),
+        AnimationCommand::StopPlayback {
+            entity,
+            handle,
+            stop,
+        } => with_animator(world, entity, |animator| {
+            animator.stop_playback(handle, stop);
+        }),
+        AnimationCommand::ReleasePlayback { entity, handle } => {
+            with_animator(world, entity, |animator| animator.release_playback(handle));
         }
-        AnimationCommand::StopMontage { entity, handle } => {
-            if world.is_alive(entity)
-                && let Some(animator) =
-                    world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
-            {
-                animator.montage_stop(acacia_animation3d::MontageHandle::from_raw(handle));
-            }
+        AnimationCommand::ReleasePlaybackOwner { entity, owner } => {
+            with_animator(world, entity, |animator| animator.release_owner(owner));
         }
+        AnimationCommand::SetOwnedParameter {
+            entity,
+            owner,
+            name,
+            value,
+        } => with_animator(world, entity, |animator| {
+            animator.set_owned_parameter(owner, &name, value);
+        }),
         AnimationCommand::MontageJumpToSection {
             entity,
             handle,
             section,
         } => {
             if world.is_alive(entity) {
-                let mh = acacia_animation3d::MontageHandle::from_raw(handle);
-                let montage_id = world
-                    .get_component::<acacia_animation3d::components::Animator3D>(entity)
-                    .and_then(|a| {
-                        a.montage_instances()
-                            .values()
-                            .find(|inst| inst.handle == mh)
-                            .map(|inst| inst.montage_id)
-                    });
-                if let Some(montage_id) = montage_id {
-                    let montage_arc = world
-                        .get_resource::<acacia_loader::AssetServer>()
-                        .and_then(|srv| {
-                            srv.get_handle::<acacia_animation3d::montage::Montage>(montage_id)
-                        })
-                        .and_then(|h| h.get());
-                    if let (Some(montage_arc), Some(animator)) = (
-                        montage_arc,
-                        world.get_component_mut::<acacia_animation3d::components::Animator3D>(
-                            entity,
-                        ),
-                    ) {
-                        animator.montage_jump_to_section(mh, &montage_arc, &section);
-                    }
-                }
+                let _ = crate::ffi::animation::montage::jump_to_section(
+                    world, entity, handle, &section,
+                );
             }
         }
+    }
+}
+
+fn with_animator(
+    world: &mut acacia_ecs::World,
+    entity: acacia_core::Entity,
+    f: impl FnOnce(&mut acacia_animation3d::components::Animator3D),
+) {
+    if world.is_alive(entity)
+        && let Some(animator) = world.get_component_mut(entity)
+    {
+        f(animator);
     }
 }

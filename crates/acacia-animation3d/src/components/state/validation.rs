@@ -1,5 +1,7 @@
 use super::*;
+use crate::components::parameter_overrides;
 use crate::graph::node::GraphNode;
+use crate::montage::MontagePhase;
 use crate::pose::PoseBuffer;
 
 fn require(valid: bool, message: &str) -> Result<(), AnimationStateError> {
@@ -42,36 +44,61 @@ pub(super) fn validate(
         params.floats.iter().all(|v| v.is_finite()) && params.vec3s.iter().all(|v| v.is_finite()),
         "non-finite animation parameter",
     )?;
-    require(state.next_montage_id != 0, "invalid next montage handle")?;
+    require(state.playbacks.is_valid(), "invalid playback table")?;
     let mut handles = std::collections::HashSet::new();
     for montage in state.montages.values() {
         require(
-            montage.handle.id() != 0
-                && montage.handle.id() < state.next_montage_id
-                && handles.insert(montage.handle.id()),
-            "invalid or duplicate montage handle",
+            state.playbacks.is_running(montage.handle)
+                && matches!(montage.phase, MontagePhase::BlendIn | MontagePhase::Playing),
+            "active montage without a running playback",
         )?;
-        require(
-            montage.cursor.is_finite()
-                && montage.speed.is_finite()
-                && montage.blend_weight.is_finite()
-                && (0.0..=1.0).contains(&montage.blend_weight)
-                && montage.blend_elapsed.is_finite()
-                && montage.blend_elapsed >= 0.0,
-            "invalid montage timing or weight",
-        )?;
-        require(
-            (montage.current_section as usize) < montage.section_links.len()
-                && montage
-                    .section_links
-                    .iter()
-                    .flatten()
-                    .all(|section| (*section as usize) < montage.section_links.len()),
-            "invalid montage section link",
-        )?;
+        validate_montage(montage, state, &mut handles)?;
     }
+    for outgoing in &state.outgoing_montages {
+        require(
+            !state.playbacks.is_running(outgoing.instance.handle)
+                && outgoing.instance.phase == MontagePhase::BlendOut,
+            "outgoing montage still holds authority",
+        )?;
+        validate_montage(&outgoing.instance, state, &mut handles)?;
+    }
+    require(
+        parameter_overrides::is_valid(&state.parameter_overrides),
+        "invalid parameter override",
+    )?;
     validate_blob(&state.state, graph)?;
     validate_runtime(&state.runtime, graph, None)
+}
+
+fn validate_montage(
+    montage: &MontageInstance,
+    state: &AnimatorState,
+    handles: &mut std::collections::HashSet<u64>,
+) -> Result<(), AnimationStateError> {
+    let handle = montage.handle.id();
+    require(
+        handle != 0 && handle < state.playbacks.next_id() && handles.insert(handle),
+        "invalid or duplicate montage handle",
+    )?;
+    require(
+        montage.cursor.is_finite()
+            && montage.speed.is_finite()
+            && montage.blend_weight.is_finite()
+            && (0.0..=1.0).contains(&montage.blend_weight)
+            && montage.blend_elapsed.is_finite()
+            && montage.blend_elapsed >= 0.0
+            && (0.0..=1.0).contains(&montage.blend_out_from),
+        "invalid montage timing or weight",
+    )?;
+    require(
+        (montage.current_section as usize) < montage.section_links.len()
+            && montage
+                .section_links
+                .iter()
+                .flatten()
+                .all(|section| (*section as usize) < montage.section_links.len()),
+        "invalid montage section link",
+    )
 }
 
 fn validate_blob(bytes: &[u8], graph: &AnimationGraph) -> Result<(), AnimationStateError> {

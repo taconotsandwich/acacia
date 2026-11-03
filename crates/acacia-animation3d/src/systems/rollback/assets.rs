@@ -109,7 +109,12 @@ impl SnapshotAssets {
                 _ => {}
             }
         }
-        for instance in animator.montage_instances().values() {
+        let outgoing = animator.outgoing_montages().iter();
+        for instance in animator
+            .montage_instances()
+            .values()
+            .chain(outgoing.map(|outgoing| &outgoing.instance))
+        {
             let montage =
                 assets.asset::<Montage>(server.as_deref(), instance.montage_id, Kind::Montage)?;
             for section in &montage.sections {

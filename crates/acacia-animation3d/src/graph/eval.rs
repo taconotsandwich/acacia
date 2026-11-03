@@ -1,3 +1,4 @@
+use acacia_core::playback::PlaybackHandle;
 use acacia_core::{AssetId, Entity};
 use acacia_loader::AssetServer;
 #[cfg(feature = "physics")]
@@ -57,7 +58,7 @@ pub struct EvalContext<'a> {
     pub asset_server: Option<&'a AssetServer>,
     pub physics_world: Option<&'a PhysicsWorld3D>,
     pub entity_global: Option<Mat4>,
-    pub active_montages: Option<&'a HashMap<String, ActiveMontageSample>>,
+    pub active_montages: Option<&'a HashMap<String, Vec<ActiveMontageSample>>>,
     pub motion_match_lod_config: Option<&'a MotionMatchLodConfig>,
     pub motion_match_lod_level: u8,
     pub motion_match_async_queries: Option<&'a MotionMatchAsyncQueries>,
@@ -67,8 +68,11 @@ pub struct EvalContext<'a> {
     pub frames_elapsed: u16,
 }
 
+/// One montage's contribution to its slot this update. A slot blends its
+/// samples in order: outgoing playbacks oldest first, then the active one.
 #[derive(Debug, Clone, Copy)]
 pub struct ActiveMontageSample {
+    pub handle: PlaybackHandle,
     pub clip: ClipSource,
     pub previous_cursor: f32,
     pub cursor: f32,

@@ -94,7 +94,7 @@ pub use graph::parameter::{AnimationParameters, ParameterLayout};
 #[cfg(feature = "runtime")]
 pub use lod_mode::AnimationLodMode;
 #[cfg(feature = "runtime")]
-pub use montage::MontageHandle;
+pub use montage::{MontagePlayOptions, MontageSectionError, SlotReplacement};
 #[cfg(feature = "runtime")]
 pub use morph::{
     MorphTarget, MorphTargetData, MorphTargetLoader, MorphTargetRef, MorphTrack, MorphWeights,

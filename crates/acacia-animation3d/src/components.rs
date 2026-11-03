@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use acacia_core::playback::PlaybackTable;
 use acacia_core::{AssetId, Entity};
 use acacia_derive::Component;
 use acacia_loader::Handle;
@@ -12,14 +13,18 @@ use crate::graph::hot_reload::transfer_state;
 use crate::graph::node::AnimationGraph;
 use crate::graph::parameter::{AnimationParameters, ParameterLayout};
 use crate::lod_mode::AnimationLodMode;
-use crate::montage::{Montage, MontageHandle, MontageInstance};
+use crate::montage::MontageInstance;
 use crate::root_motion::RootMotionMode;
 use crate::skeleton::{BoneTransform, Skeleton};
 use crate::skinning::Skin;
 use crate::tags::ActiveTagTracker;
 use crate::update_mode::AnimationUpdateMode;
 
+mod parameter_overrides;
+mod playback;
 mod state;
+pub use parameter_overrides::{MAX_PARAMETER_OVERRIDES, OverriddenParameter, ParameterValue};
+pub use playback::{MAX_OUTGOING_MONTAGES_PER_SLOT, MontageAssetState, OutgoingMontage};
 pub use state::{AnimationStateError, AnimatorState};
 
 // ---------------------------------------------------------------------------
@@ -158,12 +163,18 @@ pub struct Animator3D {
     montage_instances: HashMap<String, MontageInstance>,
     #[node_component(skip, default = ActiveTagTracker::new())]
     tag_tracker: ActiveTagTracker,
-    #[node_component(skip, default = 1)]
-    next_montage_id: u64,
+    #[node_component(skip, default = Vec::new())]
+    outgoing_montages: Vec<OutgoingMontage>,
+    #[node_component(skip, default = PlaybackTable::new())]
+    playbacks: PlaybackTable,
+    #[node_component(skip, default = Vec::new())]
+    parameter_overrides: Vec<OverriddenParameter>,
     #[node_component(skip, default = None)]
     last_synced_graph: Option<Arc<AnimationGraph>>,
     #[node_component(skip, default = 0)]
     pub(crate) restore_revision: u64,
+    #[node_component(skip, default = 0)]
+    pub(crate) playback_revision: u64,
 }
 
 impl Animator3D {
@@ -179,9 +190,12 @@ impl Animator3D {
             lod_level: 0,
             montage_instances: HashMap::new(),
             tag_tracker: ActiveTagTracker::new(),
-            next_montage_id: 1,
+            outgoing_montages: Vec::new(),
+            playbacks: PlaybackTable::new(),
+            parameter_overrides: Vec::new(),
             last_synced_graph: None,
             restore_revision: 0,
+            playback_revision: 0,
         }
     }
 
@@ -198,9 +212,12 @@ impl Animator3D {
                 lod_level: 0,
                 montage_instances: HashMap::new(),
                 tag_tracker: ActiveTagTracker::new(),
-                next_montage_id: 1,
+                outgoing_montages: Vec::new(),
+                playbacks: PlaybackTable::new(),
+                parameter_overrides: Vec::new(),
                 last_synced_graph: None,
                 restore_revision: 0,
+                playback_revision: 0,
             };
         };
 
@@ -215,9 +232,12 @@ impl Animator3D {
             lod_level: 0,
             montage_instances: HashMap::new(),
             tag_tracker: ActiveTagTracker::new(),
-            next_montage_id: 1,
+            outgoing_montages: Vec::new(),
+            playbacks: PlaybackTable::new(),
+            parameter_overrides: Vec::new(),
             last_synced_graph: None,
             restore_revision: 0,
+            playback_revision: 0,
         }
     }
 
@@ -278,70 +298,6 @@ impl Animator3D {
         self.parameters.set_trigger(layout, name)
     }
 
-    // --- Montage API --------------------------------------------------------
-
-    /// Start playing a montage on its declared slot. If a montage is already
-    /// playing on that slot, it is replaced immediately.
-    ///
-    /// Returns a [`MontageHandle`] that can be used to control this specific
-    /// montage playback instance.
-    pub fn play_montage(
-        &mut self,
-        montage: &Montage,
-        montage_id: AssetId,
-        speed: f32,
-    ) -> MontageHandle {
-        let handle = MontageHandle(self.next_montage_id);
-        self.next_montage_id += 1;
-
-        let instance = MontageInstance::new(montage, handle, montage_id, speed);
-        self.montage_instances
-            .insert(montage.slot.clone(), instance);
-
-        handle
-    }
-
-    /// Jump to a named section within an active montage.
-    pub fn montage_jump_to_section(
-        &mut self,
-        handle: MontageHandle,
-        montage: &Montage,
-        section: &str,
-    ) {
-        if let Some(instance) = self.find_instance_mut(handle) {
-            instance.jump_to_section(montage, section);
-        }
-    }
-
-    /// Relink the section graph so that when `from` finishes, `to` plays next.
-    pub fn montage_set_next_section(
-        &mut self,
-        handle: MontageHandle,
-        montage: &Montage,
-        from: &str,
-        to: &str,
-    ) {
-        if let Some(instance) = self.find_instance_mut(handle) {
-            instance.set_next_section(montage, from, to);
-        }
-    }
-
-    /// Stop a montage, initiating its blend-out phase.
-    pub fn montage_stop(&mut self, handle: MontageHandle) {
-        if let Some(instance) = self.find_instance_mut(handle) {
-            instance.stop();
-        }
-    }
-
-    /// Returns `true` if a montage is currently active (not finished) on the
-    /// given slot.
-    pub fn is_montage_active(&self, slot: &str) -> bool {
-        self.montage_instances
-            .get(slot)
-            .map(|inst| !inst.is_finished())
-            .unwrap_or(false)
-    }
-
     // --- Tag query -----------------------------------------------------------
 
     /// Returns `true` if the named animation tag is currently active.
@@ -359,19 +315,6 @@ impl Animator3D {
     /// Read-only access to all active montage instances, keyed by slot name.
     pub fn montage_instances(&self) -> &HashMap<String, MontageInstance> {
         &self.montage_instances
-    }
-
-    /// Mutable access to all active montage instances, keyed by slot name.
-    pub fn montage_instances_mut(&mut self) -> &mut HashMap<String, MontageInstance> {
-        &mut self.montage_instances
-    }
-
-    // --- Private helpers ----------------------------------------------------
-
-    fn find_instance_mut(&mut self, handle: MontageHandle) -> Option<&mut MontageInstance> {
-        self.montage_instances
-            .values_mut()
-            .find(|inst| inst.handle == handle)
     }
 }
 

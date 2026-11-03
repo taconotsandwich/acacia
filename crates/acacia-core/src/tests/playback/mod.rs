@@ -1,0 +1,165 @@
+use super::*;
+
+fn begun(table: &mut PlaybackTable, owner: u64) -> PlaybackHandle {
+    let handle = table.issue();
+    assert!(table.begin(handle, PlaybackOwner::from_raw(owner)));
+    handle
+}
+
+fn finished(table: &mut PlaybackTable) -> PlaybackHandle {
+    let handle = begun(table, 0);
+    assert!(table.finish(handle, PlaybackResult::Completed));
+    handle
+}
+
+#[test]
+fn handles_are_unique_nonzero_and_read_active_while_queued() {
+    let table = PlaybackTable::new();
+    let first = table.issue();
+    let second = table.issue();
+    assert!(first.is_valid());
+    assert_ne!(first, second);
+    assert_eq!(table.state(first).result, PlaybackResult::Active);
+    assert_eq!(table.state(first).contribution, PlaybackContribution::None);
+    assert_eq!(
+        table.state(PlaybackHandle::INVALID),
+        PlaybackStatus::UNKNOWN
+    );
+    assert_eq!(
+        table.state(PlaybackHandle::from_raw(second.id() + 1)),
+        PlaybackStatus::UNKNOWN
+    );
+}
+
+#[test]
+fn begin_refuses_handles_it_did_not_issue_or_already_saw() {
+    let mut table = PlaybackTable::new();
+    assert!(!table.begin(PlaybackHandle::INVALID, PlaybackOwner::NONE));
+    assert!(!table.begin(PlaybackHandle::from_raw(1), PlaybackOwner::NONE));
+    let handle = table.issue();
+    assert!(table.begin(handle, PlaybackOwner::NONE));
+    assert!(!table.begin(handle, PlaybackOwner::NONE));
+}
+
+#[test]
+fn a_queued_handle_passed_over_by_a_later_begin_reads_unknown() {
+    let mut table = PlaybackTable::new();
+    let dropped = table.issue();
+    let later = table.issue();
+    assert!(table.begin(later, PlaybackOwner::NONE));
+    assert_eq!(table.state(dropped), PlaybackStatus::UNKNOWN);
+}
+
+#[test]
+fn the_first_terminal_result_is_final_and_contribution_is_separate() {
+    let mut table = PlaybackTable::new();
+    let handle = begun(&mut table, 0);
+    table.set_contribution(handle, PlaybackContribution::Active);
+    assert!(table.finish(handle, PlaybackResult::Cancelled));
+    table.set_contribution(handle, PlaybackContribution::Outgoing);
+    assert!(!table.finish(handle, PlaybackResult::Completed));
+    assert_eq!(
+        table.state(handle),
+        PlaybackStatus {
+            result: PlaybackResult::Cancelled,
+            contribution: PlaybackContribution::Outgoing,
+        }
+    );
+}
+
+#[test]
+fn results_stay_until_retention_is_exceeded_then_read_unknown_oldest_first() {
+    let mut table = PlaybackTable::new();
+    let oldest = finished(&mut table);
+    let next = finished(&mut table);
+    for _ in 2..PLAYBACK_RESULT_RETENTION {
+        finished(&mut table);
+    }
+    assert_eq!(table.state(oldest).result, PlaybackResult::Completed);
+    let running = begun(&mut table, 0);
+    finished(&mut table);
+    assert_eq!(table.state(oldest), PlaybackStatus::UNKNOWN);
+    assert_eq!(table.state(next).result, PlaybackResult::Completed);
+    assert_eq!(table.state(running).result, PlaybackResult::Active);
+    assert!(table.is_valid());
+}
+
+#[test]
+fn eviction_follows_finish_order_not_handle_order() {
+    let mut table = PlaybackTable::new();
+    let early = begun(&mut table, 0);
+    let late = finished(&mut table);
+    assert!(table.finish(early, PlaybackResult::Interrupted));
+    for _ in 2..=PLAYBACK_RESULT_RETENTION {
+        finished(&mut table);
+    }
+    assert_eq!(table.state(late), PlaybackStatus::UNKNOWN);
+    assert_eq!(table.state(early).result, PlaybackResult::Interrupted);
+}
+
+#[test]
+fn releasing_reclaims_a_result_and_a_running_playback_leaves_no_record() {
+    let mut table = PlaybackTable::new();
+    let done = finished(&mut table);
+    table.release(done);
+    assert_eq!(table.state(done), PlaybackStatus::UNKNOWN);
+    assert!(table.records.is_empty());
+
+    let running = begun(&mut table, 0);
+    table.release(running);
+    assert_eq!(table.state(running), PlaybackStatus::UNKNOWN);
+    assert_eq!(table.records.len(), 1);
+    assert!(table.finish(running, PlaybackResult::Completed));
+    assert!(table.records.is_empty());
+    assert_eq!(table.state(running), PlaybackStatus::UNKNOWN);
+}
+
+#[test]
+fn releasing_an_owner_touches_only_that_owner() {
+    let mut table = PlaybackTable::new();
+    let owned_running = begun(&mut table, 7);
+    let owned_done = begun(&mut table, 7);
+    assert!(table.finish(owned_done, PlaybackResult::Completed));
+    let other = begun(&mut table, 8);
+
+    let owner = PlaybackOwner::from_raw(7);
+    assert_eq!(
+        table.active_owned_by(owner).collect::<Vec<_>>(),
+        [owned_running]
+    );
+    table.release_owner(owner);
+    assert_eq!(table.state(owned_running), PlaybackStatus::UNKNOWN);
+    assert_eq!(table.state(owned_done), PlaybackStatus::UNKNOWN);
+    assert_eq!(table.state(other).result, PlaybackResult::Active);
+    assert_eq!(table.records.len(), 2);
+}
+
+#[test]
+fn a_decoded_table_must_be_consistent() {
+    let mut table = PlaybackTable::new();
+    finished(&mut table);
+    assert!(table.is_valid());
+
+    let mut zero_handle = table.clone();
+    zero_handle.records[0].handle = PlaybackHandle::INVALID;
+    assert!(!zero_handle.is_valid());
+
+    let mut future = table.clone();
+    future.records[0].handle = PlaybackHandle::from_raw(99);
+    assert!(!future.is_valid());
+
+    let mut unordered = table.clone();
+    unordered.records[0].finish_order = 0;
+    assert!(!unordered.is_valid());
+
+    let mut no_next = table.clone();
+    no_next.next = NextHandle(AtomicU64::new(0));
+    assert!(!no_next.is_valid());
+}
+
+#[test]
+fn stop_modes_decode_from_their_raw_values() {
+    assert_eq!(PlaybackStop::from_raw(0), Some(PlaybackStop::BlendOut));
+    assert_eq!(PlaybackStop::from_raw(1), Some(PlaybackStop::Immediate));
+    assert_eq!(PlaybackStop::from_raw(2), None);
+}

@@ -1,0 +1,463 @@
+use acacia_animation3d::ParameterLayout;
+use acacia_animation3d::montage::{BlendCurve, BlendParams, Montage, MontageSection};
+use acacia_binary::typed_payload;
+use acacia_core::playback::{PlaybackContribution, PlaybackResult};
+use acacia_core::{Asset, AssetId};
+use acacia_ecs::World;
+use acacia_loader::handle::UntypedHandle;
+use acacia_loader::{AssetServer, HandleState, TomlCatalog};
+use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::assets::alloc_asset_handle;
+use acacia_scripting_core::ffi::world_ptr::InstalledWorld;
+use acacia_scripting_core::script_commands::{enter_deferred, exit_deferred};
+
+use super::*;
+use crate::domain_commands::flush_domain_commands;
+use crate::ffi::animation::montage::*;
+
+const REJECT: u8 = 0;
+const BLEND_OUT: u8 = 1;
+const STOP_FADE: u8 = 0;
+const STOP_NOW: u8 = 1;
+const NO_OWNER: u64 = 0;
+
+struct Scene {
+    world: InstalledWorld<World>,
+    entity: Entity,
+    montage: u64,
+}
+
+impl Drop for Scene {
+    fn drop(&mut self) {
+        exit_deferred();
+        crate::domain_commands::clear_domain_commands();
+    }
+}
+
+fn montage_asset() -> Montage {
+    let blend = |duration| BlendParams {
+        duration,
+        curve: BlendCurve::Linear,
+    };
+    let section = |name: &str, next: Option<&str>| MontageSection {
+        name: name.to_string(),
+        clip: AssetId::NIL.into(),
+        clip_start: 0.0,
+        clip_end: 1.0,
+        next_section: next.map(str::to_string),
+        speed: 1.0,
+    };
+    Montage {
+        slot: "UpperBody".to_string(),
+        sections: vec![section("Intro", Some("Outro")), section("Outro", None)],
+        duration: 2.0,
+        blend_in: blend(0.0),
+        blend_out: blend(0.5),
+        blend_out_trigger: 0.0,
+        root_motion: false,
+        tags: Vec::new(),
+    }
+}
+
+fn scene() -> Scene {
+    let mut layout = ParameterLayout::default();
+    layout.float_names.insert("speed".into(), 0);
+    layout.bool_names.insert("armed".into(), 0);
+    layout.int_names.insert("combo".into(), 0);
+    layout.vec3_names.insert("aim".into(), 0);
+
+    let id = AssetId::new();
+    let mut server = AssetServer::new();
+    server.register_loader(acacia_animation3d::montage::MontageLoader);
+    let catalog = format!(
+        "schema = 1\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\
+         [[entries]]\nasset_id = \"{id}\"\ntype_name = \"acacia.animation3d.montage\"\n\
+         content_group = 1\noffset = 0\ncompressed_size = 0\nuncompressed_size = 0\n\
+         keys = [\"project://assets/montage.acaciadata\"]\n"
+    );
+    server.add_catalog(TomlCatalog::from_toml(&catalog).unwrap());
+    let bytes =
+        typed_payload::encode(Montage::TYPE_NAME, &montage_asset()).expect("encode montage");
+    let handle = server.load_from_bytes::<Montage>(id, &bytes);
+    server.process_dependencies();
+    assert_eq!(handle.state(), HandleState::Loaded);
+    let montage = alloc_asset_handle(UntypedHandle::from_typed(&handle));
+
+    let mut world = Box::new(World::new());
+    world.insert_resource(server);
+    let entity = world.spawn();
+    world.insert(entity, Animator3D::new(AssetId::NIL, 0, &layout));
+    let Ok(world) = InstalledWorld::install(world, |world| world) else {
+        panic!("a world is already bound on this thread");
+    };
+    Scene {
+        world,
+        entity,
+        montage,
+    }
+}
+
+impl Scene {
+    fn ffi(&self) -> FfiEntity {
+        self.entity.into()
+    }
+
+    fn play_as(&self, owner: u64, replacement: u8, on_owner_exit: u8) -> FfiPlaybackHandle {
+        let mut out = FfiPlaybackHandle { id: u64::MAX };
+        let status = acacia_animator3d_play_montage(
+            self.ffi(),
+            self.montage,
+            1.0,
+            owner,
+            replacement,
+            on_owner_exit,
+            Out::from(&mut out),
+        );
+        assert_eq!(status, StatusCode::Ok);
+        out
+    }
+
+    fn play(&self, replacement: u8) -> FfiPlaybackHandle {
+        self.play_as(NO_OWNER, replacement, STOP_FADE)
+    }
+
+    fn query(&self, handle: FfiPlaybackHandle) -> (u8, u8) {
+        let mut out = FfiPlaybackStatus {
+            result: 255,
+            contribution: 255,
+        };
+        let status = acacia_animator3d_query_playback(self.ffi(), handle, Out::from(&mut out));
+        assert_eq!(status, StatusCode::Ok);
+        (out.result, out.contribution)
+    }
+
+    /// Lend the world to host code, as the engine does between script calls.
+    fn host<R>(&mut self, f: impl FnOnce(&mut World) -> R) -> R {
+        self.world
+            .with_owner(f)
+            .expect("the scene's world is installed")
+    }
+
+    fn flush(&mut self) {
+        exit_deferred();
+        self.host(flush_domain_commands);
+    }
+
+    fn animator<R>(&mut self, f: impl FnOnce(&Animator3D) -> R) -> R {
+        let entity = self.entity;
+        self.host(|world| f(&world.get_component::<Animator3D>(entity).unwrap()))
+    }
+
+    fn speed(&mut self) -> f32 {
+        self.animator(|animator| animator.parameters.float(0))
+    }
+}
+
+const ACTIVE: u8 = PlaybackResult::Active as u8;
+const COMPLETED: u8 = PlaybackResult::Completed as u8;
+const INTERRUPTED: u8 = PlaybackResult::Interrupted as u8;
+const CANCELLED: u8 = PlaybackResult::Cancelled as u8;
+const LOST: u8 = PlaybackResult::TargetLost as u8;
+const REJECTED: u8 = PlaybackResult::Rejected as u8;
+const UNKNOWN: u8 = PlaybackResult::Unknown as u8;
+const NONE: u8 = PlaybackContribution::None as u8;
+const SHOWN: u8 = PlaybackContribution::Active as u8;
+const OUTGOING: u8 = PlaybackContribution::Outgoing as u8;
+
+#[test]
+fn numeric_results_are_the_managed_contract() {
+    assert_eq!(
+        (
+            UNKNOWN,
+            ACTIVE,
+            COMPLETED,
+            INTERRUPTED,
+            CANCELLED,
+            LOST,
+            REJECTED
+        ),
+        (0, 1, 2, 3, 4, 5, 6)
+    );
+    assert_eq!((NONE, SHOWN, OUTGOING), (0, 1, 2));
+}
+
+#[test]
+fn a_deferred_play_returns_a_usable_handle_before_it_applies() {
+    let mut scene = scene();
+    enter_deferred();
+    let handle = scene.play(REJECT);
+    assert_ne!(handle.id, 0);
+    assert_eq!(scene.query(handle), (ACTIVE, NONE));
+    assert!(!scene.animator(|animator| animator.is_montage_active("UpperBody")));
+
+    scene.flush();
+    assert_eq!(scene.query(handle), (ACTIVE, SHOWN));
+    assert_eq!(
+        scene.animator(|animator| animator.montage_instances()["UpperBody"].handle.id()),
+        handle.id
+    );
+}
+
+#[test]
+fn deferred_plays_keep_their_own_handles_in_call_order() {
+    let mut scene = scene();
+    enter_deferred();
+    let first = scene.play(REJECT);
+    let second = scene.play(BLEND_OUT);
+    let refused = scene.play(REJECT);
+    assert_eq!(
+        [first.id, second.id, refused.id],
+        [first.id, first.id + 1, first.id + 2]
+    );
+
+    scene.flush();
+    assert_eq!(scene.query(first), (INTERRUPTED, OUTGOING));
+    assert_eq!(scene.query(second), (ACTIVE, SHOWN));
+    assert_eq!(scene.query(refused), (REJECTED, NONE));
+}
+
+#[test]
+fn direct_and_deferred_stops_mean_the_same() {
+    let mut scene = scene();
+    let direct = scene.play(REJECT);
+    assert_eq!(
+        acacia_animator3d_stop_playback(scene.ffi(), direct, STOP_FADE),
+        StatusCode::Ok
+    );
+    assert_eq!(scene.query(direct), (CANCELLED, OUTGOING));
+
+    let deferred = scene.play(REJECT);
+    enter_deferred();
+    assert_eq!(
+        acacia_animator3d_stop_playback(scene.ffi(), deferred, STOP_NOW),
+        StatusCode::Ok
+    );
+    assert_eq!(scene.query(deferred), (ACTIVE, SHOWN));
+    scene.flush();
+    assert_eq!(scene.query(deferred), (CANCELLED, NONE));
+}
+
+#[test]
+fn a_gone_target_reads_target_lost_and_cleanup_still_succeeds() {
+    let mut scene = scene();
+    let handle = scene.play(REJECT);
+    let entity = scene.entity;
+    for despawn in [false, true] {
+        if despawn {
+            scene.host(|world| world.despawn(entity));
+        } else {
+            scene.host(|world| world.remove_component::<Animator3D>(entity));
+        }
+        assert_eq!(scene.query(handle), (LOST, NONE));
+        assert_eq!(
+            acacia_animator3d_stop_playback(scene.ffi(), handle, STOP_FADE),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_animator3d_release_playback(scene.ffi(), handle),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_animator3d_release_playback_owner(scene.ffi(), 5),
+            StatusCode::Ok
+        );
+    }
+
+    enter_deferred();
+    assert_eq!(
+        acacia_animator3d_stop_playback(scene.ffi(), handle, STOP_FADE),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        acacia_animator3d_release_playback(scene.ffi(), handle),
+        StatusCode::Ok
+    );
+    scene.flush();
+}
+
+#[test]
+fn an_empty_handle_reads_unknown_even_on_a_gone_target() {
+    let mut scene = scene();
+    assert_eq!(scene.query(FfiPlaybackHandle { id: 0 }), (UNKNOWN, NONE));
+    let entity = scene.entity;
+    scene.host(|world| world.despawn(entity));
+    assert_eq!(scene.query(FfiPlaybackHandle { id: 0 }), (UNKNOWN, NONE));
+}
+
+#[test]
+fn malformed_requests_are_refused_and_nothing_is_queued() {
+    let mut scene = scene();
+    let handle = scene.play(REJECT);
+    let mut out = FfiPlaybackHandle { id: 0 };
+    let play = |montage, speed, replacement, exit, out: Out<'_, FfiPlaybackHandle>| {
+        acacia_animator3d_play_montage(scene.ffi(), montage, speed, 0, replacement, exit, out)
+    };
+    let invalid = StatusCode::InvalidArgument;
+    assert_eq!(play(scene.montage, 1.0, 9, 0, Out::from(&mut out)), invalid);
+    assert_eq!(play(scene.montage, 1.0, 0, 9, Out::from(&mut out)), invalid);
+    assert_eq!(
+        play(scene.montage, f32::NAN, 0, 0, Out::from(&mut out)),
+        invalid
+    );
+    assert_eq!(play(u64::MAX, 1.0, 0, 0, Out::from(&mut out)), invalid);
+    assert_eq!(play(scene.montage, 1.0, 0, 0, Out::null()), invalid);
+    assert_eq!(
+        acacia_animator3d_stop_playback(scene.ffi(), handle, 9),
+        invalid
+    );
+    assert_eq!(
+        acacia_animator3d_query_playback(scene.ffi(), handle, Out::null()),
+        invalid
+    );
+    assert_eq!(scene.query(handle), (ACTIVE, SHOWN));
+    scene.flush();
+    assert_eq!(scene.query(handle), (ACTIVE, SHOWN));
+}
+
+#[test]
+fn releasing_reclaims_the_result_direct_and_deferred() {
+    let mut scene = scene();
+    let direct = scene.play(BLEND_OUT);
+    let deferred = scene.play(BLEND_OUT);
+    assert_eq!(
+        acacia_animator3d_release_playback(scene.ffi(), direct),
+        StatusCode::Ok
+    );
+    assert_eq!(scene.query(direct), (UNKNOWN, NONE));
+
+    enter_deferred();
+    assert_eq!(
+        acacia_animator3d_release_playback(scene.ffi(), deferred),
+        StatusCode::Ok
+    );
+    assert_eq!(scene.query(deferred), (ACTIVE, SHOWN));
+    scene.flush();
+    assert_eq!(scene.query(deferred), (UNKNOWN, NONE));
+    assert!(scene.animator(|animator| animator.is_montage_active("UpperBody")));
+}
+
+#[test]
+fn releasing_an_owner_stops_its_playback_and_withdraws_its_overrides() {
+    let mut scene = scene();
+    let name = "speed";
+    enter_deferred();
+    let handle = scene.play_as(7, REJECT, STOP_NOW);
+    // SAFETY: `name` holds 5 readable bytes for the call.
+    let status =
+        unsafe { acacia_animator3d_set_owned_float(scene.ffi(), 7, name.as_ptr(), 5, 4.0) };
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(scene.speed(), 0.0);
+    scene.flush();
+    assert_eq!(scene.speed(), 4.0);
+    assert_eq!(scene.query(handle), (ACTIVE, SHOWN));
+
+    enter_deferred();
+    assert_eq!(
+        acacia_animator3d_release_playback_owner(scene.ffi(), 7),
+        StatusCode::Ok
+    );
+    scene.flush();
+    assert_eq!(scene.speed(), 0.0);
+    assert_eq!(scene.query(handle), (UNKNOWN, NONE));
+    assert!(!scene.animator(|animator| animator.is_montage_active("UpperBody")));
+    assert!(scene.animator(|animator| animator.outgoing_montages().is_empty()));
+}
+
+#[test]
+fn owned_writes_cover_every_kind_and_report_bad_ones() {
+    let mut scene = scene();
+    let aim = FfiVec3 {
+        x: 1.0,
+        y: 2.0,
+        z: 3.0,
+    };
+    // SAFETY: Each name pointer holds the length passed with it.
+    unsafe {
+        let ok = StatusCode::Ok;
+        assert_eq!(
+            acacia_animator3d_set_owned_bool(scene.ffi(), 1, "armed".as_ptr(), 5, 1),
+            ok
+        );
+        assert_eq!(
+            acacia_animator3d_set_owned_int(scene.ffi(), 1, "combo".as_ptr(), 5, 6),
+            ok
+        );
+        assert_eq!(
+            acacia_animator3d_set_owned_vec3(scene.ffi(), 1, "aim".as_ptr(), 3, Some(&aim)),
+            ok
+        );
+
+        let invalid = StatusCode::InvalidArgument;
+        assert_eq!(
+            acacia_animator3d_set_owned_float(scene.ffi(), 0, "speed".as_ptr(), 5, 1.0),
+            invalid
+        );
+        assert_eq!(
+            acacia_animator3d_set_owned_float(scene.ffi(), 1, "armed".as_ptr(), 5, 1.0),
+            invalid
+        );
+        assert_eq!(
+            acacia_animator3d_set_owned_float(scene.ffi(), 1, "speed".as_ptr(), 5, f32::NAN),
+            invalid
+        );
+        assert_eq!(
+            acacia_animator3d_set_owned_vec3(scene.ffi(), 1, "aim".as_ptr(), 3, None),
+            invalid
+        );
+    }
+    let written = scene.animator(|animator| {
+        let parameters = &animator.parameters;
+        (
+            parameters.bool_val(0),
+            parameters.int(0),
+            parameters.vec3(0).x,
+        )
+    });
+    assert_eq!(written, (true, 6, 1.0));
+    assert_eq!(
+        acacia_animator3d_release_playback_owner(scene.ffi(), 1),
+        StatusCode::Ok
+    );
+    let withdrawn = scene.animator(|animator| {
+        let parameters = &animator.parameters;
+        (
+            parameters.bool_val(0),
+            parameters.int(0),
+            parameters.vec3(0).x,
+        )
+    });
+    assert_eq!(withdrawn, (false, 0, 0.0));
+    scene.flush();
+}
+
+#[test]
+fn a_jump_reports_what_a_deferred_jump_can_only_ignore() {
+    let mut scene = scene();
+    let handle = scene.play(REJECT);
+    let entity = scene.ffi();
+    let jump = move |handle, section: &str| {
+        // SAFETY: `section` holds `section.len()` readable bytes for the call.
+        unsafe {
+            acacia_animator3d_montage_jump(entity, handle, section.as_ptr(), section.len() as i32)
+        }
+    };
+    let current_section =
+        |scene: &mut Scene| scene.animator(|a| a.montage_instances()["UpperBody"].current_section);
+    assert_eq!(jump(handle, "Missing"), StatusCode::InvalidArgument);
+    assert_eq!(
+        jump(FfiPlaybackHandle { id: 99 }, "Outro"),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(jump(handle, "Outro"), StatusCode::Ok);
+    assert_eq!(current_section(&mut scene), 1);
+
+    let replaced = scene.play(BLEND_OUT);
+    assert_eq!(jump(handle, "Outro"), StatusCode::InvalidArgument);
+
+    enter_deferred();
+    assert_eq!(jump(handle, "Outro"), StatusCode::Ok);
+    assert_eq!(jump(replaced, "Missing"), StatusCode::Ok);
+    assert_eq!(jump(replaced, "Outro"), StatusCode::Ok);
+    scene.flush();
+    assert_eq!(current_section(&mut scene), 1);
+}

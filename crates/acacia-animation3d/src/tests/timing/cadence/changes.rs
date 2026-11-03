@@ -159,7 +159,13 @@ fn a_skipped_input_waits_for_the_next_evaluation_and_covers_its_window() {
             }
             Input::Speed => animator.speed = 2.0,
             Input::Montage => {
-                animator.play_montage(&montage, montage_id, 1.0);
+                animator.play_montage(
+                    &montage,
+                    montage_id,
+                    crate::montage::MontagePlayOptions::new(
+                        crate::montage::SlotReplacement::BlendOut,
+                    ),
+                );
             }
         }
         for dt in [0.05, 0.07, 0.06] {

@@ -77,8 +77,15 @@ pub struct FfiRootMotionDelta {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiMontageHandle {
+pub struct FfiPlaybackHandle {
     pub id: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiPlaybackStatus {
+    pub result: u8,
+    pub contribution: u8,
 }
 
 #[repr(C)]
