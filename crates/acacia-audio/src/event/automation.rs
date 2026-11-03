@@ -1,6 +1,8 @@
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
+use super::parameter::{ParameterDefinition, ParameterFlags};
+use super::{CurveShape, Instrument};
 use crate::error::AudioError;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -19,9 +21,88 @@ pub enum AutomationTarget {
     SendLevel {
         target_bus: String,
     },
+    /// Gain of one layer of a layered instrument, multiplying its authored volume.
+    LayerVolume {
+        layer: u8,
+    },
+    /// Playback rate of one layer of a layered instrument.
+    LayerPlaybackRate {
+        layer: u8,
+    },
+    /// Bus state is shared by every instance, so the three bus targets take
+    /// their value from a global parameter and never from a single instance.
+    BusVolume {
+        bus: String,
+    },
+    BusSendLevel {
+        bus: String,
+        target_bus: String,
+    },
+    BusEffectParam {
+        bus: String,
+        slot: u8,
+        index: u8,
+    },
 }
 
-/// Piecewise-linear curve from a parameter value to a target property.
+impl AutomationTarget {
+    /// Check what the target needs from the event, given the parameter driving
+    /// the curve when the event declares it.
+    pub(super) fn validate(
+        &self,
+        instrument: &Instrument,
+        parameter: Option<&ParameterDefinition>,
+    ) -> Result<(), AudioError> {
+        let invalid = |reason: &str| Err(AudioError::InvalidEvent(reason.into()));
+        match self {
+            Self::Volume
+            | Self::PlaybackRate
+            | Self::Transposition
+            | Self::EffectParam { .. }
+            | Self::SendLevel { .. } => return Ok(()),
+            Self::LayerVolume { layer } | Self::LayerPlaybackRate { layer } => {
+                let count = match instrument {
+                    Instrument::Layered { layers } => layers.len(),
+                    Instrument::Command { .. }
+                    | Instrument::Snapshot { .. }
+                    | Instrument::Nested { .. }
+                    | Instrument::Single { .. }
+                    | Instrument::Multi { .. }
+                    | Instrument::Scatterer { .. }
+                    | Instrument::Programmer { .. }
+                    | Instrument::Switch(_)
+                    | Instrument::Playlist(_)
+                    | Instrument::MusicSwitch(_)
+                    | Instrument::Dialogue(_) => 0,
+                };
+                if usize::from(*layer) >= count {
+                    return invalid("layer: the instrument has no such layer");
+                }
+                return Ok(());
+            }
+            Self::BusVolume { bus } | Self::BusEffectParam { bus, .. } => {
+                if bus.is_empty() {
+                    return invalid("bus: must not be empty");
+                }
+            }
+            Self::BusSendLevel { bus, target_bus } => {
+                if bus.is_empty() || target_bus.is_empty() {
+                    return invalid("bus: source and target must not be empty");
+                }
+                if bus == target_bus {
+                    return invalid("target_bus: a bus cannot send to itself");
+                }
+            }
+        }
+        if !parameter.is_some_and(|parameter| parameter.flags.contains(ParameterFlags::GLOBAL)) {
+            return invalid("bus targets must be driven by a global parameter of the event");
+        }
+        Ok(())
+    }
+}
+
+/// Curve from a parameter value to a target property, linear between points
+/// unless `shape` says otherwise.
 /// Points are kept sorted by x so `evaluate` can walk them in order.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Automation {
@@ -29,6 +110,8 @@ pub struct Automation {
     pub target: AutomationTarget,
     #[serde(deserialize_with = "deserialize_points")]
     points: Vec<(f32, f32)>,
+    #[serde(default, skip_serializing_if = "CurveShape::is_linear")]
+    pub shape: CurveShape,
 }
 
 impl Automation {
@@ -42,6 +125,7 @@ impl Automation {
             parameter: parameter.into(),
             target,
             points,
+            shape: CurveShape::Linear,
         })
     }
 

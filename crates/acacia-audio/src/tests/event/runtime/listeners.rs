@@ -106,7 +106,8 @@ fn scheduled_layers_retry_listener_changes_without_losing_partial_progress() {
             EventLayer {
                 clip: "tone".into(),
                 volume: 1.0,
-                playback_rate: 1.0
+                playback_rate: 1.0,
+                ..Default::default()
             };
             2
         ],

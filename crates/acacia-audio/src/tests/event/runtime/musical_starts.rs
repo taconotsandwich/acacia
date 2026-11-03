@@ -35,6 +35,8 @@ fn quantized_single_and_multi_starts_move_and_report_the_rendered_marker_sample(
         Instrument::Multi {
             clips: vec!["tone".into()],
             selection: SelectionMode::Sequential,
+            events: Vec::new(),
+            sequence: None,
         },
     ] {
         let mut h = Harness::new(16);
@@ -72,11 +74,13 @@ fn all_layers_follow_one_grid_and_begin_together_after_a_tempo_edit() {
                     clip: "tone".into(),
                     volume: 1.0,
                     playback_rate: 1.0,
+                    ..Default::default()
                 },
                 crate::event::EventLayer {
                     clip: "tone".into(),
                     volume: 0.5,
                     playback_rate: 1.0,
+                    ..Default::default()
                 },
             ],
         },

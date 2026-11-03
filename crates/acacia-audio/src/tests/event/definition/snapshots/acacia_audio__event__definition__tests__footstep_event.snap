@@ -32,6 +32,8 @@ AudioEventDefinition {
             "audio://footstep_gravel_02",
         ],
         selection: RandomNoRepeat,
+        events: [],
+        sequence: None,
     },
     parameters: [
         ParameterDefinition {
@@ -80,6 +82,7 @@ AudioEventDefinition {
                     1.0,
                 ),
             ],
+            shape: Linear,
         },
     ],
     modulators: [],
@@ -102,6 +105,15 @@ AudioEventDefinition {
             },
         ],
         loop_region: None,
+        tempo: None,
+        cues: None,
+        stingers: StingerTable {
+            entries: [],
+        },
+        virtualization: VirtualSettings {
+            behavior: Continue,
+            volume_threshold_db: None,
+        },
     },
     fade_in: Fade {
         seconds: 0.0,

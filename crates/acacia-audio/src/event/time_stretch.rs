@@ -8,9 +8,17 @@ pub(super) fn validate(
 ) -> Result<(), AudioError> {
     options.validate()?;
     match instrument {
-        Instrument::Nested { .. } if options.quality != TimeStretchQuality::Balanced => Err(
-            invalid("nested event processing quality belongs to its leaf events"),
-        ),
+        Instrument::Nested { .. }
+        | Instrument::Switch(_)
+        | Instrument::Playlist(_)
+        | Instrument::MusicSwitch(_)
+        | Instrument::Dialogue(_)
+            if options.quality != TimeStretchQuality::Balanced =>
+        {
+            Err(invalid(
+                "nested event processing quality belongs to its leaf events",
+            ))
+        }
         Instrument::Snapshot { .. } | Instrument::Command { .. }
             if options != TimeStretchOptions::default() =>
         {
@@ -23,7 +31,11 @@ pub(super) fn validate(
         | Instrument::Single { .. }
         | Instrument::Multi { .. }
         | Instrument::Scatterer { .. }
-        | Instrument::Programmer { .. } => Ok(()),
+        | Instrument::Programmer { .. }
+        | Instrument::Switch(_)
+        | Instrument::Playlist(_)
+        | Instrument::MusicSwitch(_)
+        | Instrument::Dialogue(_) => Ok(()),
     }
 }
 

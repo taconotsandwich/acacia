@@ -7,6 +7,7 @@ fn authored() -> AudioEventDefinition {
         clip: "bridge".into(),
         volume: 0.25,
         playback_rate: 1.0,
+        ..Default::default()
     });
     transition.bridge_seconds = Some(0.002);
     transition.quantization = Quantization::NextTick;

@@ -7,11 +7,13 @@ pub(super) fn layered() -> AudioEventDefinition {
                 clip: "short".into(),
                 volume: 1.0,
                 playback_rate: 1.0,
+                ..Default::default()
             },
             EventLayer {
                 clip: "long".into(),
                 volume: 1.0,
                 playback_rate: 1.0,
+                ..Default::default()
             },
         ],
     });

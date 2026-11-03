@@ -4,36 +4,47 @@
 
 pub mod automation;
 mod automation_runtime;
+mod child_options;
 mod command;
 mod command_runtime;
 pub(crate) mod concurrency;
 mod concurrency_runtime;
+mod curve;
+mod dialogue;
 pub(crate) mod ducking;
 pub use ducking::{ConcurrencyDucking, DuckingMode};
 pub mod definition;
 mod effects;
 pub(crate) mod forward;
+pub(crate) mod gate;
 mod globals;
 mod inspection;
 pub mod instance;
 pub mod instrument;
+mod layer_crossfade;
 mod layers;
 mod listeners;
 mod modulation;
+mod music_switch;
 mod nested;
 pub mod notices;
 pub mod parameter;
 mod parameter_value;
 mod parameters;
+mod playlist;
 mod progress;
 mod reference;
 mod residency;
 mod routing;
 pub mod runtime;
 mod selection;
+mod sequence;
 pub mod snapshot;
 mod snapshot_runtime;
+mod stinger;
+mod switch;
 pub(crate) mod systems;
+mod tempo;
 mod tick;
 mod time_stretch;
 pub mod timeline;
@@ -45,34 +56,46 @@ pub(crate) mod transition_status;
 mod transition_storage;
 pub use transition_status::{TransitionPhase, TransitionStatus};
 mod update;
+mod virtual_behavior;
 mod voice_options;
 pub use instance::{AudioEventId, EventInstance, EventState};
 pub use notices::AudioNotice;
 pub use runtime::AudioEvents;
 
 pub use automation::{Automation, AutomationTarget};
+pub use child_options::ChildOptions;
 pub use command::EventCommand;
 pub use concurrency::{
     ConcurrencyDecision, ConcurrencyDecisionKind, ConcurrencyDiagnostics, ConcurrencyOptions,
     ConcurrencyPlayback, ConcurrencyReason, ConcurrencyRule, ConcurrencyScope, ConcurrencySettings,
 };
+pub use curve::CurveShape;
 pub use definition::{AudioEventDefinition, AudioEventLoader, StealingMode};
+pub use dialogue::{DIALOGUE_WILDCARD, DialogueEntry, DialogueEvent};
 pub use instrument::{EventLayer, Instrument, SelectionMode};
+pub use layer_crossfade::LayerCrossfade;
+pub use music_switch::{MusicRuleMatch, MusicSwitchContainer, MusicTransitionRule};
 pub use parameter::{BuiltinParameter, ParameterDefinition, ParameterFlags, ParameterKind};
+pub use playlist::{MusicPlaylist, PlaylistItem};
+pub use sequence::{SequenceMode, SequenceSettings};
 pub use snapshot::{
     ActiveSnapshot, AudioSnapshotLoader, BlendedMix, BusVolumeMix, EffectParamMix, SnapshotData,
     blend,
 };
+pub use stinger::{MusicSync, Stinger, StingerTable};
+pub use switch::{SwitchCase, SwitchContainer};
+pub use tempo::{SegmentCues, TimelineTempo};
 pub use timeline::{Marker, Region, Timeline, TimelineAction};
 pub use transition::{
     EventTransition, TransitionCondition, TransitionDestination, TransitionLatePolicy,
 };
+pub use virtual_behavior::{VirtualBehavior, VirtualSettings};
 
 use crate::error::AudioError;
 
 /// Prefix a nested validation error with the field that holds the value, so
 /// the final message names the full path from the asset root.
-fn nested_field(prefix: &str, result: Result<(), AudioError>) -> Result<(), AudioError> {
+pub(crate) fn nested_field(prefix: &str, result: Result<(), AudioError>) -> Result<(), AudioError> {
     result.map_err(|error| match error {
         AudioError::InvalidEvent(message) => {
             AudioError::InvalidEvent(format!("{prefix}.{message}"))
@@ -87,3 +110,7 @@ fn nested_field(prefix: &str, result: Result<(), AudioError>) -> Result<(), Audi
 #[cfg(test)]
 #[path = "../tests/event/loader/mod.rs"]
 mod loader_tests;
+
+#[cfg(test)]
+#[path = "../tests/event/schema/mod.rs"]
+mod schema_tests;

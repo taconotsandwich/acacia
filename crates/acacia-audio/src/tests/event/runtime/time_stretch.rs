@@ -149,6 +149,7 @@ fn layered_start_and_seek_scale_source_offsets_but_keep_output_timeline() {
             clip: "tone".into(),
             volume: 1.0,
             playback_rate: 0.5,
+            ..Default::default()
         }],
     });
     data.time_stretch.tempo = 0.5;

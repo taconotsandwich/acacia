@@ -53,6 +53,15 @@ pub struct Timeline {
     pub markers: Vec<Marker>,
     pub regions: Vec<Region>,
     pub loop_region: Option<Region>,
+    /// The musical grid of this event's clip, instead of the shared clock's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tempo: Option<super::TimelineTempo>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cues: Option<super::SegmentCues>,
+    #[serde(skip_serializing_if = "super::StingerTable::is_empty")]
+    pub stingers: super::StingerTable,
+    #[serde(skip_serializing_if = "super::VirtualSettings::is_default")]
+    pub virtualization: super::VirtualSettings,
 }
 
 impl Timeline {
@@ -92,7 +101,14 @@ impl Timeline {
         if let Some(region) = &self.loop_region {
             nested_field("loop_region", region.validate())?;
         }
-        Ok(())
+        if let Some(tempo) = &self.tempo {
+            nested_field("tempo", tempo.validate())?;
+        }
+        if let Some(cues) = &self.cues {
+            nested_field("cues", cues.validate())?;
+        }
+        nested_field("stingers", self.stingers.validate())?;
+        nested_field("virtualization", self.virtualization.validate())
     }
 }
 

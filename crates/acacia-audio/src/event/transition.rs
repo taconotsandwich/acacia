@@ -39,9 +39,33 @@ pub enum TransitionDestination {
         #[serde(default)]
         offset_seconds: f64,
     },
+    /// Another event asset takes over, entered at its marker or otherwise at
+    /// its entry cue. The destination's own timeline resolves the marker.
+    Event {
+        event: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        marker: Option<String>,
+        /// Nonnegative offset from the entry point.
+        #[serde(default)]
+        offset_seconds: f64,
+    },
 }
 
 impl TransitionDestination {
+    pub(super) fn event(&self) -> Option<&str> {
+        match self {
+            Self::Event { event, .. } => Some(event),
+            Self::Marker { .. } | Self::Region { .. } => None,
+        }
+    }
+
+    pub(super) fn event_mut(&mut self) -> Option<&mut String> {
+        match self {
+            Self::Event { event, .. } => Some(event),
+            Self::Marker { .. } | Self::Region { .. } => None,
+        }
+    }
+
     pub(super) fn resolve(&self, timeline: &Timeline) -> Result<f64, AudioError> {
         let invalid = |reason: &str| AudioError::InvalidEvent(reason.into());
         let (start, offset, end) = match self {
@@ -83,6 +107,16 @@ impl TransitionDestination {
                     *offset_seconds,
                     Some(f64::from(region.end)),
                 )
+            }
+            Self::Event {
+                event,
+                marker,
+                offset_seconds,
+            } => {
+                if event.is_empty() || marker.as_ref().is_some_and(String::is_empty) {
+                    return Err(invalid("destination must name an event and its marker"));
+                }
+                (0.0, *offset_seconds, None)
             }
         };
         let position = start + offset;
@@ -171,6 +205,11 @@ impl Timeline {
                     &format!("timeline.transitions[{index}].instrument"),
                     instrument.validate(),
                 )?;
+                if instrument.event.is_some() || instrument.crossfade.is_some() {
+                    return Err(invalid(format!(
+                        "[{index}].instrument must be a plain clip"
+                    )));
+                }
             }
             if transition.bridge_seconds.is_some_and(|seconds| {
                 !seconds.is_finite() || seconds <= 0.0 || transition.instrument.is_none()

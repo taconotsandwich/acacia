@@ -7,11 +7,13 @@ fn looping() -> AudioEventDefinition {
                 clip: "tone".into(),
                 volume: 0.25,
                 playback_rate: 1.0,
+                ..Default::default()
             },
             EventLayer {
                 clip: "tone".into(),
                 volume: 0.25,
                 playback_rate: 2.0,
+                ..Default::default()
             },
         ],
     });

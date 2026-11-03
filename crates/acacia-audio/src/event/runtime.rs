@@ -64,6 +64,7 @@ impl AudioEvents {
         definition: Arc<AudioEventDefinition>,
     ) -> Result<AudioEventId, AudioError> {
         definition.validate()?;
+        super::gate::check(&definition)?;
         if self.instances.len() + self.updating >= self.capacity {
             return Err(invalid("event capacity exhausted"));
         }

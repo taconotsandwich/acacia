@@ -82,6 +82,7 @@ fn instrument_copy_admission_is_atomic_and_superseded_storage_is_released() {
         clip: path.clone(),
         volume: 1.0,
         playback_rate: 1.0,
+        ..Default::default()
     });
     let id = begin(&mut h, definition);
     let memory = h.audio.memory();

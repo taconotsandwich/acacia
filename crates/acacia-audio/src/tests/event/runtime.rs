@@ -372,6 +372,8 @@ fn sequential_multi_keeps_selection_between_instances() {
     let definition = Arc::new(definition(Instrument::Multi {
         clips: vec!["one".into(), "two".into()],
         selection: SelectionMode::Sequential,
+        events: Vec::new(),
+        sequence: None,
     }));
     for expected_frames in [4, 8, 4] {
         let id = h.events.create(definition.clone()).unwrap();

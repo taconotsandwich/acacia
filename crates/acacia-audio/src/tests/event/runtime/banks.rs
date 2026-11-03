@@ -172,11 +172,13 @@ fn scheduled_start_retains_one_lease_per_bank_before_any_voice_exists() {
                     clip: reference.clone(),
                     volume: 1.0,
                     playback_rate: 1.0,
+                    ..Default::default()
                 },
                 EventLayer {
                     clip: reference,
                     volume: 1.0,
                     playback_rate: 1.0,
+                    ..Default::default()
                 },
             ],
         })))
@@ -248,6 +250,8 @@ fn failed_start_rolls_back_leases_without_stealing_or_changing_state() {
     data.instrument = Instrument::Multi {
         clips: vec![reference, "bank:0/missing".into()],
         selection: SelectionMode::Sequential,
+        events: Vec::new(),
+        sequence: None,
     };
     let missing = h.events.create(Arc::new(data)).unwrap();
     assert!(h.events.start(missing, Quantization::Immediate).is_err());

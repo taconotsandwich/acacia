@@ -70,11 +70,13 @@ fn loading_layers_keep_their_handle_storage_admitted_until_stopped() {
                     clip: "ready".into(),
                     volume: 1.0,
                     playback_rate: 1.0,
+                    ..Default::default()
                 },
                 EventLayer {
                     clip: "loading".into(),
                     volume: 1.0,
                     playback_rate: 1.0,
+                    ..Default::default()
                 },
             ],
         })))

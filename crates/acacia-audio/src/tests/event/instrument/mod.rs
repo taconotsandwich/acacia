@@ -32,6 +32,8 @@ fn empty_clip_lists_are_rejected() {
     let instrument = Instrument::Multi {
         clips: vec![],
         selection: SelectionMode::Sequential,
+        events: Vec::new(),
+        sequence: None,
     };
     let text = invalid_event_text(instrument.validate().unwrap_err());
     assert!(text.contains("clips"), "{text}");

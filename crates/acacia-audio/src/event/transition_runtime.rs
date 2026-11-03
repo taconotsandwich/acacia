@@ -351,7 +351,11 @@ impl AudioEvents {
             | Instrument::Single { .. }
             | Instrument::Multi { .. }
             | Instrument::Scatterer { .. }
-            | Instrument::Programmer { .. } => None,
+            | Instrument::Programmer { .. }
+            | Instrument::Switch(_)
+            | Instrument::Playlist(_)
+            | Instrument::MusicSwitch(_)
+            | Instrument::Dialogue(_) => None,
         };
         let options = super::voice_options::EventVoiceOptions {
             time_stretch: self.effective_time_stretch(instance),

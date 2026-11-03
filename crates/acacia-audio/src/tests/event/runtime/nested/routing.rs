@@ -135,11 +135,13 @@ fn nested_bus_inheritance_keeps_layer_pause_and_seek_on_the_selected_route() {
                 clip: "tone".into(),
                 volume: 0.5,
                 playback_rate: 1.0,
+                ..Default::default()
             },
             EventLayer {
                 clip: "tone".into(),
                 volume: 0.5,
                 playback_rate: 1.0,
+                ..Default::default()
             },
         ],
     };

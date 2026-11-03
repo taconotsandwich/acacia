@@ -11,12 +11,16 @@ use super::{
 };
 use crate::{AudioClip, AudioError, AudioMixer, AudioState, BeatClock};
 
+mod dialogue;
 mod layered;
 mod multi;
+mod music_switch;
+mod playlist;
 mod programmer;
 mod scatterer;
 mod single;
 mod spawn;
+mod switch;
 mod voices;
 
 /// What every instrument may need during one `AudioEvents::update`.
@@ -51,9 +55,9 @@ impl AudioEvents {
             } => self.update_nested(id, instance, tick, event, parameters),
             Instrument::Layered { layers } => self.update_layered(id, instance, tick, layers),
             Instrument::Single { clip } => self.update_single(id, instance, tick, clip),
-            Instrument::Multi { clips, selection } => {
-                self.update_multi(id, instance, tick, clips, *selection)
-            }
+            Instrument::Multi {
+                clips, selection, ..
+            } => self.update_multi(id, instance, tick, clips, *selection),
             Instrument::Scatterer {
                 clips,
                 interval_seconds,
@@ -69,6 +73,12 @@ impl AudioEvents {
                 *count,
             ),
             Instrument::Programmer { .. } => self.update_programmer(id, instance, tick),
+            Instrument::Switch(switch) => self.update_switch(id, instance, tick, switch),
+            Instrument::Playlist(playlist) => self.update_playlist(id, instance, tick, playlist),
+            Instrument::MusicSwitch(music_switch) => {
+                self.update_music_switch(id, instance, tick, music_switch)
+            }
+            Instrument::Dialogue(dialogue) => self.update_dialogue(id, instance, tick, dialogue),
         }
     }
 }

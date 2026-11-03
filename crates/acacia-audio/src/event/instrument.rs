@@ -1,5 +1,10 @@
 use serde::{Deserialize, Serialize};
 
+use super::parameter::{BuiltinParameter, ParameterDefinition};
+use super::{
+    DialogueEvent, LayerCrossfade, MusicPlaylist, MusicSwitchContainer, SequenceSettings,
+    SwitchContainer,
+};
 use crate::error::AudioError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -15,16 +20,44 @@ pub enum SelectionMode {
 /// the event controls. All layers start on the same DSP sample.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EventLayer {
+    /// Empty when `event` supplies the layer instead.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub clip: String,
     #[serde(default = "unity")]
     pub volume: f32,
     #[serde(default = "unity")]
     pub playback_rate: f32,
+    /// An event played as this layer, in place of a clip.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub event: Option<String>,
+    /// The parameter range over which this layer sounds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crossfade: Option<LayerCrossfade>,
+}
+
+impl Default for EventLayer {
+    fn default() -> Self {
+        Self {
+            clip: String::new(),
+            volume: 1.0,
+            playback_rate: 1.0,
+            event: None,
+            crossfade: None,
+        }
+    }
 }
 
 impl EventLayer {
     pub(super) fn validate(&self) -> Result<(), AudioError> {
-        non_empty("clip", &self.clip)?;
+        match &self.event {
+            Some(_) if !self.clip.is_empty() => {
+                return Err(AudioError::InvalidEvent(
+                    "event: a layer plays either a clip or an event".into(),
+                ));
+            }
+            Some(event) => non_empty("event", event)?,
+            None => non_empty("clip", &self.clip)?,
+        }
         if !self.volume.is_finite() || self.volume < 0.0 {
             return Err(AudioError::InvalidEvent(
                 "volume: must be finite and non-negative".into(),
@@ -34,6 +67,9 @@ impl EventLayer {
             return Err(AudioError::InvalidEvent(
                 "playback_rate: must be between 1/16 and 4".into(),
             ));
+        }
+        if let Some(crossfade) = &self.crossfade {
+            super::nested_field("crossfade", crossfade.validate())?;
         }
         Ok(())
     }
@@ -90,9 +126,16 @@ pub enum Instrument {
     Single {
         clip: String,
     },
+    /// Selects one entry per start. Clips come before events in selection order.
     Multi {
         clips: Vec<String>,
         selection: SelectionMode,
+        /// Event assets selectable alongside the clips.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        events: Vec<String>,
+        /// Playback of a sequential selection, which otherwise steps per start.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        sequence: Option<SequenceSettings>,
     },
     Scatterer {
         clips: Vec<String>,
@@ -103,6 +146,10 @@ pub enum Instrument {
     Programmer {
         name: String,
     },
+    Switch(SwitchContainer),
+    Playlist(MusicPlaylist),
+    MusicSwitch(MusicSwitchContainer),
+    Dialogue(DialogueEvent),
 }
 
 impl Instrument {
@@ -115,7 +162,13 @@ impl Instrument {
             | Self::Multi { .. }
             | Self::Scatterer { .. }
             | Self::Programmer { .. } => true,
-            Self::Command { .. } | Self::Snapshot { .. } | Self::Nested { .. } => false,
+            Self::Command { .. }
+            | Self::Snapshot { .. }
+            | Self::Nested { .. }
+            | Self::Switch(_)
+            | Self::Playlist(_)
+            | Self::MusicSwitch(_)
+            | Self::Dialogue(_) => false,
         }
     }
 
@@ -127,7 +180,11 @@ impl Instrument {
             | Self::Single { .. }
             | Self::Multi { .. }
             | Self::Scatterer { .. }
-            | Self::Programmer { .. } => true,
+            | Self::Programmer { .. }
+            | Self::Switch(_)
+            | Self::Playlist(_)
+            | Self::MusicSwitch(_)
+            | Self::Dialogue(_) => true,
             Self::Command { .. } | Self::Snapshot { .. } => false,
         }
     }
@@ -139,7 +196,11 @@ impl Instrument {
             | Self::Layered { .. }
             | Self::Single { .. }
             | Self::Multi { .. }
-            | Self::Programmer { .. } => true,
+            | Self::Programmer { .. }
+            | Self::Switch(_)
+            | Self::Playlist(_)
+            | Self::MusicSwitch(_)
+            | Self::Dialogue(_) => true,
             Self::Command { .. } | Self::Snapshot { .. } | Self::Scatterer { .. } => false,
         }
     }
@@ -154,7 +215,11 @@ impl Instrument {
             Self::Command { .. }
             | Self::Snapshot { .. }
             | Self::Nested { .. }
-            | Self::Scatterer { .. } => false,
+            | Self::Scatterer { .. }
+            | Self::Switch(_)
+            | Self::Playlist(_)
+            | Self::MusicSwitch(_)
+            | Self::Dialogue(_) => false,
         }
     }
 
@@ -168,7 +233,11 @@ impl Instrument {
             | Self::Nested { .. }
             | Self::Single { .. }
             | Self::Multi { .. }
-            | Self::Programmer { .. } => false,
+            | Self::Programmer { .. }
+            | Self::Switch(_)
+            | Self::Playlist(_)
+            | Self::MusicSwitch(_)
+            | Self::Dialogue(_) => false,
         }
     }
 
@@ -205,7 +274,28 @@ impl Instrument {
                 Ok(())
             }
             Self::Single { clip } => non_empty("clip", clip),
-            Self::Multi { clips, .. } => validate_clips(clips),
+            Self::Multi {
+                clips,
+                selection,
+                events,
+                sequence,
+            } => {
+                if events.is_empty() {
+                    validate_clips(clips)?;
+                } else {
+                    validate_entries("clips", clips)?;
+                    validate_entries("events", events)?;
+                }
+                if let Some(sequence) = sequence {
+                    if *selection != SelectionMode::Sequential {
+                        return Err(AudioError::InvalidEvent(
+                            "sequence: requires sequential selection".into(),
+                        ));
+                    }
+                    super::nested_field("sequence", sequence.validate())?;
+                }
+                Ok(())
+            }
             Self::Scatterer {
                 clips,
                 interval_seconds: (min, max),
@@ -236,6 +326,46 @@ impl Instrument {
                 Ok(())
             }
             Self::Programmer { name } => non_empty("name", name),
+            Self::Switch(switch) => switch.validate(),
+            Self::Playlist(playlist) => playlist.validate(),
+            Self::MusicSwitch(music_switch) => music_switch.validate(),
+            Self::Dialogue(dialogue) => dialogue.validate(),
+        }
+    }
+
+    /// Check what this instrument reads from the event's parameters.
+    pub(super) fn validate_parameter_references(
+        &self,
+        parameters: &[ParameterDefinition],
+    ) -> Result<(), AudioError> {
+        match self {
+            Self::Layered { layers } => {
+                for (index, layer) in layers.iter().enumerate() {
+                    let Some(crossfade) = &layer.crossfade else {
+                        continue;
+                    };
+                    let name = crossfade.parameter.as_str();
+                    if !parameters.iter().any(|parameter| parameter.name == name)
+                        && BuiltinParameter::from_name(name).is_err()
+                    {
+                        return Err(AudioError::InvalidEvent(format!(
+                            "layers[{index}].crossfade.parameter: unknown parameter '{name}'"
+                        )));
+                    }
+                }
+                Ok(())
+            }
+            Self::Switch(switch) => switch.validate_parameters(parameters),
+            Self::MusicSwitch(music_switch) => music_switch.validate_parameters(parameters),
+            Self::Dialogue(dialogue) => dialogue.validate_parameters(parameters),
+            Self::Command { .. }
+            | Self::Snapshot { .. }
+            | Self::Nested { .. }
+            | Self::Single { .. }
+            | Self::Multi { .. }
+            | Self::Scatterer { .. }
+            | Self::Programmer { .. }
+            | Self::Playlist(_) => Ok(()),
         }
     }
 }
@@ -255,9 +385,13 @@ fn validate_clips(clips: &[String]) -> Result<(), AudioError> {
             "clips: must reference at least one clip".to_string(),
         ));
     }
-    if let Some(index) = clips.iter().position(String::is_empty) {
+    validate_entries("clips", clips)
+}
+
+fn validate_entries(field: &str, entries: &[String]) -> Result<(), AudioError> {
+    if let Some(index) = entries.iter().position(String::is_empty) {
         return Err(AudioError::InvalidEvent(format!(
-            "clips[{index}]: must not be empty"
+            "{field}[{index}]: must not be empty"
         )));
     }
     Ok(())

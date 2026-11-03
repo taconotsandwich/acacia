@@ -39,6 +39,8 @@ fn footstep_event() -> AudioEventDefinition {
         instrument: Instrument::Multi {
             clips,
             selection: SelectionMode::RandomNoRepeat,
+            events: Vec::new(),
+            sequence: None,
         },
         parameters: vec![
             ParameterDefinition {
@@ -82,6 +84,7 @@ fn footstep_event() -> AudioEventDefinition {
                 end: 0.6,
             }],
             loop_region: None,
+            ..Default::default()
         },
         fade_in: crate::Fade::default(),
         fade_out: crate::Fade {
@@ -221,6 +224,8 @@ fn nested_errors_are_prefixed_with_their_section() {
     definition.instrument = Instrument::Multi {
         clips: vec![],
         selection: SelectionMode::Random,
+        events: Vec::new(),
+        sequence: None,
     };
     let text = invalid_event_text(definition.validate().unwrap_err());
     assert!(text.contains("instrument.clips"), "{text}");
@@ -255,6 +260,7 @@ fn asset_reference_walks_agree_on_every_instrument() {
         clip: clip.into(),
         volume: 1.0,
         playback_rate: 1.0,
+        ..Default::default()
     };
     let stop = |event: &str| EventCommand::StopEvent {
         event: event.into(),
@@ -319,6 +325,8 @@ fn asset_reference_walks_agree_on_every_instrument() {
             Instrument::Multi {
                 clips: clips(),
                 selection: SelectionMode::Random,
+                events: Vec::new(),
+                sequence: None,
             },
             vec!["first", "second"],
         ),

@@ -340,6 +340,7 @@ fn event_voices_retain_the_factory_resolved_at_creation_after_reregistration() {
                     clip: "tone".into(),
                     volume: 1.0,
                     playback_rate: 1.0,
+                    ..Default::default()
                 }],
             };
         }

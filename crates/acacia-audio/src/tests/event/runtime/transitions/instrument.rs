@@ -6,6 +6,7 @@ fn authored(layered: bool) -> AudioEventDefinition {
         clip: "sting".into(),
         volume: 0.25,
         playback_rate: 1.0,
+        ..Default::default()
     });
     data
 }
@@ -252,6 +253,7 @@ fn sixteen_destination_layers_can_start_with_one_instrument() {
                 clip: "short".into(),
                 volume: 1.0 / 16.0,
                 playback_rate: 1.0,
+                ..Default::default()
             };
             16
         ],

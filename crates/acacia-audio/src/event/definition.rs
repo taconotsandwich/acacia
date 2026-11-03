@@ -11,6 +11,7 @@ use crate::event::instrument::{EventLayer, Instrument};
 use crate::event::nested_field;
 use crate::event::parameter::{BuiltinParameter, ParameterDefinition};
 use crate::event::timeline::Timeline;
+use crate::event::transition::EventTransition;
 
 /// Which playing instance yields when an event is at `max_instances`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,7 +62,7 @@ pub struct AudioEventDefinition {
 /// Every asset reference of a definition, in one fixed order. Expanded for
 /// shared and exclusive access so that readers and importers cannot disagree.
 macro_rules! walk_asset_references {
-    ($definition:expr, $iter:ident, $event:ident, $reference:expr, $keep_ir:expr $(, $mutable:tt)?) => {{
+    ($definition:expr, $iter:ident, $event:ident, $children:ident, $reference:expr, $keep_ir:expr $(, $mutable:tt)?) => {{
         let AudioEventDefinition {
             instrument,
             timeline,
@@ -70,22 +71,43 @@ macro_rules! walk_asset_references {
         } = $definition;
         let mut single = None;
         let mut clips: & $($mutable)? [String] = & $($mutable)? [];
+        let mut events: & $($mutable)? [String] = & $($mutable)? [];
         let mut layers: & $($mutable)? [EventLayer] = & $($mutable)? [];
+        let mut children = Vec::new();
         match instrument {
             Instrument::Command { command } => single = command.$event(),
             Instrument::Snapshot { snapshot, .. } => single = Some($reference(snapshot)),
             Instrument::Nested { event, .. } => single = Some($reference(event)),
             Instrument::Layered { layers: all } => layers = all,
             Instrument::Single { clip } => single = Some($reference(clip)),
-            Instrument::Multi { clips: all, .. } | Instrument::Scatterer { clips: all, .. } => {
-                clips = all
+            Instrument::Multi {
+                clips: all,
+                events: named,
+                ..
+            } => {
+                clips = all;
+                events = named;
             }
+            Instrument::Scatterer { clips: all, .. } => clips = all,
             Instrument::Programmer { .. } => {}
+            Instrument::Switch(switch) => children = switch.$children(),
+            Instrument::Playlist(playlist) => children = playlist.$children(),
+            Instrument::MusicSwitch(music_switch) => children = music_switch.$children(),
+            Instrument::Dialogue(dialogue) => children = dialogue.$children(),
         }
         single
             .into_iter()
             .chain(clips.$iter().map($reference))
-            .chain(layers.$iter().map(|layer| $reference(& $($mutable)? layer.clip)))
+            .chain(events.$iter().map($reference))
+            .chain(layers.$iter().map(|layer| {
+                let EventLayer { clip, event, .. } = layer;
+                match event {
+                    Some(event) => $reference(event),
+                    None => $reference(clip),
+                }
+            }))
+            .chain(children)
+            .chain(timeline.stingers.$children())
             .chain(
                 timeline
                     .actions
@@ -96,8 +118,17 @@ macro_rules! walk_asset_references {
                 timeline
                     .transitions
                     .$iter()
-                    .flat_map(|transition| transition.instrument.$iter())
-                    .map(|instrument| $reference(& $($mutable)? instrument.clip)),
+                    .flat_map(|transition| {
+                        let EventTransition {
+                            instrument,
+                            destination,
+                            ..
+                        } = transition;
+                        instrument
+                            .$iter()
+                            .map(|instrument| $reference(& $($mutable)? instrument.clip))
+                            .chain(destination.$event())
+                    }),
             )
             .chain(
                 effects
@@ -122,7 +153,7 @@ impl Asset for AudioEventDefinition {
 
 impl AudioEventDefinition {
     pub fn asset_references(&self) -> impl Iterator<Item = &str> {
-        walk_asset_references!(self, iter, event, String::as_str, |_| true)
+        walk_asset_references!(self, iter, event, references, String::as_str, |_| true)
     }
 
     /// Asset references used by importers, including per-voice impulse responses.
@@ -132,6 +163,7 @@ impl AudioEventDefinition {
             self,
             iter_mut,
             event_mut,
+            references_mut,
             std::convert::identity,
             |ir: &&mut String| !ir.is_empty(),
             mut
@@ -195,6 +227,11 @@ impl AudioEventDefinition {
             ));
         }
         self.validate_parameters()?;
+        nested_field(
+            "instrument",
+            self.instrument
+                .validate_parameter_references(&self.parameters),
+        )?;
         self.validate_automation()?;
         if self.modulators.len() > crate::MAX_MODULATORS {
             return Err(AudioError::InvalidEvent(
@@ -279,8 +316,8 @@ impl AudioEventDefinition {
             let defined = self
                 .parameters
                 .iter()
-                .any(|parameter| parameter.name == name);
-            if !defined && BuiltinParameter::from_name(name).is_err() {
+                .find(|parameter| parameter.name == name);
+            if defined.is_none() && BuiltinParameter::from_name(name).is_err() {
                 let builtins: Vec<&str> = BuiltinParameter::ALL
                     .into_iter()
                     .map(BuiltinParameter::name)
@@ -290,6 +327,10 @@ impl AudioEventDefinition {
                      defined by the event nor one of the built-ins {builtins:?}"
                 )));
             }
+            nested_field(
+                &format!("automation[{index}].target"),
+                automation.target.validate(&self.instrument, defined),
+            )?;
         }
         Ok(())
     }

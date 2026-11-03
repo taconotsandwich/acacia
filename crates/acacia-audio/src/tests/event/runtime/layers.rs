@@ -7,11 +7,13 @@ fn layered() -> AudioEventDefinition {
                 clip: "short".into(),
                 volume: 0.25,
                 playback_rate: 1.0,
+                ..Default::default()
             },
             EventLayer {
                 clip: "long".into(),
                 volume: 0.5,
                 playback_rate: 2.0,
+                ..Default::default()
             },
         ],
     })
@@ -67,7 +69,8 @@ fn layered_definition_roundtrips_validates_and_rewrites_assets() {
                 EventLayer {
                     clip: "tone".into(),
                     volume: 1.0,
-                    playback_rate: 1.0
+                    playback_rate: 1.0,
+                    ..Default::default()
                 };
                 count
             ],
@@ -344,7 +347,8 @@ fn group_admission_and_render_neither_allocate_nor_free_memory() {
             EventLayer {
                 clip: "short".into(),
                 volume: 0.1,
-                playback_rate: 1.0
+                playback_rate: 1.0,
+                ..Default::default()
             };
             16
         ],

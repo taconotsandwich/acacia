@@ -1,0 +1,91 @@
+use glam::Vec3;
+use serde::{Deserialize, Serialize};
+
+use super::invalid;
+use crate::AudioError;
+
+const MAX_EMITTER_POSITIONS: usize = 64;
+
+/// Image-source early reflections from declared geometry.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AudioReflectSettings {
+    pub enabled: bool,
+    /// Bounces followed from the source, from one to four.
+    pub max_order: u8,
+    pub max_reflections: u16,
+    pub max_distance: f32,
+    pub level_db: f32,
+}
+
+impl Default for AudioReflectSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            max_order: 1,
+            max_reflections: 16,
+            max_distance: 100.0,
+            level_db: 0.0,
+        }
+    }
+}
+
+impl AudioReflectSettings {
+    /// Fails while the runtime cannot render reflections.
+    pub fn require_runtime_support() -> Result<(), AudioError> {
+        crate::event::gate::reflect::reflections()
+    }
+
+    pub fn validate(&self) -> Result<(), AudioError> {
+        if !(1..=4).contains(&self.max_order) {
+            return Err(invalid("max_order: must be between 1 and 4"));
+        }
+        if self.max_reflections == 0 {
+            return Err(invalid("max_reflections: must be at least 1"));
+        }
+        if !(self.max_distance.is_finite() && self.max_distance > 0.0) {
+            return Err(invalid("max_distance: must be finite and positive"));
+        }
+        if !self.level_db.is_finite() {
+            return Err(invalid("level_db: must be finite"));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MultiPositionMode {
+    /// One source at the position nearest the listener.
+    #[default]
+    SingleSource,
+    /// One source per position, summed for the cost of one voice.
+    MultiSource,
+}
+
+/// One voice heard from several places.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MultiPositionEmitter {
+    pub positions: Vec<Vec3>,
+    #[serde(default)]
+    pub mode: MultiPositionMode,
+}
+
+impl MultiPositionEmitter {
+    /// Fails while the runtime cannot render several positions.
+    pub fn require_runtime_support() -> Result<(), AudioError> {
+        crate::event::gate::reflect::multi_position()
+    }
+
+    pub fn validate(&self) -> Result<(), AudioError> {
+        if self.positions.is_empty() || self.positions.len() > MAX_EMITTER_POSITIONS {
+            return Err(invalid(format!(
+                "positions: must hold one to {MAX_EMITTER_POSITIONS} positions"
+            )));
+        }
+        if let Some(index) = self.positions.iter().position(|point| !point.is_finite()) {
+            return Err(invalid(format!("positions[{index}]: must be finite")));
+        }
+        Ok(())
+    }
+}

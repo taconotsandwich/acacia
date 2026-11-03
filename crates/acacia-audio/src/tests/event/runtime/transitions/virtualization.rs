@@ -72,6 +72,7 @@ fn virtual_crossfades_and_bridges_keep_timeline_markers_and_promote_at_the_live_
                     clip: "bridge".into(),
                     volume: 0.25,
                     playback_rate: 1.0,
+                    ..Default::default()
                 });
                 transition.bridge_seconds = Some(0.002);
             }

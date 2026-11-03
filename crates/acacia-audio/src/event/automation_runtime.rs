@@ -55,6 +55,11 @@ impl AudioEvents {
                         )?;
                     }
                 }
+                AutomationTarget::LayerVolume { .. }
+                | AutomationTarget::LayerPlaybackRate { .. }
+                | AutomationTarget::BusVolume { .. }
+                | AutomationTarget::BusSendLevel { .. }
+                | AutomationTarget::BusEffectParam { .. } => {}
             }
         }
         Ok((

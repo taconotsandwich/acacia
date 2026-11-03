@@ -189,11 +189,13 @@ fn layered_starts_and_transition_replacements_use_current_parameter_mapping() {
                     clip: "tone".into(),
                     volume: 1.0,
                     playback_rate: 1.0,
+                    ..Default::default()
                 },
                 EventLayer {
                     clip: "tone".into(),
                     volume: 1.0,
                     playback_rate: 0.5,
+                    ..Default::default()
                 },
             ],
         },
