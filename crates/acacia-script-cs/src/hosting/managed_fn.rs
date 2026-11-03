@@ -91,6 +91,7 @@ managed_fn! {
     unsafe extern "C" fn(u64, *const u8, u64, i32, *mut u64) -> i32,
     extern "C" fn() -> u64,
     extern "C" fn() -> f32,
+    extern "C" fn(i32),
     extern "C" fn(i32) -> u64,
     extern "C" fn(i32, i32) -> i32,
     extern "C" fn(u64),
@@ -106,6 +107,7 @@ managed_fn! {
     extern "C" fn(u64, i32, u32) -> i32,
     extern "C" fn(u64, f32, f32) -> i32,
     extern "C" fn(u64, u64, u16) -> i32,
+    extern "C" fn(u64, u64, u32, u64) -> i32,
 }
 
 /// Convert a function pointer the .NET host returned into its typed form.

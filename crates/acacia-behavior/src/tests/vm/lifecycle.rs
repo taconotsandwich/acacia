@@ -266,7 +266,7 @@ fn state_leaves_carry_the_identity_of_their_state_activation() {
     loop {
         pending = match pending {
             VmYield::Complete(_) => break,
-            VmYield::TaskExited(_) | VmYield::StateChanged(_) => {
+            VmYield::TaskExited(_) | VmYield::StateChanged(_) | VmYield::Feedback(_) => {
                 vm.continue_event().expect("event delivered")
             }
             VmYield::Leaf(request) => match request.kind {
@@ -288,7 +288,7 @@ fn state_leaves_carry_the_identity_of_their_state_activation() {
     loop {
         pending = match pending {
             VmYield::Complete(_) => break,
-            VmYield::TaskExited(_) | VmYield::StateChanged(_) => {
+            VmYield::TaskExited(_) | VmYield::StateChanged(_) | VmYield::Feedback(_) => {
                 vm.continue_event().expect("event delivered")
             }
             VmYield::Leaf(request) => {
@@ -333,7 +333,9 @@ fn replacement_tears_down_under_the_old_revision_before_the_new_graph_activates(
                 driver.vm.continue_event().expect("exit delivered")
             }
             VmYield::Leaf(_) => driver.vm.submit(LeafResult::Action).expect("exit action"),
-            VmYield::StateChanged(_) => panic!("replacement enters no state during teardown"),
+            VmYield::StateChanged(_) | VmYield::Feedback(_) => {
+                panic!("replacement enters no state and delivers no outcome during teardown")
+            }
         };
     }
     assert_eq!(driver.vm.graph_revision(), 2);

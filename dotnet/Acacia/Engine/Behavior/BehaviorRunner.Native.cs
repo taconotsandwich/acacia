@@ -57,6 +57,51 @@ public sealed partial class BehaviorRunner
         return next;
     }
 
+    private unsafe FfiBehaviorYield StepNative(BehaviorClock clock, ulong step, float dt)
+    {
+        FfiBehaviorYield next = default;
+        StatusCode status = NativeMethods.acacia_behavior_step(
+            _owner.Entity,
+            _owner.ScriptTypeId,
+            _owner.AttachmentIdentity,
+            _handle,
+            (byte)clock,
+            step,
+            dt,
+            (IntPtr)(&next));
+        ThrowIfNativeFailed(status, "Native behavior step failed");
+        return next;
+    }
+
+    private void ConfigureClockNative(BehaviorClock clock, uint tickInterval, PausePolicy pausePolicy)
+    {
+        StatusCode status = NativeMethods.acacia_behavior_configure_clock(
+            _owner.Entity,
+            _owner.ScriptTypeId,
+            _owner.AttachmentIdentity,
+            _handle,
+            (byte)clock,
+            tickInterval,
+            (byte)pausePolicy);
+        ThrowIfNativeFailed(status, "Native behavior clock configuration failed");
+    }
+
+    private unsafe StatusCode PostFeedbackNative(ulong execution, uint kind, ulong value, out byte result)
+    {
+        byte written = 0;
+        StatusCode status = NativeMethods.acacia_behavior_post_feedback(
+            _owner.Entity,
+            _owner.ScriptTypeId,
+            _owner.AttachmentIdentity,
+            _handle,
+            execution,
+            kind,
+            value,
+            (IntPtr)(&written));
+        result = written;
+        return status;
+    }
+
     private unsafe FfiBehaviorYield ResumeConditionNative(bool value)
     {
         FfiBehaviorYield next = default;
@@ -239,7 +284,13 @@ public sealed partial class BehaviorRunner
             _active.GetRootState(state.PreviousState, "previous"),
             statusValue,
             ReadBool(state.Paused, "paused flag"),
-            ReadPhase(state.Phase));
+            ReadPhase(state.Phase),
+            ReadClock(state.Clock),
+            state.TickInterval,
+            state.TickPhase,
+            ReadPausePolicy(state.PausePolicy),
+            state.RejectedTicks,
+            state.DroppedFeedback);
     }
 
     private unsafe byte[] CopySnapshotNative()
@@ -326,6 +377,24 @@ public sealed partial class BehaviorRunner
             : throw new InvalidOperationException(
                 $"Native behavior reported invalid execution phase {value}.");
 
+    private static BehaviorClock ReadClock(byte value) =>
+        value <= (byte)BehaviorClock.Fixed
+            ? (BehaviorClock)value
+            : throw new InvalidOperationException(
+                $"Native behavior reported invalid clock {value}.");
+
+    private static PausePolicy ReadPausePolicy(byte value) =>
+        value <= (byte)PausePolicy.CatchUp
+            ? (PausePolicy)value
+            : throw new InvalidOperationException(
+                $"Native behavior reported invalid pause policy {value}.");
+
+    private static FeedbackResult ReadFeedbackResult(byte value) =>
+        value <= (byte)FeedbackResult.QueueFull
+            ? (FeedbackResult)value
+            : throw new InvalidOperationException(
+                $"Native behavior reported invalid feedback result {value}.");
+
     private static bool ReadBool(byte value, string field) => value switch
     {
         0 => false,
@@ -336,8 +405,7 @@ public sealed partial class BehaviorRunner
 
     private static void ValidateStatePadding(FfiBehaviorState state)
     {
-        if (state.Reserved0 != 0 || state.Reserved1 != 0 || state.Reserved2 != 0 ||
-            state.Reserved3 != 0 || state.Reserved4 != 0)
+        if (state.Reserved0 != 0 || state.Reserved1 != 0 || state.Reserved2 != 0)
         {
             throw new InvalidOperationException(
                 "Native behavior state contained non-zero reserved bytes.");
@@ -351,13 +419,25 @@ public sealed partial class BehaviorRunner
             string? previousState,
             LayerStatus status,
             bool isPaused,
-            ExecutionPhase phase)
+            ExecutionPhase phase,
+            BehaviorClock clock,
+            uint tickInterval,
+            uint tickPhase,
+            PausePolicy pausePolicy,
+            uint rejectedTicks,
+            uint droppedFeedback)
         {
             CurrentState = currentState;
             PreviousState = previousState;
             Status = status;
             IsPaused = isPaused;
             Phase = phase;
+            Clock = clock;
+            TickInterval = tickInterval;
+            TickPhase = tickPhase;
+            PausePolicy = pausePolicy;
+            RejectedTicks = rejectedTicks;
+            DroppedFeedback = droppedFeedback;
         }
 
         internal string? CurrentState { get; }
@@ -369,5 +449,17 @@ public sealed partial class BehaviorRunner
         internal bool IsPaused { get; }
 
         internal ExecutionPhase Phase { get; }
+
+        internal BehaviorClock Clock { get; }
+
+        internal uint TickInterval { get; }
+
+        internal uint TickPhase { get; }
+
+        internal PausePolicy PausePolicy { get; }
+
+        internal uint RejectedTicks { get; }
+
+        internal uint DroppedFeedback { get; }
     }
 }

@@ -337,6 +337,7 @@ files = [
   "Behavior/BehaviorDebug.cs",
   "Behavior/BehaviorDescriptor.cs",
   "Behavior/BehaviorEnums.cs",
+  "Behavior/BehaviorFeedbackEventArgs.cs",
   "Behavior/BehaviorGraphAsset.cs",
   "Behavior/BehaviorGraphShapeValidator.cs",
   "Behavior/BehaviorGuards.cs",

@@ -115,11 +115,14 @@ internal struct FfiBehaviorYield
 {
     public ulong GraphRevision;
     public ulong Execution;
+    public ulong OutcomeValue;
     public uint LeafIndex;
     public uint RegionIndex;
     public int FromState;
     public uint ToState;
     public int Priority;
+    public uint OutcomeKind;
+    public float DeltaTime;
     public byte Kind;
     public byte Status;
     public byte LeafKind;
@@ -138,14 +141,18 @@ internal struct FfiBehaviorState
     public ulong GraphRevision;
     public int CurrentState;
     public int PreviousState;
+    public uint TickInterval;
+    public uint TickPhase;
+    public uint RejectedTicks;
+    public uint DroppedFeedback;
     public byte Status;
     public byte Paused;
     public byte Phase;
+    public byte Clock;
+    public byte PausePolicy;
     public byte Reserved0;
     public byte Reserved1;
     public byte Reserved2;
-    public byte Reserved3;
-    public byte Reserved4;
 }
 
 #endif

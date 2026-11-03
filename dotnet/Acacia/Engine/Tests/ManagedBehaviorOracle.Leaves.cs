@@ -83,6 +83,7 @@ internal sealed partial class ManagedBehaviorOracle
             if (status != LayerStatus.Running)
             {
                 IsActive = false;
+                Runner.EndExecution(_execution);
                 Runner.RaiseTaskExit(Node.LeafName!, _execution, status, ExitCause.Completed);
             }
 
@@ -94,6 +95,7 @@ internal sealed partial class ManagedBehaviorOracle
             if (IsActive)
             {
                 IsActive = false;
+                Runner.EndExecution(_execution);
                 Runner.RaiseTaskExit(
                     Node.LeafName!,
                     _execution,

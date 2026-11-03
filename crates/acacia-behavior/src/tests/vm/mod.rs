@@ -1,4 +1,6 @@
+mod clock;
 mod driver;
+mod feedback;
 mod lifecycle;
 
 use crate::{

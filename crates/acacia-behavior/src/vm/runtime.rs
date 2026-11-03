@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use std::sync::Arc;
 
 use crate::bt::{BtResponse, BtRuntimeNodeId};
@@ -7,8 +8,9 @@ use crate::{
 };
 
 use super::arena::{RegionCompletion, RegionMachine, RegionRequest, RuntimeArena, RuntimeId};
+use super::clock::ClockState;
 use super::drive::{Continuation, leaf_index};
-use super::{LeafResult, TaskExit, VmError, VmYield};
+use super::{LeafResult, TaskExit, VmError, VmFeedback, VmYield};
 
 #[derive(Clone, Debug)]
 pub struct BehaviorVm {
@@ -19,6 +21,9 @@ pub struct BehaviorVm {
     pub(super) phase: ExecutionPhase,
     pub(super) paused: bool,
     pub(super) next_execution: u64,
+    pub(super) clock: ClockState,
+    pub(super) feedback: VecDeque<VmFeedback>,
+    pub(super) dropped_feedback: u32,
     pub(super) operation: Option<Operation>,
     pub(super) pending: Option<ExternalPending>,
 }
@@ -32,6 +37,10 @@ pub(super) struct Operation {
 
 #[derive(Clone, Debug)]
 pub(super) enum TopOperation {
+    Feedback {
+        delta_time: f32,
+        remaining: usize,
+    },
     Tick,
     ForceState,
     Reset,
@@ -61,6 +70,7 @@ pub(super) enum ExternalPending {
         status: LayerStatus,
     },
     BtLeafAbort(RuntimeId),
+    Feedback,
 }
 
 pub(super) enum TopCompletion {
@@ -80,6 +90,9 @@ impl BehaviorVm {
             phase: ExecutionPhase::Active,
             paused: false,
             next_execution: 1,
+            clock: ClockState::default(),
+            feedback: VecDeque::new(),
+            dropped_feedback: 0,
             operation: None,
             pending: None,
         }
@@ -109,17 +122,7 @@ impl BehaviorVm {
         &self.arena
     }
 
-    pub fn begin_tick(&mut self, delta_time: f32) -> Result<VmYield, VmError> {
-        self.require_idle()?;
-        if !delta_time.is_finite() || delta_time < 0.0 {
-            return Err(VmError::InvalidDeltaTime);
-        }
-        match self.phase {
-            ExecutionPhase::Stopped => return Err(VmError::NotActive),
-            ExecutionPhase::Finished => return Ok(VmYield::Complete(self.status)),
-            ExecutionPhase::Active if self.paused => return Ok(VmYield::Complete(self.status)),
-            ExecutionPhase::Active => {}
-        }
+    pub(super) fn begin_root_tick(&mut self, delta_time: f32) -> Result<VmYield, VmError> {
         let root = self.arena.root();
         let request = self.arena.begin_tick(root, delta_time)?;
         self.operation = Some(Operation {
@@ -243,7 +246,8 @@ impl BehaviorVm {
             (
                 ExternalPending::FsmStateChange(_)
                 | ExternalPending::BtLeafAbort(_)
-                | ExternalPending::BtTaskExit { .. },
+                | ExternalPending::BtTaskExit { .. }
+                | ExternalPending::Feedback,
                 _,
             ) => return Err(VmError::NotWaitingForLeaf),
             _ => return Err(VmError::WrongLeafResultKind),
@@ -264,6 +268,7 @@ impl BehaviorVm {
             ExternalPending::BtTaskExit { runtime, status } => {
                 self.arena.resume_bt(runtime, BtResponse::Task(status))?
             }
+            ExternalPending::Feedback => return self.continue_feedback(),
             _ => return Err(VmError::NotWaitingForEvent),
         };
         self.pending = None;
@@ -273,6 +278,12 @@ impl BehaviorVm {
     pub(super) fn cancel_suspended(&mut self) -> Result<(), VmError> {
         let operation = self.operation.take().ok_or(VmError::NoOperation)?;
         self.pending = None;
+        self.clock.evaluation_delta = 0.0;
+        if let TopOperation::Feedback { delta_time, .. } = operation.top {
+            // The evaluation never started, so its time and undelivered outcomes wait for the next.
+            self.clock.pending_delta += delta_time;
+            return Ok(());
+        }
         self.arena.cancel(operation.current)?;
         for continuation in operation.continuations.iter().rev() {
             self.arena.cancel(continuation.parent())?;
@@ -297,7 +308,11 @@ impl BehaviorVm {
             .take()
             .expect("behavior operation disappeared");
         match operation.top {
+            TopOperation::Feedback { .. } => Err(VmError::RuntimeInvariant(
+                "feedback delivery completed a region operation",
+            )),
             TopOperation::Tick => {
+                self.clock.evaluation_delta = 0.0;
                 let RegionCompletion::Tick(status) = completion else {
                     return Err(VmError::RuntimeInvariant(
                         "root tick completed with the wrong operation",
@@ -342,6 +357,7 @@ impl BehaviorVm {
                 }
                 self.status = LayerStatus::Running;
                 self.phase = ExecutionPhase::Active;
+                self.clock.pending_delta = 0.0;
                 Ok(TopCompletion::Yield(VmYield::Complete(self.status)))
             }
             TopOperation::Swap {
@@ -358,6 +374,7 @@ impl BehaviorVm {
                 self.arena = RuntimeArena::new(&self.graph);
                 self.status = LayerStatus::Running;
                 self.phase = ExecutionPhase::Active;
+                self.clock.pending_delta = 0.0;
                 if let Some(state) = preserve_state
                     && let Some(state_id) = self.root_state_id(&state)
                 {
@@ -434,9 +451,11 @@ impl TopOperation {
             Self::Stop(cause) => *cause,
             Self::Release => ExitCause::OwnerLost,
             Self::Swap { .. } => ExitCause::Replaced,
-            Self::Tick | Self::ForceState | Self::Finish(_) | Self::SwapForce => {
-                ExitCause::Preempted
-            }
+            Self::Feedback { .. }
+            | Self::Tick
+            | Self::ForceState
+            | Self::Finish(_)
+            | Self::SwapForce => ExitCause::Preempted,
         }
     }
 }

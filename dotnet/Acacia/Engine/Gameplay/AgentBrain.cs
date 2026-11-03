@@ -8,7 +8,8 @@ namespace Acacia.Engine.Gameplay;
 /// <summary>
 /// An ECS-resident, self-ticking behavior brain. Attach a concrete subclass that declares its leaves
 /// with <c>[Condition]</c>/<c>[Task]</c>/<c>[Action]</c> (the source generator binds them), assign a
-/// <see cref="BehaviorGraphAsset"/>, and the engine's script Update will drive the graph each frame.
+/// <see cref="BehaviorGraphAsset"/>, and the engine drives the graph from the clock the brain owns,
+/// every frame by default.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -19,9 +20,20 @@ namespace Acacia.Engine.Gameplay;
 /// </para>
 /// <para>
 /// <b>Deferred graph swaps.</b> <see cref="SetGraph"/> validates the candidate graph immediately and
-/// returns whether it is compatible, but defers the actual swap to the top of the next
-/// <see cref="IUpdate.Update"/>. This makes it safe to request a swap from inside a leaf: the running
-/// graph is never mutated mid-tick.
+/// returns whether it is compatible, but defers the actual swap to the next tick of the brain's
+/// clock. This makes it safe to request a swap from inside a leaf: the running graph is never mutated
+/// mid-tick.
+/// </para>
+/// <para>
+/// <b>Clocks.</b> Exactly one source advances a brain: the frame update, the fixed update, or a script
+/// calling <see cref="Tick"/>. Any other attempt is refused and counted in <see cref="RejectedTicks"/>,
+/// so a graph cannot advance twice in one step. A tick interval above 1 evaluates less often than the
+/// clock runs, on a phase that is stable per instance, and <see cref="DeltaTime"/> covers the skipped time.
+/// </para>
+/// <para>
+/// <b>Feedback.</b> Other systems report results with <see cref="PostFeedback"/>, naming the activation
+/// from <see cref="LeafExecution"/>. Outcomes reach <see cref="OnFeedback"/> at the start of a later
+/// evaluation, in order, so a report can never re-enter the running graph.
 /// </para>
 /// <para>
 /// <b>Lifecycle.</b> Disabling the brain stops its execution, because a disabled brain no longer
@@ -33,17 +45,26 @@ namespace Acacia.Engine.Gameplay;
 /// <see cref="Scratch"/> for graph-private working memory.
 /// </para>
 /// </remarks>
-public abstract class AgentBrain : AcaciaScript, IUpdate, IOnEnable, IOnDisable, IOnDestroy
+public abstract class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, IOnEnable, IOnDisable, IOnDestroy
 {
     [SerializeField]
     protected AssetRef<BehaviorGraphAsset> _graph;
+
+    [SerializeField]
+    protected BehaviorClock _clock = BehaviorClock.Frame;
+
+    [SerializeField]
+    protected uint _tickInterval = 1;
+
+    [SerializeField]
+    protected PausePolicy _pausePolicy = PausePolicy.Freeze;
 
     private BehaviorRunner? _runner;
     private BehaviorGraphAsset? _activeAsset;
     private bool _initialized;
     private bool _stoppedByDisable;
 
-    // A swap requested via SetGraph, applied at the top of the next Update.
+    // A swap requested via SetGraph, applied at the next tick of the brain's clock.
     private PendingSwap? _pendingSwap;
 
     /// <summary>Raised after any FSM region within this brain's graph transitions between states.</summary>
@@ -54,6 +75,9 @@ public abstract class AgentBrain : AcaciaScript, IUpdate, IOnEnable, IOnDisable,
 
     /// <summary>Raised once for every task that started, when that activation ends (forwarded from the runner).</summary>
     public event EventHandler<TaskExitEventArgs>? OnTaskExit;
+
+    /// <summary>Raised for each posted outcome at the start of the evaluation that receives it (forwarded from the runner).</summary>
+    public event EventHandler<FeedbackEventArgs>? OnFeedback;
 
     /// <summary>Gets or sets the assigned graph asset reference. Assigning routes through <see cref="SetGraph"/>.</summary>
     /// <remarks>
@@ -94,6 +118,24 @@ public abstract class AgentBrain : AcaciaScript, IUpdate, IOnEnable, IOnDisable,
     /// <summary>Gets whether ticks are frozen by <see cref="Pause"/>.</summary>
     public bool IsPaused => _runner?.IsPaused ?? false;
 
+    /// <summary>Gets the clock that owns this brain's execution.</summary>
+    public BehaviorClock Clock => _clock;
+
+    /// <summary>Gets how many steps of an automatic clock make one evaluation.</summary>
+    public uint TickInterval => _tickInterval;
+
+    /// <summary>Gets this instance's stable offset within <see cref="TickInterval"/>, or zero before initialization.</summary>
+    public uint TickPhase => _runner?.TickPhase ?? 0;
+
+    /// <summary>Gets what happens to the time that passes while this brain is paused.</summary>
+    public PausePolicy PausePolicy => _pausePolicy;
+
+    /// <summary>Gets how many ticks were refused because another source owns the clock or the step already advanced.</summary>
+    public uint RejectedTicks => _runner?.RejectedTicks ?? 0;
+
+    /// <summary>Gets how many accepted outcomes were dropped because their activation ended before delivery.</summary>
+    public uint DroppedFeedback => _runner?.DroppedFeedback ?? 0;
+
     /// <summary>
     /// Gets a value indicating whether the leaf currently being ticked became active this tick. Only
     /// meaningful when queried from within one of this brain's task leaves.
@@ -106,22 +148,64 @@ public abstract class AgentBrain : AcaciaScript, IUpdate, IOnEnable, IOnDisable,
     /// </summary>
     protected ulong LeafExecution => _runner?.LeafExecution ?? 0;
 
-    /// <summary>Gets the elapsed time, in seconds, of the current frame (convenience for leaves).</summary>
-    protected float DeltaTime => Time.DeltaTime;
+    /// <summary>
+    /// Gets the time, in seconds, the evaluation running the current leaf covers, including steps a lower
+    /// tick rate skipped (convenience for leaves).
+    /// </summary>
+    protected float DeltaTime => _runner?.LeafDeltaTime ?? Time.DeltaTime;
 
     /// <summary>Gets the per-brain blackboard for graph-private working memory.</summary>
     protected Blackboard Scratch { get; } = new();
 
-    /// <summary>Drives the graph by one tick, after applying any pending deferred graph swap.</summary>
-    void IUpdate.Update()
+    /// <summary>Advances a frame-driven brain.</summary>
+    void IUpdate.Update() => Advance(BehaviorClock.Frame, Time.FrameCount, Time.DeltaTime);
+
+    /// <summary>Advances a fixed-driven brain.</summary>
+    void IFixedUpdate.FixedUpdate() => Advance(BehaviorClock.Fixed, Time.FixedTickCount, Time.FixedDeltaTime);
+
+    /// <summary>Advances a manually driven brain by one evaluation, after applying any pending deferred graph swap.</summary>
+    /// <exception cref="InvalidOperationException">
+    /// The brain has no graph, or another clock owns it. The refusal is also counted in <see cref="RejectedTicks"/>.
+    /// </exception>
+    public void Tick(float dt)
     {
         EnsureInitialized();
-        ApplyPendingSwap();
-        if (_runner is { } runner && runner.Phase != ExecutionPhase.Stopped)
+        if (_clock == BehaviorClock.Manual)
         {
-            runner.Tick(Time.DeltaTime);
+            ApplyPendingSwap();
         }
+
+        RequireRunner().Tick(dt);
     }
+
+    /// <summary>
+    /// Assigns the clock that owns this brain's execution. The configuration survives restarts and
+    /// graph replacement.
+    /// </summary>
+    /// <param name="clock">The only source allowed to advance the brain.</param>
+    /// <param name="tickInterval">How many steps make one evaluation. A manual clock always evaluates, so it must be 1.</param>
+    /// <param name="pausePolicy">What happens to the time that passes while paused.</param>
+    public void ConfigureClock(
+        BehaviorClock clock,
+        uint tickInterval = 1,
+        PausePolicy pausePolicy = PausePolicy.Freeze)
+    {
+        BehaviorGuards.RequireClock(clock, tickInterval, pausePolicy);
+        _clock = clock;
+        _tickInterval = tickInterval;
+        _pausePolicy = pausePolicy;
+        _runner?.ConfigureClock(clock, tickInterval, pausePolicy);
+    }
+
+    /// <summary>
+    /// Queues an outcome for an activation, to be delivered through <see cref="OnFeedback"/> at the start
+    /// of a later evaluation. Posting never runs the graph.
+    /// </summary>
+    /// <param name="execution">The activation, as <see cref="LeafExecution"/> reported it.</param>
+    /// <param name="kind">The sender's outcome kind.</param>
+    /// <param name="value">The sender's outcome value.</param>
+    public FeedbackResult PostFeedback(ulong execution, uint kind, ulong value) =>
+        _runner?.PostFeedback(execution, kind, value) ?? FeedbackResult.StaleExecution;
 
     /// <summary>Starts a new execution when this brain's own disable stopped the previous one.</summary>
     void IOnEnable.OnEnable()
@@ -229,8 +313,7 @@ public abstract class AgentBrain : AcaciaScript, IUpdate, IOnEnable, IOnDisable,
     /// <summary>
     /// Requests a replacement graph. The candidate is validated immediately (loaded, its leaves bound,
     /// and its <see cref="BehaviorGraphAsset.RequiredLeaves"/> checked against this brain); the actual
-    /// swap is deferred to the top of the next <see cref="IUpdate.Update"/>, so this is safe to call
-    /// from inside a leaf.
+    /// swap is deferred to the next tick of the brain's clock, so this is safe to call from inside a leaf.
     /// </summary>
     /// <param name="graph">The replacement graph asset reference.</param>
     /// <param name="preserveState">Whether to re-enter a same-named root FSM state in the new graph.</param>
@@ -260,7 +343,7 @@ public abstract class AgentBrain : AcaciaScript, IUpdate, IOnEnable, IOnDisable,
             return true;
         }
 
-        // Running: defer the prepared swap to the next Update so leaves can request it safely.
+        // Running: defer the prepared swap to the next tick so leaves can request it safely.
         _pendingSwap = new PendingSwap(graph, asset, table, preserveState);
         return true;
     }
@@ -296,6 +379,21 @@ public abstract class AgentBrain : AcaciaScript, IUpdate, IOnEnable, IOnDisable,
         ValidateContract(asset, table);
         AdoptGraph(asset, table, raiseEvent: false);
         _initialized = true;
+    }
+
+    private void Advance(BehaviorClock source, ulong step, float dt)
+    {
+        if (_clock != source)
+        {
+            return;
+        }
+
+        EnsureInitialized();
+        ApplyPendingSwap();
+        if (_runner is { } runner && runner.Phase != ExecutionPhase.Stopped)
+        {
+            runner.Step(source, step, dt);
+        }
     }
 
     private void ApplyPendingSwap()
@@ -346,10 +444,12 @@ public abstract class AgentBrain : AcaciaScript, IUpdate, IOnEnable, IOnDisable,
         // Direct adoption always constructs a fresh runner starting from the graph's initial state;
         // there is no prior runtime to preserve. State preservation across graphs is handled by the
         // deferred SwapGraph path (which honors preserveState on the running instance).
+        BehaviorGuards.RequireClock(_clock, _tickInterval, _pausePolicy);
         var previousAsset = _activeAsset;
         var previousRunner = _runner;
         _runner = new BehaviorRunner(this, asset, table);
         _activeAsset = asset;
+        _runner.ConfigureClock(_clock, _tickInterval, _pausePolicy);
         RebindRunnerEvents();
         previousRunner?.Dispose();
 
@@ -371,12 +471,15 @@ public abstract class AgentBrain : AcaciaScript, IUpdate, IOnEnable, IOnDisable,
         // handlers; only first adoption constructs and binds a new runner.
         runner.OnStateChanged += ForwardStateChanged;
         runner.OnTaskExit += ForwardTaskExit;
+        runner.OnFeedback += ForwardFeedback;
     }
 
     private void ForwardStateChanged(object? sender, Behavior.StateChangedEventArgs e) =>
         OnStateChanged?.Invoke(this, e);
 
     private void ForwardTaskExit(object? sender, TaskExitEventArgs e) => OnTaskExit?.Invoke(this, e);
+
+    private void ForwardFeedback(object? sender, FeedbackEventArgs e) => OnFeedback?.Invoke(this, e);
 
     private LeafTable BuildLeafTable()
     {

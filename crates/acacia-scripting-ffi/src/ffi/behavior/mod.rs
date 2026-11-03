@@ -1,4 +1,5 @@
 mod access;
+mod clock;
 mod input;
 mod lifecycle;
 mod operations;
@@ -7,6 +8,9 @@ mod snapshot;
 mod wire;
 
 pub(crate) use access::remove_owner_instances;
+pub use clock::{
+    acacia_behavior_configure_clock, acacia_behavior_post_feedback, acacia_behavior_step,
+};
 pub use lifecycle::{acacia_behavior_create, acacia_behavior_destroy};
 pub use operations::{
     acacia_behavior_cancel, acacia_behavior_continue_event, acacia_behavior_force_state,

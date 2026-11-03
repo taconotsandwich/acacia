@@ -1,3 +1,5 @@
+mod clock;
+
 use acacia_behavior::{
     ActiveDelayTimer, BehaviorGraph, BehaviorInstance, BehaviorOwner, BehaviorRuntimeSet,
     BehaviorSnapshot, BehaviorVm, BtNodeKind, BtNodeStatus, ExecutionId, ExecutionPhase, ExitCause,
@@ -472,11 +474,14 @@ fn blank_yield() -> FfiBehaviorYield {
     FfiBehaviorYield {
         graph_revision: u64::MAX,
         execution: u64::MAX,
+        outcome_value: u64::MAX,
         leaf_index: u32::MAX,
         region_index: u32::MAX,
         from_state: i32::MAX,
         to_state: u32::MAX,
         priority: i32::MAX,
+        outcome_kind: u32::MAX,
+        delta_time: f32::MAX,
         kind: u8::MAX,
         status: u8::MAX,
         leaf_kind: u8::MAX,
@@ -494,14 +499,18 @@ fn blank_state() -> FfiBehaviorState {
         graph_revision: u64::MAX,
         current_state: i32::MAX,
         previous_state: i32::MAX,
+        tick_interval: u32::MAX,
+        tick_phase: u32::MAX,
+        rejected_ticks: u32::MAX,
+        dropped_feedback: u32::MAX,
         status: u8::MAX,
         paused: u8::MAX,
         phase: u8::MAX,
+        clock: u8::MAX,
+        pause_policy: u8::MAX,
         reserved0: u8::MAX,
         reserved1: u8::MAX,
         reserved2: u8::MAX,
-        reserved3: u8::MAX,
-        reserved4: u8::MAX,
     }
 }
 

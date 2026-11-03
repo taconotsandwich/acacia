@@ -4813,6 +4813,75 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_step")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_behavior_step_native(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, byte clock, ulong step, float delta_time, IntPtr out_yield);
+
+    internal static StatusCode acacia_behavior_step(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, byte clock, ulong step, float delta_time, IntPtr out_yield)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_behavior_step_native(entity, script_type_id, attachment_identity, handle, clock, step, delta_time, out_yield);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_behavior_step_native(entity, script_type_id, attachment_identity, handle, clock, step, delta_time, out_yield);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Behavior", FfiCallMode.Direct, "acacia_behavior_step", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_configure_clock")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_behavior_configure_clock_native(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, byte clock, uint tick_interval, byte pause_policy);
+
+    internal static StatusCode acacia_behavior_configure_clock(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, byte clock, uint tick_interval, byte pause_policy)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_behavior_configure_clock_native(entity, script_type_id, attachment_identity, handle, clock, tick_interval, pause_policy);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_behavior_configure_clock_native(entity, script_type_id, attachment_identity, handle, clock, tick_interval, pause_policy);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Behavior", FfiCallMode.Direct, "acacia_behavior_configure_clock", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_post_feedback")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_behavior_post_feedback_native(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, ulong execution, uint kind, ulong value, IntPtr out_result);
+
+    internal static StatusCode acacia_behavior_post_feedback(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, ulong execution, uint kind, ulong value, IntPtr out_result)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_behavior_post_feedback_native(entity, script_type_id, attachment_identity, handle, execution, kind, value, out_result);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_behavior_post_feedback_native(entity, script_type_id, attachment_identity, handle, execution, kind, value, out_result);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Behavior", FfiCallMode.Direct, "acacia_behavior_post_feedback", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_resume_condition")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_behavior_resume_condition_native(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, byte value, IntPtr out_yield);

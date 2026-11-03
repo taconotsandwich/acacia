@@ -289,6 +289,7 @@ internal sealed partial class ManagedBehaviorOracle
 
         private void BeginActivation()
         {
+            Runner.EndExecution(_execution);
             _execution = Runner.NextExecution();
             _exited = false;
         }
@@ -356,6 +357,7 @@ internal sealed partial class ManagedBehaviorOracle
         public override void Abort()
         {
             ExitCurrentState();
+            Runner.EndExecution(_execution);
             _execution = 0;
         }
 

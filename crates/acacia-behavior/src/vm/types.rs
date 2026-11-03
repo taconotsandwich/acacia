@@ -1,4 +1,4 @@
-use crate::{ExitCause, LayerStatus, LeafKind, RegionId, StateId};
+use crate::{BehaviorClock, ExitCause, LayerStatus, LeafKind, RegionId, StateId};
 
 /// One activation of a task or FSM state. A VM never reuses an identity, so re-entering a node,
 /// restarting and replacing the graph all produce new ones.
@@ -50,11 +50,34 @@ pub struct VmStateChange {
     pub execution: ExecutionId,
 }
 
+/// A result an outside system reports about an activation. The runtime only queues and orders it:
+/// the sender and the code that receives it decide what `kind` and `value` mean.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct BehaviorOutcome {
+    pub kind: u32,
+    pub value: u64,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct VmFeedback {
+    pub execution: ExecutionId,
+    pub outcome: BehaviorOutcome,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
+pub enum FeedbackRejected {
+    #[error("the activation has ended or never belonged to this execution")]
+    Stale,
+    #[error("the feedback queue is full")]
+    Full,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum VmYield {
     Leaf(LeafRequest),
     StateChanged(VmStateChange),
     TaskExited(TaskExit),
+    Feedback(VmFeedback),
     Complete(LayerStatus),
 }
 
@@ -76,6 +99,19 @@ pub enum VmError {
     NotActive,
     #[error("a behavior execution cannot be stopped with exit cause {0:?}")]
     InvalidStopCause(ExitCause),
+    #[error("a {ticked_by:?} tick cannot advance an execution owned by the {owner:?} clock")]
+    WrongClock {
+        owner: BehaviorClock,
+        ticked_by: BehaviorClock,
+    },
+    #[error("the behavior execution already advanced at step {step}")]
+    AlreadyStepped { step: u64 },
+    #[error("the {clock:?} clock cannot tick every {tick_interval} steps at phase {tick_phase}")]
+    InvalidTickRate {
+        clock: BehaviorClock,
+        tick_interval: u32,
+        tick_phase: u32,
+    },
     #[error("behavior graph has no region named '{0}'")]
     UnknownRegion(String),
     #[error("behavior region '{0}' is not active")]

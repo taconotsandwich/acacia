@@ -305,6 +305,7 @@
     <Compile Include="Behavior/BehaviorDebug.cs" />
     <Compile Include="Behavior/BehaviorDescriptor.cs" />
     <Compile Include="Behavior/BehaviorEnums.cs" />
+    <Compile Include="Behavior/BehaviorFeedbackEventArgs.cs" />
     <Compile Include="Behavior/BehaviorGraphAsset.cs" />
     <Compile Include="Behavior/BehaviorGraphShapeValidator.cs" />
     <Compile Include="Behavior/BehaviorGuards.cs" />

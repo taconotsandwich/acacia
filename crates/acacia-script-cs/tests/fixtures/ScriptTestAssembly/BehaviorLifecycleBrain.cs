@@ -10,6 +10,7 @@ public sealed partial class BehaviorLifecycleBrain : AgentBrain
 {
     internal static readonly List<string> Events = new();
     internal static bool ThrowOnTaskExit;
+    internal static float LastLeafDelta;
 
     public BehaviorLifecycleBrain()
     {
@@ -21,6 +22,7 @@ public sealed partial class BehaviorLifecycleBrain : AgentBrain
                 throw new InvalidOperationException("exit callback failed");
             }
         };
+        OnFeedback += (_, e) => Events.Add($"feedback:{e.Kind}:{e.Value}:{e.Execution}");
     }
 
     [Task]
@@ -34,6 +36,7 @@ public sealed partial class BehaviorLifecycleBrain : AgentBrain
     public LayerStatus Hold()
     {
         Events.Add($"hold:{LeafExecution}");
+        LastLeafDelta = DeltaTime;
         return LayerStatus.Running;
     }
 

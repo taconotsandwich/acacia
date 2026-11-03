@@ -54,6 +54,25 @@ pub enum ExecutionPhase {
     Finished = 2,
 }
 
+/// Who advances an execution. Only the owner of the clock can tick it.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+#[repr(u8)]
+pub enum BehaviorClock {
+    #[default]
+    Manual = 0,
+    Frame = 1,
+    Fixed = 2,
+}
+
+/// What happens to the time that passes while an execution is paused.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+#[repr(u8)]
+pub enum PausePolicy {
+    #[default]
+    Freeze = 0,
+    CatchUp = 1,
+}
+
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[repr(u8)]
 pub enum RegionKind {

@@ -742,11 +742,14 @@ struct acacia_tween_debug_info_ffi {
 struct acacia_behavior_yield {
     uint64_t graph_revision;
     uint64_t execution;
+    uint64_t outcome_value;
     uint32_t leaf_index;
     uint32_t region_index;
     int32_t from_state;
     uint32_t to_state;
     int32_t priority;
+    uint32_t outcome_kind;
+    float delta_time;
     uint8_t kind;
     uint8_t status;
     uint8_t leaf_kind;
@@ -761,14 +764,18 @@ struct acacia_behavior_state {
     uint64_t graph_revision;
     int32_t current_state;
     int32_t previous_state;
+    uint32_t tick_interval;
+    uint32_t tick_phase;
+    uint32_t rejected_ticks;
+    uint32_t dropped_feedback;
     uint8_t status;
     uint8_t paused;
     uint8_t phase;
+    uint8_t clock;
+    uint8_t pause_policy;
     uint8_t reserved0;
     uint8_t reserved1;
     uint8_t reserved2;
-    uint8_t reserved3;
-    uint8_t reserved4;
 };
 
 struct acacia_camera3_d {
@@ -1713,6 +1720,9 @@ float acacia_audio_snapshot_get_fade_out(uint64_t asset);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);
+acacia_status_code acacia_behavior_step(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, uint8_t clock, uint64_t step, float delta_time, acacia_behavior_yield* out_yield);
+acacia_status_code acacia_behavior_configure_clock(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, uint8_t clock, uint32_t tick_interval, uint8_t pause_policy);
+acacia_status_code acacia_behavior_post_feedback(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, uint64_t execution, uint32_t kind, uint64_t value, uint8_t* out_result);
 acacia_status_code acacia_behavior_resume_condition(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, uint8_t value, acacia_behavior_yield* out_yield);
 acacia_status_code acacia_behavior_resume_task(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, uint8_t status, acacia_behavior_yield* out_yield);
 acacia_status_code acacia_behavior_resume_action(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, acacia_behavior_yield* out_yield);

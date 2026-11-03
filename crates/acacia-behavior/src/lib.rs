@@ -17,10 +17,11 @@ pub use graph::{
     Region, RegionBody, RegionId, StateId,
 };
 pub use model::{
-    AbortPolicy, BtNodeKind, ExecutionPhase, ExitCause, LayerStatus, LeafKind, ParallelPolicy,
-    RegionKind, RootCompletion,
+    AbortPolicy, BehaviorClock, BtNodeKind, ExecutionPhase, ExitCause, LayerStatus, LeafKind,
+    ParallelPolicy, PausePolicy, RegionKind, RootCompletion,
 };
 pub use snapshot::{ActiveDelayTimer, BehaviorSnapshot, BtNodeStatus, StateChange};
 pub use vm::{
-    BehaviorVm, ExecutionId, LeafRequest, LeafResult, TaskExit, VmError, VmStateChange, VmYield,
+    BehaviorOutcome, BehaviorVm, ExecutionId, FEEDBACK_CAPACITY, FeedbackRejected, LeafRequest,
+    LeafResult, TaskExit, VmError, VmFeedback, VmStateChange, VmYield,
 };

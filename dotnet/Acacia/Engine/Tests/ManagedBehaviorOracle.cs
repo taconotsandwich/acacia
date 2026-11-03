@@ -62,32 +62,6 @@ internal sealed partial class ManagedBehaviorOracle
     /// <summary>Gets the descriptor currently being executed by the test parity oracle.</summary>
     public BehaviorGraphDescriptor Descriptor => _descriptor;
 
-    /// <summary>Drives the test parity oracle by one tick.</summary>
-    public void Tick(float dt)
-    {
-        BehaviorGuards.RequireDeltaTime(dt, nameof(dt));
-        if (Phase == ExecutionPhase.Stopped)
-        {
-            throw new InvalidOperationException("The behavior execution is not active.");
-        }
-
-        if (Phase == ExecutionPhase.Finished || IsPaused)
-        {
-            return;
-        }
-
-        Operate(() =>
-        {
-            Status = _rootRuntime.Tick(dt);
-            BehaviorGuards.RequireLayerStatus(Status, nameof(Status));
-            if (Status != LayerStatus.Running && _descriptor.RootCompletion == RootCompletion.Finish)
-            {
-                _rootRuntime.Abort();
-                Phase = ExecutionPhase.Finished;
-            }
-        });
-    }
-
     /// <summary>Records the name of every task ended before it reported a terminal status.</summary>
     internal void CollectAborts(List<string> aborted) =>
         OnTaskExit += (_, e) =>
@@ -156,6 +130,7 @@ internal sealed partial class ManagedBehaviorOracle
     public void Reset() => Operate(() =>
     {
         TearDown(ExitCause.Reset);
+        _pendingDelta = 0f;
         _rootRuntime = BuildRegionRuntime(_descriptor.RootRegion);
         Status = LayerStatus.Running;
         Phase = ExecutionPhase.Active;
@@ -172,6 +147,7 @@ internal sealed partial class ManagedBehaviorOracle
         Operate(() =>
         {
             TearDown(ExitCause.Replaced);
+            _pendingDelta = 0f;
             _descriptor = descriptor;
             _graphRevision++;
             _rootRuntime = BuildRegionRuntime(descriptor.RootRegion);
@@ -236,7 +212,14 @@ internal sealed partial class ManagedBehaviorOracle
     private void HoldExitFailure(Exception failure) =>
         (_exitFailures ??= new List<Exception>()).Add(failure);
 
-    private ulong NextExecution() => _nextExecution++;
+    private ulong NextExecution()
+    {
+        ulong execution = _nextExecution++;
+        _liveExecutions.Add(execution);
+        return execution;
+    }
+
+    private void EndExecution(ulong execution) => _liveExecutions.Remove(execution);
 
     private void TearDown(ExitCause cause)
     {

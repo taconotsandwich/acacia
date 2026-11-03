@@ -10,6 +10,7 @@ public sealed partial class BehaviorRunner
     private const byte YieldStateChanged = 1;
     private const byte YieldTaskExited = 2;
     private const byte YieldComplete = 3;
+    private const byte YieldFeedback = 4;
 
     // Exit callbacks are notifications: a failure waits here until the native teardown has finished.
     private List<Exception>? _exitFailures;
@@ -41,6 +42,7 @@ public sealed partial class BehaviorRunner
         {
             _leafJustEntered = false;
             _leafExecution = 0;
+            _leafDeltaTime = 0f;
             _driving = false;
         }
 
@@ -54,6 +56,7 @@ public sealed partial class BehaviorRunner
             ValidateYieldPadding(next);
             BehaviorGraphBinding binding = ResolveYieldBinding(next.GraphRevision, candidate);
             _leafExecution = next.Kind == YieldLeaf ? next.Execution : 0;
+            _leafDeltaTime = next.Kind == YieldLeaf ? next.DeltaTime : 0f;
             switch (next.Kind)
             {
                 case YieldLeaf:
@@ -65,6 +68,12 @@ public sealed partial class BehaviorRunner
                     break;
                 case YieldTaskExited:
                     DispatchTaskExited(binding, next);
+                    next = ContinueEventNative();
+                    break;
+                case YieldFeedback:
+                    OnFeedback?.Invoke(
+                        this,
+                        new FeedbackEventArgs(next.Execution, next.OutcomeKind, next.OutcomeValue));
                     next = ContinueEventNative();
                     break;
                 case YieldComplete:

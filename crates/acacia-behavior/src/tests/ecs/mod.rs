@@ -28,6 +28,31 @@ fn leaf_vm(kind: crate::BtNodeKind) -> BehaviorVm {
 }
 
 #[test]
+fn tick_phase_is_stable_for_an_owner_and_spreads_a_crowd() {
+    let owner = |index, generation, attachment| {
+        BehaviorOwner::new(Entity::new(index, generation), 7, attachment)
+    };
+    let phase = owner(12, 1, 3).tick_phase(8);
+    assert_eq!(owner(12, 1, 3).tick_phase(8), phase);
+    assert_eq!(
+        owner(12, 2, 9).tick_phase(8),
+        phase,
+        "a respawned or reattached owner keeps its slot"
+    );
+    assert_eq!(owner(12, 1, 3).tick_phase(1), 0);
+    assert_eq!(owner(12, 1, 3).tick_phase(0), 0);
+
+    let mut crowd = [0_u32; 8];
+    for index in 0..256 {
+        crowd[owner(index * 4, 1, 0).tick_phase(8) as usize] += 1;
+    }
+    assert!(
+        crowd.iter().all(|count| (16..=48).contains(count)),
+        "evenly spaced entities must not share a phase: {crowd:?}"
+    );
+}
+
+#[test]
 fn leaf_can_mutate_ecs_between_suspended_vm_steps() {
     let mut app = App::new();
     BehaviorPlugin.build(&mut app);

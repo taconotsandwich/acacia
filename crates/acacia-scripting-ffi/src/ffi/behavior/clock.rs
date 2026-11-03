@@ -1,0 +1,123 @@
+use acacia_behavior::{BehaviorClock, BehaviorOutcome, ExecutionId, FeedbackRejected, PausePolicy};
+use acacia_scripting_core::abi::{ArgError, Out};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::{FfiBehaviorYield, FfiEntity, StatusCode, report};
+
+use super::access::{owner, with_instance_mut};
+use super::input::map_vm_error;
+use super::operations::advance;
+
+const FEEDBACK_QUEUED: u8 = 0;
+const FEEDBACK_STALE: u8 = 1;
+const FEEDBACK_FULL: u8 = 2;
+
+fn read_clock(clock: u8) -> Result<BehaviorClock, StatusCode> {
+    match clock {
+        value if value == BehaviorClock::Manual as u8 => Ok(BehaviorClock::Manual),
+        value if value == BehaviorClock::Frame as u8 => Ok(BehaviorClock::Frame),
+        value if value == BehaviorClock::Fixed as u8 => Ok(BehaviorClock::Fixed),
+        _ => {
+            set_last_error("behavior clock must be Manual, Frame or Fixed");
+            Err(StatusCode::InvalidArgument)
+        }
+    }
+}
+
+fn read_pause_policy(policy: u8) -> Result<PausePolicy, StatusCode> {
+    match policy {
+        value if value == PausePolicy::Freeze as u8 => Ok(PausePolicy::Freeze),
+        value if value == PausePolicy::CatchUp as u8 => Ok(PausePolicy::CatchUp),
+        _ => {
+            set_last_error("behavior pause policy must be Freeze or CatchUp");
+            Err(StatusCode::InvalidArgument)
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_behavior_step(
+    entity: FfiEntity,
+    script_type_id: u64,
+    attachment_identity: u64,
+    handle: u64,
+    clock: u8,
+    step: u64,
+    delta_time: f32,
+    out_yield: Out<'_, FfiBehaviorYield>,
+) -> StatusCode {
+    let clock = match read_clock(clock) {
+        Ok(clock) => clock,
+        Err(status) => return status,
+    };
+    advance(
+        entity,
+        script_type_id,
+        attachment_identity,
+        handle,
+        out_yield,
+        |vm| vm.begin_step(clock, step, delta_time),
+    )
+}
+
+/// The phase comes from the owner, so one instance always ticks on the same steps.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_behavior_configure_clock(
+    entity: FfiEntity,
+    script_type_id: u64,
+    attachment_identity: u64,
+    handle: u64,
+    clock: u8,
+    tick_interval: u32,
+    pause_policy: u8,
+) -> StatusCode {
+    let (clock, pause_policy) = match (read_clock(clock), read_pause_policy(pause_policy)) {
+        (Ok(clock), Ok(pause_policy)) => (clock, pause_policy),
+        (Err(status), _) | (_, Err(status)) => return status,
+    };
+    let owner = owner(entity, script_type_id, attachment_identity);
+    let tick_phase = owner.tick_phase(tick_interval);
+    match with_instance_mut(owner, handle, |vm| {
+        vm.configure_clock(clock, tick_interval, tick_phase, pause_policy)
+            .map_err(map_vm_error)
+    }) {
+        Ok(()) => StatusCode::Ok,
+        Err(status) => status,
+    }
+}
+
+/// Reports through `out_result` whether the outcome was queued: refusing an outcome is an expected
+/// answer for a sender that raced an activation's end, not a failed call.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_behavior_post_feedback(
+    entity: FfiEntity,
+    script_type_id: u64,
+    attachment_identity: u64,
+    handle: u64,
+    execution: u64,
+    kind: u32,
+    value: u64,
+    out_result: Out<'_, u8>,
+) -> StatusCode {
+    if out_result.is_null() {
+        return report("out_result", ArgError::Null { len: None });
+    }
+    let owner = owner(entity, script_type_id, attachment_identity);
+    let posted = with_instance_mut(owner, handle, |vm| {
+        Ok(vm.post_feedback(
+            ExecutionId::from_bits(execution),
+            BehaviorOutcome { kind, value },
+        ))
+    });
+    match posted {
+        Ok(posted) => {
+            let result = match posted {
+                Ok(()) => FEEDBACK_QUEUED,
+                Err(FeedbackRejected::Stale) => FEEDBACK_STALE,
+                Err(FeedbackRejected::Full) => FEEDBACK_FULL,
+            };
+            out_result.write(result);
+            StatusCode::Ok
+        }
+        Err(status) => status,
+    }
+}

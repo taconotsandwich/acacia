@@ -49,6 +49,14 @@ pub(super) enum RegionCompletion {
 }
 
 impl RuntimeArena {
+    /// Whether a task or state activation with this identity is still alive.
+    pub(super) fn holds_execution(&self, execution: ExecutionId) -> bool {
+        self.entries.iter().flatten().any(|entry| {
+            entry.state_execution == Some(execution)
+                || entry.bt_tasks.values().any(|held| *held == execution)
+        })
+    }
+
     pub(super) fn new(graph: &BehaviorGraph) -> Self {
         let mut arena = Self {
             entries: Vec::new(),

@@ -7,7 +7,7 @@ use super::access::{owner, with_instance_mut};
 use super::input::{map_vm_error, parse_graph};
 use super::wire::encode_yield;
 
-fn advance(
+pub(super) fn advance(
     entity: FfiEntity,
     script_type_id: u64,
     attachment_identity: u64,

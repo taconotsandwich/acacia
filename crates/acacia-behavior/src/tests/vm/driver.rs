@@ -1,6 +1,6 @@
 use crate::{
-    BehaviorGraph, BehaviorVm, BtNodeKind, ExecutionId, ExitCause, LayerStatus, LeafKind,
-    LeafResult, RootCompletion, TaskExit, VmYield,
+    BehaviorClock, BehaviorGraph, BehaviorVm, BtNodeKind, ExecutionId, ExitCause, LayerStatus,
+    LeafKind, LeafResult, RootCompletion, TaskExit, VmYield,
 };
 
 use super::{
@@ -16,6 +16,7 @@ pub(super) struct Driver {
     pub(super) trace: Vec<String>,
     pub(super) exits: Vec<TaskExit>,
     pub(super) tasks: Vec<(String, ExecutionId, bool)>,
+    pub(super) task_deltas: Vec<f32>,
     pub(super) states: Vec<ExecutionId>,
 }
 
@@ -28,6 +29,7 @@ impl Driver {
             trace: Vec::new(),
             exits: Vec::new(),
             tasks: Vec::new(),
+            task_deltas: Vec::new(),
             states: Vec::new(),
         }
     }
@@ -53,6 +55,11 @@ impl Driver {
                     self.exits.push(exit);
                     self.vm.continue_event().expect("task exit delivered")
                 }
+                VmYield::Feedback(feedback) => {
+                    self.trace
+                        .push(format!("feedback:{}", feedback.outcome.value));
+                    self.vm.continue_event().expect("feedback delivered")
+                }
                 VmYield::Leaf(request) => {
                     let name = self.name(request.index);
                     let result = match request.kind {
@@ -73,6 +80,7 @@ impl Driver {
                             let execution = request.execution.expect("task execution");
                             self.tasks
                                 .push((name.clone(), execution, request.just_entered));
+                            self.task_deltas.push(self.vm.evaluation_delta());
                             LeafResult::Task(if self.succeeding_tasks.contains(&name.as_str()) {
                                 LayerStatus::Success
                             } else {
@@ -88,6 +96,14 @@ impl Driver {
 
     pub(super) fn tick(&mut self) -> LayerStatus {
         let first = self.vm.begin_tick(0.25).expect("tick begins");
+        self.pump(first)
+    }
+
+    pub(super) fn step(&mut self, clock: BehaviorClock, step: u64, delta_time: f32) -> LayerStatus {
+        let first = self
+            .vm
+            .begin_step(clock, step, delta_time)
+            .expect("step begins");
         self.pump(first)
     }
 
