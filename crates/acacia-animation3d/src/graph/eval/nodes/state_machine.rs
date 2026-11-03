@@ -2,8 +2,12 @@ use super::*;
 
 use std::cmp::Reverse;
 
+mod play;
+
 /// A state machine node and where its fields live in the state blob.
 struct Machine<'graph> {
+    /// The node's authored id, which names it to requests.
+    id: u32,
     states: &'graph [State],
     transitions: &'graph [Transition],
     offset: u32,
@@ -43,30 +47,19 @@ impl Machine<'_> {
         write_f32(blob, offset + STATE_MACHINE_DURATION_OFFSET, 0.0);
     }
 
-    /// Starts transition `index`, blending from state `previous`.
-    fn begin(&self, blob: &mut [u8], previous: usize, index: usize, transition: &Transition) {
+    /// Starts a transition to `target`, blending from state `previous`. `index`
+    /// is the authored transition's, or [`STATE_MACHINE_PLAYED_TRANSITION`].
+    fn begin(&self, blob: &mut [u8], previous: usize, index: u16, target: u16, duration: f32) {
         let offset = self.offset;
         write_u16(
             blob,
             offset + STATE_MACHINE_PREVIOUS_OFFSET,
             previous as u16,
         );
-        write_u16(
-            blob,
-            offset + STATE_MACHINE_TARGET_OFFSET,
-            transition.target,
-        );
-        write_u16(
-            blob,
-            offset + STATE_MACHINE_ACTIVE_TRANSITION_OFFSET,
-            index as u16,
-        );
+        write_u16(blob, offset + STATE_MACHINE_TARGET_OFFSET, target);
+        write_u16(blob, offset + STATE_MACHINE_ACTIVE_TRANSITION_OFFSET, index);
         write_f32(blob, offset + STATE_MACHINE_ELAPSED_OFFSET, 0.0);
-        write_f32(
-            blob,
-            offset + STATE_MACHINE_DURATION_OFFSET,
-            transition.duration,
-        );
+        write_f32(blob, offset + STATE_MACHINE_DURATION_OFFSET, duration);
     }
 }
 
@@ -95,6 +88,7 @@ impl Evaluation<'_, '_, '_, '_> {
     /// its states own.
     pub(super) fn evaluate_state_machine(&mut self, node: &GraphNode, first: usize) {
         let GraphNode::StateMachine {
+            id,
             states,
             transitions,
             state_offset,
@@ -107,12 +101,15 @@ impl Evaluation<'_, '_, '_, '_> {
             return;
         }
         let machine = Machine {
+            id: *id,
             states,
             transitions,
             offset: *state_offset,
             first,
         };
 
+        self.apply_seek(&machine);
+        let play_pending = self.channel(&machine).is_some_and(PlayChannel::has_play);
         if machine.in_transition(self.state) {
             let previous = machine.read(self.state, STATE_MACHINE_PREVIOUS_OFFSET);
             let target = machine.read(self.state, STATE_MACHINE_TARGET_OFFSET);
@@ -120,12 +117,18 @@ impl Evaluation<'_, '_, '_, '_> {
                 self.run_state(&machine, previous);
             }
             self.run_state(&machine, target);
+        } else if play_pending {
+            // The request decides instead of the authored transitions.
+            let current = machine.read(self.state, STATE_MACHINE_CURRENT_OFFSET);
+            self.run_state(&machine, current);
         } else {
             self.decide(&machine);
         }
+        self.apply_channel(&machine);
         if machine.in_transition(self.state) {
             self.interrupt(&machine);
         }
+        self.reconcile_channel(&machine);
         // Read before the machine's output slot is written, which may be a
         // state's.
         let times = self.debug.is_some().then(|| self.shown_times(&machine));
@@ -137,6 +140,7 @@ impl Evaluation<'_, '_, '_, '_> {
         if let Some(times) = times {
             self.record_machine(&machine, times);
         }
+        self.finish_channel(&machine);
     }
 
     /// The normalized times of the states the machine shows: the current
@@ -155,19 +159,23 @@ impl Evaluation<'_, '_, '_, '_> {
         ShownTimes::Transition(previous, self.normalized_time(machine, target))
     }
 
-    /// The cursor of the highest-weight clip state `index` sampled, the first
-    /// on a tie, over that clip's duration.
-    fn normalized_time(&self, machine: &Machine<'_>, index: usize) -> Option<f32> {
+    /// The highest-weight clip state `index` sampled, the first on a tie.
+    fn heaviest_clip(&self, machine: &Machine<'_>, index: usize) -> Option<&SampledClipRange> {
         let slot = state_output_slot(self.nodes, &machine.states[index])?;
         let clips = self.slot_sampled_clips.get(usize::from(slot))?;
-        let heaviest =
-            clips.iter().fold(
-                None,
-                |heaviest: Option<&SampledClipRange>, clip| match heaviest {
-                    Some(heaviest) if heaviest.weight >= clip.weight => Some(heaviest),
-                    _ => Some(clip),
-                },
-            )?;
+        clips.iter().fold(
+            None,
+            |heaviest: Option<&SampledClipRange>, clip| match heaviest {
+                Some(heaviest) if heaviest.weight >= clip.weight => Some(heaviest),
+                _ => Some(clip),
+            },
+        )
+    }
+
+    /// The cursor of the heaviest clip state `index` sampled, over that clip's
+    /// duration.
+    fn normalized_time(&self, machine: &Machine<'_>, index: usize) -> Option<f32> {
+        let heaviest = self.heaviest_clip(machine, index)?;
         let clip = resolve_clip_asset(self.ctx.asset_server, heaviest.clip_id)
             .filter(|clip| clip.duration > 0.0)?;
         let time = heaviest.cursor / clip.duration;
@@ -230,21 +238,47 @@ impl Evaluation<'_, '_, '_, '_> {
         let Some((index, transition)) = choose(candidates, self.params, clip_ended) else {
             return;
         };
-        if transition.duration > 0.0 {
-            // A state restarting itself blends from a copy of the pose it
-            // leaves, since entering it overwrites that pose.
-            let left = if usize::from(transition.target) == current {
-                self.state_pose(machine, current)
+        self.go_to(
+            machine,
+            transition.target,
+            index as u16,
+            transition.duration,
+            None,
+        );
+    }
+
+    /// Shows `target`, entered at normalized `time` if given: blending over
+    /// `duration` from the pose shown, or cutting. `index` names what started it.
+    fn go_to(
+        &mut self,
+        machine: &Machine<'_>,
+        target: u16,
+        index: u16,
+        duration: f32,
+        time: Option<f32>,
+    ) {
+        if duration > 0.0 {
+            let (previous, left) = if machine.in_transition(self.state) {
+                let shown = self.shown_pose(machine);
+                (machine.read(self.state, STATE_MACHINE_TARGET_OFFSET), shown)
             } else {
-                None
+                let current = machine.read(self.state, STATE_MACHINE_CURRENT_OFFSET);
+                // A state restarting itself blends from a copy of the pose it
+                // leaves, since entering it overwrites that pose.
+                let left = if usize::from(target) == current {
+                    self.state_pose(machine, current)
+                } else {
+                    None
+                };
+                (current, left)
             };
             self.freeze(machine, left);
-            machine.begin(self.state, current, index, transition);
+            machine.begin(self.state, previous, index, target, duration);
         } else {
-            machine.settle(self.state, transition.target);
+            machine.settle(self.state, target);
             self.freeze(machine, None);
         }
-        self.enter(machine, usize::from(transition.target));
+        self.enter(machine, usize::from(target), time);
     }
 
     /// Lets a higher-priority transition out of the target cut the running
@@ -279,15 +313,13 @@ impl Evaluation<'_, '_, '_, '_> {
         let Some((index, transition)) = choose(candidates, self.params, clip_ended) else {
             return;
         };
-        if transition.duration > 0.0 {
-            let shown = self.shown_pose(machine);
-            self.freeze(machine, shown);
-            machine.begin(self.state, target, index, transition);
-        } else {
-            machine.settle(self.state, transition.target);
-            self.freeze(machine, None);
-        }
-        self.enter(machine, usize::from(transition.target));
+        self.go_to(
+            machine,
+            transition.target,
+            index as u16,
+            transition.duration,
+            None,
+        );
     }
 
     /// Advances the running transition and shows its blend. A transition that
@@ -297,7 +329,7 @@ impl Evaluation<'_, '_, '_, '_> {
         let duration = read_f32(self.state, machine.offset + STATE_MACHINE_DURATION_OFFSET);
         let elapsed = (read_f32(self.state, elapsed_offset) + self.ctx.delta_time).min(duration);
         write_f32(self.state, elapsed_offset, elapsed);
-        let alpha = (elapsed / duration).clamp(0.0, 1.0);
+        let alpha = self.fade_alpha(machine, elapsed, duration);
 
         let previous = machine.read(self.state, STATE_MACHINE_PREVIOUS_OFFSET);
         let target = machine.read(self.state, STATE_MACHINE_TARGET_OFFSET);
@@ -367,9 +399,10 @@ impl Evaluation<'_, '_, '_, '_> {
         }
     }
 
-    /// Returns the nodes state `index` owns to their spawn state, then runs
-    /// them with this frame's delta, as a fresh spawn's first frame would.
-    fn enter(&mut self, machine: &Machine<'_>, index: usize) {
+    /// Returns the nodes state `index` owns to their spawn state, puts their
+    /// clips at normalized `time` if given, then runs them with this frame's
+    /// delta, as a fresh spawn's first frame would.
+    fn enter(&mut self, machine: &Machine<'_>, index: usize, time: Option<f32>) {
         let owned = machine.states.get(index);
         let Some(range) = owned.and_then(|state| state_nodes(self.nodes, state, machine.first))
         else {
@@ -381,6 +414,9 @@ impl Evaluation<'_, '_, '_, '_> {
             if let Some(runtime) = self.runtime.as_deref_mut() {
                 runtime.reset_node(node);
             }
+        }
+        if let Some(time) = time {
+            self.place_clips(range.clone(), time);
         }
         self.run(range);
     }
@@ -455,7 +491,7 @@ impl Evaluation<'_, '_, '_, '_> {
         let elapsed = read_f32(self.state, machine.offset + STATE_MACHINE_ELAPSED_OFFSET);
         let (from, to) = self.sides(machine);
         let mut pose = PoseBuffer::from_rest_pose(self.ctx.skeleton);
-        let alpha = (elapsed / duration).clamp(0.0, 1.0);
+        let alpha = self.fade_alpha(machine, elapsed, duration);
         let (delta, _) = blend_sides(from, to, alpha, &mut pose)?;
         Some((pose, delta))
     }

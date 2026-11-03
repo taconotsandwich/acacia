@@ -294,10 +294,12 @@ fn copy_node_runtime(
         }
     } else if let (
         GraphNode::StateMachine {
+            id: old_id,
             state_offset: old_offset,
             ..
         },
         GraphNode::StateMachine {
+            id: new_id,
             state_offset: new_offset,
             ..
         },
@@ -324,6 +326,17 @@ fn copy_node_runtime(
                 .runtime
                 .state_machine_transition_deltas
                 .insert(*new_offset, delta);
+        }
+        if let Some(channel) = old_instance
+            .runtime
+            .state_machine_channels
+            .get(old_id)
+            .cloned()
+        {
+            new_instance
+                .runtime
+                .state_machine_channels
+                .insert(*new_id, channel);
         }
     }
 }

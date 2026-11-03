@@ -8,6 +8,7 @@ mod prefetch;
 mod replay;
 mod rollback;
 mod rollback_assets;
+mod state_playback;
 mod streaming;
 #[cfg(feature = "authoring")]
 mod workflows;

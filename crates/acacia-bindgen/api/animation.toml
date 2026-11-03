@@ -430,6 +430,50 @@ params = [
 doc = "Play a montage on the entity's Animator3D. Writes a handle that is valid at once, for a deferred call too."
 
 [[functions]]
+name = "acacia_animator3d_play_state"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "machine", type = "u32" },
+    { name = "state", type = "u16" },
+    { name = "fade", type = "f32" },
+    { name = "curve", type = "u8" },
+    { name = "restart", type = "u8" },
+    { name = "sync", type = "u8" },
+    { name = "owner", type = "u64" },
+    { name = "out", type = "*mut PlaybackHandle" },
+]
+doc = "Ask a state machine node to show one of its states, when it next evaluates. Writes a handle that is valid at once."
+
+[[functions]]
+name = "acacia_animator3d_then_state"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "predecessor", type = "PlaybackHandle" },
+    { name = "machine", type = "u32" },
+    { name = "state", type = "u16" },
+    { name = "fade", type = "f32" },
+    { name = "curve", type = "u8" },
+    { name = "early_fade", type = "f32" },
+    { name = "sync", type = "u8" },
+    { name = "out", type = "*mut PlaybackHandle" },
+]
+doc = "Ask a state to follow a playback on the update its clip ends, starting early_fade seconds sooner."
+
+[[functions]]
+name = "acacia_animator3d_seek_state"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "machine", type = "u32" },
+    { name = "state", type = "u16" },
+    { name = "normalized", type = "f32" },
+    { name = "events", type = "u8" },
+]
+doc = "Move the shown state's clips to a normalized time, when the machine next evaluates."
+
+[[functions]]
 name = "acacia_animator3d_stop_playback"
 returns = "StatusCode"
 params = [

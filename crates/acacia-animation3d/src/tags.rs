@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::clip::LoopMode;
 use acacia_core::{AssetId, Entity};
 use glam::Vec3;
 use std::collections::HashMap;
@@ -57,11 +58,56 @@ pub struct ActiveTagTracker {
     active_tags: HashMap<String, TagPayload>,
 }
 
+/// One clip sampled this update. Cursors are raw: they count up past the clip's
+/// duration and down past zero, so a wrap is a distance and not a jump back.
 #[derive(Debug, Clone, Copy)]
 pub struct AnimationTagSample<'a> {
     pub tags: &'a [AnimationTag],
-    pub time: f32,
-    pub prev_time: f32,
+    pub previous_cursor: f32,
+    pub cursor: f32,
+    pub duration: f32,
+    pub loop_mode: LoopMode,
+}
+
+impl AnimationTagSample<'_> {
+    /// Whether this update moved over `point`, a time on the clip, in either
+    /// direction. Where it starts is not crossed, except a point at the very
+    /// start of the clip; where it lands is.
+    fn crossed(&self, point: f32) -> bool {
+        let (previous, cursor, duration) = (self.previous_cursor, self.cursor, self.duration);
+        if duration <= 0.0 || previous == cursor || !(0.0..=duration).contains(&point) {
+            return false;
+        }
+        if previous == 0.0 && point == 0.0 && cursor > 0.0 {
+            return true;
+        }
+        match self.loop_mode {
+            LoopMode::Once => {
+                let (from, to) = (previous.clamp(0.0, duration), cursor.clamp(0.0, duration));
+                if to > from {
+                    from < point && point <= to
+                } else {
+                    to <= point && point < from
+                }
+            }
+            LoopMode::Loop => periodic(previous, cursor, duration, point),
+            LoopMode::PingPong => {
+                periodic(previous, cursor, 2.0 * duration, point)
+                    || periodic(previous, cursor, 2.0 * duration, 2.0 * duration - point)
+            }
+        }
+    }
+}
+
+/// Whether a move from `previous` to `cursor` passes `point` or one of its
+/// repeats every `period`.
+fn periodic(previous: f32, cursor: f32, period: f32, point: f32) -> bool {
+    let (low, high) = (previous.min(cursor), previous.max(cursor));
+    if cursor > previous {
+        point + ((high - point) / period).floor() * period > low
+    } else {
+        point + ((low - point) / period).ceil() * period < high
+    }
 }
 
 impl ActiveTagTracker {
@@ -69,29 +115,21 @@ impl ActiveTagTracker {
         Self::default()
     }
 
-    /// Given the current clip time and previous clip time, detect which tags
-    /// enter and exit. Returns a vec of (tag_name, event_type, payload) tuples.
+    /// Given the clips sampled this update, detect which tags enter and exit.
+    /// Returns a vec of (tag_name, event_type, payload) tuples.
     ///
     /// A tag is "active" when `start_time <= time && time < end_time`
-    /// for range tags, or when the point is crossed for point events
-    /// (start_time == end_time).
+    /// for range tags, where `time` is where the cursor lands on the clip, or
+    /// when the point is crossed for point events (start_time == end_time).
     ///
     /// On enter: if tag is active now but wasn't before, emit Enter.
     /// On exit: if tag was active before but isn't now, emit Exit.
     /// For point events: emit both Enter and Exit in the same frame.
-    pub fn update(
-        &mut self,
-        tags: &[AnimationTag],
-        time: f32,
-        prev_time: f32,
-    ) -> Vec<(String, TagEventType, TagPayload)> {
-        self.update_many([AnimationTagSample {
-            tags,
-            time,
-            prev_time,
-        }])
-    }
-
+    ///
+    /// Only where an update lands decides a range: one skipped within an update
+    /// fires nothing, and one active across a wrap does not fire again. A point
+    /// fires once per update however many loops it covers, and reverse playback
+    /// crosses points too.
     pub fn update_many<'a, I>(&mut self, samples: I) -> Vec<(String, TagEventType, TagPayload)>
     where
         I: IntoIterator<Item = AnimationTagSample<'a>>,
@@ -104,18 +142,13 @@ impl ActiveTagTracker {
                 let is_point_event = (tag.start_time - tag.end_time).abs() < f32::EPSILON;
 
                 if is_point_event {
-                    let crossed = if sample.prev_time <= sample.time {
-                        sample.prev_time <= tag.start_time && tag.start_time <= sample.time
-                    } else {
-                        sample.prev_time <= tag.start_time || tag.start_time <= sample.time
-                    };
-                    if crossed {
+                    if sample.crossed(tag.start_time) {
                         events.push((tag.name.clone(), TagEventType::Enter, tag.payload.clone()));
                         events.push((tag.name.clone(), TagEventType::Exit, tag.payload.clone()));
                     }
                 } else {
-                    let active_now = tag.start_time <= sample.time && sample.time < tag.end_time;
-                    if active_now {
+                    let time = sample.loop_mode.wrap(sample.cursor, sample.duration);
+                    if tag.start_time <= time && time < tag.end_time {
                         now_active.insert(tag.name.clone(), tag.payload.clone());
                     }
                 }

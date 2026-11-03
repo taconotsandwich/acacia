@@ -1,6 +1,6 @@
 use super::*;
 use crate::components::parameter_overrides;
-use crate::graph::node::GraphNode;
+use crate::graph::node::{GraphNode, STATE_MACHINE_PLAYED_TRANSITION};
 use crate::montage::MontagePhase;
 use crate::pose::PoseBuffer;
 
@@ -45,6 +45,15 @@ pub(super) fn validate(
         "non-finite animation parameter",
     )?;
     require(state.playbacks.is_valid(), "invalid playback table")?;
+    for channel in state.runtime.state_machine_channels.values() {
+        require(
+            channel.is_valid()
+                && channel
+                    .handles()
+                    .all(|handle| handle.is_valid() && handle.id() < state.playbacks.next_id()),
+            "invalid play channel",
+        )?;
+    }
     let mut handles = std::collections::HashSet::new();
     for montage in state.montages.values() {
         require(
@@ -150,9 +159,12 @@ fn validate_blob(bytes: &[u8], graph: &AnimationGraph) -> Result<(), AnimationSt
                 let duration = field(bytes, offset + 10).map_or(0.0, f32::from_le_bytes);
                 if target != u16::MAX && (target as usize) < states.len() && duration > 0.0 {
                     require(
-                        index(14)
-                            .and_then(|active| transitions.get(active as usize))
-                            .is_some_and(|transition| transition.target == target),
+                        index(14).is_some_and(|active| {
+                            active == STATE_MACHINE_PLAYED_TRANSITION
+                                || transitions
+                                    .get(active as usize)
+                                    .is_some_and(|transition| transition.target == target)
+                        }),
                         "invalid state-machine active transition",
                     )?;
                 }

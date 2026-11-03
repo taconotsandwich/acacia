@@ -124,7 +124,7 @@ impl Animator3D {
                     .set_contribution(handle, PlaybackContribution::None),
             }
             self.touch_playback();
-        } else if stop == PlaybackStop::Immediate {
+        } else if !self.stop_channel_playback(handle) && stop == PlaybackStop::Immediate {
             let before = self.outgoing_montages.len();
             self.outgoing_montages
                 .retain(|outgoing| outgoing.instance.handle != handle);
@@ -154,9 +154,7 @@ impl Animator3D {
                 .values()
                 .find(|instance| instance.handle == handle)
                 .map(|instance| instance.on_owner_exit);
-            if let Some(stop) = stop {
-                self.stop_playback(handle, stop);
-            }
+            self.stop_playback(handle, stop.unwrap_or_default());
         }
         self.release_owned_parameters(owner);
         self.playbacks.release_owner(owner);
@@ -325,7 +323,7 @@ impl Animator3D {
 
     /// An animator with nothing left to advance must still evaluate once after
     /// a request changes what its pose shows.
-    fn touch_playback(&mut self) {
+    pub(super) fn touch_playback(&mut self) {
         self.playback_revision = self.playback_revision.wrapping_add(1).max(1);
     }
 }

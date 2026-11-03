@@ -10,6 +10,9 @@ use crate::sync::SyncGroupConfig;
 
 pub const STATE_MACHINE_STATE_BYTES: u32 = 16;
 pub const STATE_MACHINE_NO_TARGET: u16 = u16::MAX;
+/// The active transition of a fade a play started; no authored transition has
+/// this index.
+pub const STATE_MACHINE_PLAYED_TRANSITION: u16 = u16::MAX - 1;
 pub const MOTION_MATCH_STATE_BYTES: u32 = 16;
 pub const INERTIALIZE_STATE_BYTES: u32 = 64;
 pub const LOOK_AT_BONE_STATE_BYTES: u32 = 16;
@@ -71,6 +74,8 @@ pub enum GraphNode {
         out: u8,
     },
     StateMachine {
+        /// The authored node id, which names this machine to play requests.
+        id: u32,
         states: Vec<State>,
         transitions: Vec<Transition>,
         state_offset: u32,

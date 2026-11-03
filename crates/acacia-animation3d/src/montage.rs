@@ -11,15 +11,27 @@ use crate::tags::AnimationTag;
 // BlendCurve
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[repr(u8)]
 pub enum BlendCurve {
-    Linear,
-    EaseIn,
-    EaseOut,
-    EaseInOut,
+    #[default]
+    Linear = 0,
+    EaseIn = 1,
+    EaseOut = 2,
+    EaseInOut = 3,
 }
 
 impl BlendCurve {
+    pub fn from_raw(raw: u8) -> Option<Self> {
+        match raw {
+            0 => Some(Self::Linear),
+            1 => Some(Self::EaseIn),
+            2 => Some(Self::EaseOut),
+            3 => Some(Self::EaseInOut),
+            _ => None,
+        }
+    }
+
     /// Evaluate the curve at parameter `t` (expected in 0..=1).
     pub fn evaluate(&self, t: f32) -> f32 {
         let t = t.clamp(0.0, 1.0);

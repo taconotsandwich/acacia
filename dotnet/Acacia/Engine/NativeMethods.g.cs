@@ -955,6 +955,78 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    /// <summary>Ask a state machine node to show one of its states, when it next evaluates. Writes a handle that is valid at once.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_play_state")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator3d_play_state_native(Entity entity, uint machine, ushort state, float fade, byte curve, byte restart, byte sync, ulong owner, IntPtr @out);
+
+    internal static StatusCode acacia_animator3d_play_state(Entity entity, uint machine, ushort state, float fade, byte curve, byte restart, byte sync, ulong owner, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_play_state_native(entity, machine, state, fade, curve, restart, sync, owner, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_play_state_native(entity, machine, state, fade, curve, restart, sync, owner, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_play_state", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    /// <summary>Ask a state to follow a playback on the update its clip ends, starting early_fade seconds sooner.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_then_state")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator3d_then_state_native(Entity entity, FfiPlaybackHandle predecessor, uint machine, ushort state, float fade, byte curve, float early_fade, byte sync, IntPtr @out);
+
+    internal static StatusCode acacia_animator3d_then_state(Entity entity, FfiPlaybackHandle predecessor, uint machine, ushort state, float fade, byte curve, float early_fade, byte sync, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_then_state_native(entity, predecessor, machine, state, fade, curve, early_fade, sync, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_then_state_native(entity, predecessor, machine, state, fade, curve, early_fade, sync, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_then_state", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    /// <summary>Move the shown state's clips to a normalized time, when the machine next evaluates.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_seek_state")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator3d_seek_state_native(Entity entity, uint machine, ushort state, float normalized, byte events);
+
+    internal static StatusCode acacia_animator3d_seek_state(Entity entity, uint machine, ushort state, float normalized, byte events)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_seek_state_native(entity, machine, state, normalized, events);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_seek_state_native(entity, machine, state, normalized, events);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_seek_state", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     /// <summary>End a playback: its result reads Cancelled. Stop 0 fades it out, 1 removes its pose at once.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_stop_playback")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

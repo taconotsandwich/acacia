@@ -1,4 +1,4 @@
-use acacia_core::playback::PlaybackHandle;
+use acacia_core::playback::{PlaybackContribution, PlaybackHandle, PlaybackResult};
 use acacia_core::{AssetId, Entity};
 use acacia_loader::AssetServer;
 #[cfg(feature = "physics")]
@@ -32,6 +32,7 @@ use crate::skeleton::Skeleton;
 use crate::sync::{SyncGroupConfig, compute_sync_time};
 
 mod blending;
+mod channel;
 mod lod;
 mod nodes;
 mod pose_ops;
@@ -39,6 +40,13 @@ mod runtime;
 mod sampling;
 mod state_blob;
 
+pub(crate) use channel::{
+    ChannelCommand, ChannelPlayback, FollowOn, PlayChannel, PlaybackOutcome, StateSeek,
+};
+pub use channel::{
+    FollowOnOptions, MAX_FOLLOW_ONS, PlayRestart, PlayStateOptions, PlaySync, SeekEvents,
+    StateTarget,
+};
 pub use runtime::{GraphInstance, GraphRuntimeState, InertializeRuntimeState};
 
 use blending::*;

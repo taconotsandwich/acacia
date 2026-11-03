@@ -4,6 +4,7 @@ use glam::Mat4;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
+use super::channel::{PlayChannel, PlaybackOutcome};
 use crate::graph::node::{AnimationGraph, GraphNode};
 use crate::inertialization::InertializationState;
 use crate::pose::PoseBuffer;
@@ -79,9 +80,21 @@ pub struct GraphRuntimeState {
     pub previous_previous_output_pose: Option<PoseBuffer>,
     pub previous_output_pose: Option<PoseBuffer>,
     pub previous_entity_global: Option<Mat4>,
+    /// Requests and playbacks of each state machine, by node id.
+    #[serde(serialize_with = "crate::state_codec::ordered_map")]
+    pub(crate) state_machine_channels: HashMap<u32, PlayChannel>,
+    /// What the running evaluation decided about playbacks, until the animator
+    /// records it.
+    #[serde(skip)]
+    pub(crate) playback_outcomes: Vec<PlaybackOutcome>,
+    /// A seek asked that this evaluation's tag events not fire.
+    #[serde(skip)]
+    pub(crate) silence_tags: bool,
 }
 
 impl GraphRuntimeState {
+    /// Drops what the graph's nodes keep. Channels stay: requests wait through a
+    /// size change or the first load, and whoever loses the graph ends them first.
     pub fn clear(&mut self) {
         self.pose_bones = None;
         self.inertializers.clear();
@@ -105,9 +118,14 @@ impl GraphRuntimeState {
                 // The query in flight, if any, is never applied.
                 self.pending_motion_queries.remove(state_offset);
             }
-            GraphNode::StateMachine { state_offset, .. } => {
+            GraphNode::StateMachine {
+                id, state_offset, ..
+            } => {
                 self.state_machine_transition_poses.remove(state_offset);
                 self.state_machine_transition_deltas.remove(state_offset);
+                if let Some(channel) = self.state_machine_channels.get_mut(id) {
+                    channel.interrupt(&mut self.playback_outcomes);
+                }
             }
             _ => {}
         }

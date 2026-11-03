@@ -404,6 +404,7 @@ fn test_evaluate_state_machine_transition() {
     // Transition from Idle to Run when "run" is true.
     let nodes = vec![
         GraphNode::StateMachine {
+            id: 1,
             states: vec![
                 State {
                     name: "Idle".into(),
@@ -466,6 +467,7 @@ fn test_evaluate_state_machine_interruptible_transition_accepts_higher_priority(
 
     let nodes = vec![
         GraphNode::StateMachine {
+            id: 1,
             states: vec![
                 State {
                     name: "Idle".into(),

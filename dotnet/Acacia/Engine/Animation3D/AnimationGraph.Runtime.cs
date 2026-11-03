@@ -390,6 +390,7 @@ public sealed class AnimationGraph
     }
 
     internal AnimationPose AddStateMachine(
+        AnimationNodeId? id,
         IReadOnlyList<AnimationStateDescriptor> states,
         IReadOnlyList<AnimationTransitionDescriptor> transitions)
     {
@@ -406,7 +407,7 @@ public sealed class AnimationGraph
             if (!names.Contains(transition.Target))
                 throw new InvalidOperationException($"Animation transition target state '{transition.Target}' does not exist.");
         }
-        return AddNode(new AnimationStateMachineNodeDescriptor(NextNode(), states.ToArray(), transitions.ToArray()));
+        return AddNode(new AnimationStateMachineNodeDescriptor(id ?? NextNode(), states.ToArray(), transitions.ToArray()));
     }
 
     private AnimationPose AddMontageSlot(AnimationSlot slot, AnimationPose source, AnimationBoneMask? mask)
@@ -429,7 +430,7 @@ public sealed class AnimationGraph
         return id;
     }
 
-    private AnimationNodeId NextNode() => new(_nextNodeId++);
+    internal AnimationNodeId NextNode() => new(_nextNodeId++);
 
     private AnimationPose AddNode(AnimationNodeDescriptor descriptor)
     {

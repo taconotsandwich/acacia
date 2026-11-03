@@ -140,6 +140,33 @@ pub(super) fn state_clip_ended(
         && read_f32(state_blob, *cursor_offset) >= clip.duration
 }
 
+/// Seconds until `state`'s own clip ends at its current speed, for a state that
+/// plays one clip once, forwards.
+pub(super) fn state_clip_remaining(
+    nodes: &[GraphNode],
+    state_blob: &[u8],
+    params: &AnimationParameters,
+    ctx: &EvalContext<'_>,
+    state: &State,
+) -> Option<f32> {
+    let GraphNode::SampleClip {
+        clip,
+        cursor_offset,
+        speed_param,
+        out: _,
+    } = nodes.get(usize::from(state.pose?))?
+    else {
+        return None;
+    };
+    if *cursor_offset as usize + 4 > state_blob.len() {
+        return None;
+    }
+    let clip = resolve_clip_asset(ctx.asset_server, clip.clip_id)?;
+    let speed = speed_param.map_or(1.0, |index| params.float(index));
+    (clip.loop_mode == crate::clip::LoopMode::Once && clip.duration > 0.0 && speed > 0.0)
+        .then(|| (clip.duration - read_f32(state_blob, *cursor_offset)) / speed)
+}
+
 /// The nodes `state` owns, when they follow its machine's node at `first`.
 pub(super) fn state_nodes(
     nodes: &[GraphNode],

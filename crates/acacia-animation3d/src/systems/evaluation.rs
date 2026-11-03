@@ -361,6 +361,7 @@ fn evaluate_single_entity_with_runtime(
         &ctx,
         debug.as_deref_mut(),
     );
+    animator.settle_play_channels(&graph.nodes);
 
     if let (Some((prefetch, _)), Some(server)) = (prefetch, options.asset_server) {
         ctx.sampling.prefetch(prefetch, server);
@@ -387,6 +388,11 @@ fn evaluate_single_entity_with_runtime(
     }
     scratch.reported_sampling_errors = current_errors;
 
+    let tag_events = if std::mem::take(&mut animator.graph_instance.runtime.silence_tags) {
+        None
+    } else {
+        tag_events
+    };
     emit_sampled_clip_tag_events(
         animator,
         entity,

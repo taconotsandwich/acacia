@@ -2,6 +2,7 @@ using System.Numerics;
 using Acacia.Engine.Animation;
 using Acacia.Engine.Animation3D;
 using Xunit;
+using static Acacia.Engine.Animation3D.AnimationFade;
 
 namespace Acacia.Engine.Tests;
 
@@ -85,5 +86,99 @@ public class AnimationPlaybackTests
         Assert.Throws<ArgumentException>(() => animator.Set(owner, default(AnimationFloat), 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.Set(owner, speed, float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.Set(owner, aim, new Vector3(float.NaN, 0f, 0f)));
+    }
+
+    [Fact]
+    public void StatePlayEnumValuesMatchTheNativeContract()
+    {
+        Assert.Equal(
+            new byte[] { 0, 1, 2, 3 },
+            new[]
+            {
+                AnimationBlendCurve.Linear, AnimationBlendCurve.EaseIn, AnimationBlendCurve.EaseOut,
+                AnimationBlendCurve.EaseInOut,
+            }.Select(value => (byte)value));
+        Assert.Equal(
+            new byte[] { 0, 1 },
+            new[] { AnimationRestart.Restart, AnimationRestart.Continue }.Select(value => (byte)value));
+        Assert.Equal(
+            new byte[] { 0, 1 },
+            new[] { AnimationSync.None, AnimationSync.NormalizedTime }.Select(value => (byte)value));
+        Assert.Equal(
+            new byte[] { 0, 1 },
+            new[] { AnimationSeekEvents.Silent, AnimationSeekEvents.ResolveRanges }.Select(value => (byte)value));
+    }
+
+    [Fact]
+    public void AddStateNamesItsMachineAndIndexInAuthoringOrder()
+    {
+        var clip = AssetRef<AnimationClip3D>.From(AssetId.FromStableName("clip:idle"));
+        var graph = AnimationGraph.Create(
+            "Played", AssetRef<SkeletonAsset>.From(AssetId.FromStableName("skeleton:hero")));
+        var pose = graph.Clip(clip);
+        var builder = graph.StateMachine();
+
+        var idle = builder.AddState("Idle", pose);
+        var jump = builder.AddState("Jump", pose, "Airborne");
+        builder.State("Fall", pose);
+        var land = builder.AddState("Land", pose);
+        graph.Output(builder.Build());
+        var machine = Assert.IsType<AnimationStateMachineNodeDescriptor>(
+            graph.Build().Nodes.Single(node => node.Kind == AnimationNodeKind.StateMachine));
+
+        Assert.Equal(machine.Id, idle.Machine);
+        Assert.Equal(machine.Id, land.Machine);
+        Assert.Equal(new ushort[] { 0, 1, 3 }, new[] { idle.Index, jump.Index, land.Index });
+        Assert.Equal(new[] { "Idle", "Jump", "Fall", "Land" }, machine.States.Select(state => state.Name));
+        Assert.Equal("Jump", jump.Name);
+    }
+
+    [Fact]
+    public void AMachineBuiltWithoutAddStateKeepsItsNodeIds()
+    {
+        AnimationGraphDescriptor Build(bool addState)
+        {
+            var clip = AssetRef<AnimationClip3D>.From(AssetId.FromStableName("clip:idle"));
+            var graph = AnimationGraph.Create(
+                "Ids", AssetRef<SkeletonAsset>.From(AssetId.FromStableName("skeleton:hero")));
+            var pose = graph.Clip(clip);
+            var builder = graph.StateMachine();
+            if (addState)
+                builder.AddState("Idle", pose);
+            else
+                builder.State("Idle", pose);
+            graph.Output(builder.Build());
+            return graph.Build();
+        }
+
+        Assert.Equal(
+            Build(addState: false).Nodes.Select(node => node.Id),
+            Build(addState: true).Nodes.Select(node => node.Id));
+    }
+
+    [Fact]
+    public void AnEmptyPlaybackHasNothingToFollow()
+    {
+        var state = new AnimationState(new AnimationNodeId(3), 0, "Fall");
+        Assert.Equal(default, default(AnimationPlayback).Then(state, Fade(0.15f)));
+    }
+
+    [Fact]
+    public void InvalidStatePlayInputsFailBeforeNativeDispatch()
+    {
+        var animator = Animator;
+        var empty = default(AnimationState);
+        var state = new AnimationState(new AnimationNodeId(3), 0, "Jump");
+
+        // The two calls a state-driven jump makes, with a state nobody built.
+        Assert.Throws<ArgumentException>(() => animator.Play(empty, Fade(0.1f)).Then(empty, Fade(0.15f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Play(state, Fade(-1f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Play(state, Fade(float.NaN)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Play(state, new AnimationFade(0f, (AnimationBlendCurve)9)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Play(state, restart: (AnimationRestart)9));
+        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Play(state, sync: (AnimationSync)9));
+        Assert.Throws<ArgumentException>(() => animator.Seek(empty, 0.5f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Seek(state, float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Seek(state, 0.5f, (AnimationSeekEvents)9));
     }
 }

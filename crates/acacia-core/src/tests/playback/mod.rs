@@ -13,6 +13,18 @@ fn finished(table: &mut PlaybackTable) -> PlaybackHandle {
 }
 
 #[test]
+fn a_record_remembers_its_owner_until_released() {
+    let mut table = PlaybackTable::new();
+    let handle = begun(&mut table, 7);
+    assert_eq!(table.owner(handle), PlaybackOwner::from_raw(7));
+    table.finish(handle, PlaybackResult::Completed);
+    assert_eq!(table.owner(handle), PlaybackOwner::from_raw(7));
+    table.release(handle);
+    assert_eq!(table.owner(handle), PlaybackOwner::NONE);
+    assert_eq!(table.owner(PlaybackHandle::INVALID), PlaybackOwner::NONE);
+}
+
+#[test]
 fn handles_are_unique_nonzero_and_read_active_while_queued() {
     let table = PlaybackTable::new();
     let first = table.issue();

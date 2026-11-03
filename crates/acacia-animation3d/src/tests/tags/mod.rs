@@ -10,27 +10,78 @@ fn make_tag(name: &str, start: f32, end: f32) -> AnimationTag {
     }
 }
 
+type Events = Vec<(String, TagEventType, TagPayload)>;
+
+/// One update of a clip of `duration`, moving between raw cursors.
+fn update_clip(
+    tracker: &mut ActiveTagTracker,
+    tags: &[AnimationTag],
+    previous_cursor: f32,
+    cursor: f32,
+    duration: f32,
+    loop_mode: LoopMode,
+) -> Events {
+    tracker.update_many([AnimationTagSample {
+        tags,
+        previous_cursor,
+        cursor,
+        duration,
+        loop_mode,
+    }])
+}
+
+fn update(
+    tracker: &mut ActiveTagTracker,
+    tags: &[AnimationTag],
+    previous_cursor: f32,
+    cursor: f32,
+) -> Events {
+    update_clip(tracker, tags, previous_cursor, cursor, 4.0, LoopMode::Once)
+}
+
+/// Whether an update moved over a point at `point`, by the events it fired.
+fn crosses(point: f32, previous: f32, cursor: f32, duration: f32, mode: LoopMode) -> bool {
+    let tags = vec![make_tag("hit", point, point)];
+    let events = update_clip(
+        &mut ActiveTagTracker::new(),
+        &tags,
+        previous,
+        cursor,
+        duration,
+        mode,
+    );
+    match events.len() {
+        0 => false,
+        2 => {
+            assert_eq!(events[0].1, TagEventType::Enter);
+            assert_eq!(events[1].1, TagEventType::Exit);
+            true
+        }
+        count => panic!("a point fires once per update, fired {count} events"),
+    }
+}
+
 #[test]
 fn test_tag_enter_exit() {
     let tags = vec![make_tag("footstep", 0.5, 1.0)];
     let mut tracker = ActiveTagTracker::new();
 
     // Before the tag range — no events.
-    let events = tracker.update(&tags, 0.3, 0.0);
+    let events = update(&mut tracker, &tags, 0.0, 0.3);
     assert!(events.is_empty());
 
     // Enter the tag range.
-    let events = tracker.update(&tags, 0.6, 0.3);
+    let events = update(&mut tracker, &tags, 0.3, 0.6);
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].0, "footstep");
     assert_eq!(events[0].1, TagEventType::Enter);
 
     // Still inside — no new events.
-    let events = tracker.update(&tags, 0.8, 0.6);
+    let events = update(&mut tracker, &tags, 0.6, 0.8);
     assert!(events.is_empty());
 
     // Exit the tag range (time >= end_time).
-    let events = tracker.update(&tags, 1.0, 0.8);
+    let events = update(&mut tracker, &tags, 0.8, 1.0);
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].0, "footstep");
     assert_eq!(events[0].1, TagEventType::Exit);
@@ -42,7 +93,7 @@ fn test_point_event() {
     let mut tracker = ActiveTagTracker::new();
 
     // Cross the point event — should emit enter + exit.
-    let events = tracker.update(&tags, 0.6, 0.4);
+    let events = update(&mut tracker, &tags, 0.4, 0.6);
     assert_eq!(events.len(), 2);
     assert_eq!(events[0].0, "hit");
     assert_eq!(events[0].1, TagEventType::Enter);
@@ -50,7 +101,7 @@ fn test_point_event() {
     assert_eq!(events[1].1, TagEventType::Exit);
 
     // Same time range again — should NOT fire again.
-    let events = tracker.update(&tags, 0.7, 0.6);
+    let events = update(&mut tracker, &tags, 0.6, 0.7);
     assert!(events.is_empty());
 }
 
@@ -60,7 +111,7 @@ fn test_force_exit_all() {
     let mut tracker = ActiveTagTracker::new();
 
     // Enter both tags.
-    let events = tracker.update(&tags, 0.5, 0.0);
+    let events = update(&mut tracker, &tags, 0.0, 0.5);
     assert_eq!(events.len(), 2);
 
     // Force exit all.
@@ -82,10 +133,10 @@ fn test_is_active() {
 
     assert!(!tracker.is_active("attack"));
 
-    tracker.update(&tags, 1.5, 0.5);
+    update(&mut tracker, &tags, 0.5, 1.5);
     assert!(tracker.is_active("attack"));
 
-    tracker.update(&tags, 2.5, 1.5);
+    update(&mut tracker, &tags, 1.5, 2.5);
     assert!(!tracker.is_active("attack"));
 }
 
@@ -95,37 +146,101 @@ fn test_no_duplicate_events() {
     let mut tracker = ActiveTagTracker::new();
 
     // First update enters the tag.
-    let events = tracker.update(&tags, 0.5, 0.0);
+    let events = update(&mut tracker, &tags, 0.0, 0.5);
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].1, TagEventType::Enter);
 
     // Second update at same time — no events.
-    let events = tracker.update(&tags, 0.5, 0.5);
+    let events = update(&mut tracker, &tags, 0.5, 0.5);
     assert!(events.is_empty());
 
     // Third update still inside — no events.
-    let events = tracker.update(&tags, 0.7, 0.5);
+    let events = update(&mut tracker, &tags, 0.5, 0.7);
     assert!(events.is_empty());
 }
 
 #[test]
 fn test_point_event_loop_boundary() {
-    // Point event at t=0.1 in a clip that loops at t=1.0.
-    let tags = vec![make_tag("hit", 0.1, 0.1)];
+    // A wrap is a distance on raw cursors, and every point on it is crossed.
+    assert!(crosses(0.1, 0.9, 1.2, 1.0, LoopMode::Loop));
+    assert!(crosses(0.95, 0.9, 1.2, 1.0, LoopMode::Loop));
+    assert!(!crosses(0.5, 0.9, 1.2, 1.0, LoopMode::Loop));
+}
+
+#[test]
+fn a_point_fires_once_per_update_over_several_loops() {
+    assert!(crosses(0.1, 0.5, 3.5, 1.0, LoopMode::Loop));
+}
+
+#[test]
+fn reverse_playback_crosses_points() {
+    assert!(crosses(0.5, 0.6, 0.4, 4.0, LoopMode::Once));
+    assert!(!crosses(0.5, 0.4, 0.3, 4.0, LoopMode::Once));
+    // Going back over zero wraps to the clip's end.
+    assert!(crosses(0.9, 0.1, -0.2, 1.0, LoopMode::Loop));
+    assert!(!crosses(0.5, 0.1, -0.2, 1.0, LoopMode::Loop));
+}
+
+#[test]
+fn reverse_playback_counts_where_it_lands_and_not_where_it_starts() {
+    for mode in [LoopMode::Once, LoopMode::Loop] {
+        assert!(crosses(0.25, 0.5, 0.25, 1.0, mode));
+        assert!(!crosses(0.5, 0.5, 0.25, 1.0, mode));
+    }
+}
+
+#[test]
+fn a_ping_pong_clip_crosses_points_both_ways() {
+    assert!(crosses(0.5, 0.4, 0.6, 1.0, LoopMode::PingPong));
+    // The second half of the cycle plays the clip back.
+    assert!(crosses(0.5, 1.4, 1.6, 1.0, LoopMode::PingPong));
+    assert!(!crosses(0.5, 1.0, 1.2, 1.0, LoopMode::PingPong));
+    // Over several cycles it is still once.
+    assert!(crosses(0.5, 0.0, 7.0, 1.0, LoopMode::PingPong));
+}
+
+#[test]
+fn a_clip_that_has_ended_stays_silent() {
+    assert!(crosses(1.0, 0.9, 1.0, 1.0, LoopMode::Once));
+    assert!(!crosses(1.0, 1.0, 1.1, 1.0, LoopMode::Once));
+    assert!(!crosses(0.5, 1.1, 1.2, 1.0, LoopMode::Once));
+}
+
+#[test]
+fn a_cursor_that_does_not_move_crosses_nothing() {
+    assert!(!crosses(0.5, 0.5, 0.5, 1.0, LoopMode::Once));
+    assert!(!crosses(0.5, 0.5, 0.5, 1.0, LoopMode::Loop));
+}
+
+#[test]
+fn only_the_start_of_a_clip_counts_where_an_update_begins() {
+    assert!(crosses(0.0, 0.0, 0.1, 1.0, LoopMode::Once));
+    assert!(crosses(0.0, 0.0, 0.1, 1.0, LoopMode::Loop));
+    assert!(!crosses(0.25, 0.25, 0.5, 1.0, LoopMode::Once));
+    assert!(!crosses(0.25, 0.25, 0.5, 1.0, LoopMode::Loop));
+    // A loop comes back around to its start.
+    assert!(crosses(0.0, 0.9, 1.1, 1.0, LoopMode::Loop));
+}
+
+#[test]
+fn a_point_outside_the_clip_never_fires() {
+    assert!(!crosses(1.5, 0.9, 1.7, 1.0, LoopMode::Loop));
+    assert!(!crosses(-0.5, 0.9, 1.7, 1.0, LoopMode::Loop));
+}
+
+#[test]
+fn a_range_active_across_a_wrap_does_not_fire_again() {
+    let tags = vec![make_tag("glow", 0.0, 0.5)];
     let mut tracker = ActiveTagTracker::new();
+    let events = update_clip(&mut tracker, &tags, 0.0, 0.25, 1.0, LoopMode::Loop);
+    assert_eq!(events.len(), 1);
+    assert!(update_clip(&mut tracker, &tags, 0.25, 1.25, 1.0, LoopMode::Loop).is_empty());
+    assert!(tracker.is_active("glow"));
+}
 
-    // Normal forward crossing works.
-    let events = tracker.update(&tags, 0.2, 0.0);
-    assert_eq!(events.len(), 2, "should fire enter+exit on normal cross");
-
-    // Simulate loop wraparound: prev_time=0.9, time=0.2 (looped).
-    // The point at 0.1 is in the [0..0.2] segment after the wrap.
-    let events = tracker.update(&tags, 0.2, 0.9);
-    assert_eq!(
-        events.len(),
-        2,
-        "should fire enter+exit on loop boundary cross"
-    );
-    assert_eq!(events[0].1, TagEventType::Enter);
-    assert_eq!(events[1].1, TagEventType::Exit);
+#[test]
+fn a_range_skipped_within_an_update_fires_nothing() {
+    let tags = vec![make_tag("glow", 1.0, 2.0)];
+    let mut tracker = ActiveTagTracker::new();
+    assert!(update(&mut tracker, &tags, 0.5, 2.5).is_empty());
 }

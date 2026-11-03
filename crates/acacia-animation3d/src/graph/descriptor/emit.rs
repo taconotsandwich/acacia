@@ -132,6 +132,7 @@ pub(super) fn emit_node(
             let compiled_transitions =
                 compile_transitions(*id, transitions, &compiled_states, parameters)?;
             Ok(GraphNode::StateMachine {
+                id: id.0,
                 states: compiled_states,
                 transitions: compiled_transitions,
                 state_offset: alloc_state(state_offset, STATE_MACHINE_STATE_BYTES),

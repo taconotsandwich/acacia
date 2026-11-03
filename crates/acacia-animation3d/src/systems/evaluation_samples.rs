@@ -52,11 +52,7 @@ fn emit_sampled_clip_tag_events(
         let Some(clip) = resolve_animation_clip_asset(server, range.clip_id) else {
             continue;
         };
-        sampled_assets.push((
-            clip.clone(),
-            clip.wrap_time(range.cursor),
-            clip.wrap_time(range.previous_cursor),
-        ));
+        sampled_assets.push((clip.clone(), range.cursor, range.previous_cursor));
     }
 
     let events = animator
@@ -64,10 +60,12 @@ fn emit_sampled_clip_tag_events(
         .update_many(
             sampled_assets
                 .iter()
-                .map(|(clip, time, prev_time)| AnimationTagSample {
+                .map(|(clip, cursor, previous_cursor)| AnimationTagSample {
                     tags: &clip.tags,
-                    time: *time,
-                    prev_time: *prev_time,
+                    previous_cursor: *previous_cursor,
+                    cursor: *cursor,
+                    duration: clip.duration,
+                    loop_mode: clip.loop_mode,
                 }),
         );
 

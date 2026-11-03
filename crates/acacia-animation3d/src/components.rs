@@ -23,6 +23,7 @@ use crate::update_mode::AnimationUpdateMode;
 mod parameter_overrides;
 mod playback;
 mod state;
+mod state_playback;
 pub use parameter_overrides::{MAX_PARAMETER_OVERRIDES, OverriddenParameter, ParameterValue};
 pub use playback::{MAX_OUTGOING_MONTAGES_PER_SLOT, MontageAssetState, OutgoingMontage};
 pub use state::{AnimationStateError, AnimatorState};
@@ -243,6 +244,7 @@ impl Animator3D {
 
     pub fn set_graph_handle(&mut self, graph: Handle<AnimationGraph>) {
         if self.graph_instance.graph_id() != graph.id() {
+            self.lose_play_channels();
             self.last_synced_graph = None;
         }
         self.graph_instance.set_graph(graph);
@@ -254,7 +256,9 @@ impl Animator3D {
         if let Some(previous) = self.last_synced_graph.take()
             && !Arc::ptr_eq(&previous, graph)
         {
-            self.graph_instance = transfer_state(&self.graph_instance, &previous, graph);
+            let transferred = transfer_state(&self.graph_instance, &previous, graph);
+            let old = std::mem::replace(&mut self.graph_instance, transferred);
+            self.lose_dropped_playbacks(&old.runtime.state_machine_channels);
         }
         self.last_synced_graph = Some(Arc::clone(graph));
         self.graph_instance.ensure_state_size(graph.state_size);
@@ -271,6 +275,7 @@ impl Animator3D {
     /// Drop all runtime graph state so the next `sync_to_graph` starts from defaults
     /// instead of carrying state across.
     pub fn reset_graph_state(&mut self) {
+        self.lose_play_channels();
         self.graph_instance.state.clear();
         self.graph_instance.runtime.clear();
         self.last_synced_graph = None;

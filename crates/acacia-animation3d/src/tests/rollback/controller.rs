@@ -2,6 +2,10 @@ use super::*;
 use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, RootMotionTrack};
 use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::graph::descriptor::*;
+use crate::graph::eval::{
+    ChannelCommand, ChannelPlayback, FollowOnOptions, PlayChannel, PlayStateOptions, SeekEvents,
+    StateTarget,
+};
 use crate::graph::node::GraphNode;
 use crate::montage::{
     BlendCurve, BlendParams, Montage, MontageInstance, MontageLoader, MontagePhase, MontageSection,
@@ -302,6 +306,81 @@ fn restore_replays_outgoing_fades_results_and_overrides_exactly() {
     assert_eq!(actual, expected);
 }
 
+fn fixture_state(state: u16) -> StateTarget {
+    StateTarget { machine: 3, state }
+}
+
+fn round_trips(checkpoint: &AnimatorState) {
+    let bytes = checkpoint.to_bytes().unwrap();
+    assert_eq!(
+        AnimatorState::from_bytes(&bytes)
+            .unwrap()
+            .to_bytes()
+            .unwrap(),
+        bytes
+    );
+}
+
+#[test]
+fn restore_replays_a_played_fade_and_its_follow_on_exactly() {
+    let mut f = fixture();
+    advance(&mut f);
+    let played = f.animator.play_state(
+        fixture_state(1),
+        PlayStateOptions {
+            fade: 0.3,
+            ..PlayStateOptions::default()
+        },
+    );
+    let follow = f
+        .animator
+        .then_state(played, fixture_state(0), FollowOnOptions::default());
+    advance(&mut f);
+    f.animator
+        .seek_state(fixture_state(1), 0.5, SeekEvents::Silent);
+
+    // The fade is running, which a machine's active transition index reads as
+    // no authored transition.
+    let checkpoint = f.animator.capture_state().unwrap();
+    round_trips(&checkpoint);
+    let status = f.animator.playback_status(played);
+    assert_eq!(status.contribution, PlaybackContribution::Active);
+    let expected: Vec<_> = (0..16).map(|_| advance(&mut f)).collect();
+
+    f.animator.restore_state(&checkpoint).unwrap();
+    assert_eq!(f.animator.playback_status(played), status);
+    assert_eq!(
+        f.animator.playback_status(follow).result,
+        PlaybackResult::Active
+    );
+    let actual: Vec<_> = (0..16).map(|_| advance(&mut f)).collect();
+    assert_eq!(actual, expected);
+}
+
+#[test]
+fn restore_replays_a_request_still_queued_exactly() {
+    let mut f = fixture();
+    advance(&mut f);
+    let played = f
+        .animator
+        .play_state(fixture_state(1), PlayStateOptions::default());
+    let checkpoint = f.animator.capture_state().unwrap();
+    round_trips(&checkpoint);
+    let expected: Vec<_> = (0..16).map(|_| advance(&mut f)).collect();
+    assert_eq!(
+        f.animator.playback_status(played).contribution,
+        PlaybackContribution::Active
+    );
+
+    f.animator.restore_state(&checkpoint).unwrap();
+    assert_eq!(
+        f.animator.playback_status(played).contribution,
+        PlaybackContribution::None
+    );
+    let actual: Vec<_> = (0..16).map(|_| advance(&mut f)).collect();
+    assert_eq!(actual, expected);
+}
+
 #[test]
 fn a_handle_issued_after_a_checkpoint_is_issued_again_after_restore() {
     let mut f = fixture();
@@ -346,6 +425,35 @@ fn malformed_or_different_graph_state_never_partially_restores() {
         |s: &mut AnimatorState| s.graph_identity ^= 1,
         |s: &mut AnimatorState| s.montages.get_mut("overlay").unwrap().section_links[0] = Some(999),
         |s: &mut AnimatorState| s.playbacks = PlaybackTable::new(),
+        |s: &mut AnimatorState| {
+            s.runtime.state_machine_channels.insert(
+                3,
+                PlayChannel {
+                    active: Some(ChannelPlayback {
+                        handle: PlaybackHandle::from_raw(9999),
+                        state: 0,
+                        ended: false,
+                    }),
+                    ..PlayChannel::default()
+                },
+            );
+        },
+        |s: &mut AnimatorState| {
+            s.runtime.state_machine_channels.insert(
+                3,
+                PlayChannel {
+                    commands: vec![ChannelCommand::PlayNow {
+                        handle: PlaybackHandle::from_raw(1),
+                        state: 0,
+                        options: PlayStateOptions {
+                            fade: f32::NAN,
+                            ..PlayStateOptions::default()
+                        },
+                    }],
+                    ..PlayChannel::default()
+                },
+            );
+        },
         |s: &mut AnimatorState| {
             s.montages.get_mut("overlay").unwrap().phase = MontagePhase::BlendOut
         },
@@ -410,8 +518,17 @@ fn canonical_maps_and_tag_events_ignore_insertion_order() {
             })
             .collect::<Vec<_>>()
     };
-    let a = first.tags.update(&tags(false), 0.5, 0.0);
-    let b = second.tags.update(&tags(true), 0.5, 0.0);
+    fn sample(tags: &[AnimationTag]) -> crate::tags::AnimationTagSample<'_> {
+        crate::tags::AnimationTagSample {
+            tags,
+            previous_cursor: 0.0,
+            cursor: 0.5,
+            duration: 1.0,
+            loop_mode: crate::clip::LoopMode::Once,
+        }
+    }
+    let a = first.tags.update_many([sample(&tags(false))]);
+    let b = second.tags.update_many([sample(&tags(true))]);
     assert_eq!(
         a.iter().map(|event| &event.0).collect::<Vec<_>>(),
         b.iter().map(|event| &event.0).collect::<Vec<_>>()

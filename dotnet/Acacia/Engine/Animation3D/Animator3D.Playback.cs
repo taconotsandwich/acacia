@@ -8,6 +8,106 @@ namespace Acacia.Engine.Animation3D;
 public sealed partial class Animator3D
 {
     // -----------------------------------------------------------------------
+    // State playback
+    // -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Ask a state's machine to show it. The machine applies the request in its next
+    /// evaluation; the playback is valid at once and reads the outcome.
+    /// </summary>
+    /// <param name="state">The state, as the builder's AddState returned it.</param>
+    /// <param name="fade">The blend from the pose shown. The default cuts.</param>
+    /// <param name="restart">What happens when the state already shows.</param>
+    /// <param name="sync">Where the state's clips start.</param>
+    /// <param name="owner">Who is running this playback, if anyone.</param>
+    public AnimationPlayback Play(
+        AnimationState state,
+        AnimationFade fade = default,
+        AnimationRestart restart = AnimationRestart.Restart,
+        AnimationSync sync = AnimationSync.None,
+        PlaybackOwner owner = default)
+    {
+        RequireState(state, nameof(state));
+        RequireFade(fade, nameof(fade));
+        EnumGuards.ThrowIfUndefined(restart, nameof(restart));
+        EnumGuards.ThrowIfUndefined(sync, nameof(sync));
+        unsafe
+        {
+            FfiPlaybackHandle result;
+            ThrowIfFailed(
+                NativeMethods.acacia_animator3d_play_state(
+                    Entity.Inner, state.Machine.Value, state.Index, fade.Seconds, (byte)fade.Curve,
+                    (byte)restart, (byte)sync, owner.Id, (nint)(&result)),
+                "State play failed");
+            return NewPlayback(result);
+        }
+    }
+
+    internal AnimationPlayback Then(
+        PlaybackHandle predecessor,
+        AnimationState state,
+        AnimationFade fade,
+        float earlyFade,
+        AnimationSync sync)
+    {
+        RequireState(state, nameof(state));
+        RequireFade(fade, nameof(fade));
+        AnimationGraph.RequireFinite(earlyFade, nameof(earlyFade));
+        AnimationGraph.RequireNonNegative(earlyFade, nameof(earlyFade));
+        EnumGuards.ThrowIfUndefined(sync, nameof(sync));
+        unsafe
+        {
+            FfiPlaybackHandle result;
+            ThrowIfFailed(
+                NativeMethods.acacia_animator3d_then_state(
+                    Entity.Inner, Ffi(predecessor), state.Machine.Value, state.Index, fade.Seconds,
+                    (byte)fade.Curve, earlyFade, (byte)sync, (nint)(&result)),
+                "State follow-on failed");
+            return NewPlayback(result);
+        }
+    }
+
+    /// <summary>
+    /// Move the state's clips to <paramref name="normalizedTime"/> of their duration, if
+    /// it is the state shown when its machine next evaluates. Silent by default, for a
+    /// scrub that must not fire gameplay events.
+    /// </summary>
+    public void Seek(
+        AnimationState state,
+        float normalizedTime,
+        AnimationSeekEvents events = AnimationSeekEvents.Silent)
+    {
+        RequireState(state, nameof(state));
+        AnimationGraph.RequireFinite(normalizedTime, nameof(normalizedTime));
+        EnumGuards.ThrowIfUndefined(events, nameof(events));
+        ThrowIfFailed(
+            NativeMethods.acacia_animator3d_seek_state(
+                Entity.Inner, state.Machine.Value, state.Index, normalizedTime, (byte)events),
+            "State seek failed");
+    }
+
+    private AnimationPlayback NewPlayback(FfiPlaybackHandle result)
+    {
+        var playback = new PlaybackHandle(result.Id);
+        if (!playback.IsValid)
+            throw new InvalidOperationException("State play returned an invalid handle.");
+        return new AnimationPlayback(this, playback);
+    }
+
+    private static void RequireState(AnimationState state, string argumentName)
+    {
+        if (string.IsNullOrEmpty(state.Name))
+            throw new ArgumentException("Animation state is empty.", argumentName);
+    }
+
+    private static void RequireFade(AnimationFade fade, string argumentName)
+    {
+        AnimationGraph.RequireFinite(fade.Seconds, argumentName);
+        AnimationGraph.RequireNonNegative(fade.Seconds, argumentName);
+        EnumGuards.ThrowIfUndefined(fade.Curve, argumentName);
+    }
+
+    // -----------------------------------------------------------------------
     // Montage control
     // -----------------------------------------------------------------------
 

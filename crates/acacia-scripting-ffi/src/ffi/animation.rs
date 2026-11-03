@@ -289,6 +289,11 @@ pub use playback::{
     acacia_animator3d_set_owned_vec3, acacia_animator3d_stop_playback,
 };
 
+mod state_playback;
+pub use state_playback::{
+    acacia_animator3d_play_state, acacia_animator3d_seek_state, acacia_animator3d_then_state,
+};
+
 mod skeleton;
 pub use skeleton::{acacia_skeleton_bone_count, acacia_skeleton_get_bone_index};
 

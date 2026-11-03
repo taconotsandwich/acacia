@@ -191,7 +191,15 @@ fn test_animator_tag_active() {
         end_time: 2.0,
         payload: crate::tags::TagPayload::None,
     }];
-    animator.tag_tracker_mut().update(&tags, 0.5, 0.0);
+    animator
+        .tag_tracker_mut()
+        .update_many([crate::tags::AnimationTagSample {
+            tags: &tags,
+            previous_cursor: 0.0,
+            cursor: 0.5,
+            duration: 2.0,
+            loop_mode: crate::clip::LoopMode::Once,
+        }]);
 
     assert!(animator.is_tag_active("attack"));
 }

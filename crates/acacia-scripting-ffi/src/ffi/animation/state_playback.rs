@@ -1,0 +1,190 @@
+use acacia_animation3d::graph::eval::{
+    FollowOnOptions, PlayRestart, PlayStateOptions, PlaySync, SeekEvents, StateTarget,
+};
+use acacia_animation3d::montage::BlendCurve;
+use acacia_core::Entity;
+use acacia_core::playback::{PlaybackHandle, PlaybackOwner};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::script_commands::is_deferred;
+use acacia_scripting_core::{FfiEntity, FfiPlaybackHandle, StatusCode};
+
+use crate::domain_commands::{AnimationCommand, push_domain_command};
+
+fn invalid_argument(message: &str) -> StatusCode {
+    set_last_error(message);
+    StatusCode::InvalidArgument
+}
+
+fn is_valid_seconds(seconds: f32) -> bool {
+    seconds.is_finite() && seconds >= 0.0
+}
+
+/// Ask a state machine node to show one of its states. The machine applies the
+/// request in its next evaluation; the handle written to `out` is valid at once.
+/// A request that cannot apply still gets a handle, whose result reads `Rejected`.
+///
+/// # Safety
+///
+/// `out` must be a valid writable pointer.
+#[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn acacia_animator3d_play_state(
+    entity: FfiEntity,
+    machine: u32,
+    state: u16,
+    fade: f32,
+    curve: u8,
+    restart: u8,
+    sync: u8,
+    owner: u64,
+    out: *mut FfiPlaybackHandle,
+) -> StatusCode {
+    if out.is_null() {
+        return invalid_argument("null output pointer");
+    }
+    if !is_valid_seconds(fade) {
+        return invalid_argument("fade must be finite and not negative");
+    }
+    let Some(curve) = BlendCurve::from_raw(curve) else {
+        return invalid_argument("unknown blend curve");
+    };
+    let Some(restart) = PlayRestart::from_raw(restart) else {
+        return invalid_argument("unknown restart mode");
+    };
+    let Some(sync) = PlaySync::from_raw(sync) else {
+        return invalid_argument("unknown sync mode");
+    };
+    let target = StateTarget { machine, state };
+    let options = PlayStateOptions {
+        fade,
+        curve,
+        restart,
+        sync,
+        owner: PlaybackOwner::from_raw(owner),
+    };
+
+    if is_deferred() {
+        return with_animator!(entity, |animator| {
+            let handle = animator.issue_playback();
+            // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
+            unsafe { *out = FfiPlaybackHandle { id: handle.id() } };
+            push_domain_command(AnimationCommand::PlayState {
+                entity: Entity::from(entity),
+                handle,
+                target,
+                options,
+            });
+            StatusCode::Ok
+        });
+    }
+
+    with_animator_mut!(entity, |animator| {
+        let handle = animator.play_state(target, options);
+        // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
+        unsafe { *out = FfiPlaybackHandle { id: handle.id() } };
+        StatusCode::Ok
+    })
+}
+
+/// Ask a state to follow a playback on the update its clip ends, starting
+/// `early_fade` seconds sooner. A follow-on belongs to its predecessor's owner.
+///
+/// # Safety
+///
+/// `out` must be a valid writable pointer.
+#[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn acacia_animator3d_then_state(
+    entity: FfiEntity,
+    predecessor: FfiPlaybackHandle,
+    machine: u32,
+    state: u16,
+    fade: f32,
+    curve: u8,
+    early_fade: f32,
+    sync: u8,
+    out: *mut FfiPlaybackHandle,
+) -> StatusCode {
+    if out.is_null() {
+        return invalid_argument("null output pointer");
+    }
+    if !is_valid_seconds(fade) || !is_valid_seconds(early_fade) {
+        return invalid_argument("fade times must be finite and not negative");
+    }
+    let Some(curve) = BlendCurve::from_raw(curve) else {
+        return invalid_argument("unknown blend curve");
+    };
+    let Some(sync) = PlaySync::from_raw(sync) else {
+        return invalid_argument("unknown sync mode");
+    };
+    let predecessor = PlaybackHandle::from_raw(predecessor.id);
+    let target = StateTarget { machine, state };
+    let options = FollowOnOptions {
+        fade,
+        curve,
+        early_fade,
+        sync,
+    };
+
+    if is_deferred() {
+        return with_animator!(entity, |animator| {
+            let handle = animator.issue_playback();
+            // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
+            unsafe { *out = FfiPlaybackHandle { id: handle.id() } };
+            push_domain_command(AnimationCommand::ThenState {
+                entity: Entity::from(entity),
+                handle,
+                predecessor,
+                target,
+                options,
+            });
+            StatusCode::Ok
+        });
+    }
+
+    with_animator_mut!(entity, |animator| {
+        let handle = animator.then_state(predecessor, target, options);
+        // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
+        unsafe { *out = FfiPlaybackHandle { id: handle.id() } };
+        StatusCode::Ok
+    })
+}
+
+/// Move the shown state's clips to `normalized` of their duration, when the
+/// machine next evaluates. A seek naming a state not shown by then does nothing.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_animator3d_seek_state(
+    entity: FfiEntity,
+    machine: u32,
+    state: u16,
+    normalized: f32,
+    events: u8,
+) -> StatusCode {
+    if !normalized.is_finite() {
+        return invalid_argument("seek time must be finite");
+    }
+    let Some(events) = SeekEvents::from_raw(events) else {
+        return invalid_argument("unknown seek event mode");
+    };
+    let target = StateTarget { machine, state };
+
+    if is_deferred() {
+        push_domain_command(AnimationCommand::SeekState {
+            entity: Entity::from(entity),
+            target,
+            normalized,
+            events,
+        });
+        return StatusCode::Ok;
+    }
+
+    with_animator_mut!(entity, |animator| {
+        animator.seek_state(target, normalized, events);
+        StatusCode::Ok
+    })
+}
+
+#[cfg(test)]
+#[path = "../../tests/ffi/animation/state_playback.rs"]
+mod tests;

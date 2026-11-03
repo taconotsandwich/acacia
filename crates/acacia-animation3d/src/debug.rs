@@ -78,7 +78,9 @@ pub struct StateMachineDebug {
 /// A running state machine transition.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TransitionDebug {
-    /// Index into the machine's transitions.
+    /// Index into the machine's transitions, or
+    /// [`crate::graph::node::STATE_MACHINE_PLAYED_TRANSITION`] for a fade a play
+    /// started.
     pub index: u16,
     /// The state the transition enters.
     pub target: u16,

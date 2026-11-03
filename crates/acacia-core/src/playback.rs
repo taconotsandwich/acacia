@@ -260,6 +260,12 @@ impl PlaybackTable {
         }
     }
 
+    /// Who began `handle`, or [`PlaybackOwner::NONE`] once nothing remembers it.
+    pub fn owner(&self, handle: PlaybackHandle) -> PlaybackOwner {
+        self.index(handle)
+            .map_or(PlaybackOwner::NONE, |index| self.records[index].owner)
+    }
+
     pub fn state(&self, handle: PlaybackHandle) -> PlaybackStatus {
         match self.index(handle).map(|index| &self.records[index]) {
             Some(record) if record.released => PlaybackStatus::UNKNOWN,

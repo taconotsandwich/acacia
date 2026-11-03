@@ -78,9 +78,18 @@ public sealed class AnimationStateMachineBuilder
     private readonly AnimationGraph _graph;
     private readonly List<AnimationStateDescriptor> _states = new();
     private readonly List<AnimationTransitionDescriptor> _transitions = new();
+    private AnimationNodeId? _id;
     private AnimationPose? _built;
 
     internal AnimationStateMachineBuilder(AnimationGraph graph) => _graph = graph;
+
+    /// <summary>Adds a state like <see cref="State"/> and returns what plays it.</summary>
+    public AnimationState AddState(string name, AnimationPose pose, params string[] tags)
+    {
+        State(name, pose, tags);
+        _id ??= _graph.NextNode();
+        return new AnimationState(_id.Value, checked((ushort)(_states.Count - 1)), name);
+    }
 
     public AnimationStateMachineBuilder State(string name, AnimationPose pose, params string[] tags)
     {
@@ -123,7 +132,7 @@ public sealed class AnimationStateMachineBuilder
         return this;
     }
 
-    public AnimationPose Build() => _built ??= _graph.AddStateMachine(_states, _transitions);
+    public AnimationPose Build() => _built ??= _graph.AddStateMachine(_id, _states, _transitions);
 
     public static implicit operator AnimationPose(AnimationStateMachineBuilder builder) => builder.Build();
 

@@ -186,6 +186,31 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
                 );
             }
         }
+        AnimationCommand::PlayState {
+            entity,
+            handle,
+            target,
+            options,
+        } => with_animator(world, entity, |animator| {
+            animator.play_state_as(handle, target, options)
+        }),
+        AnimationCommand::ThenState {
+            entity,
+            handle,
+            predecessor,
+            target,
+            options,
+        } => with_animator(world, entity, |animator| {
+            animator.then_state_as(handle, predecessor, target, options)
+        }),
+        AnimationCommand::SeekState {
+            entity,
+            target,
+            normalized,
+            events,
+        } => with_animator(world, entity, |animator| {
+            animator.seek_state(target, normalized, events)
+        }),
     }
 }
 

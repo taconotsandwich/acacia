@@ -29,6 +29,37 @@ pub enum LoopMode {
     PingPong,
 }
 
+impl LoopMode {
+    /// Maps a raw time to a time inside a clip of `duration`.
+    ///
+    /// - **Once**: clamps to `[0, duration]`.
+    /// - **Loop**: wraps with modulo (handles negative times).
+    /// - **PingPong**: ping-pongs between `0` and `duration`.
+    pub fn wrap(self, time: f32, duration: f32) -> f32 {
+        if duration <= 0.0 {
+            return 0.0;
+        }
+
+        match self {
+            Self::Once => time.clamp(0.0, duration),
+            Self::Loop => {
+                let t = time % duration;
+                // Rust's `%` preserves sign, so fix negative results.
+                if t < 0.0 { t + duration } else { t }
+            }
+            Self::PingPong => {
+                // Map time into [0, 2*duration) cycle, then reflect the second half.
+                let cycle = 2.0 * duration;
+                let mut t = time % cycle;
+                if t < 0.0 {
+                    t += cycle;
+                }
+                if t <= duration { t } else { cycle - t }
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum AdditiveReference {
     BindPose,
@@ -308,27 +339,7 @@ impl AnimationClip3D {
     /// - **Loop**: wraps with modulo (handles negative times).
     /// - **PingPong**: ping-pongs between `0` and `duration`.
     pub fn wrap_time(&self, time: f32) -> f32 {
-        if self.duration <= 0.0 {
-            return 0.0;
-        }
-
-        match self.loop_mode {
-            LoopMode::Once => time.clamp(0.0, self.duration),
-            LoopMode::Loop => {
-                let t = time % self.duration;
-                // Rust's `%` preserves sign, so fix negative results.
-                if t < 0.0 { t + self.duration } else { t }
-            }
-            LoopMode::PingPong => {
-                // Map time into [0, 2*duration) cycle, then reflect the second half.
-                let cycle = 2.0 * self.duration;
-                let mut t = time % cycle;
-                if t < 0.0 {
-                    t += cycle;
-                }
-                if t <= self.duration { t } else { cycle - t }
-            }
-        }
+        self.loop_mode.wrap(time, self.duration)
     }
 
     /// Sample all bone tracks at the given `time` and write results into
