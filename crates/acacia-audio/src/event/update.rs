@@ -1,11 +1,10 @@
 use super::concurrency::ConcurrencyPlayback;
-use super::instance::{AudioEventId, EventInstance, EventState, EventVoice};
+use super::instance::{AudioEventId, EventInstance, EventState};
 use super::notices::AudioNotice;
 use super::runtime::AudioEvents;
-use super::{Instrument, SelectionMode};
 use crate::clock::BeatNotice;
 use crate::{AudioClip, AudioError, AudioMixer, AudioState, BeatClock, Fade};
-use acacia_loader::{Handle, HandleState};
+use acacia_loader::Handle;
 
 impl AudioEvents {
     pub fn update(
@@ -89,7 +88,15 @@ impl AudioEvents {
                 .saturating_mul(2),
         );
         let mut cursor = AudioEventId(0);
-        let mut action_budget = 1024;
+        let mut tick = super::tick::EventTick {
+            audio,
+            mixer,
+            beat,
+            resolve_clip: &mut resolve_clip,
+            resolve_event: &mut resolve_event,
+            resolve_snapshot: &mut resolve_snapshot,
+            action_budget: 1024,
+        };
         // IDs increase across child creation. Walking the table visits the
         // original instances before new children, each exactly once.
         loop {
@@ -102,29 +109,7 @@ impl AudioEvents {
             };
             self.update_concurrency_member(id, &mut instance);
             self.updating += 1;
-            let result = if matches!(instance.definition.instrument, Instrument::Command { .. }) {
-                self.update_command_instrument(id, &mut instance, audio, beat, &mut resolve_event)
-            } else if matches!(instance.definition.instrument, Instrument::Snapshot { .. }) {
-                self.update_snapshot_instrument(
-                    id,
-                    &mut instance,
-                    audio,
-                    mixer,
-                    beat,
-                    &mut resolve_snapshot,
-                )
-            } else if matches!(instance.definition.instrument, Instrument::Nested { .. }) {
-                self.update_nested(id, &mut instance, mixer, &mut resolve_event)
-            } else {
-                self.update_instance(
-                    id,
-                    &mut instance,
-                    audio,
-                    mixer,
-                    beat,
-                    (&mut resolve_clip, &mut resolve_event, &mut action_budget),
-                )
-            };
+            let result = self.tick_instance(id, &mut instance, &mut tick);
             if let Err(error) = result
                 && !matches!(
                     error,
@@ -168,290 +153,6 @@ impl AudioEvents {
             self.store_updated(id, instance);
         }
         audio.reconcile_voices();
-    }
-
-    fn update_instance(
-        &mut self,
-        id: AudioEventId,
-        instance: &mut EventInstance,
-        audio: &mut AudioState,
-        mixer: &mut AudioMixer,
-        beat: &mut BeatClock,
-        resolvers: (
-            &mut impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
-            &mut impl FnMut(&str) -> Result<Handle<super::AudioEventDefinition>, AudioError>,
-            &mut usize,
-        ),
-    ) -> Result<(), AudioError> {
-        let (resolve, resolve_event, action_budget) = resolvers;
-        if matches!(instance.state, EventState::Created | EventState::Stopped) {
-            return Ok(());
-        }
-        let sample = beat.clock_sample();
-        let rate = f64::from(beat.sample_rate());
-        let count = match instance.definition.instrument {
-            Instrument::Scatterer { count, .. } => count,
-            _ => 1,
-        };
-        self.update_progress(id, instance, mixer, sample, rate, count);
-        self.update_timeline_actions(instance, resolve_event, action_budget)?;
-        instance
-            .voices
-            .retain(|voice| !voice.monitor.read().state.is_terminal());
-        instance
-            .retiring
-            .retain(|voice| !voice.monitor.read().state.is_terminal());
-        if instance.state == EventState::Stopping {
-            for voice in instance
-                .voices
-                .iter_mut()
-                .chain(instance.retiring.iter_mut())
-            {
-                if !voice.stop_sent {
-                    audio.stop(voice.id, instance.stop_fade)?;
-                    voice.stop_sent = true;
-                }
-            }
-            if instance.voices.is_empty() && instance.retiring.is_empty() {
-                self.finish_instance(id, instance);
-            }
-            return Ok(());
-        }
-        self.evaluate_transitions(instance)?;
-        let defer_transition = Self::apply_transition_cancellation(instance, audio);
-        let (volume, playback_rate) = self.apply_automation(instance, mixer)?;
-        let ducking = instance
-            .ducking_envelope(sample)
-            .snapshot(sample, beat.sample_rate());
-        let layered = matches!(instance.definition.instrument, Instrument::Layered { .. });
-        let paused = instance.paused();
-        let time_stretch = self.effective_time_stretch(instance);
-        let placement = instance.inherited.placement.or(instance.placement);
-        let listeners = instance.effective_listeners();
-        for voice in instance
-            .voices
-            .iter_mut()
-            .chain(instance.retiring.iter_mut())
-            .chain(
-                instance
-                    .transition
-                    .iter_mut()
-                    .flat_map(|request| request.source_voices_mut()),
-            )
-            .filter(|voice| !voice.monitor.read().state.is_terminal())
-        {
-            if voice.listeners != listeners {
-                audio.set_voice_listeners(voice.id, listeners)?;
-                voice.listeners = listeners;
-            }
-            let volume =
-                (f64::from(volume) * f64::from(voice.layer_volume)).min(f64::from(f32::MAX)) as f32;
-            let playback_rate = (playback_rate * voice.layer_playback_rate).clamp(1.0 / 16.0, 4.0);
-            if voice.ducking_gain != ducking.target {
-                audio.set_event_ducking(voice.id, ducking)?;
-                voice.ducking_gain = ducking.target;
-            }
-            super::effects::sync_effects(voice.id, &instance.effects, audio)?;
-            super::routing::sync_sends(voice, &instance.sends, audio)?;
-            if instance.key_off && !voice.key_off_sent {
-                audio.key_off(voice.id)?;
-                voice.key_off_sent = true;
-            }
-            super::modulation::sync_modulators(voice, &instance.modulators, audio)?;
-            if voice.paused != paused {
-                if paused {
-                    audio.pause(voice.id)?;
-                } else {
-                    audio.resume(voice.id)?;
-                }
-                voice.paused = paused;
-            }
-            if voice.volume != volume {
-                audio.set_volume(voice.id, volume, Fade::NONE)?;
-                voice.volume = volume;
-            }
-            if voice.playback_rate != playback_rate {
-                audio.set_playback_rate(voice.id, playback_rate)?;
-                voice.playback_rate = playback_rate;
-            }
-            if voice.time_stretch != time_stretch {
-                audio.set_time_stretch(voice.id, time_stretch)?;
-                voice.time_stretch = time_stretch;
-            }
-            let placement = offset_placement(placement, instance.position, voice.offset);
-            if voice.placement != placement {
-                if let Some(placement) = placement {
-                    audio.set_placement(voice.id, placement)?;
-                }
-                voice.placement = placement;
-            }
-        }
-        if !layered && !instance.voices.is_empty() {
-            instance.seek = None;
-        }
-        if !defer_transition {
-            self.prepare_transition(instance, audio, mixer, beat, resolve, volume, playback_rate)?;
-        }
-        if layered {
-            self.start_layers(instance, audio, mixer, beat, resolve, volume, playback_rate)?;
-            if instance.spawned != 0
-                && instance.voices.is_empty()
-                && instance.retiring.is_empty()
-                && instance.transition.is_none()
-                && instance.timeline_actions.is_empty()
-            {
-                self.finish_instance(id, instance);
-            }
-            return Ok(());
-        }
-        if paused {
-            return Ok(());
-        }
-        for _ in 0..64 {
-            if instance.spawned >= count || (instance.key_off && instance.spawned > 0) {
-                break;
-            }
-            if instance.start_at.is_some() && instance.next_spawn > instance.timeline + 0.05 {
-                break;
-            }
-            let Some(clip) = self.resolve_instrument(id, instance, sample, resolve)? else {
-                break;
-            };
-            let start = instance.scheduled_start(audio, beat)?;
-            let bus = mixer
-                .find_bus(instance.bus())
-                .ok_or_else(|| AudioError::InvalidBus(instance.bus().to_owned()))?;
-            let storage = instance.voices.prepare_growth(1, &self.memory)?;
-            let options = super::voice_options::EventVoiceOptions {
-                time_stretch,
-                bus,
-                volume,
-                playback_rate,
-                seconds: instance.seek.unwrap_or(0.0),
-                at: start.offset_frames((instance.next_spawn * rate) as u64),
-                fade: instance.definition.fade_in,
-            }
-            .build(
-                instance,
-                &clip,
-                None,
-                instance.pending_offset,
-                !matches!(instance.definition.instrument, Instrument::Scatterer { .. }),
-                &self.memory,
-            )?;
-            let voice = audio.play_event_voice(&clip, &options, instance.key_off, ducking)?;
-            instance.voices.commit_growth(storage);
-            instance.voices.push_reserved(EventVoice {
-                listeners: options.listeners,
-                time_stretch: options.time_stretch,
-                ducking_gain: ducking.target,
-                layer_volume: 1.0,
-                layer_playback_rate: 1.0,
-                sends: instance.sends,
-                modulators: instance.modulators,
-                id: voice,
-                monitor: audio
-                    .voice_monitor(voice)
-                    .expect("accepted voice has a monitor"),
-                volume,
-                playback_rate,
-                paused: false,
-                stop_sent: false,
-                key_off_sent: instance.key_off,
-                dropped_markers: 0,
-                placement: options.placement,
-                offset: instance.pending_offset,
-            });
-            instance.start_at = Some(start);
-            instance.requested_start = None;
-            if matches!(instance.definition.instrument, Instrument::Scatterer { .. }) {
-                instance.pending_clip = None;
-            }
-            instance.seek = None;
-            instance.spawned += 1;
-            if let Instrument::Scatterer {
-                interval_seconds: (min, max),
-                ..
-            } = instance.definition.instrument
-            {
-                instance.next_spawn += f64::from(min + (max - min) * self.random.unit());
-            }
-        }
-        if (instance.spawned >= count || instance.key_off)
-            && instance.voices.is_empty()
-            && instance.retiring.is_empty()
-            && instance.transition.is_none()
-            && instance.timeline_actions.is_empty()
-        {
-            self.finish_instance(id, instance);
-        }
-        Ok(())
-    }
-
-    fn resolve_instrument(
-        &mut self,
-        id: AudioEventId,
-        instance: &mut EventInstance,
-        sample: u64,
-        resolve: &mut impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
-    ) -> Result<Option<std::sync::Arc<AudioClip>>, AudioError> {
-        if let Instrument::Programmer { .. } = instance.definition.instrument {
-            if let Some(clip) = &instance.programmer_clip {
-                return Ok(Some(std::sync::Arc::new(clip.clone())));
-            }
-            if !instance.programmer_requested {
-                self.notices.push(AudioNotice::ProgrammerRequest {
-                    event: id,
-                    dsp_sample: sample,
-                });
-                instance.programmer_requested = true;
-            }
-            return Ok(None);
-        }
-        if instance.pending_clip.is_none() {
-            let path = match &instance.definition.instrument {
-                Instrument::Single { clip } => clip,
-                Instrument::Multi { clips, selection } => {
-                    let selection_state = self.selections.prepare(
-                        &instance.definition.name,
-                        *selection,
-                        clips.len(),
-                        &self.memory,
-                    )?;
-                    &clips[selection_state.choose(*selection, clips.len(), &mut self.random)]
-                }
-                Instrument::Scatterer { clips, spread, .. } => {
-                    let selection = self.selections.prepare(
-                        &instance.definition.name,
-                        SelectionMode::Random,
-                        clips.len(),
-                        &self.memory,
-                    )?;
-                    let angle = self.random.unit() * std::f32::consts::TAU;
-                    let radius = self.random.unit().sqrt() * spread;
-                    instance.pending_offset =
-                        glam::Vec3::new(angle.cos() * radius, 0.0, angle.sin() * radius);
-                    &clips[selection.choose(SelectionMode::Random, clips.len(), &mut self.random)]
-                }
-                Instrument::Programmer { .. }
-                | Instrument::Layered { .. }
-                | Instrument::Nested { .. }
-                | Instrument::Command { .. }
-                | Instrument::Snapshot { .. } => unreachable!(),
-            };
-            instance.pending_clip = Some(resolve(path)?);
-        }
-        let handle = instance
-            .pending_clip
-            .as_ref()
-            .expect("resolved clip handle");
-        if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
-            return Err(AudioError::InvalidEvent(handle.error().map_or_else(
-                || "event clip is missing".into(),
-                |error| error.to_string(),
-            )));
-        }
-        Ok(handle.get())
     }
 
     pub(super) fn finish_instance(&mut self, id: AudioEventId, instance: &mut EventInstance) {

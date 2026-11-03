@@ -1,22 +1,22 @@
 use std::sync::Arc;
 
-use acacia_loader::{Handle, HandleState};
+use acacia_loader::HandleState;
 
 use super::parameter_value::{ParameterValue, invalid};
+use super::tick::EventTick;
 use super::{
     AudioEventDefinition, AudioEventId, AudioEvents, EventCommand, EventInstance, EventState,
-    Instrument, ParameterFlags,
+    ParameterFlags,
 };
-use crate::{AudioError, AudioState, BeatClock};
+use crate::AudioError;
 
 impl AudioEvents {
     pub(super) fn update_command_instrument(
         &mut self,
         id: AudioEventId,
         instance: &mut EventInstance,
-        audio: &AudioState,
-        beat: &mut BeatClock,
-        resolve: &mut impl FnMut(&str) -> Result<Handle<AudioEventDefinition>, AudioError>,
+        tick: &mut EventTick<'_>,
+        command: &EventCommand,
     ) -> Result<(), AudioError> {
         if matches!(instance.state, EventState::Created | EventState::Stopped) {
             return Ok(());
@@ -28,13 +28,9 @@ impl AudioEvents {
         if instance.paused() {
             return Ok(());
         }
-        let source = Arc::clone(&instance.definition);
-        let Instrument::Command { command } = &source.instrument else {
-            unreachable!()
-        };
         let definition = if let Some(path) = command.event() {
             if instance.nested.pending.is_none() {
-                instance.nested.pending = Some(resolve(path)?);
+                instance.nested.pending = Some((tick.resolve_event)(path)?);
             }
             let handle = instance
                 .nested
@@ -55,9 +51,9 @@ impl AudioEvents {
             None
         };
         if !matches!(command, EventCommand::StartEvent { .. }) {
-            let start = instance.scheduled_start(audio, beat)?;
+            let start = instance.scheduled_start(tick.audio, tick.beat)?;
             instance.start_at = Some(start.clone());
-            if start.dsp_sample() > beat.clock_sample() {
+            if start.dsp_sample() > tick.beat.clock_sample() {
                 return Ok(());
             }
         }

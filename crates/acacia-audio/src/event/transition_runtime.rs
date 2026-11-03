@@ -345,7 +345,13 @@ impl AudioEvents {
         clips.extend(instrument_clip);
         let layers = match &instance.definition.instrument {
             Instrument::Layered { layers } => Some(layers.as_slice()),
-            _ => None,
+            Instrument::Command { .. }
+            | Instrument::Snapshot { .. }
+            | Instrument::Nested { .. }
+            | Instrument::Single { .. }
+            | Instrument::Multi { .. }
+            | Instrument::Scatterer { .. }
+            | Instrument::Programmer { .. } => None,
         };
         let options = super::voice_options::EventVoiceOptions {
             time_stretch: self.effective_time_stretch(instance),

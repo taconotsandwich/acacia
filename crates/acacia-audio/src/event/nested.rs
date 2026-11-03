@@ -1,12 +1,14 @@
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use acacia_loader::{Handle, HandleState};
 
 use super::parameter_value::invalid;
+use super::tick::EventTick;
 use super::{
     AudioEventDefinition, AudioEventId, AudioEvents, EventInstance, EventState, Instrument,
 };
-use crate::{AudioError, AudioMixer, Placement};
+use crate::{AudioError, Placement};
 
 pub(super) mod parameters;
 mod routing;
@@ -86,10 +88,7 @@ impl AudioEvents {
         id: AudioEventId,
     ) -> Result<&mut EventInstance, AudioError> {
         let instance = self.instance_mut(id)?;
-        if matches!(
-            instance.definition.instrument,
-            Instrument::Nested { .. } | Instrument::Snapshot { .. } | Instrument::Command { .. }
-        ) {
+        if !instance.definition.instrument.owns_voices() {
             return Err(invalid("this instrument has no voices to configure"));
         }
         Ok(instance)
@@ -99,8 +98,9 @@ impl AudioEvents {
         &mut self,
         id: AudioEventId,
         instance: &mut EventInstance,
-        mixer: &mut AudioMixer,
-        resolve: &mut impl FnMut(&str) -> Result<Handle<AudioEventDefinition>, AudioError>,
+        tick: &mut EventTick<'_>,
+        event: &str,
+        parameters: &BTreeMap<String, f32>,
     ) -> Result<(), AudioError> {
         if matches!(instance.state, EventState::Created | EventState::Stopped) {
             return Ok(());
@@ -121,14 +121,8 @@ impl AudioEvents {
             if instance.paused() {
                 return Ok(());
             }
-            let Instrument::Nested {
-                event, parameters, ..
-            } = &instance.definition.instrument
-            else {
-                unreachable!()
-            };
             if instance.nested.pending.is_none() {
-                instance.nested.pending = Some(resolve(event)?);
+                instance.nested.pending = Some((tick.resolve_event)(event)?);
             }
             let handle = instance
                 .nested
@@ -162,7 +156,7 @@ impl AudioEvents {
             self.set_timeline_position(child_id, seconds)?;
             instance.seek = None;
         }
-        let (volume, playback_rate) = self.apply_automation(instance, mixer)?;
+        let (volume, playback_rate) = self.apply_automation(instance, tick.mixer)?;
         let time_stretch = self.effective_time_stretch(instance);
         let child = self
             .instances

@@ -314,10 +314,7 @@ impl AudioEvents {
             return Err(invalid("timeline position must be finite and non-negative"));
         }
         let instance = self.instance_mut(id)?;
-        if matches!(
-            instance.definition.instrument,
-            Instrument::Scatterer { .. } | Instrument::Snapshot { .. } | Instrument::Command { .. }
-        ) {
+        if !instance.definition.instrument.has_seekable_timeline() {
             return Err(invalid(
                 "scatterer, snapshot and command events have no seekable timeline",
             ));

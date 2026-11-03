@@ -241,3 +241,158 @@ fn zero_max_instances_is_rejected() {
     let text = invalid_event_text(definition.validate().unwrap_err());
     assert!(text.contains("max_instances"), "{text}");
 }
+
+#[test]
+fn asset_reference_walks_agree_on_every_instrument() {
+    use crate::event::timeline::TimelineAction;
+    use crate::event::{
+        EventCommand, EventTransition, TransitionDestination, TransitionLatePolicy,
+    };
+    use crate::{Fade, Quantization};
+
+    let clips = || vec!["first".to_string(), "second".to_string()];
+    let layer = |clip: &str| EventLayer {
+        clip: clip.into(),
+        volume: 1.0,
+        playback_rate: 1.0,
+    };
+    let stop = |event: &str| EventCommand::StopEvent {
+        event: event.into(),
+        fade: Fade::NONE,
+    };
+    let global = || EventCommand::SetGlobalParameter {
+        parameter: "gain".into(),
+        value: 0.5,
+    };
+    let transition = |name: &str, instrument| EventTransition {
+        name: name.into(),
+        destination: TransitionDestination::Marker {
+            name: "Contact".into(),
+            offset_seconds: 0.0,
+        },
+        instrument,
+        bridge_seconds: None,
+        source_region: None,
+        conditions: Vec::new(),
+        automatic: false,
+        quantization: Quantization::Immediate,
+        fade: Fade::NONE,
+        late_policy: TransitionLatePolicy::default(),
+    };
+    let cases = [
+        (
+            Instrument::Command {
+                command: stop("target"),
+            },
+            vec!["target"],
+        ),
+        (Instrument::Command { command: global() }, vec![]),
+        (
+            Instrument::Snapshot {
+                snapshot: "mix".into(),
+                duration_seconds: None,
+            },
+            vec!["mix"],
+        ),
+        (
+            Instrument::Nested {
+                event: "child".into(),
+                parameters: Default::default(),
+                inherit_parameters: false,
+                inherit_bus: false,
+            },
+            vec!["child"],
+        ),
+        (
+            Instrument::Layered {
+                layers: vec![layer("first"), layer("second")],
+            },
+            vec!["first", "second"],
+        ),
+        (
+            Instrument::Single {
+                clip: "tone".into(),
+            },
+            vec!["tone"],
+        ),
+        (
+            Instrument::Multi {
+                clips: clips(),
+                selection: SelectionMode::Random,
+            },
+            vec!["first", "second"],
+        ),
+        (
+            Instrument::Scatterer {
+                clips: clips(),
+                interval_seconds: (0.0, 1.0),
+                spread: 1.0,
+                count: 2,
+            },
+            vec!["first", "second"],
+        ),
+        (
+            Instrument::Programmer {
+                name: "speech".into(),
+            },
+            vec![],
+        ),
+    ];
+    for (instrument, mut expected) in cases {
+        let mut definition = footstep_event();
+        definition.instrument = instrument;
+        definition.timeline.actions = [stop("action"), global()]
+            .map(|command| TimelineAction {
+                position_seconds: 0.0,
+                command,
+            })
+            .to_vec();
+        definition.timeline.transitions = vec![
+            transition("sting", Some(layer("sting"))),
+            transition("plain", None),
+        ];
+        expected.extend(["action", "sting"]);
+        #[cfg(feature = "convolution")]
+        {
+            definition.effects.push(
+                crate::DspEffectConfig::ConvolutionReverb {
+                    ir: "room".into(),
+                    mix: 0.5,
+                    gain_db: 0.0,
+                }
+                .into(),
+            );
+            expected.push("room");
+        }
+        assert_eq!(definition.asset_references().collect::<Vec<_>>(), expected);
+        assert_eq!(
+            definition
+                .asset_references_mut()
+                .iter()
+                .map(|reference| reference.as_str())
+                .collect::<Vec<_>>(),
+            expected
+        );
+    }
+}
+
+/// Readers report an unset impulse response and importers have nothing to
+/// rewrite in it. Both resolve it to no asset.
+#[cfg(feature = "convolution")]
+#[test]
+fn only_the_read_walk_reports_an_unset_impulse_response() {
+    let mut definition = footstep_event();
+    definition.instrument = Instrument::Programmer {
+        name: "speech".into(),
+    };
+    definition.effects.push(
+        crate::DspEffectConfig::ConvolutionReverb {
+            ir: String::new(),
+            mix: 0.5,
+            gain_db: 0.0,
+        }
+        .into(),
+    );
+    assert_eq!(definition.asset_references().collect::<Vec<_>>(), [""]);
+    assert!(definition.asset_references_mut().is_empty());
+}

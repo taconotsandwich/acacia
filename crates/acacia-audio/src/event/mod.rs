@@ -34,6 +34,7 @@ mod selection;
 pub mod snapshot;
 mod snapshot_runtime;
 pub(crate) mod systems;
+mod tick;
 mod time_stretch;
 pub mod timeline;
 mod timeline_actions;

@@ -148,10 +148,7 @@ impl AudioEvents {
         if let Some(start) = &instance.layer_start {
             instance.start_at = start.sample().map(Into::into);
         }
-        let delta = if matches!(
-            instance.definition.instrument,
-            Instrument::Scatterer { .. } | Instrument::Layered { .. }
-        ) {
+        let delta = if instance.definition.instrument.timeline_follows_output() {
             // Multiple clips have independent pitched playheads. Their shared
             // timeline follows output time, including gaps between emissions.
             let last = instance.last_sample.replace(sample).unwrap_or(sample);

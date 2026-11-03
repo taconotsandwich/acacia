@@ -1,34 +1,29 @@
 use super::instance::EventVoice;
-use super::{AudioEvents, EventInstance, Instrument};
-use crate::{AudioClip, AudioError, AudioMixer, AudioState, BeatClock};
-use acacia_loader::{Handle, HandleState};
+use super::tick::EventTick;
+use super::{AudioEvents, EventInstance, EventLayer};
+use crate::AudioError;
+use acacia_loader::HandleState;
 
 impl AudioEvents {
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn start_layers(
         &mut self,
         instance: &mut EventInstance,
-        audio: &mut AudioState,
-        mixer: &AudioMixer,
-        beat: &mut BeatClock,
-        resolve: &mut impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
+        layers: &[EventLayer],
+        tick: &mut EventTick<'_>,
         volume: f32,
         playback_rate: f32,
     ) -> Result<(), AudioError> {
         if instance.spawned != 0 || instance.paused() {
             return Ok(());
         }
-        let Instrument::Layered { layers } = &instance.definition.instrument else {
-            unreachable!()
-        };
         let pending = instance
             .pending_layers
             .prepare_growth(layers.len() - instance.pending_layers.len(), &self.memory)?;
         instance.pending_layers.commit_growth(pending);
         while instance.pending_layers.len() < layers.len() {
-            instance
-                .pending_layers
-                .push_reserved(resolve(&layers[instance.pending_layers.len()].clip)?);
+            instance.pending_layers.push_reserved((tick.resolve_clip)(
+                &layers[instance.pending_layers.len()].clip,
+            )?);
         }
         let mut clips = [const { None }; crate::command::MAX_GROUP_VOICES];
         for (slot, handle) in clips.iter_mut().zip(&instance.pending_layers) {
@@ -43,10 +38,11 @@ impl AudioEvents {
             };
             *slot = Some(clip);
         }
-        let bus = mixer
+        let bus = tick
+            .mixer
             .find_bus(instance.bus())
             .ok_or_else(|| AudioError::InvalidBus(instance.bus().to_owned()))?;
-        let start = instance.scheduled_start(audio, beat)?;
+        let start = instance.scheduled_start(tick.audio, tick.beat)?;
         let seek = instance.seek.unwrap_or(0.0);
         let options = super::voice_options::EventVoiceOptions {
             time_stretch: self.effective_time_stretch(instance),
@@ -72,15 +68,17 @@ impl AudioEvents {
                     )?,
                 ))
             })?;
-        let sample = beat.clock_sample();
+        let sample = tick.beat.clock_sample();
         let ducking = instance
             .ducking_envelope(sample)
-            .snapshot(sample, beat.sample_rate());
+            .snapshot(sample, tick.beat.sample_rate());
         let storage = instance.voices.prepare_growth(
             layers.len().saturating_sub(instance.voices.len()),
             &self.memory,
         )?;
-        let (voices, group_start) = audio.play_event_group(&prepared, instance.key_off, ducking)?;
+        let (voices, group_start) =
+            tick.audio
+                .play_event_group(&prepared, instance.key_off, ducking)?;
         instance.voices.commit_growth(storage);
         instance.voices.clear();
         for ((id, (_, options)), layer) in voices.into_iter().zip(prepared.iter()).zip(layers) {
@@ -93,7 +91,8 @@ impl AudioEvents {
                 sends: instance.sends,
                 modulators: instance.modulators,
                 id,
-                monitor: audio
+                monitor: tick
+                    .audio
                     .voice_monitor(id)
                     .expect("accepted layer has a monitor"),
                 volume: options.volume,

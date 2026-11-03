@@ -1,4 +1,4 @@
-use super::{AudioEventDefinition, BuiltinParameter, Instrument, Timeline};
+use super::{AudioEventDefinition, BuiltinParameter, Timeline};
 use crate::{AudioError, Fade, Quantization};
 use serde::{Deserialize, Serialize};
 
@@ -149,15 +149,7 @@ impl Timeline {
         if self.transitions.len() > 64 {
             return Err(invalid("at most 64 transitions are supported".into()));
         }
-        if !self.transitions.is_empty()
-            && matches!(
-                definition.instrument,
-                Instrument::Scatterer { .. }
-                    | Instrument::Nested { .. }
-                    | Instrument::Snapshot { .. }
-                    | Instrument::Command { .. }
-            )
-        {
+        if !self.transitions.is_empty() && !definition.instrument.has_clip_timeline() {
             return Err(invalid("the instrument has no clip timeline".into()));
         }
         for (index, transition) in self.transitions.iter().enumerate() {

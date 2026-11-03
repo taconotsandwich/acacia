@@ -1,7 +1,8 @@
 use acacia_loader::{Handle, HandleState};
 
+use super::tick::EventTick;
 use super::{AudioEventId, AudioEvents, EventInstance, EventState, Instrument, SnapshotData};
-use crate::{AudioError, AudioMixer, AudioState, BeatClock, Fade};
+use crate::{AudioError, Fade};
 
 pub(super) struct SnapshotState {
     pending: Option<Handle<SnapshotData>>,
@@ -85,35 +86,27 @@ impl AudioEvents {
         &mut self,
         id: AudioEventId,
         instance: &mut EventInstance,
-        audio: &AudioState,
-        mixer: &mut AudioMixer,
-        beat: &mut BeatClock,
-        resolve: &mut impl FnMut(&str) -> Result<Handle<SnapshotData>, AudioError>,
+        tick: &mut EventTick<'_>,
+        snapshot: &str,
+        duration_seconds: Option<f32>,
     ) -> Result<(), AudioError> {
         if matches!(instance.state, EventState::Created | EventState::Stopped) {
             return Ok(());
         }
-        let sample = beat.clock_sample();
+        let sample = tick.beat.clock_sample();
         let last = instance.last_sample.replace(sample).unwrap_or(sample);
         if !instance.paused()
             && instance.state != EventState::Stopping
             && let Some(start) = &instance.start_at
         {
             let delta = sample.saturating_sub(last.max(start.dsp_sample())) as f64
-                / f64::from(beat.sample_rate());
+                / f64::from(tick.beat.sample_rate());
             instance.timeline += delta;
             instance.played_seconds += delta;
             for value in &mut instance.parameters {
                 value.advance(delta as f32);
             }
         }
-        let Instrument::Snapshot {
-            snapshot,
-            duration_seconds,
-        } = &instance.definition.instrument
-        else {
-            unreachable!()
-        };
         if (instance.key_off
             || duration_seconds.is_some_and(|seconds| instance.timeline >= f64::from(seconds)))
             && instance.state != EventState::Stopping
@@ -124,10 +117,14 @@ impl AudioEvents {
         if instance.state == EventState::Stopping {
             if let Some(name) = &instance.snapshot.name {
                 if instance.snapshot.release_at.is_none() {
-                    instance.snapshot.release_at =
-                        Some(mixer.release_snapshot_event(id, name, sample, instance.stop_fade)?);
+                    instance.snapshot.release_at = Some(tick.mixer.release_snapshot_event(
+                        id,
+                        name,
+                        sample,
+                        instance.stop_fade,
+                    )?);
                 }
-                mixer.update_snapshots()?;
+                tick.mixer.update_snapshots()?;
                 if sample < instance.snapshot.release_at.unwrap_or(sample) {
                     return Ok(());
                 }
@@ -140,7 +137,7 @@ impl AudioEvents {
                 return Ok(());
             }
             if instance.snapshot.pending.is_none() {
-                instance.snapshot.pending = Some(resolve(snapshot)?);
+                instance.snapshot.pending = Some((tick.resolve_snapshot)(snapshot)?);
             }
             let handle = instance
                 .snapshot
@@ -156,8 +153,8 @@ impl AudioEvents {
             let Some(data) = handle.get() else {
                 return Ok(());
             };
-            let start = instance.scheduled_start(audio, beat)?;
-            mixer.acquire_snapshot_event(
+            let start = instance.scheduled_start(tick.audio, tick.beat)?;
+            tick.mixer.acquire_snapshot_event(
                 id,
                 data.clone(),
                 start.clone(),
@@ -176,7 +173,7 @@ impl AudioEvents {
             instance.spawned = 1;
         }
         if let Some(fade) = instance.snapshot.pending_fade {
-            mixer.set_snapshot_event_intensity(
+            tick.mixer.set_snapshot_event_intensity(
                 id,
                 instance
                     .snapshot
@@ -189,8 +186,8 @@ impl AudioEvents {
             )?;
             instance.snapshot.pending_fade = None;
         }
-        self.apply_automation(instance, mixer)?;
-        mixer.update_snapshots()?;
+        self.apply_automation(instance, tick.mixer)?;
+        tick.mixer.update_snapshots()?;
         instance.state = if instance
             .start_at
             .as_ref()

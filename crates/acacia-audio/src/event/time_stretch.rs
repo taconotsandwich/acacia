@@ -16,7 +16,14 @@ pub(super) fn validate(
         {
             Err(invalid("this instrument has no audio to time stretch"))
         }
-        _ => Ok(()),
+        Instrument::Command { .. }
+        | Instrument::Snapshot { .. }
+        | Instrument::Nested { .. }
+        | Instrument::Layered { .. }
+        | Instrument::Single { .. }
+        | Instrument::Multi { .. }
+        | Instrument::Scatterer { .. }
+        | Instrument::Programmer { .. } => Ok(()),
     }
 }
 

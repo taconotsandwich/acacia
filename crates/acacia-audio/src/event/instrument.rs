@@ -106,6 +106,72 @@ pub enum Instrument {
 }
 
 impl Instrument {
+    /// Whether events of this instrument start voices of their own, which carry
+    /// presets and a timeline. The others act through a child or the mixer.
+    pub(super) fn owns_voices(&self) -> bool {
+        match self {
+            Self::Layered { .. }
+            | Self::Single { .. }
+            | Self::Multi { .. }
+            | Self::Scatterer { .. }
+            | Self::Programmer { .. } => true,
+            Self::Command { .. } | Self::Snapshot { .. } | Self::Nested { .. } => false,
+        }
+    }
+
+    /// Whether events of this instrument produce audio, directly or through a child.
+    pub(super) fn has_audio(&self) -> bool {
+        match self {
+            Self::Nested { .. }
+            | Self::Layered { .. }
+            | Self::Single { .. }
+            | Self::Multi { .. }
+            | Self::Scatterer { .. }
+            | Self::Programmer { .. } => true,
+            Self::Command { .. } | Self::Snapshot { .. } => false,
+        }
+    }
+
+    /// Whether the event timeline can jump to a requested position.
+    pub(super) fn has_seekable_timeline(&self) -> bool {
+        match self {
+            Self::Nested { .. }
+            | Self::Layered { .. }
+            | Self::Single { .. }
+            | Self::Multi { .. }
+            | Self::Programmer { .. } => true,
+            Self::Command { .. } | Self::Snapshot { .. } | Self::Scatterer { .. } => false,
+        }
+    }
+
+    /// Whether the event plays a clip timeline of its own to transition within.
+    pub(super) fn has_clip_timeline(&self) -> bool {
+        match self {
+            Self::Layered { .. }
+            | Self::Single { .. }
+            | Self::Multi { .. }
+            | Self::Programmer { .. } => true,
+            Self::Command { .. }
+            | Self::Snapshot { .. }
+            | Self::Nested { .. }
+            | Self::Scatterer { .. } => false,
+        }
+    }
+
+    /// Whether the timeline follows output time, because several voices keep
+    /// independent pitched playheads, instead of one voice's playhead.
+    pub(super) fn timeline_follows_output(&self) -> bool {
+        match self {
+            Self::Layered { .. } | Self::Scatterer { .. } => true,
+            Self::Command { .. }
+            | Self::Snapshot { .. }
+            | Self::Nested { .. }
+            | Self::Single { .. }
+            | Self::Multi { .. }
+            | Self::Programmer { .. } => false,
+        }
+    }
+
     pub fn validate(&self) -> Result<(), AudioError> {
         match self {
             Self::Command { command } => command.validate(),

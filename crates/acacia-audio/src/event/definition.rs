@@ -7,7 +7,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use crate::Fade;
 use crate::error::AudioError;
 use crate::event::automation::Automation;
-use crate::event::instrument::Instrument;
+use crate::event::instrument::{EventLayer, Instrument};
 use crate::event::nested_field;
 use crate::event::parameter::{BuiltinParameter, ParameterDefinition};
 use crate::event::timeline::Timeline;
@@ -58,6 +58,62 @@ pub struct AudioEventDefinition {
     pub fade_out: Fade,
 }
 
+/// Every asset reference of a definition, in one fixed order. Expanded for
+/// shared and exclusive access so that readers and importers cannot disagree.
+macro_rules! walk_asset_references {
+    ($definition:expr, $iter:ident, $event:ident, $reference:expr, $keep_ir:expr $(, $mutable:tt)?) => {{
+        let AudioEventDefinition {
+            instrument,
+            timeline,
+            effects,
+            ..
+        } = $definition;
+        let mut single = None;
+        let mut clips: & $($mutable)? [String] = & $($mutable)? [];
+        let mut layers: & $($mutable)? [EventLayer] = & $($mutable)? [];
+        match instrument {
+            Instrument::Command { command } => single = command.$event(),
+            Instrument::Snapshot { snapshot, .. } => single = Some($reference(snapshot)),
+            Instrument::Nested { event, .. } => single = Some($reference(event)),
+            Instrument::Layered { layers: all } => layers = all,
+            Instrument::Single { clip } => single = Some($reference(clip)),
+            Instrument::Multi { clips: all, .. } | Instrument::Scatterer { clips: all, .. } => {
+                clips = all
+            }
+            Instrument::Programmer { .. } => {}
+        }
+        single
+            .into_iter()
+            .chain(clips.$iter().map($reference))
+            .chain(layers.$iter().map(|layer| $reference(& $($mutable)? layer.clip)))
+            .chain(
+                timeline
+                    .actions
+                    .$iter()
+                    .filter_map(|action| action.command.$event()),
+            )
+            .chain(
+                timeline
+                    .transitions
+                    .$iter()
+                    .flat_map(|transition| transition.instrument.$iter())
+                    .map(|instrument| $reference(& $($mutable)? instrument.clip)),
+            )
+            .chain(
+                effects
+                    .$iter()
+                    .filter_map(|effect| match & $($mutable)? effect.effect {
+                        #[cfg(feature = "convolution")]
+                        crate::EffectDefinition::BuiltIn(
+                            crate::DspEffectConfig::ConvolutionReverb { ir, .. },
+                        ) => Some($reference(ir)),
+                        _ => None,
+                    })
+                    .filter($keep_ir),
+            )
+    }};
+}
+
 impl Resource for AudioEventDefinition {}
 
 impl Asset for AudioEventDefinition {
@@ -66,93 +122,21 @@ impl Asset for AudioEventDefinition {
 
 impl AudioEventDefinition {
     pub fn asset_references(&self) -> impl Iterator<Item = &str> {
-        let single = match &self.instrument {
-            Instrument::Single { clip } => Some(clip.as_str()),
-            Instrument::Nested { event, .. } => Some(event.as_str()),
-            Instrument::Snapshot { snapshot, .. } => Some(snapshot.as_str()),
-            Instrument::Command { command } => command.event(),
-            _ => None,
-        };
-        let clips = match &self.instrument {
-            Instrument::Multi { clips, .. } | Instrument::Scatterer { clips, .. } => {
-                clips.as_slice()
-            }
-            _ => &[],
-        };
-        let layers = match &self.instrument {
-            Instrument::Layered { layers } => layers.as_slice(),
-            _ => &[],
-        };
-        single
-            .into_iter()
-            .chain(clips.iter().map(String::as_str))
-            .chain(layers.iter().map(|layer| layer.clip.as_str()))
-            .chain(
-                self.timeline
-                    .actions
-                    .iter()
-                    .filter_map(|action| action.command.event()),
-            )
-            .chain(self.timeline.transitions.iter().filter_map(|transition| {
-                transition
-                    .instrument
-                    .as_ref()
-                    .map(|instrument| instrument.clip.as_str())
-            }))
-            .chain(
-                self.effects
-                    .iter()
-                    .filter_map(|effect| match &effect.effect {
-                        #[cfg(feature = "convolution")]
-                        crate::EffectDefinition::BuiltIn(
-                            crate::DspEffectConfig::ConvolutionReverb { ir, .. },
-                        ) => Some(ir.as_str()),
-                        _ => None,
-                    }),
-            )
+        walk_asset_references!(self, iter, event, String::as_str, |_| true)
     }
 
     /// Asset references used by importers, including per-voice impulse responses.
+    /// An unset impulse response has nothing to rewrite, so it is left out.
     pub fn asset_references_mut(&mut self) -> Vec<&mut String> {
-        #[allow(unused_mut)]
-        let mut references: Vec<_> = match &mut self.instrument {
-            Instrument::Layered { layers } => {
-                layers.iter_mut().map(|layer| &mut layer.clip).collect()
-            }
-            Instrument::Single { clip } => vec![clip],
-            Instrument::Nested { event, .. } => vec![event],
-            Instrument::Snapshot { snapshot, .. } => vec![snapshot],
-            Instrument::Command { command } => command.event_mut().into_iter().collect(),
-            Instrument::Multi { clips, .. } | Instrument::Scatterer { clips, .. } => {
-                clips.iter_mut().collect()
-            }
-            Instrument::Programmer { .. } => Vec::new(),
-        };
-        references.extend(
-            self.timeline
-                .actions
-                .iter_mut()
-                .filter_map(|action| action.command.event_mut()),
-        );
-        references.extend(
-            self.timeline
-                .transitions
-                .iter_mut()
-                .filter_map(|transition| transition.instrument.as_mut())
-                .map(|instrument| &mut instrument.clip),
-        );
-        #[cfg(feature = "convolution")]
-        for effect in &mut self.effects {
-            if let crate::EffectDefinition::BuiltIn(crate::DspEffectConfig::ConvolutionReverb {
-                ir,
-                ..
-            }) = &mut effect.effect
-                && !ir.is_empty()
-            {
-                references.push(ir);
-            }
-        }
-        references
+        walk_asset_references!(
+            self,
+            iter_mut,
+            event_mut,
+            std::convert::identity,
+            |ir: &&mut String| !ir.is_empty(),
+            mut
+        )
+        .collect()
     }
 
     /// Decode the binary value form and validate it.
@@ -199,13 +183,11 @@ impl AudioEventDefinition {
         nested_field("fade_in", self.fade_in.validate())?;
         nested_field("fade_out", self.fade_out.validate())?;
         nested_field("instrument", self.instrument.validate())?;
-        if matches!(
-            self.instrument,
-            Instrument::Nested { .. } | Instrument::Snapshot { .. } | Instrument::Command { .. }
-        ) && (!self.effects.is_empty()
-            || !self.sends.is_empty()
-            || !self.modulators.is_empty()
-            || self.timeline != Timeline::default())
+        if !self.instrument.owns_voices()
+            && (!self.effects.is_empty()
+                || !self.sends.is_empty()
+                || !self.modulators.is_empty()
+                || self.timeline != Timeline::default())
         {
             return Err(AudioError::InvalidEvent(
                 "nested, snapshot and command instruments cannot hold voice presets or timeline markers/regions"
@@ -287,10 +269,7 @@ impl AudioEventDefinition {
     fn validate_automation(&self) -> Result<(), AudioError> {
         for (index, automation) in self.automation.iter().enumerate() {
             if automation.target == super::AutomationTarget::Transposition
-                && matches!(
-                    self.instrument,
-                    Instrument::Command { .. } | Instrument::Snapshot { .. }
-                )
+                && !self.instrument.has_audio()
             {
                 return Err(AudioError::InvalidEvent(format!(
                     "automation[{index}].target: this instrument has no audio to transpose"
