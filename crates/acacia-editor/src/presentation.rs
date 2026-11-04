@@ -6,6 +6,7 @@ pub mod assets;
 pub mod build;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 pub mod clip_preview;
+#[cfg(feature = "editor-package-acacia-animation3d")]
 pub mod montage;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 pub mod motion_database;
@@ -19,6 +20,11 @@ pub mod options;
 pub mod preview;
 pub mod rename;
 pub mod selection;
+#[cfg(all(
+    feature = "editor-package-acacia-animation2d",
+    feature = "editor-package-acacia-animation3d"
+))]
+pub(crate) mod sprite_preview;
 pub mod timeline;
 pub mod tree_drag;
 #[cfg(feature = "editor-package-acacia-ui")]

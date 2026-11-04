@@ -17,6 +17,7 @@ mod montage;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 mod motion_database;
 mod presentation;
+mod preview;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 mod retarget;
 
@@ -36,6 +37,7 @@ pub struct Animation {
     context: String,
     capture: Option<Capture>,
     editing: editing::Editing,
+    preview: preview::Preview,
     #[cfg(feature = "editor-package-acacia-animation3d")]
     retarget: retarget::Retarget,
     #[cfg(feature = "editor-package-acacia-animation3d")]
@@ -105,30 +107,36 @@ impl Animation {
         changed || cancelled
     }
 
-    /// Keep the clip preview on the selected asset and its clock running.
+    pub fn thumbnails(
+        &self,
+        canvas: acacia_core::Entity,
+        snapshot: &UiPresentationSnapshot,
+        editor: &EditorPanelSnapshot,
+        elements: &Elements,
+    ) -> Vec<crate::thumbnails::ThumbnailTarget> {
+        preview::thumbnails(canvas, snapshot, editor, elements)
+    }
+
+    /// Keep the previews on what the panel shows and their clocks running.
     pub fn update(&mut self, visible: bool, now: f64, session: &SessionHandle) -> bool {
+        let previewed = self.preview.drive(now, visible, session);
         #[cfg(feature = "editor-package-acacia-animation3d")]
         {
-            self.clip.update(visible, now, session)
+            self.clip.update(visible, now, session) || previewed
         }
         #[cfg(not(feature = "editor-package-acacia-animation3d"))]
         {
-            let _ = (visible, now, session);
-            false
+            previewed
         }
     }
 
-    /// Seconds until the clock needs another frame, while it runs.
+    /// Seconds until a running clock needs another frame.
     pub fn next_expiry(&self, session: &SessionHandle) -> Option<f64> {
         #[cfg(feature = "editor-package-acacia-animation3d")]
-        {
-            clip::ClipPlayback::next_expiry(session)
+        if let Some(expiry) = clip::ClipPlayback::next_expiry(session) {
+            return Some(expiry);
         }
-        #[cfg(not(feature = "editor-package-acacia-animation3d"))]
-        {
-            let _ = session;
-            None
-        }
+        self.preview.next_expiry(session)
     }
 
     /// The reference field a press in this panel asks to open, and its anchor.
@@ -138,16 +146,13 @@ impl Animation {
         session: &SessionHandle,
     ) -> Option<(ReferenceField, UiElementId)> {
         #[cfg(feature = "editor-package-acacia-animation3d")]
+        if let Some(field) = clip::reference_field(event, session)
+            .or_else(|| retarget::reference_field(event, session))
+            .or_else(|| motion_database::reference_field(event, session))
         {
-            clip::reference_field(event, session)
-                .or_else(|| retarget::reference_field(event, session))
-                .or_else(|| motion_database::reference_field(event, session))
+            return Some(field);
         }
-        #[cfg(not(feature = "editor-package-acacia-animation3d"))]
-        {
-            let _ = (event, session);
-            None
-        }
+        preview::reference_field(event, session)
     }
 
     pub fn handle(
@@ -209,6 +214,9 @@ impl Animation {
                 };
             if let Some(command) = command {
                 return Some(crate::actions::result(session.command(command)?));
+            }
+            if let Some(result) = preview::command(event.authored_id(), session) {
+                return Some(result);
             }
         }
         if event.authored_id() == "animation-key"

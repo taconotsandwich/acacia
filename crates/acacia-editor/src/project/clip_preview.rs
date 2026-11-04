@@ -141,6 +141,7 @@ pub(crate) fn imported_clip_view(
         repeat_count: String::new(),
         loop_mode: format!("{:?}", clip.loop_mode).to_lowercase(),
         direction: String::new(),
+        problems: Vec::new(),
         lanes,
     }
 }
@@ -203,6 +204,7 @@ pub(crate) fn focused_clip_view(
         repeat_count: view.repeat_count.clone(),
         loop_mode: view.loop_mode.clone(),
         direction: view.direction.clone(),
+        problems: view.problems.clone(),
         lanes,
     }
 }
@@ -244,6 +246,8 @@ fn key_views(id: &str, lane_index: usize, keys: &CurveKeys) -> Vec<AnimationKeyV
             duration: keys
                 .get(index + 1)
                 .map_or(0.0, |(next, _)| (next - time).max(0.0)),
+            problem: String::new(),
+            sprite_asset: String::new(),
         })
         .collect()
 }

@@ -106,6 +106,11 @@ pub struct AnimationKeyView {
     pub source: String,
     pub time: f32,
     pub duration: f32,
+    /// What keeps this key from playing, empty when nothing does.
+    pub problem: String,
+    /// The sprite asset a sprite clip frame resolves to, empty when it resolves
+    /// to none.
+    pub sprite_asset: String,
 }
 
 /// One editable/readable animation property lane. Sprite clips expose
@@ -161,6 +166,29 @@ pub struct AnimationPanelView {
     pub loop_mode: String,
     pub direction: String,
     pub lanes: Vec<AnimationLaneView>,
+    /// Why the clip would not import or play as authored, most specific first.
+    pub problems: Vec<String>,
+}
+
+/// The preview of the clip the Animation panel shows, evaluated by the runtime's
+/// own animator. `None` in the snapshot unless a sprite clip is open in a showing
+/// panel.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AnimationPreviewView {
+    pub asset_id: String,
+    /// Whether the clip's timing can play at all; `problem` says why not.
+    pub playable: bool,
+    pub playing: bool,
+    pub speed: f32,
+    /// The animator's playback time in seconds.
+    pub time: f32,
+    /// The frame the animator resolved.
+    pub frame: Option<usize>,
+    pub frame_label: String,
+    /// The sprite asset that frame shows, empty when it resolves to none.
+    pub frame_asset: String,
+    pub total_label: String,
+    pub problem: String,
 }
 
 /// One transform value a timeline produces at a scrub time, ready to overlay

@@ -168,9 +168,12 @@ use animation::animation_clip_inspector_fields;
 pub use animation::create_animation_clip_asset;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 pub(crate) use animation::{
-    animation_clip3d_edit_key, animation_clip3d_set_sample_rate, make_editable_clip_copy,
-    refresh_clip_from_source, selected_animation_view, selected_clip_source,
-    sprite_animation_clip_set_key_duration, sprite_animation_clip_set_sample_rate,
+    animation_clip3d_edit_key, animation_clip3d_set_sample_rate, create_sprite_clip_asset,
+    make_editable_clip_copy, refresh_clip_from_source, selected_animation_view,
+    selected_clip_source, sprite_animation_clip_add_frame, sprite_animation_clip_move_frame,
+    sprite_animation_clip_remove_frame, sprite_animation_clip_set_direction,
+    sprite_animation_clip_set_frame_sprite, sprite_animation_clip_set_key_duration,
+    sprite_animation_clip_set_repeat_count, sprite_animation_clip_set_sample_rate,
 };
 pub use asset_bytes::{
     project_asset_source_revision, read_project_asset_bytes, write_project_asset_bytes_journaled,

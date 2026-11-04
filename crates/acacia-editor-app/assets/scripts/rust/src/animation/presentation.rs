@@ -1,5 +1,8 @@
 use super::{Animation, GUTTER};
-use acacia_editor::{presentation::animation::animation_keys, state::EditorPanelSnapshot};
+use acacia_editor::{
+    presentation::animation::animation_keys,
+    state::{AnimationPanelView, AnimationPreviewView, EditorPanelSnapshot},
+};
 use acacia_ui::script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{
     UiDocumentInstanceId, UiElementId, UiLengthPercentage, UiPropertyValue, UiPropertyValueData,
@@ -52,7 +55,50 @@ impl Animation {
             .unwrap_or_default();
         let key = selection.selected.as_ref();
         let source_action = snapshot.clip_source.as_ref().map(|source| source.action);
+        let preview = snapshot.animation_preview.as_ref();
+        let frame_editable = selection.key_duration_editable;
+        let problems = problems_label(view, preview);
         for (name, value) in [
+            ("animation-preview-shown", preview.is_some()),
+            (
+                "animation-preview-can-play",
+                preview.is_some_and(|preview| preview.playable),
+            ),
+            (
+                "animation-preview-stopped",
+                preview.is_some_and(|preview| !preview.playing),
+            ),
+            (
+                "animation-preview-playing",
+                preview.is_some_and(|preview| preview.playing),
+            ),
+            ("animation-clip-tools-shown", selection.clip_editable),
+            ("animation-frame-editable", frame_editable),
+            (
+                "animation-frame-can-move-earlier",
+                frame_editable && key.is_some_and(|key| key.index > 0),
+            ),
+            (
+                "animation-frame-can-move-later",
+                frame_editable && key.is_some_and(|key| key.index + 1 < keys.len()),
+            ),
+            (
+                "animation-frame-can-remove",
+                frame_editable && keys.len() > 1,
+            ),
+            ("animation-has-problems", !problems.is_empty()),
+            (
+                "animation-status-shown",
+                preview.is_none() && problems.is_empty(),
+            ),
+            (
+                "animation-preview-frame-shown",
+                preview.is_some() && problems.is_empty(),
+            ),
+            (
+                "animation-key-has-problem",
+                key.is_some_and(|key| !key.problem.is_empty()),
+            ),
             ("animation-selected", view.is_some()),
             (
                 "animation-empty",
@@ -61,6 +107,10 @@ impl Animation {
             ("animation-has-lanes", !lanes.is_empty()),
             ("animation-no-lanes", view.is_some() && lanes.is_empty()),
             ("animation-has-key", key.is_some()),
+            (
+                "animation-footer-shown",
+                key.is_some() || selection.clip_editable,
+            ),
             ("animation-new-open", self.new_open),
             ("animation-keys-editable", selection.keys_editable),
             ("animation-keys-readonly", !selection.keys_editable),
@@ -99,11 +149,42 @@ impl Animation {
             ),
             ("animation-key-label", key.map_or("", |key| &key.label)),
             ("animation-key-interpolation", &selection.interpolation),
+            ("animation-key-problem", key.map_or("", |key| &key.problem)),
+            (
+                "animation-preview-frame",
+                preview.map_or("", |preview| &preview.frame_label),
+            ),
+            (
+                "animation-preview-total",
+                preview.map_or("", |preview| &preview.total_label),
+            ),
+            ("animation-problems", &problems),
+            (
+                "animation-footer-class",
+                if selection.clip_editable {
+                    "clip-tools"
+                } else {
+                    ""
+                },
+            ),
         ] {
             text(commands, document, name, value);
         }
+        for direction in ["forward", "ping_pong", "reverse", "ping_pong_reverse"] {
+            let active = view.is_some_and(|view| view.direction == direction);
+            text(
+                commands,
+                document,
+                &format!("animation-direction-{direction}-class"),
+                if active { "active" } else { "" },
+            );
+        }
         let duration = view.map_or(0.0, |view| view.duration);
         for (name, value) in [
+            (
+                "animation-sprite-time",
+                format!("{:.3}s", preview.map_or(0.0, |preview| preview.time)),
+            ),
             ("animation-key-count", format!("{} keys", keys.len())),
             ("animation-middle", format!("{}s", duration / 2.0)),
             ("animation-duration", format!("{duration}s")),
@@ -189,6 +270,14 @@ impl Animation {
                             .text("value", &key.value)
                             .text("label", &key.label)
                             .text("class", if selected { "selected" } else { "" })
+                            .text(
+                                "problem-class",
+                                if key.problem.is_empty() {
+                                    ""
+                                } else {
+                                    "missing"
+                                },
+                            )
                             .flag("selected", selected),
                     )
                 })
@@ -240,6 +329,21 @@ fn style(commands: &mut impl SetStyle, element: UiElementId, name: &str, value: 
             UiLengthPercentage::px(value),
         )),
     );
+}
+
+/// What keeps the clip from importing or playing, the first of it if there is more.
+fn problems_label(
+    view: Option<&AnimationPanelView>,
+    preview: Option<&AnimationPreviewView>,
+) -> String {
+    match view
+        .map(|view| view.problems.as_slice())
+        .unwrap_or_default()
+    {
+        [] => preview.map_or(String::new(), |preview| preview.problem.clone()),
+        [only] => only.clone(),
+        [first, rest @ ..] => format!("{first} (+{} more)", rest.len()),
+    }
 }
 
 fn authoring_open(snapshot: &EditorPanelSnapshot) -> bool {

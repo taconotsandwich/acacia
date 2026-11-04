@@ -16,6 +16,8 @@ fn animation_key(
         source: format!("sprites/goblin.png#sprite/{value}"),
         time,
         duration: 0.125,
+        problem: String::new(),
+        sprite_asset: String::new(),
     }
 }
 
@@ -54,6 +56,7 @@ fn animation_panel(lanes: Vec<AnimationLaneView>) -> AnimationPanelView {
         loop_mode: String::new(),
         direction: "Forward".to_string(),
         lanes,
+        problems: Vec::new(),
     }
 }
 

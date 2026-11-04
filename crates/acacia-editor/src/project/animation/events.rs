@@ -66,6 +66,8 @@ fn push_lane(
             source: format!("{id}[{key}]"),
             time,
             duration,
+            problem: String::new(),
+            sprite_asset: String::new(),
         })
         .collect();
     lanes.push(AnimationLaneView {

@@ -10,6 +10,11 @@ mod montage;
 mod motion_database;
 #[path = "animation/retarget.rs"]
 mod retarget;
+#[path = "animation/sprite_frames.rs"]
+mod sprite_frames;
+#[cfg(feature = "editor-package-acacia-animation2d")]
+#[path = "animation/sprite_preview.rs"]
+mod sprite_preview;
 
 impl EditorSession {
     pub fn select_animation_key(
@@ -18,6 +23,8 @@ impl EditorSession {
     ) -> crate::presentation::animation::AnimationSelection {
         let selection = self.animation_view.select(&self.snapshot(), index);
         self.seek_clip_preview(selection.playhead);
+        #[cfg(feature = "editor-package-acacia-animation2d")]
+        self.hold_animation_preview_at(selection.playhead);
         self.publish_snapshot();
         selection
     }
@@ -28,6 +35,8 @@ impl EditorSession {
     ) -> crate::presentation::animation::AnimationSelection {
         let selection = self.animation_view.scrub(&self.snapshot(), time);
         self.seek_clip_preview(selection.playhead);
+        #[cfg(feature = "editor-package-acacia-animation2d")]
+        self.hold_animation_preview_at(selection.playhead);
         self.publish_snapshot();
         selection
     }

@@ -213,7 +213,10 @@ git = "https://example.invalid/remote-scripts.git"
 #[test]
 fn animation_view_is_split_from_animation_authoring() {
     let animation_src = include_str!("../../project/animation.rs");
-    let view_src = include_str!("../../project/animation/view.rs");
+    let view_src = concat!(
+        include_str!("../../project/animation/view.rs"),
+        include_str!("../../project/animation/sprite_view.rs"),
+    );
 
     assert!(
         animation_src.contains("#[path = \"animation/view.rs\"]\nmod view;"),

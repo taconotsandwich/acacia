@@ -70,7 +70,7 @@ pub(super) fn text_value(app: &App, entity: acacia_core::Entity, id: &str) -> St
     acacia_ui::presentation_text(document, document.element_handle(id).unwrap()).unwrap()
 }
 
-fn type_value(app: &mut App, entity: acacia_core::Entity, id: &str, text: &str) {
+pub(super) fn type_value(app: &mut App, entity: acacia_core::Entity, id: &str, text: &str) {
     let point = menus::point(app, entity, id, None);
     click_at(app, point);
     viewport::keys(app, &[("End", true), ("End", false)]);

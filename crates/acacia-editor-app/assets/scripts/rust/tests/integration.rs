@@ -296,6 +296,8 @@ mod timeline_keys;
 
 #[path = "editor/animation.rs"]
 mod animation;
+#[path = "editor/animation_sprite.rs"]
+mod animation_sprite;
 
 #[cfg(feature = "editor-package-acacia-animation3d")]
 #[path = "editor/montage.rs"]

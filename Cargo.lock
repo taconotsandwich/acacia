@@ -836,6 +836,7 @@ dependencies = [
 name = "acacia-editor"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d",
  "acacia-animation3d",
  "acacia-api-desc",
  "acacia-api-manifest",

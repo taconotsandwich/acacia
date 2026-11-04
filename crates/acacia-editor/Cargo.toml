@@ -169,6 +169,8 @@ editor-package-acacia-networking = ["acacia-import/acacia-networking"]
 editor-package-acacia-persistence = ["acacia-import/acacia-persistence"]
 editor-package-acacia-animation2d = [
     "editor-package-acacia-rendering2d",
+    "dep:acacia-animation2d",
+    "dep:acacia-loader",
     "acacia-import/acacia-animation2d",
 ]
 editor-package-acacia-environment3d = [
@@ -189,6 +191,7 @@ editor-package-acacia-tilemap3d = [
 
 [dependencies]
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-animation2d = { path = "../acacia-animation2d", optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }

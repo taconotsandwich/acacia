@@ -18,6 +18,8 @@ pub struct AnimationSelection {
     pub context: String,
     pub sample_rate_stamp: String,
     pub duration_stamp: String,
+    /// Names the clip-wide fields an edit was made against.
+    pub clip_stamp: String,
     pub playhead: f32,
     pub selected: Option<AnimationKeyView>,
     pub sample_rate_editable: bool,
@@ -27,6 +29,8 @@ pub struct AnimationSelection {
     pub keys_editable: bool,
     /// How the selected key's curve runs between keys.
     pub interpolation: String,
+    /// Whether the clip's frame list, repeat count and direction can be edited.
+    pub clip_editable: bool,
 }
 
 pub fn animation_keys(view: &AnimationPanelView) -> impl Iterator<Item = AnimationKeyView> + '_ {
@@ -132,10 +136,15 @@ impl AnimationView {
             .as_ref()
             .and_then(|key| view.lanes.get(key.lane_index))
             .map_or_else(String::new, |lane| lane.interpolation.clone());
+        let clip_stamp = serde_json::to_string(&(&context, &view.repeat_count, &view.direction))
+            .expect("animation clip fields are serializable");
+        let sprite_clip_editable =
+            view.editable && view.clip_kind == "acacia.animation2d.spriteanimationclip";
         AnimationSelection {
             context,
             sample_rate_stamp,
             duration_stamp,
+            clip_stamp,
             playhead: state.playhead,
             selected,
             keys_editable,
@@ -145,9 +154,8 @@ impl AnimationView {
                     view.clip_kind.as_str(),
                     "acacia.animation2d.spriteanimationclip" | "acacia.animation3d.animationclip3d"
                 ),
-            key_duration_editable: view.editable
-                && view.clip_kind == "acacia.animation2d.spriteanimationclip"
-                && state.selected.is_some(),
+            key_duration_editable: sprite_clip_editable && state.selected.is_some(),
+            clip_editable: sprite_clip_editable,
         }
     }
 }

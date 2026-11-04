@@ -52,6 +52,7 @@ default = [
 editor-package-acacia-animation2d = [
     "dep:acacia-animation2d",
     "acacia-editor-manifest?/editor-package-acacia-animation2d",
+    "acacia-editor?/editor-package-acacia-animation2d",
 ]
 editor-package-acacia-animation3d = [
     "dep:acacia-animation3d",

@@ -5,6 +5,10 @@ use crate::state::{
     InspectorField, Node,
 };
 
+#[path = "sprite_view.rs"]
+mod sprite_view;
+use sprite_view::{selected_sprite_animation_clip_view, sprite_animation_clip_inspector_fields};
+
 use super::super::curve_keys::{key_value_text, trim_float};
 use super::super::paths::open_project_dir_from_state;
 use super::super::{
@@ -23,63 +27,6 @@ pub(in crate::project) fn animation_clip_inspector_fields(
         ANIMATION_CLIP_3D_DATA_TYPE => animation_clip3d_inspector_fields(&table),
         _ => Vec::new(),
     }
-}
-
-fn sprite_animation_clip_inspector_fields(table: &acacia_binary::Table) -> Vec<InspectorField> {
-    let frames = table
-        .get("frames")
-        .and_then(acacia_binary::Value::as_array)
-        .cloned()
-        .unwrap_or_default();
-    let frame_duration = sprite_animation_clip_uniform_frame_duration(&frames);
-    let duration = sprite_animation_clip_duration(&frames);
-    let frame_timing = if frame_duration > 0.0 {
-        format_seconds(frame_duration)
-    } else {
-        "Per frame".to_string()
-    };
-    let mut rows = vec![
-        InspectorField::new("Animation Clip", "Status", "Sprite clip"),
-        InspectorField::new(
-            "Animation Clip",
-            "Schema",
-            toml_string_or_empty(table, "schema"),
-        ),
-        InspectorField::new(
-            "Animation Clip",
-            "Name",
-            toml_string_or_empty(table, "name"),
-        ),
-        InspectorField::new("Animation Clip", "Frame Duration", frame_timing),
-        InspectorField::new("Animation Clip", "Frames", frames.len().to_string()),
-        InspectorField::new("Animation Clip", "Duration", format_seconds(duration)),
-        InspectorField::new(
-            "Animation Clip",
-            "Repeat Count",
-            toml_scalar_string(table.get("repeat_count")),
-        ),
-        InspectorField::new(
-            "Animation Clip",
-            "Direction",
-            toml_string_or_empty(table, "direction"),
-        ),
-    ];
-    for (index, frame) in frames.iter().enumerate() {
-        let Some(frame) = frame.as_table() else {
-            continue;
-        };
-        let sprite = frame
-            .get("sprite")
-            .and_then(acacia_binary::Value::as_str)
-            .unwrap_or_default();
-        let duration = format_seconds(sprite_animation_clip_frame_duration(frame));
-        rows.push(InspectorField::new(
-            "Animation Clip",
-            format!("Frame {index}"),
-            format!("{sprite} ({duration})"),
-        ));
-    }
-    rows
 }
 
 fn animation_clip3d_inspector_fields(table: &acacia_binary::Table) -> Vec<InspectorField> {
@@ -129,36 +76,6 @@ fn animation_clip3d_inspector_fields(table: &acacia_binary::Table) -> Vec<Inspec
         InspectorField::new("Animation Clip", "Bone Tracks", bone_tracks.to_string()),
         InspectorField::new("Animation Clip", "Morph Tracks", morph_tracks.to_string()),
     ]
-}
-
-fn sprite_animation_clip_frame_duration(frame: &acacia_binary::Table) -> f64 {
-    timeline_number_f64(frame.get("duration")).max(0.0)
-}
-
-fn sprite_animation_clip_uniform_frame_duration(frames: &[acacia_binary::Value]) -> f64 {
-    let Some(first) = frames
-        .first()
-        .and_then(acacia_binary::Value::as_table)
-        .map(sprite_animation_clip_frame_duration)
-    else {
-        return 0.0;
-    };
-    if frames
-        .iter()
-        .all(|frame| frame.as_table().map(sprite_animation_clip_frame_duration) == Some(first))
-    {
-        first
-    } else {
-        0.0
-    }
-}
-
-fn sprite_animation_clip_duration(frames: &[acacia_binary::Value]) -> f64 {
-    frames
-        .iter()
-        .filter_map(acacia_binary::Value::as_table)
-        .map(sprite_animation_clip_frame_duration)
-        .sum()
 }
 
 fn toml_string_or_empty(table: &acacia_binary::Table, key: &str) -> String {
@@ -245,6 +162,8 @@ fn animation_clip3d_curve_keys(
                 source: format!("{source_prefix}.keyframes[{source_index}]"),
                 time: *time,
                 duration: (next_time - *time).max(0.0),
+                problem: String::new(),
+                sprite_asset: String::new(),
             }
         })
         .collect()
@@ -422,95 +341,16 @@ fn selected_animation_clip3d_view(
         loop_mode: toml_string_or_empty(&table, "loop_mode"),
         direction: String::new(),
         lanes,
+        problems: Vec::new(),
     })
-}
-
-fn selected_sprite_animation_clip_view(
-    asset: &AssetEntry,
-    project_dir: &Path,
-) -> Option<AnimationPanelView> {
-    let (type_header, table) = read_data_document(project_dir, &asset.path)?;
-    if type_header != SPRITE_ANIMATION_CLIP_DATA_TYPE {
-        return None;
-    }
-    let frames = table
-        .get("frames")
-        .and_then(acacia_binary::Value::as_array)
-        .cloned()
-        .unwrap_or_default();
-    let frame_duration = sprite_animation_clip_uniform_frame_duration(&frames);
-    let duration = sprite_animation_clip_duration(&frames) as f32;
-    let mut start = 0.0_f32;
-    let keys = frames
-        .iter()
-        .enumerate()
-        .filter_map(|(index, frame)| {
-            let frame = frame.as_table()?;
-            let duration = sprite_animation_clip_frame_duration(frame) as f32;
-            let source = frame
-                .get("sprite")
-                .and_then(acacia_binary::Value::as_str)
-                .unwrap_or_default()
-                .to_string();
-            let key = AnimationKeyView {
-                index,
-                lane_index: 0,
-                label: format!("Frame {index}"),
-                value: animation_sprite_value_label(&source),
-                source,
-                time: start,
-                duration,
-            };
-            start += duration;
-            Some(key)
-        })
-        .collect::<Vec<_>>();
-    let lanes = vec![AnimationLaneView {
-        index: 0,
-        id: "sprite".to_string(),
-        group: "SpriteRenderer".to_string(),
-        name: "Sprite".to_string(),
-        value_kind: "AssetRef<Sprite>".to_string(),
-        summary: format!("{} sprite keys", keys.len()),
-        interpolation: String::new(),
-        keys,
-    }];
-    let key_count = lanes.iter().map(|lane| lane.keys.len()).sum::<usize>();
-    Some(AnimationPanelView {
-        asset_id: asset.id.clone(),
-        asset_name: asset.name.clone(),
-        context_label: "Sprite Animation Clip".to_string(),
-        status_label: format!("Editable sprite clip · {key_count} keys"),
-        clip_kind: SPRITE_ANIMATION_CLIP_DATA_TYPE.to_string(),
-        editable: true,
-        duration,
-        frame_duration: frame_duration as f32,
-        sample_rate: if frame_duration > 0.0 {
-            (1.0 / frame_duration) as f32
-        } else {
-            0.0
-        },
-        repeat_count: toml_scalar_string(table.get("repeat_count")),
-        loop_mode: String::new(),
-        direction: toml_string_or_empty(&table, "direction"),
-        lanes,
-    })
-}
-
-fn animation_sprite_value_label(source: &str) -> String {
-    source
-        .rsplit_once("#sprite/")
-        .map(|(_, name)| name)
-        .or_else(|| source.rsplit('/').next())
-        .unwrap_or(source)
-        .to_string()
 }
 
 fn selected_animation_asset_view(
     asset: &AssetEntry,
+    assets: &[AssetEntry],
     project_dir: &Path,
 ) -> Option<AnimationPanelView> {
-    selected_sprite_animation_clip_view(asset, project_dir)
+    selected_sprite_animation_clip_view(asset, assets, project_dir)
         .or_else(|| selected_animation_clip3d_view(asset, project_dir))
 }
 
@@ -551,6 +391,7 @@ fn animation_node_error_view(
         loop_mode: String::new(),
         direction: String::new(),
         lanes: Vec::new(),
+        problems: Vec::new(),
     }
 }
 
@@ -569,7 +410,8 @@ fn selected_animation_node_view(
         ));
     };
 
-    let Some(mut view) = selected_sprite_animation_clip_view(asset, project_dir) else {
+    let Some(mut view) = selected_sprite_animation_clip_view(asset, state.assets(), project_dir)
+    else {
         return Some(animation_node_error_view(
             node,
             asset.id.clone(),
@@ -592,6 +434,6 @@ pub(crate) fn selected_animation_view(state: &EditorState) -> Option<AnimationPa
     let project_dir = open_project_dir_from_state(state).ok()?;
     state
         .selected_asset()
-        .and_then(|asset| selected_animation_asset_view(asset, &project_dir))
+        .and_then(|asset| selected_animation_asset_view(asset, state.assets(), &project_dir))
         .or_else(|| selected_animation_node_view(state, &project_dir))
 }

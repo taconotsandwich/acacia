@@ -188,6 +188,25 @@ impl SessionHandle {
         values.try_recv().ok()
     }
 
+    /// Run `job` against the session on its thread, publishing only when it says
+    /// the panels have something new. This is for work repeated every frame: a
+    /// publish reads the project's files again, and most frames change nothing.
+    pub fn update_session<F>(&self, job: F) -> bool
+    where
+        F: FnOnce(&mut EditorSession) -> bool + Send + 'static,
+    {
+        let (produced, values) = mpsc::channel();
+        self.run(move |session| {
+            let changed = job(session);
+            if changed {
+                session.publish_snapshot();
+            }
+            let _ = produced.send(changed);
+            EditorHostResponse::success(None)
+        });
+        values.try_recv().unwrap_or(false)
+    }
+
     /// Apply an authoring command and its renderer refresh before publishing it.
     pub fn command<F>(&self, job: F) -> Option<acacia_editor::session::EditorCommandResult>
     where

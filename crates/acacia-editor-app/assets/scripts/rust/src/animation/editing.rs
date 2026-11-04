@@ -12,6 +12,8 @@ enum Kind {
     Duration,
     KeyTime,
     KeyValue,
+    RepeatCount,
+    PreviewSpeed,
 }
 
 impl Kind {
@@ -21,6 +23,8 @@ impl Kind {
             "animation-key-duration" => Some(Self::Duration),
             "animation-key-time-input" => Some(Self::KeyTime),
             "animation-key-value-input" => Some(Self::KeyValue),
+            "animation-repeat-count" => Some(Self::RepeatCount),
+            "animation-preview-speed" => Some(Self::PreviewSpeed),
             _ => None,
         }
     }
@@ -63,6 +67,22 @@ impl Kind {
                     .map_or_else(String::new, |key| key.value.clone()),
                 editable: selection.keys_editable,
             },
+            Self::RepeatCount => Field {
+                stamp: selection.clip_stamp.clone(),
+                value: snapshot
+                    .animation_panel
+                    .as_ref()
+                    .map_or(String::new(), |view| view.repeat_count.clone()),
+                editable: selection.clip_editable,
+            },
+            Self::PreviewSpeed => {
+                let preview = snapshot.animation_preview.as_ref();
+                Field {
+                    stamp: selection.context.clone(),
+                    value: preview.map_or(1.0, |preview| preview.speed).to_string(),
+                    editable: preview.is_some_and(|preview| preview.playable),
+                }
+            }
         }
     }
 }
@@ -134,6 +154,8 @@ impl Editing {
             ("animation-key-duration", Kind::Duration),
             ("animation-key-time-input", Kind::KeyTime),
             ("animation-key-value-input", Kind::KeyValue),
+            ("animation-repeat-count", Kind::RepeatCount),
+            ("animation-preview-speed", Kind::PreviewSpeed),
         ] {
             let field = kind.field(snapshot);
             let value = self
@@ -226,6 +248,8 @@ impl Editing {
             Kind::Duration => session.edit_animation_key_duration(&draft.stamp, &draft.value),
             Kind::KeyTime => session.edit_animation_key_time(&draft.stamp, &draft.value),
             Kind::KeyValue => session.edit_animation_key_value(&draft.stamp, &draft.value),
+            Kind::RepeatCount => session.edit_animation_repeat_count(&draft.stamp, &draft.value),
+            Kind::PreviewSpeed => session.set_animation_preview_speed(&draft.stamp, &draft.value),
         })?;
         let result = crate::actions::result(result);
         if result.is_err() {

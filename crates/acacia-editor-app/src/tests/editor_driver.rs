@@ -87,7 +87,7 @@ pub fn host_frame(app: &mut App) -> Vec<WindowCommand> {
 
 /// [`host_frame`] for a frame `seconds` after the last, as a host runs the one
 /// it woke for once nothing had asked for a frame meanwhile.
-fn host_frame_after(app: &mut App, seconds: f32) -> Vec<WindowCommand> {
+pub fn host_frame_after(app: &mut App, seconds: f32) -> Vec<WindowCommand> {
     app.world.resource::<FrameDemand>().take_work();
     app.world
         .resource_mut::<Time>()
@@ -211,6 +211,10 @@ fn unread_actions(app: &App) -> bool {
 pub fn load_document(markup: &str) -> acacia_ui::CompiledUiDocument {
     let markup = [
         ("editor.css", include_str!("../../assets/ui/editor.css")),
+        (
+            "animation.css",
+            include_str!("../../assets/ui/animation.css"),
+        ),
         ("icons.css", include_str!("../../assets/ui/icons.css")),
     ]
     .into_iter()

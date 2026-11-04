@@ -98,6 +98,7 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), Strin
             "reimport-stale" => return session.reimport_stale_assets(),
             "material" => AssetCreation::Material,
             "animation" => AssetCreation::AnimationClip,
+            "sprite-clip" => AssetCreation::SpriteClip,
             "timeline" => AssetCreation::Timeline,
             "ui-document" => AssetCreation::UiDocument,
             "script" => AssetCreation::Script,

@@ -104,6 +104,8 @@ impl Elements {
             "animation-playhead-line",
             "animation-middle-tick",
             "animation-middle-line",
+            "animation-preview-image",
+            "animation-preview-sprite",
             "graph-canvas",
             "graph-guides",
             "graph-menu-anchor",
