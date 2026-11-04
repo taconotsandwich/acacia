@@ -3967,7 +3967,7 @@ expression: value
       ]
     },
     {
-      "api": "Acacia.Editor.Lighting.BakeReflections",
+      "api": "Acacia.Editor.Authoring.Lighting.BakeReflections",
       "arguments": [],
       "kind": "command+value",
       "refresh": [
@@ -3984,7 +3984,7 @@ expression: value
       ]
     },
     {
-      "api": "Acacia.Editor.Lighting.BakeScene",
+      "api": "Acacia.Editor.Authoring.Lighting.BakeScene",
       "arguments": [
         {
           "name": "profile",
@@ -4007,7 +4007,7 @@ expression: value
       ]
     },
     {
-      "api": "Acacia.Editor.Session.Jobs.Cancel",
+      "api": "Acacia.Editor.Diagnostics.Jobs.Cancel",
       "arguments": [
         {
           "name": "id",
