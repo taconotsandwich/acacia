@@ -951,9 +951,15 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_music_post_trigger();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_output_close_secondary();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_output_device_selection_supported();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_output_mode_pending();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_output_open_secondary();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_output_set_secondary_volume();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_pcm_get_format();
         #[cfg(feature = "acacia-audio")]
@@ -4253,9 +4259,15 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_music_post_trigger as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_output_close_secondary as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_output_device_selection_supported as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_output_mode_pending as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_output_open_secondary as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_output_set_secondary_volume as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_pcm_get_format as *const () as usize);
     #[cfg(feature = "acacia-audio")]

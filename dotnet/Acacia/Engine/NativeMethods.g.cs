@@ -15839,6 +15839,78 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Open a named output fed from a bus, post-fader. An empty device uses the backend's default, and backend 255 infers it from the device. Realtime output opens the device at the mix rate; a device without that rate is refused. A failure leaves the main output running.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_output_open_secondary")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_output_open_secondary_native(IntPtr name, int name_len, IntPtr bus, int bus_len, IntPtr device, int device_len, byte backend, float volume_db);
+
+    internal static StatusCode acacia_audio_output_open_secondary(IntPtr name, int name_len, IntPtr bus, int bus_len, IntPtr device, int device_len, byte backend, float volume_db)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_output_open_secondary_native(name, name_len, bus, bus_len, device, device_len, backend, volume_db);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_output_open_secondary_native(name, name_len, bus, bus_len, device, device_len, backend, volume_db);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_output_open_secondary", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Stop and forget a secondary output. Fails when no secondary output has this name.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_output_close_secondary")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_output_close_secondary_native(IntPtr name, int name_len);
+
+    internal static StatusCode acacia_audio_output_close_secondary(IntPtr name, int name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_output_close_secondary_native(name, name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_output_close_secondary_native(name, name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_output_close_secondary", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Move a secondary output's volume over a short ramp. The bus and the main output are not affected.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_output_set_secondary_volume")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_output_set_secondary_volume_native(IntPtr name, int name_len, float volume_db);
+
+    internal static StatusCode acacia_audio_output_set_secondary_volume(IntPtr name, int name_len, float volume_db)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_output_set_secondary_volume_native(name, name_len, volume_db);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_output_set_secondary_volume_native(name, name_len, volume_db);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_output_set_secondary_volume", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_processor_register_dsp")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_processor_register_dsp_native(IntPtr name, int name_len, IntPtr descriptor, IntPtr @out);

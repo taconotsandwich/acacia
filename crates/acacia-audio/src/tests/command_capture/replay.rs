@@ -86,6 +86,8 @@ mod recordings;
 mod reflect;
 #[path = "schedule.rs"]
 mod schedule;
+#[path = "secondary_output.rs"]
+mod secondary_output;
 #[path = "spatializers.rs"]
 mod spatializers;
 #[path = "streams.rs"]

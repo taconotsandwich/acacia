@@ -1,17 +1,39 @@
 use serde::{Deserialize, Serialize};
 
 use super::{AudioLiveContext, AudioLiveEditResult};
-use crate::AudioError;
+use crate::{AudioError, SecondaryOutputConfig};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
-pub enum OutputLiveEdit {}
+pub enum OutputLiveEdit {
+    OpenSecondary { config: SecondaryOutputConfig },
+    CloseSecondary { name: String },
+    SecondaryVolume { name: String, volume_db: f32 },
+}
 
 impl OutputLiveEdit {
     pub(super) fn apply(
         &self,
-        _context: &mut AudioLiveContext<'_>,
+        context: &mut AudioLiveContext<'_>,
     ) -> Result<AudioLiveEditResult, AudioError> {
-        match *self {}
+        match self {
+            Self::OpenSecondary { config } => {
+                context.audio.open_secondary_output(context.mixer, config)?;
+            }
+            Self::CloseSecondary { name } => {
+                if !context.audio.close_secondary_output(name) {
+                    return Err(AudioError::InvalidParameter {
+                        name: "name",
+                        reason: "no secondary output has this name",
+                    });
+                }
+            }
+            Self::SecondaryVolume { name, volume_db } => {
+                context
+                    .audio
+                    .set_secondary_output_volume(name, *volume_db)?;
+            }
+        }
+        Ok(AudioLiveEditResult::Accepted)
     }
 }

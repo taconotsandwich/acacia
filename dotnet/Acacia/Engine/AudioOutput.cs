@@ -160,6 +160,35 @@ public static unsafe partial class Audio
             AudioInterop.Check(NativeMethods.acacia_audio_switch_output_device((IntPtr)data, bytes.Length, selection), "Audio output device switch failed");
     }
 
+    /// <summary>Opens a named output fed from a bus, post-fader. A failure leaves the main output running. A device without the mix rate is refused.</summary>
+    public static void OpenSecondaryOutput(string name, string bus, string? deviceId = null, AudioBackend? backend = null, float volumeDb = 0f)
+    {
+        if (backend.HasValue)
+            EnumGuards.ThrowIfUndefined(backend.Value, nameof(backend));
+        byte selection = backend.HasValue ? (byte)backend.Value : (byte)255;
+        byte[] nameBytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
+        byte[] busBytes = RuntimeReferenceGuards.GetUtf8Bytes(bus, nameof(bus));
+        byte[] deviceBytes = deviceId is null ? [] : RuntimeReferenceGuards.GetUtf8Bytes(deviceId, nameof(deviceId));
+        fixed (byte* nameData = nameBytes, busData = busBytes, deviceData = deviceBytes)
+            AudioInterop.Check(NativeMethods.acacia_audio_output_open_secondary((IntPtr)nameData, nameBytes.Length, (IntPtr)busData, busBytes.Length, (IntPtr)deviceData, deviceBytes.Length, selection, volumeDb), "Audio secondary output open failed");
+    }
+
+    /// <summary>Stops and forgets a secondary output. Throws when no secondary output has this name.</summary>
+    public static void CloseSecondaryOutput(string name)
+    {
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
+        fixed (byte* data = bytes)
+            AudioInterop.Check(NativeMethods.acacia_audio_output_close_secondary((IntPtr)data, bytes.Length), "Audio secondary output close failed");
+    }
+
+    /// <summary>Moves a secondary output's volume over a short ramp. The bus and the main output are not affected.</summary>
+    public static void SetSecondaryOutputVolume(string name, float volumeDb)
+    {
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
+        fixed (byte* data = bytes)
+            AudioInterop.Check(NativeMethods.acacia_audio_output_set_secondary_volume((IntPtr)data, bytes.Length, volumeDb), "Audio secondary output volume failed");
+    }
+
     private static string ReadOutputText(OutputTextReader reader) =>
         AudioInterop.ReadText(0, (_, buffer, capacity) => reader(buffer, capacity));
 }

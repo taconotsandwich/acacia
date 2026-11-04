@@ -3263,6 +3263,9 @@ acacia_status_code acacia_audio_voice_set_midi_looping(uint32_t voice, uint8_t l
 acacia_status_code acacia_audio_voice_seek_midi(uint32_t voice, uint64_t frame);
 acacia_status_code acacia_audio_mix_set_bus_hdr(uint32_t bus_id, uint8_t enabled, float threshold_db, float ratio, float attack_seconds, float release_seconds, uint8_t release_mode);
 acacia_status_code acacia_audio_music_post_trigger(uint32_t event, const uint8_t* trigger, int32_t len);
+acacia_status_code acacia_audio_output_open_secondary(const uint8_t* name, int32_t name_len, const uint8_t* bus, int32_t bus_len, const uint8_t* device, int32_t device_len, uint8_t backend, float volume_db);
+acacia_status_code acacia_audio_output_close_secondary(const uint8_t* name, int32_t name_len);
+acacia_status_code acacia_audio_output_set_secondary_volume(const uint8_t* name, int32_t name_len, float volume_db);
 acacia_status_code acacia_audio_processor_register_dsp(const uint8_t* name, int32_t name_len, const acacia_audio_dsp_descriptor* descriptor, uint64_t* out);
 acacia_status_code acacia_audio_processor_register_spatializer(const uint8_t* name, int32_t name_len, const acacia_audio_spatializer_descriptor* descriptor, uint64_t* out);
 acacia_status_code acacia_audio_processor_unregister(uint64_t id);

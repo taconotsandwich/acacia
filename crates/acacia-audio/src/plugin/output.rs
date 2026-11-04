@@ -339,7 +339,15 @@ impl Command for PollWebSelection {
     }
 }
 
-pub(super) fn install_output(_app: &mut App) {}
+pub(super) fn install_output(app: &mut App) {
+    app.add_system(acacia_ecs::Phase::LateUpdate, audio_secondary_outputs);
+}
+
+fn audio_secondary_outputs(state: Option<acacia_ecs::ResMut<'_, AudioState>>) {
+    if let Some(mut state) = state {
+        state.service_secondary_outputs();
+    }
+}
 
 #[cfg(test)]
 #[path = "../tests/plugin/output.rs"]

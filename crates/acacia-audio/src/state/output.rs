@@ -6,6 +6,8 @@ use crate::{AudioBackend, AudioError};
 
 use super::AudioState;
 
+pub(crate) mod secondary;
+
 pub(crate) struct OutputRequest {
     pub(crate) device: Option<String>,
     pub(crate) backend: Option<AudioBackend>,
@@ -215,4 +217,6 @@ pub(crate) fn web_error() -> AudioError {
 }
 
 #[derive(Default)]
-pub(crate) struct OutputState;
+pub(crate) struct OutputState {
+    secondaries: Vec<secondary::SecondaryOutput>,
+}

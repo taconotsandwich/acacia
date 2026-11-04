@@ -1,1 +1,38 @@
 namespace = "Acacia.Engine"
+
+[[functions]]
+name = "acacia_audio_output_open_secondary"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "name", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "bus", type = "*const u8" },
+    { name = "bus_len", type = "i32" },
+    { name = "device", type = "*const u8" },
+    { name = "device_len", type = "i32" },
+    { name = "backend", type = "u8" },
+    { name = "volume_db", type = "f32" },
+]
+doc = "Open a named output fed from a bus, post-fader. An empty device uses the backend's default, and backend 255 infers it from the device. Realtime output opens the device at the mix rate; a device without that rate is refused. A failure leaves the main output running."
+
+[[functions]]
+name = "acacia_audio_output_close_secondary"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "name", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+]
+doc = "Stop and forget a secondary output. Fails when no secondary output has this name."
+
+[[functions]]
+name = "acacia_audio_output_set_secondary_volume"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "name", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "volume_db", type = "f32" },
+]
+doc = "Move a secondary output's volume over a short ramp. The bus and the main output are not affected."

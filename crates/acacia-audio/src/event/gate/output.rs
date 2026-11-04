@@ -2,7 +2,7 @@ use super::unsupported;
 use crate::AudioError;
 
 pub(crate) fn secondary_outputs() -> Result<(), AudioError> {
-    Err(unsupported("secondary output"))
+    Ok(())
 }
 
 pub(crate) fn ambisonic_orders() -> Result<(), AudioError> {
