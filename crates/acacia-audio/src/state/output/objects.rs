@@ -7,6 +7,7 @@
 use std::cmp::Reverse;
 
 use crate::command::OutputCommand;
+use crate::memory::{AudioMemoryCategory, MemoryReservation};
 use crate::{
     AudioCommand, AudioError, AudioMixer, AudioObjectConfig, AudioState, BusId, Spatializer,
     VoiceId,
@@ -19,6 +20,22 @@ pub(crate) struct AudioObjects {
     /// Sorted by voice, with the fallback each was last given.
     folded: Vec<(VoiceId, Spatializer)>,
     error: Option<String>,
+}
+
+/// The spatializer a play asked for by name.
+pub(crate) struct NamedSpatializer {
+    name: String,
+    _storage: MemoryReservation,
+}
+
+impl NamedSpatializer {
+    pub(crate) fn new(name: &str, memory: &crate::AudioMemory) -> Result<Self, AudioError> {
+        let storage = memory.reserve(AudioMemoryCategory::Dsp, name.len() as u64)?;
+        Ok(Self {
+            name: name.into(),
+            _storage: storage,
+        })
+    }
 }
 
 fn builtin_name(kind: Spatializer) -> &'static str {
@@ -48,8 +65,8 @@ impl AudioState {
         Ok(())
     }
 
-    /// Stop ranking. The next update returns every folded voice to the default
-    /// spatializer.
+    /// Stop ranking. The next update returns every folded voice to the spatializer
+    /// it named, or else to the default.
     pub fn clear_audio_objects(&mut self) {
         self.lanes.output.objects.routing = None;
         self.lanes.output.objects.objects.clear();
@@ -140,16 +157,33 @@ impl AudioState {
             if result.is_err() || wanted.binary_search(voice).is_ok() {
                 return true;
             }
-            if self.tracked_voices.get(voice).is_none() {
+            let Some(tracked) = self.tracked_voices.get(voice) else {
                 return false;
-            }
+            };
+            let named = tracked.named_spatializer.as_ref();
             result = self
-                .spatializers
-                .prepare(None, self.clock.sample_rate(), &self.memory())
+                .prepare_restored(named.map(|named| named.name.as_str()))
                 .and_then(|spatializer| self.send_voice_spatializer(*voice, spatializer));
             result.is_err()
         });
         result
+    }
+
+    /// What a voice returns to: the spatializer it named, or else the default. A
+    /// named one can be unregistered while the voice plays, and one such voice must
+    /// not stop the ranking of all the others, so it takes the default too.
+    fn prepare_restored(
+        &self,
+        named: Option<&str>,
+    ) -> Result<Option<Box<crate::PreparedSpatializers>>, AudioError> {
+        let (sample_rate, memory) = (self.clock.sample_rate(), self.memory());
+        match self.spatializers.prepare(named, sample_rate, &memory) {
+            Err(AudioError::InvalidParameter {
+                name: "spatializer",
+                ..
+            }) => self.spatializers.prepare(None, sample_rate, &memory),
+            prepared => prepared,
+        }
     }
 
     fn fold_audio_objects(

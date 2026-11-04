@@ -12,13 +12,13 @@ use crate::{
 
 /// Rendered differently from panning, so a mix says which voice took which path.
 #[derive(Debug)]
-struct Marked;
+struct Marked([f32; 2]);
 
 impl HrtfSpatializer for Marked {
     fn set_direction(&mut self, _azimuth: f32, _elevation: f32) {}
 
     fn process(&mut self, input: [f32; 2]) -> [f32; 2] {
-        [input[0] * 0.2, input[1] * 0.7]
+        [input[0] * self.0[0], input[1] * self.0[1]]
     }
 
     fn reset(&mut self) {}
@@ -48,7 +48,10 @@ impl Engine {
         let (sender, commands) = crossbeam_channel::bounded(64);
         let mut audio = AudioState::new(sender, &config);
         audio
-            .register_spatializer("marked", |_| Ok(Box::new(Marked)))
+            .register_spatializer("marked", |_| Ok(Box::new(Marked([0.2, 0.7]))))
+            .unwrap();
+        audio
+            .register_spatializer("named", |_| Ok(Box::new(Marked([0.6, 0.1]))))
             .unwrap();
         audio.set_default_spatializer(default).unwrap();
         let mut mixer = MixerEngine::new_from_config(&config);
@@ -341,6 +344,78 @@ fn clearing_returns_every_folded_voice() {
         &output[output.len() - tail..],
         &expected[expected.len() - tail..],
         "after clearing",
+    );
+}
+
+/// The default, the fallback, and the named spatializer each render differently,
+/// so the mix says which one the voice is on at each step.
+#[test]
+fn a_voice_that_named_a_spatializer_returns_to_it_after_a_fold() {
+    let voices = quartet();
+    let frames = 4_096;
+    let tail = 1_024 * 2;
+    let mut engine = Engine::new(Some("marked"));
+    let top = engine.play(&voices[1], None);
+    let low = engine.play(&voices[0], Some("named"));
+    engine.objects(1);
+    engine.audio.service_audio_objects();
+    assert_eq!(
+        engine.audio.folded_audio_objects().collect::<Vec<_>>(),
+        [low]
+    );
+    let output = engine.render(frames, 64);
+    let folded = sum(&[
+        solo(&voices[1], None, frames),
+        solo(&voices[0], Some("panning"), frames),
+    ]);
+    assert_close(
+        &output[output.len() - tail..],
+        &folded[folded.len() - tail..],
+        "folded through the fallback",
+    );
+
+    engine.audio.stop(top, Fade::default()).unwrap();
+    engine.render(64, 64);
+    engine.audio.service_audio_objects();
+    assert_eq!(engine.audio.folded_audio_objects().count(), 0);
+    let output = engine.render(frames, 64);
+    let whole = frames + 64 + frames;
+    let named = solo(&voices[0], Some("named"), whole);
+    assert_close(
+        &output[output.len() - tail..],
+        &named[named.len() - tail..],
+        "promoted back",
+    );
+}
+
+/// An unregistered name must not hold up the voices ranked after it.
+#[test]
+fn a_voice_whose_spatializer_has_gone_returns_to_the_default() {
+    let voices = quartet();
+    let frames = 4_096;
+    let mut engine = Engine::new(Some("marked"));
+    let top = engine.play(&voices[1], None);
+    let low = engine.play(&voices[0], Some("named"));
+    engine.objects(1);
+    engine.audio.service_audio_objects();
+    engine.render(256, 64);
+    let gone = NamedSpatializer::new("gone", &engine.audio.memory()).unwrap();
+    let tracked = engine.audio.tracked_voices.get_mut(&low).unwrap();
+    tracked.named_spatializer = Some(gone);
+
+    engine.audio.stop(top, Fade::default()).unwrap();
+    engine.render(64, 64);
+    engine.audio.service_audio_objects();
+    assert_eq!(engine.audio.audio_objects_error(), None);
+    assert_eq!(engine.audio.audio_objects(), [low]);
+    assert_eq!(engine.audio.folded_audio_objects().count(), 0);
+    let output = engine.render(frames, 64);
+    let default = solo(&voices[0], None, 256 + 64 + frames);
+    let tail = 1_024 * 2;
+    assert_close(
+        &output[output.len() - tail..],
+        &default[default.len() - tail..],
+        "on the default",
     );
 }
 

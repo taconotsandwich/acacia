@@ -1,4 +1,5 @@
 use super::*;
+use crate::state::output::objects::NamedSpatializer;
 
 pub(super) struct PreparedVoice {
     pub allocation: crate::voice::pool::VoiceAllocation,
@@ -209,6 +210,11 @@ impl AudioState {
                 &self.memory(),
             )?
         };
+        let named_spatializer = options
+            .spatializer
+            .as_deref()
+            .map(|name| NamedSpatializer::new(name, &self.memory()))
+            .transpose()?;
         let preset = self.prepare_voice_preset(
             options
                 .preset
@@ -274,6 +280,7 @@ impl AudioState {
             ambisonic: ambisonic
                 .as_ref()
                 .map(|value| std::sync::Mutex::new(value.options)),
+            named_spatializer,
             mix_channels: source.mix_channels(),
             mix_matrix: mix_matrix.clone(),
             listeners: std::sync::atomic::AtomicU16::new(options.listeners.bits()),

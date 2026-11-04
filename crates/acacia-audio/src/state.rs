@@ -46,6 +46,8 @@ pub(crate) struct TrackedVoice {
     pub(crate) listener_occlusion:
         std::sync::Mutex<[Option<crate::OcclusionParams>; crate::MAX_LISTENERS]>,
     pub(crate) ambisonic: Option<std::sync::Mutex<crate::AmbisonicOptions>>,
+    /// What a fold returns the voice to; the mixer holds only the last swap.
+    pub(crate) named_spatializer: Option<output::objects::NamedSpatializer>,
     pub(crate) mix_channels: u16,
     pub(crate) mix_matrix: Option<crate::PreparedMixMatrix>,
     pub(crate) listeners: std::sync::atomic::AtomicU16,

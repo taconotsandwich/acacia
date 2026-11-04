@@ -207,6 +207,7 @@ impl AudioState {
                 geometry: None,
                 listener_occlusion: Default::default(),
                 ambisonic: ambisonic_options,
+                named_spatializer: None,
                 mix_channels: time_stretch_format.1,
                 mix_matrix: None,
                 listeners: std::sync::atomic::AtomicU16::new(

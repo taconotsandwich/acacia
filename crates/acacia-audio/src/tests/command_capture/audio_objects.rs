@@ -64,3 +64,66 @@ fn folding_and_promotion_replay_at_any_block_size() {
     assert_eq!(folds, 2, "one fold and one promotion");
     assert_eq!(replay(log, &[41, 7]), run.samples);
 }
+
+/// The promotion in a recording carries the spatializer the voice named. With no
+/// default set, a voice sent back to the default would record no spatializer at all.
+#[cfg(feature = "hrtf")]
+#[test]
+fn a_named_spatializer_returns_after_a_fold_in_replay() {
+    let mut run = Run::new();
+    let config = AudioConfig {
+        buffer_size: 64,
+        physical_voices: 4,
+        virtual_voices: 4,
+        ..Default::default()
+    };
+    let mixer = AudioMixer::new(&run.audio, &config).unwrap();
+    let capture = run.audio.capture_commands(Default::default()).unwrap();
+    let top = run.audio.play(&clip(), &positioned(200)).unwrap();
+    let named = PlayOptions {
+        spatializer: Some("hrtf".into()),
+        ..positioned(50)
+    };
+    let low = run.audio.play(&clip(), &named).unwrap();
+    run.audio
+        .set_audio_objects(
+            &mixer,
+            &AudioObjectConfig {
+                bus: "Master".into(),
+                max_objects: 1,
+                fallback: crate::Spatializer::Panning,
+            },
+        )
+        .unwrap();
+    run.audio.service_audio_objects();
+    assert_eq!(run.audio.folded_audio_objects().collect::<Vec<_>>(), [low]);
+    for frames in [37, 9, 23] {
+        run.render(frames);
+    }
+    run.audio.stop(top, Fade::default()).unwrap();
+    run.render(131);
+    run.audio.service_audio_objects();
+    assert_eq!(run.audio.folded_audio_objects().count(), 0);
+    for frames in [64, 256] {
+        run.render(frames);
+    }
+    capture.stop();
+    let log = capture.snapshot();
+    assert_eq!(log.status.unavailable, 0);
+    let swaps: Vec<crate::Spatializer> = log
+        .commands
+        .iter()
+        .filter_map(|record| match &record.command {
+            RecordedAudioCommand::Output { command } => {
+                let saved = serde_json::to_value(command).unwrap();
+                serde_json::from_value(saved["spatializer"]["kind"].clone()).ok()
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        swaps,
+        [crate::Spatializer::Panning, crate::Spatializer::Hrtf]
+    );
+    assert_eq!(replay(log, &[41, 7]), run.samples);
+}
