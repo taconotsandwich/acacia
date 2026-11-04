@@ -86,6 +86,14 @@ fn imported(editor: &Documents, path: &str) -> bool {
         .unwrap()
 }
 
+/// The take reaches the catalog through the background import of what the
+/// window wrote, after the window has said so.
+fn settle_imported(editor: &mut Documents, path: &str) {
+    editor.settle(&format!("{path} is in the catalog"), |editor| {
+        imported(editor, path)
+    });
+}
+
 #[derive(Debug, PartialEq)]
 struct Header {
     channels: u16,
@@ -140,7 +148,7 @@ fn a_recording_comes_into_the_project_through_the_importer() {
     let result = settle_result(&mut editor, "imported");
     assert!(result.starts_with(&path), "{result}");
     assert_eq!(bound(&editor, "record-state"), "Not recording.");
-    assert!(imported(&editor, &path));
+    settle_imported(&mut editor, &path);
     let file = header(&editor.project.path().join(&path));
     assert!(file.frames > 0);
     assert_eq!(file.frames, frames_of(&result));
@@ -165,7 +173,7 @@ fn an_export_reproduces_what_the_window_chose_and_replaces_nothing() {
     let first = format!("{RECORDINGS}/mix.wav");
     let result = settle_result(&mut editor, &first);
     assert_eq!(result, format!("{first}: 24000 frames, imported."));
-    assert!(imported(&editor, &first));
+    settle_imported(&mut editor, &first);
     let root = editor.project.path().to_owned();
     assert_eq!(
         header(&root.join(&first)),
@@ -182,7 +190,7 @@ fn an_export_reproduces_what_the_window_chose_and_replaces_nothing() {
 
     let second = format!("{RECORDINGS}/mix-2.wav");
     settle_result(&mut editor, &second);
-    assert!(imported(&editor, &second));
+    settle_imported(&mut editor, &second);
     assert_eq!(
         std::fs::read(root.join(&first)).unwrap(),
         std::fs::read(root.join(&second)).unwrap(),
