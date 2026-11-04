@@ -6,6 +6,8 @@ use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 use crate::document::FieldEdit;
 use crate::mixer::{load_mixer, plan_add_bus, plan_remove_bus, plan_rename_bus, plan_set_volume};
 
+#[path = "mixer/console.rs"]
+mod console;
 #[path = "mixer/output.rs"]
 mod output;
 #[path = "mixer/routing.rs"]

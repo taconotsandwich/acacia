@@ -95,6 +95,26 @@ pub fn plan_set_volume(text: &str, bus: &str, volume_db: f32) -> Result<Vec<Fiel
     )])
 }
 
+/// Set the volume of `vca`.
+pub fn plan_set_vca_volume(
+    text: &str,
+    vca: &str,
+    volume_db: f32,
+) -> Result<Vec<FieldEdit>, String> {
+    let mut config = load_mixer(text)?;
+    let index = config
+        .vcas
+        .iter()
+        .position(|candidate| candidate.name == vca)
+        .ok_or_else(|| format!("The mixer declares no VCA '{vca}'."))?;
+    config.vcas[index].volume_db = volume_db;
+    checked(&config)?;
+    Ok(vec![FieldEdit::set(
+        format!("vcas[{index}].volume_db"),
+        volume_db.to_string(),
+    )])
+}
+
 /// Rename `bus`, and every field of the mixer that names it. Its id stays, so
 /// what the game holds keeps routing to it. Documents that name the bus are
 /// not settings: the caller changes them with this, under one undo group.

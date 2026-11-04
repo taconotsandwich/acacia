@@ -1,6 +1,8 @@
 //! The mixer: the buses project settings declare, edited through the settings
 //! journal. No bus state lives outside `settings/project/audio_mixer.acaciadata`.
 
+mod console;
+mod console_panel;
 mod output;
 mod output_panel;
 mod panel;
@@ -12,11 +14,14 @@ use acacia_editor_rs::{EditorGui, EditorWindow, WindowHandle, editor_window};
 
 use crate::document::{DocumentDeck, MIXER_SETTINGS_PATH};
 
+pub use console::{BusSwitch, Console, LiveMix, MixSource, Strip};
+pub use console_panel::set_mix_source;
 pub use output::{OutputChoice, OutputEntry, OutputHost, SystemOutputHost, Trial};
 pub use output_panel::set_output_host;
 pub use panel::MIXER_DATA_TYPE;
 pub use plans::{
-    MASTER_BUS, load_mixer, plan_add_bus, plan_remove_bus, plan_rename_bus, plan_set_volume,
+    MASTER_BUS, load_mixer, plan_add_bus, plan_remove_bus, plan_rename_bus, plan_set_vca_volume,
+    plan_set_volume,
 };
 pub use routing::{
     BusUse, Routing, SendChoice, parse_tap, plan_add_send, plan_add_vca, plan_clear_sidechain,
@@ -47,11 +52,17 @@ impl EditorWindow for AudioMixerWindow {
         if let Some(gui) = self.gui.clone() {
             self.deck.update(&gui, window);
             output_panel::update(&gui)?;
+            console_panel::update(&gui)?;
         }
         Ok(())
     }
 
+    fn on_became_invisible(&mut self, _window: &WindowHandle) -> Result<(), String> {
+        console_panel::out_of_view()
+    }
+
     fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+        console_panel::out_of_view()?;
         self.deck.detach()
     }
 }

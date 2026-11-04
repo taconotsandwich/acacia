@@ -1,5 +1,7 @@
 //! Mixer, effect, snapshot and state group authoring in the running editor.
 
+#[path = "audio_mixer/console.rs"]
+mod console;
 #[path = "audio_mixer/output.rs"]
 mod output;
 #[path = "audio_mixer/routing.rs"]
@@ -100,5 +102,27 @@ fn click(editor: &mut Documents, id: &str) {
     };
     pointer_frame(&mut editor.app, center, true);
     pointer_frame(&mut editor.app, center, false);
+    run_until_idle(&mut editor.app);
+}
+
+/// Press `id` at `fraction` of its width and let go.
+fn drag(editor: &mut Documents, id: &str, fraction: f32) {
+    editor.settle(&format!("{id} is shown"), |editor| {
+        canvas(editor, id).is_some()
+    });
+    let canvas = canvas(editor, id).unwrap();
+    let at = {
+        let store = editor.app.world.resource::<UiDocumentStore>();
+        let document = store.get(canvas).unwrap();
+        let element = document.element_handle(id).unwrap();
+        let rect =
+            acacia_ui::presentation_element_rect(&editor.app.world, document, element).unwrap();
+        [
+            rect.x + rect.width.get() * fraction,
+            rect.y + rect.height.get() / 2.0,
+        ]
+    };
+    pointer_frame(&mut editor.app, at, true);
+    pointer_frame(&mut editor.app, at, false);
     run_until_idle(&mut editor.app);
 }
