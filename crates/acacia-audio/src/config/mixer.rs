@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::HdrConfig;
 use crate::dsp::DspEffectConfig;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -7,6 +8,8 @@ use crate::dsp::DspEffectConfig;
 pub struct MasterConfig {
     pub volume_db: f32,
     pub effects: Vec<DspEffectConfig>,
+    /// The bus's HDR window, in force from the first sample.
+    pub hdr: Option<HdrConfig>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -19,6 +22,8 @@ pub struct BusConfig {
     pub vca: Option<String>,
     pub effects: Vec<DspEffectConfig>,
     pub sidechain: Option<SidechainConfig>,
+    /// The bus's HDR window, in force from the first sample.
+    pub hdr: Option<HdrConfig>,
 }
 
 /// A bus id no bus may take again, so that constants compiled against a removed

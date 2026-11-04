@@ -2,10 +2,83 @@ use acacia_app::AuthoringSettingsProvider;
 use acacia_binary::Value;
 
 use super::*;
-use crate::DspEffectConfig;
 use crate::config::{
     AudioConfig, BusConfig, RetiredBusConfig, SendConfig, SendTap, SidechainConfig, VcaConfig,
 };
+use crate::{
+    AudioBusBindings, AudioBusMeter, Automation, AutomationTarget, DspEffectConfig, HdrConfig,
+    HdrReleaseMode, ParameterDefinition, ParameterFlags, ParameterKind,
+};
+
+fn global(name: &str, kind: ParameterKind) -> ParameterDefinition {
+    ParameterDefinition {
+        name: name.to_string(),
+        kind,
+        flags: ParameterFlags::GLOBAL,
+    }
+}
+
+/// One of everything the table can hold.
+fn every_binding() -> AudioBusBindings {
+    let binding = |target| Automation::new("Level", target, vec![(0.0, 0.0), (1.0, 1.0)]);
+    AudioBusBindings {
+        parameters: vec![
+            global(
+                "Level",
+                ParameterKind::Continuous {
+                    min: 0.0,
+                    max: 1.0,
+                    default: 0.5,
+                },
+            ),
+            global(
+                "Loudness",
+                ParameterKind::Continuous {
+                    min: -60.0,
+                    max: 0.0,
+                    default: -60.0,
+                },
+            ),
+            global(
+                "Steps",
+                ParameterKind::Discrete {
+                    min: 0,
+                    max: 3,
+                    default: 1,
+                },
+            ),
+            global(
+                "Mood",
+                ParameterKind::Labeled {
+                    labels: vec!["Calm".to_string(), "Tense".to_string()],
+                    default: 0,
+                },
+            ),
+        ],
+        bindings: vec![
+            binding(AutomationTarget::BusVolume {
+                bus: "Music".to_string(),
+            })
+            .unwrap(),
+            binding(AutomationTarget::BusSendLevel {
+                bus: "Stems".to_string(),
+                target_bus: "Music".to_string(),
+            })
+            .unwrap(),
+            binding(AutomationTarget::BusEffectParam {
+                bus: "Rack 0".to_string(),
+                slot: 0,
+                index: 0,
+            })
+            .unwrap(),
+        ],
+        meters: vec![AudioBusMeter {
+            bus: "Music".to_string(),
+            parameter: "Loudness".to_string(),
+            envelope: Default::default(),
+        }],
+    }
+}
 
 fn assert_declared(field: &SettingsFieldDef, stored: &Value, path: &str) {
     match (&field.field_type, stored) {
@@ -70,8 +143,17 @@ fn the_schema_declares_every_field_a_mixer_stores() {
                 ..Default::default()
             }),
     );
+    let window = HdrConfig {
+        release_mode: HdrReleaseMode::Linear,
+        ..Default::default()
+    };
+    buses[0].hdr = Some(window);
     let config = AudioConfig {
-        master: Default::default(),
+        master: crate::config::MasterConfig {
+            hdr: Some(window),
+            ..Default::default()
+        },
+        bus_bindings: every_binding(),
         buses,
         retired_buses: vec![RetiredBusConfig {
             id: 3,

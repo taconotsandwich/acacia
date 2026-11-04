@@ -62,6 +62,10 @@ pub struct AudioConfig {
     pub sends: Vec<SendConfig>,
     #[serde(default)]
     pub vcas: Vec<VcaConfig>,
+    /// The game parameters that drive bus state, and the bus levels that feed
+    /// parameters. Loaded into the event system, not the graph.
+    #[serde(default)]
+    pub bus_bindings: crate::AudioBusBindings,
     /// The `AudioDeviceInfo::id` of the output to open; `None` opens the
     /// selected backend's default. Browser selection requires `setSinkId` support.
     #[serde(default)]
@@ -130,6 +134,7 @@ impl Default for AudioConfig {
             master: MasterConfig::default(),
             sends: Vec::new(),
             vcas: Vec::new(),
+            bus_bindings: Default::default(),
             output_device: None,
             output_backend: None,
             output_fallback_backend: None,
@@ -349,7 +354,15 @@ impl AudioConfig {
                     message: "must be finite".to_string(),
                 });
             }
+            validate_hdr(&bus.hdr, || format!("buses[{index}].hdr"))?;
         }
+        validate_hdr(&self.master.hdr, || "master.hdr".to_string())?;
+        self.bus_bindings
+            .validate()
+            .map_err(|error| SettingsError::InvalidValue {
+                field: "bus_bindings".into(),
+                message: error.to_string(),
+            })?;
         let mut retired = HashSet::with_capacity(self.retired_buses.len());
         for (index, bus) in self.retired_buses.iter().enumerate() {
             let invalid = |message: &str| SettingsError::InvalidValue {
@@ -374,6 +387,19 @@ impl AudioConfig {
         })?;
         Ok(())
     }
+}
+
+fn validate_hdr(
+    window: &Option<crate::HdrConfig>,
+    field: impl FnOnce() -> String,
+) -> Result<(), SettingsError> {
+    window
+        .as_ref()
+        .map_or(Ok(()), crate::HdrConfig::validate)
+        .map_err(|error| SettingsError::InvalidValue {
+            field: field(),
+            message: error.to_string(),
+        })
 }
 
 impl Resource for AudioConfig {}
@@ -402,6 +428,7 @@ impl SettingsProvider for AudioConfig {
     ) -> Result<PreparedSettingsApply, SettingsError> {
         self.validate()?;
         Ok(Box::new(move |world| {
+            crate::plugin::apply_mixer_settings(world, &self);
             world.insert_resource(self);
         }))
     }

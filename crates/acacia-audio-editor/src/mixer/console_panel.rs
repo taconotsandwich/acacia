@@ -72,6 +72,19 @@ pub(super) fn injected_source() -> Option<Rc<dyn MixSource>> {
     BENCH.with_borrow(|bench| bench.injected.clone())
 }
 
+/// What a page reads the game through: the injected source, or the link `held`
+/// keeps, because a link tells only of the edits it sent itself.
+pub(super) fn page_source(
+    held: &mut Option<Rc<dyn MixSource>>,
+) -> Result<Rc<dyn MixSource>, String> {
+    if let Some(source) = injected_source().or_else(|| held.clone()) {
+        return Ok(source);
+    }
+    let link: Rc<dyn MixSource> = Rc::new(LiveMix::shared()?);
+    *held = Some(link.clone());
+    Ok(link)
+}
+
 impl ConsoleBench {
     fn source(&mut self) -> Result<Rc<dyn MixSource>, String> {
         if let Some(source) = self.injected.clone().or_else(|| self.link.clone()) {

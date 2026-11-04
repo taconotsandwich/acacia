@@ -1,8 +1,13 @@
 //! The mixer: the buses project settings declare, edited through the settings
 //! journal. No bus state lives outside `settings/project/audio_mixer.acaciadata`.
 
+mod bus_bindings;
+mod bus_bindings_panel;
+mod bus_bindings_view;
 mod console;
 mod console_panel;
+mod hdr;
+mod hdr_panel;
 mod live_rack;
 mod output;
 mod output_panel;
@@ -23,8 +28,20 @@ use acacia_editor_rs::{EditorGui, EditorWindow, WindowHandle, editor_window};
 
 use crate::document::{DocumentDeck, MIXER_SETTINGS_PATH};
 
+pub use bus_bindings::{
+    continuous_parameter, parse_points, parse_scope, parse_shape, parse_target,
+    plan_remove_binding, plan_remove_binding_parameter, plan_remove_meter, plan_set_binding,
+    plan_set_binding_parameter, plan_set_meter,
+};
+pub use bus_bindings_view::{
+    binding_problems, bindings_text, global_conflicts, live_bindings_text, send_bindings,
+};
 pub use console::{BusSwitch, Console, LiveMix, MixSource, Strip};
 pub use console_panel::set_mix_source;
+pub use hdr::{
+    WindowPoint, live_window_text, parse_release_mode, plan_remove_window, plan_set_window,
+    send_window, window_of, window_view, window_view_text, windows_text,
+};
 pub use live_rack::{LiveRack, LiveTarget, live_chain_text, processors_text};
 pub use output::{OutputChoice, OutputEntry, OutputHost, SystemOutputHost, Trial};
 pub use output_panel::set_output_host;

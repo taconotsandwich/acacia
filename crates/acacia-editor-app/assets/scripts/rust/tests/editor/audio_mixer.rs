@@ -1,7 +1,11 @@
 //! Mixer, effect, snapshot and state group authoring in the running editor.
 
+#[path = "audio_mixer/bus_bindings.rs"]
+mod bus_bindings;
 #[path = "audio_mixer/console.rs"]
 mod console;
+#[path = "audio_mixer/hdr.rs"]
+mod hdr;
 #[path = "audio_mixer/output.rs"]
 mod output;
 #[path = "audio_mixer/rack.rs"]

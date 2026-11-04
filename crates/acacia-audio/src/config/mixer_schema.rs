@@ -124,6 +124,136 @@ fn effects() -> SettingsFieldDef {
     optional(records("effects", "Effects", fields))
 }
 
+fn release_mode() -> SettingsFieldDef {
+    SettingsFieldDef {
+        // The first variant is what a new window starts with: the runtime's default.
+        variants: Some(vec!["exponential".to_string(), "linear".to_string()]),
+        ..field("release_mode", "Release Mode", SettingsFieldType::Enum)
+    }
+}
+
+/// A bus's HDR window, whose every value has a default.
+fn hdr() -> SettingsFieldDef {
+    optional(field(
+        "hdr",
+        "HDR Window",
+        SettingsFieldType::Record {
+            fields: vec![
+                optional(number("threshold_db", "Threshold (dB)")),
+                optional(number("ratio", "Ratio")),
+                optional(number("attack_seconds", "Attack (s)")),
+                optional(number("release_seconds", "Release (s)")),
+                release_mode(),
+            ],
+        },
+    ))
+}
+
+fn list_of(key: &str, label: &str, element: SettingsFieldDef) -> SettingsFieldDef {
+    field(
+        key,
+        label,
+        SettingsFieldType::List {
+            element: Box::new(element),
+        },
+    )
+}
+
+fn record(key: &str, label: &str, fields: Vec<SettingsFieldDef>) -> SettingsFieldDef {
+    field(key, label, SettingsFieldType::Record { fields })
+}
+
+/// What a parameter's `type` keeps. A key has one number type here, so `min`,
+/// `max`, and `default` are written as a continuous parameter's floats.
+fn parameter_kind() -> SettingsFieldDef {
+    record(
+        "kind",
+        "Kind",
+        vec![
+            text("type", "Type"),
+            optional(number("min", "Min")),
+            optional(number("max", "Max")),
+            optional(number("default", "Default")),
+            optional(list_of("labels", "Labels", text("element", "Label"))),
+        ],
+    )
+}
+
+/// A binding writes one of these, each under its kind's key.
+fn binding_target() -> SettingsFieldDef {
+    record(
+        "target",
+        "Target",
+        vec![
+            optional(record("bus_volume", "Bus Volume", vec![text("bus", "Bus")])),
+            optional(record(
+                "bus_send_level",
+                "Bus Send Level",
+                vec![text("bus", "Bus"), text("target_bus", "Target Bus")],
+            )),
+            optional(record(
+                "bus_effect_param",
+                "Bus Effect Parameter",
+                vec![
+                    text("bus", "Bus"),
+                    field("slot", "Slot", SettingsFieldType::Int),
+                    field("index", "Parameter", SettingsFieldType::Int),
+                ],
+            )),
+        ],
+    )
+}
+
+fn bus_bindings() -> SettingsFieldDef {
+    record(
+        "bus_bindings",
+        "Bus Bindings",
+        vec![
+            optional(records(
+                "parameters",
+                "Parameters",
+                vec![
+                    text("name", "Name"),
+                    parameter_kind(),
+                    text("flags", "Flags"),
+                ],
+            )),
+            optional(records(
+                "bindings",
+                "Bindings",
+                vec![
+                    text("parameter", "Parameter"),
+                    binding_target(),
+                    list_of(
+                        "points",
+                        "Points",
+                        field("element", "Point", SettingsFieldType::Vec2),
+                    ),
+                    optional(text("shape", "Shape")),
+                ],
+            )),
+            optional(records(
+                "meters",
+                "Meters",
+                vec![
+                    text("bus", "Bus"),
+                    text("parameter", "Parameter"),
+                    optional(record(
+                        "envelope",
+                        "Envelope",
+                        vec![
+                            number("attack_ms", "Attack (ms)"),
+                            number("release_ms", "Release (ms)"),
+                            field("hop_size", "Hop Size", SettingsFieldType::Int),
+                            text("mode", "Mode"),
+                        ],
+                    )),
+                ],
+            )),
+        ],
+    )
+}
+
 pub(super) fn section() -> SettingsSection {
     SettingsSection {
         title: "Mixer".to_string(),
@@ -132,7 +262,7 @@ pub(super) fn section() -> SettingsSection {
                 "master",
                 "Master",
                 SettingsFieldType::Record {
-                    fields: vec![number("volume_db", "Volume (dB)"), effects()],
+                    fields: vec![number("volume_db", "Volume (dB)"), effects(), hdr()],
                 },
             ),
             records(
@@ -146,6 +276,7 @@ pub(super) fn section() -> SettingsSection {
                     optional(text("vca", "VCA")),
                     optional(sidechain()),
                     effects(),
+                    hdr(),
                 ],
             ),
             records(
@@ -172,6 +303,7 @@ pub(super) fn section() -> SettingsSection {
                 "VCAs",
                 vec![text("name", "Name"), number("volume_db", "Volume (dB)")],
             ),
+            bus_bindings(),
         ],
     }
 }

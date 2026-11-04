@@ -147,6 +147,7 @@ fn master_fader_and_effects_are_applied() {
     config.master = MasterConfig {
         volume_db: -6.0206,
         effects: vec![DspEffectConfig::Gain { gain_db: -6.0206 }],
+        ..Default::default()
     };
     let mut graph = graph(&config);
     graph.buses[1].mix_buffer.fill(1.0);

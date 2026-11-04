@@ -30,11 +30,19 @@ pub(super) struct AudioConfigTable {
     master: MasterConfig,
     sends: Vec<SendConfig>,
     vcas: Vec<VcaConfig>,
+    #[serde(skip_serializing_if = "no_bindings")]
+    bus_bindings: crate::AudioBusBindings,
     #[serde(deserialize_with = "deserialize_device_id")]
     output_device: Option<String>,
     output_backend: Option<crate::AudioBackend>,
     output_fallback_backend: Option<crate::AudioBackend>,
     output_mode: crate::AudioOutputMode,
+}
+
+/// A mixer without bus bindings says nothing about them in its file.
+#[cfg(any(feature = "authoring", test))]
+fn no_bindings(table: &crate::AudioBusBindings) -> bool {
+    *table == crate::AudioBusBindings::default()
 }
 
 impl Default for AudioConfigTable {
@@ -60,6 +68,7 @@ impl Default for AudioConfigTable {
             master: config.master,
             sends: config.sends,
             vcas: config.vcas,
+            bus_bindings: config.bus_bindings,
             output_device: config.output_device,
             output_backend: config.output_backend,
             output_fallback_backend: config.output_fallback_backend,
@@ -90,6 +99,7 @@ impl From<AudioConfigTable> for AudioConfig {
             master: table.master,
             sends: table.sends,
             vcas: table.vcas,
+            bus_bindings: table.bus_bindings,
             output_device: table.output_device,
             output_backend: table.output_backend,
             output_fallback_backend: table.output_fallback_backend,
@@ -121,6 +131,7 @@ impl From<&AudioConfig> for AudioConfigTable {
             master: config.master.clone(),
             sends: config.sends.clone(),
             vcas: config.vcas.clone(),
+            bus_bindings: config.bus_bindings.clone(),
             output_device: config.output_device.clone(),
             output_backend: config.output_backend,
             output_fallback_backend: config.output_fallback_backend,

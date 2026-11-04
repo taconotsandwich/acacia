@@ -46,6 +46,7 @@ fn config() -> AudioConfig {
                     release_ms: 50.0,
                 },
             ],
+            ..Default::default()
         },
         buses: vec![BusConfig {
             name: "Acceptance".into(),

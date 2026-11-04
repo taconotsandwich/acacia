@@ -129,7 +129,7 @@ impl MixSource for Game {
 }
 
 /// A game that is not playing.
-struct NoGame;
+pub(super) struct NoGame;
 
 impl MixSource for NoGame {
     fn update(&self) {}

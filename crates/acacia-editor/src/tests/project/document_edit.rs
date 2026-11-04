@@ -28,6 +28,22 @@ fn a_missing_array_of_tables_is_written_as_sections() {
 }
 
 #[test]
+fn an_empty_table_goes_in_as_a_section_and_its_lists_under_it() {
+    let empty = || acacia_binary::Value::Table(Default::default());
+    let text = edited("name = \"mix\"\n", "bindings", DocumentEditOp::Set(empty()));
+    assert_eq!(text, "name = \"mix\"\n\n[bindings]\n");
+    let text = edited(
+        &text,
+        "bindings.parameters",
+        DocumentEditOp::Set(acacia_binary::Value::Array(vec![table("name", "Level")])),
+    );
+    assert_eq!(
+        text,
+        "name = \"mix\"\n\n[bindings]\n\n[[bindings.parameters]]\nname = \"Level\"\n"
+    );
+}
+
+#[test]
 fn a_missing_array_of_values_stays_inline() {
     let text = edited(
         "name = \"mix\"\n",

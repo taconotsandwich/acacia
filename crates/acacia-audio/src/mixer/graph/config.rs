@@ -40,7 +40,11 @@ impl PreparedConfig {
         }
         let storage = memory.reserve(AudioMemoryCategory::Dsp, bytes.0 as u64)?;
         Ok(Self {
-            config: config.clone(),
+            // The events hold the bus bindings. No graph reads them.
+            config: AudioConfig {
+                bus_bindings: Default::default(),
+                ..config.clone()
+            },
             _storage: storage,
         })
     }

@@ -57,6 +57,7 @@ use spatial_systems::{
 mod container;
 mod delivery;
 mod mix;
+mod mixer_settings;
 mod music;
 pub(crate) mod output;
 mod output_mode;
@@ -64,6 +65,7 @@ mod reflect;
 mod spatial;
 mod sync;
 mod synth;
+pub(crate) use mixer_settings::apply_mixer_settings;
 pub use output_mode::switch_audio_output_mode;
 mod process;
 #[cfg(not(target_arch = "wasm32"))]
@@ -307,6 +309,7 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
                 .expect("audio event controller");
         app.add_resource(events);
     }
+    mixer_settings::install_bus_bindings(&mut app.world);
     if app.schedule.insert_marker::<AudioSystemsRegistered>() {
         app.add_event::<crate::AudioNotice>();
         app.add_system(

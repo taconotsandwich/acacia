@@ -8,6 +8,7 @@ use acacia_audio::{DspEffectConfig, DspEffectKind, DspParam, DspParamKind, DspVa
 
 use crate::document::{FieldEdit, MIXER_SETTINGS_PATH};
 
+use super::bus_bindings::refuse_bound_slots;
 use super::plans::{MASTER_BUS, bus_index, checked, load_mixer};
 
 /// Every effect a rack can add. `Custom` names a processor, which has no key.
@@ -331,6 +332,7 @@ pub fn plan_add_effect(
 pub fn plan_remove_effect(text: &str, bus: &str, index: usize) -> Result<Vec<FieldEdit>, String> {
     let chain = bus_chain(text, bus)?;
     chain.effect(index)?;
+    refuse_bound_slots(text, bus, index..=usize::MAX)?;
     check_chain(text, bus, |effects| {
         effects.remove(index);
     })?;
@@ -350,6 +352,7 @@ pub fn plan_move_effect(
     let chain = bus_chain(text, bus)?;
     chain.effect(index)?;
     chain.effect(to)?;
+    refuse_bound_slots(text, bus, index.min(to)..=index.max(to))?;
     check_chain(text, bus, |effects| {
         let effect = effects.remove(index);
         effects.insert(to, effect);

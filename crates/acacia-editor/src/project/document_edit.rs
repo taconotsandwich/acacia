@@ -188,6 +188,10 @@ fn new_item(value: &acacia_binary::Value, path: &str) -> Result<Item, String> {
         {
             Ok(Item::ArrayOfTables(toml_tables(value, path)?))
         }
+        // An empty table will take keys, so it goes in as a section of its own.
+        acacia_binary::Value::Table(table) if table.is_empty() => {
+            Ok(Item::Table(toml_table(value, path)?))
+        }
         _ => Ok(Item::Value(toml_value(value))),
     }
 }

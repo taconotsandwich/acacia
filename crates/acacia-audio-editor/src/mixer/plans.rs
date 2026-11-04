@@ -7,6 +7,7 @@ use acacia_audio::AudioConfig;
 use acacia_audio::config::{BusConfig, RetiredBusConfig};
 use acacia_bindgen::audio_bus_gen::{AudioBusEntry, next_available_project_bus_id};
 
+use super::bus_bindings::{names_in_bindings, rename_in_bindings};
 use crate::document::{FieldEdit, MIXER_SETTINGS_PATH};
 
 /// The root bus every mixer has, which no file declares.
@@ -155,6 +156,7 @@ pub fn plan_rename_bus(text: &str, bus: &str, name: &str) -> Result<Vec<FieldEdi
             ));
         }
     }
+    edits.extend(rename_in_bindings(&mut config, bus, name));
     checked(&config)?;
     Ok(edits)
 }
@@ -187,6 +189,7 @@ pub(super) fn named_by(config: &AudioConfig, bus: &str) -> Vec<String> {
             names.push(format!("a retired bus, id {}", retired.id));
         }
     }
+    names.extend(names_in_bindings(config, bus));
     names
 }
 

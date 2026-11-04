@@ -1,0 +1,105 @@
+<html>
+  <head>
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+      #audio-mixer-bus_bindings { width: 100%; height: 100%; display: flex; flex-direction: column; }
+      #audio-doc-chrome { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
+      .mixer-body { display: flex; flex-direction: row; flex-grow: 1; min-height: 0; gap: 8px; }
+      .mixer-controls { display: flex; flex-direction: column; width: 600px; flex-shrink: 0; overflow-y: auto; }
+      .mixer-results { display: flex; flex-direction: column; flex-grow: 1; min-width: 0; overflow-y: auto; }
+      .mixer-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
+      .mixer-row input { width: 90px; }
+      .mixer-results label { flex-shrink: 0; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <div id="audio-mixer-bus_bindings">
+      <div id="audio-doc-chrome">
+        <label id="audio-doc-title"></label>
+        <label id="audio-doc-status"></label>
+        <button id="audio-doc-save">Save</button>
+        <button id="audio-doc-reload">Reload</button>
+        <button id="audio-doc-undo">Undo</button>
+        <button id="audio-doc-redo">Redo</button>
+        <button id="audio-doc-next-panel">Next Panel</button>
+        <button id="audio-doc-close">Close</button>
+      </div>
+      <div class="mixer-body">
+        <div class="mixer-controls">
+          <div class="mixer-row">
+            <label>Parameter</label>
+            <input id="mixer-bindings-name" />
+            <label>Scope</label>
+            <input id="mixer-bindings-scope" />
+          </div>
+          <div class="mixer-row">
+            <label>Min</label>
+            <input id="mixer-bindings-min" />
+            <label>Max</label>
+            <input id="mixer-bindings-max" />
+            <label>Default</label>
+            <input id="mixer-bindings-default" />
+          </div>
+          <div class="mixer-row">
+            <button id="mixer-bindings-set-parameter">Set Parameter</button>
+            <button id="mixer-bindings-remove-parameter">Remove Parameter</button>
+          </div>
+          <div class="mixer-row">
+            <label>Reads</label>
+            <input id="mixer-bindings-parameter" />
+            <label>Writes</label>
+            <input id="mixer-bindings-kind" />
+            <label>Bus</label>
+            <input id="mixer-bindings-bus" />
+          </div>
+          <div class="mixer-row">
+            <label>To Bus</label>
+            <input id="mixer-bindings-target-bus" />
+            <label>Effect</label>
+            <input id="mixer-bindings-slot" />
+            <label>Value</label>
+            <input id="mixer-bindings-index" />
+          </div>
+          <div class="mixer-row">
+            <label>Curve (at=value, ...)</label>
+            <input id="mixer-bindings-points" style="width: 240px" />
+            <label>Shape</label>
+            <input id="mixer-bindings-shape" />
+          </div>
+          <div class="mixer-row">
+            <button id="mixer-bindings-set-binding">Set Binding</button>
+          </div>
+          <div class="mixer-row">
+            <label>Meter Bus</label>
+            <input id="mixer-bindings-meter-bus" />
+            <label>Feeds</label>
+            <input id="mixer-bindings-meter-parameter" />
+          </div>
+          <div class="mixer-row">
+            <label>Attack (ms)</label>
+            <input id="mixer-bindings-attack" />
+            <label>Release (ms)</label>
+            <input id="mixer-bindings-release" />
+            <button id="mixer-bindings-set-meter">Set Meter</button>
+          </div>
+          <div class="mixer-row">
+            <label>Row</label>
+            <input id="mixer-bindings-entry" />
+            <button id="mixer-bindings-remove-binding">Remove Binding</button>
+            <button id="mixer-bindings-remove-meter">Remove Meter</button>
+          </div>
+          <div class="mixer-row">
+            <button id="mixer-bindings-send">Send to Game</button>
+            <button id="mixer-bindings-check">Check Game</button>
+          </div>
+        </div>
+        <div class="mixer-results">
+          <label id="mixer-bindings-table"></label>
+          <label id="mixer-bindings-problems"></label>
+          <label id="mixer-bindings-live"></label>
+          <label id="audio-doc-diagnostics"></label>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

@@ -104,7 +104,7 @@ impl BusGraph {
                 _name_storage: name_storage,
             })
         })?;
-        Ok(Box::new(Self {
+        let mut graph = Box::new(Self {
             preparation,
             scratch,
             solo: Default::default(),
@@ -124,7 +124,24 @@ impl BusGraph {
             buses,
             vcas,
             _storage: storage,
-        }))
+        });
+        graph.restore_authored_hdr();
+        Ok(graph)
+    }
+
+    /// Open the windows the mixer declares, on a graph that holds none. A graph
+    /// built from its config has them, so nothing has to send them again.
+    fn restore_authored_hdr(&mut self) {
+        let config = &*self.preparation;
+        for index in 0..self.buses.len() {
+            let window = match index {
+                0 => config.master.hdr,
+                _ => config.buses[index - 1].hdr,
+            };
+            if window.is_some() {
+                self.hdr.restore(index, window, 0.0);
+            }
+        }
     }
 
     pub fn find_bus_mut(&mut self, id: BusId) -> Option<&mut Bus> {
@@ -400,6 +417,7 @@ impl BusGraph {
 
     pub(crate) fn reset(&mut self) {
         self.hdr.reset();
+        self.restore_authored_hdr();
         for curve in &mut self.send_automation {
             curve.disable();
         }
