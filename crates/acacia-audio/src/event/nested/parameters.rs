@@ -50,6 +50,7 @@ fn source_parameter<'a>(
         Instrument::Nested { parameters, .. } => parameters,
         Instrument::Switch(switch) => &switch.child.parameters,
         Instrument::Playlist(playlist) => &playlist.child.parameters,
+        Instrument::MusicSwitch(switch) => &switch.child.parameters,
         Instrument::Dialogue(dialogue) => &dialogue.child.parameters,
         _ => return None,
     };

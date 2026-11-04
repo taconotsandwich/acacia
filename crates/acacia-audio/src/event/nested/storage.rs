@@ -27,7 +27,10 @@ pub(in crate::event) fn child_inheritance(instrument: &Instrument) -> (bool, boo
         | Instrument::Multi { .. }
         | Instrument::Scatterer { .. }
         | Instrument::Programmer { .. } => (false, false),
-        Instrument::MusicSwitch(music_switch) => (music_switch.child.inherit_bus, false),
+        Instrument::MusicSwitch(music_switch) => (
+            music_switch.child.inherit_bus,
+            music_switch.child.inherit_parameters,
+        ),
     }
 }
 
@@ -71,6 +74,7 @@ impl PreparedReference {
                 Instrument::Nested { .. }
                     | Instrument::Switch(_)
                     | Instrument::Playlist(_)
+                    | Instrument::MusicSwitch(_)
                     | Instrument::Dialogue(_)
             ) {
                 definition.parameters.len()

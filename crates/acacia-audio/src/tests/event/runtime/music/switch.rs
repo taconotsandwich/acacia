@@ -6,6 +6,8 @@ use crate::event::{
 
 #[path = "switch_control.rs"]
 mod control;
+#[path = "switch_inherit.rs"]
+mod inherit;
 
 const SECOND: usize = 48_000;
 const BEAT: u64 = 24_000;
