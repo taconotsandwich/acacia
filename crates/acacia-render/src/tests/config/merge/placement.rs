@@ -40,6 +40,7 @@ fn a_plugin_feature_inserts_between_its_ranked_neighbours() {
             "acacia::contact_shadows",
             "acacia::deferred_lighting",
         ),
+        ("acacia::ssao", "acacia::contact_shadows", "acacia::ssr"),
         (
             "acacia::opaque_unlit",
             "acacia::terrain_forward",

@@ -12,6 +12,10 @@ use super::{PipelineConfig, RendererContext};
 /// encodes (shadow/lighting before opaque; opaque before skybox/transparent;
 /// the hdr post-process passes before tonemap; tonemap before the UI passes;
 /// the UI passes before anti_aliasing; anti_aliasing before composite).
+/// `acacia::contact_shadows` and `acacia::ssr` both read the depth and normals
+/// and neither reads what the other writes, so either order draws the same
+/// frame. `acacia::ssr` sorts second because the advanced plugin registers it
+/// second; a merge then keeps the order the plugin chose.
 /// `acacia::depth_of_field` blurs `hdr` by the depth its meshes drew, so it
 /// sorts after them and before the sprites, which have no depth to blur by.
 /// `acacia::world_sprites` draws the sprites a 3D camera sees into `hdr` among
@@ -57,6 +61,7 @@ pub(crate) fn canonical_feature_rank(id: &str) -> Option<u32> {
         "acacia::decals" => 50,
         "acacia::ssao" => 60,
         "acacia::contact_shadows" => 65,
+        "acacia::ssr" => 67,
         "acacia::deferred_lighting" => 70,
         "acacia::subsurface" => 75,
         "acacia::opaque_unlit" => 80,
@@ -66,7 +71,6 @@ pub(crate) fn canonical_feature_rank(id: &str) -> Option<u32> {
         "acacia::sky" => 90,
         "acacia::water" => 95,
         "acacia::transparent" => 100,
-        "acacia::ssr" => 65,
         "acacia::depth_of_field" => 115,
         "acacia::world_sprites" => 120,
         "acacia::ssr_scene_history" => 124,
