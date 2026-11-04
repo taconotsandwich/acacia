@@ -1,0 +1,49 @@
+<html>
+  <head>
+    <style>
+      .record-row { display: flex; flex-direction: row; flex-shrink: 0; }
+      .record-field { flex-shrink: 0; width: 160px; }
+      html, body { height: 100%; }
+      #audio-recording { display: flex; flex-direction: column; height: 100%; overflow-y: auto; }
+      #audio-recording label { flex-shrink: 0; }
+      #record-end { flex-shrink: 0; height: 24px; }
+    </style>
+  </head>
+  <body>
+    <div id="audio-recording">
+      <div class="record-row">
+        <button id="record-clip-next">Next Clip</button>
+        <label id="record-clip" data-bind-text="record-clip"></label>
+      </div>
+      <div class="record-row">
+        <button id="record-bus-next">Next Bus</button>
+        <label id="record-bus" data-bind-text="record-bus"></label>
+        <button id="record-refresh">Refresh</button>
+      </div>
+      <div class="record-row">
+        <button id="record-format-next">Next Format</button>
+        <label id="record-format" data-bind-text="record-format"></label>
+      </div>
+      <div class="record-row">
+        <label>Name</label>
+        <input id="record-name" class="record-field" />
+        <label>Export length (s)</label>
+        <input id="record-seconds" class="record-field" />
+      </div>
+      <div class="record-row">
+        <button id="record-start">Record</button>
+        <button id="record-pause">Pause</button>
+        <button id="record-resume">Resume</button>
+        <button id="record-stop">Stop</button>
+        <button id="record-cancel">Cancel</button>
+        <button id="record-export">Export</button>
+      </div>
+      <label id="record-state" data-bind-text="record-state"></label>
+      <label id="record-counters" data-bind-text="record-counters"></label>
+      <label id="record-output" data-bind-text="record-output"></label>
+      <label id="record-result" data-bind-text="record-result"></label>
+      <label id="record-message" data-bind-text="record-message"></label>
+      <div id="record-end"></div>
+    </div>
+  </body>
+</html>

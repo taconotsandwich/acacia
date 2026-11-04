@@ -4,18 +4,20 @@
 //! `InputCommand::Start` opens the microphone, and whatever ends a capture puts
 //! the engine back as it was, which closes the output device too.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioConfig, AudioDeviceInfo, AudioError, AudioInputDiagnostics, AudioInputFormat,
-    AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission, AudioInputPosition,
-    AudioInputProcessingCapabilities, AudioInputProcessingStatus, AudioMixer, AudioState, BusId,
-    VoiceId, VoiceState,
+    AudioConfig, AudioDeviceInfo, AudioError, AudioFileRecordingOptions, AudioFileRecordingStatus,
+    AudioInputDiagnostics, AudioInputFormat, AudioInputMonitorOptions, AudioInputOptions,
+    AudioInputPermission, AudioInputPosition, AudioInputProcessingCapabilities,
+    AudioInputProcessingStatus, AudioMixer, AudioState, BusId, VoiceId, VoiceState,
 };
 
-use super::backend::{InputBackend, InputCapture};
+use super::backend::{InputBackend, InputCapture, InputRecording};
+use crate::media::recording::take::{FinishedTake, discard};
 use crate::media::worker::{Rig, Worker};
 use crate::mixer::load_mixer;
 use crate::preview::PreviewOutput;
@@ -36,6 +38,14 @@ pub(super) enum InputCommand {
     Stop,
     Monitor(AudioInputMonitorOptions),
     StopMonitor,
+    /// Write what comes in to a new file, to be called `name` in the project.
+    Record {
+        file: PathBuf,
+        name: String,
+        options: AudioFileRecordingOptions,
+    },
+    StopRecording,
+    CancelRecording,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -45,6 +55,8 @@ pub struct InputStatus {
     pub inputs: Vec<AudioDeviceInfo>,
     pub buses: Vec<(BusId, String)>,
     pub capture: Option<CaptureStatus>,
+    pub recording: Option<AudioFileRecordingStatus>,
+    pub finished: Option<FinishedTake>,
     pub message: String,
 }
 
@@ -65,6 +77,13 @@ pub struct MonitorStatus {
     pub volume: f32,
 }
 
+/// A file being written, and what becomes of it.
+struct InputTake {
+    recording: Box<dyn InputRecording>,
+    file: PathBuf,
+    name: String,
+}
+
 pub(super) struct InputRig {
     backend: Box<dyn InputBackend>,
     playing: Arc<AtomicBool>,
@@ -73,6 +92,9 @@ pub(super) struct InputRig {
     app: App,
     capture: Option<Box<dyn InputCapture>>,
     monitor: Option<MonitorStatus>,
+    take: Option<InputTake>,
+    finished: Option<FinishedTake>,
+    serial: u64,
     capabilities: AudioInputProcessingCapabilities,
     inputs: Vec<AudioDeviceInfo>,
     message: String,
@@ -91,6 +113,9 @@ impl InputRig {
             app,
             capture: None,
             monitor: None,
+            take: None,
+            finished: None,
+            serial: 0,
             capabilities: AudioInputProcessingCapabilities::default(),
             inputs: Vec::new(),
             message: String::new(),
@@ -146,7 +171,9 @@ impl InputRig {
         }
     }
 
+    /// Whatever ends a capture keeps what has been recorded from it.
     fn close(&mut self) {
+        self.finish_recording();
         self.monitor = None;
         if let Some(mut capture) = self.capture.take() {
             capture.stop();
@@ -181,6 +208,64 @@ impl InputRig {
             self.message = refusal(&error);
         }
         self.monitor = None;
+    }
+
+    fn record(&mut self, file: PathBuf, name: String, options: AudioFileRecordingOptions) {
+        let Some(capture) = self.capture.as_mut() else {
+            self.message = "Start the capture first.".to_owned();
+            return;
+        };
+        if self.take.is_some() {
+            self.message = "A recording is already running.".to_owned();
+            return;
+        }
+        match capture.record(&file, options) {
+            Ok(recording) => {
+                self.take = Some(InputTake {
+                    recording,
+                    file,
+                    name,
+                });
+            }
+            Err(error) => {
+                self.message = format!("The recording cannot start: {}", refusal(&error));
+            }
+        }
+    }
+
+    /// Close the file, and keep the take if it came out whole.
+    fn finish_recording(&mut self) {
+        let Some(take) = self.take.take() else {
+            return;
+        };
+        let status = take.recording.finish();
+        if let Some(error) = status.error {
+            discard(&take.file);
+            self.message = format!("The recording stopped: {error}. Nothing was kept.");
+            return;
+        }
+        if status.limit_reached {
+            self.message = format!(
+                "The recording reached its limit of {} frames.",
+                status.max_frames
+            );
+        }
+        self.serial += 1;
+        self.finished = Some(FinishedTake {
+            serial: self.serial,
+            name: take.name,
+            file: take.file,
+            frames: status.frames,
+            dropped_frames: status.dropped_frames,
+        });
+    }
+
+    fn cancel_recording(&mut self) {
+        if let Some(take) = self.take.take() {
+            take.recording.finish();
+            discard(&take.file);
+            self.message = "Cancelled. Nothing was kept.".to_owned();
+        }
     }
 
     /// Render by hand and run the frame the render asks for, for a test that
@@ -220,11 +305,26 @@ impl Rig for InputRig {
             InputCommand::Stop => self.close(),
             InputCommand::Monitor(options) => self.start_monitor(&options),
             InputCommand::StopMonitor => self.stop_monitor(),
+            InputCommand::Record {
+                file,
+                name,
+                options,
+            } => self.record(file, name, options),
+            InputCommand::StopRecording => self.finish_recording(),
+            InputCommand::CancelRecording => self.cancel_recording(),
         }
     }
 
     fn tick(&mut self) {
         self.app.update();
+        // The runtime closes the file itself at the limit, or on a write that fails.
+        if self
+            .take
+            .as_ref()
+            .is_some_and(|take| take.recording.status().finished)
+        {
+            self.finish_recording();
+        }
         if self.capture.is_some() && self.playing.load(Ordering::Acquire) {
             self.close();
             self.message = GAME_HAS_OUTPUT.to_owned();
@@ -271,6 +371,8 @@ impl Rig for InputRig {
                 processing: capture.processing_status(),
                 monitor: self.monitor,
             }),
+            recording: self.take.as_ref().map(|take| take.recording.status()),
+            finished: self.finished.clone(),
             message: self.message.clone(),
         }
     }
@@ -282,6 +384,7 @@ impl Rig for InputRig {
 
 impl Drop for InputRig {
     fn drop(&mut self) {
+        self.cancel_recording();
         self.close();
     }
 }

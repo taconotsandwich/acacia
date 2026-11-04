@@ -5,20 +5,21 @@
 //! and closes with Stop, a lost device, the game starting, or the window closing.
 
 use std::fs;
-use std::str::FromStr;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use acacia_audio::{
-    AudioDeviceInfo, AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission,
-    AudioInputProcessingMode, AudioInputProcessingOptions, AudioInputProcessingState, BusId,
+    AudioCaptureFormat, AudioDeviceInfo, AudioFileRecordingOptions, AudioFileRecordingStatus,
+    AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission, AudioInputProcessingMode,
+    AudioInputProcessingOptions, AudioInputProcessingState, BusId,
 };
 use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, WindowHandle, editor_window};
 
 use self::backend::LiveInput;
 pub use self::rig::{CaptureStatus, InputStatus, MonitorStatus};
 use self::rig::{InputCommand, InputRig, spawn_input};
-use super::controls::{Bindings, not_a_number, number, on_click, on_field};
+use super::controls::{Bindings, next, number, on_click, on_field, optional};
+use super::recording::take::{Inbox, format_name, next_format, scratch_file, take_name};
 use super::worker::Worker;
 use crate::document::MIXER_SETTINGS_PATH;
 use crate::mixer::MASTER_BUS;
@@ -47,6 +48,9 @@ pub(super) struct InputForm {
     bus: Option<String>,
     volume: String,
     monitor_latency: String,
+    record_name: String,
+    record_format: AudioCaptureFormat,
+    record_frames: String,
 }
 
 impl InputForm {
@@ -85,20 +89,21 @@ impl InputForm {
         })
     }
 
+    fn recording(&self) -> Result<AudioFileRecordingOptions, String> {
+        let defaults = AudioFileRecordingOptions::default();
+        Ok(AudioFileRecordingOptions {
+            format: self.record_format,
+            max_frames: number(&self.record_frames, defaults.max_frames)?,
+            ..defaults
+        })
+    }
+
     fn next_device(&mut self, inputs: &[AudioDeviceInfo]) {
         self.device = next(inputs.iter().map(|input| &input.id), self.device.as_ref());
     }
 
     fn next_bus(&mut self, buses: &[(BusId, String)]) {
         self.bus = next(buses.iter().map(|(_, path)| path), self.bus.as_ref());
-    }
-}
-
-/// The one after `current`, which runs off the end into none.
-fn next<'a>(mut all: impl Iterator<Item = &'a String>, current: Option<&String>) -> Option<String> {
-    match current {
-        None => all.next().cloned(),
-        Some(current) => all.find(|item| *item == current).and(all.next()).cloned(),
     }
 }
 
@@ -109,16 +114,6 @@ fn next_mode(mode: AudioInputProcessingMode) -> AudioInputProcessingMode {
         AudioInputProcessingMode::Required => AudioInputProcessingMode::RequireDisabled,
         AudioInputProcessingMode::RequireDisabled => AudioInputProcessingMode::Disabled,
     }
-}
-
-fn optional<T: FromStr>(text: &str) -> Result<Option<T>, String> {
-    if text.trim().is_empty() {
-        return Ok(None);
-    }
-    text.trim()
-        .parse()
-        .map(Some)
-        .map_err(|_| not_a_number(text))
 }
 
 fn mode_name(mode: AudioInputProcessingMode) -> &'static str {
@@ -203,6 +198,11 @@ pub(super) fn lines(
         ("input-counters", counters_line(capture)),
         ("input-monitor", monitor),
         (
+            "input-record-format",
+            format_name(form.record_format).to_owned(),
+        ),
+        ("input-record-state", record_line(status.recording.as_ref())),
+        (
             "input-bus",
             form.bus.as_deref().unwrap_or(MASTER_BUS).to_owned(),
         ),
@@ -218,6 +218,21 @@ pub(super) fn lines(
             },
         ),
     ]
+}
+
+/// A file recording of the input has no pause in the runtime.
+fn record_line(recording: Option<&AudioFileRecordingStatus>) -> String {
+    let Some(recording) = recording else {
+        return "Not recording.".to_owned();
+    };
+    format!(
+        "Recording: {} of at most {} frames. Dropped: {} frames, {} from the queue, {} breaks.",
+        recording.frames,
+        recording.max_frames,
+        recording.dropped_frames,
+        recording.queue_dropped_frames,
+        recording.discontinuities,
+    )
 }
 
 fn state_line(capture: Option<&CaptureStatus>) -> String {
@@ -264,7 +279,7 @@ fn counters_line(capture: Option<&CaptureStatus>) -> String {
     )
 }
 
-fn project_mixer() -> Result<String, String> {
+pub(super) fn project_mixer() -> Result<String, String> {
     let context = EditorContext::current()?;
     let Some(root) = context.project_root() else {
         return Ok(String::new());
@@ -281,6 +296,7 @@ pub struct AudioInputWindow {
     form: InputForm,
     /// Why what was typed will not do.
     note: String,
+    inbox: Inbox,
     bindings: Bindings,
 }
 
@@ -300,6 +316,16 @@ impl EditorWindow for AudioInputWindow {
         on_click(gui, "input-monitor-start", Self::start_monitor)?;
         on_click(gui, "input-monitor-stop", |window| {
             window.send(InputCommand::StopMonitor);
+        })?;
+        on_click(gui, "input-record", Self::record)?;
+        on_click(gui, "input-record-stop", |window| {
+            window.send(InputCommand::StopRecording);
+        })?;
+        on_click(gui, "input-record-cancel", |window| {
+            window.send(InputCommand::CancelRecording);
+        })?;
+        on_click(gui, "input-record-format-next", |window| {
+            window.form.record_format = next_format(window.form.record_format);
         })?;
         on_click(gui, "input-device-next", |window| {
             let inputs = window.status().inputs;
@@ -327,6 +353,12 @@ impl EditorWindow for AudioInputWindow {
         on_field(gui, "input-monitor-latency", |window| {
             &mut window.form.monitor_latency
         })?;
+        on_field(gui, "input-record-name", |window| {
+            &mut window.form.record_name
+        })?;
+        on_field(gui, "input-record-frames", |window| {
+            &mut window.form.record_frames
+        })?;
         self.play_subscription = Some(follow_play(&self.playing)?);
         self.worker = Some(spawn_input(|| Box::new(LiveInput), self.playing.clone())?);
         self.refresh();
@@ -334,7 +366,10 @@ impl EditorWindow for AudioInputWindow {
     }
 
     fn on_update(&mut self, _window: &WindowHandle) -> Result<(), String> {
-        let now = lines(&self.status(), &self.form, &self.note);
+        let status = self.status();
+        self.inbox.receive(status.finished.as_ref());
+        let mut now = lines(&status, &self.form, &self.note);
+        now.push(("input-record-result", self.inbox.result.clone()));
         if let Some(gui) = &self.gui {
             self.bindings.show(gui, now);
         }
@@ -342,6 +377,7 @@ impl EditorWindow for AudioInputWindow {
     }
 
     fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+        self.inbox.receive(self.status().finished.as_ref());
         self.worker = None;
         if let Some(subscription) = self.play_subscription.take() {
             EditorContext::current()?.events.unsubscribe(subscription);
@@ -375,6 +411,20 @@ impl AudioInputWindow {
                 options,
                 output: preview_output(),
             }),
+            Err(error) => self.note = error,
+        }
+    }
+
+    fn record(&mut self) {
+        let command = self.form.recording().and_then(|options| {
+            Ok(InputCommand::Record {
+                file: scratch_file(),
+                name: take_name(&self.form.record_name)?,
+                options,
+            })
+        });
+        match command {
+            Ok(command) => self.send(command),
             Err(error) => self.note = error,
         }
     }

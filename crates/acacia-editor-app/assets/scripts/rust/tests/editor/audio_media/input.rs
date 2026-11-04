@@ -37,6 +37,17 @@ fn the_input_window_opens_nothing_and_shows_the_runtimes_refusal() {
 
     click(&mut editor, "input-monitor-start");
     settle_message(&mut editor, "Start the capture");
+    click(&mut editor, "input-record-format-next");
+    editor.settle("the recording format moves on", |editor| {
+        bound(editor, "input-record-format") == "32-bit float"
+    });
+    type_into(&mut editor, "input-record-name", "../up");
+    click(&mut editor, "input-record");
+    settle_message(&mut editor, "not a take name");
+    type_into(&mut editor, "input-record-name", "");
+    click(&mut editor, "input-record");
+    settle_message(&mut editor, "Start the capture first");
+    assert_eq!(bound(&editor, "input-record-state"), "Not recording.");
 
     type_into(&mut editor, "input-rate", "soon");
     click(&mut editor, "input-start");

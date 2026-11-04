@@ -3,6 +3,10 @@
     <style>
       .input-row { display: flex; flex-direction: row; flex-shrink: 0; }
       .input-field { flex-shrink: 0; width: 80px; }
+      html, body { height: 100%; }
+      #audio-input { display: flex; flex-direction: column; height: 100%; overflow-y: auto; }
+      #audio-input label { flex-shrink: 0; }
+      #input-end { flex-shrink: 0; height: 24px; }
     </style>
   </head>
   <body>
@@ -65,7 +69,26 @@
         <button id="input-monitor-stop">Stop Monitor</button>
       </div>
       <label id="input-monitor" data-bind-text="input-monitor"></label>
+      <div class="input-row">
+        <button id="input-record-format-next">Next Format</button>
+        <label id="input-record-format" data-bind-text="input-record-format"></label>
+      </div>
+      <div class="input-row">
+        <label>Name</label>
+        <input id="input-record-name" class="input-field" />
+        <label>Most frames</label>
+        <input id="input-record-frames" class="input-field" />
+      </div>
+      <div class="input-row">
+        <button id="input-record">Record</button>
+        <button id="input-record-stop">Stop Recording</button>
+        <button id="input-record-cancel">Cancel Recording</button>
+      </div>
+      <label>A file recording of the input cannot pause.</label>
+      <label id="input-record-state" data-bind-text="input-record-state"></label>
+      <label id="input-record-result" data-bind-text="input-record-result"></label>
       <label id="input-message" data-bind-text="input-message"></label>
+      <div id="input-end"></div>
     </div>
   </body>
 </html>

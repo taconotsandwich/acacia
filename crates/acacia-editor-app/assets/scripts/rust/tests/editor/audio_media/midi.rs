@@ -20,7 +20,7 @@ const STATUS: &str = "audio-doc-status";
 const DIAGNOSTICS: &str = "audio-doc-diagnostics";
 
 /// A mono 16-bit file at half scale, for as long as a tenth of a second.
-fn tone() -> Vec<u8> {
+pub(super) fn tone() -> Vec<u8> {
     let data = TONE_FRAMES * 2;
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"RIFF");

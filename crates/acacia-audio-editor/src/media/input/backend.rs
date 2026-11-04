@@ -2,9 +2,12 @@
 //! real capture needs a device and the platform's answer, which a test cannot
 //! ask for, so a test brings its own of both.
 
+use std::path::Path;
+
 use acacia_app::App;
 use acacia_audio::{
-    AudioClock, AudioDeviceInfo, AudioDevices, AudioError, AudioInput, AudioInputDiagnostics,
+    AudioClock, AudioDeviceInfo, AudioDevices, AudioError, AudioFileRecording,
+    AudioFileRecordingOptions, AudioFileRecordingStatus, AudioInput, AudioInputDiagnostics,
     AudioInputFormat, AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission,
     AudioInputPosition, AudioInputProcessingCapabilities, AudioInputProcessingStatus,
     AudioInputSession, AudioState, Fade, VoiceId,
@@ -38,7 +41,30 @@ pub trait InputCapture {
     ) -> Result<VoiceId, AudioError>;
     fn stop_monitor(&mut self, audio: &mut AudioState) -> Result<(), AudioError>;
     fn monitor_voice(&self) -> Option<VoiceId>;
+    /// Write what comes in to a new file at `file`, apart from reads and monitoring.
+    fn record(
+        &mut self,
+        file: &Path,
+        options: AudioFileRecordingOptions,
+    ) -> Result<Box<dyn InputRecording>, AudioError>;
     fn stop(&mut self);
+}
+
+/// A file being written from an open capture.
+pub trait InputRecording {
+    fn status(&self) -> AudioFileRecordingStatus;
+    /// Close the file, and say where the recording ended.
+    fn finish(self: Box<Self>) -> AudioFileRecordingStatus;
+}
+
+impl InputRecording for AudioFileRecording {
+    fn status(&self) -> AudioFileRecordingStatus {
+        AudioFileRecording::status(self)
+    }
+
+    fn finish(self: Box<Self>) -> AudioFileRecordingStatus {
+        AudioFileRecording::finish(*self)
+    }
 }
 
 /// The real thing, through the engine's own `AudioInput`, whose frame notices a
@@ -122,6 +148,16 @@ impl InputCapture for AudioInputSession {
 
     fn monitor_voice(&self) -> Option<VoiceId> {
         AudioInputSession::monitor_voice(self)
+    }
+
+    fn record(
+        &mut self,
+        file: &Path,
+        options: AudioFileRecordingOptions,
+    ) -> Result<Box<dyn InputRecording>, AudioError> {
+        Ok(Box::new(AudioInputSession::start_file_recording(
+            self, file, options,
+        )?))
     }
 
     fn stop(&mut self) {

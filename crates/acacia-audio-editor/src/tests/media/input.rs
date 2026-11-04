@@ -19,11 +19,14 @@ use acacia_audio::{
     AudioPcmStream, AudioPcmStreamOptions, AudioState, BusId, Fade, VoiceId, VoiceState,
 };
 
-use super::backend::{InputBackend, InputCapture, LiveInput};
+use super::backend::{InputBackend, InputCapture, InputRecording, LiveInput};
 use super::rig::{InputCommand, InputRig, spawn_input};
 use super::{InputForm, InputStatus, lines, next_mode};
 use crate::media::worker::Rig;
 use crate::preview::PreviewOutput;
+
+#[path = "input/recording.rs"]
+mod recording;
 
 const MIXER: &str = "[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"SFX\"\nid = 2\n";
 const DEVICE: &str = "test:microphone";
@@ -41,6 +44,7 @@ struct Script {
     stops: usize,
     stream: Option<AudioPcmStream>,
     diagnostics: AudioInputDiagnostics,
+    take: recording::ScriptedTake,
 }
 
 #[derive(Clone)]
@@ -182,6 +186,14 @@ impl InputCapture for Microphone {
 
     fn monitor_voice(&self) -> Option<VoiceId> {
         self.0.borrow().stream.as_ref().map(AudioPcmStream::voice)
+    }
+
+    fn record(
+        &mut self,
+        file: &std::path::Path,
+        options: acacia_audio::AudioFileRecordingOptions,
+    ) -> Result<Box<dyn InputRecording>, AudioError> {
+        recording::record(self, file, options)
     }
 
     fn stop(&mut self) {

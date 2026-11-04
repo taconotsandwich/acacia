@@ -12,6 +12,8 @@ mod audition;
 mod input;
 #[path = "audio_media/midi.rs"]
 mod midi;
+#[path = "audio_media/recording.rs"]
+mod recording;
 
 fn canvas(editor: &Documents, id: &str) -> Option<acacia_core::Entity> {
     editor
