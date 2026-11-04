@@ -88,9 +88,6 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             (plugin, scripts)
         })
         .collect::<Vec<_>>();
-    if embedded && plugins.iter().filter(|(_, scripts)| !scripts).count() > 1 {
-        return Err(CliError::Other("embedded native extensions share ABI entry symbols; at most one non-script extension can be linked".to_owned()));
-    }
     let script_host_count = plugins
         .iter()
         .filter(|(plugin, selected)| {

@@ -12,10 +12,20 @@ pub(super) fn dylib_path(plugin: &ResolvedNativePlugin) -> PathBuf {
 }
 
 /// Load native extensions, then register the Rust scripts linked into this image.
+/// A crate with the script API is linked into this image, so its C exports are too.
 pub(super) fn load_and_wire(
     app: &mut App,
     plugins: &[ResolvedNativePlugin],
 ) -> Result<(), PlayError> {
+    let linked = plugins
+        .iter()
+        .filter(|plugin| plugin.links_script_api)
+        .map(|plugin| plugin.key.as_str())
+        .collect::<Vec<_>>();
+    if !linked.is_empty() {
+        app.load_linked_native_plugins(linked)
+            .map_err(|error| PlayError::backend(format!("load a linked plugin: {error}")))?;
+    }
     for plugin in plugins {
         if plugin.links_script_api {
             continue;

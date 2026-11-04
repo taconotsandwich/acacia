@@ -6,13 +6,15 @@ publish = false
 
 [features]
 default = ["std"]
-std = []
+std = ["dep:linkme"]
+# Running a plugin's lifecycle: its description, `load` and `unload`, and the
+# services `load` can ask for. Enough for a host whose plugins are linked into it.
+host = ["std", "dep:thiserror", "dep:tracing"]
 library = [
-    "std",
+    "host",
     "dep:libloading",
-    "dep:thiserror",
 ]
-loader = ["library", "dep:tracing"]
+loader = ["library"]
 host-symbol = []
 importer-validation = ["std", "dep:object", "dep:thiserror"]
 hot-reload = ["loader", "dep:acacia-fs"]
@@ -32,6 +34,7 @@ acacia-asset = { path = "../acacia-asset", optional = true, default-features = f
 acacia-import-protocol = { path = "../acacia-import-protocol", optional = true }
 acacia-fs = { path = "../acacia-fs", optional = true, features = ["watch"] }
 libloading = { workspace = true, optional = true }
+linkme = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 spin = { version = "=0.12.3", default-features = false, features = ["mutex", "spin_mutex"] }
 tempfile = { workspace = true, optional = true }

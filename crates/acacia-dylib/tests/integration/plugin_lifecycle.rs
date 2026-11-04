@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use acacia_dylib::{DylibError, FunctionRegistry, PLUGIN_LOAD_FAILED};
+use acacia_dylib::{DylibError, FunctionRegistry, PLUGIN_LOAD_FAILED, PluginFault};
 
 use crate::lock_phase_gate;
 use crate::support::build_fixture;
@@ -190,13 +190,13 @@ fn a_refused_load_names_the_plugin_and_gets_no_unload() {
     assert!(
         matches!(
             err,
-            DylibError::PluginLoadFailed {
+            DylibError::Plugin(PluginFault::LoadFailed {
                 ref library,
                 status: PLUGIN_LOAD_FAILED,
                 ref message,
-            } if library == "lifecycle_plugin" && message == "lifecycle-plugin refuses to load"
+            }) if library == "lifecycle_plugin" && message == "lifecycle-plugin refuses to load"
         ),
-        "expected PluginLoadFailed, got: {err:?}",
+        "expected LoadFailed, got: {err:?}",
     );
     assert!(message.contains("lifecycle_plugin") && message.contains("refuses to load"));
     assert!(!registry.is_loaded("lifecycle_plugin"));
@@ -215,10 +215,10 @@ fn a_panic_in_load_refuses_the_plugin_instead_of_crossing_the_boundary() {
     assert!(
         matches!(
             err,
-            DylibError::PluginLoadFailed { ref message, .. }
+            DylibError::Plugin(PluginFault::LoadFailed { ref message, .. })
                 if message.contains("lifecycle-plugin panics in load")
         ),
-        "expected PluginLoadFailed with the panic message, got: {err:?}",
+        "expected LoadFailed with the panic message, got: {err:?}",
     );
     assert!(!registry.is_loaded("lifecycle_plugin"));
 }
@@ -266,8 +266,8 @@ fn a_refused_reload_keeps_the_old_image_running() {
         .expect_err("a refused reload should fail");
 
     assert!(
-        matches!(err, DylibError::PluginLoadFailed { .. }),
-        "expected PluginLoadFailed, got: {err:?}",
+        matches!(err, DylibError::Plugin(PluginFault::LoadFailed { .. })),
+        "expected LoadFailed, got: {err:?}",
     );
     assert!(registry.is_loaded("lifecycle_plugin"));
     assert!(!fixture.unloaded(), "the old image must stay loaded");

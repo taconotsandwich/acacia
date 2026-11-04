@@ -9,7 +9,7 @@ use super::App;
 
 #[cfg(all(
     not(target_arch = "wasm32"),
-    feature = "native-plugin-dylib",
+    any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"),
     feature = "profiler"
 ))]
 mod profiler_service {
@@ -120,6 +120,12 @@ struct PluginImportPaths(
 );
 #[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
 impl Resource for PluginImportPaths {}
+
+/// Keeps the plugins linked into this executable loaded for the app's lifetime.
+#[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
+struct LinkedNativePlugins(#[allow(dead_code)] acacia_dylib::linked::LinkedPlugins);
+#[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
+impl Resource for LinkedNativePlugins {}
 
 impl App {
     /// Connect the scripting host's resolver, telling it about every plugin already
@@ -308,15 +314,36 @@ impl App {
         self.publish_plugin_path(name, &abs.to_string_lossy());
     }
 
-    /// Register a native plugin embedded in the release host cargo graph.
+    /// Register a native plugin linked into this executable.
     ///
     /// There is no dylib to load or canonicalize. Instead the plugin is
     /// published under the `@main` sentinel path, which the C# resolver maps to
     /// `NativeLibrary.GetMainProgramHandle()`, resolving the plugin's symbols
     /// straight out of the host process.
-    #[cfg(feature = "native-plugin-embedded")]
+    #[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
     pub fn register_embedded_native_plugin(&mut self, name: &str) {
         self.publish_plugin_path(name, "@main");
+    }
+
+    /// Run `load` for every plugin linked into this executable, and register the
+    /// project keys of the crates that linked them. A key's crate may declare only
+    /// scripts, so it need not have a plugin to load.
+    #[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
+    pub fn load_linked_native_plugins<'a>(
+        &mut self,
+        keys: impl IntoIterator<Item = &'a str>,
+    ) -> Result<(), acacia_dylib::PluginFault> {
+        #[cfg(feature = "profiler")]
+        profiler_service::offer();
+        // SAFETY: what links into the engine's executable is the project's own
+        // native plugins, which the engine trusts as it trusts the project's
+        // scripts.
+        let plugins = unsafe { acacia_dylib::linked::LinkedPlugins::load() }?;
+        self.world.insert_resource(LinkedNativePlugins(plugins));
+        for key in keys {
+            self.register_embedded_native_plugin(key);
+        }
+        Ok(())
     }
 
     /// Notify the scripting host that a plugin library is no longer resolvable.

@@ -13,18 +13,22 @@ extern crate std;
 use alloc::{format, string::String};
 
 pub mod abi;
+#[cfg(feature = "host")]
+mod description;
 #[cfg(feature = "library")]
 pub mod dynamic;
 mod entry_point;
 #[cfg(feature = "library")]
 pub mod error;
-#[cfg(feature = "loader")]
+#[cfg(feature = "host")]
 mod host;
 #[cfg(feature = "host-symbol")]
 pub mod host_symbol;
 #[cfg(feature = "importer-validation")]
 pub mod importer_dependencies;
 pub mod last_error;
+#[cfg(feature = "std")]
+pub mod linked;
 #[cfg(feature = "loader")]
 pub(crate) mod loader;
 #[cfg(feature = "native-importer")]
@@ -39,6 +43,8 @@ pub use abi::{
     NativePluginEntry, PLUGIN_ABI, PLUGIN_ENTRY_PREFIX, PLUGIN_LOAD_FAILED, PLUGIN_OK,
     PROFILER_SERVICE, PluginExport, PluginHost, PluginInfo, ProfilerV1,
 };
+#[cfg(feature = "host")]
+pub use description::PluginFault;
 #[cfg(feature = "library")]
 pub use dynamic::DynamicLibrary;
 pub use entry_point::{EntryPointFault, guard_entry_point};
@@ -46,13 +52,16 @@ pub use entry_point::{EntryPointFault, guard_entry_point};
 pub use entry_point::{no_plugin_load, run_plugin_load, run_plugin_unload};
 #[cfg(feature = "library")]
 pub use error::{DylibError, format_error_chain};
-#[cfg(feature = "loader")]
+#[cfg(feature = "host")]
 pub use host::register_service;
 #[cfg(feature = "host-symbol")]
 pub use host_symbol::main_program_symbol_value;
 #[cfg(any(feature = "loader", feature = "host-symbol"))]
 pub use last_error::acacia_plugin_last_error;
 pub use last_error::{get_last_error, set_last_error};
+#[cfg(feature = "std")]
+#[doc(hidden)]
+pub use linkme as __linkme;
 #[cfg(feature = "native-importer")]
 pub use native_importer::{
     LoadedNativeImporter, NATIVE_IMPORTER_ABI, NATIVE_IMPORTER_MANIFEST_SYMBOL,
@@ -138,8 +147,30 @@ macro_rules! export_plugin {
             pub extern "C" fn entry() -> *const $crate::PluginInfo {
                 INFO
             }
+
+            $crate::__plugin_link_record!(entry);
         };
     };
+}
+
+/// Records a plugin's entry for a host it links into. A no-std host has no plugin
+/// lifecycle to run, so it carries no records.
+#[cfg(feature = "std")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __plugin_link_record {
+    ($entry:ident) => {
+        #[$crate::__linkme::distributed_slice($crate::linked::LINKED_PLUGINS)]
+        #[linkme(crate = $crate::__linkme)]
+        static LINKED_ENTRY: extern "C" fn() -> *const $crate::PluginInfo = $entry;
+    };
+}
+
+#[cfg(not(feature = "std"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __plugin_link_record {
+    ($entry:ident) => {};
 }
 
 /// One hook of [`export_plugin!`]: a C thunk around the plugin's Rust function, or

@@ -87,14 +87,17 @@ pub(crate) fn load_native_plugins(
     }
 }
 
-/// Register release-embedded native plugins with the scripting host.
+/// Load the plugins linked into this executable, and register them with the
+/// scripting host.
 ///
 /// Unlike `load_native_plugins`, there is nothing to `dlopen`: the plugin is a
 /// dependency in the host cargo graph, so each name is resolved from `@main`.
 #[cfg(feature = "native-plugin-embedded")]
-pub(crate) fn register_embedded_native_plugins(app: &mut App, names: &[String]) {
+pub(crate) fn load_embedded_native_plugins(app: &mut App, names: &[String]) -> Result<(), String> {
+    app.load_linked_native_plugins(names.iter().map(String::as_str))
+        .map_err(|error| format!("failed to load an embedded native plugin: {error}"))?;
     for name in names {
-        app.register_embedded_native_plugin(name);
         tracing::info!("registered embedded native plugin '{name}'");
     }
+    Ok(())
 }

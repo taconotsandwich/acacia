@@ -30,8 +30,8 @@ pub enum DylibError {
     #[cfg(feature = "native-importer")]
     #[error(transparent)]
     ImporterDependencies(#[from] crate::importer_dependencies::ImporterDependencyError),
-    #[error("ABI version mismatch: expected {expected}, got {got}")]
-    AbiMismatch { expected: u32, got: u32 },
+    #[error(transparent)]
+    Plugin(#[from] crate::description::PluginFault),
 
     #[error("library at {path} has no plugin entry symbol `{symbol}`")]
     EntryNotFound { path: PathBuf, symbol: String },
@@ -47,19 +47,6 @@ pub enum DylibError {
         library: String,
         symbol: String,
         source: libloading::Error,
-    },
-
-    #[error("plugin `{library}` declares no exports, load or unload")]
-    EmptyPlugin { library: String },
-
-    #[error("plugin in library `{library}` is invalid: {reason}")]
-    InvalidPlugin { library: String, reason: String },
-
-    #[error("plugin `{library}` failed to load (status {status}): {message}")]
-    PluginLoadFailed {
-        library: String,
-        status: i32,
-        message: String,
     },
 
     #[error("failed to load library at {path}: {}", format_error_chain(source))]

@@ -1,12 +1,12 @@
 use acacia_app::App;
 
 use crate::StartupFailure;
+#[cfg(feature = "native-plugin-embedded")]
+use crate::managed_scripts::load_embedded_native_plugins;
 #[cfg(feature = "scripting")]
 use crate::managed_scripts::load_managed_scripts;
 #[cfg(feature = "native-plugin-dylib")]
 use crate::managed_scripts::load_native_plugins;
-#[cfg(feature = "native-plugin-embedded")]
-use crate::managed_scripts::register_embedded_native_plugins;
 #[cfg(feature = "acacia-persistence")]
 use crate::persistence::configure_persistence;
 #[cfg(feature = "acacia-rendering")]
@@ -156,7 +156,10 @@ pub(crate) fn boot_project(
         return;
     }
     #[cfg(feature = "native-plugin-embedded")]
-    register_embedded_native_plugins(app, &config.embedded_native_plugins);
+    if let Err(err) = load_embedded_native_plugins(app, &config.embedded_native_plugins) {
+        StartupFailure::record(app, err);
+        return;
+    }
     #[cfg(feature = "scripting")]
     {
         if let Err(err) = load_managed_scripts(app, data_dir) {

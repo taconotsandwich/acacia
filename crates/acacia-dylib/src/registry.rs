@@ -296,19 +296,20 @@ impl FunctionRegistry {
         // SAFETY: the caller upholds the `load` contract for `load_path`, which
         // is the one `load_library` requires.
         let plugin = unsafe { loader::load_library(load_path, source_path) }?;
-        if self.libraries.contains_key(&plugin.meta.name) {
+        let description = plugin.description;
+        if self.libraries.contains_key(&description.meta.name) {
             return Err(DylibError::DuplicateName {
-                name: plugin.meta.name.clone(),
+                name: description.meta.name.clone(),
             });
         }
-        plugin.run_load()?;
+        description.run_load()?;
 
-        let name = plugin.meta.name.clone();
+        let name = description.meta.name.clone();
         let loaded = Arc::new(LoadedLibrary {
             library: Some(plugin.library),
-            unload: plugin.unload,
-            exports: plugin.exports,
-            meta: plugin.meta,
+            unload: description.unload,
+            exports: description.exports,
+            meta: description.meta,
             path: source_path.to_path_buf(),
             temporary_image,
             #[cfg(feature = "native-importer")]
@@ -382,13 +383,13 @@ impl FunctionRegistry {
         // SAFETY: `load_path` is a byte copy of `path`, so the caller's
         // contract for `path` covers it.
         let plugin = unsafe { loader::load_library(&load_path, path) }.and_then(|plugin| {
-            if plugin.meta.name != name {
+            if plugin.description.meta.name != name {
                 return Err(DylibError::ReloadNameMismatch {
                     expected: name.to_owned(),
-                    got: plugin.meta.name,
+                    got: plugin.description.meta.name,
                 });
             }
-            plugin.run_load()?;
+            plugin.description.run_load()?;
             Ok(plugin)
         });
         let plugin = match plugin {
@@ -402,9 +403,9 @@ impl FunctionRegistry {
         let loaded_name = name.to_owned();
         let replacement = Arc::new(LoadedLibrary {
             library: Some(plugin.library),
-            unload: plugin.unload,
-            exports: plugin.exports,
-            meta: plugin.meta,
+            unload: plugin.description.unload,
+            exports: plugin.description.exports,
+            meta: plugin.description.meta,
             path: path.to_path_buf(),
             temporary_image: Some(TemporaryLibraryImage::ReloadShadow(load_path)),
             #[cfg(feature = "native-importer")]

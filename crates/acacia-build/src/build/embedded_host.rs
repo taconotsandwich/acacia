@@ -191,12 +191,13 @@ pub(super) fn compile_embedded_host_runtime(
 
     let output = ctx.run_command(&mut command, "embedded host cargo build")?;
     if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
         return Err(explain_host_error(
             plugins,
             CliError::Other(format!(
-                "embedded host cargo build failed ({}): {}",
+                "embedded host cargo build failed ({}): {stderr}{}",
                 output.status,
-                String::from_utf8_lossy(&output.stderr)
+                duplicate_export_note(&stderr, plugins),
             )),
         ));
     }
@@ -213,6 +214,28 @@ pub(super) fn compile_embedded_host_runtime(
 
     eprintln!("  runtime compiled to {}", snapshot_dir.display());
     Ok(snapshot_dir)
+}
+
+/// Plugin exports stay public under their own names, so two plugins that export
+/// the same function can't link into one executable. The linker names the symbol
+/// but not this cause.
+fn duplicate_export_note(stderr: &str, plugins: &[EmbeddedNativePlugin]) -> String {
+    let duplicate = ["multiple definition of", "duplicate symbol"]
+        .iter()
+        .any(|complaint| stderr.contains(complaint));
+    if !duplicate || plugins.len() < 2 {
+        return String::new();
+    }
+    let keys = plugins
+        .iter()
+        .map(|plugin| plugin.key.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!(
+        "\n\nThe native plugins linked into this executable ({keys}) may export the same \
+         function name. Exports stay public by name, so each plugin needs its own: rename \
+         the function the linker error above names in one of them."
+    )
 }
 
 fn explain_host_error(plugins: &[EmbeddedNativePlugin], error: CliError) -> CliError {

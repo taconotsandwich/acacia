@@ -1,4 +1,6 @@
-use acacia_dylib::{DylibError, FunctionRegistry, PLUGIN_ABI, PluginExport, PluginHost, PluginInfo};
+use acacia_dylib::{
+    DylibError, FunctionRegistry, PLUGIN_ABI, PluginExport, PluginFault, PluginHost, PluginInfo,
+};
 
 use crate::lock_phase_gate;
 use crate::support::build_fixture;
@@ -14,10 +16,10 @@ fn test_abi_mismatch() {
     assert!(
         matches!(
             err,
-            DylibError::AbiMismatch {
+            DylibError::Plugin(PluginFault::AbiMismatch {
                 expected: PLUGIN_ABI,
                 got: u32::MAX
-            }
+            })
         ),
         "expected AbiMismatch, got: {:?}",
         err,
@@ -48,7 +50,7 @@ fn test_empty_plugin() {
     let err = unsafe { registry.load(&dylib_path) }.expect_err("should fail with EmptyPlugin");
 
     assert!(
-        matches!(err, DylibError::EmptyPlugin { .. }),
+        matches!(err, DylibError::Plugin(PluginFault::EmptyPlugin { .. })),
         "expected EmptyPlugin, got: {:?}",
         err,
     );
@@ -63,7 +65,7 @@ fn test_invalid_plugin_description() {
     let err = unsafe { registry.load(&dylib_path) }.expect_err("should fail with InvalidPlugin");
 
     assert!(
-        matches!(err, DylibError::InvalidPlugin { .. }),
+        matches!(err, DylibError::Plugin(PluginFault::InvalidPlugin { .. })),
         "expected InvalidPlugin, got: {:?}",
         err,
     );

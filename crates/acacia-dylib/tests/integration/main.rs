@@ -15,6 +15,8 @@ use acacia_asset::{
 use acacia_dylib::NATIVE_IMPORTER_ABI;
 use acacia_dylib::{DylibError, FunctionRegistry, PLUGIN_ABI, PluginExport, PluginInfo};
 
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod linked_plugins;
 #[cfg(feature = "native-importer")]
 mod native_importer_provenance;
 mod plugin_description;
