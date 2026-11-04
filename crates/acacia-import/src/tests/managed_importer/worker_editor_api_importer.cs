@@ -1,8 +1,14 @@
+using Acacia.Editor;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Windows;
 using Acacia.Editor.World;
 
 namespace Fixture.Import;
+
+[EditorWindow("fixture.window")]
+public sealed class FixtureWindow : EditorWindow
+{
+}
 
 [AssetImporter("fixture.worker-editor-api", Version = FixtureVersion.Value, Extensions = new[] { ".csv" })]
 public sealed class EditorApiImporter : AssetImporter
@@ -12,7 +18,7 @@ public sealed class EditorApiImporter : AssetImporter
         switch (File.ReadAllText(context.SourcePath))
         {
             case "windows":
-                EditorWindowRegistry.Open("fixture.window");
+                EditorWindows.Open<FixtureWindow>();
                 break;
             case "selection":
                 Selection.Clear();

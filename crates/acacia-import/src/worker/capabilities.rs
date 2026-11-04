@@ -70,6 +70,7 @@ fn compiled_import_feature(feature: &str) -> Option<bool> {
         "acacia-import-gltf",
         "acacia-import-fbx",
         "acacia-import-obj",
+        "acacia-terrain2d",
         "acacia-terrain3d",
         "acacia-tilemap3d",
         "acacia-ui",
