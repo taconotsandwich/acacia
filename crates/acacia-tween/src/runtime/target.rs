@@ -383,7 +383,7 @@ impl ResolvedTarget {
             return world
                 .get_resource_mut::<crate::output::OutputQueue>()
                 .ok_or(TweenOutcome::BindingInvalidated)?
-                .write(output, value.saturated(), access.owner);
+                .write(output, value, access.owner);
         }
         if let Some(adapter) = self.adapter() {
             return adapter.write(world, value.saturated().adapter_value());

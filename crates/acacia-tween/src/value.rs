@@ -46,12 +46,20 @@ impl TweenValue {
         }
     }
 
-    /// Per kind, with no array of components between the math and the result:
-    /// reading back a whole array just written part by part stalls the CPU.
     #[inline(always)]
     pub fn interpolate(self, to: Self, progress: f32) -> Option<Self> {
+        let mut value = self;
+        value.interpolate_to(&to, progress).then_some(value)
+    }
+
+    /// In place and per kind, because a result moved out by value gets read back
+    /// whole right after being written part by part. That load cannot forward
+    /// from those stores, so it waits for every older store to reach the cache,
+    /// including any cold ones. Returns false for a value that cannot be used.
+    #[inline(always)]
+    pub(crate) fn interpolate_to(&mut self, to: &Self, progress: f32) -> bool {
         if !progress.is_finite() {
-            return None;
+            return false;
         }
         // The endpoints may be finite even when their f32 difference is
         // not. Compute the intermediate in f64 before narrowing once.
@@ -70,22 +78,36 @@ impl TweenValue {
                 mix(a.w, b.w, t),
             )
         }
-        let value = match (self, to) {
-            (Self::F32(a), Self::F32(b)) => Self::F32(mix(a, b, t)),
-            (Self::Vec2(a), Self::Vec2(b)) => {
-                Self::Vec2(Vec2::new(mix(a.x, b.x, t), mix(a.y, b.y, t)))
+        match (self, to) {
+            (Self::F32(a), Self::F32(b)) => {
+                let value = mix(*a, *b, t);
+                *a = value;
+                value.is_finite()
             }
-            (Self::Vec3(a), Self::Vec3(b)) => Self::Vec3(Vec3::new(
-                mix(a.x, b.x, t),
-                mix(a.y, b.y, t),
-                mix(a.z, b.z, t),
-            )),
-            (Self::Vec4(a), Self::Vec4(b)) => Self::Vec4(mix4(a, b, t)),
-            (Self::Color(a), Self::Color(b)) => Self::Color(mix4(a, b, t)),
-            (Self::Quat(a), Self::Quat(b)) => Self::Quat(a.slerp(b, progress)),
-            _ => return None,
-        };
-        value.validated()
+            (Self::Vec2(a), Self::Vec2(b)) => {
+                let value = Vec2::new(mix(a.x, b.x, t), mix(a.y, b.y, t));
+                *a = value;
+                value.is_finite()
+            }
+            (Self::Vec3(a), Self::Vec3(b)) => {
+                let value = Vec3::new(mix(a.x, b.x, t), mix(a.y, b.y, t), mix(a.z, b.z, t));
+                *a = value;
+                value.is_finite()
+            }
+            (Self::Vec4(a), Self::Vec4(b)) | (Self::Color(a), Self::Color(b)) => {
+                let value = mix4(*a, *b, t);
+                *a = value;
+                value.is_finite()
+            }
+            (Self::Quat(a), Self::Quat(b)) => match Self::normalized(a.slerp(*b, progress)) {
+                Some(Self::Quat(value)) => {
+                    *a = value;
+                    true
+                }
+                _ => false,
+            },
+            _ => false,
+        }
     }
 
     pub fn kind(self) -> TweenValueKind {
@@ -159,6 +181,38 @@ impl TweenValue {
             TweenValueKind::Vector4 => Self::Vec4(Vec4::new(x, y, z, w)),
             TweenValueKind::Quaternion => Self::Quat(Quat::from_xyzw(x, y, z, w)),
             TweenValueKind::Color => Self::Color(Vec4::new(x, y, z, w)),
+        }
+    }
+
+    /// Whether an output can hold this value, without copying it.
+    #[inline(always)]
+    pub(crate) fn storable(&self) -> bool {
+        match self {
+            Self::F32(v) => v.is_finite(),
+            Self::Vec2(v) => v.is_finite(),
+            Self::Vec3(v) => v.is_finite(),
+            Self::Vec4(v) => v.is_finite(),
+            Self::Color(v) => v.clamp(Vec4::ZERO, Vec4::ONE).is_finite(),
+            Self::Quat(q) => Self::normalized(*q).is_some(),
+        }
+    }
+
+    /// Writes a storable value's parts the way an output holds them, into their
+    /// final place for the reason given on `interpolate_to`. Parts rather than a
+    /// copy of the value, which the compiler would merge into one whole load.
+    #[inline(always)]
+    pub(crate) fn store_components(&self, into: &mut [f32; 4]) {
+        match self {
+            Self::F32(v) => *into = [*v, 0.0, 0.0, 0.0],
+            Self::Vec2(v) => *into = [v.x, v.y, 0.0, 0.0],
+            Self::Vec3(v) => *into = [v.x, v.y, v.z, 0.0],
+            Self::Vec4(v) => *into = v.to_array(),
+            Self::Color(v) => *into = v.clamp(Vec4::ZERO, Vec4::ONE).to_array(),
+            Self::Quat(q) => {
+                if let Some(Self::Quat(q)) = Self::normalized(*q) {
+                    *into = q.to_array();
+                }
+            }
         }
     }
 

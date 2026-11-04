@@ -54,8 +54,8 @@ impl OutputState {
         )
     }
     #[inline]
-    fn write(&self, value: TweenValue) {
-        for (slot, part) in self.components.iter().zip(value.components()) {
+    fn write(&self, components: &[f32; 4]) {
+        for (slot, part) in self.components.iter().zip(components) {
             slot.store(part.to_bits(), Ordering::Relaxed);
         }
     }

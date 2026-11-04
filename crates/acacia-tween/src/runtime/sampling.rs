@@ -213,12 +213,20 @@ impl Playback {
                 } else {
                     ease(time.fraction)
                 };
-                let mut value = match effect {
-                    Some(_) if time.fraction == 0.0 || time.fraction == 1.0 => Some(*from),
-                    Some(effect) => effect.sample(*from, *to, progress, node.duration),
-                    None => from.interpolate(*to, progress),
+                let mut value = *from;
+                match effect {
+                    Some(_) if time.fraction == 0.0 || time.fraction == 1.0 => {}
+                    Some(effect) => {
+                        value = effect
+                            .sample(*from, *to, progress, node.duration)
+                            .ok_or(TweenOutcome::BindingInvalidated)?;
+                    }
+                    None => {
+                        if !value.interpolate_to(to, progress) {
+                            return Err(TweenOutcome::BindingInvalidated);
+                        }
+                    }
                 }
-                .ok_or(TweenOutcome::BindingInvalidated)?;
                 if effect.is_none() && node.settings.repeat.mode == TweenCycleMode::Incremental {
                     value = incremental(value, *from, *to, time.cycle)
                         .ok_or(TweenOutcome::BindingInvalidated)?;

@@ -20,14 +20,16 @@ struct OutputSlot {
 #[derive(Clone, Copy)]
 struct OutputSample {
     slot: u32,
-    value: TweenValue,
+    kind: TweenValueKind,
+    components: [f32; 4],
     playback: TweenId,
     order: u64,
 }
 
 pub(crate) struct OutputDelivery {
     callback: OutputCallback,
-    value: TweenValue,
+    kind: TweenValueKind,
+    components: [f32; 4],
     playback: TweenId,
 }
 
@@ -116,13 +118,12 @@ impl OutputQueue {
     pub fn write(
         &mut self,
         target: &OutputTarget,
-        value: TweenValue,
+        value: &TweenValue,
         playback: TweenId,
     ) -> Result<(), TweenOutcome> {
-        let value = value
-            .validated()
-            .filter(|v| v.kind() == target.state.kind())
-            .ok_or(TweenOutcome::BindingInvalidated)?;
+        if value.kind() != target.state.kind() || !value.storable() {
+            return Err(TweenOutcome::BindingInvalidated);
+        }
         let slot = self.slot_of(&target.state);
         let queued_at = slot.and_then(|index| self.pending_position(index));
         // Admission reserves room for one latest value per live output writer.
@@ -130,13 +131,6 @@ impl OutputQueue {
             return Err(TweenOutcome::BindingInvalidated);
         }
         let index = slot.unwrap_or_else(|| self.occupy(target));
-        let sample = OutputSample {
-            slot: index,
-            value,
-            playback,
-            order: self.order,
-        };
-        self.order = self.order.wrapping_add(1);
         let slot = &mut self.slots[index as usize];
         // Writers of one output may hold distinct managed callback ids.
         if !slot
@@ -149,15 +143,29 @@ impl OutputQueue {
         // A write with no playback behind it is a preview's: nothing will
         // release it later, so it leaves with its sample.
         slot.retired = !playback.is_valid();
-        if let Some(position) = queued_at {
-            self.pending[position] = sample;
+        let position = if let Some(position) = queued_at {
             self.in_order = false;
+            position
         } else {
-            slot.pending_at = self.pending.len() as u32;
+            let position = self.pending.len();
+            slot.pending_at = position as u32;
             slot.queued += 1;
-            self.pending.push(sample);
-        }
-        target.state.write(value);
+            self.pending.push(OutputSample {
+                slot: index,
+                kind: target.state.kind(),
+                components: [0.0; 4],
+                playback,
+                order: 0,
+            });
+            position
+        };
+        // Filled where it stays, for the reason given on `interpolate_to`.
+        let sample = &mut self.pending[position];
+        value.store_components(&mut sample.components);
+        sample.playback = playback;
+        sample.order = self.order;
+        self.order = self.order.wrapping_add(1);
+        target.state.write(&sample.components);
         Ok(())
     }
     /// A writer of this output ended. Other live writers take a new slot on their
@@ -238,7 +246,8 @@ impl OutputQueue {
         };
         Some(OutputDelivery {
             callback: callback.expect("queued samples keep their slot"),
-            value: sample.value,
+            kind: sample.kind,
+            components: sample.components,
             playback: sample.playback,
         })
     }
@@ -248,7 +257,9 @@ impl OutputDelivery {
     pub fn dispatch(self, world: &mut World, sink: &mut impl crate::dispatch::Sink) {
         match self.callback {
             OutputCallback::Native(callback) => {
-                crate::dispatch::invoke(sink, self.playback, || callback(world, self.value))
+                crate::dispatch::invoke(sink, self.playback, || {
+                    callback(world, TweenValue::from_stored(self.kind, self.components))
+                })
             }
             #[cfg(feature = "ffi")]
             OutputCallback::Managed(id) => {
@@ -262,8 +273,8 @@ impl OutputDelivery {
                         entity_bits: self.playback.session,
                         callback_id: id,
                         invoke: 5,
-                        value_kind: self.value.kind() as u8,
-                        value: self.value.components(),
+                        value_kind: self.kind as u8,
+                        value: self.components,
                     });
             }
         }
