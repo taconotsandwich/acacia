@@ -7,6 +7,19 @@ use acacia_ecs::Active;
 use acacia_ecs::{EventWriter, Res, ResMut};
 use acacia_loader::server::AssetServer;
 
+/// An event's reference to an asset, as an asset id or an asset key.
+pub(crate) fn resolve_asset<T: acacia_core::Asset>(
+    assets: &AssetServer,
+    path: &str,
+) -> Result<acacia_loader::Handle<T>, AudioError> {
+    if let Ok(id) = path.parse::<acacia_core::AssetId>() {
+        return Ok(assets.load(id));
+    }
+    assets
+        .load_key(path)
+        .map_err(|error| AudioError::InvalidEvent(error.to_string()))
+}
+
 #[allow(clippy::too_many_arguments)] // ECS parameters declare each resource and query access.
 pub(crate) fn audio_event_update(
     mut events: ResMut<'_, AudioEvents>,
@@ -46,24 +59,13 @@ pub(crate) fn audio_event_update(
                 .map(|(_, transform)| transform.position.extend(0.0)),
         },
     );
-    fn resolve<T: acacia_core::Asset>(
-        assets: &AssetServer,
-        path: &str,
-    ) -> Result<acacia_loader::Handle<T>, AudioError> {
-        if let Ok(id) = path.parse::<acacia_core::AssetId>() {
-            return Ok(assets.load(id));
-        }
-        assets
-            .load_key(path)
-            .map_err(|error| AudioError::InvalidEvent(error.to_string()))
-    }
     events.update(
         &mut state,
         &mut mixer,
         &mut beat,
-        |path| resolve(&assets, path),
-        |path| resolve(&assets, path),
-        |path| resolve(&assets, path),
+        |path| resolve_asset(&assets, path),
+        |path| resolve_asset(&assets, path),
+        |path| resolve_asset(&assets, path),
     );
     for notice in events.drain_notices() {
         notices.send(notice);
