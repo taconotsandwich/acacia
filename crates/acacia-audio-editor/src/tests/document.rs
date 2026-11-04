@@ -51,7 +51,11 @@ fn panels_are_unique_and_every_document_carries_the_chrome_and_its_elements() {
 
 #[test]
 fn every_document_type_opens_with_its_own_panel_and_falls_back_on_source() {
-    for data_type in [EVENT_DATA_TYPE, SNAPSHOT_DATA_TYPE] {
+    for data_type in [
+        EVENT_DATA_TYPE,
+        SNAPSHOT_DATA_TYPE,
+        "acacia.audio.audioconversionprofile",
+    ] {
         let panels = panels_for(data_type);
         assert!(panels.len() >= 2, "{data_type} has {} panels", panels.len());
         assert_eq!(panels.last().unwrap().title, "Source");
@@ -60,7 +64,6 @@ fn every_document_type_opens_with_its_own_panel_and_falls_back_on_source() {
     for data_type in [
         "acacia.audio.audiostategroup",
         "acacia.audio.audiosurfacematerial",
-        "acacia.audio.audioconversionprofile",
     ] {
         assert_eq!(panels_for(data_type)[0].title, "Source");
         assert!(

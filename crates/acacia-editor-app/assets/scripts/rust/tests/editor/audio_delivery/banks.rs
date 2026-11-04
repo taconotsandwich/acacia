@@ -23,18 +23,6 @@ const LIVE: &str = "banks-live";
 /// An id no asset of the project has.
 const GONE: &str = "00000000-0000-4000-8000-000000000001";
 
-fn settle_on(editor: &mut Documents, id: &'static str, text: &str) {
-    editor.settle(&format!("{id} shows {text:?}"), |editor| {
-        editor.shown(id) == text
-    });
-}
-
-fn settle_in(editor: &mut Documents, id: &'static str, part: &str) {
-    editor.settle(&format!("{id} names {part:?}"), |editor| {
-        editor.shown(id).contains(part)
-    });
-}
-
 /// `forest` holds the footstep event and through it the clip. `town` labels
 /// the same clip directly, a material, and an asset nothing imported.
 fn write_groups(editor: &Documents) {

@@ -5,6 +5,8 @@ use crate::*;
 
 #[path = "audio_delivery/banks.rs"]
 mod banks;
+#[path = "audio_delivery/conversion.rs"]
+mod conversion;
 
 fn canvas(editor: &Documents, id: &str) -> Option<acacia_core::Entity> {
     editor
@@ -72,4 +74,43 @@ fn asset_id(editor: &Documents, path: &'static str) -> String {
         })
         .unwrap()
         .unwrap_or_else(|| panic!("no asset at {path}"))
+}
+
+fn settle_on(editor: &mut Documents, id: &'static str, text: &str) {
+    editor.settle(&format!("{id} shows {text:?}"), |editor| {
+        editor.shown(id) == text
+    });
+}
+
+fn settle_in(editor: &mut Documents, id: &'static str, part: &str) {
+    editor.settle(&format!("{id} names {part:?}"), |editor| {
+        editor.shown(id).contains(part)
+    });
+}
+
+fn disk(editor: &Documents, path: &str) -> String {
+    std::fs::read_to_string(editor.project.path().join(path)).unwrap()
+}
+
+/// Open the imported asset at `path` the way the asset browser does.
+fn open_asset(editor: &mut Documents, path: &str) {
+    let owned = path.to_owned();
+    let opened = editor
+        .thread
+        .handle()
+        .with_services(move |services| {
+            let asset = services
+                .session()
+                .borrow()
+                .snapshot()
+                .assets
+                .iter()
+                .find(|asset| asset.path == owned)
+                .cloned()
+                .ok_or_else(|| format!("no asset at {owned}"))?;
+            services.open_asset_in_extension_window(&asset)
+        })
+        .unwrap();
+    assert_eq!(opened, Ok(true));
+    run_until_idle(&mut editor.app);
 }

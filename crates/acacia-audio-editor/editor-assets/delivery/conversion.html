@@ -1,0 +1,32 @@
+<html>
+  <body>
+    <div id="audio-conversion">
+      <div id="audio-doc-chrome">
+        <label id="audio-doc-title"></label>
+        <label id="audio-doc-status"></label>
+        <button id="audio-doc-save">Save</button>
+        <button id="audio-doc-reload">Reload</button>
+        <button id="audio-doc-undo">Undo</button>
+        <button id="audio-doc-redo">Redo</button>
+        <button id="audio-doc-next-panel">Next Panel</button>
+        <button id="audio-doc-close">Close</button>
+        <label id="audio-doc-diagnostics"></label>
+      </div>
+      <label>Name</label>
+      <input id="conversion-name" />
+      <label>Target (empty for the profile's own settings)</label>
+      <input id="conversion-target" />
+      <button id="conversion-remove-target">Remove Override</button>
+      <label>Codec (Wav, Opus, Flac, Qoa, Mp3)</label>
+      <input id="conversion-codec" />
+      <label>Channels (empty keeps the source's)</label>
+      <input id="conversion-channels" />
+      <label>Sample Rate (empty keeps the source's)</label>
+      <input id="conversion-sample-rate" />
+      <label>Quality (0 to 1)</label>
+      <input id="conversion-quality" />
+      <label>Opus always decodes at 48 kHz. Conversion drops WAV cue and loop metadata.</label>
+      <label id="conversion-targets"></label>
+    </div>
+  </body>
+</html>
