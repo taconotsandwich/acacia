@@ -435,7 +435,10 @@ impl AuthoringSettingsProvider for AudioConfig {
                             key: "sample_rate".to_string(),
                             label: "Sample Rate".to_string(),
                             field_type: SettingsFieldType::Int,
-                            tooltip: Some("Audio output sample rate in Hz".to_string()),
+                            tooltip: Some(
+                                "Audio output sample rate in Hz; takes effect when the output restarts"
+                                    .to_string(),
+                            ),
                             range: None,
                             variants: None,
                         },
@@ -444,7 +447,7 @@ impl AuthoringSettingsProvider for AudioConfig {
                             label: "Buffer Size".to_string(),
                             field_type: SettingsFieldType::Int,
                             tooltip: Some(
-                                "Requested audio callback size in frames; the device may clamp it"
+                                "Requested audio callback size in frames; the device may clamp it; takes effect when the output restarts"
                                     .to_string(),
                             ),
                             range: None,
@@ -454,7 +457,10 @@ impl AuthoringSettingsProvider for AudioConfig {
                             key: "command_queue_capacity".to_string(),
                             label: "Command Queue Capacity".to_string(),
                             field_type: SettingsFieldType::Int,
-                            tooltip: Some("Maximum pending game-thread audio commands".to_string()),
+                            tooltip: Some(
+                                "Maximum pending game-thread audio commands; takes effect when the output restarts"
+                                    .to_string(),
+                            ),
                             range: None,
                             variants: None,
                         },

@@ -1,6 +1,8 @@
 //! The mixer: the buses project settings declare, edited through the settings
 //! journal. No bus state lives outside `settings/project/audio_mixer.acaciadata`.
 
+mod output;
+mod output_panel;
 mod panel;
 mod plans;
 
@@ -8,6 +10,8 @@ use acacia_editor_rs::{EditorGui, EditorWindow, WindowHandle, editor_window};
 
 use crate::document::{DocumentDeck, MIXER_SETTINGS_PATH};
 
+pub use output::{OutputChoice, OutputEntry, OutputHost, SystemOutputHost, Trial};
+pub use output_panel::set_output_host;
 pub use panel::MIXER_DATA_TYPE;
 pub use plans::{
     MASTER_BUS, load_mixer, plan_add_bus, plan_remove_bus, plan_rename_bus, plan_set_volume,
@@ -35,6 +39,7 @@ impl EditorWindow for AudioMixerWindow {
     fn on_update(&mut self, window: &WindowHandle) -> Result<(), String> {
         if let Some(gui) = self.gui.clone() {
             self.deck.update(&gui, window);
+            output_panel::update(&gui)?;
         }
         Ok(())
     }
