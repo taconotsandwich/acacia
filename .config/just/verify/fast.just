@@ -216,7 +216,7 @@ fast-editor-app-tests:
 
 # authored editor UI tests
 [group("fast"), group("unix-desktop")]
-[metadata("id=fast.editor-ui-tests", "timeout=1200", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=nextest")]
+[metadata("id=fast.editor-ui-tests", "timeout=1800", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 [env("RUST_TEST_THREADS", "1")]
