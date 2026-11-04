@@ -17,7 +17,7 @@ pub(super) fn load_and_wire(
     plugins: &[ResolvedNativePlugin],
 ) -> Result<(), PlayError> {
     for plugin in plugins {
-        if plugin.carries_rust_scripts {
+        if plugin.links_script_api {
             continue;
         }
         // The refusal names the package (what the user typed into Cargo.toml),

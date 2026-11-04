@@ -99,7 +99,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             if rust_scripting_product {
                 *selected
             } else {
-                plugin.carries_rust_scripts
+                plugin.links_script_api
             }
         })
         .count();
@@ -138,7 +138,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         }
     }
 
-    for (plugin, carries_rust_scripts) in plugins {
+    for (plugin, links_script_api) in plugins {
         let key = &plugin.key;
         let crate_dir = &plugin.crate_dir;
         let parsed = &plugin.cargo_manifest;
@@ -162,7 +162,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             continue;
         }
 
-        if carries_rust_scripts {
+        if links_script_api {
             continue;
         }
 

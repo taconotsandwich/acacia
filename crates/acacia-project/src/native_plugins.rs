@@ -28,7 +28,10 @@ pub struct ResolvedNativePlugin {
     pub crate_dir: PathBuf,
     pub workspace_root: PathBuf,
     pub cargo_manifest: toml::Value,
-    pub carries_rust_scripts: bool,
+    /// Whether `acacia-script-rs` is in this crate's resolved graph. That makes
+    /// Play link the crate statically, and says nothing else: the crate may
+    /// declare no scripts, and it may also export C functions.
+    pub links_script_api: bool,
     pub features: crate::native_plugin_features::NativePluginFeatures,
 }
 
@@ -47,7 +50,7 @@ impl ResolvedNativePlugin {
     /// Explicit test builds also link crates whose script API is optional.
     /// This does not change the resolved ordinary gameplay graph.
     pub fn needs_script_host(&self, project_tests: bool) -> bool {
-        self.carries_rust_scripts || (project_tests && self.declares_test_feature())
+        self.links_script_api || (project_tests && self.declares_test_feature())
     }
 
     pub fn declares_cdylib(&self) -> bool {
@@ -266,7 +269,7 @@ pub fn resolve_native_plugins_for_target(
             deadline,
             should_cancel,
         )?;
-        plugin.carries_rust_scripts = scripts;
+        plugin.links_script_api = scripts;
         plugin.workspace_root = workspace_root.into_std_path_buf();
     }
     Ok(plugins)
@@ -334,7 +337,7 @@ fn resolve_native_plugins_at(
                 workspace_root: crate_dir.clone(),
                 crate_dir,
                 cargo_manifest,
-                carries_rust_scripts: false,
+                links_script_api: false,
                 features: dependency.cargo.clone(),
             })
         })

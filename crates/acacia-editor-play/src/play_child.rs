@@ -310,7 +310,7 @@ fn project_has_rust_scripts(project_root: &Path) -> Result<bool, PlayError> {
         &|| false,
     )
     .map_err(|error| PlayError::backend(error.to_string()))?;
-    Ok(plugins.iter().any(|plugin| plugin.carries_rust_scripts))
+    Ok(plugins.iter().any(|plugin| plugin.links_script_api))
 }
 
 fn project_executable(project_root: &Path) -> Result<PathBuf, PlayError> {

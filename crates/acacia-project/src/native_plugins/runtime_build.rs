@@ -29,12 +29,12 @@ pub fn build_runtime_plugins(
         })?;
     let scripts = plugins
         .iter()
-        .filter(|plugin| plugin.carries_rust_scripts)
+        .filter(|plugin| plugin.links_script_api)
         .cloned()
         .collect::<Vec<_>>();
     let mut artifacts = Vec::with_capacity(plugins.len());
     for plugin in plugins {
-        if plugin.carries_rust_scripts {
+        if plugin.links_script_api {
             continue;
         }
         if should_cancel() {

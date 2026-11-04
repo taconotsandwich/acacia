@@ -162,7 +162,7 @@ fn build(project: &Path) -> Build {
     let scripts = resolve_native_plugins(&project, &manifest, None, &|| false)
         .unwrap()
         .into_iter()
-        .filter(|plugin| plugin.carries_rust_scripts)
+        .filter(|plugin| plugin.links_script_api)
         .collect::<Vec<_>>();
     let image = ProjectImageBuild::generate(
         &project,

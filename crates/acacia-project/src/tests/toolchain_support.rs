@@ -69,7 +69,7 @@ pub(crate) fn plugin(root: &std::path::Path) -> crate::native_plugins::ResolvedN
         crate_dir: root.join("../scripts"),
         workspace_root: root.join(".."),
         cargo_manifest: toml::from_str("[features]\nserver = []\n").unwrap(),
-        carries_rust_scripts: false,
+        links_script_api: false,
         features: Default::default(),
     }
 }

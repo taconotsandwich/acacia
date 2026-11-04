@@ -34,7 +34,7 @@ impl RustDeclarationProducer {
             &|| false,
         )
         .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
-        if !plugins.iter().any(|plugin| plugin.carries_rust_scripts) {
+        if !plugins.iter().any(|plugin| plugin.links_script_api) {
             return Ok(None);
         }
         let image =

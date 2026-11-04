@@ -85,7 +85,7 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
     }
 
     for plugin in plugins {
-        let artifact = if plugin.carries_rust_scripts {
+        let artifact = if plugin.links_script_api {
             // Identical executable bytes reuse an immutable image, whose
             // timestamp can predate the sources of a successful rebuild.
             image_root(project_dir).join("current.json")
@@ -97,7 +97,7 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
                 plugin: plugin.package_name,
             };
         };
-        if plugin.carries_rust_scripts
+        if plugin.links_script_api
             && let Err(reason) = ProjectPlayImage::load(project_dir)
         {
             return NativePluginBuildState::InvalidImage {
