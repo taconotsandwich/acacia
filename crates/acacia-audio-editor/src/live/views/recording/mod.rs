@@ -1,4 +1,4 @@
-//! The recording window: a capture of what a game does, which replays exactly if
+//! The capture window: a capture of what a game does, which replays exactly if
 //! it is whole, and looks at what a game reports, which never can.
 
 mod file;
@@ -26,7 +26,7 @@ acacia_editor_rs::package_asset!("live/recording.html");
 const DOCUMENT: &str = "package://acacia-audio/live/recording.html";
 
 #[derive(Default)]
-pub struct AudioRecordingWindow {
+pub struct AudioCaptureWindow {
     gui: Option<EditorGui<Self>>,
     project: Option<PathBuf>,
     live: Option<LiveLink>,
@@ -35,7 +35,7 @@ pub struct AudioRecordingWindow {
     shown: Shown,
 }
 
-impl AudioRecordingWindow {
+impl AudioCaptureWindow {
     fn bind_click(gui: &EditorGui<Self>, id: &str, act: fn(&mut Self)) -> Result<(), String> {
         gui.on_action(id, move |window, _, action| {
             if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
@@ -48,11 +48,11 @@ impl AudioRecordingWindow {
 }
 
 #[editor_window(
-    id = "acacia-audio.recording",
-    title = "Audio Recording",
+    id = "acacia-audio.capture",
+    title = "Audio Capture",
     category = "Audio"
 )]
-impl EditorWindow for AudioRecordingWindow {
+impl EditorWindow for AudioCaptureWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
         self.gui = Some(gui.clone());
         let context = EditorContext::current()?;

@@ -1,10 +1,10 @@
-//! The recording window on a game: a capture from its own buttons, proven by
+//! The capture window on a game: a capture from its own buttons, proven by
 //! replaying it, and looks that it will not call a replay.
 
 use super::game::{Game, click, editor, enter_play, exit_play, type_into};
 use crate::*;
 
-const WINDOW: &str = "acacia-audio.recording";
+const WINDOW: &str = "acacia-audio.capture";
 const STATUS: &str = "recording-status";
 const VERDICT: &str = "recording-verdict";
 const DETAIL: &str = "recording-detail";
