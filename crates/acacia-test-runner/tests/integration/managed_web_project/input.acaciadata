@@ -1,0 +1,12 @@
+type = "InputSettings"
+log_capacity = 120
+
+[input.schemes.KeyboardMouse]
+requires = ["Keyboard", "Mouse"]
+default = true
+
+[input.schemes.Gamepad]
+requires = ["Gamepad"]
+
+[input.schemes.Touch]
+requires = ["TouchScreen"]

@@ -38,6 +38,68 @@ fn managed_cases_execute_in_the_browser_player_with_packed_assets() {
 }
 
 #[test]
+#[ignore = "publishes a browser-wasm managed project and drains real scheme changes in a fresh headless browser"]
+fn managed_scheme_changes_drain_in_the_browser_player() {
+    let temporary = project_support::QualificationDirectory::new(
+        "ACACIA_MANAGED_WEB_TEST_PROJECT",
+        "ManagedTestProject",
+    );
+    let project = &temporary.project;
+    managed_project::create_project(project);
+    let manifest_path = project.join("acacia.toml");
+    let manifest = std::fs::read_to_string(&manifest_path).unwrap();
+    std::fs::write(
+        &manifest_path,
+        manifest.replace(
+            "enabled = [\"acacia-script-cs\", \"acacia-input\"]",
+            "enabled = [\"acacia-script-cs\", \"acacia-input\", \"acacia-window\", \"acacia-platform-web\"]",
+        ),
+    )
+    .unwrap();
+    for (relative, source) in [
+        (
+            "assets/scripts/csharp/Tests/ManagedCases.cs",
+            include_str!("managed_web_project/ManagedSchemeCase.cs"),
+        ),
+        (
+            "settings/project/input.acaciadata",
+            include_str!("managed_web_project/input.acaciadata"),
+        ),
+    ] {
+        let path = project.join(relative);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, source).unwrap();
+    }
+    eprintln!(
+        "Managed browser scheme qualification: {}",
+        project.display()
+    );
+    let runner = project_support::runner();
+    let cases = runner
+        .discover(project, Default::default())
+        .expect("discover the authored scheme case");
+    assert_eq!(cases.len(), 1, "{cases:#?}");
+    import_worker::stage_fresh_import_worker(project);
+
+    let mut request = TestRunRequest::new(project);
+    request.host = Some(TestHost::Player);
+    request.target = TestTarget::Web;
+    let report = runner
+        .run(&request, |_| {})
+        .expect("drain browser scheme changes");
+    assert_eq!(report.results.len(), 1, "{report:#?}");
+    let result = &report.results[0];
+    assert!(result.passed(), "{result:#?}");
+    assert!(
+        result
+            .observations
+            .iter()
+            .any(|entry| entry.name == "records_in_one_drain" && entry.value == 3),
+        "{result:#?}"
+    );
+}
+
+#[test]
 #[ignore = "publishes a rendering3d browser Player and verifies live GPU frame evidence"]
 fn managed_camera_frames_are_captured_in_the_browser_player() {
     capture_camera_frames(false);
