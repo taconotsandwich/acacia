@@ -479,7 +479,7 @@ impl ResolvedTarget {
 
     pub(super) fn ownership_keys(&self) -> impl Iterator<Item = (u64, u64)> {
         use core::hash::{Hash, Hasher};
-        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        let mut hasher = OwnerHasher::default();
         self.entity().hash(&mut hasher);
         let range = self
             .physical_range()
@@ -491,6 +491,12 @@ impl ResolvedTarget {
         let owner = hasher.finish();
         // Hash collisions only add candidates: overlaps still decides conflicts.
         range.map(move |word| (owner, word))
+    }
+
+    pub(super) fn ownership_key_count(&self) -> usize {
+        self.physical_range().map_or(0, |(_, start, length)| {
+            ((start + length).div_ceil(4) - start / 4) as usize
+        })
     }
 
     fn physical_range(&self) -> Option<(PhysicalOwner<'_>, u64, u64)> {
@@ -600,6 +606,24 @@ impl ResolvedTarget {
             #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
             TargetBinding::Transform { .. } => None,
             TargetBinding::Named(_) => None,
+        }
+    }
+}
+
+#[derive(Default)]
+struct OwnerHasher(u64);
+
+impl core::hash::Hasher for OwnerHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for chunk in bytes.chunks(8) {
+            let mut word = [0; 8];
+            word[..chunk.len()].copy_from_slice(chunk);
+            self.0 = (self.0.rotate_left(5) ^ u64::from_ne_bytes(word))
+                .wrapping_mul(0x9E37_79B9_7F4A_7C15);
         }
     }
 }

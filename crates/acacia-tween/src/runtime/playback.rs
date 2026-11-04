@@ -57,6 +57,7 @@ pub(super) struct Node {
     pub subtree_end: usize,
     pub offsets: Vec<GroupOffset>,
     pub warp: Option<Arc<super::warp::TimeWarp>>,
+    pub(super) owned_entries: super::ownership_index::OwnedEntries,
 }
 
 impl Node {
@@ -114,6 +115,8 @@ pub(super) struct Playback {
     pub(super) phase: crate::TweenUpdatePhase,
     pub(super) has_callbacks: bool,
     root_duration: f64,
+    /// Physical words this root may write, as counted by the ownership index.
+    pub(super) ownership_keys: usize,
     /// Leaves still to claim their targets. Once zero, a step has nothing to activate.
     pub(super) pending_activations: usize,
     /// Whether any node has released ownership and may still need its final write.
@@ -242,6 +245,7 @@ impl Playback {
             phase,
             has_callbacks,
             root_duration,
+            ownership_keys: 0,
             pending_activations,
             has_end_candidates: false,
         };

@@ -112,7 +112,8 @@ impl TweenRuntime {
             node.owned = true;
             node.write_enabled = true;
             if let NodeContent::Leaf { target, .. } = &node.content {
-                self.ownership.activate(id, index, target);
+                self.ownership
+                    .activate(id, index, target, &mut node.owned_entries);
             }
             if let NodeContent::Leaf {
                 baseline: saved, ..

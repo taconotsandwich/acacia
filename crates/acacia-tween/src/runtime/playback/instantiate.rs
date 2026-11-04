@@ -73,5 +73,6 @@ pub(super) fn instantiate_node(
         subtree_end: template.subtree_end,
         offsets: Vec::new(),
         warp: template.warp.clone(),
+        owned_entries: Default::default(),
     })
 }

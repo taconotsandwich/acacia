@@ -80,7 +80,7 @@ fn admit_nodes(
     live.live_outputs += outputs;
     live.live_callback_nodes += outputs + markers;
     let queues = live.provision();
-    live.ownership.insert(id, &playback);
+    live.ownership.insert(&mut playback);
     live.domain_order.insert(id, playback.clock, playback.phase);
     let allocated = live
         .playbacks
