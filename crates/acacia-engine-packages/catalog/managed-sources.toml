@@ -334,11 +334,13 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-behavior"]]
 files = [
+  "Behavior/BehaviorContractException.cs",
   "Behavior/BehaviorDebug.cs",
   "Behavior/BehaviorDescriptor.cs",
   "Behavior/BehaviorEnums.cs",
   "Behavior/BehaviorFeedbackEventArgs.cs",
   "Behavior/BehaviorGraphAsset.cs",
+  "Behavior/BehaviorGraphBinary.cs",
   "Behavior/BehaviorGraphShapeValidator.cs",
   "Behavior/BehaviorGuards.cs",
   "Behavior/BehaviorNativeBinding.cs",
@@ -347,7 +349,10 @@ files = [
   "Behavior/BehaviorRunner.cs",
   "Behavior/BehaviorSnapshotParser.cs",
   "Behavior/BehaviorStateChangedEventArgs.cs",
+  "Behavior/BehaviorTask.cs",
+  "Behavior/BehaviorTaskConfig.cs",
   "Behavior/BehaviorTaskExitEventArgs.cs",
+  "Behavior/BehaviorTaskType.cs",
   "Behavior/Blackboard.cs",
   "Behavior/BtNode.cs",
   "Behavior/GraphBuilder.cs",
@@ -355,6 +360,7 @@ files = [
   "Behavior/LeafAttributes.cs",
   "Behavior/LeafCatalog.cs",
   "Behavior/LeafTable.cs",
+  "Gameplay/AgentBrain.Graph.cs",
   "Gameplay/AgentBrain.cs",
 ]
 

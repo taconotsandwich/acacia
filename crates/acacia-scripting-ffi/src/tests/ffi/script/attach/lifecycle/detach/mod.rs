@@ -421,7 +421,7 @@ fn detach_behavior_vm() -> BehaviorVm {
 #[cfg(feature = "acacia-behavior")]
 fn detach_behavior_graph() -> Vec<u8> {
     let mut bytes = b"ACBG".to_vec();
-    bytes.extend_from_slice(&1_u16.to_le_bytes());
+    bytes.extend_from_slice(&2_u16.to_le_bytes());
     bytes.extend_from_slice(&0_u16.to_le_bytes());
     bytes.push(0);
     push_behavior_string(&mut bytes, "Root");
@@ -434,6 +434,7 @@ fn detach_behavior_graph() -> Vec<u8> {
     bytes.push(0);
     bytes.extend_from_slice(&(-1_i32).to_le_bytes());
     bytes.extend_from_slice(&0_f32.to_le_bytes());
+    bytes.push(0);
     bytes.extend_from_slice(&0_u32.to_le_bytes());
     bytes
 }

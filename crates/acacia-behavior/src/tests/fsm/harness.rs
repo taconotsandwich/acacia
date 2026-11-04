@@ -306,7 +306,7 @@ fn compile_graph(
     }
 
     let mut bytes = b"ACBG".to_vec();
-    write_u16(&mut bytes, 1);
+    write_u16(&mut bytes, 2);
     write_u16(&mut bytes, 0);
     write_optional_string(&mut bytes, None);
     write_string(&mut bytes, "Root");

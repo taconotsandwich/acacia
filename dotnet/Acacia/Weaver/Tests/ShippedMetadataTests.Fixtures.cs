@@ -16,6 +16,7 @@ public sealed partial class ShippedMetadataTests
         string? behaviorManifest,
         string? dataManifest,
         string? descriptorManifest,
+        string? behaviorTaskManifest,
         bool poisonInitializers)
     {
         string dataFullName = assemblyName + ".Data";
@@ -97,6 +98,13 @@ public sealed partial class ShippedMetadataTests
             "GeneratedDescriptorManifest",
             "DescriptorManifestJsonLiteral",
             descriptorManifest ?? defaultDescriptor,
+            poisonInitializers);
+        AddLiteralType(
+            module,
+            "Acacia.Generated",
+            "BehaviorTaskManifest",
+            "Json",
+            behaviorTaskManifest ?? EmptyBehaviorTaskManifest,
             poisonInitializers);
 
         static string FieldRoot(string name)
@@ -388,4 +396,6 @@ public sealed partial class ShippedMetadataTests
     private const string EmptyDataManifest = "{\"schemaVersion\":1,\"types\":[]}";
     private const string EmptyDescriptorManifest =
         "{\"schemaVersion\":1,\"components\":[]}";
+    private const string EmptyBehaviorTaskManifest =
+        "{\"schemaVersion\":1,\"tasks\":[],\"leaves\":[]}";
 }

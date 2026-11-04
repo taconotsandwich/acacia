@@ -5,14 +5,19 @@ namespace Acacia.Engine.Behavior;
 
 internal readonly struct BehaviorOwnerIdentity
 {
-    private BehaviorOwnerIdentity(Entity entity, ulong scriptTypeId, ulong attachmentIdentity)
+    private BehaviorOwnerIdentity(Type ownerType, Entity entity, ulong scriptTypeId, ulong attachmentIdentity)
     {
+        OwnerType = ownerType;
         Entity = entity;
         ScriptTypeId = scriptTypeId;
         AttachmentIdentity = attachmentIdentity;
     }
 
+    internal Type OwnerType { get; }
+
     internal Entity Entity { get; }
+
+    internal EntityRef EntityRef => new(Entity);
 
     internal ulong ScriptTypeId { get; }
 
@@ -23,6 +28,7 @@ internal readonly struct BehaviorOwnerIdentity
         ArgumentNullException.ThrowIfNull(owner);
         ScriptOwnerKey key = owner.PacketOwnerKey;
         return new BehaviorOwnerIdentity(
+            owner.GetType(),
             new Entity { Bits = key.EntityBits },
             key.TypeId,
             key.TableOwnerId);
@@ -58,7 +64,8 @@ internal sealed class BehaviorGraphBinding
     internal static BehaviorGraphBinding Create(
         BehaviorGraphAsset asset,
         LeafTable leaves,
-        ulong revision)
+        ulong revision,
+        Type ownerType)
     {
         ArgumentNullException.ThrowIfNull(asset);
         ArgumentNullException.ThrowIfNull(leaves);
@@ -69,18 +76,36 @@ internal sealed class BehaviorGraphBinding
 
         BehaviorGraphDescriptor descriptor = asset.Descriptor
             ?? throw new InvalidOperationException("Behavior graph asset has no descriptor.");
-        var bindings = new BehaviorLeafBinding[asset.RequiredLeaves.Count];
-        for (var index = 0; index < bindings.Length; index++)
-        {
-            bindings[index] = BehaviorLeafBinding.Bind(asset.RequiredLeaves[index], leaves);
-        }
-
         return new BehaviorGraphBinding(
             descriptor,
             leaves,
             asset.ToRuntimeBytes(),
-            bindings,
+            BindLeaves(asset, leaves, ownerType),
             revision);
+    }
+
+    /// <summary>
+    /// Resolves every leaf the graph requires. All failures are reported together, before the graph
+    /// runs: a graph that binds has nothing left to discover at execution time.
+    /// </summary>
+    internal static BehaviorLeafBinding[] BindLeaves(
+        BehaviorGraphAsset asset,
+        LeafTable leaves,
+        Type ownerType)
+    {
+        var problems = new List<BehaviorBindingProblem>();
+        var bindings = new BehaviorLeafBinding[asset.RequiredLeaves.Count];
+        for (var index = 0; index < bindings.Length; index++)
+        {
+            bindings[index] = BehaviorLeafBinding.Bind(asset.RequiredLeaves[index], leaves, problems);
+        }
+
+        if (problems.Count > 0)
+        {
+            throw new BehaviorContractException(ownerType, asset, problems);
+        }
+
+        return bindings;
     }
 
     internal BehaviorLeafBinding GetLeaf(uint index, byte nativeKind)
@@ -153,14 +178,16 @@ internal readonly struct BehaviorLeafBinding
 {
     private BehaviorLeafBinding(
         LeafRequirement requirement,
-        Func<bool>? condition,
-        Func<LayerStatus>? task,
-        Action? action)
+        Func<bool>? condition = null,
+        Func<LayerStatus>? task = null,
+        Action? action = null,
+        Func<BehaviorTask>? taskFactory = null)
     {
         Requirement = requirement;
         Condition = condition;
         Task = task;
         Action = action;
+        TaskFactory = taskFactory;
     }
 
     internal LeafRequirement Requirement { get; }
@@ -171,24 +198,57 @@ internal readonly struct BehaviorLeafBinding
 
     internal Action? Action { get; }
 
-    internal static BehaviorLeafBinding Bind(LeafRequirement requirement, LeafTable leaves)
+    /// <summary>Creates the configured instance for one activation of a typed task leaf.</summary>
+    internal Func<BehaviorTask>? TaskFactory { get; }
+
+    internal static BehaviorLeafBinding Bind(
+        LeafRequirement requirement,
+        LeafTable leaves,
+        List<BehaviorBindingProblem> problems)
     {
         BehaviorGuards.RequireName(requirement.Name, nameof(requirement));
         BehaviorGuards.RequireLeafKind(requirement.Kind, nameof(requirement));
-        return requirement.Kind switch
+        if (requirement.Config is { } config)
         {
-            LeafKind.Condition when leaves.TryGetCondition(requirement.Name, out Func<bool> condition) =>
-                new BehaviorLeafBinding(requirement, condition, null, null),
-            LeafKind.Task when leaves.TryGetTask(requirement.Name, out Func<LayerStatus> task) =>
-                new BehaviorLeafBinding(requirement, null, task, null),
-            LeafKind.Action when leaves.TryGetAction(requirement.Name, out Action action) =>
-                new BehaviorLeafBinding(requirement, null, null, action),
-            _ => throw MissingLeaf(requirement),
-        };
+            return new BehaviorLeafBinding(
+                requirement,
+                taskFactory: BindTaskType(requirement, config, problems));
+        }
+
+        switch (requirement.Kind)
+        {
+            case LeafKind.Condition when leaves.TryGetCondition(requirement.Name, out Func<bool> condition):
+                return new BehaviorLeafBinding(requirement, condition: condition);
+            case LeafKind.Task when leaves.TryGetTask(requirement.Name, out Func<LayerStatus> task):
+                return new BehaviorLeafBinding(requirement, task: task);
+            case LeafKind.Action when leaves.TryGetAction(requirement.Name, out Action action):
+                return new BehaviorLeafBinding(requirement, action: action);
+            default:
+                problems.Add(new BehaviorBindingProblem(
+                    BehaviorBindingProblemKind.MissingLeaf,
+                    requirement,
+                    field: null,
+                    $"{requirement.Kind} '{requirement.Name}' is not defined; declare a matching " +
+                    "[Condition]/[Task]/[Action] method, or assign a graph that matches this brain."));
+                return default;
+        }
     }
 
-    private static ArgumentException MissingLeaf(LeafRequirement requirement) =>
-        new(
-            $"Behavior graph references missing {requirement.Kind} leaf '{requirement.Name}'.",
-            "leaves");
+    private static Func<BehaviorTask>? BindTaskType(
+        LeafRequirement requirement,
+        BehaviorTaskConfig config,
+        List<BehaviorBindingProblem> problems)
+    {
+        if (BehaviorTaskRegistry.TryGet(requirement.Name, out BehaviorTaskType? type))
+        {
+            return type.Bind(requirement, config, problems);
+        }
+
+        problems.Add(new BehaviorBindingProblem(
+            BehaviorBindingProblemKind.MissingTaskType,
+            requirement,
+            field: null,
+            $"Task type '{requirement.Name}' is not registered."));
+        return null;
+    }
 }

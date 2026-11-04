@@ -22,6 +22,8 @@ internal sealed partial class ManagedBehaviorOracle
     private ulong _graphRevision = 1;
     private ExitCause _teardownCause = ExitCause.Preempted;
     private List<Exception>? _exitFailures;
+    private readonly BehaviorTaskActivations _activations = new();
+    private Dictionary<LeafRequirement, Func<BehaviorTask>> _taskFactories;
 
     /// <summary>Initializes a test parity oracle for the supplied graph and leaves.</summary>
     public ManagedBehaviorOracle(BehaviorGraphDescriptor descriptor, LeafTable leaves)
@@ -29,8 +31,15 @@ internal sealed partial class ManagedBehaviorOracle
         _descriptor = descriptor ?? throw new ArgumentNullException(nameof(descriptor));
         _leaves = leaves ?? throw new ArgumentNullException(nameof(leaves));
         Validate(descriptor, leaves);
+        _taskFactories = BindTaskTypes(descriptor, leaves);
         _rootRuntime = BuildRegionRuntime(descriptor.RootRegion);
     }
+
+    /// <summary>Gets the entity typed tasks see as their owner.</summary>
+    public EntityRef Owner { get; init; }
+
+    /// <summary>Gets the blackboard typed tasks share across activations.</summary>
+    public Blackboard Blackboard { get; } = new();
 
     /// <summary>Raised after any FSM region within the oracle transitions between states.</summary>
     public event EventHandler<StateChangedEventArgs>? OnStateChanged;
@@ -98,6 +107,24 @@ internal sealed partial class ManagedBehaviorOracle
         });
     }
 
+    /// <summary>Retires the owner: activations end without reaching anything but their tasks.</summary>
+    public void ReleaseOwner()
+    {
+        if (Phase != ExecutionPhase.Active)
+        {
+            return;
+        }
+
+        Operate(() =>
+        {
+            _activations.ExitAll(
+                ExitCause.OwnerLost,
+                execution => TaskContext(execution, 0f),
+                HoldExitFailure);
+            Phase = ExecutionPhase.Stopped;
+        });
+    }
+
     /// <summary>Forces the root FSM region to the specified state.</summary>
     public void ForceState(string state) => ForceState(_descriptor.RootRegion, state);
 
@@ -141,6 +168,7 @@ internal sealed partial class ManagedBehaviorOracle
     {
         ArgumentNullException.ThrowIfNull(descriptor);
         Validate(descriptor, _leaves);
+        var taskFactories = BindTaskTypes(descriptor, _leaves);
 
         var previousRootState = (_rootRuntime as FsmRegionRuntime)?.CurrentState;
 
@@ -149,6 +177,7 @@ internal sealed partial class ManagedBehaviorOracle
             TearDown(ExitCause.Replaced);
             _pendingDelta = 0f;
             _descriptor = descriptor;
+            _taskFactories = taskFactories;
             _graphRevision++;
             _rootRuntime = BuildRegionRuntime(descriptor.RootRegion);
             Status = LayerStatus.Running;
@@ -199,6 +228,15 @@ internal sealed partial class ManagedBehaviorOracle
     {
         try
         {
+            _activations.Exit(TaskContext(execution, 0f), cause);
+        }
+        catch (Exception failure)
+        {
+            HoldExitFailure(failure);
+        }
+
+        try
+        {
             OnTaskExit?.Invoke(
                 this,
                 new TaskExitEventArgs(task, execution, status, cause, _graphRevision));
@@ -207,6 +245,28 @@ internal sealed partial class ManagedBehaviorOracle
         {
             HoldExitFailure(failure);
         }
+    }
+
+    private BehaviorTaskContext TaskContext(ulong execution, float deltaTime) =>
+        new(Owner, execution, deltaTime, Blackboard);
+
+    private Dictionary<LeafRequirement, Func<BehaviorTask>> BindTaskTypes(
+        BehaviorGraphDescriptor descriptor,
+        LeafTable leaves)
+    {
+        var factories = new Dictionary<LeafRequirement, Func<BehaviorTask>>();
+        foreach (BehaviorLeafBinding binding in BehaviorGraphBinding.BindLeaves(
+                     new BehaviorGraphAsset(descriptor),
+                     leaves,
+                     GetType()))
+        {
+            if (binding.TaskFactory is { } factory)
+            {
+                factories[binding.Requirement] = factory;
+            }
+        }
+
+        return factories;
     }
 
     private void HoldExitFailure(Exception failure) =>
@@ -381,7 +441,7 @@ internal sealed partial class ManagedBehaviorOracle
         switch (node.Kind)
         {
             case BtNodeKind.Task:
-                if (node.LeafName is null || !leaves.HasTask(node.LeafName))
+                if (node.LeafName is null || (node.TaskConfig is null && !leaves.HasTask(node.LeafName)))
                 {
                     throw new ArgumentException(
                         $"BT region '{region.Name}' references unknown task '{node.LeafName}'.");

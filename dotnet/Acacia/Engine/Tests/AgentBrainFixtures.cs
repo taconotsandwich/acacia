@@ -277,19 +277,7 @@ internal static class BrainTestHarness
             provider.BindLeaves(table);
         }
 
-        List<LeafRequirement>? missing = null;
-        foreach (var requirement in asset.RequiredLeaves)
-        {
-            if (!table.Contains(requirement.Name, requirement.Kind))
-            {
-                (missing ??= new List<LeafRequirement>()).Add(requirement);
-            }
-        }
-
-        if (missing is not null)
-        {
-            throw new BehaviorContractException(brain.GetType(), asset, missing);
-        }
+        BehaviorGraphBinding.BindLeaves(asset, table, brain.GetType());
 
         if (asset.TargetBrain is { Length: > 0 } targetBrain
             && !string.Equals(targetBrain, brain.GetType().FullName, StringComparison.Ordinal))

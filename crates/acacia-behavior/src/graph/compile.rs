@@ -12,7 +12,7 @@ const MAX_REFERENCE_DEPTH: usize = 1024;
 pub enum GraphError {
     #[error("behavior graph blob has an unexpected magic header")]
     InvalidMagic,
-    #[error("unsupported behavior graph blob version {0}; expected v1")]
+    #[error("unsupported behavior graph blob version {0}; expected v2")]
     UnsupportedVersion(u16),
     #[error("behavior graph blob ended unexpectedly")]
     UnexpectedEnd,
@@ -210,7 +210,7 @@ fn compile_actions(
 ) -> Result<Vec<LeafId>, GraphError> {
     names
         .iter()
-        .map(|name| compile_leaf(name, LeafKind::Action, leaves))
+        .map(|name| compile_leaf(name, LeafKind::Action, None, leaves))
         .collect()
 }
 
@@ -222,12 +222,19 @@ fn compile_bt(
 ) -> Result<BtNode, GraphError> {
     require_duration(raw.seconds, "behavior-tree duration")?;
     validate_bt_shape(region_name, raw)?;
+    if raw.config.is_some() && raw.kind != BtNodeKind::Task {
+        return Err(invalid(format!(
+            "{:?} node in region '{region_name}' carries task configuration",
+            raw.kind
+        )));
+    }
 
     let (leaf, region) = match raw.kind {
         BtNodeKind::Task => (
             Some(compile_leaf(
                 required_leaf_name(raw, region_name)?,
                 LeafKind::Task,
+                raw.config.as_deref(),
                 leaves,
             )?),
             None,
@@ -236,6 +243,7 @@ fn compile_bt(
             Some(compile_leaf(
                 required_leaf_name(raw, region_name)?,
                 LeafKind::Condition,
+                None,
                 leaves,
             )?),
             None,
@@ -358,19 +366,20 @@ fn compile_optional_leaf(
     kind: LeafKind,
     leaves: &mut Vec<LeafRequirement>,
 ) -> Result<Option<LeafId>, GraphError> {
-    name.map(|name| compile_leaf(name, kind, leaves))
+    name.map(|name| compile_leaf(name, kind, None, leaves))
         .transpose()
 }
 
 fn compile_leaf(
     name: &str,
     kind: LeafKind,
+    config: Option<&[u8]>,
     leaves: &mut Vec<LeafRequirement>,
 ) -> Result<LeafId, GraphError> {
     require_name(name, "leaf name")?;
     if let Some(index) = leaves
         .iter()
-        .position(|leaf| leaf.name == name && leaf.kind == kind)
+        .position(|leaf| leaf.name == name && leaf.kind == kind && leaf.config() == config)
     {
         return Ok(LeafId::from_index(index));
     }
@@ -378,6 +387,7 @@ fn compile_leaf(
     leaves.push(LeafRequirement {
         name: name.to_owned(),
         kind,
+        config: config.map(Box::from),
     });
     Ok(id)
 }

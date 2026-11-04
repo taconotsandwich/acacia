@@ -66,5 +66,6 @@ public sealed partial class ShippedMetadataTests
                     [new CanonicalReferenceImplementer(ForeignReferenceName, ForeignReferenceId)])]),
             EmptyBehaviorManifest,
             EmptyDataManifest,
-            EmptyDescriptorManifest);
+            EmptyDescriptorManifest,
+            EmptyBehaviorTaskManifest);
 }

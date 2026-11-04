@@ -409,6 +409,8 @@ pub fn generate_directory_build_props(
       <_AcaciaMetadataAssembly Include="$(TargetPath)" />
       <_AcaciaMetadataAssembly Include="@(ReferencePath)"
           Condition="'%(ReferencePath.ReferenceSourceTarget)' == 'ProjectReference' And '%(ReferencePath.Extension)' == '.dll' And '%(ReferencePath.Filename)' != 'Acacia.Engine'" />
+      <_AcaciaMetadataAssembly Include="@(ReferencePath)"
+          Condition="'%(ReferencePath.Filename)' == 'Acacia.Engine' And '%(ReferencePath.Extension)' == '.dll'" />
       <_AcaciaMetadataAssembly Include="@(_AcaciaImportMetadata)"
           Condition="'@(_AcaciaImportMetadata)' != ''" />
     </ItemGroup>

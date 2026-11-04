@@ -6,11 +6,18 @@
 // explicit-interface BindLeaves(LeafTable) body that registers each leaf as an
 // instance-bound method-group delegate (no reflection, AOT-safe), and a static
 // LeafCatalog array describing every leaf for the editor palette / validator.
+// A class marked [BehaviorTaskType] is the other kind of leaf; see the TaskTypes
+// part. Both reach the editor through the manifest in the Manifest part.
 //
 // Diagnostics:
 //   ACACIA201 - leaf method has the wrong signature for its attribute kind.
 //   ACACIA202 - two leaves in the same class resolve to the same name.
 //   ACACIA203 - a class with leaf methods is not declared partial.
+//   ACACIA204 - a [BehaviorTaskType] class cannot be created by generated code.
+//   ACACIA205 - a task type identifier is malformed or declared twice.
+//   ACACIA206 - a task configuration is not a readonly record struct of fields.
+//   ACACIA207 - a task configuration field has an unsupported type.
+//   ACACIA208 - a task configuration field has an unusable default.
 
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -24,7 +31,7 @@ using Microsoft.CodeAnalysis.Text;
 namespace Acacia.SourceGenerator
 {
     [Generator]
-    public class LeafBindingGenerator : IIncrementalGenerator
+    public partial class LeafBindingGenerator : IIncrementalGenerator
     {
         private const string ConditionAttributeName = "ConditionAttribute";
         private const string TaskAttributeName = "TaskAttribute";
@@ -74,32 +81,39 @@ namespace Acacia.SourceGenerator
 
             context.RegisterSourceOutput(collected, static (spc, items) =>
             {
-                // A `partial class` reaches the syntax provider once per declaration
-                // but resolves to a single symbol. Merge declarations by fully
-                // qualified name so we emit one provider + catalog per class and so
-                // leaves split across files all participate in duplicate detection.
-                Dictionary<string, LeafClassInfo> byFqn =
-                    new Dictionary<string, LeafClassInfo>(System.StringComparer.Ordinal);
-                foreach (LeafClassInfo? item in items)
-                {
-                    if (item == null)
-                        continue;
-                    if (byFqn.TryGetValue(item.FullyQualifiedName, out LeafClassInfo? existing))
-                    {
-                        existing.Leaves.AddRange(item.Leaves);
-                        existing.IsPartial = existing.IsPartial && item.IsPartial;
-                    }
-                    else
-                    {
-                        byFqn[item.FullyQualifiedName] = item.Clone();
-                    }
-                }
-
-                foreach (LeafClassInfo info in byFqn.Values)
+                foreach (LeafClassInfo info in MergeLeafClasses(items))
                 {
                     EmitForClass(spc, info);
                 }
             });
+
+            InitializeTaskTypes(context, collected);
+        }
+
+        private static IEnumerable<LeafClassInfo> MergeLeafClasses(ImmutableArray<LeafClassInfo?> items)
+        {
+            // A `partial class` reaches the syntax provider once per declaration
+            // but resolves to a single symbol. Merge declarations by fully
+            // qualified name so we emit one provider + catalog per class and so
+            // leaves split across files all participate in duplicate detection.
+            Dictionary<string, LeafClassInfo> byFqn =
+                new Dictionary<string, LeafClassInfo>(System.StringComparer.Ordinal);
+            foreach (LeafClassInfo? item in items)
+            {
+                if (item == null)
+                    continue;
+                if (byFqn.TryGetValue(item.FullyQualifiedName, out LeafClassInfo? existing))
+                {
+                    existing.Leaves.AddRange(item.Leaves);
+                    existing.IsPartial = existing.IsPartial && item.IsPartial;
+                }
+                else
+                {
+                    byFqn[item.FullyQualifiedName] = item.Clone();
+                }
+            }
+
+            return byFqn.Values;
         }
 
         private static bool IsCandidateClass(SyntaxNode node)

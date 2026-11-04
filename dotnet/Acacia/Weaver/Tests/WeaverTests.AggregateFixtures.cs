@@ -50,6 +50,12 @@ public sealed partial class WeaverTests
         AddShippedManifestLiteral(
             module,
             "Acacia.Generated",
+            "BehaviorTaskManifest",
+            "Json",
+            "{\"schemaVersion\":1,\"tasks\":[],\"leaves\":[]}");
+        AddShippedManifestLiteral(
+            module,
+            "Acacia.Generated",
             "BehaviorManifest",
             "Json",
             JsonSerializer.Serialize(new

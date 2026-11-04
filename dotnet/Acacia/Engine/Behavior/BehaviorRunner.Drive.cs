@@ -71,6 +71,10 @@ public sealed partial class BehaviorRunner
                     next = ContinueEventNative();
                     break;
                 case YieldFeedback:
+                    _activations.Feedback(
+                        TaskContext(next.Execution, deltaTime: 0f),
+                        next.OutcomeKind,
+                        next.OutcomeValue);
                     OnFeedback?.Invoke(
                         this,
                         new FeedbackEventArgs(next.Execution, next.OutcomeKind, next.OutcomeValue));
@@ -153,13 +157,12 @@ public sealed partial class BehaviorRunner
 
     private LayerStatus InvokeTask(BehaviorLeafBinding leaf, bool justEntered)
     {
-        Func<LayerStatus> task = leaf.Task
-            ?? throw new InvalidOperationException(
-                $"Task leaf '{leaf.Requirement.Name}' has no bound delegate.");
         _leafJustEntered = justEntered;
         try
         {
-            LayerStatus result = task();
+            LayerStatus result = leaf.TaskFactory is { } factory
+                ? _activations.Tick(factory, TaskContext(_leafExecution, _leafDeltaTime))
+                : RequireTask(leaf)();
             BehaviorGuards.RequireLayerStatus(result, "taskResult");
             return result;
         }
@@ -168,6 +171,20 @@ public sealed partial class BehaviorRunner
             _leafJustEntered = false;
         }
     }
+
+    private static Func<LayerStatus> RequireTask(BehaviorLeafBinding leaf) =>
+        leaf.Task
+            ?? throw new InvalidOperationException(
+                $"Task leaf '{leaf.Requirement.Name}' has no bound delegate.");
+
+    private BehaviorTaskContext TaskContext(ulong execution, float deltaTime) =>
+        new(_owner.EntityRef, execution, deltaTime, _blackboard);
+
+    private void ExitActivations(ExitCause cause) =>
+        _activations.ExitAll(
+            cause,
+            execution => TaskContext(execution, deltaTime: 0f),
+            failure => (_exitFailures ??= new List<Exception>()).Add(failure));
 
     private FfiBehaviorYield ResumeAction(BehaviorLeafBinding leaf)
     {
@@ -227,6 +244,15 @@ public sealed partial class BehaviorRunner
             ReadStatus(exit.Status, "task exit"),
             ReadExitCause(exit.Cause),
             binding.Revision);
+        try
+        {
+            _activations.Exit(TaskContext(exit.Execution, deltaTime: 0f), args.Cause);
+        }
+        catch (Exception failure)
+        {
+            (_exitFailures ??= new List<Exception>()).Add(failure);
+        }
+
         try
         {
             OnTaskExit?.Invoke(this, args);

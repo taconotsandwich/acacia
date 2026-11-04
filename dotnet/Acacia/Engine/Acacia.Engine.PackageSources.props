@@ -302,11 +302,13 @@
     <Compile Include="AudioVoice.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR'))))">
+    <Compile Include="Behavior/BehaviorContractException.cs" />
     <Compile Include="Behavior/BehaviorDebug.cs" />
     <Compile Include="Behavior/BehaviorDescriptor.cs" />
     <Compile Include="Behavior/BehaviorEnums.cs" />
     <Compile Include="Behavior/BehaviorFeedbackEventArgs.cs" />
     <Compile Include="Behavior/BehaviorGraphAsset.cs" />
+    <Compile Include="Behavior/BehaviorGraphBinary.cs" />
     <Compile Include="Behavior/BehaviorGraphShapeValidator.cs" />
     <Compile Include="Behavior/BehaviorGuards.cs" />
     <Compile Include="Behavior/BehaviorNativeBinding.cs" />
@@ -315,7 +317,10 @@
     <Compile Include="Behavior/BehaviorRunner.cs" />
     <Compile Include="Behavior/BehaviorSnapshotParser.cs" />
     <Compile Include="Behavior/BehaviorStateChangedEventArgs.cs" />
+    <Compile Include="Behavior/BehaviorTask.cs" />
+    <Compile Include="Behavior/BehaviorTaskConfig.cs" />
     <Compile Include="Behavior/BehaviorTaskExitEventArgs.cs" />
+    <Compile Include="Behavior/BehaviorTaskType.cs" />
     <Compile Include="Behavior/Blackboard.cs" />
     <Compile Include="Behavior/BtNode.cs" />
     <Compile Include="Behavior/GraphBuilder.cs" />
@@ -323,6 +328,7 @@
     <Compile Include="Behavior/LeafAttributes.cs" />
     <Compile Include="Behavior/LeafCatalog.cs" />
     <Compile Include="Behavior/LeafTable.cs" />
+    <Compile Include="Gameplay/AgentBrain.Graph.cs" />
     <Compile Include="Gameplay/AgentBrain.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS'))))">

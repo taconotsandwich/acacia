@@ -3,7 +3,7 @@ use crate::{AbortPolicy, BtNodeKind, LayerStatus, ParallelPolicy, RegionKind, Ro
 use super::GraphError;
 
 const MAGIC: &[u8; 4] = b"ACBG";
-const BEHAVIOR_GRAPH_V1: u16 = 1;
+const BEHAVIOR_GRAPH_V2: u16 = 2;
 const MAX_BT_DEPTH: usize = 1024;
 
 pub(super) struct RawGraph {
@@ -56,6 +56,7 @@ pub(super) struct RawBtNode {
     pub abort_policy: AbortPolicy,
     pub repeat_count: i32,
     pub seconds: f32,
+    pub config: Option<Vec<u8>>,
 }
 
 pub(super) fn read(bytes: &[u8]) -> Result<RawGraph, GraphError> {
@@ -64,7 +65,7 @@ pub(super) fn read(bytes: &[u8]) -> Result<RawGraph, GraphError> {
         return Err(GraphError::InvalidMagic);
     }
     let version = reader.read_u16()?;
-    if version != BEHAVIOR_GRAPH_V1 {
+    if version != BEHAVIOR_GRAPH_V2 {
         return Err(GraphError::UnsupportedVersion(version));
     }
     let root_completion = root_completion(reader.read_u16()?)?;
@@ -157,6 +158,7 @@ fn read_bt_node(reader: &mut Reader<'_>, depth: usize) -> Result<RawBtNode, Grap
     let abort_policy = read_abort_policy(reader.read_u8()?)?;
     let repeat_count = reader.read_i32()?;
     let seconds = reader.read_f32()?;
+    let config = reader.read_nullable_bytes()?;
     let child_count = reader.read_count("BT child")?;
     let mut children = Vec::with_capacity(child_count);
     for _ in 0..child_count {
@@ -170,6 +172,7 @@ fn read_bt_node(reader: &mut Reader<'_>, depth: usize) -> Result<RawBtNode, Grap
         abort_policy,
         repeat_count,
         seconds,
+        config,
     })
 }
 
@@ -295,6 +298,17 @@ impl<'a> Reader<'a> {
         match self.read_u8()? {
             0 => Ok(None),
             1 => self.read_string().map(Some),
+            value => Err(GraphError::InvalidPresence(value)),
+        }
+    }
+
+    fn read_nullable_bytes(&mut self) -> Result<Option<Vec<u8>>, GraphError> {
+        match self.read_u8()? {
+            0 => Ok(None),
+            1 => {
+                let length = self.read_u32()? as usize;
+                self.read_exact(length).map(|bytes| Some(bytes.to_vec()))
+            }
             value => Err(GraphError::InvalidPresence(value)),
         }
     }

@@ -187,7 +187,7 @@ fn graph_bytes() -> Vec<u8> {
 
 fn header(root: &str, regions: u32) -> Vec<u8> {
     let mut bytes = b"ACBG".to_vec();
-    bytes.extend_from_slice(&1_u16.to_le_bytes());
+    bytes.extend_from_slice(&2_u16.to_le_bytes());
     bytes.extend_from_slice(&0_u16.to_le_bytes());
     bytes.push(0);
     write_string(&mut bytes, root);
@@ -211,6 +211,7 @@ fn write_node(bytes: &mut Vec<u8>, kind: BtNodeKind, reference: Option<&str>, ch
     bytes.push(AbortPolicy::None as u8);
     write_i32(bytes, -1);
     write_f32(bytes, 0.0);
+    bytes.push(0);
     write_u32(bytes, children);
 }
 

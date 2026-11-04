@@ -15,6 +15,8 @@ namespace Acacia.Engine.Behavior;
 public sealed partial class BehaviorRunner : IDisposable
 {
     private readonly BehaviorOwnerIdentity _owner;
+    private readonly Blackboard _blackboard;
+    private readonly BehaviorTaskActivations _activations = new();
     private ulong _handle;
     private BehaviorGraphBinding _active;
     private LeafTable _leafTable;
@@ -35,23 +37,30 @@ public sealed partial class BehaviorRunner : IDisposable
         LeafTable leaves)
         : this(
             BehaviorOwnerIdentity.Capture(owner),
-            BehaviorGraphBinding.Create(CreateAsset(descriptor), leaves, revision: 1))
+            BehaviorGraphBinding.Create(CreateAsset(descriptor), leaves, revision: 1, owner.GetType()),
+            new Blackboard())
     {
     }
 
     internal BehaviorRunner(
         AcaciaScript owner,
         BehaviorGraphAsset asset,
-        LeafTable leaves)
+        LeafTable leaves,
+        Blackboard blackboard)
         : this(
             BehaviorOwnerIdentity.Capture(owner),
-            BehaviorGraphBinding.Create(asset, leaves, revision: 1))
+            BehaviorGraphBinding.Create(asset, leaves, revision: 1, owner.GetType()),
+            blackboard)
     {
     }
 
-    private BehaviorRunner(BehaviorOwnerIdentity owner, BehaviorGraphBinding initial)
+    private BehaviorRunner(
+        BehaviorOwnerIdentity owner,
+        BehaviorGraphBinding initial,
+        Blackboard blackboard)
     {
         _owner = owner;
+        _blackboard = blackboard;
         _active = initial;
         _leafTable = initial.SourceLeaves;
         _handle = CreateNative(owner, initial.GraphBytes);
@@ -251,17 +260,21 @@ public sealed partial class BehaviorRunner : IDisposable
 
     /// <summary>
     /// Stops the execution for an owner lifecycle change. An owner the native side already retired has
-    /// released its execution, so there is nothing left to end.
+    /// released its execution without reporting exits, so only its typed tasks are left to end.
     /// </summary>
     internal void StopIfOwnerLive(ExitCause cause)
     {
         RequireMutable();
         StatusCode status = StopNative(cause, out FfiBehaviorYield next);
-        if (status != StatusCode.InvalidHandle && status != StatusCode.EntityDead)
+        if (status == StatusCode.InvalidHandle || status == StatusCode.EntityDead)
         {
-            ThrowIfNativeFailed(status, "Native behavior stop failed");
-            Drive(next);
+            ExitActivations(ExitCause.OwnerLost);
+            RethrowExitFailures();
+            return;
         }
+
+        ThrowIfNativeFailed(status, "Native behavior stop failed");
+        Drive(next);
     }
 
     /// <summary>Reads the phase unless the native side already retired the owner.</summary>
@@ -289,7 +302,8 @@ public sealed partial class BehaviorRunner : IDisposable
         var candidate = BehaviorGraphBinding.Create(
             CreateAsset(descriptor),
             _leafTable,
-            NextRevision());
+            NextRevision(),
+            _owner.OwnerType);
         return SwapPrepared(candidate, preserveState);
     }
 
@@ -299,7 +313,7 @@ public sealed partial class BehaviorRunner : IDisposable
         bool preserveState = false)
     {
         RequireMutable();
-        var candidate = BehaviorGraphBinding.Create(asset, leaves, NextRevision());
+        var candidate = BehaviorGraphBinding.Create(asset, leaves, NextRevision(), _owner.OwnerType);
         return SwapPrepared(candidate, preserveState);
     }
 
@@ -336,6 +350,8 @@ public sealed partial class BehaviorRunner : IDisposable
             ulong handle = _handle;
             _handle = 0;
 
+            // Only a stop that failed partway leaves anything here.
+            ExitActivations(ExitCause.Cancelled);
             StatusCode status = DestroyNative(handle);
             if (status != StatusCode.Ok &&
                 status != StatusCode.InvalidHandle &&
@@ -345,6 +361,7 @@ public sealed partial class BehaviorRunner : IDisposable
             }
 
             GC.SuppressFinalize(this);
+            RethrowExitFailures();
         }
     }
 

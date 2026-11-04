@@ -25,6 +25,7 @@ index_id!(LeafId);
 pub struct LeafRequirement {
     pub(crate) name: String,
     pub(crate) kind: LeafKind,
+    pub(crate) config: Option<Box<[u8]>>,
 }
 
 impl LeafRequirement {
@@ -34,6 +35,12 @@ impl LeafRequirement {
 
     pub fn kind(&self) -> LeafKind {
         self.kind
+    }
+
+    /// The node's typed configuration. The runtime carries these bytes without reading them: only
+    /// the managed binding that owns the task type can validate them.
+    pub fn config(&self) -> Option<&[u8]> {
+        self.config.as_deref()
     }
 }
 

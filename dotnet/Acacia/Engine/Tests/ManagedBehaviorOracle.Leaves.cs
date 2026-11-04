@@ -59,8 +59,6 @@ internal sealed partial class ManagedBehaviorOracle
 
             IsActive = true;
 
-            var task = Runner.RequireTask(Node.LeafName!);
-
             var prevName = Runner._activeLeafName;
             var prevEntered = Runner._activeLeafJustEntered;
             var prevExecution = Runner._activeLeafExecution;
@@ -70,7 +68,11 @@ internal sealed partial class ManagedBehaviorOracle
             LayerStatus status;
             try
             {
-                status = task();
+                status = Node.TaskConfig is { } config
+                    ? Runner._activations.Tick(
+                        Runner._taskFactories[new LeafRequirement(Node.LeafName!, LeafKind.Task, config)],
+                        Runner.TaskContext(_execution, dt))
+                    : Runner.RequireTask(Node.LeafName!)();
                 BehaviorGuards.RequireLayerStatus(status, Node.LeafName!);
             }
             finally

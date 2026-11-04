@@ -12,6 +12,8 @@ public sealed partial class BehaviorLifecycleBrain : AgentBrain
     internal static bool ThrowOnTaskExit;
     internal static float LastLeafDelta;
 
+    internal Blackboard SharedBlackboard => Scratch;
+
     public BehaviorLifecycleBrain()
     {
         OnTaskExit += (_, e) =>

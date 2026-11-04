@@ -1,9 +1,10 @@
 mod clock;
+mod lifecycle;
 
 use acacia_behavior::{
     ActiveDelayTimer, BehaviorGraph, BehaviorInstance, BehaviorOwner, BehaviorRuntimeSet,
-    BehaviorSnapshot, BehaviorVm, BtNodeKind, BtNodeStatus, ExecutionId, ExecutionPhase, ExitCause,
-    LayerStatus, LeafKind, TaskExit, VmYield,
+    BehaviorSnapshot, BehaviorVm, BtNodeKind, BtNodeStatus, ExecutionId, ExitCause, LayerStatus,
+    LeafKind, TaskExit, VmYield,
 };
 use acacia_ecs::{Entity, World};
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -17,10 +18,9 @@ use super::access::remove_owner_instances;
 use super::snapshot::encode_snapshot;
 use super::wire::encode_yield;
 use super::{
-    acacia_behavior_cancel, acacia_behavior_continue_event, acacia_behavior_create,
-    acacia_behavior_destroy, acacia_behavior_force_state, acacia_behavior_get_state,
-    acacia_behavior_resume_condition, acacia_behavior_resume_task, acacia_behavior_set_paused,
-    acacia_behavior_snapshot_copy, acacia_behavior_snapshot_len, acacia_behavior_stop,
+    acacia_behavior_continue_event, acacia_behavior_create, acacia_behavior_destroy,
+    acacia_behavior_force_state, acacia_behavior_get_state, acacia_behavior_resume_condition,
+    acacia_behavior_resume_task, acacia_behavior_snapshot_copy, acacia_behavior_snapshot_len,
     acacia_behavior_swap, acacia_behavior_tick,
 };
 use acacia_scripting_core::abi::{Out, out_value};
@@ -514,116 +514,6 @@ fn blank_state() -> FfiBehaviorState {
     }
 }
 
-#[test]
-fn native_abi_stop_pause_and_cleanup_follow_the_execution_contract() {
-    let mut world = World::new();
-    let (entity, ffi_entity, script_type_id, attachment_identity) = attach_script(&mut world);
-    let identity = (ffi_entity, script_type_id.0, attachment_identity);
-
-    enter_world(&mut world, |_| {
-        let handle = create_behavior(
-            ffi_entity,
-            script_type_id,
-            attachment_identity,
-            &task_graph(),
-        );
-
-        let started =
-            call(|out| acacia_behavior_tick(identity.0, identity.1, identity.2, handle, 0.1, out));
-        assert_eq!(started.kind, 0);
-        assert_ne!(started.execution, 0);
-        assert_eq!(started.just_entered, 1);
-        let running = call(|out| {
-            acacia_behavior_resume_task(
-                identity.0,
-                identity.1,
-                identity.2,
-                handle,
-                LayerStatus::Running as u8,
-                out,
-            )
-        });
-        assert_eq!(running.kind, 3);
-
-        assert_eq!(
-            acacia_behavior_set_paused(identity.0, identity.1, identity.2, handle, 1),
-            StatusCode::Ok
-        );
-        assert_eq!(read_state(identity, handle).paused, 1);
-        let frozen =
-            call(|out| acacia_behavior_tick(identity.0, identity.1, identity.2, handle, 0.1, out));
-        assert_eq!(frozen.kind, 3, "a paused execution does not evaluate");
-        assert_eq!(
-            acacia_behavior_set_paused(identity.0, identity.1, identity.2, handle, 0),
-            StatusCode::Ok
-        );
-        let resumed =
-            call(|out| acacia_behavior_tick(identity.0, identity.1, identity.2, handle, 0.1, out));
-        assert_eq!(resumed.execution, started.execution);
-        assert_eq!(resumed.just_entered, 0);
-        assert_eq!(
-            acacia_behavior_cancel(identity.0, identity.1, identity.2, handle),
-            StatusCode::Ok
-        );
-
-        let mut rejected = blank_yield();
-        assert_eq!(
-            acacia_behavior_stop(
-                identity.0,
-                identity.1,
-                identity.2,
-                handle,
-                ExitCause::OwnerLost as u8,
-                Out::from(&mut rejected),
-            ),
-            StatusCode::InvalidArgument
-        );
-
-        let exited = call(|out| {
-            acacia_behavior_stop(
-                identity.0,
-                identity.1,
-                identity.2,
-                handle,
-                ExitCause::Disabled as u8,
-                out,
-            )
-        });
-        assert_eq!(exited.kind, 2);
-        assert_eq!(exited.execution, started.execution);
-        assert_eq!(exited.status, LayerStatus::Running as u8);
-        assert_eq!(exited.cause, ExitCause::Disabled as u8);
-        let stopped = call(|out| {
-            acacia_behavior_continue_event(identity.0, identity.1, identity.2, handle, out)
-        });
-        assert_eq!(stopped.kind, 3);
-        assert_eq!(
-            read_state(identity, handle).phase,
-            ExecutionPhase::Stopped as u8
-        );
-        let mut refused = blank_yield();
-        assert_eq!(
-            acacia_behavior_tick(
-                identity.0,
-                identity.1,
-                identity.2,
-                handle,
-                0.1,
-                Out::from(&mut refused),
-            ),
-            StatusCode::InvalidArgument
-        );
-    })
-    .expect("bind behavior world");
-
-    let released = remove_owner_instances(
-        &mut world,
-        BehaviorOwner::new(entity, script_type_id.0, attachment_identity),
-    );
-    assert_eq!(released.instances, 1);
-    assert!(released.exits.is_empty());
-}
-
 /// Runs an export that must succeed and returns the yield it wrote.
 fn call(operation: impl FnOnce(Out<'_, FfiBehaviorYield>) -> StatusCode) -> FfiBehaviorYield {
     let mut yielded = blank_yield();
@@ -662,7 +552,7 @@ fn task_graph() -> Vec<u8> {
 
 fn leaf_graph(kind: BtNodeKind) -> Vec<u8> {
     let mut bytes = b"ACBG".to_vec();
-    bytes.extend_from_slice(&1_u16.to_le_bytes());
+    bytes.extend_from_slice(&2_u16.to_le_bytes());
     bytes.extend_from_slice(&0_u16.to_le_bytes());
     bytes.push(0);
     push_expected_string(&mut bytes, "Root");
@@ -676,6 +566,7 @@ fn leaf_graph(kind: BtNodeKind) -> Vec<u8> {
     bytes.push(0);
     bytes.extend_from_slice(&(-1_i32).to_le_bytes());
     bytes.extend_from_slice(&0_f32.to_le_bytes());
+    bytes.push(0);
     bytes.extend_from_slice(&0_u32.to_le_bytes());
     bytes
 }

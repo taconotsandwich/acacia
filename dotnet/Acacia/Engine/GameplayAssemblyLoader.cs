@@ -117,6 +117,9 @@ internal static partial class GameplayAssemblyLoader
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
         ServerHttp.ReleaseGameplayAssembly();
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
+        Behavior.BehaviorTaskRegistry.ReleaseGameplayAssembly(context);
+#endif
         DataBridge.ReleaseGameplayAssembly(context);
         ScriptRuntime.ClearManagedScriptFactories();
         ScriptReferenceRuntime.ResetForReload();

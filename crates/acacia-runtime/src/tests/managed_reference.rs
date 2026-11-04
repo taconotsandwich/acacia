@@ -229,7 +229,11 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
         metadata_names.sort();
         assert_eq!(
             metadata_names,
-            ["ScriptPackageAssembly.dll", "ScriptTestAssembly.dll"]
+            [
+                "Acacia.Engine.dll",
+                "ScriptPackageAssembly.dll",
+                "ScriptTestAssembly.dll"
+            ]
         );
         let bootstrap_path = find_generated_source(
             &fixture_obj.join("generated"),

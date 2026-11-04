@@ -257,6 +257,15 @@ public static class Bt
     public static BtNode Task(string taskName) =>
         new(BtNodeKind.Task, leafName: RequireName(taskName, nameof(taskName)));
 
+    /// <summary>Creates a Task leaf that runs a registered task type with typed configuration.</summary>
+    /// <param name="taskType">The stable identifier the task type declared with <see cref="BehaviorTaskTypeAttribute"/>.</param>
+    /// <param name="config">The node's configuration values; <see cref="BehaviorTaskConfig.Empty"/> when it has none.</param>
+    public static BtNode Task(string taskType, BehaviorTaskConfig config) =>
+        new(
+            BtNodeKind.Task,
+            leafName: RequireName(taskType, nameof(taskType)),
+            taskConfig: config ?? throw new ArgumentNullException(nameof(config)));
+
     /// <summary>Creates a Condition leaf referencing a named condition (true→Success, false→Failure).</summary>
     public static BtNode Condition(string conditionName) =>
         new(BtNodeKind.Condition, leafName: RequireName(conditionName, nameof(conditionName)));

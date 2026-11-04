@@ -160,6 +160,7 @@ internal sealed partial class ManagedBehaviorOracle
 
             try
             {
+                _activations.Feedback(TaskContext(entry.Execution, 0f), entry.Kind, entry.Value);
                 OnFeedback?.Invoke(this, entry);
             }
             catch

@@ -68,10 +68,13 @@ struct Brain {
 
 impl Brain {
     fn new(runtime: &CoreClrRuntime, assembly_dll: &Path) -> Self {
-        // SAFETY: `CreateBehaviorLifecycleBrain` is an `[UnmanagedCallersOnly]` method with
-        // exactly this signature, takes no arguments, and the shared runtime stays loaded.
-        let create: extern "C" fn() -> u64 =
-            unsafe { resolve(runtime, assembly_dll, "CreateBehaviorLifecycleBrain") };
+        Self::created_by(runtime, assembly_dll, "CreateBehaviorLifecycleBrain")
+    }
+
+    fn created_by(runtime: &CoreClrRuntime, assembly_dll: &Path, factory: &str) -> Self {
+        // SAFETY: `factory` names an `[UnmanagedCallersOnly]` method with exactly this
+        // signature, it takes no arguments, and the shared runtime stays loaded.
+        let create: extern "C" fn() -> u64 = unsafe { resolve(runtime, assembly_dll, factory) };
         let gc_handle = create();
         assert_ne!(gc_handle, 0);
 
@@ -446,4 +449,92 @@ fn agent_brain_owns_its_clock_and_feedback_through_the_script_lifecycle() {
     );
     assert_eq!(brain.script_tick(), 0);
     assert_eq!(shapes(&brain.events()), ["hold"]);
+}
+
+#[test]
+fn agent_brain_runs_a_typed_task_through_the_script_lifecycle() {
+    const QUEUED: i32 = 0;
+    const STALE: i32 = 1;
+
+    let (assembly_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let runtime = shared_host().runtime();
+    let mut brain = Brain::created_by(runtime, &assembly_dll, "CreateBehaviorTypedTaskBrain");
+    // SAFETY: the probe is an `[UnmanagedCallersOnly]` method with exactly this signature, and
+    // the shared runtime stays loaded.
+    let saw_owner: extern "C" fn(u64) -> i32 =
+        unsafe { resolve(runtime, &assembly_dll, "BehaviorTypedTaskSawItsOwner") };
+
+    // Values authored on the node and declared defaults reach the task; the root tree runs it now.
+    let started = brain.update();
+    assert_eq!(shapes(&started), ["enter:typed:2", "tick:1"]);
+    let held = execution_of(&started, "enter");
+    assert_eq!(execution_of(&started, "tick"), held);
+    assert_eq!(saw_owner(brain.gc_handle), 1);
+    assert!(((brain.last_leaf_delta)() - DELTA).abs() < 1e-5);
+    assert_eq!(brain.native_instances(), 1);
+
+    // One instance per activation, so its state carries from tick to tick.
+    assert_eq!(shapes(&brain.update()), ["tick:2"]);
+
+    // The task's hook sees an outcome before the brain's event, and only its own execution gets one.
+    assert_eq!(brain.post(held, 11), QUEUED);
+    assert_eq!(brain.post(held + 1000, 12), STALE);
+    assert_eq!(
+        shapes(&brain.update()),
+        ["hook:7:11", "feedback:7:11", "tick:3"]
+    );
+
+    // Disabling exits the task once, ahead of the brain's event.
+    assert_eq!(
+        brain.within_world(|brain| (brain.set_enabled)(brain.gc_handle, 0)),
+        0
+    );
+    acacia_script_cs::systems::script_active_transitions(&mut brain.world);
+    let disabled = brain.events();
+    assert_eq!(
+        shapes(&disabled),
+        ["exit:Disabled", "task:script-test.hold:Disabled:Running"]
+    );
+    assert_eq!(execution_of(&disabled, "exit"), held);
+    assert_eq!(brain.post(held, 13), STALE);
+
+    // Enabling starts a new activation: a new execution, and a new instance with clean state.
+    assert_eq!(
+        brain.within_world(|brain| (brain.set_enabled)(brain.gc_handle, 1)),
+        0
+    );
+    acacia_script_cs::systems::script_active_transitions(&mut brain.world);
+    let restarted = brain.update();
+    assert_eq!(shapes(&restarted), ["enter:typed:2", "tick:1"]);
+    let reentered = execution_of(&restarted, "enter");
+    assert_ne!(reentered, held);
+
+    // Replacing the graph exits the task, then the method leaves of the new graph take over.
+    assert_eq!(brain.within_world(|brain| (brain.swap)(brain.gc_handle)), 0);
+    let replaced = brain.update();
+    assert_eq!(
+        shapes(&replaced)[..2],
+        ["exit:Replaced", "task:script-test.hold:Replaced:Running"]
+    );
+    assert_eq!(execution_of(&replaced, "exit"), reentered);
+}
+
+#[test]
+fn agent_brain_refuses_a_task_with_an_unresolved_asset_before_it_runs() {
+    let (assembly_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let runtime = shared_host().runtime();
+    // SAFETY: the probe is an `[UnmanagedCallersOnly]` method with exactly this signature, and
+    // the shared runtime stays loaded.
+    let assign: extern "C" fn(u64) -> i32 =
+        unsafe { resolve(runtime, &assembly_dll, "AssignBehaviorUnboundTaskGraph") };
+
+    let mut brain = Brain::created_by(runtime, &assembly_dll, "CreateBehaviorUnboundTaskBrain");
+    assert_eq!(brain.within_world(|brain| assign(brain.gc_handle)), 1);
+    assert!(
+        brain.update().is_empty(),
+        "a graph that does not bind must not run"
+    );
+    assert_eq!(brain.native_instances(), 0);
 }

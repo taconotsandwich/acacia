@@ -26,6 +26,9 @@ public static partial class ShippedMetadataCompiler
             new ArtifactOutput(
                 Path.Combine(binaryDirectory, "descriptor_manifest.json"),
                 Encoding.UTF8.GetBytes(artifacts.DescriptorManifest)),
+            new ArtifactOutput(
+                Path.Combine(binaryDirectory, "behavior_task_manifest.json"),
+                Encoding.UTF8.GetBytes(artifacts.BehaviorTaskManifest)),
         };
         if (outputs.Select(output => output.Path).Distinct(StringComparer.Ordinal).Count() !=
             outputs.Length)

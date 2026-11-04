@@ -9,13 +9,7 @@ public static partial class TestHelper
     [UnmanagedCallersOnly(EntryPoint = "create_behavior_lifecycle_brain")]
     public static ulong CreateBehaviorLifecycleBrain()
     {
-        EnsureGeneratedRuntime();
-        MarkScriptThread();
-        BehaviorLifecycleBrain.Events.Clear();
-        BehaviorLifecycleBrain.ThrowOnTaskExit = false;
-        BehaviorLifecycleBrain.LastLeafDelta = 0f;
-        return MarshalHelper.Alloc(
-            new BehaviorLifecycleBrain { Graph = BehaviorLifecycleBrain.CacheGraph("Busy") });
+        return AllocBehaviorLifecycleBrain(BehaviorLifecycleBrain.CacheGraph("Busy"));
     }
 
     [UnmanagedCallersOnly(EntryPoint = "take_behavior_lifecycle_events")]
