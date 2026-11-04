@@ -271,17 +271,22 @@ impl AudioEvents {
         let Some(destination) = self.instances.get(&id) else {
             return true;
         };
-        destination.state == EventState::Stopped
-            || destination.spawned > 0
+        if destination.state == EventState::Stopped
             || matches!(
                 destination.definition.instrument,
                 Instrument::Command { .. } | Instrument::Snapshot { .. }
             )
-            || destination
-                .nested
-                .children
-                .current
-                .is_some_and(|child| self.destination_ready(child))
+        {
+            return true;
+        }
+        if destination.definition.instrument.owns_voices() {
+            return destination.spawned > 0;
+        }
+        destination
+            .nested
+            .children
+            .current
+            .is_some_and(|child| self.destination_ready(child))
     }
 
     /// Tick a music child and whatever it just started, out of turn. Its start and
@@ -307,7 +312,7 @@ impl AudioEvents {
         Ok(())
     }
 
-    fn retire_destination(
+    pub(in crate::event) fn retire_destination(
         &mut self,
         instance: &mut EventInstance,
         held: AudioEventId,

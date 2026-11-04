@@ -4,7 +4,9 @@ use crate::event::{AudioEventDefinition, Instrument, TransitionDestination};
 
 pub(in crate::event) fn check(definition: &AudioEventDefinition) -> Result<(), AudioError> {
     match &definition.instrument {
-        Instrument::Playlist(_) => return Err(playlist()),
+        Instrument::Playlist(playlist) if !playlist.stingers.is_empty() => {
+            return Err(unsupported("stinger table"));
+        }
         Instrument::MusicSwitch(_) => return Err(music_switch()),
         Instrument::Command { .. }
         | Instrument::Snapshot { .. }
@@ -14,6 +16,7 @@ pub(in crate::event) fn check(definition: &AudioEventDefinition) -> Result<(), A
         | Instrument::Multi { .. }
         | Instrument::Scatterer { .. }
         | Instrument::Switch(_)
+        | Instrument::Playlist(_)
         | Instrument::Dialogue(_)
         | Instrument::Programmer { .. } => {}
     }
@@ -32,10 +35,6 @@ pub(in crate::event) fn check(definition: &AudioEventDefinition) -> Result<(), A
         }
     }
     Ok(())
-}
-
-pub(in crate::event) fn playlist() -> AudioError {
-    unsupported("music playlist")
 }
 
 pub(in crate::event) fn music_switch() -> AudioError {

@@ -30,7 +30,6 @@ fn single_with(edit: impl FnOnce(&mut Timeline)) -> AudioEventDefinition {
 /// Every event feature the runtime cannot play yet, with the name it refuses by.
 fn gated() -> Vec<(&'static str, AudioEventDefinition)> {
     vec![
-        ("music playlist", event(Instrument::Playlist(playlist()))),
         (
             "music switch container",
             surface_event(Instrument::MusicSwitch(music_switch())),

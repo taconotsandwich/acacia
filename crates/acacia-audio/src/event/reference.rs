@@ -17,6 +17,25 @@ pub(super) fn validate_overrides(parameters: &BTreeMap<String, f32>) -> Result<(
     Ok(())
 }
 
+/// Refuse to nest an event under itself.
+pub(super) fn refuse_cycle(
+    source: &EventInstance,
+    definition: &Arc<AudioEventDefinition>,
+) -> Result<(), AudioError> {
+    if Arc::ptr_eq(definition, &source.definition)
+        || source
+            .nested
+            .ancestors
+            .iter()
+            .any(|ancestor| Arc::ptr_eq(ancestor, definition))
+    {
+        return Err(invalid(
+            "event reference cycle or depth greater than sixteen",
+        ));
+    }
+    Ok(())
+}
+
 impl AudioEvents {
     pub(super) fn start_referenced(
         &mut self,
@@ -26,17 +45,7 @@ impl AudioEvents {
         parameters: &BTreeMap<String, f32>,
         start_at: Option<crate::ScheduledTime>,
     ) -> Result<AudioEventId, AudioError> {
-        if Arc::ptr_eq(&definition, &source.definition)
-            || source
-                .nested
-                .ancestors
-                .iter()
-                .any(|ancestor| Arc::ptr_eq(ancestor, &definition))
-        {
-            return Err(invalid(
-                "event reference cycle or depth greater than sixteen",
-            ));
-        }
+        refuse_cycle(source, &definition)?;
         self.start_reference(source, definition, reference, parameters, start_at)
     }
 

@@ -367,6 +367,10 @@ impl AudioEvents {
             }
             return;
         }
+        if super::music::playlist_continues(instance) {
+            // Between segments: the next tick starts or hands over to the next.
+            return;
+        }
         if instance.nested.children.retiring.is_empty() {
             self.finish_parent(id, instance);
         } else {
