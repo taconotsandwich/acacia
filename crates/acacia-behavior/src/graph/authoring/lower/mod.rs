@@ -9,7 +9,7 @@ use acacia_graph::{
     GraphElementId, GraphNode, GraphValue, NodeId, PropertyMap,
 };
 
-use super::super::binary::{RawGraph, RawRegion, RawRegionBody};
+use super::super::binary::{RawGraph, RawRegion, RawRegionBody, RawRegionSource, RawSource};
 use super::keys::{BehaviorGraphDescriptorKeys as Keys, key_ref};
 use crate::RootCompletion;
 
@@ -26,6 +26,8 @@ pub(super) fn lower(
         context,
         out,
         regions: Vec::new(),
+        sources: Vec::new(),
+        members: Vec::new(),
         region_names: HashSet::new(),
         reached: HashSet::new(),
         transitions: HashSet::new(),
@@ -40,6 +42,9 @@ struct Lowering<'a, 'c> {
     context: &'a mut GraphCompileContext<'c>,
     out: &'a mut GraphDiagnostics,
     regions: Vec<RawRegion>,
+    sources: Vec<RawRegionSource>,
+    /// The states or tree nodes lowered so far in the region being lowered.
+    members: Vec<u128>,
     region_names: HashSet<String>,
     reached: HashSet<NodeId>,
     transitions: HashSet<EdgeId>,
@@ -98,6 +103,11 @@ impl<'a> Lowering<'a, '_> {
             target_brain,
             root_region,
             regions: std::mem::take(&mut self.regions),
+            source: Some(RawSource {
+                graph: graph.id.uuid().as_u128(),
+                revision: 0,
+                regions: std::mem::take(&mut self.sources),
+            }),
         })
     }
 
@@ -116,15 +126,21 @@ impl<'a> Lowering<'a, '_> {
                 format!("another region is already named '{name}'"),
             );
         }
+        let outer = std::mem::take(&mut self.members);
         let body = if is(node, Keys::NODE_FSM) {
             self.fsm(node, depth).map(RawRegionBody::Fsm)
         } else {
             self.tree(node, depth).map(RawRegionBody::BehaviorTree)
         };
+        let members = std::mem::replace(&mut self.members, outer);
         let name = name?;
         self.regions.push(RawRegion {
             name: name.clone(),
             body: body?,
+        });
+        self.sources.push(RawRegionSource {
+            region: node.id.uuid().as_u128(),
+            members,
         });
         Some(name)
     }

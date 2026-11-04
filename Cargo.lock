@@ -324,6 +324,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-behavior-inspection"
+version = "0.1.0"
+dependencies = [
+ "acacia-behavior",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-editor-play",
+ "acacia-editor-runtime",
+ "acacia-graph",
+ "base64 0.23.1",
+ "linkme",
+ "serde_json",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-benchmark-support"
 version = "0.1.0"
 dependencies = [
@@ -1199,6 +1216,7 @@ dependencies = [
  "acacia-world-hydrate",
  "glam 0.34.2",
  "image",
+ "linkme",
  "pollster 1.0.1",
  "serde_json",
  "tempfile",
@@ -1451,10 +1469,12 @@ version = "0.1.0"
 dependencies = [
  "acacia-behavior",
  "acacia-core",
+ "acacia-editor-build",
  "acacia-editor-rs",
  "acacia-graph",
  "acacia-script-rs",
  "acacia-shader",
+ "base64 0.23.1",
  "serde_json",
 ]
 
@@ -2274,6 +2294,7 @@ dependencies = [
 name = "acacia-play-child"
 version = "0.1.0"
 dependencies = [
+ "acacia-behavior-inspection",
  "acacia-ecs",
  "acacia-editor",
  "acacia-editor-play",

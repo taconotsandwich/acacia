@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use acacia_core::AssetId;
 
 use super::super::binary::{
-    RawBtNode, RawFsmRegion, RawGraph, RawRegion, RawRegionBody, BEHAVIOR_GRAPH_V2, MAGIC,
+    BEHAVIOR_GRAPH_V2, MAGIC, RawBtNode, RawFsmRegion, RawGraph, RawRegion, RawRegionBody,
+    RawSource,
 };
 use crate::LayerStatus;
 
@@ -74,7 +75,41 @@ pub(super) fn encode_graph(graph: &RawGraph) -> Vec<u8> {
     for region in &graph.regions {
         write_region(&mut out, region);
     }
+    if let Some(source) = &graph.source {
+        write_source(&mut out, source);
+    }
     out
+}
+
+/// The whole graph hashed with a zero revision, which is the revision it then carries.
+pub(super) fn stamp_revision(graph: &mut RawGraph) -> Vec<u8> {
+    let revision = fnv1a(&encode_graph(graph));
+    if let Some(source) = &mut graph.source {
+        source.revision = revision;
+    }
+    encode_graph(graph)
+}
+
+fn fnv1a(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+        (hash ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3)
+    })
+}
+
+fn write_source(out: &mut Vec<u8>, source: &RawSource) {
+    let mut section = Vec::new();
+    section.extend_from_slice(&source.graph.to_be_bytes());
+    section.extend_from_slice(&source.revision.to_le_bytes());
+    write_u32(&mut section, source.regions.len() as u32);
+    for region in &source.regions {
+        section.extend_from_slice(&region.region.to_be_bytes());
+        write_u32(&mut section, region.members.len() as u32);
+        for member in &region.members {
+            section.extend_from_slice(&member.to_be_bytes());
+        }
+    }
+    write_u32(out, section.len() as u32);
+    out.extend_from_slice(&section);
 }
 
 fn write_region(out: &mut Vec<u8>, region: &RawRegion) {

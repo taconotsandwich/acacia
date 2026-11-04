@@ -331,6 +331,10 @@ impl PlayModeBackend for RuntimePlayBackend {
         self.answer_inspection(request)
     }
 
+    fn inspection_command(&mut self, request: InspectionRequest) -> InspectionReply {
+        self.answer_inspection_command(request)
+    }
+
     fn is_active(&self) -> bool {
         self.session.is_some() || self.cleanup_pending.is_some()
     }

@@ -272,6 +272,18 @@ impl RuntimeArena {
         self.entry_mut(parent).bt_tasks.remove(&node)
     }
 
+    /// The tasks this tree has running, in node order.
+    pub(super) fn bt_active_tasks(&self, parent: RuntimeId) -> Vec<(BtRuntimeNodeId, ExecutionId)> {
+        let mut tasks: Vec<_> = self
+            .entry(parent)
+            .bt_tasks
+            .iter()
+            .map(|(node, execution)| (*node, *execution))
+            .collect();
+        tasks.sort_unstable_by_key(|(node, _)| *node);
+        tasks
+    }
+
     /// The regions this one's `Run` nodes hold open, in node order.
     pub(super) fn bt_run_children(&self, parent: RuntimeId) -> Vec<RuntimeId> {
         let mut runs: Vec<_> = self.entry(parent).bt_runs.iter().collect();

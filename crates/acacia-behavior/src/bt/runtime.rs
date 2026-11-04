@@ -85,6 +85,14 @@ impl BtRegionRuntime {
         Ok(())
     }
 
+    pub(crate) fn node_leaf(&self, node: BtRuntimeNodeId) -> Option<crate::LeafId> {
+        self.nodes[node.index()].leaf
+    }
+
+    pub(crate) fn node_path(&self, node: BtRuntimeNodeId) -> &str {
+        &self.nodes[node.index()].path
+    }
+
     pub(crate) fn snapshot(&self) -> Vec<BtNodeSnapshot> {
         self.nodes
             .iter()

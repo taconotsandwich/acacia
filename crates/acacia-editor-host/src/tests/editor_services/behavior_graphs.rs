@@ -62,7 +62,7 @@ fn field(name: &str) -> String {
     format!("{}{name}", Keys::TASK_FIELD_PREFIX)
 }
 
-fn property_key(key: &str) -> DescriptorKey {
+pub(super) fn property_key(key: &str) -> DescriptorKey {
     DescriptorKey::new(key).unwrap()
 }
 
@@ -74,7 +74,7 @@ fn palette(session: &EditorSession) -> Vec<String> {
         .collect()
 }
 
-fn errors(session: &EditorSession) -> Vec<String> {
+pub(super) fn errors(session: &EditorSession) -> Vec<String> {
     session
         .graph_snapshot()
         .unwrap()
@@ -85,12 +85,12 @@ fn errors(session: &EditorSession) -> Vec<String> {
         .collect()
 }
 
-fn imported(session: &EditorSession) {
+pub(super) fn imported(session: &EditorSession) {
     let snapshot = session.graph_snapshot().unwrap();
     assert_eq!(snapshot.import_state, GraphImportState::Imported);
 }
 
-fn named(document: &GraphDocument, name: &str) -> GraphNode {
+pub(super) fn named(document: &GraphDocument, name: &str) -> GraphNode {
     document
         .nodes
         .iter()
@@ -103,7 +103,7 @@ fn named(document: &GraphDocument, name: &str) -> GraphNode {
 }
 
 /// Stand the view inside `node`, walking down from the top level as a user does.
-fn enter(session: &mut EditorSession, node: NodeId) {
+pub(super) fn enter(session: &mut EditorSession, node: NodeId) {
     let document = session.graph_snapshot().unwrap().document;
     let mut path = vec![node];
     while let Some(parent) = document.node(path[path.len() - 1]).unwrap().parent {
@@ -119,7 +119,7 @@ fn enter(session: &mut EditorSession, node: NodeId) {
     }
 }
 
-fn set_text(session: &mut EditorSession, node: NodeId, property: &str, value: &str) {
+pub(super) fn set_text(session: &mut EditorSession, node: NodeId, property: &str, value: &str) {
     let (edited, _) = session.set_graph_node_property(
         node,
         property_key(property),
@@ -128,7 +128,7 @@ fn set_text(session: &mut EditorSession, node: NodeId, property: &str, value: &s
     assert!(edited.is_success(), "{}", edited.message);
 }
 
-fn connect(session: &mut EditorSession, from: &GraphNode, to: &GraphNode) -> EdgeId {
+pub(super) fn connect(session: &mut EditorSession, from: &GraphNode, to: &GraphNode) -> EdgeId {
     let (connected, outcome) = session.connect_graph_ports(
         &port(from, Keys::PORT_STATE_OUT),
         &port(to, Keys::PORT_STATE_IN),

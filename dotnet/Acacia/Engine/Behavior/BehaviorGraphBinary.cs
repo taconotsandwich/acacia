@@ -14,7 +14,8 @@ internal static class BehaviorGraphBinary
     private static readonly byte[] Magic = Encoding.ASCII.GetBytes("ACBG");
     private const ushort BinaryV2 = 2;
 
-    internal static byte[] Write(BehaviorGraphDescriptor descriptor, string? targetBrain)
+    internal static byte[] Write(
+        BehaviorGraphDescriptor descriptor, string? targetBrain, byte[]? sourceSection = null)
     {
         BehaviorGraphShapeValidator.Validate(descriptor);
 
@@ -34,11 +35,20 @@ internal static class BehaviorGraphBinary
             WriteRegion(writer, region);
         }
 
+        if (sourceSection is not null)
+        {
+            writer.Write(sourceSection);
+        }
+
         writer.Flush();
         return stream.ToArray();
     }
 
-    internal static (BehaviorGraphDescriptor Descriptor, string? TargetBrain) Read(byte[] bytes)
+    /// <remarks>
+    /// <c>SourceSection</c> names the authored elements the graph came from. Only the native runtime
+    /// reads it, so it stays opaque here and <see cref="Write"/> puts it back unchanged.
+    /// </remarks>
+    internal static (BehaviorGraphDescriptor Descriptor, string? TargetBrain, byte[]? SourceSection) Read(byte[] bytes)
     {
         try
         {
@@ -70,14 +80,11 @@ internal static class BehaviorGraphBinary
                 regions.Add(ReadRegion(reader));
             }
 
-            if (stream.Position != stream.Length)
-            {
-                throw new InvalidDataException("Behavior graph blob contains trailing bytes.");
-            }
+            var sourceSection = ReadSourceSection(stream, reader, bytes);
 
             var descriptor = new BehaviorGraphDescriptor(rootRegion, regions, rootCompletion);
             BehaviorGraphShapeValidator.Validate(descriptor);
-            return (descriptor, targetBrain);
+            return (descriptor, targetBrain, sourceSection);
         }
         catch (EndOfStreamException ex)
         {
@@ -87,6 +94,22 @@ internal static class BehaviorGraphBinary
         {
             throw new InvalidDataException("Behavior graph blob contains an invalid descriptor.", ex);
         }
+    }
+
+    private static byte[]? ReadSourceSection(MemoryStream stream, BinaryReader reader, byte[] bytes)
+    {
+        var start = (int)stream.Position;
+        if (start == bytes.Length)
+        {
+            return null;
+        }
+
+        if (bytes.Length - start < sizeof(uint) || reader.ReadUInt32() != bytes.Length - stream.Position)
+        {
+            throw new InvalidDataException("Behavior graph blob contains trailing bytes.");
+        }
+
+        return bytes[start..];
     }
 
     private static void WriteRegion(BinaryWriter writer, RegionDescriptor region)

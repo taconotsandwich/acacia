@@ -1,12 +1,14 @@
 use acacia_binary::binary_value;
 use acacia_binary::value::{Table, Value};
+use acacia_core::AssetId;
 use acacia_graph::{
-    DescriptorRef, GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler,
-    GraphDiagnostic, GraphDiagnostics, GraphDocument, validate_core,
+    DescriptorRef, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext,
+    GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDiagnostic, GraphDiagnostics,
+    GraphDocument, GraphTargetProfile, validate_core,
 };
 use base64::Engine;
 
-use super::encode::encode_graph;
+use super::encode::stamp_revision;
 use super::keys::{
     BEHAVIOR_GRAPH_COMPILER_VERSION, BEHAVIOR_GRAPH_DOMAIN_KEY, BEHAVIOR_GRAPH_DOMAIN_VERSION,
     behavior_graph_domain,
@@ -79,7 +81,7 @@ impl GraphCompiler for BehaviorGraphCompiler {
 
         let mut diagnostics = GraphDiagnostics::new();
         let lowered = lower(graph, context, &mut diagnostics);
-        let raw = match lowered {
+        let mut raw = match lowered {
             Some(raw) if !diagnostics.has_errors() => raw,
             _ => {
                 return Err(GraphCompileFailure {
@@ -88,7 +90,7 @@ impl GraphCompiler for BehaviorGraphCompiler {
                 });
             }
         };
-        let bytes = encode_graph(&raw);
+        let bytes = stamp_revision(&mut raw);
         BehaviorGraph::from_runtime_bytes(&bytes).map_err(|error| {
             failure(GraphDiagnostic::error(
                 "behavior.runtime_rejected",
@@ -113,6 +115,32 @@ impl GraphCompiler for BehaviorGraphCompiler {
         })?;
         Ok(GraphCompileOutput::new(ASSET_TYPE_NAME, payload))
     }
+}
+
+/// The revision a play session reports for this document once compiled, to tell whether what runs
+/// is what is open. A document that does not compile has none. Assets resolve to themselves, so a
+/// project that remaps them reads as a different revision, which only ever refuses a navigation.
+pub fn authored_revision(graph: &GraphDocument) -> Option<u64> {
+    struct SameAssets;
+    impl GraphAssetResolver for SameAssets {
+        fn resolve(
+            &mut self,
+            asset: AssetId,
+            _expected: Option<&DescriptorRef>,
+        ) -> Result<AssetId, GraphAssetResolveError> {
+            Ok(asset)
+        }
+    }
+    let target = GraphTargetProfile::default();
+    let mut resolver = SameAssets;
+    let mut context = GraphCompileContext::new(&target, &mut resolver);
+    let mut diagnostics = GraphDiagnostics::new();
+    let mut raw = lower(graph, &mut context, &mut diagnostics)?;
+    if diagnostics.has_errors() {
+        return None;
+    }
+    stamp_revision(&mut raw);
+    raw.source.map(|source| source.revision)
 }
 
 fn first_message(diagnostics: &GraphDiagnostics) -> String {

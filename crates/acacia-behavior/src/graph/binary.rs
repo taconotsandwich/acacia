@@ -11,6 +11,20 @@ pub(super) struct RawGraph {
     pub target_brain: Option<String>,
     pub root_region: String,
     pub regions: Vec<RawRegion>,
+    pub source: Option<RawSource>,
+}
+
+/// Which authored elements a graph came from, region by region. A graph built in code has none.
+pub(super) struct RawSource {
+    pub graph: u128,
+    pub revision: u64,
+    pub regions: Vec<RawRegionSource>,
+}
+
+pub(super) struct RawRegionSource {
+    pub region: u128,
+    /// The states of a state machine in order, or the nodes of a tree in preorder.
+    pub members: Vec<u128>,
 }
 
 pub(super) struct RawRegion {
@@ -76,15 +90,43 @@ pub(super) fn read(bytes: &[u8]) -> Result<RawGraph, GraphError> {
     for _ in 0..region_count {
         regions.push(read_region(&mut reader)?);
     }
-    if !reader.is_empty() {
-        return Err(GraphError::TrailingBytes);
-    }
+    let source = read_source(&mut reader)?;
     Ok(RawGraph {
         root_completion,
         target_brain,
         root_region,
         regions,
+        source,
     })
+}
+
+/// The one thing that may follow the regions: a section holding the rest of the bytes exactly.
+fn read_source(reader: &mut Reader<'_>) -> Result<Option<RawSource>, GraphError> {
+    if reader.is_empty() {
+        return Ok(None);
+    }
+    let length = reader.read_u32().map_err(|_| GraphError::TrailingBytes)? as usize;
+    if length != reader.remaining() {
+        return Err(GraphError::TrailingBytes);
+    }
+    let graph = reader.read_id()?;
+    let revision = reader.read_u64()?;
+    let region_count = reader.read_count("source region")?;
+    let mut regions = Vec::with_capacity(region_count);
+    for _ in 0..region_count {
+        let region = reader.read_id()?;
+        let member_count = reader.read_count("source member")?;
+        let mut members = Vec::with_capacity(member_count);
+        for _ in 0..member_count {
+            members.push(reader.read_id()?);
+        }
+        regions.push(RawRegionSource { region, members });
+    }
+    Ok(Some(RawSource {
+        graph,
+        revision,
+        regions,
+    }))
 }
 
 fn root_completion(value: u16) -> Result<RootCompletion, GraphError> {
@@ -276,6 +318,16 @@ impl<'a> Reader<'a> {
 
     fn read_f32(&mut self) -> Result<f32, GraphError> {
         Ok(f32::from_le_bytes(self.read_exact(4)?.try_into().unwrap()))
+    }
+
+    fn read_u64(&mut self) -> Result<u64, GraphError> {
+        Ok(u64::from_le_bytes(self.read_exact(8)?.try_into().unwrap()))
+    }
+
+    fn read_id(&mut self) -> Result<u128, GraphError> {
+        Ok(u128::from_be_bytes(
+            self.read_exact(16)?.try_into().unwrap(),
+        ))
     }
 
     fn read_count(&mut self, label: &'static str) -> Result<usize, GraphError> {

@@ -369,6 +369,7 @@ acacia-editor = { path = "../acacia-editor", default-features = false, optional 
 acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false, optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
 tempfile = { workspace = true, optional = true }
+linkme.workspace = true
 pollster.workspace = true
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-app = { path = "../acacia-app", features = ["authoring", "console", "native-plugin-dylib"] }

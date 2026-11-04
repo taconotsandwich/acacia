@@ -46,6 +46,7 @@ impl<'a> Lowering<'a, '_> {
                     initial.push((child, state.name.clone()));
                 }
                 states.push(state);
+                self.members.push(child.id.uuid().as_u128());
             }
         }
         if states.is_empty() && complete {

@@ -84,6 +84,7 @@ default	-	-	acacia-net	test|-p|acacia-net|--features|ffi	-	1200	none	none
 default	-	-	acacia-node	test|-p|acacia-node|--features|authoring	-	600	none	none
 default	-	-	acacia-obj	test|-p|acacia-obj|--no-default-features|--features|mesh	-	600	none	none
 default	-	-	acacia-paths	-	-	300	none	none
+default	-	-	acacia-play-child	-	-	600	play-child	none
 default	-	-	acacia-post	test|-p|acacia-post|--features|post3d	-	600	none	none
 default	-	-	acacia-project	-	-	300	none	none
 default	-	-	acacia-render	-	-	1200	none	gpu-adapter

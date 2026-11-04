@@ -1,6 +1,7 @@
 mod clock;
 mod driver;
 mod feedback;
+mod inspect;
 mod lifecycle;
 mod parallel_completion;
 mod parallel_regions;

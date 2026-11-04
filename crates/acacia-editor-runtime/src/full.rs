@@ -57,7 +57,7 @@ mod world_node;
 
 pub use acacia_script_cs::hosting::bridge::enable_modifiable_assemblies;
 pub use clock::ControlledClock;
-pub use inspection::InspectionProvider;
+pub use inspection::{INSPECTION_PROVIDERS, InspectionProvider};
 use session::{CleanupPendingSession, OwnedApp, OwnedAppFinishError, PlaySession, ScriptingState};
 
 /// Build output directory the editor's `BuildScripts` route writes to, relative

@@ -267,6 +267,14 @@ pub trait PlayModeBackend: std::fmt::Debug {
         Err(InspectionUnavailable::Unsupported)
     }
 
+    /// Hand a domain of the session running now a command: `request.query` holds
+    /// it, in the domain's own format, and the answer is what the domain reports
+    /// having done. The only way a panel changes a running game.
+    fn inspection_command(&mut self, request: InspectionRequest) -> InspectionReply {
+        let _ = request;
+        Err(InspectionUnavailable::Unsupported)
+    }
+
     /// Whether a play session is currently active.
     fn is_active(&self) -> bool;
 

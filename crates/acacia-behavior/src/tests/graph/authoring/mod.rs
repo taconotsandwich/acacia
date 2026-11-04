@@ -2,6 +2,7 @@ mod catalog;
 mod compile;
 mod regions;
 mod schema;
+mod source;
 
 use acacia_binary::binary_value;
 use acacia_binary::value::Value;

@@ -45,6 +45,7 @@ impl<'a> Lowering<'a, '_> {
             );
             return None;
         }
+        self.members.push(node.id.uuid().as_u128());
         let mut raw = RawBtNode {
             kind: BtNodeKind::Task,
             children: Vec::new(),

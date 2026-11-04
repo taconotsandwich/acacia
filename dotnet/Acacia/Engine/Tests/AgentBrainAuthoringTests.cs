@@ -276,6 +276,31 @@ public class BehaviorGraphAssetTests
     }
 
     [Fact]
+    public void AnAuthoredSourceSection_SurvivesTheRoundTripUntilTheGraphIsReplaced()
+    {
+        var bytes = EnemyBrain.BuildGraph().ToRuntimeBytes();
+        byte[] section = [3, 0, 0, 0, 7, 8, 9];
+
+        var read = BehaviorGraphAsset.FromRuntimeBytes(bytes.Concat(section).ToArray());
+
+        Assert.Equal(section, read.ToRuntimeBytes()[bytes.Length..]);
+
+        read.Descriptor = read.Descriptor;
+
+        Assert.Equal(bytes, read.ToRuntimeBytes());
+    }
+
+    [Fact]
+    public void ASourceSectionThatDoesNotHoldTheRestOfTheBytes_IsRefused()
+    {
+        var bytes = EnemyBrain.BuildGraph().ToRuntimeBytes();
+        byte[] section = [4, 0, 0, 0, 7, 8, 9];
+
+        Assert.Throws<System.IO.InvalidDataException>(
+            () => BehaviorGraphAsset.FromRuntimeBytes(bytes.Concat(section).ToArray()));
+    }
+
+    [Fact]
     public void FromRuntimeBytes_DeterministicTruncationStress_RejectsMalformedPayloads()
     {
         var bytes = BuildStressGraph(seed: 17).ToRuntimeBytes();

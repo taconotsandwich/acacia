@@ -85,6 +85,8 @@ pub enum VmYield {
 pub enum VmError {
     #[error("the behavior VM is already executing an operation")]
     Busy,
+    #[error("behavior leaf {0} is not a condition of this graph")]
+    NotACondition(u32),
     #[error("behavior delta time must be finite and non-negative")]
     InvalidDeltaTime,
     #[error("the behavior VM is not waiting for a leaf result")]

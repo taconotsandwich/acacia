@@ -190,6 +190,7 @@ fn label(request: &Request) -> String {
         Request::TargetFrameRate => "TargetFrameRate".to_owned(),
         Request::InspectionSession => "InspectionSession".to_owned(),
         Request::Inspect { request } => format!("Inspect {}", request.domain),
+        Request::InspectionCommand { request } => format!("InspectionCommand {}", request.domain),
         Request::IsActive => "IsActive".to_owned(),
         Request::ScriptsLoaded => "ScriptsLoaded".to_owned(),
         Request::Shutdown => "Shutdown".to_owned(),
@@ -264,6 +265,12 @@ fn answer_well(id: u64, request: &Request) -> Option<ResponseEnvelope> {
         Request::TargetFrameRate => Response::FrameRate(Some(24)),
         Request::InspectionSession => Response::InspectionSession(Some(PlaySessionId::fresh())),
         Request::Inspect { request } => Response::Inspection(Ok(InspectionSnapshot {
+            session: request.session,
+            domain: request.domain.clone(),
+            frame: 30,
+            records: Vec::new(),
+        })),
+        Request::InspectionCommand { request } => Response::Inspection(Ok(InspectionSnapshot {
             session: request.session,
             domain: request.domain.clone(),
             frame: 30,

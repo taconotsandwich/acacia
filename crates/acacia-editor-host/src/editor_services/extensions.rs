@@ -374,3 +374,7 @@ mod graph_schema_tests;
 #[cfg(all(test, feature = "editor-package-acacia-graph"))]
 #[path = "../tests/editor_services/behavior_graphs.rs"]
 mod behavior_graph_tests;
+
+#[cfg(all(test, feature = "editor-package-acacia-graph"))]
+#[path = "../tests/editor_services/behavior_inspection.rs"]
+mod behavior_inspection_tests;

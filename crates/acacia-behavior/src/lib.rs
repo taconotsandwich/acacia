@@ -4,6 +4,8 @@ mod bt;
 mod ecs;
 mod fsm;
 mod graph;
+#[cfg(feature = "inspection")]
+pub mod inspection;
 mod model;
 mod snapshot;
 mod vm;
@@ -16,8 +18,8 @@ pub use ecs::{
     ReleasedOwner,
 };
 pub use graph::{
-    BehaviorGraph, BtNode, FsmRegion, FsmState, FsmTransition, GraphError, LeafId, LeafRequirement,
-    Region, RegionBody, RegionId, StateId,
+    BehaviorGraph, BtNode, FsmRegion, FsmState, FsmTransition, GraphError, GraphSource, LeafId,
+    LeafRequirement, Region, RegionBody, RegionId, StateId,
 };
 pub use model::{
     AbortPolicy, BehaviorClock, BtNodeKind, ExecutionPhase, ExitCause, LayerStatus, LeafKind,
@@ -25,6 +27,8 @@ pub use model::{
 };
 pub use snapshot::{ActiveDelayTimer, BehaviorSnapshot, BtNodeStatus, StateChange};
 pub use vm::{
-    BehaviorOutcome, BehaviorVm, ExecutionId, FEEDBACK_CAPACITY, FeedbackRejected, LeafRequest,
-    LeafResult, TaskExit, VmError, VmFeedback, VmStateChange, VmYield,
+    BEHAVIOR_HISTORY_CAPACITY, BehaviorHistoryEntry, BehaviorHistoryEvent, BehaviorInspection,
+    BehaviorOutcome, BehaviorVm, ExecutionId, FEEDBACK_CAPACITY, FeedbackRejected,
+    InspectedCondition, InspectedNode, InspectedState, InspectedTask, LeafRequest, LeafResult,
+    SourceRevision, TaskExit, VmError, VmFeedback, VmStateChange, VmYield,
 };

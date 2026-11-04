@@ -1,3 +1,4 @@
+use super::GraphSource;
 use crate::{AbortPolicy, BtNodeKind, LayerStatus, LeafKind, ParallelPolicy, RootCompletion};
 
 macro_rules! index_id {
@@ -51,9 +52,14 @@ pub struct BehaviorGraph {
     pub(crate) root_region: RegionId,
     pub(crate) regions: Vec<Region>,
     pub(crate) required_leaves: Vec<LeafRequirement>,
+    pub(crate) source: Option<GraphSource>,
 }
 
 impl BehaviorGraph {
+    pub fn source(&self) -> Option<&GraphSource> {
+        self.source.as_ref()
+    }
+
     pub fn root_completion(&self) -> RootCompletion {
         self.root_completion
     }

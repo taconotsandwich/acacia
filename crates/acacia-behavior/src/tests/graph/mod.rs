@@ -1,3 +1,5 @@
+mod source;
+
 use crate::{AbortPolicy, BtNodeKind, LayerStatus, LeafKind, ParallelPolicy, RootCompletion};
 
 use super::{BehaviorGraph, GraphError, RegionBody};

@@ -6,6 +6,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         "acacia-acceptance"
         | "acacia-api-manifest"
         | "acacia-aseprite"
+        | "acacia-behavior-inspection"
         | "acacia-benchmark-support"
         | "acacia-bindgen"
         | "acacia-browser-test-support"

@@ -30,6 +30,7 @@ default = ["play-backend"]
 # that only publishes what its scripts declare builds without it and links no
 # engine at all - the manifest half needs the registry, not a running world.
 play-backend = [
+    "dep:acacia-behavior-inspection",
     "dep:acacia-editor-play",
     "dep:acacia-editor-runtime",
     # The child is the image that loads a project's plugins, so it is the one
@@ -41,6 +42,8 @@ project-tests = ["play-backend", "acacia-editor-runtime/project-tests", "dep:aca
 
 [dependencies]
 acacia-test-host = { path = "../acacia-test-host", default-features = false, features = ["native"], optional = true }
+# Each domain's inspection crate links in and registers its provider.
+acacia-behavior-inspection = { path = "../acacia-behavior-inspection", optional = true }
 acacia-editor-play = { path = "../acacia-editor-play", optional = true }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", optional = true }
 # The document the child publishes, named where the emission is checked.

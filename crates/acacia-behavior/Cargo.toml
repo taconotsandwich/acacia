@@ -13,6 +13,8 @@ graph-authoring = [
     "dep:serde",
     "dep:serde_json",
 ]
+# The records a running brain reports, for a provider and a panel to share.
+inspection = ["dep:serde"]
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }

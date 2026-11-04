@@ -26,6 +26,18 @@ impl PlayDomain {
         let requested = request.session;
         backend.inspect(request)?.scoped_to(requested)
     }
+
+    fn inspection_command(&mut self, request: InspectionRequest) -> InspectionReply {
+        if !self.session_state.is_active() {
+            return Err(InspectionUnavailable::NoSession);
+        }
+        let backend = self
+            .backend
+            .as_mut()
+            .ok_or(InspectionUnavailable::NoSession)?;
+        let requested = request.session;
+        backend.inspection_command(request)?.scoped_to(requested)
+    }
 }
 
 impl EditorSession {
@@ -37,5 +49,10 @@ impl EditorSession {
     /// Ask the running Play session for a domain's snapshot.
     pub fn inspect_play(&mut self, request: InspectionRequest) -> InspectionReply {
         self.play.inspect(request)
+    }
+
+    /// Hand a domain of the running Play session a command.
+    pub fn command_play(&mut self, request: InspectionRequest) -> InspectionReply {
+        self.play.inspection_command(request)
     }
 }

@@ -68,6 +68,13 @@ impl BehaviorRuntimeSet {
         BehaviorInstanceId::new(index, 1)
     }
 
+    pub fn iter(&self) -> impl Iterator<Item = (BehaviorInstanceId, &BehaviorInstance)> {
+        self.slots.iter().enumerate().filter_map(|(index, slot)| {
+            let instance = slot.value.as_ref()?;
+            Some((BehaviorInstanceId::new(index, slot.generation), instance))
+        })
+    }
+
     pub fn get(&self, id: BehaviorInstanceId) -> Option<&BehaviorInstance> {
         let (index, generation) = id.parts()?;
         let slot = self.slots.get(index)?;

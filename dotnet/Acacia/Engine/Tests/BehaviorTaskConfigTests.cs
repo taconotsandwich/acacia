@@ -153,7 +153,7 @@ public class BehaviorTaskConfigTests
     {
         BehaviorTaskConfig config = EveryKind();
 
-        (BehaviorGraphDescriptor read, _) = BehaviorGraphBinary.Read(
+        (BehaviorGraphDescriptor read, _, _) = BehaviorGraphBinary.Read(
             BehaviorGraphBinary.Write(ConfiguredGraph(config), targetBrain: null));
 
         BtNode root = read.Regions.Single().Root!;
@@ -166,7 +166,7 @@ public class BehaviorTaskConfigTests
     [Fact]
     public void AnEmptyConfiguration_StaysDistinctFromNone()
     {
-        (BehaviorGraphDescriptor read, _) = BehaviorGraphBinary.Read(
+        (BehaviorGraphDescriptor read, _, _) = BehaviorGraphBinary.Read(
             BehaviorGraphBinary.Write(ConfiguredGraph(BehaviorTaskConfig.Empty), targetBrain: null));
 
         BtNode root = read.Regions.Single().Root!;

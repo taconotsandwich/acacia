@@ -34,6 +34,8 @@ pub(super) fn dispatch(
         GraphRoute::DisconnectEdge => session.graph_disconnect_edge_route(request),
         GraphRoute::SetNodeProperty => session.graph_set_node_property_route(request),
         GraphRoute::SetViewport => session.graph_set_viewport_route(request),
+        GraphRoute::FindDocument => session.graph_find_document_route(request),
+        GraphRoute::RevealNode => session.graph_reveal_node_route(request),
         GraphRoute::FrameSelection => {
             let result = session.frame_graph_selection();
             session.graph_view_command_response(result)
@@ -86,6 +88,48 @@ impl EditorSession {
             Err(response) => return response,
         };
         let result = self.open_graph_asset(&asset);
+        self.graph_snapshot_command_response(result)
+    }
+
+    fn graph_find_document_route(&self, request: &EditorHostRequest) -> EditorHostResponse {
+        let graph = match string_arg(request, "graph") {
+            Ok(graph) => graph,
+            Err(response) => return response,
+        };
+        let found = match self.find_graph_document(&graph) {
+            Ok(found) => found,
+            Err(error) => {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::InvalidArguments,
+                    error.to_string(),
+                );
+            }
+        };
+        let Some((asset, document)) = found else {
+            return EditorHostResponse::success(Some(EditorHostValue::Null));
+        };
+        match serde_json::to_value(&document) {
+            Ok(document) => EditorHostResponse::success(Some(object([
+                ("assetId", asset.into()),
+                ("document", EditorHostValue::from_json(document)),
+            ]))),
+            Err(error) => EditorHostResponse::error(
+                EditorHostErrorKind::HostFailure,
+                format!("Failed to encode Graph document: {error}"),
+            ),
+        }
+    }
+
+    fn graph_reveal_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let graph = match string_arg(request, "graph") {
+            Ok(graph) => graph,
+            Err(response) => return response,
+        };
+        let node = match string_arg(request, "node") {
+            Ok(node) => node,
+            Err(response) => return response,
+        };
+        let result = self.reveal_graph_node(&graph, &node);
         self.graph_snapshot_command_response(result)
     }
 

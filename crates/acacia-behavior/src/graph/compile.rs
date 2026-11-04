@@ -1,9 +1,10 @@
 use crate::{BtNodeKind, LeafKind};
 
 use super::binary::{self, RawBtNode, RawFsmRegion, RawGraph, RawRegionBody};
+use super::source::RegionSource;
 use super::{
-    BehaviorGraph, BtNode, FsmRegion, FsmState, FsmTransition, LeafId, LeafRequirement, Region,
-    RegionBody, RegionId, StateId,
+    BehaviorGraph, BtNode, FsmRegion, FsmState, FsmTransition, GraphSource, LeafId,
+    LeafRequirement, Region, RegionBody, RegionId, StateId,
 };
 
 const MAX_REFERENCE_DEPTH: usize = 1024;
@@ -42,6 +43,7 @@ fn compile(raw: RawGraph) -> Result<BehaviorGraph, GraphError> {
         require_name(target, "target brain")?;
     }
     validate_region_names(&raw)?;
+    let source = compile_source(&raw)?;
     let root_region = raw_region_id(&raw, &raw.root_region)
         .ok_or_else(|| invalid(format!("root region '{}' is not declared", raw.root_region)))?;
 
@@ -74,9 +76,51 @@ fn compile(raw: RawGraph) -> Result<BehaviorGraph, GraphError> {
         root_region,
         regions,
         required_leaves,
+        source,
     };
     validate_reference_cycles(&graph)?;
     Ok(graph)
+}
+
+/// The table is indexed by region, state and preorder position, so it has to match the shape.
+fn compile_source(raw: &RawGraph) -> Result<Option<GraphSource>, GraphError> {
+    let Some(source) = &raw.source else {
+        return Ok(None);
+    };
+    if source.regions.len() != raw.regions.len() {
+        return Err(invalid(format!(
+            "the source table lists {} regions for {}",
+            source.regions.len(),
+            raw.regions.len()
+        )));
+    }
+    let mut regions = Vec::with_capacity(source.regions.len());
+    for (region, table) in raw.regions.iter().zip(&source.regions) {
+        let members = match &region.body {
+            RawRegionBody::Fsm(fsm) => fsm.states.len(),
+            RawRegionBody::BehaviorTree(root) => tree_size(root),
+        };
+        if table.members.len() != members {
+            return Err(invalid(format!(
+                "the source table lists {} members of region '{}', which has {members}",
+                table.members.len(),
+                region.name
+            )));
+        }
+        regions.push(RegionSource {
+            region: table.region,
+            members: table.members.clone(),
+        });
+    }
+    Ok(Some(GraphSource {
+        graph: source.graph,
+        revision: source.revision,
+        regions,
+    }))
+}
+
+fn tree_size(node: &RawBtNode) -> usize {
+    1 + node.children.iter().map(tree_size).sum::<usize>()
 }
 
 fn validate_region_names(raw: &RawGraph) -> Result<(), GraphError> {

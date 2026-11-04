@@ -3,6 +3,7 @@ use crate::fsm::{FsmRequest, FsmResponse};
 use crate::{ExitCause, LayerStatus, LeafKind, RegionId};
 
 use super::arena::{RegionCompletion, RegionRequest, RuntimeId};
+use super::history::HistoryEvent;
 use super::runtime::{BehaviorVm, ExternalPending, TopCompletion};
 use super::{ExecutionId, LeafRequest, TaskExit, VmError, VmStateChange, VmYield};
 
@@ -60,6 +61,12 @@ impl BehaviorVm {
             let current = self.current_runtime();
             match request {
                 RegionRequest::Fsm(FsmRequest::Condition(leaf)) => {
+                    if let Some(value) = self.forced_condition(leaf) {
+                        request = self
+                            .arena
+                            .resume_fsm(current, FsmResponse::Condition(value))?;
+                        continue;
+                    }
                     let execution = self.arena.entry(current).state_execution;
                     self.pending = Some(ExternalPending::FsmCondition(current));
                     return Ok(VmYield::Leaf(LeafRequest {
@@ -109,9 +116,23 @@ impl BehaviorVm {
                         .state_execution
                         .ok_or(VmError::RuntimeInvariant("entered state has no execution"))?;
                     self.pending = Some(ExternalPending::FsmStateChange(current));
-                    return Ok(VmYield::StateChanged(VmStateChange::new(change, execution)));
+                    let change = VmStateChange::new(change, execution);
+                    self.record(HistoryEvent::Transition {
+                        region: change.region,
+                        from: change.from,
+                        to: change.to,
+                        forced: change.forced,
+                        execution,
+                    });
+                    return Ok(VmYield::StateChanged(change));
                 }
                 RegionRequest::Bt(BtRequest::Condition { leaf, just_entered }) => {
+                    if let Some(value) = self.forced_condition(leaf) {
+                        request = self
+                            .arena
+                            .resume_bt(current, BtResponse::Condition(value))?;
+                        continue;
+                    }
                     self.pending = Some(ExternalPending::BtCondition(current));
                     return Ok(VmYield::Leaf(LeafRequest {
                         index: leaf_index(leaf)?,
@@ -132,6 +153,12 @@ impl BehaviorVm {
                         None => {
                             let execution = self.next_execution_id();
                             self.arena.begin_bt_task(current, node, execution);
+                            self.record(HistoryEvent::TaskStarted {
+                                region: self.arena.entry(current).region,
+                                node: node.index(),
+                                leaf,
+                                execution,
+                            });
                             execution
                         }
                     };
@@ -178,11 +205,20 @@ impl BehaviorVm {
                         continue;
                     };
                     self.pending = Some(ExternalPending::BtLeafAbort(current));
+                    let cause = self.teardown_cause();
+                    self.record(HistoryEvent::TaskExited {
+                        region: self.arena.entry(current).region,
+                        node: node.index(),
+                        leaf,
+                        execution,
+                        status: LayerStatus::Running,
+                        cause,
+                    });
                     return Ok(VmYield::TaskExited(TaskExit {
                         index: leaf_index(leaf)?,
                         execution,
                         status: LayerStatus::Running,
-                        cause: self.teardown_cause(),
+                        cause,
                     }));
                 }
                 RegionRequest::Fsm(FsmRequest::Complete(_))

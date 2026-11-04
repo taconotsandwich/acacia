@@ -7,9 +7,17 @@ use std::sync::{Arc, Mutex};
 
 use acacia_node::NodeFile;
 
+use acacia_editor_protocol::{
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use uuid::Uuid;
+
+use crate::host::EditorHost;
 use crate::play::{
-    InspectionReply, InspectionRequest, InspectionSnapshot, InspectionUnavailable, PlayError,
-    PlayModeBackend, PlaySessionId, PlayStepResult, PlayViewport,
+    GraphRevision, InspectionIdentity, InspectionRecord, InspectionReply, InspectionRequest,
+    InspectionSnapshot, InspectionUnavailable, PlayError, PlayModeBackend, PlaySessionId,
+    PlayStepResult, PlayViewport,
 };
 
 use super::EditorSession;
@@ -24,6 +32,10 @@ struct Game {
     refuses_with: Option<InspectionUnavailable>,
     /// How many requests reached the backend.
     asked: usize,
+    /// What the session sees.
+    records: Vec<InspectionRecord>,
+    /// The query or command the session last received.
+    received: Vec<u8>,
 }
 
 type SharedGame = Arc<Mutex<Game>>;
@@ -73,6 +85,7 @@ impl PlayModeBackend for RunningGame {
     fn inspect(&mut self, request: InspectionRequest) -> InspectionReply {
         let mut game = self.0.lock().unwrap();
         game.asked += 1;
+        game.received = request.query;
         if let Some(reason) = game.refuses_with.clone() {
             return Err(reason);
         }
@@ -80,8 +93,12 @@ impl PlayModeBackend for RunningGame {
             session: game.answers_as.or(game.running).unwrap(),
             domain: request.domain,
             frame: 12,
-            records: Vec::new(),
+            records: game.records.clone(),
         })
+    }
+
+    fn inspection_command(&mut self, request: InspectionRequest) -> InspectionReply {
+        self.inspect(request)
     }
 }
 
@@ -179,5 +196,212 @@ fn outside_play_there_is_nothing_to_inspect_and_the_backend_is_not_asked() {
         Err(InspectionUnavailable::NoSession)
     );
 
+    assert_eq!(game.lock().unwrap().asked, 0);
+}
+
+#[test]
+fn a_command_reaches_the_running_session_and_an_answer_from_another_is_refused() {
+    let (mut session, game, running) = playing();
+
+    let answer = session
+        .command_play(asking(running))
+        .expect("the running session must answer");
+    assert_eq!(answer.session, running);
+    assert_eq!(game.lock().unwrap().asked, 1);
+
+    let other = PlaySessionId::fresh();
+    game.lock().unwrap().answers_as = Some(other);
+    assert_eq!(
+        session.command_play(asking(running)),
+        Err(InspectionUnavailable::StaleSession {
+            requested: running,
+            answered_by: other,
+        })
+    );
+    game.lock().unwrap().answers_as = None;
+
+    session.exit_play_mode().unwrap();
+    let asked = game.lock().unwrap().asked;
+    assert_eq!(
+        session.command_play(asking(running)),
+        Err(InspectionUnavailable::NoSession)
+    );
+    assert_eq!(
+        game.lock().unwrap().asked,
+        asked,
+        "outside Play nothing is asked"
+    );
+}
+
+const PLAY_INSPECTION_SESSION: &str = "Acacia.Editor.Inspection.Play.Session";
+const PLAY_INSPECT: &str = "Acacia.Editor.Inspection.Play.Inspect";
+const PLAY_INSPECTION_COMMAND: &str = "Acacia.Editor.Inspection.Play.Command";
+
+fn route_value(session: &mut EditorSession, request: EditorHostRequest) -> EditorHostValue {
+    let response = EditorHost::new().dispatch(session, request);
+    assert_eq!(response.error, None);
+    response.value.expect("the route must answer with a value")
+}
+
+fn field<'a>(value: &'a EditorHostValue, name: &str) -> &'a EditorHostValue {
+    let EditorHostValue::Object(fields) = value else {
+        panic!("expected an object, got {value:?}");
+    };
+    &fields[name]
+}
+
+fn inspect_route(session: PlaySessionId) -> EditorHostRequest {
+    EditorHostRequest::new(PLAY_INSPECT)
+        .with_argument("session", session.to_string().into())
+        .with_argument("domain", "fixture".into())
+}
+
+#[test]
+fn a_panel_learns_the_session_it_must_name_from_the_route() {
+    let (mut session, _, running) = playing();
+
+    let answer = route_value(
+        &mut session,
+        EditorHostRequest::new(PLAY_INSPECTION_SESSION),
+    );
+    assert_eq!(
+        field(&answer, "session"),
+        &EditorHostValue::String(running.to_string())
+    );
+
+    session.exit_play_mode().unwrap();
+    let answer = route_value(
+        &mut session,
+        EditorHostRequest::new(PLAY_INSPECTION_SESSION),
+    );
+    assert_eq!(field(&answer, "session"), &EditorHostValue::Null);
+}
+
+#[test]
+fn a_panel_reads_every_identity_of_a_record_and_exact_ids_survive_the_route() {
+    let (mut session, game, running) = playing();
+    let (entity, graph, node) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+    // Above what a double holds exactly, as a hash revision always is.
+    let revision = u64::MAX - 2;
+    game.lock().unwrap().records = vec![
+        InspectionRecord {
+            identity: InspectionIdentity {
+                entity,
+                graph_revision: Some(GraphRevision { graph, revision }),
+                execution: Some(7),
+                source_node: Some(node),
+            },
+            payload: vec![0, 1, 2, 255],
+        },
+        InspectionRecord {
+            identity: InspectionIdentity {
+                entity,
+                graph_revision: None,
+                execution: None,
+                source_node: None,
+            },
+            payload: Vec::new(),
+        },
+    ];
+
+    let answer = route_value(&mut session, inspect_route(running));
+
+    assert_eq!(field(&answer, "status").as_str(), Some("ok"));
+    assert_eq!(
+        field(&answer, "session").as_str(),
+        Some(running.to_string().as_str())
+    );
+    assert_eq!(field(&answer, "frame").as_u64(), Some(12));
+    let EditorHostValue::List(records) = field(&answer, "records") else {
+        panic!("expected the records");
+    };
+    assert_eq!(
+        field(&records[0], "entity").as_str(),
+        Some(entity.to_string().as_str())
+    );
+    assert_eq!(
+        field(&records[0], "graph").as_str(),
+        Some(graph.to_string().as_str())
+    );
+    assert_eq!(field(&records[0], "revision").as_u64(), Some(revision));
+    assert_eq!(field(&records[0], "execution").as_u64(), Some(7));
+    assert_eq!(
+        field(&records[0], "sourceNode").as_str(),
+        Some(node.to_string().as_str())
+    );
+    assert_eq!(
+        STANDARD
+            .decode(field(&records[0], "payload").as_str().unwrap())
+            .unwrap(),
+        vec![0, 1, 2, 255]
+    );
+    assert_eq!(field(&records[1], "graph"), &EditorHostValue::Null);
+    assert_eq!(field(&records[1], "revision"), &EditorHostValue::Null);
+    assert_eq!(field(&records[1], "execution"), &EditorHostValue::Null);
+    assert_eq!(field(&records[1], "sourceNode"), &EditorHostValue::Null);
+}
+
+#[test]
+fn a_panel_naming_an_old_session_is_told_so() {
+    let (mut session, _, running) = playing();
+    let old = PlaySessionId::fresh();
+
+    let answer = route_value(&mut session, inspect_route(old));
+
+    assert_eq!(field(&answer, "status").as_str(), Some("unavailable"));
+    assert_eq!(field(&answer, "reason").as_str(), Some("stale_session"));
+    assert!(
+        field(&answer, "detail")
+            .as_str()
+            .is_some_and(|detail| !detail.is_empty())
+    );
+
+    assert_eq!(
+        field(&route_value(&mut session, inspect_route(running)), "status").as_str(),
+        Some("ok")
+    );
+}
+
+#[test]
+fn a_command_crosses_the_route_as_the_domains_own_bytes() {
+    let (mut session, game, running) = playing();
+    let sent = vec![9, 0, 255];
+
+    let answer = route_value(
+        &mut session,
+        EditorHostRequest::new(PLAY_INSPECTION_COMMAND)
+            .with_argument("session", running.to_string().into())
+            .with_argument("domain", "fixture".into())
+            .with_argument("command", STANDARD.encode(&sent).into()),
+    );
+
+    assert_eq!(field(&answer, "status").as_str(), Some("ok"));
+    assert_eq!(game.lock().unwrap().received, sent);
+}
+
+#[test]
+fn bytes_a_route_cannot_read_are_the_callers_mistake() {
+    let (mut session, game, running) = playing();
+
+    let refused = |response: EditorHostResponse| response.error.map(|error| error.kind);
+
+    let response = EditorHost::new().dispatch(
+        &mut session,
+        inspect_route(running).with_argument("query", "not base64!".into()),
+    );
+    assert_eq!(
+        refused(response),
+        Some(EditorHostErrorKind::InvalidArguments)
+    );
+    let response = EditorHost::new().dispatch(
+        &mut session,
+        EditorHostRequest::new(PLAY_INSPECT)
+            .with_argument("session", "not a session".into())
+            .with_argument("domain", "fixture".into()),
+    );
+    assert_eq!(
+        refused(response),
+        Some(EditorHostErrorKind::InvalidArguments)
+    );
     assert_eq!(game.lock().unwrap().asked, 0);
 }

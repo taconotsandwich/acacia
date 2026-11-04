@@ -15,6 +15,8 @@ use crate::state::ComponentArrayOp;
 
 #[path = "hierarchy/moves.rs"]
 mod moves;
+#[path = "hierarchy/reveal.rs"]
+mod reveal;
 
 /// The domain the fixture import worker compiles.
 const DOMAIN: &str = "test.editor.authored";

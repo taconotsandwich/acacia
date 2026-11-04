@@ -164,6 +164,9 @@ pub enum Request {
     Inspect {
         request: InspectionRequest,
     },
+    InspectionCommand {
+        request: InspectionRequest,
+    },
     IsActive,
     ScriptsLoaded,
     /// Leave the service loop. The child answers [`Response::ShutdownAck`] and

@@ -148,3 +148,27 @@ fn a_backend_that_adds_nothing_cannot_be_inspected() {
         Err(InspectionUnavailable::Unsupported)
     );
 }
+
+#[test]
+fn a_command_round_trips_on_the_wire_with_its_bytes_intact() {
+    let session = PlaySessionId::fresh();
+
+    let decoded = round_trip_request(Request::InspectionCommand {
+        request: request(session),
+    });
+
+    let Request::InspectionCommand { request: decoded } = decoded else {
+        panic!("a command must stay one, got {decoded:?}");
+    };
+    assert_eq!(decoded, request(session));
+}
+
+#[test]
+fn a_backend_that_takes_no_commands_says_so() {
+    let mut backend = DefaultOnlyBackend;
+
+    assert_eq!(
+        backend.inspection_command(request(PlaySessionId::fresh())),
+        Err(InspectionUnavailable::Unsupported)
+    );
+}

@@ -68,6 +68,9 @@ mod world_diff;
 // session runs, and only the domain that captured the answer can read it.
 mod inspection;
 
+// A navmesh bake's parameters and report, free of any navigation dependency.
+mod nav_bake;
+
 pub use cursor::{PlayCursor, PlayCursorIcon, PlayCursorLock};
 pub use frame_descriptor::FrameDescriptor;
 pub use frame_handles::SharedFrameSlots;
@@ -81,6 +84,7 @@ pub use inspection::{
     GraphRevision, InspectionIdentity, InspectionRecord, InspectionReply, InspectionRequest,
     InspectionSnapshot, InspectionUnavailable, PlaySessionId,
 };
+pub use nav_bake::{NavBakeParams, NavBakeReport};
 pub use play_child::PlayChild;
 pub use text_input::PlayTextInput;
 pub use world_diff::{
@@ -293,43 +297,6 @@ pub struct RenderedFrame {
     pub non_blank: bool,
     /// Mean luminance in `0.0..=1.0` — a cheap "did anything light up" signal.
     pub mean_luma: f32,
-}
-
-/// Agent + voxel parameters for a navmesh bake. Every field is optional; the
-/// backend fills unset fields with Recast-style defaults. Kept as plain
-/// `Option<f32>`s so the authoring host stays free of any navigation dependency.
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
-pub struct NavBakeParams {
-    /// Horizontal voxel size. Smaller = more accurate, slower.
-    pub cell_size: Option<f32>,
-    /// Vertical voxel size.
-    pub cell_height: Option<f32>,
-    /// Agent radius (navmesh erosion distance from walls).
-    pub agent_radius: Option<f32>,
-    /// Agent height (minimum walkable clearance).
-    pub agent_height: Option<f32>,
-    /// Maximum step height the agent can climb without a ramp.
-    pub agent_step_height: Option<f32>,
-    /// Maximum walkable slope, in degrees (converted to radians by the backend).
-    pub agent_max_slope_degrees: Option<f32>,
-    /// When set, both upward- and downward-facing triangles are eligible to
-    /// become walkable. Useful for agent-supplied geometry whose winding is
-    /// inconsistent. Defaults to `false` (only upward faces) in the backend.
-    pub two_sided_surfaces: Option<bool>,
-}
-
-/// Result of baking a navmesh from input geometry: enough for an agent to
-/// confirm the bake produced a usable mesh without reading the binary blob.
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
-pub struct NavBakeReport {
-    /// Number of convex polygons in the baked navmesh.
-    pub polygon_count: usize,
-    /// Number of polygon-mesh vertices.
-    pub vertex_count: usize,
-    /// Axis-aligned bounds of the navmesh (min corner).
-    pub bounds_min: [f32; 3],
-    /// Axis-aligned bounds of the navmesh (max corner).
-    pub bounds_max: [f32; 3],
 }
 
 /// The part of a node one authoring edit changed. Edit-during-play applies

@@ -10,6 +10,7 @@ use crate::{
 use super::arena::{RegionCompletion, RegionMachine, RegionRequest, RuntimeArena, RuntimeId};
 use super::clock::ClockState;
 use super::drive::{Continuation, leaf_index};
+use super::history::{History, HistoryEvent};
 use super::{LeafResult, TaskExit, VmError, VmFeedback, VmYield};
 
 #[derive(Clone, Debug)]
@@ -26,6 +27,8 @@ pub struct BehaviorVm {
     pub(super) dropped_feedback: u32,
     pub(super) operation: Option<Operation>,
     pub(super) pending: Option<ExternalPending>,
+    pub(super) history: History,
+    pub(super) forced_conditions: Vec<(u32, bool)>,
 }
 
 #[derive(Clone, Debug)]
@@ -95,6 +98,8 @@ impl BehaviorVm {
             dropped_feedback: 0,
             operation: None,
             pending: None,
+            history: History::default(),
+            forced_conditions: Vec::new(),
         }
     }
 
@@ -236,6 +241,14 @@ impl BehaviorVm {
                     .end_bt_task(runtime, node)
                     .ok_or(VmError::RuntimeInvariant("completed task has no execution"))?;
                 self.pending = Some(ExternalPending::BtTaskExit { runtime, status });
+                self.record(HistoryEvent::TaskExited {
+                    region: self.arena.entry(runtime).region,
+                    node: node.index(),
+                    leaf,
+                    execution,
+                    status,
+                    cause: ExitCause::Completed,
+                });
                 return Ok(VmYield::TaskExited(TaskExit {
                     index: leaf_index(leaf)?,
                     execution,
@@ -319,6 +332,9 @@ impl BehaviorVm {
                     ));
                 };
                 self.status = status;
+                if status != LayerStatus::Running {
+                    self.record(HistoryEvent::RootCompleted(status));
+                }
                 if status != LayerStatus::Running
                     && self.graph.root_completion() == RootCompletion::Finish
                 {
@@ -335,10 +351,12 @@ impl BehaviorVm {
             }
             TopOperation::Finish(status) => {
                 self.finish_teardown(completion, ExecutionPhase::Finished)?;
+                self.record(HistoryEvent::Finished(status));
                 Ok(TopCompletion::Yield(VmYield::Complete(status)))
             }
-            TopOperation::Stop(_) | TopOperation::Release => {
+            top @ (TopOperation::Stop(_) | TopOperation::Release) => {
                 self.finish_teardown(completion, ExecutionPhase::Stopped)?;
+                self.record(HistoryEvent::Stopped(top.exit_cause()));
                 Ok(TopCompletion::Yield(VmYield::Complete(self.status)))
             }
             TopOperation::ForceState => {
@@ -358,6 +376,7 @@ impl BehaviorVm {
                 self.status = LayerStatus::Running;
                 self.phase = ExecutionPhase::Active;
                 self.clock.pending_delta = 0.0;
+                self.record(HistoryEvent::Reset);
                 Ok(TopCompletion::Yield(VmYield::Complete(self.status)))
             }
             TopOperation::Swap {
@@ -369,8 +388,10 @@ impl BehaviorVm {
                         "graph swap teardown completed with the wrong operation",
                     ));
                 }
+                self.record(HistoryEvent::Replaced);
                 self.graph = graph;
                 self.graph_revision = self.graph_revision.wrapping_add(1).max(1);
+                self.forced_conditions.clear();
                 self.arena = RuntimeArena::new(&self.graph);
                 self.status = LayerStatus::Running;
                 self.phase = ExecutionPhase::Active;

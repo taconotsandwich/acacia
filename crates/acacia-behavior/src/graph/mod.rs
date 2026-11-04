@@ -3,8 +3,10 @@ pub mod authoring;
 mod binary;
 mod compile;
 mod compiled;
+mod source;
 
 pub use compile::GraphError;
+pub use source::GraphSource;
 
 #[cfg(test)]
 #[path = "../tests/graph/mod.rs"]

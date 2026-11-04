@@ -456,6 +456,18 @@ impl PlayModeBackend for IpcPlayBackend {
         })
     }
 
+    /// Answered like [`inspect`](Self::inspect), and for the same reason.
+    fn inspection_command(&mut self, request: InspectionRequest) -> InspectionReply {
+        let failure = match self.call(Request::InspectionCommand { request }) {
+            Ok(Response::Inspection(reply)) => return reply,
+            Ok(other) => mismatch("Inspection", &other),
+            Err(error) => error,
+        };
+        Err(InspectionUnavailable::SessionEnded {
+            detail: failure.to_string(),
+        })
+    }
+
     /// Whether the child reports an active session.
     ///
     /// A child that cannot be reached reads as inactive, because the trait

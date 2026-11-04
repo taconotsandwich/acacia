@@ -30,6 +30,7 @@ public sealed class BehaviorGraphAsset : AcaciaData
 
     private string? _targetBrain;
     private BehaviorGraphDescriptor? _descriptor;
+    private byte[]? _sourceSection;
     private IReadOnlyList<LeafRequirement> _requiredLeaves = Array.Empty<LeafRequirement>();
 
     /// <summary>Initializes an empty asset (populated by the data-asset loader or by a setter).</summary>
@@ -56,6 +57,7 @@ public sealed class BehaviorGraphAsset : AcaciaData
             if (value is not null)
                 BehaviorGraphShapeValidator.Validate(value);
             _descriptor = value;
+            _sourceSection = null;
             _requiredLeaves = value is null
                 ? Array.Empty<LeafRequirement>()
                 : CollectRequiredLeaves(value);
@@ -89,7 +91,7 @@ public sealed class BehaviorGraphAsset : AcaciaData
             throw new InvalidOperationException("Behavior graph asset has no descriptor.");
         }
 
-        return BehaviorGraphBinary.Write(_descriptor, _targetBrain);
+        return BehaviorGraphBinary.Write(_descriptor, _targetBrain, _sourceSection);
     }
 
 #if ACACIA_EDITOR
@@ -110,8 +112,8 @@ public sealed class BehaviorGraphAsset : AcaciaData
     public static BehaviorGraphAsset FromRuntimeBytes(byte[] bytes)
     {
         ArgumentNullException.ThrowIfNull(bytes);
-        var (descriptor, targetBrain) = BehaviorGraphBinary.Read(bytes);
-        return new BehaviorGraphAsset(descriptor, targetBrain);
+        var (descriptor, targetBrain, sourceSection) = BehaviorGraphBinary.Read(bytes);
+        return new BehaviorGraphAsset(descriptor, targetBrain) { _sourceSection = sourceSection };
     }
 
     /// <summary>Deserializes a runtime <c>.acaciadata</c> field map into a behavior graph asset.</summary>
