@@ -55,6 +55,13 @@ pub enum DylibError {
     #[error("plugin in library `{library}` is invalid: {reason}")]
     InvalidPlugin { library: String, reason: String },
 
+    #[error("plugin `{library}` failed to load (status {status}): {message}")]
+    PluginLoadFailed {
+        library: String,
+        status: i32,
+        message: String,
+    },
+
     #[error("failed to load library at {path}: {}", format_error_chain(source))]
     LoadFailed {
         path: PathBuf,

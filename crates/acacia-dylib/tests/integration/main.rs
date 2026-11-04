@@ -18,6 +18,7 @@ use acacia_dylib::{DylibError, FunctionRegistry, PLUGIN_ABI, PluginExport, Plugi
 #[cfg(feature = "native-importer")]
 mod native_importer_provenance;
 mod plugin_description;
+mod plugin_lifecycle;
 mod support;
 
 use support::build_fixture;

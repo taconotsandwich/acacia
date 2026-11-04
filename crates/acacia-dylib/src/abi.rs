@@ -8,6 +8,10 @@ pub const PLUGIN_ABI: u32 = 2;
 /// What a plugin's `load` returns on success. Any other value refuses the plugin.
 pub const PLUGIN_OK: i32 = 0;
 
+/// What a `load` written with [`export_plugin!`](crate::export_plugin) returns
+/// when it fails or panics.
+pub const PLUGIN_LOAD_FAILED: i32 = -1;
+
 /// A plugin's entry symbol is this prefix followed by its library's name, so
 /// several plugins can link into one executable.
 pub const PLUGIN_ENTRY_PREFIX: &str = "acacia_plugin_entry_";

@@ -18,6 +18,8 @@ pub mod dynamic;
 mod entry_point;
 #[cfg(feature = "library")]
 pub mod error;
+#[cfg(feature = "loader")]
+mod host;
 #[cfg(feature = "host-symbol")]
 pub mod host_symbol;
 #[cfg(feature = "importer-validation")]
@@ -33,14 +35,18 @@ pub mod registry;
 pub mod watcher;
 
 pub use abi::{
-    LibMeta, NativePluginEntry, PLUGIN_ABI, PLUGIN_ENTRY_PREFIX, PLUGIN_OK, PluginExport,
-    PluginHost, PluginInfo,
+    LibMeta, NativePluginEntry, PLUGIN_ABI, PLUGIN_ENTRY_PREFIX, PLUGIN_LOAD_FAILED, PLUGIN_OK,
+    PluginExport, PluginHost, PluginInfo,
 };
 #[cfg(feature = "library")]
 pub use dynamic::DynamicLibrary;
 pub use entry_point::{EntryPointFault, guard_entry_point};
+#[doc(hidden)]
+pub use entry_point::{run_plugin_load, run_plugin_unload};
 #[cfg(feature = "library")]
 pub use error::{DylibError, format_error_chain};
+#[cfg(feature = "loader")]
+pub use host::register_service;
 #[cfg(feature = "host-symbol")]
 pub use host_symbol::main_program_symbol_value;
 pub use last_error::{get_last_error, set_last_error};
@@ -81,12 +87,28 @@ pub use watcher::{LibWatcher, WatchEvent};
 ///     exports: [add, get_value],
 /// }
 /// ```
+///
+/// `load` and `unload` are optional. `load` takes `&PluginHost` and returns
+/// `Result<(), String>`, and `unload` takes nothing. A panic in either stays inside
+/// the plugin, and in `load` it refuses the plugin like an `Err`:
+///
+/// ```ignore
+/// export_plugin! {
+///     name: "my_plugin",
+///     version: "0.1.0",
+///     exports: [add],
+///     load: on_load,
+///     unload: on_unload,
+/// }
+/// ```
 #[macro_export]
 macro_rules! export_plugin {
     (
         name: $name:expr,
         version: $version:expr,
         exports: [$($fn_name:ident),* $(,)?],
+        $(load: $load:path,)?
+        $(unload: $unload:path,)?
     ) => {
         const _: () = {
             const EXPORTS: &[$crate::PluginExport] = &[
@@ -107,8 +129,8 @@ macro_rules! export_plugin {
                 version: concat!($version, "\0").as_ptr().cast(),
                 exports: EXPORTS.as_ptr(),
                 export_count: EXPORTS.len(),
-                load: None,
-                unload: None,
+                load: $crate::__plugin_hook!(load $($load)?),
+                unload: $crate::__plugin_hook!(unload $($unload)?),
             };
 
             /// The plugin's entry point. Called by the engine at load time.
@@ -128,6 +150,33 @@ macro_rules! export_plugin {
             }
         };
     };
+}
+
+/// One optional hook of [`export_plugin!`]: nothing, or a C thunk around the
+/// plugin's Rust function.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __plugin_hook {
+    (load) => {
+        None
+    };
+    (unload) => {
+        None
+    };
+    (load $load:path) => {{
+        unsafe extern "C" fn load(host: *const $crate::PluginHost) -> i32 {
+            // SAFETY: the engine calls `load` only with its own host table, the
+            // pointer `run_plugin_load` requires.
+            unsafe { $crate::run_plugin_load(host, $load) }
+        }
+        Some(load)
+    }};
+    (unload $unload:path) => {{
+        unsafe extern "C" fn unload() {
+            $crate::run_plugin_unload($unload)
+        }
+        Some(unload)
+    }};
 }
 
 /// Managed import names owned by the engine's dedicated resolvers.

@@ -63,6 +63,7 @@ enum TemporaryLibraryImage {
 pub struct LoadedLibrary {
     // Keep the library handle alive for exported symbols and metadata.
     library: Option<DynamicLibrary>,
+    unload: Option<unsafe extern "C" fn()>,
     exports: Vec<String>,
     meta: LibMeta,
     path: PathBuf,
@@ -173,6 +174,14 @@ impl LoadedLibrary {
 
 impl Drop for LoadedLibrary {
     fn drop(&mut self) {
+        // This is the plugin's `unload`, not the registry's unload: importers and
+        // retained C# images hold this handle, and can call in until it drops.
+        if let Some(unload) = self.unload.take() {
+            // SAFETY: `unload` came from the description of the image `library`
+            // maps, which drops only after this body, and the `load` contract
+            // made its caller vouch for the plugin's `unload`. `take` runs it once.
+            unsafe { unload() };
+        }
         self.cleanup_temporary_image();
     }
 }
@@ -194,11 +203,12 @@ impl FunctionRegistry {
     ///
     /// # Safety
     ///
-    /// Loading runs the library's initializers and its entry function inside
-    /// this process, and nothing here can check what they do.
-    /// `path` must name a trusted acacia native plugin, built by `export_plugin!`
-    /// or against `acacia_plugin.h`, whose initializers and entry function are
-    /// sound to run now.
+    /// Loading runs the library's initializers, its entry function and its
+    /// `load` inside this process, and its `unload` runs when the last handle
+    /// drops. Nothing here can check what they do. `path` must name a trusted
+    /// acacia native plugin, built by `export_plugin!` or against
+    /// `acacia_plugin.h`, whose initializers and those functions are sound to
+    /// run.
     pub unsafe fn load(&mut self, path: &Path) -> Result<Arc<LoadedLibrary>, DylibError> {
         // SAFETY: the caller upholds this function's `# Safety` contract for
         // `path`, which is the one `load_inner` requires.
@@ -217,9 +227,9 @@ impl FunctionRegistry {
     ///
     /// # Safety
     ///
-    /// The contract of [`load`](Self::load): loading runs the initializers and
-    /// the entry function of the library at `path`, which must be a trusted
-    /// acacia native plugin that is sound to run now.
+    /// The contract of [`load`](Self::load): loading runs the initializers, the
+    /// entry function, `load` and `unload` of the library at `path`, which must
+    /// be a trusted acacia native plugin that is sound to run.
     pub unsafe fn load_generation(
         &mut self,
         path: &Path,
@@ -250,7 +260,7 @@ impl FunctionRegistry {
     /// The contract of [`load`](Self::load). The digest check proves the file
     /// is the one the host attested, not that its code is sound: the library
     /// with `expected_library_sha256` must be a trusted acacia native plugin
-    /// whose initializers and entry function are sound to run now.
+    /// whose initializers, entry function, `load` and `unload` are sound to run.
     #[cfg(feature = "native-importer")]
     pub unsafe fn load_verified(
         &mut self,
@@ -285,18 +295,20 @@ impl FunctionRegistry {
     ) -> Result<Arc<LoadedLibrary>, DylibError> {
         // SAFETY: the caller upholds the `load` contract for `load_path`, which
         // is the one `load_library` requires.
-        let (library, meta, exports) = unsafe { loader::load_library(load_path, source_path) }?;
-        if self.libraries.contains_key(&meta.name) {
+        let plugin = unsafe { loader::load_library(load_path, source_path) }?;
+        if self.libraries.contains_key(&plugin.meta.name) {
             return Err(DylibError::DuplicateName {
-                name: meta.name.clone(),
+                name: plugin.meta.name.clone(),
             });
         }
+        plugin.run_load()?;
 
-        let name = meta.name.clone();
+        let name = plugin.meta.name.clone();
         let loaded = Arc::new(LoadedLibrary {
-            library: Some(library),
-            exports,
-            meta,
+            library: Some(plugin.library),
+            unload: plugin.unload,
+            exports: plugin.exports,
+            meta: plugin.meta,
             path: source_path.to_path_buf(),
             temporary_image,
             #[cfg(feature = "native-importer")]
@@ -347,14 +359,13 @@ impl FunctionRegistry {
 
     /// Reload a library by validating a new handle and then swapping it in.
     ///
-    /// The library must already be loaded under `name`. If loading or
-    /// validation fails, the previous library remains registered.
+    /// The library must already be loaded under `name`. If loading, validation or
+    /// the new image's `load` fails, the previous library remains registered. So
+    /// the new image's `load` runs before the old image's `unload`.
     ///
     /// # Safety
     ///
-    /// The contract of [`load`](Self::load): loading runs the initializers and
-    /// the entry function of the library at `path`, which must be a trusted
-    /// acacia native plugin that is sound to run now.
+    /// The contract of [`load`](Self::load) for the library at `path`.
     #[cfg(feature = "hot-reload")]
     pub unsafe fn reload(
         &mut self,
@@ -370,27 +381,30 @@ impl FunctionRegistry {
         let load_path = shadow_copy_for_reload(path)?;
         // SAFETY: `load_path` is a byte copy of `path`, so the caller's
         // contract for `path` covers it.
-        let (library, meta, exports) = match unsafe { loader::load_library(&load_path, path) } {
-            Ok(loaded) => loaded,
+        let plugin = unsafe { loader::load_library(&load_path, path) }.and_then(|plugin| {
+            if plugin.meta.name != name {
+                return Err(DylibError::ReloadNameMismatch {
+                    expected: name.to_owned(),
+                    got: plugin.meta.name,
+                });
+            }
+            plugin.run_load()?;
+            Ok(plugin)
+        });
+        let plugin = match plugin {
+            Ok(plugin) => plugin,
             Err(err) => {
                 let _ = std::fs::remove_file(&load_path);
                 return Err(err);
             }
         };
-        if meta.name != name {
-            drop(library);
-            let _ = std::fs::remove_file(&load_path);
-            return Err(DylibError::ReloadNameMismatch {
-                expected: name.to_owned(),
-                got: meta.name,
-            });
-        }
 
         let loaded_name = name.to_owned();
         let replacement = Arc::new(LoadedLibrary {
-            library: Some(library),
-            exports,
-            meta,
+            library: Some(plugin.library),
+            unload: plugin.unload,
+            exports: plugin.exports,
+            meta: plugin.meta,
             path: path.to_path_buf(),
             temporary_image: Some(TemporaryLibraryImage::ReloadShadow(load_path)),
             #[cfg(feature = "native-importer")]

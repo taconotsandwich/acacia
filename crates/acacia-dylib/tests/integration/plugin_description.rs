@@ -118,6 +118,12 @@ fn test_c_plugin_loads_through_the_public_header() {
             .expect("c_add should be public");
         assert_eq!(add(2, 3), 5);
 
+        let load_calls = registry
+            .symbol_value::<extern "C" fn() -> i32>("c_plugin", b"c_plugin_load_calls\0")
+            .unwrap()
+            .expect("c_plugin_load_calls should be public");
+        assert_eq!(load_calls(), 1, "the engine should have called load once");
+
         for (symbol, size) in [
             (&b"c_plugin_info_size\0"[..], size_of::<PluginInfo>()),
             (&b"c_plugin_export_size\0"[..], size_of::<PluginExport>()),

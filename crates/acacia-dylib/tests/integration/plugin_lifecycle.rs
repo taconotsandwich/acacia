@@ -1,0 +1,227 @@
+use std::path::PathBuf;
+use std::sync::MutexGuard;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+
+use acacia_dylib::{DylibError, FunctionRegistry, PLUGIN_LOAD_FAILED};
+
+use crate::lock_phase_gate;
+use crate::support::build_fixture;
+
+/// Layout shared with the `lifecycle-plugin` fixture, which looks it up as the
+/// `acacia.test_lifecycle` service at version 1.
+#[repr(C)]
+struct Control {
+    /// How the fixture's next `load` behaves: [`LOAD`], [`REFUSE`] or [`PANIC`].
+    load_mode: AtomicU32,
+    /// Set by the fixture's `unload`.
+    unloaded: AtomicBool,
+}
+
+const LOAD: u32 = 0;
+const REFUSE: u32 = 1;
+const PANIC: u32 = 2;
+
+static CONTROL: Control = Control {
+    load_mode: AtomicU32::new(LOAD),
+    unloaded: AtomicBool::new(false),
+};
+
+/// Every image of the fixture shares [`CONTROL`]. The phase gate keeps other
+/// tests out while one drives it.
+struct LifecycleFixture {
+    dylib: PathBuf,
+    _gate: MutexGuard<'static, ()>,
+}
+
+impl LifecycleFixture {
+    fn new() -> Self {
+        let gate = lock_phase_gate();
+        CONTROL.load_mode.store(LOAD, Ordering::Relaxed);
+        CONTROL.unloaded.store(false, Ordering::Relaxed);
+        acacia_dylib::register_service(c"acacia.test_lifecycle", 1, &CONTROL);
+        Self {
+            dylib: build_fixture("lifecycle-plugin"),
+            _gate: gate,
+        }
+    }
+
+    /// Choose how the fixture's next `load` behaves.
+    fn set_load_mode(&self, mode: u32) {
+        CONTROL.load_mode.store(mode, Ordering::Relaxed);
+    }
+
+    /// Whether an image of the fixture has run its `unload`.
+    fn unloaded(&self) -> bool {
+        CONTROL.unloaded.load(Ordering::Relaxed)
+    }
+}
+
+#[test]
+fn load_runs_once_and_unload_waits_for_the_last_handle() {
+    let fixture = LifecycleFixture::new();
+    let mut registry = FunctionRegistry::new();
+    // SAFETY: `fixture.dylib` is a fixture this workspace built from trusted `export_plugin!` code.
+    let library = unsafe { registry.load(&fixture.dylib) }.expect("load should succeed");
+
+    // SAFETY: the fixture exports this with exactly this signature.
+    let load_calls = unsafe {
+        registry
+            .symbol_value::<extern "C" fn() -> i32>(
+                "lifecycle_plugin",
+                b"lifecycle_plugin_load_calls\0",
+            )
+            .unwrap()
+            .unwrap()
+    };
+    assert_eq!(load_calls(), 1);
+
+    registry.unload("lifecycle_plugin").unwrap();
+    assert_eq!(load_calls(), 1, "an importer can still reach this image");
+    assert!(
+        !fixture.unloaded(),
+        "unload must wait while a handle can still call into the plugin"
+    );
+
+    drop(library);
+    assert!(fixture.unloaded(), "the last handle should run unload");
+}
+
+#[test]
+fn leaked_libraries_never_unload() {
+    let fixture = LifecycleFixture::new();
+    let mut registry = FunctionRegistry::new();
+    // SAFETY: `fixture.dylib` is a fixture this workspace built from trusted `export_plugin!` code.
+    drop(unsafe { registry.load(&fixture.dylib) }.expect("load should succeed"));
+
+    assert!(registry.leak_library("lifecycle_plugin"));
+    drop(registry);
+
+    assert!(!fixture.unloaded());
+}
+
+#[test]
+fn services_are_found_by_name_and_version() {
+    static VALUE: i32 = 73;
+    acacia_dylib::register_service(c"acacia.test_value", 1, &VALUE);
+
+    let fixture = LifecycleFixture::new();
+    let mut registry = FunctionRegistry::new();
+    // SAFETY: `fixture.dylib` is a fixture this workspace built from trusted `export_plugin!` code.
+    let _library = unsafe { registry.load(&fixture.dylib) }.expect("load should succeed");
+
+    // SAFETY: the fixture exports these with exactly these signatures.
+    unsafe {
+        let value = registry
+            .symbol_value::<extern "C" fn() -> i32>(
+                "lifecycle_plugin",
+                b"lifecycle_plugin_service_value\0",
+            )
+            .unwrap()
+            .unwrap();
+        assert_eq!(value(), 73);
+        let wrong_version = registry
+            .symbol_value::<extern "C" fn() -> bool>(
+                "lifecycle_plugin",
+                b"lifecycle_plugin_wrong_version_found\0",
+            )
+            .unwrap()
+            .unwrap();
+        assert!(!wrong_version(), "another version is another service");
+    }
+}
+
+#[test]
+fn a_refused_load_names_the_plugin_and_gets_no_unload() {
+    let fixture = LifecycleFixture::new();
+    fixture.set_load_mode(REFUSE);
+    let mut registry = FunctionRegistry::new();
+
+    // SAFETY: `fixture.dylib` is a fixture this workspace built from trusted `export_plugin!` code.
+    let err = unsafe { registry.load(&fixture.dylib) }.expect_err("a refused load should fail");
+
+    let message = err.to_string();
+    assert!(
+        matches!(
+            err,
+            DylibError::PluginLoadFailed {
+                ref library,
+                status: PLUGIN_LOAD_FAILED,
+                ref message,
+            } if library == "lifecycle_plugin" && message == "lifecycle-plugin refuses to load"
+        ),
+        "expected PluginLoadFailed, got: {err:?}",
+    );
+    assert!(message.contains("lifecycle_plugin") && message.contains("refuses to load"));
+    assert!(!registry.is_loaded("lifecycle_plugin"));
+    assert!(!fixture.unloaded());
+}
+
+#[test]
+fn a_panic_in_load_refuses_the_plugin_instead_of_crossing_the_boundary() {
+    let fixture = LifecycleFixture::new();
+    fixture.set_load_mode(PANIC);
+    let mut registry = FunctionRegistry::new();
+
+    // SAFETY: `fixture.dylib` is a fixture this workspace built from trusted `export_plugin!` code.
+    let err = unsafe { registry.load(&fixture.dylib) }.expect_err("a panicking load should fail");
+
+    assert!(
+        matches!(
+            err,
+            DylibError::PluginLoadFailed { ref message, .. }
+                if message.contains("lifecycle-plugin panics in load")
+        ),
+        "expected PluginLoadFailed with the panic message, got: {err:?}",
+    );
+    assert!(!registry.is_loaded("lifecycle_plugin"));
+}
+
+#[test]
+#[cfg(feature = "hot-reload")]
+fn reload_loads_the_new_image_then_unloads_the_old_one() {
+    let fixture = LifecycleFixture::new();
+    let mut registry = FunctionRegistry::new();
+    // SAFETY: `fixture.dylib` is a fixture this workspace built from trusted `export_plugin!` code.
+    drop(unsafe { registry.load(&fixture.dylib) }.expect("load should succeed"));
+
+    // SAFETY: `fixture.dylib` is a fixture this workspace built from trusted `export_plugin!` code.
+    drop(
+        unsafe { registry.reload("lifecycle_plugin", &fixture.dylib) }
+            .expect("reload should succeed"),
+    );
+
+    assert!(fixture.unloaded(), "the old image should have unloaded");
+    assert!(registry.is_loaded("lifecycle_plugin"));
+    // SAFETY: the fixture exports this with exactly this signature.
+    let load_calls = unsafe {
+        registry
+            .symbol_value::<extern "C" fn() -> i32>(
+                "lifecycle_plugin",
+                b"lifecycle_plugin_load_calls\0",
+            )
+            .unwrap()
+            .unwrap()
+    };
+    assert_eq!(load_calls(), 1, "the new image has its own state");
+}
+
+#[test]
+#[cfg(feature = "hot-reload")]
+fn a_refused_reload_keeps_the_old_image_running() {
+    let fixture = LifecycleFixture::new();
+    let mut registry = FunctionRegistry::new();
+    // SAFETY: `fixture.dylib` is a fixture this workspace built from trusted `export_plugin!` code.
+    drop(unsafe { registry.load(&fixture.dylib) }.expect("load should succeed"));
+
+    fixture.set_load_mode(REFUSE);
+    // SAFETY: `fixture.dylib` is a fixture this workspace built from trusted `export_plugin!` code.
+    let err = unsafe { registry.reload("lifecycle_plugin", &fixture.dylib) }
+        .expect_err("a refused reload should fail");
+
+    assert!(
+        matches!(err, DylibError::PluginLoadFailed { .. }),
+        "expected PluginLoadFailed, got: {err:?}",
+    );
+    assert!(registry.is_loaded("lifecycle_plugin"));
+    assert!(!fixture.unloaded(), "the old image must stay loaded");
+}

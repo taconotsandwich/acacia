@@ -2,8 +2,25 @@
 
 #include "acacia_plugin.h"
 
+static int32_t load_calls;
+
 ACACIA_PLUGIN_API int32_t c_add(int32_t a, int32_t b) {
     return a + b;
+}
+
+ACACIA_PLUGIN_API int32_t c_plugin_load_calls(void) {
+    return load_calls;
+}
+
+static int32_t c_plugin_load(const acacia_plugin_host* host) {
+    if (host->struct_size < sizeof(acacia_plugin_host) ||
+        host->abi_version != ACACIA_PLUGIN_ABI ||
+        host->get_service("acacia.no_such_service", 1) != NULL) {
+        host->set_error("c_plugin got an unexpected host");
+        return 1;
+    }
+    load_calls += 1;
+    return ACACIA_PLUGIN_OK;
 }
 
 /* The layouts this header declares, for the host to compare with its own. */
@@ -30,7 +47,7 @@ static const acacia_plugin_info info = {
     "1.2.3",
     exports,
     sizeof(exports) / sizeof(exports[0]),
-    NULL,
+    c_plugin_load,
     NULL,
 };
 

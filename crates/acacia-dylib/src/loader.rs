@@ -1,11 +1,54 @@
 use core::ffi::{CStr, c_char};
 use std::path::Path;
 
-use crate::abi::{LibMeta, PLUGIN_ABI, PLUGIN_ENTRY_PREFIX, PluginInfo};
+use crate::abi::{LibMeta, PLUGIN_ABI, PLUGIN_ENTRY_PREFIX, PLUGIN_OK, PluginHost, PluginInfo};
 use crate::dynamic::DynamicLibrary;
 use crate::error::DylibError;
+use crate::host::HOST;
 
 type EntryFn = unsafe extern "C" fn() -> *const PluginInfo;
+
+/// A library whose plugin description checked out. Its `load` has not run yet.
+///
+/// Only [`load_library`] builds one, so its caller's contract covers the
+/// plugin's `load` and `unload`.
+pub(crate) struct ValidatedPlugin {
+    pub(crate) library: DynamicLibrary,
+    pub(crate) meta: LibMeta,
+    pub(crate) exports: Vec<String>,
+    load: Option<unsafe extern "C" fn(*const PluginHost) -> i32>,
+    pub(crate) unload: Option<unsafe extern "C" fn()>,
+}
+
+impl ValidatedPlugin {
+    /// Run the plugin's `load`. On failure the plugin gets no `unload`, and the
+    /// message is whatever it last gave `set_error` on this thread.
+    pub(crate) fn run_load(&self) -> Result<(), DylibError> {
+        let Some(load) = self.load else {
+            return Ok(());
+        };
+        crate::set_last_error("");
+        // SAFETY: `load` comes from the description of the image `self.library`
+        // keeps mapped, and `load_library`'s caller vouched that it is sound to
+        // run. `HOST` is a static it only reads.
+        let status = unsafe { load(&HOST) };
+        if status == PLUGIN_OK {
+            return Ok(());
+        }
+        // SAFETY: `get_last_error` returns this thread's NUL-terminated message,
+        // which stays valid until the thread sets another, after this copy.
+        let message = unsafe { CStr::from_ptr(crate::get_last_error().cast()) };
+        let message = match message.to_string_lossy() {
+            message if message.is_empty() => "it gave no reason".to_owned(),
+            message => message.into_owned(),
+        };
+        Err(DylibError::PluginLoadFailed {
+            library: self.meta.name.clone(),
+            status,
+            message,
+        })
+    }
+}
 
 /// Load a dynamic library, validate its plugin description, and resolve all
 /// declared exports.
@@ -14,16 +57,15 @@ type EntryFn = unsafe extern "C" fn() -> *const PluginInfo;
 /// plugin's entry symbol is named after the source, because the image opened
 /// may be a copy under a generated name.
 ///
-/// Returns the library handle, metadata, and list of validated export names.
-///
 /// # Safety
 ///
-/// Loading runs the library's initializers and its entry function. `load_path` must name a
-/// trusted acacia native plugin whose initializers and entry function are sound to run now.
+/// Loading runs the library's initializers and its entry function, and the result
+/// can run its `load` and `unload`. `load_path` must name a trusted acacia native
+/// plugin whose initializers and those functions are sound to run.
 pub(crate) unsafe fn load_library(
     load_path: &Path,
     source_path: &Path,
-) -> Result<(DynamicLibrary, LibMeta, Vec<String>), DylibError> {
+) -> Result<ValidatedPlugin, DylibError> {
     // SAFETY: the caller vouches that `load_path` is a trusted acacia plugin whose initializers
     // are sound to run, which is all `DynamicLibrary::load` asks; the path is only borrowed for
     // the call.
@@ -131,8 +173,14 @@ pub(crate) unsafe fn load_library(
         export_names.push(export_name);
     }
 
-    let meta = LibMeta { name, version };
-    Ok((lib, meta, export_names))
+    let (load, unload) = (info.load, info.unload);
+    Ok(ValidatedPlugin {
+        library: lib,
+        meta: LibMeta { name, version },
+        exports: export_names,
+        load,
+        unload,
+    })
 }
 
 /// The name a library file carries: `libfoo.so`, `libfoo.dylib` and `foo.dll` are

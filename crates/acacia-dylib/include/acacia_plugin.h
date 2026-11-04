@@ -29,6 +29,12 @@
  *
  * The entry returns static data and has no side effects. No exception or panic
  * may leave any function the engine calls.
+ *
+ * load runs once, before anything can call the plugin. Returning anything but
+ * ACACIA_PLUGIN_OK refuses the plugin, reporting what it last gave set_error. A
+ * refused plugin gets no unload. unload runs once, when nothing can reach the
+ * library any more, just before it closes. During a hot reload, the new image's
+ * load runs before the old image's unload.
  */
 
 #ifndef ACACIA_PLUGIN_H
