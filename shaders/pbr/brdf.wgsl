@@ -164,9 +164,11 @@ fn sheen_directional_albedo(n_dot_v: f32, roughness: f32) -> f32 {
 fn d_ggx_anisotropic(at: f32, ab: f32, t_dot_h: f32, b_dot_h: f32, n_dot_h: f32) -> f32 {
     let a2 = at * ab;
     let v = vec3<f32>(ab * t_dot_h, at * b_dot_h, a2 * n_dot_h);
-    let v2 = dot(v, v);
-    let w2 = a2 / max(v2, EPSILON);
-    return a2 * w2 * w2 / PI;
+    // `distribution_ggx`'s denominator, which v^2 holds times a2. EPSILON on
+    // v^2 would flatten every peak below roughness 0.18; this floor guards
+    // the singular limit, as it does there.
+    let denom = dot(v, v) / a2;
+    return a2 / (PI * max(denom * denom, 1e-30));
 }
 
 // Height-correlated Smith visibility for the anisotropic GGX lobe (Filament).

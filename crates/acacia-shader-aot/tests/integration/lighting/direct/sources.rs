@@ -9,6 +9,7 @@ use std::f64::consts::PI;
 use acacia_ecs::{Entity, GlobalTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
+use acacia_material::{Anisotropy, PbrMaterial};
 use glam::{DVec3, Quat, Vec3};
 
 use super::compare::{probes, Allowance, Tally};
@@ -367,6 +368,109 @@ fn point_highlights_saturate_only_after_camera_pre_exposure() {
                 let point = wall_point(x, y, lit.width, lit.height).as_dvec3();
                 let view = (eye().as_dvec3() - point).normalize();
                 let radiance = reflected(&bulb.source(point), &surface, DVec3::Z, view);
+                let exposed = radiance * f64::from(lit.pre_exposure) + unlit.pixel(x, y).as_dvec3();
+                if ev100 == 0.0 {
+                    assert!(exposed.min_element() > 65504.0);
+                } else {
+                    assert!(exposed.max_element() < 65504.0);
+                }
+                let want = exposed.min(DVec3::splat(65504.0));
+                let got = lit.pixel(x, y).as_dvec3();
+                let finite =
+                    (0..lit.height).all(|y| (0..lit.width).all(|x| lit.pixel(x, y).is_finite()));
+                let relative = ((got - want) / want).abs().max_element();
+                println!("{config}, roughness {roughness}, EV {ev100}, pre-exposure {}: HDR {got}, reference {want}, all finite {finite}", lit.pre_exposure);
+                if !finite || !got.is_finite() || relative > 0.02 {
+                    failures.push(format!("{config}, roughness {roughness}, EV {ev100}: {got}, want {want}, finite {finite}"));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// [`POLISHED_METAL`] at `roughness`, its highlight stretched by `strength`
+/// along the tangents the wall's cube carries.
+fn brushed(roughness: f32, strength: f32) -> PbrMaterial {
+    let mut material = POLISHED_METAL.material();
+    material.roughness = roughness;
+    material.set_anisotropy(Anisotropy {
+        strength,
+        ..Default::default()
+    });
+    material
+}
+
+/// What [`brushed`] reflects from a [`peak_bulb`] at its pixel of a `width` x
+/// `height` `hdr`. The half vector lies on the normal there, where the lobe's
+/// D is 1 / (pi at ab) and its masking, like the round lobe's, is one: the
+/// round lobe's peak over 1 - strength^2. A wall that fell back to the round
+/// lobe misses this by a quarter at strength 0.5.
+fn brushed_peak(bulb: &Bulb, roughness: f32, strength: f32, width: u32, height: u32) -> DVec3 {
+    let mut surface = POLISHED_METAL.surface();
+    surface.roughness = f64::from(roughness);
+    let point = wall_point(width / 2, height / 2, width, height).as_dvec3();
+    let view = (eye().as_dvec3() - point).normalize();
+    reflected(&bulb.source(point), &surface, DVec3::Z, view)
+        / (1.0 - f64::from(strength) * f64::from(strength))
+}
+
+#[test]
+fn very_glossy_anisotropic_highlights_match_the_unclipped_reference() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let shaders = shader_library(&gpu);
+    let mut failures = Vec::new();
+    for config in configs() {
+        let mut scene = LitScene::new(&gpu, &shaders, config);
+        scene.without_temporal_accumulation();
+        for roughness in [0.04, 20.0 / 255.0, 32.0 / 255.0, 0.2] {
+            for strength in [0.01, 0.5] {
+                scene.paint(brushed(roughness, strength));
+                let unlit = scene.render();
+                let (x, y) = (unlit.width / 2, unlit.height / 2);
+                let bulb = peak_bulb(unlit.width, unlit.height, 1.0);
+                let light = bulb.spawn(&mut scene);
+                let lit = scene.render();
+                scene.despawn(light);
+                let want = brushed_peak(&bulb, roughness, strength, lit.width, lit.height);
+                let got = super::compare::direct(&lit, &unlit, x, y).as_dvec3();
+                let relative = ((got - want) / want).abs().max_element();
+                println!("{config}, roughness {roughness:.6}, strength {strength}: peak {got}, reference {want}, relative {relative:.6}");
+                if !got.is_finite() || relative > 0.02 {
+                    failures.push(format!(
+                        "{config}, roughness {roughness}, strength {strength}: {got}, want {want}"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn anisotropic_highlights_saturate_only_after_camera_pre_exposure() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let shaders = shader_library(&gpu);
+    let strength = 0.5;
+    let mut failures = Vec::new();
+    for config in configs() {
+        let mut scene = LitScene::new(&gpu, &shaders, config);
+        scene.without_temporal_accumulation();
+        for roughness in [0.04, 0.2] {
+            scene.paint(brushed(roughness, strength));
+            for ev100 in [0.0, 20.0] {
+                scene.expose(ev100);
+                let unlit = scene.render();
+                let (x, y) = (unlit.width / 2, unlit.height / 2);
+                let bulb = peak_bulb(unlit.width, unlit.height, 10_000_000.0);
+                let light = bulb.spawn(&mut scene);
+                let lit = scene.render();
+                scene.despawn(light);
+                let radiance = brushed_peak(&bulb, roughness, strength, lit.width, lit.height);
                 let exposed = radiance * f64::from(lit.pre_exposure) + unlit.pixel(x, y).as_dvec3();
                 if ev100 == 0.0 {
                     assert!(exposed.min_element() > 65504.0);
