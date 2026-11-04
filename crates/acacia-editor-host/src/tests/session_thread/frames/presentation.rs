@@ -75,6 +75,14 @@ fn set_text(element: UiElementId, text: &str) -> Vec<u8> {
         .unwrap()
 }
 
+/// Have editor code on the session thread write `text` to `element`.
+fn write(handle: &SessionHandle, element: UiElementId, text: &'static str) {
+    let written = handle.with_services(move |_| {
+        UiPresentationProxy::bound().map(|proxy| proxy.execute(&set_text(element, text)).is_ok())
+    });
+    assert_eq!(written, Some(Some(true)), "the session records the write");
+}
+
 /// Report a click on `element`, as the shell's input does.
 fn click(world: &mut World, canvas: Entity, element: UiElementId) {
     let pointer = acacia_ui::UiPointerFacts {
@@ -150,6 +158,54 @@ fn what_editor_code_writes_on_the_session_thread_reaches_the_shell_world_with_th
     assert_eq!(batches.len(), 1);
     apply_presentation_messages(&shell, &batches);
     assert_eq!(text(&shell, canvas, note), "written by the session");
+    thread.stop().unwrap();
+}
+
+#[test]
+fn a_write_still_waiting_for_its_frame_cannot_take_back_a_later_one() {
+    let temp = tempfile::tempdir().unwrap();
+    let (thread, _logs) = live_session(&temp);
+    let handle = thread.handle();
+    let (mut shell, canvas) = shell(&handle);
+    forward_presentation(&mut shell);
+    let note = element(&shell, canvas, "note");
+    let go = element(&shell, canvas, "go");
+    let wakes = watched(&handle);
+    assert!(settles(&handle), "an idle session keeps finding news");
+    handle.take_frame();
+    let woken = wakes.count();
+
+    // A tick parks this write for the next frame, after the shell took this
+    // frame's and before it forwards this frame's input.
+    write(&handle, note, "older");
+    let started = Instant::now();
+    while wakes.count() == woken {
+        assert!(
+            started.elapsed() < HANDOFF_TIMEOUT,
+            "no tick parked the write"
+        );
+        std::thread::sleep(TICK);
+    }
+
+    // What a handler writes when it reads the click comes after it.
+    write(&handle, note, "newer");
+    click(&mut shell, canvas, go);
+    forward_presentation(&mut shell);
+    assert_eq!(
+        text(&shell, canvas, note),
+        "newer",
+        "the shell's forward brings both writes, oldest first"
+    );
+
+    let parked = handle
+        .take_frame()
+        .map_or_else(Vec::new, |frame| frame.presentation);
+    apply_presentation_messages(&shell, &parked);
+    assert_eq!(
+        text(&shell, canvas, note),
+        "newer",
+        "the next frame does not bring the older write back"
+    );
     thread.stop().unwrap();
 }
 
