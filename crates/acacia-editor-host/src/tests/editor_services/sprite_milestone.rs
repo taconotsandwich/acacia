@@ -53,7 +53,7 @@ const MANIFEST: &str = r#"{
     "category": "Animation", "tooltip": "Plays a sprite clip on an Animator2D.",
     "fields": [
       {"name": "Clip", "kind": "assetRef",
-       "assetType": "Acacia.Engine.Animation2D.SpriteAnimationClip", "required": true},
+       "assetType": "acacia.animation2d.spriteanimationclip", "required": true},
       {"name": "Target", "kind": "identifier",
        "identifierType": "Acacia.Engine.Animation.AnimatorTarget",
        "required": false, "default": 0},
