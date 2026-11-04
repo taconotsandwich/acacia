@@ -285,7 +285,13 @@ pub(crate) fn preflight(
     let Some(runtime) = world.get_resource::<TweenRuntime>() else {
         return Ok(());
     };
-    if runtime.live_outputs != 0 {
+    // Every live writer needing a new sample is the worst case. Only when that
+    // does not fit is it worth counting which writers already have one.
+    if runtime.live_outputs != 0
+        && runtime
+            .require_output_space(world, runtime.live_outputs)
+            .is_err()
+    {
         let outputs = runtime
             .playbacks
             .iter()
@@ -341,28 +347,37 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
     let outputs = world
         .get_resource_mut::<crate::output::OutputQueue>()
         .map_or(0, |q| q.begin_dispatch());
+    // A delivery stays in flight until the next lookup, so each one costs a
+    // single visit to the runtime however its callback left the world.
+    let mut in_flight = 0;
     for _ in 0..outputs {
-        if world
+        let Some(runtime) = world
             .get_resource_mut::<TweenRuntime>()
-            .is_none_or(|r| r.instance != instance || r.session != session)
-        {
+            .filter(|runtime| runtime.instance == instance)
+        else {
+            in_flight = 0;
+            break;
+        };
+        runtime.in_flight_notifications -= std::mem::take(&mut in_flight);
+        if runtime.session != session {
             break;
         }
-        let sample = world
+        runtime.in_flight_notifications += 1;
+        in_flight = 1;
+        let Some(sample) = world
             .get_resource_mut::<crate::output::OutputQueue>()
-            .and_then(|q| q.pop());
-        if let Some(sample) = sample {
-            world
-                .get_resource_mut::<TweenRuntime>()
-                .expect("dispatching runtime")
-                .in_flight_notifications += 1;
-            sample.dispatch(world, sink);
-            if let Some(runtime) = world
-                .get_resource_mut::<TweenRuntime>()
-                .filter(|runtime| runtime.instance == instance)
-            {
-                runtime.in_flight_notifications -= 1;
-            }
+            .and_then(|q| q.pop())
+        else {
+            break;
+        };
+        sample.dispatch(world, sink);
+    }
+    if in_flight != 0 {
+        if let Some(runtime) = world
+            .get_resource_mut::<TweenRuntime>()
+            .filter(|runtime| runtime.instance == instance)
+        {
+            runtime.in_flight_notifications -= in_flight;
         }
     }
     for _ in 0..count {
