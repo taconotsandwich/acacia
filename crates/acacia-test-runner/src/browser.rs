@@ -8,6 +8,7 @@ use std::{
 
 use acacia_chrome_for_testing::{CREDENTIAL_ISOLATION_ARGS, PATH_ENV};
 use acacia_process_supervisor::ProcessContainment;
+use acacia_test::TestLog;
 
 mod server;
 use server::BrowserServer;
@@ -52,6 +53,11 @@ impl BrowserLease {
             },
             stream,
         ))
+    }
+
+    /// What the page has written to its console since the last call.
+    pub(crate) fn take_console(&self) -> Vec<TestLog> {
+        self.server.take_console()
     }
 
     pub(crate) fn close(&mut self) -> Result<(), String> {

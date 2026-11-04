@@ -9,7 +9,7 @@ name = "acacia_tilemap3d_get_cell_bounds"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "out_bounds", type = "*mut i32" },
+    { name = "out_bounds", type = "*mut i32", web_fixed_elements = 6 },
 ]
 doc = "Read the cell bounds of an entity's Tilemap3D into six i32s: the min cell, then the size. During deferred dispatch this reads the committed bounds."
 
@@ -253,7 +253,7 @@ returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "world_position", type = "Vec3" },
-    { name = "out_cell", type = "*mut i32" },
+    { name = "out_cell", type = "*mut i32", web_fixed_elements = 3 },
 ]
 doc = "Convert a finite world position to the containing cell, three i32s, through the tilemap's global transform and cell size. Pure math: cells outside the bounds are returned."
 
@@ -275,7 +275,7 @@ returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "local_position", type = "Vec3" },
-    { name = "out_cell", type = "*mut i32" },
+    { name = "out_cell", type = "*mut i32", web_fixed_elements = 3 },
 ]
 doc = "Convert a finite position in the tilemap's local space to the containing cell, three i32s."
 
@@ -299,8 +299,8 @@ params = [
     { name = "origin", type = "Vec3" },
     { name = "direction", type = "Vec3" },
     { name = "max_distance", type = "f32" },
-    { name = "out_cell", type = "*mut i32" },
-    { name = "out_normal", type = "*mut i32" },
+    { name = "out_cell", type = "*mut i32", web_fixed_elements = 3 },
+    { name = "out_normal", type = "*mut i32", web_fixed_elements = 3 },
     { name = "out_distance", type = "*mut f32" },
     { name = "out_tile", type = "*mut i32" },
     { name = "out_orientation", type = "*mut u8" },
@@ -347,7 +347,7 @@ name = "acacia_tilemap3d_tile_data_get_cell_bounds"
 returns = "StatusCode"
 params = [
     { name = "data", type = "*const void" },
-    { name = "out_bounds", type = "*mut i32" },
+    { name = "out_bounds", type = "*mut i32", web_fixed_elements = 6 },
 ]
 doc = "Read the cell bounds of a TileData3D handle into six i32s: the min cell, then the size."
 
@@ -444,8 +444,8 @@ params = [
     { name = "direction", type = "Vec3" },
     { name = "cell_size", type = "Vec3" },
     { name = "max_distance", type = "f32" },
-    { name = "out_cell", type = "*mut i32" },
-    { name = "out_normal", type = "*mut i32" },
+    { name = "out_cell", type = "*mut i32", web_fixed_elements = 3 },
+    { name = "out_normal", type = "*mut i32", web_fixed_elements = 3 },
     { name = "out_distance", type = "*mut f32" },
     { name = "out_tile", type = "*mut i32" },
     { name = "out_orientation", type = "*mut u8" },

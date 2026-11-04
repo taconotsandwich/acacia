@@ -398,7 +398,7 @@ returns = "i32"
 params = [
     { name = "out_ptr", type = "*mut u8" },
     { name = "out_capacity", type = "i32" },
-    { name = "out_selection", type = "*mut i32" },
+    { name = "out_selection", type = "*mut i32", web_fixed_elements = 2 },
 ]
 doc = "Copy the keyboard's uncommitted composition as UTF-8 and return its byte length. out_selection takes the selected byte range, or -1 and -1."
 

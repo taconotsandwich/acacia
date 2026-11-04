@@ -224,7 +224,7 @@ package = "acacia-terrain2d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "out_value", type = "*mut u8" },
+    { name = "out_value", type = "*mut u8", web_fixed_elements = 16 },
 ]
 
 [[functions]]
@@ -233,7 +233,7 @@ package = "acacia-terrain2d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "value", type = "*const u8" },
+    { name = "value", type = "*const u8", web_fixed_elements = 16 },
 ]
 
 [[functions]]
@@ -337,7 +337,7 @@ package = "acacia-terrain2d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "out_bounds", type = "*mut f32" },
+    { name = "out_bounds", type = "*mut f32", web_fixed_elements = 4 },
 ]
 
 [[functions]]

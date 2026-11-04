@@ -76,6 +76,13 @@ fn lowered_js_param(
     index: usize,
     param: &ParamDesc,
 ) -> JsParamSpec {
+    // The address of a Rust allocation that managed code only holds and hands back: there is
+    // nothing to copy, and it means nothing but unchanged.
+    if matches!(param.ty.as_str(), "*const void" | "*mut void") {
+        return JsParamSpec::Scalar {
+            ty: js_scalar_type(model, &param.ty),
+        };
+    }
     if let Some(pointer) = pointer_spec(model, func, index, param) {
         return JsParamSpec::Pointer(pointer);
     }
@@ -292,10 +299,12 @@ fn is_length_name(name: &str) -> bool {
         || name == "length"
         || name == "count"
         || name == "capacity"
+        || name == "cap"
         || name.ends_with("_len")
         || name.ends_with("_length")
         || name.ends_with("_count")
         || name.ends_with("_capacity")
+        || name.ends_with("_cap")
 }
 
 fn is_integer_type(ty: &str) -> bool {

@@ -97,6 +97,13 @@ fn managed_scheme_changes_drain_in_the_browser_player() {
             .any(|entry| entry.name == "records_in_one_drain" && entry.value == 3),
         "{result:#?}"
     );
+    assert!(
+        result.logs.iter().any(|log| log.level == "error"
+            && log
+                .message
+                .contains("managed scheme case reached the browser console")),
+        "{result:#?}"
+    );
 }
 
 #[test]

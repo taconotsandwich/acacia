@@ -63,7 +63,7 @@ params = [
  { name = "path", type = "u32" },
  { name = "label", type = "*const u8" },
  { name = "label_len", type = "i32" },
- { name = "glyph", type = "*const u8" },
+ { name = "glyph", type = "*const u8", web_fixed_elements = 16 },
 ]
 
 [[functions]]

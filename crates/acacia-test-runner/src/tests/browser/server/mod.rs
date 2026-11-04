@@ -17,6 +17,168 @@ fn http(address: &str, method: &str, path: &str, body: &[u8]) -> Vec<u8> {
     response
 }
 
+fn log(level: &str, message: &str) -> TestLog {
+    TestLog {
+        frame: 0,
+        level: level.to_owned(),
+        message: message.to_owned(),
+    }
+}
+
+fn levels_and_messages(lines: &[TestLog]) -> Vec<(&str, &str)> {
+    lines
+        .iter()
+        .map(|line| (line.level.as_str(), line.message.as_str()))
+        .collect()
+}
+
+/// Runs `script` as a module under the JS runtime the generated bridge tests use.
+fn run_js_module(script: &str) {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("page.mjs");
+    std::fs::write(&path, script).unwrap();
+    let bun = std::process::Command::new("bun").arg("--version").output();
+    let runtime = if bun.is_ok_and(|output| output.status.success()) {
+        "bun"
+    } else {
+        "node"
+    };
+    let output = std::process::Command::new(runtime)
+        .arg(&path)
+        .output()
+        .unwrap_or_else(|error| panic!("failed to run {runtime}: {error}"));
+    assert!(
+        output.status.success(),
+        "{runtime} failed\nstdout:\n{}\nstderr:\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+fn everything_logged_before_an_answer_is_posted_before_it() {
+    const PAGE: &str = r#"
+const posts = [];
+const written = [];
+const frames = ['{"id":1,"request":"Shutdown"}'];
+globalThis.addEventListener = () => {};
+globalThis.fetch = async (url, options) => {
+    if (url === '/__acacia_test/next') return {status: 200, text: async () => frames.shift()};
+    // Slower than the answer: only waiting for it keeps the two in order.
+    if (url === '/__acacia_test/console') await new Promise(resolve => setTimeout(resolve, 20));
+    posts.push({url, body: options.body});
+    return {status: 204};
+};
+console.error = (...args) => written.push(args);
+globalThis.__acaciaTestExchange = async request => {
+    console.error('caught', new Error('contained'));
+    console.warn('careful');
+    console.log({toString() { throw new Error('no text'); }});
+    return JSON.stringify({id: JSON.parse(request).id, response: {Stopped: {Ok: null}}});
+};
+"#;
+    const CHECK: &str = r#"
+const lines = posts
+    .filter(post => post.url === '/__acacia_test/console')
+    .flatMap(post => JSON.parse(post.body));
+if (lines.length !== 3) throw new Error(`console lines posted before the answer: ${JSON.stringify(lines)}`);
+const [error, warning, info] = lines;
+if (error.level !== 'error' || !error.message.startsWith('caught ') || !error.message.includes('contained')) {
+    throw new Error(`console.error line: ${JSON.stringify(error)}`);
+}
+if (warning.level !== 'warning' || warning.message !== 'careful') {
+    throw new Error(`console.warn line: ${JSON.stringify(warning)}`);
+}
+if (info.level !== 'info' || info.message !== '[unprintable]') {
+    throw new Error(`console.log line: ${JSON.stringify(info)}`);
+}
+if (written.length !== 1 || written[0][0] !== 'caught') {
+    throw new Error(`the page's own console saw: ${JSON.stringify(written)}`);
+}
+"#;
+    run_js_module(&[PAGE, CONSOLE, BRIDGE, CHECK].concat());
+}
+
+#[test]
+fn the_console_script_runs_while_the_page_parses_and_before_the_bridge() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("index.html"), "<canvas></canvas>").unwrap();
+    let (mut server, _control, url) = BrowserServer::start(root.path()).unwrap();
+    let address = url.trim_start_matches("http://").trim_end_matches('/');
+    let index = String::from_utf8(http(address, "GET", "/", &[])).unwrap();
+    // A classic script: a module would wait for parsing to end and run in document order with the
+    // page's own modules, whose runtime can take its reference to the console first.
+    let console = index
+        .find("<script src=\"/__acacia_test/console.js\"></script>")
+        .expect("the page loads the console script");
+    let bridge = index.find("/__acacia_test/bridge.js").unwrap();
+    assert!(console < bridge, "{index}");
+    let script = String::from_utf8(http(address, "GET", "/__acacia_test/console.js", &[])).unwrap();
+    assert!(script.starts_with("HTTP/1.1 200"), "{script}");
+    assert!(script.contains("Content-Type: text/javascript"), "{script}");
+    assert!(script.contains("__acaciaTestFlushConsole"), "{script}");
+    server.close().unwrap();
+}
+
+#[test]
+fn console_lines_are_kept_in_the_order_the_page_posted_them() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("index.html"), "<canvas></canvas>").unwrap();
+    let (mut server, _control, url) = BrowserServer::start(root.path()).unwrap();
+    let address = url.trim_start_matches("http://").trim_end_matches('/');
+    let posts: [&[u8]; 2] = [
+        br#"[{"frame":0,"level":"info","message":"first"},{"frame":0,"level":"error","message":"second"}]"#,
+        br#"[{"frame":0,"level":"warning","message":"third"}]"#,
+    ];
+    for post in posts {
+        let response = http(address, "POST", "/__acacia_test/console", post);
+        assert!(
+            response.starts_with(b"HTTP/1.1 204"),
+            "{}",
+            String::from_utf8_lossy(&response)
+        );
+    }
+    let lines = server.take_console();
+    assert_eq!(
+        levels_and_messages(&lines),
+        [("info", "first"), ("error", "second"), ("warning", "third")]
+    );
+    assert!(server.take_console().is_empty());
+    server.close().unwrap();
+}
+
+#[test]
+fn a_console_post_that_is_not_console_lines_is_refused() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("index.html"), "<canvas></canvas>").unwrap();
+    let (mut server, _control, url) = BrowserServer::start(root.path()).unwrap();
+    let address = url.trim_start_matches("http://").trim_end_matches('/');
+    let response = http(address, "POST", "/__acacia_test/console", b"not json");
+    let response = String::from_utf8(response).unwrap();
+    assert!(response.starts_with("HTTP/1.1 400"), "{response}");
+    assert!(response.contains("invalid console lines"), "{response}");
+    assert!(server.take_console().is_empty());
+    server.close().unwrap();
+}
+
+#[test]
+fn console_text_past_the_bound_is_dropped_with_one_warning() {
+    let mut console = Console::default();
+    console.keep(vec![
+        log("info", "kept"),
+        log("error", &"x".repeat(MAX_BYTES)),
+        log("info", "dropped"),
+    ]);
+    console.keep(vec![log("info", "also dropped")]);
+    assert_eq!(
+        levels_and_messages(&console.lines),
+        [
+            ("info", "kept"),
+            ("warning", "browser console output truncated at 16 MiB")
+        ]
+    );
+}
+
 #[test]
 fn shutdown_interrupts_an_incomplete_http_request() {
     let root = tempfile::tempdir().unwrap();
