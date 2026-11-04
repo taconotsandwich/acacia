@@ -31,6 +31,7 @@ acacia-graph = { path = "../acacia-graph" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-paths = { path = "../acacia-paths" }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
+acacia-ui-style = { path = "../acacia-ui-style" }
 base64.workspace = true
 serde.workspace = true
 serde_json.workspace = true

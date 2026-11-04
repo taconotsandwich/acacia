@@ -340,6 +340,7 @@ dependencies = [
  "acacia-loader",
  "acacia-paths",
  "acacia-script-rs",
+ "acacia-ui-style",
  "base64 0.23.1",
  "crossbeam-channel",
  "serde",

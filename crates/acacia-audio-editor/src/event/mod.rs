@@ -1,11 +1,14 @@
 //! Events and snapshots: what they must satisfy to save, and their panels.
 
+mod blend;
+mod blend_curve;
 mod fields;
 mod instrument;
 mod instrument_edit;
 mod panel;
 mod programmer;
 mod references;
+mod sequence;
 mod snapshot;
 mod switch;
 mod variants;

@@ -1,8 +1,12 @@
 //! Instrument authoring without a window: each edit runs through the merge a
 //! document stage makes, and the runtime plays what comes out.
 
+#[path = "event/blend.rs"]
+mod blend;
 #[path = "event/instrument.rs"]
 mod instrument;
+#[path = "event/sequence.rs"]
+mod sequence;
 #[path = "event/switch.rs"]
 mod switch;
 #[path = "event/variants.rs"]
