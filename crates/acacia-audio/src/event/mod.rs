@@ -25,6 +25,7 @@ mod layer_crossfade;
 mod layers;
 mod listeners;
 mod modulation;
+mod music;
 mod music_switch;
 mod nested;
 pub mod notices;

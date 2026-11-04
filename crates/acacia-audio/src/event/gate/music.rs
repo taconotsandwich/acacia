@@ -18,9 +18,6 @@ pub(in crate::event) fn check(definition: &AudioEventDefinition) -> Result<(), A
         | Instrument::Programmer { .. } => {}
     }
     let timeline = &definition.timeline;
-    if timeline.tempo.is_some() {
-        return Err(unsupported("timeline tempo"));
-    }
     if timeline.cues.is_some() {
         return Err(unsupported("segment cues"));
     }

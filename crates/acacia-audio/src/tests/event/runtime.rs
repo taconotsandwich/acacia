@@ -32,6 +32,8 @@ mod listeners;
 mod loop_progress;
 #[path = "runtime/modulation.rs"]
 mod modulation;
+#[path = "runtime/music.rs"]
+mod music;
 #[path = "runtime/musical_starts.rs"]
 mod musical_starts;
 #[path = "runtime/nested.rs"]

@@ -249,6 +249,20 @@ impl AudioEvents {
         Ok(())
     }
 
+    /// Refuse a pending request whose boundary or destination cannot be reached.
+    /// The source keeps playing and the event reports why.
+    pub(super) fn reject_transition(instance: &mut EventInstance, error: &AudioError) {
+        if let Some(observation) = &mut instance.last_transition {
+            observation.status.phase = crate::TransitionPhase::Rejected;
+        }
+        instance.error = Some(error.to_string());
+        instance.transition = instance
+            .transition
+            .take()
+            .and_then(|mut request| request.previous.take())
+            .and_then(|mut previous| previous.value.take());
+    }
+
     pub(super) fn prepare_transition(
         &mut self,
         instance: &mut EventInstance,
@@ -260,7 +274,7 @@ impl AudioEvents {
     ) -> Result<(), AudioError> {
         let Some(request) = instance
             .transition
-            .as_mut()
+            .as_ref()
             .filter(|request| request.start.is_none())
         else {
             return Ok(());
@@ -269,12 +283,24 @@ impl AudioEvents {
             return Ok(());
         }
         if request.at.is_none() {
-            request.at = Some(if request.quantization == Quantization::Immediate {
+            let quantization = request.quantization;
+            let at = if quantization == Quantization::Immediate {
                 beat.clock_sample().into()
+            } else if let Some(tempo) = instance.definition.timeline.tempo {
+                match super::music::local_boundary(instance, &tempo, quantization, audio, beat) {
+                    Ok(Some(at)) => at,
+                    Ok(None) => return Ok(()),
+                    Err(error) => {
+                        Self::reject_transition(instance, &error);
+                        return Ok(());
+                    }
+                }
             } else {
-                beat.schedule_quantized(audio, request.quantization)?
-            });
+                beat.schedule_quantized(audio, quantization)?
+            };
+            instance.transition.as_mut().expect("pending transition").at = Some(at);
         }
+        let request = instance.transition.as_ref().expect("pending transition");
         if request.overlaps() && !super::transition_cancel::cancel_predecessor(instance, audio)? {
             return Ok(());
         }

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::AudioError;
+use crate::{AudioError, Quantization};
 
 /// A musical grid local to one event, separate from the shared `TempoMap`.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -25,6 +25,32 @@ impl Default for TimelineTempo {
 }
 
 impl TimelineTempo {
+    /// Clip seconds between grid lines. None for `Immediate`, which has no grid.
+    pub fn line_seconds(
+        &self,
+        quantization: Quantization,
+        ticks_per_quarter_note: u16,
+    ) -> Option<f64> {
+        let (numerator, denominator) = quantization
+            .grid_ratio((self.beats_per_bar, self.beat_unit), ticks_per_quarter_note)?;
+        Some(60.0 / self.bpm * f64::from(numerator) / f64::from(denominator))
+    }
+
+    /// The first grid line at or after `seconds` of the clip. The grid starts at
+    /// `offset_seconds` and has no lines before it.
+    pub fn next_line_seconds(
+        &self,
+        seconds: f64,
+        quantization: Quantization,
+        ticks_per_quarter_note: u16,
+    ) -> Option<f64> {
+        let line = self.line_seconds(quantization, ticks_per_quarter_note)?;
+        let index = ((seconds - self.offset_seconds) / line - 1e-9)
+            .ceil()
+            .max(0.0);
+        Some(self.offset_seconds + index * line)
+    }
+
     pub(super) fn validate(&self) -> Result<(), AudioError> {
         if !(self.bpm.is_finite() && self.bpm > 0.0) {
             return Err(AudioError::InvalidEvent(format!(

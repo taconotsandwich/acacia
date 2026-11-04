@@ -103,12 +103,24 @@ impl BeatClock {
     }
 
     pub(super) fn grid_ratio(&self, quantization: Quantization) -> Option<(u32, u32)> {
-        let beat_unit = u32::from(self.signature().1);
-        let (numerator, denominator) = match quantization {
+        quantization.grid_ratio(self.signature(), self.ticks_per_quarter_note())
+    }
+}
+
+impl Quantization {
+    /// Beats between grid lines as a ratio, under a time signature and tick
+    /// resolution. None for `Immediate`, which has no grid.
+    pub(crate) fn grid_ratio(
+        self,
+        signature: (u8, u8),
+        ticks_per_quarter_note: u16,
+    ) -> Option<(u32, u32)> {
+        let beat_unit = u32::from(signature.1);
+        let (numerator, denominator) = match self {
             Quantization::Immediate => return None,
             Quantization::NextBeat => (1, 1),
             Quantization::NextHalfBeat => (1, 2),
-            Quantization::NextBar => (u32::from(self.signature().0), 1),
+            Quantization::NextBar => (u32::from(signature.0), 1),
             Quantization::NextBeatMultiple(multiple) => (u32::from(multiple.max(1)), 1),
             Quantization::NextWholeNote => (beat_unit, 1),
             Quantization::NextHalfNote => (beat_unit, 2),
@@ -117,7 +129,7 @@ impl BeatClock {
             Quantization::NextSixteenthNote => (beat_unit, 16),
             Quantization::NextThirtySecondNote => (beat_unit, 32),
             Quantization::NextNoteDivision(division) => (beat_unit, u32::from(division.max(1))),
-            Quantization::NextTick => (beat_unit, 4 * u32::from(self.ticks_per_quarter_note())),
+            Quantization::NextTick => (beat_unit, 4 * u32::from(ticks_per_quarter_note)),
             Quantization::NextDottedWholeNote => (beat_unit * 3, 2),
             Quantization::NextDottedHalfNote => (beat_unit * 3, 4),
             Quantization::NextDottedQuarterNote => (beat_unit * 3, 8),

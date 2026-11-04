@@ -36,10 +36,6 @@ fn gated() -> Vec<(&'static str, AudioEventDefinition)> {
             surface_event(Instrument::MusicSwitch(music_switch())),
         ),
         (
-            "timeline tempo",
-            single_with(|timeline| timeline.tempo = Some(TimelineTempo::default())),
-        ),
-        (
             "segment cues",
             single_with(|timeline| timeline.cues = Some(SegmentCues::default())),
         ),
