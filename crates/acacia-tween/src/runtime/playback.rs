@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use acacia_ecs::world::World;
+use smallvec::SmallVec;
 
 use crate::{
     bindings::{ResolvedCallback, TweenBindings},
@@ -28,7 +29,8 @@ use instantiate::instantiate_node;
 pub(super) enum NodeContent {
     Leaf {
         target: ResolvedTarget,
-        restore_target: ResolvedTarget,
+        /// Set only when restoring writes somewhere other than `target`.
+        restore_target: Option<Box<ResolvedTarget>>,
         baseline: TweenValue,
         from: Option<TweenValue>,
         to: TweenValue,
@@ -57,6 +59,21 @@ pub(super) struct Node {
     pub warp: Option<Arc<super::warp::TimeWarp>>,
 }
 
+impl Node {
+    /// Where restoring this leaf writes. Only leaves have baselines to restore.
+    pub(super) fn restoration(&self) -> &ResolvedTarget {
+        let NodeContent::Leaf {
+            target,
+            restore_target,
+            ..
+        } = &self.content
+        else {
+            unreachable!("only leaves are restored");
+        };
+        restore_target.as_deref().unwrap_or(target)
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct NodeTime {
     pub content: f64,
@@ -71,11 +88,11 @@ pub(super) struct Playback {
     /// their state here and allocate nothing to report it.
     pub lease: Option<Arc<PlaybackLease>>,
     pub marker_reservations: Option<crate::capacity::CallbackReservation>,
-    pub(super) completion_backup: Vec<(u64, f64, f64)>,
-    pub nodes: Vec<Node>,
-    pub activation_order: Vec<usize>,
-    pub(super) times: Vec<Option<NodeTime>>,
-    pub(super) capture_order: Vec<CaptureEvent>,
+    pub(super) completion_backup: SmallVec<[(u64, f64, f64); 1]>,
+    pub nodes: SmallVec<[Node; 1]>,
+    pub activation_order: SmallVec<[usize; 1]>,
+    pub(super) times: SmallVec<[Option<NodeTime>; 1]>,
+    pub(super) capture_order: SmallVec<[CaptureEvent; 1]>,
     pub(super) capture_cursor: usize,
     pub(super) ordered_writes: Vec<(usize, TweenValue, u32, usize)>,
     pub elapsed: f64,
@@ -140,20 +157,20 @@ impl Playback {
         storage: &mut super::storage::Storage,
     ) -> Result<Self, TweenError> {
         measure_stage!(Instantiation);
-        let super::storage::Storage {
-            nodes,
-            completion_backup,
-            activation_order,
-            times,
-            capture_order,
-            ordered_writes,
-        } = storage;
-        // Exact: amortized growth would give a one-leaf tween room for four nodes.
+        // Inline for one-node tweens, so they allocate nothing and sit in the arena.
+        let mut nodes = SmallVec::<[Node; 1]>::from_vec(std::mem::take(&mut storage.nodes));
         nodes.reserve_exact(templates.len());
         for template in templates {
-            nodes.push(instantiate_node(world, template, bindings, preview)?);
+            match instantiate_node(world, template, bindings, preview) {
+                Ok(node) => nodes.push(node),
+                Err(error) => {
+                    nodes.clear();
+                    storage.nodes = nodes.into_vec();
+                    return Err(error);
+                }
+            }
         }
-        super::capture::prepare_offsets(nodes);
+        super::capture::prepare_offsets(&mut nodes);
         let count = nodes.len();
         let writes = count + nodes.iter().map(|node| node.offsets.len()).sum::<usize>();
         let has_world_targets = nodes
@@ -168,12 +185,23 @@ impl Playback {
             .iter()
             .filter(|node| !node.activated && matches!(node.content, NodeContent::Leaf { .. }))
             .count();
+        let mut activation_order =
+            SmallVec::from_vec(std::mem::take(&mut storage.activation_order));
         activation_order.reserve_exact(count);
+        let mut completion_backup =
+            SmallVec::from_vec(std::mem::take(&mut storage.completion_backup));
         completion_backup.reserve_exact(count);
-        times.reserve_exact(count);
+        let mut times = SmallVec::from_vec(std::mem::take(&mut storage.times));
         times.resize(count, None);
-        capture_order.reserve_exact(count * 2);
-        ordered_writes.reserve_exact(writes);
+        let mut capture_order = SmallVec::from_vec(std::mem::take(&mut storage.capture_order));
+        // A lone node has at most one capture; a group can add two of its own.
+        if count > 1 {
+            capture_order.reserve_exact(count * 2);
+        }
+        let mut ordered_writes = std::mem::take(&mut storage.ordered_writes);
+        if has_world_targets {
+            ordered_writes.reserve_exact(writes);
+        }
         let root = &nodes[0];
         let (clock, phase, has_callbacks) = (
             root.settings.clock,
@@ -190,13 +218,13 @@ impl Playback {
             id: TweenId::INVALID,
             lease: None,
             marker_reservations: None,
-            completion_backup: std::mem::take(completion_backup),
-            nodes: std::mem::take(nodes),
-            activation_order: std::mem::take(activation_order),
-            times: std::mem::take(times),
-            capture_order: std::mem::take(capture_order),
+            completion_backup,
+            nodes,
+            activation_order,
+            times,
+            capture_order,
             capture_cursor: 0,
-            ordered_writes: std::mem::take(ordered_writes),
+            ordered_writes,
             elapsed: 0.0,
             last_step: u64::MAX,
             write_failed: false,
@@ -254,7 +282,9 @@ impl Playback {
             } = &mut node.content
             {
                 target.set_output_owner(self.id);
-                restore_target.set_output_owner(self.id);
+                if let Some(restore_target) = restore_target {
+                    restore_target.set_output_owner(self.id);
+                }
             }
         }
     }
@@ -268,7 +298,9 @@ impl Playback {
             } = &mut node.content
             {
                 target.prepare(world)?;
-                restore_target.prepare(world)?;
+                if let Some(restore_target) = restore_target {
+                    restore_target.prepare(world)?;
+                }
             }
         }
         Ok(())
@@ -455,12 +487,8 @@ impl Playback {
             if !node.write_enabled {
                 continue;
             }
-            if let NodeContent::Leaf {
-                restore_target,
-                baseline,
-                ..
-            } = &node.content
-            {
+            if let NodeContent::Leaf { baseline, .. } = &node.content {
+                let restore_target = node.restoration();
                 if self.has_world_targets {
                     self.ordered_writes.push((
                         index,
@@ -476,9 +504,7 @@ impl Playback {
         self.ordered_writes
             .sort_unstable_by_key(|&(_, _, depth, order)| (depth, order));
         for &(index, value, _, _) in &self.ordered_writes {
-            if let NodeContent::Leaf { restore_target, .. } = &self.nodes[index].content {
-                restore_target.write(world, value)?;
-            }
+            self.nodes[index].restoration().write(world, value)?;
         }
         Ok(())
     }

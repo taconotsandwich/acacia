@@ -33,6 +33,12 @@ impl Storage {
     }
 }
 
+fn reclaim<A: smallvec::Array>(list: &mut smallvec::SmallVec<A>) -> Vec<A::Item> {
+    let mut list = std::mem::take(list);
+    list.clear();
+    list.into_vec()
+}
+
 impl StoragePool {
     pub fn new(roots: usize, nodes: usize) -> Self {
         Self {
@@ -53,6 +59,9 @@ impl StoragePool {
         }
     }
     pub fn take(&mut self, count: usize) -> Storage {
+        if count <= 1 {
+            return Storage::default();
+        }
         let Some(index) = self
             .spare
             .iter()
@@ -67,12 +76,16 @@ impl StoragePool {
         storage
     }
     pub fn recycle(&mut self, playback: &mut Playback) {
+        // One-node playbacks keep everything inline, with nothing to hand back.
+        if !playback.nodes.spilled() {
+            return;
+        }
         self.restore(Storage {
-            nodes: std::mem::take(&mut playback.nodes),
-            completion_backup: std::mem::take(&mut playback.completion_backup),
-            activation_order: std::mem::take(&mut playback.activation_order),
-            times: std::mem::take(&mut playback.times),
-            capture_order: std::mem::take(&mut playback.capture_order),
+            nodes: reclaim(&mut playback.nodes),
+            completion_backup: reclaim(&mut playback.completion_backup),
+            activation_order: reclaim(&mut playback.activation_order),
+            times: reclaim(&mut playback.times),
+            capture_order: reclaim(&mut playback.capture_order),
             ordered_writes: std::mem::take(&mut playback.ordered_writes),
         });
     }
@@ -161,7 +174,10 @@ mod tests {
             TweenClip, TweenOutcome, TweenPlugin, handle::tests::settled, runtime::TweenRuntime,
         };
         let mut world = acacia_ecs::World::new();
-        let clip = TweenClip::delay(1.).unwrap();
+        let clip = TweenClip::delay(1.)
+            .unwrap()
+            .append(TweenClip::delay(1.).unwrap())
+            .unwrap();
         let old = clip.play(&mut world).unwrap();
         let mut old_wait = old.wait_async(&mut world, None).unwrap();
         old.kill(&mut world).unwrap();

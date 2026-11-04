@@ -44,18 +44,13 @@ impl TweenRuntime {
             let baseline;
             {
                 let node = &self.playbacks.get(id).expect("claimant retained").nodes[index];
-                let NodeContent::Leaf {
-                    target,
-                    restore_target,
-                    ..
-                } = &node.content
-                else {
+                let NodeContent::Leaf { target, .. } = &node.content else {
                     continue;
                 };
                 if node.activated || !node.first_start.is_finite() || node.first_start > through {
                     continue;
                 }
-                baseline = match restore_target.capture_restoration(world) {
+                baseline = match node.restoration().capture_restoration(world) {
                     Ok(value) => value,
                     Err(outcome) => {
                         self.retire_claim(world, id, outcome, step);

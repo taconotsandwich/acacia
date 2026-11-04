@@ -28,16 +28,21 @@ pub(super) fn instantiate_node(
             target
                 .validate(world)
                 .map_err(|_| TweenError::MissingBinding)?;
-            let restore_target = if matches!(&target.binding, crate::target::TargetBinding::Channels { mask, .. } if mask.count_ones() > 1)
-                || target.has_adapter()
-            {
-                target.restoration_target(world)?
+            let restore_target = (matches!(&target.binding, crate::target::TargetBinding::Channels { mask, .. } if mask.count_ones() > 1)
+                || target.has_adapter())
+            .then(|| target.restoration_target(world).map(Box::new))
+            .transpose()?;
+            // Claiming a leaf captures its baseline, and validating read this
+            // target already. Only previews start out active and need one now.
+            let baseline = if preview || restore_target.is_some() {
+                restore_target
+                    .as_deref()
+                    .unwrap_or(&target)
+                    .read(world)
+                    .map_err(|_| TweenError::MissingBinding)?
             } else {
-                ResolvedTarget::new(world, target.binding.clone(), target.kind)?
+                *to
             };
-            let baseline = restore_target
-                .read(world)
-                .map_err(|_| TweenError::MissingBinding)?;
             NodeContent::Leaf {
                 target,
                 restore_target,
