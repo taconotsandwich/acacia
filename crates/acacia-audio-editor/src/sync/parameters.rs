@@ -2,13 +2,14 @@
 //! labels and scope.
 
 use acacia_audio::{
-    AudioEventDefinition, BuiltinParameter, ParameterDefinition, ParameterFlags, ParameterKind,
+    AudioEventDefinition, BuiltinParameter, Instrument, ParameterDefinition, ParameterFlags,
+    ParameterKind,
 };
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use crate::document::{AudioPanel, PanelHost, action_text, audio_panel};
-use crate::event::EVENT_DATA_TYPE;
+use crate::event::{EVENT_DATA_TYPE, relabel_cases};
 
 use super::write_event;
 
@@ -286,7 +287,14 @@ impl ParameterPanel {
                 .iter_mut()
                 .find(|known| known.name == definition.name)
             {
-                Some(known) => *known = definition,
+                Some(known) => {
+                    if let Instrument::Switch(switch) = &mut event.instrument
+                        && switch.parameter == known.name
+                    {
+                        relabel_cases(switch, &known.kind, &definition.kind);
+                    }
+                    *known = definition;
+                }
                 None => event.parameters.push(definition),
             }
             Ok(())

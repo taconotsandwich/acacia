@@ -17,7 +17,7 @@ mod virtualization;
 pub use instrument_edit::{dependency_rows, instrument_kind};
 pub use panel::{EVENT_DATA_TYPE, event_template};
 pub use snapshot::{SNAPSHOT_DATA_TYPE, snapshot_template};
-pub use switch::rename_label;
+pub use switch::{relabel_cases, rename_label};
 
 #[cfg(test)]
 #[path = "../tests/event.rs"]

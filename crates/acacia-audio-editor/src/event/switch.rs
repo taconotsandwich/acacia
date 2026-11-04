@@ -109,6 +109,26 @@ pub(super) fn uncased_labels(event: &AudioEventDefinition) -> Vec<String> {
         .collect()
 }
 
+/// Carry the cases of a switch over a new spelling of its parameter.s labels,
+/// where the label at each index takes the name now at that index. A list of
+/// another length says which labels went and not what they became, so it moves
+/// no case, and the uncased report and the runtime name what is left over.
+pub fn relabel_cases(switch: &mut SwitchContainer, old: &ParameterKind, new: &ParameterKind) {
+    let (ParameterKind::Labeled { labels: old, .. }, ParameterKind::Labeled { labels: new, .. }) =
+        (old, new)
+    else {
+        return;
+    };
+    if old.len() != new.len() {
+        return;
+    }
+    for case in &mut switch.cases {
+        if let Some(index) = old.iter().position(|label| *label == case.label) {
+            new[index].clone_into(&mut case.label);
+        }
+    }
+}
+
 /// Rename a label of the switch's parameter and every case that answers it,
 /// which the runtime would refuse to find apart. Indices stay, so what sets the
 /// parameter by value, and its default, still mean the same label.

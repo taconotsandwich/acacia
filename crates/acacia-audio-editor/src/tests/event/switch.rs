@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use acacia_audio::event::{ChildOptions, SwitchCase, SwitchContainer};
-use acacia_audio::{Fade, FadeShape, Instrument};
+use acacia_audio::{Fade, FadeShape, Instrument, ParameterKind};
 
 use super::super::instrument_edit::{KIND_SWITCH, apply_click as kind_click, instrument_kind};
 use super::super::switch::*;
@@ -180,4 +180,42 @@ fn the_runtime_plays_the_case_a_saved_table_names() {
         runtime.tick();
     }
     assert_eq!(runtime.voices().len(), 1, "the default label's case plays");
+}
+
+#[test]
+fn a_new_spelling_of_the_labels_carries_the_cases_with_it() {
+    let event = parse(SWITCHED);
+    let Instrument::Switch(switch) = &event.instrument else {
+        panic!("the fixture is a switch");
+    };
+    let kind = |labels: &[&str]| ParameterKind::Labeled {
+        labels: labels.iter().map(ToString::to_string).collect(),
+        default: 0,
+    };
+    let old = kind(&["Wet, slick grass", "Stone", "Sand"]);
+
+    let mut renamed = switch.clone();
+    relabel_cases(
+        &mut renamed,
+        &old,
+        &kind(&["Wet, slick grass", "Slate", "Sand"]),
+    );
+    assert_eq!(renamed.cases[0].label, "Wet, slick grass");
+    assert_eq!(renamed.cases[1].label, "Slate");
+    assert_eq!(renamed.cases[1].event, "stone");
+
+    // Two labels trading names trade their cases too.
+    let mut swapped = switch.clone();
+    relabel_cases(
+        &mut swapped,
+        &old,
+        &kind(&["Stone", "Wet, slick grass", "Sand"]),
+    );
+    assert_eq!(swapped.cases[0].label, "Stone");
+    assert_eq!(swapped.cases[1].label, "Wet, slick grass");
+
+    // A list of another length moves nothing.
+    let mut shorter = switch.clone();
+    relabel_cases(&mut shorter, &old, &kind(&["Stone"]));
+    assert_eq!(shorter, *switch);
 }
