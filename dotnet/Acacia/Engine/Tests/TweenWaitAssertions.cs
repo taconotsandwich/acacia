@@ -9,11 +9,12 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 internal static class TweenWaitAssertions
 {
-    internal static TweenResult Settled(this ValueTask<TweenResult> wait)
+    internal static TweenResult Settled(this ValueTask<TweenResult?> wait)
     {
         Assert.True(wait.IsCompleted, "The playback has not retired.");
-        return wait.Result;
+        Assert.True(wait.Result.HasValue, "This wait was taken after its playback retired.");
+        return wait.Result!.Value;
     }
 
-    internal static TweenOutcome Outcome(this ValueTask<TweenResult> wait) => wait.Settled().Outcome;
+    internal static TweenOutcome Outcome(this ValueTask<TweenResult?> wait) => wait.Settled().Outcome;
 }

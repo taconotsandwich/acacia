@@ -21,21 +21,15 @@ impl Definition {
     }
 
     fn play(&self, bytes: &[u8], observer: u64) -> Result<Lease, StatusCode> {
-        let mut pointer = ptr::null_mut();
+        let mut id = TweenIdFfi::default();
         // SAFETY: self retains the definition; buffers are valid for the entire call.
         let status = unsafe {
-            acacia_tween_definition_play(
-                self.0,
-                bytes.as_ptr(),
-                bytes.len() as u32,
-                observer,
-                &mut pointer,
-            )
+            acacia_tween_definition_play(self.0, bytes.as_ptr(), bytes.len() as u32, &mut id)
         };
         if status == StatusCode::Ok {
-            Ok(Lease(pointer))
+            Ok(Lease::observe(id, observer))
         } else {
-            assert!(pointer.is_null());
+            assert_eq!(id, TweenIdFfi::default());
             Err(status)
         }
     }
@@ -134,9 +128,6 @@ fn invalid_and_unused_bindings_transfer_no_callbacks_or_playback() {
             v[31..39].copy_from_slice(&0u64.to_le_bytes());
         },
         |v: &mut Vec<u8>| {
-            v[31..39].copy_from_slice(&1u64.to_le_bytes());
-        },
-        |v: &mut Vec<u8>| {
             v[27..31].copy_from_slice(&999u32.to_le_bytes());
         },
         |v: &mut Vec<u8>| {
@@ -178,16 +169,17 @@ fn prepared_definition_boundaries_reject_null_and_oversized_inputs() {
             acacia_tween_definition_create(b"{}".as_ptr(), u32::MAX, &mut output),
             StatusCode::InvalidArgument
         );
+        let mut id = TweenIdFfi::default();
         assert_eq!(
-            acacia_tween_definition_play(ptr::null(), ptr::null(), 0, 1, &mut output),
+            acacia_tween_definition_play(ptr::null(), ptr::null(), 0, &mut id),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_tween_definition_play(definition.0, ptr::null(), 1, 1, &mut output),
+            acacia_tween_definition_play(definition.0, ptr::null(), 1, &mut id),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_tween_definition_play(definition.0, b"{}".as_ptr(), u32::MAX, 1, &mut output),
+            acacia_tween_definition_play(definition.0, b"{}".as_ptr(), u32::MAX, &mut id),
             StatusCode::InvalidArgument
         );
         assert_eq!(

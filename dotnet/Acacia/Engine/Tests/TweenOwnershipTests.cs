@@ -133,7 +133,7 @@ public sealed class TweenOwnershipTests
             var old = Move(entity, 10).Play();
             Assert.Throws<TweenException>(() => Move(entity, 20).With(Manual with { Delay = 0.5 }).Play());
             Assert.True(old.IsActive);
-            Assert.Equal(1, TweenCallbackRegistry.LiveCount);
+            Assert.Equal(0, TweenCallbackRegistry.LiveCount);
             TweenPlugin.Advance(0.5);
             Assert.Equal(5, X(entity));
         });

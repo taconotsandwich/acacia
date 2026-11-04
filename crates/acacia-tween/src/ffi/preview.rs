@@ -32,7 +32,7 @@ pub unsafe extern "C" fn acacia_tween_preview_begin(
             output.write(core::ptr::null_mut());
             core::slice::from_raw_parts(bytes, length as usize)
         };
-        let clip = match crate::wire::decode(bytes, 0) {
+        let clip = match crate::wire::decode(bytes) {
             Ok(clip) => clip,
             Err(error) => return status(error),
         };

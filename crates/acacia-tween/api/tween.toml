@@ -87,6 +87,17 @@ params = [
 doc = "Drain up to buffer_capacity completion records into out_buffer. Writes the actual count into out_count."
 
 [[types]]
+name = "TweenIdFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiTweenId"
+fields = [
+    { name = "session", type = "u64" },
+    { name = "index", type = "u32" },
+    { name = "generation", type = "u32" },
+]
+
+[[types]]
 name = "TweenSnapshotFfi"
 kind = "struct"
 generate_ffi = true
@@ -112,8 +123,7 @@ returns = "StatusCode"
 params = [
     { name = "bytes", type = "*const u8" },
     { name = "length", type = "u32" },
-    { name = "observer", type = "u64" },
-    { name = "out_lease", type = "*mut *mut u8" },
+    { name = "out_id", type = "*mut TweenIdFfi" },
 ]
 
 [[functions]]
@@ -145,7 +155,39 @@ returns = "StatusCode"
 params = [
     { name = "lease", type = "*const u8" },
     { name = "operation", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_tween_playback_snapshot"
+returns = "StatusCode"
+params = [
+    { name = "session", type = "u64" },
+    { name = "index", type = "u32" },
+    { name = "generation", type = "u32" },
+    { name = "output", type = "*mut TweenSnapshotFfi" },
+    { name = "found", type = "*mut u8" },
+]
+
+[[functions]]
+name = "acacia_tween_playback_control"
+returns = "StatusCode"
+params = [
+    { name = "session", type = "u64" },
+    { name = "index", type = "u32" },
+    { name = "generation", type = "u32" },
+    { name = "operation", type = "u8" },
     { name = "value", type = "f64" },
+]
+
+[[functions]]
+name = "acacia_tween_playback_observe"
+returns = "StatusCode"
+params = [
+    { name = "session", type = "u64" },
+    { name = "index", type = "u32" },
+    { name = "generation", type = "u32" },
+    { name = "observer", type = "u64" },
+    { name = "out_lease", type = "*mut *mut u8" },
 ]
 
 [[functions]]
@@ -395,8 +437,7 @@ params = [
     { name = "definition", type = "*const u8" },
     { name = "bytes", type = "*const u8" },
     { name = "length", type = "u32" },
-    { name = "observer", type = "u64" },
-    { name = "output", type = "*mut *mut u8" },
+    { name = "output", type = "*mut TweenIdFfi" },
 ]
 
 [[functions]]

@@ -287,7 +287,7 @@ impl WireTarget {
     }
 }
 
-pub(crate) fn decode(bytes: &[u8], observer: u64) -> Result<TweenClip, TweenError> {
+pub(crate) fn decode(bytes: &[u8]) -> Result<TweenClip, TweenError> {
     if bytes.is_empty() || bytes.len() > 16 * 1024 * 1024 {
         return Err(TweenError::InvalidComposition);
     }
@@ -300,7 +300,6 @@ pub(crate) fn decode(bytes: &[u8], observer: u64) -> Result<TweenClip, TweenErro
     let mut children = vec![Vec::new(); count];
     let mut depths = vec![0; count];
     let mut callbacks = hashbrown::HashSet::new();
-    callbacks.insert(observer);
     for (i, node) in wire.nodes.iter().enumerate() {
         validate_time(node.at)?;
         validate_time(node.duration)?;

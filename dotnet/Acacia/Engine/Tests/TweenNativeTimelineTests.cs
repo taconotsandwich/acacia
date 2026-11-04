@@ -62,7 +62,7 @@ public sealed partial class TweenNativeTimelineTests
             Assert.Equal(128, calls);
             Assert.Equal(1, terminated);
             Assert.True(wait.IsCompletedSuccessfully);
-            Assert.Equal(TweenOutcome.Completed, wait.Result.Outcome);
+            Assert.Equal(TweenOutcome.Completed, wait.Outcome());
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
             TweenPlugin.DrainCompletions();
             Assert.Equal(128, calls);
@@ -90,7 +90,7 @@ public sealed partial class TweenNativeTimelineTests
             cancellation.Cancel();
             TweenPlugin.Advance(0);
             Assert.True(wait.IsCompletedSuccessfully);
-            Assert.Equal(TweenOutcome.Canceled, wait.Result.Outcome);
+            Assert.Equal(TweenOutcome.Canceled, wait.Outcome());
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
         });
     }
@@ -107,7 +107,7 @@ public sealed partial class TweenNativeTimelineTests
             var wait = old.WaitAsync();
             var report = TweenPlugin.Reset();
             Assert.Empty(report.Failures);
-            Assert.Equal(TweenOutcome.SessionReset, wait.Result.Outcome);
+            Assert.Equal(TweenOutcome.SessionReset, wait.Outcome());
             var fresh = Move(entity, 20).With(Manual).Play().OnComplete(() => completions++);
             Assert.True(fresh.IsActive);
             TweenPlugin.Advance(1);
@@ -149,7 +149,7 @@ public sealed partial class TweenNativeTimelineTests
             var wait = handle.WaitAsync();
             TweenCallbackRegistry.ResetForPlayExit();
             Assert.True(wait.IsCompletedSuccessfully);
-            Assert.Equal(TweenOutcome.SessionReset, wait.Result.Outcome);
+            Assert.Equal(TweenOutcome.SessionReset, wait.Outcome());
             Assert.Equal(TweenOutcome.SessionReset, wait.Outcome());
             TweenPlugin.Advance(1);
             Assert.Equal(0, X(entity));

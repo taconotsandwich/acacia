@@ -133,13 +133,13 @@ public sealed partial class TweenNativeTimelineTests
         {
             using var sequence = TweenSequence.Create().AppendInterval(10).With(Manual);
             var wait = sequence.PlayAsync(); sequence.Kill(); TweenPlugin.DrainCompletions();
-            Assert.Equal(TweenOutcome.Killed, wait.Result.Outcome);
+            Assert.Equal(TweenOutcome.Killed, wait.Outcome());
             using var token = new CancellationTokenSource();
             wait = sequence.PlayAsync(token.Token); token.Cancel(); TweenPlugin.Advance(0);
-            Assert.Equal(TweenOutcome.Canceled, wait.Result.Outcome);
+            Assert.Equal(TweenOutcome.Canceled, wait.Outcome());
             wait = sequence.PlayAsync(); TweenCallbackRegistry.ResetForPlayExit();
             Assert.True(wait.IsCompletedSuccessfully);
-            Assert.Equal(TweenOutcome.SessionReset, wait.Result.Outcome);
+            Assert.Equal(TweenOutcome.SessionReset, wait.Outcome());
             TweenPlugin.Advance(0);
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
         });
@@ -156,9 +156,10 @@ public sealed partial class TweenNativeTimelineTests
             var wait = sequence.PlayAsync();
             Assert.False(wait.IsCompleted);
             TweenPlugin.Advance(0);
-            Assert.Equal(TweenOutcome.Completed, wait.Result.Outcome);
-            var replay = sequence.Play(); sequence.Dispose(); TweenPlugin.DrainCompletions();
+            Assert.Equal(TweenOutcome.Completed, wait.Outcome());
+            var replay = sequence.Play();
             var replayWait = replay.WaitAsync();
+            sequence.Dispose(); TweenPlugin.DrainCompletions();
             Assert.Equal(TweenOutcome.Killed, replayWait.Outcome());
             Assert.Throws<ObjectDisposedException>(() => sequence.Play());
         });

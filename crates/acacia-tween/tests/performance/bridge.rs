@@ -8,7 +8,7 @@ struct Fixture {
     world: World,
     definition: *mut u8,
     payload: Vec<u8>,
-    lease: *mut u8,
+    playing: Option<ffi::TweenIdFfi>,
 }
 impl Fixture {
     fn new(children: usize) -> Self {
@@ -56,7 +56,7 @@ impl Fixture {
             world,
             definition,
             payload,
-            lease: std::ptr::null_mut(),
+            playing: None,
         };
         for _ in 0..16 {
             fixture.play();
@@ -65,7 +65,8 @@ impl Fixture {
         fixture
     }
     fn play(&mut self) {
-        assert!(self.lease.is_null());
+        assert!(self.playing.is_none());
+        let mut id = ffi::TweenIdFfi::default();
         set_world_ptr(&mut self.world);
         // SAFETY: definition remains owned; payload and output are valid for the call.
         let result = unsafe {
@@ -73,20 +74,19 @@ impl Fixture {
                 self.definition,
                 self.payload.as_ptr(),
                 self.payload.len() as u32,
-                1,
-                &mut self.lease,
+                &mut id,
             )
         };
         clear_world_ptr();
         assert_eq!(result, StatusCode::Ok);
+        self.playing = Some(id);
     }
     fn retire(&mut self) {
-        if self.lease.is_null() {
+        let Some(id) = self.playing.take() else {
             return;
-        }
+        };
         set_world_ptr(&mut self.world);
-        // SAFETY: this fixture owns the unreleased playback lease.
-        let result = unsafe { ffi::acacia_tween_lease_control(self.lease, 2, 0.) };
+        let result = ffi::acacia_tween_playback_control(id.session, id.index, id.generation, 2, 0.);
         clear_world_ptr();
         assert_eq!(result, StatusCode::Ok);
         TweenPlugin::drain_callbacks(&mut self.world);
@@ -95,12 +95,6 @@ impl Fixture {
             .unwrap()
             .pending
             .clear();
-        // SAFETY: consumes this fixture's sole external lease ownership.
-        assert_eq!(
-            unsafe { ffi::acacia_tween_lease_release(self.lease) },
-            StatusCode::Ok
-        );
-        self.lease = std::ptr::null_mut();
     }
 }
 impl Drop for Fixture {

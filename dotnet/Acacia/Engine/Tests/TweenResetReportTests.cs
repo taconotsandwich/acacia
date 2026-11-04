@@ -12,7 +12,7 @@ public sealed class TweenResetReportTests
         {
             int calls = 0;
             var handles = new List<TweenHandle>();
-            var waits = new List<ValueTask<TweenResult>>();
+            var waits = new List<ValueTask<TweenResult?>>();
             for (int i = 0; i < 3; i++)
             {
                 int index = i;
@@ -53,7 +53,7 @@ public sealed class TweenResetReportTests
         {
             int freshCalls = 0, terminations = 0;
             TweenDispatchReport reset = default;
-            var waits = new List<ValueTask<TweenResult>>();
+            var waits = new List<ValueTask<TweenResult?>>();
             for (int i = 0; i < 66; i++)
             {
                 int index = i;

@@ -1,7 +1,9 @@
-use super::error::{boundary, status};
+use super::{
+    TweenIdFfi,
+    error::{boundary, status},
+};
 use crate::{TweenClip, wire};
 use acacia_scripting_core::{StatusCode, ffi::access::write_world};
-use std::sync::{Arc, atomic::Ordering};
 
 /// Prepare a reusable symbolic definition independently of a world or playback.
 ///
@@ -50,7 +52,7 @@ pub unsafe extern "C" fn acacia_tween_definition_create(
 /// # Safety
 /// definition is an unreleased definition pointer; bytes contains length readable
 /// bytes (or is null when length is zero). output is writable aligned storage.
-/// On success, release the playback lease exactly once. Callback ownership
+/// output receives the new playback's identity. Callback ownership
 /// transfers only on success; a definition never owns managed callback IDs.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
@@ -58,8 +60,7 @@ pub unsafe extern "C" fn acacia_tween_definition_play(
     definition: *const u8,
     bytes: *const u8,
     length: u32,
-    observer: u64,
-    output: *mut *mut u8,
+    output: *mut TweenIdFfi,
 ) -> StatusCode {
     boundary(|| {
         let definition = definition.cast::<TweenClip>();
@@ -67,15 +68,14 @@ pub unsafe extern "C" fn acacia_tween_definition_play(
             || !definition.is_aligned()
             || output.is_null()
             || !output.is_aligned()
-            || observer == 0
             || length > 16 * 1024 * 1024
             || bytes.is_null() && length != 0
         {
             return StatusCode::InvalidArgument;
         }
-        // SAFETY: caller provides valid writable output pointer storage.
+        // SAFETY: caller provides valid writable identity storage.
         unsafe {
-            output.write(core::ptr::null_mut());
+            output.write(TweenIdFfi::default());
         }
         let bytes = if length == 0 {
             &[]
@@ -85,7 +85,7 @@ pub unsafe extern "C" fn acacia_tween_definition_play(
         };
         // SAFETY: the caller retains definition ownership throughout this call.
         let clip = unsafe { &*definition };
-        let bindings = match wire::bindings::decode(bytes, observer, clip) {
+        let bindings = match wire::bindings::decode(bytes, clip) {
             Ok(bindings) => bindings,
             Err(error) => return status(error),
         };
@@ -94,14 +94,9 @@ pub unsafe extern "C" fn acacia_tween_definition_play(
         }
         write_world(|world| match clip.play_with(world, &bindings) {
             Ok(handle) => {
-                let lease = crate::runtime::observe(world, handle.id())
-                    .ok()
-                    .flatten()
-                    .expect("a playback that was just admitted is live");
-                lease.managed_observer.store(observer, Ordering::Release);
-                // SAFETY: transfers one Arc ownership to the checked output pointer.
+                // SAFETY: writes the new identity to the checked output storage.
                 unsafe {
-                    output.write(Arc::into_raw(lease).cast_mut().cast());
+                    output.write(handle.id().into());
                 }
                 StatusCode::Ok
             }

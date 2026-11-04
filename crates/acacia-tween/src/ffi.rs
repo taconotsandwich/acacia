@@ -71,9 +71,10 @@ pub use dispatch::{
 };
 pub use error::acacia_tween_last_error;
 pub use playback::{
-    TweenSnapshotFfi, acacia_tween_advance, acacia_tween_advance_manual, acacia_tween_clip_play,
-    acacia_tween_clip_validate_definition, acacia_tween_dispatch, acacia_tween_lease_control,
-    acacia_tween_lease_release, acacia_tween_lease_snapshot,
+    TweenIdFfi, TweenSnapshotFfi, acacia_tween_advance, acacia_tween_advance_manual,
+    acacia_tween_clip_play, acacia_tween_clip_validate_definition, acacia_tween_dispatch,
+    acacia_tween_lease_control, acacia_tween_lease_release, acacia_tween_lease_snapshot,
+    acacia_tween_playback_control, acacia_tween_playback_observe, acacia_tween_playback_snapshot,
 };
 pub use preview::{
     acacia_tween_preview_begin, acacia_tween_preview_release, acacia_tween_preview_restore,
@@ -93,7 +94,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_tween_preview_begin, acacia_tween_preview_seek, acacia_tween_preview_restore, acacia_tween_preview_release,
         acacia_tween_binding_register, acacia_tween_binding_resolve,
         acacia_tween_clip_play, acacia_tween_lease_release, acacia_tween_lease_snapshot, acacia_tween_lease_wait,
-        acacia_tween_lease_control, acacia_tween_advance_manual, acacia_tween_advance, acacia_tween_dispatch,
+        acacia_tween_lease_control, acacia_tween_playback_snapshot, acacia_tween_playback_control,
+        acacia_tween_playback_observe, acacia_tween_advance_manual, acacia_tween_advance, acacia_tween_dispatch,
         acacia_tween_curve_create, acacia_tween_curve_release, acacia_tween_curve_evaluate,
         acacia_tween_ease_evaluate, acacia_tween_active_count, acacia_tween_kill_all_for_entity,
         acacia_tween_drain_completions, acacia_tween_init, acacia_tween_reset,

@@ -156,9 +156,7 @@ fn concurrent_retirement_registration_and_world_drop_signal_once() {
             let retired = scope.spawn(move || {
                 start.wait();
                 // SAFETY: same retained ownership; retirement only reads shared state.
-                unsafe {
-                    acacia_tween::ffi::acacia_tween_lease_control(pointer as *const u8, 8, 0.)
-                }
+                unsafe { acacia_tween::ffi::acacia_tween_lease_control(pointer as *const u8, 8) }
             });
             start.wait();
             drop(world);

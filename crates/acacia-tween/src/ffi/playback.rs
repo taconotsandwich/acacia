@@ -1,15 +1,41 @@
 use std::sync::{Arc, atomic::Ordering};
 
-use acacia_scripting_core::{StatusCode, ffi::access::write_world};
+use acacia_scripting_core::{
+    StatusCode,
+    ffi::access::{read_world, write_world},
+};
 
 use crate::{
     handle::{PlaybackLease, TweenHandle},
+    id::{SlotId, TweenId},
     lifecycle::TweenOutcome,
     runtime::{self, Control},
 };
 
 pub(super) use super::error::{boundary, status};
 use crate::wire;
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TweenIdFfi {
+    pub session: u64,
+    pub index: u32,
+    pub generation: u32,
+}
+
+impl From<TweenId> for TweenIdFfi {
+    fn from(id: TweenId) -> Self {
+        Self {
+            session: id.session,
+            index: id.slot.index,
+            generation: id.slot.generation,
+        }
+    }
+}
+
+fn identity(session: u64, index: u32, generation: u32) -> TweenId {
+    TweenId::new(session, SlotId { index, generation })
+}
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -71,53 +97,169 @@ pub unsafe extern "C" fn acacia_tween_clip_validate_definition(
 /// Create one playback from a versioned flat clip description.
 ///
 /// # Safety
-/// `bytes` points to `length` readable bytes. `out_lease` is writable pointer
-/// storage. On success its owned lease must be released exactly once. Observer
-/// and marker IDs remain owned by the caller on failure, and by playback on success.
+/// `bytes` points to `length` readable bytes. `out_id` is writable aligned
+/// storage for the new playback's identity. Marker IDs remain owned by the
+/// caller on failure, and by playback on success.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tween_clip_play(
     bytes: *const u8,
     length: u32,
+    out_id: *mut TweenIdFfi,
+) -> StatusCode {
+    boundary(|| {
+        if bytes.is_null()
+            || out_id.is_null()
+            || length == 0
+            || length > 16 * 1024 * 1024
+            || !out_id.is_aligned()
+        {
+            return StatusCode::InvalidArgument;
+        }
+        // SAFETY: caller provides writable aligned identity storage.
+        unsafe {
+            out_id.write(TweenIdFfi::default());
+        }
+        // SAFETY: caller provides length readable bytes; the bounded length fits isize.
+        let bytes = unsafe { core::slice::from_raw_parts(bytes, length as usize) };
+        let clip = match wire::decode(bytes) {
+            Ok(clip) => clip,
+            Err(error) => return status(error),
+        };
+        write_world(|world| match clip.play(world) {
+            Ok(handle) => {
+                // SAFETY: writable output checked above.
+                unsafe {
+                    out_id.write(handle.id().into());
+                }
+                StatusCode::Ok
+            }
+            Err(error) => status(error),
+        })
+        .unwrap_or(StatusCode::InternalError)
+    })
+}
+
+/// Read a live playback's state. `found` is zero once it has retired.
+///
+/// # Safety
+/// `output` points to writable aligned TweenSnapshotFfi storage and `found` to
+/// writable byte storage.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_tween_playback_snapshot(
+    session: u64,
+    index: u32,
+    generation: u32,
+    output: *mut TweenSnapshotFfi,
+    found: *mut u8,
+) -> StatusCode {
+    boundary(|| {
+        if output.is_null() || !output.is_aligned() || found.is_null() {
+            return StatusCode::InvalidArgument;
+        }
+        // SAFETY: caller provides writable byte storage.
+        unsafe {
+            found.write(0);
+        }
+        let id = identity(session, index, generation);
+        read_world(|world| {
+            if let Some(snapshot) = runtime::snapshot(world, id) {
+                // SAFETY: caller provides writable aligned output and byte storage.
+                unsafe {
+                    output.write(snapshot.into());
+                    found.write(1);
+                }
+            }
+            StatusCode::Ok
+        })
+        .unwrap_or(StatusCode::InternalError)
+    })
+}
+
+/// Control a playback through the active world. A retired playback ignores
+/// every operation; only an identity that never named one is an error.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_tween_playback_control(
+    session: u64,
+    index: u32,
+    generation: u32,
+    operation: u8,
+    value: f64,
+) -> StatusCode {
+    boundary(|| {
+        let control = match operation {
+            0 => Control::Pause,
+            1 => Control::Resume,
+            2 => Control::Terminate(TweenOutcome::Killed),
+            3 => Control::Terminate(TweenOutcome::Canceled),
+            4 => Control::Complete,
+            5 | 6 => {
+                if let Err(error) = crate::error::validate_time(value) {
+                    return status(error);
+                }
+                if operation == 5 {
+                    Control::Seek(value)
+                } else {
+                    let scale = f64::from(value as f32);
+                    if let Err(error) = crate::error::validate_time(scale) {
+                        return status(error);
+                    }
+                    Control::TimeScale(scale)
+                }
+            }
+            _ => return StatusCode::InvalidArgument,
+        };
+        let handle = TweenHandle::new(identity(session, index, generation));
+        write_world(|world| {
+            runtime::control(world, &handle, control).map_or_else(status, |()| StatusCode::Ok)
+        })
+        .unwrap_or(StatusCode::InternalError)
+    })
+}
+
+/// Attach a managed observer to a live playback and return its lease. Writes a
+/// null lease once the playback has retired. Each playback takes one observer.
+///
+/// # Safety
+/// `out_lease` is writable aligned pointer storage. A returned lease must be
+/// released exactly once, and transfers ownership of `observer` to playback.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_tween_playback_observe(
+    session: u64,
+    index: u32,
+    generation: u32,
     observer: u64,
     out_lease: *mut *mut u8,
 ) -> StatusCode {
     boundary(|| {
-        if bytes.is_null()
-            || out_lease.is_null()
-            || length == 0
-            || length > 16 * 1024 * 1024
-            || !out_lease.is_aligned()
-            || observer == 0
-        {
+        if out_lease.is_null() || !out_lease.is_aligned() || observer == 0 {
             return StatusCode::InvalidArgument;
         }
         // SAFETY: caller provides writable aligned pointer storage.
         unsafe {
             out_lease.write(core::ptr::null_mut());
         }
-        // SAFETY: caller provides length readable bytes; the bounded length fits isize.
-        let bytes = unsafe { core::slice::from_raw_parts(bytes, length as usize) };
-        let clip = match wire::decode(bytes, observer) {
-            Ok(clip) => clip,
-            Err(error) => return status(error),
-        };
-        write_world(|world| {
-            match clip.play(world) {
-                Ok(handle) => {
-                    let lease = runtime::observe(world, handle.id())
-                        .ok()
-                        .flatten()
-                        .expect("a playback that was just admitted is live");
-                    lease.managed_observer.store(observer, Ordering::Release);
-                    // SAFETY: writable output checked above; into_raw transfers one Arc reference.
-                    unsafe {
-                        out_lease.write(Arc::into_raw(lease).cast_mut().cast());
-                    }
-                    StatusCode::Ok
+        let id = identity(session, index, generation);
+        write_world(|world| match runtime::observe(world, id) {
+            Ok(Some(lease)) => {
+                if lease
+                    .managed_observer
+                    .compare_exchange(0, observer, Ordering::AcqRel, Ordering::Acquire)
+                    .is_err()
+                {
+                    return StatusCode::InvalidArgument;
                 }
-                Err(error) => status(error),
+                // SAFETY: writable output checked above; into_raw transfers one Arc reference.
+                unsafe {
+                    out_lease.write(Arc::into_raw(lease).cast_mut().cast());
+                }
+                StatusCode::Ok
             }
+            Ok(None) => StatusCode::Ok,
+            Err(error) => status(error),
         })
         .unwrap_or(StatusCode::InternalError)
     })
@@ -126,8 +268,8 @@ pub unsafe extern "C" fn acacia_tween_clip_play(
 /// Release one owned lease; does not require an active world or kill playback.
 ///
 /// # Safety
-/// `lease` is null or an unreleased owned pointer returned by clip_play. It must
-/// not be released concurrently with a read/control using that same ownership.
+/// `lease` is null or an unreleased owned pointer returned by playback_observe.
+/// It must not be released concurrently with a read/control using that same ownership.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tween_lease_release(lease: *mut u8) -> StatusCode {
@@ -145,7 +287,8 @@ pub unsafe extern "C" fn acacia_tween_lease_release(lease: *mut u8) -> StatusCod
     })
 }
 
-/// Read retained state, including after slot reuse or world teardown.
+/// Read an observed playback's retained state, including after slot reuse or
+/// world teardown.
 ///
 /// # Safety
 /// `lease` is a live owned lease and remains unreleased for this call.
@@ -172,65 +315,34 @@ pub unsafe extern "C" fn acacia_tween_lease_snapshot(
     })
 }
 
-/// Control playback. Operation 7 requests cancellation from any thread; other
-/// operations use the active world's exclusive access.
+/// Interrupt an observed playback from any thread. Operation 7 requests
+/// cancellation at the next advance, and operation 8 retires it immediately.
 ///
 /// # Safety
 /// `lease` is a live owned lease and remains unreleased for this call.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_lease_control(
-    lease: *const u8,
-    operation: u8,
-    value: f64,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_tween_lease_control(lease: *const u8, operation: u8) -> StatusCode {
     boundary(|| {
         let pointer = lease.cast::<PlaybackLease>();
         if pointer.is_null() || !pointer.is_aligned() {
             return StatusCode::InvalidArgument;
         }
         // SAFETY: caller's owned lease remains alive. A new Arc reference pins it
-        // across world access/reentrant native bookkeeping without borrowing it mutably.
+        // across retirement's notifications without borrowing it mutably.
         unsafe {
             Arc::increment_strong_count(pointer);
         }
         // SAFETY: consumes only the additional reference created immediately above.
         let lease = unsafe { Arc::from_raw(pointer) };
-        if operation == 8 {
-            lease.terminate(TweenOutcome::SessionReset);
-            return StatusCode::Ok;
-        }
-        if operation == 7 {
-            lease.cancel_requested.store(true, Ordering::Release);
-            return StatusCode::Ok;
-        }
-        let control = match operation {
-            0 => Control::Pause,
-            1 => Control::Resume,
-            2 => Control::Terminate(TweenOutcome::Killed),
-            3 => Control::Terminate(TweenOutcome::Canceled),
-            4 => Control::Complete,
-            5 | 6 => {
-                if let Err(error) = crate::error::validate_time(value) {
-                    return status(error);
-                }
-                if operation == 5 {
-                    Control::Seek(value)
-                } else {
-                    let scale = f64::from(value as f32);
-                    if let Err(error) = crate::error::validate_time(scale) {
-                        return status(error);
-                    }
-                    Control::TimeScale(scale)
-                }
+        match operation {
+            7 => lease.cancel_requested.store(true, Ordering::Release),
+            8 => {
+                lease.terminate(TweenOutcome::SessionReset);
             }
             _ => return StatusCode::InvalidArgument,
-        };
-        let handle = TweenHandle::new(lease.identity());
-        write_world(|world| {
-            runtime::control(world, &handle, control).map_or_else(status, |()| StatusCode::Ok)
-        })
-        .unwrap_or(StatusCode::InternalError)
+        }
+        StatusCode::Ok
     })
 }
 

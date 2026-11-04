@@ -37,7 +37,7 @@ public sealed class TweenCapacityTests
             var sequence = TweenClip.Sequence().Append(TweenClip.Callback(() => { })).Play();
             Assert.Equal(new TweenStatistics(1, 1, 1, 0), TweenPlugin.GetStatistics());
             root.Kill(); sequence.Kill();
-            Assert.Equal(3u, TweenPlugin.GetStatistics().PendingNotifications);
+            Assert.Equal(1u, TweenPlugin.GetStatistics().PendingNotifications);
             TweenPlugin.DrainCallbacks();
             Assert.Equal(default, TweenPlugin.GetStatistics());
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
@@ -89,7 +89,7 @@ public sealed class TweenCapacityTests
             Assert.Throws<TweenException>(() => TweenPlugin.AdvanceManual(1));
             Assert.Equal(atThree, handle.GetSnapshot());
             handle.Kill();
-            Assert.Equal(5u, TweenPlugin.GetStatistics().PendingNotifications);
+            Assert.Equal(4u, TweenPlugin.GetStatistics().PendingNotifications);
             var report = TweenPlugin.DrainCallbacks();
             Assert.Equal(3, calls);
             Assert.Equal(3u, report.Invoked);
@@ -147,7 +147,7 @@ public sealed class TweenCapacityTests
             TweenPlugin.AdvanceManual(0.125);
             Assert.True(double.IsPositiveInfinity(handle.GetSnapshot()!.Value.Duration));
             handle.Kill();
-            Assert.Equal(5u, TweenPlugin.GetStatistics().PendingNotifications);
+            Assert.Equal(4u, TweenPlugin.GetStatistics().PendingNotifications);
             TweenPlugin.DrainCallbacks();
             Assert.Equal(default, TweenPlugin.GetStatistics());
         });
@@ -207,7 +207,7 @@ public sealed class TweenCapacityTests
             }
             else Assert.Equal(TweenError.CapacityExceeded, Assert.IsType<TweenException>(error).Error);
             Assert.True(wait.IsCompletedSuccessfully);
-            Assert.Equal(TweenOutcome.Canceled, wait.Result.Outcome);
+            Assert.Equal(TweenOutcome.Canceled, wait.Outcome());
             Assert.Equal(1, delivered);
             Assert.Equal(before, blocker.GetSnapshot());
             Assert.Equal(baseline, TweenCallbackRegistry.LiveCount);

@@ -37,9 +37,9 @@ public sealed class TweenSequence : IDisposable
         return playback;
     }
 
-    public ValueTask<TweenResult> PlayAsync(CancellationToken cancellationToken = default)
+    public ValueTask<TweenResult?> PlayAsync(CancellationToken cancellationToken = default)
         => Play().WaitAsync(cancellationToken);
-    public ValueTask<TweenResult> PlayAsync(TweenBindings bindings, CancellationToken cancellationToken = default)
+    public ValueTask<TweenResult?> PlayAsync(TweenBindings bindings, CancellationToken cancellationToken = default)
         => Play(bindings).WaitAsync(cancellationToken);
 
     public void Kill() => _playback?.Kill();

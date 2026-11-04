@@ -27,7 +27,7 @@ public sealed class TweenCancellationTests
             second.Cancel();
             TweenPlugin.Advance(0);
             Assert.True(pending.IsCompletedSuccessfully);
-            Assert.Equal(TweenOutcome.Canceled, pending.Result.Outcome);
+            Assert.Equal(TweenOutcome.Canceled, pending.Outcome());
             Assert.Equal(default, TweenPlugin.GetStatistics());
             first.Cancel();
             Assert.Equal(TweenOutcome.Canceled, handleWait.Outcome());

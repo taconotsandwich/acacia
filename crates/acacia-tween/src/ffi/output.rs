@@ -127,18 +127,14 @@ mod tests {
             serde_json::from_slice(&clip.serialize().unwrap()).unwrap();
         wire["nodes"][0]["target"] = serde_json::json!({"output":state.id,"output_callback":42});
         let bytes = serde_json::to_vec(&wire).unwrap();
-        assert!(crate::wire::decode(&bytes, 0).is_ok());
-        assert_eq!(
-            crate::wire::decode(&bytes, 42).unwrap_err(),
-            TweenError::InvalidValue
-        );
+        assert!(crate::wire::decode(&bytes).is_ok());
         assert_eq!(
             crate::TweenClip::deserialize(&bytes).unwrap_err(),
             TweenError::InvalidComposition
         );
         drop(state);
         assert_eq!(
-            crate::wire::decode(&bytes, 0).unwrap_err(),
+            crate::wire::decode(&bytes).unwrap_err(),
             TweenError::MissingBinding
         );
     }

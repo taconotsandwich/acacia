@@ -3289,6 +3289,12 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_output_release();
         #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_playback_control();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_playback_observe();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_playback_snapshot();
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_preview_begin();
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_preview_release();
@@ -6738,6 +6744,12 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_tween_output_create as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_output_release as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_playback_control as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_playback_observe as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_playback_snapshot as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_preview_begin as *const () as usize);
     #[cfg(feature = "acacia-tweening")]

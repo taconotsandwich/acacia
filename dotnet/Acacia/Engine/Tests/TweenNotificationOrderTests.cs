@@ -25,11 +25,10 @@ public sealed class TweenNotificationOrderTests
             Assert.Equal(0, called);
             var terminal = handle.WaitAsync();
             Assert.True(terminal.IsCompletedSuccessfully);
-            var terminalResult = await terminal;
-            Assert.Equal(TweenOutcome.Completed, terminalResult.Outcome);
+            Assert.Null(await terminal);
             Assert.Empty(TweenPlugin.DrainCallbacks().Failures);
             Assert.True(pending.IsCompletedSuccessfully);
-            Assert.Equal(terminalResult, await pending);
+            Assert.Equal(handleWait.Settled(), await pending);
             Assert.Equal(1, called);
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
         }

@@ -8,23 +8,18 @@ internal static class TweenClipBridge
 {
     internal static unsafe TweenHandle Play(TweenClip clip, TweenBindings bindings)
     {
-        var playback = new TweenPlayback();
         var callbacks = new Registrations(stackalloc ulong[8]);
-        ulong observer = TweenCallbackRegistry.RegisterPlayback(playback);
-        callbacks.Add(observer);
-        IntPtr lease = IntPtr.Zero;
         try
         {
-            lease = clip.Prepared.Play(bindings, ref callbacks, observer);
-            playback.Attach(lease);
-            foreach (ulong callback in callbacks.Items) TweenCallbackRegistry.SetOwner(callback, playback.Id);
-            return new(playback);
+            var id = clip.Prepared.Play(bindings, ref callbacks);
+            foreach (ulong callback in callbacks.Items) TweenCallbackRegistry.SetOwner(callback, id);
+            return new(id);
         }
         catch
         {
-            // Ownership transfers only when native Play succeeds.
-            if (lease == IntPtr.Zero)
-                foreach (ulong callback in callbacks.Items) TweenCallbackRegistry.Take(callback);
+            // Ownership transfers only when native Play succeeds, and Play is the last
+            // step that can fail.
+            foreach (ulong callback in callbacks.Items) TweenCallbackRegistry.Take(callback);
             throw;
         }
         finally { callbacks.Dispose(); }

@@ -12,6 +12,9 @@ public readonly struct TweenId : IEquatable<TweenId>
     private readonly uint _index;
     private readonly uint _generation;
     internal TweenId(ulong session, uint index, uint generation) { _session = session; _index = index; _generation = generation; }
+    internal ulong Session => _session;
+    internal uint Index => _index;
+    internal uint Generation => _generation;
     public static TweenId Invalid => default;
     public bool IsValid => _session != 0;
     public bool Equals(TweenId other) => _session == other._session && _index == other._index && _generation == other._generation;
@@ -58,13 +61,13 @@ internal sealed class TweenLease : SafeHandle
         finally { if (retained) DangerousRelease(); }
     }
 
-    internal void Control(byte operation, double value = 0)
+    internal void Control(byte operation)
     {
         bool retained = false;
         try
         {
             DangerousAddRef(ref retained);
-            Check(NativeMethods.acacia_tween_lease_control(DangerousGetHandle(), operation, value));
+            Check(NativeMethods.acacia_tween_lease_control(DangerousGetHandle(), operation));
         }
         finally { if (retained) DangerousRelease(); }
     }
@@ -109,25 +112,35 @@ internal sealed class TweenLease : SafeHandle
     }
 }
 
-internal sealed class TweenPlayback
+/// <summary>Reads and controls a playback by identity through the active world.</summary>
+internal static class TweenNativePlayback
+{
+    internal static unsafe bool TryRead(TweenId id, out FfiTweenSnapshot snapshot)
+    {
+        snapshot = default;
+        byte found = 0;
+        fixed (FfiTweenSnapshot* output = &snapshot)
+            TweenLease.Check(NativeMethods.acacia_tween_playback_snapshot(id.Session, id.Index, id.Generation, (IntPtr)output, (IntPtr)(&found)));
+        return found != 0;
+    }
+
+    internal static void Control(TweenId id, byte operation, double value = 0) =>
+        TweenLease.Check(NativeMethods.acacia_tween_playback_control(id.Session, id.Index, id.Generation, operation, value));
+}
+
+/// <summary>The managed side of one observed playback, created on first observation.</summary>
+internal sealed class TweenPlayback(TweenId id)
 {
     private readonly object _gate = new();
     internal TweenLease Lease { get; private set; } = null!;
-    internal ulong Session { get; private set; }
-    internal TweenId Id { get; private set; }
+    internal TweenId Id { get; } = id;
     private Action? _complete;
     private Action<TweenResult>? _terminated;
-    private TaskCompletionSource<TweenResult>? _wait;
+    private TaskCompletionSource<TweenResult?>? _wait;
     private Dictionary<CancellationToken, CancellationTokenRegistration>? _cancellations;
     private bool _delivered;
 
-    internal void Attach(IntPtr lease)
-    {
-        Lease = new(lease);
-        var snapshot = Lease.Read();
-        Session = snapshot.Session;
-        Id = new(snapshot.Session, snapshot.Index, snapshot.Generation);
-    }
+    internal void Attach(IntPtr lease) => Lease = new(lease);
 
     internal TweenSnapshot Snapshot() => TweenSnapshot.FromNative(Lease.Read());
 
@@ -143,11 +156,11 @@ internal sealed class TweenPlayback
         lock (_gate) { if (!_delivered && Lease.Observe(1)) _terminated = callback; }
     }
 
-    internal ValueTask<TweenResult> WaitAsync(CancellationToken token)
+    internal ValueTask<TweenResult?> WaitAsync(CancellationToken token)
     {
         lock (_gate)
         {
-            if (Snapshot().Result is { } result) return ValueTask.FromResult(result);
+            if (Snapshot().Result is { } result) return ValueTask.FromResult<TweenResult?>(result);
             if (_wait is null)
             {
                 _wait = new(TaskCreationOptions.RunContinuationsAsynchronously);

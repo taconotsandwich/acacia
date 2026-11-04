@@ -2503,6 +2503,14 @@ internal struct FfiTweenCompleted
 
 #endif
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiTweenId
+{
+    public ulong Session;
+    public uint Index;
+    public uint Generation;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiTweenSnapshot
 {
     public double Elapsed;

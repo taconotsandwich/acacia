@@ -9,11 +9,7 @@ use crate::{
     target::TargetBinding,
 };
 
-pub(crate) fn decode(
-    bytes: &[u8],
-    observer: u64,
-    clip: &TweenClip,
-) -> Result<TweenBindings, TweenError> {
+pub(crate) fn decode(bytes: &[u8], clip: &TweenClip) -> Result<TweenBindings, TweenError> {
     measure_stage!(Bindings);
     let payload = bytes
         .strip_prefix(b"ATB1")
@@ -26,8 +22,7 @@ pub(crate) fn decode(
         return Err(TweenError::MissingBinding);
     }
     let mut bindings = TweenBindings::new();
-    let mut ids = hashbrown::HashSet::with_capacity(callbacks + 1);
-    ids.insert(observer);
+    let mut ids = hashbrown::HashSet::with_capacity(callbacks);
     bindings.targets.reserve(targets);
     bindings.callbacks.reserve(callbacks);
     for _ in 0..targets {
@@ -233,10 +228,10 @@ mod tests {
         bytes.push(0);
         bytes.extend((1u64 << 32).to_le_bytes());
         bytes.push(1);
-        assert!(decode(&bytes, 1, &clip).is_ok());
+        assert!(decode(&bytes, &clip).is_ok());
         bytes[16] = 0;
         assert!(matches!(
-            decode(&bytes, 1, &clip),
+            decode(&bytes, &clip),
             Err(TweenError::TypeMismatch)
         ));
     }
@@ -258,20 +253,20 @@ mod tests {
         bytes.push(0);
         bytes.extend((1u64 << 32).to_le_bytes());
         bytes.push(2); // local rotation 2d
-        assert!(decode(&bytes, 1, &clip).is_ok());
+        assert!(decode(&bytes, &clip).is_ok());
         for length in 4..bytes.len() {
-            assert!(decode(&bytes[..length], 1, &clip).is_err());
+            assert!(decode(&bytes[..length], &clip).is_err());
         }
         let mut invalid = bytes.clone();
         invalid[12] = 4;
-        assert!(decode(&invalid, 1, &clip).is_err());
+        assert!(decode(&invalid, &clip).is_err());
         let mut invalid = bytes.clone();
         invalid[16] = 2;
         assert!(matches!(
-            decode(&invalid, 1, &clip),
+            decode(&invalid, &clip),
             Err(TweenError::TypeMismatch)
         ));
         bytes.push(0);
-        assert!(decode(&bytes, 1, &clip).is_err());
+        assert!(decode(&bytes, &clip).is_err());
     }
 }

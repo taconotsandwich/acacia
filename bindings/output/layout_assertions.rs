@@ -1345,6 +1345,10 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, value_y) == 32);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, value_z) == 36);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, value_w) == 40);
+    assert!(std::mem::size_of::<FfiTweenIdFfi>() == 16);
+    assert!(std::mem::offset_of!(FfiTweenIdFfi, session) == 0);
+    assert!(std::mem::offset_of!(FfiTweenIdFfi, index) == 8);
+    assert!(std::mem::offset_of!(FfiTweenIdFfi, generation) == 12);
     assert!(std::mem::size_of::<FfiTweenSnapshotFfi>() == 72);
     assert!(std::mem::offset_of!(FfiTweenSnapshotFfi, elapsed) == 0);
     assert!(std::mem::offset_of!(FfiTweenSnapshotFfi, duration) == 8);

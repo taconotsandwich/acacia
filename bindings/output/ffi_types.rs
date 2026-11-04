@@ -2251,6 +2251,14 @@ pub struct FfiTweenCompletedFfi {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiTweenIdFfi {
+    pub session: u64,
+    pub index: u32,
+    pub generation: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiTweenSnapshotFfi {
     pub elapsed: f64,
     pub duration: f64,

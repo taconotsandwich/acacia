@@ -36,7 +36,7 @@ internal sealed class TweenPreparedClip : IDisposable
         _definition = new(definition);
     }
 
-    internal unsafe IntPtr Play(TweenBindings bindings, ref TweenClipBridge.Registrations registered, ulong observer)
+    internal unsafe TweenId Play(TweenBindings bindings, ref TweenClipBridge.Registrations registered)
     {
         var writer = new BindingWriter();
         bool retained = false;
@@ -59,11 +59,11 @@ internal sealed class TweenPreparedClip : IDisposable
                 writer.UInt64(id);
             }
             _definition.DangerousAddRef(ref retained);
-            IntPtr lease = IntPtr.Zero;
+            FfiTweenId played = default;
             fixed (byte* bytes = writer.Written)
                 TweenLease.Check(NativeMethods.acacia_tween_definition_play(_definition.DangerousGetHandle(),
-                    (IntPtr)bytes, (uint)writer.Written.Length, observer, (IntPtr)(&lease)));
-            return lease;
+                    (IntPtr)bytes, (uint)writer.Written.Length, (IntPtr)(&played)));
+            return new(played.Session, played.Index, played.Generation);
         }
         finally
         {

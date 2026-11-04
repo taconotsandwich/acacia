@@ -5,7 +5,11 @@ use acacia_scripting_core::{
     domain_ffi::unregistered_domain_ffi_exports,
     ffi::world_ptr::{clear_world_ptr, set_world_ptr},
 };
-use acacia_tween::{TweenPlugin, ffi::DOMAIN_FFI_EXPORTS, runtime::TweenRuntime};
+use acacia_tween::{
+    TweenPlugin,
+    ffi::{DOMAIN_FFI_EXPORTS, TweenIdFfi},
+    runtime::TweenRuntime,
+};
 use std::path::Path;
 
 mod binding;
@@ -48,26 +52,46 @@ struct Lease(*mut u8);
 impl Lease {
     fn play(wire: &serde_json::Value, observer: u64) -> Result<Self, StatusCode> {
         let bytes = serde_json::to_vec(wire).unwrap();
-        let mut pointer = std::ptr::null_mut();
+        let mut id = TweenIdFfi::default();
         // SAFETY: the complete byte slice and writable output remain alive throughout.
         let status = unsafe {
-            acacia_tween::ffi::acacia_tween_clip_play(
-                bytes.as_ptr(),
-                bytes.len() as u32,
-                observer,
-                &mut pointer,
-            )
+            acacia_tween::ffi::acacia_tween_clip_play(bytes.as_ptr(), bytes.len() as u32, &mut id)
         };
         if status == StatusCode::Ok {
-            Ok(Self(pointer))
+            Ok(Self::observe(id, observer))
         } else {
-            assert!(pointer.is_null());
+            assert_eq!(id, TweenIdFfi::default());
             Err(status)
         }
     }
+    /// Observe a live playback the way the managed bridge does.
+    fn observe(id: TweenIdFfi, observer: u64) -> Self {
+        let mut pointer = std::ptr::null_mut();
+        // SAFETY: the output is aligned writable pointer storage for the call.
+        assert_eq!(
+            unsafe {
+                acacia_tween::ffi::acacia_tween_playback_observe(
+                    id.session,
+                    id.index,
+                    id.generation,
+                    observer,
+                    &mut pointer,
+                )
+            },
+            StatusCode::Ok
+        );
+        assert!(!pointer.is_null());
+        Self(pointer)
+    }
     fn control(&self, operation: u8, value: f64) -> StatusCode {
-        // SAFETY: self owns this lease until Drop, and calls cannot overlap Drop.
-        unsafe { acacia_tween::ffi::acacia_tween_lease_control(self.0, operation, value) }
+        let snapshot = self.snapshot();
+        acacia_tween::ffi::acacia_tween_playback_control(
+            snapshot.session,
+            snapshot.index,
+            snapshot.generation,
+            operation,
+            value,
+        )
     }
     fn snapshot(&self) -> acacia_tween::ffi::TweenSnapshotFfi {
         let mut output = std::mem::MaybeUninit::uninit();

@@ -32,7 +32,7 @@ public class TweenApiTests : IDisposable
     public void TweenHandle_NonInvalidNotEqualToInvalid()
     {
         // Use reflection-free construction via internal ctor (visible via InternalsVisibleTo).
-        var live = new TweenHandle(new TweenPlayback());
+        var live = new TweenHandle(new TweenId(1, 2, 3));
         Assert.False(live.Equals(TweenHandle.Invalid));
         Assert.True(live != TweenHandle.Invalid);
     }
@@ -40,7 +40,7 @@ public class TweenApiTests : IDisposable
     [Fact]
     public void TweenHandle_Hashcode_StableAcrossClones()
     {
-        var a = new TweenHandle(new TweenPlayback());
+        var a = new TweenHandle(new TweenId(1, 2, 3));
         var b = a;
         Assert.Equal(a.GetHashCode(), b.GetHashCode());
         Assert.True(a.Equals(b));
@@ -49,9 +49,9 @@ public class TweenApiTests : IDisposable
     [Fact]
     public void TweenHandle_OperatorEquality_ReflectsValueSemantics()
     {
-        var a = new TweenHandle(new TweenPlayback());
-        var b = a;
-        var c = new TweenHandle(new TweenPlayback());
+        var a = new TweenHandle(new TweenId(1, 2, 3));
+        var b = new TweenHandle(new TweenId(1, 2, 3));
+        var c = new TweenHandle(new TweenId(1, 2, 4));
 
         Assert.True(a == b);
         Assert.False(a == c);

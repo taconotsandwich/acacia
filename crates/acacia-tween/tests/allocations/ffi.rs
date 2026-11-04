@@ -5,8 +5,8 @@ use acacia_scripting_core::{
     ffi::world_ptr::{clear_world_ptr, set_world_ptr},
 };
 use acacia_tween::ffi::{
-    TweenCompletedFfi, acacia_tween_advance, acacia_tween_clip_play,
-    acacia_tween_drain_completions, acacia_tween_lease_release,
+    TweenCompletedFfi, TweenIdFfi, acacia_tween_advance, acacia_tween_clip_play,
+    acacia_tween_drain_completions, acacia_tween_lease_release, acacia_tween_playback_observe,
 };
 
 #[test]
@@ -43,19 +43,25 @@ fn first_managed_completion_burst_delivers_markers_and_releases_without_allocati
             {"kind":2,"parent":0,"at":1,"duration":0,"settings":settings,"callback":index*2+2}
         ]});
         let bytes = serde_json::to_vec(&description).unwrap();
+        let mut id = TweenIdFfi::default();
         let mut lease = core::ptr::null_mut();
-        // SAFETY: complete readable description and aligned writable pointer storage.
-        assert_eq!(
-            unsafe {
-                acacia_tween_clip_play(
-                    bytes.as_ptr(),
-                    bytes.len() as u32,
+        // SAFETY: complete readable description and aligned writable outputs.
+        unsafe {
+            assert_eq!(
+                acacia_tween_clip_play(bytes.as_ptr(), bytes.len() as u32, &mut id),
+                StatusCode::Ok
+            );
+            assert_eq!(
+                acacia_tween_playback_observe(
+                    id.session,
+                    id.index,
+                    id.generation,
                     index * 2 + 1,
                     &mut lease,
-                )
-            },
-            StatusCode::Ok
-        );
+                ),
+                StatusCode::Ok
+            );
+        }
         leases.push(Lease(lease));
     }
     let mut batch = [TweenCompletedFfi {

@@ -33,7 +33,7 @@ public sealed class TweenIdentityTests
                     if (cycle == 1) TweenPlugin.Reset();
                     else { handle.Complete(); TweenPlugin.DrainCompletions(); }
                     Assert.Equal(id, observed);
-                    Assert.Equal(id, (await wait).Id);
+                    Assert.Equal(id, (await wait)!.Value.Id);
                     retained.Add((handle, id));
                 }
             }

@@ -19,7 +19,7 @@ impl TweenClip {
     }
 
     pub fn deserialize(bytes: &[u8]) -> Result<Self, TweenError> {
-        let clip = crate::wire::decode(bytes, 0)?;
+        let clip = crate::wire::decode(bytes)?;
         // The shared decoder also accepts concrete runtime descriptors. The
         // authoring format requires every target and callback to be symbolic.
         let mut nodes = Vec::new();

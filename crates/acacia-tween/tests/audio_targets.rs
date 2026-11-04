@@ -285,16 +285,15 @@ fn raw_bridge_rejects_incompatible_adapter_types_values_and_ambiguous_descriptor
             _ => node["target"]["adapter"]["voice"] = json!(u32::MAX),
         }
         let bytes = serde_json::to_vec(&data).unwrap();
-        let mut lease = std::ptr::null_mut();
+        let mut id = acacia_tween::ffi::TweenIdFfi::default();
         assert!(set_world_ptr(&mut world));
-        // SAFETY: the byte buffer and output pointer remain valid for this call.
-        let status =
-            unsafe { acacia_tween_clip_play(bytes.as_ptr(), bytes.len() as u32, 1, &mut lease) };
+        // SAFETY: the byte buffer and output storage remain valid for this call.
+        let status = unsafe { acacia_tween_clip_play(bytes.as_ptr(), bytes.len() as u32, &mut id) };
         let error = acacia_tween_last_error();
         clear_world_ptr();
         assert_ne!(status, StatusCode::Ok);
         assert_eq!(error, expected as u8);
-        assert!(lease.is_null());
+        assert_eq!(id, acacia_tween::ffi::TweenIdFfi::default());
         assert_eq!(runtime::active_count(&world), 0);
     }
 }

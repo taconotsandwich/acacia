@@ -77,7 +77,7 @@ public sealed class TweenWaitRetirementTests
                 case TweenOutcome.ConflictRejected: TweenPlugin.AdvanceManual(0); break;
             }
             Assert.True(pending.IsCompletedSuccessfully);
-            Assert.Equal(outcome, pending.Result.Outcome);
+            Assert.Equal(outcome, pending.Outcome());
             Assert.Equal(0, completed);
             Assert.Equal(0, terminated);
             Assert.True(TweenPlugin.GetStatistics().PendingNotifications > 0);
@@ -86,7 +86,7 @@ public sealed class TweenWaitRetirementTests
             Assert.Empty(TweenPlugin.DrainCallbacks().Failures);
             Assert.Equal(outcome == TweenOutcome.Completed ? 1 : 0, completed);
             Assert.Equal(1, terminated);
-            Assert.Equal(pending.Result, handle.WaitAsync().Result);
+            Assert.Null(handle.WaitAsync().Result);
             Assert.Equal(0u, TweenPlugin.DrainCallbacks().Invoked);
         });
     }
@@ -108,7 +108,7 @@ public sealed class TweenWaitRetirementTests
             Assert.Equal(TweenError.CapacityExceeded,
                 Assert.Throws<TweenException>(() => TweenPlugin.AdvanceManual(2)).Error);
             Assert.True(pending.IsCompletedSuccessfully);
-            Assert.Equal(TweenOutcome.Canceled, pending.Result.Outcome);
+            Assert.Equal(TweenOutcome.Canceled, pending.Outcome());
             Assert.Equal(before, blocker.GetSnapshot());
             Assert.Equal(0, calls);
             Assert.Empty(TweenPlugin.DrainCallbacks().Failures);
@@ -130,7 +130,7 @@ public sealed class TweenWaitRetirementTests
             Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
             world = 0;
             Assert.True(pending.IsCompletedSuccessfully);
-            var result = await pending;
+            var result = (await pending)!.Value;
             Assert.Equal(TweenOutcome.SessionReset, result.Outcome);
             Assert.Equal(0, calls);
             GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
@@ -157,11 +157,11 @@ public sealed class TweenWaitRetirementTests
             for (int iteration = 0; iteration < 64; iteration++)
             {
                 var handle = TweenClip.Delay(1).With(Manual).Play();
-                Assert.True(TweenCallbackRegistry.TryGet(TweenCallbackRegistry.LastIssued, false, out var entry));
-                var lease = entry.Playback!.Lease;
                 int completed = 0;
                 var terminated = new List<TweenResult>();
                 handle.OnComplete(() => completed++).OnTerminated(terminated.Add);
+                Assert.True(TweenCallbackRegistry.TryGet(TweenCallbackRegistry.LastIssued, false, out var entry));
+                var lease = entry.Playback!.Lease;
                 var pending = handle.WaitAsync();
                 Assert.False(pending.IsCompleted);
                 using var start = new Barrier(2);
@@ -182,7 +182,7 @@ public sealed class TweenWaitRetirementTests
                 finally { retirement.Join(); }
                 Assert.Null(retirementError);
                 Assert.True(pending.IsCompletedSuccessfully);
-                var result = pending.Result;
+                var result = pending.Settled();
                 Assert.Contains(result.Outcome, new[] { TweenOutcome.Completed, TweenOutcome.SessionReset });
                 Assert.False(handle.IsActive);
                 Assert.Empty(terminated);
@@ -209,24 +209,24 @@ public sealed class TweenWaitRetirementTests
             Assert.True(pending.IsCompletedSuccessfully);
             GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
             Assert.False(playback.IsAlive);
-            Assert.Equal(TweenOutcome.Completed, pending.Result.Outcome);
+            Assert.Equal(TweenOutcome.Completed, pending.Result!.Value.Outcome);
         });
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static (WeakReference, Task<TweenResult>) CompleteAndForget()
+    private static (WeakReference, Task<TweenResult?>) CompleteAndForget()
     {
         var handle = TweenClip.Delay(1).Play();
+        var pending = handle.WaitAsync().AsTask();
         Assert.True(TweenCallbackRegistry.TryGet(TweenCallbackRegistry.LastIssued, false, out var entry));
         var playback = new WeakReference(entry.Playback!);
-        var pending = handle.WaitAsync().AsTask();
         handle.Complete();
         TweenPlugin.DrainCallbacks();
         return (playback, pending);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static (ValueTask<TweenResult>, WeakReference) AttachWait(TweenHandle handle)
+    private static (ValueTask<TweenResult?>, WeakReference) AttachWait(TweenHandle handle)
     {
         var source = new CancellationTokenSource();
         return (handle.WaitAsync(source.Token), new WeakReference(source));
