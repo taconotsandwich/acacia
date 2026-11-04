@@ -59,8 +59,11 @@ impl AudioEvents {
                     voice.stop_sent = true;
                 }
             }
-            if instance.voices.is_empty() && instance.retiring.is_empty() {
-                self.finish_instance(id, instance);
+            if instance.voices.is_empty()
+                && instance.retiring.is_empty()
+                && instance.nested.children.is_empty()
+            {
+                self.finish_parent(id, instance);
             }
             return Ok(None);
         }

@@ -120,6 +120,8 @@ pub enum Instrument {
     /// output start; rejecting a member before that start cancels the group.
     /// Seeking restarts each clip at the requested output time multiplied by
     /// its current effective playback rate, including layers that already finished.
+    /// A layer naming an event starts as a child on the same sample, without
+    /// waiting for priming, and rules out seeking and authored transitions.
     Layered {
         layers: Vec<EventLayer>,
     },
@@ -192,8 +194,9 @@ impl Instrument {
     /// Whether the event timeline can jump to a requested position.
     pub(super) fn has_seekable_timeline(&self) -> bool {
         match self {
+            // A jump moves voices. It cannot reach into a layer's child.
+            Self::Layered { layers } => layers.iter().all(|layer| layer.event.is_none()),
             Self::Nested { .. }
-            | Self::Layered { .. }
             | Self::Single { .. }
             | Self::Multi { .. }
             | Self::Programmer { .. }
@@ -208,10 +211,9 @@ impl Instrument {
     /// Whether the event plays a clip timeline of its own to transition within.
     pub(super) fn has_clip_timeline(&self) -> bool {
         match self {
-            Self::Layered { .. }
-            | Self::Single { .. }
-            | Self::Multi { .. }
-            | Self::Programmer { .. } => true,
+            Self::Layered { layers } => layers.iter().all(|layer| layer.event.is_none()),
+            Self::Multi { events, .. } => events.is_empty(),
+            Self::Single { .. } | Self::Programmer { .. } => true,
             Self::Command { .. }
             | Self::Snapshot { .. }
             | Self::Nested { .. }

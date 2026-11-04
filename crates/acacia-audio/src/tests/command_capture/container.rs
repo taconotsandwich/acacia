@@ -168,3 +168,58 @@ fn replay_of_a_switch_reselect_matches_the_live_render() {
     assert_eq!(replay(log.clone(), &[1, 17, 200]), expected);
     assert_eq!(replay(log, &[1024]), expected);
 }
+
+#[test]
+fn replay_of_a_nested_blend_matches_the_live_render() {
+    let mut session = Session::new();
+    session.leaf("low", 0.25);
+    session.leaf("high", 0.125);
+    session.asset(
+        "blend",
+        event(Instrument::Layered {
+            layers: vec![
+                EventLayer {
+                    event: Some("low".into()),
+                    ..Default::default()
+                },
+                EventLayer {
+                    clip: "high".into(),
+                    ..Default::default()
+                },
+            ],
+        }),
+    );
+    let capture = session
+        .run
+        .audio
+        .capture_commands(Default::default())
+        .unwrap();
+    let root = session
+        .events
+        .create(Arc::new(event(Instrument::Multi {
+            clips: Vec::new(),
+            selection: SelectionMode::Random,
+            events: vec!["blend".into()],
+            sequence: None,
+        })))
+        .unwrap();
+    session.events.start(root, Quantization::Immediate).unwrap();
+    for _ in 0..8 {
+        session.tick();
+        session.run.render(64);
+    }
+    session.events.stop(root, Fade::linear(0.01)).unwrap();
+    for _ in 0..16 {
+        session.tick();
+        session.run.render(64);
+    }
+    capture.stop();
+    let log = capture.snapshot();
+    assert_eq!(log.status.unavailable, 0);
+    let expected = std::mem::take(&mut session.run.samples);
+    let blend = 0.375 * std::f32::consts::FRAC_1_SQRT_2;
+    assert!((expected[0] - blend).abs() < 1e-5);
+    assert_eq!(expected[expected.len() - 2], 0.0);
+    assert_eq!(replay(log.clone(), &[1, 17, 200]), expected);
+    assert_eq!(replay(log, &[1024]), expected);
+}

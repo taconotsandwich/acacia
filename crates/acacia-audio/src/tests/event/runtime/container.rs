@@ -1,5 +1,7 @@
 use super::*;
 
+#[path = "container/nesting.rs"]
+mod nesting;
 #[path = "container/switch.rs"]
 mod switch;
 

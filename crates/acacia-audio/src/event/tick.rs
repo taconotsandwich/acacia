@@ -56,8 +56,11 @@ impl AudioEvents {
             Instrument::Layered { layers } => self.update_layered(id, instance, tick, layers),
             Instrument::Single { clip } => self.update_single(id, instance, tick, clip),
             Instrument::Multi {
-                clips, selection, ..
-            } => self.update_multi(id, instance, tick, clips, *selection),
+                clips,
+                selection,
+                events,
+                ..
+            } => self.update_multi(id, instance, tick, clips, *selection, events),
             Instrument::Scatterer {
                 clips,
                 interval_seconds,

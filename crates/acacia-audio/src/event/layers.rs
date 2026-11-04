@@ -1,12 +1,15 @@
 use super::instance::EventVoice;
 use super::tick::EventTick;
-use super::{AudioEvents, EventInstance, EventLayer};
+use super::{AudioEventId, AudioEvents, EventInstance, EventLayer};
 use crate::AudioError;
 use acacia_loader::HandleState;
 
 impl AudioEvents {
+    /// Start the event's layers together once all of them have loaded: clip
+    /// layers as one voice group, then one child per layer naming an event.
     pub(super) fn start_layers(
         &mut self,
+        id: AudioEventId,
         instance: &mut EventInstance,
         layers: &[EventLayer],
         tick: &mut EventTick<'_>,
@@ -16,14 +19,16 @@ impl AudioEvents {
         if instance.spawned != 0 || instance.paused() {
             return Ok(());
         }
+        let clip_layers = || layers.iter().filter(|layer| layer.event.is_none());
+        let clip_count = clip_layers().count();
         let pending = instance
             .pending_layers
-            .prepare_growth(layers.len() - instance.pending_layers.len(), &self.memory)?;
+            .prepare_growth(clip_count - instance.pending_layers.len(), &self.memory)?;
         instance.pending_layers.commit_growth(pending);
-        while instance.pending_layers.len() < layers.len() {
-            instance.pending_layers.push_reserved((tick.resolve_clip)(
-                &layers[instance.pending_layers.len()].clip,
-            )?);
+        for layer in clip_layers().skip(instance.pending_layers.len()) {
+            instance
+                .pending_layers
+                .push_reserved((tick.resolve_clip)(&layer.clip)?);
         }
         let mut clips = [const { None }; crate::command::MAX_GROUP_VOICES];
         for (slot, handle) in clips.iter_mut().zip(&instance.pending_layers) {
@@ -38,6 +43,9 @@ impl AudioEvents {
             };
             *slot = Some(clip);
         }
+        let Some(events) = self.load_layer_events(instance, layers, tick)? else {
+            return Ok(());
+        };
         let bus = tick
             .mixer
             .find_bus(instance.bus())
@@ -50,18 +58,18 @@ impl AudioEvents {
             volume,
             playback_rate,
             seconds: seek,
-            at: start,
+            at: start.clone(),
             fade: instance.entry_fade(),
         };
         let prepared =
-            crate::memory::buffer::DspBuffer::try_from_fn(layers.len(), &self.memory, |index| {
+            crate::memory::buffer::DspBuffer::try_from_fn(clip_count, &self.memory, |index| {
                 let clip = clips[index].as_ref().expect("every layer is loaded");
                 Ok((
                     clip.as_ref(),
                     options.build(
                         instance,
                         clip,
-                        Some(&layers[index]),
+                        clip_layers().nth(index),
                         glam::Vec3::ZERO,
                         false,
                         &self.memory,
@@ -73,15 +81,33 @@ impl AudioEvents {
             .ducking_envelope(sample)
             .snapshot(sample, tick.beat.sample_rate());
         let storage = instance.voices.prepare_growth(
-            layers.len().saturating_sub(instance.voices.len()),
+            clip_count.saturating_sub(instance.voices.len()),
             &self.memory,
         )?;
-        let (voices, group_start) =
-            tick.audio
-                .play_event_group(&prepared, instance.key_off, ducking)?;
+        let children = instance
+            .nested
+            .children
+            .layers
+            .prepare_growth(layers.len() - clip_count, &self.memory)?;
+        let group = if clip_count == 0 {
+            None
+        } else {
+            Some(
+                tick.audio
+                    .play_event_group(&prepared, instance.key_off, ducking)?,
+            )
+        };
         instance.voices.commit_growth(storage);
+        instance.nested.children.layers.commit_growth(children);
         instance.voices.clear();
-        for ((id, (_, options)), layer) in voices.into_iter().zip(prepared.iter()).zip(layers) {
+        let (voices, group_start) =
+            group.map_or((None, None), |(voices, start)| (Some(voices), Some(start)));
+        for ((id, (_, options)), layer) in voices
+            .into_iter()
+            .flatten()
+            .zip(prepared.iter())
+            .zip(clip_layers())
+        {
             instance.voices.push_reserved(EventVoice {
                 listeners: options.listeners,
                 time_stretch: options.time_stretch,
@@ -106,13 +132,15 @@ impl AudioEvents {
             });
         }
         instance.spawned = 1;
-        instance.nested.entry_fade = None;
-        instance.layer_start = Some(group_start);
-        instance.start_at = None;
+        // Without a voice group nothing reports when output began.
+        instance.start_at = group_start.is_none().then(|| start.clone());
+        instance.layer_start = group_start;
         instance.requested_start = None;
         instance.seek = None;
         instance.timeline = seek;
         instance.initial_markers_sent = false;
-        Ok(())
+        let result = self.start_layer_children(id, instance, layers, events, &start);
+        instance.nested.entry_fade = None;
+        result
     }
 }

@@ -58,30 +58,12 @@ fn gated() -> Vec<(&'static str, AudioEventDefinition)> {
             }),
         ),
         (
-            "multi entry naming an event",
-            event(Instrument::Multi {
-                clips: Vec::new(),
-                selection: SelectionMode::Random,
-                events: vec!["audio://event".into()],
-                sequence: None,
-            }),
-        ),
-        (
             "sequence settings",
             event(Instrument::Multi {
                 clips: vec!["audio://clip".into()],
                 selection: SelectionMode::Sequential,
                 events: Vec::new(),
                 sequence: Some(SequenceSettings::default()),
-            }),
-        ),
-        (
-            "layer naming an event",
-            event(Instrument::Layered {
-                layers: vec![EventLayer {
-                    event: Some("audio://event".into()),
-                    ..Default::default()
-                }],
             }),
         ),
         (

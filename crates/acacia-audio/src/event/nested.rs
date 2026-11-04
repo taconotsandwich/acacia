@@ -10,19 +10,23 @@ use super::{
 };
 use crate::{AudioError, Fade, Placement, ScheduledTime};
 
+mod layers;
 pub(super) mod parameters;
 mod reselect;
 mod routing;
 pub(super) mod storage;
 
+pub(super) use layers::LayerChild;
 pub(super) use reselect::ChildRequest;
 
 /// The children an event owns. Only `current` projects its state onto the
-/// parent and follows its controls. A retiring child was told to stop and
-/// finishes its fade alone; the parent ends only after the last one is gone.
+/// parent. A retiring child was told to stop and finishes its fade alone; the
+/// parent ends only after the last one is gone. A layer child follows the
+/// parent's controls for as long as it plays, beside the parent's own voices.
 pub(super) struct ChildSet {
     pub current: Option<AudioEventId>,
     pub retiring: crate::memory::vector::DspVec<AudioEventId>,
+    pub layers: crate::memory::vector::DspVec<LayerChild>,
 }
 
 impl Default for ChildSet {
@@ -30,13 +34,14 @@ impl Default for ChildSet {
         Self {
             current: None,
             retiring: crate::memory::vector::DspVec::retaining_capacity(),
+            layers: crate::memory::vector::DspVec::retaining_capacity(),
         }
     }
 }
 
 impl ChildSet {
     pub fn is_empty(&self) -> bool {
-        self.current.is_none() && self.retiring.is_empty()
+        self.current.is_none() && self.retiring.is_empty() && self.layers.is_empty()
     }
 }
 
@@ -59,6 +64,8 @@ pub(super) struct NestedState {
     pub children: ChildSet,
     pub ancestors: crate::memory::buffer::DspBuffer<Arc<AudioEventDefinition>>,
     pub pending: Option<Handle<AudioEventDefinition>>,
+    /// The assets of the layers naming an event, in layer order, while they load.
+    pub pending_layers: crate::memory::vector::DspVec<Handle<AudioEventDefinition>>,
     pub selection: ChildSelection,
     /// Fade of the first voice this event starts, in place of its own `fade_in`,
     /// when its parent brings it in through a crossfade.
@@ -252,6 +259,7 @@ impl AudioEvents {
     /// again from nothing.
     pub(super) fn finish_parent(&mut self, id: AudioEventId, instance: &mut EventInstance) {
         instance.nested.selection = Default::default();
+        instance.nested.pending_layers.clear();
         self.finish_instance(id, instance);
     }
 
@@ -269,6 +277,19 @@ impl AudioEvents {
             instance.seek = None;
         }
         let (volume, playback_rate) = self.apply_automation(instance, tick.mixer)?;
+        self.project_onto(instance, child_id, volume, playback_rate);
+        Ok(())
+    }
+
+    /// Hand a child the parent's controls, with `volume` and `playback_rate` as
+    /// what the child inherits for them.
+    fn project_onto(
+        &mut self,
+        instance: &EventInstance,
+        child_id: AudioEventId,
+        volume: f32,
+        playback_rate: f32,
+    ) {
         let time_stretch = self.effective_time_stretch(instance);
         let child = self
             .instances
@@ -297,11 +318,15 @@ impl AudioEvents {
         if instance.key_off && !child.key_off {
             child.key_off_modulators();
         }
-        Ok(())
     }
 
     pub(super) fn refresh_nested(&mut self, id: AudioEventId, instance: &mut EventInstance) {
         self.reap_retiring_children(instance);
+        if instance.definition.instrument.timeline_follows_output() {
+            // The event keeps its own timeline and ends in its own tick.
+            self.reap_layer_children(instance);
+            return;
+        }
         if let Some(child_id) = instance.nested.children.current {
             let Some(child) = self.instances.get(&child_id) else {
                 return;

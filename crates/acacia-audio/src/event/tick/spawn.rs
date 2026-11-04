@@ -148,8 +148,12 @@ impl AudioEvents {
         instance: &mut EventInstance,
         count: u32,
     ) {
-        if (instance.spawned >= count || instance.key_off) && instance.is_idle() {
-            self.finish_instance(id, instance);
+        if (instance.spawned >= count || instance.key_off)
+            && instance.is_idle()
+            && instance.nested.children.is_empty()
+            && instance.nested.selection.wanted.is_none()
+        {
+            self.finish_parent(id, instance);
         }
     }
 }
