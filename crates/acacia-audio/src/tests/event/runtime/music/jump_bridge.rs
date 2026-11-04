@@ -413,14 +413,10 @@ fn an_instrument_never_inherits_the_loop_of_its_event() {
     assert!(h.events.instance(id).unwrap().retiring.is_empty());
 }
 
-#[test]
-fn a_layered_source_ends_after_a_tail_that_outlasts_the_destination() {
-    let mut h = Harness::new(256);
-    h.clip("sting", SECOND);
-    h.clip("destination", SECOND / 4);
-    load(&mut h, "destination", destination());
-    let mut data = through_instrument(None);
-    data.instrument = Instrument::Layered {
+/// A source on its own timeline, and one whose timeline follows its output. The
+/// destination ends at 48 000 and the instrument at 84 000.
+fn tail_outlasting_the_destination() -> [(Harness, AudioEventId); 2] {
+    let layered = Instrument::Layered {
         layers: vec![EventLayer {
             clip: "source".into(),
             volume: 1.0,
@@ -428,18 +424,49 @@ fn a_layered_source_ends_after_a_tail_that_outlasts_the_destination() {
             ..Default::default()
         }],
     };
-    let id = begin(&mut h, data);
-    advance(&mut h, 480, 480);
-    trigger(&mut h, id);
+    let single = through_instrument(None).instrument;
+    [single, layered].map(|instrument| {
+        let mut h = Harness::new(256);
+        h.clip("sting", SECOND);
+        h.clip("destination", SECOND / 4);
+        load(&mut h, "destination", destination());
+        let mut data = through_instrument(None);
+        data.instrument = instrument;
+        let id = begin(&mut h, data);
+        advance(&mut h, 480, 480);
+        trigger(&mut h, id);
+        render_to(&mut h, 60_000, 480);
+        (h, id)
+    })
+}
 
-    // The destination ends at 48 000 and the instrument at 84 000.
-    render_to(&mut h, 60_000, 480);
-    assert_eq!(h.events.state(id), EventState::Playing);
-    exact(h.render(480)[0], 0.25, "the tail alone");
-    render_to(&mut h, 85_000, 480);
-    settle(&mut h);
-    assert_eq!(h.events.state(id), EventState::Stopped);
-    assert_eq!(h.events.instances.len(), 1);
+#[test]
+fn a_source_ends_after_a_tail_that_outlasts_the_destination() {
+    for (mut h, id) in tail_outlasting_the_destination() {
+        assert_eq!(h.events.state(id), EventState::Playing);
+        exact(h.render(480)[0], 0.25, "the tail alone");
+        render_to(&mut h, 85_000, 480);
+        settle(&mut h);
+        assert_eq!(h.events.state(id), EventState::Stopped);
+        assert_eq!(h.events.instances.len(), 1);
+    }
+}
+
+#[test]
+fn a_tail_outlasting_the_destination_follows_the_event_and_stops_with_it() {
+    for (mut h, id) in tail_outlasting_the_destination() {
+        h.events.set_volume(id, 0.5).unwrap();
+        h.tick();
+        h.render(480);
+        h.tick();
+        exact(h.render(480)[0], 0.125, "the tail follows the volume");
+
+        h.events.stop(id, Fade::NONE).unwrap();
+        settle(&mut h);
+        assert_eq!(h.events.state(id), EventState::Stopped);
+        assert_eq!(h.events.instances.len(), 1);
+        assert!(h.render(480).iter().all(|sample| *sample == 0.0));
+    }
 }
 
 #[test]

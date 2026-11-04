@@ -362,7 +362,7 @@ impl AudioEvents {
         }
         if instance.definition.instrument.has_clip_timeline() {
             // A clip event ends in its own tick, once its voices have left too.
-            if instance.music.shell {
+            if instance.music.shell && instance.retiring.is_empty() {
                 instance.state = EventState::Stopping;
             }
             return;
