@@ -6,6 +6,8 @@ use acacia_ui::UiDocumentStore;
 
 #[path = "audio_event/instrument.rs"]
 mod instrument;
+#[path = "audio_event/switch.rs"]
+mod switch;
 #[path = "audio_event/variants.rs"]
 mod variants;
 

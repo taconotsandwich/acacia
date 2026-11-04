@@ -7,11 +7,13 @@ mod panel;
 mod programmer;
 mod references;
 mod snapshot;
+mod switch;
 mod variants;
 
 pub use instrument_edit::{dependency_rows, instrument_kind};
 pub use panel::{EVENT_DATA_TYPE, event_template};
 pub use snapshot::{SNAPSHOT_DATA_TYPE, snapshot_template};
+pub use switch::rename_label;
 
 #[cfg(test)]
 #[path = "../tests/event.rs"]

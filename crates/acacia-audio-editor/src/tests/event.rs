@@ -3,6 +3,8 @@
 
 #[path = "event/instrument.rs"]
 mod instrument;
+#[path = "event/switch.rs"]
+mod switch;
 #[path = "event/variants.rs"]
 mod variants;
 

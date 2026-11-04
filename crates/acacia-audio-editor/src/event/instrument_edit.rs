@@ -11,6 +11,7 @@ use crate::document::Diagnostic;
 use super::fields::{
     apply_effect_rows, error, number, parse_fade, parse_layer, parse_send, rows, whole,
 };
+use super::switch::new_switch;
 use super::variants::{
     COMMAND_SET, COMMAND_SET_GLOBAL, COMMAND_START, COMMAND_STOP, NESTED_INHERIT_BUS,
     NESTED_INHERIT_PARAMETERS, apply_variant_click, apply_variant_text, new_variant,
@@ -24,6 +25,7 @@ pub(super) const KIND_NESTED: &str = "instrument-kind-nested";
 pub(super) const KIND_COMMAND: &str = "instrument-kind-command";
 pub(super) const KIND_SNAPSHOT: &str = "instrument-kind-snapshot";
 pub(super) const KIND_PROGRAMMER: &str = "instrument-kind-programmer";
+pub(super) const KIND_SWITCH: &str = "instrument-kind-switch";
 pub(super) const SELECT_RANDOM: &str = "instrument-selection-random";
 pub(super) const SELECT_SEQUENTIAL: &str = "instrument-selection-sequential";
 pub(super) const SELECT_SHUFFLE: &str = "instrument-selection-shuffle";
@@ -77,7 +79,10 @@ pub(super) fn converts(instrument: &Instrument) -> bool {
     holds_voices(instrument)
         || matches!(
             instrument,
-            Instrument::Nested { .. } | Instrument::Command { .. } | Instrument::Snapshot { .. }
+            Instrument::Nested { .. }
+                | Instrument::Command { .. }
+                | Instrument::Snapshot { .. }
+                | Instrument::Switch(_)
         )
 }
 
@@ -150,6 +155,13 @@ fn convert(event: &mut AudioEventDefinition, target: &str) -> Result<(), Diagnos
         }
         return Ok(());
     }
+    if target == KIND_SWITCH {
+        if same != "switch" {
+            refuse_voiceless(event, "switch")?;
+            event.instrument = new_switch(event);
+        }
+        return Ok(());
+    }
     let clips = clips_of(&event.instrument);
     event.instrument = match target {
         KIND_SINGLE if same != "single" => Instrument::Single {
@@ -201,7 +213,7 @@ fn set_selection(event: &mut AudioEventDefinition, mode: SelectionMode) -> Resul
 pub(super) fn apply_click(event: &mut AudioEventDefinition, id: &str) -> Result<(), Diagnostic> {
     match id {
         KIND_SINGLE | KIND_MULTI | KIND_SCATTERER | KIND_LAYERED | KIND_NESTED | KIND_COMMAND
-        | KIND_SNAPSHOT | KIND_PROGRAMMER => convert(event, id),
+        | KIND_SNAPSHOT | KIND_PROGRAMMER | KIND_SWITCH => convert(event, id),
         SELECT_RANDOM => set_selection(event, SelectionMode::Random),
         SELECT_SEQUENTIAL => set_selection(event, SelectionMode::Sequential),
         SELECT_SHUFFLE => set_selection(event, SelectionMode::Shuffle),

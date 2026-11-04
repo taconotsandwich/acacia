@@ -2,7 +2,8 @@
 //! Tables are rows of text, one element per line, so an edit stays one field.
 
 use acacia_audio::{
-    BusId, DspValue, EffectPreset, EventLayer, Fade, FadeShape, SendTap, VoiceSend,
+    AudioEventDefinition, BusId, DspValue, EffectPreset, EventLayer, Fade, FadeShape, SendTap,
+    VoiceSend,
 };
 
 use crate::document::{Diagnostic, PanelHost};
@@ -225,6 +226,24 @@ pub(super) fn apply_effect_rows(
 }
 
 /// Show or hide a part of the panel's document.
+/// Stage `edit` on the event, or report why it was refused and leave the event
+/// as it was. The event comes back only when it changed hands.
+pub(super) fn edit_event(
+    host: &mut PanelHost<'_>,
+    edit: impl FnOnce(&mut AudioEventDefinition) -> Result<(), Diagnostic>,
+) -> Result<Option<AudioEventDefinition>, String> {
+    let mut draft: AudioEventDefinition = host.document.read()?;
+    if let Err(diagnostic) = edit(&mut draft) {
+        host.document.clear_diagnostics();
+        host.document.report(diagnostic);
+        return Ok(None);
+    }
+    let stored = draft.clone();
+    host.document
+        .stage(|event: &mut AudioEventDefinition| *event = stored)?;
+    Ok(Some(draft))
+}
+
 pub(super) fn show_part(host: &PanelHost<'_>, id: &str, visible: bool) -> Result<(), String> {
     let element = host
         .presentation

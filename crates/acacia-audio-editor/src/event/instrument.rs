@@ -9,7 +9,7 @@ use crate::document::{
 };
 
 use super::EVENT_DATA_TYPE;
-use super::fields::{effect_row, fade_text, layer_row, send_row, show_part};
+use super::fields::{edit_event, effect_row, fade_text, layer_row, send_row, show_part};
 use super::instrument_edit::*;
 use super::programmer::ProgrammerPreview;
 use super::variants::*;
@@ -40,7 +40,7 @@ audio_panel! {
     order: 10,
     actions: &[
         KIND_SINGLE, KIND_MULTI, KIND_SCATTERER, KIND_LAYERED,
-        KIND_NESTED, KIND_COMMAND, KIND_SNAPSHOT, KIND_PROGRAMMER,
+        KIND_NESTED, KIND_COMMAND, KIND_SNAPSHOT, KIND_PROGRAMMER, KIND_SWITCH,
         SELECT_RANDOM, SELECT_SEQUENTIAL, SELECT_SHUFFLE, SELECT_NO_REPEAT,
         CLIPS, SCATTER_MIN, SCATTER_MAX, SCATTER_SPREAD, SCATTER_COUNT, LAYERS,
         FADE_IN, FADE_OUT, BUS, SENDS, EFFECTS,
@@ -99,19 +99,13 @@ impl AudioPanel for InstrumentPanel {
             }
             _ => {}
         }
-        let mut draft: AudioEventDefinition = host.document.read()?;
-        let edit = match &text {
-            Some(text) => apply_text(&mut draft, id, text),
-            None => apply_click(&mut draft, id),
-        };
-        if let Err(diagnostic) = edit {
-            host.document.clear_diagnostics();
-            host.document.report(diagnostic);
+        let edited = edit_event(host, |draft| match &text {
+            Some(text) => apply_text(draft, id, text),
+            None => apply_click(draft, id),
+        })?;
+        let Some(draft) = edited else {
             return Ok(());
-        }
-        let stored = draft.clone();
-        host.document
-            .stage(|event: &mut AudioEventDefinition| *event = stored)?;
+        };
         // A field keeps what is being typed into it; a button changes the rest.
         if clicked {
             show(host, &draft)

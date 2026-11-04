@@ -52,6 +52,9 @@ pub(super) fn restriction(instrument: &Instrument) -> &'static str {
         Instrument::Programmer { .. } => {
             "Asks the game for its sound when it starts, and stays silent until it is answered."
         }
+        Instrument::Switch(_) => {
+            "Plays the event its parameter's label names, and holds no voices: no sends, effects, modulators or timeline. The Switch panel holds its cases."
+        }
         _ => "",
     }
 }
@@ -228,7 +231,7 @@ pub(super) fn apply_variant_text(
     Ok(())
 }
 
-fn inherits_text(inherit_parameters: bool, inherit_bus: bool) -> &'static str {
+pub(super) fn inherits_text(inherit_parameters: bool, inherit_bus: bool) -> &'static str {
     match (inherit_parameters, inherit_bus) {
         (false, false) => "keeps its own parameters and bus",
         (true, false) => "follows the parent's parameters, on its own bus",
