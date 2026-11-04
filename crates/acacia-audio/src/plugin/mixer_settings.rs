@@ -1,7 +1,7 @@
 //! The typed mixer settings reaching a mix that exists. A graph built from the
 //! config already holds its windows, so only a changed file sends anything.
-//! Concurrency groups and bus bindings live outside the graph, so a game that
-//! starts sets them up here too.
+//! Concurrency groups, bus bindings and output rows live outside the graph, so a
+//! game that starts sets them up here too.
 
 use acacia_ecs::World;
 
@@ -104,29 +104,99 @@ fn send_window(world: &mut World, bus: &str, window: Option<HdrConfig>) -> Resul
         .map_err(|error| error.to_string())
 }
 
+/// Open the outputs, object routing and haptic buses a mixer declares.
+pub(super) fn install_output_rows(world: &mut World) {
+    let declared = world.resource::<AudioConfig>().clone();
+    apply_output_rows(world, &AudioConfig::default(), &declared);
+}
+
+/// Bring the rows from `previous` to `next`. What a row asks of the host can be
+/// missing where the game runs, so a refused row is logged and the game runs on
+/// without it.
+fn apply_output_rows(world: &World, previous: &AudioConfig, next: &AudioConfig) {
+    let resources = world.resources();
+    let (Some(mut state), Some(mut mixer)) = (
+        resources.borrow_mut::<AudioState>(),
+        resources.borrow_mut::<AudioMixer>(),
+    ) else {
+        return;
+    };
+    for row in &previous.secondary_outputs {
+        if !next.secondary_outputs.contains(row) {
+            state.close_secondary_output(&row.name);
+        }
+    }
+    for row in &next.secondary_outputs {
+        if previous.secondary_outputs.contains(row) {
+            continue;
+        }
+        let opened = row.output_config().and_then(|output| {
+            state
+                .open_secondary_output(&mut mixer, &output)
+                .map_err(|error| error.to_string())
+        });
+        if let Err(error) = opened {
+            eprintln!(
+                "warning: audio secondary output '{}' refused: {error}",
+                row.name
+            );
+        }
+    }
+    if previous.audio_objects != next.audio_objects {
+        state.clear_audio_objects();
+        if next.audio_objects.len() > 1 {
+            eprintln!(
+                "warning: audio objects take one row, and the file has {}: the first holds",
+                next.audio_objects.len()
+            );
+        }
+        if let Some(row) = next.audio_objects.first()
+            && let Err(error) = state.set_audio_objects(&mixer, row)
+        {
+            eprintln!("warning: audio objects on '{}' refused: {error}", row.bus);
+        }
+    }
+    for row in &previous.haptic_buses {
+        if !next.haptic_buses.contains(row)
+            && let Err(error) = state.stop_haptic_bus(&mut mixer, &row.bus)
+        {
+            eprintln!("warning: audio haptic bus '{}' refused: {error}", row.bus);
+        }
+    }
+    for row in &next.haptic_buses {
+        if previous.haptic_buses.contains(row) {
+            continue;
+        }
+        if let Err(error) = state.start_haptic_bus(
+            &mut mixer,
+            &row.bus,
+            row.device,
+            row.low_gain,
+            row.high_gain,
+            &row.envelope,
+        ) {
+            eprintln!("warning: audio haptic bus '{}' refused: {error}", row.bus);
+        }
+    }
+}
+
 /// Bring the running mix to `next`, before it replaces the settings the world
 /// holds. Runs after `next` was validated, and cannot refuse it any more: what
 /// the mix alone can refuse is logged, and the mix keeps what it had.
 pub(crate) fn apply_mixer_settings(world: &mut World, next: &AudioConfig) {
-    let (windows, bindings_changed, groups) = {
-        let Some(previous) = world.get_resource::<AudioConfig>() else {
-            return;
-        };
-        (
-            changed_windows(&previous, next),
-            previous.bus_bindings != next.bus_bindings,
-            previous.concurrency.clone(),
-        )
+    let Some(previous) = world.get_resource::<AudioConfig>().map(|held| held.clone()) else {
+        return;
     };
-    for (bus, window) in windows {
+    for (bus, window) in changed_windows(&previous, next) {
         if let Err(error) = send_window(world, &bus, window) {
             eprintln!("warning: audio HDR window of '{bus}' refused: {error}");
         }
     }
-    if bindings_changed {
+    if previous.bus_bindings != next.bus_bindings {
         install(world, next.bus_bindings.clone());
     }
-    apply_concurrency(world, &groups, &next.concurrency);
+    apply_concurrency(world, &previous.concurrency, &next.concurrency);
+    apply_output_rows(world, &previous, next);
 }
 
 #[cfg(test)]

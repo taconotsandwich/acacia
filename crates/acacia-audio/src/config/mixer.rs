@@ -1,7 +1,31 @@
 use serde::{Deserialize, Serialize};
 
-use crate::HdrConfig;
+use super::SecondaryOutputRow;
 use crate::dsp::DspEffectConfig;
+use crate::{AudioBackend, HdrConfig, SecondaryOutputConfig};
+
+impl SecondaryOutputRow {
+    /// What the engine's API takes for this row: blank is the default device or
+    /// backend.
+    pub fn output_config(&self) -> Result<SecondaryOutputConfig, String> {
+        let backend = match self.backend.as_str() {
+            "" => None,
+            id => Some(
+                AudioBackend::ALL
+                    .into_iter()
+                    .find(|backend| backend.id() == id)
+                    .ok_or_else(|| format!("'{id}' is not an audio backend."))?,
+            ),
+        };
+        Ok(SecondaryOutputConfig {
+            name: self.name.clone(),
+            bus: self.bus.clone(),
+            device: (!self.device.is_empty()).then(|| self.device.clone()),
+            backend,
+            volume_db: self.volume_db,
+        })
+    }
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]

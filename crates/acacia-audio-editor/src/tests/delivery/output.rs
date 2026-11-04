@@ -8,7 +8,7 @@ use acacia_audio::{
 use crate::document::FieldEdit;
 use crate::mixer::load_mixer;
 
-use super::engine::{check_rows, open_rows, secondary_config, stage};
+use super::engine::{check_rows, open_rows, stage};
 use super::plans::{
     plan_clear_objects, plan_haptic, plan_objects, plan_order, plan_remove_haptic,
     plan_remove_secondary, plan_secondary,
@@ -141,7 +141,7 @@ fn the_engine_reads_back_what_the_rows_say() {
     for row in &config.secondary_outputs {
         assert_eq!(
             state.secondary_output_config(&row.name),
-            Some(&secondary_config(row).unwrap())
+            Some(&row.output_config().unwrap())
         );
     }
     let monitor = state.secondary_output_config("Monitor").unwrap();

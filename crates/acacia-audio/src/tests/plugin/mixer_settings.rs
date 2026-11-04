@@ -1,15 +1,17 @@
 use acacia_app::{App, AuthoringSettingsProvider, SettingsError, SettingsProvider};
 use acacia_loader::AssetLoaderPlugin;
 
-use crate::config::{BusConfig, ConcurrencyGroupConfig, MasterConfig};
+use crate::config::{
+    BusConfig, ConcurrencyGroupConfig, HapticBusRow, MasterConfig, SecondaryOutputRow,
+};
 use crate::mixer::graph::BusGraph;
 use crate::mixer::limits::RenderLimits;
 use crate::plugin::AudioPlugin;
 use crate::{
-    AudioBusBindings, AudioClip, AudioConfig, AudioEvents, AudioMemory, AudioMixer, AudioState,
-    Automation, AutomationTarget, ConcurrencyDucking, ConcurrencyOptions, ConcurrencySettings,
-    HdrConfig, HdrReleaseMode, ParameterDefinition, ParameterFlags, ParameterKind, PlayOptions,
-    SpeakerLayout,
+    AudioBusBindings, AudioClip, AudioConfig, AudioEvents, AudioMemory, AudioMixer,
+    AudioObjectConfig, AudioState, Automation, AutomationTarget, ConcurrencyDucking,
+    ConcurrencyOptions, ConcurrencySettings, EnvelopeMode, EnvelopeOptions, HdrConfig,
+    HdrReleaseMode, ParameterDefinition, ParameterFlags, ParameterKind, PlayOptions, SpeakerLayout,
 };
 
 const BLOCK: usize = 128;
@@ -408,4 +410,158 @@ fn a_group_with_members_keeps_what_it_had_while_they_play() {
     mix.apply(grouped(vec![group("Steps", 3)]));
     assert_eq!(mix.group("Steps"), Some(group("Steps", 1).settings));
     assert_eq!(mix.group("Voices"), Some(group("Voices", 2).settings));
+}
+
+fn output(name: &str, bus: &str, volume_db: f32) -> SecondaryOutputRow {
+    SecondaryOutputRow {
+        name: name.to_string(),
+        bus: bus.to_string(),
+        volume_db,
+        ..Default::default()
+    }
+}
+
+fn haptic(device: u32) -> HapticBusRow {
+    HapticBusRow {
+        bus: "Music".to_string(),
+        device,
+        low_gain: 0.5,
+        high_gain: 1.5,
+        envelope: EnvelopeOptions {
+            attack_ms: 5.0,
+            release_ms: 50.0,
+            hop_size: 128,
+            mode: EnvelopeMode::Rms,
+        },
+    }
+}
+
+fn objects(max_objects: u32) -> AudioObjectConfig {
+    AudioObjectConfig {
+        bus: "Music".to_string(),
+        max_objects,
+        fallback: Default::default(),
+    }
+}
+
+fn with_rows(
+    secondary_outputs: Vec<SecondaryOutputRow>,
+    audio_objects: Vec<AudioObjectConfig>,
+    haptic_buses: Vec<HapticBusRow>,
+) -> AudioConfig {
+    AudioConfig {
+        secondary_outputs,
+        audio_objects,
+        haptic_buses,
+        ..mixer(None, None)
+    }
+}
+
+impl Mix {
+    fn outputs(&self) -> Vec<String> {
+        let state = self.app.world.resource::<AudioState>();
+        let mut names: Vec<String> = state.secondary_output_names().map(str::to_owned).collect();
+        names.sort();
+        names
+    }
+
+    fn output_db(&self, name: &str) -> Option<f32> {
+        let state = self.app.world.resource::<AudioState>();
+        state.secondary_output_config(name).map(|row| row.volume_db)
+    }
+
+    fn objects(&self) -> Option<u32> {
+        let state = self.app.world.resource::<AudioState>();
+        state.audio_object_config().map(|row| row.max_objects)
+    }
+
+    fn haptic_device(&self) -> Option<u32> {
+        let state = self.app.world.resource::<AudioState>();
+        state.haptic_bus("Music").map(|row| row.0)
+    }
+}
+
+#[test]
+fn a_game_that_starts_opens_the_rows_its_mixer_declares() {
+    let row = output("Monitor", "Music", -6.0);
+    let mix = Mix::of(with_rows(
+        vec![row.clone()],
+        vec![objects(4)],
+        vec![haptic(3)],
+    ));
+    assert_eq!(mix.outputs(), ["Monitor"]);
+    assert_eq!(
+        mix.app
+            .world
+            .resource::<AudioState>()
+            .secondary_output_config("Monitor"),
+        Some(&row.output_config().unwrap())
+    );
+    assert_eq!(mix.objects(), Some(4));
+    assert_eq!(mix.haptic_device(), Some(3));
+}
+
+#[test]
+fn a_changed_file_moves_the_rows_and_leaves_a_scripts() {
+    let mut mix = Mix::of(with_rows(
+        vec![
+            output("Monitor", "Music", -6.0),
+            output("Gone", "Music", 0.0),
+        ],
+        vec![objects(4)],
+        vec![haptic(3)],
+    ));
+    {
+        let resources = mix.app.world.resources();
+        let mut state = resources.borrow_mut::<AudioState>().unwrap();
+        let mut mixer = resources.borrow_mut::<AudioMixer>().unwrap();
+        let script = output("Script", "Music", 0.0).output_config().unwrap();
+        state.open_secondary_output(&mut mixer, &script).unwrap();
+    }
+    mix.apply(with_rows(
+        vec![
+            output("Monitor", "Music", -3.0),
+            output("Stream", "Master", 0.0),
+        ],
+        Vec::new(),
+        vec![haptic(5)],
+    ));
+    assert_eq!(mix.outputs(), ["Monitor", "Script", "Stream"]);
+    assert_eq!(mix.output_db("Monitor"), Some(-3.0));
+    assert_eq!(mix.objects(), None);
+    assert_eq!(mix.haptic_device(), Some(5));
+
+    mix.apply(with_rows(Vec::new(), vec![objects(2)], Vec::new()));
+    assert_eq!(mix.outputs(), ["Script"]);
+    assert_eq!(mix.objects(), Some(2));
+    assert_eq!(mix.haptic_device(), None);
+}
+
+#[test]
+fn a_row_the_host_refuses_leaves_the_game_running_with_the_rest() {
+    let refused_backend = SecondaryOutputRow {
+        backend: "no-such-backend".to_string(),
+        ..output("Backend", "Music", 0.0)
+    };
+    let mix = Mix::of(with_rows(
+        vec![
+            output("Lost", "Nowhere", 0.0),
+            refused_backend,
+            output("Monitor", "Music", 0.0),
+        ],
+        vec![AudioObjectConfig {
+            bus: "Nowhere".to_string(),
+            ..objects(4)
+        }],
+        vec![
+            HapticBusRow {
+                bus: "Nowhere".to_string(),
+                ..haptic(1)
+            },
+            haptic(3),
+        ],
+    ));
+    assert_eq!(mix.outputs(), ["Monitor"]);
+    assert_eq!(mix.objects(), None);
+    assert_eq!(mix.haptic_device(), Some(3));
 }

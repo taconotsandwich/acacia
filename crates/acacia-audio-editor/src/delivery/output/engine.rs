@@ -2,10 +2,8 @@
 //! so what the panel lets through is what the engine takes.
 
 use acacia_app::App;
-use acacia_audio::config::{BusConfig, SecondaryOutputRow};
-use acacia_audio::{
-    AudioBackend, AudioConfig, AudioMixer, AudioPlugin, AudioState, SecondaryOutputConfig,
-};
+use acacia_audio::config::BusConfig;
+use acacia_audio::{AudioConfig, AudioMixer, AudioPlugin, AudioState};
 use acacia_loader::AssetLoaderPlugin;
 
 /// An engine with the file's buses. What a bus does to the sound stays out, as
@@ -46,7 +44,7 @@ pub(super) fn open_rows(app: &App, config: &AudioConfig) -> Result<(), String> {
         .borrow_mut::<AudioMixer>()
         .ok_or("The engine has no mixer.")?;
     for row in &config.secondary_outputs {
-        secondary_config(row)
+        row.output_config()
             .and_then(|output| {
                 state
                     .open_secondary_output(&mut mixer, &output)
@@ -79,26 +77,6 @@ fn check_order(config: &AudioConfig) -> Result<(), String> {
         .ambisonic_order
         .validate()
         .map_err(|error| format!("Ambisonic order: {error}"))
-}
-
-/// What the engine's API takes for a row: blank is the default device or backend.
-pub(super) fn secondary_config(row: &SecondaryOutputRow) -> Result<SecondaryOutputConfig, String> {
-    let backend = match row.backend.as_str() {
-        "" => None,
-        id => Some(
-            AudioBackend::ALL
-                .into_iter()
-                .find(|backend| backend.id() == id)
-                .ok_or_else(|| format!("'{id}' is not an audio backend."))?,
-        ),
-    };
-    Ok(SecondaryOutputConfig {
-        name: row.name.clone(),
-        bus: row.bus.clone(),
-        device: (!row.device.is_empty()).then(|| row.device.clone()),
-        backend,
-        volume_db: row.volume_db,
-    })
 }
 
 /// Whether the engine takes every row of the file. A file with none needs no
