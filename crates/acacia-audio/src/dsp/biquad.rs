@@ -167,6 +167,20 @@ impl Filter<HighShelfMode> {
 impl Filter<PeakingMode> {
     pub const Q: usize = FILTER_Q_INDEX;
     pub const GAIN_DB: usize = PEAKING_GAIN_DB_INDEX;
+
+    pub(super) fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+
+    pub(super) fn is_idle(&self) -> bool {
+        self.state.iter().flatten().all(|value| *value == 0.0)
+    }
+
+    /// At zero gain the numerator equals the denominator, so an idle band
+    /// passes every sample through.
+    pub(super) fn is_transparent(&self) -> bool {
+        self.values[Self::GAIN_DB] == 0.0 && self.is_idle()
+    }
 }
 
 impl<M: FilterMode> DspEffect for Filter<M> {

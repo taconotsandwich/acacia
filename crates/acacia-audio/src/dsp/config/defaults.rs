@@ -6,6 +6,12 @@ pub(super) fn multiband_low_crossover_default() -> f32 {
 pub(super) fn multiband_high_crossover_default() -> f32 {
     float(&MultibandDynamics::PARAMS[MultibandDynamics::HIGH_CROSSOVER_HZ])
 }
+pub(super) fn multiband_top_crossover_default() -> f32 {
+    float(&MultibandDynamics::PARAMS[MultibandDynamics::TOP_CROSSOVER_HZ])
+}
+pub(super) fn multiband_top_crossover_is_default(value: &f32) -> bool {
+    *value == multiband_top_crossover_default()
+}
 
 pub(super) fn pitch_semitones_default() -> f32 {
     float(&PitchShift::PARAMS[PitchShift::SEMITONES])
@@ -273,6 +279,29 @@ pub(super) fn eq_high_frequency_default() -> f32 {
 }
 pub(super) fn eq_high_q_default() -> f32 {
     float(&Eq::PARAMS[10])
+}
+pub(super) fn eq_sub_frequency_default() -> f32 {
+    float(&Eq::PARAMS[Eq::SUB_FREQUENCY])
+}
+pub(super) fn eq_sub_q_default() -> f32 {
+    float(&Eq::PARAMS[Eq::SUB_Q])
+}
+pub(super) fn eq_sub_gain_db_default() -> f32 {
+    float(&Eq::PARAMS[Eq::SUB_GAIN_DB])
+}
+pub(super) fn eq_air_frequency_default() -> f32 {
+    float(&Eq::PARAMS[Eq::AIR_FREQUENCY])
+}
+pub(super) fn eq_air_q_default() -> f32 {
+    float(&Eq::PARAMS[Eq::AIR_Q])
+}
+pub(super) fn eq_air_gain_db_default() -> f32 {
+    float(&Eq::PARAMS[Eq::AIR_GAIN_DB])
+}
+/// Keeps the added bands out of a document that does not change them, so old
+/// configurations serialize to the same text.
+pub(super) fn eq_is_default<const INDEX: usize>(value: &f32) -> bool {
+    *value == float(&Eq::PARAMS[INDEX])
 }
 pub(super) fn eq_high_gain_db_default() -> f32 {
     float(&Eq::PARAMS[11])

@@ -65,6 +65,20 @@ pub(super) fn read<'a, T: Deserialize<'a>>(
     Ok(state)
 }
 
+/// State added after a snapshot layout shipped. It writes nothing when absent,
+/// so an effect that does not use the addition keeps its old bytes, and readers
+/// tell the layouts apart by whether input remains.
+pub(super) struct Trailer<T>(pub(super) Option<T>);
+
+impl<T: Serialize> Serialize for Trailer<T> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match &self.0 {
+            Some(value) => value.serialize(serializer),
+            None => serializer.serialize_unit(),
+        }
+    }
+}
+
 pub(super) fn parameters(values: &[f32], params: &[DspParam]) -> bool {
     values.len() >= params.len()
         && values.iter().all(|value| value.is_finite())

@@ -8,9 +8,11 @@ impl DspEffectConfig {
                 high_crossover_hz,
                 bands,
                 lookahead_ms,
+                top_crossover_hz,
+                top_band,
                 ..
             } => {
-                let mut values = [0.0; 24];
+                let mut values = [0.0; 33];
                 values[23] = *lookahead_ms;
                 values[0] = *low_crossover_hz;
                 values[1] = *high_crossover_hz;
@@ -18,6 +20,10 @@ impl DspEffectConfig {
                     let base = 2 + band * 7;
                     values[base..base + 7].copy_from_slice(&config.values());
                 }
+                values[MultibandDynamics::TOP_CROSSOVER_HZ] = *top_crossover_hz;
+                values[MultibandDynamics::TOP_UPPER_THRESHOLD_DB..MultibandDynamics::TOP_MIX]
+                    .copy_from_slice(&top_band.unwrap_or_default().values());
+                values[MultibandDynamics::TOP_MIX] = if top_band.is_some() { 1.0 } else { 0.0 };
                 visit(&values)
             }
             Self::PitchShift { semitones, mix } => visit(&[*semitones, *mix]),
@@ -110,6 +116,12 @@ impl DspEffectConfig {
                 high_frequency,
                 high_q,
                 high_gain_db,
+                sub_frequency,
+                sub_q,
+                sub_gain_db,
+                air_frequency,
+                air_q,
+                air_gain_db,
             } => visit(&[
                 *low_frequency,
                 *low_q,
@@ -123,6 +135,12 @@ impl DspEffectConfig {
                 *high_frequency,
                 *high_q,
                 *high_gain_db,
+                *sub_frequency,
+                *sub_q,
+                *sub_gain_db,
+                *air_frequency,
+                *air_q,
+                *air_gain_db,
             ]),
             #[cfg(feature = "convolution")]
             Self::ConvolutionReverb { mix, gain_db, .. } => visit(&[*mix, *gain_db]),

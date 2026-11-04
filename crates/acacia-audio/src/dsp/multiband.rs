@@ -1,7 +1,8 @@
-//! Three-band dynamics with fourth-order Linkwitz–Riley crossovers.
+//! Three- or four-band dynamics with fourth-order Linkwitz–Riley crossovers.
 //! The low band receives the upper crossover's all-pass response so the
-//! three bands sum flat at unity gain. Optional lookahead delays the program
-//! bands while the linked detectors analyze the current input.
+//! bands sum flat at unity gain. Optional lookahead delays the program
+//! bands while the linked detectors analyze the current input. The fourth
+//! band stays out of the signal path until `TOP_MIX` rises above zero.
 
 use super::{
     DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, db_to_gain,
@@ -13,7 +14,12 @@ mod crossover;
 use crossover::Crossover;
 mod lookahead;
 mod state;
+mod top;
 pub use config::DynamicsBandConfig;
+use top::TopBand;
+
+/// Parameters from here on belong to the fourth band.
+const FIRST_TOP_PARAM: usize = 24;
 
 /// Ratios above one compress, and ratios below one expand. Above the upper
 /// threshold compression reduces gain; below the lower threshold it raises
@@ -37,6 +43,7 @@ pub struct MultibandDynamics {
     detector_lower: Crossover,
     detector_upper: Crossover,
     detector_low_phase: Crossover,
+    top: TopBand,
     sidechain: Option<crate::BusId>,
     envelopes: [f32; 3],
     attack: [f32; 3],
@@ -68,6 +75,15 @@ impl MultibandDynamics {
     pub const HIGH_RELEASE_MS: usize = 21;
     pub const HIGH_GAIN_DB: usize = 22;
     pub const LOOKAHEAD_MS: usize = 23;
+    pub const TOP_CROSSOVER_HZ: usize = 24;
+    pub const TOP_UPPER_THRESHOLD_DB: usize = 25;
+    pub const TOP_UPPER_RATIO: usize = 26;
+    pub const TOP_LOWER_THRESHOLD_DB: usize = 27;
+    pub const TOP_LOWER_RATIO: usize = 28;
+    pub const TOP_ATTACK_MS: usize = 29;
+    pub const TOP_RELEASE_MS: usize = 30;
+    pub const TOP_GAIN_DB: usize = 31;
+    pub const TOP_MIX: usize = 32;
     pub const PARAMS: &'static [DspParam] = &[
         DspParam::new("low_crossover_hz", 10.0, 20_000.0, 200.0),
         DspParam::new("high_crossover_hz", 10.0, 20_000.0, 3000.0),
@@ -93,6 +109,15 @@ impl MultibandDynamics {
         DspParam::new("high_release_ms", 0.0, 10_000.0, 100.0),
         DspParam::new("high_gain_db", -24.0, 24.0, 0.0),
         DspParam::new("lookahead_ms", 0.0, lookahead::MAX_MS, 0.0),
+        DspParam::new("top_crossover_hz", 10.0, 20_000.0, 8000.0),
+        DspParam::new("top_upper_threshold_db", -96.0, 24.0, -18.0),
+        DspParam::new("top_upper_ratio", 0.125, 20.0, 1.0),
+        DspParam::new("top_lower_threshold_db", -96.0, 24.0, -60.0),
+        DspParam::new("top_lower_ratio", 0.125, 20.0, 1.0),
+        DspParam::new("top_attack_ms", 0.0, 2000.0, 10.0),
+        DspParam::new("top_release_ms", 0.0, 10_000.0, 100.0),
+        DspParam::new("top_gain_db", -24.0, 24.0, 0.0),
+        DspParam::new("top_mix", 0.0, 1.0, 0.0),
     ];
 
     pub fn new(
@@ -115,6 +140,7 @@ impl MultibandDynamics {
             detector_lower: Crossover::new(sample_rate),
             detector_upper: Crossover::new(sample_rate),
             detector_low_phase: Crossover::new(sample_rate),
+            top: TopBand::new(sample_rate),
             sidechain: None,
             envelopes: [0.0; 3],
             attack: [0.0; 3],
@@ -135,6 +161,7 @@ impl MultibandDynamics {
         self.detector_lower.set_cutoff(low);
         self.detector_upper.set_cutoff(high);
         self.detector_low_phase.set_cutoff(high);
+        self.top.recompute(high, self.sample_rate);
         for band in 0..3 {
             let base = 2 + band * 7;
             self.attack[band] = smoothing_coefficient(self.effective[base + 4], self.sample_rate);
@@ -152,33 +179,25 @@ impl MultibandDynamics {
         {
             *effective += (*target - *effective) / self.ramp_remaining as f32;
         }
+        self.top.ramp(self.ramp_remaining);
         self.ramp_remaining -= 1;
         if self.ramp_remaining == 0 {
             self.effective = self.values;
+            self.top.settle();
         }
         self.recompute();
     }
 
     fn band_gain(&mut self, band: usize, samples: &[f32]) -> f32 {
         let peak = samples.iter().fold(0.0f32, |peak, x| peak.max(x.abs()));
-        let coefficient = if peak > self.envelopes[band] {
-            self.attack[band]
-        } else {
-            self.release[band]
-        };
-        self.envelopes[band] = coefficient * self.envelopes[band] + (1.0 - coefficient) * peak;
         let base = 2 + band * 7;
-        let level = gain_to_db(self.envelopes[band]);
-        let upper = self.effective[base];
-        let lower = self.effective[base + 2].min(upper);
-        let adjustment = if level > upper {
-            (level - upper) * (self.effective[base + 1].recip() - 1.0)
-        } else if level < lower {
-            (level - lower) * (self.effective[base + 3].recip() - 1.0)
-        } else {
-            0.0
-        };
-        db_to_gain(adjustment.clamp(-96.0, 36.0) + self.effective[base + 6])
+        dynamics_gain(
+            &mut self.envelopes[band],
+            self.attack[band],
+            self.release[band],
+            peak,
+            &self.effective[base..base + 7],
+        )
     }
 }
 
@@ -222,37 +241,40 @@ impl DspEffect for MultibandDynamics {
         self.started = true;
         for (index, frame) in samples.chunks_exact_mut(channels).enumerate() {
             self.advance_parameters();
-            let bands = split_bands(
+            let mut bands = split_bands(
                 &mut self.lower,
                 &mut self.upper,
                 &mut self.low_phase,
                 &frame[..count],
                 sample_rate,
             );
+            let top = self
+                .top
+                .running()
+                .then(|| self.top.split_program(&mut bands, count, sample_rate));
+            let mut top_peak = top.map_or(0.0, |line| peak(&line[..count]));
             let detector = if self.sidechain.is_some() {
                 let silence = [0.0; MAX_CHANNELS];
                 let input = sidechain
                     .and_then(|input| input.frame(index))
                     .unwrap_or(&silence[..count]);
                 let input = &input[..input.len().min(MAX_CHANNELS)];
-                let bands = split_bands(
+                let mut bands = split_bands(
                     &mut self.detector_lower,
                     &mut self.detector_upper,
                     &mut self.detector_low_phase,
                     input,
                     sample_rate,
                 );
-                bands.map(|band| {
-                    band[..input.len()]
-                        .iter()
-                        .fold(0.0f32, |peak, sample| peak.max(sample.abs()))
-                })
+                if top.is_some() {
+                    let line = self
+                        .top
+                        .split_detector(&mut bands, input.len(), sample_rate);
+                    top_peak = peak(&line[..input.len()]);
+                }
+                bands.map(|band| peak(&band[..input.len()]))
             } else {
-                bands.map(|band| {
-                    band[..count]
-                        .iter()
-                        .fold(0.0f32, |peak, sample| peak.max(sample.abs()))
-                })
+                bands.map(|band| peak(&band[..count]))
             };
             let peaks = self.lookahead.record(
                 [&bands[0][..count], &bands[1][..count], &bands[2][..count]],
@@ -265,6 +287,17 @@ impl DspEffect for MultibandDynamics {
                 self.band_gain(2, &[peaks[2]]),
             ];
             self.lookahead.mix(gains, &mut frame[..count]);
+            if let Some(line) = top {
+                let top_peak = self
+                    .lookahead
+                    .record_top(&line[..count], top_peak, detector_delay);
+                let gain = self.top.gain(top_peak);
+                self.lookahead.add_top(gain, &mut frame[..count]);
+                if self.top.finish_frame(self.lookahead.capacity()) {
+                    self.lookahead.reset_top();
+                }
+            }
+            self.lookahead.advance();
         }
         flush_non_finite(samples);
     }
@@ -276,6 +309,7 @@ impl DspEffect for MultibandDynamics {
         self.detector_lower.reset();
         self.detector_upper.reset();
         self.detector_low_phase.reset();
+        self.top.reset();
         self.envelopes = [0.0; 3];
         self.lookahead.reset();
         self.effective = self.values;
@@ -295,6 +329,7 @@ impl DspEffect for MultibandDynamics {
             self.detector_lower.reset();
             self.detector_upper.reset();
             self.detector_low_phase.reset();
+            self.top.reset_detector();
             self.envelopes = [0.0; 3];
         }
         true
@@ -332,12 +367,22 @@ impl DspEffect for MultibandDynamics {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
-        if self.values[index] == value {
-            return true;
+        let immediate = !self.started || index == Self::LOOKAHEAD_MS;
+        if let Some(index) = index.checked_sub(FIRST_TOP_PARAM) {
+            if self.top.value(index) == Some(value) {
+                return true;
+            }
+            self.top.set_value(index, value, immediate);
+        } else {
+            if self.values[index] == value {
+                return true;
+            }
+            self.values[index] = value;
+            if immediate {
+                self.effective[index] = value;
+            }
         }
-        self.values[index] = value;
-        if !self.started || index == Self::LOOKAHEAD_MS {
-            self.effective[index] = value;
+        if immediate {
             self.recompute();
         } else {
             self.ramp_remaining = super::frames_for_ms(5.0, self.sample_rate).max(1);
@@ -346,7 +391,8 @@ impl DspEffect for MultibandDynamics {
     }
 
     fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
-        (self.values.get(index).copied()).map(Into::into)
+        let top = || self.top.value(index.checked_sub(FIRST_TOP_PARAM)?);
+        self.values.get(index).copied().or_else(top).map(Into::into)
     }
 
     fn params(&self) -> &'static [DspParam] {
@@ -360,6 +406,30 @@ impl DspEffect for MultibandDynamics {
     fn kind(&self) -> DspEffectKind {
         DspEffectKind::MultibandDynamics
     }
+}
+
+fn peak(samples: &[f32]) -> f32 {
+    samples
+        .iter()
+        .fold(0.0f32, |peak, sample| peak.max(sample.abs()))
+}
+
+/// One band's linked gain for a detector peak. `band` holds its seven
+/// parameters in table order, from upper threshold through makeup gain.
+fn dynamics_gain(envelope: &mut f32, attack: f32, release: f32, peak: f32, band: &[f32]) -> f32 {
+    let coefficient = if peak > *envelope { attack } else { release };
+    *envelope = coefficient * *envelope + (1.0 - coefficient) * peak;
+    let level = gain_to_db(*envelope);
+    let upper = band[0];
+    let lower = band[2].min(upper);
+    let adjustment = if level > upper {
+        (level - upper) * (band[1].recip() - 1.0)
+    } else if level < lower {
+        (level - lower) * (band[3].recip() - 1.0)
+    } else {
+        0.0
+    };
+    db_to_gain(adjustment.clamp(-96.0, 36.0) + band[6])
 }
 
 fn split_bands(

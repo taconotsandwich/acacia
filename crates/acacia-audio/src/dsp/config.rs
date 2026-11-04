@@ -34,6 +34,15 @@ pub enum DspEffectConfig {
         lookahead_ms: f32,
         #[serde(default)]
         sidechain: Option<crate::BusId>,
+        #[serde(
+            default = "multiband_top_crossover_default",
+            skip_serializing_if = "multiband_top_crossover_is_default"
+        )]
+        top_crossover_hz: f32,
+        /// The fourth band. Present means fully mixed in; absent means the
+        /// three-band signal path.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        top_band: Option<DynamicsBandConfig>,
     },
     LowPass {
         #[serde(default = "low_pass_cutoff_default")]
@@ -220,6 +229,36 @@ pub enum DspEffectConfig {
         high_q: f32,
         #[serde(default = "eq_high_gain_db_default")]
         high_gain_db: f32,
+        #[serde(
+            default = "eq_sub_frequency_default",
+            skip_serializing_if = "eq_is_default::<{ Eq::SUB_FREQUENCY }>"
+        )]
+        sub_frequency: f32,
+        #[serde(
+            default = "eq_sub_q_default",
+            skip_serializing_if = "eq_is_default::<{ Eq::SUB_Q }>"
+        )]
+        sub_q: f32,
+        #[serde(
+            default = "eq_sub_gain_db_default",
+            skip_serializing_if = "eq_is_default::<{ Eq::SUB_GAIN_DB }>"
+        )]
+        sub_gain_db: f32,
+        #[serde(
+            default = "eq_air_frequency_default",
+            skip_serializing_if = "eq_is_default::<{ Eq::AIR_FREQUENCY }>"
+        )]
+        air_frequency: f32,
+        #[serde(
+            default = "eq_air_q_default",
+            skip_serializing_if = "eq_is_default::<{ Eq::AIR_Q }>"
+        )]
+        air_q: f32,
+        #[serde(
+            default = "eq_air_gain_db_default",
+            skip_serializing_if = "eq_is_default::<{ Eq::AIR_GAIN_DB }>"
+        )]
+        air_gain_db: f32,
     },
     #[cfg(feature = "convolution")]
     ConvolutionReverb {

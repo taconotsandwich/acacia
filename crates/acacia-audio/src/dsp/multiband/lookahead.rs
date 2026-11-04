@@ -8,6 +8,8 @@ pub(super) const MAX_MS: f32 = 10.0;
 pub(super) struct Lookahead {
     lines: DspBuffer<f32>,
     peaks: DspBuffer<f32>,
+    top_lines: DspBuffer<f32>,
+    top_peaks: DspBuffer<f32>,
     channels: usize,
     capacity: usize,
     write: usize,
@@ -51,6 +53,8 @@ impl Lookahead {
         Ok(Self {
             lines: DspBuffer::filled(samples, 0.0, memory)?,
             peaks: DspBuffer::filled(capacity * 3, 0.0, memory)?,
+            top_lines: DspBuffer::filled(capacity * channels, 0.0, memory)?,
+            top_peaks: DspBuffer::filled(capacity, 0.0, memory)?,
             channels,
             capacity,
             write: 0,
@@ -62,6 +66,9 @@ impl Lookahead {
 
     pub(super) fn channels(&self) -> usize {
         self.channels
+    }
+    pub(super) fn capacity(&self) -> usize {
+        self.capacity
     }
     pub(super) fn frames(&self) -> usize {
         self.frames + self.key_delay
@@ -76,6 +83,7 @@ impl Lookahead {
     pub(super) fn set_key_delay(&mut self, enabled: bool) {
         self.key_delay = if enabled { self.max_key_delay } else { 0 };
         self.peaks.fill(0.0);
+        self.top_peaks.fill(0.0);
     }
 
     pub(super) fn key_delay(&self) -> usize {
@@ -114,13 +122,60 @@ impl Lookahead {
                 + self.lines[read + 1] * gains[1]
                 + self.lines[read + 2] * gains[2];
         }
+    }
+
+    pub(super) fn record_top(
+        &mut self,
+        samples: &[f32],
+        current: f32,
+        detector_delay: usize,
+    ) -> f32 {
+        for (channel, sample) in samples.iter().copied().enumerate() {
+            self.top_lines[self.write * self.channels + channel] = sample;
+        }
+        self.top_peaks[self.write] = current;
+        let mut peak = 0.0f32;
+        for offset in detector_delay..=detector_delay + self.frames {
+            let slot = (self.write + self.capacity - offset) % self.capacity;
+            peak = peak.max(self.top_peaks[slot]);
+        }
+        peak
+    }
+
+    pub(super) fn add_top(&self, gain: f32, output: &mut [f32]) {
+        let read = (self.write + self.capacity - self.frames - self.key_delay) % self.capacity;
+        for (channel, sample) in output.iter_mut().enumerate() {
+            *sample += self.top_lines[read * self.channels + channel] * gain;
+        }
+    }
+
+    pub(super) fn advance(&mut self) {
         self.write = (self.write + 1) % self.capacity;
     }
 
     pub(super) fn reset(&mut self) {
         self.lines.fill(0.0);
         self.peaks.fill(0.0);
+        self.reset_top();
         self.write = 0;
+    }
+
+    pub(super) fn reset_top(&mut self) {
+        self.top_lines.fill(0.0);
+        self.top_peaks.fill(0.0);
+    }
+
+    pub(super) fn top_state(&self) -> (&[f32], &[f32]) {
+        (&self.top_lines, &self.top_peaks)
+    }
+
+    pub(super) fn top_sizes(&self) -> (usize, usize) {
+        (self.top_lines.len(), self.top_peaks.len())
+    }
+
+    pub(super) fn restore_top(&mut self, lines: Sequence<'_, f32>, peaks: Sequence<'_, f32>) {
+        lines.copy_to(&mut self.top_lines);
+        peaks.copy_to(&mut self.top_peaks);
     }
 
     pub(super) fn state(&self) -> State<&[f32]> {

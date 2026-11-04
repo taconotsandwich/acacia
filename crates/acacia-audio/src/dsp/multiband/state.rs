@@ -18,8 +18,10 @@ struct MultibandState<S, B> {
 }
 
 impl MultibandDynamics {
+    /// A band that was never used leaves no trace, so such an effect writes
+    /// the three-band layout, and that layout restores with the band at rest.
     pub(super) fn snapshot_state(&self) -> impl serde::Serialize + '_ {
-        MultibandState {
+        let base = MultibandState {
             values: self.values,
             effective: self.effective,
             ramp_remaining: self.ramp_remaining,
@@ -39,7 +41,12 @@ impl MultibandDynamics {
             envelopes: self.envelopes,
             attack: self.attack,
             release: self.release,
-        }
+        };
+        let top = (!self.top.is_pristine()).then(|| {
+            let (lines, peaks) = self.lookahead.top_state();
+            self.top.snapshot_state(lines, peaks)
+        });
+        (base, snapshot::Trailer(top))
     }
 
     pub(super) fn restore_state(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
@@ -71,9 +78,22 @@ impl MultibandDynamics {
             attack: reader.read()?,
             release: reader.read()?,
         };
+        let top = if reader.remaining().is_empty() {
+            None
+        } else {
+            let (lines, peaks) = self.lookahead.top_sizes();
+            Some(TopBand::read_state(
+                &mut reader,
+                lines,
+                peaks,
+                self.lookahead.capacity(),
+                saved.ramp_remaining > 0,
+            )?)
+        };
         reader.finish()?;
-        if !snapshot::parameters(&saved.values, Self::PARAMS)
-            || !snapshot::parameters(&saved.effective, Self::PARAMS)
+        let three_bands = &Self::PARAMS[..FIRST_TOP_PARAM];
+        if !snapshot::parameters(&saved.values, three_bands)
+            || !snapshot::parameters(&saved.effective, three_bands)
             || saved.ramp_remaining > super::super::frames_for_ms(5.0, saved.sample_rate).max(1)
             || (saved.ramp_remaining > 0 && !saved.started)
             || saved.effective[Self::LOOKAHEAD_MS] != saved.values[Self::LOOKAHEAD_MS]
@@ -104,7 +124,22 @@ impl MultibandDynamics {
         let detector_lower = Crossover::from_snapshot_state(detector_lower)?;
         let detector_upper = Crossover::from_snapshot_state(detector_upper)?;
         let detector_low_phase = Crossover::from_snapshot_state(detector_low_phase)?;
+        let high = saved.effective[0].max(saved.effective[1]);
+        let top = top
+            .map(|state| TopBand::from_state(state, high, saved.sample_rate))
+            .transpose()?;
         self.lookahead.restore(saved.lookahead);
+        match top {
+            Some((band, lines, peaks)) => {
+                self.top = band;
+                self.lookahead.restore_top(lines, peaks);
+            }
+            None => {
+                self.top = TopBand::new(saved.sample_rate);
+                self.top.recompute(high, saved.sample_rate);
+                self.lookahead.reset_top();
+            }
+        }
         self.values = saved.values;
         self.effective = saved.effective;
         self.ramp_remaining = saved.ramp_remaining;
