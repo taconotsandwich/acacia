@@ -4,6 +4,13 @@ use crate::state::{
     AssetEntry, EditorState, InspectorField, TimelineClipView, TimelinePanelView, TimelineTrackView,
 };
 
+use super::defaults::timeline_scene_nodes;
+use super::fields::{
+    TimelineChoices, TimelineSceneNodes, clip_field_views, clip_key_views, marker_views,
+    slot_views, track_field_views,
+};
+use super::schema::track_schema;
+
 use super::super::paths::open_project_dir_from_state;
 use super::super::{is_timeline_type, read_data_document};
 use super::{timeline_number, timeline_number_f64};
@@ -15,6 +22,20 @@ use super::{timeline_number, timeline_number_f64};
 /// Timeline panel view so both see exactly the same structure.
 pub(in crate::project) fn parse_timeline_tracks(
     table: &acacia_binary::Table,
+) -> (Vec<TimelineTrackView>, Vec<TimelineClipView>) {
+    let nodes = TimelineSceneNodes::default();
+    parse_tracks_with(
+        table,
+        &TimelineChoices {
+            slots: slot_views(table),
+            nodes: &nodes,
+        },
+    )
+}
+
+fn parse_tracks_with(
+    table: &acacia_binary::Table,
+    choices: &TimelineChoices,
 ) -> (Vec<TimelineTrackView>, Vec<TimelineClipView>) {
     let mut tracks = Vec::new();
     let mut clips = Vec::new();
@@ -40,12 +61,25 @@ pub(in crate::project) fn parse_timeline_tracks(
         // badge agrees with the clip list and the inspector's "Clips" total even
         // when a hand-edited document mixes non-table junk into the `clips` array.
         let clips_before = clips.len();
+        let track_type = track
+            .get("type")
+            .and_then(acacia_binary::Value::as_str)
+            .unwrap_or_default();
+        let schema = track_schema(track_type);
         if let Some(items) = track.get("clips").and_then(acacia_binary::Value::as_array) {
             for clip_value in items {
                 let Some(clip) = clip_value.as_table() else {
                     continue;
                 };
+                let (keys, discrete) = clip_key_views(clip);
                 clips.push(TimelineClipView {
+                    fields: clip_field_views(track_type, clip, discrete, choices),
+                    keys,
+                    discrete,
+                    curve: schema.curve,
+                    speed: clip
+                        .get("speed")
+                        .map_or(1.0, |speed| timeline_number_f64(Some(speed))),
                     id: clip
                         .get("id")
                         .and_then(acacia_binary::Value::as_str)
@@ -58,6 +92,7 @@ pub(in crate::project) fn parse_timeline_tracks(
             }
         }
         tracks.push(TimelineTrackView {
+            fields: track_field_views(track_type, track, choices),
             id: lane_id,
             name: track
                 .get("name")
@@ -141,19 +176,25 @@ pub(in crate::project) fn timeline_inspector_fields(
 fn selected_timeline_asset_view(
     asset: &AssetEntry,
     project_dir: &Path,
+    nodes: &TimelineSceneNodes,
 ) -> Option<TimelinePanelView> {
     let (type_header, table) = read_data_document(project_dir, &asset.path)?;
     if !is_timeline_type(&type_header) {
         return None;
     }
-    let (tracks, clips) = parse_timeline_tracks(&table);
+    let choices = TimelineChoices {
+        slots: slot_views(&table),
+        nodes,
+    };
+    let (tracks, clips) = parse_tracks_with(&table, &choices);
     Some(TimelinePanelView {
+        markers: marker_views(&table, &choices),
         asset_id: asset.id.clone(),
         asset_name: asset.name.clone(),
         context_label: "Timeline Asset".to_string(),
-        status_label: "Editable timeline asset; no live bindings selected".to_string(),
+        status_label: "Editable timeline asset".to_string(),
         editable: true,
-        playback_enabled: false,
+        playback_enabled: true,
         duration: timeline_number(table.get("duration")),
         tracks,
         clips,
@@ -167,5 +208,5 @@ fn selected_timeline_asset_view(
 pub(crate) fn selected_timeline_view(state: &EditorState) -> Option<TimelinePanelView> {
     let asset = state.selected_asset()?;
     let project_dir = open_project_dir_from_state(state).ok()?;
-    selected_timeline_asset_view(asset, &project_dir)
+    selected_timeline_asset_view(asset, &project_dir, &timeline_scene_nodes(state))
 }

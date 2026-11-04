@@ -22,6 +22,11 @@ pub struct AnimationSelection {
     pub selected: Option<AnimationKeyView>,
     pub sample_rate_editable: bool,
     pub key_duration_editable: bool,
+    /// Whether the selected key's time, value and neighbours can be edited: a
+    /// key of a curve in a clip document the project owns.
+    pub keys_editable: bool,
+    /// How the selected key's curve runs between keys.
+    pub interpolation: String,
 }
 
 pub fn animation_keys(view: &AnimationPanelView) -> impl Iterator<Item = AnimationKeyView> + '_ {
@@ -118,12 +123,23 @@ impl AnimationView {
                 .expect("animation key is serializable")
             })
             .unwrap_or_default();
+        let keys_editable = view.editable
+            && view.clip_kind == "acacia.animation3d.animationclip3d"
+            && selected
+                .as_ref()
+                .is_some_and(|key| key.source.contains(".keyframes["));
+        let interpolation = selected
+            .as_ref()
+            .and_then(|key| view.lanes.get(key.lane_index))
+            .map_or_else(String::new, |lane| lane.interpolation.clone());
         AnimationSelection {
             context,
             sample_rate_stamp,
             duration_stamp,
             playhead: state.playhead,
             selected,
+            keys_editable,
+            interpolation,
             sample_rate_editable: view.editable
                 && matches!(
                     view.clip_kind.as_str(),

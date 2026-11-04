@@ -1,0 +1,298 @@
+//! What the strict runtime loader accepts of each track type, as data. The
+//! Timeline panel's fields, the key commands and the default clip of a type
+//! all read it, so a field the runtime does not read cannot be authored.
+
+use super::super::curve_keys::CurveValueKind;
+
+const EASES: &[&str] = &[
+    "Linear",
+    "InSine",
+    "OutSine",
+    "InOutSine",
+    "InQuad",
+    "OutQuad",
+    "InOutQuad",
+    "InCubic",
+    "OutCubic",
+    "InOutCubic",
+    "InQuart",
+    "OutQuart",
+    "InOutQuart",
+    "InExpo",
+    "OutExpo",
+    "InOutExpo",
+    "InBack",
+    "OutBack",
+    "InOutBack",
+    "InElastic",
+    "OutElastic",
+    "InOutElastic",
+    "InBounce",
+    "OutBounce",
+    "InOutBounce",
+    "Spring",
+];
+const EXTRAPOLATIONS: &[&str] = &["None", "Hold", "Loop", "PingPong"];
+const INTERPOLATIONS: &[&str] = &["Step", "Linear", "CubicSpline"];
+const CONTROL_MODES: &[&str] = &[
+    "EnableEntity",
+    "SpawnPrefab",
+    "DriveNestedTimeline",
+    "DriveTimeControl",
+];
+const MARKER_TYPES: &[&str] = &["Signal"];
+
+/// The track types the panel offers by name. A property track is named by its
+/// class, which only the managed assembly knows, so it is typed in.
+pub const BUILTIN_TRACK_TYPES: &[&str] = &[
+    "TransformPosition",
+    "TransformRotation",
+    "TransformScale",
+    "Transform2DPosition",
+    "Transform2DRotation",
+    "Transform2DScale",
+    "AnimationOverride",
+    "Activation",
+    "Audio",
+    "MethodCall",
+    "Control",
+    "NestedTimeline",
+    "CameraCut",
+    "CameraBlend",
+    "Playable",
+];
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum FieldKind {
+    Text,
+    /// A string the runtime requires but allows to be empty.
+    AssetText,
+    Time,
+    Positive,
+    Choice(&'static [&'static str]),
+    Suggest(&'static [&'static str]),
+    Flag,
+    /// A binding slot of one kind.
+    Slot(&'static str),
+    /// A binding slot of the kind the clip's `mode` needs.
+    ModeSlot,
+    /// A binding slot of any kind, which must exist.
+    AnySlot,
+    /// `key=value; other=value`, stored as a string map.
+    Payload,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct FieldRule {
+    pub key: &'static str,
+    pub label: &'static str,
+    pub kind: FieldKind,
+    pub required: bool,
+    /// What the runtime takes when the key is absent.
+    pub absent: &'static str,
+}
+
+const fn required(key: &'static str, label: &'static str, kind: FieldKind) -> FieldRule {
+    FieldRule {
+        key,
+        label,
+        kind,
+        required: true,
+        absent: "",
+    }
+}
+
+const fn optional(
+    key: &'static str,
+    label: &'static str,
+    kind: FieldKind,
+    absent: &'static str,
+) -> FieldRule {
+    FieldRule {
+        key,
+        label,
+        kind,
+        required: false,
+        absent,
+    }
+}
+
+pub(super) const TRACK_FIELDS: &[FieldRule] = &[
+    required("name", "Name", FieldKind::Text),
+    required("binding", "Binding", FieldKind::Slot("Entity")),
+    optional("muted", "Muted", FieldKind::Flag, "false"),
+    optional("locked", "Locked", FieldKind::Flag, "false"),
+];
+pub(super) const CLIP_START: FieldRule = required("start", "Start", FieldKind::Time);
+pub(super) const CLIP_TIMING: &[FieldRule] = &[
+    required("duration", "Length", FieldKind::Positive),
+    optional("speed", "Speed", FieldKind::Positive, "1"),
+    optional("blend_in", "Blend in", FieldKind::Time, "0"),
+    optional("blend_out", "Blend out", FieldKind::Time, "0"),
+    optional(
+        "blend_in_curve",
+        "Blend in curve",
+        FieldKind::Choice(EASES),
+        "Linear",
+    ),
+    optional(
+        "blend_out_curve",
+        "Blend out curve",
+        FieldKind::Choice(EASES),
+        "Linear",
+    ),
+];
+pub(super) const CURVE_FIELDS: &[FieldRule] = &[
+    optional(
+        "interpolation",
+        "Interpolation",
+        FieldKind::Choice(INTERPOLATIONS),
+        "Linear",
+    ),
+    optional(
+        "pre_extrapolation",
+        "Before clip",
+        FieldKind::Choice(EXTRAPOLATIONS),
+        "None",
+    ),
+    optional(
+        "post_extrapolation",
+        "After clip",
+        FieldKind::Choice(EXTRAPOLATIONS),
+        "None",
+    ),
+];
+pub(super) const MARKER_FIELDS: &[FieldRule] = &[
+    required("time", "Time", FieldKind::Time),
+    required("type", "Type", FieldKind::Suggest(MARKER_TYPES)),
+    optional("binding", "Binding", FieldKind::AnySlot, ""),
+    optional("payload", "Payload", FieldKind::Payload, ""),
+];
+
+const CAMERA_RIG: FieldKind = FieldKind::Slot("CameraRig");
+const TIME_CONTROL: FieldKind = FieldKind::Slot("TimeControl");
+
+/// Which scene nodes a track can drive.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum TrackTarget {
+    Nodes2D,
+    Nodes3D,
+    AnyNode,
+}
+
+/// One track type: what its track and its clips hold beyond the common fields.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct TrackSchema {
+    pub track: &'static [FieldRule],
+    pub clip: &'static [FieldRule],
+    /// Whether its clips hold keys.
+    pub curve: bool,
+    pub kind: Option<CurveValueKind>,
+    /// A method call has no length: it happens at its start.
+    pub timed: bool,
+    pub target: TrackTarget,
+}
+
+const fn curve(kind: CurveValueKind, target: TrackTarget) -> TrackSchema {
+    TrackSchema {
+        track: &[],
+        clip: &[],
+        curve: true,
+        kind: Some(kind),
+        timed: true,
+        target,
+    }
+}
+
+const fn event(clip: &'static [FieldRule]) -> TrackSchema {
+    TrackSchema {
+        track: &[],
+        clip,
+        curve: false,
+        kind: None,
+        timed: true,
+        target: TrackTarget::AnyNode,
+    }
+}
+
+pub(super) fn track_schema(type_name: &str) -> TrackSchema {
+    use CurveValueKind::{Float, Vector};
+    use TrackTarget::{AnyNode, Nodes2D, Nodes3D};
+    match type_name {
+        "TransformPosition" | "TransformScale" => curve(Vector(3), Nodes3D),
+        "TransformRotation" => curve(Vector(4), Nodes3D),
+        "Transform2DPosition" | "Transform2DScale" => curve(Vector(2), Nodes2D),
+        "Transform2DRotation" => curve(Float, Nodes2D),
+        "AnimationOverride" => TrackSchema {
+            track: const { &[required("parameter", "Parameter", FieldKind::Text)] },
+            ..curve(Float, AnyNode)
+        },
+        "Activation" => event(
+            const {
+                &[optional(
+                    "active_when_in_clip",
+                    "Active in clip",
+                    FieldKind::Flag,
+                    "true",
+                )]
+            },
+        ),
+        "Audio" => event(
+            const {
+                &[
+                    required("sound", "Sound", FieldKind::AssetText),
+                    optional("fade_out", "Fade out", FieldKind::Time, "0"),
+                ]
+            },
+        ),
+        "MethodCall" => TrackSchema {
+            track: const {
+                &[
+                    required("component", "Component", FieldKind::Text),
+                    required("method", "Method", FieldKind::Text),
+                ]
+            },
+            timed: false,
+            ..event(&[])
+        },
+        "Control" => event(
+            const {
+                &[
+                    required("binding", "Target", FieldKind::ModeSlot),
+                    required("mode", "Mode", FieldKind::Choice(CONTROL_MODES)),
+                ]
+            },
+        ),
+        "NestedTimeline" => event(const { &[required("binding", "Target", TIME_CONTROL)] }),
+        "CameraCut" => event(const { &[required("camera", "Camera", CAMERA_RIG)] }),
+        "CameraBlend" => event(
+            const {
+                &[
+                    required("from_camera", "From", CAMERA_RIG),
+                    required("to_camera", "To", CAMERA_RIG),
+                    optional("blend_curve", "Curve", FieldKind::Choice(EASES), "Linear"),
+                ]
+            },
+        ),
+        "Playable" => event(const { &[required("binding", "Target", FieldKind::AnySlot)] }),
+        // A property track: the class it names decides its value type, and
+        // only the keys already there can tell the editor what that is.
+        _ => TrackSchema {
+            track: &[],
+            clip: &[],
+            curve: true,
+            kind: None,
+            timed: true,
+            target: AnyNode,
+        },
+    }
+}
+
+/// The slot kind a control clip's mode targets.
+pub(super) fn control_slot_kind(mode: &str) -> &'static str {
+    match mode {
+        "SpawnPrefab" => "Asset",
+        "DriveNestedTimeline" | "DriveTimeControl" => "TimeControl",
+        _ => "Entity",
+    }
+}

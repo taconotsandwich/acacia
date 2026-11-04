@@ -33,6 +33,8 @@ public sealed class TimelineCurveClip<T> : TimelineClip, ITimelineCurveClip
 
     bool ITimelineCurveClip.IsDiscrete => IsDiscreteValue;
 
+    bool ITimelineCurveClip.IsEmpty => Curve.Keyframes.Count == 0;
+
     InterpolationMode ITimelineCurveClip.Interpolation => Curve.Interpolation;
 
     bool ITimelineCurveClip.TryPostDiscrete(
@@ -53,6 +55,12 @@ internal interface ITimelineCurveClip
 {
     /// <summary>Whether the curve keys a discrete value, which steps and is never blended.</summary>
     bool IsDiscrete { get; }
+
+    /// <summary>
+    /// Whether the curve has no keys yet. It has no value to write, so the clip drives nothing
+    /// instead of writing the type's default over the property.
+    /// </summary>
+    bool IsEmpty { get; }
 
     /// <summary>Interpolation mode of the clip's curve.</summary>
     InterpolationMode Interpolation { get; }

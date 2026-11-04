@@ -14,6 +14,8 @@ mod authored;
 mod retarget;
 #[path = "../../../../../../acacia-editor/src/tests/project/retarget/transaction/fixture.rs"]
 pub(super) mod rig;
+#[path = "skeletal_clip/source.rs"]
+mod source;
 
 const CLIP: &str = "acacia.animation3d.animationclip3d";
 const SKELETON: &str = "acacia.animation3d.skeleton";

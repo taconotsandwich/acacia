@@ -48,6 +48,7 @@ impl Animation {
             .map(|view| animation_keys(view).collect())
             .unwrap_or_default();
         let key = selection.selected.as_ref();
+        let source_action = snapshot.clip_source.as_ref().map(|source| source.action);
         for (name, value) in [
             ("animation-selected", view.is_some()),
             (
@@ -58,6 +59,16 @@ impl Animation {
             ("animation-no-lanes", view.is_some() && lanes.is_empty()),
             ("animation-has-key", key.is_some()),
             ("animation-new-open", self.new_open),
+            ("animation-keys-editable", selection.keys_editable),
+            ("animation-keys-readonly", !selection.keys_editable),
+            (
+                "animation-source-can-copy",
+                source_action == Some(acacia_editor::state::ClipSourceAction::MakeEditableCopy),
+            ),
+            (
+                "animation-source-can-refresh",
+                source_action == Some(acacia_editor::state::ClipSourceAction::RefreshFromSource),
+            ),
             (
                 "animation-duration-readonly",
                 !selection.key_duration_editable,
@@ -76,9 +87,15 @@ impl Animation {
             ),
             (
                 "animation-status",
-                view.map_or("", |view| &view.status_label),
+                snapshot
+                    .clip_source
+                    .as_ref()
+                    .map(|source| source.status.as_str())
+                    .or(view.map(|view| view.status_label.as_str()))
+                    .unwrap_or_default(),
             ),
             ("animation-key-label", key.map_or("", |key| &key.label)),
+            ("animation-key-interpolation", &selection.interpolation),
         ] {
             text(commands, document, name, value);
         }

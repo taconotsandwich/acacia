@@ -216,26 +216,21 @@ fn timeline_add_track_and_clip_round_trip() {
 
 #[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
-fn timeline_add_clip_rejects_non_transform_track_type() {
-    // A clip on a non-transform track would be written with no payload keys
-    // and the strict runtime loader would reject the whole asset. The editor
-    // must refuse rather than emit an unloadable file. (The asset stays
-    // untouched because the journaled edit only writes on `Ok`.)
+fn timeline_add_clip_writes_what_a_non_transform_track_needs() {
+    // The strict runtime loader rejects a whole asset over a clip missing a
+    // key its type requires, so a new clip starts with them.
     let (_temp, mut state, service, asset_id, source_file) = project_with_empty_timeline();
     let (_op, track_id) =
         timeline_add_track(&service, &mut state, &asset_id, "Trigger", "Activation").unwrap();
-    let before = std::fs::read_to_string(&source_file).unwrap();
 
-    let result = timeline_add_clip(&service, &mut state, &asset_id, &track_id, 0.0, 1.0);
-    assert!(
-        matches!(result, Err(EditorProjectError::InvalidTimelineEdit(_))),
-        "adding a clip to an Activation track must be rejected, got {result:?}"
-    );
-    assert_eq!(
-        std::fs::read_to_string(&source_file).unwrap(),
-        before,
-        "a rejected clip must not mutate the asset"
-    );
+    timeline_add_clip(&service, &mut state, &asset_id, &track_id, 0.0, 1.0).unwrap();
+
+    let text = std::fs::read_to_string(&source_file).unwrap();
+    let table = toml::from_str::<acacia_binary::Table>(&text).unwrap();
+    let track = table["tracks"].as_array().unwrap()[0].as_table().unwrap();
+    let clip = track["clips"].as_array().unwrap()[0].as_table().unwrap();
+    assert_eq!(clip["active_when_in_clip"].as_bool(), Some(true));
+    assert!(clip.get("keyframes").is_none());
 }
 
 #[cfg(feature = "editor-package-acacia-timeline")]

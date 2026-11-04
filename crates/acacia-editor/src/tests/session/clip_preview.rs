@@ -10,7 +10,7 @@ use super::*;
 use crate::test_rig as rig;
 
 /// Import a rig into the session's project. Returns its clip and skeleton.
-fn import_rig(
+pub(super) fn import_rig(
     session: &mut EditorSession,
     project_dir: &std::path::Path,
     name: &str,
@@ -35,12 +35,12 @@ fn import_rig(
     )
 }
 
-fn open_clip(session: &mut EditorSession, clip: AssetId) {
+pub(super) fn open_clip(session: &mut EditorSession, clip: AssetId) {
     assert!(session.select_asset(&clip.to_string()).is_success());
     session.sync_clip_preview();
 }
 
-fn preview(session: &EditorSession) -> ClipPreviewSnapshot {
+pub(super) fn preview(session: &EditorSession) -> ClipPreviewSnapshot {
     session.snapshot().clip_preview.unwrap()
 }
 

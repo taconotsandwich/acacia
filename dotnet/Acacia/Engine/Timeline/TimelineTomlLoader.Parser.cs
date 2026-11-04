@@ -103,7 +103,8 @@ public static partial class TimelineTomlLoader
         var baseKeys = ClipKeys;
         return typeName switch
         {
-            "TransformPosition" or "TransformRotation" or "TransformScale" or "AnimationOverride" =>
+            "TransformPosition" or "TransformRotation" or "TransformScale" or "AnimationOverride"
+                or "Transform2DPosition" or "Transform2DRotation" or "Transform2DScale" =>
                 CurveClipKeys,
             "Activation" => baseKeys.Concat(new[] { "active_when_in_clip" }).ToArray(),
             "Audio" => baseKeys.Concat(new[] { "sound", "fade_out" }).ToArray(),

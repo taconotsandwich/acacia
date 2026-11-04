@@ -95,3 +95,27 @@ name = "Audio"
 target_component = "AudioComponent"
 builtin = true
 binder = "AudioTrackBinder"
+
+# -- 2D transform tracks ----------------------------------------------------
+# Appended, because a track type's id is its declared position.
+
+[[track_types]]
+name = "Transform2DPosition"
+target_component = "Transform2D"
+target_property = "translation"
+value_type = "Vec2"
+binder = "Transform2DPositionBinder"
+
+[[track_types]]
+name = "Transform2DRotation"
+target_component = "Transform2D"
+target_property = "rotation"
+value_type = "f32"
+binder = "Transform2DRotationBinder"
+
+[[track_types]]
+name = "Transform2DScale"
+target_component = "Transform2D"
+target_property = "scale"
+value_type = "Vec2"
+binder = "Transform2DScaleBinder"

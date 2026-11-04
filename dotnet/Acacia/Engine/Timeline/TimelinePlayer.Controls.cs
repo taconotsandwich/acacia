@@ -361,6 +361,9 @@ public partial class TimelinePlayer {
 
     private bool TryPostClipToBlendPool(EntityRef targetEntity, ITrackBinder binder, TimelineClip clip, float timelineTime)
     {
+        // Handled by writing nothing: direct dispatch would sample the type's default.
+        if (clip is ITimelineCurveClip { IsEmpty: true }) return true;
+
         float local = TimelineSampler.ClipLocalTime(clip, timelineTime);
         float weight = TimelineSampler.ClipBlendWeight(clip, timelineTime) * _weight;
         return TryPostBlended(targetEntity, binder, clip, local, weight);

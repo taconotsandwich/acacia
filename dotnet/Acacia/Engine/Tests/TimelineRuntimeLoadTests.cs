@@ -225,7 +225,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
         fade_out = 0.5
         """;
 
-    private static TimelineDefinition AssertLoadsLikeTomlText(string toml)
+    internal static TimelineDefinition AssertLoadsLikeTomlText(string toml)
     {
         AssetId id = TimelineAuthoredDocuments.Cache(toml);
         using var handle = Assets.Load(AssetRef<TimelineAsset>.From(id));
@@ -327,6 +327,35 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
             case TimelineAudioClip audio:
                 Assert.Equal(audio.Sound, ((TimelineAudioClip)actual).Sound);
                 Assert.Equal(audio.FadeOutSeconds, ((TimelineAudioClip)actual).FadeOutSeconds);
+                break;
+            case TimelineAnimationOverrideClip animation:
+                Assert.Equal(animation.ParameterName, ((TimelineAnimationOverrideClip)actual).ParameterName);
+                AssertCurveEqual(animation.Curve, ((TimelineAnimationOverrideClip)actual).Curve);
+                break;
+            case TimelineActivationClip activation:
+                Assert.Equal(activation.ActiveWhenInClip, ((TimelineActivationClip)actual).ActiveWhenInClip);
+                break;
+            case TimelineMethodCallClip call:
+                Assert.Equal(call.ComponentTypeName, ((TimelineMethodCallClip)actual).ComponentTypeName);
+                Assert.Equal(call.MethodName, ((TimelineMethodCallClip)actual).MethodName);
+                break;
+            case TimelineControlClip control:
+                Assert.Equal(control.ControlledBindingId, ((TimelineControlClip)actual).ControlledBindingId);
+                Assert.Equal(control.Mode, ((TimelineControlClip)actual).Mode);
+                break;
+            case TimelineNestedTimelineClip nested:
+                Assert.Equal(nested.TimelineBindingId, ((TimelineNestedTimelineClip)actual).TimelineBindingId);
+                break;
+            case TimelineCameraCutClip cut:
+                Assert.Equal(cut.CameraBindingId, ((TimelineCameraCutClip)actual).CameraBindingId);
+                break;
+            case TimelineCameraBlendClip blend:
+                Assert.Equal(blend.FromCameraBindingId, ((TimelineCameraBlendClip)actual).FromCameraBindingId);
+                Assert.Equal(blend.ToCameraBindingId, ((TimelineCameraBlendClip)actual).ToCameraBindingId);
+                Assert.Equal(blend.BlendCurve, ((TimelineCameraBlendClip)actual).BlendCurve);
+                break;
+            case TimelinePlayableClip playable:
+                Assert.Equal(playable.PlayableBindingId, ((TimelinePlayableClip)actual).PlayableBindingId);
                 break;
             default:
                 Assert.Fail($"No comparison for clip type '{expected.GetType()}'.");

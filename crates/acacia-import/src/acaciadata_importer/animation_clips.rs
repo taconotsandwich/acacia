@@ -190,6 +190,21 @@ struct AnimationClip3DDocument {
     compression: acacia_animation3d::ClipCompressionSettings,
     #[serde(default)]
     streaming: acacia_animation3d::clip::streaming::ClipStreamingSettings,
+    /// Which clip this document was copied from, for the editor. It is no
+    /// dependency: the copy owns its keys, and imports the same whatever became
+    /// of the source.
+    #[serde(default, rename = "source")]
+    _source: Option<AnimationClip3DSourceDocument>,
+}
+
+#[cfg(feature = "acacia-animation3d")]
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AnimationClip3DSourceDocument {
+    #[serde(rename = "asset")]
+    _asset: String,
+    #[serde(rename = "output_sha256")]
+    _output_sha256: String,
 }
 
 #[cfg(feature = "acacia-animation3d")]

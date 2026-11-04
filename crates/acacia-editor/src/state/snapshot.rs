@@ -110,6 +110,8 @@ pub struct EditorPanelSnapshot {
     /// session snapshot (the state cannot read project source files).
     pub timeline_panel: Option<TimelinePanelView>,
     pub timeline_selection: crate::presentation::timeline::TimelineSelection,
+    /// The open scrub preview of a timeline. `None` when nothing is previewed.
+    pub timeline_preview: Option<super::TimelinePreviewSnapshot>,
     /// The selected animation clip asset, parsed for the Animation panel. `None`
     /// unless the active asset selection is a `SpriteAnimationClip` or
     /// `AnimationClip3D` `.acaciadata`.
@@ -121,6 +123,9 @@ pub struct EditorPanelSnapshot {
     /// selected, and during Play.
     #[cfg(feature = "editor-package-acacia-animation3d")]
     pub clip_preview: Option<crate::clip_preview::ClipPreviewSnapshot>,
+    /// What the selected 3D clip's keys answer to. Populated by the session
+    /// snapshot.
+    pub clip_source: Option<super::ClipSourceView>,
     #[cfg(feature = "editor-package-acacia-animation3d")]
     pub montage_panel: Option<crate::montage_authoring::MontageEditorSnapshot>,
     /// Read-only imported skeleton data, including an explicit failure when its

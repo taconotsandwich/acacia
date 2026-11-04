@@ -1,0 +1,309 @@
+type = "TimelineAsset"
+schema = "acacia.timeline.v1"
+duration = 8
+groups = []
+
+[[bindings]]
+id = "Root"
+kind = "Entity"
+required = true
+
+[[bindings]]
+id = "Track 4"
+kind = "Entity"
+required = true
+
+[[bindings]]
+id = "Track 5"
+kind = "Entity"
+required = true
+
+[[bindings]]
+id = "Track 6"
+kind = "Entity"
+required = true
+
+[[bindings]]
+id = "Root-asset"
+kind = "Asset"
+required = true
+
+[[bindings]]
+id = "time-control"
+kind = "TimeControl"
+required = true
+
+[[bindings]]
+id = "camera"
+kind = "CameraRig"
+required = true
+
+[[bindings]]
+id = "Marked"
+kind = "Entity"
+required = true
+
+[[tracks]]
+id = "track-1"
+name = "Track 1"
+type = "TransformPosition"
+binding = "Root"
+muted = false
+locked = false
+
+[[tracks.clips]]
+id = "clip-1"
+start = 0.0
+duration = 1.0
+interpolation = "Linear"
+keyframes = [
+    { time = 0.0, value = [0.0, 0.0, 0.0] },
+    { time = 0.5, value = [0.0, 0.0, 0.0] },
+    { time = 1.0, value = [0.0, 2.0, 0.0] },
+]
+speed = 2.0
+blend_in = 0.25
+blend_in_curve = "InOutSine"
+post_extrapolation = "Hold"
+
+[[tracks]]
+id = "track-2"
+name = "Track 2"
+type = "TransformRotation"
+binding = "Root"
+muted = false
+locked = false
+
+[[tracks.clips]]
+id = "clip-2"
+start = 0.0
+duration = 1.0
+interpolation = "Linear"
+keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0, 1.0] }, { time = 1.0, value = [0.0, 0.7071067690849304, 0.0, 0.7071067690849304] }]
+
+[[tracks]]
+id = "track-3"
+name = "Track 3"
+type = "TransformScale"
+binding = "Root"
+muted = false
+locked = false
+
+[[tracks.clips]]
+id = "clip-3"
+start = 0.0
+duration = 1.0
+interpolation = "Linear"
+keyframes = [{ time = 0.0, value = [1.0, 1.0, 1.0] }, { time = 1.0, value = [1.5, 1.5, 1.5] }]
+
+[[tracks]]
+id = "track-4"
+name = "Track 4"
+type = "Transform2DPosition"
+binding = "Track 4"
+muted = false
+locked = false
+
+[[tracks.clips]]
+id = "clip-4"
+start = 0.0
+duration = 1.0
+interpolation = "Linear"
+keyframes = [{ time = 0.0, value = [0.0, 0.0] }, { time = 1.0, value = [0.0, 2.0] }]
+
+[[tracks]]
+id = "track-5"
+name = "Track 5"
+type = "Transform2DRotation"
+binding = "Track 5"
+muted = false
+locked = false
+
+[[tracks.clips]]
+id = "clip-5"
+start = 0.0
+duration = 1.0
+interpolation = "Linear"
+keyframes = [{ time = 0.0, value = 0.0 }, { time = 1.0, value = 1.5707963267948966 }]
+
+[[tracks]]
+id = "track-6"
+name = "Track 6"
+type = "Transform2DScale"
+binding = "Track 6"
+muted = false
+locked = false
+
+[[tracks.clips]]
+id = "clip-6"
+start = 0.0
+duration = 1.0
+interpolation = "Linear"
+keyframes = [{ time = 0.0, value = [1.0, 1.0] }, { time = 1.0, value = [1.5, 1.5] }]
+
+[[tracks]]
+id = "track-7"
+name = "Track 7"
+type = "AnimationOverride"
+binding = "Root"
+muted = false
+locked = false
+parameter = "Speed"
+
+[[tracks.clips]]
+id = "clip-7"
+start = 0.0
+duration = 1.0
+interpolation = "Linear"
+keyframes = [{ time = 0.0, value = 0.0 }, { time = 1.0, value = 1.0 }]
+
+[[tracks]]
+id = "track-8"
+name = "Track 8"
+type = "Activation"
+binding = "Root"
+muted = false
+locked = false
+
+[[tracks.clips]]
+id = "clip-8"
+start = 0.0
+duration = 1.0
+active_when_in_clip = true
+
+[[tracks]]
+id = "track-9"
+name = "Track 9"
+type = "Audio"
+binding = "Root"
+muted = false
+locked = false
+
+[[tracks.clips]]
+id = "clip-9"
+start = 0.0
+duration = 1.0
+sound = ""
+
+[[tracks]]
+id = "track-10"
+name = "Track 10"
+type = "MethodCall"
+binding = "Root"
+muted = false
+locked = false
+component = "Door"
+method = "Open"
+
+[[tracks.clips]]
+id = "clip-10"
+start = 0.0
+
+[[tracks]]
+id = "track-11"
+name = "Track 11"
+type = "Control"
+binding = "Root"
+muted = false
+locked = false
+
+[[tracks.clips]]
+id = "clip-11"
+start = 0.0
+duration = 1.0
+binding = "Root-asset"
+mode = "SpawnPrefab"
+
+[[tracks]]
+id = "track-12"
+name = "Track 12"
+type = "NestedTimeline"
+binding = "Root"
+muted = false
+locked = false
+
+[[tracks.clips]]
+id = "clip-12"
+start = 0.0
+duration = 1.0
+binding = "time-control"
+
+[[tracks]]
+id = "track-13"
+name = "Track 13"
+type = "CameraCut"
+binding = "Root"
+muted = false
+locked = false
+
+[[tracks.clips]]
+id = "clip-13"
+start = 0.0
+duration = 1.0
+camera = "camera"
+
+[[tracks]]
+id = "track-14"
+name = "Track 14"
+type = "CameraBlend"
+binding = "Root"
+muted = false
+locked = false
+
+[[tracks.clips]]
+id = "clip-14"
+start = 0.0
+duration = 1.0
+from_camera = "camera"
+to_camera = "camera"
+
+[[tracks]]
+id = "track-15"
+name = "Track 15"
+type = "Playable"
+binding = "Root"
+muted = false
+locked = false
+
+[[tracks.clips]]
+id = "clip-15"
+start = 0.0
+duration = 1.0
+binding = "Root"
+
+[[tracks]]
+id = "track-16"
+name = "Track 16"
+type = "Acacia.Engine.Tests.LampIntensityTrack"
+binding = "Root"
+muted = false
+locked = false
+
+[[tracks.clips]]
+id = "clip-16"
+start = 0.0
+duration = 1.0
+keyframes = [
+    { time = 0.25, value = 0.5 },
+]
+
+[[tracks]]
+id = "track-17"
+name = "Track 17"
+type = "Acacia.Engine.Tests.LampOffsetTrack"
+binding = "Root"
+muted = false
+locked = false
+
+[[tracks.clips]]
+id = "clip-17"
+start = 0.0
+duration = 1.0
+keyframes = []
+
+[[markers]]
+id = "marker-1"
+type = "Signal"
+time = 3.0
+payload = { cue = "door" }
+binding = "Marked"

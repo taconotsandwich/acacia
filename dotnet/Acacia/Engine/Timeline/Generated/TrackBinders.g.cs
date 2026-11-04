@@ -195,6 +195,129 @@ public sealed partial class ActivationBinder : ITrackBinder, ITimelineCheckpoint
 }
 
 /// <summary>
+/// Drives <c>Transform2D.LocalPosition</c> on the resolved target. Sampled from the
+/// active clip's <c>TimelineCurveClip&lt;Vector2&gt;</c> in <c>Evaluate</c>.
+/// </summary>
+public sealed class Transform2DPositionBinder : ITrackBinder<Vector2>, ITimelineCheckpointBinder
+{
+    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
+    /// <summary>Blend pool key: any binder targeting <c>Transform2D.LocalPosition</c>
+    /// participates in the same weighted blend.</summary>
+    public string PropertyPath => "Transform2D.LocalPosition";
+
+    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
+    {
+        if (clip is not TimelineCurveClip<Vector2> typed)
+            throw new ArgumentException("Transform2DPositionBinder requires a TimelineCurveClip<Vector2>.", nameof(clip));
+        Apply(entity, typed.Curve.Sample(localTime));
+    }
+
+    public void Apply(EntityRef entity, Vector2 value)
+    {
+        if (entity.Inner.Bits == 0)
+            throw new InvalidOperationException("Timeline transform target is empty.");
+        if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity.Inner, out var transform) || transform is null)
+            throw new InvalidOperationException("Timeline transform target requires Transform2D.");
+        transform.LocalPosition = value;
+    }
+
+    public bool TryRead(EntityRef entity, out Vector2 value)
+    {
+        if (entity.Inner.Bits != 0
+            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity.Inner, out var transform)
+            && transform is not null)
+        {
+            value = transform.LocalPosition;
+            return true;
+        }
+        value = default;
+        return false;
+    }
+}
+
+/// <summary>
+/// Drives <c>Transform2D.LocalRotation</c> on the resolved target. Sampled from the
+/// active clip's <c>TimelineCurveClip&lt;float&gt;</c> in <c>Evaluate</c>.
+/// </summary>
+public sealed class Transform2DRotationBinder : ITrackBinder<float>, ITimelineCheckpointBinder
+{
+    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
+    /// <summary>Blend pool key: any binder targeting <c>Transform2D.LocalRotation</c>
+    /// participates in the same weighted blend.</summary>
+    public string PropertyPath => "Transform2D.LocalRotation";
+
+    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
+    {
+        if (clip is not TimelineCurveClip<float> typed)
+            throw new ArgumentException("Transform2DRotationBinder requires a TimelineCurveClip<float>.", nameof(clip));
+        Apply(entity, typed.Curve.Sample(localTime));
+    }
+
+    public void Apply(EntityRef entity, float value)
+    {
+        if (entity.Inner.Bits == 0)
+            throw new InvalidOperationException("Timeline transform target is empty.");
+        if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity.Inner, out var transform) || transform is null)
+            throw new InvalidOperationException("Timeline transform target requires Transform2D.");
+        transform.LocalRotation = value;
+    }
+
+    public bool TryRead(EntityRef entity, out float value)
+    {
+        if (entity.Inner.Bits != 0
+            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity.Inner, out var transform)
+            && transform is not null)
+        {
+            value = transform.LocalRotation;
+            return true;
+        }
+        value = default;
+        return false;
+    }
+}
+
+/// <summary>
+/// Drives <c>Transform2D.LocalScale</c> on the resolved target. Sampled from the
+/// active clip's <c>TimelineCurveClip&lt;Vector2&gt;</c> in <c>Evaluate</c>.
+/// </summary>
+public sealed class Transform2DScaleBinder : ITrackBinder<Vector2>, ITimelineCheckpointBinder
+{
+    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
+    /// <summary>Blend pool key: any binder targeting <c>Transform2D.LocalScale</c>
+    /// participates in the same weighted blend.</summary>
+    public string PropertyPath => "Transform2D.LocalScale";
+
+    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
+    {
+        if (clip is not TimelineCurveClip<Vector2> typed)
+            throw new ArgumentException("Transform2DScaleBinder requires a TimelineCurveClip<Vector2>.", nameof(clip));
+        Apply(entity, typed.Curve.Sample(localTime));
+    }
+
+    public void Apply(EntityRef entity, Vector2 value)
+    {
+        if (entity.Inner.Bits == 0)
+            throw new InvalidOperationException("Timeline transform target is empty.");
+        if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity.Inner, out var transform) || transform is null)
+            throw new InvalidOperationException("Timeline transform target requires Transform2D.");
+        transform.LocalScale = value;
+    }
+
+    public bool TryRead(EntityRef entity, out Vector2 value)
+    {
+        if (entity.Inner.Bits != 0
+            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity.Inner, out var transform)
+            && transform is not null)
+        {
+            value = transform.LocalScale;
+            return true;
+        }
+        value = default;
+        return false;
+    }
+}
+
+/// <summary>
 /// Registration entry point for every generated built-in <see cref="ITrackBinder"/>.
 /// Decorated with <c>[ModuleInitializer]</c> so registration runs automatically when
 /// the engine assembly first loads -- no user bootstrap call needed. Calling
@@ -218,5 +341,8 @@ internal static class GeneratedTrackBinders
         TimelineRegistry.Register<MethodCallBinder>(BuiltinTrackTypeId.MethodCall.AsHandle());
         TimelineRegistry.Register<AnimationOverrideBinder>(BuiltinTrackTypeId.AnimationOverride.AsHandle());
         TimelineRegistry.Register<AudioTrackBinder>(BuiltinTrackTypeId.Audio.AsHandle());
+        TimelineRegistry.Register<Transform2DPositionBinder>(BuiltinTrackTypeId.Transform2DPosition.AsHandle());
+        TimelineRegistry.Register<Transform2DRotationBinder>(BuiltinTrackTypeId.Transform2DRotation.AsHandle());
+        TimelineRegistry.Register<Transform2DScaleBinder>(BuiltinTrackTypeId.Transform2DScale.AsHandle());
     }
 }

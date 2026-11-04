@@ -152,6 +152,10 @@ public static partial class TimelineTomlLoader
                     BuildCurveClip<Vector3>(TimelineTomlReaders.ReadVector3, id, startTime, duration, clipEntry),
                 "TransformRotation" =>
                     BuildCurveClip<Quaternion>(TimelineTomlReaders.ReadQuaternion, id, startTime, duration, clipEntry),
+                "Transform2DPosition" or "Transform2DScale" =>
+                    BuildCurveClip<Vector2>(TimelineTomlReaders.ReadVector2, id, startTime, duration, clipEntry),
+                "Transform2DRotation" =>
+                    BuildCurveClip<float>(TimelineTomlReaders.ReadFloat, id, startTime, duration, clipEntry),
                 "AnimationOverride" =>
                     BuildAnimationOverrideClip(id, startTime, duration, trackEntry, clipEntry),
                 "Activation" => BuildActivationClip(id, startTime, duration, trackEntry, clipEntry),

@@ -3,7 +3,7 @@ use crate::presentation::GameViewSize;
 #[cfg(feature = "editor-package-acacia-timeline")]
 use crate::state::TimelinePanelView;
 #[cfg(feature = "editor-package-acacia-animation3d")]
-use crate::state::{AnimationPanelView, SkeletonInspectionView};
+use crate::state::{AnimationPanelView, ClipSourceView, SkeletonInspectionView};
 use crate::{
     recent::{LauncherService, RecentProjectEntry},
     state::EditorPanelSnapshot,
@@ -23,6 +23,8 @@ pub(super) struct FileFacts {
     #[cfg(feature = "editor-package-acacia-animation3d")]
     animation_panel: Option<AnimationPanelView>,
     #[cfg(feature = "editor-package-acacia-animation3d")]
+    clip_source: Option<ClipSourceView>,
+    #[cfg(feature = "editor-package-acacia-animation3d")]
     skeleton_inspection: Option<SkeletonInspectionView>,
     #[cfg(feature = "editor-package-acacia-animation3d")]
     inspector_skeleton_inspection: Option<SkeletonInspectionView>,
@@ -32,13 +34,17 @@ impl FileFacts {
     /// Read the files as they are now.
     pub(super) fn read(session: &EditorSession) -> Self {
         #[cfg(feature = "editor-package-acacia-animation3d")]
-        let (skeleton_inspection, inspector_skeleton_inspection) = {
+        let (clip_source, skeleton_inspection, inspector_skeleton_inspection) = {
             let state = &session.workspace.state;
             let service = session.project_import_service();
             let target = service
                 .as_ref()
                 .map(|service| service.target())
                 .map_err(|error| error.to_string());
+            let clip_source = target
+                .as_ref()
+                .ok()
+                .and_then(|target| crate::project::selected_clip_source(state, target));
             let skeleton = crate::project::selected_skeleton_view(state, target.clone());
             let inspector = state.inspector_asset_id().and_then(|id| {
                 if state.selected_asset().is_some_and(|asset| asset.id == id) {
@@ -47,7 +53,7 @@ impl FileFacts {
                     crate::project::skeleton_view_for_asset(state, &id, target)
                 }
             });
-            (skeleton, inspector)
+            (clip_source, skeleton, inspector)
         };
         Self {
             recent_projects: session.recent_projects.clone(),
@@ -60,6 +66,8 @@ impl FileFacts {
             timeline_panel: crate::project::selected_timeline_view(&session.workspace.state),
             #[cfg(feature = "editor-package-acacia-animation3d")]
             animation_panel: crate::project::selected_animation_view(&session.workspace.state),
+            #[cfg(feature = "editor-package-acacia-animation3d")]
+            clip_source,
             #[cfg(feature = "editor-package-acacia-animation3d")]
             skeleton_inspection,
             #[cfg(feature = "editor-package-acacia-animation3d")]
@@ -78,6 +86,8 @@ impl FileFacts {
             #[cfg(feature = "editor-package-acacia-animation3d")]
             animation_panel: snapshot.animation_panel.clone(),
             #[cfg(feature = "editor-package-acacia-animation3d")]
+            clip_source: snapshot.clip_source.clone(),
+            #[cfg(feature = "editor-package-acacia-animation3d")]
             skeleton_inspection: snapshot.skeleton_inspection.clone(),
             #[cfg(feature = "editor-package-acacia-animation3d")]
             inspector_skeleton_inspection: snapshot.inspector_skeleton_inspection.clone(),
@@ -94,6 +104,7 @@ impl FileFacts {
         #[cfg(feature = "editor-package-acacia-animation3d")]
         {
             snapshot.animation_panel = self.animation_panel;
+            snapshot.clip_source = self.clip_source;
             snapshot.skeleton_inspection = self.skeleton_inspection;
             snapshot.inspector_skeleton_inspection = self.inspector_skeleton_inspection;
         }

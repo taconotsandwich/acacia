@@ -75,6 +75,7 @@ fn push_lane(
         name: name.to_string(),
         value_kind: kind.to_string(),
         summary: format!("{} events", keys.len()),
+        interpolation: String::new(),
         keys,
     });
 }

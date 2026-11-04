@@ -137,6 +137,7 @@ pub use asset_model::{AssetEntry, AssetLifecycleState};
 use command_state::{CommandHistory, EditorCommand, SelectionState, WorldDocumentMetadata};
 #[cfg(test)]
 use component_tables::node_components_active;
+pub(crate) use component_tables::normalize_active_components;
 pub use console::{
     ConsoleEntry, ConsoleLevel, EditorDiagnostic, EditorDiagnosticCode, EditorDiagnosticScope,
     EditorDiagnosticSeverity, console_entries_with_diagnostics,
@@ -194,8 +195,9 @@ pub use snapshot::{ComponentReferenceValues, EditorDirtyState, EditorPanelSnapsh
 pub use snapshot_handle::{PublishedSnapshot, SnapshotHandle};
 pub use tool::{BuiltinTool, ToolEntry, ToolIcon, ToolId, ToolSet};
 pub use views::{
-    AnimationKeyView, AnimationLaneView, AnimationPanelView, TimelineClipView, TimelinePanelView,
-    TimelineSampleEdit, TimelineSampleValue, TimelineTrackView,
+    AnimationKeyView, AnimationLaneView, AnimationPanelView, ClipSourceAction, ClipSourceView,
+    TimelineClipView, TimelineFieldView, TimelineKeyView, TimelineMarkerView, TimelinePanelView,
+    TimelinePreviewSnapshot, TimelineSampleEdit, TimelineSampleValue, TimelineTrackView,
 };
 
 #[derive(Clone, Debug, PartialEq)]

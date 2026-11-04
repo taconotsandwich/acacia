@@ -91,6 +91,8 @@ impl Elements {
             "timeline-tracks",
             "timeline-ticks",
             "timeline-clips",
+            "timeline-key-marks",
+            "timeline-marker-marks",
             "timeline-marker",
             "timeline-playhead-line",
             "animation-ruler",

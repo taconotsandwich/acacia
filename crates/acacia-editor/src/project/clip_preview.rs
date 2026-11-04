@@ -175,6 +175,7 @@ pub(crate) fn focused_clip_view(
                 group: lane.group.clone(),
                 name: lane.name.clone(),
                 value_kind: lane.value_kind.clone(),
+                interpolation: lane.interpolation.clone(),
                 summary: if fits {
                     lane.summary.clone()
                 } else {
@@ -224,6 +225,7 @@ fn push_lane(
         name: name.to_string(),
         value_kind: kind.to_string(),
         summary: format!("{} keys", keys.len()),
+        interpolation: String::new(),
         keys: key_views(&id, index, &keys),
         id,
     });

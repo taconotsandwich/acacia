@@ -123,6 +123,12 @@ mod lifecycle;
 #[path = "project/managed_importers.rs"]
 mod managed_importers;
 pub use managed_importers::{EnvOverrides, editor_dotnet_dir, resolve_editor_dotnet_dir};
+#[cfg(any(
+    feature = "editor-package-acacia-timeline",
+    feature = "editor-package-acacia-animation3d"
+))]
+#[path = "project/curve_keys.rs"]
+mod curve_keys;
 #[path = "project/material_inspector.rs"]
 mod material_inspector;
 #[path = "project/native_plugin_freshness.rs"]
@@ -154,7 +160,8 @@ use animation::animation_clip_inspector_fields;
 pub use animation::create_animation_clip_asset;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 pub(crate) use animation::{
-    animation_clip3d_set_sample_rate, selected_animation_view,
+    animation_clip3d_edit_key, animation_clip3d_set_sample_rate, make_editable_clip_copy,
+    refresh_clip_from_source, selected_animation_view, selected_clip_source,
     sprite_animation_clip_set_key_duration, sprite_animation_clip_set_sample_rate,
 };
 pub use asset_bytes::{
@@ -198,6 +205,11 @@ use build::{
 use build::{resolve_engine_paths, write_directory_build_props_if_available};
 #[cfg(feature = "editor-package-acacia-ui")]
 pub use css_authoring::edit_css_stylesheet_field_journaled;
+#[cfg(any(
+    feature = "editor-package-acacia-timeline",
+    feature = "editor-package-acacia-animation3d"
+))]
+pub use curve_keys::CurveKeyEdit;
 #[cfg(any(
     feature = "editor-package-acacia-animation3d",
     feature = "editor-package-acacia-timeline"
@@ -270,6 +282,10 @@ pub use timeline::create_timeline_asset;
 use timeline::parse_timeline_tracks;
 #[cfg(all(test, feature = "editor-package-acacia-timeline"))]
 use timeline::sample_timeline_table;
+#[cfg(feature = "editor-package-acacia-timeline")]
+pub use timeline::{
+    BUILTIN_TRACK_TYPES, TimelineFieldTarget, timeline_edit_key, timeline_set_field,
+};
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub(crate) use timeline::{
     apply_timeline_sample, sample_selected_timeline, selected_timeline_view,

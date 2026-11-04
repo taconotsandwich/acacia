@@ -19,7 +19,16 @@ pub struct TimelineScrubEnd {
 
 impl RenderCoordinator {
     pub fn reflect_authoring(&self, session: &EditorSession) -> Result<(), String> {
-        if session.play_session_state().is_active() || self.timeline_scrub_active() {
+        if session.play_session_state().is_active() {
+            return Ok(());
+        }
+        if self.timeline_scrub_active() {
+            // The preview holds the viewport until it ends. Whatever changed is
+            // evaluated at the time it shows.
+            #[cfg(feature = "editor-package-acacia-timeline")]
+            if let Some(time) = session.timeline_preview_time() {
+                self.preview_timeline_at(session, time);
+            }
             return Ok(());
         }
         let world = match session.to_node_file() {

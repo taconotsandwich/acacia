@@ -1,5 +1,9 @@
 #[path = "timeline/interaction.rs"]
 mod interaction;
+#[path = "timeline/keys.rs"]
+mod keys;
+#[path = "timeline/preview.rs"]
+mod preview;
 
 use super::{EditorCommandResult, EditorProjectError, EditorRefreshHint, EditorSession, project};
 

@@ -123,6 +123,50 @@ fn transform_binder_reads_the_property_it_writes() {
 }
 
 #[test]
+fn transform2d_binders_drive_the_2d_component_through_its_own_value_types() {
+    let api = parse(
+        r#"
+        [timeline]
+        namespace = "Acacia.Engine.Timeline"
+
+        [[track_types]]
+        name = "Transform2DPosition"
+        target_component = "Transform2D"
+        target_property = "translation"
+        value_type = "Vec2"
+        binder = "Transform2DPositionBinder"
+
+        [[track_types]]
+        name = "Transform2DRotation"
+        target_component = "Transform2D"
+        target_property = "rotation"
+        value_type = "f32"
+        binder = "Transform2DRotationBinder"
+        "#,
+        "test".into(),
+    )
+    .unwrap();
+    let binders = files_by_name(&emit(&api), "TrackBinders.g.cs");
+
+    assert!(binders.contains(
+        "public sealed class Transform2DPositionBinder : ITrackBinder<Vector2>, ITimelineCheckpointBinder"
+    ));
+    assert!(binders.contains("public string PropertyPath => \"Transform2D.LocalPosition\";"));
+    assert!(binders.contains("TimelineCurveClip<Vector2>"));
+    assert!(binders.contains("ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>"));
+    assert!(binders.contains("transform.LocalPosition = value"));
+    assert!(binders.contains("public bool TryRead(EntityRef entity, out Vector2 value)"));
+
+    assert!(binders.contains(
+        "public sealed class Transform2DRotationBinder : ITrackBinder<float>, ITimelineCheckpointBinder"
+    ));
+    assert!(binders.contains("public string PropertyPath => \"Transform2D.LocalRotation\";"));
+    assert!(binders.contains("TimelineCurveClip<float>"));
+    assert!(binders.contains("transform.LocalRotation = value"));
+    assert!(binders.contains("public bool TryRead(EntityRef entity, out float value)"));
+}
+
+#[test]
 fn activation_binder_uses_node_enabled_with_respect_to_active_when_in_clip() {
     let binders = activation_binders();
     assert!(binders.contains("TimelineActivationClip"));

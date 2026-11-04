@@ -71,8 +71,17 @@ pub fn scrub_timeline(
     render: &crate::render_coordinator::RenderCoordinator,
     action: acacia_editor_protocol::routes::TimelineScrubAction,
 ) -> EditorHostResponse {
+    #[cfg(feature = "editor-package-acacia-timeline")]
+    let ended = matches!(
+        action,
+        acacia_editor_protocol::routes::TimelineScrubAction::End
+    );
     let update = render.scrub_timeline(session, action);
     let mut response = update.response;
+    #[cfg(feature = "editor-package-acacia-timeline")]
+    if ended {
+        session.stop_timeline_preview();
+    }
     #[cfg(feature = "editor-package-acacia-timeline")]
     if let Some(time) = update.playhead {
         session.scrub_timeline(time);

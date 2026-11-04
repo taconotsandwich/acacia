@@ -355,8 +355,8 @@ fn timeline_default_authoring_is_split_from_timeline_commands() {
     for token in [
         "pub(super) fn timeline_default_binding_target(",
         "pub(super) fn timeline_scene_transforms(",
-        "pub(super) fn timeline_ensure_binding_slot(",
-        "pub(super) fn timeline_apply_default_keyframes(",
+        "pub(super) fn timeline_ensure_slot(",
+        "pub(super) fn timeline_apply_default_payload(",
         "fn timeline_keyframe_inline(",
         "fn timeline_ramp_keyframes(",
     ] {

@@ -10,6 +10,8 @@ use crate::presentation::{flag, text};
 enum Kind {
     SampleRate,
     Duration,
+    KeyTime,
+    KeyValue,
 }
 
 impl Kind {
@@ -17,6 +19,8 @@ impl Kind {
         match id {
             "animation-sample-rate" => Some(Self::SampleRate),
             "animation-key-duration" => Some(Self::Duration),
+            "animation-key-time-input" => Some(Self::KeyTime),
+            "animation-key-value-input" => Some(Self::KeyValue),
             _ => None,
         }
     }
@@ -41,6 +45,23 @@ impl Kind {
                     .map_or(0.0, |key| key.duration)
                     .to_string(),
                 editable: selection.key_duration_editable,
+            },
+            Self::KeyTime => Field {
+                stamp: selection.duration_stamp.clone(),
+                value: selection
+                    .selected
+                    .as_ref()
+                    .map_or(0.0, |key| key.time)
+                    .to_string(),
+                editable: selection.keys_editable,
+            },
+            Self::KeyValue => Field {
+                stamp: selection.duration_stamp.clone(),
+                value: selection
+                    .selected
+                    .as_ref()
+                    .map_or_else(String::new, |key| key.value.clone()),
+                editable: selection.keys_editable,
             },
         }
     }
@@ -111,6 +132,8 @@ impl Editing {
         for (id, kind) in [
             ("animation-sample-rate", Kind::SampleRate),
             ("animation-key-duration", Kind::Duration),
+            ("animation-key-time-input", Kind::KeyTime),
+            ("animation-key-value-input", Kind::KeyValue),
         ] {
             let field = kind.field(snapshot);
             let value = self
@@ -201,6 +224,8 @@ impl Editing {
         let result = session.command(move |session| match kind {
             Kind::SampleRate => session.edit_animation_sample_rate(&draft.stamp, &draft.value),
             Kind::Duration => session.edit_animation_key_duration(&draft.stamp, &draft.value),
+            Kind::KeyTime => session.edit_animation_key_time(&draft.stamp, &draft.value),
+            Kind::KeyValue => session.edit_animation_key_value(&draft.stamp, &draft.value),
         })?;
         let result = crate::actions::result(result);
         if result.is_err() {

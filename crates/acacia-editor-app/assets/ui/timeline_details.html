@@ -1,0 +1,37 @@
+<html><head><style>
+.timeline-details { display: flex; flex-direction: column; flex-shrink: 0; width: 280px; min-height: 0; overflow-y: auto; gap: 2px; padding: 4px 6px; border-left-width: 1px; border-color: #343434; }
+.timeline-detail-list { display: flex; flex-direction: column; flex-shrink: 0; gap: 2px; }
+.timeline-detail-row { display: flex; align-items: center; flex-shrink: 0; min-height: 24px; gap: 4px; }
+.timeline-detail-row label { flex-shrink: 0; width: 104px; font-size: 11px; color: #9a9a9a; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.timeline-detail-row input { flex-basis: 0; flex-grow: 1; min-width: 40px; }
+.timeline-detail-row .flat-button { flex-shrink: 0; min-width: 22px; min-height: 22px; padding: 0 5px; }
+.timeline-key-row.selected input { border-color: #ffffff; }
+.timeline-key-caption { flex-shrink: 0; font-size: 11px; color: #9a9a9a; padding-top: 4px; }
+.timeline-track-selected { position: absolute; left: 0; top: 0; width: 2px; height: 100%; background-color: #ffffff; pointer-events: none; }
+.timeline-track-select { position: absolute; left: 0; top: 0; width: 186px; height: 100%; background-color: transparent; padding: 0; }
+#timeline-key-marks, #timeline-marker-marks { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: box-none; }
+.timeline-key-mark, .timeline-marker-mark { position: absolute; width: 9px; height: 9px; padding: 0; border-width: 1px; border-color: #ffffff; border-radius: 2px; background-color: #1d1d1d; cursor: ew-resize; }
+.timeline-marker-mark { top: 11px; background-color: #505050; }
+.timeline-key-mark.selected, .timeline-marker-mark.selected { background-color: #ffffff; }
+</style></head><body>
+<ui-template name="timeline-field">
+  <div class="timeline-detail-row" data-item-key="$key"><label data-bind-text="$item.label"></label><input id="timeline-field-value" accessibility-label="Timeline field" data-bind-value="$item.value"><button id="timeline-field-next" class="flat-button" data-action="timeline-field-next" data-bind-visible="$item.has-choices" focusable="false" accessibility-label="Next choice">&gt;</button></div>
+</ui-template>
+<ui-template name="timeline-key">
+  <div class="timeline-detail-row timeline-key-row" data-item-key="$key" data-bind-class="$item.class"><input id="timeline-key-time" accessibility-label="Key time" data-bind-value="$item.time"><input id="timeline-key-value" accessibility-label="Key value" data-bind-value="$item.value"><button id="timeline-key-remove" class="flat-button" data-action="timeline-key-remove" focusable="false" accessibility-label="Remove key">x</button></div>
+</ui-template>
+<ui-template name="timeline-key-mark">
+  <button id="timeline-key-mark" class="timeline-key-mark" data-item-key="$key" data-bind-class="$item.class" focusable="false" accessibility-label="Timeline key"></button>
+</ui-template>
+<ui-template name="timeline-marker-mark">
+  <button id="timeline-marker-mark" class="timeline-marker-mark" data-item-key="$key" data-bind-class="$item.class" focusable="false" accessibility-label="Timeline marker"></button>
+</ui-template>
+<ui-component name="timeline-details">
+  <div id="timeline-details" class="timeline-details" data-bind-visible="timeline-editable">
+    <div id="timeline-fields" class="timeline-detail-list" data-items="timeline-fields" data-item-template="timeline-field"></div>
+    <label id="timeline-key-kind" class="timeline-key-caption" data-bind-visible="timeline-keyed" data-bind-text="timeline-key-kind"></label>
+    <div id="timeline-first-key" class="timeline-detail-row" data-bind-visible="timeline-first-key"><label>First key value</label><input id="timeline-first-key-value" accessibility-label="First key value" data-bind-value="timeline-first-key-value"></div>
+    <div id="timeline-keys" class="timeline-detail-list" data-items="timeline-keys" data-item-template="timeline-key"></div>
+  </div>
+</ui-component>
+</body></html>

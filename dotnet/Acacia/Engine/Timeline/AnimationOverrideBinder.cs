@@ -44,6 +44,8 @@ public sealed partial class AnimationOverrideBinder : ITrackBinder<float>, ITime
             throw new ArgumentException(
                 "AnimationOverrideBinder requires a TimelineAnimationOverrideClip.",
                 nameof(clip));
+        // A curve with no keys has no value to write; sampling it would write 0.
+        if (overrideClip.Curve.Keyframes.Count == 0) return;
         Apply(entity, overrideClip.Curve.Sample(localTime), overrideClip.ParameterName);
     }
 

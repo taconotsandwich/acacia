@@ -70,7 +70,7 @@ fn clip_rect(
     acacia_ui::presentation_element_rect(&app.world, document, item).unwrap()
 }
 
-fn scale(app: &App, entity: acacia_core::Entity) -> f32 {
+pub(super) fn scale(app: &App, entity: acacia_core::Entity) -> f32 {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let ruler = document.element_handle("timeline-ruler").unwrap();
@@ -82,7 +82,7 @@ fn scale(app: &App, entity: acacia_core::Entity) -> f32 {
         / 8.0
 }
 
-fn add_clip(app: &mut App, entity: acacia_core::Entity) {
+pub(super) fn add_clip(app: &mut App, entity: acacia_core::Entity) {
     for id in ["timeline-add-track", "timeline-add-clip"] {
         let point = menus::point(app, entity, id, None);
         click_at(app, point);

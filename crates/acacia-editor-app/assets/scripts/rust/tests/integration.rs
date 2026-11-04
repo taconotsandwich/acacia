@@ -291,6 +291,8 @@ mod shell;
 
 #[path = "editor/timeline.rs"]
 mod timeline;
+#[path = "editor/timeline_keys.rs"]
+mod timeline_keys;
 
 #[path = "editor/animation.rs"]
 mod animation;

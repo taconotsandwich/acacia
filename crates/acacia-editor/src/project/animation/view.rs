@@ -5,6 +5,7 @@ use crate::state::{
     InspectorField, Node,
 };
 
+use super::super::curve_keys::{key_value_text, trim_float};
 use super::super::paths::open_project_dir_from_state;
 use super::super::{
     ANIMATION_CLIP_3D_DATA_TYPE, SPRITE_ANIMATION_CLIP_DATA_TYPE, read_data_document,
@@ -182,17 +183,6 @@ fn format_seconds(value: f64) -> String {
     format!("{} s", trim_float(value))
 }
 
-fn trim_float(value: f64) -> String {
-    let mut text = format!("{value:.6}");
-    while text.contains('.') && text.ends_with('0') {
-        text.pop();
-    }
-    if text.ends_with('.') {
-        text.pop();
-    }
-    if text == "-0" { "0".to_string() } else { text }
-}
-
 fn timeline_number_f64(value: Option<&acacia_binary::Value>) -> f64 {
     value
         .and_then(acacia_binary::Value::as_float)
@@ -209,29 +199,6 @@ fn timeline_number_f64(value: Option<&acacia_binary::Value>) -> f64 {
 /// duration always matches the value authored on disk.
 pub(super) fn timeline_number(value: Option<&acacia_binary::Value>) -> f32 {
     timeline_number_f64(value) as f32
-}
-
-fn animation_curve_key_value(value: Option<&acacia_binary::Value>) -> String {
-    match value {
-        Some(acacia_binary::Value::Array(items)) => {
-            let values = items
-                .iter()
-                .map(|item| match item {
-                    acacia_binary::Value::Float(value) => trim_float(*value),
-                    acacia_binary::Value::Integer(value) => value.to_string(),
-                    acacia_binary::Value::String(value) => value.clone(),
-                    acacia_binary::Value::Boolean(value) => value.to_string(),
-                    _ => String::new(),
-                })
-                .collect::<Vec<_>>();
-            format!("[{}]", values.join(", "))
-        }
-        Some(acacia_binary::Value::Float(value)) => trim_float(*value),
-        Some(acacia_binary::Value::Integer(value)) => value.to_string(),
-        Some(acacia_binary::Value::String(value)) => value.clone(),
-        Some(acacia_binary::Value::Boolean(value)) => value.to_string(),
-        _ => String::new(),
-    }
 }
 
 fn animation_clip3d_curve_keys(
@@ -256,7 +223,7 @@ fn animation_clip3d_curve_keys(
             Some((
                 source_index,
                 timeline_number(keyframe.get("time")),
-                animation_curve_key_value(keyframe.get("value")),
+                key_value_text(keyframe.get("value")),
             ))
         })
         .collect::<Vec<_>>();
@@ -301,6 +268,13 @@ fn animation_clip3d_push_curve_lane(
         name,
         value_kind,
         summary: format!("{} keys", keys.len()),
+        interpolation: curve
+            .and_then(|curve| curve.get("interpolation"))
+            .and_then(|mode| match mode {
+                acacia_binary::Value::String(mode) => Some(mode.clone()),
+                _ => None,
+            })
+            .unwrap_or_else(|| "Linear".to_string()),
         keys,
     });
 }
@@ -416,6 +390,7 @@ fn selected_animation_clip3d_view(
                 name: "Bone Tracks".to_string(),
                 value_kind: "AnimationTrack3D".to_string(),
                 summary: format!("{bone_tracks} tracks"),
+                interpolation: String::new(),
                 keys: Vec::new(),
             },
             AnimationLaneView {
@@ -425,6 +400,7 @@ fn selected_animation_clip3d_view(
                 name: "Morph Tracks".to_string(),
                 value_kind: "AnimationCurve3D".to_string(),
                 summary: format!("{morph_tracks} tracks"),
+                interpolation: String::new(),
                 keys: Vec::new(),
             },
         ];
@@ -496,6 +472,7 @@ fn selected_sprite_animation_clip_view(
         name: "Sprite".to_string(),
         value_kind: "AssetRef<Sprite>".to_string(),
         summary: format!("{} sprite keys", keys.len()),
+        interpolation: String::new(),
         keys,
     }];
     let key_count = lanes.iter().map(|lane| lane.keys.len()).sum::<usize>();

@@ -1,5 +1,5 @@
 <html>
-<head><link rel="ui-component" href="retarget.html"><link rel="ui-component" href="montage.html"><link rel="ui-component" href="graph.html"><link rel="ui-component" href="build.html"><link rel="ui-component" href="activity.html"><link rel="ui-component" href="profiler.html"><link rel="ui-component" href="slider.html"><link rel="ui-component" href="transport.html"><link rel="ui-component" href="game_view.html"><link rel="ui-component" href="tooltip.html"><link rel="stylesheet" href="editor.css"><link rel="stylesheet" href="icons.css"></head>
+<head><link rel="ui-component" href="retarget.html"><link rel="ui-component" href="montage.html"><link rel="ui-component" href="timeline_details.html"><link rel="ui-component" href="graph.html"><link rel="ui-component" href="build.html"><link rel="ui-component" href="activity.html"><link rel="ui-component" href="profiler.html"><link rel="ui-component" href="slider.html"><link rel="ui-component" href="transport.html"><link rel="ui-component" href="game_view.html"><link rel="ui-component" href="tooltip.html"><link rel="stylesheet" href="editor.css"><link rel="stylesheet" href="icons.css"></head>
 <body>
   <ui-template name="declared-tool">
     <button id="declared-tool" data-action="viewport-declared-tool" data-item-key="$key" data-bind-class="$item.state" data-bind-enabled="$item.enabled" focusable="false"><img id="declared-tool-icon" src="project://assets/ui/icons/wrench-screwdriver.png" data-bind-visible="$item.asset"><div id="declared-tool-builtin-icon" class="asset-icon tool-builtin-icon" data-bind-class="$item.builtin-icon" data-bind-visible="$item.builtin"></div><ui-use component="bound-tooltip" text="$item.label"></ui-use></button>
@@ -14,6 +14,8 @@
         <div class="timeline-badge"><img src="project://assets/ui/icons/speaker-x-mark.png" data-bind-visible="$item.muted"></div>
         <div class="timeline-badge"><img src="project://assets/ui/icons/lock-closed.png" data-bind-visible="$item.locked"></div>
       </div>
+      <button id="timeline-track-select" class="timeline-track-select" data-action="timeline-track-select" focusable="false" accessibility-label="Select track"></button>
+      <div class="timeline-track-selected" data-bind-visible="$item.selected"></div>
     </div>
   </ui-template>
   <ui-template name="timeline-tick">
@@ -369,25 +371,38 @@
           <div class="panel-scope scope-header"><label data-bind-text="timeline-title"></label><label data-bind-text="timeline-context"></label></div>
           <div class="timeline-toolbar">
             <label data-bind-text="timeline-status"></label>
+            <button id="timeline-add-marker" class="flat-button" data-action="timeline-add-marker" data-bind-visible="timeline-selected" data-bind-enabled="timeline-editable" focusable="false"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Marker</label><ui-use component="tooltip" text="Add a marker at the playhead"></ui-use></button>
+            <button id="timeline-remove-marker" class="flat-button timeline-icon destructive" data-action="timeline-remove-marker" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-remove-marker" focusable="false" accessibility-label="Remove selected marker"><img src="project://assets/ui/icons/trash.png"><label>Marker</label><ui-use component="tooltip" text="Remove selected marker"></ui-use></button>
+            <button id="timeline-add-key" class="flat-button" data-action="timeline-add-key" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-add-key" focusable="false"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Key</label><ui-use component="tooltip" text="Key the selected clip at the playhead"></ui-use></button>
+            <button id="timeline-remove-track" class="flat-button timeline-icon destructive" data-action="timeline-remove-track" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-remove-track" focusable="false" accessibility-label="Remove selected track"><img src="project://assets/ui/icons/trash.png"><label>Track</label><ui-use component="tooltip" text="Remove the selected track and its clips"></ui-use></button>
+            <input id="timeline-track-type" class="timeline-track-type" accessibility-label="New track type" data-bind-value="timeline-track-type" data-bind-visible="timeline-selected" data-bind-enabled="timeline-editable">
+            <button id="timeline-track-type-next" class="flat-button timeline-icon" data-action="timeline-track-type-next" data-bind-visible="timeline-selected" data-bind-enabled="timeline-editable" focusable="false" accessibility-label="Next track type">&gt;</button>
             <button id="timeline-add-track" class="flat-button" data-action="timeline-add-track" data-bind-visible="timeline-selected" data-bind-enabled="timeline-editable" focusable="false"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Track</label><ui-use component="tooltip" text="Append a new track"></ui-use></button>
             <button id="timeline-add-clip" class="flat-button" data-action="timeline-add-clip" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-add-clip" focusable="false"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Clip</label><ui-use component="tooltip" text="Append a clip to the selected track"></ui-use></button>
             <button id="timeline-remove-clip" class="flat-button timeline-icon destructive" data-action="timeline-remove-clip" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-remove-clip" focusable="false" accessibility-label="Remove selected clip"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Remove selected clip"></ui-use></button>
           </div>
           <label class="empty-state" data-bind-visible="timeline-empty">Select a Timeline asset or a node with a Timeline player.</label>
-          <div id="timeline-ruler" data-bind-visible="timeline-selected">
+          <div class="timeline-body" data-bind-visible="timeline-selected">
+          <div class="timeline-main">
+          <div id="timeline-ruler">
             <div class="timeline-ruler-border"></div>
             <label class="timeline-ruler-caption">Tracks</label>
             <div id="timeline-scrub" focusable="false" accessibility-label="Timeline playhead" data-bind-enabled="timeline-playback"></div>
             <div id="timeline-ticks" data-items="timeline-ticks" data-item-template="timeline-tick"></div>
+            <div id="timeline-marker-marks" data-items="timeline-marker-marks" data-item-template="timeline-marker-mark"></div>
             <div id="timeline-marker" data-bind-visible="timeline-playback"></div>
           </div>
-          <div class="timeline-lanes" data-bind-visible="timeline-selected">
+          <div class="timeline-lanes">
             <div id="timeline-tracks" data-items="timeline-tracks" data-item-template="timeline-track"></div>
             <div id="timeline-clips" data-items="timeline-clips" data-item-template="timeline-clip"></div>
+            <div id="timeline-key-marks" data-items="timeline-key-marks" data-item-template="timeline-key-mark"></div>
             <div id="timeline-playhead-line" data-bind-visible="timeline-playback"></div>
             <label class="empty-state" data-bind-visible="timeline-no-tracks" data-bind-text="timeline-empty-tracks"></label>
           </div>
-          <div class="timeline-transport" data-bind-visible="timeline-selected"><label data-bind-text="timeline-playhead"></label><label class="timeline-duration" data-bind-text="timeline-duration"></label><label class="timeline-counts" data-bind-text="timeline-counts"></label></div>
+          </div>
+          <ui-use component="timeline-details"></ui-use>
+          </div>
+          <div class="timeline-transport" data-bind-visible="timeline-selected"><label data-bind-text="timeline-playhead"></label><label class="timeline-duration" data-bind-text="timeline-duration"></label><label id="timeline-preview-status" class="timeline-counts" data-bind-text="timeline-preview-status"></label><button id="timeline-preview-stop" class="flat-button" data-action="timeline-preview-stop" data-bind-visible="timeline-previewing" focusable="false">Stop Preview</button><label class="timeline-counts" data-bind-text="timeline-counts"></label></div>
         </div>
         <div id="animation-panel" class="panel" focusable="true" tab-index="-1">
           <div class="animation-new" data-bind-visible="animation-new-open"><ui-use component="retarget-new"></ui-use><ui-use component="montage-new"></ui-use></div>
@@ -404,7 +419,9 @@
               <label>Skeleton</label>
               <button id="animation-preview-skeleton" class="flat-button" data-action="animation-preview-skeleton" focusable="false" accessibility-label="Next preview skeleton" data-bind-text="animation-preview-skeleton"></button>
             </div>
-            <label class="animation-status" data-bind-text="animation-status"></label>
+            <button id="animation-source-copy" class="flat-button" data-action="animation-source-copy" data-bind-visible="animation-source-can-copy" focusable="false"><label>Make Editable Copy</label><ui-use component="tooltip" text="Copy these keys to a clip the project owns. Reimport never changes the copy."></ui-use></button>
+            <button id="animation-source-refresh" class="flat-button" data-action="animation-source-refresh" data-bind-visible="animation-source-can-refresh" focusable="false"><label>Refresh from Source</label><ui-use component="tooltip" text="Replace this copy's keys with what the source holds now. Undo brings them back."></ui-use></button>
+            <label id="animation-status" class="animation-status" data-bind-text="animation-status"></label>
             <label class="animation-key-count" data-bind-visible="animation-selected" data-bind-text="animation-key-count"></label>
             <label class="animation-fps" data-bind-visible="animation-selected">FPS</label>
             <input id="animation-sample-rate" accessibility-label="Animation sample rate" data-bind-visible="animation-selected" data-bind-enabled="animation-sample-rate-editable" data-bind-value="animation-sample-rate">
@@ -430,9 +447,14 @@
           <div class="animation-footer" data-bind-visible="animation-has-key">
             <div class="animation-key-details" data-bind-visible="animation-has-key">
               <div class="animation-key-label"><label>Selected key</label><label class="animation-detail-value strong" data-bind-text="animation-key-label"></label></div>
-              <div class="animation-time"><label>Time</label><label class="animation-detail-value" data-bind-text="animation-key-time"></label></div>
+              <div class="animation-time"><label>Time</label><input id="animation-key-time-input" accessibility-label="Animation key time" data-bind-visible="animation-key-time-input-editable" data-bind-value="animation-key-time-input"><label class="animation-detail-value" data-bind-visible="animation-keys-readonly" data-bind-text="animation-key-time"></label></div>
               <div class="animation-duration"><label>Duration</label><input id="animation-key-duration" accessibility-label="Animation key duration" data-bind-visible="animation-key-duration-editable" data-bind-value="animation-key-duration"><label class="animation-detail-value" data-bind-visible="animation-duration-readonly" data-bind-text="animation-key-duration-label"></label></div>
-              <div class="animation-value"><label>Value</label><label class="animation-detail-value" data-bind-text="animation-key-value"></label></div>
+              <div class="animation-value"><label>Value</label><input id="animation-key-value-input" accessibility-label="Animation key value" data-bind-visible="animation-key-value-input-editable" data-bind-value="animation-key-value-input"><label class="animation-detail-value" data-bind-visible="animation-keys-readonly" data-bind-text="animation-key-value"></label></div>
+              <div id="animation-key-actions" class="animation-key-actions" data-bind-visible="animation-keys-editable">
+                <button id="animation-key-add" class="flat-button" data-action="animation-key-add" focusable="false"><label>Add at Playhead</label></button>
+                <button id="animation-key-remove" class="flat-button" data-action="animation-key-remove" focusable="false"><label>Remove</label></button>
+                <button id="animation-key-interpolation" class="flat-button" data-action="animation-key-interpolation" focusable="false"><label data-bind-text="animation-key-interpolation"></label></button>
+              </div>
             </div>
           </div>
         </div>

@@ -16,9 +16,17 @@ use super::{
 
 #[path = "animation/events.rs"]
 mod events;
+#[path = "animation/imported.rs"]
+mod imported;
+#[path = "animation/keys.rs"]
+mod keys;
 #[path = "animation/view.rs"]
 mod view;
 pub(super) use events::push_event_lanes;
+pub(crate) use imported::{
+    make_editable_clip_copy, refresh_clip_from_source, selected_clip_source,
+};
+pub(crate) use keys::animation_clip3d_edit_key;
 pub(super) use view::animation_clip_inspector_fields;
 pub(crate) use view::selected_animation_view;
 

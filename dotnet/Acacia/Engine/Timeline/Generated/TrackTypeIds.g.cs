@@ -36,6 +36,12 @@ public enum BuiltinTrackTypeId : uint
     AnimationOverride = 11,
     /// <summary>Built-in Audio binder.</summary>
     Audio = 12,
+    /// <summary>Drives `Transform2D.translation` (Vec2) on the resolved target.</summary>
+    Transform2DPosition = 13,
+    /// <summary>Drives `Transform2D.rotation` (f32) on the resolved target.</summary>
+    Transform2DRotation = 14,
+    /// <summary>Drives `Transform2D.scale` (Vec2) on the resolved target.</summary>
+    Transform2DScale = 15,
 }
 
 /// <summary>Convenience conversions between the generated enum and the typed handle.</summary>

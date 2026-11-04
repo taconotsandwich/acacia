@@ -34,6 +34,7 @@ fn animation_lane(
         name: name.to_string(),
         value_kind: value_kind.to_string(),
         summary: format!("{} keys", keys.len()),
+        interpolation: "Linear".to_string(),
         keys,
     }
 }
