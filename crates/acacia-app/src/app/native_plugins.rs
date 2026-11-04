@@ -7,6 +7,42 @@ use acacia_ecs::Resource;
 
 use super::App;
 
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "native-plugin-dylib",
+    feature = "profiler"
+))]
+mod profiler_service {
+    use core::ffi::{CStr, c_char};
+
+    use acacia_dylib::ProfilerV1;
+
+    static PROFILER: ProfilerV1 = ProfilerV1 {
+        begin_scope,
+        end_scope,
+    };
+
+    /// # Safety
+    /// `name` must be null or a valid NUL-terminated string.
+    unsafe extern "C" fn begin_scope(name: *const c_char) {
+        if name.is_null() {
+            acacia_profiler::begin("native plugin");
+        } else {
+            // SAFETY: `name` is non-null, and this function's `# Safety` section
+            // requires it to be NUL-terminated; it is copied before this returns.
+            acacia_profiler::begin(&unsafe { CStr::from_ptr(name) }.to_string_lossy());
+        }
+    }
+
+    unsafe extern "C" fn end_scope() {
+        acacia_profiler::end();
+    }
+
+    pub(super) fn offer() {
+        acacia_dylib::register_service(acacia_dylib::PROFILER_SERVICE, 1, &PROFILER);
+    }
+}
+
 /// Newtype wrapper to implement Resource for FunctionRegistry.
 #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
 pub struct DylibRegistry(pub acacia_dylib::FunctionRegistry);
@@ -93,6 +129,8 @@ impl App {
                 name: import_name.into(),
             });
         }
+        #[cfg(feature = "profiler")]
+        profiler_service::offer();
         if self.world.get_resource::<PluginLibraries>().is_none() {
             self.world.insert_resource(PluginLibraries::default());
         }

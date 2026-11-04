@@ -35,8 +35,9 @@ pub mod registry;
 pub mod watcher;
 
 pub use abi::{
-    LibMeta, NativePluginEntry, PLUGIN_ABI, PLUGIN_ENTRY_PREFIX, PLUGIN_LOAD_FAILED, PLUGIN_OK,
-    PluginExport, PluginHost, PluginInfo,
+    LOG_DEBUG, LOG_ERROR, LOG_INFO, LOG_SERVICE, LOG_TRACE, LOG_WARN, LibMeta, LogV1,
+    NativePluginEntry, PLUGIN_ABI, PLUGIN_ENTRY_PREFIX, PLUGIN_LOAD_FAILED, PLUGIN_OK,
+    PROFILER_SERVICE, PluginExport, PluginHost, PluginInfo, ProfilerV1,
 };
 #[cfg(feature = "library")]
 pub use dynamic::DynamicLibrary;

@@ -6,7 +6,7 @@
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, AtomicU32, Ordering};
 
-use acacia_dylib::{export_plugin, PluginHost};
+use acacia_dylib::{export_plugin, LogV1, PluginHost, LOG_SERVICE, LOG_WARN};
 
 /// Layout shared with `plugin_lifecycle.rs`, offered as the
 /// `acacia.test_lifecycle` service at version 1.
@@ -43,6 +43,13 @@ fn on_load(host: &PluginHost) -> Result<(), String> {
         _ => {}
     }
     LOAD_CALLS.fetch_add(1, Ordering::Relaxed);
+    // SAFETY: as above, with a NUL-terminated name.
+    let log = unsafe { (host.get_service)(LOG_SERVICE.as_ptr(), 1) }.cast::<LogV1>();
+    // SAFETY: every host offers a `'static` `LogV1` as `acacia.log` version 1.
+    let log = unsafe { log.as_ref() }.ok_or("the host has no log service")?;
+    // SAFETY: `write` is the host's own function, and the message is a
+    // NUL-terminated literal.
+    unsafe { (log.write)(LOG_WARN, c"lifecycle-plugin logged in load".as_ptr()) };
     let name = c"acacia.test_value".as_ptr();
     // SAFETY: as above, with a NUL-terminated name.
     let table = unsafe { (host.get_service)(name, 1) }.cast::<i32>();

@@ -29,6 +29,22 @@ unsafe extern "C" fn unregister(name: *const u8, len: i32) {
 }
 
 fn fixture() -> (tempfile::TempDir, PathBuf) {
+    let dependency = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../acacia-dylib");
+    let source =
+        std::fs::read_to_string(dependency.join("tests/fixtures/error-plugin/src/lib.rs")).unwrap();
+    build_plugin(&format!(
+        "{source}\n{}",
+        r#"
+static VALUE: core::sync::atomic::AtomicI32 = core::sync::atomic::AtomicI32::new(0);
+#[unsafe(no_mangle)]
+pub extern "C" fn fixture_exchange(value: i32) -> i32 {
+    VALUE.swap(value, core::sync::atomic::Ordering::Relaxed)
+}
+"#
+    ))
+}
+
+fn build_plugin(source: &str) -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::tempdir().unwrap();
     let dependency = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../acacia-dylib")
@@ -36,22 +52,7 @@ fn fixture() -> (tempfile::TempDir, PathBuf) {
         .unwrap();
     let manifest = dir.path().join("Cargo.toml");
     std::fs::create_dir(dir.path().join("src")).unwrap();
-    let source =
-        std::fs::read_to_string(dependency.join("tests/fixtures/error-plugin/src/lib.rs")).unwrap();
-    std::fs::write(
-        dir.path().join("src/lib.rs"),
-        format!(
-            "{source}\n{}",
-            r#"
-static VALUE: core::sync::atomic::AtomicI32 = core::sync::atomic::AtomicI32::new(0);
-#[unsafe(no_mangle)]
-pub extern "C" fn fixture_exchange(value: i32) -> i32 {
-    VALUE.swap(value, core::sync::atomic::Ordering::Relaxed)
-}
-"#
-        ),
-    )
-    .unwrap();
+    std::fs::write(dir.path().join("src/lib.rs"), source).unwrap();
     std::fs::write(
         &manifest,
         format!(
@@ -226,6 +227,44 @@ fn managed_plugin_without_reload_loads_from_read_only_directory() {
             path.canonicalize().unwrap()
         );
     });
+}
+
+#[test]
+#[cfg(feature = "profiler")]
+fn a_plugin_loaded_through_the_app_can_profile() {
+    let (_directory, path) = build_plugin(
+        r#"
+use acacia_dylib::{export_plugin, PluginHost, ProfilerV1, PROFILER_SERVICE};
+
+fn on_load(host: &PluginHost) -> Result<(), String> {
+    // SAFETY: `get_service` is the host's own function, and the name is a C string.
+    let table = unsafe { (host.get_service)(PROFILER_SERVICE.as_ptr(), 1) };
+    // SAFETY: a host that offers the service offers a `'static` `ProfilerV1`.
+    let profiler = unsafe { table.cast::<ProfilerV1>().as_ref() }.ok_or("no profiler service")?;
+    // SAFETY: both are the host's own functions, and the name is a C string.
+    unsafe {
+        (profiler.begin_scope)(c"plugin_scope".as_ptr());
+        (profiler.end_scope)();
+    }
+    Ok(())
+}
+
+export_plugin! {
+    name: "profiled_plugin",
+    version: "0.1.0",
+    exports: [],
+    load: on_load,
+}
+"#,
+    );
+
+    App::new().load_dylib_plugin("profiled", &path).unwrap();
+
+    let spans = acacia_profiler::take_spans();
+    assert!(
+        spans.iter().any(|span| span.name == "plugin_scope"),
+        "the plugin's scope should reach the engine's profiler: {spans:?}"
+    );
 }
 
 #[test]

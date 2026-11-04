@@ -4,7 +4,9 @@
 use core::ffi::{CStr, c_char, c_void};
 use std::sync::RwLock;
 
-use crate::abi::{PLUGIN_ABI, PluginHost};
+use crate::abi::{
+    LOG_DEBUG, LOG_ERROR, LOG_SERVICE, LOG_TRACE, LOG_WARN, LogV1, PLUGIN_ABI, PluginHost,
+};
 
 struct Service {
     name: &'static CStr,
@@ -38,6 +40,9 @@ unsafe extern "C" fn get_service(name: *const c_char, version: u32) -> *const c_
     // SAFETY: `name` is non-null, and this function's `# Safety` section requires
     // it to be NUL-terminated; it is only compared while borrowed here.
     let name = unsafe { CStr::from_ptr(name) };
+    if name == LOG_SERVICE && version == 1 {
+        return core::ptr::from_ref(&LOG).cast();
+    }
     let services = SERVICES
         .read()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -60,6 +65,26 @@ unsafe extern "C" fn set_error(message: *const c_char) {
     // requires it to be NUL-terminated; it is copied before this returns.
     let message = unsafe { CStr::from_ptr(message) };
     crate::set_last_error(message.to_string_lossy());
+}
+
+static LOG: LogV1 = LogV1 { write: log_write };
+
+/// # Safety
+/// `message` must be null or a valid NUL-terminated string.
+unsafe extern "C" fn log_write(level: i32, message: *const c_char) {
+    if message.is_null() {
+        return;
+    }
+    // SAFETY: `message` is non-null, and this function's `# Safety` section
+    // requires it to be NUL-terminated; it is only read before this returns.
+    let message = unsafe { CStr::from_ptr(message) }.to_string_lossy();
+    match level {
+        LOG_ERROR => tracing::error!(target: "acacia_plugin", "{message}"),
+        LOG_WARN => tracing::warn!(target: "acacia_plugin", "{message}"),
+        LOG_DEBUG => tracing::debug!(target: "acacia_plugin", "{message}"),
+        LOG_TRACE => tracing::trace!(target: "acacia_plugin", "{message}"),
+        _ => tracing::info!(target: "acacia_plugin", "{message}"),
+    }
 }
 
 pub(crate) static HOST: PluginHost = PluginHost {

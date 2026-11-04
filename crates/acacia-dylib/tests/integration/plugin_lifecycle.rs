@@ -1,6 +1,6 @@
 use std::path::PathBuf;
-use std::sync::MutexGuard;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use acacia_dylib::{DylibError, FunctionRegistry, PLUGIN_LOAD_FAILED};
 
@@ -30,6 +30,7 @@ static CONTROL: Control = Control {
 /// tests out while one drives it.
 struct LifecycleFixture {
     dylib: PathBuf,
+    _directory: tempfile::TempDir,
     _gate: MutexGuard<'static, ()>,
 }
 
@@ -39,8 +40,16 @@ impl LifecycleFixture {
         CONTROL.load_mode.store(LOAD, Ordering::Relaxed);
         CONTROL.unloaded.store(false, Ordering::Relaxed);
         acacia_dylib::register_service(c"acacia.test_lifecycle", 1, &CONTROL);
+        // A copy per test: a leaked image stays mapped, and opening its file again
+        // would hand back that image with its state.
+        let directory = tempfile::tempdir().expect("create temporary directory");
+        let dylib = directory
+            .path()
+            .join(acacia_dylib::dylib_filename("lifecycle-plugin"));
+        std::fs::copy(build_fixture("lifecycle-plugin"), &dylib).expect("copy the fixture plugin");
         Self {
-            dylib: build_fixture("lifecycle-plugin"),
+            dylib,
+            _directory: directory,
             _gate: gate,
         }
     }
@@ -128,6 +137,44 @@ fn services_are_found_by_name_and_version() {
             .unwrap();
         assert!(!wrong_version(), "another version is another service");
     }
+}
+
+#[test]
+fn a_plugin_logs_through_the_host() {
+    #[derive(Clone, Default)]
+    struct Captured(Arc<Mutex<Vec<u8>>>);
+
+    impl std::io::Write for Captured {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    let fixture = LifecycleFixture::new();
+    let captured = Captured::default();
+    let writer = captured.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_ansi(false)
+        .with_writer(move || writer.clone())
+        .finish();
+    let mut registry = FunctionRegistry::new();
+
+    let _library = tracing::subscriber::with_default(subscriber, || {
+        // SAFETY: `fixture.dylib` is a fixture this workspace built from trusted
+        // `export_plugin!` code.
+        unsafe { registry.load(&fixture.dylib) }.expect("load should succeed")
+    });
+
+    let output = String::from_utf8(captured.0.lock().unwrap().clone()).unwrap();
+    assert!(
+        output.contains("WARN") && output.contains("lifecycle-plugin logged in load"),
+        "the plugin's message and level should reach the host's log: {output:?}"
+    );
 }
 
 #[test]

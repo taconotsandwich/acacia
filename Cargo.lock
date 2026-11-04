@@ -772,6 +772,8 @@ dependencies = [
  "spin 0.12.3",
  "tempfile",
  "thiserror 2.0.21",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

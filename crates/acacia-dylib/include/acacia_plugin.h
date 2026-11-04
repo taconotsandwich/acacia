@@ -76,6 +76,29 @@ typedef struct acacia_plugin_host {
     void (*set_error)(const char* message);
 } acacia_plugin_host;
 
+/* The logging service, version 1. Every host offers it. An unknown level logs
+ * as ACACIA_LOG_INFO. */
+#define ACACIA_LOG_SERVICE "acacia.log"
+#define ACACIA_LOG_ERROR 0
+#define ACACIA_LOG_WARN 1
+#define ACACIA_LOG_INFO 2
+#define ACACIA_LOG_DEBUG 3
+#define ACACIA_LOG_TRACE 4
+
+typedef struct acacia_log_v1 {
+    void (*write)(int32_t level, const char* message);
+} acacia_log_v1;
+
+/* The profiler service, version 1. Absent in the import worker, and when the
+ * engine was built without its profiler. Scopes nest per thread, so a scope ends
+ * on the thread that began it. */
+#define ACACIA_PROFILER_SERVICE "acacia.profiler"
+
+typedef struct acacia_profiler_v1 {
+    void (*begin_scope)(const char* name);
+    void (*end_scope)(void);
+} acacia_profiler_v1;
+
 typedef struct acacia_plugin_export {
     const char* name;
     acacia_plugin_fn function;

@@ -13,12 +13,15 @@ ACACIA_PLUGIN_API int32_t c_plugin_load_calls(void) {
 }
 
 static int32_t c_plugin_load(const acacia_plugin_host* host) {
+    const acacia_log_v1* log = host->get_service(ACACIA_LOG_SERVICE, 1);
     if (host->struct_size < sizeof(acacia_plugin_host) ||
         host->abi_version != ACACIA_PLUGIN_ABI ||
-        host->get_service("acacia.no_such_service", 1) != NULL) {
+        host->get_service("acacia.no_such_service", 1) != NULL ||
+        log == NULL) {
         host->set_error("c_plugin got an unexpected host");
         return 1;
     }
+    log->write(ACACIA_LOG_INFO, "c_plugin loaded");
     load_calls += 1;
     return ACACIA_PLUGIN_OK;
 }

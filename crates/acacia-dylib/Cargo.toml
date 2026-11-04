@@ -12,7 +12,7 @@ library = [
     "dep:libloading",
     "dep:thiserror",
 ]
-loader = ["library"]
+loader = ["library", "dep:tracing"]
 host-symbol = []
 importer-validation = ["std", "dep:object", "dep:thiserror"]
 hot-reload = ["loader", "dep:acacia-fs"]
@@ -36,9 +36,12 @@ serde_json = { workspace = true, optional = true }
 spin = { version = "=0.12.3", default-features = false, features = ["mutex", "spin_mutex"] }
 tempfile = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }
 
 [dev-dependencies]
 insta = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
 # The `hot-reload` watcher unit tests need a real directory on disk to watch.
 # They are the only users, so this stays a dev-dependency: it keeps `tempfile`
 # out of the `hot-reload` feature graph, which does ship in dev player builds.
