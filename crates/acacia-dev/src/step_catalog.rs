@@ -76,6 +76,7 @@ pub(crate) const RESOURCES: &[&str] = &[
     "acacia-acceptance-bin",
     "acacia-bindgen-bin",
     "acacia-cli-bin",
+    "acacia-dev-bundle-bin",
     "acacia-dev-test-bin",
     "acacia-video-fixtures-bin",
     "dotnet-output",
