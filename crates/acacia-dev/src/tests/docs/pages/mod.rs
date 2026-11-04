@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use super::{super::Language, *};
+use super::*;
 
 fn entry(language: Language, group: &str, name: &str, path: &str, page: &str) -> Entry {
     Entry {
@@ -15,6 +15,12 @@ fn entry(language: Language, group: &str, name: &str, path: &str, page: &str) ->
 
 fn csharp(path: &str, page: &str) -> Entry {
     entry(Language::CSharp, "A.B", path, &format!("A.B.{path}"), page)
+}
+
+fn of_kind(kind: &str, name: &str) -> Entry {
+    let mut listed = csharp(name, &format!("api/csharp/A.B/{name}.md"));
+    listed.kind = kind.to_string();
+    listed
 }
 
 fn temporary_source() -> PathBuf {
@@ -80,10 +86,14 @@ fn a_page_names_what_it_documents() {
         "acacia_ecs::world::Id",
         "api/rust/acacia_ecs/world/type_alias.Id.md",
     ));
-    assert!(page.starts_with("# `Id`\n"), "{page}");
-    assert!(page.contains("- Kind: type alias\n"), "{page}");
-    assert!(page.contains("- Crate: `acacia_ecs`\n"), "{page}");
-    assert!(page.contains("- Path: `acacia_ecs::world::Id`\n"), "{page}");
+    assert_eq!(
+        page,
+        "<span class=\"api-crumbs\">[Rust](../../../../api/rust.md) / \
+         [acacia_ecs](../../../../api/rust/acacia_ecs.md)</span>\n\n\
+         # `Id`\n\n\
+         <span class=\"api-kind\">type alias</span> `acacia_ecs::world::Id`\n\n\
+         Content to be determined.\n"
+    );
 }
 
 #[test]
@@ -102,14 +112,88 @@ fn the_sidebar_lists_each_language_and_group_once_with_relative_labels() {
     assert_eq!(
         summary,
         "# Summary\n\n[Engine API](index.md)\n\n\
-         # C#\n\n\
+         [C#](api/csharp.md)\n\n\
+         [Rust](api/rust.md)\n\n\
+         # Namespaces\n\n\
          - [`A.B`](api/csharp/A.B.md)\n\
          \x20 - [`Outer<T>.Inner`](api/csharp/A.B/Outer-1.Inner.md)\n\
          \x20 - [`Plain`](api/csharp/A.B/Plain.md)\n\n\
-         # Rust\n\n\
+         # Engine crates\n\n\
          - [`acacia_ecs`](api/rust/acacia_ecs.md)\n\
          \x20 - [`world::Id`](api/rust/acacia_ecs/world/type_alias.Id.md)\n"
     );
+}
+
+#[test]
+fn only_a_group_past_the_limit_splits_its_sidebar_list_by_kind() {
+    let group = |count: usize| {
+        (0..count)
+            .map(|index| of_kind("class", &format!("T{index}")))
+            .collect::<Vec<_>>()
+    };
+
+    let at_limit = render_summary(&group(KIND_FOLDER_MIN));
+    assert!(!at_limit.contains("[Classes]()"), "{at_limit}");
+
+    let past_limit = render_summary(&group(KIND_FOLDER_MIN + 1));
+    assert!(
+        past_limit.contains("  - [Classes]()\n    - [`T0`](api/csharp/A.B/T0.md)\n"),
+        "{past_limit}"
+    );
+}
+
+#[test]
+fn a_group_page_lists_its_entries_in_kind_order_with_unknown_kinds_last() {
+    let page = render_group(&[
+        of_kind("widget", "Alpha"),
+        of_kind("struct", "Beta"),
+        of_kind("class", "Gamma"),
+    ]);
+    assert_eq!(
+        page,
+        "# `A.B`\n\nC# namespace, 3 APIs.\n\n\
+         ## Classes\n\n- [`Gamma`](A.B/Gamma.md)\n\n\
+         ## Structs\n\n- [`Beta`](A.B/Beta.md)\n\n\
+         ## widget\n\n- [`Alpha`](A.B/Alpha.md)\n"
+    );
+}
+
+#[test]
+fn the_script_crate_comes_ahead_of_the_engine_crates() {
+    let source = temporary_source();
+    let item = |group: &str| {
+        entry(
+            Language::Rust,
+            group,
+            "Id",
+            &format!("{group}::Id"),
+            &format!("api/rust/{group}/type_alias.Id.md"),
+        )
+    };
+
+    write_site(&source, vec![item("acacia_ecs"), item(SCRIPT_LIB)]).unwrap();
+
+    assert_eq!(
+        fs::read_to_string(source.join("api/rust.md")).unwrap(),
+        "# Rust\n\n2 APIs.\n\n\
+         ## Script API\n\n- [`acacia_script_rs`](rust/acacia_script_rs.md): 1\n\n\
+         ## Engine crates\n\n- [`acacia_ecs`](rust/acacia_ecs.md): 1\n"
+    );
+    let summary = fs::read_to_string(source.join("SUMMARY.md")).unwrap();
+    let script = summary.find("# Script API").unwrap();
+    assert!(
+        script < summary.find("# Engine crates").unwrap(),
+        "{summary}"
+    );
+    fs::remove_dir_all(&source).unwrap();
+}
+
+#[test]
+fn a_namespace_label_drops_the_shared_root() {
+    assert_eq!(group_label("Acacia.Engine"), "Engine");
+    assert_eq!(group_label("Acacia.Engine.UI"), "UI");
+    assert_eq!(group_label("Acacia.EngineTools"), "Acacia.EngineTools");
+    assert_eq!(group_label("acacia_ecs"), "acacia_ecs");
 }
 
 #[test]
@@ -136,6 +220,7 @@ fn writing_replaces_old_pages_and_leaves_the_rest_of_the_source() {
     assert!(!source.join("api/csharp/Old").exists());
     assert!(source.join("api/csharp/A.B/Foo.md").is_file());
     assert!(source.join("api/csharp/A.B.md").is_file());
+    assert!(source.join("api/csharp.md").is_file());
     assert!(source.join("SUMMARY.md").is_file());
     fs::remove_dir_all(&source).unwrap();
 }

@@ -22,6 +22,9 @@ const FACADE: &str = "acacia";
 /// Not a dependency of the facade: scripts depend on it directly.
 const SCRIPT_CRATE: &str = "acacia-script-rs";
 
+/// The script crate's library, which the site lists apart from the engine's.
+pub(super) const SCRIPT_LIB: &str = "acacia_script_rs";
+
 pub(super) fn entries(root: &Path, work: &Path) -> Result<Vec<Entry>, String> {
     let metadata = workspace_metadata(root)?;
     let crates = documented_crates(&metadata)?;
@@ -69,6 +72,9 @@ fn documented_crates(metadata: &Metadata) -> Result<BTreeMap<String, String>, St
         .map(|dependency| dependency.name.as_str());
     for name in dependencies.chain([FACADE, SCRIPT_CRATE]) {
         crates.insert(name.to_string(), lib_name(find(name)?)?);
+    }
+    if crates.get(SCRIPT_CRATE).map(String::as_str) != Some(SCRIPT_LIB) {
+        return Err(format!("{SCRIPT_CRATE}'s library is not {SCRIPT_LIB}"));
     }
     Ok(crates)
 }
