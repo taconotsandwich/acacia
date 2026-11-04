@@ -29,9 +29,12 @@ impl Playback {
             remaining: usize::MAX,
             count: 0,
         };
+        if !self.has_callbacks {
+            return;
+        }
         self.visit_callbacks(from, to, include_from, &mut sink)
             .expect("preflight bounded deliveries");
-        if self.nodes[0].has_callbacks && to >= self.callback_position {
+        if to >= self.callback_position {
             self.skip_callbacks_through(to);
         }
     }
@@ -59,7 +62,7 @@ impl Playback {
         include_from: bool,
         output: &mut CallbackSink<'_>,
     ) -> Result<(), TweenError> {
-        if !self.nodes[0].has_callbacks || to < self.callback_position {
+        if !self.has_callbacks || to < self.callback_position {
             return Ok(());
         }
         let include_from = include_from && !self.callbacks_started;

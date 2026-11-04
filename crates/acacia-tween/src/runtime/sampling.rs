@@ -2,7 +2,10 @@ use super::{
     playback::{NodeContent, NodeTime, Playback},
     target::ResolvedTarget,
 };
-use crate::{TweenCycleMode, TweenOutcome, TweenValue, time::sample_cycles};
+use crate::{
+    TweenCycleMode, TweenOutcome, TweenValue,
+    time::{remainder, sample_cycles},
+};
 use acacia_ecs::World;
 
 impl Playback {
@@ -138,7 +141,7 @@ impl Playback {
             let content = if sample.completed {
                 node.duration
             } else {
-                active_time % node.duration
+                remainder(active_time, node.duration)
             };
             let mut time = NodeTime {
                 content: if reverse {
@@ -154,7 +157,7 @@ impl Playback {
                 let progress = if sample.completed {
                     1.
                 } else {
-                    (active_time % node.duration) / node.duration
+                    remainder(active_time, node.duration) / node.duration
                 };
                 let fraction = if reverse { 1. - progress } else { progress };
                 time.content =
@@ -220,7 +223,9 @@ impl Playback {
                     value = incremental(value, *from, *to, time.cycle)
                         .ok_or(TweenOutcome::BindingInvalidated)?;
                 }
-                value = self.apply_group_offsets(index, value, None)?;
+                if !node.offsets.is_empty() {
+                    value = self.apply_group_offsets(index, value, None)?;
+                }
                 visit(index, target, value)?;
             }
         }

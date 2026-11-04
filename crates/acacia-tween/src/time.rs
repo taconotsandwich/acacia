@@ -19,11 +19,34 @@ pub(crate) fn sample_cycles(elapsed: f64, duration: f64, legs: Option<u64>) -> C
             };
         }
     }
-    let crossed = (elapsed / duration).floor();
+    // Casting saturates negatives to zero, which is where a floor would land too.
+    let crossed = (elapsed / duration) as u64;
     CycleSample {
-        leg: crossed as u64,
-        completed_legs: crossed as u64,
-        progress: ((elapsed % duration) / duration) as f32,
+        leg: crossed,
+        completed_legs: crossed,
+        progress: (remainder(elapsed, duration) / duration) as f32,
         completed: false,
+    }
+}
+
+/// The leg `sample_cycles` would report, without computing its progress.
+#[inline]
+pub(crate) fn cycle_leg(elapsed: f64, duration: f64, legs: Option<u64>) -> u64 {
+    if let Some(legs) = legs {
+        if duration == 0.0 || elapsed >= duration * legs as f64 {
+            return legs - 1;
+        }
+    }
+    (elapsed / duration) as u64
+}
+
+/// `elapsed % duration`, skipping the library call inside the first cycle,
+/// where the remainder is exactly `elapsed`.
+#[inline]
+pub(crate) fn remainder(elapsed: f64, duration: f64) -> f64 {
+    if (0.0..duration).contains(&elapsed) {
+        elapsed
+    } else {
+        elapsed % duration
     }
 }

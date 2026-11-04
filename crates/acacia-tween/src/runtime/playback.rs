@@ -10,7 +10,7 @@ use crate::{
     id::TweenId,
     lifecycle::TweenOutcome,
     settings::{TweenCycleMode, TweenSettings},
-    time::sample_cycles,
+    time::{cycle_leg, sample_cycles},
     value::TweenValue,
 };
 
@@ -91,6 +91,12 @@ pub(super) struct Playback {
     pub has_warps: bool,
     guarded_by_structure: bool,
     checked_at_epoch: Option<u64>,
+    /// Root facts every pass over the live roots asks for. Keeping them here
+    /// lets those passes stay in the arena instead of visiting each root's nodes.
+    pub(super) clock: crate::TweenClock,
+    pub(super) phase: crate::TweenUpdatePhase,
+    pub(super) has_callbacks: bool,
+    root_duration: f64,
     /// Leaves still to claim their targets. Once zero, a step has nothing to activate.
     pub(super) pending_activations: usize,
     /// Whether any node has released ownership and may still need its final write.
@@ -167,6 +173,13 @@ impl Playback {
         times.resize(count, None);
         capture_order.reserve(count * 2);
         ordered_writes.reserve(writes);
+        let root = &nodes[0];
+        let (clock, phase, has_callbacks) = (
+            root.settings.clock,
+            root.settings.update_phase,
+            root.has_callbacks,
+        );
+        let root_duration = total_duration(root);
         if preview {
             activation_order.extend(nodes.iter().enumerate().filter_map(|(i, node)| {
                 matches!(node.content, NodeContent::Leaf { .. }).then_some(i)
@@ -196,6 +209,10 @@ impl Playback {
             has_warps,
             guarded_by_structure,
             checked_at_epoch: None,
+            clock,
+            phase,
+            has_callbacks,
+            root_duration,
             pending_activations,
             has_end_candidates: false,
         };
@@ -334,8 +351,8 @@ impl Playback {
     ) -> bool {
         !self.paused
             && self.time_scale > 0.0
-            && self.nodes[0].settings.clock == clock
-            && self.nodes[0].settings.update_phase == phase
+            && self.clock == clock
+            && self.phase == phase
             && self.interruption().is_none()
     }
 
@@ -393,6 +410,7 @@ impl Playback {
                     .fold(0.0, f64::max);
             }
         }
+        self.root_duration = total_duration(&self.nodes[0]);
         self.rebuild_captures();
         self.duration()
     }
@@ -416,6 +434,7 @@ impl Playback {
                 node.settings.time_scale = scale;
                 node.duration = duration;
             }
+            self.root_duration = total_duration(&self.nodes[0]);
             self.rebuild_captures();
             self.capture_cursor = cursor;
             return Err(error);
@@ -423,13 +442,9 @@ impl Playback {
         Ok(duration)
     }
 
+    #[inline]
     pub fn duration(&self) -> f64 {
-        let root = &self.nodes[0];
-        if root.settings.repeat.legs == 0 {
-            f64::INFINITY
-        } else {
-            root.settings.delay + root.duration * root.settings.repeat.legs as f64
-        }
+        self.root_duration
     }
 
     pub fn restore_baseline(&mut self, world: &mut World) -> Result<(), TweenOutcome> {
@@ -572,14 +587,22 @@ impl Drop for Playback {
     }
 }
 
+fn total_duration(root: &Node) -> f64 {
+    if root.settings.repeat.legs == 0 {
+        f64::INFINITY
+    } else {
+        root.settings.delay + root.duration * root.settings.repeat.legs as f64
+    }
+}
+
+#[inline]
 fn root_cycle(root: &Node, elapsed: f64) -> u64 {
     if elapsed < root.settings.delay {
         return 0;
     }
-    sample_cycles(
+    cycle_leg(
         elapsed - root.settings.delay,
         root.duration,
         (root.settings.repeat.legs != 0).then_some(root.settings.repeat.legs),
     )
-    .leg
 }

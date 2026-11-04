@@ -45,23 +45,22 @@ impl TweenValue {
         }
     }
 
+    #[inline]
     pub fn interpolate(self, to: Self, progress: f32) -> Option<Self> {
         if self.kind() != to.kind() || !progress.is_finite() {
             return None;
         }
-        let value = if let (Self::Quat(a), Self::Quat(b)) = (self, to) {
-            Self::Quat(a.slerp(b, progress))
-        } else {
-            // The endpoints may be finite even when their f32 difference is
-            // not. Compute the intermediate in f64 before narrowing once.
-            let mut components = self.components();
-            for (part, end) in components.iter_mut().zip(to.components()) {
-                let start = f64::from(*part);
-                *part = (start + (f64::from(end) - start) * f64::from(progress)) as f32;
-            }
-            Self::from_sample(self.kind() as u8, components)?
-        };
-        value.validated()
+        if let (Self::Quat(a), Self::Quat(b)) = (self, to) {
+            return Self::Quat(a.slerp(b, progress)).validated();
+        }
+        // The endpoints may be finite even when their f32 difference is
+        // not. Compute the intermediate in f64 before narrowing once.
+        let mut components = self.components();
+        for (part, end) in components.iter_mut().zip(to.components()) {
+            let start = f64::from(*part);
+            *part = (start + (f64::from(end) - start) * f64::from(progress)) as f32;
+        }
+        Self::from_sample(self.kind() as u8, components)
     }
 
     pub fn kind(self) -> TweenValueKind {
@@ -104,21 +103,21 @@ impl TweenValue {
         Self::from_sample(kind, components)
     }
 
+    #[inline]
     pub(crate) fn from_sample(kind: u8, components: [f32; 4]) -> Option<Self> {
         if !components.iter().all(|v| v.is_finite()) {
             return None;
         }
         let [x, y, z, w] = components;
-        let value = match kind {
+        Some(match kind {
             0 => Self::F32(x),
             1 => Self::Vec2(Vec2::new(x, y)),
             2 => Self::Vec3(Vec3::new(x, y, z)),
             3 => Self::Vec4(Vec4::new(x, y, z, w)),
-            4 => Self::Quat(Quat::from_xyzw(x, y, z, w)),
+            4 => return Self::Quat(Quat::from_xyzw(x, y, z, w)).validated(),
             5 => Self::Color(Vec4::new(x, y, z, w)),
             _ => return None,
-        };
-        value.validated()
+        })
     }
 
     pub(crate) fn saturated(self) -> Self {
