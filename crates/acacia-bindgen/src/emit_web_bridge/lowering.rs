@@ -76,6 +76,13 @@ fn lowered_js_param(
     index: usize,
     param: &ParamDesc,
 ) -> JsParamSpec {
+    // The address of a Rust allocation that managed code only holds and hands back: there is
+    // nothing to copy, and it means nothing but unchanged.
+    if matches!(param.ty.as_str(), "*const void" | "*mut void") {
+        return JsParamSpec::Scalar {
+            ty: js_scalar_type(model, &param.ty),
+        };
+    }
     if let Some(pointer) = pointer_spec(model, func, index, param) {
         return JsParamSpec::Pointer(pointer);
     }
