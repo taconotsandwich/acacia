@@ -86,6 +86,8 @@ pub(super) struct Playback {
     pub sequence: u64,
     pub has_world_targets: bool,
     pub has_warps: bool,
+    guarded_by_structure: bool,
+    checked_at_epoch: Option<u64>,
 }
 
 impl Playback {
@@ -145,6 +147,10 @@ impl Playback {
             .iter()
             .any(|n| matches!(&n.content, NodeContent::Leaf { target, .. } if target.is_world()));
         let has_warps = nodes.iter().any(|node| node.warp.is_some());
+        let guarded_by_structure = nodes.iter().all(|node| match &node.content {
+            NodeContent::Leaf { target, .. } => target.is_guarded_by_structure(),
+            _ => true,
+        });
         activation_order.reserve(count);
         completion_backup.reserve(count);
         times.resize(count, None);
@@ -177,6 +183,8 @@ impl Playback {
             sequence,
             has_world_targets,
             has_warps,
+            guarded_by_structure,
+            checked_at_epoch: None,
         };
         playback.rebuild_captures();
         Ok(playback)
@@ -241,6 +249,23 @@ impl Playback {
                 target.validate(world)?;
             }
         }
+        Ok(())
+    }
+
+    /// Maintenance's check, which runs once per domain per frame on every root.
+    /// Targets only a structural change can invalidate skip it until one happens;
+    /// each root still validates in full at its own step.
+    pub(super) fn validate_at_epoch(
+        &mut self,
+        world: &World,
+        epoch: u64,
+    ) -> Result<(), TweenOutcome> {
+        if self.guarded_by_structure && self.checked_at_epoch == Some(epoch) {
+            return Ok(());
+        }
+        measure_count!(maintenance_checks);
+        self.validate_targets(world)?;
+        self.checked_at_epoch = Some(epoch);
         Ok(())
     }
 

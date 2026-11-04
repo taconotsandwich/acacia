@@ -182,11 +182,12 @@ impl TweenRuntime {
     // Validate every domain before selecting advancing roots. Paused and delayed
     // targets remain promptly reaped, including when another domain is stepped.
     fn reap_invalid(&mut self, world: &mut World) {
-        for (id, playback) in self.playbacks.iter() {
+        let epoch = world.structural_epoch();
+        for (id, playback) in self.playbacks.iter_mut() {
             measure_count!(maintenance_roots);
             let outcome = playback
                 .interruption()
-                .or_else(|| playback.validate_targets(world).err());
+                .or_else(|| playback.validate_at_epoch(world, epoch).err());
             if let Some(outcome) = outcome {
                 self.retiring.push((id, outcome, 0.));
             }

@@ -200,6 +200,29 @@ impl ResolvedTarget {
             || matches!(self.binding, TargetBinding::Transform { property, .. } if (property as u8) >= 6)
     }
 
+    /// Whether only a structural change (spawn, despawn, or component add or
+    /// remove) can invalidate this target. Tween writes stay finite, so plain
+    /// numeric values hold. Rotations and colors have value invariants an
+    /// overlapping writer can break, and adapters and world-space paths read state
+    /// the structural epoch does not cover.
+    pub(super) fn is_guarded_by_structure(&self) -> bool {
+        if let Some(source) = self.source() {
+            return source.is_guarded_by_structure();
+        }
+        !self.is_world()
+            && self.adapter().is_none()
+            && !matches!(
+                self.kind,
+                TweenValueKind::Quaternion | TweenValueKind::Color
+            )
+            && matches!(
+                self.binding,
+                TargetBinding::Transform { .. }
+                    | TargetBinding::Field { .. }
+                    | TargetBinding::Component { .. }
+            )
+    }
+
     pub(super) fn hierarchy_depth(&self, world: &World) -> Result<u32, TweenOutcome> {
         let mut depth = 0;
         let mut entity = self.entity();
