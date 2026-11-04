@@ -46,7 +46,11 @@ pub fn ik_preview_limit(node: &GraphNode) -> Option<&'static str> {
     )
 }
 
-/// The skeleton the document's settings name, if they name one.
+/// The skeleton the document's settings name, if they name one. A graph may
+/// leave it nil to bind to whichever animator plays it, but that names no bones
+/// to author against.
 pub fn ik_skeleton(document: &GraphDocument) -> Option<AssetId> {
-    skeleton_id(document).ok()
+    skeleton_id(document)
+        .ok()
+        .filter(|skeleton| *skeleton != AssetId::NIL)
 }

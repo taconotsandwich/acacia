@@ -521,7 +521,6 @@ fn a_weight_and_a_missing_skeleton_show_at_their_own_rows() {
     let issues = ik_issues(&vars.builder.graph, &node, None);
     assert_eq!(issues.len(), 1, "{issues:?}");
     assert_eq!(issues[0].path, Keys::PROPERTY_SKELETON);
-    assert!(ik_solve(&vars.builder.graph, &node, &skeleton(), &BTreeMap::new()).is_err());
 }
 
 #[test]

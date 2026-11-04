@@ -5,10 +5,10 @@
 
 use acacia_graph::{GraphDocument, GraphNode, GraphValue, VariableId};
 
-use super::super::document::skeleton_id;
 use super::super::keys::AnimationGraphDescriptorKeys as Keys;
 use super::super::values::property;
 use super::form::{IkRow, IkRowKind, ik_rows};
+use super::ik_skeleton;
 use crate::skeleton::Skeleton;
 
 /// One thing wrong with a node, at the row it belongs to.
@@ -40,7 +40,7 @@ pub fn ik_issues(
     skeleton: Option<&Skeleton>,
 ) -> Vec<IkIssue> {
     let mut issues = Issues { list: Vec::new() };
-    if skeleton_id(document).is_err() {
+    if ik_skeleton(document).is_none() {
         issues.push(
             Keys::PROPERTY_SKELETON,
             "Choose the skeleton this graph animates.",
