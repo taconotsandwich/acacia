@@ -2,6 +2,7 @@
 
 mod banks;
 mod conversion;
+mod dialogue;
 mod language;
 
 pub use banks::AudioBanksWindow;
@@ -62,6 +63,14 @@ impl EditorWindow for AudioDeliveryWindow {
             "delivery-new-language",
             "New Language Document",
             |window| language::language_template(window.new_reference.trim()),
+        )?;
+        create_button(
+            gui,
+            "delivery-new-dialogue",
+            "New Dialogue Event",
+            |window| {
+                dialogue::dialogue_template(window.new_name.trim(), window.new_reference.trim())
+            },
         )
     }
 

@@ -7,6 +7,8 @@ use crate::*;
 mod banks;
 #[path = "audio_delivery/conversion.rs"]
 mod conversion;
+#[path = "audio_delivery/dialogue.rs"]
+mod dialogue;
 #[path = "audio_delivery/language.rs"]
 mod language;
 
