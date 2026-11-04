@@ -48,6 +48,8 @@ pub enum AudioBusGenError {
     RetiredBusIdOutOfProjectRange { id: u32, max: u32 },
     #[error("retired audio bus id {id} references missing replacement '{replacement}'")]
     MissingRetiredBusReplacement { id: u32, replacement: String },
+    #[error("no project audio bus IDs are available in range 1..={PROJECT_AUDIO_BUS_ID_MAX}")]
+    NoAvailableProjectBusIds,
     #[error("audio bus name 'Master' is reserved for the root mixer bus")]
     ReservedMasterBusName,
     #[error("audio bus '{name}' is declared more than once")]
@@ -114,6 +116,22 @@ fn parse_audio_bus_config(
         toml::from_str(source).map_err(|source| AudioBusGenError::Parse { path, source })?;
     validate_bus_graph(&file.buses, &file.retired_buses)?;
     resolve_bus_ids(&file.buses, &file.retired_buses)
+}
+
+pub fn next_available_project_bus_id(source: &str, path: String) -> Result<u32, AudioBusGenError> {
+    let file: AudioBusFile =
+        toml::from_str(source).map_err(|source| AudioBusGenError::Parse { path, source })?;
+    validate_bus_graph(&file.buses, &file.retired_buses)?;
+
+    let used: HashSet<u32> = resolve_bus_ids(&file.buses, &file.retired_buses)?
+        .into_iter()
+        .map(|bus| bus.id)
+        .chain(file.retired_buses.iter().map(|retired| retired.id))
+        .collect();
+
+    (1..=PROJECT_AUDIO_BUS_ID_MAX)
+        .find(|id| !used.contains(id))
+        .ok_or(AudioBusGenError::NoAvailableProjectBusIds)
 }
 
 /// The ids the runtime mixer gives these buses: Master is the implicit root, and

@@ -13,8 +13,18 @@ publish = false
 ignored = ["acacia-script-rs"]
 
 [dependencies]
-acacia-editor-rs = { path = "../acacia-editor-rs" }
+acacia-app = { path = "../acacia-app", features = ["authoring"] }
+acacia-audio = { path = "../acacia-audio", features = ["authoring", "graph-authoring"] }
+acacia-bindgen = { path = "../acacia-bindgen" }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-editor-rs = { path = "../acacia-editor-rs", features = ["graph"] }
+acacia-graph = { path = "../acacia-graph" }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
+base64.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml = { workspace = true, features = ["parse", "display"] }
+toml_edit.workspace = true
 
 [build-dependencies]
 acacia-editor-build = { path = "../acacia-editor-build" }

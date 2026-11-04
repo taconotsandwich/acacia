@@ -1,1 +1,49 @@
-//! The mixer: buses and their effects.
+//! The mixer: the buses project settings declare, edited through the settings
+//! journal. No bus state lives outside `settings/project/audio_mixer.acaciadata`.
+
+mod panel;
+mod plans;
+
+use acacia_editor_rs::{EditorGui, EditorWindow, WindowHandle, editor_window};
+
+use crate::document::{DocumentDeck, MIXER_SETTINGS_PATH};
+
+pub use panel::MIXER_DATA_TYPE;
+pub use plans::{
+    MASTER_BUS, load_mixer, plan_add_bus, plan_remove_bus, plan_rename_bus, plan_set_volume,
+};
+
+/// The settings category of the project's mixer.
+pub const MIXER_CATEGORY: &str = "audio_mixer";
+
+/// The mixer window: the deck, open on the project's mixer settings.
+#[derive(Default)]
+pub struct AudioMixerWindow {
+    gui: Option<EditorGui<Self>>,
+    deck: DocumentDeck,
+}
+
+#[editor_window(id = "acacia-audio.mixer", title = "Audio Mixer", category = "Audio")]
+impl EditorWindow for AudioMixerWindow {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+        self.gui = Some(gui.clone());
+        self.deck.attach(gui, None, |window| &mut window.deck)?;
+        self.deck
+            .open_settings(gui, MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE)
+    }
+
+    fn on_update(&mut self, window: &WindowHandle) -> Result<(), String> {
+        if let Some(gui) = self.gui.clone() {
+            self.deck.update(&gui, window);
+        }
+        Ok(())
+    }
+
+    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+        self.deck.detach()
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/mixer.rs"]
+mod tests;

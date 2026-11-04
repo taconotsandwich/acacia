@@ -1,1 +1,7 @@
-//! Events and the actions they run.
+//! Events and snapshots: what they must satisfy to save, and their panels.
+
+mod panel;
+mod snapshot;
+
+pub use panel::{EVENT_DATA_TYPE, event_template};
+pub use snapshot::{SNAPSHOT_DATA_TYPE, snapshot_template};

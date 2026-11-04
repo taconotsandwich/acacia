@@ -1,0 +1,377 @@
+//! A window's deck: the document it has open, the panel showing it, and the
+//! chrome every panel document carries.
+
+use std::cell::Cell;
+use std::collections::BTreeSet;
+use std::rc::Rc;
+
+use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
+use acacia_editor_rs::{EditorContext, EditorEventKind, EditorGui, EditorWindow, UiAction};
+use acacia_editor_rs::{UiPresentation, WindowHandle};
+
+use super::check::Diagnostic;
+use super::panel::{AUDIO_PANELS, AudioPanel, PanelHost, PanelRegistration, panels_for};
+use super::session::{DocumentSession, SyncOutcome};
+
+const TITLE: &str = "audio-doc-title";
+const STATUS: &str = "audio-doc-status";
+const DIAGNOSTICS: &str = "audio-doc-diagnostics";
+const SAVE: &str = "audio-doc-save";
+const RELOAD: &str = "audio-doc-reload";
+const UNDO: &str = "audio-doc-undo";
+const REDO: &str = "audio-doc-redo";
+const NEXT_PANEL: &str = "audio-doc-next-panel";
+const CLOSE: &str = "audio-doc-close";
+
+/// The elements every panel document carries, under these ids, which the deck
+/// keeps. A package document cannot link a shared component file, so each
+/// document repeats this block.
+pub const CHROME_ACTIONS: [&str; 9] = [
+    TITLE,
+    STATUS,
+    DIAGNOSTICS,
+    SAVE,
+    RELOAD,
+    UNDO,
+    REDO,
+    NEXT_PANEL,
+    CLOSE,
+];
+
+struct Mounted {
+    registration: &'static PanelRegistration,
+    panel: Box<dyn AudioPanel>,
+}
+
+#[derive(Default)]
+pub struct DocumentDeck {
+    session: Option<DocumentSession>,
+    mounted: Option<Mounted>,
+    /// The mounted panel has yet to present the session's text.
+    pending: bool,
+    /// The chrome has yet to show the session's state.
+    stale_chrome: bool,
+    /// The project's files may have moved since the last update.
+    project_changed: Rc<Cell<bool>>,
+    subscriptions: Vec<u64>,
+    /// The document to show when the session closes.
+    home: Option<&'static str>,
+}
+
+impl DocumentDeck {
+    /// Route the chrome's actions, and those of every registered panel, to
+    /// the deck `deck` finds on the window. Call once from `create_gui`.
+    pub fn attach<T: EditorWindow>(
+        &mut self,
+        gui: &EditorGui<T>,
+        home: Option<&'static str>,
+        deck: fn(&mut T) -> &mut DocumentDeck,
+    ) -> Result<(), String> {
+        self.home = home;
+        for id in [SAVE, RELOAD, UNDO, REDO, NEXT_PANEL, CLOSE] {
+            gui.on_action(id, move |window, gui, action| {
+                if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
+                    deck(window).chrome(gui, id);
+                }
+                Ok(())
+            })?;
+        }
+        let actions: BTreeSet<&str> = AUDIO_PANELS
+            .iter()
+            .flat_map(|panel| panel.actions.iter().copied())
+            .collect();
+        for id in actions {
+            gui.on_action(id, move |window, gui, action| {
+                deck(window).panel_action(gui, action);
+                Ok(())
+            })?;
+        }
+        self.subscribe()
+    }
+
+    fn subscribe(&mut self) -> Result<(), String> {
+        let events = EditorContext::current()?.events;
+        for kind in [EditorEventKind::UndoChanged, EditorEventKind::AssetsChanged] {
+            let changed = self.project_changed.clone();
+            let id = events.subscribe(kind, move |_| changed.set(true))?;
+            self.subscriptions.push(id);
+        }
+        Ok(())
+    }
+
+    /// Stop listening for project changes. Call from `on_closed`.
+    pub fn detach(&mut self) -> Result<(), String> {
+        let events = EditorContext::current()?.events;
+        for id in self.subscriptions.drain(..) {
+            events.unsubscribe(id);
+        }
+        Ok(())
+    }
+
+    pub fn session(&self) -> Option<&DocumentSession> {
+        self.session.as_ref()
+    }
+
+    pub fn is_dirty(&self) -> bool {
+        self.session.as_ref().is_some_and(DocumentSession::is_dirty)
+    }
+
+    /// Show the asset `id` from `path`, through the first panel of its data
+    /// type. An unsaved edit in the open document stays, and refuses this.
+    pub fn open_asset<T: EditorWindow>(
+        &mut self,
+        gui: &EditorGui<T>,
+        id: &str,
+        path: &str,
+    ) -> Result<(), String> {
+        if !self.can_replace_session() {
+            return Ok(());
+        }
+        self.open(gui, DocumentSession::open_asset(id, path)?)
+    }
+
+    /// Show the settings of `category` from the file at `path`.
+    pub fn open_settings<T: EditorWindow>(
+        &mut self,
+        gui: &EditorGui<T>,
+        category: &str,
+        path: &str,
+        data_type: &str,
+    ) -> Result<(), String> {
+        if !self.can_replace_session() {
+            return Ok(());
+        }
+        self.open(
+            gui,
+            DocumentSession::open_settings(category, path, data_type)?,
+        )
+    }
+
+    /// Save the unsaved edit, for a window closing with one. It stays unsaved
+    /// when the document's checks refuse it.
+    pub fn save_changes(&mut self) -> Result<(), String> {
+        if let Some(session) = &mut self.session {
+            let label = format!("Save {}", session.path());
+            session.save(&label)?;
+            self.stale_chrome = true;
+        }
+        Ok(())
+    }
+
+    fn can_replace_session(&mut self) -> bool {
+        let Some(session) = self.session.as_mut().filter(|session| session.is_dirty()) else {
+            return true;
+        };
+        session.clear_diagnostics();
+        session.report(Diagnostic::error(
+            None,
+            "Save or undo the unsaved edit before opening another document.",
+        ));
+        self.stale_chrome = true;
+        false
+    }
+
+    fn open<T: EditorWindow>(
+        &mut self,
+        gui: &EditorGui<T>,
+        session: DocumentSession,
+    ) -> Result<(), String> {
+        let first = panels_for(session.data_type()).into_iter().next();
+        let registration = first
+            .ok_or_else(|| format!("No audio panel shows data type '{}'", session.data_type()))?;
+        self.session = Some(session);
+        self.mount(gui, registration)
+    }
+
+    fn mount<T: EditorWindow>(
+        &mut self,
+        gui: &EditorGui<T>,
+        registration: &'static PanelRegistration,
+    ) -> Result<(), String> {
+        gui.load(registration.document)?;
+        self.mounted = Some(Mounted {
+            registration,
+            panel: (registration.make)(),
+        });
+        self.pending = true;
+        gui.request_repaint()?;
+        self.present(gui);
+        Ok(())
+    }
+
+    /// Catch up with the project and the mounted document. Call from
+    /// `on_update`: a document loaded since the last update mounts between
+    /// callbacks, so only here can the panel first reach it.
+    pub fn update<T: EditorWindow>(&mut self, gui: &EditorGui<T>, window: &WindowHandle) {
+        if self.project_changed.replace(false) {
+            self.sync();
+        }
+        if self.pending || self.stale_chrome {
+            self.present(gui);
+        }
+        if let Ok(mut properties) = window.properties_mut() {
+            properties.has_unsaved_changes = self.is_dirty();
+        }
+    }
+
+    fn sync(&mut self) {
+        let Some(session) = &mut self.session else {
+            return;
+        };
+        self.stale_chrome = true;
+        match session.sync() {
+            Ok(SyncOutcome::Reloaded) => self.pending = true,
+            Ok(SyncOutcome::Unchanged | SyncOutcome::Conflict) => {}
+            Err(message) => session.report(Diagnostic::warning(None, message)),
+        }
+    }
+
+    /// The presentation of the mounted panel's document, once it is up.
+    fn presentation<T: EditorWindow>(&self, gui: &EditorGui<T>) -> Option<UiPresentation> {
+        let landmark = self.mounted.as_ref()?.registration.landmark;
+        let presentation = gui.presentation().ok()?;
+        presentation.find_element(landmark).ok()??;
+        Some(presentation)
+    }
+
+    fn present<T: EditorWindow>(&mut self, gui: &EditorGui<T>) {
+        let Some(presentation) = self.presentation(gui) else {
+            return;
+        };
+        let (Some(session), Some(mounted)) = (&mut self.session, &mut self.mounted) else {
+            return;
+        };
+        if std::mem::take(&mut self.pending) {
+            let mut host = PanelHost {
+                document: session,
+                presentation: &presentation,
+            };
+            if let Err(message) = mounted.panel.present(&mut host) {
+                session.report(Diagnostic::error(None, message));
+            }
+        }
+        self.stale_chrome = false;
+        self.show_chrome(&presentation);
+        let _ = gui.request_repaint();
+    }
+
+    fn show_chrome(&self, presentation: &UiPresentation) {
+        let (Some(session), Some(mounted)) = (&self.session, &self.mounted) else {
+            return;
+        };
+        let title = format!("{} - {}", session.path(), mounted.registration.title);
+        let status = if session.has_conflict() {
+            "Conflict"
+        } else if session.is_dirty() {
+            "Unsaved changes"
+        } else {
+            "Saved"
+        };
+        let diagnostics = session
+            .diagnostics()
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join("\n");
+        for (id, text) in [
+            (TITLE, title.as_str()),
+            (STATUS, status),
+            (DIAGNOSTICS, &diagnostics),
+        ] {
+            if let Ok(Some(element)) = presentation.find_element(id) {
+                let _ = presentation.set_text(element, text);
+            }
+        }
+    }
+
+    fn chrome<T: EditorWindow>(&mut self, gui: &EditorGui<T>, id: &str) {
+        if let Err(message) = self.run_chrome(gui, id)
+            && let Some(session) = &mut self.session
+        {
+            session.report(Diagnostic::error(None, message));
+        }
+        self.present(gui);
+    }
+
+    fn run_chrome<T: EditorWindow>(&mut self, gui: &EditorGui<T>, id: &str) -> Result<(), String> {
+        match id {
+            NEXT_PANEL => return self.next_panel(gui),
+            CLOSE => return self.close(gui),
+            _ => {}
+        }
+        let Some(session) = &mut self.session else {
+            return Ok(());
+        };
+        match id {
+            SAVE => {
+                let label = format!("Save {}", session.path());
+                session.save(&label)?;
+            }
+            RELOAD => {
+                session.reload()?;
+                self.pending = true;
+            }
+            UNDO => {
+                session.undo()?;
+                self.pending = true;
+            }
+            REDO => {
+                session.redo()?;
+                self.pending = true;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn next_panel<T: EditorWindow>(&mut self, gui: &EditorGui<T>) -> Result<(), String> {
+        let (Some(session), Some(mounted)) = (&self.session, &self.mounted) else {
+            return Ok(());
+        };
+        let panels = panels_for(session.data_type());
+        let current = panels
+            .iter()
+            .position(|panel| panel.id == mounted.registration.id)
+            .unwrap_or(0);
+        let next = panels[(current + 1) % panels.len()];
+        self.mount(gui, next)
+    }
+
+    fn close<T: EditorWindow>(&mut self, gui: &EditorGui<T>) -> Result<(), String> {
+        if !self.can_replace_session() {
+            return Ok(());
+        }
+        let Some(home) = self.home else {
+            return Ok(());
+        };
+        self.session = None;
+        self.mounted = None;
+        self.pending = false;
+        gui.load(home)?;
+        gui.request_repaint()
+    }
+
+    fn panel_action<T: EditorWindow>(&mut self, gui: &EditorGui<T>, action: UiAction<'_>) {
+        let Some(presentation) = self.presentation(gui) else {
+            return;
+        };
+        let (Some(session), Some(mounted)) = (&mut self.session, &mut self.mounted) else {
+            return;
+        };
+        let handled = action
+            .authored_id()
+            .is_ok_and(|id| mounted.registration.actions.contains(&id));
+        if !handled {
+            return;
+        }
+        let mut host = PanelHost {
+            document: session,
+            presentation: &presentation,
+        };
+        if let Err(message) = mounted.panel.action(&mut host, action) {
+            session.report(Diagnostic::error(None, message));
+        }
+        self.show_chrome(&presentation);
+        let _ = gui.request_repaint();
+    }
+}

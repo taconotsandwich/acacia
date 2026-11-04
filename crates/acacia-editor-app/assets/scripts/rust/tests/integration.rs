@@ -477,6 +477,8 @@ fn click_on_second_field_after_drafting_the_first_reaches_it() {
     thread.stop().unwrap();
 }
 
+#[path = "editor/audio_documents.rs"]
+mod audio_documents;
 #[path = "editor/audio_editor.rs"]
 mod audio_editor;
 #[path = "editor/component_guis.rs"]
