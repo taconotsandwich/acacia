@@ -2,26 +2,22 @@
 //! as long as the device or the disk likes, so nothing here runs on the frame
 //! tick: the provider passes messages, and this thread does the waiting.
 //!
-//! An engine lives exactly as long as one audition. Dropping it stops the
-//! voice, frees the clip and closes the device, so an idle preview holds none
-//! of them.
+//! Opening an asset finds its clip and describes it. Only `Audition::Play`
+//! starts a voice, and an engine with it.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, Weak};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use acacia_app::App;
-use acacia_audio::stream::source::StreamSource;
-use acacia_audio::{
-    AudioBackend, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioConfig,
-    AudioEventDefinition, AudioInspection, AudioMixer, AudioOutputMode, AudioPlugin, AudioState,
-    Instrument, PlayOptions, VoiceId, VoiceState, switch_audio_output_mode,
+use acacia_audio::{AudioEventDefinition, Instrument};
+
+use super::audition::{
+    Audition, AuditionStatus, Engine, PreviewOutput, Selected, Started, Transport,
 };
-use acacia_loader::AssetLoaderPlugin;
-
+use super::counters::SharedCounters;
 use crate::document::parse_document;
 
 /// How often a playing engine is looked after.
@@ -29,100 +25,9 @@ const TICK: Duration = Duration::from_millis(20);
 /// How long stopping waits for a device that will not close before the thread
 /// is left to finish alone.
 const STOP_WAIT: Duration = Duration::from_secs(2);
-/// The most frames to scan for the length of a stream that does not say.
-const SCAN_FRAMES: u64 = u32::MAX as u64;
 
-const BANK: &str = "preview";
-const CLIP: &str = "clip";
-
-/// What previews render to.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum PreviewOutput {
-    /// The system's output device, held only while a voice plays.
-    #[default]
-    Device,
-    /// No device: the engine renders at the pace of one and drops the result.
-    Manual,
-    /// A device this platform cannot open, standing in for a host with none.
-    Unavailable,
-}
-
-impl PreviewOutput {
-    fn config(self) -> AudioConfig {
-        AudioConfig {
-            output_backend: (self == Self::Unavailable).then_some(if cfg!(target_os = "windows") {
-                AudioBackend::CoreAudio
-            } else {
-                AudioBackend::Wasapi
-            }),
-            ..AudioConfig::default()
-        }
-    }
-}
-
-/// What a preview holds right now. All of it but `auditions` returns to zero
-/// when the preview ends.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct PreviewCounters {
-    /// Threads running an engine or waiting to. One after the first preview,
-    /// until the session stops.
-    pub workers: usize,
-    pub engines: usize,
-    pub voices: usize,
-    pub devices: usize,
-    pub loaded_clips: usize,
-    pub resident_bytes: u64,
-    /// Every audition that started, which only grows.
-    pub auditions: u64,
-}
-
-impl PreviewCounters {
-    /// Nothing is playing, loaded or open.
-    pub fn is_idle(&self) -> bool {
-        self.engines == 0
-            && self.voices == 0
-            && self.devices == 0
-            && self.loaded_clips == 0
-            && self.resident_bytes == 0
-    }
-}
-
-#[derive(Default)]
-pub struct SharedCounters {
-    workers: AtomicUsize,
-    engines: AtomicUsize,
-    voices: AtomicUsize,
-    devices: AtomicUsize,
-    loaded_clips: AtomicUsize,
-    resident_bytes: AtomicU64,
-    auditions: AtomicU64,
-}
-
-impl SharedCounters {
-    pub fn read(&self) -> PreviewCounters {
-        PreviewCounters {
-            workers: self.workers.load(Ordering::Acquire),
-            engines: self.engines.load(Ordering::Acquire),
-            voices: self.voices.load(Ordering::Acquire),
-            devices: self.devices.load(Ordering::Acquire),
-            loaded_clips: self.loaded_clips.load(Ordering::Acquire),
-            resident_bytes: self.resident_bytes.load(Ordering::Acquire),
-            auditions: self.auditions.load(Ordering::Acquire),
-        }
-    }
-
-    fn publish(&self, engine: Option<&Engine>) {
-        let held = engine.map(Engine::holds).unwrap_or_default();
-        self.engines
-            .store(usize::from(engine.is_some()), Ordering::Release);
-        self.voices.store(held.voices, Ordering::Release);
-        self.devices.store(held.devices, Ordering::Release);
-        self.loaded_clips
-            .store(held.loaded_clips, Ordering::Release);
-        self.resident_bytes
-            .store(held.resident_bytes, Ordering::Release);
-    }
-}
+/// What Play gets while the game has the output.
+const WAITING_FOR_GAME: &str = "Previews wait while the game plays.";
 
 /// What to audition.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -148,6 +53,8 @@ pub(super) enum Command {
         request: u64,
         path: Result<String, String>,
     },
+    /// Something the Clip Audition window asks of the open clip.
+    Audition(Audition),
     Release(u64),
     #[cfg(test)]
     Panic,
@@ -174,7 +81,7 @@ pub(super) enum Report {
 
 /// The running thread, from the provider's side.
 pub(super) struct PreviewWorker {
-    commands: Option<Sender<Command>>,
+    commands: Option<Arc<Sender<Command>>>,
     reports: Receiver<Report>,
     stopped: Receiver<()>,
 }
@@ -204,12 +111,13 @@ impl PreviewWorker {
                     playing,
                     engine: None,
                     waiting: None,
+                    selected: None,
                 }
                 .run(command_rx);
             })
             .map_err(|error| format!("Could not start the audio preview thread: {error}"))?;
         Ok(Self {
-            commands: Some(commands),
+            commands: Some(Arc::new(commands)),
             reports,
             stopped,
         })
@@ -220,6 +128,13 @@ impl PreviewWorker {
         self.commands
             .as_ref()
             .is_some_and(|commands| commands.send(command).is_ok())
+    }
+
+    /// A way to reach the thread that does not keep it running.
+    pub(super) fn commander(&self) -> Weak<Sender<Command>> {
+        self.commands
+            .as_ref()
+            .map_or_else(Weak::new, Arc::downgrade)
     }
 
     /// The next report, without waiting. `Err` means the thread has died.
@@ -247,7 +162,7 @@ struct Alive {
 
 impl Drop for Alive {
     fn drop(&mut self) {
-        self.counters.publish(None);
+        self.counters.publish(None, AuditionStatus::default());
         self.counters.workers.fetch_sub(1, Ordering::AcqRel);
     }
 }
@@ -260,12 +175,20 @@ struct Waiting {
     output: PreviewOutput,
 }
 
+/// A clip about to open, and how the panel should name it.
+struct Clip<'a> {
+    file: &'a Path,
+    path: &'a str,
+    note: String,
+}
+
 struct Auditions {
     reports: Sender<Report>,
     counters: Arc<SharedCounters>,
     playing: Arc<AtomicBool>,
     engine: Option<Engine>,
     waiting: Option<Waiting>,
+    selected: Option<Selected>,
 }
 
 impl Auditions {
@@ -287,7 +210,7 @@ impl Auditions {
                 self.handle(command);
             }
             self.look_after();
-            self.counters.publish(self.engine.as_ref());
+            self.publish();
         }
     }
 
@@ -302,19 +225,22 @@ impl Auditions {
                 match path {
                     Ok(path) => {
                         let file = waiting.project.join(&path);
-                        self.audition(
-                            request,
-                            &file,
-                            format!("{} {}", path, waiting.note),
-                            waiting.output,
-                        );
+                        let clip = Clip {
+                            file: &file,
+                            path: &path,
+                            note: format!("{}{}", path, waiting.note),
+                        };
+                        self.select(request, clip, waiting.output);
                     }
                     Err(error) => self.fail(request, error),
                 }
             }
+            Command::Audition(action) => self.audition(action),
             Command::Release(request) => {
                 self.waiting.take_if(|waiting| waiting.request == request);
                 self.engine.take_if(|engine| engine.request == request);
+                self.selected
+                    .take_if(|selected| selected.clip.request == request);
             }
             #[cfg(test)]
             Command::Panic => panic!("the test asked for this"),
@@ -324,9 +250,17 @@ impl Auditions {
     fn open(&mut self, open: Open) {
         self.engine = None;
         self.waiting = None;
+        self.selected = None;
         let file = open.project.join(&open.path);
         match open.subject {
-            Subject::Clip => self.audition(open.request, &file, String::new(), open.output),
+            Subject::Clip => {
+                let clip = Clip {
+                    file: &file,
+                    path: &open.path,
+                    note: String::new(),
+                };
+                self.select(open.request, clip, open.output);
+            }
             Subject::Event => self.open_event(open, &file),
         }
     }
@@ -349,7 +283,12 @@ impl Auditions {
         match clip_reference(reference) {
             ClipReference::Project(path) => {
                 let file = open.project.join(path);
-                self.audition(open.request, &file, format!("{path} {note}"), open.output);
+                let clip = Clip {
+                    file: &file,
+                    path,
+                    note: format!("{path}{note}"),
+                };
+                self.select(open.request, clip, open.output);
             }
             ClipReference::Asset(id) => {
                 self.waiting = Some(Waiting {
@@ -371,39 +310,85 @@ impl Auditions {
         }
     }
 
-    /// Load the clip and play it once, if there is an output to play it on.
-    fn audition(&mut self, request: u64, file: &Path, note: String, output: PreviewOutput) {
+    /// Open the clip for the Clip Audition window, and tell the panel what it is.
+    fn select(&mut self, request: u64, clip: Clip<'_>, output: PreviewOutput) {
         if self.playing.load(Ordering::Acquire) {
             self.ready(
                 request,
                 String::new(),
-                "Previews wait while the game plays. Select this asset again after Stop."
-                    .to_owned(),
+                format!("{WAITING_FOR_GAME} Select this asset again after Stop."),
             );
             return;
         }
-        match Engine::start(request, file, output) {
-            Ok(Started::Playing { engine, detail }) => {
-                self.engine = Some(*engine);
-                self.counters.auditions.fetch_add(1, Ordering::AcqRel);
-                // Before the report, so that whoever hears it sees the engine.
-                self.counters.publish(self.engine.as_ref());
-                let message = if note.is_empty() {
-                    "Playing once.".to_owned()
+        match Engine::describe(request, clip.file, clip.path, output) {
+            Ok(described) => {
+                let selected = Selected::new(described, output);
+                let detail = selected.detail();
+                self.selected = Some(selected);
+                // Before the report, so that whoever hears it sees the clip.
+                self.publish();
+                let message = if clip.note.is_empty() {
+                    "Play it from the Clip Audition window.".to_owned()
                 } else {
-                    format!("Playing {}", note.trim_end())
+                    format!("{}: play it from the Clip Audition window.", clip.note)
                 };
                 self.ready(request, detail, message);
             }
-            Ok(Started::Silent { detail, reason }) => {
-                self.ready(request, detail, format!("No sound: {reason}"));
+            Err(error) => self.fail(request, format!("{}: {error}", clip.file.display())),
+        }
+    }
+
+    fn audition(&mut self, action: Audition) {
+        let Some(selected) = self.selected.as_mut() else {
+            return;
+        };
+        selected.message.clear();
+        let outcome = match action {
+            Audition::Play => {
+                self.play();
+                return;
             }
-            Err(error) => self.fail(request, format!("{}: {error}", file.display())),
+            Audition::Stop => {
+                self.engine = None;
+                selected.settings.start = 0.0;
+                return;
+            }
+            change => selected.change(change, self.engine.as_mut()),
+        };
+        if let Err(error) = outcome {
+            selected.message = error;
+        }
+    }
+
+    fn play(&mut self) {
+        let Some(selected) = self.selected.as_mut() else {
+            return;
+        };
+        if let Some(engine) = self.engine.as_mut() {
+            if let Err(error) = engine.resume() {
+                selected.message = error;
+            }
+            return;
+        }
+        if self.playing.load(Ordering::Acquire) {
+            selected.message = WAITING_FOR_GAME.to_owned();
+            return;
+        }
+        match Engine::start(selected) {
+            Ok(Started::Playing(engine)) => {
+                self.engine = Some(*engine);
+                // After the engine shows, so that whoever counts this audition
+                // does not take the moment before it for the moment after.
+                self.publish();
+                self.counters.auditions.fetch_add(1, Ordering::AcqRel);
+            }
+            Ok(Started::Silent { reason }) => selected.message = format!("No sound: {reason}"),
+            Err(error) => selected.message = error,
         }
     }
 
     /// Give up the output while the game plays, and the engine once its voice
-    /// has played out.
+    /// has played out, which puts the clip back at its start.
     fn look_after(&mut self) {
         if self.playing.load(Ordering::Acquire) {
             self.engine = None;
@@ -411,6 +396,30 @@ impl Auditions {
         }
         if self.engine.as_mut().is_some_and(|engine| !engine.pump()) {
             self.engine = None;
+            if let Some(selected) = self.selected.as_mut() {
+                selected.settings.start = 0.0;
+            }
+        }
+    }
+
+    fn publish(&self) {
+        self.counters.publish(self.engine.as_ref(), self.status());
+    }
+
+    fn status(&self) -> AuditionStatus {
+        let Some(selected) = &self.selected else {
+            return AuditionStatus::default();
+        };
+        let (transport, position) = match &self.engine {
+            Some(engine) => (engine.transport(), engine.position()),
+            None => (Transport::Stopped, f64::from(selected.settings.start)),
+        };
+        AuditionStatus {
+            clip: Some(selected.clip.clone()),
+            transport,
+            position,
+            settings: selected.settings.clone(),
+            message: selected.message.clone(),
         }
     }
 
@@ -427,148 +436,6 @@ impl Auditions {
     }
 }
 
-enum Started {
-    Playing { engine: Box<Engine>, detail: String },
-    Silent { detail: String, reason: String },
-}
-
-#[derive(Default)]
-struct Held {
-    voices: usize,
-    devices: usize,
-    loaded_clips: usize,
-    resident_bytes: u64,
-}
-
-/// One audition: its own audio engine, with one clip loaded and one voice.
-struct Engine {
-    request: u64,
-    app: App,
-    voice: VoiceId,
-    manual: bool,
-    rendered_at: Instant,
-}
-
-impl Engine {
-    fn start(request: u64, file: &Path, output: PreviewOutput) -> Result<Started, String> {
-        let codec = codec_of(file)?;
-        let mut app = App::new();
-        app.add_plugin(AssetLoaderPlugin);
-        app.add_resource(output.config());
-        app.add_plugin(AudioPlugin::without_output());
-
-        let clip = {
-            let state = app.world.resource::<AudioState>();
-            let banks = state.banks();
-            let bank = banks.create(BANK).map_err(|error| error.to_string())?;
-            banks
-                .load_clip(
-                    bank,
-                    CLIP,
-                    StreamSource::Path(Arc::from(file)),
-                    AudioBankLoadOptions {
-                        codec,
-                        load_type: AudioClipLoadType::Streaming,
-                        max_frames: SCAN_FRAMES,
-                    },
-                )
-                .map_err(|error| error.to_string())?;
-            banks
-                .asset::<AudioClip>(bank, CLIP)
-                .map_err(|error| error.to_string())?
-                .get()
-                .ok_or_else(|| "The clip loaded but holds no sound.".to_owned())?
-        };
-        let detail = clip_detail(&clip);
-
-        let manual = output == PreviewOutput::Manual;
-        if !manual
-            && let Err(error) = switch_audio_output_mode(&mut app.world, AudioOutputMode::Realtime)
-        {
-            return Ok(Started::Silent {
-                detail,
-                reason: error.to_string(),
-            });
-        }
-        let voice = app
-            .world
-            .resource_mut::<AudioState>()
-            .play(&clip, &PlayOptions::default())
-            .map_err(|error| error.to_string())?;
-        Ok(Started::Playing {
-            engine: Box::new(Self {
-                request,
-                app,
-                voice,
-                manual,
-                rendered_at: Instant::now(),
-            }),
-            detail,
-        })
-    }
-
-    /// Run the engine's frame, and whether the voice is still going.
-    fn pump(&mut self) -> bool {
-        if self.manual {
-            let state = self.app.world.resource::<AudioState>();
-            let rate = f64::from(state.clock_handle().sample_rate());
-            let frames = (self.rendered_at.elapsed().as_secs_f64() * rate) as usize;
-            self.rendered_at = Instant::now();
-            if state.render(frames).is_err() {
-                return false;
-            }
-            drop(state);
-        }
-        self.app.update();
-        self.app
-            .world
-            .resource::<AudioState>()
-            .voice_state(self.voice)
-            != VoiceState::Inactive
-    }
-
-    fn holds(&self) -> Held {
-        let state = self.app.world.resource::<AudioState>();
-        let mixer = self.app.world.resource::<AudioMixer>();
-        let inspection = AudioInspection::capture(&state, &mixer, None, None);
-        Held {
-            voices: inspection.voices.len(),
-            devices: usize::from(state.output_mode() == Some(AudioOutputMode::Realtime)),
-            loaded_clips: inspection.bank_assets.len(),
-            resident_bytes: inspection.sample_memory.resident_bytes(),
-        }
-    }
-}
-
-fn clip_detail(clip: &AudioClip) -> String {
-    format!(
-        "{:.2} s, {} Hz, {} channel{}",
-        clip.duration,
-        clip.sample_rate,
-        clip.channels,
-        if clip.channels == 1 { "" } else { "s" },
-    )
-}
-
-fn codec_of(file: &Path) -> Result<AudioCodec, String> {
-    let extension = file
-        .extension()
-        .and_then(|extension| extension.to_str())
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    match extension.as_str() {
-        "wav" => Ok(AudioCodec::Wav),
-        "ogg" => Ok(AudioCodec::Vorbis),
-        "opus" => Ok(AudioCodec::Opus),
-        "flac" => Ok(AudioCodec::Flac),
-        "qoa" => Ok(AudioCodec::Qoa),
-        "mp3" => Ok(AudioCodec::Mp3),
-        _ => Err(format!(
-            "'.{extension}' is not a sound file this editor plays."
-        )),
-    }
-}
-
 /// The clip an instrument auditions with and how to say so, or why it has none.
 fn audition_clip(instrument: &Instrument) -> Result<(&str, String), &'static str> {
     let clips: &[String] = match instrument {
@@ -578,11 +445,8 @@ fn audition_clip(instrument: &Instrument) -> Result<(&str, String), &'static str
     };
     match clips {
         [] => Err("This event names no clips, so there is nothing to audition."),
-        [clip] => Ok((clip, "once.".to_owned())),
-        [clip, rest @ ..] => Ok((
-            clip,
-            format!("once, the first of {} clips.", rest.len() + 1),
-        )),
+        [clip] => Ok((clip, String::new())),
+        [clip, rest @ ..] => Ok((clip, format!(", the first of {} clips", rest.len() + 1))),
     }
 }
 

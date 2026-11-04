@@ -1,17 +1,20 @@
-//! The audio asset preview: selecting a sound file or an event plays it once,
+//! The audio asset preview: selecting a sound file or an event opens its clip,
 //! in an audio engine that belongs to the preview alone.
 //!
-//! The panel has nothing but text, so there is no transport to press: the
-//! selection is the trigger, and the panel says what is playing, or why not.
+//! Selecting plays nothing. The panel has nothing but text, so it says what the
+//! clip is, and the Clip Audition window has the transport.
 
+mod audition;
+mod counters;
 mod engine;
 pub mod graph;
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Weak};
 
 use acacia_editor_protocol::routes::api;
 use acacia_editor_rs::{
@@ -20,8 +23,12 @@ use acacia_editor_rs::{
 };
 
 use crate::document::host;
+pub(crate) use audition::codec_of;
+pub use audition::{
+    Audition, AuditionClip, AuditionSettings, AuditionStatus, PreviewOutput, Transport,
+};
+pub use counters::{PreviewCounters, SharedCounters};
 use engine::{Command, Open, PreviewWorker, Report, Subject};
-pub use engine::{PreviewCounters, PreviewOutput, SharedCounters};
 
 use crate::event::EVENT_DATA_TYPE;
 
@@ -35,6 +42,8 @@ thread_local! {
 struct Session {
     output: Cell<PreviewOutput>,
     counters: Arc<SharedCounters>,
+    /// The thread of the provider running now, which the provider alone keeps.
+    commands: RefCell<Weak<Sender<Command>>>,
 }
 
 /// Choose what this session's previews render to, from the next one on. Call
@@ -47,6 +56,20 @@ pub fn set_preview_output(output: PreviewOutput) {
 /// session has stopped. Call on the session thread.
 pub fn preview_counters() -> Arc<SharedCounters> {
     SESSION.with(|session| session.counters.clone())
+}
+
+/// The clip the preview has open and what it is doing with it. Call on the
+/// session thread.
+pub fn audition_status() -> AuditionStatus {
+    SESSION.with(|session| session.counters.status())
+}
+
+/// Ask something of the clip the preview has open, and whether a preview was
+/// there to hear it. Call on the session thread.
+pub fn audition(action: Audition) -> bool {
+    SESSION
+        .with(|session| session.commands.borrow().upgrade())
+        .is_some_and(|commands| commands.send(Command::Audition(action)).is_ok())
 }
 
 #[derive(Default)]
@@ -84,7 +107,9 @@ impl AudioPreview {
     fn worker(&mut self) -> Result<&PreviewWorker, String> {
         if self.worker.is_none() {
             let counters = SESSION.with(|session| session.counters.clone());
-            self.worker = Some(PreviewWorker::spawn(counters, self.playing.clone())?);
+            let worker = PreviewWorker::spawn(counters, self.playing.clone())?;
+            SESSION.with(|session| *session.commands.borrow_mut() = worker.commander());
+            self.worker = Some(worker);
         }
         Ok(self.worker.as_ref().expect("just started"))
     }

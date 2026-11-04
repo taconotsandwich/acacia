@@ -7,16 +7,18 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use super::engine::{Command, Open, PreviewWorker, Report, SharedCounters, Subject};
-use super::{PreviewCounters, PreviewOutput};
+use super::engine::{Command, Open, PreviewWorker, Report, Subject};
+use super::{Audition, AuditionStatus, PreviewCounters, PreviewOutput, SharedCounters, Transport};
 
-const PATIENCE: Duration = Duration::from_secs(20);
+pub(super) const PATIENCE: Duration = Duration::from_secs(20);
 /// Long enough to still be playing whenever a test looks.
-const LONG: u32 = 48_000 * 60;
+pub(super) const LONG: u32 = 48_000 * 60;
 /// Over within a frame or two.
 const SHORT: u32 = 64;
+/// What the panel says of a clip that is ready.
+const READY: &str = "Play it from the Clip Audition window.";
 
-fn wav(frames: u32) -> Vec<u8> {
+pub(super) fn wav(frames: u32) -> Vec<u8> {
     let data = frames * 2;
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"RIFF");
@@ -35,7 +37,7 @@ fn wav(frames: u32) -> Vec<u8> {
     bytes
 }
 
-struct Preview {
+pub(super) struct Preview {
     project: tempfile::TempDir,
     worker: Option<PreviewWorker>,
     counters: Arc<SharedCounters>,
@@ -44,7 +46,7 @@ struct Preview {
 }
 
 impl Preview {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let project = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(project.path().join("assets")).unwrap();
         let counters = Arc::new(SharedCounters::default());
@@ -63,7 +65,7 @@ impl Preview {
         preview
     }
 
-    fn write(&self, path: &str, bytes: &[u8]) {
+    pub(super) fn write(&self, path: &str, bytes: &[u8]) {
         std::fs::write(self.project.path().join(path), bytes).unwrap();
     }
 
@@ -71,7 +73,7 @@ impl Preview {
         self.worker.as_ref().unwrap()
     }
 
-    fn counters(&self) -> PreviewCounters {
+    pub(super) fn counters(&self) -> PreviewCounters {
         self.counters.read()
     }
 
@@ -87,7 +89,7 @@ impl Preview {
         self.next
     }
 
-    fn clip(&mut self, path: &str) -> u64 {
+    pub(super) fn clip(&mut self, path: &str) -> u64 {
         self.open(path, Subject::Clip, PreviewOutput::Manual)
     }
 
@@ -103,7 +105,7 @@ impl Preview {
     }
 
     /// The panel text the next report brings.
-    fn ready(&self) -> (u64, String, String) {
+    pub(super) fn ready(&self) -> (u64, String, String) {
         match self.report() {
             Report::Ready {
                 request,
@@ -121,7 +123,7 @@ impl Preview {
         }
     }
 
-    fn settle(&self, what: &str, done: impl Fn(&PreviewCounters) -> bool) {
+    pub(super) fn settle(&self, what: &str, done: impl Fn(&PreviewCounters) -> bool) {
         let deadline = Instant::now() + PATIENCE;
         while !done(&self.counters()) {
             assert!(
@@ -133,11 +135,43 @@ impl Preview {
         }
     }
 
-    fn settle_idle(&self) {
+    pub(super) fn settle_idle(&self) {
         self.settle("the preview idle", PreviewCounters::is_idle);
     }
 
-    fn settle_playing(&self) {
+    pub(super) fn ask(&self, action: Audition) {
+        assert!(self.worker().send(Command::Audition(action)));
+    }
+
+    pub(super) fn play(&self) {
+        self.ask(Audition::Play);
+    }
+
+    pub(super) fn status(&self) -> AuditionStatus {
+        self.counters.status()
+    }
+
+    pub(super) fn settle_status(
+        &self,
+        what: &str,
+        done: impl Fn(&AuditionStatus) -> bool,
+    ) -> AuditionStatus {
+        let deadline = Instant::now() + PATIENCE;
+        loop {
+            let status = self.status();
+            if done(&status) {
+                return status;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "Never saw {what}: {status:?} holding {:?}",
+                self.counters()
+            );
+            sleep(Duration::from_millis(2));
+        }
+    }
+
+    pub(super) fn settle_playing(&self) {
         self.settle("a voice playing", |counters| {
             counters.engines == 1 && counters.voices == 1 && counters.loaded_clips == 1
         });
@@ -162,7 +196,8 @@ fn repeated_previews_and_switches_return_to_the_baseline() {
         let (answered, detail, message) = preview.ready();
         assert_eq!(answered, request);
         assert_eq!(detail, "60.00 s, 48000 Hz, 1 channel");
-        assert_eq!(message, "Playing once.");
+        assert_eq!(message, READY);
+        preview.play();
         preview.settle_playing();
         assert_eq!(preview.counters().auditions, round + 1);
 
@@ -179,9 +214,11 @@ fn repeated_previews_and_switches_return_to_the_baseline() {
     preview.clip("assets/other.wav");
     preview.ready();
     preview.ready();
+    preview.play();
     preview.settle_playing();
     assert!(preview.worker().send(Command::Release(preview.next)));
     preview.settle_idle();
+    assert_eq!(preview.status(), AuditionStatus::default());
 }
 
 #[test]
@@ -189,8 +226,18 @@ fn a_clip_that_has_played_out_lets_go_without_a_release() {
     let mut preview = Preview::new();
     let request = preview.clip("assets/short.wav");
     assert_eq!(preview.ready().0, request);
+    preview.play();
+    preview.settle("the voice started", |counters| counters.auditions == 1);
     preview.settle_idle();
-    assert_eq!(preview.counters().auditions, 1);
+    let over = preview.settle_status("the clip back at its start", |status| {
+        status.transport == Transport::Stopped && status.position == 0.0
+    });
+    assert!(over.clip.is_some(), "The clip stays open to play again");
+    preview.play();
+    preview.settle("the voice started again", |counters| {
+        counters.auditions == 2
+    });
+    preview.settle_idle();
     assert!(
         preview.worker().send(Command::Release(request)),
         "A release finds nothing to do"
@@ -199,6 +246,7 @@ fn a_clip_that_has_played_out_lets_go_without_a_release() {
     assert!(preview.worker().send(Command::Release(9_999)));
     preview.clip("assets/long.wav");
     preview.ready();
+    preview.play();
     preview.settle_playing();
 }
 
@@ -212,13 +260,18 @@ fn a_host_with_no_device_shows_why_and_holds_nothing() {
         detail, "60.00 s, 48000 Hz, 1 channel",
         "The clip still describes itself"
     );
-    assert!(message.starts_with("No sound: "), "{message}");
-    assert!(message.len() > "No sound: ".len(), "{message}");
+    assert_eq!(message, READY);
+    preview.play();
+    let status = preview.settle_status("the reason", |status| !status.message.is_empty());
+    assert!(status.message.starts_with("No sound: "), "{status:?}");
+    assert!(status.message.len() > "No sound: ".len(), "{status:?}");
+    assert_eq!(status.transport, Transport::Stopped);
     preview.settle_idle();
     assert_eq!(preview.counters().auditions, 0);
 
     preview.clip("assets/long.wav");
     preview.ready();
+    preview.play();
     preview.settle_playing();
 }
 
@@ -240,9 +293,11 @@ fn a_clip_that_will_not_load_fails_and_the_next_one_plays() {
         preview.settle_idle();
     }
     assert_eq!(preview.counters().auditions, 0);
+    assert_eq!(preview.status(), AuditionStatus::default());
 
     preview.clip("assets/long.wav");
     preview.ready();
+    preview.play();
     preview.settle_playing();
 }
 
@@ -251,10 +306,19 @@ fn the_game_takes_the_output_and_previews_wait_for_it() {
     let mut preview = Preview::new();
     preview.clip("assets/long.wav");
     preview.ready();
+    preview.play();
     preview.settle_playing();
 
     preview.playing.store(true, Ordering::Release);
     preview.settle_idle();
+
+    // The clip it held stays open, and Play says why it has to wait.
+    preview.play();
+    let waiting = preview.settle_status("the wait explained", |status| {
+        status.message.contains("while the game plays")
+    });
+    assert_eq!(waiting.transport, Transport::Stopped);
+    assert_eq!(preview.counters().auditions, 1);
 
     let during = preview.clip("assets/other.wav");
     let (answered, detail, message) = preview.ready();
@@ -267,6 +331,7 @@ fn the_game_takes_the_output_and_previews_wait_for_it() {
     preview.playing.store(false, Ordering::Release);
     preview.clip("assets/other.wav");
     preview.ready();
+    preview.play();
     preview.settle_playing();
 }
 
@@ -296,10 +361,26 @@ fn an_event_auditions_the_clip_it_names() {
     let (answered, detail, message) = preview.ready();
     assert_eq!(answered, request);
     assert_eq!(detail, "60.00 s, 48000 Hz, 1 channel");
-    assert_eq!(message, "Playing assets/long.wav once.");
+    assert_eq!(
+        message,
+        "assets/long.wav: play it from the Clip Audition window."
+    );
+    assert_eq!(preview.status().clip.unwrap().path, "assets/long.wav");
+    preview.play();
     preview.settle_playing();
     assert!(preview.worker().send(Command::Release(request)));
     preview.settle_idle();
+
+    preview.write(
+        "assets/step.acaciadata",
+        &event("[instrument]\ntype = \"multi\"\nclips = [\"project://assets/long.wav\", \"project://assets/other.wav\"]\nselection = \"random\"\n"),
+    );
+    event_open(&mut preview);
+    let (_, _, message) = preview.ready();
+    assert_eq!(
+        message,
+        "assets/long.wav, the first of 2 clips: play it from the Clip Audition window."
+    );
 
     preview.write(
         "assets/step.acaciadata",
@@ -358,7 +439,11 @@ fn an_event_naming_its_clip_by_id_asks_where_it_is() {
     }));
     let (answered, _, message) = preview.ready();
     assert_eq!(answered, request);
-    assert_eq!(message, "Playing assets/long.wav once.");
+    assert_eq!(
+        message,
+        "assets/long.wav: play it from the Clip Audition window."
+    );
+    preview.play();
     preview.settle_playing();
     assert!(preview.worker().send(Command::Release(request)));
     preview.settle_idle();
@@ -379,12 +464,12 @@ fn an_event_naming_its_clip_by_id_asks_where_it_is() {
     }));
     preview.clip("assets/short.wav");
     assert_eq!(preview.ready().0, preview.next);
-    preview.settle_idle();
     assert_eq!(
-        preview.counters().auditions,
-        2,
-        "The released preview never played"
+        preview.status().clip.unwrap().path,
+        "assets/short.wav",
+        "The released preview never opened"
     );
+    assert_eq!(preview.counters().auditions, 1);
 }
 
 #[test]
@@ -392,6 +477,7 @@ fn stopping_the_session_lets_go_of_everything() {
     let mut preview = Preview::new();
     preview.clip("assets/long.wav");
     preview.ready();
+    preview.play();
     preview.settle_playing();
     drop(preview.worker.take());
     assert_eq!(
@@ -401,6 +487,7 @@ fn stopping_the_session_lets_go_of_everything() {
             ..PreviewCounters::default()
         }
     );
+    assert_eq!(preview.status(), AuditionStatus::default());
 }
 
 #[test]
@@ -408,6 +495,7 @@ fn a_thread_that_dies_says_so_and_holds_nothing() {
     let mut preview = Preview::new();
     preview.clip("assets/long.wav");
     preview.ready();
+    preview.play();
     preview.settle_playing();
     assert!(preview.worker().send(Command::Panic));
     let deadline = Instant::now() + PATIENCE;
@@ -417,6 +505,7 @@ fn a_thread_that_dies_says_so_and_holds_nothing() {
     }
     preview.settle("the thread gone", |counters| counters.workers == 0);
     preview.settle_idle();
+    assert_eq!(preview.status(), AuditionStatus::default());
     assert!(
         !preview.worker().send(Command::Release(1)),
         "A dead thread refuses, so the provider knows to start another"
