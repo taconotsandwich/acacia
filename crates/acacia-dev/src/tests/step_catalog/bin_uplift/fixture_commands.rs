@@ -197,3 +197,57 @@ fn host_breadth_waits_for_the_compiled_child_it_executes() {
         (false, true)
     );
 }
+
+#[test]
+fn cli_breadth_waits_for_the_play_child_its_tests_launch() {
+    let steps = live_catalog_steps();
+    let cli = steps
+        .iter()
+        .find(|step| step.id == "breadth.acacia-editor-cli")
+        .unwrap();
+    for producer in ["import.fixture-worker", "editor.play-child-fixture"] {
+        assert!(cli.dependencies.iter().any(|id| id == producer));
+    }
+    assert_eq!(
+        cli.env.get("ACACIA_PLAY_CHILD_PATH"),
+        Some(&crate::step_catalog::EnvValue::Workspace(
+            crate::fixtures::PLAY_CHILD.published.to_owned()
+        ))
+    );
+}
+
+#[test]
+fn ui_breadth_waits_for_the_worker_and_managed_editor_its_tests_read() {
+    use crate::step_catalog::EnvValue;
+
+    let steps = live_catalog_steps();
+    let ui = steps
+        .iter()
+        .find(|step| step.id == "breadth.acacia-editor-ui")
+        .unwrap();
+    for producer in ["import.fixture-worker", "editor.managed-declarations"] {
+        assert!(ui.dependencies.iter().any(|id| id == producer));
+    }
+    assert_eq!(
+        ui.env.get("ACACIA_IMPORT_FIXTURE_WORKER_PATH"),
+        Some(&EnvValue::Workspace(
+            crate::fixtures::IMPORT_WORKER.published.to_owned()
+        ))
+    );
+    assert_eq!(
+        ui.env.get("ACACIA_EDITOR_DOTNET_DIR"),
+        Some(&EnvValue::Workspace(
+            "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug".to_owned()
+        ))
+    );
+    assert_eq!(
+        ui.env.get("RUST_TEST_THREADS"),
+        Some(&EnvValue::Literal("1".to_owned()))
+    );
+    // The declarations step removes the output these tests load while it
+    // rebuilds it, and the tests start dotnet builds of their own.
+    assert!(ui
+        .resources
+        .iter()
+        .any(|resource| resource == "dotnet-output"));
+}

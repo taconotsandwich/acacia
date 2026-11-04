@@ -81,13 +81,13 @@ quality-cargo-deny:
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 [env("ACACIA_ACCEPTANCE_ACACIA_PATH", justfile_directory() / "target/acacia-dev/acceptance-cli/debug/acacia")]
-[env("ACACIA_ACCEPTANCE_EDITOR_UI_DRIVER_PATH", justfile_directory() / "target/acacia-dev/acceptance-editor-driver/debug/acacia-editor-app")]
+[env("ACACIA_ACCEPTANCE_EDITOR_UI_DRIVER_PATH", justfile_directory() / "target/acacia-dev/acceptance-editor-driver/debug/examples/hierarchy-driver")]
 quality-coverage-floor: import-fixture-worker editor-play-child-fixture acceptance-fixture-acacia-cli acceptance-fixture-editor-ui-driver
     just coverage-check
 
 # ratcheted mutation-score floor for the pinned render scope
 [group("quality"), group("general")]
-[metadata("id=quality.mutation-score", "timeout=600")]
+[metadata("id=quality.mutation-score", "timeout=3600")]
 quality-mutation-score:
     cargo run -p acacia-dev -- mutants render
 

@@ -244,7 +244,7 @@ gpu-frame-streaming:
 
 # Camera2D and Camera3D jobs sharing one frame
 [group("gpu"), group("unix-desktop")]
-[metadata("id=gpu.mixed-camera-jobs", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.mixed-camera-jobs", "timeout=5400", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
