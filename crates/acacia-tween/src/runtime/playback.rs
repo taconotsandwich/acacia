@@ -105,7 +105,7 @@ pub(super) struct Playback {
     pub sequence: u64,
     pub has_world_targets: bool,
     pub has_warps: bool,
-    guarded_by_structure: bool,
+    pub(super) guarded_by_structure: bool,
     value_sensitive: bool,
     /// Leaves writing a named field, counted so the runtime knows when a step may
     /// have changed part of a sensitive value.

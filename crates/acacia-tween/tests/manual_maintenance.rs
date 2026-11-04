@@ -86,7 +86,8 @@ fn a_manual_epoch_bounds_global_inspection_independently_of_phase_count() {
         metrics.stages[measurement::Stage::Preflight as usize].calls,
         1
     );
-    assert_eq!(metrics.maintenance_roots, 256);
+    // The second pass has nothing to recheck.
+    assert_eq!(metrics.maintenance_roots, 128);
 }
 
 fn paused_position(world: &mut World) -> (acacia_core::Entity, TweenHandle) {
@@ -117,7 +118,7 @@ fn unchanged_structure_skips_target_checks_until_something_moves() {
     measurement::take();
     TweenPlugin::advance_manual(&mut world, 0.1).unwrap();
     let metrics = measurement::take();
-    assert_eq!(metrics.maintenance_roots, 256);
+    assert_eq!(metrics.maintenance_roots, 0);
     assert_eq!(metrics.target_checks, 0);
     world.spawn();
     TweenPlugin::advance_manual(&mut world, 0.1).unwrap();

@@ -89,6 +89,12 @@ pub struct TweenRuntime {
     live_field_writers: usize,
     /// Moves each time a tween may have written a named field.
     field_epoch: u64,
+    /// The epochs of the last maintenance pass, cleared when a root joins.
+    reaped_at: Option<(u64, u64)>,
+    /// Roots whose targets can go bad without any epoch moving.
+    unguarded_roots: usize,
+    /// Roots that have a lease, plus any since retired, which the next pass drops.
+    observed: Vec<SlotId>,
     /// Retirements the event and completion queues can still take without
     /// growing, counted so a play need not look those queues up to check.
     retirement_headroom: usize,
@@ -168,6 +174,9 @@ impl TweenRuntime {
             live_outputs: 0,
             live_field_writers: 0,
             field_epoch: 0,
+            reaped_at: None,
+            unguarded_roots: 0,
+            observed: Vec::new(),
             retirement_headroom: 0,
             installed: false,
             resetting: false,
@@ -502,10 +511,13 @@ pub(crate) fn observe(
         return Ok(None);
     }
     let budget = runtime.callback_budget.clone();
-    Ok(runtime
-        .playbacks
-        .get_mut(id.slot)
-        .map(|playback| playback.observe(&budget)))
+    let Some(playback) = runtime.playbacks.get_mut(id.slot) else {
+        return Ok(None);
+    };
+    if playback.lease.is_none() {
+        runtime.observed.push(id.slot);
+    }
+    Ok(Some(playback.observe(&budget)))
 }
 
 pub(crate) fn is_active(world: &World, id: TweenId) -> bool {

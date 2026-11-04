@@ -239,14 +239,29 @@ impl TweenRuntime {
     fn reap_invalid(&mut self, world: &mut World) {
         let epoch = world.structural_epoch();
         let field_epoch = self.field_epoch;
-        for (id, playback) in self.playbacks.iter_mut() {
-            measure_count!(maintenance_roots);
-            let outcome = playback
-                .interruption()
-                .or_else(|| playback.validate_at_epoch(world, epoch, field_epoch).err());
-            if let Some(outcome) = outcome {
-                self.retiring.push((id, outcome, 0.));
+        // Only a lease can interrupt a root, so only observed roots need asking.
+        let (playbacks, retiring) = (&self.playbacks, &mut self.retiring);
+        self.observed.retain(|&id| {
+            let Some(lease) = playbacks.get(id).and_then(|p| p.lease.as_ref()) else {
+                return false;
+            };
+            if let Some(outcome) = lease.interruption() {
+                retiring.push((id, outcome, 0.));
             }
+            true
+        });
+        // Every root passed its check at these epochs, and would again.
+        if self.unguarded_roots != 0 || self.reaped_at != Some((epoch, field_epoch)) {
+            for (id, playback) in self.playbacks.iter_mut() {
+                measure_count!(maintenance_roots);
+                if playback.interruption().is_some() {
+                    continue;
+                }
+                if let Err(outcome) = playback.validate_at_epoch(world, epoch, field_epoch) {
+                    self.retiring.push((id, outcome, 0.));
+                }
+            }
+            self.reaped_at = Some((epoch, field_epoch));
         }
         self.flush_retirements(world);
     }
