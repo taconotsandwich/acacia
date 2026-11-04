@@ -2,6 +2,8 @@
 
 #[path = "audio_spatial/materials.rs"]
 mod materials;
+#[path = "audio_spatial/paths.rs"]
+mod paths;
 #[path = "audio_spatial/rooms.rs"]
 mod rooms;
 #[path = "audio_spatial/sources.rs"]
@@ -202,7 +204,28 @@ impl Spatial {
         .unwrap();
         let mut editor = EditorState::default();
         editor.set_project("Spatial", project.path().display().to_string(), "Loaded");
-        let mut session = EditorSession::from_state(editor);
+        Self::start(project, EditorSession::from_state(editor), prepare)
+    }
+
+    /// On a project of the audio documents and what `write` adds, imported.
+    fn on_project(
+        write: impl FnOnce(&std::path::Path),
+        prepare: impl FnOnce(&mut EditorSession),
+    ) -> Self {
+        let _managed_editor = managed_editor_dir();
+        let project = tempfile::tempdir().unwrap();
+        crate::audio_documents::write_documents(project.path());
+        write(project.path());
+        crate::audio_documents::import_project(project.path());
+        let (_, session) = acacia_editor_host::project_init::open_project(project.path()).unwrap();
+        Self::start(project, session, prepare)
+    }
+
+    fn start(
+        project: tempfile::TempDir,
+        mut session: EditorSession,
+        prepare: impl FnOnce(&mut EditorSession),
+    ) -> Self {
         session.set_component_manifest(audio_manifest());
         assert!(session.new_world(None).is_success());
         prepare(&mut session);

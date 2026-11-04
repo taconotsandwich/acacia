@@ -12,7 +12,9 @@ use super::{
     geometry::{Color, Ray, Segment, cross},
     gizmo::{self, Gizmo},
     handle::{FieldValue, Handle, pick},
+    paths,
     scene::{self, Selected},
+    source,
 };
 
 acacia_editor_rs::package_asset!("spatial/gizmo.png");
@@ -116,6 +118,10 @@ impl EditorTool for SpatialTool {
             for handle in gizmo.handles {
                 cross(handle.at, self.eye, HANDLE_COLOR, &mut segments);
             }
+        }
+        let holds_source = |attached: &scene::Attached| attached.component == source::SOURCE;
+        if selected.attached.iter().any(holds_source) {
+            segments.extend(paths::from_source(selected.pose.position)?);
         }
         for segment in segments {
             draw.line(

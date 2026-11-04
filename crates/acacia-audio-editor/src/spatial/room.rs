@@ -1,6 +1,7 @@
 //! The gizmos of rooms and portals: the bounds the runtime places them by, in
 //! the node's position and rotation, as `world_bounds` moves them.
 
+use acacia_audio::ReverbZoneBounds;
 use glam::Vec3;
 
 use super::{
@@ -46,6 +47,29 @@ pub(crate) fn portal(fields: &Fields, pose: Pose) -> Gizmo {
     bounds(PORTAL, fields, pose, color)
 }
 
+/// The bounds as authored, before the node places them, as the runtime reads
+/// them.
+pub(crate) fn authored_bounds(fields: &Fields) -> ReverbZoneBounds {
+    let center = fields.vector(CENTER);
+    if fields.text(SHAPE) == "Box" {
+        let mut half_extents = fields.vector(HALF_EXTENTS);
+        if half_extents == Vec3::ZERO {
+            half_extents = Vec3::splat(DEFAULT_HALF_EXTENT);
+        }
+        let rotation = fields.quaternion(ROTATION);
+        return ReverbZoneBounds::Box {
+            center,
+            half_extents,
+            rotation,
+        };
+    }
+    let mut radius = fields.scalar(RADIUS);
+    if radius == 0.0 {
+        radius = DEFAULT_RADIUS;
+    }
+    ReverbZoneBounds::Sphere { center, radius }
+}
+
 fn bounds(component: &'static str, fields: &Fields, pose: Pose, color: Color) -> Gizmo {
     let center = pose.point(fields.vector(CENTER));
     let mut gizmo = Gizmo::default();
@@ -55,46 +79,45 @@ fn bounds(component: &'static str, fields: &Fields, pose: Pose, color: Color) ->
         at: center,
         drag: Drag::Point { at: center, pose },
     });
-    if fields.text(SHAPE) == "Box" {
-        let mut half_extents = fields.vector(HALF_EXTENTS);
-        if half_extents == Vec3::ZERO {
-            half_extents = Vec3::splat(DEFAULT_HALF_EXTENT);
+    match authored_bounds(fields) {
+        ReverbZoneBounds::Box {
+            half_extents,
+            rotation,
+            ..
+        } => {
+            let rotation = pose.rotation * rotation;
+            wire_box(center, half_extents, rotation, color, &mut gizmo.segments);
+            for (index, axis) in Vec3::AXES.into_iter().enumerate() {
+                let axis = rotation * axis;
+                gizmo.handles.push(Handle {
+                    component,
+                    path: HALF_EXTENTS.to_owned(),
+                    at: center + axis * half_extents[index],
+                    drag: Drag::Extent {
+                        origin: center,
+                        axis,
+                        index,
+                        half_extents,
+                        min: SMALLEST,
+                    },
+                });
+            }
         }
-        let rotation = pose.rotation * fields.quaternion(ROTATION);
-        wire_box(center, half_extents, rotation, color, &mut gizmo.segments);
-        for (index, axis) in Vec3::AXES.into_iter().enumerate() {
-            let axis = rotation * axis;
+        ReverbZoneBounds::Sphere { radius, .. } => {
+            wire_sphere(center, pose, radius, color, &mut gizmo.segments);
+            let axis = pose.direction(Vec3::X);
             gizmo.handles.push(Handle {
                 component,
-                path: HALF_EXTENTS.to_owned(),
-                at: center + axis * half_extents[index],
-                drag: Drag::Extent {
+                path: RADIUS.to_owned(),
+                at: center + axis * radius,
+                drag: Drag::Distance {
                     origin: center,
                     axis,
-                    index,
-                    half_extents,
                     min: SMALLEST,
+                    max: f32::MAX,
                 },
             });
         }
-    } else {
-        let mut radius = fields.scalar(RADIUS);
-        if radius == 0.0 {
-            radius = DEFAULT_RADIUS;
-        }
-        wire_sphere(center, pose, radius, color, &mut gizmo.segments);
-        let axis = pose.direction(Vec3::X);
-        gizmo.handles.push(Handle {
-            component,
-            path: RADIUS.to_owned(),
-            at: center + axis * radius,
-            drag: Drag::Distance {
-                origin: center,
-                axis,
-                min: SMALLEST,
-                max: f32::MAX,
-            },
-        });
     }
     gizmo
 }

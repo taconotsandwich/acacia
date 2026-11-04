@@ -33,6 +33,7 @@ pub(crate) struct Selected {
 /// One node of the open world and what it holds.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct WorldNode {
+    pub(crate) node: String,
     pub(crate) name: String,
     pub(crate) attached: Vec<Attached>,
 }
@@ -84,6 +85,7 @@ fn gather(
             continue;
         };
         nodes.push(WorldNode {
+            node: node.to_owned(),
             name: info["name"].as_str().unwrap_or_default().to_owned(),
             attached: inspected(node)?,
         });
@@ -91,6 +93,11 @@ fn gather(
         gather(context, &children, nodes)?;
     }
     Ok(())
+}
+
+/// The world pose of `node`. `None` when it has no 3D transform.
+pub(crate) fn pose_of(node: &str) -> Result<Option<Pose>, String> {
+    pose(&EditorContext::current()?, node)
 }
 
 /// The world pose of `node`. `None` when it has no 3D transform. An ancestor

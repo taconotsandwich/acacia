@@ -8,6 +8,7 @@ mod geometry;
 mod gizmo;
 mod handle;
 mod material;
+mod paths;
 mod room;
 mod scene;
 mod source;

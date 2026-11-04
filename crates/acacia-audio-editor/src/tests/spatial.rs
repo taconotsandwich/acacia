@@ -12,6 +12,8 @@ use super::{
 
 #[path = "spatial/materials.rs"]
 mod materials;
+#[path = "spatial/paths.rs"]
+mod paths;
 #[path = "spatial/rooms.rs"]
 mod rooms;
 #[path = "spatial/sources.rs"]

@@ -21,6 +21,7 @@ fn holding(component: &str, path: &str, reference: &str) -> Attached {
 
 fn node(name: &str, attached: Vec<Attached>) -> WorldNode {
     WorldNode {
+        node: name.to_owned(),
         name: name.to_owned(),
         attached,
     }
