@@ -59,6 +59,14 @@ external-texture:
 ltc-table:
     @cargo run --quiet -p acacia-dev -- ltc-table
 
+# Build the engine API site in docs/_site, one page per public C# type and Rust item.
+docs:
+    @cargo run --quiet -p acacia-dev -- docs
+
+# Build the engine API site and serve it locally.
+docs-serve: docs
+    mdbook serve docs
+
 kani *args:
     @cargo run --quiet -p acacia-dev -- kani "$@"
 

@@ -85,3 +85,8 @@ Thumbs.db
 
 # cargo-sweep build stamp, regenerated per build
 sweep.timestamp
+
+# Generated API docs site
+docs/_site/
+docs/src/SUMMARY.md
+docs/src/api/

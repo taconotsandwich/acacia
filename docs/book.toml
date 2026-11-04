@@ -1,0 +1,20 @@
+[book]
+title = "Acacia Engine API"
+language = "en"
+
+[build]
+build-dir = "_site"
+# `acacia-dev docs` writes every page the sidebar names; a missing one is a bug.
+create-missing = false
+
+[output.html.fold]
+enable = true
+level = 0
+
+# One page holding every API page would be too large to open.
+[output.html.print]
+enable = false
+
+# Section numbers would renumber every page whenever a type is added.
+[output.html]
+no-section-label = true
