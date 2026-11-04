@@ -28,6 +28,26 @@ fn commit_failure_restores_every_previous_file() {
 }
 
 #[test]
+fn commit_failure_leaves_the_previous_application_owned() {
+    let root = tempfile::tempdir().unwrap();
+    let layout = Layout::resolve(Some(root.path()), None, TargetPlatform::MacOs).unwrap();
+    let _lock = layout.lock().unwrap();
+    fs::create_dir(&layout.payload).unwrap();
+    let receipt = Receipt::for_directory(&layout.payload, None, None).unwrap();
+    fs::write(&layout.receipt, receipt.text()).unwrap();
+    let mut transaction = Transaction::new(&layout).unwrap();
+    let staged = transaction.directory.join("new.app");
+    fs::create_dir(&staged).unwrap();
+    transaction.replace(&layout.payload, Some(staged));
+    transaction.replace(
+        &layout.receipt,
+        Some(transaction.directory.join("missing-file")),
+    );
+    assert!(transaction.commit().is_err());
+    assert!(layout.installed().unwrap().is_some());
+}
+
+#[test]
 fn commit_failure_undoes_command_links() {
     let root = tempfile::tempdir().unwrap();
     let layout = Layout::resolve(Some(root.path()), None, TargetPlatform::MacOs).unwrap();

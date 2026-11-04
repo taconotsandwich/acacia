@@ -187,7 +187,7 @@ impl Layout {
 }
 
 pub(super) struct Receipt {
-    identity: (u64, u64),
+    identity: u64,
     pub(super) desktop: Option<String>,
     /// The command link this install made.
     pub(super) command: Option<PathBuf>,
@@ -207,7 +207,7 @@ impl Receipt {
     }
 
     pub(super) fn text(&self) -> String {
-        json!({"kind": "acacia-application", "device": self.identity.0, "inode": self.identity.1, "desktop": self.desktop, "command": self.command.as_deref().and_then(Path::to_str)}).to_string()
+        json!({"kind": "acacia-application", "inode": self.identity, "desktop": self.desktop, "command": self.command.as_deref().and_then(Path::to_str)}).to_string()
     }
 
     fn parse(text: &str) -> Result<Self, String> {
@@ -216,10 +216,7 @@ impl Receipt {
         if value["kind"] != "acacia-application" {
             return Err("invalid application ownership receipt".to_string());
         }
-        let device = value["device"]
-            .as_u64()
-            .ok_or("application receipt has no device identity")?;
-        let inode = value["inode"]
+        let identity = value["inode"]
             .as_u64()
             .ok_or("application receipt has no inode identity")?;
         let desktop = match &value["desktop"] {
@@ -233,7 +230,7 @@ impl Receipt {
             _ => return Err("application receipt has an invalid command link".to_string()),
         };
         Ok(Self {
-            identity: (device, inode),
+            identity,
             desktop,
             command,
         })
@@ -253,8 +250,10 @@ fn regular_file(path: &Path) -> Result<(), String> {
     }
 }
 
+/// The directory's inode. The device number stays out of it: macOS renumbers
+/// devices across reboots, which would disown an untouched application.
 #[cfg(unix)]
-fn directory_identity(path: &Path) -> Result<(u64, u64), String> {
+fn directory_identity(path: &Path) -> Result<u64, String> {
     use std::os::unix::fs::MetadataExt;
     let metadata = fs::symlink_metadata(path)
         .map_err(|err| format!("inspect application {}: {err}", path.display()))?;
@@ -264,10 +263,10 @@ fn directory_identity(path: &Path) -> Result<(u64, u64), String> {
             path.display()
         ));
     }
-    Ok((metadata.dev(), metadata.ino()))
+    Ok(metadata.ino())
 }
 
 #[cfg(not(unix))]
-fn directory_identity(_path: &Path) -> Result<(u64, u64), String> {
+fn directory_identity(_path: &Path) -> Result<u64, String> {
     Err("application installation requires macOS or Linux".to_string())
 }

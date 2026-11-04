@@ -1,7 +1,7 @@
 use std::{
     collections::BTreeMap,
     fs,
-    os::unix::fs::{symlink, PermissionsExt},
+    os::unix::fs::{symlink, MetadataExt, PermissionsExt},
     path::Path,
 };
 
@@ -179,6 +179,79 @@ fn unowned_and_replaced_applications_are_never_removed() {
     assert!(transaction::uninstall(&layout)
         .unwrap_err()
         .contains("ownership receipt"));
+    assert_eq!(
+        fs::read_to_string(layout.payload.join("replacement")).unwrap(),
+        "keep"
+    );
+}
+
+#[test]
+fn a_changed_device_number_does_not_disown_the_application() {
+    let root = tempfile::tempdir().unwrap();
+    let layout = layout(root.path(), TargetPlatform::MacOs);
+    let source = stage(root.path(), TargetPlatform::MacOs, b"first release");
+    let _lock = layout.lock().unwrap();
+    transaction::install(&source, &layout, |_| Ok(())).unwrap();
+    // A receipt naming the device number the volume had before a reboot.
+    let application = fs::metadata(&layout.payload).unwrap();
+    fs::write(
+        &layout.receipt,
+        serde_json::json!({
+            "command": null,
+            "desktop": null,
+            "device": application.dev() + 1,
+            "inode": application.ino(),
+            "kind": "acacia-application",
+        })
+        .to_string(),
+    )
+    .unwrap();
+
+    assert!(layout.installed().unwrap().is_some());
+    fs::write(
+        source.join("Contents/MacOS/acacia-launcher-app"),
+        "new release",
+    )
+    .unwrap();
+    transaction::install(&source, &layout, |_| Ok(())).unwrap();
+    assert_eq!(
+        fs::read(layout.payload.join("Contents/MacOS/acacia-launcher-app")).unwrap(),
+        b"new release"
+    );
+    assert!(layout.installed().unwrap().is_some());
+    assert!(transaction::uninstall(&layout).unwrap());
+}
+
+#[test]
+fn a_replaced_application_stays_refused_on_the_same_device() {
+    let root = tempfile::tempdir().unwrap();
+    let layout = layout(root.path(), TargetPlatform::MacOs);
+    let source = stage(root.path(), TargetPlatform::MacOs, b"release");
+    let _lock = layout.lock().unwrap();
+    transaction::install(&source, &layout, |_| Ok(())).unwrap();
+    let owned = fs::metadata(&layout.payload).unwrap();
+    fs::rename(&layout.payload, root.path().join("owned-app")).unwrap();
+    fs::create_dir(&layout.payload).unwrap();
+    fs::write(layout.payload.join("replacement"), "keep").unwrap();
+    fs::write(
+        &layout.receipt,
+        serde_json::json!({
+            "command": null,
+            "desktop": null,
+            "device": fs::metadata(&layout.payload).unwrap().dev(),
+            "inode": owned.ino(),
+            "kind": "acacia-application",
+        })
+        .to_string(),
+    )
+    .unwrap();
+
+    for refusal in [
+        transaction::install(&source, &layout, |_| Ok(())).unwrap_err(),
+        transaction::uninstall(&layout).unwrap_err(),
+    ] {
+        assert!(refusal.contains("ownership receipt"), "{refusal}");
+    }
     assert_eq!(
         fs::read_to_string(layout.payload.join("replacement")).unwrap(),
         "keep"
