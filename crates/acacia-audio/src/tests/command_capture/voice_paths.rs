@@ -26,7 +26,24 @@ fn spatial_voice(run: &mut Run) -> VoiceId {
 
 fn paths(gain: f32) -> VoicePaths {
     let mut paths = VoicePaths::default();
-    paths.0[0] = Some(VoicePath { gain });
+    paths.0[0] = Some(VoicePath {
+        gain,
+        ..Default::default()
+    });
+    paths
+}
+
+/// A route that bends: the voice moves, and the path filter closes.
+fn bent() -> VoicePaths {
+    let mut paths = paths(0.75);
+    paths.0[0] = paths.0[0].map(|path| VoicePath {
+        offset: Vec3::new(-3.0, 4.0, -2.0),
+        occlusion: OcclusionParams {
+            occlusion: 0.0,
+            obstruction: 0.5,
+        },
+        ..path
+    });
     paths
 }
 
@@ -48,7 +65,7 @@ fn voice_paths_replay_identically_at_two_block_sizes_and_are_recorded() {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let voice = spatial_voice(&mut run);
     run.render(131);
-    route(&run, voice, paths(0.5));
+    route(&run, voice, bent());
     run.render(97);
     route(&run, voice, paths(0.0));
     run.render(89);
@@ -106,6 +123,27 @@ fn a_capture_started_mid_session_keeps_voice_paths() {
 }
 
 #[test]
+fn a_capture_started_mid_session_keeps_a_bent_route_and_its_filter() {
+    let render = |paths: VoicePaths| {
+        let mut run = Run::new();
+        let voice = spatial_voice(&mut run);
+        route(&run, voice, paths);
+        run.render(117);
+        let capture = run.audio.capture_commands(Default::default()).unwrap();
+        run.samples.clear();
+        run.render(19);
+        run.render(113);
+        (run, capture)
+    };
+    let (run, capture) = render(bent());
+    let routed = run.samples.clone();
+    let log = super::checkpoint::finish(run, capture);
+    assert!(log.commands.is_empty(), "the checkpoint holds the route");
+    let (direct, _capture) = render(VoicePaths::default());
+    assert_ne!(routed, direct.samples, "the route is audible");
+}
+
+#[test]
 fn an_invalid_voice_path_changes_nothing_and_cannot_be_replayed() {
     let render = |invalid: bool| {
         let mut run = Run::new();
@@ -119,6 +157,12 @@ fn an_invalid_voice_path_changes_nothing_and_cannot_be_replayed() {
     };
     assert_eq!(render(true), render(false));
     assert!(paths(f32::NAN).validate().is_err());
+    let mut bad = bent();
+    bad.0[0].as_mut().unwrap().offset.x = f32::NAN;
+    assert!(bad.validate().is_err());
+    let mut bad = bent();
+    bad.0[0].as_mut().unwrap().occlusion.obstruction = 1.5;
+    assert!(bad.validate().is_err());
 
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
@@ -175,8 +219,8 @@ fn applying_and_rendering_a_voice_path_does_not_allocate() {
         )
         .unwrap();
     run.render(64);
-    let mut both = paths(0.5);
-    both.0[1] = Some(VoicePath { gain: 0.25 });
+    let mut both = bent();
+    both.0[1] = both.0[0];
     let command = set_paths(voice, both);
     let operations = crate::test_allocation::measure_memory_operations(|| {
         run.mixer.apply_command(command).unwrap();

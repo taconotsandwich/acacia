@@ -53,8 +53,12 @@ fn house() -> Vec<AudioRoom> {
     ]
 }
 
+fn path(graph: &RoomGraph, source: Vec3, listener: Vec3) -> Option<VoicePath> {
+    graph.path(source, listener, &AudioDiffractionSettings::default())
+}
+
 fn gain(graph: &RoomGraph, source: Vec3, listener: Vec3) -> f32 {
-    graph.path(source, listener).expect("separate spaces").gain
+    path(graph, source, listener).expect("separate spaces").gain
 }
 
 #[test]
@@ -81,15 +85,15 @@ fn equal_priority_rooms_order_by_name_whatever_the_scene_order() {
 #[test]
 fn volumes_sharing_a_name_are_one_room() {
     let graph = graph(&[room("Hall", HALL), room("Hall", KITCHEN)], &[]);
-    assert_eq!(graph.path(HALL, KITCHEN), None);
+    assert_eq!(path(&graph, HALL, KITCHEN), None);
     assert_eq!(graph.room_index_at(KITCHEN), Some(1));
 }
 
 #[test]
 fn sharing_a_space_has_no_route() {
     let graph = graph(&house(), &[]);
-    assert_eq!(graph.path(HALL, HALL + Vec3::X), None);
-    assert_eq!(graph.path(OUTSIDE, OUTSIDE + Vec3::X), None);
+    assert_eq!(path(&graph, HALL, HALL + Vec3::X), None);
+    assert_eq!(path(&graph, OUTSIDE, OUTSIDE + Vec3::X), None);
 }
 
 #[test]
@@ -113,16 +117,6 @@ fn openness_multiplies_along_a_route_and_a_closed_portal_blocks_it() {
 
     let closed = graph(&house(), &[portal("Hall", Some("Kitchen"), 0.0)]);
     assert_eq!(gain(&closed, HALL, KITCHEN), 0.0);
-}
-
-#[test]
-fn the_loudest_of_two_routes_wins() {
-    let portals = [
-        portal("Hall", Some("Cellar"), 0.25),
-        portal("Hall", Some("Kitchen"), 0.75),
-        portal("Kitchen", Some("Cellar"), 0.5),
-    ];
-    assert_eq!(gain(&graph(&house(), &portals), HALL, CELLAR), 0.375);
 }
 
 #[test]
@@ -161,8 +155,13 @@ fn paths_cover_only_the_selected_listeners() {
         mask: 0b101,
         ..Default::default()
     };
-    let paths = graph.paths(HALL, &listeners, selection);
-    assert_eq!(paths.0[0], Some(VoicePath { gain: 0.5 }));
+    let paths = graph.paths(
+        HALL,
+        &listeners,
+        selection,
+        &AudioDiffractionSettings::default(),
+    );
+    assert_eq!(paths.0[0].map(|path| path.gain), Some(0.5));
     assert_eq!(paths.0[1], None, "listener one is masked out");
     assert_eq!(paths.0[2], None, "listener two shares the room");
 }

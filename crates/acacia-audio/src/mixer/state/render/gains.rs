@@ -72,7 +72,7 @@ pub(super) fn apply_voice_gains(
         let gains = spatial_state.configure(
             spatial,
             &mix,
-            &voice.listener_occlusion,
+            &voice.paths.occlusion(&voice.listener_occlusion),
             shape.sample_rate,
             voice.spatializer.as_deref_mut(),
         );

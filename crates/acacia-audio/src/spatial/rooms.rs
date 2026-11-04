@@ -4,10 +4,16 @@
 use glam::{Quat, Vec3};
 
 use super::paths::{VoicePath, VoicePaths};
-use crate::{AudioPortal, AudioRoom, ListenerSelection, ListenerSet, ReverbZone, ReverbZoneBounds};
+use crate::{
+    AudioDiffractionSettings, AudioPortal, AudioRoom, ListenerSelection, ListenerSet,
+    OcclusionParams, ReverbZone, ReverbZoneBounds,
+};
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub mod descriptors;
+mod route;
+
+pub use route::RoomRoute;
 
 /// The node of every point no room holds.
 const OUTDOORS: usize = 0;
@@ -23,6 +29,8 @@ struct Edge {
     a: usize,
     b: usize,
     openness: f32,
+    bounds: ReverbZoneBounds,
+    center: Vec3,
 }
 
 /// Rooms and the portals that connect them. Volumes sharing a room name are one
@@ -65,8 +73,12 @@ impl RoomGraph {
                 .cmp(&a.priority)
                 .then_with(|| name(a).cmp(name(b)))
         });
-        for (portal, _) in portals {
-            graph.add_portal(portal);
+        // In name order, so two routes of one length resolve the same way
+        // whatever order the scene lists them in.
+        let mut ordered: Vec<_> = portals.iter().collect();
+        ordered.sort_by(|a, b| a.0.name.cmp(&b.0.name));
+        for (portal, bounds) in ordered {
+            graph.add_portal(portal, *bounds);
         }
         graph
     }
@@ -86,7 +98,7 @@ impl RoomGraph {
         Some(index + 1)
     }
 
-    fn add_portal(&mut self, portal: &AudioPortal) {
+    fn add_portal(&mut self, portal: &AudioPortal, bounds: ReverbZoneBounds) {
         if let Err(error) = portal.validate() {
             self.issues
                 .push(format!("portal '{}': {error}", portal.name));
@@ -108,10 +120,17 @@ impl RoomGraph {
         if let (Some(a), Some(b)) = (front, back)
             && portal.openness > 0.0
         {
+            let center = match bounds {
+                ReverbZoneBounds::Sphere { center, .. } | ReverbZoneBounds::Box { center, .. } => {
+                    center
+                }
+            };
             self.edges.push(Edge {
                 a,
                 b,
                 openness: portal.openness,
+                bounds,
+                center,
             });
         }
     }
@@ -154,41 +173,69 @@ impl RoomGraph {
             .map_or(OUTDOORS, |region| region.node)
     }
 
-    /// The route from `source` to `listener`. `None` when they share a space,
-    /// and a zero gain when no open portal connects them.
-    pub fn path(&self, source: Vec3, listener: Vec3) -> Option<VoicePath> {
+    /// The shortest route from `source` to `listener` through open portals.
+    /// `None` when they share a space or no open portals connect them.
+    pub fn route(
+        &self,
+        source: Vec3,
+        listener: Vec3,
+        settings: &AudioDiffractionSettings,
+    ) -> Option<RoomRoute> {
         let (from, to) = (self.node_at(source), self.node_at(listener));
-        (from != to).then(|| VoicePath {
-            gain: self.loudest_route(from, to),
+        if from == to {
+            return None;
+        }
+        // With diffraction off the chain is unlimited: it only sets the level.
+        let hops = match settings.max_portals {
+            0 => self.names.len() + 1,
+            limit => usize::from(limit),
+        };
+        route::shortest(&self.edges, (from, source), (to, listener), hops)
+    }
+
+    /// What `source` publishes for `listener`. `None` when they share a space,
+    /// and a zero gain when no route connects them.
+    pub fn path(
+        &self,
+        source: Vec3,
+        listener: Vec3,
+        settings: &AudioDiffractionSettings,
+    ) -> Option<VoicePath> {
+        if self.node_at(source) == self.node_at(listener) {
+            return None;
+        }
+        let Some(route) = self.route(source, listener, settings) else {
+            return Some(VoicePath::default());
+        };
+        Some(if settings.max_portals == 0 {
+            VoicePath {
+                gain: route.openness,
+                ..Default::default()
+            }
+        } else {
+            VoicePath {
+                gain: route.openness,
+                offset: route.virtual_position - source,
+                occlusion: OcclusionParams {
+                    occlusion: 0.0,
+                    obstruction: settings.obstruction(route.angle_degrees),
+                },
+            }
         })
     }
 
-    fn loudest_route(&self, from: usize, to: usize) -> f32 {
-        let nodes = self.names.len() + 1;
-        let mut best = vec![0.0_f32; nodes];
-        best[from] = 1.0;
-        // Openness never exceeds one, so a loudest route visits each node once
-        // and one pass per node settles it.
-        for _ in 0..nodes {
-            for edge in &self.edges {
-                best[edge.b] = best[edge.b].max(best[edge.a] * edge.openness);
-                best[edge.a] = best[edge.a].max(best[edge.b] * edge.openness);
-            }
-        }
-        best[to]
-    }
-
-    /// The route from `source` to every listener the selection allows.
+    /// The path from `source` to every listener the selection allows.
     pub fn paths(
         &self,
         source: Vec3,
         listeners: &ListenerSet,
         selection: ListenerSelection,
+        settings: &AudioDiffractionSettings,
     ) -> VoicePaths {
         let mut paths = VoicePaths::default();
         for (index, listener) in listeners.iter() {
             if selection.mask & (1 << index) != 0 {
-                paths.0[index] = self.path(source, listener.state.position);
+                paths.0[index] = self.path(source, listener.state.position, settings);
             }
         }
         paths
@@ -221,3 +268,7 @@ pub fn world_bounds(
 #[cfg(test)]
 #[path = "../tests/spatial/rooms.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/spatial/room_routes.rs"]
+mod route_tests;

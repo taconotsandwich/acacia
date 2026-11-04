@@ -2,7 +2,7 @@ use acacia_loader::AssetLoaderPlugin;
 
 use super::*;
 use crate::event::Timeline;
-use crate::spatial::paths::{VoicePath, VoicePaths};
+use crate::spatial::paths::VoicePaths;
 use crate::{
     AudioBankAsset, AudioClip, AudioCommand, AudioConfig, AudioListener, AudioPlugin, BusConfig,
     BusId, Instrument, ListenerState, PlayOptions, StealingMode, VoiceId,
@@ -138,22 +138,25 @@ fn a_listener_hears_through_an_open_portal_and_closing_it_drops_the_level() {
     spawn(&mut app, room("Kitchen", KITCHEN));
     let portal = spawn(&mut app, door(1.0));
     close(level(&mut app), direct);
-    let route = |app: &App| app.world.resource::<AudioState>().voice_paths(voice).0[0];
-    assert_eq!(route(&app), Some(VoicePath { gain: 1.0 }));
+    let route = |app: &App| {
+        let paths = app.world.resource::<AudioState>().voice_paths(voice);
+        paths.0[0].map(|path| path.gain)
+    };
+    assert_eq!(route(&app), Some(1.0));
 
     app.world
         .get_component_mut::<AudioPortal>(portal)
         .unwrap()
         .openness = 0.5;
     close(level(&mut app), direct * 0.5);
-    assert_eq!(route(&app), Some(VoicePath { gain: 0.5 }));
+    assert_eq!(route(&app), Some(0.5));
 
     app.world
         .get_component_mut::<AudioPortal>(portal)
         .unwrap()
         .openness = 0.0;
     assert_eq!(level(&mut app), 0.0);
-    assert_eq!(route(&app), Some(VoicePath { gain: 0.0 }));
+    assert_eq!(route(&app), Some(0.0));
 
     app.world
         .get_component_mut::<AudioPortal>(portal)
@@ -256,7 +259,10 @@ fn route_commands_are_sent_only_when_a_route_changes() {
     drain();
     audio.update_room_paths(&graph);
     assert_eq!(drain(), 1, "the route appears");
-    assert_eq!(audio.voice_paths(voice).0[0], Some(VoicePath { gain: 0.5 }));
+    assert_eq!(
+        audio.voice_paths(voice).0[0].map(|path| path.gain),
+        Some(0.5)
+    );
     audio.update_room_paths(&graph);
     assert_eq!(drain(), 0, "the route is unchanged");
 
@@ -524,6 +530,50 @@ fn a_room_tone_plays_at_the_room_volume_and_rooms_sharing_it_do_not_restart_it()
         app.world.resource::<RoomTones>().playing[&shared].event,
         event
     );
+}
+
+/// A voice around a corner: straight to a door, then a right angle to the
+/// listener, ten metres in all. A door this small leaves one way through it.
+#[test]
+fn a_corner_sounds_from_the_virtual_position_with_the_curve_applied() {
+    let source = Vec3::ZERO;
+    let listener = Vec3::new(5.0, 5.0, 0.0);
+
+    let mut control = offline_app();
+    play_at(&mut control, Vec3::new(5.0, -5.0, 0.0));
+    set_listener(&control, listener);
+    let at_the_virtual_position = level(&mut control);
+    assert!(at_the_virtual_position > 0.001);
+
+    let mut app = offline_app();
+    play_at(&mut app, source);
+    set_listener(&app, listener);
+    spawn(&mut app, room("Hall", HALL));
+    spawn(
+        &mut app,
+        AudioRoom {
+            bounds: sphere(Vec3::new(5.0, 7.0, 0.0), 3.0),
+            ..room("Kitchen", KITCHEN)
+        },
+    );
+    spawn(
+        &mut app,
+        AudioPortal {
+            bounds: sphere(Vec3::new(5.0, 0.0, 0.0), 0.001),
+            ..door(1.0)
+        },
+    );
+    let routed = level(&mut app);
+    close(routed, at_the_virtual_position * 0.8);
+
+    app.world
+        .resource_mut::<AudioState>()
+        .set_diffraction_settings(crate::AudioDiffractionSettings {
+            points: vec![(0.0, 0.0)],
+            ..Default::default()
+        })
+        .unwrap();
+    close(level(&mut app), at_the_virtual_position);
 }
 
 #[test]

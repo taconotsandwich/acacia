@@ -31,7 +31,12 @@ impl AudioState {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             let selection = ListenerSelection::from_bits(tracked.listeners.load(Ordering::Acquire));
             let paths = position.map_or_else(VoicePaths::default, |position| {
-                graph.paths(position, &listeners, selection)
+                graph.paths(
+                    position,
+                    &listeners,
+                    selection,
+                    &self.lanes.spatial.diffraction,
+                )
             });
             if paths != self.voice_paths(voice) {
                 updates.push((voice, paths));

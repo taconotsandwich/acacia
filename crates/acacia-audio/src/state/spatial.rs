@@ -2,7 +2,10 @@ use std::collections::HashMap;
 
 use super::AudioState;
 use crate::spatial::paths::VoicePaths;
-use crate::{AudioCommand, AudioError, DirectionalCone, OcclusionParams, VoiceId, VoiceState};
+use crate::{
+    AudioCommand, AudioDiffractionSettings, AudioError, DirectionalCone, OcclusionParams, VoiceId,
+    VoiceState,
+};
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod rooms;
@@ -106,6 +109,21 @@ impl AudioState {
             .unwrap_or_default()
     }
 
+    /// How routes around portals turn into obstruction.
+    pub fn diffraction_settings(&self) -> &AudioDiffractionSettings {
+        &self.lanes.spatial.diffraction
+    }
+
+    /// Takes effect on the next room update.
+    pub fn set_diffraction_settings(
+        &mut self,
+        settings: AudioDiffractionSettings,
+    ) -> Result<(), AudioError> {
+        settings.validate()?;
+        self.lanes.spatial.diffraction = settings;
+        Ok(())
+    }
+
     /// Rooms, portals, and room resources the last update could not apply.
     pub fn room_issues(&self) -> &[String] {
         &self.lanes.spatial.issues
@@ -119,4 +137,5 @@ pub(crate) struct SpatialState {
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     zones: HashMap<acacia_core::Entity, crate::ReverbZoneId>,
     issues: Vec<String>,
+    diffraction: AudioDiffractionSettings,
 }

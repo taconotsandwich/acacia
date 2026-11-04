@@ -244,7 +244,10 @@ fn render_voice_to_scratch(
         if ambisonic.output_channels() != shape.channels {
             return VoiceRenderResult::Skipped;
         }
-        ambisonic.configure_occlusion(&voice.listener_occlusion, shape.sample_rate);
+        ambisonic.configure_occlusion(
+            &voice.paths.occlusion(&voice.listener_occlusion),
+            shape.sample_rate,
+        );
         let routed = voice.paths.listeners(listener);
         ambisonic.configure(
             routed.as_ref().unwrap_or(listener),

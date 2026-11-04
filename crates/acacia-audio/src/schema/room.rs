@@ -213,9 +213,23 @@ impl Default for AudioDiffractionSettings {
 }
 
 impl AudioDiffractionSettings {
-    /// Fails while the runtime cannot diffract sound.
+    /// The runtime diffracts sound: see `RoomGraph`.
     pub fn require_runtime_support() -> Result<(), AudioError> {
-        crate::event::gate::spatial::diffraction()
+        Ok(())
+    }
+
+    /// The obstruction a route turning by `degrees` picks up. Points join in
+    /// straight lines whatever `shape` says, and the ends hold beyond the range.
+    pub fn obstruction(&self, degrees: f32) -> f32 {
+        let Some(above) = self.points.iter().position(|(at, _)| *at >= degrees) else {
+            return self.points.last().map_or(0.0, |(_, value)| *value);
+        };
+        let (high_at, high) = self.points[above];
+        if above == 0 {
+            return high;
+        }
+        let (low_at, low) = self.points[above - 1];
+        low + (high - low) * (degrees - low_at) / (high_at - low_at)
     }
 
     pub fn validate(&self) -> Result<(), AudioError> {
