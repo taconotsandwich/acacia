@@ -63,6 +63,7 @@ impl Default for TweenSettings {
 }
 
 impl TweenSettings {
+    #[inline(always)]
     pub fn validate(&self, duration: f64) -> Result<(), TweenError> {
         validate_time(self.delay)?;
         validate_time(self.time_scale)?;

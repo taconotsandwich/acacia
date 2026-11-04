@@ -6,7 +6,7 @@ use acacia_ecs::{Resource, world::World};
 use crate::{
     arena::Arena,
     error::TweenError,
-    handle::{PlaybackLease, TweenHandle},
+    handle::PlaybackLease,
     id::{SlotId, TweenId},
     lifecycle::TweenOutcome,
     settings::{TweenClock, TweenUpdatePhase},
@@ -14,11 +14,13 @@ use crate::{
 
 mod admission;
 mod budget;
-pub(crate) use admission::{play, play_node, play_nodes};
+pub(crate) use admission::{play, play_local_transform, play_node, play_nodes};
 use budget::ExternalPending;
 mod advancement;
 pub(crate) use advancement::run_manual;
 mod capture;
+mod control;
+pub(crate) use control::{Control, control};
 pub(crate) mod definition;
 pub(crate) mod diagnostics;
 mod ordering;
@@ -45,15 +47,6 @@ use callbacks::ScheduledNotification;
 use playback::Playback;
 
 static NEXT_SESSION: AtomicU64 = AtomicU64::new(1);
-
-pub(crate) enum Control {
-    Pause,
-    Resume,
-    Terminate(TweenOutcome),
-    Complete,
-    Seek(f64),
-    TimeScale(f64),
-}
 
 pub struct TweenRuntime {
     instance: u64,
@@ -572,113 +565,4 @@ pub(crate) fn snapshot(world: &World, id: TweenId) -> Option<crate::TweenSnapsho
         .get_resource::<TweenRuntime>()?
         .live(id)
         .map(Playback::current_snapshot)
-}
-
-pub(crate) fn control(
-    world: &mut World,
-    handle: &TweenHandle,
-    control: Control,
-) -> Result<(), TweenError> {
-    let id = handle.id();
-    if !id.is_valid() {
-        return Err(TweenError::InvalidHandle);
-    }
-    let slot = id.slot;
-    world
-        .resource_scope::<TweenRuntime, _>(|world, runtime| {
-            // A retired playback has nothing left to control.
-            if runtime
-                .live(id)
-                .is_none_or(|playback| playback.current_snapshot().result.is_some())
-            {
-                return Ok(());
-            }
-            if matches!(control, Control::Seek(_) | Control::Complete) {
-                let outputs = runtime
-                    .playbacks
-                    .get(slot)
-                    .ok_or(TweenError::InvalidHandle)?
-                    .new_outputs(world);
-                runtime.require_output_space(world, outputs)?;
-            }
-            let marker_budget = runtime.marker_budget(world);
-            runtime.schedule_epoch += 1;
-            runtime.play_headroom = 0;
-            let playback = runtime
-                .playbacks
-                .get_mut(slot)
-                .ok_or(TweenError::InvalidHandle)?;
-            let through = match control {
-                Control::Seek(seconds) => Some(seconds),
-                Control::Complete => Some(playback.prepare_completion(marker_budget)?),
-                _ => None,
-            };
-            if let Some(through) = through {
-                if !runtime.claim(world, slot, through, None) {
-                    runtime.flush_endings();
-                    return Ok(());
-                }
-            }
-            let playback = runtime
-                .playbacks
-                .get_mut(slot)
-                .ok_or(TweenError::InvalidHandle)?;
-            let outcome = match control {
-                Control::Pause => {
-                    playback.paused = true;
-                    None
-                }
-                Control::Resume => {
-                    playback.paused = false;
-                    None
-                }
-                Control::TimeScale(scale) => {
-                    playback.time_scale = scale;
-                    None
-                }
-                Control::Terminate(outcome) => Some(outcome),
-                Control::Seek(seconds) => match playback.evaluate(world, seconds, true) {
-                    Ok(_) => {
-                        playback.skip_callbacks_through(playback.elapsed);
-                        None
-                    }
-                    Err(outcome) => Some(outcome),
-                },
-                Control::Complete => {
-                    let previous = playback.elapsed;
-                    let first = !playback.started;
-                    let duration = playback.duration();
-                    match playback.evaluate(world, duration, false) {
-                        Ok(_) => {
-                            runtime.scheduled.clear();
-                            playback.collect_callbacks(
-                                previous,
-                                duration,
-                                first,
-                                &mut runtime.scheduled,
-                            );
-                            runtime.scheduled.sort_unstable_by(|a, b| {
-                                a.at.total_cmp(&b.at)
-                                    .then_with(|| a.root_order.cmp(&b.root_order))
-                                    .then_with(|| a.order.cmp(&b.order))
-                            });
-                            runtime.callbacks.extend(
-                                runtime.scheduled.drain(..).map(|event| event.notification),
-                            );
-                            Some(TweenOutcome::Completed)
-                        }
-                        Err(outcome) => Some(outcome),
-                    }
-                }
-            };
-            playback.update_snapshot();
-            let fields_written = playback.field_writers != 0;
-            if let Some(outcome) = outcome {
-                runtime.retire(world, slot, outcome);
-            }
-            runtime.note_field_writes(fields_written);
-            runtime.flush_endings();
-            Ok(())
-        })
-        .unwrap_or(Ok(()))
 }

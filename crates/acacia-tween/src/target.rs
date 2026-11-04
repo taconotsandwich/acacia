@@ -81,6 +81,14 @@ pub enum TransformProperty {
     WorldScale3D,
 }
 
+impl TransformProperty {
+    /// Whether this writes a field of the local transform, needing no walk of
+    /// the entity's parents.
+    pub(crate) fn is_local(self) -> bool {
+        (self as u8) < 6
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum TargetBinding {
     Output(crate::output::OutputTarget),

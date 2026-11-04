@@ -28,6 +28,29 @@ impl Wake for InterruptOnWake {
 }
 
 #[test]
+fn a_local_transform_start_rejects_a_value_of_the_wrong_kind() {
+    use crate::target::TransformProperty;
+    let mut world = World::new();
+    world.register_component::<LocalTransform3D>("Transform");
+    let entity = world.spawn();
+    world.add_component(entity, LocalTransform3D::identity());
+    assert_eq!(
+        runtime::play_local_transform(
+            &mut world,
+            entity,
+            TransformProperty::LocalPosition3D,
+            TweenValueKind::Scalar,
+            None,
+            TweenValue::F32(1.),
+            Default::default(),
+            1.,
+        )
+        .err(),
+        Some(TweenError::MissingBinding)
+    );
+}
+
+#[test]
 fn a_domain_schedule_lasts_only_until_a_root_changes() {
     const FRAME: f64 = 1. / 60.;
     fn tick(world: &mut World) {

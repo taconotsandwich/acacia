@@ -3,7 +3,10 @@ use acacia_ecs::World;
 use glam::{Quat, Vec3};
 
 use crate::{
-    TweenError, TweenHandle, TweenSettings, TweenTarget, TweenType, clip::ClipContent, runtime,
+    TweenError, TweenHandle, TweenSettings, TweenTarget, TweenType, TweenValue,
+    clip::ClipContent,
+    runtime,
+    target::{TargetBinding, TransformProperty},
 };
 
 /// Immediate playback conveniences over the same definitions clips prepare.
@@ -47,6 +50,7 @@ impl Tween {
             settings,
         )
     }
+    #[inline(always)]
     pub fn to<T: TweenType>(
         world: &mut World,
         target: TweenTarget<T>,
@@ -54,9 +58,9 @@ impl Tween {
         duration: f64,
         settings: TweenSettings,
     ) -> Result<TweenHandle, TweenError> {
-        let content = ClipContent::animation(target, None, to, duration, &settings)?;
-        runtime::play_node(world, content, settings, duration)
+        Self::start(world, target, None, to, duration, settings)
     }
+    #[inline(always)]
     pub fn from_to<T: TweenType>(
         world: &mut World,
         target: TweenTarget<T>,
@@ -69,7 +73,33 @@ impl Tween {
             .into_value()
             .validated()
             .ok_or(TweenError::InvalidValue)?;
-        let content = ClipContent::animation(target, Some(from), to, duration, &settings)?;
+        Self::start(world, target, Some(from), to, duration, settings)
+    }
+    #[inline(always)]
+    fn start<T: TweenType>(
+        world: &mut World,
+        target: TweenTarget<T>,
+        from: Option<TweenValue>,
+        to: T,
+        duration: f64,
+        settings: TweenSettings,
+    ) -> Result<TweenHandle, TweenError> {
+        if let TargetBinding::Transform { entity, property } = target.binding {
+            if property.is_local() {
+                let to = ClipContent::animation_end(to, duration, &settings)?;
+                return runtime::play_local_transform(
+                    world,
+                    entity,
+                    property,
+                    T::KIND,
+                    from,
+                    to,
+                    settings,
+                    duration,
+                );
+            }
+        }
+        let content = ClipContent::animation(target, from, to, duration, &settings)?;
         runtime::play_node(world, content, settings, duration)
     }
     pub fn delay(world: &mut World, duration: f64) -> Result<TweenHandle, TweenError> {
@@ -81,6 +111,30 @@ impl Tween {
             duration,
         )
     }
+    #[inline(always)]
+    fn local_transform<T: TweenType>(
+        world: &mut World,
+        entity: Entity,
+        property: TransformProperty,
+        to: T,
+        duration: f64,
+        settings: TweenSettings,
+    ) -> Result<TweenHandle, TweenError> {
+        if entity.generation() == 0 {
+            return Err(TweenError::MissingBinding);
+        }
+        let to = ClipContent::animation_end(to, duration, &settings)?;
+        runtime::play_local_transform(
+            world,
+            entity,
+            property,
+            T::KIND,
+            None,
+            to,
+            settings,
+            duration,
+        )
+    }
     pub fn position(
         world: &mut World,
         entity: Entity,
@@ -88,9 +142,10 @@ impl Tween {
         duration: f64,
         settings: TweenSettings,
     ) -> Result<TweenHandle, TweenError> {
-        Self::to(
+        Self::local_transform(
             world,
-            TweenTarget::local_position_3d(entity)?,
+            entity,
+            TransformProperty::LocalPosition3D,
             to,
             duration,
             settings,
@@ -103,9 +158,10 @@ impl Tween {
         duration: f64,
         settings: TweenSettings,
     ) -> Result<TweenHandle, TweenError> {
-        Self::to(
+        Self::local_transform(
             world,
-            TweenTarget::local_rotation_3d(entity)?,
+            entity,
+            TransformProperty::LocalRotation3D,
             to,
             duration,
             settings,
@@ -118,9 +174,10 @@ impl Tween {
         duration: f64,
         settings: TweenSettings,
     ) -> Result<TweenHandle, TweenError> {
-        Self::to(
+        Self::local_transform(
             world,
-            TweenTarget::local_scale_3d(entity)?,
+            entity,
+            TransformProperty::LocalScale3D,
             to,
             duration,
             settings,

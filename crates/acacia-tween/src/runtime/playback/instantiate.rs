@@ -12,18 +12,29 @@ use smallvec::SmallVec;
 use super::{Node, NodeContent, Playback, ResolvedTarget, total_duration};
 use crate::runtime::definition::PreparedNode;
 
+impl crate::arena::Vacant for Playback {
+    fn empty() -> Self {
+        Self::vacant(0)
+    }
+}
+
 impl Playback {
     /// A playback with nothing compiled into it yet. Filling this in place keeps
     /// a start from copying the whole struct at each step on its way to the arena.
     #[inline(always)]
     pub fn vacant(sequence: u64) -> Self {
+        Self::holding(sequence, SmallVec::new())
+    }
+
+    #[inline(always)]
+    fn holding(sequence: u64, nodes: SmallVec<[Node; 1]>) -> Self {
         Self {
             id: TweenId::INVALID,
             lease: None,
             retirement: None,
             marker_reservations: None,
             completion_backup: SmallVec::new(),
-            nodes: SmallVec::new(),
+            nodes,
             activation_order: SmallVec::new(),
             times: SmallVec::new(),
             capture_order: SmallVec::new(),
@@ -117,27 +128,32 @@ impl Playback {
         Ok(())
     }
 
-    /// Fills this vacant playback with one node, moving its parts in.
+    /// Overwrites this vacant slot with a playback of one node, moving its parts
+    /// in. All of it inlines, so the compiler writes them here directly.
     #[inline(always)]
     pub fn place_node(
         &mut self,
+        sequence: u64,
         content: NodeContent,
         settings: crate::TweenSettings,
         duration: f64,
     ) {
         measure_stage!(Instantiation);
-        self.nodes.push(new_node(
-            content,
-            settings,
-            None,
-            0.,
-            duration,
-            Default::default(),
-            false,
-            1,
-            None,
-            false,
-        ));
+        *self = Self::holding(
+            sequence,
+            SmallVec::from_buf([new_node(
+                content,
+                settings,
+                None,
+                0.,
+                duration,
+                Default::default(),
+                false,
+                1,
+                None,
+                false,
+            )]),
+        );
         self.finish_compile(false);
     }
 

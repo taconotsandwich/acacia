@@ -75,20 +75,26 @@ impl ClipContent {
         duration: f64,
         settings: &TweenSettings,
     ) -> Result<Self, TweenError> {
-        validate_time(duration)?;
-        settings.validate(duration)?;
-        let to = to
-            .into_value()
-            .validated()
-            .ok_or(TweenError::InvalidValue)?;
         Ok(Self::To {
             target: target.binding,
             kind: T::KIND,
             from,
-            to,
+            to: Self::animation_end(to, duration, settings)?,
             duration,
             effect: None,
         })
+    }
+
+    /// Checks an animation's timing and returns its validated end value.
+    #[inline(always)]
+    pub(crate) fn animation_end<T: TweenType>(
+        to: T,
+        duration: f64,
+        settings: &TweenSettings,
+    ) -> Result<TweenValue, TweenError> {
+        validate_time(duration)?;
+        settings.validate(duration)?;
+        to.into_value().validated().ok_or(TweenError::InvalidValue)
     }
 }
 

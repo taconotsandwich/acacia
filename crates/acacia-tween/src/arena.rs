@@ -5,16 +5,24 @@ struct Slot {
     dense: Option<u32>,
 }
 
+/// What an arena slot holds while nothing lives in it.
+pub(crate) trait Vacant {
+    fn empty() -> Self;
+}
+
 /// Dense live data with stable generational identities. No slot-capacity scan
-/// and no allocation on insertion/removal after construction.
+/// and no allocation on insertion/removal after construction. Every slot is
+/// provisioned up front, so a first use faults no pages and a caller can build a
+/// value where it stays, instead of on the stack and copied in by a `push`.
 pub(crate) struct Arena<T> {
     slots: Vec<Slot>,
+    /// Live values first, then one vacant value per unused slot.
     data: Vec<T>,
     ids: Vec<SlotId>,
     free: Vec<u32>,
 }
 
-impl<T> Arena<T> {
+impl<T: Vacant> Arena<T> {
     pub fn new(capacity: u32) -> Self {
         Self {
             slots: (0..capacity)
@@ -23,26 +31,25 @@ impl<T> Arena<T> {
                     dense: None,
                 })
                 .collect(),
-            data: Vec::with_capacity(capacity as usize),
+            data: (0..capacity).map(|_| T::empty()).collect(),
             ids: Vec::with_capacity(capacity as usize),
             free: (0..capacity).rev().collect(),
         }
     }
 
-    /// Inserts `value` and returns its place, so a caller can finish building it
-    /// where it stays.
+    /// Takes a slot and returns its vacant value for the caller to overwrite.
     #[inline(always)]
-    pub fn emplace(&mut self, value: T) -> Option<(SlotId, &mut T)> {
+    pub fn emplace(&mut self) -> Option<(SlotId, &mut T)> {
         let index = self.free.pop()?;
         let slot = &mut self.slots[index as usize];
         let id = SlotId {
             index,
             generation: slot.generation,
         };
-        slot.dense = Some(self.data.len() as u32);
-        self.data.push(value);
+        let dense = self.ids.len();
+        slot.dense = Some(dense as u32);
         self.ids.push(id);
-        self.data.last_mut().map(|value| (id, value))
+        Some((id, &mut self.data[dense]))
     }
 
     #[inline(always)]
@@ -67,7 +74,9 @@ impl<T> Arena<T> {
 
     pub fn remove(&mut self, id: SlotId) -> Option<T> {
         let dense = self.dense_index(id)?;
-        let value = self.data.swap_remove(dense);
+        let last = self.ids.len() - 1;
+        self.data.swap(dense, last);
+        let value = core::mem::replace(&mut self.data[last], T::empty());
         self.ids.swap_remove(dense);
         if let Some(moved) = self.ids.get(dense) {
             self.slots[moved.index as usize].dense = Some(dense as u32);
@@ -83,7 +92,7 @@ impl<T> Arena<T> {
     }
 
     pub fn len(&self) -> usize {
-        self.data.len()
+        self.ids.len()
     }
     pub fn capacity(&self) -> usize {
         self.slots.len()
@@ -108,16 +117,28 @@ impl<T> Arena<T> {
 mod tests {
     use super::*;
 
+    impl Vacant for i32 {
+        fn empty() -> Self {
+            0
+        }
+    }
+
+    fn insert(arena: &mut Arena<i32>, value: i32) -> SlotId {
+        let (id, slot) = arena.emplace().unwrap();
+        *slot = value;
+        id
+    }
+
     #[test]
     fn moved_entries_keep_their_handles_and_recycled_handles_stay_stale() {
         let mut arena = Arena::new(4);
-        let a = arena.emplace(10).unwrap().0;
-        let b = arena.emplace(20).unwrap().0;
-        let c = arena.emplace(30).unwrap().0;
+        let a = insert(&mut arena, 10);
+        let b = insert(&mut arena, 20);
+        let c = insert(&mut arena, 30);
         assert_eq!(arena.remove(b), Some(20));
         assert_eq!(arena.get(c), Some(&30));
         *arena.get_mut(c).unwrap() = 31;
-        let replacement = arena.emplace(40).unwrap().0;
+        let replacement = insert(&mut arena, 40);
         assert_eq!(replacement.index, b.index);
         assert_ne!(replacement.generation, b.generation);
         assert!(arena.get(b).is_none());
@@ -129,7 +150,7 @@ mod tests {
     #[test]
     fn sparse_occupancy_iterates_only_dense_live_data() {
         let mut arena = Arena::new(65_536);
-        arena.emplace(1);
+        insert(&mut arena, 1);
         assert_eq!(arena.iter_mut().len(), 1);
         assert_eq!(arena.len(), 1);
     }

@@ -14,7 +14,7 @@ use crate::{
     id::{SlotId, TweenId},
     lifecycle::TweenOutcome,
     runtime::{self, Control},
-    target::TargetBinding,
+    target::{TargetBinding, TransformProperty},
 };
 
 pub(super) use super::error::{boundary, status};
@@ -52,7 +52,7 @@ pub struct TweenTransformStartFfi {
 }
 
 impl TweenTransformStartFfi {
-    fn node(&self) -> Result<(ClipContent, TweenSettings), TweenError> {
+    fn parts(&self) -> Result<(Entity, TransformProperty, TweenValue, TweenSettings), TweenError> {
         let entity = Entity::new(self.entity_bits as u32, (self.entity_bits >> 32) as u32);
         if entity.generation() == 0 {
             return Err(TweenError::MissingBinding);
@@ -73,18 +73,36 @@ impl TweenTransformStartFfi {
         };
         crate::error::validate_time(self.duration)?;
         settings.validate(self.duration)?;
-        let content = ClipContent::To {
-            target: TargetBinding::Transform {
+        let property = wire::transform_property(self.property)?;
+        Ok((entity, property, to, settings))
+    }
+
+    fn start(
+        &self,
+        world: &mut acacia_ecs::World,
+        (entity, property, to, settings): (Entity, TransformProperty, TweenValue, TweenSettings),
+    ) -> Result<TweenHandle, TweenError> {
+        if property.is_local() {
+            return runtime::play_local_transform(
+                world,
                 entity,
-                property: wire::transform_property(self.property)?,
-            },
+                property,
+                to.kind(),
+                None,
+                to,
+                settings,
+                self.duration,
+            );
+        }
+        let content = ClipContent::To {
+            target: TargetBinding::Transform { entity, property },
             kind: to.kind(),
             from: None,
             to,
             duration: self.duration,
             effect: None,
         };
-        Ok((content, settings))
+        runtime::play_node(world, content, settings, self.duration)
     }
 }
 
@@ -109,22 +127,20 @@ pub unsafe extern "C" fn acacia_tween_start_transform(
         }
         // SAFETY: caller provides a valid request for the duration of this call.
         let request = unsafe { &*request };
-        let (content, settings) = match request.node() {
-            Ok(node) => node,
+        let parts = match request.parts() {
+            Ok(parts) => parts,
             Err(error) => return status(error),
         };
-        write_world(
-            |world| match runtime::play_node(world, content, settings, request.duration) {
-                Ok(handle) => {
-                    // SAFETY: writes the new identity to the checked output storage.
-                    unsafe {
-                        output.write(handle.id().into());
-                    }
-                    StatusCode::Ok
+        write_world(|world| match request.start(world, parts) {
+            Ok(handle) => {
+                // SAFETY: writes the new identity to the checked output storage.
+                unsafe {
+                    output.write(handle.id().into());
                 }
-                Err(error) => status(error),
-            },
-        )
+                StatusCode::Ok
+            }
+            Err(error) => status(error),
+        })
         .unwrap_or(StatusCode::InternalError)
     })
 }

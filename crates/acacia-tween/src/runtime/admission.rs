@@ -3,11 +3,13 @@ use super::{
     definition::PreparedNode,
     playback::{self, NodeContent},
     preview, session,
+    target::{ResolvedTarget, local_transform_passes},
 };
 use crate::{
-    TweenBindings, TweenClip, TweenError, TweenHandle, TweenSettings,
-    capacity::CallbackReservation, clip::ClipContent, id::TweenId,
+    TweenBindings, TweenClip, TweenError, TweenHandle, TweenSettings, TweenValue, TweenValueKind,
+    capacity::CallbackReservation, clip::ClipContent, id::TweenId, target::TransformProperty,
 };
+use acacia_core::Entity;
 use acacia_ecs::World;
 
 fn runtime(world: &mut World) -> &mut TweenRuntime {
@@ -85,9 +87,10 @@ fn admit_templates(
         }
     };
     let live = runtime(world);
-    let Some((id, _)) = live.playbacks.emplace(playback) else {
+    let Some((id, slot)) = live.playbacks.emplace() else {
         return Err(TweenError::CapacityExceeded);
     };
+    *slot = playback;
     enter_root(world, id, counts, reservation)
 }
 
@@ -132,10 +135,11 @@ pub(crate) fn play_node(
             }
             let live = runtime(world);
             let sequence = live.sequence;
-            let Some((id, slot)) = live.playbacks.emplace(Playback::vacant(sequence)) else {
+            let Some((id, slot)) = live.playbacks.emplace() else {
                 return Err(TweenError::CapacityExceeded);
             };
             slot.place_node(
+                sequence,
                 NodeContent::Leaf {
                     target,
                     restore_target,
@@ -158,14 +162,72 @@ pub(crate) fn play_node(
             let reservation = claim_capacity(world, counts)?;
             let live = runtime(world);
             let sequence = live.sequence;
-            let Some((id, slot)) = live.playbacks.emplace(Playback::vacant(sequence)) else {
+            let Some((id, slot)) = live.playbacks.emplace() else {
                 return Err(TweenError::CapacityExceeded);
             };
-            slot.place_node(NodeContent::Delay, settings, duration);
+            slot.place_node(sequence, NodeContent::Delay, settings, duration);
             enter_root(world, id, counts, reservation)
         }
         _ => unreachable!("direct starts only animate or wait"),
     }
+}
+
+/// `play_node` for a tween of a local transform property. Entity and property stay
+/// scalars until they reach the slot, because a target binding built any earlier
+/// gets read back whole on its way there, stalling as a copied playback does.
+#[allow(clippy::too_many_arguments)]
+#[inline(always)]
+pub(crate) fn play_local_transform(
+    world: &mut World,
+    entity: Entity,
+    property: TransformProperty,
+    kind: TweenValueKind,
+    from: Option<TweenValue>,
+    to: TweenValue,
+    settings: TweenSettings,
+    duration: f64,
+) -> Result<TweenHandle, TweenError> {
+    prepare_admission(world)?;
+    let live = runtime(world);
+    check_node_space(live, 1)?;
+    if live.previews_open {
+        let target = ResolvedTarget::local_transform(entity, property, kind);
+        preview::check_target_conflicts(world, &target)?;
+    }
+    if !local_transform_passes(world, entity, property, kind) {
+        ResolvedTarget::local_transform(entity, property, kind)
+            .validate(world)
+            .map_err(|_| TweenError::MissingBinding)?;
+    }
+    if from.is_some_and(|from| from.kind() != kind) || to.kind() != kind {
+        return Err(TweenError::InvalidValue);
+    }
+    let counts = RootCounts {
+        is_sequence: false,
+        markers: 0,
+        outputs: 0,
+    };
+    let reservation = claim_capacity(world, counts)?;
+    let live = runtime(world);
+    let sequence = live.sequence;
+    let Some((id, slot)) = live.playbacks.emplace() else {
+        return Err(TweenError::CapacityExceeded);
+    };
+    slot.place_node(
+        sequence,
+        NodeContent::Leaf {
+            target: ResolvedTarget::local_transform(entity, property, kind),
+            restore_target: None,
+            // Claiming the leaf captures its real baseline.
+            baseline: to,
+            from,
+            to,
+            effect: None,
+        },
+        settings,
+        duration,
+    );
+    enter_root(world, id, counts, reservation)
 }
 
 #[inline]

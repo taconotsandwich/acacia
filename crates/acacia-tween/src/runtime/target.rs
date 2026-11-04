@@ -25,6 +25,42 @@ pub(crate) struct ResolvedTarget {
     pub ancestors: Option<Box<std::sync::Mutex<Vec<Entity>>>>,
 }
 
+/// Whether this 3D local transform property holds a usable value of this kind,
+/// read without the component's lock. False only means a full check must decide.
+#[inline]
+pub(super) fn local_transform_passes(
+    world: &mut World,
+    entity: Entity,
+    property: crate::target::TransformProperty,
+    kind: TweenValueKind,
+) -> bool {
+    #[cfg(feature = "dimension-3d")]
+    {
+        use crate::target::TransformProperty::{LocalPosition3D, LocalRotation3D, LocalScale3D};
+        let wanted = match property {
+            LocalPosition3D | LocalScale3D => TweenValueKind::Vector3,
+            LocalRotation3D => TweenValueKind::Quaternion,
+            _ => return false,
+        };
+        if kind != wanted {
+            return false;
+        }
+        let Some(transform) = world.read_component::<LocalTransform3D>(entity) else {
+            return false;
+        };
+        match property {
+            LocalPosition3D => transform.position.is_finite(),
+            LocalScale3D => transform.scale.is_finite(),
+            _ => transform.rotation.is_finite() && transform.rotation.length_squared() > 0.,
+        }
+    }
+    #[cfg(not(feature = "dimension-3d"))]
+    {
+        let _ = (world, entity, property, kind);
+        false
+    }
+}
+
 impl ResolvedTarget {
     /// Inlined so a plain transform reaches its node part by part rather than
     /// being read back whole out of a returned `Result`.
@@ -35,7 +71,7 @@ impl ResolvedTarget {
         kind: TweenValueKind,
     ) -> Result<Self, crate::TweenError> {
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-        if matches!(binding, TargetBinding::Transform { property, .. } if (property as u8) < 6) {
+        if matches!(binding, TargetBinding::Transform { property, .. } if property.is_local()) {
             return Ok(Self {
                 binding,
                 kind,
@@ -117,7 +153,7 @@ impl ResolvedTarget {
         };
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
         let ancestors =
-            matches!(binding, TargetBinding::Transform { property, .. } if (property as u8) >= 6)
+            matches!(binding, TargetBinding::Transform { property, .. } if !property.is_local())
                 .then(Box::default);
         Ok(Self {
             binding,
@@ -315,29 +351,28 @@ impl ResolvedTarget {
     /// any value this rejects, gets the full check and its specific error.
     #[inline]
     pub(super) fn validate_exclusive(&self, world: &mut World) -> Result<(), TweenOutcome> {
-        #[cfg(feature = "dimension-3d")]
         if let TargetBinding::Transform { entity, property } = self.binding {
-            let writes_vector = matches!(
-                property,
-                TransformProperty::LocalPosition3D | TransformProperty::LocalScale3D
-            );
-            if writes_vector || property == TransformProperty::LocalRotation3D {
-                if let Some(transform) = world.read_component::<LocalTransform3D>(entity) {
-                    let passes = match property {
-                        TransformProperty::LocalPosition3D => transform.position.is_finite(),
-                        TransformProperty::LocalScale3D => transform.scale.is_finite(),
-                        _ => {
-                            transform.rotation.is_finite()
-                                && transform.rotation.length_squared() > 0.
-                        }
-                    };
-                    if passes {
-                        return Ok(());
-                    }
-                }
+            if local_transform_passes(world, entity, property, self.kind) {
+                return Ok(());
             }
         }
         self.validate(world)
+    }
+
+    /// A local transform target, which needs nothing resolved from the world.
+    #[inline(always)]
+    pub(super) fn local_transform(
+        entity: Entity,
+        property: crate::target::TransformProperty,
+        kind: TweenValueKind,
+    ) -> Self {
+        Self {
+            binding: TargetBinding::Transform { entity, property },
+            kind,
+            access: TargetAccess::Direct,
+            #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+            ancestors: None,
+        }
     }
 
     pub fn read(&self, world: &World) -> Result<TweenValue, TweenOutcome> {
