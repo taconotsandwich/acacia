@@ -190,6 +190,7 @@ impl Game {
     /// A tenth of a second of the game: its sound, then its service.
     pub(super) fn frame(&mut self) {
         self.state.render(RATE / 10).unwrap();
+        self.state.reconcile_voices();
         let mut context = AudioLiveContext {
             audio: &mut self.state,
             mixer: &mut self.mixer,

@@ -4,6 +4,7 @@
 
 pub mod analysis;
 mod present;
+pub mod profiler;
 mod source;
 
 pub use present::{Refresh, Shown, VIEW_REFRESH};

@@ -106,6 +106,7 @@ impl Game {
     /// One frame of the game: its sound, then its service.
     pub fn frame(&mut self) {
         self.state.render(FRAME).unwrap();
+        self.state.reconcile_voices();
         let mut context = AudioLiveContext {
             audio: &mut self.state,
             mixer: &mut self.mixer,

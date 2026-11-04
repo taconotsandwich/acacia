@@ -4,3 +4,5 @@
 mod analysis;
 #[path = "audio_monitor/game.rs"]
 mod game;
+#[path = "audio_monitor/profiler.rs"]
+mod profiler;
