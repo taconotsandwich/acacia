@@ -16,6 +16,9 @@
 //   Acacia.Weaver --import-references --candidates-file <path> --cache-dir <dir>
 //                 --originals-out <path> --wovens-out <path> [--references-file <path>]
 //
+// List an assembly's public types for the API docs, leaving the assembly as it is:
+//   Acacia.Weaver --api-inventory --assembly <path> --output <path>
+//
 // The build must fail loudly rather than ship an unwoven assembly, so any
 // failure prints a single-line diagnostic to stderr and exits non-zero.
 
@@ -36,11 +39,13 @@ static class WeaverCli
         string? metadataOut = null;
         string? rustOutputDir = null;
         string? binaryOutputDir = null;
+        string? output = null;
         var references = new List<string>();
         var inspect = false;
         var import = false;
         var importReferences = false;
         var metadata = false;
+        var apiInventory = false;
 
         for (var i = 0; i < args.Length; i++)
         {
@@ -108,6 +113,15 @@ static class WeaverCli
                         return Fail("--binary-output-dir requires a path argument");
                     }
                     break;
+                case "--output":
+                    if (!TryTakeValue(args, ref i, out output))
+                    {
+                        return Fail("--output requires a path argument");
+                    }
+                    break;
+                case "--api-inventory":
+                    apiInventory = true;
+                    break;
                 case "--inspect":
                     inspect = true;
                     break;
@@ -125,8 +139,24 @@ static class WeaverCli
             }
         }
 
+        if (output is not null && !apiInventory)
+        {
+            return Fail("--output requires --api-inventory");
+        }
+
         try
         {
+            if (apiInventory)
+            {
+                if (metadata || inspect || import || importReferences || referencesFile is not null ||
+                    references.Count != 0 || assemblyPaths.Count != 1 || output is null)
+                {
+                    return Fail("usage: Acacia.Weaver --api-inventory --assembly <path> --output <path>");
+                }
+                ApiInventory.Write(assemblyPaths[0], output);
+                return 0;
+            }
+
             if (metadata)
             {
                 if (inspect || import || importReferences || referencesFile is not null ||
