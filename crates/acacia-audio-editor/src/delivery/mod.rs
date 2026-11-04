@@ -2,6 +2,7 @@
 
 mod banks;
 mod conversion;
+mod language;
 
 pub use banks::AudioBanksWindow;
 
@@ -14,6 +15,7 @@ acacia_editor_rs::package_asset!("delivery/delivery.html");
 
 const HOME: &str = "package://acacia-audio/delivery/delivery.html";
 const NEW_NAME: &str = "delivery-new-name";
+const NEW_REFERENCE: &str = "delivery-new-reference";
 const STATUS: &str = "delivery-status";
 
 /// Creates the documents a project delivers with, and shows the one it created.
@@ -22,12 +24,14 @@ pub struct AudioDeliveryWindow {
     gui: Option<EditorGui<Self>>,
     deck: DocumentDeck,
     new_name: String,
+    new_reference: String,
 }
 
 #[editor_window(
     id = "acacia-audio.delivery",
     title = "Audio Delivery",
-    category = "Audio"
+    category = "Audio",
+    opens = [("acacia.audio.audiolanguagevariants", "acaciadata", 0)]
 )]
 impl EditorWindow for AudioDeliveryWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
@@ -41,12 +45,34 @@ impl EditorWindow for AudioDeliveryWindow {
             }
             Ok(())
         })?;
+        gui.on_action(NEW_REFERENCE, |window, _, action| {
+            if let Some(text) = action_text(&action)? {
+                window.new_reference = text;
+            }
+            Ok(())
+        })?;
         create_button(
             gui,
             "delivery-new-profile",
             "New Conversion Profile",
-            conversion::conversion_template,
+            |window| Ok(conversion::conversion_template(window.new_name.trim())),
+        )?;
+        create_button(
+            gui,
+            "delivery-new-language",
+            "New Language Document",
+            |window| language::language_template(window.new_reference.trim()),
         )
+    }
+
+    fn on_asset_opened(
+        &mut self,
+        _window: &WindowHandle,
+        asset: &str,
+        path: &str,
+    ) -> Result<(), String> {
+        let gui = self.gui.clone().ok_or("The delivery window has no GUI")?;
+        self.deck.open_asset(&gui, asset, path)
     }
 
     fn on_update(&mut self, window: &WindowHandle) -> Result<(), String> {
@@ -72,14 +98,15 @@ fn create_button(
     gui: &EditorGui<AudioDeliveryWindow>,
     id: &str,
     label: &'static str,
-    template: fn(&str) -> String,
+    template: fn(&AudioDeliveryWindow) -> Result<String, String>,
 ) -> Result<(), String> {
     gui.on_action(id, move |window, gui, action| {
         if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
             return Ok(());
         }
         let name = window.new_name.trim().to_owned();
-        let created = create_asset(&name, &template(&name), label)
+        let created = template(window)
+            .and_then(|text| create_asset(&name, &text, label))
             .and_then(|(id, path)| window.deck.open_asset(gui, &id, &path));
         let presentation = gui.presentation()?;
         if let Some(status) = presentation.find_element(STATUS)? {
