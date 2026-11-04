@@ -78,7 +78,7 @@ impl MountedUiInstance {
             nodes.insert(node);
             stack.extend_from_slice(&self.dom.nodes[node as usize].children);
         }
-        let mut discovery = super::discovery_for(self);
+        let mut discovery = super::discovery_for(self, nodes.iter().copied());
         discover_subtree(self.view(), root, &mut discovery);
         let obsolete: Vec<_> = self
             .inline_layout

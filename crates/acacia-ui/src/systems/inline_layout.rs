@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use acacia_ui_layout::LayoutTree;
 
@@ -272,36 +272,61 @@ struct Discovery {
     boxed_generated: HashSet<u32>,
 }
 
-fn discovery_for(state: &MountedUiInstance) -> Discovery {
+fn discovery_for(state: &MountedUiInstance, nodes: impl IntoIterator<Item = u32>) -> Discovery {
     let mut discovery = Discovery::default();
-    for node in 0..state.node_count() as u32 {
-        if acacia_ui_style::PseudoElement::BOXES
-            .into_iter()
-            .any(|slot| {
-                state
-                    .generated
-                    .get(node, slot)
-                    .is_some_and(|generated| !text_sized(&generated.computed_style))
-            })
-        {
-            discovery.boxed_generated.insert(node);
-        }
-    }
+    discovery
+        .boxed_generated
+        .extend(nodes.into_iter().filter(|&node| {
+            acacia_ui_style::PseudoElement::BOXES
+                .into_iter()
+                .any(|slot| {
+                    state
+                        .generated
+                        .get(node, slot)
+                        .is_some_and(|generated| !text_sized(&generated.computed_style))
+                })
+        }));
     discovery
 }
 
-pub(super) fn structure_changed(state: &MountedUiInstance) -> bool {
+/// Queue what the styles of `resolved` moved in or out of owning a paragraph,
+/// reporting whether anything moved.
+///
+/// Owning one reads the styles of an element and of its element children, so
+/// only a resolved node and its parent can have moved.
+pub(super) fn queue_moved_ownership(state: &mut MountedUiInstance, resolved: &[u32]) -> bool {
     let view = state.view();
-    let current = &state.inline_layout;
-    let mut discovery = discovery_for(state);
-    discover_subtree(view, view.root(), &mut discovery);
-    discovery.roots.len() != current.contexts.len()
-        || discovery
-            .roots
-            .iter()
-            .any(|root| !current.contexts.contains_key(root))
-        || discovery.managed_by != current.managed_by
-        || discovery.box_owner != current.box_owner
+    let candidates: BTreeSet<_> = resolved
+        .iter()
+        .flat_map(|&node| [Some(node), view.parent(node)])
+        .flatten()
+        .collect();
+    let moved: Vec<_> = candidates
+        .into_iter()
+        .filter(|&node| ownership_moved(state, node))
+        .collect();
+    state.pending_layout_structure.extend(&moved);
+    !moved.is_empty()
+}
+
+fn ownership_moved(state: &MountedUiInstance, node: u32) -> bool {
+    let view = state.view();
+    if view.node(node).is_text() || state.inline_layout.manages(node) {
+        return false;
+    }
+    let read = std::iter::once(node).chain(view.dom.element_children(node));
+    establishes_inline_context(view, node, &discovery_for(state, read))
+        != state.inline_layout.contexts.contains_key(&node)
+        && attached(view, node)
+}
+
+/// A freed copy keeps its contexts for the record it is projected through next
+/// and is reconciled when it is attached again.
+fn attached(view: MountedDom<'_>, mut node: u32) -> bool {
+    while let Some(parent) = view.parent(node) {
+        node = parent;
+    }
+    node == view.root()
 }
 
 fn discover_subtree(view: MountedDom<'_>, node: u32, discovery: &mut Discovery) {

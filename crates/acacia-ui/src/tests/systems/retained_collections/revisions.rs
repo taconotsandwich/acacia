@@ -50,6 +50,58 @@ fn warmed_chart_keeps_independent_relation_readers_idle() {
     assert_eq!(unrelated_work_with(&markup, Work::StructuralProbe), vec![]);
 }
 
+fn reconciled(work: &[Work]) -> Vec<Work> {
+    work.iter()
+        .copied()
+        .filter(|work| matches!(work, Work::Structure(_)))
+        .collect()
+}
+
+#[test]
+fn a_freed_copys_paragraph_keeps_later_restyles_out_of_every_other_paragraph() {
+    let markup = MARKUP.replace(
+        r#"data-item-key="$key"></div>"#,
+        r#"data-item-key="$key">row</div>"#,
+    );
+    let (mut world, entity) = fixture_with(&markup, 2);
+    crate::apply_presentation_collection_diff(
+        state_mut(&mut world, entity),
+        collection(),
+        &[UiCollectionChange::Remove { key: key(0) }],
+    )
+    .unwrap();
+    settle(&mut world);
+    take();
+    let chart = node_index(&world, entity, "#chart");
+    state_mut(&mut world, entity).write_class_at(chart, "restyled", true);
+    settle(&mut world);
+    let work = take();
+    assert!(work.contains(&Work::Style(chart)));
+    assert_eq!(reconciled(&work), vec![]);
+    assert!(!work.iter().any(|work| matches!(work, Work::InlineKey(_))));
+}
+
+#[test]
+fn a_restyle_that_ends_a_paragraph_reconciles_only_that_paragraph() {
+    let markup = MARKUP.replace(".bar:hover", "#hierarchy.flex { display:flex; } .bar:hover");
+    let (mut world, entity) = fixture_with(&markup, 0);
+    let hierarchy = node_index(&world, entity, "#hierarchy");
+    let inspector = node_index(&world, entity, "#inspector");
+    assert!(canvas(&world, entity)
+        .inline_layout
+        .contexts
+        .contains_key(&hierarchy));
+    state_mut(&mut world, entity).write_class_at(hierarchy, "flex", true);
+    settle(&mut world);
+    let work = take();
+    assert!(!canvas(&world, entity)
+        .inline_layout
+        .contexts
+        .contains_key(&hierarchy));
+    assert_eq!(reconciled(&work), vec![Work::Structure(hierarchy)]);
+    assert!(!work.contains(&Work::InlineKey(inspector)));
+}
+
 #[test]
 fn structural_queries_observe_each_write_before_physical_topology_settlement() {
     let (mut world, entity) = fixture_with(dependencies::OUTSIDE, 0);
