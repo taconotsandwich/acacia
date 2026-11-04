@@ -224,6 +224,29 @@ fn full_api_arrays_away_from_their_length_declare_it() {
 }
 
 #[test]
+fn full_api_capacity_buffers_cover_their_capacity() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let model = ApiModel::load_workspace(&root).unwrap();
+    for (function, parameter, capacity, element_size) in [
+        ("acacia_shadow_caster2d_get", "buf", "cap", 8),
+        ("acacia_nav_bake_tiled_copy_bytes", "out_buf", "buf_cap", 1),
+        ("acacia_terrain_sample_splat", "out_weights", "max_weights", 4),
+    ] {
+        let func = model
+            .functions
+            .iter()
+            .find(|func| func.name == function)
+            .unwrap();
+        let pointer = full_api_pointer(&model, function, parameter);
+        let paired = pointer
+            .length_param
+            .map(|index| func.params[index].name.as_str());
+        assert_eq!(paired, Some(capacity), "{function}.{parameter}");
+        assert_eq!(pointer.element_size, element_size, "{function}.{parameter}");
+    }
+}
+
+#[test]
 fn full_api_fixed_outputs_cover_every_element() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let model = ApiModel::load_workspace(&root).unwrap();
@@ -270,6 +293,8 @@ fn a_pointer_that_cannot_say_what_length_it_has_is_rejected() {
         r#"{ name = "entities", type = "*const u32" }, { name = "out_values", type = "*mut u32" }, { name = "count", type = "i32" }"#,
         // No pointer directly precedes this length, so nothing owns it.
         r#"{ name = "count", type = "i32" }, { name = "points", type = "*const u32" }"#,
+        r#"{ name = "cap", type = "i32" }, { name = "points", type = "*const u32" }"#,
+        r#"{ name = "buf_cap", type = "i32" }, { name = "points", type = "*const u32" }"#,
     ] {
         let error = load_params(params).err().unwrap();
         assert!(

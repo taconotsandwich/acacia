@@ -292,10 +292,12 @@ fn is_length_name(name: &str) -> bool {
         || name == "length"
         || name == "count"
         || name == "capacity"
+        || name == "cap"
         || name.ends_with("_len")
         || name.ends_with("_length")
         || name.ends_with("_count")
         || name.ends_with("_capacity")
+        || name.ends_with("_cap")
 }
 
 fn is_integer_type(ty: &str) -> bool {

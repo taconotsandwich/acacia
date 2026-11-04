@@ -39,7 +39,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "world_x", type = "f32" },
     { name = "world_z", type = "f32" },
-    { name = "out_weights", type = "*mut f32" },
+    { name = "out_weights", type = "*mut f32", web_length = "max_weights" },
     { name = "max_weights", type = "i32" },
 ]
 doc = "Sample terrain splat weights at a world-space XZ position."
