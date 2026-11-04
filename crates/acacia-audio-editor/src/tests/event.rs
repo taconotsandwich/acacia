@@ -11,6 +11,8 @@ mod sequence;
 mod switch;
 #[path = "event/variants.rs"]
 mod variants;
+#[path = "event/virtualization.rs"]
+mod virtualization;
 
 use std::collections::HashMap;
 use std::sync::Arc;

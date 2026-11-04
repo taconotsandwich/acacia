@@ -14,6 +14,8 @@ mod sequence;
 mod switch;
 #[path = "audio_event/variants.rs"]
 mod variants;
+#[path = "audio_event/virtualization.rs"]
+mod virtualization;
 
 const STATUS: &str = "audio-doc-status";
 const DIAGNOSTICS: &str = "audio-doc-diagnostics";

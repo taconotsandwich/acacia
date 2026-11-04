@@ -12,6 +12,7 @@ mod sequence;
 mod snapshot;
 mod switch;
 mod variants;
+mod virtualization;
 
 pub use instrument_edit::{dependency_rows, instrument_kind};
 pub use panel::{EVENT_DATA_TYPE, event_template};
