@@ -15,6 +15,10 @@ additional-js = ["assets/api.js"]
 # Sidebar links under the open page would sit above the group's own items.
 sidebar-header-nav = false
 
+# Rust examples are engine code, which the Rust Playground cannot build.
+[output.html.playground]
+runnable = false
+
 [output.html.fold]
 enable = true
 level = 0
