@@ -95,7 +95,6 @@ fn normal_uninstall_works_without_build_tools_and_preserves_development_files() 
         &receipt,
         serde_json::json!({
             "kind": "acacia-application",
-            "device": identity.dev(),
             "inode": identity.ino(),
             "desktop": null,
         })
