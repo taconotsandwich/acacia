@@ -15767,6 +15767,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Give a bus an HDR window, or clear it when enabled is zero. The loudest voice under the bus moves the window and every voice under it follows. Release mode 0 is linear and 1 is exponential.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_mix_set_bus_hdr")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_mix_set_bus_hdr_native(uint bus_id, byte enabled, float threshold_db, float ratio, float attack_seconds, float release_seconds, byte release_mode);
+
+    internal static StatusCode acacia_audio_mix_set_bus_hdr(uint bus_id, byte enabled, float threshold_db, float ratio, float attack_seconds, float release_seconds, byte release_mode)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_mix_set_bus_hdr_native(bus_id, enabled, threshold_db, ratio, attack_seconds, release_seconds, release_mode);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_mix_set_bus_hdr_native(bus_id, enabled, threshold_db, ratio, attack_seconds, release_seconds, release_mode);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_mix_set_bus_hdr", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_processor_register_dsp")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_processor_register_dsp_native(IntPtr name, int name_len, IntPtr descriptor, IntPtr @out);

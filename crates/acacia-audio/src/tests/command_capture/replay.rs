@@ -57,6 +57,8 @@ mod graph_streams;
 mod graphs;
 #[path = "groups.rs"]
 mod groups;
+#[path = "hdr.rs"]
+mod hdr;
 #[cfg(feature = "convolution")]
 #[path = "initial_presets.rs"]
 mod initial_presets;

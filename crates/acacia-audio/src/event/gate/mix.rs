@@ -10,5 +10,5 @@ pub(in crate::event) fn check(definition: &AudioEventDefinition) -> Result<(), A
 }
 
 pub(crate) fn hdr() -> Result<(), AudioError> {
-    Err(unsupported("HDR bus"))
+    Ok(())
 }

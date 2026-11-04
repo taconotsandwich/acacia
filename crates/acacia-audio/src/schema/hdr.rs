@@ -6,7 +6,9 @@ use crate::AudioError;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HdrReleaseMode {
+    /// The window falls 10 dB every `release_seconds`.
     Linear,
+    /// The window closes on its target with `release_seconds` as time constant.
     #[default]
     Exponential,
 }
@@ -19,7 +21,9 @@ pub struct HdrConfig {
     pub threshold_db: f32,
     /// Input decibels per output decibel above the threshold, at least one.
     pub ratio: f32,
+    /// Time constant of the window moving up. Zero moves it within 32 frames.
     pub attack_seconds: f32,
+    /// How fast the window falls back, read by `release_mode`.
     pub release_seconds: f32,
     pub release_mode: HdrReleaseMode,
 }

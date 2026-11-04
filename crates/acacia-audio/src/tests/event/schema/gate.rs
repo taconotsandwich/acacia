@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::*;
 use crate::{
     AmbisonicOrder, AudioConfig, AudioConversionProfile, AudioLanguageVariants, AudioObjectConfig,
-    AudioReflectSettings, AudioState, HdrConfig, MultiPositionEmitter, SecondaryOutputConfig,
+    AudioReflectSettings, AudioState, MultiPositionEmitter, SecondaryOutputConfig,
 };
 
 fn automated(target: AutomationTarget) -> AudioEventDefinition {
@@ -114,7 +114,6 @@ fn settings_types_refuse_by_name_until_their_runtime_lands() {
             "audio conversion profile",
             AudioConversionProfile::require_runtime_support(),
         ),
-        ("HDR bus", HdrConfig::require_runtime_support()),
         (
             "early reflections",
             AudioReflectSettings::require_runtime_support(),

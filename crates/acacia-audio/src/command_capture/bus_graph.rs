@@ -32,6 +32,14 @@ pub struct RecordedBus<
     pub modulators: [Option<RecordedModulator>; MAX_MODULATORS],
     pub duck_gain: f32,
     pub sidechain_levels: RecordedSidechainHistory<L>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hdr: Option<crate::HdrConfig>,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub hdr_reduction_db: f32,
+}
+
+fn is_zero(value: &f32) -> bool {
+    *value == 0.0
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -97,6 +105,12 @@ impl RecordedBusGraph {
                 analyzer.validate()?;
             }
             AutomationCurve::validate_points_range(&bus.gain_automation, 0.0, f32::MAX)?;
+            if let Some(config) = &bus.hdr {
+                config.validate()?;
+            }
+            if !(bus.hdr_reduction_db.is_finite() && bus.hdr_reduction_db >= 0.0) {
+                return Err(super::replay::invalid("invalid recorded HDR window"));
+            }
         }
         for curve in &self.send_automation {
             AutomationCurve::validate_points_range(curve, 0.0, f32::MAX)?;
@@ -121,7 +135,10 @@ impl RecordedBusGraph {
         graph
             .layout
             .restore_recorded(&self.sends, &self.sidechains)?;
-        for (bus, recorded) in graph.buses.iter_mut().zip(self.buses) {
+        for (index, (bus, recorded)) in graph.buses.iter_mut().zip(self.buses).enumerate() {
+            graph
+                .hdr
+                .restore(index, recorded.hdr, recorded.hdr_reduction_db);
             bus.volume = recorded.volume;
             bus.fade = recorded.fade.prepare();
             bus.muted = recorded.muted;

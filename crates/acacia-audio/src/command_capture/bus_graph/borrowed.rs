@@ -16,7 +16,12 @@ type BorrowedBus<'a> = RecordedBus<
 >;
 
 impl<'a> BorrowedBus<'a> {
-    fn capture(bus: &'a Bus, checkpoint: bool) -> Option<Self> {
+    fn capture(
+        bus: &'a Bus,
+        hdr: Option<crate::HdrConfig>,
+        hdr_reduction_db: f32,
+        checkpoint: bool,
+    ) -> Option<Self> {
         let mut analyzers = std::array::from_fn(|_| None);
         for (slot, analyzer) in analyzers.iter_mut().zip(&bus.analyzers) {
             if let Some(analyzer) = analyzer {
@@ -42,6 +47,8 @@ impl<'a> BorrowedBus<'a> {
                 .map(|state| state.map(|state| state.snapshot())),
             duck_gain: bus.duck_gain,
             sidechain_levels: bus.sidechain_levels.snapshot(),
+            hdr,
+            hdr_reduction_db,
         })
     }
 }
@@ -79,7 +86,7 @@ impl<'a> BorrowedBusGraph<'a> {
             {
                 return None;
             }
-            BorrowedBus::capture(bus, false)?;
+            BorrowedBus::capture(bus, None, 0.0, false)?;
         }
         for (vca, config) in graph.vcas.iter().zip(&config.vcas) {
             if vca.name != config.name {
@@ -119,9 +126,11 @@ struct SendAutomation<'a>(&'a BusGraph);
 impl Serialize for Buses<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut sequence = serializer.serialize_seq(Some(self.0.buses.len()))?;
-        for bus in &self.0.buses {
-            let recorded = BorrowedBus::capture(bus, self.1)
-                .ok_or_else(|| serde::ser::Error::custom("bus state cannot be captured"))?;
+        for (index, bus) in self.0.buses.iter().enumerate() {
+            let hdr = &self.0.hdr;
+            let recorded =
+                BorrowedBus::capture(bus, hdr.config(index), hdr.reduction_db(index), self.1)
+                    .ok_or_else(|| serde::ser::Error::custom("bus state cannot be captured"))?;
             sequence.serialize_element(&recorded)?;
         }
         sequence.end()

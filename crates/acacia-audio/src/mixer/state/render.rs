@@ -5,6 +5,7 @@ use crate::spatial::panning::constant_power_pan;
 mod bus_pass;
 mod gains;
 pub(crate) mod graph_clip;
+mod hdr;
 mod output_pass;
 mod playback_rate;
 mod routing;
@@ -152,6 +153,7 @@ impl MixerEngine {
             compensation.prepare(&self.graph, &self.active_voices, channels, sample_rate);
         }
 
+        self.prepare_hdr(frames, sample_rate, dispatch_sample);
         self.render_voice_pass(frames, channels, sample_rate, dispatch_sample);
         self.render_bus_pass(frames, channels, sample_rate, dispatch_sample);
         self.render_output_pass(output, sample_count);

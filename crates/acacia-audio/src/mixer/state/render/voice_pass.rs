@@ -1,6 +1,7 @@
 use super::gains::apply_voice_gains;
 use super::*;
 use crate::mixer::compensation::LatencyCompensation;
+use crate::mixer::graph::hdr::VoiceWindows;
 use crate::mixer::reclaim::Reclaim;
 use crate::mixer::solo::SoloRouting;
 use crate::spatial::voice::SpatialVoiceState;
@@ -44,6 +45,7 @@ impl MixerEngine {
         let buses = &mut self.graph.buses;
         let profile = &mut self.graph.profile;
         let layout = &self.graph.layout;
+        let windows = self.graph.hdr.along(&layout.routes);
         let active_voices = &mut self.active_voices;
         let scratch = &mut self.render_scratch;
         let diagnostics = &self.diagnostics;
@@ -173,6 +175,7 @@ impl MixerEngine {
                         ..shape
                     },
                     self.compensation.as_deref_mut(),
+                    windows,
                 );
                 profile.voice(voice, layout, voice_stopwatch.elapsed());
             }
@@ -198,7 +201,8 @@ impl MixerEngine {
 
 /// `scratch.processed` holds this voice's post-gain block and no bus has it yet.
 /// Voices arrive here one at a time, so a gain that depends on the other voices
-/// has to be known before the voice pass starts.
+/// has to be known before the voice pass starts. Taps read the voice before the
+/// HDR windows, whose gain every route of the voice then carries.
 fn mix_rendered_voice(
     voice: &mut ActiveVoice,
     buses: &mut [Bus],
@@ -206,6 +210,7 @@ fn mix_rendered_voice(
     scratch: &mut RenderScratch,
     shape: RenderCallbackShape,
     compensation: Option<&mut LatencyCompensation>,
+    windows: VoiceWindows<'_>,
 ) {
     for tap in voice.pcm.iter_mut().flatten() {
         tap.analyze(
@@ -216,6 +221,16 @@ fn mix_rendered_voice(
         );
     }
     if let Some(physical_slot) = voice.physical_slot {
+        if windows.engaged() {
+            let bus = buses
+                .iter()
+                .position(|bus| bus.id == voice.bus)
+                .unwrap_or(0);
+            let samples = shape.sample_count;
+            windows.apply(bus, &mut scratch.processed[..samples], shape.channels);
+            let pre_fader = samples.min(scratch.pre_fader.len());
+            windows.apply(bus, &mut scratch.pre_fader[..pre_fader], shape.channels);
+        }
         routing::mix_voice_routes(
             buses,
             solo,

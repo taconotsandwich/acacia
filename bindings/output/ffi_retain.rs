@@ -833,6 +833,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_mix_matrix_process();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_mix_set_bus_hdr();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_mixer_find_bus();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_mixer_get_bus_at();
@@ -4126,6 +4128,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_mix_matrix_default as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_mix_matrix_process as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_mix_set_bus_hdr as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_mixer_find_bus as *const () as usize);
     #[cfg(feature = "acacia-audio")]

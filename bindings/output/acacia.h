@@ -3260,6 +3260,7 @@ acacia_status_code acacia_audio_voice_send_midi(uint32_t voice, uint8_t time_kin
 acacia_status_code acacia_audio_voice_clear_midi_messages(uint32_t voice);
 acacia_status_code acacia_audio_voice_set_midi_looping(uint32_t voice, uint8_t looping);
 acacia_status_code acacia_audio_voice_seek_midi(uint32_t voice, uint64_t frame);
+acacia_status_code acacia_audio_mix_set_bus_hdr(uint32_t bus_id, uint8_t enabled, float threshold_db, float ratio, float attack_seconds, float release_seconds, uint8_t release_mode);
 acacia_status_code acacia_audio_processor_register_dsp(const uint8_t* name, int32_t name_len, const acacia_audio_dsp_descriptor* descriptor, uint64_t* out);
 acacia_status_code acacia_audio_processor_register_spatializer(const uint8_t* name, int32_t name_len, const acacia_audio_spatializer_descriptor* descriptor, uint64_t* out);
 acacia_status_code acacia_audio_processor_unregister(uint64_t id);

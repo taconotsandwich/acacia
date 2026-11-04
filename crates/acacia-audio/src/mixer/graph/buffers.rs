@@ -1,3 +1,4 @@
+use super::hdr::HopTables;
 use super::{BusGraph, EffectChain, ModulationBlock, RenderLimits, SidechainInputs};
 use crate::memory::{MemoryReservation, buffer::DspBuffer};
 use crate::{AudioError, AudioMemory, AudioMemoryCategory};
@@ -71,6 +72,7 @@ pub(crate) struct GraphPreparation {
     sample_rate: u32,
     scratch: GraphScratch,
     buses: DspBuffer<BusPreparation>,
+    hdr: HopTables,
     vcas: DspBuffer<DspBuffer<f32>>,
 }
 
@@ -102,6 +104,7 @@ impl BusGraph {
                 effects,
             })
         })?;
+        let hdr = HopTables::new(self.buses.len(), limits, memory)?;
         let vcas = DspBuffer::try_from_fn(self.vcas.len(), memory, |index| {
             DspBuffer::filled(limits.max_frames, self.vcas[index].volume, memory)
         })?;
@@ -110,6 +113,7 @@ impl BusGraph {
             sample_rate,
             scratch,
             buses,
+            hdr,
             vcas,
         }))
     }
@@ -127,6 +131,7 @@ impl BusGraph {
         for (vca, gains) in self.vcas.iter_mut().zip(prepared.vcas.iter_mut()) {
             vca.gains = std::mem::take(gains);
         }
+        self.hdr.install_tables(prepared.hdr);
         self.scratch = prepared.scratch;
         self.limits = prepared.limits;
         self.sample_rate = prepared.sample_rate;

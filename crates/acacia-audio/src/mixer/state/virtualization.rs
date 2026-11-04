@@ -68,6 +68,12 @@ impl ActiveVoice {
     /// Gain this voice reaches the listeners with at `sample`, from its own
     /// fade, automation, and listener attenuation. Bus gains are not included.
     pub(super) fn audibility(&self, listeners: &ListenerSet, sample: u64) -> f32 {
+        self.volume_fade.current
+            * self.gain_automation.value_at(sample).unwrap_or(1.0)
+            * self.attenuation(listeners)
+    }
+
+    pub(super) fn attenuation(&self, listeners: &ListenerSet) -> f32 {
         let ambient_gain = if self.ambisonic.is_some() {
             listeners
                 .select(self.listeners, glam::Vec3::ZERO)
@@ -78,17 +84,14 @@ impl ActiveVoice {
         } else {
             1.0
         };
-        let attenuation = self.spatial.as_ref().map_or(ambient_gain, |spatial| {
+        self.spatial.as_ref().map_or(ambient_gain, |spatial| {
             let routed = self.paths.listeners(listeners);
             routed
                 .as_ref()
                 .unwrap_or(listeners)
                 .select(self.listeners, spatial.position)
                 .gain(spatial)
-        });
-        self.volume_fade.current
-            * self.gain_automation.value_at(sample).unwrap_or(1.0)
-            * attenuation
+        })
     }
 
     fn discard_virtual_history(&mut self) {

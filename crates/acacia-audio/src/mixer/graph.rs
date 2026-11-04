@@ -15,6 +15,8 @@ mod buffers;
 use buffers::GraphScratch;
 pub(crate) mod config;
 use config::PreparedConfig;
+pub(crate) mod hdr;
+use hdr::HdrWindows;
 
 #[derive(Debug)]
 pub struct Vca {
@@ -32,6 +34,7 @@ pub struct BusGraph {
     pub vcas: DspBuffer<Vca>,
     pub(crate) layout: GraphLayout,
     pub(crate) send_automation: DspBuffer<crate::AutomationCurve>,
+    pub(crate) hdr: HdrWindows,
     scratch: GraphScratch,
     pub(crate) solo: super::solo::SoloRouting,
     pub(crate) profile: super::profile::RenderProfile,
@@ -115,6 +118,7 @@ impl BusGraph {
             send_automation: DspBuffer::try_from_fn(layout.sends.len(), memory, |_| {
                 Ok(Default::default())
             })?,
+            hdr: HdrWindows::new(buses.len(), limits, memory)?,
             default_layout: layout.copy(memory)?,
             layout,
             buses,
@@ -395,6 +399,7 @@ impl BusGraph {
     }
 
     pub(crate) fn reset(&mut self) {
+        self.hdr.reset();
         for curve in &mut self.send_automation {
             curve.disable();
         }
