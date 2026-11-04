@@ -1,11 +1,14 @@
 //! What ties an event to the game while it plays: its parameters, the curves they
-//! drive, and the modulators that move its sound on their own.
+//! drive, the modulators that move its sound on their own, and what it may play
+//! alongside.
 
 mod automation;
+mod concurrency;
 mod curve;
 mod modulator_form;
 mod modulators;
 mod parameters;
+mod project;
 
 use acacia_audio::AudioEventDefinition;
 
@@ -34,6 +37,9 @@ fn write_event(
     Ok(false)
 }
 
+#[cfg(test)]
+#[path = "../tests/sync/concurrency.rs"]
+mod concurrency_tests;
 #[cfg(test)]
 #[path = "../tests/sync/modulator.rs"]
 mod modulator_tests;

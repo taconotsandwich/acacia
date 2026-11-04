@@ -105,7 +105,7 @@ pub(super) fn name_of<T: PartialEq + Copy>(table: &[(&'static str, T)], value: T
 }
 
 /// The value of the name `text`, or a reason that lists the names.
-fn named<T: Copy>(table: &[(&str, T)], what: &str, text: &str) -> Result<T, String> {
+pub(super) fn named<T: Copy>(table: &[(&str, T)], what: &str, text: &str) -> Result<T, String> {
     let text = text.trim();
     table
         .iter()

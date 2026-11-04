@@ -70,7 +70,8 @@ fn the_panels_follow_the_event_panels_and_precede_the_source() {
     assert!(at("General") < at("Parameters"));
     assert!(at("Parameters") < at("Automation"));
     assert!(at("Automation") < at("Modulators"));
-    assert!(at("Modulators") < at("Source"));
+    assert!(at("Modulators") < at("Concurrency"));
+    assert!(at("Concurrency") < at("Source"));
 }
 
 #[test]

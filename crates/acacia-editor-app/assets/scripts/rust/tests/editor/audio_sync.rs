@@ -5,6 +5,8 @@ use crate::*;
 use acacia_ui::{UiBindingValue, presentation_binding, presentation_visible};
 use acacia_ui_api::UiBindingId;
 
+#[path = "audio_sync/concurrency.rs"]
+mod concurrency;
 #[path = "audio_sync/modulators.rs"]
 mod modulators;
 
@@ -21,8 +23,13 @@ struct EventDocument {
 
 impl EventDocument {
     fn open() -> Self {
+        Self::open_with(|_| {})
+    }
+
+    /// Open it in a project `prepare` has added to.
+    fn open_with(prepare: impl FnOnce(&mut acacia_editor::session::EditorSession)) -> Self {
         let mut document = Self {
-            editor: Documents::package_window(AUDIO_WINDOW, |_| {}),
+            editor: Documents::package_window(AUDIO_WINDOW, prepare),
         };
         let opened = document
             .editor
