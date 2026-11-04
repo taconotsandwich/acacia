@@ -252,9 +252,10 @@ impl Playback {
         Ok(())
     }
 
-    /// Maintenance's check, which runs once per domain per frame on every root.
-    /// Targets only a structural change can invalidate skip it until one happens;
-    /// each root still validates in full at its own step.
+    /// The check each root gets every step and on every maintenance pass. Targets
+    /// only a structural change can invalidate skip it until one happens. A
+    /// non-finite value written directly to such a target goes unnoticed: a
+    /// running playback overwrites it, and a paused one leaves it in place.
     pub(super) fn validate_at_epoch(
         &mut self,
         world: &World,
@@ -263,7 +264,7 @@ impl Playback {
         if self.guarded_by_structure && self.checked_at_epoch == Some(epoch) {
             return Ok(());
         }
-        measure_count!(maintenance_checks);
+        measure_count!(target_checks);
         self.validate_targets(world)?;
         self.checked_at_epoch = Some(epoch);
         Ok(())

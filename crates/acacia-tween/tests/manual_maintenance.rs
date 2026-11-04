@@ -118,10 +118,10 @@ fn unchanged_structure_skips_target_checks_until_something_moves() {
     TweenPlugin::advance_manual(&mut world, 0.1).unwrap();
     let metrics = measurement::take();
     assert_eq!(metrics.maintenance_roots, 256);
-    assert_eq!(metrics.maintenance_checks, 0);
+    assert_eq!(metrics.target_checks, 0);
     world.spawn();
     TweenPlugin::advance_manual(&mut world, 0.1).unwrap();
-    assert_eq!(measurement::take().maintenance_checks, 128);
+    assert_eq!(measurement::take().target_checks, 128);
 }
 
 #[cfg(feature = "measurement")]
@@ -142,7 +142,7 @@ fn a_new_playback_is_checked_once_without_a_structural_change() {
     clip.play(&mut world).unwrap().pause(&mut world).unwrap();
     measurement::take();
     TweenPlugin::advance_manual(&mut world, 0.).unwrap();
-    assert_eq!(measurement::take().maintenance_checks, 1);
+    assert_eq!(measurement::take().target_checks, 1);
 }
 
 #[cfg(feature = "measurement")]
@@ -165,7 +165,7 @@ fn rotation_targets_are_checked_on_every_pass() {
     .unwrap();
     measurement::take();
     TweenPlugin::advance_manual(&mut world, 0.1).unwrap();
-    assert_eq!(measurement::take().maintenance_checks, 2);
+    assert_eq!(measurement::take().target_checks, 2);
 }
 
 #[test]
@@ -189,22 +189,67 @@ fn structural_changes_still_reap_paused_targets_in_other_domains() {
     );
 }
 
-#[test]
-fn a_bad_value_written_directly_is_caught_at_the_playbacks_own_step() {
-    let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
-    let (entity, handle) = paused_position(&mut world);
-    TweenPlugin::advance_manual(&mut world, 0.).unwrap();
+fn write_nan(world: &mut World, entity: acacia_core::Entity) {
     world
         .get_component_mut::<LocalTransform3D>(entity)
         .unwrap()
         .position
         .x = f32::NAN;
-    TweenPlugin::advance_manual(&mut world, 0.).unwrap();
+}
+
+#[test]
+fn a_running_playback_overwrites_a_bad_value_written_directly() {
+    let mut world = World::new();
+    world.register_component::<LocalTransform3D>("Transform");
+    let (entity, handle) = paused_position(&mut world);
+    handle.resume(&mut world).unwrap();
+    let tick = |world: &mut World| {
+        runtime::advance(world, 1., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    };
+    tick(&mut world);
+    write_nan(&mut world, entity);
+    tick(&mut world);
     assert!(handle.is_active(&world));
-    runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    let position = world
+        .get_component::<LocalTransform3D>(entity)
+        .unwrap()
+        .position;
+    assert!((position.x - 0.2).abs() < 1e-5);
+}
+
+#[test]
+fn a_paused_playback_notices_a_bad_value_only_after_a_structural_change() {
+    let mut world = World::new();
+    world.register_component::<LocalTransform3D>("Transform");
+    let (entity, handle) = paused_position(&mut world);
+    let tick = |world: &mut World| {
+        runtime::advance(world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    };
+    tick(&mut world);
+    write_nan(&mut world, entity);
+    tick(&mut world);
+    assert!(handle.is_active(&world));
+    world.spawn();
+    tick(&mut world);
     assert_eq!(
         reported_outcome(&mut world, &handle),
         TweenOutcome::BindingInvalidated
     );
+}
+
+#[cfg(feature = "measurement")]
+#[test]
+fn a_step_skips_target_checks_while_structure_is_unchanged() {
+    let mut world = World::new();
+    world.register_component::<LocalTransform3D>("Transform");
+    for _ in 0..16 {
+        paused_position(&mut world).1.resume(&mut world).unwrap();
+    }
+    let tick = |world: &mut World| {
+        runtime::advance(world, 0.1, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    };
+    tick(&mut world);
+    measurement::take();
+    tick(&mut world);
+    assert_eq!(measurement::take().target_checks, 0);
 }

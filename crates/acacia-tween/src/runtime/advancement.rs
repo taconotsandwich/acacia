@@ -250,11 +250,11 @@ impl TweenRuntime {
         for i in 0..self.ordered.len() {
             measure_count!(visited_roots);
             let id = self.ordered[i];
-            if let Some(outcome) = self
-                .playbacks
-                .get(id)
-                .and_then(|p| p.interruption().or_else(|| p.validate_targets(world).err()))
-            {
+            let epoch = world.structural_epoch();
+            if let Some(outcome) = self.playbacks.get_mut(id).and_then(|p| {
+                p.interruption()
+                    .or_else(|| p.validate_at_epoch(world, epoch).err())
+            }) {
                 self.retire_scheduled(world, id, outcome, step.at(0.0));
                 continue;
             }
