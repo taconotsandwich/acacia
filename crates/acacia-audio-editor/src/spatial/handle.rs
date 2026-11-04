@@ -4,7 +4,7 @@
 use acacia_editor_rs::PropertyValue;
 use glam::Vec3;
 
-use super::geometry::Ray;
+use super::geometry::{Pose, Ray};
 
 /// How far from a handle a ray still takes it, per unit of distance from the
 /// eye.
@@ -14,6 +14,7 @@ const PICK_TOLERANCE: f32 = 0.02;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum FieldValue {
     Scalar(f32),
+    Vector(Vec3),
 }
 
 impl From<FieldValue> for PropertyValue {
@@ -21,6 +22,9 @@ impl From<FieldValue> for PropertyValue {
         match value {
             FieldValue::Scalar(value) => PropertyValue::Double {
                 value: decimal(value),
+            },
+            FieldValue::Vector(value) => PropertyValue::Vector3 {
+                value: value.to_array().map(decimal),
             },
         }
     }
@@ -58,6 +62,18 @@ pub(crate) enum Drag {
         min: f32,
         max: f32,
     },
+    /// The half extents of a box, with the one at `index` the distance from
+    /// `origin` along the unit `axis`.
+    Extent {
+        origin: Vec3,
+        axis: Vec3,
+        index: usize,
+        half_extents: Vec3,
+        min: f32,
+    },
+    /// A position in `pose`'s space, moved across the plane through `at` that
+    /// faces the pointer.
+    Point { at: Vec3, pose: Pose },
 }
 
 /// One draggable point of a gizmo.
@@ -97,6 +113,20 @@ impl Handle {
                     min,
                     max,
                 )))
+            }
+            Drag::Extent {
+                origin,
+                axis,
+                index,
+                mut half_extents,
+                min,
+            } => {
+                half_extents[index] = ray.nearest_on_line(origin, axis)?.max(min);
+                Some(FieldValue::Vector(half_extents))
+            }
+            Drag::Point { at, pose } => {
+                let point = ray.on_plane(at, ray.direction())?;
+                Some(FieldValue::Vector(pose.local(point)))
             }
         }
     }

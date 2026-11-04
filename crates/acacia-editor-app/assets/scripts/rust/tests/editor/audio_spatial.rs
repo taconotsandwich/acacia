@@ -1,5 +1,7 @@
 //! Spatial audio inspectors and gizmos in the running editor.
 
+#[path = "audio_spatial/rooms.rs"]
+mod rooms;
 #[path = "audio_spatial/sources.rs"]
 mod sources;
 
@@ -11,7 +13,7 @@ use acacia_editor::{
         inspector::{InspectorPanel, InspectorRow},
     },
     session::{EditorSession, InspectorFieldEdit},
-    state::{EditorPanelSnapshot, EditorState},
+    state::{EditorPanelSnapshot, EditorState, NodeDimension},
 };
 use acacia_editor_host::{
     editor_services::{EditorServiceInputs, EditorServices},
@@ -57,6 +59,7 @@ fn along_y([x, y, z]: Vec3) -> Aimed {
 struct Line {
     from: Vec3,
     to: Vec3,
+    color: [f32; 4],
 }
 
 #[derive(Default)]
@@ -124,6 +127,32 @@ impl LinkedEditors for AimedEditors {
     fn shutdown(&self) -> Value {
         self.linked.shutdown()
     }
+}
+
+/// A new 3D node at the root holding `component` with `fields`, in the text
+/// the Inspector takes.
+fn place(
+    session: &mut EditorSession,
+    name: &str,
+    component: &str,
+    position: Vec3,
+    fields: &[(&str, &str)],
+) -> String {
+    // A new node goes under the selected one.
+    assert!(session.clear_selection().is_success());
+    let (created, node) = session.create_node_with_preset(name, &[component], NodeDimension::D3);
+    assert!(created.is_success(), "{created:?}");
+    let node = node.unwrap();
+    assert!(
+        session
+            .set_node_transform_3d(&node, position, [0.0, 0.0, 0.0, 1.0], [1.0; 3])
+            .is_success()
+    );
+    for (field, value) in fields {
+        let set = session.set_node_component_field(&node, component, field, value);
+        assert!(set.is_success(), "{field}: {set:?}");
+    }
+    node
 }
 
 /// The spatial components, as an editor that links the audio package has them.
@@ -268,6 +297,71 @@ impl Spatial {
             .unwrap();
     }
 
+    fn node(&self, name: &str) -> String {
+        let snapshot = self.snapshot();
+        let node = snapshot.nodes.iter().find(|node| node.name == name);
+        node.unwrap_or_else(|| panic!("no node named {name}"))
+            .id
+            .clone()
+    }
+
+    /// One gesture on a handle of `gizmo`: the row keeps its value through
+    /// the drag and takes the new one on release, one undo step restores the
+    /// component and redo gives it back. Typing what the row then shows into
+    /// the row of `typed`, a node that was alike, leaves the two alike. The
+    /// row is returned as the gesture left it.
+    fn gesture_matches_typing(
+        &self,
+        component: &str,
+        field: &str,
+        [gizmo, typed]: [&str; 2],
+        from: Aimed,
+        to: Aimed,
+    ) -> InspectorRow {
+        self.select(gizmo);
+        let before = self.row(component, field);
+        let stored = self.stored(gizmo, component);
+        self.pointer(WorldPointerPhase::Down, from);
+        self.pointer(WorldPointerPhase::Move, to);
+        assert_eq!(
+            self.row(component, field).value,
+            before.value,
+            "{field}: a drag only previews until its release"
+        );
+        self.pointer(WorldPointerPhase::Up, to);
+        let dragged = self.row(component, field);
+        assert_ne!(dragged.value, before.value, "{field}: the gesture wrote");
+
+        self.undo();
+        assert_eq!(
+            self.stored(gizmo, component),
+            stored,
+            "{field}: one undo restores the gesture"
+        );
+        self.redo();
+        assert_eq!(
+            self.row(component, field).value,
+            dragged.value,
+            "{field}: redo"
+        );
+
+        self.select(typed);
+        if dragged.editor_kind == "vec3" {
+            let channels = [&dragged.value_x, &dragged.value_y, &dragged.value_z];
+            for (index, value) in channels.into_iter().enumerate() {
+                self.type_channel(component, field, index, value);
+            }
+        } else {
+            self.type_value(component, field, &dragged.value);
+        }
+        assert_eq!(
+            self.stored(typed, component),
+            self.stored(gizmo, component),
+            "{field}: the gizmo and the row store one value"
+        );
+        dragged
+    }
+
     /// Press on `from`, drag to `to`, and release there.
     fn gesture(&self, from: Aimed, to: Aimed) {
         self.pointer(WorldPointerPhase::Down, from);
@@ -319,6 +413,22 @@ impl Spatial {
         assert!(edited.is_success(), "{edited:?}");
     }
 
+    /// Commit `value` in one channel of a vector's row.
+    fn type_channel(&self, component: &str, field: &str, index: usize, value: &str) {
+        let stamp = self.row(component, field).stamp;
+        let value = value.to_owned();
+        let edited = self.session(move |session| {
+            session.edit_inspector_field(
+                &stamp,
+                InspectorFieldEdit::Channel {
+                    index,
+                    value: &value,
+                },
+            )
+        });
+        assert!(edited.is_success(), "{edited:?}");
+    }
+
     fn undo(&self) {
         let undone = self.session(|session| session.undo());
         assert!(undone.is_success(), "{undone:?}");
@@ -359,4 +469,18 @@ fn draws_sphere(lines: &[Line], center: Vec3, radius: f32) -> bool {
         })
         .count()
         >= 48
+}
+
+/// Whether the lines reach every corner of a box of `half` around `center`.
+fn draws_box(lines: &[Line], [x, y, z]: Vec3, [hx, hy, hz]: Vec3) -> bool {
+    [-1.0, 1.0].iter().all(|sx| {
+        [-1.0, 1.0].iter().all(|sy| {
+            [-1.0, 1.0].iter().all(|sz| {
+                let corner = [x + sx * hx, y + sy * hy, z + sz * hz];
+                lines.iter().any(|line| {
+                    distance(line.from, corner) < 1e-3 || distance(line.to, corner) < 1e-3
+                })
+            })
+        })
+    })
 }

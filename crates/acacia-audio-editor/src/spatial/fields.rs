@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use acacia_editor_rs::PropertyValue;
+use glam::{Quat, Vec3, Vec4};
 
 use super::handle::FieldValue;
 
@@ -32,5 +33,29 @@ impl Fields {
 
     pub(crate) fn flag(&self, path: &str) -> bool {
         matches!(self.0.get(path), Some(PropertyValue::Bool { value: true }))
+    }
+
+    pub(crate) fn text(&self, path: &str) -> &str {
+        match self.0.get(path) {
+            Some(PropertyValue::String { value } | PropertyValue::Enum { value, .. }) => value,
+            _ => "",
+        }
+    }
+
+    pub(crate) fn vector(&self, path: &str) -> Vec3 {
+        match self.0.get(path) {
+            Some(PropertyValue::Vector3 { value }) => Vec3::from_array(value.map(|v| v as f32)),
+            _ => Vec3::ZERO,
+        }
+    }
+
+    /// The unit rotation at `path`; none for a field without a length.
+    pub(crate) fn quaternion(&self, path: &str) -> Quat {
+        match self.0.get(path) {
+            Some(PropertyValue::Quaternion { value }) => Vec4::from_array(value.map(|v| v as f32))
+                .try_normalize()
+                .map_or(Quat::IDENTITY, Quat::from_vec4),
+            _ => Quat::IDENTITY,
+        }
     }
 }

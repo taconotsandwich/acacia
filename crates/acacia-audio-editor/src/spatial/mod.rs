@@ -7,6 +7,7 @@ mod fields;
 mod geometry;
 mod gizmo;
 mod handle;
+mod room;
 mod scene;
 mod source;
 mod tool;

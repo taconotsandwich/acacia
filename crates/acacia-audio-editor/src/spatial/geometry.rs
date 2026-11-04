@@ -27,6 +27,10 @@ impl Ray {
         self.origin
     }
 
+    pub(crate) fn direction(self) -> Vec3 {
+        self.direction
+    }
+
     /// How far `point` is from the ray.
     pub(crate) fn distance_to(self, point: Vec3) -> f32 {
         let along = (point - self.origin).dot(self.direction).max(0.0);
@@ -92,6 +96,11 @@ impl Pose {
     pub(crate) fn direction(self, local: Vec3) -> Vec3 {
         self.rotation * local
     }
+
+    /// The world `point` in this pose's space.
+    pub(crate) fn local(self, point: Vec3) -> Vec3 {
+        self.rotation.inverse() * (point - self.position)
+    }
 }
 
 /// One line of a gizmo.
@@ -134,6 +143,32 @@ pub(crate) fn wire_sphere(
     let [x, y, z] = [Vec3::X, Vec3::Y, Vec3::Z].map(|axis| pose.direction(axis));
     for (u, v) in [(x, y), (x, z), (y, z)] {
         circle(center, u, v, radius, color, out);
+    }
+}
+
+/// The twelve edges of a box of `half_extents` around `center`, turned by
+/// `rotation`.
+pub(crate) fn wire_box(
+    center: Vec3,
+    half_extents: Vec3,
+    rotation: Quat,
+    color: Color,
+    out: &mut Vec<Segment>,
+) {
+    let corner = |index: usize| {
+        let sign = |bit: usize| if index & bit == 0 { -1.0 } else { 1.0 };
+        center + rotation * (half_extents * Vec3::new(sign(1), sign(2), sign(4)))
+    };
+    for from in 0..8 {
+        for bit in [1, 2, 4] {
+            if from & bit == 0 {
+                out.push(Segment {
+                    from: corner(from),
+                    to: corner(from | bit),
+                    color,
+                });
+            }
+        }
     }
 }
 

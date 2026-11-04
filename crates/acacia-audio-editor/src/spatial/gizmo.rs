@@ -4,7 +4,7 @@ use super::{
     fields::Fields,
     geometry::{Pose, Segment},
     handle::Handle,
-    source,
+    room, source,
 };
 
 /// The lines and handles of one component.
@@ -19,6 +19,8 @@ pub(crate) fn of(component: &str, fields: &Fields, pose: Pose) -> Option<Gizmo> 
     match component {
         source::SOURCE => Some(source::source(fields, pose)),
         source::LISTENER => Some(source::listener(pose)),
+        room::ROOM => Some(room::room(fields, pose)),
+        room::PORTAL => Some(room::portal(fields, pose)),
         _ => None,
     }
 }
