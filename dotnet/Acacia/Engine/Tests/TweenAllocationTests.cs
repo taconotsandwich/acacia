@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Acacia.Engine.Tweening;
 using Xunit;
 using Xunit.Abstractions;
@@ -146,7 +147,7 @@ public sealed class TweenAllocationTests(ITestOutputHelper output)
     [Fact]
     public void OneLineTransformStartsAllocateNothing()
     {
-        if (!NativeFfiFixture.IsAvailable("one-line tween allocations", "acacia_tween_start_transform", "acacia_test_world_install")) return;
+        if (!NativeFfiFixture.IsAvailable("one-line tween allocations", "acacia_tween_start", "acacia_test_world_install")) return;
         ulong world = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, world);
         try
@@ -169,6 +170,56 @@ public sealed class TweenAllocationTests(ITestOutputHelper output)
             var viaClip = Tween.Position(entity, Vector3.One, 1, curved);
             Assert.True(viaClip.IsActive);
             Retire(viaClip);
+        }
+        finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Fader { public float Amount; }
+
+    [Fact]
+    public unsafe void OneLineFieldAndDelayStartsAllocateNothing()
+    {
+        if (!NativeFfiFixture.IsAvailable("one-line tween allocations", "acacia_tween_start", "acacia_test_world_install")) return;
+        ulong world = NativeTestFixtures.acacia_test_world_install();
+        Assert.NotEqual(0ul, world);
+        try
+        {
+            uint id = NativeTestFixtures.acacia_test_world_register_component((uint)sizeof(Fader), 4);
+            Ecs.RegisterComponentTypeId<Fader>((UIntPtr)id);
+            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            Fader fader = default;
+            Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_add_component(entity.Inner,
+                new ComponentTypeId { Id = (UIntPtr)id }, (IntPtr)(&fader), (UIntPtr)sizeof(Fader)));
+            var amount = TweenBinding<float>.Resolve(id, nameof(Fader.Amount));
+            var settings = new TweenSettings { Ease = Ease.OutQuad };
+            for (int i = 0; i < 16; i++)
+            {
+                Retire(Tween.Float(entity, amount, 1, 1, settings));
+                Retire(Tween.Delay(1));
+            }
+            long bytes = 0;
+            for (int i = 0; i < 64; i++)
+            {
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                var field = Tween.Float(entity, amount, 1, 1, settings);
+                var delay = Tween.Delay(1);
+                bytes += GC.GetAllocatedBytesForCurrentThread() - before;
+                Assert.True(field.IsActive);
+                Assert.True(delay.IsActive);
+                Retire(field);
+                Retire(delay);
+            }
+            Assert.Equal(0, bytes);
+
+            var finished = Tween.Float(entity, amount, 5, 1, settings);
+            finished.Complete();
+            Assert.True(Ecs.TryReadData<Fader>(entity, out fader));
+            Assert.Equal(5, fader.Amount);
+            TweenPlugin.DrainCompletions();
+            Assert.Throws<TweenException>(() => Tween.Float(entity, amount, float.NaN, 1, settings));
+            Assert.Throws<TweenException>(() => Tween.Float(entity, default, 1, 1, settings));
+            Assert.Throws<TweenException>(() => Tween.Delay(double.NaN));
         }
         finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }
     }

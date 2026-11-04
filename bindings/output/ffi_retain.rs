@@ -3311,7 +3311,7 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_reset_end();
         #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_start_transform();
+        fn acacia_tween_start();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_canvas_add();
         #[cfg(feature = "acacia-ui")]
@@ -6769,7 +6769,7 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_reset_end as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_start_transform as *const () as usize);
+    black_box(acacia_tween_start as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_canvas_add as *const () as usize);
     #[cfg(feature = "acacia-ui")]

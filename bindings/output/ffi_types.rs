@@ -2251,7 +2251,7 @@ pub struct FfiTweenCompletedFfi {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiTweenTransformStartFfi {
+pub struct FfiTweenStartFfi {
     pub entity_bits: u64,
     pub duration: f64,
     pub cycles: u64,
@@ -2261,6 +2261,9 @@ pub struct FfiTweenTransformStartFfi {
     pub to_y: f32,
     pub to_z: f32,
     pub to_w: f32,
+    pub component: u32,
+    pub byte_offset: u32,
+    pub target: u8,
     pub property: u8,
     pub value_kind: u8,
     pub ease: u8,

@@ -38777,24 +38777,24 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_start_transform")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_start")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tween_start_transform_native(IntPtr request, IntPtr output);
+    private static partial StatusCode acacia_tween_start_native(IntPtr request, IntPtr output);
 
-    internal static StatusCode acacia_tween_start_transform(IntPtr request, IntPtr output)
+    internal static StatusCode acacia_tween_start(IntPtr request, IntPtr output)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tween_start_transform_native(request, output);
+            return acacia_tween_start_native(request, output);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tween_start_transform_native(request, output);
+            return acacia_tween_start_native(request, output);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.Direct, "acacia_tween_start_transform", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_start", __ffiStart);
         }
     }
 

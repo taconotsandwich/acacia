@@ -87,10 +87,10 @@ params = [
 doc = "Drain up to buffer_capacity completion records into out_buffer. Writes the actual count into out_count."
 
 [[types]]
-name = "TweenTransformStartFfi"
+name = "TweenStartFfi"
 kind = "struct"
 generate_ffi = true
-csharp_name = "FfiTweenTransformStart"
+csharp_name = "FfiTweenStart"
 fields = [
     { name = "entity_bits", type = "u64" },
     { name = "duration", type = "f64" },
@@ -101,6 +101,9 @@ fields = [
     { name = "to_y", type = "f32" },
     { name = "to_z", type = "f32" },
     { name = "to_w", type = "f32" },
+    { name = "component", type = "u32" },
+    { name = "byte_offset", type = "u32" },
+    { name = "target", type = "u8" },
     { name = "property", type = "u8" },
     { name = "value_kind", type = "u8" },
     { name = "ease", type = "u8" },
@@ -465,10 +468,10 @@ params = [
 ]
 
 [[functions]]
-name = "acacia_tween_start_transform"
+name = "acacia_tween_start"
 returns = "StatusCode"
 params = [
-    { name = "request", type = "*const TweenTransformStartFfi" },
+    { name = "request", type = "*const TweenStartFfi" },
     { name = "output", type = "*mut TweenIdFfi" },
 ]
 

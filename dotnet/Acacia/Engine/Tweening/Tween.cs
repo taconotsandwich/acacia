@@ -14,35 +14,77 @@ public static class Tween
         return TweenClip.To(target, to, duration, settings).Play();
     }
 
-    // Plain transform tweens skip the clip, its encoded definition and its native
-    // handle, none of which a start nothing replays would use again.
-    private static unsafe TweenHandle StartTransform<T>(EntityRef entity, TweenTransformProperty property, T to,
+    // Plain tweens skip the clip, its encoded definition and its native handle,
+    // none of which a start nothing replays would use again.
+    private const byte WritesTransform = 0, WritesField = 1, OnlyWaits = 2;
+
+    private static TweenHandle StartTransform<T>(EntityRef entity, TweenTransformProperty property, T to,
         double duration, TweenSettings settings) where T : unmanaged
     {
         TweenSettings.RequireTime(duration, nameof(duration));
         settings.Validate(duration);
+        var request = Writing(entity, to, duration, settings);
+        request.Target = WritesTransform;
+        request.Property = (byte)property;
+        return Start(request);
+    }
+
+    private static TweenHandle StartField<T>(EntityRef entity, TweenBinding<T> binding, T to, double duration,
+        TweenSettings? settings) where T : unmanaged
+    {
+        settings ??= TweenSettings.Default;
+        if (!settings.Ease.IsBuiltIn) return To(TweenTargets.Component(entity, binding), to, duration, settings);
+        TweenTargets.RequireEntityIdentity(entity);
+        binding.Validate();
+        TweenSettings.RequireTime(duration, nameof(duration));
+        settings.Validate(duration);
+        var request = Writing(entity, to, duration, settings);
+        request.Target = WritesField;
+        request.Component = binding.ComponentType;
+        request.ByteOffset = binding.ByteOffset;
+        return Start(request);
+    }
+
+    /// <summary>Waits for <paramref name="duration"/> seconds, for attaching completion callbacks to.</summary>
+    public static TweenHandle Delay(double duration)
+    {
+        TweenSettings.RequireTime(duration, nameof(duration));
+        var request = Timing(duration, TweenSettings.Default);
+        request.Target = OnlyWaits;
+        return Start(request);
+    }
+
+    private static FfiTweenStart Timing(double duration, TweenSettings settings) => new()
+    {
+        Duration = duration,
+        Cycles = settings.Cycles,
+        Delay = settings.Delay,
+        TimeScale = settings.TimeScale,
+        Ease = (byte)settings.Ease.BuiltInKind,
+        CycleMode = (byte)settings.CycleMode,
+        Clock = (byte)settings.Clock,
+        UpdatePhase = (byte)settings.UpdatePhase,
+        Conflict = (byte)settings.Conflict,
+    };
+
+    private static FfiTweenStart Writing<T>(EntityRef entity, T to, double duration, TweenSettings settings)
+        where T : unmanaged
+    {
+        var request = Timing(duration, settings);
         var packed = TweenTypedValue<T>.Pack(to);
-        var request = new FfiTweenTransformStart
-        {
-            EntityBits = entity.Inner.Bits,
-            Duration = duration,
-            Cycles = settings.Cycles,
-            Delay = settings.Delay,
-            TimeScale = settings.TimeScale,
-            ToX = packed.X,
-            ToY = packed.Y,
-            ToZ = packed.Z,
-            ToW = packed.W,
-            Property = (byte)property,
-            ValueKind = (byte)TweenTypedValue<T>.Kind,
-            Ease = (byte)settings.Ease.BuiltInKind,
-            CycleMode = (byte)settings.CycleMode,
-            Clock = (byte)settings.Clock,
-            UpdatePhase = (byte)settings.UpdatePhase,
-            Conflict = (byte)settings.Conflict,
-        };
+        request.EntityBits = entity.Inner.Bits;
+        request.ToX = packed.X;
+        request.ToY = packed.Y;
+        request.ToZ = packed.Z;
+        request.ToW = packed.W;
+        request.ValueKind = (byte)TweenTypedValue<T>.Kind;
+        return request;
+    }
+
+    private static unsafe TweenHandle Start(FfiTweenStart request)
+    {
         FfiTweenId played = default;
-        TweenLease.Check(NativeMethods.acacia_tween_start_transform((IntPtr)(&request), (IntPtr)(&played)));
+        TweenLease.Check(NativeMethods.acacia_tween_start((IntPtr)(&request), (IntPtr)(&played)));
         return new(new TweenId(played.Session, played.Index, played.Generation));
     }
 
@@ -67,13 +109,13 @@ public static class Tween
         return To(TweenTargets.UniformScale3D(entity), to, duration, settings);
     }
     public static TweenHandle Float(EntityRef entity, TweenBinding<float> binding, float to, double duration, TweenSettings? settings = null)
-        => To(TweenTargets.Component(entity, binding), to, duration, settings);
+        => StartField(entity, binding, to, duration, settings);
     public static TweenHandle Color(EntityRef entity, TweenBinding<Mathematics.Color> binding, Mathematics.Color to, double duration, TweenSettings? settings = null)
-        => To(TweenTargets.Component(entity, binding), to, duration, settings);
+        => StartField(entity, binding, to, duration, settings);
     public static TweenHandle Color(EntityRef entity, TweenBinding<Vector4> binding, Vector4 to, double duration, TweenSettings? settings = null)
     {
         TweenGuards.RequireVector4(to, nameof(to));
-        return To(TweenTargets.Component(entity, binding), to, duration, settings);
+        return StartField(entity, binding, to, duration, settings);
     }
     public static void KillAll(EntityRef entity)
     {

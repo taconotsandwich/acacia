@@ -28,11 +28,11 @@ pub struct TweenIdFfi {
     pub generation: u32,
 }
 
-/// One transform tween started directly, with a built-in ease. Anything richer
-/// goes through a clip definition.
+/// One tween started directly, with a built-in ease. Anything richer goes through
+/// a clip definition.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
-pub struct TweenTransformStartFfi {
+pub struct TweenStartFfi {
     pub entity_bits: u64,
     pub duration: f64,
     pub cycles: u64,
@@ -42,6 +42,11 @@ pub struct TweenTransformStartFfi {
     pub to_y: f32,
     pub to_z: f32,
     pub to_w: f32,
+    pub component: u32,
+    pub byte_offset: u32,
+    /// 0 writes transform `property`, 1 writes the registered field at `component`
+    /// and `byte_offset`, 2 only waits and reads no other destination field.
+    pub target: u8,
     pub property: u8,
     pub value_kind: u8,
     pub ease: u8,
@@ -51,17 +56,42 @@ pub struct TweenTransformStartFfi {
     pub conflict: u8,
 }
 
-impl TweenTransformStartFfi {
-    fn parts(&self) -> Result<(Entity, TransformProperty, TweenValue, TweenSettings), TweenError> {
-        let entity = Entity::new(self.entity_bits as u32, (self.entity_bits >> 32) as u32);
-        if entity.generation() == 0 {
-            return Err(TweenError::MissingBinding);
-        }
-        let to = TweenValue::from_components(
-            self.value_kind,
-            [self.to_x, self.to_y, self.to_z, self.to_w],
-        )
-        .ok_or(TweenError::InvalidValue)?;
+enum DirectStart {
+    LocalTransform {
+        entity: Entity,
+        property: TransformProperty,
+        to: TweenValue,
+    },
+    Node(ClipContent),
+}
+
+impl TweenStartFfi {
+    fn animation(&self, target: TargetBinding, to: TweenValue) -> DirectStart {
+        DirectStart::Node(ClipContent::To {
+            target,
+            kind: to.kind(),
+            from: None,
+            to,
+            duration: self.duration,
+            effect: None,
+        })
+    }
+
+    fn parts(&self) -> Result<(DirectStart, TweenSettings), TweenError> {
+        let destination = if self.target == 2 {
+            None
+        } else {
+            let entity = Entity::new(self.entity_bits as u32, (self.entity_bits >> 32) as u32);
+            if entity.generation() == 0 {
+                return Err(TweenError::MissingBinding);
+            }
+            let to = TweenValue::from_components(
+                self.value_kind,
+                [self.to_x, self.to_y, self.to_z, self.to_w],
+            )
+            .ok_or(TweenError::InvalidValue)?;
+            Some((entity, to))
+        };
         let settings = TweenSettings {
             ease: wire::ease::built_in(self.ease)?,
             repeat: crate::TweenRepeat::from_legs(self.cycles, wire::cycle_mode(self.cycle_mode)?)?,
@@ -73,17 +103,45 @@ impl TweenTransformStartFfi {
         };
         crate::error::validate_time(self.duration)?;
         settings.validate(self.duration)?;
-        let property = wire::transform_property(self.property)?;
-        Ok((entity, property, to, settings))
+        let start = match (self.target, destination) {
+            (0, Some((entity, to))) => {
+                let property = wire::transform_property(self.property)?;
+                if property.is_local() {
+                    DirectStart::LocalTransform {
+                        entity,
+                        property,
+                        to,
+                    }
+                } else {
+                    self.animation(TargetBinding::Transform { entity, property }, to)
+                }
+            }
+            (1, Some((entity, to))) => self.animation(
+                TargetBinding::Field {
+                    entity,
+                    component: acacia_core::ComponentTypeId(self.component as usize),
+                    byte_offset: self.byte_offset,
+                },
+                to,
+            ),
+            (2, None) => DirectStart::Node(ClipContent::Delay(self.duration)),
+            _ => return Err(TweenError::InvalidValue),
+        };
+        Ok((start, settings))
     }
 
     fn start(
         &self,
         world: &mut acacia_ecs::World,
-        (entity, property, to, settings): (Entity, TransformProperty, TweenValue, TweenSettings),
+        start: DirectStart,
+        settings: TweenSettings,
     ) -> Result<TweenHandle, TweenError> {
-        if property.is_local() {
-            return runtime::play_local_transform(
+        match start {
+            DirectStart::LocalTransform {
+                entity,
+                property,
+                to,
+            } => runtime::play_local_transform(
                 world,
                 entity,
                 property,
@@ -92,29 +150,23 @@ impl TweenTransformStartFfi {
                 to,
                 settings,
                 self.duration,
-            );
+            ),
+            DirectStart::Node(content) => {
+                runtime::play_node(world, content, settings, self.duration)
+            }
         }
-        let content = ClipContent::To {
-            target: TargetBinding::Transform { entity, property },
-            kind: to.kind(),
-            from: None,
-            to,
-            duration: self.duration,
-            effect: None,
-        };
-        runtime::play_node(world, content, settings, self.duration)
     }
 }
 
-/// Start one transform tween with no clip object or encoded definition, and
-/// write its identity to `output`.
+/// Start one tween with no clip object or encoded definition, and write its
+/// identity to `output`.
 ///
 /// # Safety
 /// `request` is readable and `output` is writable for this call, both aligned.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_start_transform(
-    request: *const TweenTransformStartFfi,
+pub unsafe extern "C" fn acacia_tween_start(
+    request: *const TweenStartFfi,
     output: *mut TweenIdFfi,
 ) -> StatusCode {
     boundary(|| {
@@ -127,11 +179,11 @@ pub unsafe extern "C" fn acacia_tween_start_transform(
         }
         // SAFETY: caller provides a valid request for the duration of this call.
         let request = unsafe { &*request };
-        let parts = match request.parts() {
+        let (start, settings) = match request.parts() {
             Ok(parts) => parts,
             Err(error) => return status(error),
         };
-        write_world(|world| match request.start(world, parts) {
+        write_world(|world| match request.start(world, start, settings) {
             Ok(handle) => {
                 // SAFETY: writes the new identity to the checked output storage.
                 unsafe {

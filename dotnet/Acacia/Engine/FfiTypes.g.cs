@@ -2503,7 +2503,7 @@ internal struct FfiTweenCompleted
 
 #endif
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiTweenTransformStart
+internal struct FfiTweenStart
 {
     public ulong EntityBits;
     public double Duration;
@@ -2514,6 +2514,9 @@ internal struct FfiTweenTransformStart
     public float ToY;
     public float ToZ;
     public float ToW;
+    public uint Component;
+    public uint ByteOffset;
+    public byte Target;
     public byte Property;
     public byte ValueKind;
     public byte Ease;
