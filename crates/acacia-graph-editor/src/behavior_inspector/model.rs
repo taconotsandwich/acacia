@@ -7,6 +7,8 @@ use acacia_editor_rs::{Value, json};
 use acacia_graph::GraphDocument;
 use base64::{Engine, engine::general_purpose::STANDARD};
 
+use crate::inspector_lines::{InspectorLine, InspectorRoutes};
+
 const PLAY_INSPECTION_SESSION: &str = "Acacia.Editor.Inspection.Play.Session";
 const PLAY_INSPECT: &str = "Acacia.Editor.Inspection.Play.Inspect";
 const PLAY_INSPECTION_COMMAND: &str = "Acacia.Editor.Inspection.Play.Command";
@@ -14,12 +16,6 @@ const FIND_DOCUMENT: &str = "Acacia.Editor.Authoring.Graph.FindDocument";
 const REVEAL_NODE: &str = "Acacia.Editor.Authoring.Graph.RevealNode";
 
 const NOT_PLAYING: &str = "Not playing.";
-
-pub type InspectorRoutes<'a> = &'a dyn Fn(&str, Value) -> Result<Value, String>;
-
-pub trait InspectorLine {
-    fn text(&self) -> &str;
-}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct BrainId {

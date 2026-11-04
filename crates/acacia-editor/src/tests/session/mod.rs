@@ -26,6 +26,12 @@ fn enable_test_engine_package(project_dir: &std::path::Path, package: &str) {
     std::fs::write(manifest_path, manifest.to_string()).unwrap();
 }
 
+#[cfg(all(
+    feature = "editor-package-acacia-animation3d",
+    feature = "editor-package-acacia-graph"
+))]
+#[path = "animation_inspection.rs"]
+mod animation_inspection;
 #[path = "architecture.rs"]
 mod architecture;
 #[path = "asset_history.rs"]

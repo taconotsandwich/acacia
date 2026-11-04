@@ -119,12 +119,14 @@ fn test_animation_evaluate_carries_sample_clip_cursor_across_graph_reload() {
                 node_name: "SampleClip_1".to_string(),
                 editor_position: [0.0, 0.0],
                 node_type: "SampleClip".to_string(),
+                source_id: 0,
             },
             crate::graph::node::StateDebugInfo {
                 source_node: None,
                 node_name: "Output".to_string(),
                 editor_position: [0.0, 0.0],
                 node_type: "Output".to_string(),
+                source_id: 0,
             },
         ],
     };

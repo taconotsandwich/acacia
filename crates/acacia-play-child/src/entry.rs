@@ -11,6 +11,8 @@ use std::process::ExitCode;
 
 // A domain's inspection crate registers its provider by being linked.
 #[cfg(feature = "play-backend")]
+extern crate acacia_animation_inspection as _;
+#[cfg(feature = "play-backend")]
 extern crate acacia_behavior_inspection as _;
 
 #[cfg(feature = "play-backend")]

@@ -12,8 +12,8 @@ use acacia_editor_rs::{Value, json};
 use acacia_graph::{GraphDocument, GraphSchemaProvider, GraphValue, descriptor};
 use base64::{Engine, engine::general_purpose::STANDARD};
 
-use super::model::{BehaviorInspection, InspectorLine, RowSelection};
-use super::section;
+use super::model::{BehaviorInspection, RowSelection};
+use crate::inspector_lines::{InspectorLine, section};
 
 const SESSION: &str = "11111111-1111-4111-8111-111111111111";
 const NEXT_SESSION: &str = "33333333-3333-4333-8333-333333333333";

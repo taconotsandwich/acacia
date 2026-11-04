@@ -7,7 +7,7 @@ use std::sync::Arc;
 use acacia_core::AssetId;
 use acacia_core::playback::{
     PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStatus,
-    PlaybackStop,
+    PlaybackStop, PlaybackTable,
 };
 use serde::{Deserialize, Serialize};
 
@@ -104,6 +104,11 @@ impl Animator3D {
     }
 
     /// The result and remaining pose contribution of a playback.
+    /// Every playback this animator remembers.
+    pub fn playbacks(&self) -> &PlaybackTable {
+        &self.playbacks
+    }
+
     pub fn playback_status(&self, handle: PlaybackHandle) -> PlaybackStatus {
         self.playbacks.state(handle)
     }

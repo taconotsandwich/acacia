@@ -1,4 +1,5 @@
 use super::*;
+use uuid::Uuid;
 
 fn begun(table: &mut PlaybackTable, owner: u64) -> PlaybackHandle {
     let handle = table.issue();
@@ -174,4 +175,169 @@ fn stop_modes_decode_from_their_raw_values() {
     assert_eq!(PlaybackStop::from_raw(0), Some(PlaybackStop::BlendOut));
     assert_eq!(PlaybackStop::from_raw(1), Some(PlaybackStop::Immediate));
     assert_eq!(PlaybackStop::from_raw(2), None);
+}
+
+const ENTITY: Uuid = Uuid::from_u128(1);
+
+fn row(handle: PlaybackHandle, result: PlaybackResult) -> PlaybackRow {
+    PlaybackRow {
+        handle,
+        owner: PlaybackOwner::NONE,
+        asset: None,
+        source_node: None,
+        time: None,
+        progress: None,
+        phase: PlaybackPhase::Playing,
+        result,
+        contribution: PlaybackContribution::Active,
+    }
+}
+
+fn events(history: &PlaybackHistory) -> Vec<PlaybackHistoryEvent> {
+    history
+        .entries()
+        .into_iter()
+        .map(|entry| entry.event)
+        .collect()
+}
+
+#[test]
+fn entries_list_what_the_table_remembers_in_handle_order() {
+    let mut table = PlaybackTable::new();
+    let running = begun(&mut table, 7);
+    let done = finished(&mut table);
+    table.set_contribution(running, PlaybackContribution::Outgoing);
+    let entries: Vec<PlaybackEntry> = table.entries().collect();
+    assert_eq!(
+        entries,
+        [
+            PlaybackEntry {
+                handle: running,
+                owner: PlaybackOwner::from_raw(7),
+                result: PlaybackResult::Active,
+                contribution: PlaybackContribution::Outgoing,
+            },
+            PlaybackEntry {
+                handle: done,
+                owner: PlaybackOwner::NONE,
+                result: PlaybackResult::Completed,
+                contribution: table.state(done).contribution,
+            },
+        ]
+    );
+}
+
+#[test]
+fn a_released_playback_lists_until_it_ends() {
+    let mut table = PlaybackTable::new();
+    let handle = begun(&mut table, 0);
+    table.release(handle);
+    assert_eq!(table.state(handle), PlaybackStatus::UNKNOWN);
+    assert_eq!(table.entries().count(), 1);
+    table.finish(handle, PlaybackResult::Completed);
+    assert_eq!(table.entries().count(), 0);
+}
+
+#[test]
+fn a_history_records_a_start_and_one_end() {
+    let handle = PlaybackHandle::from_raw(1);
+    let mut history = PlaybackHistory::default();
+    let active = [row(handle, PlaybackResult::Active)];
+    let done = [row(handle, PlaybackResult::Completed)];
+    history.observe(1, ENTITY, &[], &active);
+    history.observe(2, ENTITY, &active, &active);
+    history.observe(3, ENTITY, &active, &done);
+    history.observe(4, ENTITY, &done, &done);
+    assert_eq!(
+        events(&history),
+        [
+            PlaybackHistoryEvent::Started {
+                handle,
+                owner: PlaybackOwner::NONE,
+                asset: None,
+            },
+            PlaybackHistoryEvent::Ended {
+                handle,
+                result: PlaybackResult::Completed,
+            },
+        ]
+    );
+    assert_eq!(
+        history
+            .entries()
+            .iter()
+            .map(|entry| (entry.sequence, entry.frame, entry.entity))
+            .collect::<Vec<_>>(),
+        [(0, 1, ENTITY), (1, 3, ENTITY)]
+    );
+}
+
+#[test]
+fn a_playback_seen_ended_at_once_records_both() {
+    let handle = PlaybackHandle::from_raw(1);
+    let mut history = PlaybackHistory::default();
+    history.observe(1, ENTITY, &[], &[row(handle, PlaybackResult::Rejected)]);
+    assert_eq!(
+        events(&history)[1],
+        PlaybackHistoryEvent::Ended {
+            handle,
+            result: PlaybackResult::Rejected,
+        }
+    );
+}
+
+#[test]
+fn a_running_playback_that_stops_listing_ends_unknown() {
+    let handle = PlaybackHandle::from_raw(1);
+    let mut history = PlaybackHistory::default();
+    let finished = [row(PlaybackHandle::from_raw(2), PlaybackResult::Completed)];
+    history.observe(1, ENTITY, &[row(handle, PlaybackResult::Active)], &[]);
+    history.observe(2, ENTITY, &finished, &[]);
+    assert_eq!(
+        events(&history),
+        [PlaybackHistoryEvent::Ended {
+            handle,
+            result: PlaybackResult::Unknown,
+        }]
+    );
+}
+
+#[test]
+fn an_animator_leaving_loses_what_it_ran_and_tears_down() {
+    let handle = PlaybackHandle::from_raw(1);
+    let done = PlaybackHandle::from_raw(2);
+    let mut history = PlaybackHistory::default();
+    history.observe_gone(
+        9,
+        ENTITY,
+        &[
+            row(handle, PlaybackResult::Active),
+            row(done, PlaybackResult::Completed),
+        ],
+    );
+    assert_eq!(
+        events(&history),
+        [
+            PlaybackHistoryEvent::Ended {
+                handle,
+                result: PlaybackResult::TargetLost,
+            },
+            PlaybackHistoryEvent::TornDown,
+        ]
+    );
+}
+
+#[test]
+fn a_history_keeps_only_its_newest_entries() {
+    let mut history = PlaybackHistory::default();
+    for frame in 0..(PLAYBACK_HISTORY_CAPACITY as u64 + 3) {
+        history.push(frame, ENTITY, PlaybackHistoryEvent::TornDown);
+    }
+    let entries = history.entries();
+    assert_eq!(entries.len(), PLAYBACK_HISTORY_CAPACITY);
+    assert_eq!(entries[0].sequence, 3);
+    assert_eq!(
+        entries.last().map(|entry| entry.sequence),
+        Some(PLAYBACK_HISTORY_CAPACITY as u64 + 2)
+    );
 }

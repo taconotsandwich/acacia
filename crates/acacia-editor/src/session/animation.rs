@@ -5,6 +5,9 @@ mod clip_preview;
 #[cfg(feature = "editor-package-acacia-graph")]
 #[path = "animation/ik.rs"]
 mod ik;
+#[cfg(feature = "editor-package-acacia-graph")]
+#[path = "animation/inspection.rs"]
+mod inspection;
 #[path = "animation/keys.rs"]
 mod keys;
 #[path = "animation/montage.rs"]
@@ -20,6 +23,9 @@ mod pose_layers;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 #[path = "animation/pose_preview.rs"]
 mod pose_preview;
+#[cfg(feature = "editor-package-acacia-graph")]
+#[path = "animation/preview.rs"]
+mod preview;
 #[path = "animation/retarget.rs"]
 mod retarget;
 #[path = "animation/sprite_frames.rs"]
@@ -27,6 +33,12 @@ mod sprite_frames;
 #[cfg(feature = "editor-package-acacia-animation2d")]
 #[path = "animation/sprite_preview.rs"]
 mod sprite_preview;
+
+#[cfg(feature = "editor-package-acacia-graph")]
+pub use inspection::{
+    AnimationInspection, AnimationInspectionError, AnimationInspectionSource, InspectedAnimator,
+    InspectedSprite,
+};
 
 impl EditorSession {
     pub fn select_animation_key(

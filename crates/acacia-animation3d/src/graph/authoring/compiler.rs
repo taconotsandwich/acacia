@@ -1,12 +1,16 @@
+use std::collections::HashMap;
+
 use acacia_graph::{
     DescriptorRef, GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler,
-    GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId, descriptor, validate_core,
+    GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId, NodeId, descriptor,
+    validate_core,
 };
 
 use crate::graph::descriptor::{
     AnimationNodeId, AnimationParameterId, AnimationSlotId, DescriptorCompileError,
     compile_descriptor, encode_animation_graph_descriptor, referenced_assets,
 };
+use crate::graph::node::AnimationGraph;
 
 use super::document;
 use super::keys::{
@@ -51,6 +55,37 @@ impl GraphCompiler for AnimationGraphCompiler {
         output.dependencies = dependencies;
         Ok(output)
     }
+}
+
+/// An authored graph compiled as a build compiles it, knowing where each of its
+/// runtime nodes came from.
+#[derive(Debug)]
+pub struct AuthoredAnimationGraph {
+    pub graph: AnimationGraph,
+    source_nodes: HashMap<u32, NodeId>,
+}
+
+impl AuthoredAnimationGraph {
+    /// The authored node a runtime reading names by `source_id`.
+    pub fn source_node(&self, source_id: u32) -> Option<NodeId> {
+        self.source_nodes.get(&source_id).copied()
+    }
+}
+
+pub fn compile_authored_animation_graph(
+    document: &GraphDocument,
+) -> Result<AuthoredAnimationGraph, GraphCompileFailure> {
+    let lowered = check(document, &mut GraphDiagnostics::new())?;
+    let graph = compile_descriptor(&lowered.descriptor)
+        .map_err(|error| GraphCompileFailure::new(error.to_string()))?;
+    Ok(AuthoredAnimationGraph {
+        graph,
+        source_nodes: lowered
+            .source_node_by_id
+            .iter()
+            .map(|(id, node)| (id.0, *node))
+            .collect(),
+    })
 }
 
 /// Everything a build checks short of encoding: the domain, the core graph

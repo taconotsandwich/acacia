@@ -92,6 +92,14 @@ mod world_actions;
 mod worlds;
 pub use world_actions::WorldAssetTarget;
 
+#[cfg(all(
+    feature = "editor-package-acacia-animation3d",
+    feature = "editor-package-acacia-graph"
+))]
+pub use animation::{
+    AnimationInspection, AnimationInspectionError, AnimationInspectionSource, InspectedAnimator,
+    InspectedSprite,
+};
 use extensions::ExtensionDomain;
 #[cfg(feature = "editor-package-acacia-graph")]
 use graphs::GraphDomain;

@@ -169,6 +169,16 @@ impl Animator2D {
         self.start(animation);
     }
 
+    /// Every playback this animator remembers.
+    pub fn playbacks(&self) -> &PlaybackTable {
+        &self.playbacks
+    }
+
+    /// The owned playback the animator shows, invalid after a direct play.
+    pub fn current_playback(&self) -> PlaybackHandle {
+        self.current
+    }
+
     pub fn playback_status(&self, handle: PlaybackHandle) -> PlaybackStatus {
         self.playbacks.state(handle)
     }

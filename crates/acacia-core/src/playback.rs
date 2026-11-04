@@ -10,6 +10,14 @@ use alloc::vec::Vec;
 use portable_atomic::{AtomicU64, Ordering};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+mod inspection;
+
+pub use inspection::{
+    PLAYBACK_HISTORY_CAPACITY, PLAYBACK_HISTORY_PAYLOAD, PLAYBACK_ROWS_PAYLOAD, PlaybackHistory,
+    PlaybackHistoryEntry, PlaybackHistoryEvent, PlaybackPhase, PlaybackRow,
+    SPRITE_PLAYBACK_INSPECTION_DOMAIN,
+};
+
 /// How many terminal results one table keeps before evicting the oldest.
 pub const PLAYBACK_RESULT_RETENTION: usize = 32;
 
@@ -180,6 +188,15 @@ impl<'de> Deserialize<'de> for NextHandle {
     }
 }
 
+/// One record of a [`PlaybackTable`] as an inspector reads it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlaybackEntry {
+    pub handle: PlaybackHandle,
+    pub owner: PlaybackOwner,
+    pub result: PlaybackResult,
+    pub contribution: PlaybackContribution,
+}
+
 /// Per-animator playback records, in handle order.
 ///
 /// A result stays queryable until its handle or owner is released, or until
@@ -292,6 +309,17 @@ impl PlaybackTable {
         } else {
             self.records[index].released = true;
         }
+    }
+
+    /// Everything the table remembers, in handle order. A released playback is
+    /// here until it ends: it still runs, though no query reads it.
+    pub fn entries(&self) -> impl Iterator<Item = PlaybackEntry> + '_ {
+        self.records.iter().map(|record| PlaybackEntry {
+            handle: record.handle,
+            owner: record.owner,
+            result: record.result,
+            contribution: record.contribution,
+        })
     }
 
     /// Whether this playback's request applied and it has not ended, released

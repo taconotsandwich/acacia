@@ -60,6 +60,7 @@ pub fn compile_descriptor(
             editor_position: [0.0, 0.0],
             node_type: source.kind_name().to_string(),
             source_node: source_by_node.get(node_id).copied(),
+            source_id: source.id().0,
         });
     }
 
@@ -72,6 +73,7 @@ pub fn compile_descriptor(
         editor_position: [0.0, 0.0],
         node_type: "Output".to_string(),
         source_node: None,
+        source_id: 0,
     });
 
     Ok(AnimationGraph {

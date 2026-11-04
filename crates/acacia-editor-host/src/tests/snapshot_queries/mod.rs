@@ -11,7 +11,7 @@ use super::*;
 /// count.
 const HOST_QUERY_ROUTES: usize = 55;
 /// Host-bound routes that mutate: every `Command` plus every `CommandValue`.
-const HOST_MUTATING_ROUTES: usize = 128;
+const HOST_MUTATING_ROUTES: usize = 134;
 
 fn isolated_session(temp: &tempfile::TempDir) -> EditorSession {
     EditorSession::default().with_launcher(LauncherService::with_recents_path(

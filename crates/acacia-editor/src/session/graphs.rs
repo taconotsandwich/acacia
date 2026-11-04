@@ -57,6 +57,18 @@ pub(super) struct GraphDomain {
     schemas: schemas::GraphSchemas,
 }
 
+impl EditorSession {
+    /// The document of `asset` as it stands, when that is the Graph open now.
+    pub(super) fn open_graph_document(
+        &self,
+        asset: acacia_core::AssetId,
+    ) -> Option<&acacia_graph::GraphDocument> {
+        let open = self.graph.session.as_ref();
+        open.filter(|session| session.asset_id() == asset)
+            .map(|session| session.source().graph())
+    }
+}
+
 #[cfg(test)]
 #[path = "../tests/session/graphs/mod.rs"]
 mod tests;

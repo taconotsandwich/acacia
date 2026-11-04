@@ -2,6 +2,7 @@
 //! that reads the live world, and a request reaches only the provider it names,
 //! only for the session it names.
 
+use acacia_app::App;
 use acacia_ecs::World;
 use acacia_editor_play::{
     InspectionRecord, InspectionReply, InspectionRequest, InspectionSnapshot,
@@ -22,6 +23,9 @@ pub static INSPECTION_PROVIDERS: [fn() -> Box<dyn InspectionProvider>];
 pub trait InspectionProvider: Send {
     /// The name a request asks this domain by.
     fn domain(&self) -> &str;
+
+    /// Set up what `capture` will read, in a session about to start.
+    fn prepare(&self, _app: &mut App) {}
 
     /// Capture what `query` asks of `world`. The query and the payloads of the
     /// records are in the domain's own format, for its panel alone to read.

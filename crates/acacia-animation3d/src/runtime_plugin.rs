@@ -170,7 +170,7 @@ fn add_default_resource<R: acacia_core::Resource + Default>(app: &mut App) {
     }
 }
 
-fn animation_key(value: u64) -> ScheduleNodeKey {
+pub(crate) fn animation_key(value: u64) -> ScheduleNodeKey {
     ScheduleNodeKey::new(0x4143_414e_494d_3344, value)
 }
 

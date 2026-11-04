@@ -27,6 +27,12 @@ const PREVIEW_REFRESH_HINTS: &[EditorRefreshHint] = &[
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct PreviewOwnerId(u64);
 
+impl std::fmt::Display for PreviewOwnerId {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
+
 /// What a preview shows, which decides the events that reach it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PreviewSubject {

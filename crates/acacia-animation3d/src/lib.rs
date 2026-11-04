@@ -25,6 +25,8 @@ pub mod ik;
 #[cfg(feature = "runtime")]
 pub mod inertialization;
 #[cfg(feature = "runtime")]
+pub mod inspection;
+#[cfg(feature = "runtime")]
 pub mod lod_mode;
 #[cfg(feature = "runtime")]
 pub mod montage;

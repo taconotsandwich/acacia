@@ -177,6 +177,8 @@ pub struct StateDebugInfo {
     /// The authored node this graph node was compiled from, when its
     /// descriptor kept the mapping.
     pub source_node: Option<uuid::Uuid>,
+    /// The descriptor node this came from; zero for one that has none.
+    pub source_id: u32,
 }
 
 // ---------------------------------------------------------------------------

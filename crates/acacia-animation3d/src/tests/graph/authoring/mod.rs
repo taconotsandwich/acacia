@@ -10,4 +10,5 @@ mod nodes_advanced;
 mod nodes_basic;
 mod nodes_together;
 mod parity;
+mod revision;
 mod schema;

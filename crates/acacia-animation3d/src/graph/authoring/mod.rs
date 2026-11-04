@@ -9,7 +9,9 @@ mod schema;
 mod values;
 
 pub use choices::graph_choices;
-pub use compiler::AnimationGraphCompiler;
+pub use compiler::{
+    AnimationGraphCompiler, AuthoredAnimationGraph, compile_authored_animation_graph,
+};
 pub use ik::{
     IkEdit, IkHandle, IkIssue, IkPropertyEdit, IkRow, IkRowKind, IkSolve, ik_edit, ik_issues,
     ik_preview_limit, ik_rows, ik_skeleton, ik_solve, ik_title, is_ik_node,

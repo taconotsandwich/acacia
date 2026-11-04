@@ -21,6 +21,8 @@
 pub mod animator;
 pub mod clip;
 #[cfg(feature = "render")]
+pub mod inspection;
+#[cfg(feature = "render")]
 pub mod loader;
 #[cfg(feature = "render")]
 pub mod node_descriptors;

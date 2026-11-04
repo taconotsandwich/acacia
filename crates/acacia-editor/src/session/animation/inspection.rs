@@ -1,0 +1,297 @@
+//! What running animators are doing, for a panel to show and to navigate from.
+//!
+//! A reading comes from the Play session or from a preview of one graph, and says
+//! which. One that outlived its source is refused, and so is going from a node of
+//! a graph revision to a document that has since moved on.
+
+use acacia_animation3d::graph::authoring::{
+    AuthoredAnimationGraph, compile_authored_animation_graph,
+};
+use acacia_animation3d::inspection::{
+    ANIMATION3D_INSPECTION_DOMAIN, ANIMATOR_INSPECTION_PAYLOAD, AnimationEntryTarget,
+    AnimationPreviewError, AnimatorInspection,
+};
+use acacia_binary::typed_payload;
+use acacia_core::AssetId;
+use acacia_core::playback::{
+    PLAYBACK_HISTORY_PAYLOAD, PLAYBACK_ROWS_PAYLOAD, PlaybackHistoryEntry, PlaybackRow,
+    SPRITE_PLAYBACK_INSPECTION_DOMAIN,
+};
+use acacia_graph::{GraphDocument, GraphId};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use uuid::Uuid;
+
+use crate::play::{InspectionRequest, InspectionSnapshot, InspectionUnavailable, PlaySessionId};
+use crate::project;
+use crate::session::{EditorCommandResult, EditorCommandStatus, EditorSession, PreviewOwnerId};
+
+use super::preview::AnimationPreviewSession;
+
+/// Where a reading comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AnimationInspectionSource {
+    Playing(PlaySessionId),
+    Preview(PreviewOwnerId),
+}
+
+impl std::fmt::Display for AnimationInspectionSource {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Playing(session) => write!(formatter, "play:{session}"),
+            Self::Preview(owner) => write!(formatter, "preview:{owner}"),
+        }
+    }
+}
+
+/// One frame of everything animating in a source.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AnimationInspection {
+    pub source: AnimationInspectionSource,
+    pub frame: u64,
+    pub animators: Vec<InspectedAnimator>,
+    pub sprites: Vec<InspectedSprite>,
+    pub history: Vec<PlaybackHistoryEntry>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct InspectedAnimator {
+    pub entity: Uuid,
+    pub inspection: AnimatorInspection,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct InspectedSprite {
+    pub entity: Uuid,
+    pub playbacks: Vec<PlaybackRow>,
+}
+
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+pub enum AnimationInspectionError {
+    #[error("the session this reading came from has ended")]
+    StaleSession,
+    #[error(
+        "graph {graph} ran as revision {inspected}, but is now authored as revision {authored}"
+    )]
+    StaleGraph {
+        graph: AssetId,
+        inspected: u64,
+        authored: u64,
+    },
+    #[error("no node of the authored graph became running node {node}")]
+    NodeNotAuthored { node: u32 },
+    #[error("{0}")]
+    Unavailable(InspectionUnavailable),
+    #[error("{domain} answered with a record this editor cannot read: {detail}")]
+    Decode { domain: String, detail: String },
+    #[error("{0}")]
+    Graph(String),
+    #[error("{0}")]
+    Selection(String),
+    #[error("no animation preview is open")]
+    NoPreview,
+    #[error("no Graph asset is open to preview")]
+    NoGraphOpen,
+    #[error("a preview cannot open while Play runs")]
+    PlayRunning,
+    #[error(transparent)]
+    Preview(#[from] AnimationPreviewError),
+}
+
+fn read_records(
+    snapshot: &InspectionSnapshot,
+    reading: &mut AnimationInspection,
+) -> Result<(), AnimationInspectionError> {
+    let domain = snapshot.domain.as_str();
+    reading.frame = reading.frame.max(snapshot.frame);
+    for record in &snapshot.records {
+        let entity = record.identity.entity;
+        if entity.is_nil() {
+            let history: Vec<PlaybackHistoryEntry> =
+                decode_payload(domain, PLAYBACK_HISTORY_PAYLOAD, &record.payload)?;
+            reading.history.extend(history);
+        } else if domain == ANIMATION3D_INSPECTION_DOMAIN {
+            reading.animators.push(InspectedAnimator {
+                entity,
+                inspection: decode_payload(domain, ANIMATOR_INSPECTION_PAYLOAD, &record.payload)?,
+            });
+        } else {
+            reading.sprites.push(InspectedSprite {
+                entity,
+                playbacks: decode_payload(domain, PLAYBACK_ROWS_PAYLOAD, &record.payload)?,
+            });
+        }
+    }
+    Ok(())
+}
+
+fn decode_payload<T: DeserializeOwned>(
+    domain: &str,
+    payload_type: &str,
+    bytes: &[u8],
+) -> Result<T, AnimationInspectionError> {
+    typed_payload::decode(payload_type, bytes).map_err(|error| AnimationInspectionError::Decode {
+        domain: domain.to_owned(),
+        detail: error.to_string(),
+    })
+}
+
+/// Already standing on an entry is as good as reaching it.
+fn selected(result: EditorCommandResult) -> Result<(), AnimationInspectionError> {
+    if result.status == EditorCommandStatus::Failed {
+        Err(AnimationInspectionError::Selection(result.message))
+    } else {
+        Ok(())
+    }
+}
+
+fn compile_authored(
+    document: &GraphDocument,
+) -> Result<AuthoredAnimationGraph, AnimationInspectionError> {
+    compile_authored_animation_graph(document)
+        .map_err(|failure| AnimationInspectionError::Graph(failure.to_string()))
+}
+
+impl EditorSession {
+    /// Where a reading can come from now: the Play session, else the open preview.
+    pub fn animation_inspection_source(&self) -> Option<AnimationInspectionSource> {
+        self.play_inspection_session()
+            .map(AnimationInspectionSource::Playing)
+            .or_else(|| {
+                self.preview::<AnimationPreviewSession>()
+                    .map(|(owner, _)| AnimationInspectionSource::Preview(owner))
+            })
+    }
+
+    /// Read `source`. It must still be running.
+    pub fn inspect_animation(
+        &mut self,
+        source: AnimationInspectionSource,
+    ) -> Result<AnimationInspection, AnimationInspectionError> {
+        self.ensure_animation_source(source)?;
+        match source {
+            AnimationInspectionSource::Playing(session) => self.inspect_animation_in_play(session),
+            AnimationInspectionSource::Preview(owner) => self.inspect_animator_preview(owner),
+        }
+    }
+
+    /// Show where a runtime entry of `source` was authored. A node leads to the
+    /// document it came from only while that document is still that revision: its
+    /// id may name another node, or none, in any other.
+    pub fn navigate_animation_entry(
+        &mut self,
+        source: AnimationInspectionSource,
+        target: AnimationEntryTarget,
+    ) -> Result<(), AnimationInspectionError> {
+        self.ensure_animation_source(source)?;
+        match target {
+            AnimationEntryTarget::Asset(asset) => selected(self.select_asset(&asset.to_string())),
+            AnimationEntryTarget::Node {
+                graph,
+                revision,
+                node,
+            } => {
+                let (document, authored) = self.authored_animation_graph(graph, revision)?;
+                let element = authored
+                    .source_node(node)
+                    .ok_or(AnimationInspectionError::NodeNotAuthored { node })?;
+                selected(self.reveal_graph_node(&document.to_string(), &element.to_string()))
+            }
+        }
+    }
+
+    fn ensure_animation_source(
+        &self,
+        source: AnimationInspectionSource,
+    ) -> Result<(), AnimationInspectionError> {
+        let running = match source {
+            AnimationInspectionSource::Playing(session) => {
+                self.play_inspection_session() == Some(session)
+            }
+            AnimationInspectionSource::Preview(owner) => self
+                .preview::<AnimationPreviewSession>()
+                .is_some_and(|(open, _)| open == owner),
+        };
+        if running {
+            Ok(())
+        } else {
+            Err(AnimationInspectionError::StaleSession)
+        }
+    }
+
+    fn inspect_animation_in_play(
+        &mut self,
+        session: PlaySessionId,
+    ) -> Result<AnimationInspection, AnimationInspectionError> {
+        let mut reading = AnimationInspection {
+            source: AnimationInspectionSource::Playing(session),
+            frame: 0,
+            animators: Vec::new(),
+            sprites: Vec::new(),
+            history: Vec::new(),
+        };
+        let mut unknown = None;
+        let domains = [
+            ANIMATION3D_INSPECTION_DOMAIN,
+            SPRITE_PLAYBACK_INSPECTION_DOMAIN,
+        ];
+        let mut answered = false;
+        for domain in domains {
+            let request = InspectionRequest {
+                session,
+                domain: domain.to_owned(),
+                query: Vec::new(),
+            };
+            match self.inspect_play(request) {
+                Ok(snapshot) => {
+                    answered = true;
+                    read_records(&snapshot, &mut reading)?;
+                }
+                // A session built without this package has nothing of it to read.
+                Err(error @ InspectionUnavailable::UnknownDomain { .. }) => unknown = Some(error),
+                Err(InspectionUnavailable::StaleSession { .. }) => {
+                    return Err(AnimationInspectionError::StaleSession);
+                }
+                Err(error) => return Err(AnimationInspectionError::Unavailable(error)),
+            }
+        }
+        match unknown {
+            Some(error) if !answered => Err(AnimationInspectionError::Unavailable(error)),
+            _ => {
+                reading.history.sort_by_key(|entry| entry.frame);
+                Ok(reading)
+            }
+        }
+    }
+
+    /// `graph` as authored now and the document that holds it, provided it is the
+    /// revision that ran. The open document decides when it is that graph, since
+    /// that is where a node leads.
+    pub(super) fn authored_animation_graph(
+        &self,
+        graph: AssetId,
+        revision: u64,
+    ) -> Result<(GraphId, AuthoredAnimationGraph), AnimationInspectionError> {
+        let (document, authored) = match self.open_graph_document(graph) {
+            Some(document) => (document.id, compile_authored(document)?),
+            None => {
+                let (_, _, source) =
+                    project::open_graph_asset_source(&self.workspace.state, &graph.to_string())
+                        .map_err(|error| AnimationInspectionError::Graph(error.to_string()))?;
+                (source.graph().id, compile_authored(source.graph())?)
+            }
+        };
+        let authored_revision = authored
+            .graph
+            .revision()
+            .map_err(|error| AnimationInspectionError::Graph(error.to_string()))?;
+        if authored_revision != revision {
+            return Err(AnimationInspectionError::StaleGraph {
+                graph,
+                inspected: revision,
+                authored: authored_revision,
+            });
+        }
+        Ok((document, authored))
+    }
+}

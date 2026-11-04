@@ -261,6 +261,9 @@ impl RuntimePlayBackend {
                 },
             )?;
             install(&mut app)?;
+            for provider in &self.inspection_providers {
+                provider.prepare(&mut app);
+            }
 
             // The game sees the Game View as its window. The player's own
             // assembly already reports the screen it was built for.

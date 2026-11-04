@@ -55,6 +55,7 @@ macro_rules! route_group {
     };
 }
 
+mod animation;
 mod application;
 mod assets;
 mod authoring;
@@ -72,6 +73,7 @@ mod undo;
 mod world;
 mod world_document;
 
+pub use animation::AnimationRoute;
 pub use application::ApplicationRoute;
 pub use assets::AssetsRoute;
 pub use authoring::AuthoringRoute;
@@ -105,11 +107,13 @@ pub enum HostRoute {
     World(WorldRoute),
     Inspection(InspectionRoute),
     Diagnostics(DiagnosticsRoute),
+    Animation(AnimationRoute),
     Graph(GraphRoute),
     Jobs(JobsRoute),
 }
 
 pub mod api {
+    pub use super::animation::api::*;
     pub use super::application::api::*;
     pub use super::assets::api::*;
     pub use super::authoring::api::*;
@@ -141,6 +145,7 @@ pub static ROUTE_GROUPS: &[&[super::RouteSpec]] = &[
     world::ROUTES,
     inspection::ROUTES,
     diagnostics::ROUTES,
+    animation::ROUTES,
     graph::ROUTES,
     jobs::ROUTES,
     live::ROUTES,
