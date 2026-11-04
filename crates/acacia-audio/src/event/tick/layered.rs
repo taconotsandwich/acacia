@@ -17,15 +17,8 @@ impl AudioEvents {
             return Ok(());
         };
         self.prepare_voice_transition(instance, tick, &controls)?;
-        self.start_layers(
-            id,
-            instance,
-            layers,
-            tick,
-            controls.volume,
-            controls.playback_rate,
-        )?;
-        self.project_layer_children(instance, layers, controls.volume, controls.playback_rate);
+        self.start_layers(id, instance, layers, tick, &controls)?;
+        self.project_layer_children(instance, layers, &controls);
         if instance.spawned != 0 && instance.is_idle() && instance.nested.children.is_empty() {
             self.finish_parent(id, instance);
         }

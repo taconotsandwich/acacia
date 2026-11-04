@@ -1,13 +1,15 @@
 use super::EventTick;
+use crate::event::layers::{LayerControl, LayerControls};
 use crate::event::update::offset_placement;
 use crate::event::{AudioEventId, AudioEvents, EventInstance, EventState};
 use crate::{AudioError, Fade};
 
 /// The controls this tick applied to the live voices of an event. New voices
 /// start from the same values.
-pub(super) struct VoiceControls {
+pub(in crate::event) struct VoiceControls {
     pub volume: f32,
     pub playback_rate: f32,
+    pub layers: LayerControls,
     pub ducking: crate::command::DuckingRamp,
     pub time_stretch: crate::TimeStretchOptions,
     pub paused: bool,
@@ -70,6 +72,7 @@ impl AudioEvents {
         self.evaluate_transitions(instance)?;
         let defer_transition = Self::apply_transition_cancellation(instance, tick.audio);
         let (volume, playback_rate) = self.apply_automation(instance, tick.mixer)?;
+        let layers = self.layer_controls(instance);
         let ducking = instance
             .ducking_envelope(sample)
             .snapshot(sample, tick.beat.sample_rate());
@@ -94,9 +97,13 @@ impl AudioEvents {
                 audio.set_voice_listeners(voice.id, listeners)?;
                 voice.listeners = listeners;
             }
-            let volume =
-                (f64::from(volume) * f64::from(voice.layer_volume)).min(f64::from(f32::MAX)) as f32;
-            let playback_rate = (playback_rate * voice.layer_playback_rate).clamp(1.0 / 16.0, 4.0);
+            let control = voice
+                .layer
+                .map_or(LayerControl::NONE, |layer| layers[usize::from(layer)]);
+            let volume = (f64::from(volume * control.gain) * f64::from(voice.layer_volume))
+                .min(f64::from(f32::MAX)) as f32;
+            let playback_rate =
+                (playback_rate * control.rate * voice.layer_playback_rate).clamp(1.0 / 16.0, 4.0);
             if voice.ducking_gain != ducking.target {
                 audio.set_event_ducking(voice.id, ducking)?;
                 voice.ducking_gain = ducking.target;
@@ -139,6 +146,7 @@ impl AudioEvents {
         Ok(Some(VoiceControls {
             volume,
             playback_rate,
+            layers,
             ducking,
             time_stretch,
             paused,
@@ -161,8 +169,7 @@ impl AudioEvents {
             tick.mixer,
             tick.beat,
             &mut tick.resolve_clip,
-            controls.volume,
-            controls.playback_rate,
+            controls,
         )
     }
 }

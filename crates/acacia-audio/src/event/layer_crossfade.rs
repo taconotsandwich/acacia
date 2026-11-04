@@ -20,6 +20,24 @@ pub struct LayerCrossfade {
 }
 
 impl LayerCrossfade {
+    /// The layer's gain at this value of the parameter.
+    pub(super) fn gain(&self, value: f32) -> f32 {
+        if !(self.start..=self.end).contains(&value) {
+            return 0.0;
+        }
+        let rise = if self.fade_in > 0.0 {
+            (value - self.start) / self.fade_in
+        } else {
+            1.0
+        };
+        let fall = if self.fade_out > 0.0 {
+            (self.end - value) / self.fade_out
+        } else {
+            1.0
+        };
+        rise.min(fall).min(1.0)
+    }
+
     pub(super) fn validate(&self) -> Result<(), AudioError> {
         let invalid = |reason: &str| Err(AudioError::InvalidEvent(reason.into()));
         if self.parameter.is_empty() {

@@ -67,14 +67,6 @@ fn gated() -> Vec<(&'static str, AudioEventDefinition)> {
             }),
         ),
         (
-            "layer automation target",
-            automated(AutomationTarget::LayerVolume { layer: 0 }),
-        ),
-        (
-            "layer automation target",
-            automated(AutomationTarget::LayerPlaybackRate { layer: 0 }),
-        ),
-        (
             "virtual behavior",
             single_with(|timeline| timeline.virtualization.behavior = VirtualBehavior::Kill),
         ),

@@ -9,6 +9,7 @@ use acacia_loader::HandleState;
 
 use super::{AudioEventId, AudioEvents, EventInstance, EventState, EventTick};
 use crate::command::MAX_GROUP_VOICES;
+use crate::event::tick::VoiceControls;
 use crate::event::{AudioEventDefinition, EventLayer};
 use crate::{AudioError, ScheduledTime};
 
@@ -93,13 +94,15 @@ impl AudioEvents {
         &mut self,
         instance: &EventInstance,
         layers: &[EventLayer],
-        volume: f32,
-        playback_rate: f32,
+        controls: &VoiceControls,
     ) {
         for child in &instance.nested.children.layers {
             let layer = &layers[child.layer];
-            let volume = (f64::from(volume) * f64::from(layer.volume)).min(f64::from(f32::MAX));
-            let playback_rate = (playback_rate * layer.playback_rate).clamp(1.0 / 16.0, 4.0);
+            let control = controls.layers[child.layer];
+            let volume = (f64::from(controls.volume * control.gain) * f64::from(layer.volume))
+                .min(f64::from(f32::MAX));
+            let playback_rate = (controls.playback_rate * control.rate * layer.playback_rate)
+                .clamp(1.0 / 16.0, 4.0);
             self.project_onto(instance, child.id, volume as f32, playback_rate);
         }
     }

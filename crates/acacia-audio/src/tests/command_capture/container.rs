@@ -3,6 +3,9 @@
 //! commands and rendering them does not allocate.
 
 use super::*;
+use crate::event::{
+    CurveShape, LayerCrossfade, ParameterDefinition, ParameterFlags, ParameterKind,
+};
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use std::collections::HashMap;
@@ -267,6 +270,77 @@ fn replay_of_a_crossfaded_sequence_matches_the_live_render() {
     // 4,800 frames less the 1,200 frame overlap per item, then the last clip's end.
     assert!(expected[2 * (3 * 3_600 + 4_800 - 1)] != 0.0);
     assert_eq!(expected[2 * (3 * 3_600 + 4_800)], 0.0);
+    assert_eq!(replay(log.clone(), &[1, 17, 200]), expected);
+    assert_eq!(replay(log, &[1024]), expected);
+}
+
+/// A sweep reaches the voices as volume commands, so a replay in any block size
+/// applies them on the samples the live render did.
+#[test]
+fn replay_of_a_parameter_sweep_over_a_blend_matches_the_live_render() {
+    let mut session = Session::new();
+    session.clip("first", 48_000, 0.5);
+    session.clip("second", 48_000, 0.25);
+    let range = |fade_in, fade_out| LayerCrossfade {
+        parameter: "mix".into(),
+        start: 0.0,
+        end: 1.0,
+        fade_in,
+        fade_out,
+        shape: CurveShape::Linear,
+    };
+    let mut blend = event(Instrument::Layered {
+        layers: vec![
+            EventLayer {
+                clip: "first".into(),
+                crossfade: Some(range(0.0, 0.5)),
+                ..Default::default()
+            },
+            EventLayer {
+                clip: "second".into(),
+                crossfade: Some(range(0.5, 0.0)),
+                ..Default::default()
+            },
+        ],
+    });
+    blend.parameters = vec![ParameterDefinition {
+        name: "mix".into(),
+        kind: ParameterKind::Continuous {
+            min: 0.0,
+            max: 1.0,
+            default: 0.0,
+        },
+        flags: ParameterFlags::empty(),
+    }];
+    let capture = session
+        .run
+        .audio
+        .capture_commands(Default::default())
+        .unwrap();
+    let root = session.events.create(Arc::new(blend)).unwrap();
+    session.events.start(root, Quantization::Immediate).unwrap();
+    for step in 0..=8 {
+        session
+            .events
+            .set_parameter(root, "mix", step as f32 / 8.0)
+            .unwrap();
+        session.tick();
+        session.run.render(64);
+    }
+    session.events.stop(root, Fade::linear(0.01)).unwrap();
+    for _ in 0..16 {
+        session.tick();
+        session.run.render(64);
+    }
+    capture.stop();
+    let log = capture.snapshot();
+    assert_eq!(log.status.unavailable, 0);
+    let expected = std::mem::take(&mut session.run.samples);
+    let scale = std::f32::consts::FRAC_1_SQRT_2;
+    assert!((expected[0] - 0.5 * scale).abs() < 1e-5);
+    // The middle of the sweep holds both tones, and its end only the second.
+    assert!((expected[2 * 4 * 64] - 0.75 * scale).abs() < 1e-5);
+    assert!((expected[2 * 8 * 64] - 0.25 * scale).abs() < 1e-5);
     assert_eq!(replay(log.clone(), &[1, 17, 200]), expected);
     assert_eq!(replay(log, &[1024]), expected);
 }

@@ -1,5 +1,7 @@
 use super::*;
 
+#[path = "container/blend.rs"]
+mod blend;
 #[path = "container/nesting.rs"]
 mod nesting;
 #[path = "container/sequence.rs"]

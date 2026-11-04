@@ -25,6 +25,8 @@ mod spawn;
 mod switch;
 mod voices;
 
+pub(super) use voices::VoiceControls;
+
 /// What every instrument may need during one `AudioEvents::update`.
 pub(super) struct EventTick<'a> {
     pub audio: &'a mut AudioState,

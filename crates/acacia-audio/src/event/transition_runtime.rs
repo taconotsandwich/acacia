@@ -249,7 +249,6 @@ impl AudioEvents {
         Ok(())
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn prepare_transition(
         &mut self,
         instance: &mut EventInstance,
@@ -257,8 +256,7 @@ impl AudioEvents {
         mixer: &AudioMixer,
         beat: &mut BeatClock,
         resolve: &mut impl FnMut(&str) -> Result<Handle<crate::AudioClip>, AudioError>,
-        volume: f32,
-        playback_rate: f32,
+        controls: &super::tick::VoiceControls,
     ) -> Result<(), AudioError> {
         let Some(request) = instance
             .transition
@@ -362,12 +360,13 @@ impl AudioEvents {
             bus: mixer
                 .find_bus(instance.bus())
                 .ok_or_else(|| AudioError::InvalidBus(instance.bus().to_owned()))?,
-            volume,
-            playback_rate,
+            volume: controls.volume,
+            playback_rate: controls.playback_rate,
             seconds,
             at,
             fade,
         };
+        let layer_index = |index: usize| (layered && index < destination_count).then_some(index);
         let layer_at = |index| {
             if index == destination_count {
                 instrument.as_deref().map(|layer| &layer.value)
@@ -378,7 +377,11 @@ impl AudioEvents {
         let prepared =
             crate::memory::buffer::DspBuffer::try_from_fn(clips.len(), &self.memory, |index| {
                 let clip = &clips[index];
-                let mut voice_options = options.build(
+                let control = layer_index(index)
+                    .map_or(super::layers::LayerControl::NONE, |layer| {
+                        controls.layers[layer]
+                    });
+                let mut voice_options = options.for_layer(control).build(
                     instance,
                     clip,
                     layer_at(index),
@@ -432,6 +435,7 @@ impl AudioEvents {
                 ducking_gain: ducking.target,
                 layer_volume: layer_at(index).map_or(1.0, |layer| layer.volume),
                 layer_playback_rate: layer_at(index).map_or(1.0, |layer| layer.playback_rate),
+                layer: layer_index(index).map(|layer| layer as u8),
                 sends: instance.sends,
                 modulators: instance.modulators,
                 id,

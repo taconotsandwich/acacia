@@ -25,6 +25,8 @@ pub(super) struct EventVoice {
     pub ducking_gain: f32,
     pub layer_volume: f32,
     pub layer_playback_rate: f32,
+    /// Index into the layers of a layered instrument, when this voice plays one.
+    pub layer: Option<u8>,
     pub sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
     pub modulators:
         [Option<crate::voice::modulation::control::ModulatorSlot>; crate::MAX_MODULATORS],

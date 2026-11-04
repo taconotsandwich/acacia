@@ -134,6 +134,7 @@ impl AudioEvents {
             ducking_gain: controls.ducking.target,
             layer_volume: 1.0,
             layer_playback_rate: 1.0,
+            layer: None,
             sends: instance.sends,
             modulators: instance.modulators,
             id: voice,
