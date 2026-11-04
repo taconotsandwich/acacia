@@ -19,8 +19,8 @@ pub(super) fn add_to_project(project: &Path) {
     }
     fs::write(project.join("assets/audio/bank_tone.wav"), wave).unwrap();
     fs::write(
-        project.join("assets/audio/bank_event.audioevent"),
-        include_str!("bank_event.audioevent"),
+        project.join("assets/audio/bank_event.acaciadata"),
+        include_str!("bank_event.acaciadata"),
     )
     .unwrap();
 }

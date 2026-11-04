@@ -14,7 +14,6 @@ use super::BuiltinImporterRegistry;
 
 const PACKAGE_ANIMATION: &str = "acacia-animation3d";
 const PACKAGE_ANIMATION2D: &str = "acacia-animation2d";
-#[cfg(feature = "acacia-audio")]
 const PACKAGE_AUDIO: &str = "acacia-audio";
 #[cfg(feature = "acacia-rendering")]
 const PACKAGE_RENDER: &str = "acacia-rendering";
@@ -168,12 +167,9 @@ fn register_audio_importers(
 ) {
     if package_enabled(PACKAGE_AUDIO) {
         registry.register_builtin(crate::audio_importer::AudioImporter);
-        registry.register_builtin(crate::audio_definition_importer::AudioDefinitionImporter::Event);
         registry.register_builtin(
             crate::audio_definition_importer::AudioDefinitionImporter::SourceGraph,
         );
-        registry
-            .register_builtin(crate::audio_definition_importer::AudioDefinitionImporter::Snapshot);
     }
 }
 
@@ -199,6 +195,7 @@ fn register_acaciadata_importer(
         package_enabled(PACKAGE_ANIMATION),
         package_enabled(PACKAGE_TILEMAP3D),
         package_enabled("acacia-rendering3d"),
+        package_enabled(PACKAGE_AUDIO),
     );
 
     #[cfg(feature = "acacia-graph")]

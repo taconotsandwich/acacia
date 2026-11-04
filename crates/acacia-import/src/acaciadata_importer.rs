@@ -38,6 +38,7 @@ impl AcaciaDataImporter {
         animation3d_enabled: bool,
         tilemap3d_enabled: bool,
         rendering3d_enabled: bool,
+        audio_enabled: bool,
     ) -> Self {
         let mut typed = TypedDataImporters::default();
         typed.insert(Arc::new(materials::MaterialInstanceImporter));
@@ -50,6 +51,9 @@ impl AcaciaDataImporter {
         }
         typed.insert(animation_clips::animation_clip_2d(animation2d_enabled));
         typed.insert(animation_clips::animation_clip_3d(animation3d_enabled));
+        for importer in audio::importers(audio_enabled) {
+            typed.insert(importer);
+        }
         #[cfg(feature = "acacia-graph")]
         typed.insert(Arc::new(crate::acaciadata_graph::GraphImporter::new(
             GraphCompilerRegistry::new(),
@@ -82,6 +86,7 @@ impl Default for AcaciaDataImporter {
             cfg!(feature = "acacia-animation3d"),
             cfg!(feature = "acacia-tilemap3d"),
             cfg!(feature = "acacia-rendering3d"),
+            cfg!(feature = "acacia-audio"),
         )
     }
 }
@@ -134,6 +139,7 @@ impl Importer for AcaciaDataImporter {
 mod tests;
 
 mod animation_clips;
+mod audio;
 #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
 mod authored_enum;
 mod lighting;

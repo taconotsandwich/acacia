@@ -190,7 +190,7 @@ impl AssetLoader for AudioSnapshotLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["audiosnapshot"]
+        &["acaciadata"]
     }
 }
 

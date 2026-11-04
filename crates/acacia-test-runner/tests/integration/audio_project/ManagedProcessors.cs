@@ -10,7 +10,7 @@ internal static class ManagedProcessors
     internal static async Task Check(TestContext test, AudioVoice source)
     {
         using var snapshotHandle = Assets.Load(Assets.Resolve<AudioSnapshotAsset>(
-            "project://assets/audio/managed_processor.audiosnapshot"));
+            "project://assets/audio/managed_processor.acaciadata"));
         AudioSnapshotAsset snapshot = await snapshotHandle.Ready;
         var dsp = new ProcessorCounts();
         var spatial = new ProcessorCounts();

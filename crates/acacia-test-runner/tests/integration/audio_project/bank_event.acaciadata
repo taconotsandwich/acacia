@@ -1,3 +1,4 @@
+type = "acacia.audio.audioevent"
 name = "managed-bank-event"
 bus = "Master"
 priority = 128

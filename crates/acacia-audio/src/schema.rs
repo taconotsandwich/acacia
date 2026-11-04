@@ -4,6 +4,7 @@
 
 mod conversion;
 mod hdr;
+mod loaders;
 mod localization;
 mod material;
 mod output;
@@ -19,6 +20,9 @@ pub use crate::event::{
 };
 pub use conversion::{AudioConversionProfile, AudioConversionSettings, AudioConversionTarget};
 pub use hdr::{HdrConfig, HdrReleaseMode};
+pub use loaders::{
+    AudioConversionProfileLoader, AudioStateGroupLoader, AudioSurfaceMaterialLoader,
+};
 pub use localization::{AudioLanguageVariant, AudioLanguageVariants};
 pub use material::AudioSurfaceMaterial;
 pub use output::{AmbisonicOrder, AudioObjectConfig, SecondaryOutputConfig};

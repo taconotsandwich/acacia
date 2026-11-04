@@ -12,8 +12,8 @@ internal static class ManagedBankAssets
         await ManagedCaptureMemory.Check(test);
         await ManagedAudioMemory.CheckOffline(test);
         using var clip = Assets.Load(Assets.Resolve<AudioClipAsset>("project://assets/audio/bank_tone.wav"));
-        using var definition = Assets.Load(Assets.Resolve<AudioEventAsset>("project://assets/audio/bank_event.audioevent"));
-        using var snapshot = Assets.Load(Assets.Resolve<AudioSnapshotAsset>("project://assets/audio/managed_processor.audiosnapshot"));
+        using var definition = Assets.Load(Assets.Resolve<AudioEventAsset>("project://assets/audio/bank_event.acaciadata"));
+        using var snapshot = Assets.Load(Assets.Resolve<AudioSnapshotAsset>("project://assets/audio/managed_processor.acaciadata"));
         void ObserveLoad(string stage) => test.Observe("bank_asset_loading", new Dictionary<string, object?> {
             ["stage"] = stage, ["clip"] = clip.State.ToString(),
             ["event"] = definition.State.ToString(), ["snapshot"] = snapshot.State.ToString(),

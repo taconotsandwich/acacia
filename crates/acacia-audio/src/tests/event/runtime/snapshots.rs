@@ -25,7 +25,7 @@ fn begin(h: &mut Harness, duration: Option<f32>) -> AudioEventId {
     let id = h
         .events
         .create(Arc::new(definition(Instrument::Snapshot {
-            snapshot: "duck.audiosnapshot".into(),
+            snapshot: "duck.acaciadata".into(),
             duration_seconds: duration,
         })))
         .unwrap();
@@ -52,7 +52,7 @@ fn level(output: &[f32], db: f32) {
 #[test]
 fn snapshot_event_holds_shared_mix_until_last_owner_releases() {
     let mut h = Harness::new(8);
-    asset(&mut h, "duck.audiosnapshot", 0.0, 0.01);
+    asset(&mut h, "duck.acaciadata", 0.0, 0.01);
     tone(&mut h);
     let first = begin(&mut h, None);
     let second = begin(&mut h, None);
@@ -86,7 +86,7 @@ fn snapshot_event_holds_shared_mix_until_last_owner_releases() {
 #[test]
 fn manual_activation_and_event_ownership_do_not_cancel_each_other() {
     let mut h = Harness::new(8);
-    let data = asset(&mut h, "duck.audiosnapshot", 0.0, 0.0);
+    let data = asset(&mut h, "duck.acaciadata", 0.0, 0.0);
     h.mixer.register_snapshot(&data).unwrap();
     h.mixer.activate_snapshot("duck", Fade::NONE).unwrap();
     tone(&mut h);
@@ -108,7 +108,7 @@ fn manual_activation_and_event_ownership_do_not_cancel_each_other() {
 #[test]
 fn snapshot_duration_freezes_while_paused_and_finishes_after_fade() {
     let mut h = Harness::new(8);
-    asset(&mut h, "duck.audiosnapshot", 0.0, 0.01);
+    asset(&mut h, "duck.acaciadata", 0.0, 0.01);
     let id = begin(&mut h, Some(0.02));
     h.tick();
     h.render(480);
@@ -134,12 +134,12 @@ fn snapshot_duration_freezes_while_paused_and_finishes_after_fade() {
 fn snapshot_quantizes_bus_ramp_and_cancels_before_scheduled_start() {
     for cancel in [false, true] {
         let mut h = Harness::new(8);
-        asset(&mut h, "duck.audiosnapshot", 0.0, 0.1);
+        asset(&mut h, "duck.acaciadata", 0.0, 0.1);
         tone(&mut h);
         let id = h
             .events
             .create(Arc::new(definition(Instrument::Snapshot {
-                snapshot: "duck.audiosnapshot".into(),
+                snapshot: "duck.acaciadata".into(),
                 duration_seconds: None,
             })))
             .unwrap();
@@ -160,7 +160,7 @@ fn snapshot_quantizes_bus_ramp_and_cancels_before_scheduled_start() {
 #[test]
 fn snapshot_queue_backpressure_retries_activation_and_release_without_leaking() {
     let mut h = Harness::new(1);
-    asset(&mut h, "duck.audiosnapshot", 0.0, 0.0);
+    asset(&mut h, "duck.acaciadata", 0.0, 0.0);
     tone(&mut h);
     let id = begin(&mut h, None);
     h.mixer.set_bus_volume(BusId(0), 0.5, Fade::NONE).unwrap();
@@ -185,7 +185,7 @@ fn pending_snapshot_can_be_cancelled_and_invalid_assets_report_errors() {
     let pending = Handle::new(AssetId::new());
     pending.set_loading();
     h.snapshots
-        .insert("duck.audiosnapshot".into(), pending.clone());
+        .insert("duck.acaciadata".into(), pending.clone());
     let id = begin(&mut h, None);
     h.tick();
     h.events.stop(id, Fade::NONE).unwrap();
@@ -203,12 +203,12 @@ fn pending_snapshot_can_be_cancelled_and_invalid_assets_report_errors() {
             .unwrap()
             .error()
             .unwrap()
-            .contains("duck.audiosnapshot")
+            .contains("duck.acaciadata")
     );
-    let mut data = asset(&mut h, "duck.audiosnapshot", 0.0, 0.0);
+    let mut data = asset(&mut h, "duck.acaciadata", 0.0, 0.0);
     data.bus_volumes[0].0 = "missing".into();
     pending.set_loaded(data);
-    h.snapshots.insert("duck.audiosnapshot".into(), pending);
+    h.snapshots.insert("duck.acaciadata".into(), pending);
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     h.tick();
@@ -226,7 +226,7 @@ fn pending_snapshot_can_be_cancelled_and_invalid_assets_report_errors() {
 #[test]
 fn conflicting_snapshot_asset_does_not_replace_an_existing_owner() {
     let mut h = Harness::new(8);
-    asset(&mut h, "duck.audiosnapshot", 0.0, 0.0);
+    asset(&mut h, "duck.acaciadata", 0.0, 0.0);
     tone(&mut h);
     let first = begin(&mut h, None);
     h.tick();
@@ -235,7 +235,7 @@ fn conflicting_snapshot_asset_does_not_replace_an_existing_owner() {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(conflict);
-    h.snapshots.insert("duck.audiosnapshot".into(), handle);
+    h.snapshots.insert("duck.acaciadata".into(), handle);
     let second = begin(&mut h, None);
     h.tick();
     h.tick();
@@ -251,7 +251,7 @@ fn conflicting_snapshot_asset_does_not_replace_an_existing_owner() {
 #[test]
 fn snapshot_assets_roundtrip_validate_references_and_work_as_nested_children() {
     let mut data = definition(Instrument::Snapshot {
-        snapshot: "duck.audiosnapshot".into(),
+        snapshot: "duck.acaciadata".into(),
         duration_seconds: None,
     });
     let roundtrip =
@@ -262,7 +262,7 @@ fn snapshot_assets_roundtrip_validate_references_and_work_as_nested_children() {
             .into_iter()
             .map(|path| path.clone())
             .collect::<Vec<_>>(),
-        vec!["duck.audiosnapshot"]
+        vec!["duck.acaciadata"]
     );
     for duration in [0.0, -1.0, f32::INFINITY, f32::NAN] {
         assert!(
@@ -275,7 +275,7 @@ fn snapshot_assets_roundtrip_validate_references_and_work_as_nested_children() {
         );
     }
     let mut h = Harness::new(8);
-    asset(&mut h, "duck.audiosnapshot", 0.0, 0.0);
+    asset(&mut h, "duck.acaciadata", 0.0, 0.0);
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(data);

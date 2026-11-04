@@ -186,15 +186,18 @@ impl AudioEventDefinition {
         )?;
         if self.concurrency.len() > 8 {
             return Err(AudioError::InvalidEvent(
-                "an event can join at most eight concurrency groups".into(),
+                "concurrency: an event can join at most eight concurrency groups".into(),
             ));
         }
         for (index, name) in self.concurrency.iter().enumerate() {
-            super::concurrency::validate_name(name)?;
+            nested_field(
+                &format!("concurrency[{index}]"),
+                super::concurrency::validate_name(name),
+            )?;
             if self.concurrency[..index].contains(name) {
-                return Err(AudioError::InvalidEvent(
-                    "duplicate concurrency group".into(),
-                ));
+                return Err(AudioError::InvalidEvent(format!(
+                    "concurrency[{index}]: duplicate concurrency group"
+                )));
             }
         }
         if self.name.is_empty() {
@@ -222,7 +225,7 @@ impl AudioEventDefinition {
                 || self.timeline != Timeline::default())
         {
             return Err(AudioError::InvalidEvent(
-                "nested, snapshot and command instruments cannot hold voice presets or timeline markers/regions"
+                "instrument: nested, snapshot and command instruments cannot hold voice presets or timeline markers/regions"
                     .into(),
             ));
         }
@@ -340,8 +343,15 @@ impl AudioEventDefinition {
 fn deserialize_instrument<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Instrument, D::Error> {
-    Instrument::deserialize(deserializer)
-        .map_err(|error| D::Error::custom(format!("instrument.type: {error}")))
+    Instrument::deserialize(deserializer).map_err(|error| {
+        let error = error.to_string();
+        let field = if error.contains("variant") || error.contains("`type`") {
+            "instrument.type"
+        } else {
+            "instrument"
+        };
+        D::Error::custom(format!("{field}: {error}"))
+    })
 }
 
 pub struct AudioEventLoader;
@@ -360,7 +370,7 @@ impl AssetLoader for AudioEventLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["audioevent"]
+        &["acaciadata"]
     }
 }
 

@@ -36,7 +36,7 @@ public class AudioEventDispatcherTests : IDisposable
     [Fact]
     public void NoticesRouteToTheRegisteredInstanceAndKeepAudioSampleTiming()
     {
-        var instance = new AudioEventInstance(7, "audio/dialogue.audioevent");
+        var instance = new AudioEventInstance(7, "audio/dialogue.acaciadata");
         AudioEventDispatcher.Register(instance);
         var seen = new List<string>();
         int thread = Environment.CurrentManagedThreadId;
@@ -48,7 +48,7 @@ public class AudioEventDispatcherTests : IDisposable
             seen.Add("beat");
         });
         using var bar = AudioClock.OnBar(value => { Assert.Equal(new AudioBarEvent(2, 2), value); seen.Add("bar"); });
-        using var programmer = Audio.RegisterProgrammerCallback("audio/dialogue.audioevent", value => { Assert.Same(instance, value); seen.Add("programmer"); });
+        using var programmer = Audio.RegisterProgrammerCallback("audio/dialogue.acaciadata", value => { Assert.Same(instance, value); seen.Add("programmer"); });
         AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] {
             new() { Kind = 0, Instance = 7, Index = 2, Position = 0.5f },
             new() { Kind = 1, Beat = 4, Bar = 2, Index = 1, DspSample = 96_000, SampleRate = 48_000 },

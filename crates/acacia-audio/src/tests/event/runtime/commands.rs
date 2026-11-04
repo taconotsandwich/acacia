@@ -340,7 +340,7 @@ stealing = "oldest"
 type = "command"
 [instrument.command]
 type = "start_event"
-event = "music.audioevent"
+event = "music.acaciadata"
 [instrument.command.parameters]
 gain = 0.5
 "#;
@@ -355,7 +355,7 @@ gain = 0.5
             .into_iter()
             .map(|path| path.clone())
             .collect::<Vec<_>>(),
-        vec!["music.audioevent"]
+        vec!["music.acaciadata"]
     );
     assert!(
         EventCommand::StopEvent {

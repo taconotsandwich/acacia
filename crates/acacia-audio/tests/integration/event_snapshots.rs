@@ -14,7 +14,7 @@ max_instances = 2
 stealing = "none"
 [instrument]
 type = "snapshot"
-snapshot = "duck.audiosnapshot"
+snapshot = "duck.acaciadata"
 "#,
     )
     .unwrap();
@@ -44,7 +44,7 @@ snapshot = "duck.audiosnapshot"
             |_| panic!("snapshot has no clip"),
             |_| panic!("snapshot has no child event"),
             |path| {
-                assert_eq!(path, "duck.audiosnapshot");
+                assert_eq!(path, "duck.acaciadata");
                 Ok(snapshot.clone())
             },
         );

@@ -9,7 +9,7 @@ fn weights(output: &[f32], weight: impl Fn(usize) -> f32) {
 #[test]
 fn snapshot_owners_keep_independent_attacks_and_releases_through_a_weight_crossover() {
     let mut h = Harness::new(32);
-    asset(&mut h, "duck.audiosnapshot", 0.02, 0.02);
+    asset(&mut h, "duck.acaciadata", 0.02, 0.02);
     tone(&mut h);
     let first = begin(&mut h, None);
     h.tick();
@@ -41,7 +41,7 @@ fn snapshot_owners_retain_zero_intensity_and_restart_with_the_last_target() {
         FadeShape::SCurve,
     ] {
         let mut h = Harness::new(32);
-        asset(&mut h, "duck.audiosnapshot", 0.0, 0.0);
+        asset(&mut h, "duck.acaciadata", 0.0, 0.0);
         tone(&mut h);
         let id = begin(&mut h, None);
         h.events
@@ -81,12 +81,12 @@ fn snapshot_owners_retain_zero_intensity_and_restart_with_the_last_target() {
 #[test]
 fn snapshot_owners_edit_scheduled_intensity_without_starting_early() {
     let mut h = Harness::new(32);
-    asset(&mut h, "duck.audiosnapshot", 0.0, 0.0);
+    asset(&mut h, "duck.acaciadata", 0.0, 0.0);
     tone(&mut h);
     let id = h
         .events
         .create(Arc::new(definition(Instrument::Snapshot {
-            snapshot: "duck.audiosnapshot".into(),
+            snapshot: "duck.acaciadata".into(),
             duration_seconds: None,
         })))
         .unwrap();
@@ -105,7 +105,7 @@ fn snapshot_owners_edit_scheduled_intensity_without_starting_early() {
 #[test]
 fn snapshot_owners_and_manual_activation_fade_independently() {
     let mut h = Harness::new(32);
-    let data = asset(&mut h, "duck.audiosnapshot", 0.02, 0.01);
+    let data = asset(&mut h, "duck.acaciadata", 0.02, 0.01);
     tone(&mut h);
     h.mixer.register_snapshot(&data).unwrap();
     h.mixer
@@ -134,7 +134,7 @@ fn snapshot_owners_and_manual_activation_fade_independently() {
 #[test]
 fn snapshot_owners_reject_invalid_edits_without_changing_the_target_or_releasing_other_owners() {
     let mut h = Harness::new(32);
-    asset(&mut h, "duck.audiosnapshot", 0.0, 0.01);
+    asset(&mut h, "duck.acaciadata", 0.0, 0.01);
     let id = begin(&mut h, None);
     h.events
         .set_snapshot_intensity(id, 0.25, Fade::NONE)
@@ -190,7 +190,7 @@ fn snapshot_owners_reject_invalid_edits_without_changing_the_target_or_releasing
 #[test]
 fn snapshot_owners_retry_intensity_after_queue_backpressure_without_restarting_the_fade() {
     let mut h = Harness::new(1);
-    asset(&mut h, "duck.audiosnapshot", 0.0, 0.0);
+    asset(&mut h, "duck.acaciadata", 0.0, 0.0);
     tone(&mut h);
     let id = begin(&mut h, None);
     h.tick();
@@ -219,7 +219,7 @@ fn snapshot_owners_retry_intensity_after_queue_backpressure_without_restarting_t
 fn snapshot_owners_reject_conflicting_assets_while_silent_or_releasing_before_a_future_start() {
     for silent in [false, true] {
         let mut h = Harness::new(32);
-        asset(&mut h, "duck.audiosnapshot", 0.0, 0.01);
+        asset(&mut h, "duck.acaciadata", 0.0, 0.01);
         tone(&mut h);
         let first = begin(&mut h, None);
         if silent {
@@ -233,7 +233,7 @@ fn snapshot_owners_reject_conflicting_assets_while_silent_or_releasing_before_a_
             h.events.key_off(first).unwrap();
             h.tick();
         }
-        let mut conflict = h.snapshots["duck.audiosnapshot"]
+        let mut conflict = h.snapshots["duck.acaciadata"]
             .get()
             .unwrap()
             .as_ref()
@@ -242,11 +242,11 @@ fn snapshot_owners_reject_conflicting_assets_while_silent_or_releasing_before_a_
         let handle = Handle::new(AssetId::new());
         handle.set_loading();
         handle.set_loaded(conflict);
-        h.snapshots.insert("conflict.audiosnapshot".into(), handle);
+        h.snapshots.insert("conflict.acaciadata".into(), handle);
         let second = h
             .events
             .create(Arc::new(definition(Instrument::Snapshot {
-                snapshot: "conflict.audiosnapshot".into(),
+                snapshot: "conflict.acaciadata".into(),
                 duration_seconds: None,
             })))
             .unwrap();
@@ -275,7 +275,7 @@ fn snapshot_owners_reject_conflicting_assets_while_silent_or_releasing_before_a_
 #[test]
 fn snapshot_owners_mix_replacement_and_retirement_have_no_render_memory_operations() {
     let mut h = Harness::new(32);
-    asset(&mut h, "duck.audiosnapshot", 0.0, 0.0);
+    asset(&mut h, "duck.acaciadata", 0.0, 0.0);
     tone(&mut h);
     let first = begin(&mut h, None);
     let second = begin(&mut h, None);

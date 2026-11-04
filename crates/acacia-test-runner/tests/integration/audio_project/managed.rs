@@ -242,8 +242,8 @@ pub(super) fn add_to_project(project: &Path) {
     fs::create_dir_all(project.join("assets/audio")).unwrap();
     bank_assets::add_to_project(project);
     fs::write(
-        project.join("assets/audio/managed_processor.audiosnapshot"),
-        include_str!("managed_processor.audiosnapshot"),
+        project.join("assets/audio/managed_processor.acaciadata"),
+        include_str!("managed_processor.acaciadata"),
     )
     .unwrap();
     let manifest = project.join("acacia.toml");

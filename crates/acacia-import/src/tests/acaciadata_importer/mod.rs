@@ -46,7 +46,7 @@ fn importer_rejects_untyped_acaciadata() {
 #[test]
 fn importer_requires_enabled_packages_for_specialized_clips() {
     let dir = tempfile::tempdir().unwrap();
-    let importer = AcaciaDataImporter::for_packages(false, false, false, false);
+    let importer = AcaciaDataImporter::for_packages(false, false, false, false, false);
     for (type_name, package) in [
         ("acacia.animation2d.animationclip2d", "acacia-animation2d"),
         ("acacia.animation3d.animationclip3d", "acacia-animation3d"),
@@ -83,7 +83,7 @@ fn importer_keeps_generic_typed_data_available_without_optional_packages() {
         acacia_asset::ImporterSettings::empty(),
     );
 
-    let result = AcaciaDataImporter::for_packages(false, false, false, false)
+    let result = AcaciaDataImporter::for_packages(false, false, false, false, false)
         .execute(&context, &mut ())
         .expect("generic typed data must not require an optional package");
 
@@ -416,7 +416,7 @@ fn animation_clip2d_importer_rejects_noncanonical_schema_identity() {
         acacia_asset::ImporterSettings::empty(),
     );
 
-    let error = AcaciaDataImporter::for_packages(true, false, false, false)
+    let error = AcaciaDataImporter::for_packages(true, false, false, false, false)
         .execute(&context, &mut ())
         .expect_err("noncanonical schema identity must be rejected");
 
@@ -543,9 +543,13 @@ fn animation_clip2d_names_the_frame_whose_sprite_is_no_asset() {
          duration = 0.1\n",
     );
 
-    let error = AcaciaDataImporter::for_packages(true, false, false, false)
+    let error = AcaciaDataImporter::for_packages(true, false, false, false, false)
         .analyze(&request)
         .unwrap_err();
 
     assert_eq!(error.import_field(), Some("frames[0].sprite"), "{error}");
 }
+
+#[cfg(feature = "acacia-audio")]
+#[path = "audio.rs"]
+mod audio_documents;

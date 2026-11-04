@@ -159,7 +159,7 @@ fn event_loader_decodes_a_binary_value_blob() {
         .load(&bytes, &mut ctx)
         .expect("should load AudioEventDefinition");
     assert_eq!(loaded, definition);
-    assert_eq!(AudioEventLoader.extensions(), &["audioevent"]);
+    assert_eq!(AudioEventLoader.extensions(), &["acaciadata"]);
     assert_eq!(AudioEventDefinition::TYPE_NAME, "acacia.audio.audioevent");
 }
 

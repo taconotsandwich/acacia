@@ -127,7 +127,7 @@ fn snapshot_loader_decodes_a_binary_value_blob() {
         .load(&bytes, &mut ctx)
         .expect("should load SnapshotData");
     assert_eq!(loaded, data);
-    assert_eq!(AudioSnapshotLoader.extensions(), &["audiosnapshot"]);
+    assert_eq!(AudioSnapshotLoader.extensions(), &["acaciadata"]);
     assert_eq!(SnapshotData::TYPE_NAME, "acacia.audio.audiosnapshot");
     assert!(AudioSnapshotLoader.load(b"junk", &mut ctx).is_err());
 }

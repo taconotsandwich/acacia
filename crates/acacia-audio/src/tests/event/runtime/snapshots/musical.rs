@@ -4,7 +4,7 @@ fn quantized(h: &mut Harness) -> AudioEventId {
     let id = h
         .events
         .create(Arc::new(definition(Instrument::Snapshot {
-            snapshot: "duck.audiosnapshot".into(),
+            snapshot: "duck.acaciadata".into(),
             duration_seconds: None,
         })))
         .unwrap();
@@ -16,7 +16,7 @@ fn quantized(h: &mut Harness) -> AudioEventId {
 #[test]
 fn musical_snapshot_attack_moves_with_tempo_and_freezes_at_its_first_rendered_sample() {
     let mut h = Harness::new(16);
-    asset(&mut h, "duck.audiosnapshot", 0.0, 0.0);
+    asset(&mut h, "duck.acaciadata", 0.0, 0.0);
     tone(&mut h);
     let id = quantized(&mut h);
     h.beat.set_bpm(60.0).unwrap();
@@ -44,7 +44,7 @@ fn musical_snapshot_attack_moves_with_tempo_and_freezes_at_its_first_rendered_sa
 #[test]
 fn changing_intensity_before_the_boundary_keeps_its_musical_schedule() {
     let mut h = Harness::new(16);
-    asset(&mut h, "duck.audiosnapshot", 0.1, 0.0);
+    asset(&mut h, "duck.acaciadata", 0.1, 0.0);
     tone(&mut h);
     let id = quantized(&mut h);
     h.events
@@ -62,7 +62,7 @@ fn changing_intensity_before_the_boundary_keeps_its_musical_schedule() {
 #[test]
 fn cancelling_before_a_retimed_snapshot_start_keeps_the_bus_unaffected_and_releases_capacity() {
     let mut h = Harness::new(16);
-    asset(&mut h, "duck.audiosnapshot", 0.0, 0.01);
+    asset(&mut h, "duck.acaciadata", 0.0, 0.01);
     tone(&mut h);
     let id = quantized(&mut h);
     h.beat.set_bpm(60.0).unwrap();
@@ -81,7 +81,7 @@ fn cancelling_before_a_retimed_snapshot_start_keeps_the_bus_unaffected_and_relea
 #[test]
 fn covered_snapshot_ramps_also_freeze_when_their_boundary_is_rendered() {
     let mut h = Harness::new(16);
-    asset(&mut h, "duck.audiosnapshot", 0.0, 0.0);
+    asset(&mut h, "duck.acaciadata", 0.0, 0.0);
     tone(&mut h);
     let id = quantized(&mut h);
     let covering = SnapshotData {
@@ -125,7 +125,7 @@ fn covered_snapshot_ramps_also_freeze_when_their_boundary_is_rendered() {
 fn musical_snapshot_render_and_retirement_do_not_allocate_or_free() {
     use crate::test_allocation::{MemoryOperations, measure_memory_operations};
     let mut h = Harness::new(16);
-    asset(&mut h, "duck.audiosnapshot", 0.0, 0.0);
+    asset(&mut h, "duck.acaciadata", 0.0, 0.0);
     tone(&mut h);
     let id = quantized(&mut h);
     h.beat.set_bpm(240.0).unwrap();
@@ -167,7 +167,7 @@ fn effect_only_snapshot_consumes_its_boundary_when_the_polled_override_is_applie
         fade_in_seconds: 0.0,
         fade_out_seconds: 0.0,
     });
-    h.snapshots.insert("duck.audiosnapshot".into(), handle);
+    h.snapshots.insert("duck.acaciadata".into(), handle);
     tone(&mut h);
     let id = quantized(&mut h);
     h.beat.set_bpm(60.0).unwrap();
