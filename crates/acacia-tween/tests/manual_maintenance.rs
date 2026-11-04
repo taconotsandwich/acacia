@@ -127,7 +127,7 @@ fn unchanged_structure_skips_target_checks_until_something_moves() {
 
 #[cfg(feature = "measurement")]
 #[test]
-fn a_new_playback_is_checked_once_without_a_structural_change() {
+fn a_new_playback_is_not_checked_again_without_a_structural_change() {
     let mut world = World::new();
     world.register_component::<LocalTransform3D>("Transform");
     let entity = world.spawn();
@@ -142,6 +142,9 @@ fn a_new_playback_is_checked_once_without_a_structural_change() {
     .unwrap();
     clip.play(&mut world).unwrap().pause(&mut world).unwrap();
     measurement::take();
+    TweenPlugin::advance_manual(&mut world, 0.).unwrap();
+    assert_eq!(measurement::take().target_checks, 0);
+    world.spawn();
     TweenPlugin::advance_manual(&mut world, 0.).unwrap();
     assert_eq!(measurement::take().target_checks, 1);
 }
@@ -172,7 +175,7 @@ fn rotation_targets_skip_checks_while_nothing_writes_a_field() {
     paused_rotation(&mut world);
     measurement::take();
     TweenPlugin::advance_manual(&mut world, 0.1).unwrap();
-    assert_eq!(measurement::take().target_checks, 1);
+    assert_eq!(measurement::take().target_checks, 0);
 }
 
 #[cfg(feature = "measurement")]
@@ -205,8 +208,8 @@ fn rotation_targets_are_checked_on_every_pass_while_a_tween_writes_a_field() {
     .unwrap();
     measurement::take();
     TweenPlugin::advance_manual(&mut world, 0.1).unwrap();
-    // The field writer itself is numeric, so only its first pass checks it.
-    assert_eq!(measurement::take().target_checks, 3);
+    // The field writer itself is numeric, so neither pass checks it.
+    assert_eq!(measurement::take().target_checks, 2);
 }
 
 #[test]

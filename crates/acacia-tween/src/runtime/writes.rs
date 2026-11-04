@@ -45,7 +45,7 @@ impl TweenRuntime {
             let next = sample_at.unwrap_or_else(|| {
                 (playback.elapsed + delta * playback.time_scale).min(playback.duration())
             });
-            let result = playback.validate_targets(world).and_then(|()| {
+            let result = playback.check_targets(world).and_then(|()| {
                 playback.sample_values(next, |node, target, value| {
                     self.writes.push(WriteRecord {
                         owner: id,

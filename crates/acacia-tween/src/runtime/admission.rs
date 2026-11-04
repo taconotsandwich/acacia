@@ -268,13 +268,17 @@ fn enter_root(
     counts: RootCounts,
     reservation: Option<CallbackReservation>,
 ) -> Result<TweenHandle, TweenError> {
+    let epoch = world.structural_epoch();
     let live = runtime(world);
     let tween_id = TweenId::new(live.session, id);
+    let field_epoch = live.field_epoch;
     let playback = live
         .playbacks
         .get_mut(id)
         .expect("the root was just placed");
     playback.id = tween_id;
+    // Compiling it just checked its targets.
+    playback.mark_checked(epoch, field_epoch);
     playback.marker_reservations = reservation;
     playback.set_output_owners();
     live.live_nodes += playback.nodes.len();

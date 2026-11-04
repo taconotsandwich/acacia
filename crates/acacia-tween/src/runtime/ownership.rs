@@ -21,7 +21,7 @@ impl TweenRuntime {
         };
         // Scheduled advancement validated this root before entering its claims.
         if step.is_none() {
-            if let Err(outcome) = playback.validate_targets(world) {
+            if let Err(outcome) = playback.check_targets(world) {
                 self.retire_claim(world, id, outcome, step);
                 return false;
             }

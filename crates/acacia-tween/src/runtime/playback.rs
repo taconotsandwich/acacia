@@ -204,6 +204,23 @@ impl Playback {
         Ok(())
     }
 
+    /// `validate_targets` for a caller holding the world exclusively, which spares
+    /// plain local transforms the component lock.
+    pub(super) fn check_targets(&self, world: &mut World) -> Result<(), TweenOutcome> {
+        for node in &self.nodes {
+            if let NodeContent::Leaf { target, .. } = &node.content {
+                target.validate_exclusive(world)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Records a check its caller just made, so the next step need not repeat it.
+    pub(super) fn mark_checked(&mut self, epoch: u64, field_epoch: u64) {
+        self.checked_at_epoch = Some(epoch);
+        self.checked_at_field_epoch = field_epoch;
+    }
+
     /// The check each root gets every step and on every maintenance pass. Targets
     /// only a structural change can invalidate skip it until one happens. A bad
     /// value written directly to such a target goes unnoticed: a running playback
@@ -213,7 +230,7 @@ impl Playback {
     #[inline(always)]
     pub(super) fn validate_at_epoch(
         &mut self,
-        world: &World,
+        world: &mut World,
         epoch: u64,
         field_epoch: u64,
     ) -> Result<(), TweenOutcome> {
@@ -228,14 +245,13 @@ impl Playback {
 
     fn validate_now(
         &mut self,
-        world: &World,
+        world: &mut World,
         epoch: u64,
         field_epoch: u64,
     ) -> Result<(), TweenOutcome> {
         measure_count!(target_checks);
-        self.validate_targets(world)?;
-        self.checked_at_epoch = Some(epoch);
-        self.checked_at_field_epoch = field_epoch;
+        self.check_targets(world)?;
+        self.mark_checked(epoch, field_epoch);
         Ok(())
     }
 
@@ -432,7 +448,7 @@ impl Playback {
         elapsed: f64,
         seek: bool,
     ) -> Result<bool, TweenOutcome> {
-        self.validate_targets(world)?;
+        self.check_targets(world)?;
         self.evaluate_staged(world, outputs, elapsed, seek, None)
     }
 
