@@ -413,4 +413,15 @@ impl<'ast> syn::visit::Visit<'ast> for GpuProbeCallVisitor {
         );
         syn::visit::visit_expr_method_call(self, call);
     }
+
+    // `syn` keeps macro arguments as tokens, so `assert!(renderer.gpu_ready())`
+    // reaches neither method above unless the arguments are parsed here.
+    fn visit_macro(&mut self, mac: &'ast syn::Macro) {
+        let parser = syn::punctuated::Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated;
+        if let Ok(arguments) = mac.parse_body_with(parser) {
+            for argument in &arguments {
+                syn::visit::Visit::visit_expr(self, argument);
+            }
+        }
+    }
 }
