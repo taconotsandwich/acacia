@@ -1,11 +1,14 @@
 #![cfg(feature = "dimension-3d")]
 
+#[path = "support/outcomes.rs"]
+mod outcomes;
 use acacia_ecs::{World, hierarchy::Parent, transform3d::LocalTransform3D};
 use acacia_tween::{
     TweenAxis, TweenBindings, TweenClip, TweenClock, TweenOutcome, TweenSettings, TweenTarget,
     TweenUpdatePhase, runtime,
 };
 use glam::{Quat, Vec3};
+use outcomes::reported_outcome;
 
 fn world() -> World {
     let mut world = World::new();
@@ -97,14 +100,8 @@ fn disjoint_axes_coexist_but_whole_scale_replaces_every_overlapping_axis() {
     .play(&mut world)
     .unwrap();
     tick(&mut world, 0.);
-    assert_eq!(
-        x.get_snapshot(&world).unwrap().result.unwrap().outcome,
-        TweenOutcome::Replaced
-    );
-    assert_eq!(
-        y.get_snapshot(&world).unwrap().result.unwrap().outcome,
-        TweenOutcome::Replaced
-    );
+    assert_eq!(reported_outcome(&mut world, &x), TweenOutcome::Replaced);
+    assert_eq!(reported_outcome(&mut world, &y), TweenOutcome::Replaced);
     tick(&mut world, 0.5);
     assert_eq!(
         world

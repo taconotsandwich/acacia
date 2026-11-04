@@ -1,4 +1,8 @@
 #![cfg(feature = "dimension-3d")]
+#[path = "support/outcomes.rs"]
+mod outcomes;
+use outcomes::reported_outcome;
+
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::*;
 use glam::Vec3;
@@ -80,12 +84,18 @@ fn sole_root_staging_matches_general_ordering_for_capture_repetition_and_markers
                         .position,
                     "{mode:?}, delta={delta}"
                 );
-                let a = left.get_snapshot(&fast).unwrap();
-                let b = right.get_snapshot(&general).unwrap();
+                let a = left.get_snapshot(&fast);
+                let b = right.get_snapshot(&general);
                 assert_eq!(
-                    (a.elapsed, a.completed_cycles, a.result.map(|v| v.outcome)),
-                    (b.elapsed, b.completed_cycles, b.result.map(|v| v.outcome))
+                    a.map(|s| (s.elapsed, s.completed_cycles)),
+                    b.map(|s| (s.elapsed, s.completed_cycles))
                 );
+                if a.is_none() {
+                    assert_eq!(
+                        reported_outcome(&mut fast, &left),
+                        reported_outcome(&mut general, &right)
+                    );
+                }
                 assert_eq!(
                     a_calls.load(Ordering::Relaxed),
                     b_calls.load(Ordering::Relaxed)

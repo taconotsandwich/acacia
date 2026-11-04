@@ -14,14 +14,16 @@ public sealed partial class TweenNativeTimelineTests
             var entity = Entity();
             var source = TweenTargets.LocalScale3D(entity);
             var x = TweenClip.To(TweenTargets.Axis(source, TweenAxis.X), 3f, 1, Manual).Play();
+            var xWait = x.WaitAsync();
             var y = TweenClip.To(TweenTargets.Axis(source, TweenAxis.Y), 5f, 1, Manual).Play();
+            var yWait = y.WaitAsync();
             TweenPlugin.Advance(0.5);
             Assert.Equal(new Vector3(2, 3, 1), new Transform3D(entity).LocalScale);
             Assert.True(x.IsActive && y.IsActive);
             var uniform = TweenClip.To(TweenTargets.UniformScale3D(entity), 4f, 1, Manual).Play();
             TweenPlugin.Advance(0);
-            Assert.Equal(TweenOutcome.Replaced, x.GetSnapshot()!.Value.Result!.Value.Outcome);
-            Assert.Equal(TweenOutcome.Replaced, y.GetSnapshot()!.Value.Result!.Value.Outcome);
+            Assert.Equal(TweenOutcome.Replaced, xWait.Outcome());
+            Assert.Equal(TweenOutcome.Replaced, yWait.Outcome());
             TweenPlugin.Advance(0.5);
             Assert.Equal(new Vector3(3), new Transform3D(entity).LocalScale);
             uniform.Complete();

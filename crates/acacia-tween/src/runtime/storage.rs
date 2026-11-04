@@ -156,11 +156,14 @@ mod tests {
     }
 
     #[test]
-    fn reset_trims_spare_storage_without_erasing_retained_results() {
-        use crate::{TweenClip, TweenOutcome, TweenPlugin, runtime::TweenRuntime};
+    fn reset_trims_spare_storage_without_erasing_settled_waits() {
+        use crate::{
+            TweenClip, TweenOutcome, TweenPlugin, handle::tests::settled, runtime::TweenRuntime,
+        };
         let mut world = acacia_ecs::World::new();
         let clip = TweenClip::delay(1.).unwrap();
         let old = clip.play(&mut world).unwrap();
+        let mut old_wait = old.wait_async(&mut world, None).unwrap();
         old.kill(&mut world).unwrap();
         TweenPlugin::drain_callbacks(&mut world);
         assert!(
@@ -172,6 +175,7 @@ mod tests {
                 > 0
         );
         let active = clip.play(&mut world).unwrap();
+        let mut active_wait = active.wait_async(&mut world, None).unwrap();
         TweenPlugin::reset(&mut world);
         assert_eq!(
             world
@@ -181,12 +185,9 @@ mod tests {
                 .retained_bytes,
             0
         );
+        assert_eq!(settled(&mut old_wait).outcome, TweenOutcome::Killed);
         assert_eq!(
-            old.get_snapshot(&world).unwrap().result.unwrap().outcome,
-            TweenOutcome::Killed
-        );
-        assert_eq!(
-            active.get_snapshot(&world).unwrap().result.unwrap().outcome,
+            settled(&mut active_wait).outcome,
             TweenOutcome::SessionReset
         );
         clip.play(&mut world).unwrap().complete(&mut world).unwrap();
@@ -202,9 +203,9 @@ mod tests {
     }
 
     #[test]
-    fn recycled_storage_releases_captures_while_old_results_remain_retained() {
-        use crate::{TweenClip, TweenOutcome, TweenPlugin};
-        use std::{future::Future, sync::Arc};
+    fn recycled_storage_releases_captures_while_old_waits_stay_settled() {
+        use crate::{TweenClip, TweenOutcome, TweenPlugin, handle::tests::settled};
+        use std::sync::Arc;
         let mut world = acacia_ecs::World::new();
         let captured = Arc::new(42);
         let weak = Arc::downgrade(&captured);
@@ -223,19 +224,11 @@ mod tests {
         for _ in 0..32 {
             let next = TweenClip::delay(2.).unwrap().play(&mut world).unwrap();
             assert_ne!(old.id(), next.id());
-            assert_eq!(
-                old.get_snapshot(&world).unwrap().result.unwrap().outcome,
-                TweenOutcome::Killed
-            );
+            assert_eq!(settled(&mut wait).outcome, TweenOutcome::Killed);
             next.kill(&mut world).unwrap();
             TweenPlugin::drain_callbacks(&mut world);
         }
         drop(world);
-        let std::task::Poll::Ready(result) = std::pin::Pin::new(&mut wait)
-            .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
-        else {
-            panic!("the killed playback settled its wait");
-        };
-        assert_eq!(result.outcome, TweenOutcome::Killed);
+        assert_eq!(settled(&mut wait).outcome, TweenOutcome::Killed);
     }
 }

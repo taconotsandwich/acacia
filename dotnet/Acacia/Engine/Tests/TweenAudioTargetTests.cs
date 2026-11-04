@@ -85,11 +85,12 @@ public sealed class TweenAudioTargetTests
         WithVoice(voice =>
         {
             var handle = Volume(voice, 0).Play();
+            var handleWait = handle.WaitAsync();
             TweenPlugin.Advance(0.25);
             var replacement = CreateVoice();
             Assert.Equal(voice.Id, replacement.Id);
             TweenPlugin.Advance(0.25);
-            Assert.Equal(TweenOutcome.TargetDestroyed, handle.GetSnapshot()!.Value.Result!.Value.Outcome);
+            Assert.Equal(TweenOutcome.TargetDestroyed, handleWait.Outcome());
             Assert.Equal(1f, replacement.Volume);
         });
     }

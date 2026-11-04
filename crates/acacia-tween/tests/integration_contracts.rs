@@ -1,5 +1,8 @@
+#[path = "support/outcomes.rs"]
+mod outcomes;
 use acacia_ecs::World;
 use acacia_tween::*;
+use outcomes::reported_outcome;
 
 #[test]
 fn callback_delivery_does_not_advance_the_hosts_ecs_event_epoch() {
@@ -141,10 +144,7 @@ mod targets {
             TweenUpdatePhase::LateUpdate,
         )
         .unwrap();
-        assert_eq!(
-            old.get_snapshot(&world).unwrap().result.unwrap().outcome,
-            TweenOutcome::Replaced
-        );
+        assert_eq!(reported_outcome(&mut world, &old), TweenOutcome::Replaced);
         assert_eq!(root.get_snapshot(&world).unwrap().elapsed, 0.5);
         assert_eq!(
             world

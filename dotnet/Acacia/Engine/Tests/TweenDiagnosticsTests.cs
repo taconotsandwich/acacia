@@ -91,7 +91,7 @@ public sealed class TweenDiagnosticsTests
                 Assert.Equal(4ul, snapshot.CompletedCycles);
                 Assert.True(snapshot.IsReversing);
                 TweenPlugin.Advance(0);
-                Assert.Equal(TweenPlaybackState.Terminated, handle.GetSnapshot()!.Value.State);
+                Assert.False(handle.IsActive);
             }
             var infinite = TweenClip.Delay(1).With(new() { Repeat = TweenRepeat.Forever(TweenCycleMode.Yoyo), Clock = TweenClock.Manual }).Play();
             TweenPlugin.Advance(3.5);
@@ -102,8 +102,9 @@ public sealed class TweenDiagnosticsTests
             zero.Pause();
             Assert.Equal(0ul, zero.GetSnapshot()!.Value.CompletedCycles);
             Assert.Equal(0, zero.GetSnapshot()!.Value.TotalProgress);
+            var zeroWait = zero.WaitAsync();
             zero.Complete();
-            Assert.Equal(1ul, zero.GetSnapshot()!.Value.CompletedCycles);
+            Assert.Equal(1ul, zeroWait.Settled().CompletedCycles);
         }
         finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }
     }

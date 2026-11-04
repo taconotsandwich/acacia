@@ -1,10 +1,13 @@
 #![cfg(feature = "audio")]
+#[path = "support/outcomes.rs"]
+mod outcomes;
 use acacia_audio::{AudioClip, AudioCommand, AudioConfig, AudioState, Fade, PlayOptions, VoiceId};
 use acacia_ecs::World;
 use acacia_tween::{
     TweenBindings, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenPreview,
     TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
 };
+use outcomes::reported_outcome;
 
 fn install(world: &mut World) -> (VoiceId, crossbeam_channel::Receiver<AudioCommand>) {
     let (tx, rx) = crossbeam_channel::bounded(4096);
@@ -59,7 +62,7 @@ fn audio_easing_overshoot_stays_alive_and_returns_to_the_endpoint() {
     tick(&mut world, 0.5);
     for handle in [volume_handle, pitch] {
         assert_eq!(
-            handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
+            reported_outcome(&mut world, &handle),
             TweenOutcome::Completed
         );
     }
@@ -135,7 +138,7 @@ fn stopped_voices_retire_active_paused_and_delayed_tweens_and_forced_completion(
                 tick(&mut world, 0.1);
             }
             assert_eq!(
-                handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
+                reported_outcome(&mut world, &handle),
                 TweenOutcome::TargetDestroyed
             );
             assert_eq!(volume(&world, voice), 1.);
@@ -153,7 +156,7 @@ fn replacement_of_the_audio_state_cannot_redirect_a_retained_voice_binding() {
     assert_eq!(voice, next);
     tick(&mut world, 0.25);
     assert_eq!(
-        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
+        reported_outcome(&mut world, &handle),
         TweenOutcome::TargetDestroyed
     );
     assert_eq!(volume(&world, next), 1.);
@@ -173,10 +176,7 @@ fn audio_ownership_is_per_voice_and_property() {
     runtime::kill_all(&mut world, acacia_core::Entity::PLACEHOLDER);
     assert!(old.is_active(&world) && next.is_active(&world) && pitch.is_active(&world));
     tick(&mut world, 0.5);
-    assert_eq!(
-        old.get_snapshot(&world).unwrap().result.unwrap().outcome,
-        TweenOutcome::Replaced
-    );
+    assert_eq!(reported_outcome(&mut world, &old), TweenOutcome::Replaced);
     assert_eq!(volume(&world, voice), 0.5);
     assert!(next.is_active(&world) && pitch.is_active(&world));
 }

@@ -124,9 +124,10 @@ public sealed class TweenOutputTests
             var target = TweenTargets.Output(0f, value => actual = value);
             var definition = TweenClip.Deserialize(TweenClip.To(TweenTarget<float>.Named("value"), 10f, 1, Manual).Serialize());
             var first = definition.Play(new TweenBindings().BindTarget("value", target));
+            var firstWait = first.WaitAsync();
             TweenPlugin.Advance(.5); Assert.Equal(5f, actual);
             var second = TweenClip.To(target, 20f, 1, Manual).Play(); TweenPlugin.Advance(.5);
-            Assert.Equal(12.5f, actual); Assert.Equal(TweenOutcome.Replaced, first.GetSnapshot()!.Value.Result!.Value.Outcome);
+            Assert.Equal(12.5f, actual); Assert.Equal(TweenOutcome.Replaced, firstWait.Outcome());
             second.Complete(); TweenPlugin.DrainCallbacks(); Assert.Equal(20f, actual);
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
         });

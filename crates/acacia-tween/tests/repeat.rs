@@ -1,3 +1,7 @@
+#[path = "support/outcomes.rs"]
+mod outcomes;
+use outcomes::settled;
+
 use acacia_ecs::World;
 use acacia_tween::{
     TweenClip, TweenClock, TweenCycleMode, TweenOutcome, TweenRepeat, TweenSettings,
@@ -35,6 +39,7 @@ fn repeat_units_preserve_complete_round_trips_and_iteration_counts() {
         )
         .unwrap();
         assert!(handle.is_active(&world));
+        let mut wait = handle.wait_async(&mut world, None).unwrap();
         runtime::advance(
             &mut world,
             0.125,
@@ -42,9 +47,9 @@ fn repeat_units_preserve_complete_round_trips_and_iteration_counts() {
             TweenUpdatePhase::Update,
         )
         .unwrap();
-        let snapshot = handle.get_snapshot(&world).unwrap();
-        assert_eq!(snapshot.completed_cycles, legs);
-        assert_eq!(snapshot.result.unwrap().outcome, TweenOutcome::Completed);
+        let result = settled(&mut wait);
+        assert_eq!(result.completed_cycles, legs);
+        assert_eq!(result.outcome, TweenOutcome::Completed);
     }
 }
 

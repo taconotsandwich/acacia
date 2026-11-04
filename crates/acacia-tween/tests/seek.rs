@@ -1,10 +1,13 @@
 #![cfg(feature = "dimension-3d")]
 
+#[path = "support/outcomes.rs"]
+mod outcomes;
 use acacia_ecs::{transform3d::LocalTransform3D, world::World};
 use acacia_tween::{
     TweenClip, TweenClock, TweenOutcome, TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
 };
 use glam::Vec3;
+use outcomes::reported_outcome;
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
@@ -86,7 +89,7 @@ fn silent_seek_preserves_liveness_and_never_rearms_old_markers() {
     assert_eq!(markers.load(Ordering::Relaxed), 1);
     assert_eq!(completes.load(Ordering::Relaxed), 1);
     assert_eq!(
-        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
+        reported_outcome(&mut world, &handle),
         TweenOutcome::Completed
     );
 }

@@ -1,5 +1,9 @@
 #![cfg(feature = "dimension-3d")]
 
+#[path = "support/outcomes.rs"]
+mod outcomes;
+use outcomes::settled;
+
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::{
     TweenClip, TweenClock, TweenCycleMode, TweenOutcome, TweenSettings, TweenTarget,
@@ -48,13 +52,12 @@ fn infinite_completion_finishes_the_current_directional_leg() {
         )
         .unwrap();
         handle.pause(&mut world).unwrap();
+        let mut wait = handle.wait_async(&mut world, None).unwrap();
         handle.complete(&mut world).unwrap();
-        let snapshot = handle.get_snapshot(&world).unwrap();
-        assert_eq!(snapshot.result.unwrap().outcome, TweenOutcome::Completed);
-        assert_eq!(snapshot.completed_cycles, 2);
-        assert_eq!(snapshot.elapsed, 2.0);
-        assert!(snapshot.duration.is_infinite());
-        assert_eq!(snapshot.progress, 1.0);
+        let result = settled(&mut wait);
+        assert_eq!(result.outcome, TweenOutcome::Completed);
+        assert_eq!(result.completed_cycles, 2);
+        assert_eq!(result.elapsed, 2.0);
         assert_eq!(
             world
                 .get_component::<LocalTransform3D>(entity)

@@ -1,3 +1,4 @@
+use crate::outcomes::reported_outcome;
 use acacia_ecs::World;
 use acacia_tween::{TweenClip, TweenError, TweenOutcome, TweenPlugin, TweenSettings, runtime};
 
@@ -30,12 +31,7 @@ fn repeated_slot_reuse_keeps_every_retired_identity_stale() {
         assert!(runtime::dispatch(&mut world).is_empty());
     }
     assert_eq!(
-        original
-            .get_snapshot(&world)
-            .unwrap()
-            .result
-            .unwrap()
-            .outcome,
+        reported_outcome(&mut world, &original),
         TweenOutcome::Killed
     );
 }

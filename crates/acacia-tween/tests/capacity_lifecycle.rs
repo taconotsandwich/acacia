@@ -1,10 +1,13 @@
 #![cfg(feature = "dimension-3d")]
 
+#[path = "support/outcomes.rs"]
+mod outcomes;
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::{
     TweenCapacity, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenRepeat,
     TweenSettings, TweenStatistics, TweenTarget, TweenUpdatePhase,
 };
+use outcomes::reported_outcome;
 use std::{
     future::Future,
     sync::{Arc, Mutex},
@@ -83,7 +86,11 @@ fn rejected_steps_still_retire_canceled_and_invalid_roots() {
                 handle.pause(&mut world).unwrap();
             }
             match outcome {
-                TweenOutcome::Canceled => handle.request_cancel(),
+                TweenOutcome::Canceled => {
+                    let token = acacia_tween::TweenCancellationToken::new();
+                    token.cancel();
+                    drop(handle.wait_async(&mut world, Some(&token)).unwrap());
+                }
                 TweenOutcome::TargetDestroyed => {
                     world.despawn(entity);
                 }
@@ -108,10 +115,7 @@ fn rejected_steps_still_retire_canceled_and_invalid_roots() {
             assert_eq!(result, Err(TweenError::CapacityExceeded));
             assert_eq!(blocker.get_snapshot(&world).unwrap(), before);
             for (handle, outcome) in &handles {
-                assert_eq!(
-                    handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
-                    *outcome
-                );
+                assert_eq!(reported_outcome(&mut world, &handle), *outcome);
             }
             for (wait, (_, outcome)) in waits.iter_mut().zip(&handles) {
                 assert!(

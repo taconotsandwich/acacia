@@ -6,7 +6,7 @@ use std::sync::{
 mod cancellation;
 mod observers;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 pub use cancellation::TweenCancellationToken;
 pub(crate) use observers::Observers;
 pub use observers::TweenWait;

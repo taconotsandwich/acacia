@@ -1,5 +1,8 @@
 #![cfg(feature = "dimension-3d")]
 
+#[path = "support/outcomes.rs"]
+mod outcomes;
+use outcomes::{reported_outcome, settled};
 use std::sync::{Arc, Mutex};
 
 use acacia_core::Entity;
@@ -71,7 +74,7 @@ fn definitions_are_inert_and_appended_children_wait_for_their_start() {
     assert_eq!(x(&world, b), 20.0);
     assert!(!handle.is_active(&world));
     assert_eq!(
-        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
+        reported_outcome(&mut world, &handle),
         TweenOutcome::Completed
     );
 }
@@ -224,11 +227,12 @@ fn yoyo_and_rewind_have_distinct_asymmetric_easing() {
             })
             .unwrap();
         let handle = clip.play(&mut world).unwrap();
+        let mut wait = handle.wait_async(&mut world, None).unwrap();
         tick(&mut world, 0.375);
         assert_eq!(x(&world, target), expected);
         tick(&mut world, 0.125);
         assert_eq!(x(&world, target), 0.0);
-        assert_eq!(handle.get_snapshot(&world).unwrap().completed_cycles, 2);
+        assert_eq!(settled(&mut wait).completed_cycles, 2);
     }
 }
 
@@ -240,10 +244,7 @@ fn replacement_activates_on_update_and_retired_handles_keep_their_result() {
     let second = to(target, 20.0, 1.0).play(&mut world).unwrap();
     assert!(first.is_active(&world));
     tick(&mut world, 0.);
-    assert_eq!(
-        first.get_snapshot(&world).unwrap().result.unwrap().outcome,
-        TweenOutcome::Replaced
-    );
+    assert_eq!(reported_outcome(&mut world, &first), TweenOutcome::Replaced);
     first.kill(&mut world).unwrap();
     assert!(second.is_active(&world));
     tick(&mut world, 1.0);
@@ -323,12 +324,11 @@ fn reset_rejects_reentrant_creation_and_paused_cancellation_is_prompt() {
     let fresh = to(target, 2., 1.).play(&mut world).unwrap();
     assert!(fresh.is_active(&world));
     fresh.pause(&mut world).unwrap();
-    fresh.request_cancel();
+    let token = acacia_tween::TweenCancellationToken::new();
+    token.cancel();
+    drop(fresh.wait_async(&mut world, Some(&token)).unwrap());
     tick(&mut world, 0.0);
-    assert_eq!(
-        fresh.get_snapshot(&world).unwrap().result.unwrap().outcome,
-        TweenOutcome::Canceled
-    );
+    assert_eq!(reported_outcome(&mut world, &fresh), TweenOutcome::Canceled);
 }
 
 #[test]
@@ -350,7 +350,7 @@ fn invalid_targets_are_reaped_before_pause_and_delay_checks() {
         world.remove_component::<LocalTransform3D>(target);
         tick(&mut world, 0.0);
         assert_eq!(
-            handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
+            reported_outcome(&mut world, &handle),
             TweenOutcome::BindingInvalidated
         );
     }

@@ -121,13 +121,14 @@ public sealed class TweenMaterialTargetTests
         {
             var target = TweenTargets.MaterialFloat(builtin, "roughness");
             var first = TweenClip.To(target, 1f, 1, Manual).Play();
+            var firstWait = first.WaitAsync();
             TweenPlugin.Advance(0.25);
             var clip = TweenClip.To(TweenTarget<float>.Named("surface"), 0f, 1, Manual);
             clip = TweenClip.Deserialize(clip.Serialize());
             var bindings = new TweenBindings().BindTarget("surface", target);
             var second = clip.Play(bindings);
             TweenPlugin.Advance(0.25);
-            Assert.Equal(TweenOutcome.Replaced, first.GetSnapshot()!.Value.Result!.Value.Outcome);
+            Assert.Equal(TweenOutcome.Replaced, firstWait.Outcome());
             Assert.True(second.IsActive);
         });
     }

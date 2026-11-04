@@ -1,8 +1,11 @@
 #![cfg(feature = "dimension-3d")]
 
+#[path = "support/outcomes.rs"]
+mod outcomes;
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::*;
 use glam::Quat;
+use outcomes::reported_outcome;
 
 #[test]
 fn manual_phases_reap_targets_invalidated_by_earlier_writes() {
@@ -53,7 +56,7 @@ fn manual_phases_reap_targets_invalidated_by_earlier_writes() {
         TweenPlugin::advance_manual(&mut world, 1.).unwrap();
         for handle in paused {
             assert_eq!(
-                handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
+                reported_outcome(&mut world, &handle),
                 TweenOutcome::BindingInvalidated
             );
         }

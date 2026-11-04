@@ -78,7 +78,6 @@ public sealed class TweenWaitRetirementTests
             }
             Assert.True(pending.IsCompletedSuccessfully);
             Assert.Equal(outcome, pending.Result.Outcome);
-            Assert.Equal(handle.GetSnapshot()!.Value.Result, pending.Result);
             Assert.Equal(0, completed);
             Assert.Equal(0, terminated);
             Assert.True(TweenPlugin.GetStatistics().PendingNotifications > 0);
@@ -183,11 +182,8 @@ public sealed class TweenWaitRetirementTests
                 finally { retirement.Join(); }
                 Assert.Null(retirementError);
                 Assert.True(pending.IsCompletedSuccessfully);
-                var terminal = handle.GetSnapshot()!.Value;
                 var result = pending.Result;
                 Assert.Contains(result.Outcome, new[] { TweenOutcome.Completed, TweenOutcome.SessionReset });
-                Assert.Equal(TweenPlaybackState.Terminated, terminal.State);
-                Assert.Equal(result, terminal.Result);
                 Assert.False(handle.IsActive);
                 Assert.Empty(terminated);
                 Assert.Equal(0, completed);
@@ -196,8 +192,6 @@ public sealed class TweenWaitRetirementTests
                 Assert.Empty(TweenPlugin.DrainCallbacks().Failures);
                 Assert.Equal(result, Assert.Single(terminated));
                 Assert.Equal(result.Outcome == TweenOutcome.Completed ? 1 : 0, completed);
-                Assert.Equal(terminal, handle.GetSnapshot());
-                Assert.Equal(result, handle.WaitAsync().Result);
                 Assert.Equal(0u, TweenPlugin.GetStatistics().LiveTweens);
                 Assert.Equal(0u, TweenPlugin.GetStatistics().ReservedCallbacks);
                 Assert.Equal(0u, TweenPlugin.GetStatistics().PendingNotifications);

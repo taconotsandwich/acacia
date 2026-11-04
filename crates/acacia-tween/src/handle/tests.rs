@@ -18,6 +18,14 @@ const OUTCOMES: [TweenOutcome; 8] = [
     TweenOutcome::ConflictRejected,
 ];
 
+/// The result a wait resolved to. Panics if its playback has not retired.
+pub(crate) fn settled(wait: &mut TweenWait) -> TweenResult {
+    match Pin::new(wait).poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(result) => result,
+        Poll::Pending => panic!("this playback has not retired"),
+    }
+}
+
 fn lease() -> Arc<PlaybackLease> {
     Arc::new(PlaybackLease::new(
         1,

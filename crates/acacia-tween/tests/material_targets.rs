@@ -1,4 +1,7 @@
 #![cfg(feature = "material")]
+#[path = "support/outcomes.rs"]
+mod outcomes;
+use outcomes::reported_outcome;
 #[path = "support/material_scene.rs"]
 mod scene;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
@@ -205,10 +208,7 @@ fn removal_replacement_and_hot_reload_reap_paused_delayed_and_forced_playback() 
                     } else {
                         TweenOutcome::TargetDestroyed
                     };
-                    assert_eq!(
-                        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
-                        outcome
-                    );
+                    assert_eq!(reported_outcome(&mut world, &handle), outcome);
                 }
             }
         }
@@ -305,10 +305,7 @@ fn material_targets_replace_by_field_and_symbolic_definitions_are_reusable() {
             .unwrap();
         let second = clip.play_with(&mut world, &bindings).unwrap();
         tick(&mut world, 0.25);
-        assert_eq!(
-            first.get_snapshot(&world).unwrap().result.unwrap().outcome,
-            TweenOutcome::Replaced
-        );
+        assert_eq!(reported_outcome(&mut world, &first), TweenOutcome::Replaced);
         assert!(second.is_active(&world));
     }
 }
@@ -411,7 +408,7 @@ fn replaced_override_resources_invalidate_prepared_targets_and_malformed_layouts
     world.insert_resource(AuthoredMaterialOverrideStore::new());
     tick(&mut world, 0.1);
     assert_eq!(
-        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
+        reported_outcome(&mut world, &handle),
         TweenOutcome::BindingInvalidated
     );
     let store = world.get_resource_mut::<AuthoredMaterialStore>().unwrap();
@@ -518,7 +515,7 @@ fn unlit_lit_and_stylized_fields_work_and_alpha_mode_changes_invalidate_cutoff_t
         .alpha_mode = AlphaMode::Blend;
     handle.complete(&mut world).unwrap();
     assert_eq!(
-        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
+        reported_outcome(&mut world, &handle),
         TweenOutcome::BindingInvalidated
     );
     assert_eq!(

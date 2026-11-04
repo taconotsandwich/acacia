@@ -1,3 +1,7 @@
+#[path = "support/outcomes.rs"]
+mod outcomes;
+use outcomes::settled;
+
 use acacia_ecs::World;
 use acacia_tween::{
     TweenClip, TweenClock, TweenCycleMode, TweenPlaybackState as State, TweenPlugin, TweenRepeat,
@@ -53,10 +57,7 @@ fn snapshots_follow_pending_delay_pause_and_reverse_legs() {
         assert!(endpoint.is_reversing);
         assert_eq!(endpoint.total_progress(), Some(1.));
         advance(&mut world, 0.);
-        assert_eq!(
-            handle.get_snapshot(&world).unwrap().state,
-            State::Terminated
-        );
+        assert!(!handle.is_active(&world));
     }
 }
 
@@ -84,10 +85,9 @@ fn infinite_and_unstarted_zero_duration_have_unambiguous_progress() {
     assert_eq!(snapshot.completed_cycles, 0);
     assert_eq!(snapshot.cycle_progress, 0.);
     assert_eq!(snapshot.total_progress(), Some(0.));
+    let mut wait = zero.wait_async(&mut world, None).unwrap();
     zero.complete(&mut world).unwrap();
-    let snapshot = zero.get_snapshot(&world).unwrap();
-    assert_eq!(snapshot.completed_cycles, 1);
-    assert_eq!(snapshot.total_progress(), Some(1.));
+    assert_eq!(settled(&mut wait).completed_cycles, 1);
 }
 
 #[test]

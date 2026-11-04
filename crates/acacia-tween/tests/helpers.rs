@@ -1,11 +1,14 @@
 #![cfg(feature = "dimension-3d")]
 
+#[path = "support/outcomes.rs"]
+mod outcomes;
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::{
     Tween, TweenClip, TweenClock, TweenOutcome, TweenSettings, TweenTarget, TweenUpdatePhase,
     runtime,
 };
 use glam::Vec3;
+use outcomes::reported_outcome;
 
 #[test]
 fn immediate_helpers_share_values_conflicts_counts_and_root_killing() {
@@ -59,14 +62,8 @@ fn immediate_helpers_share_values_conflicts_counts_and_root_killing() {
     );
     Tween::kill_all(&mut world, b);
     assert_eq!(Tween::active_count(&world), 1);
-    assert_eq!(
-        paused.get_snapshot(&world).unwrap().result.unwrap().outcome,
-        TweenOutcome::Killed
-    );
-    assert_eq!(
-        scale.get_snapshot(&world).unwrap().result.unwrap().outcome,
-        TweenOutcome::Killed
-    );
+    assert_eq!(reported_outcome(&mut world, &paused), TweenOutcome::Killed);
+    assert_eq!(reported_outcome(&mut world, &scale), TweenOutcome::Killed);
     assert!(active.is_active(&world));
     let replacement = TweenClip::to(
         TweenTarget::local_position_3d(a).unwrap(),
@@ -85,7 +82,7 @@ fn immediate_helpers_share_values_conflicts_counts_and_root_killing() {
     )
     .unwrap();
     assert_eq!(
-        active.get_snapshot(&world).unwrap().result.unwrap().outcome,
+        reported_outcome(&mut world, &active),
         TweenOutcome::Replaced
     );
     Tween::kill_all(&mut world, a);

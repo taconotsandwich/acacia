@@ -42,13 +42,14 @@ public sealed class TweenRepeatTests
             int calls = 0;
             var handle = TweenClip.Delay(0.25).With(new() { Repeat = repeat, Clock = TweenClock.Manual, UpdatePhase = TweenUpdatePhase.EarlyUpdate })
                 .Play().OnComplete(() => calls++);
+            var handleWait = handle.WaitAsync();
             TweenPlugin.Advance(10); // A different phase cannot advance this root.
             Assert.Equal(0, handle.GetSnapshot()!.Value.Elapsed);
             TweenPlugin.Advance(0.25 * legs - 0.125, TweenClock.Manual, TweenUpdatePhase.EarlyUpdate);
             Assert.True(handle.IsActive);
             TweenPlugin.Advance(0.125, TweenClock.Manual, TweenUpdatePhase.EarlyUpdate);
-            Assert.Equal(legs, handle.GetSnapshot()!.Value.CompletedCycles);
-            Assert.Equal(TweenOutcome.Completed, handle.GetSnapshot()!.Value.Result!.Value.Outcome);
+            Assert.Equal(legs, handleWait.Settled().CompletedCycles);
+            Assert.Equal(TweenOutcome.Completed, handleWait.Outcome());
             Assert.Equal(1, calls);
         }
         finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }

@@ -1,7 +1,10 @@
+#[path = "support/outcomes.rs"]
+mod outcomes;
 use acacia_ecs::World;
 use acacia_tween::{
     TweenCancellationToken, TweenClip, TweenClock, TweenOutcome, TweenUpdatePhase, runtime,
 };
+use outcomes::reported_outcome;
 use std::{
     future::Future,
     sync::{
@@ -54,7 +57,7 @@ fn dropping_a_future_releases_its_waker_but_keeps_requested_playback_cancellatio
     )
     .unwrap();
     assert_eq!(
-        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
+        reported_outcome(&mut world, &handle),
         TweenOutcome::Canceled
     );
     assert_eq!(counter.calls.load(Ordering::Relaxed), 0);

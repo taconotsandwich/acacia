@@ -1,4 +1,6 @@
 #![cfg(all(feature = "camera-2d", feature = "camera-3d"))]
+#[path = "support/outcomes.rs"]
+mod outcomes;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
@@ -7,6 +9,7 @@ use acacia_tween::{
     TweenBinding, TweenBindings, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin,
     TweenPreview, TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
 };
+use outcomes::reported_outcome;
 
 fn setup() -> (World, Entity, Entity) {
     let mut world = World::new();
@@ -102,7 +105,7 @@ fn camera_overshoot_saturates_without_invalidating_valid_playback() {
                 tick(&mut world, 0.5);
             }
             assert_eq!(
-                handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
+                reported_outcome(&mut world, &handle),
                 TweenOutcome::Completed
             );
             match kind {
@@ -273,7 +276,7 @@ fn camera_invalidation_applies_to_paused_delayed_and_forced_playback() {
                     tick(&mut world, 0.1);
                 }
                 assert_eq!(
-                    handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
+                    reported_outcome(&mut world, &handle),
                     if invalidation == 0 {
                         TweenOutcome::TargetDestroyed
                     } else {
@@ -307,19 +310,11 @@ fn size_adapter_conflicts_with_typed_zoom_and_kill_all_finds_camera_targets() {
         .play(&mut world)
         .unwrap();
     tick(&mut world, 0.25);
-    assert_eq!(
-        size.get_snapshot(&world).unwrap().result.unwrap().outcome,
-        TweenOutcome::Replaced
-    );
+    assert_eq!(reported_outcome(&mut world, &size), TweenOutcome::Replaced);
     assert!(zoom.is_active(&world) && fov_handle.is_active(&world));
     runtime::kill_all(&mut world, three);
     assert_eq!(
-        fov_handle
-            .get_snapshot(&world)
-            .unwrap()
-            .result
-            .unwrap()
-            .outcome,
+        reported_outcome(&mut world, &fov_handle),
         TweenOutcome::Killed
     );
     assert!(zoom.is_active(&world));

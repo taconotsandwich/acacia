@@ -17,9 +17,10 @@ public sealed class TweenNotificationOrderTests
             int called = 0;
             var handle = TweenClip.Delay(1).With(new() { Clock = TweenClock.Manual })
                 .Play().OnComplete(() => called++);
+            var handleWait = handle.WaitAsync();
             var pending = handle.WaitAsync();
             TweenPlugin.AdvanceManual(1);
-            Assert.Equal(TweenOutcome.Completed, handle.GetSnapshot()!.Value.Result!.Value.Outcome);
+            Assert.Equal(TweenOutcome.Completed, handleWait.Outcome());
             Assert.True(pending.IsCompletedSuccessfully);
             Assert.Equal(0, called);
             var terminal = handle.WaitAsync();

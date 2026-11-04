@@ -32,20 +32,22 @@ public sealed partial class TweenNativeTimelineTests
         {
             var a = Entity(); var b = Entity();
             var old = Move(a, 5).Play();
+            var oldWait = old.WaitAsync();
             Assert.Equal(StatusCode.Ok, NativeMethods.acacia_tween_advance(0, (byte)TweenClock.Scaled, (byte)TweenUpdatePhase.Update));
             var child = Move(a, 10).With(new() { Clock = TweenClock.Unscaled,
                 UpdatePhase = TweenUpdatePhase.EarlyUpdate, Conflict = TweenConflictPolicy.Reject });
             var root = TweenClip.Sequence().Append(child).Join(Move(b, 20))
                 .With(Manual with { UpdatePhase = TweenUpdatePhase.LateUpdate }).Play();
+            var rootWait = root.WaitAsync();
             Assert.Equal(StatusCode.Ok, NativeMethods.acacia_tween_advance(0.5, (byte)TweenClock.Unscaled, (byte)TweenUpdatePhase.EarlyUpdate));
             Assert.Equal(0, root.GetSnapshot()!.Value.Elapsed);
             Assert.True(old.IsActive);
             TweenPlugin.Advance(0.5, phase: TweenUpdatePhase.LateUpdate);
-            Assert.Equal(TweenOutcome.Replaced, old.GetSnapshot()!.Value.Result!.Value.Outcome);
+            Assert.Equal(TweenOutcome.Replaced, oldWait.Outcome());
             Assert.Equal(5, X(a)); Assert.Equal(10, X(b));
             Move(a, 30).With(Manual).Play();
             TweenPlugin.Advance(0);
-            Assert.Equal(TweenOutcome.Replaced, root.GetSnapshot()!.Value.Result!.Value.Outcome);
+            Assert.Equal(TweenOutcome.Replaced, rootWait.Outcome());
             TweenPlugin.Advance(0.5);
             Assert.Equal(10, X(b));
         });

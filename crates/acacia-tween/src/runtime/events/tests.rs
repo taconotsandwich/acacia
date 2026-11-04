@@ -125,7 +125,6 @@ fn retirement_events_waits_and_callbacks_share_the_winning_result() {
             let result = terminal.result.unwrap();
             assert_eq!(result.outcome, winner);
             assert_eq!(result.elapsed, 0.25);
-            assert_eq!(handle.get_snapshot(&world).unwrap(), terminal);
             assert_eq!(Pin::new(&mut wait).poll(&mut context), Poll::Ready(result));
             assert!(terminated.lock().unwrap().is_empty());
             assert_eq!(completed.load(Ordering::Relaxed), 0);

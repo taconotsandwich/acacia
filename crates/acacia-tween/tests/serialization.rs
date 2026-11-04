@@ -1,5 +1,8 @@
+#[path = "support/outcomes.rs"]
+mod outcomes;
 use acacia_tween::{TweenClip, TweenError, TweenSettings, TweenTarget};
 use glam::Vec3;
+use outcomes::reported_outcome;
 
 const FIXTURE: &[u8] = include_bytes!("fixtures/clip_v1.json");
 
@@ -109,7 +112,7 @@ fn restored_graph_drives_real_values_curves_effects_and_symbolic_callbacks() {
     }
     assert_eq!(count.load(Ordering::Relaxed), 1);
     assert_eq!(
-        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
+        reported_outcome(&mut world, &handle),
         TweenOutcome::Completed
     );
     // Another play captures the current pose independently.

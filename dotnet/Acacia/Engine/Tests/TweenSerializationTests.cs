@@ -35,13 +35,14 @@ public sealed class TweenSerializationTests
             int arrived = 0;
             var bindings = new TweenBindings().BindTarget("position", TweenTargets.LocalPosition3D(entity)).BindCallback("arrived", () => arrived++);
             var handle = roundtrip.Play(bindings);
+            var handleWait = handle.WaitAsync();
             foreach (var (delta, x) in new[] { (0.5, 2.5f), (1.25, 11.5f), (0.75, 10f) })
             {
                 TweenPlugin.Advance(delta);
                 Assert.Equal(x, new Transform3D(entity).LocalPosition.X);
             }
             Assert.Equal(1, arrived);
-            Assert.Equal(TweenOutcome.Completed, handle.GetSnapshot()!.Value.Result!.Value.Outcome);
+            Assert.Equal(TweenOutcome.Completed, handleWait.Outcome());
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
         });
     }

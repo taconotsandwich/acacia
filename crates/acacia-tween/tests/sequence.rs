@@ -1,5 +1,7 @@
 #![cfg(feature = "dimension-3d")]
 
+#[path = "support/outcomes.rs"]
+mod outcomes;
 use acacia_core::Entity;
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::{
@@ -7,6 +9,7 @@ use acacia_tween::{
     TweenUpdatePhase, runtime,
 };
 use glam::Vec3;
+use outcomes::reported_outcome;
 
 fn setup() -> (World, Entity, Entity) {
     let mut world = World::new();
@@ -82,10 +85,7 @@ fn facade_nesting_replay_and_disposal_reuse_the_common_handle() {
     assert_eq!((x(&world, a), x(&world, b)), (2.5, 5.0));
     assert!(sequence.play(&mut world).is_err());
     sequence.kill(&mut world).unwrap();
-    assert_eq!(
-        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
-        TweenOutcome::Killed
-    );
+    assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Killed);
     let replay = sequence.play(&mut world).unwrap();
     assert_ne!(handle, replay);
     assert!(sequence.append_interval(1.0).is_err());

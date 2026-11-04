@@ -1,6 +1,9 @@
+#[path = "support/outcomes.rs"]
+mod outcomes;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
 use acacia_ecs::World;
 use acacia_tween::*;
+use outcomes::reported_outcome;
 use std::sync::{Arc, Mutex};
 #[global_allocator]
 static ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
@@ -72,10 +75,7 @@ fn coalesced_outputs_follow_last_write_order_and_isolate_panics() {
     assert_eq!(report.failures.len(), 1);
     assert_eq!(report.failures[0].playback, bad.id());
     assert_eq!(*values.lock().unwrap(), [12.5]);
-    assert_eq!(
-        good.get_snapshot(&world).unwrap().result.unwrap().outcome,
-        TweenOutcome::Replaced
-    );
+    assert_eq!(reported_outcome(&mut world, &good), TweenOutcome::Replaced);
     replacement.kill(&mut world).unwrap();
     TweenPlugin::drain_callbacks(&mut world);
     assert_eq!(TweenPlugin::get_statistics(&world).reserved_callbacks, 0);

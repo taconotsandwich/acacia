@@ -12,7 +12,7 @@ public sealed class TweenIdentityTests
         Assert.Equal(TweenId.Invalid, TweenHandle.Invalid.Id);
         Assert.False(default(TweenId).IsValid);
         var identities = new HashSet<TweenId>();
-        var retained = new List<TweenHandle>();
+        var retained = new List<(TweenHandle Handle, TweenId Id)>();
         for (int session = 0; session < 2; session++)
         {
             ulong world = NativeTestFixtures.acacia_test_world_install();
@@ -34,13 +34,11 @@ public sealed class TweenIdentityTests
                     else { handle.Complete(); TweenPlugin.DrainCompletions(); }
                     Assert.Equal(id, observed);
                     Assert.Equal(id, (await wait).Id);
-                    Assert.Equal(id, handle.GetSnapshot()!.Value.Result!.Value.Id);
-                    retained.Add(handle);
+                    retained.Add((handle, id));
                 }
             }
             finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }
         }
-        foreach (var handle in retained)
-            Assert.Equal(handle.Id, handle.GetSnapshot()!.Value.Result!.Value.Id);
+        foreach (var (handle, id) in retained) Assert.Equal(id, handle.Id);
     }
 }

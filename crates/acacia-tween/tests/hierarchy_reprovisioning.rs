@@ -1,11 +1,14 @@
 #![cfg(feature = "dimension-3d")]
 
+#[path = "support/outcomes.rs"]
+mod outcomes;
 use acacia_benchmark_support::{
     ThreadCountingAllocator, counting_alloc::measure_memory_operations,
 };
 use acacia_ecs::{World, hierarchy::Parent, transform3d::LocalTransform3D};
 use acacia_tween::*;
 use glam::Vec3;
+use outcomes::reported_outcome;
 
 #[global_allocator]
 static ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
@@ -90,7 +93,7 @@ fn deeper_reparenting_reprovisions_once_and_observes_in_place_hierarchy_changes(
         world.get_component_mut::<Parent>(child).unwrap().0 = child;
         advance(&mut world, 0.);
         assert_eq!(
-            handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
+            reported_outcome(&mut world, &handle),
             TweenOutcome::BindingInvalidated
         );
     }

@@ -1,4 +1,7 @@
 #![cfg(feature = "ui-test-support")]
+#[path = "support/outcomes.rs"]
+mod outcomes;
+use outcomes::reported_outcome;
 #[path = "support/ui_scene.rs"]
 mod scene;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
@@ -241,10 +244,7 @@ fn ui_invalidations_reap_active_paused_delayed_and_forced_completion() {
                 } else {
                     TweenOutcome::TargetDestroyed
                 };
-                assert_eq!(
-                    handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
-                    expected
-                );
+                assert_eq!(reported_outcome(&mut world, &handle), expected);
             }
         }
     }
@@ -284,12 +284,7 @@ fn ui_type_and_domain_errors_are_native_and_scalar_scale_conflicts_with_vector_s
     .unwrap();
     tick(&mut world, 0.25);
     assert_eq!(
-        uniform
-            .get_snapshot(&world)
-            .unwrap()
-            .result
-            .unwrap()
-            .outcome,
+        reported_outcome(&mut world, &uniform),
         TweenOutcome::Replaced
     );
     assert!(vector.is_active(&world));
@@ -375,10 +370,7 @@ fn ui_axis_preview_restores_the_original_longhand_and_axes_share_property_owners
     .play(&mut world)
     .unwrap();
     tick(&mut world, 0.25);
-    assert_eq!(
-        a.get_snapshot(&world).unwrap().result.unwrap().outcome,
-        TweenOutcome::Replaced
-    );
+    assert_eq!(reported_outcome(&mut world, &a), TweenOutcome::Replaced);
     assert!(b.is_active(&world));
 }
 
@@ -489,7 +481,7 @@ fn overshooting_curves_saturate_css_domains_without_retiring_playback() {
     );
     tick(&mut world, 0.25);
     assert_eq!(
-        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
+        reported_outcome(&mut world, &handle),
         TweenOutcome::Completed
     );
     assert_eq!(

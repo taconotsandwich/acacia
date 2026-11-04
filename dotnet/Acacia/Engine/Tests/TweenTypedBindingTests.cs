@@ -64,6 +64,7 @@ public sealed class TweenTypedBindingTests
             Assert.Equal(nested, TweenBinding<float>.Resolve(id, "Inner.Amount"));
             var settings = new TweenSettings { Clock = TweenClock.Manual };
             var active = Tween.Float(entity, scalar, 10, 1, settings);
+            var activeWait = active.WaitAsync();
             Tween.To(TweenTargets.Component(entity, v2), new Vector2(4), 1, settings);
             Tween.To(TweenTargets.Component(entity, v3), new Vector3(6), 1, settings);
             Tween.To(TweenTargets.Component(entity, v4), Vector4.One, 1, settings);
@@ -83,7 +84,7 @@ public sealed class TweenTypedBindingTests
             active.Pause();
             Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_remove_component(entity.Inner, new ComponentTypeId { Id = (UIntPtr)id }));
             TweenPlugin.Advance(0);
-            Assert.Equal(TweenOutcome.BindingInvalidated, active.GetSnapshot()!.Value.Result!.Value.Outcome);
+            Assert.Equal(TweenOutcome.BindingInvalidated, activeWait.Outcome());
             Assert.Equal(0u, Tween.ActiveCount);
         });
     }

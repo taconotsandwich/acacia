@@ -1,8 +1,11 @@
 #![cfg(feature = "dimension-3d")]
 
+#[path = "support/outcomes.rs"]
+mod outcomes;
 use acacia_ecs::{World, hierarchy::Parent, transform3d::LocalTransform3D};
 use acacia_tween::*;
 use glam::Vec3;
+use outcomes::reported_outcome;
 
 fn entity(world: &mut World) -> acacia_core::Entity {
     let entity = world.spawn();
@@ -68,13 +71,10 @@ fn staged_failure_bursts_preserve_healthy_writes_and_recycled_roots() {
     advance(&mut world, 1.);
     #[cfg(feature = "measurement")]
     assert!(measurement::take().failure_checks < 128 * 16);
+    world.swap_events();
+    assert_eq!(world.read_events::<TweenTerminated>().unwrap().len(), 130);
     assert_eq!(
-        completed
-            .get_snapshot(&world)
-            .unwrap()
-            .result
-            .unwrap()
-            .outcome,
+        reported_outcome(&mut world, &completed),
         TweenOutcome::Completed
     );
     assert_eq!(
@@ -87,12 +87,10 @@ fn staged_failure_bursts_preserve_healthy_writes_and_recycled_roots() {
     );
     for (handle, _) in &failed {
         assert_eq!(
-            handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
+            reported_outcome(&mut world, &handle),
             TweenOutcome::BindingInvalidated
         );
     }
-    world.swap_events();
-    assert_eq!(world.read_events::<TweenTerminated>().unwrap().len(), 130);
     TweenPlugin::drain_callbacks(&mut world);
     world
         .get_component_mut::<LocalTransform3D>(parent)
@@ -105,12 +103,9 @@ fn staged_failure_bursts_preserve_healthy_writes_and_recycled_roots() {
     advance(&mut world, 10.);
     for (next, (old, _)) in replayed.iter().zip(&failed) {
         assert_ne!(next.id(), old.id());
+        assert_eq!(reported_outcome(&mut world, &next), TweenOutcome::Completed);
         assert_eq!(
-            next.get_snapshot(&world).unwrap().result.unwrap().outcome,
-            TweenOutcome::Completed
-        );
-        assert_eq!(
-            old.get_snapshot(&world).unwrap().result.unwrap().outcome,
+            reported_outcome(&mut world, &old),
             TweenOutcome::BindingInvalidated
         );
     }

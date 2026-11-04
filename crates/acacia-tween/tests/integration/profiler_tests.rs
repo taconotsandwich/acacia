@@ -1,3 +1,4 @@
+use crate::outcomes::reported_outcome;
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::{
     TweenCapacity, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenRepeat,
@@ -79,7 +80,11 @@ fn maintenance_and_rejection_are_included_in_total_advance_measurements() {
                 .unwrap();
                 handle.pause(&mut world).unwrap();
                 match outcome {
-                    TweenOutcome::Canceled => handle.request_cancel(),
+                    TweenOutcome::Canceled => {
+                        let token = acacia_tween::TweenCancellationToken::new();
+                        token.cancel();
+                        drop(handle.wait_async(&mut world, Some(&token)).unwrap());
+                    }
                     TweenOutcome::TargetDestroyed => {
                         world.despawn(entity);
                     }
@@ -115,10 +120,7 @@ fn maintenance_and_rejection_are_included_in_total_advance_measurements() {
                 assert_eq!(healthy.get_snapshot(&world).unwrap(), before);
             }
             for (handle, outcome) in retired {
-                assert_eq!(
-                    handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
-                    outcome
-                );
+                assert_eq!(reported_outcome(&mut world, &handle), outcome);
             }
             let spans = acacia_profiler::scope::take_spans();
             for name in ["tween_timeline", "tween_playbacks=1", "tween_retirements=3"] {

@@ -1,4 +1,6 @@
 #![cfg(feature = "dimension-3d")]
+#[path = "support/outcomes.rs"]
+mod outcomes;
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::{
     TweenClip, TweenClock, TweenCurve, TweenCurveInterpolation, TweenCurveKey, TweenEase,
@@ -6,6 +8,7 @@ use acacia_tween::{
     TweenUpdatePhase, runtime,
 };
 use glam::Vec3;
+use outcomes::reported_outcome;
 
 fn world() -> (World, acacia_core::Entity) {
     let mut world = World::new();
@@ -52,7 +55,7 @@ fn punch_captures_at_activation_and_returns_to_that_baseline() {
     handle.complete(&mut world).unwrap();
     assert_eq!(value(&world, e).x, 10.);
     assert_eq!(
-        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
+        reported_outcome(&mut world, &handle),
         TweenOutcome::Completed
     );
 }

@@ -79,12 +79,7 @@ impl Drop for Subscription {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{TweenClip, TweenOutcome, TweenPlugin};
-    use std::{
-        future::Future,
-        pin::Pin,
-        task::{Context, Poll, Waker},
-    };
+    use crate::{TweenClip, TweenOutcome, TweenPlugin, handle::tests::settled};
 
     #[test]
     fn repeated_abandoned_waits_share_playback_owned_subscriptions() {
@@ -99,13 +94,10 @@ mod tests {
         assert_eq!(token.0.lock().unwrap().playbacks.len(), 1);
         assert_eq!(Arc::strong_count(&token.0), 3); // two callers, one subscription
         let second = TweenCancellationToken::new();
-        drop(handle.wait_async(&mut world, Some(&second)).unwrap());
+        let mut wait = handle.wait_async(&mut world, Some(&second)).unwrap();
         second.cancel();
         TweenPlugin::advance_manual(&mut world, 0.).unwrap();
-        assert_eq!(
-            handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
-            TweenOutcome::Canceled
-        );
+        assert_eq!(settled(&mut wait).outcome, TweenOutcome::Canceled);
         assert!(token.0.lock().unwrap().playbacks.is_empty());
         assert_eq!(Arc::strong_count(&token.0), 2);
         assert_eq!(Arc::strong_count(&second.0), 1);
@@ -131,12 +123,8 @@ mod tests {
         assert_eq!(Arc::strong_count(&token.0), 1);
         token.cancel();
         for (index, (_, wait)) in handles.iter_mut().enumerate() {
-            let Poll::Ready(result) = Pin::new(wait).poll(&mut Context::from_waker(Waker::noop()))
-            else {
-                panic!("world destruction settles every wait");
-            };
             assert_eq!(
-                result.outcome,
+                settled(wait).outcome,
                 if index % 2 == 0 {
                     TweenOutcome::Completed
                 } else {

@@ -1,6 +1,9 @@
+#[path = "support/outcomes.rs"]
+mod outcomes;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
 use acacia_ecs::world::World;
 use acacia_tween::{TweenClock, TweenPlugin, TweenUpdatePhase, runtime};
+use outcomes::reported_outcome;
 
 #[global_allocator]
 static ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
@@ -40,7 +43,7 @@ fn indexed_replacement_burst_deduplicates_writers_without_allocations() {
     assert!(incoming.is_active(&world));
     for handle in handles {
         assert_eq!(
-            handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
+            reported_outcome(&mut world, &handle),
             TweenOutcome::Replaced
         );
     }

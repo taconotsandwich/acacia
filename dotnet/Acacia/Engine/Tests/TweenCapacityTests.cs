@@ -106,12 +106,13 @@ public sealed class TweenCapacityTests
         {
             var handle = TweenClip.Callback(() => throw new Exception("overflow callback"))
                 .With(Manual with { Repeat = TweenRepeat.Restart(1_000_000_000) }).Play();
+            var handleWait = handle.WaitAsync();
             var before = handle.GetSnapshot();
             Assert.Throws<TweenException>(() => TweenPlugin.AdvanceManual(0));
             Assert.Throws<TweenException>(handle.Complete);
             Assert.Equal(before, handle.GetSnapshot());
             Assert.Equal(1u, TweenPlugin.Reset().Released);
-            Assert.Equal(TweenOutcome.SessionReset, handle.GetSnapshot()!.Value.Result!.Value.Outcome);
+            Assert.Equal(TweenOutcome.SessionReset, handleWait.Outcome());
             Assert.Equal(default, TweenPlugin.GetStatistics());
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
         });

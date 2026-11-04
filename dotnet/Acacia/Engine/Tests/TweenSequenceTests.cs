@@ -158,7 +158,8 @@ public sealed partial class TweenNativeTimelineTests
             TweenPlugin.Advance(0);
             Assert.Equal(TweenOutcome.Completed, wait.Result.Outcome);
             var replay = sequence.Play(); sequence.Dispose(); TweenPlugin.DrainCompletions();
-            Assert.Equal(TweenOutcome.Killed, replay.GetSnapshot()!.Value.Result!.Value.Outcome);
+            var replayWait = replay.WaitAsync();
+            Assert.Equal(TweenOutcome.Killed, replayWait.Outcome());
             Assert.Throws<ObjectDisposedException>(() => sequence.Play());
         });
     }

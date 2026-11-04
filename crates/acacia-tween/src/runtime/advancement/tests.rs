@@ -1,4 +1,4 @@
-use crate::*;
+use crate::{handle::tests::settled, *};
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use glam::Vec3;
 use std::{
@@ -64,23 +64,16 @@ fn an_owners_retirement_waker_interrupts_the_remaining_claims() {
             terminal,
         }));
         let mut wait = first.wait_async(&mut world, None).unwrap();
+        let mut incoming_wait = incoming.wait_async(&mut world, None).unwrap();
         assert_eq!(
             Pin::new(&mut wait).poll(&mut Context::from_waker(&waker)),
             Poll::Pending
         );
         TweenPlugin::advance_manual(&mut world, 0.).unwrap();
-        assert_eq!(
-            first.get_snapshot(&world).unwrap().result.unwrap().outcome,
-            TweenOutcome::Replaced
-        );
+        assert_eq!(settled(&mut wait).outcome, TweenOutcome::Replaced);
         assert!(second.is_active(&world));
         assert_eq!(
-            incoming
-                .get_snapshot(&world)
-                .unwrap()
-                .result
-                .unwrap()
-                .outcome,
+            settled(&mut incoming_wait).outcome,
             if terminal {
                 TweenOutcome::SessionReset
             } else {
@@ -137,6 +130,7 @@ fn between_phase_interruptions_precede_claims_and_preserve_existing_owners() {
                 terminal,
             }));
             let mut wait = trigger.wait_async(&mut world, None).unwrap();
+            let mut incoming_wait = incoming.wait_async(&mut world, None).unwrap();
             assert_eq!(
                 Pin::new(&mut wait).poll(&mut Context::from_waker(&waker)),
                 Poll::Pending
@@ -147,15 +141,7 @@ fn between_phase_interruptions_precede_claims_and_preserve_existing_owners() {
             } else {
                 TweenOutcome::Canceled
             };
-            assert_eq!(
-                incoming
-                    .get_snapshot(&world)
-                    .unwrap()
-                    .result
-                    .unwrap()
-                    .outcome,
-                outcome
-            );
+            assert_eq!(settled(&mut incoming_wait).outcome, outcome);
             assert!(owner.is_active(&world));
             assert_eq!(owner.get_snapshot(&world).unwrap(), owner_before);
             assert_eq!(

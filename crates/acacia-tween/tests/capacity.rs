@@ -1,8 +1,11 @@
+#[path = "support/outcomes.rs"]
+mod outcomes;
 use acacia_ecs::World;
 use acacia_tween::{
     TweenCapacity, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenRepeat,
     TweenSettings, TweenStatistics, TweenUpdatePhase,
 };
+use outcomes::reported_outcome;
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
@@ -233,7 +236,7 @@ fn zero_duration_billion_callback_cycles_fail_without_iterating_them_all() {
     let report = TweenPlugin::reset(&mut world);
     assert_eq!(report.released, 1);
     assert_eq!(
-        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
+        reported_outcome(&mut world, &handle),
         TweenOutcome::SessionReset
     );
     assert_eq!(

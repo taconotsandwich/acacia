@@ -19,6 +19,7 @@ public sealed partial class TweenNativeTimelineTests
             TweenPlugin.Advance(1);
             Assert.Equal(0, X(a));
             var handle = clip.With(Manual).Play();
+            var handleWait = handle.WaitAsync();
             TweenPlugin.Advance(0.5);
             Assert.Equal(5, X(a));
             Assert.Equal(0, X(b));
@@ -29,7 +30,7 @@ public sealed partial class TweenNativeTimelineTests
             Assert.Equal(10, X(b));
             TweenPlugin.Advance(0.5);
             Assert.Equal(20, X(b));
-            Assert.Equal(TweenOutcome.Completed, handle.GetSnapshot()!.Value.Result!.Value.Outcome);
+            Assert.Equal(TweenOutcome.Completed, handleWait.Outcome());
 
             Move(a, 20).Append(Move(a, 30)).With(Manual).Play();
             TweenPlugin.Advance(1.5);
@@ -76,10 +77,11 @@ public sealed partial class TweenNativeTimelineTests
             TweenPlugin.Initialize(2);
             var entity = Entity();
             var old = Move(entity, 10).With(Manual).Play();
+            var oldWait = old.WaitAsync();
             var next = Move(entity, 20).With(Manual).Play();
             Assert.True(old.IsActive);
             TweenPlugin.Advance(0);
-            Assert.Equal(TweenOutcome.Replaced, old.GetSnapshot()!.Value.Result!.Value.Outcome);
+            Assert.Equal(TweenOutcome.Replaced, oldWait.Outcome());
             old.Kill();
             Assert.True(next.IsActive);
             next.Pause();
@@ -148,7 +150,7 @@ public sealed partial class TweenNativeTimelineTests
             TweenCallbackRegistry.ResetForPlayExit();
             Assert.True(wait.IsCompletedSuccessfully);
             Assert.Equal(TweenOutcome.SessionReset, wait.Result.Outcome);
-            Assert.Equal(TweenOutcome.SessionReset, handle.GetSnapshot()!.Value.Result!.Value.Outcome);
+            Assert.Equal(TweenOutcome.SessionReset, wait.Outcome());
             TweenPlugin.Advance(1);
             Assert.Equal(0, X(entity));
             Assert.Equal(0, calls);
@@ -166,12 +168,13 @@ public sealed partial class TweenNativeTimelineTests
             Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_set_parent(child.Inner, parent.Inner));
             var world = TweenClip.To(TweenTargets.WorldPosition3D(child), Vector3.UnitX * 10, 1,
                 Manual with { Delay = 0.5 }).Play();
+            var worldWait = world.WaitAsync();
             Move(parent, 10).With(Manual).Play();
             TweenPlugin.Advance(0.75);
             Assert.Equal(-1.25f, X(child), 4);
             var local = Move(child, 3).With(Manual).Play();
             TweenPlugin.Advance(0);
-            Assert.Equal(TweenOutcome.Replaced, world.GetSnapshot()!.Value.Result!.Value.Outcome);
+            Assert.Equal(TweenOutcome.Replaced, worldWait.Outcome());
             local.Complete();
             TweenPlugin.DrainCompletions();
             Assert.Equal(3, X(child));
@@ -188,12 +191,13 @@ public sealed partial class TweenNativeTimelineTests
             var infinite = Move(entity, 10).Append(TweenClip.Callback(() => markers++))
                 .With(Manual with { Repeat = TweenRepeat.Forever(TweenCycleMode.Yoyo) }).Play()
                 .OnComplete(() => completions++);
+            var infiniteWait = infinite.WaitAsync();
             TweenPlugin.Advance(1.25);
+            Assert.True(double.IsPositiveInfinity(infinite.GetSnapshot()!.Value.Duration));
             infinite.Complete();
             TweenPlugin.DrainCompletions();
             Assert.Equal(0, X(entity));
-            Assert.Equal(2ul, infinite.GetSnapshot()!.Value.CompletedCycles);
-            Assert.True(double.IsPositiveInfinity(infinite.GetSnapshot()!.Value.Duration));
+            Assert.Equal(2ul, infiniteWait.Settled().CompletedCycles);
             Assert.Equal(1, completions);
             Assert.Equal(1, markers);
             Move(entity, 10).Append(Move(entity, 20).With(new TweenSettings { TimeScale = 0 }))

@@ -1,10 +1,13 @@
 #![cfg(feature = "dimension-3d")]
+#[path = "support/outcomes.rs"]
+mod outcomes;
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::{
     TweenClip, TweenClock, TweenConflictPolicy, TweenOutcome, TweenPlugin, TweenSettings,
     TweenTarget, TweenUpdatePhase, runtime,
 };
 use glam::Vec3;
+use outcomes::{reported_outcome, settled};
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
@@ -63,6 +66,7 @@ fn delayed_claim_preserves_prior_writes_markers_and_the_victims_boundary_time() 
             .play(&mut world)
             .unwrap();
         assert!(prior.is_active(&world) && delayed.is_active(&world));
+        let mut wait = prior.wait_async(&mut world, None).unwrap();
         if small {
             for _ in 0..3 {
                 tick(&mut world, 0.25);
@@ -71,7 +75,7 @@ fn delayed_claim_preserves_prior_writes_markers_and_the_victims_boundary_time() 
             tick(&mut world, 0.75);
         }
         assert!((x(&world, entity) - 8.75).abs() < 1e-5);
-        let result = prior.get_snapshot(&world).unwrap().result.unwrap();
+        let result = settled(&mut wait);
         assert_eq!(result.outcome, TweenOutcome::Replaced);
         assert!((result.elapsed - 0.5).abs() < 1e-12);
         assert_eq!(calls.load(Ordering::Relaxed), 1);
@@ -96,10 +100,7 @@ fn natural_completion_at_activation_boundary_keeps_its_completed_outcome() {
             (old, pending.play(&mut world).unwrap())
         };
         tick(&mut world, 0.75);
-        assert_eq!(
-            old.get_snapshot(&world).unwrap().result.unwrap().outcome,
-            TweenOutcome::Completed
-        );
+        assert_eq!(reported_outcome(&mut world, &old), TweenOutcome::Completed);
         assert!(new.is_active(&world));
         assert!((x(&world, entity) - 8.75).abs() < 1e-5);
     }
@@ -122,7 +123,7 @@ fn rejected_deferred_claim_has_an_outcome_and_does_not_replace_the_owner() {
     assert!(reject.is_active(&world) && owner.is_active(&world));
     tick(&mut world, 0.5);
     assert_eq!(
-        reject.get_snapshot(&world).unwrap().result.unwrap().outcome,
+        reported_outcome(&mut world, &reject),
         TweenOutcome::ConflictRejected
     );
     assert!(owner.is_active(&world));
@@ -159,12 +160,7 @@ fn rejection_preserves_all_coexisting_owners_and_their_ordered_writes() {
     assert!(first.is_active(&world) && second.is_active(&world));
     assert_eq!(x(&world, entity), 5.);
     assert_eq!(
-        rejected
-            .get_snapshot(&world)
-            .unwrap()
-            .result
-            .unwrap()
-            .outcome,
+        reported_outcome(&mut world, &rejected),
         TweenOutcome::ConflictRejected
     );
 }
@@ -186,10 +182,7 @@ fn seek_claims_only_reached_fields_and_captures_their_actual_start() {
     assert_eq!(x(&world, entity), 2.5);
     assert!(prior.is_active(&world));
     next.seek(&mut world, 1.5).unwrap();
-    assert_eq!(
-        prior.get_snapshot(&world).unwrap().result.unwrap().outcome,
-        TweenOutcome::Replaced
-    );
+    assert_eq!(reported_outcome(&mut world, &prior), TweenOutcome::Replaced);
     assert_eq!(x(&world, entity), 6.25);
     next.seek(&mut world, 0.).unwrap();
     assert_eq!(x(&world, entity), 2.5);
@@ -212,10 +205,7 @@ fn a_final_zero_duration_child_claims_and_writes_before_the_root_completes() {
         .play(&mut world)
         .unwrap();
     tick(&mut world, 0.75);
-    assert_eq!(
-        old.get_snapshot(&world).unwrap().result.unwrap().outcome,
-        TweenOutcome::Completed
-    );
+    assert_eq!(reported_outcome(&mut world, &old), TweenOutcome::Completed);
     assert!(next.is_active(&world));
     assert!((x(&world, entity) - 12.5).abs() < 1e-5);
 }
@@ -350,7 +340,7 @@ fn final_world_values_follow_parent_changes_at_the_same_boundary() {
     let handle = clip.play(&mut world).unwrap();
     tick(&mut world, 1.);
     assert_eq!(
-        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
+        reported_outcome(&mut world, &handle),
         TweenOutcome::Completed
     );
     assert_eq!(x(&world, parent), 100.);

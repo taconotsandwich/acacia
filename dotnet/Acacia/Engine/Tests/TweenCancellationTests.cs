@@ -12,6 +12,7 @@ public sealed class TweenCancellationTests
         WithWorld(() =>
         {
             var handle = TweenClip.Delay(10).Play();
+            var handleWait = handle.WaitAsync();
             using var first = new CancellationTokenSource();
             using var second = new CancellationTokenSource();
             var pending = handle.WaitAsync(first.Token);
@@ -29,7 +30,7 @@ public sealed class TweenCancellationTests
             Assert.Equal(TweenOutcome.Canceled, pending.Result.Outcome);
             Assert.Equal(default, TweenPlugin.GetStatistics());
             first.Cancel();
-            Assert.Equal(TweenOutcome.Canceled, handle.GetSnapshot()!.Value.Result!.Value.Outcome);
+            Assert.Equal(TweenOutcome.Canceled, handleWait.Outcome());
         });
     }
 
@@ -39,13 +40,14 @@ public sealed class TweenCancellationTests
         WithWorld(() =>
         {
             var handle = TweenClip.Delay(10).Play();
+            var handleWait = handle.WaitAsync();
             var tokenSource = AttachAbandonedWait(handle);
             GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
             Assert.True(tokenSource.IsAlive);
             handle.Kill();
             GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
             Assert.False(tokenSource.IsAlive);
-            Assert.Equal(TweenOutcome.Killed, handle.GetSnapshot()!.Value.Result!.Value.Outcome);
+            Assert.Equal(TweenOutcome.Killed, handleWait.Outcome());
         });
     }
 
