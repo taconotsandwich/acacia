@@ -117,7 +117,7 @@ impl MixerPanel {
     }
 }
 
-fn resolved_buses() -> Result<Vec<AudioBusEntry>, String> {
+pub(super) fn resolved_buses() -> Result<Vec<AudioBusEntry>, String> {
     let context = EditorContext::current()?;
     let root = context.project_root().ok_or("No project is open")?;
     load_audio_bus_config(&root.join(MIXER_SETTINGS_PATH)).map_err(|error| error.to_string())

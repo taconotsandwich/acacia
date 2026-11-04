@@ -5,6 +5,8 @@ mod output;
 mod output_panel;
 mod panel;
 mod plans;
+mod routing;
+mod routing_panel;
 
 use acacia_editor_rs::{EditorGui, EditorWindow, WindowHandle, editor_window};
 
@@ -15,6 +17,11 @@ pub use output_panel::set_output_host;
 pub use panel::MIXER_DATA_TYPE;
 pub use plans::{
     MASTER_BUS, load_mixer, plan_add_bus, plan_remove_bus, plan_rename_bus, plan_set_volume,
+};
+pub use routing::{
+    BusUse, Routing, SendChoice, parse_tap, plan_add_send, plan_add_vca, plan_clear_sidechain,
+    plan_remove_send, plan_remove_vca, plan_set_parent, plan_set_send, plan_set_sidechain,
+    plan_set_vca_member, removal_consequences, routing_problems,
 };
 
 /// The settings category of the project's mixer.

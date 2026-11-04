@@ -6,6 +6,7 @@ use acacia_audio::{
     AudioStreamBuffering,
 };
 
+use crate::document::FieldEdit;
 use crate::mixer::output::{
     OutputChoice, OutputEntry, OutputHost, Trial, actual_text, buffering_text, devices_text,
     fallback_text, plan_output_settings, requested_text, try_output,
@@ -176,7 +177,7 @@ fn a_rejected_choice_reaches_neither_the_device_nor_the_file() {
 }
 
 #[test]
-fn a_blank_device_means_the_default_and_a_backend_cannot_be_cleared_by_an_edit() {
+fn a_blank_device_means_the_default_and_a_blank_backend_takes_the_key_out() {
     let text = MIXER.replacen(
         "[[buses]]",
         "output_backend = \"coreaudio\"\n\n[[buses]]",
@@ -199,8 +200,10 @@ fn a_blank_device_means_the_default_and_a_backend_cannot_be_cleared_by_an_edit()
     }
     .choice(&authored)
     .unwrap();
-    let refused = plan_output_settings(&text, &cleared).unwrap_err();
-    assert!(refused.contains("output_backend"), "{refused}");
+    assert_eq!(
+        plan_output_settings(&text, &cleared).unwrap(),
+        vec![FieldEdit::set("output_backend", "")]
+    );
 }
 
 #[test]

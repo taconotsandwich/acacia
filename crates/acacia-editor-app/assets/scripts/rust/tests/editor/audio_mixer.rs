@@ -2,6 +2,8 @@
 
 #[path = "audio_mixer/output.rs"]
 mod output;
+#[path = "audio_mixer/routing.rs"]
+mod routing;
 
 use acacia_ui::UiDocumentStore;
 
@@ -13,6 +15,7 @@ const MIXER_PATH: &str = "settings/project/audio_mixer.acaciadata";
 const DIAGNOSTICS: &str = "audio-doc-diagnostics";
 const NEXT_PANEL: &str = "audio-doc-next-panel";
 const UNDO: &str = "audio-doc-undo";
+const REDO: &str = "audio-doc-redo";
 
 /// The mixer window on the project's mixer settings, showing its first panel.
 fn mixer_editor() -> Documents {

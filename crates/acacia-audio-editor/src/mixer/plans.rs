@@ -4,7 +4,7 @@
 
 use acacia_app::{AuthoringSettingsProvider, SettingsProvider};
 use acacia_audio::AudioConfig;
-use acacia_audio::config::RetiredBusConfig;
+use acacia_audio::config::{BusConfig, RetiredBusConfig};
 use acacia_bindgen::audio_bus_gen::{AudioBusEntry, next_available_project_bus_id};
 
 use crate::document::{FieldEdit, MIXER_SETTINGS_PATH};
@@ -21,7 +21,7 @@ pub fn load_mixer(text: &str) -> Result<AudioConfig, String> {
 
 /// A file with no `buses` key means the default buses, and an array can only
 /// be appended to as `[[buses]]` tables once the file holds some.
-fn declared_mixer(text: &str) -> Result<AudioConfig, String> {
+pub(super) fn declared_mixer(text: &str) -> Result<AudioConfig, String> {
     let table = acacia_app::decode_authored_settings_table(text.as_bytes())?;
     if !table.contains_key("buses") {
         return Err(format!(
@@ -31,14 +31,14 @@ fn declared_mixer(text: &str) -> Result<AudioConfig, String> {
     load_mixer(text)
 }
 
-fn checked(config: &AudioConfig) -> Result<(), String> {
+pub(super) fn checked(config: &AudioConfig) -> Result<(), String> {
     config
         .to_value_table()
         .map(|_| ())
         .map_err(|error| error.to_string())
 }
 
-fn bus_index(config: &AudioConfig, bus: &str) -> Result<usize, String> {
+pub(super) fn bus_index(config: &AudioConfig, bus: &str) -> Result<usize, String> {
     config
         .buses
         .iter()
@@ -139,9 +139,63 @@ pub fn plan_rename_bus(text: &str, bus: &str, name: &str) -> Result<Vec<FieldEdi
     Ok(edits)
 }
 
+/// What in the mixer still names `bus`, each as a phrase.
+pub(super) fn named_by(config: &AudioConfig, bus: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    for declared in &config.buses {
+        if declared.parent.as_deref() == Some(bus) {
+            names.push(format!("the parent of '{}'", declared.name));
+        }
+        if declared
+            .sidechain
+            .as_ref()
+            .is_some_and(|sidechain| sidechain.key_bus == bus)
+        {
+            names.push(format!("the sidechain of '{}'", declared.name));
+        }
+    }
+    for send in &config.sends {
+        if send.source == bus || send.target == bus {
+            names.push(format!(
+                "a send from '{}' to '{}'",
+                send.source, send.target
+            ));
+        }
+    }
+    for retired in &config.retired_buses {
+        if retired.replacement.as_deref() == Some(bus) {
+            names.push(format!("a retired bus, id {}", retired.id));
+        }
+    }
+    names
+}
+
+/// The bus `bus` feeds, by its `parent` or by the path in its name.
+pub(super) fn parent_of(bus: &BusConfig) -> &str {
+    bus.parent
+        .as_deref()
+        .or_else(|| bus.name.rsplit_once('/').map(|(parent, _)| parent))
+        .unwrap_or(MASTER_BUS)
+}
+
+/// The id removing `declared` retires, and the bus its sound then goes to.
+/// `resolved` holds the ids the file gives its buses.
+pub(super) fn removal_of(
+    declared: &BusConfig,
+    resolved: &[AudioBusEntry],
+) -> Result<(u32, String), String> {
+    let id = resolved
+        .iter()
+        .find(|entry| entry.name == declared.name)
+        .map(|entry| entry.id)
+        .ok_or_else(|| format!("Bus '{}' resolves to no id.", declared.name))?;
+    Ok((id, parent_of(declared).to_string()))
+}
+
 /// Remove `bus`, which nothing else in the mixer may name, and retire its id:
 /// `resolved` holds the ids the file gives its buses. Sound routed to the id
-/// goes where the bus fed.
+/// goes where the bus fed. The last bus leaves an empty list behind, because a
+/// file with no list means the default buses.
 pub fn plan_remove_bus(
     text: &str,
     resolved: &[AudioBusEntry],
@@ -149,43 +203,11 @@ pub fn plan_remove_bus(
 ) -> Result<Vec<FieldEdit>, String> {
     let mut config = declared_mixer(text)?;
     let index = bus_index(&config, bus)?;
-    let named = |by: &str| format!("Bus '{bus}' is still named by {by}.");
-    if let Some(child) = config
-        .buses
-        .iter()
-        .find(|declared| declared.parent.as_deref() == Some(bus))
-    {
-        return Err(named(&format!("the parent of '{}'", child.name)));
+    if let Some(by) = named_by(&config, bus).first() {
+        return Err(format!("Bus '{bus}' is still named by {by}."));
     }
-    if let Some(keyed) = config.buses.iter().find(|declared| {
-        declared
-            .sidechain
-            .as_ref()
-            .is_some_and(|sidechain| sidechain.key_bus == bus)
-    }) {
-        return Err(named(&format!("the sidechain of '{}'", keyed.name)));
-    }
-    if config
-        .sends
-        .iter()
-        .any(|send| send.source == bus || send.target == bus)
-    {
-        return Err(named("a send"));
-    }
-    if config
-        .retired_buses
-        .iter()
-        .any(|retired| retired.replacement.as_deref() == Some(bus))
-    {
-        return Err(named("a retired bus"));
-    }
-    let id = resolved
-        .iter()
-        .find(|entry| entry.name == bus)
-        .map(|entry| entry.id)
-        .ok_or_else(|| format!("Bus '{bus}' resolves to no id."))?;
-    let removed = config.buses.remove(index);
-    let replacement = removed.parent.unwrap_or_else(|| MASTER_BUS.to_string());
+    let (id, replacement) = removal_of(&config.buses[index], resolved)?;
+    config.buses.remove(index);
     let retired = config.retired_buses.len();
     config.retired_buses.push(RetiredBusConfig {
         id,
@@ -193,16 +215,20 @@ pub fn plan_remove_bus(
         replacement: Some(replacement.clone()),
     });
     checked(&config)?;
-    Ok(vec![
-        FieldEdit::Remove {
-            path: "buses".into(),
-            index,
-        },
+    let mut edits = vec![FieldEdit::Remove {
+        path: "buses".into(),
+        index,
+    }];
+    if config.buses.is_empty() {
+        edits.push(FieldEdit::set("buses", "[]"));
+    }
+    edits.extend([
         FieldEdit::Add {
             path: "retired_buses".into(),
         },
         FieldEdit::set(format!("retired_buses[{retired}].id"), id.to_string()),
         FieldEdit::set(format!("retired_buses[{retired}].name"), bus),
         FieldEdit::set(format!("retired_buses[{retired}].replacement"), replacement),
-    ])
+    ]);
+    Ok(edits)
 }

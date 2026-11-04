@@ -224,13 +224,13 @@ pub fn plan_output_settings(text: &str, choice: &OutputChoice) -> Result<Vec<Fie
     if choice.backend != was.backend {
         edits.push(FieldEdit::set(
             "output_backend",
-            backend_text("output_backend", choice.backend)?,
+            backend_text(choice.backend),
         ));
     }
     if choice.fallback != was.fallback {
         edits.push(FieldEdit::set(
             "output_fallback_backend",
-            backend_text("output_fallback_backend", choice.fallback)?,
+            backend_text(choice.fallback),
         ));
     }
     if choice.sample_rate != was.sample_rate {
@@ -248,10 +248,9 @@ pub fn plan_output_settings(text: &str, choice: &OutputChoice) -> Result<Vec<Fie
     Ok(edits)
 }
 
-fn backend_text(key: &str, backend: Option<AudioBackend>) -> Result<&'static str, String> {
-    backend
-        .map(AudioBackend::id)
-        .ok_or_else(|| format!("A settings edit cannot clear {key}. Remove the key from the file."))
+/// A blank edit takes the key out of the file.
+fn backend_text(backend: Option<AudioBackend>) -> &'static str {
+    backend.map_or("", AudioBackend::id)
 }
 
 fn backend_label(backend: Option<AudioBackend>, absent: &str) -> String {

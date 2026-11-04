@@ -8,6 +8,8 @@ use crate::mixer::{load_mixer, plan_add_bus, plan_remove_bus, plan_rename_bus, p
 
 #[path = "mixer/output.rs"]
 mod output;
+#[path = "mixer/routing.rs"]
+mod routing;
 
 const MIXER: &str = r#"type = "AudioMixerSettings"
 

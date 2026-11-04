@@ -205,17 +205,36 @@ pub fn clamp_to_range(value: f64, range: &SettingsRange) -> f64 {
     value.clamp(range.min, range.max)
 }
 
+/// Whether a new element leaves `field` out and a blank edit removes it. Empty
+/// `variants` is how a schema says so: [`SettingsFieldDef`] has no flag for it,
+/// and nothing reads the variants of a field that is not an enum.
+pub fn is_optional_settings_field(field: &SettingsFieldDef) -> bool {
+    field.variants.as_ref().is_some_and(Vec::is_empty)
+}
+
+/// The value that removes the key it is set at. `acacia_binary::Value` has no
+/// null, and no parser makes an empty datetime, so nothing read can equal it.
+pub(crate) fn absent_settings_value() -> acacia_binary::Value {
+    acacia_binary::Value::Datetime(String::new())
+}
+
 /// Validate and normalize a scalar `value` for `field`, applying the field type's
 /// parse rules and the optional [`SettingsRange`] clamp. Returns the value to
 /// write into the TOML document, or an error message on a parse failure.
-/// Bool/enum/string fields pass through (enum membership is *not* enforced here
-/// so an empty value can clear the row); only numeric fields parse and clamp.
-/// Lists and records change through their elements and fields.
+/// Bool/enum/string fields pass through (enum membership is *not* enforced here);
+/// only numeric fields parse and clamp. An empty value removes an enum or an
+/// optional field. Lists and records change through their elements and fields,
+/// but `[]` empties a list and `{}` gives a record its defaults.
 pub fn normalize_scalar_value(
     field: &SettingsFieldDef,
     value: &str,
 ) -> Result<acacia_binary::Value, String> {
     let trimmed = value.trim();
+    if trimmed.is_empty()
+        && (is_optional_settings_field(field) || field.field_type == SettingsFieldType::Enum)
+    {
+        return Ok(absent_settings_value());
+    }
     match field.field_type {
         SettingsFieldType::Bool => {
             let parsed: bool = trimmed
@@ -253,7 +272,11 @@ pub fn normalize_scalar_value(
         }
         SettingsFieldType::Vec2 => Ok(float_array(parse_float_list(trimmed, 2)?)),
         SettingsFieldType::Vec3 => Ok(float_array(parse_float_list(trimmed, 3)?)),
+        SettingsFieldType::List { .. } if trimmed == "[]" => {
+            Ok(acacia_binary::Value::Array(Vec::new()))
+        }
         SettingsFieldType::List { .. } => Err("a list changes through its elements".to_string()),
+        SettingsFieldType::Record { .. } if trimmed == "{}" => Ok(default_settings_value(field)),
         SettingsFieldType::Record { .. } => Err("a record changes through its fields".to_string()),
     }
 }
@@ -276,7 +299,8 @@ pub(crate) fn settings_field_at<'a>(
     Some(field)
 }
 
-/// The value a new element of the settings `field` starts with.
+/// The value a new element of the settings `field` starts with: a record leaves
+/// out its optional fields.
 pub(crate) fn default_settings_value(field: &SettingsFieldDef) -> acacia_binary::Value {
     match &field.field_type {
         SettingsFieldType::Bool => acacia_binary::Value::Boolean(false),
@@ -308,6 +332,7 @@ pub(crate) fn default_settings_value(field: &SettingsFieldDef) -> acacia_binary:
         SettingsFieldType::Record { fields } => acacia_binary::Value::Table(
             fields
                 .iter()
+                .filter(|field| !is_optional_settings_field(field))
                 .map(|field| (field.key.clone(), default_settings_value(field)))
                 .collect(),
         ),
@@ -351,3 +376,7 @@ fn parse_float_list(value: &str, expected: usize) -> Result<Vec<f64>, String> {
 #[cfg(test)]
 #[path = "tests/settings_fields/mod.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/settings_fields/optional_field.rs"]
+mod optional_field_tests;

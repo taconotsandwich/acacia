@@ -1,6 +1,5 @@
-//! The mixer window over project settings. `AudioConfig` declares no fields
-//! for the buses yet, so the route refuses them in a real editor; these tests
-//! give the category the shape the commands need.
+//! The mixer window over project settings, on a category holding only the shape
+//! the commands need.
 
 use super::*;
 use acacia_app::{SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsSection};
@@ -63,7 +62,7 @@ fn mixer_category() -> SettingsCategory {
 
 fn with_mixer_schema(session: &mut EditorSession) {
     let mut categories = acacia_editor_host::project_init::project_settings_categories();
-    // The build's own category, when it has one, does not declare the buses.
+    // In place of the build's own category, which declares more than these use.
     categories.retain(|category| category.key != "audio_mixer");
     categories.push(mixer_category());
     session.set_settings_categories(categories);
@@ -201,8 +200,8 @@ fn a_mixer_changed_outside_the_editor_is_not_overwritten() {
     editor.stop();
 }
 
-/// What a real editor does today: the route refuses bus paths, the window says
-/// so, and nothing is written.
+/// On the build's own category: a command the mixer refuses shows, nothing is
+/// written, and the window still answers.
 #[test]
 fn a_refused_settings_edit_shows_and_leaves_the_window_usable() {
     let _turn = managed_session_turn();
@@ -210,16 +209,16 @@ fn a_refused_settings_edit_shows_and_leaves_the_window_usable() {
     editor.settle("the mixer presents its buses", |editor| {
         editor.shown("mixer-buses").contains("Music")
     });
-    editor.type_into("mixer-bus-new-name", "Voice");
+    editor.type_into("mixer-bus-new-name", "Music");
     editor.click("mixer-add-bus");
     editor.settle("the refusal shows", |editor| {
-        !editor.shown(DIAGNOSTICS).is_empty()
+        editor.shown(DIAGNOSTICS).contains("duplicate")
     });
     assert_eq!(editor.disk(MIXER_PATH), MIXER);
     editor.type_into("mixer-bus-new-name", "");
     editor.click("mixer-add-bus");
     editor.settle("a further command is answered", |editor| {
-        editor.shown(DIAGNOSTICS).contains("name")
+        editor.shown(DIAGNOSTICS).contains("empty")
     });
     assert_eq!(editor.disk(MIXER_PATH), MIXER);
     editor.stop();

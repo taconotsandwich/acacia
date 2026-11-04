@@ -21,6 +21,8 @@ pub fn db_to_linear(db: f32) -> f32 {
 }
 
 mod mixer;
+#[cfg(any(feature = "authoring", test))]
+mod mixer_schema;
 mod output;
 mod table;
 pub use mixer::{
@@ -561,6 +563,7 @@ impl AuthoringSettingsProvider for AudioConfig {
                     ],
                 },
                 output_rows_section(),
+                mixer_schema::section(),
             ],
         }
     }
