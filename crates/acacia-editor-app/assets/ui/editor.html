@@ -16,6 +16,9 @@
       </div>
     </div>
   </ui-template>
+  <ui-template name="timeline-track-type-option">
+    <button id="timeline-track-type-option" class="timeline-type-option" data-action="timeline-track-type-option" data-item-key="$key" data-bind-class="$item.state" focusable="false"><label data-bind-text="$item.label"></label></button>
+  </ui-template>
   <ui-template name="timeline-tick">
     <div id="timeline-tick" class="timeline-tick" data-item-key="$key"><label data-bind-text="$item.label"></label></div>
   </ui-template>
@@ -358,6 +361,7 @@
           <div class="panel-scope scope-header"><label data-bind-text="timeline-title"></label><label data-bind-text="timeline-context"></label></div>
           <div class="timeline-toolbar">
             <label data-bind-text="timeline-status"></label>
+            <button id="timeline-track-type" class="timeline-type-combo" data-action="timeline-track-type" data-bind-visible="timeline-selected" data-bind-enabled="timeline-editable" focusable="false" accessibility-label="Track type"><label id="timeline-track-type-value" data-bind-text="timeline-track-type-label"></label><img src="project://assets/ui/icons/chevron-down.png"><ui-use component="tooltip" text="Type of the next track"></ui-use></button>
             <button id="timeline-add-track" class="flat-button" data-action="timeline-add-track" data-bind-visible="timeline-selected" data-bind-enabled="timeline-editable" focusable="false"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Track</label><ui-use component="tooltip" text="Append a new track"></ui-use></button>
             <button id="timeline-add-clip" class="flat-button" data-action="timeline-add-clip" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-add-clip" focusable="false"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Clip</label><ui-use component="tooltip" text="Append a clip to the selected track"></ui-use></button>
             <button id="timeline-remove-clip" class="flat-button timeline-icon destructive" data-action="timeline-remove-clip" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-remove-clip" focusable="false" accessibility-label="Remove selected clip"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Remove selected clip"></ui-use></button>
@@ -456,6 +460,9 @@
       </div>
     </context-menu>
     <ui-use component="build-target-popup"></ui-use>
+    <context-menu id="timeline-track-type-popup" class="timeline-type-popup" popup-placement="bottom" popup-alignment="start" popup-offset="4">
+      <div id="timeline-track-type-options" data-items="timeline-track-types" data-item-template="timeline-track-type-option"></div>
+    </context-menu>
     <ui-use component="game-profile-popup"></ui-use>
     <ui-use component="game-custom-popup"></ui-use>
   </div>

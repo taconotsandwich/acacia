@@ -37,7 +37,7 @@ impl EditorSession {
     }
 
     /// Sample the selected timeline at scrub time `time` (seconds) into the
-    /// transform edits its tracks drive at that instant. Read-only: it drives the
+    /// edits its tracks produce at that instant. Read-only: it drives the
     /// edit-time scrub preview without mutating authoring state or the asset file
     /// (M4). Returns an empty vector when the selection is not a timeline.
     #[cfg(feature = "editor-package-acacia-timeline")]
@@ -207,6 +207,29 @@ impl EditorSession {
             )
         });
         self.commit_timeline_edit(outcome, "Trim timeline clip failed")
+    }
+
+    /// Change one field of a clip's payload through its track's descriptor.
+    pub fn timeline_edit_clip_payload(
+        &mut self,
+        asset_id: &str,
+        track_id: &str,
+        clip_id: &str,
+        field: &str,
+        value: &str,
+    ) -> EditorCommandResult {
+        let outcome = self.project_import_service().and_then(|service| {
+            project::timeline_edit_clip_payload(
+                &service,
+                &mut self.workspace.state,
+                asset_id,
+                track_id,
+                clip_id,
+                field,
+                value,
+            )
+        });
+        self.commit_timeline_edit(outcome, "Edit timeline clip failed")
     }
 
     /// Add a marker of type `type_name` to the timeline.

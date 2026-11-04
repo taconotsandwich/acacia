@@ -5,8 +5,10 @@ use crate::state::EditorState;
 use super::super::asset_document::AssetDocument;
 use super::super::is_timeline_type;
 use super::super::{AssetFilesystemOperation, EditorProjectError};
+use super::descriptor::{timeline_edit_clip_in, timeline_parse_clip_field_key};
 
-/// Set the timeline field `field_key` of the opened timeline `document`.
+/// Set the timeline field `field_key` of the opened timeline `document`: its
+/// `duration`, or a payload field of one clip, which that clip's descriptor edits.
 pub(in crate::project) fn set_project_timeline_field_journaled(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -15,6 +17,15 @@ pub(in crate::project) fn set_project_timeline_field_journaled(
     field_key: &str,
     value: &str,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    if let Some((track, clip, field)) = timeline_parse_clip_field_key(field_key) {
+        return document.edit(
+            service,
+            state,
+            format!("Edit timeline clip {clip}"),
+            None,
+            |document| timeline_edit_clip_in(document, asset_id, track, clip, field, value),
+        );
+    }
     if field_key != "duration" {
         return Err(EditorProjectError::UnknownTimelineField(
             field_key.to_string(),

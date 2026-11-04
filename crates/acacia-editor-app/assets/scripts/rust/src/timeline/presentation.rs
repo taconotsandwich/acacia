@@ -109,6 +109,34 @@ impl Timeline {
             }),
         );
 
+        let offered = view
+            .map(|view| view.track_types.as_slice())
+            .unwrap_or_default();
+        let picked = view.map_or("", |view| self.picked_type(view));
+        text(commands, document, "timeline-track-type-label", picked);
+        collections.publish(
+            commands,
+            document,
+            "timeline-track-types",
+            offered
+                .iter()
+                .map(|offer| {
+                    UiCollectionRow::new(offer)
+                        .text("label", offer)
+                        .text("state", if offer == picked { "current" } else { "" })
+                })
+                .collect(),
+        );
+        if !editable {
+            self.list.close();
+        }
+        self.list.show(
+            commands,
+            elements.get("timeline-track-type"),
+            elements.get("timeline-track-type-popup"),
+            offered.len(),
+        );
+
         let scale = self.scale(snapshot);
         let lane_height = acacia_editor_theme::LANE_HEIGHT;
         let mut geometry = BTreeMap::<String, Vec<(&str, f32)>>::new();
@@ -208,7 +236,8 @@ impl Timeline {
                             ("width", (duration * scale).max(3.0)),
                         ],
                     );
-                    Some(UiCollectionRow::new(key).text("label", &clip.id).text(
+                    let label = clip.payload.first().map_or(&clip.id, |row| &row.value);
+                    Some(UiCollectionRow::new(key).text("label", label).text(
                         "class",
                         if selection.clip == clip.id && selection.track == clip.track_id {
                             "selected"

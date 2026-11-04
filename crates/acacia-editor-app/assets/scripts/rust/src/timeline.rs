@@ -1,11 +1,11 @@
-use acacia_editor::state::EditorPanelSnapshot;
+use acacia_editor::state::{EditorPanelSnapshot, TimelinePanelView};
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiPresentationSnapshot};
 use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton};
 use acacia_ui_controls::TimeSpanDrag;
 use acacia_window::{WindowId, WindowInputFrames};
 
-use crate::{collection_elements::CollectionElements, elements::Elements};
+use crate::{collection_elements::CollectionElements, combo::ComboList, elements::Elements};
 
 mod presentation;
 
@@ -27,6 +27,8 @@ pub struct Timeline {
     context: String,
     capture: Option<Capture>,
     access: Vec<(UiElementId, bool)>,
+    list: ComboList,
+    track_type: String,
 }
 
 impl Timeline {
@@ -100,6 +102,24 @@ impl Timeline {
         ) {
             return Some(self.cancel(session));
         }
+        match (event.authored_id(), event.what()) {
+            ("timeline-track-type", (UiEventId::Command, UiEventPhase::End)) => {
+                self.list.ask(event, None);
+                return Some(Ok(()));
+            }
+            ("timeline-track-type-popup", (UiEventId::Popup, UiEventPhase::End)) => {
+                self.list.close();
+                return Some(Ok(()));
+            }
+            ("timeline-track-type-option", (UiEventId::Command, UiEventPhase::End)) => {
+                self.list.close();
+                if let Some(key) = event.item_text_key() {
+                    self.track_type = key.to_owned();
+                }
+                return Some(Ok(()));
+            }
+            _ => {}
+        }
         let snapshot = session.read().snapshot;
         if self.bounds[2] <= 0.0 || self.context != snapshot.timeline_selection.context {
             return Some(self.cancel(session));
@@ -107,7 +127,11 @@ impl Timeline {
         if event.what() == (UiEventId::Command, UiEventPhase::End) {
             let result = match event.authored_id() {
                 "timeline-add-track" => {
-                    session.command(|session| session.timeline_add_default_track())
+                    let picked = snapshot
+                        .timeline_panel
+                        .as_ref()
+                        .map_or(String::new(), |view| self.picked_type(view).to_owned());
+                    session.command(move |session| session.timeline_add_track_of_type(&picked))
                 }
                 "timeline-add-clip" => session.command(|session| session.timeline_append_clip()),
                 "timeline-remove-clip" => {
@@ -192,6 +216,16 @@ impl Timeline {
             }
             _ => None,
         }
+    }
+
+    /// The type `+ Track` adds: the one picked while it is still on offer, or
+    /// else the first the timeline offers.
+    fn picked_type<'a>(&'a self, view: &'a TimelinePanelView) -> &'a str {
+        view.track_types
+            .iter()
+            .find(|offered| **offered == self.track_type)
+            .or(view.track_types.first())
+            .map_or("", String::as_str)
     }
 
     fn scale(&self, snapshot: &EditorPanelSnapshot) -> f32 {

@@ -1,11 +1,14 @@
+use super::InspectorField;
+
 /// One track of the selected timeline, for the read-only Timeline panel. Mirrors
 /// a `[[tracks]]` table in the timeline `.acaciadata` document.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TimelineTrackView {
     pub id: String,
     pub name: String,
-    /// The track's `type` (e.g. `TransformPosition`), one of the bindgen-emitted
-    /// built-in track types; empty when the document omits it.
+    /// The track's `type`: one of the bindgen-emitted built-in track types such
+    /// as `TransformPosition`, or a registered one; empty when the document omits
+    /// it.
     pub type_name: String,
     /// The authored timeline binding slot this track targets. Empty means the
     /// track is intentionally unbound and cannot drive runtime preview/playback
@@ -28,6 +31,9 @@ pub struct TimelineClipView {
     pub track_id: String,
     pub start: f64,
     pub duration: f64,
+    /// What a registered track's descriptor shows of this clip, keyed for the
+    /// inspector. Empty on a transform track.
+    pub payload: Vec<InspectorField>,
 }
 
 /// The selected timeline context parsed for the Timeline panel. `None` in
@@ -45,9 +51,12 @@ pub struct TimelinePanelView {
     pub status_label: String,
     /// Whether structural timeline authoring commands apply to this selection.
     pub editable: bool,
-    /// Whether playback/scrub controls can drive a live bound instance. Asset-only
-    /// timelines are editable but have no runtime bindings.
+    /// Whether playback/scrub controls can drive a live bound instance or preview
+    /// a registered track. A timeline asset of transform tracks alone is editable
+    /// but has no runtime bindings.
     pub playback_enabled: bool,
+    /// The types a new track can be: the transform tracks, then the registered.
+    pub track_types: Vec<String>,
     pub duration: f32,
     pub tracks: Vec<TimelineTrackView>,
     pub clips: Vec<TimelineClipView>,
@@ -103,11 +112,11 @@ pub struct AnimationPanelView {
     pub lanes: Vec<AnimationLaneView>,
 }
 
-/// One transform value a timeline produces at a scrub time, ready to overlay
-/// onto a scene node. Each variant is the bound node's complete local pose for
-/// that component (the transform binders set, not add, the sampled value), in
-/// the same local space the C# `Transform3D.Local*` binders write -- matching the
-/// on-disk curve units the runtime applies.
+/// One value a timeline produces at a scrub time. A transform variant is ready to
+/// overlay onto a scene node: the bound node's complete local pose for that
+/// component (the transform binders set, not add, the sampled value), in the same
+/// local space the C# `Transform3D.Local*` binders write -- matching the on-disk
+/// curve units the runtime applies.
 #[derive(Clone, Debug, PartialEq)]
 pub enum TimelineSampleValue {
     /// Local position `[x, y, z]` (a `TransformPosition` track).
@@ -116,11 +125,21 @@ pub enum TimelineSampleValue {
     Rotation([f32; 4]),
     /// Local scale `[x, y, z]` (a `TransformScale` track).
     Scale([f32; 3]),
+    /// What a registered track's descriptor reported for its clip under the
+    /// playhead. It moves no transform.
+    Track {
+        type_name: String,
+        track: String,
+        clip: String,
+        local_time: f32,
+        value: String,
+    },
 }
 
 /// A single timeline-sampled edit: the value a track contributes to its bound
 /// node at a scrub time. `node` is the binding slot id, which the editor encodes
-/// as the target scene node's name. Produced by
+/// as the target scene node's name; a registered track may have none, and then it
+/// is empty. Produced by
 /// `crate::project::sample_selected_timeline` and overlaid onto the editor's
 /// preview scene non-destructively (the authoring state is never mutated).
 #[derive(Clone, Debug, PartialEq)]

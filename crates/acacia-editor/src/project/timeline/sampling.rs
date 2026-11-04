@@ -8,6 +8,7 @@ use crate::state::{EditorState, TimelineSampleEdit, TimelineSampleValue};
 
 use super::super::paths::open_project_dir_from_state;
 use super::super::{is_timeline_type, read_data_document};
+use super::descriptor::{TimelineTrackDescriptor, timeline_track_descriptor};
 use super::timeline_number;
 
 /// A clip parsed for sampling: its placement on the lane plus the value curve.
@@ -317,13 +318,54 @@ fn timeline_pool_for<'pools, P: Default>(
     }
 }
 
-/// Sample every transform track of a parsed timeline document at `time`, pooling
-/// all same-`(node, component)` tracks exactly like the C# runtime's
-/// `TimelineBlendCoordinator` -- position/scale take a weighted Vec3 mean, rotation
-/// a chained weighted slerp in document (track-then-clip) order -- so two tracks
-/// driving the same transform component of one node blend in the preview the way
-/// they do at runtime instead of last-write-wins. Yields at most one edit per
-/// `(node, component)`. Muted tracks and tracks without a binding are skipped.
+/// What a registered track reports at `time`: one edit for each clip under the
+/// playhead whose descriptor samples it.
+fn timeline_descriptor_samples(
+    descriptor: &dyn TimelineTrackDescriptor,
+    track: &acacia_binary::Table,
+    clips: &[acacia_binary::Value],
+    time: f32,
+) -> Vec<TimelineSampleEdit> {
+    let text = |table: &acacia_binary::Table, key: &str| {
+        table
+            .get(key)
+            .and_then(acacia_binary::Value::as_str)
+            .unwrap_or_default()
+            .to_string()
+    };
+    clips
+        .iter()
+        .filter_map(acacia_binary::Value::as_table)
+        .filter_map(|clip| {
+            let (start, duration, speed, ..) = timeline_sample_clip_timing(clip);
+            if !timeline_clip_is_active(start, duration, time) {
+                return None;
+            }
+            let local_time = timeline_clip_local_time(start, duration, speed, time);
+            Some(TimelineSampleEdit {
+                node: text(track, "binding"),
+                value: TimelineSampleValue::Track {
+                    type_name: descriptor.type_name().to_string(),
+                    track: text(track, "id"),
+                    clip: text(clip, "id"),
+                    local_time,
+                    value: descriptor.sample_clip(clip, local_time)?,
+                },
+            })
+        })
+        .collect()
+}
+
+/// Sample every track of a parsed timeline document at `time`. A registered track
+/// reports through its descriptor, bound or not, one edit per clip under the
+/// playhead. Transform tracks pool all same-`(node, component)` tracks exactly like
+/// the C# runtime's `TimelineBlendCoordinator` -- position/scale take a weighted
+/// Vec3 mean, rotation a chained weighted slerp in document (track-then-clip) order
+/// -- so two tracks driving the same transform component of one node blend in the
+/// preview the way they do at runtime instead of last-write-wins, yielding at most
+/// one edit per `(node, component)`; a transform track without a binding is skipped.
+/// Muted tracks are skipped, and so is a type with no descriptor in this process,
+/// whose clips stay in the document for a session that has one.
 pub(in crate::project) fn sample_timeline_table(
     table: &acacia_binary::Table,
     time: f32,
@@ -335,6 +377,7 @@ pub(in crate::project) fn sample_timeline_table(
     let mut positions: Vec<(String, TimelineVec3Pool)> = Vec::new();
     let mut scales: Vec<(String, TimelineVec3Pool)> = Vec::new();
     let mut rotations: Vec<(String, TimelineQuatPool)> = Vec::new();
+    let mut registered = Vec::new();
     for track_value in tracks {
         let Some(track) = track_value.as_table() else {
             continue;
@@ -346,17 +389,26 @@ pub(in crate::project) fn sample_timeline_table(
         {
             continue;
         }
-        let Some(node) = track.get("binding").and_then(acacia_binary::Value::as_str) else {
-            continue;
-        };
         let Some(clips) = track.get("clips").and_then(acacia_binary::Value::as_array) else {
             continue;
         };
-        match track
+        let type_name = track
             .get("type")
             .and_then(acacia_binary::Value::as_str)
-            .unwrap_or_default()
-        {
+            .unwrap_or_default();
+        if let Some(descriptor) = timeline_track_descriptor(type_name) {
+            registered.extend(timeline_descriptor_samples(
+                descriptor.as_ref(),
+                track,
+                clips,
+                time,
+            ));
+            continue;
+        }
+        let Some(node) = track.get("binding").and_then(acacia_binary::Value::as_str) else {
+            continue;
+        };
+        match type_name {
             "TransformPosition" => {
                 let pool = timeline_pool_for(&mut positions, node);
                 for (value, weight) in timeline_vec3_contributions(clips, time) {
@@ -375,6 +427,7 @@ pub(in crate::project) fn sample_timeline_table(
                     pool.add(value, weight);
                 }
             }
+            // A type no one in this process describes previews nothing.
             _ => {}
         }
     }
@@ -402,11 +455,12 @@ pub(in crate::project) fn sample_timeline_table(
             });
         }
     }
+    edits.extend(registered);
     edits
 }
 
 /// Sample the currently selected timeline asset at scrub time `time` (seconds),
-/// returning the transform edits its tracks drive. Returns an empty vector when
+/// returning the edits its tracks produce. Returns an empty vector when
 /// the selection is not a timeline `.acaciadata` or cannot be read. Read-only:
 /// it never mutates the editor state or the asset file.
 pub(crate) fn sample_selected_timeline(state: &EditorState, time: f32) -> Vec<TimelineSampleEdit> {
@@ -465,6 +519,7 @@ pub(crate) fn apply_timeline_sample(scene: &mut NodeFile, edits: &[TimelineSampl
                 TimelineSampleValue::Position(position) => transform.position = *position,
                 TimelineSampleValue::Rotation(rotation) => transform.rotation = *rotation,
                 TimelineSampleValue::Scale(scale) => transform.scale = *scale,
+                TimelineSampleValue::Track { .. } => {}
             }
         }
     }

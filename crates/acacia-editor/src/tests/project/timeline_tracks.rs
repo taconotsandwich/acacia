@@ -3,10 +3,11 @@
 
 use super::*;
 use crate::project::timeline::{
-    TimelineClipContext, TimelineTrackDescriptor, register_timeline_track,
-    timeline_edit_clip_payload,
+    TimelineClipContext, TimelineClipTable, TimelineTrackDescriptor, register_timeline_track,
+    timeline_edit_clip_payload, timeline_inspector_fields, timeline_track_types,
 };
 use crate::session::EditorSession;
+use crate::state::InspectorField;
 use acacia_ui_controls::TimeSpanDrag;
 use std::path::Path;
 use std::sync::Arc;
@@ -40,6 +41,72 @@ impl TimelineTrackDescriptor for CueTrack {
         }
         Ok(())
     }
+}
+
+/// A test track that shows its clips' `cue` and reports it under the playhead.
+struct PreviewTrack(&'static str);
+
+impl TimelineTrackDescriptor for PreviewTrack {
+    fn type_name(&self) -> &str {
+        self.0
+    }
+
+    fn new_clip(&self, _context: &TimelineClipContext<'_>) -> Result<toml_edit::Table, String> {
+        let mut payload = toml_edit::Table::new();
+        payload["cue"] = toml_edit::value("hit");
+        Ok(payload)
+    }
+
+    fn edit_clip(
+        &self,
+        clip: &mut toml_edit::Table,
+        field: &str,
+        value: &str,
+    ) -> Result<(), String> {
+        if field != "cue" {
+            return Err(format!("no field '{field}'"));
+        }
+        clip["cue"] = toml_edit::value(value);
+        Ok(())
+    }
+
+    fn clip_fields(&self, clip: &TimelineClipTable) -> Vec<InspectorField> {
+        let cue = clip
+            .get("cue")
+            .and_then(acacia_binary::Value::as_str)
+            .unwrap_or_default();
+        let mut row = InspectorField::new("", "Cue", cue);
+        row.editable = true;
+        row.field_key = "cue".to_string();
+        row.editor_kind = "text".to_string();
+        vec![row]
+    }
+
+    fn sample_clip(&self, clip: &TimelineClipTable, _local_time: f32) -> Option<String> {
+        clip.get("cue")
+            .and_then(acacia_binary::Value::as_str)
+            .map(str::to_string)
+    }
+}
+
+/// A session on a new project with a timeline selected, and that timeline's id,
+/// project directory and registry path.
+fn session_with_timeline() -> (tempfile::TempDir, EditorSession, String, PathBuf, String) {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("timeline-tracks");
+    let (mut session, _) = EditorSession::create_project(&project, None).unwrap();
+    let (created, path) = session.create_timeline("Shot", 8.0);
+    assert!(created.is_success(), "{created:?}");
+    let path = path.unwrap();
+    let id = session
+        .snapshot()
+        .assets
+        .into_iter()
+        .find(|asset| asset.path == path)
+        .unwrap()
+        .id;
+    assert!(session.select_asset(&id).is_success());
+    (temp, session, id, project, path)
 }
 
 fn document(source: &Path) -> toml_edit::DocumentMut {
@@ -236,9 +303,11 @@ fn a_registered_track_uses_the_timeline_gestures_and_reopens() {
         "nothing left to commit"
     );
 
-    // Scrubbing over it moves the playhead and drives no transform.
-    assert_eq!(session.scrub_timeline(start as f32).playhead, start as f32);
-    assert!(session.sample_selected_timeline(start as f32).is_empty());
+    // A track that declares no sampling previews nothing: the playhead moves over
+    // its clip and no value comes back.
+    let inside = start as f32 + 0.5;
+    assert_eq!(session.scrub_timeline(inside).playhead, inside);
+    assert!(session.sample_selected_timeline(inside).is_empty());
     assert_eq!(
         std::fs::read(&source).unwrap(),
         before,
@@ -281,4 +350,270 @@ fn a_registered_track_uses_the_timeline_gestures_and_reopens() {
         "the payload stayed"
     );
     assert_eq!(std::fs::read(&source).unwrap(), marked);
+}
+
+#[test]
+fn a_registered_track_samples_through_its_descriptor() {
+    register_timeline_track(Arc::new(PreviewTrack("TestCueSampled"))).unwrap();
+    register_timeline_track(Arc::new(CueTrack("TestCueSilent"))).unwrap();
+    let document = r#"
+type = "Timeline"
+duration = 8.0
+
+[[tracks]]
+id = "lift"
+type = "TransformPosition"
+binding = "Cube"
+
+[[tracks.clips]]
+id = "l0"
+start = 0.0
+duration = 4.0
+interpolation = "Linear"
+keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0, 4.0, 0.0] }]
+
+[[tracks]]
+id = "cues"
+type = "TestCueSampled"
+
+[[tracks.clips]]
+id = "before"
+start = 0.0
+duration = 1.0
+cue = "a"
+
+[[tracks.clips]]
+id = "under"
+start = 1.5
+duration = 2.0
+speed = 2.0
+cue = "b"
+
+[[tracks]]
+id = "muted"
+type = "TestCueSampled"
+muted = true
+
+[[tracks.clips]]
+id = "m0"
+start = 0.0
+duration = 8.0
+cue = "c"
+
+[[tracks]]
+id = "silent"
+type = "TestCueSilent"
+
+[[tracks.clips]]
+id = "s0"
+start = 0.0
+duration = 8.0
+cue = "d"
+
+[[tracks]]
+id = "unloaded"
+type = "TestCueNotRegistered"
+binding = "Cube"
+
+[[tracks.clips]]
+id = "u0"
+start = 0.0
+duration = 8.0
+cue = "e"
+"#;
+    let table = toml::from_str::<acacia_binary::Table>(document).unwrap();
+    let edits = sample_timeline_table(&table, 2.0);
+    assert_eq!(edits.len(), 2, "{edits:?}");
+    assert!(matches!(edits[0].value, TimelineSampleValue::Position(_)));
+    assert_eq!(edits[1].node, "", "the track has no binding");
+    assert_eq!(
+        edits[1].value,
+        TimelineSampleValue::Track {
+            type_name: "TestCueSampled".to_string(),
+            track: "cues".to_string(),
+            clip: "under".to_string(),
+            local_time: 1.0,
+            value: "b".to_string(),
+        }
+    );
+    assert!(
+        sample_timeline_table(&table, 3.5)
+            .iter()
+            .all(|edit| matches!(edit.value, TimelineSampleValue::Position(_))),
+        "a clip's end is past its span"
+    );
+}
+
+#[test]
+fn a_sampled_track_moves_no_transform() {
+    let transform = acacia_node::TransformData3D {
+        position: [1.0, 2.0, 3.0],
+        rotation: [0.0, 0.0, 0.0, 1.0],
+        scale: [1.0, 1.0, 1.0],
+    };
+    let mut scene = NodeFile {
+        header: NodeHeader {
+            id: Uuid::from_u128(0x1),
+            name: "Scene".to_string(),
+            format_version: 1,
+            settings: NodeSettings::default(),
+        },
+        nodes: vec![scene_node("Cube", Some(transform.clone()))],
+    };
+    apply_timeline_sample(
+        &mut scene,
+        &[TimelineSampleEdit {
+            node: "Cube".to_string(),
+            value: TimelineSampleValue::Track {
+                type_name: "TestCue".to_string(),
+                track: "cues".to_string(),
+                clip: "c0".to_string(),
+                local_time: 0.5,
+                value: "hit".to_string(),
+            },
+        }],
+    );
+    assert_eq!(scene.nodes[0].transform_3d.as_ref(), Some(&transform));
+}
+
+#[test]
+fn a_registered_clip_shows_its_payload_and_edits_with_history() {
+    register_timeline_track(Arc::new(PreviewTrack("TestCueInspected"))).unwrap();
+    let (_temp, mut session, id, project, path) = session_with_timeline();
+    let source = project.join(&path);
+    assert!(
+        session
+            .timeline_add_track_of_type("TestCueInspected")
+            .is_success()
+    );
+    assert!(session.timeline_append_clip().is_success());
+    let view = session.snapshot().timeline_panel.unwrap();
+    let (track, clip) = (view.tracks[0].id.clone(), view.clips[0].id.clone());
+    let row = view.clips[0].payload[0].clone();
+    assert_eq!(row.group, format!("Clip {clip}"));
+    assert_eq!(row.name, "Cue");
+    assert_eq!(row.value, "hit");
+    assert!(row.editable);
+    assert_eq!(row.field_key, format!("tracks[{track}].clips[{clip}].cue"));
+    assert!(timeline_inspector_fields(&project, &path).contains(&row));
+
+    // The row's key takes an edit through the inspector's route to `edit_clip`.
+    let added = std::fs::read(&source).unwrap();
+    let inspected = session.set_asset_field(&id, &row.field_key, "boom");
+    assert!(inspected.is_success(), "{inspected:?}");
+    let payload = |session: &EditorSession| {
+        session.snapshot().timeline_panel.unwrap().clips[0].payload[0]
+            .value
+            .clone()
+    };
+    assert_eq!(payload(&session), "boom");
+    let inspected = std::fs::read(&source).unwrap();
+    assert!(session.undo().is_success());
+    assert_eq!(std::fs::read(&source).unwrap(), added);
+    assert!(session.redo().is_success());
+    assert_eq!(std::fs::read(&source).unwrap(), inspected);
+
+    // The session's own method journals the same way.
+    let edited = session.timeline_edit_clip_payload(&id, &track, &clip, "cue", "crash");
+    assert!(edited.is_success(), "{edited:?}");
+    assert_eq!(payload(&session), "crash");
+    let edited = std::fs::read(&source).unwrap();
+    assert!(session.undo().is_success());
+    assert_eq!(std::fs::read(&source).unwrap(), inspected);
+    assert!(session.redo().is_success());
+    assert_eq!(std::fs::read(&source).unwrap(), edited);
+
+    // A field the descriptor refuses, and a key that names no field, write nothing.
+    let refused = session.timeline_edit_clip_payload(&id, &track, &clip, "volume", "1");
+    assert!(!refused.is_success(), "{refused:?}");
+    assert!(!session.set_asset_field(&id, "tracks[x]", "1").is_success());
+    assert_eq!(std::fs::read(&source).unwrap(), edited);
+    assert!(session.set_asset_field(&id, "duration", "9").is_success());
+    assert_eq!(session.snapshot().timeline_panel.unwrap().duration, 9.0);
+}
+
+#[test]
+fn a_locked_track_shows_its_payload_read_only() {
+    register_timeline_track(Arc::new(PreviewTrack("TestCueLocked"))).unwrap();
+    let document = r#"
+[[tracks]]
+id = "cues"
+type = "TestCueLocked"
+locked = true
+
+[[tracks.clips]]
+id = "c0"
+start = 0.0
+duration = 1.0
+cue = "hit"
+"#;
+    let table = toml::from_str::<acacia_binary::Table>(document).unwrap();
+    let (_, clips) = parse_timeline_tracks(&table);
+    assert_eq!(clips[0].payload[0].value, "hit");
+    assert!(!clips[0].payload[0].editable);
+}
+
+#[test]
+fn a_track_type_comes_from_the_transform_tracks_then_the_registered() {
+    register_timeline_track(Arc::new(CueTrack("TestCueListed"))).unwrap();
+    let types = timeline_track_types();
+    assert_eq!(
+        types[..3],
+        ["TransformPosition", "TransformScale", "TransformRotation"]
+    );
+    assert!(types[3..].iter().any(|ty| ty == "TestCueListed"));
+    let (_temp, session, _, _, _) = session_with_timeline();
+    let view = session.snapshot().timeline_panel.unwrap();
+    assert!(view.track_types.iter().any(|ty| ty == "TestCueListed"));
+    assert_eq!(view.track_types[0], "TransformPosition");
+}
+
+#[test]
+fn adding_a_registered_track_selects_it_and_turns_scrubbing_on() {
+    register_timeline_track(Arc::new(CueTrack("TestCueSelected"))).unwrap();
+    let (_temp, mut session, ..) = session_with_timeline();
+    let selected = |session: &EditorSession| session.snapshot().timeline_selection.track;
+    let track_at = |session: &EditorSession, index: usize| {
+        session.snapshot().timeline_panel.unwrap().tracks[index]
+            .id
+            .clone()
+    };
+
+    // Transform tracks stay as they were: no scrubbing, and an add keeps the track
+    // the panel already has.
+    for _ in 0..2 {
+        assert!(session.timeline_add_default_track().is_success());
+    }
+    let view = session.snapshot().timeline_panel.unwrap();
+    assert_eq!(view.tracks[1].type_name, "TransformPosition");
+    assert!(!view.playback_enabled);
+    assert_eq!(
+        view.status_label,
+        "Editable timeline asset; no live bindings selected"
+    );
+    let first = track_at(&session, 0);
+    assert_eq!(selected(&session), first);
+
+    // The first registered track turns scrubbing on and is the selection after.
+    assert!(
+        session
+            .timeline_add_track_of_type("TestCueSelected")
+            .is_success()
+    );
+    let registered = track_at(&session, 2);
+    assert!(session.snapshot().timeline_panel.unwrap().playback_enabled);
+    assert_eq!(selected(&session), registered);
+    assert!(session.timeline_append_clip().is_success());
+    let view = session.snapshot().timeline_panel.unwrap();
+    assert_eq!(view.clips[0].track_id, registered);
+
+    // A further transform add leaves it selected; a further registered add moves on.
+    assert!(session.timeline_add_default_track().is_success());
+    assert_eq!(selected(&session), registered);
+    assert!(
+        session
+            .timeline_add_track_of_type("TestCueSelected")
+            .is_success()
+    );
+    assert_eq!(selected(&session), track_at(&session, 4));
 }

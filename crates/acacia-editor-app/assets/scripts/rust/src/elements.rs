@@ -87,6 +87,8 @@ impl Elements {
             "profiler-spans",
             "build-target",
             "build-target-popup",
+            "timeline-track-type",
+            "timeline-track-type-popup",
             "timeline-ruler",
             "timeline-tracks",
             "timeline-ticks",

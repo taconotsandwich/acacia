@@ -251,6 +251,13 @@ use timeline::parse_timeline_tracks;
 #[cfg(all(test, feature = "editor-package-acacia-timeline"))]
 use timeline::sample_timeline_table;
 #[cfg(feature = "editor-package-acacia-timeline")]
+pub(crate) use timeline::timeline_track_is_registered;
+#[cfg(feature = "editor-package-acacia-timeline")]
+pub use timeline::{
+    TimelineClipContext, TimelineClipTable, TimelineTrackDescriptor, register_timeline_track,
+    timeline_edit_clip_payload, timeline_track_types,
+};
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub(crate) use timeline::{
     apply_timeline_sample, sample_selected_timeline, selected_timeline_view,
 };

@@ -6,13 +6,39 @@ use crate::state::{
 
 use super::super::paths::open_project_dir_from_state;
 use super::super::{is_timeline_type, read_data_document};
+use super::descriptor::{
+    TimelineClipTable, TimelineTrackDescriptor, timeline_clip_field_key, timeline_track_descriptor,
+    timeline_track_types,
+};
 use super::{timeline_number, timeline_number_f64};
+
+/// The rows a clip's descriptor shows, placed under the clip and keyed so that an
+/// edit finds its way back to this clip. A locked track's rows only read.
+fn timeline_clip_payload(
+    descriptor: &dyn TimelineTrackDescriptor,
+    clip: &TimelineClipTable,
+    track_id: &str,
+    clip_id: &str,
+    locked: bool,
+) -> Vec<InspectorField> {
+    descriptor
+        .clip_fields(clip)
+        .into_iter()
+        .map(|mut row| {
+            row.group = format!("Clip {clip_id}");
+            row.field_key = timeline_clip_field_key(track_id, clip_id, &row.field_key);
+            row.editable &= !locked;
+            row
+        })
+        .collect()
+}
 
 /// Parse the `[[tracks]]` structure out of a timeline `.acaciadata` document
 /// table into flat track and clip lists (clips carry their lane's track id). Each
 /// track reads `id`/`name`/`type`/`muted`/`locked`; each clip reads
-/// `id`/`start`/`duration`. Shared by the Timeline inspector counts and the
-/// Timeline panel view so both see exactly the same structure.
+/// `id`/`start`/`duration`, and a clip on a registered track also what its
+/// descriptor shows. Shared by the Timeline inspector and the Timeline panel view
+/// so both see exactly the same structure.
 pub(in crate::project) fn parse_timeline_tracks(
     table: &acacia_binary::Table,
 ) -> (Vec<TimelineTrackView>, Vec<TimelineClipView>) {
@@ -36,6 +62,14 @@ pub(in crate::project) fn parse_timeline_tracks(
         } else {
             id
         };
+        let locked = track
+            .get("locked")
+            .and_then(acacia_binary::Value::as_bool)
+            .unwrap_or(false);
+        let descriptor = track
+            .get("type")
+            .and_then(acacia_binary::Value::as_str)
+            .and_then(timeline_track_descriptor);
         // Count only clips we actually surface (table entries), so the gutter
         // badge agrees with the clip list and the inspector's "Clips" total even
         // when a hand-edited document mixes non-table junk into the `clips` array.
@@ -45,15 +79,18 @@ pub(in crate::project) fn parse_timeline_tracks(
                 let Some(clip) = clip_value.as_table() else {
                     continue;
                 };
+                let clip_id = clip
+                    .get("id")
+                    .and_then(acacia_binary::Value::as_str)
+                    .unwrap_or_default();
                 clips.push(TimelineClipView {
-                    id: clip
-                        .get("id")
-                        .and_then(acacia_binary::Value::as_str)
-                        .unwrap_or_default()
-                        .to_string(),
+                    id: clip_id.to_string(),
                     track_id: lane_id.clone(),
                     start: timeline_number_f64(clip.get("start")),
                     duration: timeline_number_f64(clip.get("duration")),
+                    payload: descriptor.as_deref().map_or_else(Vec::new, |descriptor| {
+                        timeline_clip_payload(descriptor, clip, &lane_id, clip_id, locked)
+                    }),
                 });
             }
         }
@@ -86,21 +123,18 @@ pub(in crate::project) fn parse_timeline_tracks(
                 .get("muted")
                 .and_then(acacia_binary::Value::as_bool)
                 .unwrap_or(false),
-            locked: track
-                .get("locked")
-                .and_then(acacia_binary::Value::as_bool)
-                .unwrap_or(false),
+            locked,
             clip_count: clips.len() - clips_before,
         });
     }
     (tracks, clips)
 }
 
-/// Build the read-only "Timeline" inspector section for a timeline `.acaciadata`
-/// (an editable `duration` row plus track/clip/marker/group counts). The fields
-/// live at the top level of the data envelope, beside the `type = "Timeline"`
-/// header. Returns no rows for any non-timeline asset so the generic Asset/Data
-/// sections own those.
+/// Build the "Timeline" inspector section for a timeline `.acaciadata` (an
+/// editable `duration` row plus track/clip/marker/group counts), then a section
+/// for each clip whose descriptor shows a payload. The fields live at the top
+/// level of the data envelope, beside the `type = "Timeline"` header. Returns no
+/// rows for any non-timeline asset so the generic Asset/Data sections own those.
 pub(in crate::project) fn timeline_inspector_fields(
     project_dir: &Path,
     registry_path: &str,
@@ -128,14 +162,16 @@ pub(in crate::project) fn timeline_inspector_fields(
     duration_row.field_key = "duration".to_string();
     duration_row.editor_kind = "text".to_string();
 
-    vec![
+    let mut rows = vec![
         InspectorField::new("Timeline", "Status", "Ready"),
         duration_row,
         InspectorField::new("Timeline", "Tracks", tracks.len().to_string()),
         InspectorField::new("Timeline", "Clips", clips.len().to_string()),
         InspectorField::new("Timeline", "Markers", markers.to_string()),
         InspectorField::new("Timeline", "Groups", groups.to_string()),
-    ]
+    ];
+    rows.extend(clips.into_iter().flat_map(|clip| clip.payload));
+    rows
 }
 
 fn selected_timeline_asset_view(
@@ -147,13 +183,24 @@ fn selected_timeline_asset_view(
         return None;
     }
     let (tracks, clips) = parse_timeline_tracks(&table);
+    // A registered track previews without a live binding, so it can be scrubbed
+    // where a transform track, which needs a bound instance, cannot.
+    let previews = tracks
+        .iter()
+        .any(|track| timeline_track_descriptor(&track.type_name).is_some());
     Some(TimelinePanelView {
         asset_id: asset.id.clone(),
         asset_name: asset.name.clone(),
         context_label: "Timeline Asset".to_string(),
-        status_label: "Editable timeline asset; no live bindings selected".to_string(),
+        status_label: if previews {
+            "Editable timeline asset; scrubbing previews its registered tracks"
+        } else {
+            "Editable timeline asset; no live bindings selected"
+        }
+        .to_string(),
         editable: true,
-        playback_enabled: false,
+        playback_enabled: previews,
+        track_types: timeline_track_types(),
         duration: timeline_number(table.get("duration")),
         tracks,
         clips,

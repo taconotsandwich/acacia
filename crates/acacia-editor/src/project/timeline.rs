@@ -1,7 +1,4 @@
 #[cfg(feature = "editor-package-acacia-timeline")]
-use std::sync::{Arc, PoisonError, RwLock};
-
-#[cfg(feature = "editor-package-acacia-timeline")]
 use crate::state::EditorState;
 #[cfg(feature = "editor-package-acacia-timeline")]
 use acacia_import::ProjectImportService;
@@ -23,6 +20,9 @@ const TIMELINE_SCHEMA_V1: &str = "acacia.timeline.v1";
 #[path = "timeline/defaults.rs"]
 mod defaults;
 #[cfg(feature = "editor-package-acacia-timeline")]
+#[path = "timeline/descriptor.rs"]
+mod descriptor;
+#[cfg(feature = "editor-package-acacia-timeline")]
 #[path = "timeline/document.rs"]
 mod document;
 #[cfg(feature = "editor-package-acacia-timeline")]
@@ -35,6 +35,15 @@ mod view;
 use defaults::{
     timeline_apply_default_keyframes, timeline_default_binding_target,
     timeline_ensure_binding_slot, timeline_scene_transforms,
+};
+#[cfg(feature = "editor-package-acacia-timeline")]
+use descriptor::timeline_apply_descriptor_payload;
+#[cfg(feature = "editor-package-acacia-timeline")]
+pub(crate) use descriptor::timeline_track_is_registered;
+#[cfg(feature = "editor-package-acacia-timeline")]
+pub use descriptor::{
+    TimelineClipContext, TimelineClipTable, TimelineTrackDescriptor, register_timeline_track,
+    timeline_edit_clip_payload, timeline_track_types,
 };
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub(super) use document::set_project_timeline_field_journaled;
@@ -53,175 +62,6 @@ pub(super) use view::parse_timeline_tracks;
 pub(crate) use view::selected_timeline_view;
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub(super) use view::timeline_inspector_fields;
-
-/// What a kind of track adds to the timeline. The document, the ruler,
-/// selection, move and trim gestures, markers and history hold for any track, so
-/// a descriptor supplies only what a clip of its track carries.
-#[cfg(feature = "editor-package-acacia-timeline")]
-#[cfg_attr(not(test), allow(dead_code))]
-pub trait TimelineTrackDescriptor: Send + Sync {
-    /// The track `type` this describes, as the document spells it.
-    fn type_name(&self) -> &str;
-    /// The keys a new clip starts with besides its `id` and timing. The strict
-    /// runtime loader rejects a clip with no payload, so this may not be empty.
-    fn new_clip(&self, context: &TimelineClipContext<'_>) -> Result<toml_edit::Table, String>;
-    /// Change one field of a clip's payload. A refusal leaves the document as
-    /// it was, and so does an edit that reaches the clip's `id` or timing.
-    fn edit_clip(
-        &self,
-        clip: &mut toml_edit::Table,
-        field: &str,
-        value: &str,
-    ) -> Result<(), String>;
-}
-
-/// What a new clip is created for.
-#[cfg(feature = "editor-package-acacia-timeline")]
-#[cfg_attr(not(test), allow(dead_code))]
-pub struct TimelineClipContext<'a> {
-    /// The binding slot of the clip's track.
-    pub binding: Option<&'a str>,
-    pub duration: f64,
-}
-
-#[cfg(feature = "editor-package-acacia-timeline")]
-const TIMELINE_TRANSFORM_TRACKS: [&str; 3] =
-    ["TransformPosition", "TransformScale", "TransformRotation"];
-
-/// The keys of a clip that belong to the timeline, not to its track.
-#[cfg(feature = "editor-package-acacia-timeline")]
-const TIMELINE_CLIP_KEYS: [&str; 3] = ["id", "start", "duration"];
-
-#[cfg(feature = "editor-package-acacia-timeline")]
-static TIMELINE_TRACKS: RwLock<Vec<Arc<dyn TimelineTrackDescriptor>>> = RwLock::new(Vec::new());
-
-/// Teach the timeline a track `type`. The transform tracks are built in, and a
-/// type has one descriptor.
-#[cfg(feature = "editor-package-acacia-timeline")]
-#[cfg_attr(not(test), allow(dead_code))]
-pub fn register_timeline_track(
-    descriptor: Arc<dyn TimelineTrackDescriptor>,
-) -> Result<(), EditorProjectError> {
-    let type_name = descriptor.type_name();
-    if type_name.trim().is_empty() || TIMELINE_TRANSFORM_TRACKS.contains(&type_name) {
-        return Err(EditorProjectError::InvalidTimelineEdit(format!(
-            "cannot register a track descriptor for type '{type_name}'"
-        )));
-    }
-    let mut tracks = TIMELINE_TRACKS
-        .write()
-        .unwrap_or_else(PoisonError::into_inner);
-    if tracks.iter().any(|track| track.type_name() == type_name) {
-        return Err(EditorProjectError::InvalidTimelineEdit(format!(
-            "track type '{type_name}' already has a descriptor"
-        )));
-    }
-    tracks.push(descriptor);
-    Ok(())
-}
-
-#[cfg(feature = "editor-package-acacia-timeline")]
-fn timeline_track_descriptor(type_name: &str) -> Option<Arc<dyn TimelineTrackDescriptor>> {
-    TIMELINE_TRACKS
-        .read()
-        .unwrap_or_else(PoisonError::into_inner)
-        .iter()
-        .find(|track| track.type_name() == type_name)
-        .cloned()
-}
-
-/// Fill a new clip on a track with a descriptor. A track without one is refused
-/// rather than given a payload-less clip the strict runtime loader would reject.
-#[cfg(feature = "editor-package-acacia-timeline")]
-fn timeline_apply_descriptor_payload(
-    clip: &mut toml_edit::Table,
-    track_type: &str,
-    binding: Option<&str>,
-    duration: f64,
-) -> Result<(), EditorProjectError> {
-    let refused = |reason: String| {
-        EditorProjectError::InvalidTimelineEdit(format!(
-            "cannot author a clip on track type '{track_type}': {reason}"
-        ))
-    };
-    let descriptor = timeline_track_descriptor(track_type).ok_or_else(|| {
-        refused("it is not a transform track and no descriptor is registered for it".into())
-    })?;
-    let payload = descriptor
-        .new_clip(&TimelineClipContext { binding, duration })
-        .map_err(&refused)?;
-    if payload.is_empty() {
-        return Err(refused("its descriptor gave the clip no payload".into()));
-    }
-    for (key, item) in payload.iter() {
-        if TIMELINE_CLIP_KEYS.contains(&key) {
-            return Err(refused(format!("its descriptor wrote the clip's '{key}'")));
-        }
-        clip[key] = item.clone();
-    }
-    Ok(())
-}
-
-/// Change one field of a clip's payload through its track's descriptor.
-#[cfg(feature = "editor-package-acacia-timeline")]
-#[cfg_attr(not(test), allow(dead_code))]
-pub fn timeline_edit_clip_payload(
-    service: &ProjectImportService,
-    state: &mut EditorState,
-    asset_id: &str,
-    track_id: &str,
-    clip_id: &str,
-    field: &str,
-    value: &str,
-) -> Result<AssetFilesystemOperation, EditorProjectError> {
-    let asset = asset_id.to_string();
-    let track_key = track_id.to_string();
-    let clip_key = clip_id.to_string();
-    edit_timeline_document_journaled(
-        service,
-        state,
-        asset_id,
-        format!("Edit timeline clip {clip_id}"),
-        move |document| {
-            let tracks = timeline_array_of_tables(document.as_table_mut(), "tracks")?;
-            let track_type = timeline_find_track(tracks, &track_key)
-                .and_then(|index| tracks.get(index))
-                .and_then(|track| track.get("type"))
-                .and_then(toml_edit::Item::as_str)
-                .unwrap_or_default()
-                .to_string();
-            let refused = |reason: String| {
-                EditorProjectError::InvalidTimelineEdit(format!(
-                    "cannot edit clip '{clip_key}' on track type '{track_type}': {reason}"
-                ))
-            };
-            let descriptor = timeline_track_descriptor(&track_type);
-            let mut edited = Ok(());
-            timeline_with_clip(document, &asset, &track_key, &clip_key, |clip| {
-                edited = match &descriptor {
-                    None => Err("no descriptor is registered for it".to_string()),
-                    Some(descriptor) => {
-                        let timing = timeline_clip_timing(clip);
-                        descriptor.edit_clip(clip, field, value).and_then(|()| {
-                            (timeline_clip_timing(clip) == timing)
-                                .then_some(())
-                                .ok_or_else(|| {
-                                    "its descriptor changed the clip's id or timing".to_string()
-                                })
-                        })
-                    }
-                };
-            })?;
-            edited.map_err(refused)
-        },
-    )
-}
-
-#[cfg(feature = "editor-package-acacia-timeline")]
-#[cfg_attr(not(test), allow(dead_code))]
-fn timeline_clip_timing(clip: &toml_edit::Table) -> [Option<String>; 3] {
-    TIMELINE_CLIP_KEYS.map(|key| clip.get(key).map(ToString::to_string))
-}
 
 /// Create an empty timeline asset at `assets/timelines/<name>.acaciadata`.
 ///

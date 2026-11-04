@@ -11,6 +11,7 @@ fn snapshot() -> EditorPanelSnapshot {
         status_label: String::new(),
         editable: true,
         playback_enabled: true,
+        track_types: Vec::new(),
         duration: 10.0,
         tracks: vec![TimelineTrackView {
             id: "track".into(),
@@ -27,6 +28,7 @@ fn snapshot() -> EditorPanelSnapshot {
             track_id: "track".into(),
             start: 1.0,
             duration: 2.0,
+            payload: Vec::new(),
         }],
     });
     snapshot

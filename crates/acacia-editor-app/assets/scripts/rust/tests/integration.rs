@@ -589,6 +589,9 @@ mod shell;
 #[path = "editor/timeline.rs"]
 mod timeline;
 
+#[path = "editor/timeline_tracks.rs"]
+mod timeline_tracks;
+
 #[path = "editor/animation.rs"]
 mod animation;
 
