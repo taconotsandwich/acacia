@@ -116,7 +116,7 @@ fn suite(c: &mut Criterion<Instructions>) {
                         .unwrap()
                         .play(&mut world)
                         .unwrap()
-                        .on_complete(|_| {})
+                        .on_complete(&mut world, |_| {})
                         .unwrap();
                 }
                 tick(&mut world);

@@ -172,7 +172,7 @@ fn native_fields_use_typed_accessors_for_every_supported_value() {
     world.remove_component::<Values>(e);
     tick(&mut world);
     assert_eq!(
-        scalar.get_snapshot().unwrap().result.unwrap().outcome,
+        scalar.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::BindingInvalidated
     );
 }
@@ -256,7 +256,7 @@ fn registered_native_fields_conflict_with_transform_adapters_by_actual_range() {
     .unwrap();
     runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
     assert_eq!(
-        old.get_snapshot().unwrap().result.unwrap().outcome,
+        old.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::Replaced
     );
     tick(&mut world);

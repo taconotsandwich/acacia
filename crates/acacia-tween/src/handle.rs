@@ -253,6 +253,7 @@ impl TweenHandle {
 
     pub fn wait_async(
         &self,
+        _world: &mut World,
         cancellation: Option<&TweenCancellationToken>,
     ) -> Result<TweenWait, TweenError> {
         let lease = self.lease.clone().ok_or(TweenError::InvalidHandle)?;
@@ -283,6 +284,7 @@ impl TweenHandle {
 
     pub fn on_complete(
         &self,
+        _world: &mut World,
         callback: impl Fn(&mut World) + Send + Sync + 'static,
     ) -> Result<&Self, TweenError> {
         let lease = self.lease.as_ref().ok_or(TweenError::InvalidHandle)?;
@@ -300,6 +302,7 @@ impl TweenHandle {
 
     pub fn on_terminated(
         &self,
+        _world: &mut World,
         callback: impl Fn(&mut World, TweenResult) + Send + Sync + 'static,
     ) -> Result<&Self, TweenError> {
         let lease = self.lease.as_ref().ok_or(TweenError::InvalidHandle)?;
@@ -315,17 +318,14 @@ impl TweenHandle {
         Ok(self)
     }
 
-    pub fn is_active(&self) -> bool {
+    pub fn is_active(&self, _world: &World) -> bool {
         self.lease
             .as_ref()
             .is_some_and(|lease| lease.snapshot().result.is_none())
     }
 
-    pub fn get_snapshot(&self) -> Result<TweenSnapshot, TweenError> {
-        self.lease
-            .as_ref()
-            .map(|lease| lease.snapshot())
-            .ok_or(TweenError::InvalidHandle)
+    pub fn get_snapshot(&self, _world: &World) -> Option<TweenSnapshot> {
+        self.lease.as_ref().map(|lease| lease.snapshot())
     }
 
     pub fn pause(&self, world: &mut World) -> Result<(), TweenError> {
@@ -365,7 +365,10 @@ impl TweenHandle {
         if !progress.is_finite() || !(0.0..=1.0).contains(&progress) {
             return Err(TweenError::InvalidTime);
         }
-        let duration = self.get_snapshot()?.duration;
+        let duration = self
+            .get_snapshot(world)
+            .ok_or(TweenError::InvalidHandle)?
+            .duration;
         if !duration.is_finite() {
             return Err(TweenError::InvalidTime);
         }
@@ -382,7 +385,7 @@ impl TweenHandle {
 impl core::fmt::Debug for TweenHandle {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("TweenHandle")
-            .field("snapshot", &self.get_snapshot())
+            .field("id", &self.id())
             .finish()
     }
 }

@@ -62,7 +62,7 @@ fn failed_admission_preserves_warm_allocations_and_releases_partial_bindings() {
         warm.unwrap().kill(&mut world).unwrap();
         TweenPlugin::drain_callbacks(&mut world);
         if failure == "capacity" {
-            blocker.on_complete(|_| {}).unwrap();
+            blocker.on_complete(&mut world, |_| {}).unwrap();
         }
         let before = TweenPlugin::get_statistics(&world);
         for _ in 0..8 {

@@ -154,11 +154,11 @@ fn edited_capture_graph_plays_through_the_native_evaluator() {
     TweenPlugin::advance_manual(&mut world, 2.).unwrap();
     TweenPlugin::drain_callbacks(&mut world);
     assert_eq!(*values.lock().unwrap(), [20.]);
-    assert!(handle.is_active());
+    assert!(handle.is_active(&world));
     TweenPlugin::advance_manual(&mut world, 0.5).unwrap();
     TweenPlugin::drain_callbacks(&mut world);
     assert_eq!(*values.lock().unwrap(), [20., 30.]);
-    assert!(!handle.is_active());
+    assert!(!handle.is_active(&world));
 }
 
 #[test]

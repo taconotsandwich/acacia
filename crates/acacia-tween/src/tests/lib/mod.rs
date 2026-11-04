@@ -31,6 +31,6 @@ fn repeated_initialization_preserves_capacity_and_active_playback() {
         Err(TweenError::InitializationMismatch)
     );
     assert_eq!(app.world.resource::<runtime::TweenRuntime>().capacity(), 16);
-    assert!(handle.is_active());
+    assert!(handle.is_active(&app.world));
     assert!(TweenPlugin::initialize(&mut app.world, 0).is_err());
 }

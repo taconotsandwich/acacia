@@ -132,8 +132,8 @@ mod targets {
             TweenUpdatePhase::Update,
         )
         .unwrap();
-        assert_eq!(root.get_snapshot().unwrap().elapsed, 0.);
-        assert!(old.is_active());
+        assert_eq!(root.get_snapshot(&world).unwrap().elapsed, 0.);
+        assert!(old.is_active(&world));
         runtime::advance(
             &mut world,
             0.5,
@@ -142,10 +142,10 @@ mod targets {
         )
         .unwrap();
         assert_eq!(
-            old.get_snapshot().unwrap().result.unwrap().outcome,
+            old.get_snapshot(&world).unwrap().result.unwrap().outcome,
             TweenOutcome::Replaced
         );
-        assert_eq!(root.get_snapshot().unwrap().elapsed, 0.5);
+        assert_eq!(root.get_snapshot(&world).unwrap().elapsed, 0.5);
         assert_eq!(
             world
                 .get_component::<LocalTransform3D>(entity)

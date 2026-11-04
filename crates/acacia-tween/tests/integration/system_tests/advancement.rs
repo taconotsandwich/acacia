@@ -41,8 +41,8 @@ fn run(
         .unwrap()
         .position;
     let cycles = handle
-        .is_active()
-        .then(|| handle.get_snapshot().unwrap().completed_cycles);
+        .is_active(&world)
+        .then(|| handle.get_snapshot(&world).unwrap().completed_cycles);
     (value, cycles, completed_count(&mut world))
 }
 

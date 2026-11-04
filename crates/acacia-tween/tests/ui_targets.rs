@@ -81,7 +81,7 @@ fn ui_sequence_controls_real_values_captures_late_and_conserves_large_delta() {
             CssProperty::Width(Auto::Px(200.))
         );
         tick(&mut world, 0.5);
-        assert!(!handle.is_active());
+        assert!(!handle.is_active(&world));
         scene::settle(&mut world);
         let store = world.get_resource::<UiDocumentStore>().unwrap();
         let state = store.get(canvas).unwrap();
@@ -235,14 +235,14 @@ fn ui_invalidations_reap_active_paused_delayed_and_forced_completion() {
                 } else {
                     tick(&mut world, 0.1);
                 }
-                assert!(!handle.is_active());
+                assert!(!handle.is_active(&world));
                 let expected = if change == 1 {
                     TweenOutcome::BindingInvalidated
                 } else {
                     TweenOutcome::TargetDestroyed
                 };
                 assert_eq!(
-                    handle.get_snapshot().unwrap().result.unwrap().outcome,
+                    handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
                     expected
                 );
             }
@@ -284,10 +284,15 @@ fn ui_type_and_domain_errors_are_native_and_scalar_scale_conflicts_with_vector_s
     .unwrap();
     tick(&mut world, 0.25);
     assert_eq!(
-        uniform.get_snapshot().unwrap().result.unwrap().outcome,
+        uniform
+            .get_snapshot(&world)
+            .unwrap()
+            .result
+            .unwrap()
+            .outcome,
         TweenOutcome::Replaced
     );
-    assert!(vector.is_active());
+    assert!(vector.is_active(&world));
 }
 #[test]
 fn prepared_ui_tween_writes_and_retirement_allocate_nothing() {
@@ -325,7 +330,7 @@ fn prepared_ui_tween_writes_and_retirement_allocate_nothing() {
         }
     });
     assert_eq!(count, 0);
-    assert!(!root.is_active());
+    assert!(!root.is_active(&world));
 }
 
 #[test]
@@ -371,10 +376,10 @@ fn ui_axis_preview_restores_the_original_longhand_and_axes_share_property_owners
     .unwrap();
     tick(&mut world, 0.25);
     assert_eq!(
-        a.get_snapshot().unwrap().result.unwrap().outcome,
+        a.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::Replaced
     );
-    assert!(b.is_active());
+    assert!(b.is_active(&world));
 }
 
 #[test]
@@ -473,7 +478,7 @@ fn overshooting_curves_saturate_css_domains_without_retiring_playback() {
         .play(&mut world)
         .unwrap();
     tick(&mut world, 0.75);
-    assert!(handle.is_active());
+    assert!(handle.is_active(&world));
     assert_eq!(
         read(&world, canvas, first, "opacity"),
         CssProperty::Opacity(0.)
@@ -484,7 +489,7 @@ fn overshooting_curves_saturate_css_domains_without_retiring_playback() {
     );
     tick(&mut world, 0.25);
     assert_eq!(
-        handle.get_snapshot().unwrap().result.unwrap().outcome,
+        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::Completed
     );
     assert_eq!(

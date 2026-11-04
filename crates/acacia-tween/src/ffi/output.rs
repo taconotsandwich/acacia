@@ -191,7 +191,7 @@ mod tests {
                     ),
                     Err(TweenError::CapacityExceeded)
                 );
-                assert_eq!(handle.get_snapshot().unwrap().elapsed, 0.1);
+                assert_eq!(handle.get_snapshot(&world).unwrap().elapsed, 0.1);
                 handle.kill(&mut world).unwrap();
                 TweenPlugin::drain_callbacks(&mut world);
             }

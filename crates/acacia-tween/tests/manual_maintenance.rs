@@ -53,7 +53,7 @@ fn manual_phases_reap_targets_invalidated_by_earlier_writes() {
         TweenPlugin::advance_manual(&mut world, 1.).unwrap();
         for handle in paused {
             assert_eq!(
-                handle.get_snapshot().unwrap().result.unwrap().outcome,
+                handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
                 TweenOutcome::BindingInvalidated
             );
         }

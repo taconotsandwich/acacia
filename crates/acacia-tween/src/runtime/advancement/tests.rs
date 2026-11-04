@@ -63,19 +63,24 @@ fn an_owners_retirement_waker_interrupts_the_remaining_claims() {
             handle: incoming.clone(),
             terminal,
         }));
-        let mut wait = first.wait_async(None).unwrap();
+        let mut wait = first.wait_async(&mut world, None).unwrap();
         assert_eq!(
             Pin::new(&mut wait).poll(&mut Context::from_waker(&waker)),
             Poll::Pending
         );
         TweenPlugin::advance_manual(&mut world, 0.).unwrap();
         assert_eq!(
-            first.get_snapshot().unwrap().result.unwrap().outcome,
+            first.get_snapshot(&world).unwrap().result.unwrap().outcome,
             TweenOutcome::Replaced
         );
-        assert!(second.is_active());
+        assert!(second.is_active(&world));
         assert_eq!(
-            incoming.get_snapshot().unwrap().result.unwrap().outcome,
+            incoming
+                .get_snapshot(&world)
+                .unwrap()
+                .result
+                .unwrap()
+                .outcome,
             if terminal {
                 TweenOutcome::SessionReset
             } else {
@@ -103,7 +108,7 @@ fn between_phase_interruptions_precede_claims_and_preserve_existing_owners() {
                 .play(&mut world)
                 .unwrap();
             runtime::advance(&mut world, 1., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
-            let owner_before = owner.get_snapshot().unwrap();
+            let owner_before = owner.get_snapshot(&world).unwrap();
             let incoming = TweenClip::to(
                 target,
                 Vec3::X * 20.,
@@ -131,7 +136,7 @@ fn between_phase_interruptions_precede_claims_and_preserve_existing_owners() {
                 handle: incoming.clone(),
                 terminal,
             }));
-            let mut wait = trigger.wait_async(None).unwrap();
+            let mut wait = trigger.wait_async(&mut world, None).unwrap();
             assert_eq!(
                 Pin::new(&mut wait).poll(&mut Context::from_waker(&waker)),
                 Poll::Pending
@@ -143,11 +148,16 @@ fn between_phase_interruptions_precede_claims_and_preserve_existing_owners() {
                 TweenOutcome::Canceled
             };
             assert_eq!(
-                incoming.get_snapshot().unwrap().result.unwrap().outcome,
+                incoming
+                    .get_snapshot(&world)
+                    .unwrap()
+                    .result
+                    .unwrap()
+                    .outcome,
                 outcome
             );
-            assert!(owner.is_active());
-            assert_eq!(owner.get_snapshot().unwrap(), owner_before);
+            assert!(owner.is_active(&world));
+            assert_eq!(owner.get_snapshot(&world).unwrap(), owner_before);
             assert_eq!(
                 world
                     .get_component::<LocalTransform3D>(entity)

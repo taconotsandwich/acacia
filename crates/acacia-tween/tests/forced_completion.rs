@@ -49,7 +49,7 @@ fn infinite_completion_finishes_the_current_directional_leg() {
         .unwrap();
         handle.pause(&mut world).unwrap();
         handle.complete(&mut world).unwrap();
-        let snapshot = handle.get_snapshot().unwrap();
+        let snapshot = handle.get_snapshot(&world).unwrap();
         assert_eq!(snapshot.result.unwrap().outcome, TweenOutcome::Completed);
         assert_eq!(snapshot.completed_cycles, 2);
         assert_eq!(snapshot.elapsed, 2.0);

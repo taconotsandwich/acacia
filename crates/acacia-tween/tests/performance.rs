@@ -224,7 +224,7 @@ fn playback_costs() {
                         };
                         let handle = clip.play(&mut world).unwrap();
                         if mode == "delivery" {
-                            handle.on_complete(|_| {}).unwrap();
+                            handle.on_complete(&mut world, |_| {}).unwrap();
                         }
                     }
                     if mode == "mixed" {

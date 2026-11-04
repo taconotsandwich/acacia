@@ -37,10 +37,10 @@ fn indexed_replacement_burst_deduplicates_writers_without_allocations() {
         TweenPlugin::drain_callbacks(&mut world);
     });
     assert_eq!(allocations, 0);
-    assert!(incoming.is_active());
+    assert!(incoming.is_active(&world));
     for handle in handles {
         assert_eq!(
-            handle.get_snapshot().unwrap().result.unwrap().outcome,
+            handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
             TweenOutcome::Replaced
         );
     }
@@ -95,7 +95,7 @@ fn camera_adapter_sampling_and_completion_allocate_nothing() {
             assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
         }
     });
-    assert!(!handle.is_active());
+    assert!(!handle.is_active(&world));
     assert_eq!(allocations, 0);
 }
 
@@ -128,7 +128,7 @@ fn audio_target_updates_and_completion_allocate_nothing() {
             receiver.try_iter().for_each(drop);
         }
     });
-    assert!(!handle.is_active());
+    assert!(!handle.is_active(&world));
     assert_eq!(allocations, 0);
 }
 
@@ -308,7 +308,7 @@ fn nested_incremental_group_sampling_uses_provisioned_write_storage() {
         runtime::dispatch(&mut world);
     });
     assert_eq!(allocations, 0);
-    assert!(!handle.is_active());
+    assert!(!handle.is_active(&world));
     assert_eq!(
         world
             .get_component::<LocalTransform3D>(parent)
@@ -370,7 +370,7 @@ fn first_mass_completion_and_kill_with_callbacks_use_provisioned_storage() {
                 let ended = terminations.clone();
                 clip.play(&mut world)
                     .unwrap()
-                    .on_terminated(move |_, _| {
+                    .on_terminated(&mut world, move |_, _| {
                         ended.fetch_add(1, Ordering::Relaxed);
                     })
                     .unwrap();
@@ -565,8 +565,8 @@ fn successful_dispatch_reports_need_no_report_allocations() {
     let mut world = World::new();
     for _ in 0..64 {
         let handle = TweenClip::callback(|_| {}).play(&mut world).unwrap();
-        handle.on_complete(|_| {}).unwrap();
-        handle.on_terminated(|_, _| {}).unwrap();
+        handle.on_complete(&mut world, |_| {}).unwrap();
+        handle.on_terminated(&mut world, |_, _| {}).unwrap();
         handle.complete(&mut world).unwrap();
     }
     let (report, allocations) = allocations_during(|| TweenPlugin::drain_callbacks(&mut world));

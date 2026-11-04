@@ -4,7 +4,10 @@ use acacia_tween::{
 };
 use std::{
     collections::HashSet,
+    future::Future,
+    pin::Pin,
     sync::{Arc, Mutex},
+    task::{Context, Poll, Waker},
 };
 
 #[test]
@@ -21,22 +24,23 @@ fn identities_survive_retirement_and_do_not_repeat_across_reuse_reset_or_worlds(
             let id = handle.id();
             assert!(id.is_valid());
             assert!(identities.insert(id));
-            assert_eq!(handle.get_snapshot().unwrap().id, id);
+            assert_eq!(handle.get_snapshot(&world).unwrap().id, id);
+            let wait = handle.wait_async(&mut world, None).unwrap();
             if cycle == 1 {
                 TweenPlugin::reset(&mut world);
             } else {
                 handle.complete(&mut world).unwrap();
             }
             assert_eq!(handle.id(), id);
-            assert_eq!(handle.get_snapshot().unwrap().result.unwrap().id, id);
-            retained.push(handle);
+            retained.push((handle, wait));
         }
     }
-    for handle in retained {
-        assert_eq!(
-            handle.get_snapshot().unwrap().result.unwrap().id,
-            handle.id()
-        );
+    for (handle, mut wait) in retained {
+        let Poll::Ready(result) = Pin::new(&mut wait).poll(&mut Context::from_waker(Waker::noop()))
+        else {
+            panic!("every retained playback has retired");
+        };
+        assert_eq!(result.id, handle.id());
     }
 }
 
@@ -47,7 +51,9 @@ fn completion_events_and_observers_report_the_same_public_identity() {
     let reported = Arc::new(Mutex::new(None));
     let observer = reported.clone();
     handle
-        .on_terminated(move |_, result| *observer.lock().unwrap() = Some(result.id))
+        .on_terminated(&mut world, move |_, result| {
+            *observer.lock().unwrap() = Some(result.id)
+        })
         .unwrap();
     handle.complete(&mut world).unwrap();
     assert!(runtime::dispatch(&mut world).is_empty());

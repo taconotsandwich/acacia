@@ -23,7 +23,10 @@ fn repeat_units_preserve_complete_round_trips_and_iteration_counts() {
             .unwrap()
             .play(&mut world)
             .unwrap();
-        assert_eq!(handle.get_snapshot().unwrap().duration, 0.25 * legs as f64);
+        assert_eq!(
+            handle.get_snapshot(&world).unwrap().duration,
+            0.25 * legs as f64
+        );
         runtime::advance(
             &mut world,
             0.25 * legs as f64 - 0.125,
@@ -31,7 +34,7 @@ fn repeat_units_preserve_complete_round_trips_and_iteration_counts() {
             TweenUpdatePhase::Update,
         )
         .unwrap();
-        assert!(handle.is_active());
+        assert!(handle.is_active(&world));
         runtime::advance(
             &mut world,
             0.125,
@@ -39,7 +42,7 @@ fn repeat_units_preserve_complete_round_trips_and_iteration_counts() {
             TweenUpdatePhase::Update,
         )
         .unwrap();
-        let snapshot = handle.get_snapshot().unwrap();
+        let snapshot = handle.get_snapshot(&world).unwrap();
         assert_eq!(snapshot.completed_cycles, legs);
         assert_eq!(snapshot.result.unwrap().outcome, TweenOutcome::Completed);
     }

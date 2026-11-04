@@ -182,11 +182,11 @@ mod tests {
             0
         );
         assert_eq!(
-            old.get_snapshot().unwrap().result.unwrap().outcome,
+            old.get_snapshot(&world).unwrap().result.unwrap().outcome,
             TweenOutcome::Killed
         );
         assert_eq!(
-            active.get_snapshot().unwrap().result.unwrap().outcome,
+            active.get_snapshot(&world).unwrap().result.unwrap().outcome,
             TweenOutcome::SessionReset
         );
         clip.play(&mut world).unwrap().complete(&mut world).unwrap();
@@ -204,7 +204,7 @@ mod tests {
     #[test]
     fn recycled_storage_releases_captures_while_old_results_remain_retained() {
         use crate::{TweenClip, TweenOutcome, TweenPlugin};
-        use std::sync::Arc;
+        use std::{future::Future, sync::Arc};
         let mut world = acacia_ecs::World::new();
         let captured = Arc::new(42);
         let weak = Arc::downgrade(&captured);
@@ -215,6 +215,7 @@ mod tests {
             }))
             .unwrap();
         let old = clip.play(&mut world).unwrap();
+        let mut wait = old.wait_async(&mut world, None).unwrap();
         drop(clip);
         old.kill(&mut world).unwrap();
         TweenPlugin::drain_callbacks(&mut world);
@@ -223,16 +224,18 @@ mod tests {
             let next = TweenClip::delay(2.).unwrap().play(&mut world).unwrap();
             assert_ne!(old.id(), next.id());
             assert_eq!(
-                old.get_snapshot().unwrap().result.unwrap().outcome,
+                old.get_snapshot(&world).unwrap().result.unwrap().outcome,
                 TweenOutcome::Killed
             );
             next.kill(&mut world).unwrap();
             TweenPlugin::drain_callbacks(&mut world);
         }
         drop(world);
-        assert_eq!(
-            old.get_snapshot().unwrap().result.unwrap().outcome,
-            TweenOutcome::Killed
-        );
+        let std::task::Poll::Ready(result) = std::pin::Pin::new(&mut wait)
+            .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
+        else {
+            panic!("the killed playback settled its wait");
+        };
+        assert_eq!(result.outcome, TweenOutcome::Killed);
     }
 }

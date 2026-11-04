@@ -87,7 +87,7 @@ fn camera_overshoot_saturates_without_invalidating_valid_playback() {
                 .play(&mut world)
                 .unwrap();
             tick(&mut world, 0.5);
-            assert!(handle.is_active(), "camera kind {kind}");
+            assert!(handle.is_active(&world), "camera kind {kind}");
             if kind == 0 {
                 assert_eq!(fov(&world, three), core::f32::consts::PI.next_down());
             } else if kind == 2 {
@@ -102,7 +102,7 @@ fn camera_overshoot_saturates_without_invalidating_valid_playback() {
                 tick(&mut world, 0.5);
             }
             assert_eq!(
-                handle.get_snapshot().unwrap().result.unwrap().outcome,
+                handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
                 TweenOutcome::Completed
             );
             match kind {
@@ -149,7 +149,7 @@ fn camera_fov_sequences_use_radians_and_capture_at_activation() {
         }
         assert_eq!(fov(&world, entity), 1.5);
         tick(&mut world, 0.5);
-        assert!(!handle.is_active());
+        assert!(!handle.is_active(&world));
         assert_eq!(fov(&world, entity), 1.);
     }
 }
@@ -273,7 +273,7 @@ fn camera_invalidation_applies_to_paused_delayed_and_forced_playback() {
                     tick(&mut world, 0.1);
                 }
                 assert_eq!(
-                    handle.get_snapshot().unwrap().result.unwrap().outcome,
+                    handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
                     if invalidation == 0 {
                         TweenOutcome::TargetDestroyed
                     } else {
@@ -308,16 +308,21 @@ fn size_adapter_conflicts_with_typed_zoom_and_kill_all_finds_camera_targets() {
         .unwrap();
     tick(&mut world, 0.25);
     assert_eq!(
-        size.get_snapshot().unwrap().result.unwrap().outcome,
+        size.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::Replaced
     );
-    assert!(zoom.is_active() && fov_handle.is_active());
+    assert!(zoom.is_active(&world) && fov_handle.is_active(&world));
     runtime::kill_all(&mut world, three);
     assert_eq!(
-        fov_handle.get_snapshot().unwrap().result.unwrap().outcome,
+        fov_handle
+            .get_snapshot(&world)
+            .unwrap()
+            .result
+            .unwrap()
+            .outcome,
         TweenOutcome::Killed
     );
-    assert!(zoom.is_active());
+    assert!(zoom.is_active(&world));
 }
 
 #[test]

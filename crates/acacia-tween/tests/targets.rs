@@ -161,14 +161,19 @@ fn local_and_world_targets_share_ownership_independent_of_slot_reuse() {
         .unwrap();
     runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
     assert_eq!(
-        rejected.get_snapshot().unwrap().result.unwrap().outcome,
+        rejected
+            .get_snapshot(&world)
+            .unwrap()
+            .result
+            .unwrap()
+            .outcome,
         TweenOutcome::ConflictRejected
     );
-    assert!(first.is_active());
+    assert!(first.is_active(&world));
     second.play(&mut world).unwrap();
     runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
     assert_eq!(
-        first.get_snapshot().unwrap().result.unwrap().outcome,
+        first.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::Replaced
     );
 }
@@ -190,7 +195,7 @@ fn extreme_finite_endpoints_interpolate_without_an_overflowing_difference() {
     .play(&mut world)
     .unwrap();
     tick(&mut world, 0.5);
-    assert!(handle.is_active());
+    assert!(handle.is_active(&world));
     assert_eq!(
         world
             .get_component::<LocalTransform3D>(entity)

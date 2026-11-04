@@ -60,14 +60,14 @@ fn immediate_helpers_share_values_conflicts_counts_and_root_killing() {
     Tween::kill_all(&mut world, b);
     assert_eq!(Tween::active_count(&world), 1);
     assert_eq!(
-        paused.get_snapshot().unwrap().result.unwrap().outcome,
+        paused.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::Killed
     );
     assert_eq!(
-        scale.get_snapshot().unwrap().result.unwrap().outcome,
+        scale.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::Killed
     );
-    assert!(active.is_active());
+    assert!(active.is_active(&world));
     let replacement = TweenClip::to(
         TweenTarget::local_position_3d(a).unwrap(),
         Vec3::ZERO,
@@ -85,11 +85,11 @@ fn immediate_helpers_share_values_conflicts_counts_and_root_killing() {
     )
     .unwrap();
     assert_eq!(
-        active.get_snapshot().unwrap().result.unwrap().outcome,
+        active.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::Replaced
     );
     Tween::kill_all(&mut world, a);
-    assert!(!replacement.is_active());
+    assert!(!replacement.is_active(&world));
     assert_eq!(Tween::active_count(&world), 0);
     assert!(runtime::dispatch(&mut world).is_empty());
 }

@@ -26,34 +26,37 @@ fn snapshots_follow_pending_delay_pause_and_reverse_legs() {
             .unwrap()
             .play(&mut world)
             .unwrap();
-        assert_eq!(handle.get_snapshot().unwrap().state, State::Pending);
+        assert_eq!(handle.get_snapshot(&world).unwrap().state, State::Pending);
         handle.pause(&mut world).unwrap();
         advance(&mut world, 10.);
-        assert_eq!(handle.get_snapshot().unwrap().state, State::Paused);
-        assert_eq!(handle.get_snapshot().unwrap().elapsed, 0.);
+        assert_eq!(handle.get_snapshot(&world).unwrap().state, State::Paused);
+        assert_eq!(handle.get_snapshot(&world).unwrap().elapsed, 0.);
         handle.resume(&mut world).unwrap();
-        assert_eq!(handle.get_snapshot().unwrap().state, State::Pending);
+        assert_eq!(handle.get_snapshot(&world).unwrap().state, State::Pending);
         advance(&mut world, 0.25);
-        let delayed = handle.get_snapshot().unwrap();
+        let delayed = handle.get_snapshot(&world).unwrap();
         assert_eq!(delayed.state, State::Delayed);
         assert_eq!(delayed.cycle_progress, 0.);
         assert_eq!(delayed.completed_cycles, 0);
         advance(&mut world, 1.5);
-        let reverse = handle.get_snapshot().unwrap();
+        let reverse = handle.get_snapshot(&world).unwrap();
         assert_eq!(reverse.state, State::Playing);
         assert_eq!(reverse.cycle_progress, 0.25);
         assert!(reverse.is_reversing);
         assert_eq!(reverse.completed_cycles, 1);
         assert_eq!(reverse.total_progress(), Some(1.75 / 4.5));
         handle.seek(&mut world, 4.5).unwrap();
-        let endpoint = handle.get_snapshot().unwrap();
-        assert!(handle.is_active());
+        let endpoint = handle.get_snapshot(&world).unwrap();
+        assert!(handle.is_active(&world));
         assert_eq!(endpoint.cycle_progress, 1.);
         assert_eq!(endpoint.completed_cycles, 4);
         assert!(endpoint.is_reversing);
         assert_eq!(endpoint.total_progress(), Some(1.));
         advance(&mut world, 0.);
-        assert_eq!(handle.get_snapshot().unwrap().state, State::Terminated);
+        assert_eq!(
+            handle.get_snapshot(&world).unwrap().state,
+            State::Terminated
+        );
     }
 }
 
@@ -71,18 +74,18 @@ fn infinite_and_unstarted_zero_duration_have_unambiguous_progress() {
         .play(&mut world)
         .unwrap();
     advance(&mut world, 3.5);
-    let snapshot = infinite.get_snapshot().unwrap();
+    let snapshot = infinite.get_snapshot(&world).unwrap();
     assert_eq!(snapshot.total_progress(), None);
     assert_eq!(snapshot.cycle_progress, 0.5);
     assert!(snapshot.is_reversing);
     let zero = TweenClip::delay(0.).unwrap().play(&mut world).unwrap();
     zero.pause(&mut world).unwrap();
-    let snapshot = zero.get_snapshot().unwrap();
+    let snapshot = zero.get_snapshot(&world).unwrap();
     assert_eq!(snapshot.completed_cycles, 0);
     assert_eq!(snapshot.cycle_progress, 0.);
     assert_eq!(snapshot.total_progress(), Some(0.));
     zero.complete(&mut world).unwrap();
-    let snapshot = zero.get_snapshot().unwrap();
+    let snapshot = zero.get_snapshot(&world).unwrap();
     assert_eq!(snapshot.completed_cycles, 1);
     assert_eq!(snapshot.total_progress(), Some(1.));
 }
@@ -150,11 +153,11 @@ fn manual_advance_updates_every_manual_phase_and_defers_user_code() {
     assert!(
         manual
             .iter()
-            .all(|h| h.get_snapshot().unwrap().elapsed == 0.)
+            .all(|h| h.get_snapshot(&world).unwrap().elapsed == 0.)
     );
     TweenPlugin::advance_manual(&mut world, 1.).unwrap();
-    assert!(manual.iter().all(|h| !h.is_active()));
-    assert_eq!(scaled.get_snapshot().unwrap().elapsed, 0.);
+    assert!(manual.iter().all(|h| !h.is_active(&world)));
+    assert_eq!(scaled.get_snapshot(&world).unwrap().elapsed, 0.);
     assert_eq!(calls.load(Ordering::Relaxed), 0);
     assert!(runtime::dispatch(&mut world).is_empty());
     assert_eq!(calls.load(Ordering::Relaxed), 4);

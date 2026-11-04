@@ -80,8 +80,8 @@ fn sole_root_staging_matches_general_ordering_for_capture_repetition_and_markers
                         .position,
                     "{mode:?}, delta={delta}"
                 );
-                let a = left.get_snapshot().unwrap();
-                let b = right.get_snapshot().unwrap();
+                let a = left.get_snapshot(&fast).unwrap();
+                let b = right.get_snapshot(&general).unwrap();
                 assert_eq!(
                     (a.elapsed, a.completed_cycles, a.result.map(|v| v.outcome)),
                     (b.elapsed, b.completed_cycles, b.result.map(|v| v.outcome))

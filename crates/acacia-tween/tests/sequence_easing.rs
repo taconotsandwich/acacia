@@ -61,7 +61,7 @@ fn sequence_easing_moves_activation_and_preserves_captured_start_values() {
         assert!((x(&world, entity) - expected).abs() < 1e-4);
         assert_eq!(events.lock().unwrap().len(), count);
     }
-    assert!(!handle.is_active());
+    assert!(!handle.is_active(&world));
 }
 
 #[test]
@@ -134,7 +134,7 @@ fn oscillating_curves_restore_future_children_and_deliver_each_crossing_once() {
         }
         assert_eq!(*events.lock().unwrap(), vec![1, 1, 1]);
         assert_eq!((x(&world, first), x(&world, second)), (10., 20.));
-        assert!(!handle.is_active());
+        assert!(!handle.is_active(&world));
     }
     let (mut world, first) = setup();
     let second = world.spawn();

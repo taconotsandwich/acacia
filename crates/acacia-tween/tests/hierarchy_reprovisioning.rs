@@ -90,7 +90,7 @@ fn deeper_reparenting_reprovisions_once_and_observes_in_place_hierarchy_changes(
         world.get_component_mut::<Parent>(child).unwrap().0 = child;
         advance(&mut world, 0.);
         assert_eq!(
-            handle.get_snapshot().unwrap().result.unwrap().outcome,
+            handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
             TweenOutcome::BindingInvalidated
         );
     }

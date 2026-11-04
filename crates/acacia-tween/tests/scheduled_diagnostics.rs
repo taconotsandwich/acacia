@@ -73,7 +73,7 @@ fn scheduled_diagnostics_are_ordered_persistent_and_reset_with_the_session() {
                 .unwrap()
                 .advance_seconds_before_schedule(0.125);
             app.update();
-            assert_eq!(handle.get_snapshot().unwrap().elapsed, 0.125);
+            assert_eq!(handle.get_snapshot(&app.world).unwrap().elapsed, 0.125);
             TweenPlugin::copy_scheduled_diagnostics(&app.world, &mut values);
             assert_eq!(values[index].last_error, Some(TweenError::CapacityExceeded));
             assert_eq!(values[index].consecutive_rejections, 0);

@@ -34,14 +34,14 @@ fn outputs_are_inert_and_sequences_capture_native_values_before_delivery() {
     assert_eq!(report.invoked, 1);
     assert_eq!(*values.lock().unwrap(), [15.]);
     handle
-        .on_complete({
+        .on_complete(&mut world, {
             let values = values.clone();
             move |_| assert_eq!(*values.lock().unwrap(), [15., 20.])
         })
         .unwrap();
     advance(&mut world, 0.5);
     assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
-    assert!(!handle.is_active());
+    assert!(!handle.is_active(&world));
     assert_eq!(TweenPlugin::get_statistics(&world).reserved_callbacks, 0);
     clip.play(&mut world).unwrap();
     advance(&mut world, 0.5);
@@ -73,7 +73,7 @@ fn coalesced_outputs_follow_last_write_order_and_isolate_panics() {
     assert_eq!(report.failures[0].playback, bad.id());
     assert_eq!(*values.lock().unwrap(), [12.5]);
     assert_eq!(
-        good.get_snapshot().unwrap().result.unwrap().outcome,
+        good.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::Replaced
     );
     replacement.kill(&mut world).unwrap();
@@ -174,7 +174,7 @@ fn output_sampling_dispatch_and_completion_do_not_allocate() {
         }
     });
     assert_eq!(count, 0);
-    assert!(!handle.is_active());
+    assert!(!handle.is_active(&world));
 }
 
 #[test]

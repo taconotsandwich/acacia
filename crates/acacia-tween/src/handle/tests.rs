@@ -50,7 +50,8 @@ fn in_flight_snapshot_store_cannot_overwrite_a_terminal_result() {
         let handle = TweenHandle {
             lease: Some(lease.clone()),
         };
-        let mut wait = handle.wait_async(None).unwrap();
+        let mut world = acacia_ecs::World::new();
+        let mut wait = handle.wait_async(&mut world, None).unwrap();
         let mut context = Context::from_waker(Waker::noop());
         assert_eq!(Pin::new(&mut wait).poll(&mut context), Poll::Pending);
         let read = Barrier::new(2);

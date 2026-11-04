@@ -134,7 +134,7 @@ mod tests {
             .unwrap();
         TweenPlugin::advance_manual(&mut world, 1.).unwrap();
         TweenPlugin::drain_callbacks(&mut world);
-        assert!(!handle.is_active());
+        assert!(!handle.is_active(&world));
         assert_eq!(*values.lock().unwrap(), [glam::Vec3::new(1., 10., 3.)]);
         super::super::edit::apply(&mut doc, "tween:0:@channels", "All (uniform)").unwrap();
         doc.encode().unwrap();

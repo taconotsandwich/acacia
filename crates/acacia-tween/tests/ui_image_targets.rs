@@ -74,7 +74,7 @@ fn image_percentages_and_edge_offsets_capture_painted_geometry() {
     assert_eq!(value(&world, canvas, image, false), Vec2::new(10., 18.75));
     assert_eq!(value(&world, canvas, first, true), Vec2::new(25., 12.5));
     tick(&mut world, 0.5);
-    assert!(!handle.is_active());
+    assert!(!handle.is_active(&world));
 }
 
 #[test]
@@ -164,5 +164,5 @@ fn image_capture_and_sampling_allocate_nothing_after_admission() {
         }
     });
     assert_eq!(stats, 0, "{stats:?}");
-    assert!(!handle.is_active());
+    assert!(!handle.is_active(&world));
 }

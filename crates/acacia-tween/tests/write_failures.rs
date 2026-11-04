@@ -69,7 +69,12 @@ fn staged_failure_bursts_preserve_healthy_writes_and_recycled_roots() {
     #[cfg(feature = "measurement")]
     assert!(measurement::take().failure_checks < 128 * 16);
     assert_eq!(
-        completed.get_snapshot().unwrap().result.unwrap().outcome,
+        completed
+            .get_snapshot(&world)
+            .unwrap()
+            .result
+            .unwrap()
+            .outcome,
         TweenOutcome::Completed
     );
     assert_eq!(
@@ -82,7 +87,7 @@ fn staged_failure_bursts_preserve_healthy_writes_and_recycled_roots() {
     );
     for (handle, _) in &failed {
         assert_eq!(
-            handle.get_snapshot().unwrap().result.unwrap().outcome,
+            handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
             TweenOutcome::BindingInvalidated
         );
     }
@@ -101,11 +106,11 @@ fn staged_failure_bursts_preserve_healthy_writes_and_recycled_roots() {
     for (next, (old, _)) in replayed.iter().zip(&failed) {
         assert_ne!(next.id(), old.id());
         assert_eq!(
-            next.get_snapshot().unwrap().result.unwrap().outcome,
+            next.get_snapshot(&world).unwrap().result.unwrap().outcome,
             TweenOutcome::Completed
         );
         assert_eq!(
-            old.get_snapshot().unwrap().result.unwrap().outcome,
+            old.get_snapshot(&world).unwrap().result.unwrap().outcome,
             TweenOutcome::BindingInvalidated
         );
     }

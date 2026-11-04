@@ -54,7 +54,7 @@ fn sequential_absolute_values_repeat_by_the_groups_net_displacement() {
             tick(&mut world, delta);
         }
         assert_eq!(x(&world, entity), 45.);
-        assert_eq!(handle.get_snapshot().unwrap().completed_cycles, 2);
+        assert_eq!(handle.get_snapshot(&world).unwrap().completed_cycles, 2);
         handle.seek(&mut world, 0.5).unwrap();
         assert_eq!(x(&world, entity), 5.);
         handle.seek(&mut world, 4.5).unwrap();
@@ -161,7 +161,7 @@ fn zero_duration_group_repeats_finish_in_one_evaluation() {
     let handle = clip.play(&mut world).unwrap();
     tick(&mut world, 0.);
     assert_eq!(x(&world, entity), 3.);
-    assert!(!handle.is_active());
+    assert!(!handle.is_active(&world));
 }
 
 #[test]

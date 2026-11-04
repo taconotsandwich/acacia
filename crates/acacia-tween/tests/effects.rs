@@ -52,7 +52,7 @@ fn punch_captures_at_activation_and_returns_to_that_baseline() {
     handle.complete(&mut world).unwrap();
     assert_eq!(value(&world, e).x, 10.);
     assert_eq!(
-        handle.get_snapshot().unwrap().result.unwrap().outcome,
+        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::Completed
     );
 }
@@ -133,7 +133,7 @@ fn custom_ease_endpoints_cannot_prevent_effect_baseline_restoration() {
     assert!(value(&world, e).x > 1.);
     advance(&mut world, 0.5);
     assert_eq!(value(&world, e), Vec3::X);
-    assert!(!handle.is_active());
+    assert!(!handle.is_active(&world));
 }
 
 #[test]

@@ -115,7 +115,7 @@ fn sequences_capture_on_activation_and_write_actual_material_values() {
             }
             assert_eq!(roughness(&world, id, authored), 0.5);
             tick(&mut world, 0.5);
-            assert!(!handle.is_active());
+            assert!(!handle.is_active(&world));
             assert_eq!(roughness(&world, id, authored), 0.);
         }
     }
@@ -206,7 +206,7 @@ fn removal_replacement_and_hot_reload_reap_paused_delayed_and_forced_playback() 
                         TweenOutcome::TargetDestroyed
                     };
                     assert_eq!(
-                        handle.get_snapshot().unwrap().result.unwrap().outcome,
+                        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
                         outcome
                     );
                 }
@@ -306,10 +306,10 @@ fn material_targets_replace_by_field_and_symbolic_definitions_are_reusable() {
         let second = clip.play_with(&mut world, &bindings).unwrap();
         tick(&mut world, 0.25);
         assert_eq!(
-            first.get_snapshot().unwrap().result.unwrap().outcome,
+            first.get_snapshot(&world).unwrap().result.unwrap().outcome,
             TweenOutcome::Replaced
         );
-        assert!(second.is_active());
+        assert!(second.is_active(&world));
     }
 }
 
@@ -376,7 +376,7 @@ fn material_sampling_first_write_clear_and_completion_allocate_nothing() {
             tick(&mut world, 1. / 128.);
         }
     });
-    assert!(!handle.is_active());
+    assert!(!handle.is_active(&world));
     assert_eq!(allocations, 0);
 }
 
@@ -411,7 +411,7 @@ fn replaced_override_resources_invalidate_prepared_targets_and_malformed_layouts
     world.insert_resource(AuthoredMaterialOverrideStore::new());
     tick(&mut world, 0.1);
     assert_eq!(
-        handle.get_snapshot().unwrap().result.unwrap().outcome,
+        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::BindingInvalidated
     );
     let store = world.get_resource_mut::<AuthoredMaterialStore>().unwrap();
@@ -518,7 +518,7 @@ fn unlit_lit_and_stylized_fields_work_and_alpha_mode_changes_invalidate_cutoff_t
         .alpha_mode = AlphaMode::Blend;
     handle.complete(&mut world).unwrap();
     assert_eq!(
-        handle.get_snapshot().unwrap().result.unwrap().outcome,
+        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::BindingInvalidated
     );
     assert_eq!(

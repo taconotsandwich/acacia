@@ -62,7 +62,7 @@ fn delayed_claim_preserves_prior_writes_markers_and_the_victims_boundary_time() 
             .unwrap()
             .play(&mut world)
             .unwrap();
-        assert!(prior.is_active() && delayed.is_active());
+        assert!(prior.is_active(&world) && delayed.is_active(&world));
         if small {
             for _ in 0..3 {
                 tick(&mut world, 0.25);
@@ -71,7 +71,7 @@ fn delayed_claim_preserves_prior_writes_markers_and_the_victims_boundary_time() 
             tick(&mut world, 0.75);
         }
         assert!((x(&world, entity) - 8.75).abs() < 1e-5);
-        let result = prior.get_snapshot().unwrap().result.unwrap();
+        let result = prior.get_snapshot(&world).unwrap().result.unwrap();
         assert_eq!(result.outcome, TweenOutcome::Replaced);
         assert!((result.elapsed - 0.5).abs() < 1e-12);
         assert_eq!(calls.load(Ordering::Relaxed), 1);
@@ -97,10 +97,10 @@ fn natural_completion_at_activation_boundary_keeps_its_completed_outcome() {
         };
         tick(&mut world, 0.75);
         assert_eq!(
-            old.get_snapshot().unwrap().result.unwrap().outcome,
+            old.get_snapshot(&world).unwrap().result.unwrap().outcome,
             TweenOutcome::Completed
         );
-        assert!(new.is_active());
+        assert!(new.is_active(&world));
         assert!((x(&world, entity) - 8.75).abs() < 1e-5);
     }
 }
@@ -119,13 +119,13 @@ fn rejected_deferred_claim_has_an_outcome_and_does_not_replace_the_owner() {
         .unwrap();
     let owner = movement(entity, 10., 2.).play(&mut world).unwrap();
     tick(&mut world, 0.25);
-    assert!(reject.is_active() && owner.is_active());
+    assert!(reject.is_active(&world) && owner.is_active(&world));
     tick(&mut world, 0.5);
     assert_eq!(
-        reject.get_snapshot().unwrap().result.unwrap().outcome,
+        reject.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::ConflictRejected
     );
-    assert!(owner.is_active());
+    assert!(owner.is_active(&world));
     assert!((x(&world, entity) - 3.75).abs() < 1e-5);
 }
 
@@ -156,10 +156,15 @@ fn rejection_preserves_all_coexisting_owners_and_their_ordered_writes() {
         .play(&mut world)
         .unwrap();
     tick(&mut world, 0.25);
-    assert!(first.is_active() && second.is_active());
+    assert!(first.is_active(&world) && second.is_active(&world));
     assert_eq!(x(&world, entity), 5.);
     assert_eq!(
-        rejected.get_snapshot().unwrap().result.unwrap().outcome,
+        rejected
+            .get_snapshot(&world)
+            .unwrap()
+            .result
+            .unwrap()
+            .outcome,
         TweenOutcome::ConflictRejected
     );
 }
@@ -179,10 +184,10 @@ fn seek_claims_only_reached_fields_and_captures_their_actual_start() {
     tick(&mut world, 0.25);
     next.seek(&mut world, 0.).unwrap();
     assert_eq!(x(&world, entity), 2.5);
-    assert!(prior.is_active());
+    assert!(prior.is_active(&world));
     next.seek(&mut world, 1.5).unwrap();
     assert_eq!(
-        prior.get_snapshot().unwrap().result.unwrap().outcome,
+        prior.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::Replaced
     );
     assert_eq!(x(&world, entity), 6.25);
@@ -208,10 +213,10 @@ fn a_final_zero_duration_child_claims_and_writes_before_the_root_completes() {
         .unwrap();
     tick(&mut world, 0.75);
     assert_eq!(
-        old.get_snapshot().unwrap().result.unwrap().outcome,
+        old.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::Completed
     );
-    assert!(next.is_active());
+    assert!(next.is_active(&world));
     assert!((x(&world, entity) - 12.5).abs() < 1e-5);
 }
 
@@ -245,8 +250,11 @@ fn conflict_results_follow_creation_order_after_physical_slots_are_recycled() {
             .unwrap();
             tick(&mut world, 0.25);
             assert_eq!(x(&world, entity), 5.);
-            assert!(new.is_active());
-            assert_eq!(old.is_active(), policy == TweenConflictPolicy::Coexist);
+            assert!(new.is_active(&world));
+            assert_eq!(
+                old.is_active(&world),
+                policy == TweenConflictPolicy::Coexist
+            );
         }
     }
 }
@@ -267,7 +275,7 @@ fn admission_at_full_capacity_does_not_prematurely_replace_an_owner() {
             .unwrap_err(),
         acacia_tween::TweenError::CapacityExceeded
     );
-    assert!(old.is_active());
+    assert!(old.is_active(&world));
     tick(&mut world, 0.5);
     assert_eq!(x(&world, entity), 5.);
 }
@@ -342,7 +350,7 @@ fn final_world_values_follow_parent_changes_at_the_same_boundary() {
     let handle = clip.play(&mut world).unwrap();
     tick(&mut world, 1.);
     assert_eq!(
-        handle.get_snapshot().unwrap().result.unwrap().outcome,
+        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::Completed
     );
     assert_eq!(x(&world, parent), 100.);
@@ -410,12 +418,12 @@ fn crowded_claims_bound_candidate_work_without_conflicting_adjacent_axes() {
                 assert!(metrics.candidates <= 3 * count);
             }
             assert_eq!(
-                incoming.is_active(),
+                incoming.is_active(&world),
                 adjacent || policy != TweenConflictPolicy::Reject
             );
             for owner in owners {
                 assert_eq!(
-                    owner.is_active(),
+                    owner.is_active(&world),
                     adjacent || policy != TweenConflictPolicy::Replace
                 );
             }

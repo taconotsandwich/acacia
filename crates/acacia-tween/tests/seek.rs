@@ -36,7 +36,7 @@ fn silent_seek_preserves_liveness_and_never_rearms_old_markers() {
     let handle = clip.play(&mut world).unwrap();
     let captured = completes.clone();
     handle
-        .on_complete(move |_| {
+        .on_complete(&mut world, move |_| {
             captured.fetch_add(1, Ordering::Relaxed);
         })
         .unwrap();
@@ -77,7 +77,7 @@ fn silent_seek_preserves_liveness_and_never_rearms_old_markers() {
             .x,
         20.0
     );
-    assert!(handle.is_active());
+    assert!(handle.is_active(&world));
     assert!(runtime::dispatch(&mut world).is_empty());
     assert_eq!(completes.load(Ordering::Relaxed), 0);
     handle.seek(&mut world, 0.0).unwrap();
@@ -86,7 +86,7 @@ fn silent_seek_preserves_liveness_and_never_rearms_old_markers() {
     assert_eq!(markers.load(Ordering::Relaxed), 1);
     assert_eq!(completes.load(Ordering::Relaxed), 1);
     assert_eq!(
-        handle.get_snapshot().unwrap().result.unwrap().outcome,
+        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::Completed
     );
 }

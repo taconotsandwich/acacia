@@ -1,6 +1,11 @@
 use acacia_ecs::World;
 use acacia_tween::{TweenClip, TweenOutcome, TweenPlugin, runtime};
-use std::sync::Arc;
+use std::{
+    future::Future,
+    pin::Pin,
+    sync::Arc,
+    task::{Context, Poll, Waker},
+};
 
 #[test]
 fn replacing_observers_at_capacity_releases_their_captures() {
@@ -10,7 +15,7 @@ fn replacing_observers_at_capacity_releases_their_captures() {
     let old = Arc::new(());
     let captured = old.clone();
     handle
-        .on_complete(move |_| {
+        .on_complete(&mut world, move |_| {
             let _keep_alive = &captured;
         })
         .unwrap();
@@ -18,14 +23,14 @@ fn replacing_observers_at_capacity_releases_their_captures() {
     let current = Arc::new(());
     let captured = current.clone();
     handle
-        .on_complete(move |_| {
+        .on_complete(&mut world, move |_| {
             let _keep_alive = &captured;
         })
         .unwrap();
     assert_eq!(Arc::strong_count(&old), 1);
     let terminal = current.clone();
     handle
-        .on_terminated(move |_, _| {
+        .on_terminated(&mut world, move |_, _| {
             let _keep_alive = &terminal;
         })
         .unwrap();
@@ -47,16 +52,17 @@ fn world_destruction_releases_active_and_queued_observers_even_with_retained_han
         let witness = Arc::new(());
         let captured = witness.clone();
         handle
-            .on_complete(move |_| {
+            .on_complete(&mut world, move |_| {
                 let _keep_alive = &captured;
             })
             .unwrap();
         let captured = witness.clone();
         handle
-            .on_terminated(move |_, _| {
+            .on_terminated(&mut world, move |_, _| {
                 let _keep_alive = &captured;
             })
             .unwrap();
+        let mut wait = handle.wait_async(&mut world, None).unwrap();
         match outcome {
             Some(TweenOutcome::Completed) => handle.complete(&mut world).unwrap(),
             Some(_) => handle.kill(&mut world).unwrap(),
@@ -65,8 +71,12 @@ fn world_destruction_releases_active_and_queued_observers_even_with_retained_han
         assert_eq!(Arc::strong_count(&witness), 3);
         drop(world);
         assert_eq!(Arc::strong_count(&witness), 1, "{outcome:?}");
+        let Poll::Ready(result) = Pin::new(&mut wait).poll(&mut Context::from_waker(Waker::noop()))
+        else {
+            panic!("world destruction settles every wait");
+        };
         assert_eq!(
-            handle.get_snapshot().unwrap().result.unwrap().outcome,
+            result.outcome,
             outcome.unwrap_or(TweenOutcome::SessionReset)
         );
     }

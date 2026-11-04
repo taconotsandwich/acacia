@@ -117,13 +117,13 @@ fn color_cycles_apply_offsets_before_saturation_and_match_partitioned_time() {
         } else {
             tick(&mut world, 3.5);
         }
-        assert!(handle.is_active());
+        assert!(handle.is_active(&world));
         for channel in value.lock().unwrap().to_array() {
             assert!((channel - 0.8625).abs() < 0.00001);
         }
         tick(&mut world, 0.5);
         assert_eq!(*value.lock().unwrap(), TweenColor::WHITE);
-        assert!(!handle.is_active());
+        assert!(!handle.is_active(&world));
     }
 }
 

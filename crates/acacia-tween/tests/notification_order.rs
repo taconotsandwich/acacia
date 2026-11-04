@@ -17,7 +17,7 @@ fn play(steps: &[f64]) -> Vec<&'static str> {
         .unwrap()
         .play(&mut world)
         .unwrap()
-        .on_complete(move |_| ended.lock().unwrap().push("long end"))
+        .on_complete(&mut world, move |_| ended.lock().unwrap().push("long end"))
         .unwrap();
     let ended = calls.clone();
     // A newer root finishes first, at frame time 0.125 with its own scale.
@@ -30,7 +30,7 @@ fn play(steps: &[f64]) -> Vec<&'static str> {
         .unwrap()
         .play(&mut world)
         .unwrap()
-        .on_complete(move |_| ended.lock().unwrap().push("short end"))
+        .on_complete(&mut world, move |_| ended.lock().unwrap().push("short end"))
         .unwrap();
     for &delta in steps {
         runtime::advance(
@@ -68,7 +68,9 @@ fn equal_time_notifications_follow_root_creation_then_marker_before_termination(
                 .unwrap()
                 .play(&mut world)
                 .unwrap()
-                .on_complete(move |_| end.lock().unwrap().push((index, "end")))
+                .on_complete(&mut world, move |_| {
+                    end.lock().unwrap().push((index, "end"))
+                })
                 .unwrap();
         }
         for step in steps {

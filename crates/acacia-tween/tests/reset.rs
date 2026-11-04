@@ -18,11 +18,11 @@ fn reset_reports_cleanup_suppresses_success_and_rejects_creation_until_delivery_
             .play(&mut world)
             .unwrap();
         handle
-            .on_complete(|_| panic!("suppressed completion"))
+            .on_complete(&mut world, |_| panic!("suppressed completion"))
             .unwrap();
         let calls = calls.clone();
         handle
-            .on_terminated(move |world, result| {
+            .on_terminated(&mut world, move |world, result| {
                 calls.fetch_add(1, Ordering::Relaxed);
                 assert_eq!(
                     result.outcome,
@@ -65,14 +65,14 @@ fn reset_reports_cleanup_suppresses_success_and_rejects_creation_until_delivery_
     assert_eq!(report.failures.len(), 1);
     assert_eq!(report.failures[0].playback, handles[0].id());
     assert_eq!(calls.load(Ordering::Relaxed), 3);
-    assert!(handles.iter().all(|handle| !handle.is_active()));
+    assert!(handles.iter().all(|handle| !handle.is_active(&world)));
     assert_eq!(TweenPlugin::drain_callbacks(&mut world), Default::default());
     assert!(
         TweenClip::delay(1.)
             .unwrap()
             .play(&mut world)
             .unwrap()
-            .is_active()
+            .is_active(&world)
     );
 }
 

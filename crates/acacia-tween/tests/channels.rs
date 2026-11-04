@@ -86,7 +86,7 @@ fn disjoint_axes_coexist_but_whole_scale_replaces_every_overlapping_axis() {
             .scale,
         Vec3::new(2.0, 3.0, 1.0)
     );
-    assert!(x.is_active() && y.is_active());
+    assert!(x.is_active(&world) && y.is_active(&world));
     let uniform = TweenClip::to(
         TweenTarget::uniform_scale_3d(entity).unwrap(),
         4.0,
@@ -98,11 +98,11 @@ fn disjoint_axes_coexist_but_whole_scale_replaces_every_overlapping_axis() {
     .unwrap();
     tick(&mut world, 0.);
     assert_eq!(
-        x.get_snapshot().unwrap().result.unwrap().outcome,
+        x.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::Replaced
     );
     assert_eq!(
-        y.get_snapshot().unwrap().result.unwrap().outcome,
+        y.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::Replaced
     );
     tick(&mut world, 0.5);
@@ -196,7 +196,7 @@ fn world_axes_preserve_each_other_and_conflict_with_affected_local_fields() {
         (local - Vec3::new(10.0, -5.0, 0.0)).length() < 1e-4,
         "{local:?}"
     );
-    assert!(x.is_active() && y.is_active());
+    assert!(x.is_active(&world) && y.is_active(&world));
     TweenClip::to(
         TweenTarget::axis(TweenTarget::local_position_3d(child).unwrap(), TweenAxis::Y).unwrap(),
         1.0,
@@ -207,5 +207,5 @@ fn world_axes_preserve_each_other_and_conflict_with_affected_local_fields() {
     .play(&mut world)
     .unwrap();
     tick(&mut world, 0.);
-    assert!(!x.is_active() && !y.is_active());
+    assert!(!x.is_active(&world) && !y.is_active(&world));
 }

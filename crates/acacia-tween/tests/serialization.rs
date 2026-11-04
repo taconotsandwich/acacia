@@ -109,7 +109,7 @@ fn restored_graph_drives_real_values_curves_effects_and_symbolic_callbacks() {
     }
     assert_eq!(count.load(Ordering::Relaxed), 1);
     assert_eq!(
-        handle.get_snapshot().unwrap().result.unwrap().outcome,
+        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::Completed
     );
     // Another play captures the current pose independently.

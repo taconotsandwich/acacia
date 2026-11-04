@@ -60,10 +60,10 @@ fn facade_children_are_inert_until_play_and_intervals_consume_time_once() {
     assert_eq!((x(&world, a), x(&world, b)), (10.0, 0.0));
     tick(&mut world, 1.0);
     assert_eq!(x(&world, b), 10.0);
-    assert!(handle.is_active());
+    assert!(handle.is_active(&world));
     tick(&mut world, 0.5);
     assert_eq!(x(&world, b), 20.0);
-    assert!(!handle.is_active());
+    assert!(!handle.is_active(&world));
 }
 
 #[test]
@@ -83,14 +83,14 @@ fn facade_nesting_replay_and_disposal_reuse_the_common_handle() {
     assert!(sequence.play(&mut world).is_err());
     sequence.kill(&mut world).unwrap();
     assert_eq!(
-        handle.get_snapshot().unwrap().result.unwrap().outcome,
+        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::Killed
     );
     let replay = sequence.play(&mut world).unwrap();
     assert_ne!(handle, replay);
     assert!(sequence.append_interval(1.0).is_err());
     sequence.dispose(&mut world).unwrap();
-    assert!(!replay.is_active());
+    assert!(!replay.is_active(&world));
     assert!(sequence.play(&mut world).is_err());
     assert!(sequence.to_clip().is_err());
 }

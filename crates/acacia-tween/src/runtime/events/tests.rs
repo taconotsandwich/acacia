@@ -27,7 +27,7 @@ fn a_retirement_notification_does_not_join_an_in_flight_world_write() {
     .unwrap();
     runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
     let lease = handle.lease.as_ref().unwrap();
-    let mut wait = handle.wait_async(None).unwrap();
+    let mut wait = handle.wait_async(&mut world, None).unwrap();
     world
         .resource_scope::<TweenRuntime, _>(|world, runtime| {
             let playback = runtime.playbacks.get_mut(lease.id).unwrap();
@@ -84,16 +84,18 @@ fn retirement_events_waits_and_callbacks_share_the_winning_result() {
             let completed = Arc::new(AtomicUsize::new(0));
             let observed = completed.clone();
             handle
-                .on_complete(move |_| {
+                .on_complete(&mut world, move |_| {
                     observed.fetch_add(1, Ordering::Relaxed);
                 })
                 .unwrap();
             let terminated = Arc::new(Mutex::new(Vec::new()));
             let observed = terminated.clone();
             handle
-                .on_terminated(move |_, result| observed.lock().unwrap().push(result))
+                .on_terminated(&mut world, move |_, result| {
+                    observed.lock().unwrap().push(result)
+                })
                 .unwrap();
-            let mut wait = handle.wait_async(None).unwrap();
+            let mut wait = handle.wait_async(&mut world, None).unwrap();
             let mut context = Context::from_waker(Waker::noop());
             assert_eq!(Pin::new(&mut wait).poll(&mut context), Poll::Pending);
             runtime::advance(
@@ -123,7 +125,7 @@ fn retirement_events_waits_and_callbacks_share_the_winning_result() {
             let result = terminal.result.unwrap();
             assert_eq!(result.outcome, winner);
             assert_eq!(result.elapsed, 0.25);
-            assert_eq!(handle.get_snapshot().unwrap(), terminal);
+            assert_eq!(handle.get_snapshot(&world).unwrap(), terminal);
             assert_eq!(Pin::new(&mut wait).poll(&mut context), Poll::Ready(result));
             assert!(terminated.lock().unwrap().is_empty());
             assert_eq!(completed.load(Ordering::Relaxed), 0);

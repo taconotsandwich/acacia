@@ -30,7 +30,7 @@ fn report_counts_all_handlers_and_retains_failure_identity_after_full_batch_clea
         ids.push(handle.id());
         let complete = calls.clone();
         handle
-            .on_complete(move |_| {
+            .on_complete(&mut world, move |_| {
                 complete.fetch_add(1, Ordering::Relaxed);
                 if index == 0 {
                     panic!("first completion");
@@ -39,7 +39,7 @@ fn report_counts_all_handlers_and_retains_failure_identity_after_full_batch_clea
             .unwrap();
         let terminated = calls.clone();
         handle
-            .on_terminated(move |_, _| {
+            .on_terminated(&mut world, move |_, _| {
                 terminated.fetch_add(1, Ordering::Relaxed);
             })
             .unwrap();
@@ -76,8 +76,8 @@ fn repeats_count_invocations_separately_from_releases_and_kill_releases_suppress
             .unwrap()
             .play(&mut world)
             .unwrap();
-        handle.on_complete(|_| {}).unwrap();
-        handle.on_terminated(|_, _| {}).unwrap();
+        handle.on_complete(&mut world, |_| {}).unwrap();
+        handle.on_terminated(&mut world, |_, _| {}).unwrap();
         if kill {
             handle.kill(&mut world).unwrap();
         } else {

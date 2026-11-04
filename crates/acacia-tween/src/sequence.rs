@@ -79,7 +79,12 @@ impl TweenSequence {
         world: &mut World,
         bindings: &TweenBindings,
     ) -> Result<TweenHandle, TweenError> {
-        if self.disposed || self.playback.as_ref().is_some_and(TweenHandle::is_active) {
+        if self.disposed
+            || self
+                .playback
+                .as_ref()
+                .is_some_and(|handle| handle.is_active(world))
+        {
             return Err(TweenError::InvalidComposition);
         }
         let handle = self.clip.play_with(world, bindings)?;
@@ -92,7 +97,7 @@ impl TweenSequence {
         world: &mut World,
         cancellation: Option<&TweenCancellationToken>,
     ) -> Result<TweenWait, TweenError> {
-        self.play(world)?.wait_async(cancellation)
+        self.play(world)?.wait_async(world, cancellation)
     }
     pub fn play_async_with(
         &mut self,
@@ -100,7 +105,8 @@ impl TweenSequence {
         bindings: &TweenBindings,
         cancellation: Option<&TweenCancellationToken>,
     ) -> Result<TweenWait, TweenError> {
-        self.play_with(world, bindings)?.wait_async(cancellation)
+        self.play_with(world, bindings)?
+            .wait_async(world, cancellation)
     }
     pub fn kill(&self, world: &mut World) -> Result<(), TweenError> {
         if let Some(handle) = &self.playback {

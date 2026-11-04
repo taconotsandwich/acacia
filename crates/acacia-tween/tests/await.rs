@@ -30,7 +30,7 @@ fn dropping_a_future_releases_its_waker_but_keeps_requested_playback_cancellatio
     let mut world = World::new();
     let handle = TweenClip::delay(10.0).unwrap().play(&mut world).unwrap();
     let token = TweenCancellationToken::new();
-    let mut wait = Box::pin(handle.wait_async(Some(&token)).unwrap());
+    let mut wait = Box::pin(handle.wait_async(&mut world, Some(&token)).unwrap());
     let counter = Arc::new(WakeCount {
         calls: AtomicUsize::new(0),
         panics: false,
@@ -54,7 +54,7 @@ fn dropping_a_future_releases_its_waker_but_keeps_requested_playback_cancellatio
     )
     .unwrap();
     assert_eq!(
-        handle.get_snapshot().unwrap().result.unwrap().outcome,
+        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::Canceled
     );
     assert_eq!(counter.calls.load(Ordering::Relaxed), 0);
@@ -74,8 +74,8 @@ fn a_panicking_waker_cannot_strand_another_waiter_or_termination_delivery() {
     });
     let first_waker = Waker::from(first.clone());
     let second_waker = Waker::from(second.clone());
-    let mut a = Box::pin(handle.wait_async(None).unwrap());
-    let mut b = Box::pin(handle.wait_async(None).unwrap());
+    let mut a = Box::pin(handle.wait_async(&mut world, None).unwrap());
+    let mut b = Box::pin(handle.wait_async(&mut world, None).unwrap());
     assert!(
         a.as_mut()
             .poll(&mut Context::from_waker(&first_waker))
@@ -89,7 +89,7 @@ fn a_panicking_waker_cannot_strand_another_waiter_or_termination_delivery() {
     let called = Arc::new(AtomicUsize::new(0));
     let observed = called.clone();
     handle
-        .on_terminated(move |_, _| {
+        .on_terminated(&mut world, move |_, _| {
             observed.fetch_add(1, Ordering::Relaxed);
         })
         .unwrap();
@@ -116,7 +116,7 @@ fn an_already_canceled_token_retires_an_unstarted_playback() {
     let handle = TweenClip::delay(10.0).unwrap().play(&mut world).unwrap();
     let token = TweenCancellationToken::new();
     token.cancel();
-    let mut wait = Box::pin(handle.wait_async(Some(&token)).unwrap());
+    let mut wait = Box::pin(handle.wait_async(&mut world, Some(&token)).unwrap());
     runtime::advance(
         &mut world,
         0.0,
@@ -179,12 +179,12 @@ fn every_outcome_readies_waiters_before_user_callback_dispatch() {
         let calls = Arc::new(AtomicUsize::new(0));
         let observed = calls.clone();
         handle
-            .on_terminated(move |_, _| {
+            .on_terminated(&mut world, move |_, _| {
                 observed.fetch_add(1, Ordering::Relaxed);
             })
             .unwrap();
         let token = TweenCancellationToken::new();
-        let mut wait = Box::pin(handle.wait_async(Some(&token)).unwrap());
+        let mut wait = Box::pin(handle.wait_async(&mut world, Some(&token)).unwrap());
         let wakes = Arc::new(WakeCount {
             calls: AtomicUsize::new(0),
             panics: false,

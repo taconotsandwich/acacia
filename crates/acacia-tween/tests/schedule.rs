@@ -93,7 +93,7 @@ fn early_update_finishes_before_the_early_callback_pump() {
         .unwrap()
         .play(&mut app.world)
         .unwrap()
-        .on_complete(move |_| {
+        .on_complete(&mut app.world, move |_| {
             observed.fetch_add(1, Ordering::Relaxed);
         })
         .unwrap();
@@ -116,7 +116,7 @@ fn scheduled_callbacks_dispatch_in_the_next_frame_epoch() {
         .unwrap()
         .play(&mut app.world)
         .unwrap()
-        .on_complete(move |_| {
+        .on_complete(&mut app.world, move |_| {
             observed.fetch_add(1, Ordering::Relaxed);
         })
         .unwrap();
@@ -172,23 +172,23 @@ fn automatic_capacity_rejection_preserves_state_and_allows_retry() {
     let same_domain = TweenClip::delay(1.).unwrap().play(&mut app.world).unwrap();
     app.update();
     app.update();
-    assert_eq!(same_domain.get_snapshot().unwrap().elapsed, 0.);
-    assert!(handle.is_active());
-    assert_eq!(handle.get_snapshot().unwrap().elapsed, 0.);
+    assert_eq!(same_domain.get_snapshot(&app.world).unwrap().elapsed, 0.);
+    assert!(handle.is_active(&app.world));
+    assert_eq!(handle.get_snapshot(&app.world).unwrap().elapsed, 0.);
     assert_eq!(calls.load(Ordering::Relaxed), 0);
-    assert!(!unscaled.is_active());
+    assert!(!unscaled.is_active(&app.world));
     app.world
         .get_resource_mut::<Time>()
         .unwrap()
         .advance_seconds_before_schedule(0.125);
     app.update();
-    assert_eq!(handle.get_snapshot().unwrap().elapsed, 0.125);
-    assert_eq!(same_domain.get_snapshot().unwrap().elapsed, 0.125);
+    assert_eq!(handle.get_snapshot(&app.world).unwrap().elapsed, 0.125);
+    assert_eq!(same_domain.get_snapshot(&app.world).unwrap().elapsed, 0.125);
     for _ in 1..16 {
         app.update();
     }
     TweenPlugin::drain_callbacks(&mut app.world);
-    assert!(!handle.is_active());
+    assert!(!handle.is_active(&app.world));
     assert_eq!(calls.load(Ordering::Relaxed), 16);
     assert_eq!(
         TweenPlugin::get_statistics(&app.world).reserved_callbacks,
@@ -212,16 +212,16 @@ fn handle_time_scale_uses_the_shared_float_contract_without_moving_the_playhead(
     handle.set_time_scale(&mut world, scale).unwrap();
     TweenPlugin::advance_manual(&mut world, 5.).unwrap();
     let elapsed = 5. * f64::from(scale);
-    assert_eq!(handle.get_snapshot().unwrap().elapsed, elapsed);
+    assert_eq!(handle.get_snapshot(&world).unwrap().elapsed, elapsed);
     handle.set_time_scale(&mut world, 0.).unwrap();
     TweenPlugin::advance_manual(&mut world, 10.).unwrap();
-    assert_eq!(handle.get_snapshot().unwrap().elapsed, elapsed);
+    assert_eq!(handle.get_snapshot(&world).unwrap().elapsed, elapsed);
     assert_eq!(
         handle.set_time_scale(&mut world, f32::INFINITY),
         Err(acacia_tween::TweenError::InvalidTime)
     );
     handle.set_time_scale(&mut world, 2.).unwrap();
-    assert_eq!(handle.get_snapshot().unwrap().elapsed, elapsed);
+    assert_eq!(handle.get_snapshot(&world).unwrap().elapsed, elapsed);
     TweenPlugin::advance_manual(&mut world, 0.25).unwrap();
-    assert!(!handle.is_active());
+    assert!(!handle.is_active(&world));
 }

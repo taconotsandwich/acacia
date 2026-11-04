@@ -69,9 +69,9 @@ fn definitions_are_inert_and_appended_children_wait_for_their_start() {
     assert_eq!(x(&world, b), 10.0);
     tick(&mut world, 0.5);
     assert_eq!(x(&world, b), 20.0);
-    assert!(!handle.is_active());
+    assert!(!handle.is_active(&world));
     assert_eq!(
-        handle.get_snapshot().unwrap().result.unwrap().outcome,
+        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::Completed
     );
 }
@@ -108,7 +108,7 @@ fn consecutive_intervals_consume_each_delta_once() {
         for delta in steps {
             elapsed += delta;
             tick(&mut world, delta);
-            assert_eq!(handle.is_active(), elapsed < 1.0);
+            assert_eq!(handle.is_active(&world), elapsed < 1.0);
         }
         assert_eq!(*count.lock().unwrap(), 1);
     }
@@ -203,7 +203,7 @@ fn callback_panics_do_not_strand_the_rest_of_a_native_batch() {
     .unwrap();
     assert_eq!(runtime::dispatch(&mut world).len(), 1);
     assert_eq!(*count.lock().unwrap(), 64);
-    assert!(!handle.is_active());
+    assert!(!handle.is_active(&world));
     assert!(runtime::dispatch(&mut world).is_empty());
 }
 
@@ -228,7 +228,7 @@ fn yoyo_and_rewind_have_distinct_asymmetric_easing() {
         assert_eq!(x(&world, target), expected);
         tick(&mut world, 0.125);
         assert_eq!(x(&world, target), 0.0);
-        assert_eq!(handle.get_snapshot().unwrap().completed_cycles, 2);
+        assert_eq!(handle.get_snapshot(&world).unwrap().completed_cycles, 2);
     }
 }
 
@@ -238,14 +238,14 @@ fn replacement_activates_on_update_and_retired_handles_keep_their_result() {
     let target = entity(&mut world);
     let first = to(target, 10.0, 1.0).play(&mut world).unwrap();
     let second = to(target, 20.0, 1.0).play(&mut world).unwrap();
-    assert!(first.is_active());
+    assert!(first.is_active(&world));
     tick(&mut world, 0.);
     assert_eq!(
-        first.get_snapshot().unwrap().result.unwrap().outcome,
+        first.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::Replaced
     );
     first.kill(&mut world).unwrap();
-    assert!(second.is_active());
+    assert!(second.is_active(&world));
     tick(&mut world, 1.0);
     assert_eq!(x(&world, target), 20.0);
 }
@@ -275,15 +275,17 @@ fn retirement_notifies_waiters_before_dispatch_and_isolates_observer_panics() {
     let target = entity(&mut world);
     let calls = Arc::new(Mutex::new(0));
     let handle = to(target, 1.0, 1.0).play(&mut world).unwrap();
-    handle.on_complete(|_| panic!("completion")).unwrap();
+    handle
+        .on_complete(&mut world, |_| panic!("completion"))
+        .unwrap();
     let observed = calls.clone();
     handle
-        .on_terminated(move |_, result| {
+        .on_terminated(&mut world, move |_, result| {
             assert_eq!(result.outcome, TweenOutcome::Completed);
             *observed.lock().unwrap() += 1;
         })
         .unwrap();
-    let mut wait = pin!(handle.wait_async(None).unwrap());
+    let mut wait = pin!(handle.wait_async(&mut world, None).unwrap());
     let mut context = Context::from_waker(Waker::noop());
     assert!(wait.as_mut().poll(&mut context).is_pending());
     runtime::advance(
@@ -307,7 +309,7 @@ fn reset_rejects_reentrant_creation_and_paused_cancellation_is_prompt() {
     let target = entity(&mut world);
     let handle = to(target, 1.0, 1.0).play(&mut world).unwrap();
     handle
-        .on_terminated(move |world, result| {
+        .on_terminated(&mut world, move |world, result| {
             assert_eq!(result.outcome, TweenOutcome::SessionReset);
             assert_eq!(
                 to(target, 2.0, 1.0).play(world).unwrap_err(),
@@ -319,12 +321,12 @@ fn reset_rejects_reentrant_creation_and_paused_cancellation_is_prompt() {
     assert!(report.failures.is_empty());
     assert_eq!(report.invoked, 1);
     let fresh = to(target, 2., 1.).play(&mut world).unwrap();
-    assert!(fresh.is_active());
+    assert!(fresh.is_active(&world));
     fresh.pause(&mut world).unwrap();
     fresh.request_cancel();
     tick(&mut world, 0.0);
     assert_eq!(
-        fresh.get_snapshot().unwrap().result.unwrap().outcome,
+        fresh.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::Canceled
     );
 }
@@ -348,7 +350,7 @@ fn invalid_targets_are_reaped_before_pause_and_delay_checks() {
         world.remove_component::<LocalTransform3D>(target);
         tick(&mut world, 0.0);
         assert_eq!(
-            handle.get_snapshot().unwrap().result.unwrap().outcome,
+            handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
             TweenOutcome::BindingInvalidated
         );
     }

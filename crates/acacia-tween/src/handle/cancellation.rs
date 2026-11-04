@@ -80,6 +80,11 @@ impl Drop for Subscription {
 mod tests {
     use super::*;
     use crate::{TweenClip, TweenOutcome, TweenPlugin};
+    use std::{
+        future::Future,
+        pin::Pin,
+        task::{Context, Poll, Waker},
+    };
 
     #[test]
     fn repeated_abandoned_waits_share_playback_owned_subscriptions() {
@@ -88,17 +93,17 @@ mod tests {
         let token = TweenCancellationToken::new();
         let same_token = token.clone();
         for _ in 0..4096 {
-            drop(handle.wait_async(Some(&token)).unwrap());
-            drop(handle.wait_async(Some(&same_token)).unwrap());
+            drop(handle.wait_async(&mut world, Some(&token)).unwrap());
+            drop(handle.wait_async(&mut world, Some(&same_token)).unwrap());
         }
         assert_eq!(token.0.lock().unwrap().playbacks.len(), 1);
         assert_eq!(Arc::strong_count(&token.0), 3); // two callers, one subscription
         let second = TweenCancellationToken::new();
-        drop(handle.wait_async(Some(&second)).unwrap());
+        drop(handle.wait_async(&mut world, Some(&second)).unwrap());
         second.cancel();
         TweenPlugin::advance_manual(&mut world, 0.).unwrap();
         assert_eq!(
-            handle.get_snapshot().unwrap().result.unwrap().outcome,
+            handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
             TweenOutcome::Canceled
         );
         assert!(token.0.lock().unwrap().playbacks.is_empty());
@@ -110,24 +115,28 @@ mod tests {
     fn shared_token_entries_release_independently_on_retirement_and_world_drop() {
         let mut world = acacia_ecs::World::new();
         let token = TweenCancellationToken::new();
-        let handles: Vec<_> = (0..512)
+        let mut handles: Vec<_> = (0..512)
             .map(|_| {
                 let handle = TweenClip::delay(10.).unwrap().play(&mut world).unwrap();
-                drop(handle.wait_async(Some(&token)).unwrap());
-                handle
+                let wait = handle.wait_async(&mut world, Some(&token)).unwrap();
+                (handle, wait)
             })
             .collect();
         for index in (0..handles.len()).step_by(2).rev() {
-            handles[index].complete(&mut world).unwrap();
+            handles[index].0.complete(&mut world).unwrap();
         }
         assert_eq!(token.0.lock().unwrap().playbacks.len(), 256);
         drop(world);
         assert!(token.0.lock().unwrap().playbacks.is_empty());
         assert_eq!(Arc::strong_count(&token.0), 1);
         token.cancel();
-        for (index, handle) in handles.iter().enumerate() {
+        for (index, (_, wait)) in handles.iter_mut().enumerate() {
+            let Poll::Ready(result) = Pin::new(wait).poll(&mut Context::from_waker(Waker::noop()))
+            else {
+                panic!("world destruction settles every wait");
+            };
             assert_eq!(
-                handle.get_snapshot().unwrap().result.unwrap().outcome,
+                result.outcome,
                 if index % 2 == 0 {
                     TweenOutcome::Completed
                 } else {

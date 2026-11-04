@@ -44,7 +44,7 @@ fn rejected_steps_still_retire_canceled_and_invalid_roots() {
             .unwrap()
             .play(&mut world)
             .unwrap();
-        let before = blocker.get_snapshot().unwrap();
+        let before = blocker.get_snapshot(&world).unwrap();
         let delivered = Arc::new(Mutex::new(Vec::new()));
         let mut handles = Vec::new();
         let mut waits = Vec::new();
@@ -72,9 +72,9 @@ fn rejected_steps_still_retire_canceled_and_invalid_roots() {
             .play(&mut world)
             .unwrap();
             let delivered = delivered.clone();
-            waits.push(Box::pin(handle.wait_async(None).unwrap()));
+            waits.push(Box::pin(handle.wait_async(&mut world, None).unwrap()));
             handle
-                .on_terminated(move |_, result| {
+                .on_terminated(&mut world, move |_, result| {
                     assert_eq!(result.outcome, outcome);
                     delivered.lock().unwrap().push(outcome);
                 })
@@ -106,10 +106,10 @@ fn rejected_steps_still_retire_canceled_and_invalid_roots() {
                 )
             };
             assert_eq!(result, Err(TweenError::CapacityExceeded));
-            assert_eq!(blocker.get_snapshot().unwrap(), before);
+            assert_eq!(blocker.get_snapshot(&world).unwrap(), before);
             for (handle, outcome) in &handles {
                 assert_eq!(
-                    handle.get_snapshot().unwrap().result.unwrap().outcome,
+                    handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
                     *outcome
                 );
             }

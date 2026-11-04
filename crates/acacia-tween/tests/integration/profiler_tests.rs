@@ -17,7 +17,7 @@ fn native_timeline_profiles_numeric_counts_without_changing_lifecycle() {
         TweenUpdatePhase::Update,
     )
     .unwrap();
-    assert!(!handle.is_active());
+    assert!(!handle.is_active(&world));
     let spans = acacia_profiler::scope::take_spans();
     assert!(spans.iter().any(|s| s.name == "tween_timeline"));
     assert!(spans.iter().any(|s| s.name == "tween_playbacks=0"));
@@ -56,7 +56,7 @@ fn maintenance_and_rejection_are_included_in_total_advance_measurements() {
                 .unwrap()
                 .play(&mut world)
                 .unwrap();
-            let before = healthy.get_snapshot().unwrap();
+            let before = healthy.get_snapshot(&world).unwrap();
             let mut retired = Vec::new();
             for outcome in [
                 TweenOutcome::Canceled,
@@ -112,11 +112,11 @@ fn maintenance_and_rejection_are_included_in_total_advance_measurements() {
                 }
             );
             if rejected {
-                assert_eq!(healthy.get_snapshot().unwrap(), before);
+                assert_eq!(healthy.get_snapshot(&world).unwrap(), before);
             }
             for (handle, outcome) in retired {
                 assert_eq!(
-                    handle.get_snapshot().unwrap().result.unwrap().outcome,
+                    handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
                     outcome
                 );
             }

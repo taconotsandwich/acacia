@@ -34,7 +34,7 @@ fn repeated_initialization_preserves_state_and_rejects_mismatches() {
     let out = calls.clone();
     let handle = TweenClip::delay(1.).unwrap().play(&mut world).unwrap();
     handle
-        .on_complete(move |_| {
+        .on_complete(&mut world, move |_| {
             out.fetch_add(1, Ordering::Relaxed);
         })
         .unwrap();
@@ -127,11 +127,11 @@ fn replacing_a_handler_needs_no_spare_callback_reservation() {
     for index in 0..2048 {
         let handle = TweenClip::delay(1.).unwrap().play(&mut world).unwrap();
         handle
-            .on_complete(|_| panic!("old handler retained"))
+            .on_complete(&mut world, |_| panic!("old handler retained"))
             .unwrap();
-        handle.on_complete(|_| {}).unwrap();
+        handle.on_complete(&mut world, |_| {}).unwrap();
         assert_eq!(
-            handle.on_terminated(|_, _| {}).unwrap_err(),
+            handle.on_terminated(&mut world, |_, _| {}).unwrap_err(),
             TweenError::CapacityExceeded
         );
         assert_eq!(TweenPlugin::get_statistics(&world).reserved_callbacks, 1);
@@ -148,7 +148,9 @@ fn replacing_a_handler_needs_no_spare_callback_reservation() {
             TweenPlugin::get_statistics(&world),
             TweenStatistics::default()
         );
-        handle.on_complete(|_| panic!("late callback")).unwrap();
+        handle
+            .on_complete(&mut world, |_| panic!("late callback"))
+            .unwrap();
         assert_eq!(TweenPlugin::get_statistics(&world).reserved_callbacks, 0);
     }
 }
@@ -180,21 +182,21 @@ fn notification_overflow_is_atomic_and_cleanup_remains_available() {
         })
         .unwrap();
     let handle = clip.play(&mut world).unwrap();
-    let before = handle.get_snapshot().unwrap();
+    let before = handle.get_snapshot(&world).unwrap();
     assert_eq!(
         TweenPlugin::advance_manual(&mut world, 10.),
         Err(TweenError::CapacityExceeded)
     );
-    assert_eq!(handle.get_snapshot().unwrap(), before);
+    assert_eq!(handle.get_snapshot(&world).unwrap(), before);
     assert_eq!(TweenPlugin::get_statistics(&world).pending_notifications, 0);
     TweenPlugin::advance_manual(&mut world, 3.).unwrap();
     assert_eq!(TweenPlugin::get_statistics(&world).pending_notifications, 3);
-    let at_three = handle.get_snapshot().unwrap();
+    let at_three = handle.get_snapshot(&world).unwrap();
     assert_eq!(
         TweenPlugin::advance_manual(&mut world, 1.),
         Err(TweenError::CapacityExceeded)
     );
-    assert_eq!(handle.get_snapshot().unwrap(), at_three);
+    assert_eq!(handle.get_snapshot(&world).unwrap(), at_three);
     handle.kill(&mut world).unwrap();
     assert_eq!(TweenPlugin::get_statistics(&world).pending_notifications, 5);
     let report = TweenPlugin::drain_callbacks(&mut world);
@@ -218,7 +220,7 @@ fn zero_duration_billion_callback_cycles_fail_without_iterating_them_all() {
         })
         .unwrap();
     let handle = clip.play(&mut world).unwrap();
-    let before = handle.get_snapshot().unwrap();
+    let before = handle.get_snapshot(&world).unwrap();
     assert_eq!(
         TweenPlugin::advance_manual(&mut world, 0.),
         Err(TweenError::CapacityExceeded)
@@ -227,11 +229,11 @@ fn zero_duration_billion_callback_cycles_fail_without_iterating_them_all() {
         handle.complete(&mut world),
         Err(TweenError::CapacityExceeded)
     );
-    assert_eq!(handle.get_snapshot().unwrap(), before);
+    assert_eq!(handle.get_snapshot(&world).unwrap(), before);
     let report = TweenPlugin::reset(&mut world);
     assert_eq!(report.released, 1);
     assert_eq!(
-        handle.get_snapshot().unwrap().result.unwrap().outcome,
+        handle.get_snapshot(&world).unwrap().result.unwrap().outcome,
         TweenOutcome::SessionReset
     );
     assert_eq!(
@@ -274,8 +276,8 @@ fn manual_preflight_covers_all_phases_before_advancing_any() {
         TweenPlugin::advance_manual(&mut world, 1.),
         Err(TweenError::CapacityExceeded)
     );
-    assert_eq!(early.get_snapshot().unwrap().elapsed, 0.);
-    assert!(late.is_active());
+    assert_eq!(early.get_snapshot(&world).unwrap().elapsed, 0.);
+    assert!(late.is_active(&world));
 }
 
 #[test]
@@ -304,15 +306,15 @@ fn failed_forced_completion_restores_infinite_settings_and_marker_cursor() {
         .unwrap();
     // Five cleanup records consume the entire queue. Completion must roll back
     // the finite settings used to sample the current leg when no marker fits.
-    let before = handle.get_snapshot().unwrap();
+    let before = handle.get_snapshot(&world).unwrap();
     assert_eq!(
         handle.complete(&mut world),
         Err(TweenError::CapacityExceeded)
     );
-    assert_eq!(handle.get_snapshot().unwrap(), before);
+    assert_eq!(handle.get_snapshot(&world).unwrap(), before);
     assert!(before.duration.is_infinite());
     TweenPlugin::advance_manual(&mut world, 0.125).unwrap();
-    assert!(handle.get_snapshot().unwrap().duration.is_infinite());
+    assert!(handle.get_snapshot(&world).unwrap().duration.is_infinite());
     handle.kill(&mut world).unwrap();
     assert_eq!(TweenPlugin::get_statistics(&world).pending_notifications, 5);
     TweenPlugin::drain_callbacks(&mut world);
@@ -371,7 +373,7 @@ fn overflow_does_not_write_unrelated_components_or_claim_their_targets() {
             .position,
         glam::Vec3::ZERO
     );
-    assert_eq!(handle.get_snapshot().unwrap().elapsed, 0.);
+    assert_eq!(handle.get_snapshot(&world).unwrap().elapsed, 0.);
     burst.kill(&mut world).unwrap();
     TweenPlugin::drain_callbacks(&mut world);
     TweenPlugin::advance_manual(&mut world, 1.).unwrap();
