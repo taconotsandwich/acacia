@@ -1,7 +1,7 @@
 //! The profiler window following a game and what leaves it: what a user sees,
 //! from the window's own box.
 
-use super::game::{Game, editor, enter_play, exit_play, type_into};
+use super::game::{Game, editor};
 use crate::*;
 
 const WINDOW: &str = "acacia-audio.profiler";
@@ -18,7 +18,7 @@ fn the_window_reads_a_game_and_follows_a_voice_until_it_goes() {
 
     let game = Game::start(editor.project.path());
     let voice = game.borrow_mut().tone(1000.0, 0.5);
-    enter_play(&mut editor);
+    editor.enter_play();
     let row = format!("Voice {} on Master", voice.0);
     editor.settle("the game is live with its voice", |editor| {
         game.borrow_mut().frame();
@@ -39,7 +39,7 @@ fn the_window_reads_a_game_and_follows_a_voice_until_it_goes() {
     );
     assert_eq!(editor.shown("profiler-events"), "The game runs no events.");
 
-    type_into(&mut editor, "profiler-follow", &voice.0.to_string());
+    editor.type_into("profiler-follow", &voice.0.to_string());
     editor.settle("the box follows the voice", |editor| {
         game.borrow_mut().frame();
         editor.shown(FOLLOWED).starts_with(&row)
@@ -51,7 +51,7 @@ fn the_window_reads_a_game_and_follows_a_voice_until_it_goes() {
         editor.shown(FOLLOWED).contains("has gone. Last read: ")
     });
 
-    exit_play(&mut editor);
+    editor.exit_play();
     editor.settle("the window says the game has stopped", |editor| {
         game.borrow_mut().frame();
         editor.shown(STATUS).contains("Not playing")

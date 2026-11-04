@@ -21,7 +21,7 @@ selection = "random"
 fn a_sequence_saves_through_its_panel_as_the_runtime_spells_it() {
     let _turn = managed_session_turn();
     let mut editor = Documents::package_window(AUDIO_WINDOW, |_| {});
-    editor.write_project_file(EVENT_PATH, MULTI);
+    editor.write_outside(EVENT_PATH, MULTI);
     editor.open_asset(EVENT_PATH);
     editor.open_panel(MODE);
     editor.settle("the panel reads the instrument", |editor| {

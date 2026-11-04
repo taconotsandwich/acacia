@@ -9,9 +9,7 @@ use acacia_audio_editor::audio::{
 };
 use acacia_audio_editor::mixer::load_mixer;
 
-use super::{
-    DIAGNOSTICS, MIXER_PATH, MIXER_WINDOW, REDO, UNDO, click, disk, show_panel, type_into,
-};
+use super::{DIAGNOSTICS, MIXER_PATH, MIXER_WINDOW, REDO, UNDO};
 use crate::audio_documents::Documents;
 use crate::managed_session_turn;
 
@@ -29,7 +27,7 @@ fn routing_page(text: &'static str) -> Documents {
         std::fs::write(path, text).unwrap();
     };
     let mut editor = Documents::package_window(MIXER_WINDOW, write);
-    show_panel(&mut editor, PAGE);
+    editor.open_panel(PAGE);
     editor.settle("the page shows the buses", |editor| {
         editor.shown(PAGE).contains("Stems")
     });
@@ -37,11 +35,11 @@ fn routing_page(text: &'static str) -> Documents {
 }
 
 fn add_send(editor: &mut Documents, level: &str, tap: &str) {
-    type_into(editor, "mixer-send-source", "Stems");
-    type_into(editor, "mixer-send-target", "Return");
-    type_into(editor, "mixer-send-level", level);
-    type_into(editor, "mixer-send-tap", tap);
-    click(editor, "mixer-send-add");
+    editor.type_into("mixer-send-source", "Stems");
+    editor.type_into("mixer-send-target", "Return");
+    editor.type_into("mixer-send-level", level);
+    editor.type_into("mixer-send-tap", tap);
+    editor.click("mixer-send-add");
     editor.settle("the send shows", |editor| {
         editor.shown(SENDS).contains("Stems -> Return")
     });
@@ -88,37 +86,41 @@ fn invalid_routing_is_shown_and_refused_and_never_reaches_the_file() {
     let _turn = managed_session_turn();
     let mut editor = routing_page(MIXER);
 
-    type_into(&mut editor, "mixer-route-bus", "Music");
-    type_into(&mut editor, "mixer-route-parent", "Nowhere");
+    editor.type_into("mixer-route-bus", "Music");
+    editor.type_into("mixer-route-parent", "Nowhere");
     editor.settle("the check names the bus before any click", |editor| {
         editor.shown(CHECK).contains("Nowhere")
     });
-    click(&mut editor, "mixer-route-set-parent");
+    editor.click("mixer-route-set-parent");
     editor.settle("the refusal shows", |editor| {
         editor.shown(DIAGNOSTICS).contains("Nowhere")
     });
-    assert_eq!(disk(&editor, MIXER_PATH), MIXER);
+    assert_eq!(editor.disk(MIXER_PATH), MIXER);
 
-    type_into(&mut editor, "mixer-route-parent", "Stems");
+    editor.type_into("mixer-route-parent", "Stems");
     editor.settle("the check names the cycle", |editor| {
         editor.shown(CHECK).contains("cycle")
     });
-    click(&mut editor, "mixer-route-set-parent");
+    editor.click("mixer-route-set-parent");
     editor.settle("the cycle is refused", |editor| {
         editor.shown(DIAGNOSTICS).contains("cycle")
     });
-    assert_eq!(disk(&editor, MIXER_PATH), MIXER);
+    assert_eq!(editor.disk(MIXER_PATH), MIXER);
 
-    type_into(&mut editor, "mixer-route-bus", "Return");
-    type_into(&mut editor, "mixer-route-parent", "Music");
+    editor.type_into("mixer-route-bus", "Return");
+    editor.type_into("mixer-route-parent", "Music");
     editor.settle("the check accepts it", |editor| {
         editor.shown(CHECK).contains("valid")
     });
-    click(&mut editor, "mixer-route-set-parent");
+    editor.click("mixer-route-set-parent");
     editor.settle("the tree moves the bus", |editor| {
         editor.shown(PAGE).contains("    Return")
     });
-    assert!(disk(&editor, MIXER_PATH).contains("name = \"Return\"\nid = 3\nparent = \"Music\""));
+    assert!(
+        editor
+            .disk(MIXER_PATH)
+            .contains("name = \"Return\"\nid = 3\nparent = \"Music\"")
+    );
     editor.stop();
 }
 
@@ -128,29 +130,29 @@ fn a_send_saves_reopens_and_renders_with_its_tap_and_one_undo_takes_it_back() {
     let mut editor = routing_page(MIXER);
 
     add_send(&mut editor, "0.5", "PostFader");
-    let post_fader = disk(&editor, MIXER_PATH);
+    let post_fader = editor.disk(MIXER_PATH);
     assert!(post_fader.contains("[[sends]]"), "{post_fader}");
     assert!(post_fader.contains("tap = \"PostFader\""), "{post_fader}");
 
-    type_into(&mut editor, "mixer-send-index", "0");
-    type_into(&mut editor, "mixer-send-tap", "PreFader");
-    click(&mut editor, "mixer-send-set");
+    editor.type_into("mixer-send-index", "0");
+    editor.type_into("mixer-send-tap", "PreFader");
+    editor.click("mixer-send-set");
     editor.settle("the send changes tap", |editor| {
         editor.shown(SENDS).contains("PreFader")
     });
-    let pre_fader = disk(&editor, MIXER_PATH);
+    let pre_fader = editor.disk(MIXER_PATH);
     assert!(pre_fader.contains("tap = \"PreFader\""), "{pre_fader}");
 
-    click(&mut editor, UNDO);
+    editor.click(UNDO);
     editor.settle("undo takes the tap back", |editor| {
         editor.shown(SENDS).contains("PostFader")
     });
-    assert_eq!(disk(&editor, MIXER_PATH), post_fader);
-    click(&mut editor, REDO);
+    assert_eq!(editor.disk(MIXER_PATH), post_fader);
+    editor.click(REDO);
     editor.settle("redo gives it again", |editor| {
         editor.shown(SENDS).contains("PreFader")
     });
-    assert_eq!(disk(&editor, MIXER_PATH), pre_fader);
+    assert_eq!(editor.disk(MIXER_PATH), pre_fader);
     editor.stop();
 
     let saved: &'static str = Box::leak(pre_fader.clone().into_boxed_str());
@@ -180,60 +182,60 @@ fn sidechain_and_vca_edits_write_and_clear_their_keys() {
     let _turn = managed_session_turn();
     let mut editor = routing_page(MIXER);
 
-    type_into(&mut editor, "mixer-vca-name", "Group");
-    type_into(&mut editor, "mixer-vca-volume", "-3");
-    click(&mut editor, "mixer-vca-add");
+    editor.type_into("mixer-vca-name", "Group");
+    editor.type_into("mixer-vca-volume", "-3");
+    editor.click("mixer-vca-add");
     editor.settle("the VCA shows", |editor| {
         editor.shown("mixer-routing-vcas").contains("Group -3 dB")
     });
-    assert!(disk(&editor, MIXER_PATH).contains("[[vcas]]"));
+    assert!(editor.disk(MIXER_PATH).contains("[[vcas]]"));
 
-    type_into(&mut editor, "mixer-route-bus", "Stems");
-    type_into(&mut editor, "mixer-route-vca", "Group");
-    click(&mut editor, "mixer-route-set-vca");
+    editor.type_into("mixer-route-bus", "Stems");
+    editor.type_into("mixer-route-vca", "Group");
+    editor.click("mixer-route-set-vca");
     editor.settle("the bus joins", |editor| {
         editor.shown(PAGE).contains("Stems [VCA Group]")
     });
-    let joined = disk(&editor, MIXER_PATH);
+    let joined = editor.disk(MIXER_PATH);
 
-    click(&mut editor, "mixer-vca-remove");
+    editor.click("mixer-vca-remove");
     editor.settle("a VCA with a member stays", |editor| {
         editor.shown(DIAGNOSTICS).contains("still controls")
     });
-    assert_eq!(disk(&editor, MIXER_PATH), joined);
+    assert_eq!(editor.disk(MIXER_PATH), joined);
 
-    type_into(&mut editor, "mixer-route-vca", "");
-    click(&mut editor, "mixer-route-set-vca");
+    editor.type_into("mixer-route-vca", "");
+    editor.click("mixer-route-set-vca");
     editor.settle("the bus leaves", |editor| {
         !editor.shown(PAGE).contains("[VCA")
     });
-    assert!(!disk(&editor, MIXER_PATH).contains("vca = "));
+    assert!(!editor.disk(MIXER_PATH).contains("vca = "));
 
-    type_into(&mut editor, "mixer-route-bus", "Music");
-    type_into(&mut editor, "mixer-sidechain-key", "Return");
-    click(&mut editor, "mixer-sidechain-set");
+    editor.type_into("mixer-route-bus", "Music");
+    editor.type_into("mixer-sidechain-key", "Return");
+    editor.click("mixer-sidechain-set");
     editor.settle("the sidechain shows", |editor| {
         editor
             .shown("mixer-routing-sidechains")
             .contains("Music ducked by Return")
     });
-    let keyed = disk(&editor, MIXER_PATH);
+    let keyed = editor.disk(MIXER_PATH);
     assert!(keyed.contains("key_bus = \"Return\""), "{keyed}");
     load_mixer(&keyed).unwrap();
 
-    click(&mut editor, "mixer-sidechain-clear");
+    editor.click("mixer-sidechain-clear");
     editor.settle("the sidechain goes", |editor| {
         editor.shown("mixer-routing-sidechains") == "None"
     });
-    let cleared = disk(&editor, MIXER_PATH);
+    let cleared = editor.disk(MIXER_PATH);
     assert!(!cleared.contains("sidechain"), "{cleared}");
-    click(&mut editor, UNDO);
+    editor.click(UNDO);
     editor.settle("undo brings the sidechain back", |editor| {
         editor
             .shown("mixer-routing-sidechains")
             .contains("Music ducked by Return")
     });
-    assert_eq!(disk(&editor, MIXER_PATH), keyed);
+    assert_eq!(editor.disk(MIXER_PATH), keyed);
     editor.stop();
 }
 
@@ -242,8 +244,8 @@ fn removing_a_bus_shows_what_it_takes_before_it_goes() {
     let _turn = managed_session_turn();
     let mut editor = routing_page(MIXER);
 
-    type_into(&mut editor, "mixer-route-bus", "Music");
-    click(&mut editor, "mixer-route-show-removal");
+    editor.type_into("mixer-route-bus", "Music");
+    editor.click("mixer-route-show-removal");
     editor.settle("the consequences show", |editor| {
         editor.shown(REMOVAL).contains("Its id 1 is retired")
     });
@@ -253,24 +255,24 @@ fn removing_a_bus_shows_what_it_takes_before_it_goes() {
         shown.contains("underwater.acaciadata sets its volume"),
         "{shown}"
     );
-    assert_eq!(disk(&editor, MIXER_PATH), MIXER, "showing changes nothing");
+    assert_eq!(editor.disk(MIXER_PATH), MIXER, "showing changes nothing");
 
-    click(&mut editor, "mixer-route-remove");
+    editor.click("mixer-route-remove");
     editor.settle("the removal is refused", |editor| {
         editor.shown(DIAGNOSTICS).contains("still named")
     });
-    assert_eq!(disk(&editor, MIXER_PATH), MIXER);
+    assert_eq!(editor.disk(MIXER_PATH), MIXER);
 
-    type_into(&mut editor, "mixer-route-bus", "Return");
-    click(&mut editor, "mixer-route-show-removal");
+    editor.type_into("mixer-route-bus", "Return");
+    editor.click("mixer-route-show-removal");
     editor.settle("the next bus's consequences show", |editor| {
         editor.shown(REMOVAL).contains("Its id 3 is retired")
     });
-    click(&mut editor, "mixer-route-remove");
+    editor.click("mixer-route-remove");
     editor.settle("the bus goes", |editor| {
         !editor.shown(PAGE).contains("Return")
     });
-    let removed = disk(&editor, MIXER_PATH);
+    let removed = editor.disk(MIXER_PATH);
     assert!(removed.contains("[[retired_buses]]"), "{removed}");
     assert!(removed.contains("id = 3"), "{removed}");
     assert!(

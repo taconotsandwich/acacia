@@ -54,7 +54,7 @@ fn the_banks_window_counts_shared_assets_and_respects_references() {
     settle_on(&mut editor, LIVE, "No game is playing.");
 
     write_groups(&editor);
-    click(&mut editor, REFRESH);
+    editor.click(REFRESH);
     settle_on(
         &mut editor,
         GROUPS,
@@ -68,7 +68,7 @@ fn the_banks_window_counts_shared_assets_and_respects_references() {
         &format!("town: a label names {GONE}, which the project does not hold"),
     );
 
-    type_into(&mut editor, GROUP, "forest");
+    editor.type_into(GROUP, "forest");
     settle_on(
         &mut editor,
         CLOSURE,
@@ -76,15 +76,15 @@ fn the_banks_window_counts_shared_assets_and_respects_references() {
     );
 
     // The clip is 64 mono frames, and sharing it costs nothing more.
-    click(&mut editor, LOAD);
+    editor.click(LOAD);
     settle_on(&mut editor, RESIDENCY, "forest: 1 assets, pinned");
     settle_in(
         &mut editor,
         MEMORY,
         "Resident 256 B (PCM 256 B, encoded 0 B)",
     );
-    type_into(&mut editor, GROUP, "town");
-    click(&mut editor, LOAD);
+    editor.type_into(GROUP, "town");
+    editor.click(LOAD);
     settle_on(
         &mut editor,
         RESIDENCY,
@@ -98,38 +98,38 @@ fn the_banks_window_counts_shared_assets_and_respects_references() {
     settle_on(&mut editor, FAILURES, &format!("town: {GONE} is missing"));
 
     // An unload waits for the reference on the group.
-    click(&mut editor, RETAIN);
-    click(&mut editor, UNLOAD);
+    editor.click(RETAIN);
+    editor.click(UNLOAD);
     settle_on(
         &mut editor,
         RESIDENCY,
         "forest: 1 assets, pinned\ntown: 1 assets, pinned, 1 references, unloading",
     );
-    click(&mut editor, RETAIN);
+    editor.click(RETAIN);
     settle_in(&mut editor, STATUS, "unload is pending");
-    click(&mut editor, RELEASE);
+    editor.click(RELEASE);
     settle_on(&mut editor, RESIDENCY, "forest: 1 assets, pinned");
     settle_on(&mut editor, FAILURES, "");
     settle_in(&mut editor, MEMORY, "Resident 256 B");
 
     // The last group holding the clip takes it with it.
-    type_into(&mut editor, GROUP, "forest");
-    click(&mut editor, UNLOAD);
+    editor.type_into(GROUP, "forest");
+    editor.click(UNLOAD);
     settle_on(&mut editor, RESIDENCY, "");
     settle_in(&mut editor, MEMORY, "Resident 0 B");
 
     // A clip that does not fit the budget shows, and the count stays.
-    type_into(&mut editor, BYTES, "100");
-    click(&mut editor, SET_LIMIT);
+    editor.type_into(BYTES, "100");
+    editor.click(SET_LIMIT);
     settle_in(&mut editor, MEMORY, "limit 100 B");
-    click(&mut editor, LOAD);
+    editor.click(LOAD);
     settle_in(&mut editor, FAILURES, "forest: step");
     settle_in(&mut editor, FAILURES, "memory budget");
     settle_on(&mut editor, RESIDENCY, "forest: 0 assets, pinned");
     settle_in(&mut editor, MEMORY, "1 rejected");
 
-    type_into(&mut editor, BYTES, "many");
-    click(&mut editor, SET_LIMIT);
+    editor.type_into(BYTES, "many");
+    editor.click(SET_LIMIT);
     settle_in(&mut editor, STATUS, "not a number of bytes");
     editor.stop();
 }

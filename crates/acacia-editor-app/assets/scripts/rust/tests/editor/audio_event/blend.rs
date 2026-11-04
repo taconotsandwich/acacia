@@ -93,7 +93,7 @@ fn saved(text: &str, key: &str) -> f32 {
 fn one_drag_on_the_curve_is_one_undo_entry_and_escape_takes_it_back() {
     let _turn = managed_session_turn();
     let mut editor = Documents::package_window(AUDIO_WINDOW, |_| {});
-    editor.write_project_file(EVENT_PATH, LAYERED);
+    editor.write_outside(EVENT_PATH, LAYERED);
     editor.open_asset(EVENT_PATH);
     editor.open_panel(NAME);
     editor.settle("the curve shows the crossfade", |editor| {

@@ -1,10 +1,7 @@
 //! The analysis window reading a clip and a game's bus: what a user sees, from
 //! the window's own buttons and boxes.
 
-use super::game::{
-    Game, RATE, bound_text, click, editor, enter_play, exit_play, laid_out_size, sine, type_into,
-    wav_of,
-};
+use super::game::{Game, RATE, bound_text, editor, laid_out_size, sine, wav_of};
 use crate::*;
 
 const WINDOW: &str = "acacia-audio.analysis";
@@ -28,9 +25,9 @@ fn the_window_reads_a_clip_and_a_game_with_a_known_tone() {
         wav_of(&sine(1500.0, 0.5, RATE)),
     )
     .unwrap();
-    type_into(&mut editor, "analysis-clip", "tone.wav");
-    type_into(&mut editor, "analysis-window", "rectangular");
-    click(&mut editor, "analysis-read-clip");
+    editor.type_into("analysis-clip", "tone.wav");
+    editor.type_into("analysis-window", "rectangular");
+    editor.click("analysis-read-clip");
     editor.settle("the clip is read", |editor| {
         editor.shown(STATUS).starts_with("Read ")
     });
@@ -42,22 +39,22 @@ fn the_window_reads_a_clip_and_a_game_with_a_known_tone() {
     );
     let line = bound_text(&mut editor, "analysis-graph", "analysis_graph");
     assert!(line.matches(" L ").count() > 10, "{line}");
-    click(&mut editor, "analysis-units");
+    editor.click("analysis-units");
     editor.settle("the units change", |editor| {
         editor.shown(LEVELS) == "Peak 0.5000, RMS 0.3535"
     });
-    click(&mut editor, "analysis-units");
-    click(&mut editor, "analysis-stop");
+    editor.click("analysis-units");
+    editor.click("analysis-stop");
 
     // A game's bus reads through the live link.
     let game = Game::start(editor.project.path());
     let voice = game.borrow_mut().tone(1500.0, 0.5);
-    enter_play(&mut editor);
+    editor.enter_play();
     editor.settle("the game is live", |editor| {
         game.borrow_mut().frame();
         editor.shown(STATUS).contains("Live.")
     });
-    click(&mut editor, "analysis-read-bus");
+    editor.click("analysis-read-bus");
     editor.settle("the tone reads", |editor| {
         game.borrow_mut().frame();
         editor
@@ -69,7 +66,7 @@ fn the_window_reads_a_clip_and_a_game_with_a_known_tone() {
     assert!(editor.shown(STATUS).contains("Reading Master."));
 
     game.borrow_mut().silence(voice);
-    click(&mut editor, "analysis-reset");
+    editor.click("analysis-reset");
     editor.settle("the reset forgets it", |editor| {
         game.borrow_mut().frame();
         editor
@@ -77,13 +74,13 @@ fn the_window_reads_a_clip_and_a_game_with_a_known_tone() {
             .contains("Momentary not measured, loudest not measured")
     });
 
-    click(&mut editor, "analysis-stop");
+    editor.click("analysis-stop");
     editor.settle("the analyzers stop", |editor| {
         game.borrow_mut().frame();
         editor.shown(LOUDNESS).is_empty()
     });
 
-    exit_play(&mut editor);
+    editor.exit_play();
     editor.settle("the window says the game has stopped", |editor| {
         game.borrow_mut().frame();
         editor.shown(STATUS).contains("Not playing")

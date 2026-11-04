@@ -9,7 +9,7 @@ use acacia_audio_editor::audio::{
 };
 use acacia_audio_editor::mixer::{OutputHost, set_output_host};
 
-use super::{DIAGNOSTICS, MIXER_PATH, UNDO, click, disk, mixer_editor, show_panel, type_into};
+use super::{DIAGNOSTICS, MIXER_PATH, UNDO, mixer_editor};
 use crate::managed_session_turn;
 
 const ACTUAL: &str = "mixer-output-actual";
@@ -70,8 +70,8 @@ fn a_rejected_output_keeps_the_working_file_and_a_recovered_one_writes_it() {
         .handle()
         .with_services(move |_| set_output_host(host))
         .unwrap();
-    show_panel(&mut editor, REQUESTED);
-    let working = disk(&editor, MIXER_PATH);
+    editor.open_panel(REQUESTED);
+    let working = editor.disk(MIXER_PATH);
 
     editor.settle("the devices show", |editor| {
         editor
@@ -82,48 +82,50 @@ fn a_rejected_output_keeps_the_working_file_and_a_recovered_one_writes_it() {
     assert!(editor.shown(REQUESTED).contains("the default device"));
     assert_eq!(editor.shown(ACTUAL), "Actual: not tried yet");
 
-    type_into(&mut editor, DEVICE, "coreaudio:headset");
-    click(&mut editor, APPLY);
+    editor.type_into(DEVICE, "coreaudio:headset");
+    editor.click(APPLY);
     editor.settle("an untested output is refused", |editor| {
         editor.shown(DIAGNOSTICS).contains("Test this output")
     });
-    assert_eq!(disk(&editor, MIXER_PATH), working);
+    assert_eq!(editor.disk(MIXER_PATH), working);
     assert!(
         editor
             .shown(DEVICES)
             .contains("Unavailable: coreaudio:headset")
     );
 
-    click(&mut editor, TEST);
+    editor.click(TEST);
     editor.settle("the failure shows", |editor| {
         editor.shown(ERROR).contains("the headset is unplugged")
     });
     assert_eq!(editor.shown(ACTUAL), "Actual: nothing opened");
-    click(&mut editor, APPLY);
+    editor.click(APPLY);
     editor.settle("a failed output is refused", |editor| {
         editor.shown(DIAGNOSTICS).contains("did not open")
     });
-    assert_eq!(disk(&editor, MIXER_PATH), working);
+    assert_eq!(editor.disk(MIXER_PATH), working);
 
     *backend.plugged_in.lock().unwrap() = true;
-    click(&mut editor, TEST);
+    editor.click(TEST);
     editor.settle("the recovered output shows", |editor| {
         editor.shown(ACTUAL).contains("Headset") && editor.shown(ERROR).is_empty()
     });
     assert!(editor.shown(ACTUAL).contains("44100 Hz"));
     assert!(editor.shown(BUFFERING).contains("480 frames a callback"));
     assert!(editor.shown(REQUESTED).contains("coreaudio:headset"));
-    click(&mut editor, APPLY);
+    editor.click(APPLY);
     editor.settle("the output is written", |editor| {
-        disk(editor, MIXER_PATH).contains("output_device = \"coreaudio:headset\"")
+        editor
+            .disk(MIXER_PATH)
+            .contains("output_device = \"coreaudio:headset\"")
     });
     editor.settle("the page follows the file", |editor| {
         editor.shown(REQUESTED).contains("coreaudio:headset") && editor.shown(ERROR).is_empty()
     });
 
-    click(&mut editor, UNDO);
+    editor.click(UNDO);
     editor.settle("undo restores the working output", |editor| {
-        disk(editor, MIXER_PATH) == working
+        editor.disk(MIXER_PATH) == working
     });
     editor.settle("the page follows the undo", |editor| {
         editor.shown(REQUESTED).contains("the default device")

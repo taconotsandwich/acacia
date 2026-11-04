@@ -2,7 +2,7 @@
 
 use acacia_audio_editor::audio::{BusId, HdrConfig, HdrReleaseMode};
 
-use super::game::{Game, editor, enter_play, exit_play, type_into};
+use super::game::{Game, editor};
 use crate::*;
 
 const WINDOW: &str = "acacia-audio.voice-graph";
@@ -33,7 +33,7 @@ fn the_window_reads_a_voice_through_its_hdr_window() {
         )
         .unwrap();
     let voice = game.borrow_mut().hold(0.5);
-    enter_play(&mut editor);
+    editor.enter_play();
     let row = format!(
         "Voice {}: gain -12.0 dB, peak -18.0 dB, RMS -18.0 dB",
         voice.0
@@ -52,13 +52,13 @@ fn the_window_reads_a_voice_through_its_hdr_window() {
             .ends_with("  Through Master: window at -12.0 dB, 4.0:1, lowering 9.0 dB")
     );
 
-    type_into(&mut editor, "voice-graph-voice", "4096");
+    editor.type_into("voice-graph-voice", "4096");
     editor.settle("the box narrows to no voice", |editor| {
         game.borrow_mut().frame();
         editor.shown(VOICES) == "Voice 4096 is not sounding."
     });
 
-    exit_play(&mut editor);
+    editor.exit_play();
     editor.settle("the window says the game has stopped", |editor| {
         game.borrow_mut().frame();
         editor.shown(STATUS).contains("Not playing")

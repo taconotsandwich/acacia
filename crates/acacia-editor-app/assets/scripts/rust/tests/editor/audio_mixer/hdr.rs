@@ -11,9 +11,7 @@ use acacia_audio_editor::audio::{
 use acacia_audio_editor::live::LiveObservation;
 use acacia_audio_editor::mixer::{MixSource, load_mixer, set_mix_source};
 
-use super::{
-    DIAGNOSTICS, MIXER_PATH, MIXER_WINDOW, REDO, UNDO, click, disk, show_panel, type_into,
-};
+use super::{DIAGNOSTICS, MIXER_PATH, MIXER_WINDOW, REDO, UNDO};
 use crate::audio_documents::Documents;
 use crate::managed_session_turn;
 
@@ -51,21 +49,21 @@ fn hdr_page(text: &'static str) -> Documents {
         std::fs::write(path, text).unwrap();
     };
     let mut editor = Documents::package_window(MIXER_WINDOW, write);
-    show_panel(&mut editor, WINDOWS);
+    editor.open_panel(WINDOWS);
     editor
 }
 
 fn type_window(editor: &mut Documents, bus: &str) {
-    type_into(editor, BUS, bus);
-    type_into(editor, THRESHOLD, "-12");
-    type_into(editor, RATIO, "4");
-    type_into(editor, ATTACK, "0");
-    type_into(editor, RELEASE, "0.5");
-    type_into(editor, MODE, "linear");
+    editor.type_into(BUS, bus);
+    editor.type_into(THRESHOLD, "-12");
+    editor.type_into(RATIO, "4");
+    editor.type_into(ATTACK, "0");
+    editor.type_into(RELEASE, "0.5");
+    editor.type_into(MODE, "linear");
 }
 
 fn window_on_disk(editor: &Documents, bus: usize) -> Option<HdrConfig> {
-    load_mixer(&disk(editor, MIXER_PATH)).unwrap().buses[bus].hdr
+    load_mixer(&editor.disk(MIXER_PATH)).unwrap().buses[bus].hdr
 }
 
 #[test]
@@ -77,11 +75,11 @@ fn a_window_writes_undoes_and_reads_back_from_the_file() {
     });
 
     type_window(&mut editor, "Music");
-    click(&mut editor, SET);
+    editor.click(SET);
     editor.settle("the window shows", |editor| editor.shown(WINDOWS) == SHOWN);
     assert_eq!(window_on_disk(&editor, 0), Some(WINDOW));
     assert_eq!(window_on_disk(&editor, 1), None);
-    let written = disk(&editor, MIXER_PATH);
+    let written = editor.disk(MIXER_PATH);
     assert!(written.contains("future_key = \"kept\""), "{written}");
     // Setting it also shows what it holds, measured through the runtime.
     assert!(
@@ -91,28 +89,28 @@ fn a_window_writes_undoes_and_reads_back_from_the_file() {
     );
 
     // One edit, however many values it took: one undo takes the whole window.
-    click(&mut editor, UNDO);
+    editor.click(UNDO);
     editor.settle("the window is undone", |editor| {
         editor.shown(WINDOWS) == "No bus has an HDR window."
     });
     assert_eq!(window_on_disk(&editor, 0), None);
-    click(&mut editor, REDO);
+    editor.click(REDO);
     editor.settle("the window is back", |editor| {
         editor.shown(WINDOWS) == SHOWN
     });
-    assert_eq!(disk(&editor, MIXER_PATH), written);
+    assert_eq!(editor.disk(MIXER_PATH), written);
 
-    type_into(&mut editor, BUS, "Music");
-    click(&mut editor, REMOVE);
+    editor.type_into(BUS, "Music");
+    editor.click(REMOVE);
     editor.settle("the window is removed", |editor| {
         editor.shown(WINDOWS) == "No bus has an HDR window."
     });
     assert_eq!(window_on_disk(&editor, 0), None);
-    click(&mut editor, UNDO);
+    editor.click(UNDO);
     editor.settle("the removal is undone", |editor| {
         editor.shown(WINDOWS) == SHOWN
     });
-    assert_eq!(disk(&editor, MIXER_PATH), written);
+    assert_eq!(editor.disk(MIXER_PATH), written);
     editor.stop();
 
     let saved: &'static str = Box::leak(written.into_boxed_str());
@@ -121,8 +119,8 @@ fn a_window_writes_undoes_and_reads_back_from_the_file() {
         editor.shown(WINDOWS) == SHOWN
     });
     // A view of the file's window takes nothing typed.
-    type_into(&mut reopened, BUS, "Music");
-    click(&mut reopened, VIEW);
+    reopened.type_into(BUS, "Music");
+    reopened.click(VIEW);
     reopened.settle("the view shows", |editor| {
         editor.shown(VIEW_TEXT).contains(VIEWED)
     });
@@ -134,19 +132,19 @@ fn a_blank_bus_is_master_and_its_window_makes_its_section() {
     let _turn = managed_session_turn();
     let mut editor = hdr_page(BARE);
     type_window(&mut editor, "");
-    click(&mut editor, SET);
+    editor.click(SET);
     editor.settle("master holds the window", |editor| {
         editor
             .shown(WINDOWS)
             .starts_with("Master: threshold -12 dB")
     });
-    let written = disk(&editor, MIXER_PATH);
+    let written = editor.disk(MIXER_PATH);
     assert_eq!(load_mixer(&written).unwrap().master.hdr, Some(WINDOW));
-    click(&mut editor, UNDO);
+    editor.click(UNDO);
     editor.settle("the window and its section are undone", |editor| {
         editor.shown(WINDOWS) == "No bus has an HDR window."
     });
-    assert_eq!(disk(&editor, MIXER_PATH), BARE);
+    assert_eq!(editor.disk(MIXER_PATH), BARE);
     editor.stop();
 }
 
@@ -155,24 +153,24 @@ fn a_window_the_mix_cannot_run_is_refused_and_writes_nothing() {
     let _turn = managed_session_turn();
     let mut editor = hdr_page(BARE);
     type_window(&mut editor, "Music");
-    type_into(&mut editor, RATIO, "0.5");
-    click(&mut editor, SET);
+    editor.type_into(RATIO, "0.5");
+    editor.click(SET);
     editor.settle("a ratio under one is refused", |editor| {
         editor.shown(DIAGNOSTICS).contains("ratio")
     });
-    type_into(&mut editor, RATIO, "4");
-    type_into(&mut editor, MODE, "sudden");
-    click(&mut editor, SET);
+    editor.type_into(RATIO, "4");
+    editor.type_into(MODE, "sudden");
+    editor.click(SET);
     editor.settle("an unknown mode is refused", |editor| {
         editor.shown(DIAGNOSTICS).contains("not a release mode")
     });
-    type_into(&mut editor, MODE, "linear");
-    type_into(&mut editor, BUS, "Band");
-    click(&mut editor, SET);
+    editor.type_into(MODE, "linear");
+    editor.type_into(BUS, "Band");
+    editor.click(SET);
     editor.settle("an unknown bus is refused", |editor| {
         editor.shown(DIAGNOSTICS).contains("Band")
     });
-    assert_eq!(disk(&editor, MIXER_PATH), BARE);
+    assert_eq!(editor.disk(MIXER_PATH), BARE);
     editor.stop();
 }
 
@@ -227,7 +225,7 @@ fn the_file_s_window_goes_to_the_game_by_its_bus() {
     let _turn = managed_session_turn();
     let mut editor = hdr_page(BARE);
     type_window(&mut editor, "Music");
-    click(&mut editor, SET);
+    editor.click(SET);
     editor.settle("the window shows", |editor| editor.shown(WINDOWS) == SHOWN);
 
     let game = game_of(BARE);
@@ -237,7 +235,7 @@ fn the_file_s_window_goes_to_the_game_by_its_bus() {
         .handle()
         .with_services(move |_| set_mix_source(Rc::new(Source(source))))
         .unwrap();
-    click(&mut editor, SEND);
+    editor.click(SEND);
     editor.settle("the send shows", |editor| {
         editor.shown(LIVE) == "Sent the window of Music to the game."
     });
@@ -251,14 +249,14 @@ fn the_file_s_window_goes_to_the_game_by_its_bus() {
         assert_eq!(wire["edit"]["config"]["threshold_db"], -12.0, "{wire}");
     }
 
-    click(&mut editor, CHECK);
+    editor.click(CHECK);
     editor.settle("the game answers", |editor| {
         editor.shown(LIVE) == "No voice is playing in the game."
     });
     assert_eq!(game.sent.lock().unwrap().len(), 1);
 
-    type_into(&mut editor, BUS, "Voice");
-    click(&mut editor, SEND);
+    editor.type_into(BUS, "Voice");
+    editor.click(SEND);
     editor.settle("no window goes as none", |editor| {
         editor.shown(LIVE) == "Sent the window of Voice to the game."
     });

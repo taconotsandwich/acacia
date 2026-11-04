@@ -77,16 +77,6 @@ impl EventDocument {
         panic!("the event has no panel titled {title}");
     }
 
-    fn canvas(editor: &Documents, id: &str) -> Option<acacia_core::Entity> {
-        editor
-            .app
-            .world
-            .resource::<UiDocumentStore>()
-            .iter()
-            .find(|(_, document)| document.element_handle(id).is_some())
-            .map(|(canvas, _)| *canvas)
-    }
-
     fn disk(&self) -> String {
         std::fs::read_to_string(self.editor.project.path().join(EVENT_PATH)).unwrap()
     }
@@ -142,43 +132,11 @@ impl EventDocument {
     }
 
     fn type_into(&mut self, id: &str, value: &str) {
-        self.editor.settle(&format!("{id} is shown"), |editor| {
-            Self::canvas(editor, id).is_some()
-        });
-        let canvas = Self::canvas(&self.editor, id).unwrap();
-        let source = {
-            let store = self.editor.app.world.resource::<UiDocumentStore>();
-            let document = store.get(canvas).unwrap();
-            let element = document.element_handle(id).unwrap();
-            acacia_ui::UiActionSource::new(document, document.resolve(element).unwrap())
-        };
-        type_field(&mut self.editor.app, canvas, &source, value);
-    }
-
-    fn center(&self, id: &str) -> [f32; 2] {
-        let canvas = Self::canvas(&self.editor, id).unwrap();
-        let store = self.editor.app.world.resource::<UiDocumentStore>();
-        let document = store.get(canvas).unwrap();
-        let element = document.element_handle(id).unwrap();
-        let rect = acacia_ui::presentation_element_rect(&self.editor.app.world, document, element)
-            .unwrap();
-        assert!(
-            rect.width.get() > 0.0 && rect.height.get() > 0.0,
-            "{id} has no size"
-        );
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        self.editor.type_into(id, value);
     }
 
     fn click(&mut self, id: &str) {
-        self.editor.settle(&format!("{id} is shown"), |editor| {
-            Self::canvas(editor, id).is_some()
-        });
-        let center = self.center(id);
-        self.pointer(center, true);
-        self.pointer(center, false);
+        self.editor.click(id);
     }
 
     fn pointer(&mut self, at: [f32; 2], pressed: bool) {
@@ -192,7 +150,7 @@ impl EventDocument {
             .settle(&format!("{id} stands visible"), |editor| {
                 Self::visible(editor, id)
             });
-        let from = self.center(id);
+        let from = self.editor.center(id);
         self.pointer(from, true);
         for step in 1..=5 {
             let part = step as f32 / 5.0;
@@ -202,7 +160,7 @@ impl EventDocument {
     }
 
     fn visible(editor: &Documents, id: &str) -> bool {
-        let Some(canvas) = Self::canvas(editor, id) else {
+        let Some(canvas) = editor.canvas(id) else {
             return false;
         };
         let store = editor.app.world.resource::<UiDocumentStore>();
@@ -212,7 +170,7 @@ impl EventDocument {
 
     /// The line the mounted document draws.
     fn line(editor: &Documents) -> String {
-        let Some(canvas) = Self::canvas(editor, "sync-curve-line") else {
+        let Some(canvas) = editor.canvas("sync-curve-line") else {
             return String::new();
         };
         let store = editor.app.world.resource::<UiDocumentStore>();

@@ -29,51 +29,6 @@ fn open_window() -> Documents {
     editor
 }
 
-fn canvas(editor: &Documents, id: &str) -> Option<acacia_core::Entity> {
-    editor
-        .app
-        .world
-        .resource::<UiDocumentStore>()
-        .iter()
-        .find(|(_, document)| document.element_handle(id).is_some())
-        .map(|(canvas, _)| *canvas)
-}
-
-fn type_into(editor: &mut Documents, id: &str, value: &str) {
-    editor.settle(&format!("{id} is shown"), |editor| {
-        canvas(editor, id).is_some()
-    });
-    let canvas = canvas(editor, id).unwrap();
-    let source = {
-        let store = editor.app.world.resource::<UiDocumentStore>();
-        let document = store.get(canvas).unwrap();
-        let element = document.element_handle(id).unwrap();
-        acacia_ui::UiActionSource::new(document, document.resolve(element).unwrap())
-    };
-    type_field(&mut editor.app, canvas, &source, value);
-}
-
-fn click(editor: &mut Documents, id: &str) {
-    editor.settle(&format!("{id} is shown"), |editor| {
-        canvas(editor, id).is_some()
-    });
-    let canvas = canvas(editor, id).unwrap();
-    let center = {
-        let store = editor.app.world.resource::<UiDocumentStore>();
-        let document = store.get(canvas).unwrap();
-        let element = document.element_handle(id).unwrap();
-        let rect =
-            acacia_ui::presentation_element_rect(&editor.app.world, document, element).unwrap();
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
-    };
-    pointer_frame(&mut editor.app, center, true);
-    pointer_frame(&mut editor.app, center, false);
-    run_until_idle(&mut editor.app);
-}
-
 fn with_session<T: Send + 'static>(
     editor: &Documents,
     job: impl FnOnce(&mut EditorSession) -> T + Send + 'static,
@@ -93,16 +48,12 @@ fn graph(editor: &Documents) -> GraphEditorSnapshot {
     with_session(editor, |session| session.graph_snapshot()).expect("a graph is open")
 }
 
-fn disk(editor: &Documents, path: &str) -> String {
-    std::fs::read_to_string(editor.project.path().join(path)).unwrap_or_default()
-}
-
 /// A blank graph, from the window, open in the graph panel.
 fn new_empty_graph(editor: &mut Documents) {
-    type_into(editor, "graph-new-name", "blank");
-    click(editor, "graph-new-empty");
+    editor.type_into("graph-new-name", "blank");
+    editor.click("graph-new-empty");
     editor.settle("the window creates the graph", |editor| {
-        !disk(editor, GRAPH_PATH).is_empty()
+        !editor.disk(GRAPH_PATH).is_empty()
             && with_session(editor, |session| session.graph_snapshot().is_some())
     });
 }

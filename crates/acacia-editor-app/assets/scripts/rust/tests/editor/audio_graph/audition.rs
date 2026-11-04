@@ -19,14 +19,14 @@ fn an_audition_replaces_the_running_graph_with_each_edit() {
     let mut editor = open_window();
 
     settle_status(&mut editor, "Stopped.");
-    click(&mut editor, START);
+    editor.click(START);
     editor.settle("the window asks for a graph", |editor| {
         editor.shown("graph-status").contains("Open an Audio Graph")
     });
     settle_status(&mut editor, "Stopped.");
 
     new_empty_graph(&mut editor);
-    click(&mut editor, START);
+    editor.click(START);
     settle_status(&mut editor, "Playing version 1.");
 
     // An output with nothing to play cannot take over from the running graph.
@@ -57,10 +57,10 @@ fn an_audition_replaces_the_running_graph_with_each_edit() {
     undo(&editor);
     settle_status(&mut editor, "Playing version 4.");
 
-    click(&mut editor, STOP);
+    editor.click(STOP);
     settle_status(&mut editor, "Stopped.");
     set_text(&editor, oscillator, "options.frequency", "220.0");
-    click(&mut editor, START);
+    editor.click(START);
     settle_status(&mut editor, "Playing version 1.");
     editor.stop();
 }
@@ -77,14 +77,14 @@ fn play_ends_an_audition_and_refuses_a_new_one() {
             .unwrap();
     });
     new_empty_graph(&mut editor);
-    click(&mut editor, START);
+    editor.click(START);
     settle_status(&mut editor, "Playing version 1.");
 
     with_session(&editor, |session| {
         assert!(session.enter_play_mode().unwrap().is_success());
     });
     settle_status(&mut editor, "Stopped.");
-    click(&mut editor, START);
+    editor.click(START);
     editor.settle("the window says why", |editor| {
         editor
             .shown("graph-status")
@@ -95,7 +95,7 @@ fn play_ends_an_audition_and_refuses_a_new_one() {
     with_session(&editor, |session| {
         assert!(session.exit_play_mode().unwrap().is_success());
     });
-    click(&mut editor, START);
+    editor.click(START);
     settle_status(&mut editor, "Playing version 1.");
     editor.stop();
 }

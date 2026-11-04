@@ -7,7 +7,7 @@ use acacia_audio_editor::preview::{
 };
 use acacia_editor::panels::ASSET_PREVIEW;
 
-use super::{bound, click, type_into};
+use super::bound;
 use crate::audio_documents::{Documents, wav_of};
 use crate::*;
 
@@ -103,7 +103,7 @@ fn the_window_shows_the_open_clip_and_plays_it_only_when_asked() {
     assert_eq!(counters.auditions, 0, "Selecting plays nothing: {status:?}");
     assert!(counters.is_idle(), "{counters:?}");
 
-    click(&mut editor, "audition-play");
+    editor.click("audition-play");
     editor.settle("the clip playing", |editor| {
         editor.shown("audition-position").starts_with("Playing")
     });
@@ -117,58 +117,58 @@ fn the_window_shows_the_open_clip_and_plays_it_only_when_asked() {
 
     // The view belongs to the window: it changes the path and not the voice.
     let whole = bound(&editor, "audition-wave");
-    click(&mut editor, "audition-zoom-in");
+    editor.click("audition-zoom-in");
     editor.settle("the view closer in", |editor| {
         bound(editor, "audition-wave") != whole
     });
     let closer = bound(&editor, "audition-wave");
-    click(&mut editor, "audition-later");
+    editor.click("audition-later");
     editor.settle("the view further along", |editor| {
         bound(editor, "audition-wave") != closer
     });
-    click(&mut editor, "audition-fit");
+    editor.click("audition-fit");
     editor.settle("the whole clip again", |editor| {
         bound(editor, "audition-wave") == whole
     });
 
-    type_into(&mut editor, "audition-seek-at", "30");
-    click(&mut editor, "audition-seek");
+    editor.type_into("audition-seek-at", "30");
+    editor.click("audition-seek");
     editor.settle("the voice moved", |editor| {
         playing_at(editor).is_some_and(|at| (30.0..40.0).contains(&at))
     });
-    type_into(&mut editor, "audition-seek-at", "soon");
-    click(&mut editor, "audition-seek");
+    editor.type_into("audition-seek-at", "soon");
+    editor.click("audition-seek");
     editor.settle("the time refused", |editor| {
         editor.shown("audition-message") == "'soon' is not a time."
     });
 
     // The selection marks the waveform, and looping it brings the voice back.
-    type_into(&mut editor, "audition-from", "1");
-    type_into(&mut editor, "audition-to", "2");
-    click(&mut editor, "audition-select");
+    editor.type_into("audition-from", "1");
+    editor.type_into("audition-to", "2");
+    editor.click("audition-select");
     editor.settle("the selection drawn", |editor| {
         !bound(editor, "audition-selection").is_empty()
     });
-    click(&mut editor, "audition-loop");
+    editor.click("audition-loop");
     editor.settle("the voice in the loop", |editor| {
         editor
             .shown("audition-position")
             .contains("looping 1.000 to 2.000 s")
             && playing_at(editor).is_some_and(|at| (1.0..2.0).contains(&at))
     });
-    click(&mut editor, "audition-loop");
+    editor.click("audition-loop");
     editor.settle("the loop gone", |editor| {
         !editor.shown("audition-position").contains("looping")
     });
 
-    type_into(&mut editor, "audition-rate-value", "2");
-    click(&mut editor, "audition-rate");
+    editor.type_into("audition-rate-value", "2");
+    editor.click("audition-rate");
     editor.settle("the rate on the clip", |editor| {
         editor.shown("audition-format").contains("rate 2,")
     });
-    type_into(&mut editor, "audition-tempo", "1.5");
-    type_into(&mut editor, "audition-transpose", "-2");
-    click(&mut editor, "audition-stretch");
+    editor.type_into("audition-tempo", "1.5");
+    editor.type_into("audition-transpose", "-2");
+    editor.click("audition-stretch");
     editor.settle("the stretch on the clip", |editor| {
         editor
             .shown("audition-format")
@@ -176,11 +176,11 @@ fn the_window_shows_the_open_clip_and_plays_it_only_when_asked() {
     });
     assert!(playing_at(&editor).is_some(), "{:?}", opened(&editor));
 
-    click(&mut editor, "audition-pause");
+    editor.click("audition-pause");
     editor.settle("the voice paused", |editor| {
         opened(editor).0.transport == Transport::Paused
     });
-    click(&mut editor, "audition-stop");
+    editor.click("audition-stop");
     editor.settle("the voice gone", |editor| {
         let (status, counters) = opened(editor);
         status.transport == Transport::Stopped && counters.is_idle()

@@ -78,7 +78,7 @@ fn the_instrument_panel_shows_what_it_cannot_edit_and_leaves_it_alone() {
     let _turn = managed_session_turn();
     let mut editor = Documents::package_window(AUDIO_WINDOW, |_| {});
     let dialogue = "# Hand-kept.\ntype = \"acacia.audio.audioevent\"\nname = \"lines\"\nbus = \"Master\"\npriority = 128\nmax_instances = 4\nstealing = \"none\"\n\n[instrument]\ntype = \"dialogue\"\narguments = []\nentries = []\n";
-    editor.write_project_file(EVENT_PATH, dialogue);
+    editor.write_outside(EVENT_PATH, dialogue);
     editor.open_asset(EVENT_PATH);
     editor.open_panel(KIND);
     editor.settle("the panel names the instrument", |editor| {

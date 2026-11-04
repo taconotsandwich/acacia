@@ -4,7 +4,7 @@
 
 use acacia_audio_editor::preview::{PreviewOutput, set_preview_output};
 
-use super::{bound, click, type_into};
+use super::bound;
 use crate::audio_documents::Documents;
 use crate::*;
 
@@ -35,37 +35,37 @@ fn the_input_window_opens_nothing_and_shows_the_runtimes_refusal() {
     assert!(bound(&editor, "input-processing").contains("echo cancellation"));
     assert_eq!(bound(&editor, "input-bus"), "Master");
 
-    click(&mut editor, "input-monitor-start");
+    editor.click("input-monitor-start");
     settle_message(&mut editor, "Start the capture");
-    click(&mut editor, "input-record-format-next");
+    editor.click("input-record-format-next");
     editor.settle("the recording format moves on", |editor| {
         bound(editor, "input-record-format") == "32-bit float"
     });
-    type_into(&mut editor, "input-record-name", "../up");
-    click(&mut editor, "input-record");
+    editor.type_into("input-record-name", "../up");
+    editor.click("input-record");
     settle_message(&mut editor, "not a take name");
-    type_into(&mut editor, "input-record-name", "");
-    click(&mut editor, "input-record");
+    editor.type_into("input-record-name", "");
+    editor.click("input-record");
     settle_message(&mut editor, "Start the capture first");
     assert_eq!(bound(&editor, "input-record-state"), "Not recording.");
 
-    type_into(&mut editor, "input-rate", "soon");
-    click(&mut editor, "input-start");
+    editor.type_into("input-rate", "soon");
+    editor.click("input-start");
     settle_message(&mut editor, "'soon'");
-    type_into(&mut editor, "input-rate", "");
+    editor.type_into("input-rate", "");
 
-    click(&mut editor, "input-echo-next");
+    editor.click("input-echo-next");
     editor.settle("the echo mode moves on", |editor| {
         bound(editor, "input-echo") == "on if it can be"
     });
-    click(&mut editor, "input-echo-next");
-    click(&mut editor, "input-echo-next");
-    click(&mut editor, "input-echo-next");
+    editor.click("input-echo-next");
+    editor.click("input-echo-next");
+    editor.click("input-echo-next");
     editor.settle("the echo mode comes round", |editor| {
         bound(editor, "input-echo") == "off if it can be"
     });
 
-    click(&mut editor, "input-start");
+    editor.click("input-start");
     let expected = if bound(&editor, "input-permission").contains("allowed") {
         "manual rendering"
     } else {

@@ -88,28 +88,6 @@ fn editor() -> Documents {
     editor
 }
 
-fn enter_play(editor: &mut Documents) {
-    editor
-        .thread
-        .handle()
-        .with_session(|session| {
-            assert!(session.enter_play_mode().unwrap().is_success());
-        })
-        .unwrap();
-    run_until_idle(&mut editor.app);
-}
-
-fn exit_play(editor: &mut Documents) {
-    editor
-        .thread
-        .handle()
-        .with_session(|session| {
-            assert!(session.exit_play_mode().unwrap().is_success());
-        })
-        .unwrap();
-    run_until_idle(&mut editor.app);
-}
-
 /// Run the editor and the game's frames until the line reads as asked.
 fn settle_line(editor: &mut Documents, game: &RefCell<Game>, part: &str) {
     editor.settle(&format!("the line says {part}"), |editor| {
@@ -145,7 +123,7 @@ fn the_hub_follows_the_game_across_play_and_stop() {
     });
 
     let game = RefCell::new(Game::start(editor.project.path(), TOKEN));
-    enter_play(&mut editor);
+    editor.enter_play();
     settle_line(&mut editor, &game, "Live:");
     assert!(
         editor.shown(LINE).contains("0 voices"),
@@ -154,7 +132,7 @@ fn the_hub_follows_the_game_across_play_and_stop() {
     );
 
     // Stop closes the connection with no help from the game's side.
-    exit_play(&mut editor);
+    editor.exit_play();
     editor.settle("the line says the game has stopped", |editor| {
         game.borrow_mut().frame();
         editor.shown(LINE).contains("Not playing")
@@ -169,9 +147,9 @@ fn the_hub_follows_the_game_across_play_and_stop() {
 
     // The next Play is a new game on a new port, with a new token.
     let game = RefCell::new(Game::start(editor.project.path(), NEXT_TOKEN));
-    enter_play(&mut editor);
+    editor.enter_play();
     settle_line(&mut editor, &game, "Live:");
-    exit_play(&mut editor);
+    editor.exit_play();
     editor.stop();
 }
 
@@ -183,7 +161,7 @@ fn a_stalled_game_holds_up_no_frame() {
     listener.set_nonblocking(true).unwrap();
     publish(editor.project.path(), listener.local_addr().unwrap(), TOKEN);
 
-    enter_play(&mut editor);
+    editor.enter_play();
     let accepted: RefCell<Vec<TcpStream>> = RefCell::new(Vec::new());
     let accept = || {
         if let Ok((stream, _)) = listener.accept() {
@@ -199,7 +177,7 @@ fn a_stalled_game_holds_up_no_frame() {
 
     // Stop does not wait for the peer either.
     let stop = Instant::now();
-    exit_play(&mut editor);
+    editor.exit_play();
     editor.settle("the line says the game has stopped", |editor| {
         editor.shown(LINE).contains("Not playing")
     });

@@ -33,16 +33,16 @@ const SCENE: &str = "assets/audio/scene.acaciadata";
 /// The panels cycle, and how many come before this one is not this test's.
 fn show_dialogue(editor: &mut Documents) {
     editor.settle("a document panel shows", |editor| {
-        canvas(editor, NEXT_PANEL).is_some()
+        editor.canvas(NEXT_PANEL).is_some()
     });
     for _ in 0..32 {
-        if canvas(editor, ARGUMENTS).is_some() {
+        if editor.canvas(ARGUMENTS).is_some() {
             return;
         }
-        click(editor, NEXT_PANEL);
+        editor.click(NEXT_PANEL);
         let clicked = std::time::Instant::now();
         editor.settle("the next panel shows", |editor| {
-            canvas(editor, ARGUMENTS).is_some()
+            editor.canvas(ARGUMENTS).is_some()
                 || clicked.elapsed() > std::time::Duration::from_secs(1)
         });
     }
@@ -50,21 +50,21 @@ fn show_dialogue(editor: &mut Documents) {
 }
 
 fn create(editor: &mut Documents, name: &str, reference: &str) {
-    type_into(editor, NEW_NAME, name);
-    type_into(editor, NEW_REFERENCE, reference);
-    click(editor, NEW_DIALOGUE);
+    editor.type_into(NEW_NAME, name);
+    editor.type_into(NEW_REFERENCE, reference);
+    editor.click(NEW_DIALOGUE);
 }
 
 fn save(editor: &mut Documents) {
     settle_on(editor, STATUS, "Unsaved changes");
-    click(editor, SAVE);
+    editor.click(SAVE);
     settle_on(editor, STATUS, "Saved");
 }
 
 fn test_with(editor: &mut Documents, labels: &str, seed: &str) {
-    type_into(editor, LABELS, labels);
-    type_into(editor, SEED, seed);
-    click(editor, TEST);
+    editor.type_into(LABELS, labels);
+    editor.type_into(SEED, seed);
+    editor.click(TEST);
 }
 
 #[test]
@@ -86,9 +86,9 @@ fn dialogue_tree_and_weights_round_trip_and_the_test_plays_what_the_engine_picks
     // The tree grows from the fields.
     let arguments = "speaker: hero, villain\nmood: calm, angry";
     let entries = format!("hero, calm = {CLIP} @ 3\nhero, calm = {EVENT}");
-    type_into(&mut editor, ARGUMENTS, arguments);
+    editor.type_into(ARGUMENTS, arguments);
     settle_on(&mut editor, ARGUMENTS, arguments);
-    type_into(&mut editor, ENTRIES, &entries);
+    editor.type_into(ENTRIES, &entries);
     settle_on(&mut editor, ENTRIES, &entries);
     settle_on(
         &mut editor,
@@ -122,36 +122,36 @@ fn dialogue_tree_and_weights_round_trip_and_the_test_plays_what_the_engine_picks
 
     // Saved, it reads back the same.
     save(&mut editor);
-    let saved = disk(&editor, SCENE);
+    let saved = editor.disk(SCENE);
     for part in ["\"dialogue\"", "\"villain\"", "\"angry\"", CLIP] {
         assert!(saved.contains(part), "{part} in {saved}");
     }
-    click(&mut editor, RELOAD);
+    editor.click(RELOAD);
     settle_on(&mut editor, ARGUMENTS, arguments);
     settle_on(&mut editor, ENTRIES, &entries);
     settle_on(&mut editor, FALLBACK, EVENT);
 
     // With no fallback, the test says what the engine says.
-    type_into(&mut editor, FALLBACK, "");
+    editor.type_into(FALLBACK, "");
     settle_on(&mut editor, STATUS, "Unsaved changes");
     settle_in(&mut editor, TREE, "No fallback");
     test_with(&mut editor, "villain, calm", "7");
     settle_in(&mut editor, RESULT, "no entry matches");
 
     // Undo drops the unsaved edit. A saved one walks the editor's history.
-    click(&mut editor, UNDO);
+    editor.click(UNDO);
     settle_on(&mut editor, STATUS, "Saved");
     settle_on(&mut editor, FALLBACK, EVENT);
-    type_into(&mut editor, FALLBACK, "");
+    editor.type_into(FALLBACK, "");
     save(&mut editor);
-    assert!(!disk(&editor, SCENE).contains("fallback"));
-    click(&mut editor, UNDO);
+    assert!(!editor.disk(SCENE).contains("fallback"));
+    editor.click(UNDO);
     settle_on(&mut editor, FALLBACK, EVENT);
-    assert_eq!(disk(&editor, SCENE), saved);
-    click(&mut editor, REDO);
+    assert_eq!(editor.disk(SCENE), saved);
+    editor.click(REDO);
     settle_on(&mut editor, FALLBACK, "");
-    assert!(!disk(&editor, SCENE).contains("fallback"));
-    click(&mut editor, UNDO);
+    assert!(!editor.disk(SCENE).contains("fallback"));
+    editor.click(UNDO);
     settle_on(&mut editor, FALLBACK, EVENT);
     settle_on(&mut editor, STATUS, "Saved");
 
@@ -164,16 +164,16 @@ fn dialogue_tree_and_weights_round_trip_and_the_test_plays_what_the_engine_picks
             "'many' is not a weight",
         ),
     ] {
-        type_into(&mut editor, ENTRIES, &text);
+        editor.type_into(ENTRIES, &text);
         settle_in(&mut editor, DIAGNOSTICS, why);
         assert_eq!(editor.shown(STATUS), "Saved");
     }
-    type_into(&mut editor, ENTRIES, &format!("hero, calm = {GONE}"));
+    editor.type_into(ENTRIES, &format!("hero, calm = {GONE}"));
     settle_on(&mut editor, STATUS, "Unsaved changes");
-    click(&mut editor, SAVE);
+    editor.click(SAVE);
     settle_in(&mut editor, DIAGNOSTICS, "names no asset");
     assert_eq!(editor.shown(STATUS), "Unsaved changes");
-    assert_eq!(disk(&editor, SCENE), saved);
+    assert_eq!(editor.disk(SCENE), saved);
     editor.stop();
 }
 
@@ -186,12 +186,12 @@ fn an_event_that_plays_no_dialogue_says_so_and_takes_no_lines() {
     settle_on(&mut editor, TREE, "This event does not play dialogue.");
     settle_on(&mut editor, ARGUMENTS, "");
 
-    let before = disk(&editor, EVENT_PATH);
-    type_into(&mut editor, ENTRIES, &format!("hero = {CLIP}"));
+    let before = editor.disk(EVENT_PATH);
+    editor.type_into(ENTRIES, &format!("hero = {CLIP}"));
     settle_in(&mut editor, DIAGNOSTICS, "does not play dialogue");
     assert_eq!(editor.shown(STATUS), "Saved");
-    click(&mut editor, TEST);
+    editor.click(TEST);
     settle_on(&mut editor, RESULT, "This event does not play dialogue.");
-    assert_eq!(disk(&editor, EVENT_PATH), before);
+    assert_eq!(editor.disk(EVENT_PATH), before);
     editor.stop();
 }

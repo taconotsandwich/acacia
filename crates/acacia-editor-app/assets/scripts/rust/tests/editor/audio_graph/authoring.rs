@@ -26,7 +26,7 @@ fn a_blank_graph_grows_and_keeps_its_layout_through_undo_and_reopen() {
     let mut editor = open_window();
 
     new_empty_graph(&mut editor);
-    let blank = disk(&editor, GRAPH_PATH);
+    let blank = editor.disk(GRAPH_PATH);
     let empty = graph(&editor);
     assert!(empty.document.nodes.is_empty());
     assert_eq!(empty.import_state, GraphImportState::Imported);
@@ -83,7 +83,7 @@ fn a_blank_graph_grows_and_keeps_its_layout_through_undo_and_reopen() {
             .0
     });
     let arranged = graph(&editor);
-    let arranged_file = disk(&editor, GRAPH_PATH);
+    let arranged_file = editor.disk(GRAPH_PATH);
     assert_ne!(arranged_file, blank);
 
     // Copy and paste: a new node beside the old one, in one undo step.
@@ -108,14 +108,14 @@ fn a_blank_graph_grows_and_keeps_its_layout_through_undo_and_reopen() {
     assert_eq!(copy.kind, node_of(&arranged, oscillator).kind);
     assert_eq!(copy.position, [140.0, 80.0]);
     assert_eq!(pasted.import_state, GraphImportState::Imported);
-    let pasted_file = disk(&editor, GRAPH_PATH);
+    let pasted_file = editor.disk(GRAPH_PATH);
 
     undo(&editor);
     assert_eq!(graph(&editor).document, arranged.document);
-    assert_eq!(disk(&editor, GRAPH_PATH), arranged_file);
+    assert_eq!(editor.disk(GRAPH_PATH), arranged_file);
     redo(&editor);
     assert_eq!(graph(&editor).document, pasted.document);
-    assert_eq!(disk(&editor, GRAPH_PATH), pasted_file);
+    assert_eq!(editor.disk(GRAPH_PATH), pasted_file);
     undo(&editor);
 
     // Reopen: the file has the layout, not just the wiring.
@@ -151,21 +151,21 @@ fn a_clip_chosen_by_path_becomes_a_dependency_of_the_graph() {
 
     // With nothing selected, or no such asset, the window says so.
     command(&editor, |session| session.select_graph_element(None, false));
-    click(&mut editor, "graph-set-clip");
+    editor.click("graph-set-clip");
     editor.settle("the window asks for a node", |editor| {
         editor.shown("graph-status").contains("Select a node")
     });
     command(&editor, move |session| {
         session.select_graph_element(Some(GraphElementId::Node(clip)), false)
     });
-    type_into(&mut editor, "graph-clip-path", "assets/none.wav");
-    click(&mut editor, "graph-set-clip");
+    editor.type_into("graph-clip-path", "assets/none.wav");
+    editor.click("graph-set-clip");
     editor.settle("the window reports the path", |editor| {
         editor.shown("graph-status").contains("assets/none.wav")
     });
 
-    type_into(&mut editor, "graph-clip-path", CLIP_PATH);
-    click(&mut editor, "graph-set-clip");
+    editor.type_into("graph-clip-path", CLIP_PATH);
+    editor.click("graph-set-clip");
     editor.settle("the clip is set", |editor| {
         graph(editor).import_state == GraphImportState::Imported
     });
@@ -182,7 +182,7 @@ fn a_clip_chosen_by_path_becomes_a_dependency_of_the_graph() {
         };
         (id(CLIP_PATH), id(GRAPH_PATH))
     });
-    assert!(disk(&editor, GRAPH_PATH).contains(&clip_id));
+    assert!(editor.disk(GRAPH_PATH).contains(&clip_id));
 
     let store = acacia_asset::ProjectImportStore::open(editor.project.path()).unwrap();
     let manifest = store
@@ -221,7 +221,7 @@ fn a_table_property_edits_as_text() {
         "[{ frequency = 321.5, decay = 0.5, gain = 0.25 }]",
     );
     assert_eq!(graph(&editor).import_state, GraphImportState::Imported);
-    assert!(disk(&editor, GRAPH_PATH).contains("321.5"));
+    assert!(editor.disk(GRAPH_PATH).contains("321.5"));
 
     set_text(
         &editor,
@@ -230,7 +230,7 @@ fn a_table_property_edits_as_text() {
         "{ effect = { type = \"Gain\", gain_db = -6.5 } }",
     );
     assert_eq!(graph(&editor).import_state, GraphImportState::Imported);
-    assert!(disk(&editor, GRAPH_PATH).contains("-6.5"));
+    assert!(editor.disk(GRAPH_PATH).contains("-6.5"));
 
     set_text(
         &editor,
@@ -247,7 +247,7 @@ fn a_table_property_edits_as_text() {
     );
     undo(&editor);
     assert_eq!(graph(&editor).import_state, GraphImportState::Imported);
-    assert!(disk(&editor, GRAPH_PATH).contains("321.5"));
+    assert!(editor.disk(GRAPH_PATH).contains("321.5"));
     editor.stop();
 }
 
@@ -264,7 +264,7 @@ fn a_graph_that_stops_compiling_says_why_and_undoes() {
     connect(&editor, (oscillator, "audio"), (output, "in"));
     let good = graph(&editor);
     assert_eq!(good.import_state, GraphImportState::Imported);
-    let good_file = disk(&editor, GRAPH_PATH);
+    let good_file = editor.disk(GRAPH_PATH);
 
     let wire = GraphElementId::Edge(good.document.edges[0].id);
     command(&editor, move |session| {
@@ -279,11 +279,11 @@ fn a_graph_that_stops_compiling_says_why_and_undoes() {
     };
     assert!(reason.contains("audio.output_source"), "{reason}");
     assert!(has_diagnostic(&broken, "audio.output_source"));
-    assert_ne!(disk(&editor, GRAPH_PATH), good_file, "the edit is saved");
+    assert_ne!(editor.disk(GRAPH_PATH), good_file, "the edit is saved");
 
     undo(&editor);
     assert_eq!(graph(&editor).import_state, GraphImportState::Imported);
     assert_eq!(graph(&editor).document, good.document);
-    assert_eq!(disk(&editor, GRAPH_PATH), good_file);
+    assert_eq!(editor.disk(GRAPH_PATH), good_file);
     editor.stop();
 }

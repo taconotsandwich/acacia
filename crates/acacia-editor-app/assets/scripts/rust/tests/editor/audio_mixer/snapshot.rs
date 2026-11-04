@@ -1,7 +1,7 @@
 //! The snapshot mix page: entries reach the file and come back from it, one
 //! edit is one undo step, and an audition reads what the runtime renders.
 
-use super::{DIAGNOSTICS, MIXER_PATH, REDO, UNDO, click, disk, show_panel, type_into};
+use super::{DIAGNOSTICS, MIXER_PATH, REDO, UNDO};
 use crate::audio_documents::{AUDIO_WINDOW, Documents, MATERIAL_PATH};
 use crate::{managed_session_turn, run_until_idle};
 
@@ -53,21 +53,21 @@ fn snapshot_page(text: &'static str) -> Documents {
         .unwrap();
     assert_eq!(opened, Ok(true));
     run_until_idle(&mut editor.app);
-    show_panel(&mut editor, ENTRIES);
+    editor.open_panel(ENTRIES);
     editor
 }
 
 fn add_entries(editor: &mut Documents) {
-    type_into(editor, BUS, "Music");
-    type_into(editor, VOLUME, "-3");
-    click(editor, SET_VOLUME);
+    editor.type_into(BUS, "Music");
+    editor.type_into(VOLUME, "-3");
+    editor.click(SET_VOLUME);
     editor.settle("the volume shows", |editor| {
         editor.shown(ENTRIES).contains("Volume 0: Music -3 dB")
     });
-    type_into(editor, SLOT, "0");
-    type_into(editor, PARAMETER, "gain_db");
-    type_into(editor, VALUE, "-6");
-    click(editor, SET_EFFECT);
+    editor.type_into(SLOT, "0");
+    editor.type_into(PARAMETER, "gain_db");
+    editor.type_into(VALUE, "-6");
+    editor.click(SET_EFFECT);
     editor.settle("the effect value shows", |editor| {
         editor
             .shown(ENTRIES)
@@ -80,38 +80,38 @@ fn entries_write_undo_and_read_back_from_the_file() {
     let _turn = managed_session_turn();
     let mut editor = snapshot_page(SNAPSHOT);
     add_entries(&mut editor);
-    let both = disk(&editor, SNAPSHOT_PATH);
+    let both = editor.disk(SNAPSHOT_PATH);
     assert!(both.contains("bus_volumes"), "{both}");
     assert!(both.contains("effect_params"), "{both}");
     assert!(both.contains("future_key = \"kept\""), "{both}");
 
     // One edit, one step: undo takes the effect value and leaves the volume.
-    click(&mut editor, UNDO);
+    editor.click(UNDO);
     editor.settle("the effect value is undone", |editor| {
         editor.shown(ENTRIES).contains("No effect values.")
     });
-    let volume_only = disk(&editor, SNAPSHOT_PATH);
+    let volume_only = editor.disk(SNAPSHOT_PATH);
     assert!(!volume_only.contains("effect_params"), "{volume_only}");
     assert!(volume_only.contains("bus_volumes"), "{volume_only}");
     assert!(editor.shown(ENTRIES).contains("Volume 0: Music -3 dB"));
 
-    click(&mut editor, REDO);
+    editor.click(REDO);
     editor.settle("the effect value is back", |editor| {
         editor.shown(ENTRIES).contains("Gain gain_db = -6")
     });
-    assert_eq!(disk(&editor, SNAPSHOT_PATH), both);
+    assert_eq!(editor.disk(SNAPSHOT_PATH), both);
 
     // Removing one entry leaves the other.
-    type_into(&mut editor, ENTRY, "0");
-    click(&mut editor, REMOVE_VOLUME);
+    editor.type_into(ENTRY, "0");
+    editor.click(REMOVE_VOLUME);
     editor.settle("the volume is gone", |editor| {
         editor.shown(ENTRIES).contains("No bus volumes.")
     });
-    click(&mut editor, UNDO);
+    editor.click(UNDO);
     editor.settle("the volume is back", |editor| {
         editor.shown(ENTRIES).contains("Volume 0: Music -3 dB")
     });
-    assert_eq!(disk(&editor, SNAPSHOT_PATH), both);
+    assert_eq!(editor.disk(SNAPSHOT_PATH), both);
     editor.stop();
 
     let saved: &'static str = Box::leak(both.into_boxed_str());
@@ -129,27 +129,27 @@ fn entries_write_undo_and_read_back_from_the_file() {
 fn an_entry_the_mixer_cannot_hold_is_refused_and_writes_nothing() {
     let _turn = managed_session_turn();
     let mut editor = snapshot_page(SNAPSHOT);
-    type_into(&mut editor, BUS, "Band");
-    type_into(&mut editor, VOLUME, "-3");
-    click(&mut editor, SET_VOLUME);
+    editor.type_into(BUS, "Band");
+    editor.type_into(VOLUME, "-3");
+    editor.click(SET_VOLUME);
     editor.settle("an unknown bus is refused", |editor| {
         editor.shown(DIAGNOSTICS).contains("no bus 'Band'")
     });
-    type_into(&mut editor, BUS, "Music");
-    type_into(&mut editor, SLOT, "4");
-    type_into(&mut editor, PARAMETER, "gain_db");
-    type_into(&mut editor, VALUE, "-6");
-    click(&mut editor, SET_EFFECT);
+    editor.type_into(BUS, "Music");
+    editor.type_into(SLOT, "4");
+    editor.type_into(PARAMETER, "gain_db");
+    editor.type_into(VALUE, "-6");
+    editor.click(SET_EFFECT);
     editor.settle("an empty slot is refused", |editor| {
         editor.shown(DIAGNOSTICS).contains("Music has no effect 4")
     });
-    type_into(&mut editor, SLOT, "0");
-    type_into(&mut editor, VALUE, "90");
-    click(&mut editor, SET_EFFECT);
+    editor.type_into(SLOT, "0");
+    editor.type_into(VALUE, "90");
+    editor.click(SET_EFFECT);
     editor.settle("a value out of range is refused", |editor| {
         editor.shown(DIAGNOSTICS).contains("outside")
     });
-    assert_eq!(disk(&editor, SNAPSHOT_PATH), SNAPSHOT);
+    assert_eq!(editor.disk(SNAPSHOT_PATH), SNAPSHOT);
     editor.stop();
 }
 
@@ -157,16 +157,16 @@ fn an_entry_the_mixer_cannot_hold_is_refused_and_writes_nothing() {
 fn an_audition_shows_what_the_runtime_makes_of_the_blend() {
     let _turn = managed_session_turn();
     let mut editor = snapshot_page(SNAPSHOT);
-    type_into(&mut editor, BUS, "Music");
-    type_into(&mut editor, VOLUME, "-3");
-    click(&mut editor, SET_VOLUME);
+    editor.type_into(BUS, "Music");
+    editor.type_into(VOLUME, "-3");
+    editor.click(SET_VOLUME);
     editor.settle("the volume shows", |editor| {
         editor.shown(ENTRIES).contains("Volume 0: Music -3 dB")
     });
 
-    type_into(&mut editor, WEIGHT, "0.25");
-    type_into(&mut editor, LAYERS, &format!("{MATERIAL_PATH}=1"));
-    click(&mut editor, AUDITION);
+    editor.type_into(WEIGHT, "0.25");
+    editor.type_into(LAYERS, &format!("{MATERIAL_PATH}=1"));
+    editor.click(AUDITION);
     editor.settle("the audition reads", |editor| {
         editor.shown(RESULT).starts_with("Music: ")
     });
@@ -179,14 +179,14 @@ fn an_audition_shows_what_the_runtime_makes_of_the_blend() {
     assert!((db + 9.75).abs() < 0.05, "{shown}");
 
     // What it said is of the text it heard, and an edit retires it.
-    type_into(&mut editor, VOLUME, "-9");
-    click(&mut editor, SET_VOLUME);
+    editor.type_into(VOLUME, "-9");
+    editor.click(SET_VOLUME);
     editor.settle("the old reading goes", |editor| {
         editor.shown(RESULT).is_empty()
     });
 
-    type_into(&mut editor, LAYERS, "assets/audio/nothing.acaciadata=1");
-    click(&mut editor, AUDITION);
+    editor.type_into(LAYERS, "assets/audio/nothing.acaciadata=1");
+    editor.click(AUDITION);
     editor.settle("a missing layer is refused", |editor| {
         editor.shown(DIAGNOSTICS).contains("No asset is at")
     });

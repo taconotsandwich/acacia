@@ -14,9 +14,7 @@ use acacia_audio_editor::live::LiveObservation;
 use acacia_audio_editor::mixer::{MixSource, load_mixer, set_mix_source};
 use acacia_editor::dock::model::DockNode;
 
-use super::{
-    MIXER_PATH, MIXER_WINDOW, UNDO, click, disk, drag, mixer_editor, show_panel, type_into,
-};
+use super::{MIXER_PATH, MIXER_WINDOW, UNDO, drag, mixer_editor};
 use crate::audio_documents::Documents;
 use crate::managed_session_turn;
 
@@ -100,7 +98,7 @@ fn console_on(game: &Arc<Game>, editor: &mut Documents) {
         .handle()
         .with_services(move |_| set_mix_source(Rc::new(Source(source))))
         .unwrap();
-    show_panel(editor, METERS);
+    editor.open_panel(METERS);
     editor.settle("the meters read the game", |editor| {
         editor.shown(METERS).contains("Music: peak")
     });
@@ -143,10 +141,10 @@ pub(super) fn run_frames(editor: &mut Documents) {
 fn a_gesture_plays_cancel_puts_back_and_apply_is_one_undo_step() {
     let _turn = managed_session_turn();
     let mut editor = mixer_editor();
-    let working = disk(&editor, MIXER_PATH);
+    let working = editor.disk(MIXER_PATH);
     let game = Game::of(&working);
     console_on(&game, &mut editor);
-    type_into(&mut editor, BUS, "Music");
+    editor.type_into(BUS, "Music");
 
     drag(&mut editor, FADER, 0.25);
     drag(&mut editor, FADER, 0.5);
@@ -155,30 +153,22 @@ fn a_gesture_plays_cancel_puts_back_and_apply_is_one_undo_step() {
     });
     assert_eq!(game.sent.lock().unwrap().len(), 2);
     assert_ne!(game.last_volume(), Some(1.0));
-    assert_eq!(
-        disk(&editor, MIXER_PATH),
-        working,
-        "a gesture writes nothing"
-    );
+    assert_eq!(editor.disk(MIXER_PATH), working, "a gesture writes nothing");
 
-    click(&mut editor, CANCEL);
+    editor.click(CANCEL);
     editor.settle("the gesture closes", |editor| {
         editor.shown(STATUS).is_empty()
     });
     assert_eq!(game.last_volume(), Some(1.0), "what played goes back");
-    assert_eq!(
-        disk(&editor, MIXER_PATH),
-        working,
-        "a cancel writes nothing"
-    );
+    assert_eq!(editor.disk(MIXER_PATH), working, "a cancel writes nothing");
 
     drag(&mut editor, FADER, 0.25);
     drag(&mut editor, FADER, 0.75);
-    click(&mut editor, APPLY);
+    editor.click(APPLY);
     editor.settle("the gesture is written", |editor| {
-        disk(editor, MIXER_PATH).contains("volume_db") && disk(editor, MIXER_PATH) != working
+        editor.disk(MIXER_PATH).contains("volume_db") && editor.disk(MIXER_PATH) != working
     });
-    let written = load_mixer(&disk(&editor, MIXER_PATH)).unwrap();
+    let written = load_mixer(&editor.disk(MIXER_PATH)).unwrap();
     let music = written
         .buses
         .iter()
@@ -186,9 +176,9 @@ fn a_gesture_plays_cancel_puts_back_and_apply_is_one_undo_step() {
         .unwrap();
     assert!((music.volume_db - -11.0).abs() < 2.0, "{}", music.volume_db);
 
-    click(&mut editor, UNDO);
+    editor.click(UNDO);
     editor.settle("one undo takes the whole gesture back", |editor| {
-        disk(editor, MIXER_PATH) == working
+        editor.disk(MIXER_PATH) == working
     });
     editor.stop();
 }
@@ -197,10 +187,10 @@ fn a_gesture_plays_cancel_puts_back_and_apply_is_one_undo_step() {
 fn a_page_off_show_reads_nothing_and_a_gesture_does_not_outlast_it() {
     let _turn = managed_session_turn();
     let mut editor = mixer_editor();
-    let working = disk(&editor, MIXER_PATH);
+    let working = editor.disk(MIXER_PATH);
     let game = Game::of(&working);
     console_on(&game, &mut editor);
-    type_into(&mut editor, BUS, "Music");
+    editor.type_into(BUS, "Music");
     let before = game.updates();
     editor.settle("the page on show keeps reading", |_| {
         game.updates() > before
@@ -208,7 +198,7 @@ fn a_page_off_show_reads_nothing_and_a_gesture_does_not_outlast_it() {
 
     drag(&mut editor, FADER, 0.25);
     assert_ne!(game.last_volume(), Some(1.0));
-    show_panel(&mut editor, BUSES_PAGE);
+    editor.open_panel(BUSES_PAGE);
     assert_eq!(
         game.last_volume(),
         Some(1.0),
@@ -219,7 +209,7 @@ fn a_page_off_show_reads_nothing_and_a_gesture_does_not_outlast_it() {
     run_frames(&mut editor);
     assert_eq!(game.updates(), resting, "another page shows: nothing reads");
 
-    show_panel(&mut editor, METERS);
+    editor.open_panel(METERS);
     editor.settle("the page reads again", |_| game.updates() > resting);
 
     drag(&mut editor, FADER, 0.25);
@@ -232,6 +222,6 @@ fn a_page_off_show_reads_nothing_and_a_gesture_does_not_outlast_it() {
     let resting = game.updates();
     run_frames(&mut editor);
     assert_eq!(game.updates(), resting, "out of view: nothing reads");
-    assert_eq!(disk(&editor, MIXER_PATH), working);
+    assert_eq!(editor.disk(MIXER_PATH), working);
     editor.stop();
 }

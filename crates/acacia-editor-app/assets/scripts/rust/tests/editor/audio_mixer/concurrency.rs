@@ -6,9 +6,7 @@ use acacia_audio_editor::audio::{
 };
 use acacia_audio_editor::mixer::load_mixer;
 
-use super::{
-    DIAGNOSTICS, MIXER_PATH, MIXER_WINDOW, REDO, UNDO, click, disk, show_panel, type_into,
-};
+use super::{DIAGNOSTICS, MIXER_PATH, MIXER_WINDOW, REDO, UNDO};
 use crate::audio_documents::Documents;
 use crate::managed_session_turn;
 
@@ -62,12 +60,12 @@ fn concurrency_page() -> Documents {
         assert!(result.is_success(), "{result:?}");
     };
     let mut editor = Documents::package_window(MIXER_WINDOW, write);
-    show_panel(&mut editor, GROUPS);
+    editor.open_panel(GROUPS);
     editor
 }
 
 fn on_disk(editor: &Documents) -> Vec<(String, ConcurrencySettings)> {
-    load_mixer(&disk(editor, MIXER_PATH))
+    load_mixer(&editor.disk(MIXER_PATH))
         .unwrap()
         .concurrency
         .into_iter()
@@ -90,7 +88,7 @@ fn type_group(editor: &mut Documents) {
         (DUCK_RECOVERY, "0.75"),
         (DUCK_RECOVERS, "true"),
     ] {
-        type_into(editor, id, text);
+        editor.type_into(id, text);
     }
 }
 
@@ -101,42 +99,42 @@ fn a_group_writes_undoes_and_reads_back_from_the_file() {
     editor.settle("nothing is declared", |editor| editor.shown(GROUPS) == NONE);
 
     type_group(&mut editor);
-    click(&mut editor, SET);
+    editor.click(SET);
     editor.settle("the group shows", |editor| editor.shown(GROUPS) == SHOWN);
     assert_eq!(on_disk(&editor), vec![("Steps".to_string(), SETTINGS)]);
-    let written = disk(&editor, MIXER_PATH);
+    let written = editor.disk(MIXER_PATH);
     assert!(written.contains("future_key = \"kept\""), "{written}");
 
     // One edit, however many values it took: one undo takes the whole group.
-    click(&mut editor, UNDO);
+    editor.click(UNDO);
     editor.settle("the group is undone", |editor| editor.shown(GROUPS) == NONE);
     assert_eq!(on_disk(&editor), Vec::new());
-    click(&mut editor, REDO);
+    editor.click(REDO);
     editor.settle("the group is back", |editor| editor.shown(GROUPS) == SHOWN);
-    assert_eq!(disk(&editor, MIXER_PATH), written);
+    assert_eq!(editor.disk(MIXER_PATH), written);
 
     // What the runtime or the page refuses never reaches the file.
-    type_into(&mut editor, RULE, "sudden");
-    click(&mut editor, SET);
+    editor.type_into(RULE, "sudden");
+    editor.click(SET);
     editor.settle("the rule is refused", |editor| {
         editor
             .shown(DIAGNOSTICS)
             .contains("'sudden' is not a concurrency rule")
     });
-    assert_eq!(disk(&editor, MIXER_PATH), written);
-    type_into(&mut editor, RULE, "stop_oldest");
-    type_into(&mut editor, DUCK_SCALE, "2");
-    click(&mut editor, SET);
+    assert_eq!(editor.disk(MIXER_PATH), written);
+    editor.type_into(RULE, "stop_oldest");
+    editor.type_into(DUCK_SCALE, "2");
+    editor.click(SET);
     editor.settle("the scale is refused", |editor| {
         editor.shown(DIAGNOSTICS).contains("ducking needs gain")
     });
-    assert_eq!(disk(&editor, MIXER_PATH), written);
-    type_into(&mut editor, DUCK_SCALE, "0.5");
+    assert_eq!(editor.disk(MIXER_PATH), written);
+    editor.type_into(DUCK_SCALE, "0.5");
 
     // A field left blank keeps what the file holds.
-    type_into(&mut editor, MAX_COUNT, "4");
-    type_into(&mut editor, RETRIGGER, "");
-    click(&mut editor, SET);
+    editor.type_into(MAX_COUNT, "4");
+    editor.type_into(RETRIGGER, "");
+    editor.click(SET);
     editor.settle("the count moves", |editor| {
         editor.shown(GROUPS).contains("at most 4")
     });
@@ -146,12 +144,12 @@ fn a_group_writes_undoes_and_reads_back_from_the_file() {
     };
     assert_eq!(on_disk(&editor), vec![("Steps".to_string(), expected)]);
 
-    click(&mut editor, REMOVE);
+    editor.click(REMOVE);
     editor.settle("the group is removed", |editor| {
         editor.shown(GROUPS) == NONE
     });
     assert_eq!(on_disk(&editor), Vec::new());
-    assert!(disk(&editor, MIXER_PATH).contains("future_key = \"kept\""));
+    assert!(editor.disk(MIXER_PATH).contains("future_key = \"kept\""));
 }
 
 #[test]
@@ -164,11 +162,11 @@ fn settings_and_events_that_conflict_show() {
             .contains("step.acaciadata: 'Steps' has no settings")
     });
 
-    type_into(&mut editor, NAME, "Steps");
-    type_into(&mut editor, MAX_COUNT, "1");
-    type_into(&mut editor, DUCK_SCALE, "0.5");
-    type_into(&mut editor, FADE, "0.5");
-    click(&mut editor, SET);
+    editor.type_into(NAME, "Steps");
+    editor.type_into(MAX_COUNT, "1");
+    editor.type_into(DUCK_SCALE, "0.5");
+    editor.type_into(FADE, "0.5");
+    editor.click(SET);
     editor.settle("the conflicts show", |editor| {
         let shown = editor.shown(PROBLEMS);
         shown.contains("nothing to duck")
@@ -177,9 +175,9 @@ fn settings_and_events_that_conflict_show() {
             && !shown.contains("has no settings")
     });
 
-    type_into(&mut editor, MAX_COUNT, "2");
-    type_into(&mut editor, RULE, "stop_oldest");
-    click(&mut editor, SET);
+    editor.type_into(MAX_COUNT, "2");
+    editor.type_into(RULE, "stop_oldest");
+    editor.click(SET);
     editor.settle("settings that agree say nothing", |editor| {
         editor.shown(PROBLEMS).is_empty()
     });

@@ -19,54 +19,11 @@ use crate::*;
 pub(super) const RATE: usize = 48_000;
 const TOKEN: &str = "12345678901234567890123456789012";
 
-fn canvas_of(editor: &Documents, id: &str) -> Option<acacia_core::Entity> {
-    editor
-        .app
-        .world
-        .resource::<UiDocumentStore>()
-        .iter()
-        .find(|(_, document)| document.element_handle(id).is_some())
-        .map(|(canvas, _)| *canvas)
-}
-
 fn shown_canvas(editor: &mut Documents, id: &str) -> acacia_core::Entity {
     editor.settle(&format!("{id} is shown"), |editor| {
-        canvas_of(editor, id).is_some()
+        editor.canvas(id).is_some()
     });
-    canvas_of(editor, id).unwrap()
-}
-
-pub(super) fn type_into(editor: &mut Documents, id: &str, value: &str) {
-    let canvas = shown_canvas(editor, id);
-    let source = {
-        let store = editor.app.world.resource::<UiDocumentStore>();
-        let document = store.get(canvas).unwrap();
-        let element = document.element_handle(id).unwrap();
-        acacia_ui::UiActionSource::new(document, document.resolve(element).unwrap())
-    };
-    type_field(&mut editor.app, canvas, &source, value);
-}
-
-pub(super) fn click(editor: &mut Documents, id: &str) {
-    let canvas = shown_canvas(editor, id);
-    let center = {
-        let store = editor.app.world.resource::<UiDocumentStore>();
-        let document = store.get(canvas).unwrap();
-        let element = document.element_handle(id).unwrap();
-        let rect =
-            acacia_ui::presentation_element_rect(&editor.app.world, document, element).unwrap();
-        assert!(
-            rect.width.get() > 0.0 && rect.height.get() > 0.0,
-            "{id} has no size to click"
-        );
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
-    };
-    pointer_frame(&mut editor.app, center, true);
-    pointer_frame(&mut editor.app, center, false);
-    run_until_idle(&mut editor.app);
+    editor.canvas(id).unwrap()
 }
 
 /// The size an element was laid out at.
@@ -106,28 +63,6 @@ pub(super) fn editor(window: &'static str) -> Documents {
         })
         .unwrap();
     editor
-}
-
-pub(super) fn enter_play(editor: &mut Documents) {
-    editor
-        .thread
-        .handle()
-        .with_session(|session| {
-            assert!(session.enter_play_mode().unwrap().is_success());
-        })
-        .unwrap();
-    run_until_idle(&mut editor.app);
-}
-
-pub(super) fn exit_play(editor: &mut Documents) {
-    editor
-        .thread
-        .handle()
-        .with_session(|session| {
-            assert!(session.exit_play_mode().unwrap().is_success());
-        })
-        .unwrap();
-    run_until_idle(&mut editor.app);
 }
 
 pub(super) struct Game {

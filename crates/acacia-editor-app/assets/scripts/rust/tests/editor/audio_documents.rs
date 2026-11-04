@@ -242,16 +242,16 @@ impl Documents {
     }
 
     /// The file's text, or nothing when it does not exist.
-    fn disk(&self, path: &str) -> String {
+    pub(super) fn disk(&self, path: &str) -> String {
         std::fs::read_to_string(self.file(path)).unwrap_or_default()
     }
 
     /// Change the file the way an editor outside this one would.
-    fn write_outside(&self, path: &str, text: &str) {
+    pub(super) fn write_outside(&self, path: &str, text: &str) {
         std::fs::write(self.file(path), text).unwrap();
     }
 
-    fn canvas(&self, id: &str) -> Option<acacia_core::Entity> {
+    pub(super) fn canvas(&self, id: &str) -> Option<acacia_core::Entity> {
         self.app
             .world
             .resource::<UiDocumentStore>()
@@ -262,7 +262,7 @@ impl Documents {
             .map(|(canvas, _)| *canvas)
     }
 
-    fn has(&self, id: &str) -> bool {
+    pub(super) fn has(&self, id: &str) -> bool {
         self.canvas(id).is_some()
     }
 
@@ -310,13 +310,13 @@ impl Documents {
             .declarations = declarations;
     }
 
-    fn settle_status(&mut self, status: &str) {
+    pub(super) fn settle_status(&mut self, status: &str) {
         self.settle(&format!("the status reads {status}"), |editor| {
             editor.shown(STATUS) == status
         });
     }
 
-    fn settle_diagnostic(&mut self, part: &str) {
+    pub(super) fn settle_diagnostic(&mut self, part: &str) {
         self.settle(&format!("a diagnostic names {part}"), |editor| {
             editor.shown(DIAGNOSTICS).contains(part)
         });
@@ -328,7 +328,7 @@ impl Documents {
         });
     }
 
-    fn type_into(&mut self, id: &str, value: &str) {
+    pub(super) fn type_into(&mut self, id: &str, value: &str) {
         let what = format!("{id} is shown");
         self.settle(&what, |editor| editor.has(id));
         let canvas = self.canvas(id).unwrap();
@@ -341,7 +341,27 @@ impl Documents {
         type_field(&mut self.app, canvas, &source, value);
     }
 
-    fn click(&mut self, id: &str) {
+    /// The middle of the element `id`, which must have a size to press.
+    pub(super) fn center(&self, id: &str) -> [f32; 2] {
+        let canvas = self.canvas(id).unwrap();
+        let store = self.app.world.resource::<UiDocumentStore>();
+        let document = store.get(canvas).unwrap();
+        let element = document.element_handle(id).unwrap();
+        let rect =
+            acacia_ui::presentation_element_rect(&self.app.world, document, element).unwrap();
+        assert!(
+            rect.width.get() > 0.0 && rect.height.get() > 0.0,
+            "{id} has no size to click"
+        );
+        [
+            rect.x + rect.width.get() / 2.0,
+            rect.y + rect.height.get() / 2.0,
+        ]
+    }
+
+    /// Bring the button `id` into view, clear of the scrollbars along the edges
+    /// of the page it is on, and press it with the pointer.
+    pub(super) fn click(&mut self, id: &str) {
         let what = format!("{id} is shown");
         self.settle(&what, |editor| editor.has(id));
         let canvas = self.canvas(id).unwrap();
@@ -360,21 +380,7 @@ impl Documents {
             .unwrap();
         }
         run_until_idle(&mut self.app);
-        let center = {
-            let store = self.app.world.resource::<UiDocumentStore>();
-            let document = store.get(canvas).unwrap();
-            let element = document.element_handle(id).unwrap();
-            let rect =
-                acacia_ui::presentation_element_rect(&self.app.world, document, element).unwrap();
-            assert!(
-                rect.width.get() > 0.0 && rect.height.get() > 0.0,
-                "{id} has no size to click"
-            );
-            [
-                rect.x + rect.width.get() / 2.0,
-                rect.y + rect.height.get() / 2.0,
-            ]
-        };
+        let center = self.center(id);
         pointer_frame(&mut self.app, center, true);
         pointer_frame(&mut self.app, center, false);
         run_until_idle(&mut self.app);
@@ -382,7 +388,7 @@ impl Documents {
 
     /// Hand the asset at `path` to the window that opens its data type, the
     /// way opening it in the asset browser does.
-    fn open_asset(&mut self, path: &str) {
+    pub(super) fn open_asset(&mut self, path: &str) {
         let owned = path.to_string();
         let opened = self
             .thread
@@ -404,27 +410,55 @@ impl Documents {
         run_until_idle(&mut self.app);
     }
 
+    /// Step through the document's panels to the one that has `landmark`.
+    pub(super) fn open_panel(&mut self, landmark: &str) {
+        self.settle("a document panel shows", |editor| {
+            editor.has(landmark) || editor.has(NEXT_PANEL)
+        });
+        for _ in 0..32 {
+            if self.has(landmark) {
+                return;
+            }
+            let title = self.shown("audio-doc-title");
+            self.click(NEXT_PANEL);
+            self.settle("the next panel shows", |editor| {
+                editor.has(landmark)
+                    || editor.has(NEXT_PANEL) && editor.shown("audio-doc-title") != title
+            });
+        }
+        panic!("no panel of this document has {landmark}");
+    }
+
     /// Bring the document's source up. The package's window opens a document
     /// on its richest panel; the source panel is last.
     fn show_source(&mut self) {
         if !self.is_rust() {
             return;
         }
-        self.settle("a document panel shows", |editor| editor.has(NEXT_PANEL));
-        for _ in 0..32 {
-            if self.has(SOURCE) {
-                break;
-            }
-            let title = self.shown("audio-doc-title");
-            self.click(NEXT_PANEL);
-            self.settle("the next panel shows", |editor| {
-                editor.has(SOURCE)
-                    || editor.has(NEXT_PANEL) && editor.shown("audio-doc-title") != title
-            });
-        }
+        self.open_panel(SOURCE);
         self.settle("the source panel shows", |editor| {
             !editor.shown(SOURCE).is_empty()
         });
+    }
+
+    pub(super) fn enter_play(&mut self) {
+        self.thread
+            .handle()
+            .with_session(|session| {
+                assert!(session.enter_play_mode().unwrap().is_success());
+            })
+            .unwrap();
+        run_until_idle(&mut self.app);
+    }
+
+    pub(super) fn exit_play(&mut self) {
+        self.thread
+            .handle()
+            .with_session(|session| {
+                assert!(session.exit_play_mode().unwrap().is_success());
+            })
+            .unwrap();
+        run_until_idle(&mut self.app);
     }
 
     /// Close the document, leaving the window on what it shows with none.

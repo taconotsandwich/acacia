@@ -2,7 +2,7 @@
 //! the file and come back from it, one edit is one undo step, and a reference or
 //! a name that would dangle is refused with the file untouched.
 
-use super::{DIAGNOSTICS, REDO, UNDO, click, disk, type_into};
+use super::{DIAGNOSTICS, REDO, UNDO};
 use crate::audio_documents::{AUDIO_WINDOW, Documents, EVENT_PATH};
 use crate::{managed_session_turn, run_until_idle};
 
@@ -61,8 +61,8 @@ fn group_page(text: &'static str) -> Documents {
 }
 
 fn add_state(editor: &mut Documents, name: &str) {
-    type_into(editor, STATE, name);
-    click(editor, ADD);
+    editor.type_into(STATE, name);
+    editor.click(ADD);
     let shown = format!("{name}: ");
     editor.settle(&format!("{name} shows"), |editor| {
         editor.shown(STATES).contains(&shown)
@@ -70,11 +70,11 @@ fn add_state(editor: &mut Documents, name: &str) {
 }
 
 fn set_transition(editor: &mut Documents, from: &str, to: &str, seconds: &str, shape: &str) {
-    type_into(editor, FROM, from);
-    type_into(editor, TO, to);
-    type_into(editor, SECONDS, seconds);
-    type_into(editor, SHAPE, shape);
-    click(editor, SET_TRANSITION);
+    editor.type_into(FROM, from);
+    editor.type_into(TO, to);
+    editor.type_into(SECONDS, seconds);
+    editor.type_into(SHAPE, shape);
+    editor.click(SET_TRANSITION);
     let shown = format!("{from} to {to}: {seconds} s {shape}");
     editor.settle(&format!("{from} to {to} shows"), |editor| {
         editor.shown(TRANSITIONS).contains(&shown)
@@ -87,80 +87,80 @@ fn a_group_writes_undoes_and_reads_back_from_the_file() {
     let mut editor = group_page(GROUP);
 
     add_state(&mut editor, "panic");
-    type_into(&mut editor, SNAPSHOT, SNAPSHOT_PATH);
-    click(&mut editor, MAP);
+    editor.type_into(SNAPSHOT, SNAPSHOT_PATH);
+    editor.click(MAP);
     editor.settle("the map shows", |editor| {
         editor
             .shown(STATES)
             .contains("panic: holds project://assets/audio/underwater.acaciadata")
     });
     set_transition(&mut editor, "calm", "panic", "0.5", "ease_in");
-    type_into(&mut editor, SECONDS, "0.25");
-    type_into(&mut editor, SHAPE, "");
-    click(&mut editor, SET_DEFAULT_FADE);
+    editor.type_into(SECONDS, "0.25");
+    editor.type_into(SHAPE, "");
+    editor.click(SET_DEFAULT_FADE);
     editor.settle("the default fade shows", |editor| {
         editor.shown(TRANSITIONS).contains("Default: 0.25 s linear")
     });
-    type_into(&mut editor, STATE, "alert");
-    click(&mut editor, MAKE_DEFAULT);
+    editor.type_into(STATE, "alert");
+    editor.click(MAKE_DEFAULT);
     editor.settle("the default moves", |editor| {
         editor.shown(STATES).contains("alert (default)")
     });
-    let written = disk(&editor, GROUP_PATH);
+    let written = editor.disk(GROUP_PATH);
     assert!(written.contains("future_key = \"kept\""), "{written}");
     assert!(written.contains("default_state = \"alert\""), "{written}");
 
     // One edit, one step: undo gives the default back and leaves the rest.
-    click(&mut editor, UNDO);
+    editor.click(UNDO);
     editor.settle("the default is undone", |editor| {
         editor.shown(STATES).contains("calm (default)")
     });
-    assert!(disk(&editor, GROUP_PATH).contains("default_state = \"calm\""));
+    assert!(editor.disk(GROUP_PATH).contains("default_state = \"calm\""));
     assert!(
         editor
             .shown(TRANSITIONS)
             .contains("calm to panic: 0.5 s ease_in")
     );
-    click(&mut editor, REDO);
+    editor.click(REDO);
     editor.settle("the default is back", |editor| {
         editor.shown(STATES).contains("alert (default)")
     });
-    assert_eq!(disk(&editor, GROUP_PATH), written);
+    assert_eq!(editor.disk(GROUP_PATH), written);
 
     // A rename follows the table and the default, and undoes as one step.
-    type_into(&mut editor, STATE, "alert");
-    type_into(&mut editor, RENAME_TO, "tense");
-    click(&mut editor, RENAME);
+    editor.type_into(STATE, "alert");
+    editor.type_into(RENAME_TO, "tense");
+    editor.click(RENAME);
     editor.settle("the rename shows", |editor| {
         editor.shown(STATES).contains("tense (default)")
     });
-    click(&mut editor, UNDO);
+    editor.click(UNDO);
     editor.settle("the rename is undone", |editor| {
         editor.shown(STATES).contains("alert (default)")
     });
-    assert_eq!(disk(&editor, GROUP_PATH), written);
+    assert_eq!(editor.disk(GROUP_PATH), written);
 
     // Clearing a map and removing a transition take only themselves.
-    type_into(&mut editor, STATE, "panic");
-    click(&mut editor, CLEAR_MAP);
+    editor.type_into(STATE, "panic");
+    editor.click(CLEAR_MAP);
     editor.settle("the map clears", |editor| {
         editor
             .shown(STATES)
             .contains("panic: leaves the mix as authored")
     });
-    type_into(&mut editor, FROM, "calm");
-    type_into(&mut editor, TO, "panic");
-    click(&mut editor, REMOVE_TRANSITION);
+    editor.type_into(FROM, "calm");
+    editor.type_into(TO, "panic");
+    editor.click(REMOVE_TRANSITION);
     editor.settle("the fade goes back to the default", |editor| {
         editor.shown(TRANSITIONS).contains("calm to panic: default")
     });
-    click(&mut editor, UNDO);
-    click(&mut editor, UNDO);
+    editor.click(UNDO);
+    editor.click(UNDO);
     editor.settle("both are undone", |editor| {
         editor.shown(STATES).contains("panic: holds")
             && editor.shown(TRANSITIONS).contains("calm to panic: 0.5 s")
     });
-    assert_eq!(disk(&editor, GROUP_PATH), written);
+    assert_eq!(editor.disk(GROUP_PATH), written);
     editor.stop();
 
     let saved: &'static str = Box::leak(written.into_boxed_str());
@@ -180,33 +180,33 @@ fn a_reference_or_a_name_that_would_dangle_is_refused() {
     let _turn = managed_session_turn();
     let mut editor = group_page(GROUP);
     set_transition(&mut editor, "calm", "alert", "1", "linear");
-    let before = disk(&editor, GROUP_PATH);
+    let before = editor.disk(GROUP_PATH);
 
     let refused = |editor: &mut Documents, says: &str| {
         editor.settle(&format!("the page says {says}"), |editor| {
             editor.shown(DIAGNOSTICS).contains(says)
         });
     };
-    type_into(&mut editor, STATE, "alert");
-    type_into(&mut editor, SNAPSHOT, "assets/audio/gone.acaciadata");
-    click(&mut editor, MAP);
+    editor.type_into(STATE, "alert");
+    editor.type_into(SNAPSHOT, "assets/audio/gone.acaciadata");
+    editor.click(MAP);
     refused(&mut editor, "No asset is at assets/audio/gone.acaciadata");
-    type_into(&mut editor, SNAPSHOT, EVENT_PATH);
-    click(&mut editor, MAP);
+    editor.type_into(SNAPSHOT, EVENT_PATH);
+    editor.click(MAP);
     refused(&mut editor, "is not a snapshot");
-    click(&mut editor, REMOVE);
+    editor.click(REMOVE);
     refused(&mut editor, "calm to alert");
-    type_into(&mut editor, STATE, "calm");
-    click(&mut editor, REMOVE);
+    editor.type_into(STATE, "calm");
+    editor.click(REMOVE);
     refused(&mut editor, "is the default state");
-    type_into(&mut editor, FROM, "calm");
-    type_into(&mut editor, TO, "panic");
-    click(&mut editor, SET_TRANSITION);
+    editor.type_into(FROM, "calm");
+    editor.type_into(TO, "panic");
+    editor.click(SET_TRANSITION);
     refused(&mut editor, "unknown state 'panic'");
-    type_into(&mut editor, STATE, "panic");
-    click(&mut editor, MAKE_DEFAULT);
+    editor.type_into(STATE, "panic");
+    editor.click(MAKE_DEFAULT);
     refused(&mut editor, "default_state");
-    assert_eq!(disk(&editor, GROUP_PATH), before);
+    assert_eq!(editor.disk(GROUP_PATH), before);
     editor.stop();
 }
 
@@ -220,15 +220,15 @@ fn a_dangling_reference_on_disk_is_flagged_and_can_be_mapped_away() {
             .contains("gone.acaciadata: No asset is at assets/audio/gone.acaciadata")
     });
 
-    type_into(&mut editor, STATE, "calm");
-    type_into(&mut editor, SNAPSHOT, SNAPSHOT_PATH);
-    click(&mut editor, MAP);
+    editor.type_into(STATE, "calm");
+    editor.type_into(SNAPSHOT, SNAPSHOT_PATH);
+    editor.click(MAP);
     editor.settle("the map replaces it", |editor| {
         editor
             .shown(STATES)
             .contains("calm (default): holds project://assets/audio/underwater.acaciadata")
     });
-    let written = disk(&editor, GROUP_PATH);
+    let written = editor.disk(GROUP_PATH);
     assert!(!written.contains("gone"), "{written}");
     editor.stop();
 }

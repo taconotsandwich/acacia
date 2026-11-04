@@ -39,7 +39,7 @@ event = "project://assets/audio/brick.acaciadata"
 fn a_renamed_label_follows_into_its_case_and_one_undo_takes_both_back() {
     let _turn = managed_session_turn();
     let mut editor = Documents::package_window(AUDIO_WINDOW, |_| {});
-    editor.write_project_file(EVENT_PATH, SWITCHED);
+    editor.write_outside(EVENT_PATH, SWITCHED);
     editor.open_asset(EVENT_PATH);
     editor.open_panel(CASES);
     let table = format!("Wet, slick grass = {GRASS}\nStone = {STONE}");

@@ -21,7 +21,7 @@ const TARGETS: &str = "conversion-targets";
 
 fn save(editor: &mut Documents) {
     settle_on(editor, DOC_STATUS, "Unsaved changes");
-    click(editor, SAVE);
+    editor.click(SAVE);
     settle_on(editor, DOC_STATUS, "Saved");
 }
 
@@ -38,7 +38,7 @@ fn the_conversion_panel_round_trips_and_refuses_what_cannot_encode() {
         TARGETS,
         "web: Opus, source channels, source rate, quality 0.75",
     );
-    let saved = disk(&editor, PATH);
+    let saved = editor.disk(PATH);
 
     // What the importer cannot encode stops at the field: the draft stays.
     for (id, text, why) in [
@@ -46,24 +46,24 @@ fn the_conversion_panel_round_trips_and_refuses_what_cannot_encode() {
         (CODEC, "Vorbis", "vorbis has no encoder"),
         (SAMPLE_RATE, "44100", "opus cannot encode 44100 Hz"),
     ] {
-        type_into(&mut editor, id, text);
+        editor.type_into(id, text);
         settle_in(&mut editor, DIAGNOSTICS, why);
         assert_eq!(editor.shown(DOC_STATUS), "Saved");
-        assert_eq!(disk(&editor, PATH), saved);
+        assert_eq!(editor.disk(PATH), saved);
     }
-    type_into(&mut editor, CODEC, "Opus");
-    type_into(&mut editor, SAMPLE_RATE, "");
+    editor.type_into(CODEC, "Opus");
+    editor.type_into(SAMPLE_RATE, "");
     settle_on(&mut editor, DIAGNOSTICS, "");
 
     // The profile's settings and a target's override both reach the file, and
     // read back the same.
-    type_into(&mut editor, CHANNELS, "2");
+    editor.type_into(CHANNELS, "2");
     settle_on(&mut editor, CHANNELS, "2");
     save(&mut editor);
-    assert!(disk(&editor, PATH).contains("channels = 2"));
+    assert!(editor.disk(PATH).contains("channels = 2"));
 
-    type_into(&mut editor, TARGET, "web");
-    type_into(&mut editor, CODEC, "Qoa");
+    editor.type_into(TARGET, "web");
+    editor.type_into(CODEC, "Qoa");
     let web = "web: Qoa, 2 channels, source rate, quality 0.75 (override)";
     settle_in(&mut editor, TARGETS, web);
     settle_in(
@@ -72,63 +72,63 @@ fn the_conversion_panel_round_trips_and_refuses_what_cannot_encode() {
         "windows: Opus, 2 channels, source rate, quality 0.75",
     );
     save(&mut editor);
-    let on_disk = disk(&editor, PATH);
+    let on_disk = editor.disk(PATH);
     assert!(on_disk.contains("\"web\""), "{on_disk}");
     assert!(on_disk.contains("\"Qoa\""), "{on_disk}");
-    click(&mut editor, RELOAD);
+    editor.click(RELOAD);
     settle_on(&mut editor, CODEC, "Qoa");
     settle_in(&mut editor, TARGETS, web);
 
     // A target refuses what the profile would, and only a build target can be named.
-    type_into(&mut editor, CODEC, "Vorbis");
+    editor.type_into(CODEC, "Vorbis");
     settle_in(&mut editor, DIAGNOSTICS, "vorbis has no encoder");
-    type_into(&mut editor, TARGET, "playstation");
+    editor.type_into(TARGET, "playstation");
     settle_in(
         &mut editor,
         DIAGNOSTICS,
         "'playstation' is not a build target",
     );
-    assert_eq!(disk(&editor, PATH), on_disk);
+    assert_eq!(editor.disk(PATH), on_disk);
 
     // Removing the override takes the target back to the profile.
-    type_into(&mut editor, TARGET, "web");
-    click(&mut editor, REMOVE);
+    editor.type_into(TARGET, "web");
+    editor.click(REMOVE);
     settle_in(
         &mut editor,
         TARGETS,
         "web: Opus, 2 channels, source rate, quality 0.75",
     );
     save(&mut editor);
-    assert!(!disk(&editor, PATH).contains("\"web\""));
+    assert!(!editor.disk(PATH).contains("\"web\""));
 
     // Cancelling an edit is reloading the file: nothing reaches it.
-    let kept = disk(&editor, PATH);
-    type_into(&mut editor, TARGET, "");
-    type_into(&mut editor, QUALITY, "0.25");
+    let kept = editor.disk(PATH);
+    editor.type_into(TARGET, "");
+    editor.type_into(QUALITY, "0.25");
     settle_on(&mut editor, DOC_STATUS, "Unsaved changes");
-    assert_eq!(disk(&editor, PATH), kept);
-    click(&mut editor, RELOAD);
+    assert_eq!(editor.disk(PATH), kept);
+    editor.click(RELOAD);
     settle_on(&mut editor, DOC_STATUS, "Saved");
     settle_on(&mut editor, QUALITY, "0.75");
-    assert_eq!(disk(&editor, PATH), kept);
+    assert_eq!(editor.disk(PATH), kept);
 
     // The source panel goes through the same check.
-    click(&mut editor, NEXT_PANEL);
+    editor.click(NEXT_PANEL);
     settle_in(&mut editor, SOURCE, "speech");
     let refused = kept.replace(
         "targets = []",
         "targets = [{ target = \"playstation\", settings = { codec = \"Opus\" } }]",
     );
     assert_ne!(refused, kept);
-    type_into(&mut editor, SOURCE, &refused);
-    click(&mut editor, SAVE);
+    editor.type_into(SOURCE, &refused);
+    editor.click(SAVE);
     settle_in(
         &mut editor,
         DIAGNOSTICS,
         "'playstation' is not a build target",
     );
     assert_eq!(editor.shown(DOC_STATUS), "Unsaved changes");
-    assert_eq!(disk(&editor, PATH), kept);
+    assert_eq!(editor.disk(PATH), kept);
     editor.stop();
 }
 
@@ -136,14 +136,14 @@ fn the_conversion_panel_round_trips_and_refuses_what_cannot_encode() {
 fn the_delivery_window_creates_a_profile_and_opens_it() {
     let _turn = managed_session_turn();
     let mut editor = Documents::package_window("acacia-audio.delivery", |_| {});
-    click(&mut editor, "delivery-new-profile");
+    editor.click("delivery-new-profile");
     settle_in(&mut editor, "delivery-status", "is not a document name");
-    type_into(&mut editor, "delivery-new-name", "ambience");
-    click(&mut editor, "delivery-new-profile");
+    editor.type_into("delivery-new-name", "ambience");
+    editor.click("delivery-new-profile");
     settle_on(&mut editor, NAME, "ambience");
     settle_on(&mut editor, CODEC, "Opus");
     settle_on(&mut editor, DOC_STATUS, "Saved");
-    let created = disk(&editor, "assets/audio/ambience.acaciadata");
+    let created = editor.disk("assets/audio/ambience.acaciadata");
     assert!(
         created.starts_with("type = \"acacia.audio.audioconversionprofile\""),
         "{created}"

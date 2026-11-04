@@ -16,9 +16,7 @@ use acacia_audio_editor::live::LiveObservation;
 use acacia_audio_editor::mixer::{MixSource, load_mixer, set_mix_source};
 
 use super::console::{hide_window, run_frames};
-use super::{
-    DIAGNOSTICS, MIXER_PATH, MIXER_WINDOW, REDO, UNDO, click, disk, show_panel, type_into,
-};
+use super::{DIAGNOSTICS, MIXER_PATH, MIXER_WINDOW, REDO, UNDO};
 use crate::audio_documents::{AUDIO_WINDOW, Documents, EVENT_PATH};
 use crate::{managed_session_turn, run_until_idle};
 
@@ -57,13 +55,13 @@ fn rack_page(text: &'static str) -> Documents {
         std::fs::write(path, text).unwrap();
     };
     let mut editor = Documents::package_window(MIXER_WINDOW, write);
-    show_panel(&mut editor, CHAIN);
+    editor.open_panel(CHAIN);
     editor
 }
 
 fn add(editor: &mut Documents, kind: &str) {
-    type_into(editor, KIND, kind);
-    click(editor, ADD);
+    editor.type_into(KIND, kind);
+    editor.click(ADD);
     let shown = format!(": {kind}");
     editor.settle(&format!("{kind} shows"), |editor| {
         editor.shown(CHAIN).contains(&shown)
@@ -71,10 +69,10 @@ fn add(editor: &mut Documents, kind: &str) {
 }
 
 fn set(editor: &mut Documents, index: &str, parameter: &str, value: &str) {
-    type_into(editor, INDEX, index);
-    type_into(editor, PARAMETER, parameter);
-    type_into(editor, VALUE, value);
-    click(editor, SET);
+    editor.type_into(INDEX, index);
+    editor.type_into(PARAMETER, parameter);
+    editor.type_into(VALUE, value);
+    editor.click(SET);
     let shown = format!("{parameter} = ");
     editor.settle(&format!("{parameter} shows"), |editor| {
         editor.shown(CHAIN).contains(&shown)
@@ -128,20 +126,20 @@ fn a_chain_plays_in_its_order_saves_reopens_and_one_undo_takes_each_edit_back() 
     editor.settle("every effect is on offer", |editor| {
         editor.shown(KINDS).contains("Harmonizer")
     });
-    type_into(&mut editor, BUS, "Music");
+    editor.type_into(BUS, "Music");
     editor.settle("Music holds nothing yet", |editor| {
         editor.shown(CHAIN) == "No effects."
     });
 
     add(&mut editor, "Gain");
-    let gain_alone = disk(&editor, MIXER_PATH);
+    let gain_alone = editor.disk(MIXER_PATH);
     assert!(gain_alone.contains("type = \"Gain\""), "{gain_alone}");
-    click(&mut editor, UNDO);
+    editor.click(UNDO);
     editor.settle("undo takes the first effect back", |editor| {
         editor.shown(CHAIN) == "No effects."
     });
-    assert_eq!(disk(&editor, MIXER_PATH), BARE, "the list goes with it");
-    click(&mut editor, REDO);
+    assert_eq!(editor.disk(MIXER_PATH), BARE, "the list goes with it");
+    editor.click(REDO);
     editor.settle("redo gives it again", |editor| {
         editor.shown(CHAIN).contains("0: Gain")
     });
@@ -155,54 +153,54 @@ fn a_chain_plays_in_its_order_saves_reopens_and_one_undo_takes_each_edit_back() 
         "the page shows the controls of the effect typed",
         |editor| editor.shown(DESCRIPTORS).contains("bits: 1 to 24"),
     );
-    let gain_first = disk(&editor, MIXER_PATH);
+    let gain_first = editor.disk(MIXER_PATH);
     assert_close(rendered(&gain_first), 0.0);
 
-    type_into(&mut editor, INDEX, "0");
-    type_into(&mut editor, TO, "1");
-    click(&mut editor, MOVE);
+    editor.type_into(INDEX, "0");
+    editor.type_into(TO, "1");
+    editor.click(MOVE);
     editor.settle("the chain shows its new order", |editor| {
         editor.shown(CHAIN).starts_with("0: Bitcrusher")
     });
-    let crush_first = disk(&editor, MIXER_PATH);
+    let crush_first = editor.disk(MIXER_PATH);
     assert_close(rendered(&crush_first), 0.125);
 
-    click(&mut editor, UNDO);
+    editor.click(UNDO);
     editor.settle("undo takes the move back", |editor| {
         editor.shown(CHAIN).starts_with("0: Gain")
     });
-    assert_eq!(disk(&editor, MIXER_PATH), gain_first);
-    click(&mut editor, REDO);
+    assert_eq!(editor.disk(MIXER_PATH), gain_first);
+    editor.click(REDO);
     editor.settle("redo moves it again", |editor| {
         editor.shown(CHAIN).starts_with("0: Bitcrusher")
     });
-    assert_eq!(disk(&editor, MIXER_PATH), crush_first);
+    assert_eq!(editor.disk(MIXER_PATH), crush_first);
 
-    type_into(&mut editor, INDEX, "0");
-    click(&mut editor, REMOVE);
+    editor.type_into(INDEX, "0");
+    editor.click(REMOVE);
     editor.settle("the effect goes", |editor| {
         !editor.shown(CHAIN).contains("Bitcrusher")
     });
-    assert_close(rendered(&disk(&editor, MIXER_PATH)), 0.125);
-    click(&mut editor, UNDO);
+    assert_close(rendered(&editor.disk(MIXER_PATH)), 0.125);
+    editor.click(UNDO);
     editor.settle("undo puts it back", |editor| {
         editor.shown(CHAIN).contains("Bitcrusher")
     });
-    assert_eq!(disk(&editor, MIXER_PATH), crush_first);
+    assert_eq!(editor.disk(MIXER_PATH), crush_first);
 
-    type_into(&mut editor, INDEX, "0");
-    type_into(&mut editor, PARAMETER, "bits");
-    type_into(&mut editor, VALUE, "99");
-    click(&mut editor, SET);
+    editor.type_into(INDEX, "0");
+    editor.type_into(PARAMETER, "bits");
+    editor.type_into(VALUE, "99");
+    editor.click(SET);
     editor.settle("a value out of range is refused", |editor| {
         editor.shown(DIAGNOSTICS).contains("runs from 1 to 24")
     });
-    assert_eq!(disk(&editor, MIXER_PATH), crush_first);
+    assert_eq!(editor.disk(MIXER_PATH), crush_first);
     editor.stop();
 
     let saved: &'static str = Box::leak(crush_first.into_boxed_str());
     let mut reopened = rack_page(saved);
-    type_into(&mut reopened, BUS, "Music");
+    reopened.type_into(BUS, "Music");
     reopened.settle("the chain reads back", |editor| {
         editor.shown(CHAIN).starts_with("0: Bitcrusher")
     });
@@ -215,32 +213,32 @@ fn a_master_chain_writes_each_band_where_the_runtime_reads_it() {
     let _turn = managed_session_turn();
     let mut editor = rack_page(BARE);
 
-    type_into(&mut editor, KIND, "MultibandDynamics");
+    editor.type_into(KIND, "MultibandDynamics");
     editor.settle("the fourth band is on offer", |editor| {
         editor.shown(DESCRIPTORS).contains("top_crossover_hz")
     });
-    click(&mut editor, ADD);
+    editor.click(ADD);
     editor.settle("the effect shows", |editor| {
         editor.shown(CHAIN).contains("0: MultibandDynamics")
     });
-    let bare_effect = disk(&editor, MIXER_PATH);
+    let bare_effect = editor.disk(MIXER_PATH);
 
-    type_into(&mut editor, INDEX, "0");
-    type_into(&mut editor, PARAMETER, "low_attack_ms");
-    type_into(&mut editor, VALUE, "5");
-    click(&mut editor, SET);
+    editor.type_into(INDEX, "0");
+    editor.type_into(PARAMETER, "low_attack_ms");
+    editor.type_into(VALUE, "5");
+    editor.click(SET);
     editor.settle("the first band is written", |editor| {
         editor.shown(CHAIN).contains("bands = ")
     });
-    let low = disk(&editor, MIXER_PATH);
-    type_into(&mut editor, PARAMETER, "top_attack_ms");
-    type_into(&mut editor, VALUE, "7");
-    click(&mut editor, SET);
+    let low = editor.disk(MIXER_PATH);
+    editor.type_into(PARAMETER, "top_attack_ms");
+    editor.type_into(VALUE, "7");
+    editor.click(SET);
     editor.settle("the top band is written", |editor| {
         editor.shown(CHAIN).contains("top_band = ")
     });
 
-    let written = disk(&editor, MIXER_PATH);
+    let written = editor.disk(MIXER_PATH);
     let config = load_mixer(&written).unwrap_or_else(|error| panic!("{error}: {written}"));
     let DspEffectConfig::MultibandDynamics {
         bands, top_band, ..
@@ -251,24 +249,24 @@ fn a_master_chain_writes_each_band_where_the_runtime_reads_it() {
     assert_eq!(bands[0].attack_ms, 5.0);
     assert_eq!(top_band.as_ref().unwrap().attack_ms, 7.0);
 
-    type_into(&mut editor, PARAMETER, "top_mix");
-    type_into(&mut editor, VALUE, "1");
-    click(&mut editor, SET);
+    editor.type_into(PARAMETER, "top_mix");
+    editor.type_into(VALUE, "1");
+    editor.click(SET);
     editor.settle("a live control has no key", |editor| {
         editor.shown(DIAGNOSTICS).contains("live control")
     });
-    assert_eq!(disk(&editor, MIXER_PATH), written);
+    assert_eq!(editor.disk(MIXER_PATH), written);
 
-    click(&mut editor, UNDO);
+    editor.click(UNDO);
     editor.settle("one undo takes the top band", |editor| {
         !editor.shown(CHAIN).contains("top_band")
     });
-    assert_eq!(disk(&editor, MIXER_PATH), low);
-    click(&mut editor, UNDO);
+    assert_eq!(editor.disk(MIXER_PATH), low);
+    editor.click(UNDO);
     editor.settle("one undo takes the bands it made", |editor| {
         !editor.shown(CHAIN).contains("bands")
     });
-    assert_eq!(disk(&editor, MIXER_PATH), bare_effect);
+    assert_eq!(editor.disk(MIXER_PATH), bare_effect);
     editor.stop();
 }
 
@@ -277,48 +275,48 @@ fn what_the_editor_does_not_know_is_shown_refused_and_stays_on_disk() {
     const WRITTEN: &str = "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses.effects]]\ntype = \"Gain\"\nfuture_knob = 3\n\n[[buses.effects]]\ntype = \"FutureVerb\"\nsize = 9.0\n";
     let _turn = managed_session_turn();
     let mut editor = rack_page(WRITTEN);
-    type_into(&mut editor, BUS, "Music");
+    editor.type_into(BUS, "Music");
     editor.settle("the page names what it keeps", |editor| {
         let shown = editor.shown(CHAIN);
         shown.contains("kept as written: future_knob = 3")
             && shown.contains("1: FutureVerb, not known to this editor, kept as written: size")
     });
 
-    type_into(&mut editor, INDEX, "1");
-    type_into(&mut editor, PARAMETER, "size");
-    type_into(&mut editor, VALUE, "1");
-    click(&mut editor, SET);
+    editor.type_into(INDEX, "1");
+    editor.type_into(PARAMETER, "size");
+    editor.type_into(VALUE, "1");
+    editor.click(SET);
     editor.settle("the unknown effect is refused", |editor| {
         editor
             .shown(DIAGNOSTICS)
             .contains("Its values stay as written")
     });
-    assert_eq!(disk(&editor, MIXER_PATH), WRITTEN);
+    assert_eq!(editor.disk(MIXER_PATH), WRITTEN);
 
     set(&mut editor, "0", "gain_db", "-6");
-    let edited = disk(&editor, MIXER_PATH);
+    let edited = editor.disk(MIXER_PATH);
     assert!(edited.contains("gain_db = -6"), "{edited}");
     assert!(edited.contains("future_knob = 3"), "{edited}");
     assert!(edited.contains("type = \"FutureVerb\""), "{edited}");
     assert!(edited.contains("size = 9.0"), "{edited}");
 
-    type_into(&mut editor, TO, "1");
-    click(&mut editor, MOVE);
+    editor.type_into(TO, "1");
+    editor.click(MOVE);
     editor.settle("the unknown effect moves whole", |editor| {
         editor.shown(CHAIN).starts_with("0: FutureVerb")
     });
-    let moved = disk(&editor, MIXER_PATH);
+    let moved = editor.disk(MIXER_PATH);
     assert!(
         moved.contains("size = 9.0") && moved.contains("future_knob = 3"),
         "{moved}"
     );
 
-    click(&mut editor, UNDO);
-    click(&mut editor, UNDO);
+    editor.click(UNDO);
+    editor.click(UNDO);
     editor.settle("undo gives the file back", |editor| {
         !editor.shown(CHAIN).contains("gain_db")
     });
-    assert_eq!(disk(&editor, MIXER_PATH), WRITTEN);
+    assert_eq!(editor.disk(MIXER_PATH), WRITTEN);
     editor.stop();
 }
 
@@ -448,42 +446,42 @@ fn a_replaced_effect_refuses_the_old_handle_until_it_is_selected_again() {
             .contains("com.acme.echo: available, Dsp, live 2, faults 3")
     });
 
-    type_into(&mut editor, LIVE_TARGET, "Music");
+    editor.type_into(LIVE_TARGET, "Music");
     editor.settle("the page reads the chain", |editor| {
         editor.shown(LIVE_CHAIN).contains("0: Gain")
     });
-    type_into(&mut editor, LIVE_INDEX, "0");
-    click(&mut editor, LIVE_SELECT);
+    editor.type_into(LIVE_INDEX, "0");
+    editor.click(LIVE_SELECT);
     editor.settle("the selection shows", |editor| {
         editor.shown(LIVE_CHAIN).contains("> 0: Gain")
     });
-    click(&mut editor, LIVE_BYPASS);
+    editor.click(LIVE_BYPASS);
     assert_eq!(game.sent(), 1, "the held handle reaches the game");
 
     game.replace_effect();
     editor.settle("the selection no longer marks what replaced it", |editor| {
         !editor.shown(LIVE_CHAIN).contains('>')
     });
-    click(&mut editor, LIVE_BYPASS);
+    editor.click(LIVE_BYPASS);
     editor.settle("the game's refusal shows", |editor| {
         editor.shown(DIAGNOSTICS).contains("stale")
     });
     assert_eq!(game.sent(), 1);
-    type_into(&mut editor, LIVE_PARAMETER, "gain_db");
-    type_into(&mut editor, LIVE_VALUE, "0");
-    click(&mut editor, LIVE_SET);
+    editor.type_into(LIVE_PARAMETER, "gain_db");
+    editor.type_into(LIVE_VALUE, "0");
+    editor.click(LIVE_SET);
     editor.settle("the page refuses a value for it", |editor| {
         editor.shown(DIAGNOSTICS).contains("no longer plays")
     });
     assert_eq!(game.sent(), 1);
 
-    click(&mut editor, LIVE_SELECT);
+    editor.click(LIVE_SELECT);
     editor.settle("selecting again holds the new one", |editor| {
         editor.shown(LIVE_CHAIN).contains("> 0: Gain")
     });
-    click(&mut editor, LIVE_SET);
+    editor.click(LIVE_SET);
     assert_eq!(game.sent(), 2);
-    assert_eq!(disk(&editor, MIXER_PATH), PLAYING, "none of it was written");
+    assert_eq!(editor.disk(MIXER_PATH), PLAYING, "none of it was written");
     editor.stop();
 }
 
@@ -493,9 +491,9 @@ fn a_rack_off_show_reads_nothing_and_holds_no_selection() {
     let mut editor = rack_page(PLAYING);
     let game = Game::of(PLAYING);
     game_on(&game, &mut editor);
-    type_into(&mut editor, LIVE_TARGET, "Music");
-    type_into(&mut editor, LIVE_INDEX, "0");
-    click(&mut editor, LIVE_SELECT);
+    editor.type_into(LIVE_TARGET, "Music");
+    editor.type_into(LIVE_INDEX, "0");
+    editor.click(LIVE_SELECT);
     editor.settle("the selection shows", |editor| {
         editor.shown(LIVE_CHAIN).contains("> 0: Gain")
     });
@@ -556,7 +554,7 @@ fn voice_page(game: &Arc<Game>) -> Documents {
         .unwrap();
     assert_eq!(opened, Ok(true));
     run_until_idle(&mut editor.app);
-    show_panel(&mut editor, VOICE_CHAIN);
+    editor.open_panel(VOICE_CHAIN);
     editor
 }
 
@@ -573,43 +571,43 @@ fn a_missing_processor_is_shown_and_its_values_stay_on_disk() {
             && shown.contains("kept as written: future_knob = 3")
     });
 
-    type_into(&mut editor, "mixer-voice-rack-index", "0");
-    type_into(&mut editor, "mixer-voice-rack-parameter", "time");
-    type_into(&mut editor, "mixer-voice-rack-value", "0.5");
-    click(&mut editor, "mixer-voice-rack-set");
+    editor.type_into("mixer-voice-rack-index", "0");
+    editor.type_into("mixer-voice-rack-parameter", "time");
+    editor.type_into("mixer-voice-rack-value", "0.5");
+    editor.click("mixer-voice-rack-set");
     editor.settle("its parameters are unknown", |editor| {
         editor
             .shown(DIAGNOSTICS)
             .contains("Its values stay as written")
     });
-    assert_eq!(disk(&editor, EVENT_PATH), VOICE_EVENT);
+    assert_eq!(editor.disk(EVENT_PATH), VOICE_EVENT);
 
-    type_into(&mut editor, "mixer-voice-rack-kind", "Gain");
+    editor.type_into("mixer-voice-rack-kind", "Gain");
     editor.settle("the page offers its controls", |editor| {
         editor
             .shown("mixer-voice-rack-descriptors")
             .contains("gain_db")
     });
-    click(&mut editor, "mixer-voice-rack-add");
+    editor.click("mixer-voice-rack-add");
     editor.settle("the effect joins the chain", |editor| {
         editor.shown(VOICE_CHAIN).contains("1: Gain")
     });
-    type_into(&mut editor, "mixer-voice-rack-processor", "com.acme.echo");
-    click(&mut editor, "mixer-voice-rack-add-registered");
+    editor.type_into("mixer-voice-rack-processor", "com.acme.echo");
+    editor.click("mixer-voice-rack-add-registered");
     editor.settle("the registered processor is available", |editor| {
         editor
             .shown(VOICE_CHAIN)
             .contains("2: com.acme.echo [available, live 2, faults 1]")
     });
-    type_into(&mut editor, "mixer-voice-rack-index", "2");
-    click(&mut editor, "mixer-voice-rack-set");
+    editor.type_into("mixer-voice-rack-index", "2");
+    editor.click("mixer-voice-rack-set");
     editor.settle("its parameter is written by its index", |editor| {
         editor
             .shown(VOICE_CHAIN)
             .contains("parameters = [[0, { Float = 0.5 }]]")
     });
 
-    let written: toml_edit::DocumentMut = disk(&editor, EVENT_PATH).parse().unwrap();
+    let written: toml_edit::DocumentMut = editor.disk(EVENT_PATH).parse().unwrap();
     let kept = &written["effects"][0];
     assert_eq!(kept["future_knob"].as_integer(), Some(3));
     assert_eq!(kept["bypass"].as_bool(), Some(true));
@@ -617,18 +615,18 @@ fn a_missing_processor_is_shown_and_its_values_stay_on_disk() {
     assert_eq!(kept["parameters"][0][0].as_integer(), Some(4));
     assert_eq!(written["name"].as_str(), Some("footstep"));
 
-    click(&mut editor, UNDO);
+    editor.click(UNDO);
     editor.settle("one undo takes the parameter", |editor| {
         !editor.shown(VOICE_CHAIN).contains("parameters = [[0")
     });
-    click(&mut editor, UNDO);
+    editor.click(UNDO);
     editor.settle("one undo takes the processor", |editor| {
         !editor.shown(VOICE_CHAIN).contains("com.acme.echo")
     });
-    click(&mut editor, UNDO);
+    editor.click(UNDO);
     editor.settle("one undo takes the effect", |editor| {
         !editor.shown(VOICE_CHAIN).contains("1: Gain")
     });
-    assert_eq!(disk(&editor, EVENT_PATH), VOICE_EVENT);
+    assert_eq!(editor.disk(EVENT_PATH), VOICE_EVENT);
     editor.stop();
 }

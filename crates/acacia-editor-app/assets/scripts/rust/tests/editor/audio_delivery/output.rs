@@ -5,11 +5,11 @@ use super::*;
 
 const MIXER_WINDOW: &str = "acacia-audio.mixer";
 const MIXER_PATH: &str = "settings/project/audio_mixer.acaciadata";
-const NEXT_PANEL: &str = "audio-doc-next-panel";
 const RELOAD: &str = "audio-doc-reload";
 const UNDO: &str = "audio-doc-undo";
 const REDO: &str = "audio-doc-redo";
 const DIAGNOSTICS: &str = "audio-doc-diagnostics";
+const NEXT_PANEL: &str = "audio-doc-next-panel";
 const ROWS: &str = "output-rows";
 const CHECK: &str = "output-check";
 const SECONDARY_NAME: &str = "output-secondary-name";
@@ -41,26 +41,9 @@ const OBJECTS_LINE: &str = "Audio objects on Stems: up to 8, then Panning";
 const HAPTIC_LINE: &str =
     "Haptic bus Music: device 1, low 0.5, high 1.5, attack 5 ms, release 50 ms, hop 128, Rms";
 
-fn show_outputs(editor: &mut Documents) {
-    editor.settle("a document panel shows", |editor| {
-        canvas(editor, NEXT_PANEL).is_some()
-    });
-    for _ in 0..8 {
-        if canvas(editor, ROWS).is_some() {
-            return;
-        }
-        click(editor, NEXT_PANEL);
-        let clicked = std::time::Instant::now();
-        editor.settle("the next panel shows", |editor| {
-            canvas(editor, ROWS).is_some() || clicked.elapsed() > std::time::Duration::from_secs(1)
-        });
-    }
-    panic!("the outputs panel never showed");
-}
-
 fn set_inputs(editor: &mut Documents, inputs: &[(&str, &str)]) {
     for (id, value) in inputs {
-        type_into(editor, id, value);
+        editor.type_into(id, value);
     }
 }
 
@@ -80,7 +63,7 @@ fn set_secondary(editor: &mut Documents) {
             (SECONDARY_VOLUME, "-3"),
         ],
     );
-    click(editor, SECONDARY_SET);
+    editor.click(SECONDARY_SET);
     settle_in(editor, ROWS, SECONDARY_LINE);
 }
 
@@ -93,7 +76,7 @@ fn set_objects(editor: &mut Documents) {
             (OBJECTS_FALLBACK, "Panning"),
         ],
     );
-    click(editor, OBJECTS_SET);
+    editor.click(OBJECTS_SET);
     settle_in(editor, ROWS, OBJECTS_LINE);
 }
 
@@ -111,7 +94,7 @@ fn set_haptic(editor: &mut Documents) {
             (HAPTIC_MODE, "Rms"),
         ],
     );
-    click(editor, HAPTIC_SET);
+    editor.click(HAPTIC_SET);
     settle_in(editor, ROWS, HAPTIC_LINE);
 }
 
@@ -119,30 +102,30 @@ fn set_haptic(editor: &mut Documents) {
 fn output_rows_are_written_undone_and_read_back_from_the_mixer_settings() {
     let _turn = managed_session_turn();
     let mut editor = Documents::package_window(MIXER_WINDOW, |_| {});
-    show_outputs(&mut editor);
+    editor.open_panel(ROWS);
     settle_on(&mut editor, ROWS, "Ambisonic order 1");
     settle_on(&mut editor, CHECK, TAKEN);
-    let bare = disk(&editor, MIXER_PATH);
+    let bare = editor.disk(MIXER_PATH);
     assert!(bare.contains("[[buses]]"), "{bare}");
 
     // Each command writes its rows, and each step can be walked back to.
     set_secondary(&mut editor);
-    let with_output = disk(&editor, MIXER_PATH);
+    let with_output = editor.disk(MIXER_PATH);
     assert!(with_output.contains("secondary_outputs"), "{with_output}");
     assert!(with_output.contains("\"Monitor\""), "{with_output}");
 
-    type_into(&mut editor, ORDER, "3");
-    click(&mut editor, ORDER_SET);
+    editor.type_into(ORDER, "3");
+    editor.click(ORDER_SET);
     settle_in(&mut editor, ROWS, "Ambisonic order 3");
-    let with_order = disk(&editor, MIXER_PATH);
+    let with_order = editor.disk(MIXER_PATH);
     assert!(with_order.contains("ambisonic_order = 3"), "{with_order}");
 
     set_objects(&mut editor);
-    let with_objects = disk(&editor, MIXER_PATH);
+    let with_objects = editor.disk(MIXER_PATH);
     assert!(with_objects.contains("audio_objects"), "{with_objects}");
 
     set_haptic(&mut editor);
-    let full = disk(&editor, MIXER_PATH);
+    let full = editor.disk(MIXER_PATH);
     assert!(full.contains("haptic_buses"), "{full}");
     assert!(full.contains("\"Rms\""), "{full}");
     for line in bare.lines() {
@@ -151,38 +134,38 @@ fn output_rows_are_written_undone_and_read_back_from_the_mixer_settings() {
     settle_on(&mut editor, CHECK, TAKEN);
 
     // The undo steps are the commands, back to the bytes before each.
-    click(&mut editor, UNDO);
+    editor.click(UNDO);
     settle_without(&mut editor, "Haptic bus");
-    assert_eq!(disk(&editor, MIXER_PATH), with_objects);
-    click(&mut editor, UNDO);
+    assert_eq!(editor.disk(MIXER_PATH), with_objects);
+    editor.click(UNDO);
     settle_without(&mut editor, "Audio objects");
-    assert_eq!(disk(&editor, MIXER_PATH), with_order);
-    click(&mut editor, UNDO);
+    assert_eq!(editor.disk(MIXER_PATH), with_order);
+    editor.click(UNDO);
     settle_in(&mut editor, ROWS, "Ambisonic order 1");
-    assert_eq!(disk(&editor, MIXER_PATH), with_output);
-    click(&mut editor, UNDO);
+    assert_eq!(editor.disk(MIXER_PATH), with_output);
+    editor.click(UNDO);
     settle_on(&mut editor, ROWS, "Ambisonic order 1");
-    assert_eq!(disk(&editor, MIXER_PATH), bare);
+    assert_eq!(editor.disk(MIXER_PATH), bare);
 
-    click(&mut editor, REDO);
+    editor.click(REDO);
     settle_in(&mut editor, ROWS, SECONDARY_LINE);
-    assert_eq!(disk(&editor, MIXER_PATH), with_output);
-    click(&mut editor, REDO);
+    assert_eq!(editor.disk(MIXER_PATH), with_output);
+    editor.click(REDO);
     settle_in(&mut editor, ROWS, "Ambisonic order 3");
-    assert_eq!(disk(&editor, MIXER_PATH), with_order);
-    click(&mut editor, REDO);
+    assert_eq!(editor.disk(MIXER_PATH), with_order);
+    editor.click(REDO);
     settle_in(&mut editor, ROWS, OBJECTS_LINE);
-    assert_eq!(disk(&editor, MIXER_PATH), with_objects);
-    click(&mut editor, REDO);
+    assert_eq!(editor.disk(MIXER_PATH), with_objects);
+    editor.click(REDO);
     settle_in(&mut editor, ROWS, HAPTIC_LINE);
-    assert_eq!(disk(&editor, MIXER_PATH), full);
+    assert_eq!(editor.disk(MIXER_PATH), full);
 
     // What the panel shows comes from the file, read again.
-    click(&mut editor, RELOAD);
+    editor.click(RELOAD);
     settle_in(&mut editor, ROWS, HAPTIC_LINE);
-    click(&mut editor, NEXT_PANEL);
-    editor.settle("the panel is left", |editor| canvas(editor, ROWS).is_none());
-    show_outputs(&mut editor);
+    editor.click(NEXT_PANEL);
+    editor.settle("the panel is left", |editor| editor.canvas(ROWS).is_none());
+    editor.open_panel(ROWS);
     for line in [
         "Ambisonic order 3",
         SECONDARY_LINE,
@@ -199,11 +182,11 @@ fn output_rows_are_written_undone_and_read_back_from_the_mixer_settings() {
 fn a_row_the_engine_refuses_leaves_the_file_and_a_row_can_be_replaced_or_removed() {
     let _turn = managed_session_turn();
     let mut editor = Documents::package_window(MIXER_WINDOW, |_| {});
-    show_outputs(&mut editor);
+    editor.open_panel(ROWS);
     settle_on(&mut editor, ROWS, "Ambisonic order 1");
     set_secondary(&mut editor);
     set_haptic(&mut editor);
-    let before = disk(&editor, MIXER_PATH);
+    let before = editor.disk(MIXER_PATH);
 
     for (inputs, set, why) in [
         (
@@ -234,9 +217,9 @@ fn a_row_the_engine_refuses_leaves_the_file_and_a_row_can_be_replaced_or_removed
         ),
     ] {
         set_inputs(&mut editor, inputs);
-        click(&mut editor, set);
+        editor.click(set);
         settle_in(&mut editor, DIAGNOSTICS, why);
-        assert_eq!(disk(&editor, MIXER_PATH), before);
+        assert_eq!(editor.disk(MIXER_PATH), before);
     }
 
     // A second row takes the next place; the same name takes the same one.
@@ -248,14 +231,14 @@ fn a_row_the_engine_refuses_leaves_the_file_and_a_row_can_be_replaced_or_removed
             (SECONDARY_VOLUME, ""),
         ],
     );
-    click(&mut editor, SECONDARY_SET);
+    editor.click(SECONDARY_SET);
     settle_in(&mut editor, ROWS, "Secondary output Stream on Stems");
     settle_in(&mut editor, ROWS, SECONDARY_LINE);
     set_inputs(
         &mut editor,
         &[(SECONDARY_NAME, "Monitor"), (SECONDARY_VOLUME, "-9")],
     );
-    click(&mut editor, SECONDARY_SET);
+    editor.click(SECONDARY_SET);
     settle_in(&mut editor, ROWS, "Secondary output Monitor on Stems");
     settle_without(&mut editor, SECONDARY_LINE);
     assert_eq!(
@@ -265,17 +248,17 @@ fn a_row_the_engine_refuses_leaves_the_file_and_a_row_can_be_replaced_or_removed
         editor.shown(ROWS)
     );
 
-    click(&mut editor, SECONDARY_REMOVE);
+    editor.click(SECONDARY_REMOVE);
     settle_without(&mut editor, "Secondary output Monitor");
     settle_in(&mut editor, ROWS, "Secondary output Stream");
     set_inputs(&mut editor, &[(HAPTIC_BUS, "Music"), (HAPTIC_MODE, "")]);
-    click(&mut editor, HAPTIC_REMOVE);
+    editor.click(HAPTIC_REMOVE);
     settle_without(&mut editor, "Haptic bus");
 
-    click(&mut editor, OBJECTS_CLEAR);
+    editor.click(OBJECTS_CLEAR);
     settle_in(&mut editor, DIAGNOSTICS, "no audio objects row");
     set_objects(&mut editor);
-    click(&mut editor, OBJECTS_CLEAR);
+    editor.click(OBJECTS_CLEAR);
     settle_without(&mut editor, "Audio objects");
     settle_on(&mut editor, CHECK, TAKEN);
     editor.stop();

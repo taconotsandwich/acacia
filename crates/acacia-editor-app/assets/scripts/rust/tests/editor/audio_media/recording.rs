@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 
 use acacia_audio_editor::preview::{PreviewOutput, set_preview_output};
 
+use super::bound;
 use super::midi::tone;
-use super::{bound, click, type_into};
 use crate::audio_documents::Documents;
 use crate::*;
 
@@ -38,11 +38,11 @@ fn window() -> Documents {
 
 /// The project's clips come in order, and the fixture's own comes first.
 fn choose_tone(editor: &mut Documents) {
-    click(editor, "record-clip-next");
+    editor.click("record-clip-next");
     editor.settle("the first clip is chosen", |editor| {
         bound(editor, "record-clip") == "assets/step.wav"
     });
-    click(editor, "record-clip-next");
+    editor.click("record-clip-next");
     editor.settle("the next clip is chosen", |editor| {
         bound(editor, "record-clip") == TONE
     });
@@ -128,21 +128,21 @@ fn a_recording_comes_into_the_project_through_the_importer() {
     assert_eq!(bound(&editor, "record-bus"), "Master");
     assert_eq!(bound(&editor, "record-format"), "16-bit PCM");
 
-    click(&mut editor, "record-start");
+    editor.click("record-start");
     settle_message(&mut editor, "Choose a clip first");
 
     choose_tone(&mut editor);
-    click(&mut editor, "record-start");
+    editor.click("record-start");
     settle_state(&mut editor, "Recording Master");
-    click(&mut editor, "record-pause");
+    editor.click("record-pause");
     settle_state(&mut editor, "Paused on Master");
-    click(&mut editor, "record-resume");
+    editor.click("record-resume");
     settle_state(&mut editor, "Recording Master");
     editor.settle("frames come in", |editor| {
         bound(editor, "record-counters").contains("Dropped: 0 frames")
             && !bound(editor, "record-state").contains(": 0 frames")
     });
-    click(&mut editor, "record-stop");
+    editor.click("record-stop");
 
     let path = format!("{RECORDINGS}/take.wav");
     let result = settle_result(&mut editor, "imported");
@@ -161,14 +161,14 @@ fn an_export_reproduces_what_the_window_chose_and_replaces_nothing() {
     let _turn = managed_session_turn();
     let mut editor = window();
     choose_tone(&mut editor);
-    click(&mut editor, "record-format-next");
+    editor.click("record-format-next");
     editor.settle("the format moves on", |editor| {
         bound(editor, "record-format") == "32-bit float"
     });
-    type_into(&mut editor, "record-name", "mix");
-    type_into(&mut editor, "record-seconds", "0.5");
+    editor.type_into("record-name", "mix");
+    editor.type_into("record-seconds", "0.5");
 
-    click(&mut editor, "record-export");
+    editor.click("record-export");
 
     let first = format!("{RECORDINGS}/mix.wav");
     let result = settle_result(&mut editor, &first);
@@ -186,7 +186,7 @@ fn an_export_reproduces_what_the_window_chose_and_replaces_nothing() {
         }
     );
 
-    click(&mut editor, "record-export");
+    editor.click("record-export");
 
     let second = format!("{RECORDINGS}/mix-2.wav");
     settle_result(&mut editor, &second);
@@ -197,12 +197,12 @@ fn an_export_reproduces_what_the_window_chose_and_replaces_nothing() {
         "the same choices come out the same"
     );
 
-    type_into(&mut editor, "record-seconds", "soon");
-    click(&mut editor, "record-export");
+    editor.type_into("record-seconds", "soon");
+    editor.click("record-export");
     settle_message(&mut editor, "'soon'");
-    type_into(&mut editor, "record-seconds", "");
-    type_into(&mut editor, "record-name", "../up");
-    click(&mut editor, "record-export");
+    editor.type_into("record-seconds", "");
+    editor.type_into("record-name", "../up");
+    editor.click("record-export");
     settle_message(&mut editor, "not a take name");
     editor.stop();
 }
@@ -212,10 +212,10 @@ fn cancelling_keeps_nothing_in_the_project() {
     let _turn = managed_session_turn();
     let mut editor = window();
     choose_tone(&mut editor);
-    click(&mut editor, "record-start");
+    editor.click("record-start");
     settle_state(&mut editor, "Recording Master");
 
-    click(&mut editor, "record-cancel");
+    editor.click("record-cancel");
 
     settle_message(&mut editor, "Cancelled. Nothing was kept.");
     assert_eq!(bound(&editor, "record-state"), "Not recording.");
@@ -232,9 +232,9 @@ fn a_take_the_project_will_not_hold_stays_where_it_was_written() {
     std::fs::create_dir_all(root.join("assets/audio")).unwrap();
     std::fs::write(root.join(RECORDINGS), b"a file in the way").unwrap();
     choose_tone(&mut editor);
-    type_into(&mut editor, "record-seconds", "0.25");
+    editor.type_into("record-seconds", "0.25");
 
-    click(&mut editor, "record-export");
+    editor.click("record-export");
 
     let result = settle_result(&mut editor, "could not be imported");
     let (_, kept) = result.split_once("It is kept at ").unwrap();
