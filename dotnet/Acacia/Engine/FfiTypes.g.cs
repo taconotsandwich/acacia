@@ -2503,6 +2503,27 @@ internal struct FfiTweenCompleted
 
 #endif
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiTweenTransformStart
+{
+    public ulong EntityBits;
+    public double Duration;
+    public ulong Cycles;
+    public double Delay;
+    public double TimeScale;
+    public float ToX;
+    public float ToY;
+    public float ToZ;
+    public float ToW;
+    public byte Property;
+    public byte ValueKind;
+    public byte Ease;
+    public byte CycleMode;
+    public byte Clock;
+    public byte UpdatePhase;
+    public byte Conflict;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiTweenId
 {
     public ulong Session;

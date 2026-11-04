@@ -6,22 +6,60 @@ namespace Acacia.Engine.Tweening;
 public static class Tween
 {
     public static TweenHandle To<T>(TweenTarget<T> target, T to, double duration,
-        TweenSettings? settings = null) where T : unmanaged => TweenClip.To(target, to, duration, settings).Play();
+        TweenSettings? settings = null) where T : unmanaged
+    {
+        settings ??= TweenSettings.Default;
+        if (target.Binding is { Transform: { } property } binding && settings.Ease.IsBuiltIn)
+            return StartTransform<T>(binding.Entity, property, to, duration, settings);
+        return TweenClip.To(target, to, duration, settings).Play();
+    }
+
+    // Plain transform tweens skip the clip, its encoded definition and its native
+    // handle, none of which a start nothing replays would use again.
+    private static unsafe TweenHandle StartTransform<T>(EntityRef entity, TweenTransformProperty property, T to,
+        double duration, TweenSettings settings) where T : unmanaged
+    {
+        TweenSettings.RequireTime(duration, nameof(duration));
+        settings.Validate(duration);
+        var packed = TweenTypedValue<T>.Pack(to);
+        var request = new FfiTweenTransformStart
+        {
+            EntityBits = entity.Inner.Bits,
+            Duration = duration,
+            Cycles = settings.Cycles,
+            Delay = settings.Delay,
+            TimeScale = settings.TimeScale,
+            ToX = packed.X,
+            ToY = packed.Y,
+            ToZ = packed.Z,
+            ToW = packed.W,
+            Property = (byte)property,
+            ValueKind = (byte)TweenTypedValue<T>.Kind,
+            Ease = (byte)settings.Ease.BuiltInKind,
+            CycleMode = (byte)settings.CycleMode,
+            Clock = (byte)settings.Clock,
+            UpdatePhase = (byte)settings.UpdatePhase,
+            Conflict = (byte)settings.Conflict,
+        };
+        FfiTweenId played = default;
+        TweenLease.Check(NativeMethods.acacia_tween_start_transform((IntPtr)(&request), (IntPtr)(&played)));
+        return new(new TweenId(played.Session, played.Index, played.Generation));
+    }
 
     public static TweenHandle Position(EntityRef entity, Vector3 to, double duration, TweenSettings? settings = null)
     {
         TweenGuards.RequireVector3(to, nameof(to)); RequireCreation(entity, duration);
-        return To(TweenTargets.LocalPosition3D(entity), to, duration, settings);
+        return StartOrClip(entity, TweenTransformProperty.LocalPosition3D, TweenTargets.LocalPosition3D, to, duration, settings);
     }
     public static TweenHandle Rotation(EntityRef entity, Quaternion to, double duration, TweenSettings? settings = null)
     {
         TweenGuards.RequireQuaternion(to, nameof(to)); RequireCreation(entity, duration);
-        return To(TweenTargets.LocalRotation3D(entity), to, duration, settings);
+        return StartOrClip(entity, TweenTransformProperty.LocalRotation3D, TweenTargets.LocalRotation3D, to, duration, settings);
     }
     public static TweenHandle Scale(EntityRef entity, Vector3 to, double duration, TweenSettings? settings = null)
     {
         TweenGuards.RequireVector3(to, nameof(to)); RequireCreation(entity, duration);
-        return To(TweenTargets.LocalScale3D(entity), to, duration, settings);
+        return StartOrClip(entity, TweenTransformProperty.LocalScale3D, TweenTargets.LocalScale3D, to, duration, settings);
     }
     public static TweenHandle UniformScale(EntityRef entity, float to, double duration, TweenSettings? settings = null)
     {
@@ -51,6 +89,15 @@ public static class Tween
             return count;
         }
     }
+    private static TweenHandle StartOrClip<T>(EntityRef entity, TweenTransformProperty property,
+        Func<EntityRef, TweenTarget<T>> target, T to, double duration, TweenSettings? settings) where T : unmanaged
+    {
+        settings ??= TweenSettings.Default;
+        return settings.Ease.IsBuiltIn
+            ? StartTransform(entity, property, to, duration, settings)
+            : TweenClip.To(target(entity), to, duration, settings).Play();
+    }
+
     private static void RequireCreation(EntityRef entity, double duration)
     {
         TweenSettings.RequireTime(duration, nameof(duration));

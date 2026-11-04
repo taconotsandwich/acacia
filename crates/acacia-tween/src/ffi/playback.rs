@@ -5,11 +5,16 @@ use acacia_scripting_core::{
     ffi::access::{read_world, write_world},
 };
 
+use acacia_core::Entity;
+
 use crate::{
+    TweenError, TweenSettings, TweenValue,
+    clip::ClipContent,
     handle::{PlaybackLease, TweenHandle},
     id::{SlotId, TweenId},
     lifecycle::TweenOutcome,
-    runtime::{self, Control},
+    runtime::{self, Control, definition::PreparedNode},
+    target::TargetBinding,
 };
 
 pub(super) use super::error::{boundary, status};
@@ -21,6 +26,104 @@ pub struct TweenIdFfi {
     pub session: u64,
     pub index: u32,
     pub generation: u32,
+}
+
+/// One transform tween started directly, with a built-in ease. Anything richer
+/// goes through a clip definition.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct TweenTransformStartFfi {
+    pub entity_bits: u64,
+    pub duration: f64,
+    pub cycles: u64,
+    pub delay: f64,
+    pub time_scale: f64,
+    pub to_x: f32,
+    pub to_y: f32,
+    pub to_z: f32,
+    pub to_w: f32,
+    pub property: u8,
+    pub value_kind: u8,
+    pub ease: u8,
+    pub cycle_mode: u8,
+    pub clock: u8,
+    pub update_phase: u8,
+    pub conflict: u8,
+}
+
+impl TweenTransformStartFfi {
+    fn node(&self) -> Result<PreparedNode, TweenError> {
+        let entity = Entity::new(self.entity_bits as u32, (self.entity_bits >> 32) as u32);
+        if entity.generation() == 0 {
+            return Err(TweenError::MissingBinding);
+        }
+        let to = TweenValue::from_components(
+            self.value_kind,
+            [self.to_x, self.to_y, self.to_z, self.to_w],
+        )
+        .ok_or(TweenError::InvalidValue)?;
+        let settings = TweenSettings {
+            ease: wire::ease::built_in(self.ease)?,
+            repeat: crate::TweenRepeat::from_legs(self.cycles, wire::cycle_mode(self.cycle_mode)?)?,
+            delay: self.delay,
+            time_scale: self.time_scale,
+            clock: wire::clock(self.clock)?,
+            update_phase: wire::phase(self.update_phase)?,
+            conflict: wire::conflict_policy(self.conflict)?,
+        };
+        crate::error::validate_time(self.duration)?;
+        settings.validate(self.duration)?;
+        let content = ClipContent::To {
+            target: TargetBinding::Transform {
+                entity,
+                property: wire::transform_property(self.property)?,
+            },
+            kind: to.kind(),
+            from: None,
+            to,
+            duration: self.duration,
+            effect: None,
+        };
+        Ok(PreparedNode::leaf(content, settings, self.duration))
+    }
+}
+
+/// Start one transform tween with no clip object or encoded definition, and
+/// write its identity to `output`.
+///
+/// # Safety
+/// `request` is readable and `output` is writable for this call, both aligned.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_tween_start_transform(
+    request: *const TweenTransformStartFfi,
+    output: *mut TweenIdFfi,
+) -> StatusCode {
+    boundary(|| {
+        if request.is_null() || !request.is_aligned() || output.is_null() || !output.is_aligned() {
+            return StatusCode::InvalidArgument;
+        }
+        // SAFETY: caller provides valid writable identity storage.
+        unsafe {
+            output.write(TweenIdFfi::default());
+        }
+        // SAFETY: caller provides a valid request for the duration of this call.
+        let node = match unsafe { &*request }.node() {
+            Ok(node) => node,
+            Err(error) => return status(error),
+        };
+        write_world(|world| match runtime::play_node(world, &node) {
+            Ok(handle) => {
+                // SAFETY: writes the new identity to the checked output storage.
+                unsafe {
+                    output.write(handle.id().into());
+                }
+                StatusCode::Ok
+            }
+            Err(error) => status(error),
+        })
+        .unwrap_or(StatusCode::InternalError)
+    })
 }
 
 impl From<TweenId> for TweenIdFfi {

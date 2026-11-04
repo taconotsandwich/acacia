@@ -104,28 +104,51 @@ impl WireSettings {
     fn decode(&self) -> Result<TweenSettings, TweenError> {
         Ok(TweenSettings {
             ease: self.ease.decode()?,
-            repeat: crate::TweenRepeat::from_legs(
-                self.cycles,
-                match self.cycle_mode {
-                    0 => TweenCycleMode::Restart,
-                    1 => TweenCycleMode::Yoyo,
-                    2 => TweenCycleMode::Rewind,
-                    3 => TweenCycleMode::Incremental,
-                    _ => return Err(TweenError::InvalidValue),
-                },
-            )?,
+            repeat: crate::TweenRepeat::from_legs(self.cycles, cycle_mode(self.cycle_mode)?)?,
             delay: self.delay,
             time_scale: self.time_scale,
             clock: clock(self.clock)?,
             update_phase: phase(self.update_phase)?,
-            conflict: match self.conflict {
-                0 => TweenConflictPolicy::Replace,
-                1 => TweenConflictPolicy::Reject,
-                2 => TweenConflictPolicy::Coexist,
-                _ => return Err(TweenError::InvalidValue),
-            },
+            conflict: conflict_policy(self.conflict)?,
         })
     }
+}
+
+pub(crate) fn cycle_mode(value: u8) -> Result<TweenCycleMode, TweenError> {
+    match value {
+        0 => Ok(TweenCycleMode::Restart),
+        1 => Ok(TweenCycleMode::Yoyo),
+        2 => Ok(TweenCycleMode::Rewind),
+        3 => Ok(TweenCycleMode::Incremental),
+        _ => Err(TweenError::InvalidValue),
+    }
+}
+
+pub(crate) fn conflict_policy(value: u8) -> Result<TweenConflictPolicy, TweenError> {
+    match value {
+        0 => Ok(TweenConflictPolicy::Replace),
+        1 => Ok(TweenConflictPolicy::Reject),
+        2 => Ok(TweenConflictPolicy::Coexist),
+        _ => Err(TweenError::InvalidValue),
+    }
+}
+
+pub(crate) fn transform_property(value: u8) -> Result<TransformProperty, TweenError> {
+    Ok(match value {
+        0 => TransformProperty::LocalPosition2D,
+        1 => TransformProperty::LocalPosition3D,
+        2 => TransformProperty::LocalRotation2D,
+        3 => TransformProperty::LocalRotation3D,
+        4 => TransformProperty::LocalScale2D,
+        5 => TransformProperty::LocalScale3D,
+        6 => TransformProperty::WorldPosition2D,
+        7 => TransformProperty::WorldPosition3D,
+        8 => TransformProperty::WorldRotation2D,
+        9 => TransformProperty::WorldRotation3D,
+        10 => TransformProperty::WorldScale2D,
+        11 => TransformProperty::WorldScale3D,
+        _ => return Err(TweenError::InvalidValue),
+    })
 }
 
 pub(crate) fn clock(value: u8) -> Result<TweenClock, TweenError> {
@@ -250,21 +273,7 @@ impl WireTarget {
             if self.component.is_some() || self.offset.is_some() || self.field.is_some() {
                 return Err(TweenError::InvalidValue);
             }
-            let property = match transform {
-                0 => TransformProperty::LocalPosition2D,
-                1 => TransformProperty::LocalPosition3D,
-                2 => TransformProperty::LocalRotation2D,
-                3 => TransformProperty::LocalRotation3D,
-                4 => TransformProperty::LocalScale2D,
-                5 => TransformProperty::LocalScale3D,
-                6 => TransformProperty::WorldPosition2D,
-                7 => TransformProperty::WorldPosition3D,
-                8 => TransformProperty::WorldRotation2D,
-                9 => TransformProperty::WorldRotation3D,
-                10 => TransformProperty::WorldScale2D,
-                11 => TransformProperty::WorldScale3D,
-                _ => return Err(TweenError::InvalidValue),
-            };
+            let property = transform_property(transform)?;
             Ok(TargetBinding::Transform { entity, property })
         } else {
             let component = self.component.ok_or(TweenError::MissingBinding)?;

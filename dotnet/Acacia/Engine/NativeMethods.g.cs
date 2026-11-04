@@ -38777,6 +38777,29 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_start_transform")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tween_start_transform_native(IntPtr request, IntPtr output);
+
+    internal static StatusCode acacia_tween_start_transform(IntPtr request, IntPtr output)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_start_transform_native(request, output);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_start_transform_native(request, output);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.Direct, "acacia_tween_start_transform", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_definition_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_tween_definition_release_native(IntPtr definition);

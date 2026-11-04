@@ -143,6 +143,36 @@ public sealed class TweenAllocationTests(ITestOutputHelper output)
         finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }
     }
 
+    [Fact]
+    public void OneLineTransformStartsAllocateNothing()
+    {
+        if (!NativeFfiFixture.IsAvailable("one-line tween allocations", "acacia_tween_start_transform", "acacia_test_world_install")) return;
+        ulong world = NativeTestFixtures.acacia_test_world_install();
+        Assert.NotEqual(0ul, world);
+        try
+        {
+            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            var settings = new TweenSettings { Ease = Ease.OutQuad };
+            for (int i = 0; i < 16; i++) Retire(Tween.Position(entity, Vector3.One, 1, settings));
+            long bytes = 0;
+            for (int i = 0; i < 64; i++)
+            {
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                var handle = Tween.Position(entity, Vector3.One, 1, settings);
+                bytes += GC.GetAllocatedBytesForCurrentThread() - before;
+                Assert.True(handle.IsActive);
+                Retire(handle);
+            }
+            Assert.Equal(0, bytes);
+
+            var curved = new TweenSettings { Ease = TweenEase.OutBack(1.5f) };
+            var viaClip = Tween.Position(entity, Vector3.One, 1, curved);
+            Assert.True(viaClip.IsActive);
+            Retire(viaClip);
+        }
+        finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }
+    }
+
     private static void Retire(TweenHandle handle)
     {
         handle.Kill();

@@ -18,6 +18,10 @@ public readonly struct TweenEase
     private TweenEase(TweenCurve curve)
     { _kind = "curve"; _keys = curve.RetainKeys(); _interpolation = curve.Interpolation; }
 
+    /// <summary>Set when this ease is one native can name by number alone.</summary>
+    internal bool IsBuiltIn => _kind is null;
+    internal Ease BuiltInKind => _builtIn;
+
     public static implicit operator TweenEase(Ease ease) => BuiltIn(ease);
     public static TweenEase BuiltIn(Ease ease)
     { TweenGuards.RequireEase(ease, nameof(ease)); return new(ease); }

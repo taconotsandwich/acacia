@@ -41,15 +41,16 @@ pub(crate) enum EaseDefinition {
     },
 }
 
+pub(crate) fn built_in(value: u8) -> Result<TweenEase, TweenError> {
+    crate::ease::EaseKind::ALL
+        .get(value as usize)
+        .copied()
+        .map(TweenEase::built_in)
+        .ok_or(TweenError::InvalidValue)
+}
+
 impl WireEase {
     pub(crate) fn decode(&self) -> Result<TweenEase, TweenError> {
-        let built_in = |value| {
-            crate::ease::EaseKind::ALL
-                .get(value as usize)
-                .copied()
-                .map(TweenEase::built_in)
-                .ok_or(TweenError::InvalidValue)
-        };
         match self {
             Self::BuiltIn(value) => built_in(*value),
             Self::Definition(definition) => match definition {
