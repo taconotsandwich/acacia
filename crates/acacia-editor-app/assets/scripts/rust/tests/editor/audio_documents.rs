@@ -54,7 +54,7 @@ const STATE_GROUP: &str = "type = \"acacia.audio.audiostategroup\"\nname = \"com
 pub(super) const MATERIAL_PATH: &str = "assets/audio/brick.acaciadata";
 const MATERIAL: &str = "type = \"acacia.audio.audiosurfacematerial\"\nname = \"brick\"\nabsorption = [0.1, 0.2, 0.3]\n";
 const PROFILE_PATH: &str = "assets/audio/speech.acaciadata";
-const PROFILE: &str = "type = \"acacia.audio.audioconversionprofile\"\nname = \"speech\"\n\n[settings]\ncodec = \"Vorbis\"\nquality = 0.75\n";
+const PROFILE: &str = "type = \"acacia.audio.audioconversionprofile\"\nname = \"speech\"\n\n[settings]\ncodec = \"Opus\"\nquality = 0.75\n";
 
 /// A silent mono 16-bit clip the event documents can name.
 fn wav() -> Vec<u8> {
