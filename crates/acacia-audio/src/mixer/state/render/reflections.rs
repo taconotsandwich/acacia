@@ -18,6 +18,9 @@ use crate::spatial::speaker_output::SpeakerOutput;
 use crate::spatial::voice::SpatialVoiceState;
 use crate::{AudioError, AudioMemory, ListenerState, ModulationTarget, OcclusionParams};
 
+mod checkpoint;
+pub(crate) use checkpoint::RecordedReflections;
+
 /// Delay moves at most this many frames per frame, a dyadic step, so a tap whose
 /// path changes glides there without a click.
 const DELAY_SLEW: f32 = 0.125;

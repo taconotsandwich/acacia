@@ -22,7 +22,7 @@ mod groups;
 mod transitions;
 mod virtualization;
 pub(crate) use render::graph_clip::GraphClip;
-pub(crate) use render::reflections::{ReflectionLimits, ReflectionStorage};
+pub(crate) use render::reflections::{RecordedReflections, ReflectionLimits, ReflectionStorage};
 
 /// Per-voice render state held by the mixer on the audio thread.
 #[derive(Debug)]

@@ -47,6 +47,10 @@ impl Serialize for BorrowedMixerState<'_> {
             compensation: mixer.compensation.as_ref().map(|_| &[] as &[u8]),
             groups: &[] as &[crate::RecordedGroupCheckpoint],
             transitions: Transitions(mixer),
+            reflections: mixer
+                .reflections
+                .as_deref()
+                .map(ReflectionStorage::recorded),
             limits: mixer.render_limits,
             layout: mixer.mix_layout.layout(),
             sample_rate: mixer.output_sample_rate,

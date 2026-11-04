@@ -33,6 +33,7 @@ pub struct RecordedMixerState<
     C = Vec<u8>,
     Q = Vec<crate::RecordedGroupCheckpoint>,
     T = Vec<Option<crate::RecordedTransition>>,
+    X = Option<RecordedReflections>,
 > {
     pub position: AudioCommandApplication,
     pub graph: G,
@@ -43,6 +44,7 @@ pub struct RecordedMixerState<
     pub compensation: Option<C>,
     pub groups: Q,
     pub transitions: T,
+    pub reflections: X,
     pub limits: RenderLimits,
     pub layout: L,
     pub sample_rate: u32,
@@ -307,6 +309,10 @@ impl MixerEngine {
                 crate::mixer::compensation::LatencyCompensation::from_snapshot(&snapshot, memory)
             })
             .transpose()?;
+        let reflections = state
+            .reflections
+            .map(|saved| saved.prepare(count, self.render_limits.max_frames, memory))
+            .transpose()?;
         self.graph = graph;
         self.compensation = compensation;
         self.reverb_zones = reverb;
@@ -314,6 +320,7 @@ impl MixerEngine {
         self.scheduled_voices
             .restore_slots(scheduled, scheduled_storage);
         self.spatial_voices = spatial;
+        self.reflections = reflections.map(Box::new);
         self.transitions = transitions;
         self.master_id = state.master_id;
         self.master_volume = state.master_volume;
