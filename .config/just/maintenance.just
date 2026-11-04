@@ -366,6 +366,7 @@ warnings-runtime:
 warnings-editor:
     @cargo clippy \
         -p acacia-acceptance \
+        -p acacia-audio-editor \
         -p acacia-dev-bench \
         -p acacia-dev-catalog \
         -p acacia-dev-check \
