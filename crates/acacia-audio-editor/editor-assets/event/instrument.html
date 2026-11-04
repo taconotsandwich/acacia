@@ -1,0 +1,64 @@
+<html>
+  <body>
+    <div id="audio-event-instrument">
+      <div id="audio-doc-chrome">
+        <label id="audio-doc-title"></label>
+        <label id="audio-doc-status"></label>
+        <button id="audio-doc-save">Save</button>
+        <button id="audio-doc-reload">Reload</button>
+        <button id="audio-doc-undo">Undo</button>
+        <button id="audio-doc-redo">Redo</button>
+        <button id="audio-doc-next-panel">Next Panel</button>
+        <button id="audio-doc-close">Close</button>
+        <label id="audio-doc-diagnostics"></label>
+      </div>
+      <label>Instrument</label>
+      <label id="instrument-kind"></label>
+      <label id="instrument-note"></label>
+      <button id="instrument-kind-single">Single</button>
+      <button id="instrument-kind-multi">Multi</button>
+      <button id="instrument-kind-scatterer">Scatterer</button>
+      <button id="instrument-kind-layered">Layered</button>
+      <div id="instrument-part-clips">
+        <label>Clips, one per line</label>
+        <textarea id="instrument-clips"></textarea>
+      </div>
+      <div id="instrument-part-selection">
+        <label>Selection</label>
+        <label id="instrument-selection"></label>
+        <button id="instrument-selection-random">Random</button>
+        <button id="instrument-selection-sequential">Sequential</button>
+        <button id="instrument-selection-shuffle">Shuffle</button>
+        <button id="instrument-selection-no-repeat">Random, No Repeat</button>
+      </div>
+      <div id="instrument-part-scatter">
+        <label>Interval Seconds, Least</label>
+        <input id="scatter-min" />
+        <label>Interval Seconds, Most</label>
+        <input id="scatter-max" />
+        <label>Spread</label>
+        <input id="scatter-spread" />
+        <label>Count</label>
+        <input id="scatter-count" />
+      </div>
+      <div id="instrument-part-layers">
+        <label>Layers, one per line: reference, volume=1, rate=1; or event reference</label>
+        <textarea id="instrument-layers"></textarea>
+      </div>
+      <label>Fade In: seconds, shape</label>
+      <input id="instrument-fade-in" />
+      <label>Fade Out: seconds, shape</label>
+      <input id="instrument-fade-out" />
+      <label>Bus</label>
+      <input id="instrument-bus" />
+      <div id="instrument-part-voice">
+        <label>Sends, one per line: bus id=level, pre</label>
+        <textarea id="instrument-sends"></textarea>
+        <label>Voice Effects, one per line: kind, bypass, parameter=value</label>
+        <textarea id="instrument-effects"></textarea>
+      </div>
+      <label>Depends On</label>
+      <label id="instrument-dependencies"></label>
+    </div>
+  </body>
+</html>
