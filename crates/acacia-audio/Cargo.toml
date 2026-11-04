@@ -94,6 +94,7 @@ acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-binary = { path = "../acacia-binary", features = ["value-encoding"] }
 acacia-core   = { path = "../acacia-core" }
+acacia-input-core = { path = "../acacia-input-core" }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-ecs    = { path = "../acacia-ecs", default-features = false, features = ["std"] }

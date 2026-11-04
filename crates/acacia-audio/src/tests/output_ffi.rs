@@ -59,6 +59,40 @@ fn a_secondary_output_crosses_the_c_abi() {
 }
 
 #[test]
+fn a_haptic_bus_crosses_the_c_abi() {
+    let mut app = app();
+    let bus = b"Music";
+    let start = |device: u32, low: f32| {
+        // SAFETY: `bus` is a live slice of `bus.len()` readable bytes.
+        unsafe {
+            acacia_audio_output_start_haptic(
+                bus.as_ptr(),
+                bus.len() as i32,
+                device,
+                low,
+                0.5,
+                5.0,
+                50.0,
+            )
+        }
+    };
+    // SAFETY: `bus` is a live slice of `bus.len()` readable bytes.
+    let stop = || unsafe { acacia_audio_output_stop_haptic(bus.as_ptr(), bus.len() as i32) };
+    enter_world(&mut app.world, |scope| {
+        assert_eq!(stop(), StatusCode::InvalidArgument);
+        assert_eq!(start(3, f32::NAN), StatusCode::InvalidArgument);
+        assert_eq!(start(3, 1.0), StatusCode::Ok);
+        assert_eq!(start(4, 1.0), StatusCode::InvalidArgument);
+        let (device, _, low, high) =
+            scope.with_mut(|world| world.resource::<AudioState>().haptic_bus("Music").unwrap());
+        assert_eq!((device, low, high), (3, 1.0, 0.5));
+        assert_eq!(stop(), StatusCode::Ok);
+        assert_eq!(stop(), StatusCode::InvalidArgument);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
 fn audio_objects_cross_the_c_abi() {
     let mut app = app();
     let bus = b"Music";

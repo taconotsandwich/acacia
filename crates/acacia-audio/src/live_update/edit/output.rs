@@ -1,16 +1,36 @@
 use serde::{Deserialize, Serialize};
 
 use super::{AudioLiveContext, AudioLiveEditResult};
-use crate::{AudioError, AudioObjectConfig, SecondaryOutputConfig};
+use crate::{AudioError, AudioObjectConfig, EnvelopeOptions, SecondaryOutputConfig};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
 pub enum OutputLiveEdit {
-    OpenSecondary { config: SecondaryOutputConfig },
-    CloseSecondary { name: String },
-    SecondaryVolume { name: String, volume_db: f32 },
-    SetObjects { config: AudioObjectConfig },
+    OpenSecondary {
+        config: SecondaryOutputConfig,
+    },
+    CloseSecondary {
+        name: String,
+    },
+    SecondaryVolume {
+        name: String,
+        volume_db: f32,
+    },
+    SetObjects {
+        config: AudioObjectConfig,
+    },
     ClearObjects,
+    StartHaptic {
+        bus: String,
+        device: u32,
+        low_gain: f32,
+        high_gain: f32,
+        #[serde(default)]
+        envelope: EnvelopeOptions,
+    },
+    StopHaptic {
+        bus: String,
+    },
 }
 
 impl OutputLiveEdit {
@@ -39,6 +59,30 @@ impl OutputLiveEdit {
                 context.audio.set_audio_objects(context.mixer, config)?;
             }
             Self::ClearObjects => context.audio.clear_audio_objects(),
+            Self::StartHaptic {
+                bus,
+                device,
+                low_gain,
+                high_gain,
+                envelope,
+            } => {
+                context.audio.start_haptic_bus(
+                    context.mixer,
+                    bus,
+                    *device,
+                    *low_gain,
+                    *high_gain,
+                    envelope,
+                )?;
+            }
+            Self::StopHaptic { bus } => {
+                if !context.audio.stop_haptic_bus(context.mixer, bus)? {
+                    return Err(AudioError::InvalidParameter {
+                        name: "bus",
+                        reason: "no haptic row drives from this bus",
+                    });
+                }
+            }
         }
         Ok(AudioLiveEditResult::Accepted)
     }

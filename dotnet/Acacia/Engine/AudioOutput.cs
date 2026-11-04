@@ -191,6 +191,22 @@ public static unsafe partial class Audio
             AudioInterop.Check(NativeMethods.acacia_audio_output_set_secondary_volume((IntPtr)data, bytes.Length, volumeDb), "Audio secondary output volume failed");
     }
 
+    /// <summary>Moves a device with the post-fader envelope of a bus: each motor runs at the level times its gain, clamped to 0 to 1. A bus and a device each take one row. A meter already on this bus shares its analyzer, whose attack and release then win.</summary>
+    public static void StartHapticBus(string bus, uint device, float lowGain = 1f, float highGain = 1f, float attackMs = 10f, float releaseMs = 100f)
+    {
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(bus, nameof(bus));
+        fixed (byte* data = bytes)
+            AudioInterop.Check(NativeMethods.acacia_audio_output_start_haptic((IntPtr)data, bytes.Length, device, lowGain, highGain, attackMs, releaseMs), "Audio haptic bus start failed");
+    }
+
+    /// <summary>Stops driving from a bus. The next drive stops the device. Throws when no row drives from this bus.</summary>
+    public static void StopHapticBus(string bus)
+    {
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(bus, nameof(bus));
+        fixed (byte* data = bytes)
+            AudioInterop.Check(NativeMethods.acacia_audio_output_stop_haptic((IntPtr)data, bytes.Length), "Audio haptic bus stop failed");
+    }
+
     /// <summary>Ranks positioned voices on exactly this bus by priority and then age. Those over <paramref name="maxObjects"/> fold through the fallback; the rest keep their spatializer. No backend passes objects to the operating system.</summary>
     public static void SetAudioObjects(string bus, uint maxObjects, bool hrtfFallback = false)
     {

@@ -95,3 +95,28 @@ params = [
     { name = "folded", type = "*mut u32", web_single_value = true },
 ]
 doc = "The voices kept as objects and folded by the last update."
+
+[[functions]]
+name = "acacia_audio_output_start_haptic"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "bus", type = "*const u8" },
+    { name = "bus_len", type = "i32" },
+    { name = "device", type = "u32" },
+    { name = "low_gain", type = "f32" },
+    { name = "high_gain", type = "f32" },
+    { name = "attack_ms", type = "f32" },
+    { name = "release_ms", type = "f32" },
+]
+doc = "Move a device with the post-fader envelope of a bus: each motor runs at the level times its gain, clamped to 0 to 1. A bus and a device each take one row. A meter already on this bus shares its analyzer, whose attack and release then win."
+
+[[functions]]
+name = "acacia_audio_output_stop_haptic"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "bus", type = "*const u8" },
+    { name = "bus_len", type = "i32" },
+]
+doc = "Stop driving from a bus. The next drive stops the device. Fails when no row drives from this bus."

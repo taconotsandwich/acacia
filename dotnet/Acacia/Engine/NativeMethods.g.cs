@@ -16031,6 +16031,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Move a device with the post-fader envelope of a bus: each motor runs at the level times its gain, clamped to 0 to 1. A bus and a device each take one row. A meter already on this bus shares its analyzer, whose attack and release then win.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_output_start_haptic")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_output_start_haptic_native(IntPtr bus, int bus_len, uint device, float low_gain, float high_gain, float attack_ms, float release_ms);
+
+    internal static StatusCode acacia_audio_output_start_haptic(IntPtr bus, int bus_len, uint device, float low_gain, float high_gain, float attack_ms, float release_ms)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_output_start_haptic_native(bus, bus_len, device, low_gain, high_gain, attack_ms, release_ms);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_output_start_haptic_native(bus, bus_len, device, low_gain, high_gain, attack_ms, release_ms);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_output_start_haptic", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Stop driving from a bus. The next drive stops the device. Fails when no row drives from this bus.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_output_stop_haptic")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_output_stop_haptic_native(IntPtr bus, int bus_len);
+
+    internal static StatusCode acacia_audio_output_stop_haptic(IntPtr bus, int bus_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_output_stop_haptic_native(bus, bus_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_output_stop_haptic_native(bus, bus_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_output_stop_haptic", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_processor_register_dsp")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_processor_register_dsp_native(IntPtr name, int name_len, IntPtr descriptor, IntPtr @out);

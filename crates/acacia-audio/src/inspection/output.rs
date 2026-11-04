@@ -1,11 +1,25 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{AudioEvents, AudioMixer, AudioState, BeatClock, BusId, Spatializer, VoiceId};
+use crate::{
+    AudioEvents, AudioMixer, AudioState, BeatClock, BusId, EnvelopeOptions, Spatializer, VoiceId,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OutputInspection {
     pub secondaries: Vec<SecondaryOutputInspection>,
     pub objects: Option<AudioObjectInspection>,
+    pub haptics: Vec<HapticBusInspection>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HapticBusInspection {
+    pub bus: String,
+    pub device: u32,
+    pub low_gain: f32,
+    pub high_gain: f32,
+    pub envelope: EnvelopeOptions,
+    /// The envelope the last drive read.
+    pub level: f32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -73,8 +87,25 @@ pub(super) fn capture(
             folded: audio.folded_audio_objects().collect(),
             error: audio.audio_objects_error().map(str::to_owned),
         });
-    (!secondaries.is_empty() || objects.is_some()).then_some(OutputInspection {
-        secondaries,
-        objects,
-    })
+    let haptics: Vec<_> = audio
+        .haptic_buses()
+        .filter_map(|bus| {
+            let (device, level, low_gain, high_gain) = audio.haptic_bus(bus)?;
+            Some(HapticBusInspection {
+                bus: bus.to_owned(),
+                device,
+                low_gain,
+                high_gain,
+                envelope: audio.haptic_bus_envelope(bus)?,
+                level,
+            })
+        })
+        .collect();
+    (!secondaries.is_empty() || objects.is_some() || !haptics.is_empty()).then_some(
+        OutputInspection {
+            secondaries,
+            objects,
+            haptics,
+        },
+    )
 }

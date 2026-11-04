@@ -9,7 +9,7 @@ use crate::ffi::voice::with_audio_state_mut;
 use crate::ffi::{channels, status_from_audio_error, value};
 use crate::{
     AmbisonicOrder, AudioBackend, AudioError, AudioMixer, AudioObjectConfig, AudioState,
-    ChannelMixMatrix, SecondaryOutputConfig, Spatializer,
+    ChannelMixMatrix, EnvelopeOptions, SecondaryOutputConfig, Spatializer,
 };
 
 fn with_state_and_mixer(
@@ -189,6 +189,66 @@ pub extern "C" fn acacia_audio_output_object_counts(
     }
 }
 
+/// Move a device with the envelope of a bus: each motor runs at the level times
+/// its gain, clamped to 0 to 1. The host drives providers once a frame.
+///
+/// # Safety
+///
+/// `bus` must point to `bus_len` readable UTF-8 bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_output_start_haptic(
+    bus: *const u8,
+    bus_len: i32,
+    device: u32,
+    low_gain: f32,
+    high_gain: f32,
+    attack_ms: f32,
+    release_ms: f32,
+) -> StatusCode {
+    // SAFETY: the caller passes `bus` as readable for `bus_len` bytes, as
+    // this export's contract states.
+    let bus = match value::name("bus", unsafe { abi::utf8(bus, bus_len) }) {
+        Ok(bus) => bus,
+        Err(status) => return status,
+    };
+    let envelope = EnvelopeOptions {
+        attack_ms,
+        release_ms,
+        ..Default::default()
+    };
+    with_state_and_mixer(|state, mixer| {
+        state.start_haptic_bus(mixer, bus, device, low_gain, high_gain, &envelope)
+    })
+}
+
+/// Stop driving from a bus. The next drive stops the device.
+///
+/// # Safety
+///
+/// `bus` must point to `bus_len` readable UTF-8 bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_output_stop_haptic(
+    bus: *const u8,
+    bus_len: i32,
+) -> StatusCode {
+    // SAFETY: the caller passes `bus` as readable for `bus_len` bytes, as
+    // this export's contract states.
+    let bus = match value::name("bus", unsafe { abi::utf8(bus, bus_len) }) {
+        Ok(bus) => bus,
+        Err(status) => return status,
+    };
+    with_state_and_mixer(|state, mixer| {
+        if state.stop_haptic_bus(mixer, bus)? {
+            Ok(())
+        } else {
+            Err(AudioError::InvalidParameter {
+                name: "bus",
+                reason: "no haptic row drives from this bus",
+            })
+        }
+    })
+}
+
 /// Copies the matrix gains into the caller's buffer, or writes nothing.
 ///
 /// # Safety
@@ -267,6 +327,7 @@ pub unsafe extern "C" fn acacia_audio_output_soundfield_decoding_matrix(
 macro_rules! with_output_exports {
     ($($exports:tt)*) => {
         use output::{
+            acacia_audio_output_start_haptic, acacia_audio_output_stop_haptic,
             acacia_audio_output_clear_objects, acacia_audio_output_close_secondary,
             acacia_audio_output_object_counts, acacia_audio_output_open_secondary,
             acacia_audio_output_set_objects,
@@ -275,6 +336,8 @@ macro_rules! with_output_exports {
             acacia_audio_output_soundfield_encoding_matrix,
         };
         synth::with_synth_exports! {
+            acacia_audio_output_start_haptic,
+            acacia_audio_output_stop_haptic,
             acacia_audio_output_clear_objects,
             acacia_audio_output_close_secondary,
             acacia_audio_output_object_counts,

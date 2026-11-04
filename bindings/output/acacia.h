@@ -3271,6 +3271,8 @@ acacia_status_code acacia_audio_output_soundfield_decoding_matrix(uint8_t order,
 acacia_status_code acacia_audio_output_set_objects(const uint8_t* bus, int32_t bus_len, uint32_t max_objects, uint8_t fallback);
 acacia_status_code acacia_audio_output_clear_objects(void);
 acacia_status_code acacia_audio_output_object_counts(uint32_t* objects, uint32_t* folded);
+acacia_status_code acacia_audio_output_start_haptic(const uint8_t* bus, int32_t bus_len, uint32_t device, float low_gain, float high_gain, float attack_ms, float release_ms);
+acacia_status_code acacia_audio_output_stop_haptic(const uint8_t* bus, int32_t bus_len);
 acacia_status_code acacia_audio_processor_register_dsp(const uint8_t* name, int32_t name_len, const acacia_audio_dsp_descriptor* descriptor, uint64_t* out);
 acacia_status_code acacia_audio_processor_register_spatializer(const uint8_t* name, int32_t name_len, const acacia_audio_spatializer_descriptor* descriptor, uint64_t* out);
 acacia_status_code acacia_audio_processor_unregister(uint64_t id);

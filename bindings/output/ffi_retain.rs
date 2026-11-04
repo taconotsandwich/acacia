@@ -971,6 +971,10 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_output_soundfield_encoding_matrix();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_output_start_haptic();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_output_stop_haptic();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_pcm_get_format();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_pcm_get_status();
@@ -4288,6 +4292,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_output_soundfield_decoding_matrix as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_output_soundfield_encoding_matrix as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_output_start_haptic as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_output_stop_haptic as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_pcm_get_format as *const () as usize);
     #[cfg(feature = "acacia-audio")]
