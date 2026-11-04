@@ -15,6 +15,15 @@ impl RenderFeature for DefaultTemporal {
     fn build(&self, _graph: &mut crate::RenderGraph, _world: &World) {}
 }
 
+fn screen_aa_enabled(pipeline: &RenderPipeline) -> bool {
+    pipeline
+        .feature_info()
+        .iter()
+        .find(|feature| feature.id == "acacia::anti_aliasing")
+        .expect("the screen-AA feature stays in the pipeline")
+        .enabled
+}
+
 fn returns_to_default(screen_enabled: bool) {
     let mut pipeline = RenderPipeline::new();
     pipeline.add_feature(Box::new(DefaultTemporal));
@@ -38,6 +47,11 @@ fn returns_to_default(screen_enabled: bool) {
     assert!(
         !pipeline.jitters(&world),
         "an explicit AA choice overrides the default"
+    );
+    assert_eq!(
+        screen_aa_enabled(&pipeline),
+        screen_enabled,
+        "an explicit AA choice keeps its authored state"
     );
     let default = config("AcaciaRendererAsset3D", Vec::new());
     merge_pipeline_config_into(&default, &mut pipeline, |_, _, _| {
@@ -66,4 +80,20 @@ fn an_authored_none_choice_can_return_to_default_temporal_aa() {
 #[test]
 fn an_authored_fxaa_choice_can_return_to_default_temporal_aa() {
     returns_to_default(true);
+}
+
+#[test]
+fn a_pipeline_without_temporal_resolve_keeps_its_screen_aa() {
+    // Only the temporal resolve is a default for screen AA to give way to.
+    let mut pipeline = RenderPipeline::new();
+    pipeline.add_feature(Box::new(TaggedFeature {
+        id: "acacia::anti_aliasing",
+        tag: "screen AA",
+    }));
+    let unnamed = config("AcaciaRendererAsset3D", Vec::new());
+    merge_pipeline_config_into(&unnamed, &mut pipeline, |_, _, _| {
+        panic!("existing features need no construction");
+    })
+    .unwrap();
+    assert!(screen_aa_enabled(&pipeline));
 }

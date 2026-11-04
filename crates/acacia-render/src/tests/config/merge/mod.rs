@@ -290,11 +290,12 @@ fn renderer_3d_insert_places_anti_aliasing_after_the_ui_passes() {
 }
 
 /// Every id a 2D chain can host, in the order the 2D table ranks them.
-const CANONICAL_2D_IDS: [&str; 9] = [
+const CANONICAL_2D_IDS: [&str; 10] = [
     "acacia::sprites",
     "acacia::bloom",
     "acacia::color_grading",
     "acacia::tonemap",
+    "acacia::light2d",
     "acacia::ui_world_space",
     "acacia::ui_screen_camera",
     "acacia::anti_aliasing",
@@ -475,3 +476,4 @@ fn carried_features_land_at_their_ranks_with_their_enabled_state() {
 }
 
 mod default_aa;
+mod placement;
