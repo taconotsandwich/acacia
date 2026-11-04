@@ -54,6 +54,7 @@ public class AudioMixerSettings : AcaciaData, ISerializationCallbacks
         new() { name = "Music" }, new() { name = "SFX" },
         new() { name = "Voice" }, new() { name = "UI" },
     ];
+    public AudioRetiredBusConfig[] retired_buses = [];
     public AudioSendConfig[] sends = [];
     public AudioVcaConfig[] vcas = [];
 
@@ -82,6 +83,15 @@ public sealed class AudioBusConfig
     public string? vca;
     public AudioEffectPreset[] effects = [];
     public AudioSidechainConfig? sidechain;
+}
+
+/// <summary>A bus id that must never be reused, so constants compiled against a removed bus cannot name another.</summary>
+[Serializable]
+public sealed class AudioRetiredBusConfig
+{
+    public uint id;
+    public string? name;
+    public string? replacement;
 }
 
 public enum AudioSendTap { PreFader, PostFader }

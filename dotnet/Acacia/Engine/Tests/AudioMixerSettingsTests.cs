@@ -22,6 +22,24 @@ public sealed class AudioMixerSettingsTests : IDisposable
     }
 
     [Fact]
+    public void RetiredBusesLoadWithTheSettings()
+    {
+        Load("""
+            type = "AudioMixerSettings"
+
+            [[retired_buses]]
+            id = 2
+            name = "Ambience"
+            replacement = "SFX"
+            """);
+
+        AudioRetiredBusConfig retired = Assert.Single(ProjectSettings.Get<AudioMixerSettings>().retired_buses);
+        Assert.Equal(2u, retired.id);
+        Assert.Equal("Ambience", retired.name);
+        Assert.Equal("SFX", retired.replacement);
+    }
+
+    [Fact]
     public void BinarySettingsLoadAuthoredFormatsBackendsAndVoiceLimits()
     {
         Load("""

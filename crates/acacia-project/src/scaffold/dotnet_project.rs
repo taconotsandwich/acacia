@@ -12,14 +12,15 @@ use super::templates::*;
 
 mod input_sources;
 
-/// Project-relative path of the audio bus graph. It is the audio-bus
-/// generator's only input, and unlike the other descriptor sources it is one
-/// file rather than a tree, so both the props and the build name it directly.
-pub const PROJECT_AUDIO_MIXER_CONFIG: &str = "settings/project/audio_mixer.toml";
+/// Project-relative path of the typed mixer settings. The runtime mixer reads
+/// them, the editor edits them, and their bus list is the audio-bus generator's
+/// only input. Unlike the other descriptor sources this is one file rather than
+/// a tree, so both the props and the build name it directly.
+pub const PROJECT_AUDIO_MIXER_CONFIG: &str = "settings/project/audio_mixer.acaciadata";
 
 /// Project-relative path of the input settings. The engine reads its
 /// `[input.schemes]`, and so does the `ControlSchemes` generator, which gets
-/// it as one named file like the audio bus graph.
+/// it as one named file like the audio mixer settings.
 pub const PROJECT_INPUT_SETTINGS: &str = "settings/project/input.acaciadata";
 
 /// Failure resolving which `.csproj` under a project is the *entry* game

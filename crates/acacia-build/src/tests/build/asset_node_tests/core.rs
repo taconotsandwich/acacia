@@ -113,13 +113,29 @@ enabled = []
     .unwrap();
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
 
-    // A project with no mixer graph has nothing to validate.
+    // A project with no mixer settings has nothing to validate.
     step_validate_project_audio_buses(&ctx).unwrap();
 
-    let config = project_dir.join("settings/project/audio_mixer.toml");
+    let config = project_dir.join(acacia_project::scaffold::PROJECT_AUDIO_MIXER_CONFIG);
     std::fs::write(
         &config,
         r#"
+type = "AudioMixerSettings"
+
+[[buses]]
+name = "Music"
+id = 1
+"#,
+    )
+    .unwrap();
+    step_validate_project_audio_buses(&ctx).unwrap();
+
+    // The root is implicit, and the runtime refuses to load a declared one.
+    std::fs::write(
+        &config,
+        r#"
+type = "AudioMixerSettings"
+
 [[buses]]
 name = "Master"
 id = 0
@@ -127,25 +143,6 @@ id = 0
 [[buses]]
 name = "Music"
 id = 1
-parent = "Master"
-"#,
-    )
-    .unwrap();
-    step_validate_project_audio_buses(&ctx).unwrap();
-
-    // Master off id 0: accepted by the file-shaped parse the generator does,
-    // rejected here.
-    std::fs::write(
-        &config,
-        r#"
-[[buses]]
-name = "Master"
-id = 7
-
-[[buses]]
-name = "Music"
-id = 1
-parent = "Master"
 "#,
     )
     .unwrap();
@@ -154,6 +151,113 @@ parent = "Master"
         error.to_string().contains("Master"),
         "unexpected validation error: {error}"
     );
+}
+
+/// `ProjectAudioBuses` constants are compiled from what `audio_bus_gen` reads, so
+/// each must name the bus the runtime mixer builds from the same document, for
+/// auto ids, retired ids, the defaults, and what a new project is scaffolded with.
+#[test]
+fn generated_bus_ids_match_the_runtime_mixer() {
+    fn assert_agreement(document: &str, expected: &[(&str, u32)]) {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("audio_mixer.acaciadata");
+        std::fs::write(&path, document).unwrap();
+        let generated = acacia_bindgen::audio_bus_gen::load_audio_bus_config(&path)
+            .unwrap()
+            .into_iter()
+            .map(|bus| (bus.name, bus.id))
+            .collect::<Vec<_>>();
+        let expected = expected
+            .iter()
+            .map(|(name, id)| (name.to_string(), *id))
+            .collect::<Vec<_>>();
+        assert_eq!(generated, expected);
+
+        let table = toml::from_str::<acacia_binary::Table>(document).unwrap();
+        let config =
+            <acacia_audio::config::AudioConfig as acacia_app::SettingsProvider>::from_value_table(
+                &table,
+            )
+            .unwrap();
+        let mut app = acacia_app::App::new();
+        app.world.insert_resource(config);
+        app.add_plugin(acacia_loader::AssetLoaderPlugin);
+        app.add_plugin(acacia_audio::AudioPlugin::without_output());
+        let mixer = app.world.resource::<acacia_audio::AudioMixer>();
+        for (name, id) in &generated {
+            assert_eq!(
+                mixer.find_bus(name),
+                Some(acacia_audio::BusId(*id)),
+                "generated constant {name} = {id} disagrees with the runtime mixer"
+            );
+        }
+    }
+
+    let defaults = [
+        ("Master", 0),
+        ("Music", 1),
+        ("SFX", 2),
+        ("Voice", 3),
+        ("UI", 4),
+    ];
+
+    // Auto ids around an explicit id, a child path, and a retired id neither
+    // side may hand out.
+    assert_agreement(
+        r#"
+type = "AudioMixerSettings"
+
+[[retired_buses]]
+id = 2
+name = "Ambience"
+replacement = "SFX"
+
+[[buses]]
+name = "Music"
+id = 1
+
+[[buses]]
+name = "SFX"
+
+[[buses]]
+name = "SFX/Foley"
+
+[[buses]]
+name = "UI"
+id = 7
+"#,
+        &[
+            ("Master", 0),
+            ("Music", 1),
+            ("SFX", 3),
+            ("SFX/Foley", 4),
+            ("UI", 7),
+        ],
+    );
+
+    // Settings that never name a bus run on the runtime defaults.
+    assert_agreement("type = \"AudioMixerSettings\"\n", &defaults);
+
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("audio-buses");
+    acacia_project::scaffold::create_project_with_packages(
+        &project_dir,
+        "audio-buses",
+        acacia_project::scaffold::PackageScaffoldOptions {
+            engine_packages: ["acacia-rendering3d", "acacia-audio", "acacia-script-cs"]
+                .iter()
+                .map(|package| package.to_string())
+                .collect(),
+            skip_git_init: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let scaffolded = std::fs::read_to_string(
+        project_dir.join(acacia_project::scaffold::PROJECT_AUDIO_MIXER_CONFIG),
+    )
+    .unwrap();
+    assert_agreement(&scaffolded, &defaults);
 }
 
 #[test]

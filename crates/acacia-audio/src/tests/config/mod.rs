@@ -331,3 +331,62 @@ fn settings_validate_live_file_read_chunk_limits() {
         assert!(AudioConfig::from_value_table(&table).is_err());
     }
 }
+
+fn retired_bus_config() -> AudioConfig {
+    let table: Table = toml::from_str(
+        r#"
+            [[retired_buses]]
+            id = 1
+            name = "OldMusic"
+            replacement = "Music"
+
+            [[retired_buses]]
+            id = 3
+
+            [[buses]]
+            name = "Music"
+
+            [[buses]]
+            name = "SFX"
+        "#,
+    )
+    .unwrap();
+    AudioConfig::from_value_table(&table).unwrap()
+}
+
+#[test]
+fn a_retired_id_is_not_handed_to_a_bus_without_an_explicit_id() {
+    let config = retired_bus_config();
+    let (sender, _receiver) = crossbeam_channel::bounded(1);
+    let state = crate::AudioState::new(sender, &config);
+    let mixer = crate::AudioMixer::new(&state, &config).unwrap();
+
+    assert_eq!(mixer.find_bus("Master"), Some(crate::BusId(0)));
+    assert_eq!(mixer.find_bus("Music"), Some(crate::BusId(2)));
+    assert_eq!(mixer.find_bus("SFX"), Some(crate::BusId(4)));
+}
+
+#[test]
+fn retired_buses_survive_a_settings_save() {
+    let config = retired_bus_config();
+    assert_eq!(config.retired_buses.len(), 2);
+    assert_eq!(
+        AudioConfig::from_value_table(&config.to_value_table().unwrap()).unwrap(),
+        config
+    );
+}
+
+#[test]
+fn settings_refuse_the_retired_ids_the_generators_refuse() {
+    for source in [
+        "[[retired_buses]]\nid = 0\n",
+        "[[retired_buses]]\nid = 5\n\n[[retired_buses]]\nid = 5\n",
+        "[[retired_buses]]\nid = 5\n\n[[buses]]\nname = \"Music\"\nid = 5\n",
+    ] {
+        let table: Table = toml::from_str(source).unwrap();
+        assert!(
+            AudioConfig::from_value_table(&table).is_err(),
+            "accepted {source}"
+        );
+    }
+}

@@ -6,6 +6,9 @@ use serde::Deserialize;
 pub const PROJECT_AUDIO_BUS_ID_MAX: u32 = 9_999;
 const MASTER_AUDIO_BUS_NAME: &str = "Master";
 const MASTER_AUDIO_BUS_ID: u32 = 0;
+/// The buses of a settings file with no `buses` key, as `AudioConfig::default`
+/// declares them.
+const DEFAULT_AUDIO_BUS_NAMES: [&str; 4] = ["Music", "SFX", "Voice", "UI"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AudioBusEntry {
@@ -27,12 +30,8 @@ pub enum AudioBusGenError {
         #[source]
         source: toml::de::Error,
     },
-    #[error("audio bus config does not declare any buses")]
-    Empty,
     #[error("audio bus name cannot be empty")]
     EmptyName,
-    #[error("audio bus '{name}' must declare an explicit id")]
-    MissingBusId { name: String },
     #[error("audio bus id {id} is declared more than once")]
     DuplicateBusId { id: u32 },
     #[error("audio bus id 0 is reserved for the Master bus, but was used by '{name}'")]
@@ -49,16 +48,10 @@ pub enum AudioBusGenError {
     RetiredBusIdOutOfProjectRange { id: u32, max: u32 },
     #[error("retired audio bus id {id} references missing replacement '{replacement}'")]
     MissingRetiredBusReplacement { id: u32, replacement: String },
-    #[error("audio bus config must declare a Master bus with id 0")]
-    MissingMasterBus,
-    #[error("audio bus Master must use id 0, found {id}")]
-    InvalidMasterBusId { id: u32 },
-    #[error("audio bus Master must be the root bus")]
-    MasterBusMustBeRoot,
+    #[error("audio bus name 'Master' is reserved for the root mixer bus")]
+    ReservedMasterBusName,
     #[error("audio bus '{name}' is declared more than once")]
     DuplicateBusName { name: String },
-    #[error("audio bus config must declare exactly one root bus, found {count}")]
-    InvalidRootCount { count: usize },
     #[error("audio bus '{name}' references missing parent '{parent}'")]
     MissingParent { name: String, parent: String },
     #[error("audio bus '{name}' cannot use itself as parent")]
@@ -67,9 +60,11 @@ pub enum AudioBusGenError {
     Cycle { name: String },
 }
 
-#[derive(Debug, Default, Deserialize)]
+/// The part of the typed mixer settings that decides bus identity. Every other
+/// key belongs to the runtime mixer.
+#[derive(Debug, Deserialize)]
 struct AudioBusFile {
-    #[serde(default)]
+    #[serde(default = "default_buses")]
     buses: Vec<NamedBus>,
     #[serde(default)]
     retired_buses: Vec<RetiredBus>,
@@ -92,6 +87,17 @@ struct RetiredBus {
     replacement: Option<String>,
 }
 
+fn default_buses() -> Vec<NamedBus> {
+    DEFAULT_AUDIO_BUS_NAMES
+        .into_iter()
+        .map(|name| NamedBus {
+            name: name.to_owned(),
+            id: None,
+            parent: None,
+        })
+        .collect()
+}
+
 pub fn load_audio_bus_config(path: &Path) -> Result<Vec<AudioBusEntry>, AudioBusGenError> {
     let source = std::fs::read_to_string(path).map_err(|source| AudioBusGenError::Read {
         path: path.display().to_string(),
@@ -106,34 +112,57 @@ fn parse_audio_bus_config(
 ) -> Result<Vec<AudioBusEntry>, AudioBusGenError> {
     let file: AudioBusFile =
         toml::from_str(source).map_err(|source| AudioBusGenError::Parse { path, source })?;
-    if file.buses.is_empty() {
-        return Err(AudioBusGenError::Empty);
-    }
-
     validate_bus_graph(&file.buses, &file.retired_buses)?;
+    resolve_bus_ids(&file.buses, &file.retired_buses)
+}
 
-    file.buses
-        .into_iter()
-        .map(|bus| {
-            let name = bus.name.trim().to_owned();
-            let id = bus
-                .id
-                .ok_or_else(|| AudioBusGenError::MissingBusId { name: name.clone() })?;
-            Ok(AudioBusEntry { name, id })
-        })
-        .collect()
+/// The ids the runtime mixer gives these buses: Master is the implicit root, and
+/// a bus without an `id` takes the next one in document order that no bus claims
+/// and no retired bus held. `mixer/topology/config.rs` in acacia-audio and
+/// `AudioBusesGenerator.cs` apply the same rule.
+fn resolve_bus_ids(
+    buses: &[NamedBus],
+    retired_buses: &[RetiredBus],
+) -> Result<Vec<AudioBusEntry>, AudioBusGenError> {
+    let claimed: HashSet<u32> = buses
+        .iter()
+        .filter_map(|bus| bus.id)
+        .chain(retired_buses.iter().map(|retired| retired.id))
+        .collect();
+    let mut next_id = 1;
+    let mut entries = Vec::with_capacity(buses.len() + 1);
+    entries.push(AudioBusEntry {
+        name: MASTER_AUDIO_BUS_NAME.to_owned(),
+        id: MASTER_AUDIO_BUS_ID,
+    });
+    for bus in buses {
+        let name = bus.name.trim().to_owned();
+        let id = bus.id.unwrap_or_else(|| {
+            while claimed.contains(&next_id) {
+                next_id += 1;
+            }
+            next_id += 1;
+            next_id - 1
+        });
+        if id > PROJECT_AUDIO_BUS_ID_MAX {
+            return Err(AudioBusGenError::BusIdOutOfProjectRange {
+                name,
+                id,
+                max: PROJECT_AUDIO_BUS_ID_MAX,
+            });
+        }
+        entries.push(AudioBusEntry { name, id });
+    }
+    Ok(entries)
 }
 
 fn validate_bus_graph(
     buses: &[NamedBus],
     retired_buses: &[RetiredBus],
 ) -> Result<(), AudioBusGenError> {
-    let mut names = HashSet::new();
     let mut ids = HashSet::new();
-    let mut ids_by_name = HashMap::new();
     let mut retired_ids = HashSet::new();
-    let mut parents = HashMap::new();
-    let mut root_count = 0usize;
+    let mut parents = HashMap::from([(MASTER_AUDIO_BUS_NAME.to_owned(), None)]);
 
     for retired in retired_buses {
         let _retired_name = retired.name.as_deref().map(str::trim);
@@ -156,65 +185,40 @@ fn validate_bus_graph(
         if name.is_empty() {
             return Err(AudioBusGenError::EmptyName);
         }
-        if !names.insert(name.to_owned()) {
+        if name == MASTER_AUDIO_BUS_NAME {
+            return Err(AudioBusGenError::ReservedMasterBusName);
+        }
+        if parents.contains_key(name) {
             return Err(AudioBusGenError::DuplicateBusName {
                 name: name.to_owned(),
             });
         }
-        let id = bus.id.ok_or_else(|| AudioBusGenError::MissingBusId {
-            name: name.to_owned(),
-        })?;
-        if id > PROJECT_AUDIO_BUS_ID_MAX {
-            return Err(AudioBusGenError::BusIdOutOfProjectRange {
-                name: name.to_owned(),
-                id,
-                max: PROJECT_AUDIO_BUS_ID_MAX,
-            });
+        if let Some(id) = bus.id {
+            if id == MASTER_AUDIO_BUS_ID {
+                return Err(AudioBusGenError::ReservedMasterBusId {
+                    name: name.to_owned(),
+                });
+            }
+            if !ids.insert(id) {
+                return Err(AudioBusGenError::DuplicateBusId { id });
+            }
+            if retired_ids.contains(&id) {
+                return Err(AudioBusGenError::ActiveBusUsesRetiredId {
+                    name: name.to_owned(),
+                    id,
+                });
+            }
         }
-        if id == MASTER_AUDIO_BUS_ID && name != MASTER_AUDIO_BUS_NAME {
-            return Err(AudioBusGenError::ReservedMasterBusId {
-                name: name.to_owned(),
-            });
-        }
-        if !ids.insert(id) {
-            return Err(AudioBusGenError::DuplicateBusId { id });
-        }
-        if retired_ids.contains(&id) {
-            return Err(AudioBusGenError::ActiveBusUsesRetiredId {
-                name: name.to_owned(),
-                id,
-            });
-        }
-        ids_by_name.insert(name.to_owned(), id);
 
+        // The runtime's routing rule: the declared parent, else the path
+        // prefix of the name, else Master.
         let parent = bus
             .parent
             .as_deref()
             .map(str::trim)
-            .filter(|parent| !parent.is_empty())
-            .map(str::to_owned);
-        if parent.is_none() {
-            root_count += 1;
-        }
-        parents.insert(name.to_owned(), parent);
-    }
-
-    if root_count != 1 {
-        return Err(AudioBusGenError::InvalidRootCount { count: root_count });
-    }
-
-    let Some(master_id) = ids_by_name.get(MASTER_AUDIO_BUS_NAME).copied() else {
-        return Err(AudioBusGenError::MissingMasterBus);
-    };
-    if master_id != MASTER_AUDIO_BUS_ID {
-        return Err(AudioBusGenError::InvalidMasterBusId { id: master_id });
-    }
-    if parents
-        .get(MASTER_AUDIO_BUS_NAME)
-        .and_then(|parent| parent.as_ref())
-        .is_some()
-    {
-        return Err(AudioBusGenError::MasterBusMustBeRoot);
+            .or_else(|| name.rsplit_once('/').map(|(parent, _)| parent))
+            .unwrap_or(MASTER_AUDIO_BUS_NAME);
+        parents.insert(name.to_owned(), Some(parent.to_owned()));
     }
 
     for retired in retired_buses {
@@ -223,7 +227,7 @@ fn validate_bus_graph(
             .as_deref()
             .map(str::trim)
             .filter(|replacement| !replacement.is_empty())
-            && !names.contains(replacement)
+            && !parents.contains_key(replacement)
         {
             return Err(AudioBusGenError::MissingRetiredBusReplacement {
                 id: retired.id,

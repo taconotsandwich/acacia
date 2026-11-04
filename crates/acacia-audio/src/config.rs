@@ -23,7 +23,9 @@ pub fn db_to_linear(db: f32) -> f32 {
 mod mixer;
 mod output;
 mod table;
-pub use mixer::{BusConfig, MasterConfig, SendConfig, SendTap, SidechainConfig, VcaConfig};
+pub use mixer::{
+    BusConfig, MasterConfig, RetiredBusConfig, SendConfig, SendTap, SidechainConfig, VcaConfig,
+};
 use table::AudioConfigTable;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -49,6 +51,9 @@ pub struct AudioConfig {
     #[serde(default)]
     pub spatializer: crate::spatial::hrtf::Spatializer,
     pub buses: Vec<BusConfig>,
+    /// Ids of removed buses, which a bus without an explicit id skips.
+    #[serde(default)]
+    pub retired_buses: Vec<RetiredBusConfig>,
     #[serde(default)]
     pub master: MasterConfig,
     #[serde(default)]
@@ -87,6 +92,7 @@ impl Default for AudioConfig {
             max_stream_voices: 16,
             speed_of_sound: 343.0,
             spatializer: Default::default(),
+            retired_buses: Vec::new(),
             master: MasterConfig::default(),
             sends: Vec::new(),
             vcas: Vec::new(),
@@ -282,6 +288,22 @@ impl AudioConfig {
                     field: format!("buses[{index}].volume_db"),
                     message: "must be finite".to_string(),
                 });
+            }
+        }
+        let mut retired = HashSet::with_capacity(self.retired_buses.len());
+        for (index, bus) in self.retired_buses.iter().enumerate() {
+            let invalid = |message: &str| SettingsError::InvalidValue {
+                field: format!("retired_buses[{index}].id"),
+                message: message.to_string(),
+            };
+            if bus.id == 0 {
+                return Err(invalid("the Master bus id cannot be retired"));
+            }
+            if !retired.insert(bus.id) {
+                return Err(invalid("retired more than once"));
+            }
+            if self.buses.iter().any(|active| active.id == Some(bus.id)) {
+                return Err(invalid("still used by an active bus"));
             }
         }
         crate::mixer::topology::GraphLayout::with_config(self, |_| Ok(())).map_err(|error| {

@@ -475,6 +475,15 @@ fn create_project_package_driven(
         std::fs::write(project_dir.join(PROJECT_INPUT_SETTINGS), DEFAULT_INPUT)?;
     }
 
+    // Before the props below, which give the audio-bus generator this file only
+    // when it exists.
+    if has_audio_settings {
+        std::fs::write(
+            project_dir.join(PROJECT_AUDIO_MIXER_CONFIG),
+            DEFAULT_AUDIO_MIXER,
+        )?;
+    }
+
     if scaffold_csharp {
         let namespace = csharp_project_namespace(name);
         write_dotnet_global_json(project_dir)?;
@@ -534,20 +543,6 @@ fn create_project_package_driven(
         project_dir.join("settings/project/collision.acaciadata"),
         DEFAULT_COLLISION,
     )?;
-    if has_audio_settings {
-        std::fs::write(
-            project_dir.join("settings/project/audio_mixer.acaciadata"),
-            DEFAULT_AUDIO_MIXER,
-        )?;
-    }
-    // `audio_mixer.toml` drives the C# audio-bus generator. Only emit it when
-    // C# scaffolding is enabled so render-only starter projects do not need dotnet.
-    if scaffold_csharp && has_audio_settings {
-        std::fs::write(
-            project_dir.join(PROJECT_AUDIO_MIXER_CONFIG),
-            DEFAULT_AUDIO_MIXER_GRAPH,
-        )?;
-    }
     std::fs::write(
         project_dir.join("settings/player/player.acaciadata"),
         DEFAULT_PLAYER,

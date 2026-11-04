@@ -30,16 +30,16 @@ pub(super) fn reset_build_data_dir(ctx: &BuildContext) -> Result<(), CliError> {
 ///
 /// The `ProjectAudioBuses` surface is emitted by a Roslyn generator, which sees
 /// only what it can parse from one file and reports what it cannot as a
-/// compiler diagnostic. The graph rules that outlive a single file -- one root
-/// named Master at id 0, unique ids inside the project range, no cycles, no
-/// active bus on a retired id -- have no such home, so they are checked here:
+/// compiler diagnostic. The graph rules that outlive a single file -- no declared
+/// Master, unique ids inside the project range, no cycles, no active bus on a
+/// retired id -- have no such home, so they are checked here:
 /// a graph that would silently generate the wrong ids must not ship.
 pub(super) fn step_validate_project_audio_buses(ctx: &BuildContext) -> Result<(), CliError> {
     let config_path = ctx
         .project_dir
         .join(acacia_project::scaffold::PROJECT_AUDIO_MIXER_CONFIG);
     if !config_path.exists() {
-        eprintln!("  no audio_mixer.toml, skipping");
+        eprintln!("  no audio mixer settings, skipping");
         return Ok(());
     }
 

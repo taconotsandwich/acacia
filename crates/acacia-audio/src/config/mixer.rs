@@ -21,6 +21,17 @@ pub struct BusConfig {
     pub sidechain: Option<SidechainConfig>,
 }
 
+/// A bus id no bus may take again, so that constants compiled against a removed
+/// bus cannot come to name another one.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RetiredBusConfig {
+    pub id: u32,
+    pub name: Option<String>,
+    /// The bus that took over the role of the removed one.
+    pub replacement: Option<String>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct VcaConfig {

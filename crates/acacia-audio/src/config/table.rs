@@ -1,6 +1,6 @@
 use super::{
-    AudioConfig, BusConfig, MasterConfig, SendConfig, VcaConfig, deserialize_device_id,
-    deserialize_finite_float,
+    AudioConfig, BusConfig, MasterConfig, RetiredBusConfig, SendConfig, VcaConfig,
+    deserialize_device_id, deserialize_finite_float,
 };
 use serde::Deserialize;
 #[cfg(any(feature = "authoring", test))]
@@ -26,6 +26,7 @@ pub(super) struct AudioConfigTable {
     speed_of_sound: f32,
     spatializer: crate::spatial::hrtf::Spatializer,
     buses: Vec<BusConfig>,
+    retired_buses: Vec<RetiredBusConfig>,
     master: MasterConfig,
     sends: Vec<SendConfig>,
     vcas: Vec<VcaConfig>,
@@ -55,6 +56,7 @@ impl Default for AudioConfigTable {
             speed_of_sound: config.speed_of_sound,
             spatializer: config.spatializer,
             buses: config.buses,
+            retired_buses: config.retired_buses,
             master: config.master,
             sends: config.sends,
             vcas: config.vcas,
@@ -84,6 +86,7 @@ impl From<AudioConfigTable> for AudioConfig {
             speed_of_sound: table.speed_of_sound,
             spatializer: table.spatializer,
             buses: table.buses,
+            retired_buses: table.retired_buses,
             master: table.master,
             sends: table.sends,
             vcas: table.vcas,
@@ -113,6 +116,7 @@ impl From<&AudioConfig> for AudioConfigTable {
             speed_of_sound: config.speed_of_sound,
             spatializer: config.spatializer,
             buses: config.buses.clone(),
+            retired_buses: config.retired_buses.clone(),
             master: config.master.clone(),
             sends: config.sends.clone(),
             vcas: config.vcas.clone(),

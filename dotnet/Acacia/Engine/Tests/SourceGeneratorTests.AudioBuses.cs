@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -8,45 +9,22 @@ namespace Acacia.Engine.Tests;
 
 public partial class SourceGeneratorTests
 {
-    /// The graph every audio-enabled project is scaffolded with. Routing keys
-    /// are present precisely because the generator must ignore them.
-    private const string DefaultBusGraph = """
-[[buses]]
-name = "Master"
-id = 0
-volume_db = 0.0
+    private const string AudioMixerPath = "/game/settings/project/audio_mixer.acaciadata";
 
-[[buses]]
-name = "Music"
-id = 1
-parent = "Master"
-volume_db = 0.0
-
-[[buses]]
-name = "SFX"
-id = 2
-parent = "Master"
-volume_db = 0.0
-
-[[buses]]
-name = "Voice"
-id = 3
-parent = "Master"
-volume_db = 0.0
-
-[[buses]]
-name = "UI"
-id = 4
-parent = "Master"
-volume_db = 0.0
-""";
+    /// The settings every audio-enabled project is scaffolded with, read from the
+    /// scaffold itself: the expected constants below are what a new project gets.
+    /// Output settings are present precisely because the generator must ignore them.
+    private static string DefaultBusGraph([CallerFilePath] string sourceFile = "") =>
+        File.ReadAllText(Path.Combine(
+            Path.GetDirectoryName(sourceFile)!,
+            "../../../../crates/acacia-project/src/scaffold/data/audio_mixer.acaciadata"));
 
     [Fact]
     public void AudioBusesGenerator_EmitsTypedBusIdsForTheDefaultGraph()
     {
         GeneratorRunResult result = RunAudioBusesGenerator(
             "MyGame",
-            new InMemoryAdditionalText("/game/settings/project/audio_mixer.toml", DefaultBusGraph));
+            new InMemoryAdditionalText(AudioMixerPath, DefaultBusGraph()));
 
         Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         GeneratedSourceResult generated = Assert.Single(result.GeneratedSources);
@@ -91,42 +69,127 @@ public static class ProjectAudioBuses
     }
 
     /// Without a RootNamespace the generated class still has to land somewhere
-    /// that compiles, and the file name is matched on its own, not on the tail
-    /// of a longer one.
+    /// that compiles. The assets glob brings in every other `.acaciadata`, so the
+    /// settings are matched on their project path, not on the tail of a longer
+    /// name or the same name in another folder.
     [Fact]
     public void AudioBusesGenerator_FallsBackToTheGeneratedNamespaceAndIgnoresOtherFiles()
     {
         GeneratorRunResult result = RunAudioBusesGenerator(
             null,
-            new InMemoryAdditionalText("/game/settings/project/audio_mixer.toml", DefaultBusGraph),
-            new InMemoryAdditionalText("/game/settings/project/legacy_audio_mixer.toml", """
+            new InMemoryAdditionalText(AudioMixerPath, DefaultBusGraph()),
+            new InMemoryAdditionalText("/game/settings/project/legacy_audio_mixer.acaciadata", """
 [[buses]]
 name = "Rogue"
 id = 77
+"""),
+            new InMemoryAdditionalText("/game/assets/audio_mixer.acaciadata", """
+[[buses]]
+name = "Stray"
+id = 78
 """));
 
         GeneratedSourceResult generated = Assert.Single(result.GeneratedSources);
         string source = generated.SourceText.ToString();
         Assert.Contains("namespace Acacia.Generated;", source);
         Assert.DoesNotContain("Rogue", source);
+        Assert.DoesNotContain("Stray", source);
     }
 
-    /// The scaffold only writes the graph for templates that enable audio, so a
-    /// settings file without buses must leave the namespace untouched rather
-    /// than plant an empty class in it.
+    /// The scaffold only writes the settings for templates that enable audio, so
+    /// a project without them must leave the namespace untouched rather than
+    /// plant an empty class in it.
     [Fact]
-    public void AudioBusesGenerator_EmitsNothingWithoutBuses()
+    public void AudioBusesGenerator_EmitsNothingWithoutSettings()
     {
-        GeneratorRunResult result = RunAudioBusesGenerator(
-            "MyGame",
-            new InMemoryAdditionalText("/game/settings/project/audio_mixer.toml", """
-[[retired_buses]]
-id = 9
-name = "Ambience"
-"""));
+        GeneratorRunResult result = RunAudioBusesGenerator("MyGame");
 
         Assert.Empty(result.GeneratedSources);
         Assert.Empty(result.Diagnostics);
+    }
+
+    /// Settings that never mention buses run on the runtime's default mixer, so
+    /// the constants must name those buses at the ids the mixer gives them.
+    [Fact]
+    public void AudioBusesGenerator_NamesTheRuntimeDefaultsWithoutABusesKey()
+    {
+        string source = GeneratedBuses("""
+type = "AudioMixerSettings"
+sample_rate = 48000
+
+[[retired_buses]]
+id = 9
+name = "Ambience"
+""");
+
+        Assert.Contains("public static AudioBusId Master => new(0u);", source);
+        Assert.Contains("public static AudioBusId Music => new(1u);", source);
+        Assert.Contains("public static AudioBusId Sfx => new(2u);", source);
+        Assert.Contains("public static AudioBusId Voice => new(3u);", source);
+        Assert.Contains("public static AudioBusId Ui => new(4u);", source);
+    }
+
+    /// An empty list is a mixer with no buses of its own, which still has a root.
+    [Fact]
+    public void AudioBusesGenerator_NamesOnlyMasterForAnEmptyBusList()
+    {
+        string source = GeneratedBuses("""
+type = "AudioMixerSettings"
+buses = []
+""");
+
+        Assert.Contains("public static AudioBusId Master => new(0u);", source);
+        Assert.DoesNotContain("Music", source);
+    }
+
+    /// A bus without an id takes the mixer's next free one in document order.
+    /// Retired ids count as taken wherever they are declared.
+    [Fact]
+    public void AudioBusesGenerator_AssignsFreeIdsSkippingClaimedAndRetired()
+    {
+        string source = GeneratedBuses("""
+[[buses]]
+name = "Alpha"
+
+[[buses]]
+name = "Bravo"
+id = 2
+
+[[buses]]
+name = "Charlie"
+
+[[retired_buses]]
+id = 3
+name = "Ambience"
+
+[[buses]]
+name = "Delta"
+""");
+
+        Assert.Contains("public static AudioBusId Master => new(0u);", source);
+        Assert.Contains("public static AudioBusId Alpha => new(1u);", source);
+        Assert.Contains("public static AudioBusId Bravo => new(2u);", source);
+        Assert.Contains("public static AudioBusId Charlie => new(4u);", source);
+        Assert.Contains("public static AudioBusId Delta => new(5u);", source);
+    }
+
+    /// Renaming or reordering buses that carry an id leaves every other constant
+    /// where it was, which is why the scaffold writes them explicitly.
+    [Fact]
+    public void AudioBusesGenerator_KeepsExplicitIdsThroughRenameAndReorder()
+    {
+        string source = GeneratedBuses("""
+[[buses]]
+name = "Effects"
+id = 2
+
+[[buses]]
+name = "Music"
+id = 1
+""");
+
+        Assert.Contains("public static AudioBusId Music => new(1u);", source);
+        Assert.Contains("public static AudioBusId Effects => new(2u);", source);
     }
 
     [Theory]
@@ -134,92 +197,65 @@ name = "Ambience"
     [InlineData("UI", "Ui")]
     [InlineData("SFX", "Sfx")]
     [InlineData("in-game_dialogue", "InGameDialogue")]
-    [InlineData("Master", "Master")]
     public void AudioBusesGenerator_PascalCasesBusNames(string busName, string expectedProperty)
     {
         GeneratorRunResult result = RunAudioBusesGenerator(
             "MyGame",
-            new InMemoryAdditionalText("/game/settings/project/audio_mixer.toml", $"""
+            new InMemoryAdditionalText(AudioMixerPath, $"""
 [[buses]]
 name = "{busName}"
-id = 0
+id = 1
 """));
 
         Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
-        Assert.Contains($"public static AudioBusId {expectedProperty} => new(0u);", source);
+        Assert.Contains($"public static AudioBusId {expectedProperty} => new(1u);", source);
         Assert.Contains(
             $"public static AudioBus {expectedProperty}Bus => AudioMixer.GetBus({expectedProperty});",
             source);
     }
 
     [Fact]
-    public void AudioBusesGenerator_ReportsBusesWithoutANameOrAnId()
+    public void AudioBusesGenerator_ReportsBusesWithoutAUsableName()
     {
-        GeneratorRunResult missingName = RunAudioBusesGenerator(
-            "MyGame",
-            new InMemoryAdditionalText("/game/settings/project/audio_mixer.toml", """
+        Assert.Contains("requires a string 'name'", ReportedError("""
 [[buses]]
-id = 0
+id = 1
 """));
-        Assert.Contains(missingName.Diagnostics, diagnostic => diagnostic.Id == "ACACIA501");
-
-        GeneratorRunResult missingId = RunAudioBusesGenerator(
-            "MyGame",
-            new InMemoryAdditionalText("/game/settings/project/audio_mixer.toml", """
-[[buses]]
-name = "Master"
-"""));
-        Assert.Contains(missingId.Diagnostics, diagnostic => diagnostic.Id == "ACACIA501");
 
         // A name of pure punctuation parses but names no property.
-        GeneratorRunResult unnameable = RunAudioBusesGenerator(
-            "MyGame",
-            new InMemoryAdditionalText("/game/settings/project/audio_mixer.toml", """
+        Assert.Contains("generates no C# property name", ReportedError("""
 [[buses]]
 name = "--"
-id = 0
+id = 1
 """));
-        Assert.Contains(unnameable.Diagnostics, diagnostic => diagnostic.Id == "ACACIA501");
     }
 
     [Fact]
     public void AudioBusesGenerator_ReportsDuplicateIds()
     {
-        GeneratorRunResult result = RunAudioBusesGenerator(
-            "MyGame",
-            new InMemoryAdditionalText("/game/settings/project/audio_mixer.toml", """
-[[buses]]
-name = "Master"
-id = 0
-
+        Assert.Contains("declared more than once", ReportedError("""
 [[buses]]
 name = "Music"
-id = 0
-"""));
+id = 1
 
-        Diagnostic diagnostic = Assert.Single(result.Diagnostics, item => item.Id == "ACACIA501");
-        Assert.Contains("declared more than once", diagnostic.GetMessage());
+[[buses]]
+name = "SFX"
+id = 1
+"""));
     }
 
-    /// The project range stops at 9999; above it the ids belong to the engine.
-    [Fact]
-    public void AudioBusesGenerator_ReportsIdsOutsideTheProjectRange()
+    /// Id 0 is Master's. Above 9999 the ids belong to the engine.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(10000)]
+    public void AudioBusesGenerator_ReportsIdsOutsideTheProjectRange(int id)
     {
-        GeneratorRunResult result = RunAudioBusesGenerator(
-            "MyGame",
-            new InMemoryAdditionalText("/game/settings/project/audio_mixer.toml", """
-[[buses]]
-name = "Master"
-id = 0
-
+        Assert.Contains("outside the project range", ReportedError($"""
 [[buses]]
 name = "Overflow"
-id = 10000
+id = {id}
 """));
-
-        Diagnostic diagnostic = Assert.Single(result.Diagnostics, item => item.Id == "ACACIA501");
-        Assert.Contains("outside the project range", diagnostic.GetMessage());
     }
 
     /// Two names that differ only in punctuation or case collapse onto one
@@ -227,20 +263,59 @@ id = 10000
     [Fact]
     public void AudioBusesGenerator_ReportsDuplicateGeneratedPropertyNames()
     {
-        GeneratorRunResult result = RunAudioBusesGenerator(
-            "MyGame",
-            new InMemoryAdditionalText("/game/settings/project/audio_mixer.toml", """
+        Assert.Contains("generated more than once", ReportedError("""
 [[buses]]
 name = "Ambience"
-id = 0
+id = 1
 
 [[buses]]
 name = "ambience"
-id = 1
+id = 2
 """));
+    }
 
-        Diagnostic diagnostic = Assert.Single(result.Diagnostics, item => item.Id == "ACACIA501");
-        Assert.Contains("generated more than once", diagnostic.GetMessage());
+    /// The root is implicit: the runtime refuses a declared Master, so a graph
+    /// that compiled here would fail when the mixer loaded it.
+    [Fact]
+    public void AudioBusesGenerator_ReportsADeclaredMaster()
+    {
+        Assert.Contains("reserved for the root", ReportedError("""
+[[buses]]
+name = "Master"
+id = 0
+"""));
+    }
+
+    [Fact]
+    public void AudioBusesGenerator_ReportsAnActiveBusOnARetiredId()
+    {
+        Assert.Contains("uses retired id 2", ReportedError("""
+[[retired_buses]]
+id = 2
+
+[[buses]]
+name = "Music"
+id = 2
+"""));
+    }
+
+    [Fact]
+    public void AudioBusesGenerator_ReportsARetiredBusWithoutAnId()
+    {
+        Assert.Contains("requires an integer 'id'", ReportedError("""
+[[retired_buses]]
+name = "Ambience"
+"""));
+    }
+
+    /// The line reader cannot see into an inline array, and silently falling back
+    /// to the defaults would name buses the mixer does not have.
+    [Theory]
+    [InlineData("buses = [{ name = \"Music\", id = 1 }]", "buses")]
+    [InlineData("retired_buses = [{ id = 2 }]", "retired_buses")]
+    public void AudioBusesGenerator_ReportsNonEmptyInlineArrays(string line, string table)
+    {
+        Assert.Contains($"[[{table}]] tables", ReportedError(line));
     }
 
     [Fact]
@@ -252,10 +327,29 @@ id = 1
         GeneratorRunResult result = RunAudioBusesGenerator(
             "MyGame",
             references,
-            new InMemoryAdditionalText("/game/settings/project/audio_mixer.toml", DefaultBusGraph));
+            new InMemoryAdditionalText(AudioMixerPath, DefaultBusGraph()));
 
         Assert.Empty(result.GeneratedSources);
         Assert.Empty(result.Diagnostics);
+    }
+
+    private static string GeneratedBuses(string settings)
+    {
+        GeneratorRunResult result = RunAudioBusesGenerator(
+            "MyGame",
+            new InMemoryAdditionalText(AudioMixerPath, settings));
+
+        Assert.Empty(result.Diagnostics);
+        return Assert.Single(result.GeneratedSources).SourceText.ToString();
+    }
+
+    private static string ReportedError(string settings)
+    {
+        GeneratorRunResult result = RunAudioBusesGenerator(
+            "MyGame",
+            new InMemoryAdditionalText(AudioMixerPath, settings));
+
+        return Assert.Single(result.Diagnostics, item => item.Id == "ACACIA501").GetMessage();
     }
 
     private static GeneratorRunResult RunAudioBusesGenerator(

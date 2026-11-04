@@ -1,0 +1,25 @@
+type = "AudioMixerSettings"
+sample_rate = 48000
+buffer_size = 512
+physical_voices = 64
+virtual_voices = 512
+command_queue_capacity = 4096
+speed_of_sound = 343.0
+
+# Master is the implicit root at id 0. Explicit ids keep generated constants and
+# event routing stable when a bus is renamed or reordered.
+[[buses]]
+name = "Music"
+id = 1
+
+[[buses]]
+name = "SFX"
+id = 2
+
+[[buses]]
+name = "Voice"
+id = 3
+
+[[buses]]
+name = "UI"
+id = 4

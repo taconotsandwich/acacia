@@ -63,7 +63,9 @@ impl GraphLayout {
             if bus.effects.len() > MAX_EFFECTS {
                 return Err(invalid("bus exceeds eight effect slots"));
             }
-            while config.buses.iter().any(|b| b.id == Some(next_id)) {
+            while config.buses.iter().any(|b| b.id == Some(next_id))
+                || config.retired_buses.iter().any(|b| b.id == next_id)
+            {
                 next_id += 1;
             }
             let id = bus.id.unwrap_or_else(|| {
