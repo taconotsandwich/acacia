@@ -1,4 +1,5 @@
 mod catalog;
+mod claims;
 mod compile;
 mod regions;
 mod schema;
@@ -31,7 +32,7 @@ const MANIFEST: &str = r#"{
       {"name": "Active", "kind": "bool", "required": false, "default": true},
       {"name": "Count", "kind": "int", "required": false, "default": 3},
       {"name": "Graph", "kind": "assetRef",
-       "assetType": "Acacia.Engine.Behavior.BehaviorGraphAsset", "required": true},
+       "assetType": "BehaviorGraphAsset", "required": true},
       {"name": "Label", "kind": "string", "required": true},
       {"name": "Mode", "kind": "enum", "enumType": "Game.Mode",
        "values": ["Fast", "Slow"], "required": false, "default": "Slow"},

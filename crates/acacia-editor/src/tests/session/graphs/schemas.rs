@@ -87,6 +87,7 @@ fn schema() -> GraphSchema {
                 choices: Vec::new(),
                 blank: None,
                 element: None,
+                choice_source: None,
             }],
         ),
         kind(
@@ -131,6 +132,7 @@ fn schema() -> GraphSchema {
                 ],
                 blank: None,
                 element: None,
+                choice_source: None,
             }],
         ),
     ];

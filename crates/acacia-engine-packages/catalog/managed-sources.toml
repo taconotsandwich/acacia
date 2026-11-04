@@ -304,6 +304,7 @@ files = [
   "Animation3D/Tasks/PoseObserveTasks.cs",
   "Animation3D/Tasks/PoseParameterTasks.cs",
   "Animation3D/Tasks/PosePlaybackTasks.cs",
+  "Animation3D/Tasks/PoseTaskChoices.cs",
 ]
 
 [[projects.groups]]

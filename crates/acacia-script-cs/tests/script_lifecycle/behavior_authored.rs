@@ -10,10 +10,15 @@ use acacia_behavior::authoring::{
 use acacia_graph::{
     DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext,
     GraphCompiler, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphListValue, GraphNode,
-    GraphSchema, GraphSchemaProvider, GraphTargetProfile, GraphValue, NodeId, descriptor,
+    GraphSchema, GraphSchemaProvider, GraphTargetProfile, GraphValue, NodeId, PropertyDescriptor,
+    descriptor,
 };
 
 const HOLD: &str = "script-test.hold";
+const REPORT_FAILURE: &str = "script-test.report-failure";
+const SET_FLOAT: &str = "acacia.animation3d.set-float";
+const PLAY_MONTAGE: &str = "acacia.animation3d.play-montage";
+const PLAY_SPRITE_CLIP: &str = "acacia.animation2d.play-sprite-clip";
 const ATTACK_PRESSED: i32 = 1;
 const FINISH: u64 = 99;
 const QUEUED: i32 = 0;
@@ -316,4 +321,94 @@ fn agent_brain_refuses_an_authored_task_nothing_declares() {
         "a graph that does not bind must not run"
     );
     assert_eq!(brain.native_instances(), 0);
+}
+
+/// The expected asset type of a task's asset field, as the woven manifest gave it to the schema.
+fn expected_asset(property: &PropertyDescriptor) -> String {
+    let Some(GraphValue::Asset(asset)) = &property.blank else {
+        panic!("{:?} is no asset field", property.reference);
+    };
+    let expected = asset.expected.as_ref().expect("the field expects a type");
+    expected.key.to_string()
+}
+
+#[test]
+fn engine_animation_tasks_declare_their_bindings_through_the_woven_manifest() {
+    let (assembly_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let author = Author::new(&assembly_dll);
+    let property = |task: &str, field: &str| {
+        let kind = author
+            .schema
+            .node_kind(&key(&task_kind(task)).key)
+            .unwrap_or_else(|| panic!("the manifest declares {task}"));
+        let field = format!("{}{field}", Keys::TASK_FIELD_PREFIX);
+        kind.properties
+            .iter()
+            .find(|property| property.reference.key.as_str() == field)
+            .unwrap_or_else(|| panic!("{task} declares {field}"))
+            .clone()
+    };
+
+    let parameter = property(SET_FLOAT, "Parameter");
+    let source = parameter.choice_source.expect("the parameter is sourced");
+    assert_eq!(source.domain, "acacia.animation3d");
+    assert_eq!(source.source, "parameters");
+    assert_eq!(source.filter.as_deref(), Some("float"));
+    assert_eq!(
+        source.from,
+        [key(&format!("{}Graph", Keys::TASK_FIELD_PREFIX)).key]
+    );
+    assert_eq!(
+        expected_asset(&property(SET_FLOAT, "Graph")),
+        "acacia.animation3d.animationgraph"
+    );
+    assert_eq!(
+        expected_asset(&property(PLAY_MONTAGE, "Montage")),
+        "acacia.animation3d.montage"
+    );
+    assert_eq!(
+        expected_asset(&property(PLAY_SPRITE_CLIP, "Clip")),
+        "acacia.animation2d.spriteanimationclip"
+    );
+}
+
+/// The authored config reaches the real task through its manifest and bytes: its
+/// target names nothing bound, so the task fails with that number, and the
+/// authored failure transition leaves for a state that reads why.
+#[test]
+fn an_authored_animation_task_that_fails_takes_its_failure_transition() {
+    let (assembly_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let runtime = shared_host().runtime();
+    let mut author = Author::new(&assembly_dll);
+    let root = author.add(Keys::NODE_ROOT, None);
+    let machine = author.named(Keys::NODE_FSM, root, "Main");
+    let (driving, driving_tree) = author.state(machine, "Driving", "DrivingTree", None);
+    author.set(driving, Keys::PROPERTY_INITIAL, GraphValue::Bool(true));
+    let set_float = author.add(&task_kind(SET_FLOAT), Some(driving_tree));
+    let field = |name: &str| format!("{}{name}", Keys::TASK_FIELD_PREFIX);
+    author.set(set_float, &field("Target"), GraphValue::U64(7));
+    author.set(set_float, &field("Parameter"), text("speed"));
+    author.set(set_float, &field("Value"), GraphValue::F64(1.5));
+    let (failed, failed_tree) = author.state(machine, "Failed", "FailedTree", None);
+    author.add(&task_kind(REPORT_FAILURE), Some(failed_tree));
+    let failure = GraphValue::Enum(key(Keys::STATUS_FAILURE).key);
+    author.transition(driving, failed, Keys::PROPERTY_ON_STATUS, failure);
+    load_for_the_next_brain(runtime, &assembly_dll, &compiled(&author.document));
+
+    let mut brain = Brain::created_by(runtime, &assembly_dll, "CreateAuthoredBehaviorBrain");
+    let mut events = Vec::new();
+    for _ in 0..4 {
+        events.extend(brain.update());
+    }
+    let events = shapes(&events);
+    assert!(
+        events.contains(&"task:acacia.animation3d.set-float:Completed:Failure"),
+        "{events:?}"
+    );
+    assert!(
+        events.contains(&"reported:Animator target 7 is not bound."),
+        "{events:?}"
+    );
 }

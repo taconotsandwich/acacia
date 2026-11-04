@@ -60,6 +60,7 @@ fn snapshot_projection_gives_the_fields_its_schema_declares_rows_and_room() {
         choices,
         blank: None,
         element: None,
+        choice_source: None,
     };
     let kind = NodeKindDescriptor {
         reference: node.kind.clone(),
@@ -152,6 +153,7 @@ fn snapshot_projection_gives_a_declared_blank_an_empty_row_without_touching_the_
         choices: Vec::new(),
         blank: Some(blank),
         element: None,
+        choice_source: None,
     };
     let kind = NodeKindDescriptor {
         reference: node.kind.clone(),

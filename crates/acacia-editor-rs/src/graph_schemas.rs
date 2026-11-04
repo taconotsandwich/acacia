@@ -5,6 +5,7 @@
 use acacia_graph::{ConnectionEnd, GraphDiagnostics, GraphDocument, GraphSchemaProvider, PortId};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::path::PathBuf;
 
 use crate::{plugins::PluginScope, session::catch_callback};
 
@@ -86,6 +87,19 @@ pub(crate) fn validate(plugins: &PluginScope, arguments: &Value) -> Result<Value
         Ok(diagnostics)
     })?;
     serde_json::to_value(diagnostics).map_err(|error| error.to_string())
+}
+
+/// What a domain's editor reads from the named files for a sourced property.
+pub(crate) fn property_choices(plugins: &PluginScope, arguments: &Value) -> Result<Value, String> {
+    let provider = provider(plugins, arguments)?;
+    let source = arguments["source"]
+        .as_str()
+        .ok_or("Missing choice source")?;
+    let filter = arguments["filter"].as_str();
+    let files = Vec::<PathBuf>::deserialize(&arguments["files"])
+        .map_err(|error| format!("Invalid choice files: {error}"))?;
+    let choices = catch_callback(|| provider.property_choices(source, filter, &files))?;
+    serde_json::to_value(choices).map_err(|error| error.to_string())
 }
 
 fn provider(

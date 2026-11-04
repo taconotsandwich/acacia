@@ -105,6 +105,14 @@ public class BehaviorTaskGeneratorTests
         { "ACACIA207", $"[System.Flags] public enum Mask {{ A = 1 }} public readonly record struct Bad(Mask X); [BehaviorTaskType(\"a.b\")] public sealed class FlagsTask : BehaviorTask<Bad> {{ {Tick} }}" },
         { "ACACIA207", $"public readonly record struct Slot(int Value); public readonly record struct Bad(Slot X); [BehaviorTaskType(\"a.b\")] public sealed class WrongSlotTask : BehaviorTask<Bad> {{ {Tick} }}" },
         { "ACACIA208", $"public readonly record struct Bad(float X = float.NaN); [BehaviorTaskType(\"a.b\")] public sealed class NanTask : BehaviorTask<Bad> {{ {Tick} }}" },
+        { "ACACIA206", $"public readonly record struct Bad([BehaviorTaskChoices(\"d\", \"s\")] string X); [BehaviorTaskType(\"a.b\")] public sealed class NoSourceFieldTask : BehaviorTask<Bad> {{ {Tick} }}" },
+        { "ACACIA206", $"public readonly record struct Bad([BehaviorTaskChoices(\"d\", \"s\", nameof(Y))] string X, string Y = \"\"); [BehaviorTaskType(\"a.b\")] public sealed class SourceNotAnAssetTask : BehaviorTask<Bad> {{ {Tick} }}" },
+        { "ACACIA206", $"public readonly record struct Bad([BehaviorTaskChoices(\"d\", \"s\", nameof(Y), Filter = \"f\", FilterFrom = nameof(Y))] string X, AssetRef<BehaviorGraphAsset> Y = default); [BehaviorTaskType(\"a.b\")] public sealed class TwoFiltersTask : BehaviorTask<Bad> {{ {Tick} }}" },
+        { "ACACIA206", $"public readonly record struct Bad([BehaviorTaskChoices(\"d\", \"s\", nameof(Y), FilterFrom = \"Nope\")] string X, AssetRef<BehaviorGraphAsset> Y = default); [BehaviorTaskType(\"a.b\")] public sealed class FilterFromNothingTask : BehaviorTask<Bad> {{ {Tick} }}" },
+        { "ACACIA206", $"public readonly record struct Bad([BehaviorTaskClaim(\"g\", With = new[] {{ \"Nope\" }})] string X); [BehaviorTaskType(\"a.b\")] public sealed class ClaimWithNothingTask : BehaviorTask<Bad> {{ {Tick} }}" },
+        { "ACACIA206", $"public readonly record struct Bad([BehaviorTaskClaim(\"g\", HeldWhile = nameof(X))] string X); [BehaviorTaskType(\"a.b\")] public sealed class HalfHeldTask : BehaviorTask<Bad> {{ {Tick} }}" },
+        { "ACACIA206", $"public enum Mode {{ A }} public readonly record struct Bad([BehaviorTaskClaim(\"g\", HeldWhile = nameof(M), HeldValue = \"Nope\")] string X, Mode M = Mode.A); [BehaviorTaskType(\"a.b\")] public sealed class HeldByNoMemberTask : BehaviorTask<Bad> {{ {Tick} }}" },
+        { "ACACIA206", $"public readonly record struct Bad([BehaviorTaskClaim(\"g\", ZeroIsFree = true)] string X); [BehaviorTaskType(\"a.b\")] public sealed class ZeroOnTextTask : BehaviorTask<Bad> {{ {Tick} }}" },
     };
 
     [Theory]
@@ -126,6 +134,62 @@ public class BehaviorTaskGeneratorTests
 
         Assert.Equal("{\"schemaVersion\":1,\"tasks\":[],\"leaves\":[]}", ManifestJson(result));
         Assert.Null(Generated(result, "BehaviorTaskRegistration.g.cs"));
+    }
+
+    [Fact]
+    public void TheManifest_CarriesWhatAFieldDeclaresForTheEditor()
+    {
+        (GeneratorDriverRunResult result, Compilation output) = Run($$"""
+            namespace Game
+            {
+                public enum Completion { Immediately, WhenFinished }
+                public readonly record struct Slot(uint Value);
+
+                [AssetCatalogType("game.catalog.montage")]
+                public sealed class MontageLike : Asset { }
+
+                [BehaviorTaskType("game.bind")]
+                public sealed class BindTask : BehaviorTask<BindTask.Config>
+                {
+                    public readonly record struct Config(
+                        [BehaviorTaskChoices("game.domain", "parameters", nameof(Montage), nameof(Fallback), Filter = "float")]
+                        string Parameter,
+                        [BehaviorTaskChoices("game.domain", "states", nameof(Montage), FilterFrom = nameof(Parameter))]
+                        string State,
+                        [BehaviorTaskClaim("montage", With = new[] { nameof(Target) })]
+                        AssetRef<MontageLike> Montage = default,
+                        AssetRef<BehaviorGraphAsset> Fallback = default,
+                        Slot Target = default,
+                        [BehaviorTaskClaim("playback-key", ZeroIsFree = true, HeldWhile = nameof(Completion), HeldValue = nameof(Game.Completion.WhenFinished))]
+                        Slot Key = default,
+                        Completion Completion = Completion.WhenFinished);
+                    {{Tick}}
+                }
+            }
+            """);
+
+        Assert.Empty(result.Diagnostics);
+        AssertCompiles(output);
+        using JsonDocument manifest = JsonDocument.Parse(ManifestJson(result));
+        Dictionary<string, JsonElement> fields = manifest.RootElement.GetProperty("tasks")[0].GetProperty("fields")
+            .EnumerateArray()
+            .ToDictionary(field => field.GetProperty("name").GetString()!);
+
+        Assert.Equal("game.catalog.montage", fields["Montage"].GetProperty("assetType").GetString());
+        Assert.Equal(
+            """{"domain":"game.domain","source":"parameters","from":["Montage","Fallback"],"filter":"float"}""",
+            fields["Parameter"].GetProperty("choices").GetRawText());
+        Assert.Equal(
+            """{"domain":"game.domain","source":"states","from":["Montage"],"filterFrom":"Parameter"}""",
+            fields["State"].GetProperty("choices").GetRawText());
+        Assert.Equal(
+            """{"group":"montage","with":["Target"]}""",
+            fields["Montage"].GetProperty("claim").GetRawText());
+        Assert.Equal(
+            """{"group":"playback-key","heldWhile":"Completion","heldValue":"WhenFinished","zeroIsFree":true}""",
+            fields["Key"].GetProperty("claim").GetRawText());
+        Assert.False(fields["Fallback"].TryGetProperty("choices", out _));
+        Assert.False(fields["Fallback"].TryGetProperty("claim", out _));
     }
 
     [Fact]
@@ -181,7 +245,7 @@ public class BehaviorTaskGeneratorTests
             play.GetProperty("fields").EnumerateArray().Select(field => field.GetProperty("name").GetString()));
 
         Assert.Equal("assetRef", fields["Clip"].GetProperty("kind").GetString());
-        Assert.Equal("Acacia.Engine.Behavior.BehaviorGraphAsset", fields["Clip"].GetProperty("assetType").GetString());
+        Assert.Equal("BehaviorGraphAsset", fields["Clip"].GetProperty("assetType").GetString());
         Assert.True(fields["Clip"].GetProperty("required").GetBoolean());
         Assert.False(fields["Clip"].TryGetProperty("default", out _));
         Assert.Equal("identifier", fields["Target"].GetProperty("kind").GetString());

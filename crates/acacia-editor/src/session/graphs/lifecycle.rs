@@ -76,11 +76,18 @@ impl EditorSession {
         let Some(target) = graph.node(node_id) else {
             return Vec::new();
         };
+        let declared = self
+            .graph
+            .schemas
+            .declared_property(graph, target, &property_key);
+        if let Some((declared, source)) =
+            declared.and_then(|declared| Some((declared, declared.choice_source.as_ref()?)))
+        {
+            return self.sourced_options(target, declared, source);
+        }
         enum_options(
             target.properties.get(&property_key),
-            self.graph
-                .schemas
-                .declared_property(graph, target, &property_key),
+            declared,
             graph
                 .nodes
                 .iter()

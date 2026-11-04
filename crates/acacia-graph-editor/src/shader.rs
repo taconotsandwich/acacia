@@ -208,6 +208,7 @@ fn constant(
             choices: Vec::new(),
             blank: None,
             element: None,
+            choice_source: None,
         }],
     )
 }

@@ -20,6 +20,8 @@ mod hierarchy;
 mod navigation;
 #[path = "graph/parity.rs"]
 mod parity;
+#[path = "graph/sourced.rs"]
+mod sourced;
 #[path = "graph/zoom.rs"]
 mod zoom;
 

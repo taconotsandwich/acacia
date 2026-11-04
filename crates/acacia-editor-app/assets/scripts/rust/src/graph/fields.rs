@@ -11,7 +11,7 @@ use acacia_editor_host::{
     session_thread::SessionHandle,
 };
 use acacia_ui::script::UiActionEvent;
-use acacia_ui_api::{UiActionPayloadData, UiElementId};
+use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase};
 
 use super::{
     Graph,
@@ -96,5 +96,22 @@ impl Graph {
         Some(commit_edit(target, session, move |session, target| {
             commands::edit_list(session, &target.owner, &target.property, operation)
         }))
+    }
+
+    /// A press on an asset row's open button: the asset it references, shown in Assets.
+    pub(super) fn handle_open(
+        &self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), String>> {
+        if event.authored_id() != "graph-property-open"
+            || event.what() != (UiEventId::Command, UiEventPhase::End)
+        {
+            return None;
+        }
+        let asset = self.shown_property(event)?.0.value.clone();
+        Some(crate::actions::result(
+            session.command(move |session| session.select_asset(&asset))?,
+        ))
     }
 }

@@ -124,6 +124,7 @@
         <toggle id="graph-property-toggle" focusable="false" data-bind-visible="$item.toggle" data-bind-checked="$item.checked"></toggle>
         <button id="graph-property-enum" class="graph-enum" data-action="graph-property-enum" data-bind-visible="$item.enum" focusable="false"><label data-bind-text="$item.value"></label><img src="project://assets/ui/icons/chevron-down.png"></button>
         <button id="graph-property-asset" class="graph-enum" data-action="graph-property-asset" data-bind-visible="$item.asset" focusable="false"><label id="graph-property-reference" data-bind-text="$item.reference"></label><img src="project://assets/ui/icons/chevron-down.png"></button>
+        <button id="graph-property-open" class="graph-list-button" data-action="graph-property-open" data-bind-visible="$item.has-open" focusable="false"><img src="project://assets/ui/icons/arrow-top-right-on-square.png"><ui-use component="tooltip" text="Show in Assets"></ui-use></button>
         <input id="graph-property-0" class="graph-channel" data-bind-visible="$item.vector" data-bind-value="$item.x">
         <input id="graph-property-1" class="graph-channel" data-bind-visible="$item.vector" data-bind-value="$item.y">
         <input id="graph-property-2" class="graph-channel" data-bind-visible="$item.z-visible" data-bind-value="$item.z">

@@ -3,6 +3,7 @@
 //! scripts declare, and the graphs a new asset can start as. Diagnostics follow
 //! the domain's own compiler, plus what only the task catalog knows.
 
+mod claims;
 mod nodes;
 mod tasks;
 mod templates;

@@ -87,6 +87,7 @@ fn blend_node() -> NodeKindDescriptor {
                 ],
                 blank: None,
                 element: None,
+                choice_source: None,
             },
             PropertyDescriptor {
                 reference: descriptor("acacia.test.property.label").unwrap(),
@@ -97,6 +98,7 @@ fn blend_node() -> NodeKindDescriptor {
                 choices: Vec::new(),
                 blank: None,
                 element: None,
+                choice_source: None,
             },
         ],
         capabilities: NodeCapabilities::SELECTABLE | NodeCapabilities::MOVABLE,

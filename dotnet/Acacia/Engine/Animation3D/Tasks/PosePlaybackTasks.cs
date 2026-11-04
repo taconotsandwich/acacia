@@ -74,8 +74,10 @@ public sealed class PlayMontageTask : BehaviorTask<PlayMontageTask.Config>
     /// <param name="Completion">How long the task stays running.</param>
     /// <param name="OnExit">How the montage leaves when the task ends first.</param>
     public readonly record struct Config(
+        [BehaviorTaskClaim("montage", With = new[] { nameof(Target) }, HeldWhile = nameof(Completion), HeldValue = nameof(AnimationTaskCompletion.WhenFinished))]
         AssetRef<MontageAsset> Montage,
         AnimatorTarget Target = default,
+        [BehaviorTaskClaim(AnimationTasks.PlaybackKeyClaim, ZeroIsFree = true, HeldWhile = nameof(Completion), HeldValue = nameof(AnimationTaskCompletion.WhenFinished))]
         PlaybackKey Playback = default,
         float Speed = 1f,
         SlotReplacement Replacement = SlotReplacement.BlendOut,
@@ -140,17 +142,23 @@ public sealed class PlayPoseStateTask : BehaviorTask<PlayPoseStateTask.Config>
     /// <param name="Sync">Where the state's clips start.</param>
     /// <param name="Completion">How long the task stays running.</param>
     /// <param name="OnExit">How the state leaves when the task ends first.</param>
+    /// <param name="Graph">The graph whose channels and states the editor offers; the task never reads it.</param>
     public readonly record struct Config(
+        [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.Channels, nameof(Graph))]
+        [BehaviorTaskClaim("pose-channel", With = new[] { nameof(Target) }, HeldWhile = nameof(Completion), HeldValue = nameof(AnimationTaskCompletion.WhenFinished))]
         AnimationNodeId Channel,
+        [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.States, nameof(Graph), FilterFrom = nameof(Channel))]
         AnimationStateIndex State,
         AnimatorTarget Target = default,
+        [BehaviorTaskClaim(AnimationTasks.PlaybackKeyClaim, ZeroIsFree = true, HeldWhile = nameof(Completion), HeldValue = nameof(AnimationTaskCompletion.WhenFinished))]
         PlaybackKey Playback = default,
         float FadeSeconds = 0f,
         AnimationBlendCurve Curve = AnimationBlendCurve.Linear,
         AnimationRestart Restart = AnimationRestart.Restart,
         AnimationSync Sync = AnimationSync.None,
         AnimationTaskCompletion Completion = AnimationTaskCompletion.WhenFinished,
-        PlaybackStop OnExit = PlaybackStop.BlendOut);
+        PlaybackStop OnExit = PlaybackStop.BlendOut,
+        AssetRef<AnimationGraphAsset> Graph = default);
 
     protected override LayerStatus Tick(BehaviorTaskContext context) =>
         _run?.Tick(context) ?? Start(context);
@@ -206,16 +214,21 @@ public sealed class QueuePoseStateTask : BehaviorTask<QueuePoseStateTask.Config>
     /// <param name="Sync">Where the follow-on's clips start.</param>
     /// <param name="Completion">How long the task stays running.</param>
     /// <param name="OnExit">How the follow-on leaves when the task ends first.</param>
+    /// <param name="Graph">The graph whose channels and states the editor offers; the task never reads it.</param>
     public readonly record struct Config(
+        [BehaviorTaskClaim(AnimationTasks.PlaybackKeyClaim, ZeroIsFree = true, HeldWhile = nameof(Completion), HeldValue = nameof(AnimationTaskCompletion.WhenFinished))]
         PlaybackKey Playback,
+        [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.Channels, nameof(Graph))]
         AnimationNodeId Channel,
+        [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.States, nameof(Graph), FilterFrom = nameof(Channel))]
         AnimationStateIndex State,
         float FadeSeconds = 0f,
         AnimationBlendCurve Curve = AnimationBlendCurve.Linear,
         float EarlyFadeSeconds = 0f,
         AnimationSync Sync = AnimationSync.None,
         AnimationTaskCompletion Completion = AnimationTaskCompletion.WhenFinished,
-        PlaybackStop OnExit = PlaybackStop.BlendOut);
+        PlaybackStop OnExit = PlaybackStop.BlendOut,
+        AssetRef<AnimationGraphAsset> Graph = default);
 
     protected override LayerStatus Tick(BehaviorTaskContext context) =>
         _run?.Tick(context) ?? Start(context);

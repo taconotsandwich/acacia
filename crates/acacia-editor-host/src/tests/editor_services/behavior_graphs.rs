@@ -31,7 +31,7 @@ const MANIFEST: &str = r#"{
     "category": "Combat", "tooltip": "Swings",
     "fields": [
       {"name": "Graph", "kind": "assetRef",
-       "assetType": "Acacia.Engine.Behavior.BehaviorGraphAsset", "required": true},
+       "assetType": "BehaviorGraphAsset", "required": true},
       {"name": "Label", "kind": "string", "required": true},
       {"name": "Mode", "kind": "enum", "enumType": "Game.Mode",
        "values": ["Fast", "Slow"], "required": false, "default": "Slow"},

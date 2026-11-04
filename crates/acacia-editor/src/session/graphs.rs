@@ -30,6 +30,8 @@ mod lifecycle;
 mod lists;
 #[path = "graphs/nodes.rs"]
 mod nodes;
+#[path = "graphs/references.rs"]
+mod references;
 #[path = "graphs/regions.rs"]
 mod regions;
 #[path = "graphs/schemas.rs"]
@@ -44,7 +46,7 @@ const GRAPH_REFRESH_HINTS: &[EditorRefreshHint] = &[
     EditorRefreshHint::History,
 ];
 
-pub use schemas::{GraphConnectionProposal, GraphSchemaHooks};
+pub use schemas::{GraphChoiceRequest, GraphConnectionProposal, GraphSchemaHooks};
 
 #[derive(Debug, Default)]
 pub(super) struct GraphDomain {

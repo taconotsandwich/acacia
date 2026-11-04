@@ -66,6 +66,7 @@ fn property(
         choices,
         blank: None,
         element: None,
+        choice_source: None,
     }
 }
 

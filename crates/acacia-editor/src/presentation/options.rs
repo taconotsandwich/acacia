@@ -245,31 +245,31 @@ pub fn filter_assets_by_kind<'a>(
     assets: &'a [AssetEntry],
     asset_kind: &str,
 ) -> Vec<&'a AssetEntry> {
-    let visible = || {
-        assets
-            .iter()
-            .filter(|asset| asset_tree::is_user_visible_path(&asset.path))
-    };
+    assets
+        .iter()
+        .filter(|asset| asset_tree::is_user_visible_path(&asset.path))
+        .filter(|asset| asset_matches_kind(asset, asset_kind))
+        .collect()
+}
+
+/// Whether a reference expecting `asset_kind` can hold `asset`, by the rule
+/// [`filter_assets_by_kind`] describes.
+pub fn asset_matches_kind(asset: &AssetEntry, asset_kind: &str) -> bool {
     if asset_kind.trim().is_empty() {
-        return visible().collect();
+        return true;
     }
     let expected = normalize_asset_kind(asset_kind);
     let wants_any_data = matches!(expected.as_str(), "acaciadata" | "acaciaassetdata");
     let wants_any_material = expected == "material";
-    visible()
-        .filter(|asset| {
-            let asset_kind = normalize_asset_kind(&asset.kind);
-            asset_kind == expected
-                || (wants_any_data
-                    && (asset_kind == "acaciaassetdata" || asset.data_type_name.is_some()))
-                || (wants_any_material && is_material_asset_kind_key(&asset_kind))
-                || asset
-                    .data_type_name
-                    .as_deref()
-                    .map(|name| normalize_asset_kind(name) == expected)
-                    .unwrap_or(false)
-        })
-        .collect()
+    let actual = normalize_asset_kind(&asset.kind);
+    actual == expected
+        || (wants_any_data && (actual == "acaciaassetdata" || asset.data_type_name.is_some()))
+        || (wants_any_material && is_material_asset_kind_key(&actual))
+        || asset
+            .data_type_name
+            .as_deref()
+            .map(|name| normalize_asset_kind(name) == expected)
+            .unwrap_or(false)
 }
 
 fn is_material_asset_kind_key(kind: &str) -> bool {

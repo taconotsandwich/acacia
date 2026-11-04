@@ -201,6 +201,7 @@ fn declared_list_schema(key: &str, default: GraphValue) -> GraphSchema {
         choices: Vec::new(),
         blank: None,
         element: None,
+        choice_source: None,
     });
     GraphSchema {
         domain: descriptor("test.editor.graph").unwrap(),

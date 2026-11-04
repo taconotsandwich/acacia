@@ -133,6 +133,7 @@ fn a_selected_edge_shows_the_fields_its_schema_declares_on_a_card_of_its_own() {
                 choices: Vec::new(),
                 blank: None,
                 element: None,
+                choice_source: None,
             }],
             port_types: Vec::new(),
         }],

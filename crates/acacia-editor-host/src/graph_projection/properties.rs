@@ -163,6 +163,7 @@ pub(super) fn node_property_rows(
     field_rows(
         GraphElementId::Node(node.id),
         node_fields(node, schema),
+        &node.properties,
         layout,
         property_panel_top(node),
     )
@@ -177,6 +178,7 @@ pub(super) fn edge_property_rows(
     field_rows(
         GraphElementId::Edge(edge.id),
         edge_fields(edge, schema),
+        &edge.properties,
         card,
         NODE_HEADER_HEIGHT + 4.0,
     )
@@ -185,6 +187,7 @@ pub(super) fn edge_property_rows(
 fn field_rows(
     owner: GraphElementId,
     fields: Vec<PropertyField<'_>>,
+    properties: &PropertyMap,
     layout: GraphRect,
     top: f32,
 ) -> Vec<GraphPropertyProjection> {
@@ -199,6 +202,9 @@ fn field_rows(
         let mut row = classify_property_row(owner, field.key, &field.value, x, y, width);
         if let Some(declared) = field.declared {
             apply_declared_names(&mut row, declared, &field.value);
+            if row.control_kind == "text" && picks_from_reference(declared, properties) {
+                row.control_kind = "enum";
+            }
         }
         // A list's row counts its elements, and a blank list has none to hide.
         if field.blank && !matches!(field.value.as_ref(), GraphValue::List(_)) {
@@ -215,6 +221,18 @@ fn field_rows(
         }
     }
     rows
+}
+
+/// Whether a field offers what an asset its owner references declares. With no
+/// reference there is nothing to read, so its value stays free text.
+fn picks_from_reference(declared: &PropertyDescriptor, properties: &PropertyMap) -> bool {
+    declared.choice_source.as_ref().is_some_and(|source| {
+        source.from.iter().any(|from| {
+            properties.get(from).is_some_and(|held| {
+                matches!(held, GraphValue::Asset(_)) && !held.is_nil_reference()
+            })
+        })
+    })
 }
 
 /// One element's row. An enum or nested list has no element control of its own,

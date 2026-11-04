@@ -26,6 +26,13 @@ pub(crate) struct GraphEditCommit {
     pub(crate) import_state: GraphImportState,
 }
 
+/// The file a registered asset was authored in, when the open project holds it.
+pub(crate) fn asset_source_file(state: &EditorState, registry_path: &str) -> Option<PathBuf> {
+    let project_dir = open_project_dir_from_state(state).ok()?;
+    let source_path = source_path_from_registry_path(registry_path);
+    resolve_asset_source_file(&project_dir, &source_path).ok()?
+}
+
 pub(crate) fn open_graph_asset_source(
     state: &EditorState,
     asset_id: &str,

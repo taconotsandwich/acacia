@@ -116,7 +116,7 @@ public static partial class ShippedMetadataCompiler
             RequireProperties(
                 field,
                 ["name", "kind", "required"],
-                ["default", "assetType", "enumType", "values", "identifierType"],
+                ["default", "assetType", "enumType", "values", "identifierType", "choices", "claim"],
                 "behavior task field");
             string kind = RequireManifestKey(field, "kind", assemblyIdentity, "behavior task field");
             if (!BehaviorTaskFieldKinds.Contains(kind))

@@ -158,11 +158,14 @@ public sealed class SetPoseFloatTask : SetPoseParameterTask<SetPoseFloatTask.Con
     /// <param name="Value">The value to write.</param>
     /// <param name="Target">The animator to write to.</param>
     /// <param name="Scope">How long the value lasts.</param>
+    /// <param name="Graph">The graph whose float parameters the editor offers; the task never reads it.</param>
     public readonly record struct Config(
+        [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.Parameters, nameof(Graph), Filter = "float")]
         string Parameter,
         float Value,
         AnimatorTarget Target = default,
-        PoseParameterScope Scope = PoseParameterScope.Persist) : IPoseParameterConfig;
+        PoseParameterScope Scope = PoseParameterScope.Persist,
+        AssetRef<AnimationGraphAsset> Graph = default) : IPoseParameterConfig;
 
     private protected override string TaskId => Id;
 
@@ -191,11 +194,14 @@ public sealed class SetPoseBoolTask : SetPoseParameterTask<SetPoseBoolTask.Confi
     /// <param name="Value">The value to write.</param>
     /// <param name="Target">The animator to write to.</param>
     /// <param name="Scope">How long the value lasts.</param>
+    /// <param name="Graph">The graph whose bool parameters the editor offers; the task never reads it.</param>
     public readonly record struct Config(
+        [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.Parameters, nameof(Graph), Filter = "bool")]
         string Parameter,
         bool Value,
         AnimatorTarget Target = default,
-        PoseParameterScope Scope = PoseParameterScope.Persist) : IPoseParameterConfig;
+        PoseParameterScope Scope = PoseParameterScope.Persist,
+        AssetRef<AnimationGraphAsset> Graph = default) : IPoseParameterConfig;
 
     private protected override string TaskId => Id;
 
@@ -221,11 +227,14 @@ public sealed class SetPoseIntTask : SetPoseParameterTask<SetPoseIntTask.Config>
     /// <param name="Value">The value to write.</param>
     /// <param name="Target">The animator to write to.</param>
     /// <param name="Scope">How long the value lasts.</param>
+    /// <param name="Graph">The graph whose int parameters the editor offers; the task never reads it.</param>
     public readonly record struct Config(
+        [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.Parameters, nameof(Graph), Filter = "int")]
         string Parameter,
         int Value,
         AnimatorTarget Target = default,
-        PoseParameterScope Scope = PoseParameterScope.Persist) : IPoseParameterConfig;
+        PoseParameterScope Scope = PoseParameterScope.Persist,
+        AssetRef<AnimationGraphAsset> Graph = default) : IPoseParameterConfig;
 
     private protected override string TaskId => Id;
 
@@ -253,13 +262,16 @@ public sealed class SetPoseVector3Task : SetPoseParameterTask<SetPoseVector3Task
     /// <param name="Z">The value's z.</param>
     /// <param name="Target">The animator to write to.</param>
     /// <param name="Scope">How long the value lasts.</param>
+    /// <param name="Graph">The graph whose vector3 parameters the editor offers; the task never reads it.</param>
     public readonly record struct Config(
+        [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.Parameters, nameof(Graph), Filter = "vector3")]
         string Parameter,
         float X,
         float Y,
         float Z,
         AnimatorTarget Target = default,
-        PoseParameterScope Scope = PoseParameterScope.Persist) : IPoseParameterConfig;
+        PoseParameterScope Scope = PoseParameterScope.Persist,
+        AssetRef<AnimationGraphAsset> Graph = default) : IPoseParameterConfig;
 
     private protected override string TaskId => Id;
 
@@ -288,7 +300,12 @@ public sealed class FirePoseTriggerTask : PoseParameterTask<FirePoseTriggerTask.
 
     /// <param name="Parameter">The parameter's name, as the target's graph declares it.</param>
     /// <param name="Target">The animator to write to.</param>
-    public readonly record struct Config(string Parameter, AnimatorTarget Target = default) : IPoseParameterConfig;
+    /// <param name="Graph">The graph whose trigger parameters the editor offers; the task never reads it.</param>
+    public readonly record struct Config(
+        [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.Parameters, nameof(Graph), Filter = "trigger")]
+        string Parameter,
+        AnimatorTarget Target = default,
+        AssetRef<AnimationGraphAsset> Graph = default) : IPoseParameterConfig;
 
     private protected override string TaskId => Id;
 
@@ -320,7 +337,13 @@ public sealed class BindPoseFloatTask : BindPoseParameterTask<BindPoseFloatTask.
     /// <param name="Parameter">The parameter's name, as the target's graph declares it.</param>
     /// <param name="BlackboardKey">The key holding the value.</param>
     /// <param name="Target">The animator to write to.</param>
-    public readonly record struct Config(string Parameter, string BlackboardKey, AnimatorTarget Target = default) : IPoseParameterConfig;
+    /// <param name="Graph">The graph whose float parameters the editor offers; the task never reads it.</param>
+    public readonly record struct Config(
+        [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.Parameters, nameof(Graph), Filter = "float")]
+        string Parameter,
+        string BlackboardKey,
+        AnimatorTarget Target = default,
+        AssetRef<AnimationGraphAsset> Graph = default) : IPoseParameterConfig;
 
     private protected override string TaskId => Id;
 
@@ -342,7 +365,13 @@ public sealed class BindPoseBoolTask : BindPoseParameterTask<BindPoseBoolTask.Co
     /// <param name="Parameter">The parameter's name, as the target's graph declares it.</param>
     /// <param name="BlackboardKey">The key holding the value.</param>
     /// <param name="Target">The animator to write to.</param>
-    public readonly record struct Config(string Parameter, string BlackboardKey, AnimatorTarget Target = default) : IPoseParameterConfig;
+    /// <param name="Graph">The graph whose bool parameters the editor offers; the task never reads it.</param>
+    public readonly record struct Config(
+        [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.Parameters, nameof(Graph), Filter = "bool")]
+        string Parameter,
+        string BlackboardKey,
+        AnimatorTarget Target = default,
+        AssetRef<AnimationGraphAsset> Graph = default) : IPoseParameterConfig;
 
     private protected override string TaskId => Id;
 
@@ -364,7 +393,13 @@ public sealed class BindPoseIntTask : BindPoseParameterTask<BindPoseIntTask.Conf
     /// <param name="Parameter">The parameter's name, as the target's graph declares it.</param>
     /// <param name="BlackboardKey">The key holding the value.</param>
     /// <param name="Target">The animator to write to.</param>
-    public readonly record struct Config(string Parameter, string BlackboardKey, AnimatorTarget Target = default) : IPoseParameterConfig;
+    /// <param name="Graph">The graph whose int parameters the editor offers; the task never reads it.</param>
+    public readonly record struct Config(
+        [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.Parameters, nameof(Graph), Filter = "int")]
+        string Parameter,
+        string BlackboardKey,
+        AnimatorTarget Target = default,
+        AssetRef<AnimationGraphAsset> Graph = default) : IPoseParameterConfig;
 
     private protected override string TaskId => Id;
 
@@ -386,7 +421,13 @@ public sealed class BindPoseVector3Task : BindPoseParameterTask<BindPoseVector3T
     /// <param name="Parameter">The parameter's name, as the target's graph declares it.</param>
     /// <param name="BlackboardKey">The key holding the value.</param>
     /// <param name="Target">The animator to write to.</param>
-    public readonly record struct Config(string Parameter, string BlackboardKey, AnimatorTarget Target = default) : IPoseParameterConfig;
+    /// <param name="Graph">The graph whose vector3 parameters the editor offers; the task never reads it.</param>
+    public readonly record struct Config(
+        [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.Parameters, nameof(Graph), Filter = "vector3")]
+        string Parameter,
+        string BlackboardKey,
+        AnimatorTarget Target = default,
+        AssetRef<AnimationGraphAsset> Graph = default) : IPoseParameterConfig;
 
     private protected override string TaskId => Id;
 

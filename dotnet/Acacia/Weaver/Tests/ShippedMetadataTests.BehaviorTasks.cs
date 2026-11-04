@@ -93,6 +93,33 @@ public sealed partial class ShippedMetadataTests
     }
 
     [Fact]
+    public void Merge_keeps_what_a_field_declares_for_the_editor()
+    {
+        JsonObject task = TaskRow("bound.task", "Bound.Task");
+        task["fields"]!.AsArray().Add(new JsonObject
+        {
+            ["name"] = "Name",
+            ["kind"] = "string",
+            ["required"] = true,
+            ["choices"] = new JsonObject
+            {
+                ["domain"] = "game.domain",
+                ["source"] = "names",
+                ["from"] = new JsonArray("Clip"),
+            },
+            ["claim"] = new JsonObject { ["group"] = "names" },
+        });
+
+        using JsonDocument merged = JsonDocument.Parse(
+            ShippedMetadataCompiler.Merge([TaskAssembly("BoundTasks", 913, TaskManifest([task]))]).BehaviorTaskManifest);
+
+        JsonElement name = merged.RootElement.GetProperty("tasks")[0].GetProperty("fields")[4];
+        Assert.Equal("names", name.GetProperty("choices").GetProperty("source").GetString());
+        Assert.Equal("Clip", name.GetProperty("choices").GetProperty("from")[0].GetString());
+        Assert.Equal("names", name.GetProperty("claim").GetProperty("group").GetString());
+    }
+
+    [Fact]
     public void Merge_output_does_not_depend_on_assembly_order()
     {
         ShippedAssemblyMetadata first = TaskAssembly("OrderFirst", 904, TaskManifest([TaskRow("b.task", "B.Task")]));

@@ -68,6 +68,9 @@ internal sealed class AnimationTaskState
 
 internal static class AnimationTasks
 {
+    /// <summary>The group a task's playback key claims in, across every animation domain.</summary>
+    internal const string PlaybackKeyClaim = "playback-key";
+
     // Execution ids are per runner, so two brains on one animator could collide on them. The high
     // bit keeps these apart from owner ids a game picks itself.
     private const ulong OwnerSpace = 1UL << 63;

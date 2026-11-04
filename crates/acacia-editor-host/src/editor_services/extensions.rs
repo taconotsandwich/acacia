@@ -387,3 +387,7 @@ mod sprite_milestone_tests;
 #[cfg(all(test, feature = "editor-package-acacia-graph"))]
 #[path = "../tests/editor_services/behavior_inspection.rs"]
 mod behavior_inspection_tests;
+
+#[cfg(all(test, feature = "editor-package-acacia-graph"))]
+#[path = "../tests/editor_services/behavior_animation_bindings.rs"]
+mod behavior_animation_binding_tests;

@@ -83,6 +83,7 @@ fn schema() -> GraphSchema {
                 choices: Vec::new(),
                 blank: None,
                 element: None,
+                choice_source: None,
             }],
             port_types: Vec::new(),
         }],

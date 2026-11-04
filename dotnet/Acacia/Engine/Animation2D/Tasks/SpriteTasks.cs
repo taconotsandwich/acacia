@@ -65,7 +65,9 @@ public sealed class PlaySpriteClipTask : BehaviorTask<PlaySpriteClipTask.Config>
     /// <param name="Completion">How long the task stays running.</param>
     public readonly record struct Config(
         AssetRef<SpriteAnimationClip> Clip,
+        [BehaviorTaskClaim("sprite-animator", HeldWhile = nameof(Completion), HeldValue = nameof(AnimationTaskCompletion.WhenFinished))]
         AnimatorTarget Target = default,
+        [BehaviorTaskClaim(AnimationTasks.PlaybackKeyClaim, ZeroIsFree = true, HeldWhile = nameof(Completion), HeldValue = nameof(AnimationTaskCompletion.WhenFinished))]
         PlaybackKey Playback = default,
         float Speed = 1f,
         SpriteReplacement Replacement = SpriteReplacement.Interrupt,

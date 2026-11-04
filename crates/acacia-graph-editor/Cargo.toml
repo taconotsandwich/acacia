@@ -17,7 +17,7 @@ behavior = [
     "dep:serde_json",
 ]
 # The Animation Graph schema, which the acacia-animation3d package enables.
-animation3d = ["dep:acacia-animation3d", "acacia-animation3d/graph-authoring"]
+animation3d = ["dep:acacia-animation3d", "acacia-animation3d/graph-authoring", "dep:toml"]
 
 [dependencies]
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
@@ -29,9 +29,12 @@ acacia-graph = { path = "../acacia-graph" }
 acacia-shader = { path = "../acacia-shader", features = ["graph-authoring"] }
 base64 = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
+toml = { workspace = true, features = ["parse"], optional = true }
 
 [build-dependencies]
 acacia-editor-build = { path = "../acacia-editor-build" }
 
 [dev-dependencies]
 serde_json.workspace = true
+tempfile.workspace = true
+toml = { workspace = true, features = ["parse", "display"] }

@@ -8,8 +8,8 @@
 use std::sync::Arc;
 
 use acacia_graph::{
-    ConnectionDecision, ConnectionEnd, GraphDiagnostic, GraphDocument, GraphEdge, GraphSchema,
-    PropertyDescriptor, exact_type_connection,
+    ConnectionDecision, ConnectionEnd, GraphChoice, GraphDiagnostic, GraphDocument, GraphEdge,
+    GraphSchema, PropertyDescriptor, exact_type_connection,
 };
 
 use super::*;
@@ -30,6 +30,24 @@ pub trait GraphSchemaHooks: std::fmt::Debug {
     /// What the domain finds wrong with `graph`.
     fn validate(&self, domain: &str, graph: &GraphDocument)
     -> Result<Vec<GraphDiagnostic>, String>;
+
+    /// What a domain's editor reads from assets for a sourced property.
+    fn property_choices(&self, request: &GraphChoiceRequest) -> Result<Vec<GraphChoice>, String> {
+        Err(format!(
+            "no editor reads choices for the graph domain '{}'",
+            request.domain
+        ))
+    }
+}
+
+/// A sourced property's question to the editor of `domain`: what `source`
+/// offers in `files`, narrowed by `filter`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GraphChoiceRequest {
+    pub domain: String,
+    pub source: String,
+    pub filter: Option<String>,
+    pub files: Vec<std::path::PathBuf>,
 }
 
 /// A connection the editor asks a domain about: an output and an input of
@@ -152,6 +170,16 @@ impl GraphSchemas {
                 .map(|proposal| exact_type_connection(proposal.output, proposal.input))
                 .collect(),
         }
+    }
+
+    /// What the editor of the asked domain reads, when one is installed.
+    pub(super) fn property_choices(
+        &self,
+        request: &GraphChoiceRequest,
+    ) -> Option<Result<Vec<GraphChoice>, String>> {
+        let domain = DescriptorKey::new(&request.domain).ok()?;
+        self.get(&domain)?;
+        Some(self.hooks.as_ref()?.property_choices(request))
     }
 
     /// What `graph` leaves unset that its schema requires, then what the
@@ -279,7 +307,9 @@ impl EditorSession {
         let Some(session) = self.graph.session.as_ref() else {
             return;
         };
-        let diagnostics = self.graph.schemas.validate(session.source().graph());
+        let graph = session.source().graph();
+        let mut diagnostics = self.graph.schemas.validate(graph);
+        diagnostics.extend(self.reference_diagnostics(graph));
         if let Some(session) = self.graph.session.as_mut() {
             session.set_domain_diagnostics(diagnostics);
         }

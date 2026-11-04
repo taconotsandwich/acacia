@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use acacia_api_desc::{DescriptorError, DescriptorKey, DescriptorRef};
 use bitflags::bitflags;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -140,6 +142,38 @@ pub struct PropertyDescriptor {
     /// The value a new element of this list property starts as.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub element: Option<GraphValue>,
+    /// Where an editor finds the values this property may take, when they live
+    /// in assets the node references rather than in the schema.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub choice_source: Option<PropertyChoiceSource>,
+}
+
+/// A property whose choices come from what sibling properties reference. The
+/// editor of `domain` reads those assets, so the domain declaring the property
+/// need not know how they are written.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PropertyChoiceSource {
+    /// The graph domain whose editor reads the assets.
+    pub domain: String,
+    /// What to read from them, in that editor's own terms.
+    pub source: String,
+    /// The sibling properties that hold the assets to read.
+    pub from: Vec<DescriptorKey>,
+    /// A fixed narrowing of `source`, in that editor's own terms.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filter: Option<String>,
+    /// A sibling property whose value narrows `source` instead of `filter`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filter_from: Option<DescriptorKey>,
+}
+
+/// One value a sourced property may take.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GraphChoice {
+    /// The value's text, as the property's text field parses it.
+    pub value: String,
+    /// What an author reads it as.
+    pub label: String,
 }
 
 impl PropertyDescriptor {
@@ -442,6 +476,17 @@ pub trait GraphSchemaProvider: Send + Sync {
         input: ConnectionEnd<'_>,
     ) -> ConnectionDecision {
         exact_type_connection(output, input)
+    }
+
+    /// The values `source` offers, read from `files`: the sources of the assets
+    /// a [`PropertyChoiceSource`] of this domain names.
+    fn property_choices(
+        &self,
+        source: &str,
+        _filter: Option<&str>,
+        _files: &[PathBuf],
+    ) -> Result<Vec<GraphChoice>, String> {
+        Err(format!("this domain offers no choices from '{source}'"))
     }
 }
 

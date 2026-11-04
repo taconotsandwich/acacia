@@ -136,6 +136,10 @@ fn row(
         .text("z", property.map_or("", |property| &property.value_z))
         .text("w", property.map_or("", |property| &property.value_w))
         .flag("asset", control == "asset")
+        .flag(
+            "has-open",
+            property.is_some_and(|row| control == "asset" && !row.value.is_empty()),
+        )
         .text(
             "reference",
             property

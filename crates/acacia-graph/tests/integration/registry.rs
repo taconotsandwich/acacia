@@ -135,6 +135,7 @@ fn instantiated_nodes_keep_schema_contracts_and_can_be_connected() {
         choices: Vec::new(),
         blank: None,
         element: None,
+        choice_source: None,
     });
     let mut first = definition.instantiate([10.0, 20.0], None).unwrap();
     let second = definition.instantiate([250.0, 20.0], None).unwrap();
@@ -197,6 +198,7 @@ fn instantiation_does_not_fabricate_required_or_optional_references() {
             choices: Vec::new(),
             blank: None,
             element: None,
+            choice_source: None,
         });
     }
     let node = definition.instantiate([0.0; 2], None).unwrap();
@@ -310,6 +312,7 @@ fn a_property_field_edits_its_default_else_its_first_choice_else_its_blank() {
         choices: Vec::new(),
         blank: None,
         element: None,
+        choice_source: None,
     };
     assert_eq!(property.field_value(), None);
     let blank = GraphValue::String(String::new());
@@ -377,6 +380,7 @@ fn a_blank_stays_out_of_a_new_node_and_out_of_a_schema_that_declares_none() {
         choices: Vec::new(),
         blank: None,
         element: None,
+        choice_source: None,
     };
     let bare = serde_json::to_value(&property).unwrap();
     assert!(bare.get("blank").is_none(), "{bare}");

@@ -239,7 +239,7 @@ pub use error::EditorProjectError;
 #[cfg(feature = "editor-package-acacia-graph")]
 pub use graph::create_graph_asset;
 #[cfg(feature = "editor-package-acacia-graph")]
-pub(crate) use graph::{commit_graph_edit_journaled, open_graph_asset_source};
+pub(crate) use graph::{asset_source_file, commit_graph_edit_journaled, open_graph_asset_source};
 pub use input_assets::{InputRenameTarget, rename_input_journaled};
 pub(crate) use input_settings::declared_control_schemes;
 use journal::{AssetFileMove, AssetFileRewrite};

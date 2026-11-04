@@ -257,6 +257,8 @@ namespace Acacia.SourceGenerator
                 if (field != null)
                     info.Fields.Add(field);
             }
+
+            ReadFieldAnnotations(constructors[0], config, info);
         }
 
         private static TaskFieldInfo? ReadField(
@@ -361,7 +363,7 @@ namespace Acacia.SourceGenerator
                     required,
                     $"{TaskFieldType}.AssetRef<{assetCode}>({name}, {requiredArgument})",
                     $"reader.AssetRef<{assetCode}>({name})",
-                    $"\"assetType\":{GeneratorStrings.JsonString(DisplayName(assetType))}",
+                    $"\"assetType\":{GeneratorStrings.JsonString(DescriptorKeys.AssetKey(namedAsset))}",
                     "null");
             }
 
@@ -580,6 +582,9 @@ namespace Acacia.SourceGenerator
 
             /// <summary>The default as a JSON value; a required field never writes it.</summary>
             public string ManifestDefault { get; }
+
+            /// <summary>What the field declares beyond its type, as JSON members.</summary>
+            public List<string> ManifestAnnotations { get; } = new List<string>();
         }
 
         private sealed class TaskTypeInfo

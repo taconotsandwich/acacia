@@ -210,6 +210,7 @@ impl Graph {
             .menus
             .handle(event, session, self.bounds)
             .or_else(|| self.handle_list(event, session))
+            .or_else(|| self.handle_open(event, session))
             .or_else(|| self.handle_region(event, session))
         {
             return Some(result);

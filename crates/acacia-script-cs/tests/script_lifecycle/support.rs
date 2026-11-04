@@ -84,8 +84,12 @@ fn emit_woven_metadata_for_assemblies(
         .arg("--assembly")
         .arg(assembly_dll);
     let package_dll = assembly_dll.with_file_name("ScriptPackageAssembly.dll");
-    if include_package && package_dll.is_file() {
-        command.arg("--assembly").arg(package_dll);
+    if include_package {
+        if package_dll.is_file() {
+            command.arg("--assembly").arg(package_dll);
+        }
+        // A project's assembly list ends with the engine, whose packages declare tasks.
+        command.arg("--assembly").arg(engine_dll_path());
     }
     let status = command
         .arg("--rust-output-dir")

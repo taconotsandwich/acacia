@@ -1,3 +1,4 @@
+mod choices;
 mod compiler;
 mod complex;
 mod document;
@@ -7,6 +8,7 @@ mod lower;
 mod schema;
 mod values;
 
+pub use choices::graph_choices;
 pub use compiler::AnimationGraphCompiler;
 pub use ik::{
     IkEdit, IkHandle, IkIssue, IkPropertyEdit, IkRow, IkRowKind, IkSolve, ik_edit, ik_issues,
