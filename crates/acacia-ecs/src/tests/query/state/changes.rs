@@ -143,6 +143,37 @@ fn tracked_reader_consumes_added_changes() {
 }
 
 #[test]
+fn reading_a_component_exclusively_records_no_change() {
+    let mut world = World::new();
+    let entity = world.spawn();
+    world.insert(
+        entity,
+        Position {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        },
+    );
+    let mut reader = ChangeReader::from_cursor(world.change_cursor());
+    assert_eq!(
+        world.read_component::<Position>(entity).map(|p| p.x),
+        Some(1.0)
+    );
+    let mut changed = 0;
+    world.query_each_tracked::<&Position, Active, Changed<Position>>(&mut reader, |_| {
+        changed += 1;
+    });
+    assert_eq!(changed, 0, "a read is not a change");
+    world.get_component_mut::<Position>(entity).unwrap().x = 2.0;
+    world.query_each_tracked::<&Position, Active, Changed<Position>>(&mut reader, |_| {
+        changed += 1;
+    });
+    assert_eq!(changed, 1, "a write after the read still is");
+    world.despawn(entity);
+    assert!(world.read_component::<Position>(entity).is_none());
+}
+
+#[test]
 fn changed_filter_skips_clean_chunks_before_row_checks() {
     let mut world = World::new();
     let mut entities = Vec::with_capacity(CHANGE_CHUNK_ROWS * 3);

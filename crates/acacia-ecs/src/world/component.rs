@@ -318,6 +318,17 @@ impl World {
         (row < column.len()).then(|| Borrow::map(column, |values| &values[row]))
     }
 
+    /// Read a component through exclusive access. Unlike `get_component` this
+    /// takes no lock, whose atomics wait for all pending stores to reach memory.
+    /// Unlike `get_component_mut` it records no change.
+    pub fn read_component<T: 'static>(&mut self, entity: Entity) -> Option<&T> {
+        let (archetype_id, row) = self.entity_location(entity)?;
+        let table = self.archetypes.get_mut(archetype_id);
+        table
+            .typed_slice_mut_by_id::<T>(ComponentTypeId::of::<T>())?
+            .get(row)
+    }
+
     /// Get an exclusive reference to a component on an entity.
     pub fn get_component_mut<T: 'static>(&mut self, entity: Entity) -> Option<&mut T> {
         let (archetype_id, row) = self.entity_location(entity)?;

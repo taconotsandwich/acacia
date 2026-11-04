@@ -289,6 +289,36 @@ impl ResolvedTarget {
         self.read(world).map(|_| ())
     }
 
+    /// `validate` for a caller holding the world exclusively, which lets a plain
+    /// local transform pass without the component's lock. Any other target, and
+    /// any value this rejects, gets the full check and its specific error.
+    #[inline]
+    pub(super) fn validate_exclusive(&self, world: &mut World) -> Result<(), TweenOutcome> {
+        #[cfg(feature = "dimension-3d")]
+        if let TargetBinding::Transform { entity, property } = self.binding {
+            let writes_vector = matches!(
+                property,
+                TransformProperty::LocalPosition3D | TransformProperty::LocalScale3D
+            );
+            if writes_vector || property == TransformProperty::LocalRotation3D {
+                if let Some(transform) = world.read_component::<LocalTransform3D>(entity) {
+                    let passes = match property {
+                        TransformProperty::LocalPosition3D => transform.position.is_finite(),
+                        TransformProperty::LocalScale3D => transform.scale.is_finite(),
+                        _ => {
+                            transform.rotation.is_finite()
+                                && transform.rotation.length_squared() > 0.
+                        }
+                    };
+                    if passes {
+                        return Ok(());
+                    }
+                }
+            }
+        }
+        self.validate(world)
+    }
+
     pub fn read(&self, world: &World) -> Result<TweenValue, TweenOutcome> {
         let value = if let TargetBinding::Output(output) = &self.binding {
             Some(output.state.read())

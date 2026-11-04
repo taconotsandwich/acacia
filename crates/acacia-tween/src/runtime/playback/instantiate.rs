@@ -55,7 +55,7 @@ impl Playback {
     }
 
     pub(in crate::runtime) fn compile_mode(
-        world: &World,
+        world: &mut World,
         clip: &TweenClip,
         bindings: &TweenBindings,
         sequence: u64,
@@ -75,7 +75,7 @@ impl Playback {
     #[inline(always)]
     pub fn compile(
         &mut self,
-        world: &World,
+        world: &mut World,
         templates: &[crate::runtime::definition::PreparedNode],
         bindings: &TweenBindings,
         preview: bool,
@@ -157,7 +157,7 @@ impl Playback {
 
 #[inline(always)]
 fn instantiate_node(
-    world: &World,
+    world: &mut World,
     template: &crate::runtime::definition::PreparedNode,
     bindings: &TweenBindings,
     preview: bool,
@@ -178,7 +178,7 @@ fn instantiate_node(
                 return Err(TweenError::InvalidValue);
             }
             target
-                .validate(world)
+                .validate_exclusive(world)
                 .map_err(|_| TweenError::MissingBinding)?;
             let restore_target = (matches!(&target.binding, crate::target::TargetBinding::Channels { mask, .. } if mask.count_ones() > 1)
                 || target.has_adapter())
