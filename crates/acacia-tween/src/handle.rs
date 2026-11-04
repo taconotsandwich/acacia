@@ -1,6 +1,6 @@
 use std::sync::{
     Arc, Mutex,
-    atomic::{AtomicBool, AtomicU64},
+    atomic::{AtomicBool, AtomicU64, Ordering},
 };
 
 mod cancellation;
@@ -79,6 +79,12 @@ pub(crate) struct PlaybackLease {
     snapshot: Mutex<TweenSnapshot>,
     pub observers: Mutex<Observers>,
     pub cancel_requested: AtomicBool,
+    /// Set with the result, so a tick can ask without taking the snapshot lock.
+    terminated: AtomicBool,
+    /// What a retirement outside the world reports. Ticks publish these rather
+    /// than the whole snapshot, which only retirement and controls refresh.
+    elapsed_bits: AtomicU64,
+    completed_cycles: AtomicU64,
     pub managed_observer: AtomicU64,
     pub callback_budget: Arc<crate::capacity::CallbackBudget>,
 }
@@ -93,6 +99,9 @@ impl PlaybackLease {
             id: snapshot.id.slot,
             observers: Mutex::new(Observers::default()),
             cancel_requested: AtomicBool::new(false),
+            terminated: AtomicBool::new(false),
+            elapsed_bits: AtomicU64::new(snapshot.elapsed.to_bits()),
+            completed_cycles: AtomicU64::new(snapshot.completed_cycles),
             managed_observer: AtomicU64::new(0),
             callback_budget,
             snapshot: Mutex::new(snapshot),
@@ -151,7 +160,32 @@ impl PlaybackLease {
         // its snapshot. Terminal state and metadata belong to that winner.
         if snapshot.result.is_none() {
             *snapshot = value;
+            self.publish_progress(value.elapsed, value.completed_cycles);
         }
+    }
+
+    #[inline]
+    pub fn publish_progress(&self, elapsed: f64, completed_cycles: u64) {
+        self.elapsed_bits
+            .store(elapsed.to_bits(), Ordering::Relaxed);
+        self.completed_cycles
+            .store(completed_cycles, Ordering::Relaxed);
+    }
+
+    #[inline]
+    pub fn is_terminated(&self) -> bool {
+        self.terminated.load(Ordering::Acquire)
+    }
+
+    /// The outcome already decided for this playback, or a pending cancellation.
+    #[inline]
+    pub fn interruption(&self) -> Option<TweenOutcome> {
+        if self.is_terminated() {
+            return self.snapshot().result.map(|result| result.outcome);
+        }
+        self.cancel_requested
+            .load(Ordering::Acquire)
+            .then_some(TweenOutcome::Canceled)
     }
 
     pub fn terminate(&self, outcome: TweenOutcome) -> TweenResult {
@@ -165,6 +199,8 @@ impl PlaybackLease {
         if let Some(result) = snapshot.result {
             return result;
         }
+        snapshot.elapsed = f64::from_bits(self.elapsed_bits.load(Ordering::Relaxed));
+        snapshot.completed_cycles = self.completed_cycles.load(Ordering::Relaxed);
         let result = TweenResult {
             id: snapshot.id,
             outcome,
@@ -173,6 +209,7 @@ impl PlaybackLease {
         };
         snapshot.state = TweenPlaybackState::Terminated;
         snapshot.result = Some(result);
+        self.terminated.store(true, Ordering::Release);
         if outcome == TweenOutcome::Completed {
             snapshot.progress = 1.0;
         }

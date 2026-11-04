@@ -393,18 +393,9 @@ impl Playback {
             && self.interruption().is_none()
     }
 
+    #[inline]
     pub(super) fn interruption(&self) -> Option<TweenOutcome> {
-        let lease = self.lease.as_ref()?;
-        lease
-            .snapshot()
-            .result
-            .map(|result| result.outcome)
-            .or_else(|| {
-                lease
-                    .cancel_requested
-                    .load(std::sync::atomic::Ordering::Acquire)
-                    .then_some(TweenOutcome::Canceled)
-            })
+        self.lease.as_ref()?.interruption()
     }
 
     /// The lease observers share, created the first time something asks for it.
@@ -543,7 +534,10 @@ impl Playback {
         self.elapsed = elapsed.min(self.duration());
         self.started = true;
         let complete = elapsed >= self.duration();
-        self.update_snapshot();
+        if let Some(lease) = &self.lease {
+            let cycle = self.times[0].map_or(0, |time| time.cycle);
+            lease.publish_progress(self.elapsed, cycle);
+        }
         Ok(complete)
     }
 
@@ -598,9 +592,10 @@ impl Playback {
     /// The state observers should see, which can already hold a result from a
     /// retirement that happened outside the world.
     pub fn current_snapshot(&self) -> TweenSnapshot {
-        self.lease
-            .as_ref()
-            .map_or_else(|| self.snapshot(), |lease| lease.snapshot())
+        match &self.lease {
+            Some(lease) if lease.is_terminated() => lease.snapshot(),
+            _ => self.snapshot(),
+        }
     }
 
     pub fn update_snapshot(&self) {
@@ -612,7 +607,9 @@ impl Playback {
 
 impl Drop for Playback {
     fn drop(&mut self) {
-        if let Some(lease) = &self.lease {
+        // Retirement terminates the lease before recycling these nodes.
+        if let Some(lease) = self.lease.as_ref().filter(|lease| !lease.is_terminated()) {
+            lease.store(self.snapshot());
             lease.terminate(TweenOutcome::SessionReset);
         }
     }

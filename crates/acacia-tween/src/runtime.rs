@@ -94,6 +94,7 @@ impl Resource for TweenRuntime {}
 impl Drop for TweenRuntime {
     fn drop(&mut self) {
         for (_, playback) in self.playbacks.iter_mut() {
+            playback.update_snapshot();
             if let Some(lease) = &playback.lease {
                 lease.terminate(TweenOutcome::SessionReset);
                 lease.abandon_observers();
@@ -398,7 +399,7 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
         .map_or(0, |q| q.begin_dispatch());
     for _ in 0..outputs {
         if world
-            .get_resource::<TweenRuntime>()
+            .get_resource_mut::<TweenRuntime>()
             .is_none_or(|r| r.instance != instance || r.session != session)
         {
             break;

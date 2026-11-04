@@ -77,6 +77,7 @@ impl TweenRuntime {
                 .iter()
                 .filter(|node| matches!(node.content, NodeContent::Callback(_)))
                 .count();
+        playback.update_snapshot();
         // A retirement that won outside the world decides the reported outcome.
         let outcome = playback
             .lease
