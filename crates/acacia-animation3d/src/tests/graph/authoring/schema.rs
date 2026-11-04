@@ -33,6 +33,35 @@ fn the_schema_is_valid_and_declares_its_kinds_once() {
 }
 
 #[test]
+fn a_playback_channel_declares_its_states_and_nothing_decides_for_it() {
+    let schema = AnimationGraphSchema::new().schema();
+    let channel = schema
+        .nodes
+        .iter()
+        .find(|node| node.reference == reference(Keys::NODE_PLAYBACK_CHANNEL))
+        .expect("the schema declares the playback channel");
+    let properties: Vec<_> = channel
+        .properties
+        .iter()
+        .map(|property| &property.reference)
+        .collect();
+    assert_eq!(properties, [&reference(Keys::PROPERTY_STATES)]);
+    assert!(
+        !schema
+            .nodes
+            .iter()
+            .any(|node| node.reference == reference("acacia.animation3d.node.state_machine"))
+    );
+    for removed in [
+        "acacia.animation3d.type.transition",
+        "acacia.animation3d.type.transition_list",
+    ] {
+        let removed = reference(removed);
+        assert!(!schema.types.iter().any(|ty| ty.reference == removed));
+    }
+}
+
+#[test]
 fn every_type_the_schema_names_is_declared() {
     let types = AnimationGraphSchema::new().schema().types;
     let registered = |key: &acacia_graph::DescriptorKey| {

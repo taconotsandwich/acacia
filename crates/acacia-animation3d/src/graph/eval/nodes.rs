@@ -5,10 +5,10 @@ mod blend_spaces;
 mod constraints;
 mod montage;
 mod motion_matching;
-mod state_machine;
+mod playback_channel;
 
 impl Evaluation<'_, '_, '_, '_> {
-    /// Runs the nodes in `range` in order. A state machine runs the nodes its
+    /// Runs the nodes in `range` in order. A playback channel runs the nodes its
     /// states own itself, so they are passed over here.
     pub(super) fn run(&mut self, range: std::ops::Range<usize>) {
         let nodes = self.nodes;
@@ -17,8 +17,8 @@ impl Evaluation<'_, '_, '_, '_> {
             let node = &nodes[index];
             let at = index;
             index += 1;
-            if let GraphNode::StateMachine { states, .. } = node {
-                self.evaluate_state_machine(node, index);
+            if let GraphNode::PlaybackChannel { states, .. } = node {
+                self.evaluate_playback_channel(node, index);
                 index = states_end(nodes, states, index);
             } else {
                 self.evaluate_node(node, at);

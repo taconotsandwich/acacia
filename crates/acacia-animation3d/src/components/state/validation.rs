@@ -1,6 +1,6 @@
 use super::*;
 use crate::components::parameter_overrides;
-use crate::graph::node::{GraphNode, STATE_MACHINE_PLAYED_TRANSITION};
+use crate::graph::node::GraphNode;
 use crate::montage::MontagePhase;
 use crate::pose::PoseBuffer;
 
@@ -45,7 +45,7 @@ pub(super) fn validate(
         "non-finite animation parameter",
     )?;
     require(state.playbacks.is_valid(), "invalid playback table")?;
-    for channel in state.runtime.state_machine_channels.values() {
+    for channel in state.runtime.playback_channels.values() {
         require(
             channel.is_valid()
                 && channel
@@ -134,10 +134,9 @@ fn validate_blob(bytes: &[u8], graph: &AnimationGraph) -> Result<(), AnimationSt
                     float(entry.cursor_offset as usize)?;
                 }
             }
-            GraphNode::StateMachine {
+            GraphNode::PlaybackChannel {
                 state_offset,
                 states,
-                transitions,
                 ..
             } => {
                 let offset = *state_offset as usize;
@@ -148,26 +147,11 @@ fn validate_blob(bytes: &[u8], graph: &AnimationGraph) -> Result<(), AnimationSt
                         index(relative).is_some_and(|index| {
                             index == u16::MAX || (index as usize) < states.len()
                         }),
-                        "invalid state-machine state index",
+                        "invalid playback channel state index",
                     )?;
                 }
                 float(offset + 6)?;
                 float(offset + 10)?;
-                // The active transition is read only while one runs, so the
-                // spawn blob and a settled machine may hold any index.
-                let target = index(4).unwrap_or(u16::MAX);
-                let duration = field(bytes, offset + 10).map_or(0.0, f32::from_le_bytes);
-                if target != u16::MAX && (target as usize) < states.len() && duration > 0.0 {
-                    require(
-                        index(14).is_some_and(|active| {
-                            active == STATE_MACHINE_PLAYED_TRANSITION
-                                || transitions
-                                    .get(active as usize)
-                                    .is_some_and(|transition| transition.target == target)
-                        }),
-                        "invalid state-machine active transition",
-                    )?;
-                }
             }
             GraphNode::MotionMatch { state_offset, .. } => float(*state_offset as usize + 2)?,
             GraphNode::LookAt {
@@ -229,13 +213,13 @@ pub(super) fn validate_runtime(
                 .is_none_or(|matrix| matrix.is_finite()),
         "invalid previous pose or entity transform",
     )?;
-    for (offset, pose) in &runtime.state_machine_transition_poses {
+    for (offset, pose) in &runtime.channel_fade_poses {
         require(
             graph.nodes.iter().any(|node| {
                 matches!(node,
-            GraphNode::StateMachine { state_offset, .. } if state_offset == offset)
+            GraphNode::PlaybackChannel { state_offset, .. } if state_offset == offset)
             }) && pose_valid(pose, count),
-            "invalid state-machine transition pose",
+            "invalid playback channel fade pose",
         )?;
     }
     for (offset, request) in &runtime.pending_motion_queries {
@@ -243,15 +227,15 @@ pub(super) fn validate_runtime(
             GraphNode::MotionMatch { state_offset, db_id, .. } if state_offset == offset && *db_id == request.database_id)),
             "invalid pending motion-matching query")?;
     }
-    for (offset, delta) in &runtime.state_machine_transition_deltas {
+    for (offset, delta) in &runtime.channel_fade_deltas {
         require(
             graph.nodes.iter().any(|node| {
                 matches!(node,
-            GraphNode::StateMachine { state_offset, .. } if state_offset == offset)
+            GraphNode::PlaybackChannel { state_offset, .. } if state_offset == offset)
             }) && delta.translation.is_finite()
                 && delta.rotation.is_finite()
                 && (delta.rotation.length_squared() - 1.0).abs() < 0.001,
-            "invalid transition root motion",
+            "invalid playback channel fade root motion",
         )?;
     }
     for (states, motion) in [

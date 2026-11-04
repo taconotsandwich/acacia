@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use crate::graph::eval::GraphInstance;
 use crate::graph::node::{
     AnimationGraph, FOOT_PLACEMENT_STATE_BYTES, GraphNode, INERTIALIZE_STATE_BYTES,
-    LOOK_AT_BONE_STATE_BYTES, MOTION_MATCH_STATE_BYTES, STATE_MACHINE_STATE_BYTES,
+    LOOK_AT_BONE_STATE_BYTES, MOTION_MATCH_STATE_BYTES, PLAYBACK_CHANNEL_STATE_BYTES,
 };
 
 /// Transfer state from an old graph instance to a new one.
@@ -151,11 +151,11 @@ fn copy_node_state(
             }
         }
         (
-            GraphNode::StateMachine {
+            GraphNode::PlaybackChannel {
                 state_offset: old_offset,
                 ..
             },
-            GraphNode::StateMachine {
+            GraphNode::PlaybackChannel {
                 state_offset: new_offset,
                 ..
             },
@@ -164,7 +164,7 @@ fn copy_node_state(
             new_state,
             *old_offset,
             *new_offset,
-            STATE_MACHINE_STATE_BYTES,
+            PLAYBACK_CHANNEL_STATE_BYTES,
         ),
         (
             GraphNode::MotionMatch {
@@ -293,12 +293,12 @@ fn copy_node_runtime(
                 .insert(*new_offset, state);
         }
     } else if let (
-        GraphNode::StateMachine {
+        GraphNode::PlaybackChannel {
             id: old_id,
             state_offset: old_offset,
             ..
         },
-        GraphNode::StateMachine {
+        GraphNode::PlaybackChannel {
             id: new_id,
             state_offset: new_offset,
             ..
@@ -307,35 +307,30 @@ fn copy_node_runtime(
     {
         if let Some(pose) = old_instance
             .runtime
-            .state_machine_transition_poses
+            .channel_fade_poses
             .get(old_offset)
             .cloned()
         {
             new_instance
                 .runtime
-                .state_machine_transition_poses
+                .channel_fade_poses
                 .insert(*new_offset, pose);
         }
         if let Some(delta) = old_instance
             .runtime
-            .state_machine_transition_deltas
+            .channel_fade_deltas
             .get(old_offset)
             .copied()
         {
             new_instance
                 .runtime
-                .state_machine_transition_deltas
+                .channel_fade_deltas
                 .insert(*new_offset, delta);
         }
-        if let Some(channel) = old_instance
-            .runtime
-            .state_machine_channels
-            .get(old_id)
-            .cloned()
-        {
+        if let Some(channel) = old_instance.runtime.playback_channels.get(old_id).cloned() {
             new_instance
                 .runtime
-                .state_machine_channels
+                .playback_channels
                 .insert(*new_id, channel);
         }
     }

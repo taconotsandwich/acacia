@@ -46,9 +46,9 @@ impl Default for AnimatorDebug3D {
 pub struct AnimatorDebugSnapshot {
     /// The animator's graph asset.
     pub graph: AssetId,
-    /// One entry per state machine that ran, in node index order. A nested
-    /// machine has one only while its state runs.
-    pub state_machines: Vec<StateMachineDebug>,
+    /// One entry per playback channel that ran, in node index order. A nested
+    /// channel has one only while its state runs.
+    pub playback_channels: Vec<PlaybackChannelDebug>,
     /// The parameter values the evaluation read, before its triggers reset.
     pub parameters: AnimationParameters,
     /// The clips the output pose sampled.
@@ -57,10 +57,10 @@ pub struct AnimatorDebugSnapshot {
     pub motion_matches: Vec<MotionMatchDebug>,
 }
 
-/// A state machine after an evaluation.
+/// A playback channel after an evaluation.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct StateMachineDebug {
-    /// The machine's node index.
+pub struct PlaybackChannelDebug {
+    /// The channel's node index.
     pub node: u16,
     /// The current state, or while a transition runs the state it leaves.
     pub state: u16,
@@ -71,21 +71,17 @@ pub struct StateMachineDebug {
     /// frozen pose stands in for the state.
     pub normalized_time: Option<f32>,
     /// The running transition. A transition that completed in this
-    /// evaluation left the machine settled on its target.
+    /// evaluation left the channel settled on its target.
     pub transition: Option<TransitionDebug>,
 }
 
-/// A running state machine transition.
+/// A running playback channel transition.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TransitionDebug {
-    /// Index into the machine's transitions, or
-    /// [`crate::graph::node::STATE_MACHINE_PLAYED_TRANSITION`] for a fade a play
-    /// started.
-    pub index: u16,
     /// The state the transition enters.
     pub target: u16,
     /// The normalized time of `target`, as
-    /// [`StateMachineDebug::normalized_time`].
+    /// [`PlaybackChannelDebug::normalized_time`].
     pub target_normalized_time: Option<f32>,
     /// Elapsed over duration after this evaluation's advance, in 0..=1.
     pub progress: f32,
@@ -180,7 +176,7 @@ impl AnimatorDebug3D {
         let snapshot = self
             .snapshot
             .get_or_insert_with(|| AnimatorDebugSnapshot::new(graph, parameters));
-        snapshot.state_machines.clear();
+        snapshot.playback_channels.clear();
         std::mem::swap(
             &mut snapshot.motion_matches,
             &mut self.previous_motion_matches,
@@ -192,15 +188,15 @@ impl AnimatorDebug3D {
         self.previous_motion_matches.clear();
     }
 
-    /// A later run of the same machine in one evaluation replaces its entry.
-    pub(crate) fn record_state_machine(&mut self, entry: StateMachineDebug) {
+    /// A later run of the same channel in one evaluation replaces its entry.
+    pub(crate) fn record_playback_channel(&mut self, entry: PlaybackChannelDebug) {
         if let Some(snapshot) = &mut self.snapshot {
             let found = snapshot
-                .state_machines
-                .binary_search_by_key(&entry.node, |machine| machine.node);
+                .playback_channels
+                .binary_search_by_key(&entry.node, |channel| channel.node);
             match found {
-                Ok(at) => snapshot.state_machines[at] = entry,
-                Err(at) => snapshot.state_machines.insert(at, entry),
+                Ok(at) => snapshot.playback_channels[at] = entry,
+                Err(at) => snapshot.playback_channels.insert(at, entry),
             }
         }
     }
@@ -262,7 +258,7 @@ impl AnimatorDebugSnapshot {
     fn new(graph: AssetId, parameters: &AnimationParameters) -> Self {
         Self {
             graph,
-            state_machines: Vec::new(),
+            playback_channels: Vec::new(),
             parameters: parameters.clone(),
             clips: Vec::new(),
             motion_matches: Vec::new(),

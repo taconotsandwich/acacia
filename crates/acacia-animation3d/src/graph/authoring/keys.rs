@@ -2,7 +2,7 @@ use acacia_graph::{DescriptorRef, descriptor};
 
 pub const ANIMATION_GRAPH_DOMAIN_KEY: &str = "acacia.animation3d";
 pub const ANIMATION_GRAPH_DOMAIN_VERSION: u32 = 1;
-pub const ANIMATION_GRAPH_COMPILER_VERSION: &str = "animation-graph-rest-pose";
+pub const ANIMATION_GRAPH_COMPILER_VERSION: &str = "animation-graph-playback-channel";
 
 pub fn animation_graph_domain() -> DescriptorRef {
     descriptor(ANIMATION_GRAPH_DOMAIN_KEY).expect("static Animation Graph domain key is valid")
@@ -29,7 +29,6 @@ impl AnimationGraphDescriptorKeys {
     pub const TYPE_BLEND_ENTRY_1D: &'static str = "acacia.animation3d.type.blend_entry_1d";
     pub const TYPE_BLEND_ENTRY_2D: &'static str = "acacia.animation3d.type.blend_entry_2d";
     pub const TYPE_STATE: &'static str = "acacia.animation3d.type.state";
-    pub const TYPE_TRANSITION: &'static str = "acacia.animation3d.type.transition";
     pub const TYPE_EFFECTOR: &'static str = "acacia.animation3d.type.effector";
     pub const TYPE_BONE_SETTING: &'static str = "acacia.animation3d.type.bone_setting";
     pub const TYPE_FLOAT_LIST: &'static str = "acacia.animation3d.type.float_list";
@@ -39,7 +38,6 @@ impl AnimationGraphDescriptorKeys {
     pub const TYPE_BLEND_ENTRY_2D_LIST: &'static str =
         "acacia.animation3d.type.blend_entry_2d_list";
     pub const TYPE_STATE_LIST: &'static str = "acacia.animation3d.type.state_list";
-    pub const TYPE_TRANSITION_LIST: &'static str = "acacia.animation3d.type.transition_list";
     pub const TYPE_EFFECTOR_LIST: &'static str = "acacia.animation3d.type.effector_list";
     pub const TYPE_BONE_SETTING_LIST: &'static str = "acacia.animation3d.type.bone_setting_list";
     pub const TYPE_CLIP: &'static str =
@@ -58,7 +56,7 @@ impl AnimationGraphDescriptorKeys {
     pub const NODE_BLEND_SPACE_2D: &'static str = "acacia.animation3d.node.blend_space_2d";
     pub const NODE_ADDITIVE_BLEND: &'static str = "acacia.animation3d.node.additive_blend";
     pub const NODE_LAYER_BLEND: &'static str = "acacia.animation3d.node.layer_blend";
-    pub const NODE_STATE_MACHINE: &'static str = "acacia.animation3d.node.state_machine";
+    pub const NODE_PLAYBACK_CHANNEL: &'static str = "acacia.animation3d.node.playback_channel";
     pub const NODE_SELECT: &'static str = "acacia.animation3d.node.select";
     pub const NODE_MIRROR: &'static str = "acacia.animation3d.node.mirror";
     pub const NODE_INERTIALIZE: &'static str = "acacia.animation3d.node.inertialize";
@@ -90,9 +88,10 @@ impl AnimationGraphDescriptorKeys {
     pub const PORT_LAYER_BLEND_OVERLAY: &'static str =
         "acacia.animation3d.port.layer_blend.overlay";
     pub const PORT_LAYER_BLEND_POSE: &'static str = "acacia.animation3d.port.layer_blend.pose";
-    pub const PORT_STATE_MACHINE_STATES_POSE: &'static str =
-        "acacia.animation3d.port.state_machine.states.pose";
-    pub const PORT_STATE_MACHINE_POSE: &'static str = "acacia.animation3d.port.state_machine.pose";
+    pub const PORT_PLAYBACK_CHANNEL_STATES_POSE: &'static str =
+        "acacia.animation3d.port.playback_channel.states.pose";
+    pub const PORT_PLAYBACK_CHANNEL_POSE: &'static str =
+        "acacia.animation3d.port.playback_channel.pose";
     pub const PORT_SELECT_BRANCHES: &'static str = "acacia.animation3d.port.select.branches";
     pub const PORT_SELECT_POSE: &'static str = "acacia.animation3d.port.select.pose";
     pub const PORT_MIRROR_INPUT: &'static str = "acacia.animation3d.port.mirror.input";
@@ -128,7 +127,6 @@ impl AnimationGraphDescriptorKeys {
     pub const PROPERTY_ENTRIES: &'static str = "acacia.animation3d.property.entries";
     pub const PROPERTY_MASK_WEIGHTS: &'static str = "acacia.animation3d.property.mask_weights";
     pub const PROPERTY_STATES: &'static str = "acacia.animation3d.property.states";
-    pub const PROPERTY_TRANSITIONS: &'static str = "acacia.animation3d.property.transitions";
     pub const PROPERTY_CONDITION_PARAM: &'static str =
         "acacia.animation3d.property.condition_param";
     pub const PROPERTY_MIRROR_MAP: &'static str = "acacia.animation3d.property.mirror_map";

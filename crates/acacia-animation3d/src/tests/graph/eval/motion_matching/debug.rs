@@ -4,11 +4,11 @@
 use super::*;
 use crate::debug::{AnimatorDebug3D, MotionMatchDebug, MotionQueryDebug};
 use crate::graph::descriptor::{
-    AnimationConditionDescriptor, AnimationGraphDescriptor, AnimationMotionMatchDescriptor,
-    AnimationNodeDescriptor, AnimationNodeId, AnimationParameterDefault,
-    AnimationParameterDescriptor, AnimationParameterId, AnimationStateDescriptor,
-    AnimationTransitionDescriptor, AnimationTransitionSourceDescriptor, compile_descriptor,
+    AnimationGraphDescriptor, AnimationMotionMatchDescriptor, AnimationNodeDescriptor,
+    AnimationNodeId, AnimationStateDescriptor, compile_descriptor,
 };
+use crate::graph::eval::{ChannelCommand, PlayStateOptions};
+use acacia_core::playback::PlaybackHandle;
 
 /// Evaluate `nodes` once as [`play`] does, recording into `debug`.
 fn record(
@@ -299,26 +299,14 @@ fn consumed_results_record_whether_the_node_accepted_them() {
     }
 }
 
-/// A machine playing an asynchronous MotionMatch node over `database` in
-/// state "m" and the rest pose in "r": "leave" switches to "r" at once, and
-/// clearing it switches back.
+/// Channel 3 showing an asynchronous MotionMatch node over `database` in state
+/// "m" and the rest pose in "r".
 fn leaving(database: AssetId) -> AnimationGraph {
     let id = AnimationNodeId;
     let state = |name: &str, pose| AnimationStateDescriptor {
         name: name.into(),
         pose: id(pose),
         tags: Vec::new(),
-    };
-    let when = |source: &str, target: &str, expected| AnimationTransitionDescriptor {
-        source: AnimationTransitionSourceDescriptor::State(source.into()),
-        target: target.into(),
-        condition: AnimationConditionDescriptor::Bool {
-            parameter: AnimationParameterId(1),
-            expected,
-        },
-        duration: 0.0,
-        priority: 0,
-        interruptible: false,
     };
     let config = AnimationMotionMatchDescriptor {
         pose_weight: 1.0,
@@ -333,11 +321,7 @@ fn leaving(database: AssetId) -> AnimationGraph {
     };
     compile_descriptor(&AnimationGraphDescriptor {
         skeleton_id: AssetId::NIL,
-        parameters: vec![AnimationParameterDescriptor {
-            id: AnimationParameterId(1),
-            name: "leave".into(),
-            default_value: AnimationParameterDefault::Bool(false),
-        }],
+        parameters: Vec::new(),
         slots: Vec::new(),
         nodes: vec![
             AnimationNodeDescriptor::MotionMatch {
@@ -346,10 +330,9 @@ fn leaving(database: AssetId) -> AnimationGraph {
                 config,
             },
             AnimationNodeDescriptor::RestPose { id: id(2) },
-            AnimationNodeDescriptor::StateMachine {
+            AnimationNodeDescriptor::PlaybackChannel {
                 id: id(3),
                 states: vec![state("m", 1), state("r", 2)],
-                transitions: vec![when("m", "r", true), when("r", "m", false)],
             },
         ],
         output: id(3),
@@ -376,10 +359,19 @@ fn a_record_drops_when_its_state_stops_running() {
             _ => None,
         })
         .unwrap();
-    let mut params = AnimationParameters::new(&graph.parameter_layout);
+    let params = AnimationParameters::new(&graph.parameter_layout);
     let mut instance = history.instance();
     instance.state = vec![0; graph.state_size as usize];
     let mut debug = AnimatorDebug3D::default();
+    // Cuts channel 3 to `state` on the next evaluation.
+    let show = |instance: &mut GraphInstance, state| {
+        let channel = instance.runtime.playback_channels.entry(3).or_default();
+        channel.commands.push(ChannelCommand::PlayNow {
+            handle: PlaybackHandle::from_raw(1),
+            state,
+            options: PlayStateOptions::default(),
+        });
+    };
     // Whether each recorded entry holds a query.
     let mut step = |params: &AnimationParameters, instance: &mut GraphInstance| {
         record(&graph.nodes, instance, params, &context, &mut debug);
@@ -398,11 +390,11 @@ fn a_record_drops_when_its_state_stops_running() {
     assert_eq!(step(&params, &mut instance), [false]);
     assert_eq!(step(&params, &mut instance), [true]);
     // The evaluation leaving "m" still ran it, and consumed a result.
-    assert!(params.set_bool(&graph.parameter_layout, "leave", true));
+    show(&mut instance, 1);
     assert_eq!(step(&params, &mut instance), [true]);
     assert!(step(&params, &mut instance).is_empty());
     // Entering "m" again starts over: its request in flight was dropped.
-    assert!(params.set_bool(&graph.parameter_layout, "leave", false));
+    show(&mut instance, 0);
     assert_eq!(step(&params, &mut instance), [false]);
     assert_eq!(step(&params, &mut instance), [true]);
 }

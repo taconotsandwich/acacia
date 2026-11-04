@@ -9,7 +9,7 @@ use acacia_core::playback::{PlaybackContribution, PlaybackResult};
 
 /// Tagged: range "range" over [0.5, 0.75) and point "point" at 0.25.
 const TAGGED: StateTarget = StateTarget {
-    machine: 10,
+    channel: 10,
     state: 1,
 };
 
@@ -47,7 +47,7 @@ fn tag(name: &str, start_time: f32, end_time: f32) -> AnimationTag {
     }
 }
 
-fn machine_scene() -> (App, Entity) {
+fn channel_scene() -> (App, Entity) {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     #[cfg(feature = "runtime-render")]
@@ -107,10 +107,9 @@ fn machine_scene() -> (App, Entity) {
         nodes: vec![
             clip_node(1, idle),
             clip_node(2, tagged),
-            AnimationNodeDescriptor::StateMachine {
+            AnimationNodeDescriptor::PlaybackChannel {
                 id: AnimationNodeId(10),
                 states: vec![state("Idle", 1), state("Tagged", 2)],
-                transitions: Vec::new(),
             },
         ],
         output: AnimationNodeId(10),
@@ -157,7 +156,7 @@ fn on_tagged(app: &mut App, entity: Entity) {
 
 #[test]
 fn a_render_frame_applies_no_request_and_advances_nothing() {
-    let (mut app, entity) = machine_scene();
+    let (mut app, entity) = channel_scene();
     update(&mut app, 0.125);
     let handle = animator(&mut app, entity).play_state(TAGGED, PlayStateOptions::default());
     let before = animator(&mut app, entity).graph_instance.state.clone();
@@ -178,7 +177,7 @@ fn a_render_frame_applies_no_request_and_advances_nothing() {
 
 #[test]
 fn a_request_wakes_an_animator_with_nothing_left_to_advance() {
-    let (mut app, entity) = machine_scene();
+    let (mut app, entity) = channel_scene();
     let graph = animator(&mut app, entity).graph_instance.graph.get();
     let rest_pose = compile_descriptor(&AnimationGraphDescriptor {
         skeleton_id: graph.unwrap().skeleton_id,
@@ -191,7 +190,7 @@ fn a_request_wakes_an_animator_with_nothing_left_to_advance() {
     })
     .expect("compile graph");
     animator(&mut app, entity).set_graph_handle(loaded(rest_pose));
-    // Unlike a machine, a rest pose settles and stops evaluating.
+    // Unlike a channel, a rest pose settles and stops evaluating.
     for _ in 0..3 {
         update(&mut app, 0.125);
     }
@@ -204,7 +203,7 @@ fn a_request_wakes_an_animator_with_nothing_left_to_advance() {
 
 #[test]
 fn a_request_applies_on_an_animator_at_speed_zero() {
-    let (mut app, entity) = machine_scene();
+    let (mut app, entity) = channel_scene();
     animator(&mut app, entity).speed = 0.0;
     update(&mut app, 0.125);
     update(&mut app, 0.125);
@@ -216,7 +215,7 @@ fn a_request_applies_on_an_animator_at_speed_zero() {
 
 #[test]
 fn a_silent_seek_fires_nothing_and_a_range_it_lands_in_still_ends() {
-    let (mut app, entity) = machine_scene();
+    let (mut app, entity) = channel_scene();
     on_tagged(&mut app, entity);
 
     animator(&mut app, entity).seek_state(TAGGED, 0.5, SeekEvents::Silent);
@@ -232,7 +231,7 @@ fn a_silent_seek_fires_nothing_and_a_range_it_lands_in_still_ends() {
 
 #[test]
 fn a_seek_that_resolves_ranges_fires_where_it_lands() {
-    let (mut app, entity) = machine_scene();
+    let (mut app, entity) = channel_scene();
     on_tagged(&mut app, entity);
 
     animator(&mut app, entity).seek_state(TAGGED, 0.5, SeekEvents::ResolveRanges);
@@ -251,7 +250,7 @@ fn a_seek_that_resolves_ranges_fires_where_it_lands() {
 
 #[test]
 fn a_seek_does_not_fire_the_points_it_jumps_over() {
-    let (mut app, entity) = machine_scene();
+    let (mut app, entity) = channel_scene();
     on_tagged(&mut app, entity);
 
     animator(&mut app, entity).seek_state(TAGGED, 0.875, SeekEvents::ResolveRanges);
@@ -260,7 +259,7 @@ fn a_seek_does_not_fire_the_points_it_jumps_over() {
 
 #[test]
 fn playback_after_a_seek_crosses_the_points_ahead_of_it() {
-    let (mut app, entity) = machine_scene();
+    let (mut app, entity) = channel_scene();
     on_tagged(&mut app, entity);
 
     animator(&mut app, entity).seek_state(TAGGED, 0.1875, SeekEvents::ResolveRanges);
@@ -276,7 +275,7 @@ fn playback_after_a_seek_crosses_the_points_ahead_of_it() {
 
 #[test]
 fn a_silent_seek_only_silences_its_own_update() {
-    let (mut app, entity) = machine_scene();
+    let (mut app, entity) = channel_scene();
     on_tagged(&mut app, entity);
 
     animator(&mut app, entity).seek_state(TAGGED, 0.1875, SeekEvents::Silent);
@@ -286,7 +285,7 @@ fn a_silent_seek_only_silences_its_own_update() {
 
 #[test]
 fn scrubbing_fires_nothing_and_playback_after_it_does() {
-    let (mut app, entity) = machine_scene();
+    let (mut app, entity) = channel_scene();
     on_tagged(&mut app, entity);
 
     for normalized in [0.625, 0.125, 0.875, 0.25, 0.6875, 0.0] {
@@ -305,7 +304,7 @@ fn scrubbing_fires_nothing_and_playback_after_it_does() {
 
 #[test]
 fn reverse_playback_fires_what_it_crosses() {
-    let (mut app, entity) = machine_scene();
+    let (mut app, entity) = channel_scene();
     on_tagged(&mut app, entity);
     animator(&mut app, entity).seek_state(TAGGED, 0.5, SeekEvents::Silent);
     update(&mut app, 0.0625);

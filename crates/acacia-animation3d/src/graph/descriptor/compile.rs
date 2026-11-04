@@ -22,7 +22,7 @@ pub fn compile_descriptor(
 
     let sorted_ids = topological_sort(&descriptor.nodes, &node_by_id)?;
     let layout = ownership::layout(&sorted_ids, &node_by_id, descriptor.output);
-    // A machine precedes the nodes its states own, so every slot is known
+    // A channel precedes the nodes its states own, so every slot is known
     // before any node is emitted.
     let mut slot_by_node = HashMap::new();
     let mut node_index_by_id = HashMap::new();
@@ -242,7 +242,7 @@ fn node_dependencies(node: &AnimationNodeDescriptor) -> Vec<AnimationNodeId> {
         | AnimationNodeDescriptor::BlendSpace2D { .. } => Vec::new(),
         AnimationNodeDescriptor::AdditiveBlend { base, additive, .. } => vec![*base, *additive],
         AnimationNodeDescriptor::LayerBlend { base, overlay, .. } => vec![*base, *overlay],
-        AnimationNodeDescriptor::StateMachine { states, .. } => {
+        AnimationNodeDescriptor::PlaybackChannel { states, .. } => {
             states.iter().map(|state| state.pose).collect()
         }
         AnimationNodeDescriptor::Select { branches, .. } => branches.clone(),

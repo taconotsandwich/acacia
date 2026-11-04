@@ -1,14 +1,17 @@
-//! A state machine runs only the states it shows and restarts a state when it
+//! A playback channel runs only the states it shows and restarts a state when it
 //! enters it.
 
 use super::*;
 use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, LoopMode};
 use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::graph::descriptor::*;
+use crate::graph::eval::{ChannelCommand, FollowOnOptions, PlayStateOptions};
+use acacia_core::playback::PlaybackHandle;
 use acacia_loader::AssetServer;
 
 mod debug;
 mod entry;
+mod inertialize;
 mod nested;
 mod rollback;
 mod streaming;
@@ -77,15 +80,10 @@ fn state(name: &str, pose: u32) -> AnimationStateDescriptor {
     }
 }
 
-fn machine(
-    id: u32,
-    states: Vec<AnimationStateDescriptor>,
-    transitions: Vec<AnimationTransitionDescriptor>,
-) -> AnimationNodeDescriptor {
-    AnimationNodeDescriptor::StateMachine {
+fn channel(id: u32, states: Vec<AnimationStateDescriptor>) -> AnimationNodeDescriptor {
+    AnimationNodeDescriptor::PlaybackChannel {
         id: node(id),
         states,
-        transitions,
     }
 }
 
@@ -100,30 +98,6 @@ fn bools(names: &[&str]) -> Vec<AnimationParameterDescriptor> {
             default_value: AnimationParameterDefault::Bool(false),
         })
         .collect()
-}
-
-/// A transition from `source` (`None` for any state) taken while the bool
-/// parameter `parameter` is `expected`.
-fn when(
-    source: Option<&str>,
-    target: &str,
-    parameter: u32,
-    expected: bool,
-    duration: f32,
-) -> AnimationTransitionDescriptor {
-    AnimationTransitionDescriptor {
-        source: source.map_or(AnimationTransitionSourceDescriptor::Any, |name| {
-            AnimationTransitionSourceDescriptor::State(name.into())
-        }),
-        target: target.into(),
-        condition: AnimationConditionDescriptor::Bool {
-            parameter: AnimationParameterId(parameter),
-            expected,
-        },
-        duration,
-        priority: 0,
-        interruptible: false,
-    }
 }
 
 fn compile(
@@ -157,20 +131,20 @@ fn cursor_offset(graph: &AnimationGraph, clip: AssetId) -> u32 {
         .expect("clip node")
 }
 
-/// The blob offset of the machine whose first state is `first`.
-fn machine_offset(graph: &AnimationGraph, first: &str) -> u32 {
+/// The blob offset of the channel whose first state is `first`.
+fn channel_offset(graph: &AnimationGraph, first: &str) -> u32 {
     graph
         .nodes
         .iter()
         .find_map(|node| match node {
-            GraphNode::StateMachine {
+            GraphNode::PlaybackChannel {
                 states,
                 state_offset,
                 ..
             } if states[0].name == first => Some(*state_offset),
             _ => None,
         })
-        .expect("state machine node")
+        .expect("playback channel node")
 }
 
 /// What one step showed.
@@ -195,6 +169,7 @@ struct Player {
     graph: AnimationGraph,
     instance: GraphInstance,
     params: AnimationParameters,
+    next_playback: u64,
 }
 
 impl Player {
@@ -207,6 +182,7 @@ impl Player {
             graph,
             instance,
             params,
+            next_playback: 0,
         }
     }
 
@@ -217,6 +193,7 @@ impl Player {
             graph,
             instance,
             params,
+            ..
         } = self;
         run(skeleton, server, graph, instance, params)
     }
@@ -239,24 +216,66 @@ impl Player {
         );
     }
 
+    /// Queues a play of `state` on channel `id` for the next step.
+    fn play(&mut self, id: u32, state: u16, fade: f32) -> PlaybackHandle {
+        let handle = self.next_handle();
+        self.queue(
+            id,
+            ChannelCommand::PlayNow {
+                handle,
+                state,
+                options: PlayStateOptions {
+                    fade,
+                    ..PlayStateOptions::default()
+                },
+            },
+        );
+        handle
+    }
+
+    /// Queues `state` to follow `predecessor` on channel `id` with a cut.
+    fn then(&mut self, id: u32, predecessor: PlaybackHandle, state: u16) -> PlaybackHandle {
+        let handle = self.next_handle();
+        self.queue(
+            id,
+            ChannelCommand::Then {
+                predecessor,
+                handle,
+                state,
+                options: FollowOnOptions::default(),
+            },
+        );
+        handle
+    }
+
+    fn next_handle(&mut self) -> PlaybackHandle {
+        self.next_playback += 1;
+        PlaybackHandle::from_raw(self.next_playback)
+    }
+
+    fn queue(&mut self, id: u32, command: ChannelCommand) {
+        let channels = &mut self.instance.runtime.playback_channels;
+        channels.entry(id).or_default().commands.push(command);
+    }
+
     fn cursor(&self, clip: AssetId) -> f32 {
         read_f32(&self.instance.state, cursor_offset(&self.graph, clip))
     }
 
-    /// The current state of the machine whose first state is `first`.
+    /// The current state of the channel whose first state is `first`.
     fn current(&self, first: &str) -> u16 {
         read_u16(
             &self.instance.state,
-            machine_offset(&self.graph, first) + STATE_MACHINE_CURRENT_OFFSET,
+            channel_offset(&self.graph, first) + PLAYBACK_CHANNEL_CURRENT_OFFSET,
         )
     }
 
-    /// The pose a machine blends from after an interruption.
+    /// The pose a channel blends from after an interruption.
     fn frozen(&self, first: &str) -> Option<&PoseBuffer> {
         self.instance
             .runtime
-            .state_machine_transition_poses
-            .get(&machine_offset(&self.graph, first))
+            .channel_fade_poses
+            .get(&channel_offset(&self.graph, first))
     }
 }
 

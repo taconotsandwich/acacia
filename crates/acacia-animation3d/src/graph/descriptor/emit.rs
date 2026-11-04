@@ -3,7 +3,7 @@ use super::*;
 pub(super) struct EmitNodeContext<'a> {
     pub(super) slot_by_node: &'a HashMap<AnimationNodeId, u8>,
     pub(super) node_index_by_id: &'a HashMap<AnimationNodeId, u16>,
-    /// For each machine, the index range of the nodes each state owns.
+    /// For each channel, the index range of the nodes each state owns.
     pub(super) state_nodes: &'a HashMap<AnimationNodeId, Vec<std::ops::Range<u16>>>,
     pub(super) slots: &'a HashMap<AnimationSlotId, String>,
     pub(super) parameters: &'a HashMap<AnimationParameterId, ParameterBinding>,
@@ -123,22 +123,12 @@ pub(super) fn emit_node(
             alpha_param: resolve_parameter(parameters, *alpha_parameter, ParameterKind::Float)?,
             out,
         }),
-        AnimationNodeDescriptor::StateMachine {
-            id,
-            states,
-            transitions,
-        } => {
-            let compiled_states = compile_states(*id, states, node_index_by_id, &state_nodes[id])?;
-            let compiled_transitions =
-                compile_transitions(*id, transitions, &compiled_states, parameters)?;
-            Ok(GraphNode::StateMachine {
-                id: id.0,
-                states: compiled_states,
-                transitions: compiled_transitions,
-                state_offset: alloc_state(state_offset, STATE_MACHINE_STATE_BYTES),
-                out,
-            })
-        }
+        AnimationNodeDescriptor::PlaybackChannel { id, states } => Ok(GraphNode::PlaybackChannel {
+            id: id.0,
+            states: compile_states(*id, states, node_index_by_id, &state_nodes[id])?,
+            state_offset: alloc_state(state_offset, PLAYBACK_CHANNEL_STATE_BYTES),
+            out,
+        }),
         AnimationNodeDescriptor::Select {
             condition_parameter,
             branches,
@@ -355,7 +345,7 @@ fn compile_states(
     if states.is_empty() {
         return Err(DescriptorCompileError::InvalidNodeInput {
             node: node_id.0,
-            reason: "state machine requires at least one state".to_string(),
+            reason: "playback channel requires at least one state".to_string(),
         });
     }
 
@@ -381,114 +371,6 @@ fn compile_states(
             })
         })
         .collect()
-}
-
-fn compile_transitions(
-    node_id: AnimationNodeId,
-    transitions: &[AnimationTransitionDescriptor],
-    states: &[State],
-    parameters: &HashMap<AnimationParameterId, ParameterBinding>,
-) -> Result<Vec<Transition>, DescriptorCompileError> {
-    transitions
-        .iter()
-        .map(|transition| {
-            let target = state_index(states, &transition.target).ok_or_else(|| {
-                DescriptorCompileError::InvalidState {
-                    node: node_id.0,
-                    state: transition.target.clone(),
-                }
-            })?;
-            let source = match &transition.source {
-                AnimationTransitionSourceDescriptor::Any => TransitionSource::Any,
-                AnimationTransitionSourceDescriptor::State(name) => {
-                    TransitionSource::State(state_index(states, name).ok_or_else(|| {
-                        DescriptorCompileError::InvalidState {
-                            node: node_id.0,
-                            state: name.clone(),
-                        }
-                    })?)
-                }
-            };
-            Ok(Transition {
-                source,
-                target,
-                condition: compile_condition(&transition.condition, parameters)?,
-                duration: transition.duration,
-                priority: transition.priority,
-                interruptible: transition.interruptible,
-            })
-        })
-        .collect()
-}
-
-fn state_index(states: &[State], name: &str) -> Option<u16> {
-    states
-        .iter()
-        .position(|state| state.name == name)
-        .map(|index| index as u16)
-}
-
-fn compile_condition(
-    condition: &AnimationConditionDescriptor,
-    parameters: &HashMap<AnimationParameterId, ParameterBinding>,
-) -> Result<TransitionCondition, DescriptorCompileError> {
-    Ok(match condition {
-        AnimationConditionDescriptor::Bool {
-            parameter,
-            expected,
-        } => TransitionCondition::BoolParam {
-            index: resolve_parameter(parameters, *parameter, ParameterKind::Bool)?,
-            expected: *expected,
-        },
-        AnimationConditionDescriptor::Float {
-            parameter,
-            op,
-            threshold,
-        } => TransitionCondition::FloatCompare {
-            index: resolve_parameter(parameters, *parameter, ParameterKind::Float)?,
-            op: compile_compare_op(*op),
-            threshold: *threshold,
-        },
-        AnimationConditionDescriptor::Int {
-            parameter,
-            op,
-            threshold,
-        } => TransitionCondition::IntCompare {
-            index: resolve_parameter(parameters, *parameter, ParameterKind::Int)?,
-            op: compile_compare_op(*op),
-            threshold: *threshold,
-        },
-        AnimationConditionDescriptor::Trigger { parameter } => TransitionCondition::Trigger {
-            index: resolve_parameter(parameters, *parameter, ParameterKind::Trigger)?,
-        },
-        AnimationConditionDescriptor::ClipEnded => TransitionCondition::ClipEnded,
-        AnimationConditionDescriptor::And(children) => TransitionCondition::And(
-            children
-                .iter()
-                .map(|child| compile_condition(child, parameters))
-                .collect::<Result<_, _>>()?,
-        ),
-        AnimationConditionDescriptor::Or(children) => TransitionCondition::Or(
-            children
-                .iter()
-                .map(|child| compile_condition(child, parameters))
-                .collect::<Result<_, _>>()?,
-        ),
-        AnimationConditionDescriptor::Not(child) => {
-            TransitionCondition::Not(Box::new(compile_condition(child, parameters)?))
-        }
-    })
-}
-
-fn compile_compare_op(op: AnimationCompareOp) -> CompareOp {
-    match op {
-        AnimationCompareOp::Greater => CompareOp::Greater,
-        AnimationCompareOp::Less => CompareOp::Less,
-        AnimationCompareOp::GreaterOrEqual => CompareOp::GreaterEqual,
-        AnimationCompareOp::LessOrEqual => CompareOp::LessEqual,
-        AnimationCompareOp::Equal => CompareOp::Equal,
-        AnimationCompareOp::NotEqual => CompareOp::NotEqual,
-    }
 }
 
 fn resolve_parameter(

@@ -14,8 +14,8 @@ public enum SlotReplacement : byte
     Cut = 2,
 }
 
-/// <summary>A state of a state machine node, as <see cref="AnimationStateMachineBuilder.AddState"/> returned it.</summary>
-public readonly record struct AnimationState(AnimationNodeId Machine, ushort Index, string Name);
+/// <summary>A state of a playback channel node, as <see cref="AnimationPlaybackChannelBuilder.AddState"/> returned it.</summary>
+public readonly record struct AnimationState(AnimationNodeId Channel, ushort Index, string Name);
 
 /// <summary>How a played fade moves from the pose shown to its state.</summary>
 public enum AnimationBlendCurve : byte
@@ -94,7 +94,7 @@ public readonly struct AnimationPlayback
 
     /// <summary>
     /// Show <paramref name="state"/> on the update this playback's clip ends, starting
-    /// <paramref name="earlyFade"/> seconds sooner. A new play on the machine cancels it.
+    /// <paramref name="earlyFade"/> seconds sooner. A new play on the channel cancels it.
     /// </summary>
     public AnimationPlayback Then(
         AnimationState state,

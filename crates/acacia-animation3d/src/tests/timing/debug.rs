@@ -40,12 +40,6 @@ fn restore(app: &mut App, bytes: &[u8]) {
     snapshot.restore(&mut app.world).unwrap();
 }
 
-fn raise(app: &mut App, entity: Entity, flag: &str) {
-    let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
-    let layout = animator.parameter_layout.clone();
-    assert!(animator.set_bool(&layout, flag, true));
-}
-
 /// A frame-clock scene blending the scene clip into a copy of it, loaded as
 /// the returned id, by the float `mix`. The copy plays at the float `speed`.
 /// The graph also declares the trigger `fire`, which no node reads.
@@ -281,7 +275,7 @@ fn a_settled_animator_records_its_parameters_without_evaluating() {
         app.world.get::<Animator3D>(entity).unwrap().parameters
     );
     assert_eq!(format!("{:?}", record.parameters), parameters);
-    assert!(record.state_machines.is_empty());
+    assert!(record.playback_channels.is_empty());
     assert!(record.clips.is_empty());
     assert!(record.motion_matches.is_empty());
 
@@ -295,11 +289,10 @@ fn a_settled_animator_records_its_parameters_without_evaluating() {
     assert_eq!(recorded(&app, entity).parameters.float(0), 0.75);
 }
 
-/// A frame-clock scene whose graph blends a state machine with a synchronous
-/// and an asynchronous motion match node, each querying every other tick. In
-/// the machine `go` blends from `a` to `b`, and `stop` interrupts any state or
-/// transition into `c`, whose clip, loaded as `late`, has only a `late` tag.
-/// The motion database is loaded as `database`.
+/// A frame-clock scene whose graph blends a playback channel, node 4, with a
+/// synchronous and an asynchronous motion match node, each querying every other
+/// tick. The channel's states are `a`, `b` and `c`, whose clip, loaded as `late`,
+/// has only a `late` tag. The motion database is loaded as `database`.
 fn replay_scene(ids: SceneIds, late: AssetId, database: AssetId, debug: bool) -> (App, Entity) {
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
     let skeleton = app
@@ -353,18 +346,6 @@ fn replay_scene(ids: SceneIds, late: AssetId, database: AssetId, debug: bool) ->
         pose: id(node),
         tags: Vec::new(),
     };
-    let transition =
-        |source, target: &str, parameter, duration, priority| AnimationTransitionDescriptor {
-            source,
-            target: target.into(),
-            condition: AnimationConditionDescriptor::Bool {
-                parameter: AnimationParameterId(parameter),
-                expected: true,
-            },
-            duration,
-            priority,
-            interruptible: true,
-        };
     let motion_match = |node, async_queries| AnimationNodeDescriptor::MotionMatch {
         id: id(node),
         database_id: database,
@@ -388,29 +369,15 @@ fn replay_scene(ids: SceneIds, late: AssetId, database: AssetId, debug: bool) ->
     };
     let graph = compile_descriptor(&AnimationGraphDescriptor {
         skeleton_id: ids.skeleton,
-        parameters: vec![
-            parameter(1, "go", AnimationParameterDefault::Bool(false)),
-            parameter(2, "stop", AnimationParameterDefault::Bool(false)),
-            parameter(3, "mix", AnimationParameterDefault::Float(0.5)),
-        ],
+        parameters: vec![parameter(3, "mix", AnimationParameterDefault::Float(0.5))],
         slots: Vec::new(),
         nodes: vec![
             clip(1, ids.clip),
             clip(2, ids.clip),
             clip(3, late),
-            AnimationNodeDescriptor::StateMachine {
+            AnimationNodeDescriptor::PlaybackChannel {
                 id: id(4),
                 states: vec![state("a", 1), state("b", 2), state("c", 3)],
-                transitions: vec![
-                    transition(
-                        AnimationTransitionSourceDescriptor::State("a".into()),
-                        "b",
-                        1,
-                        0.5,
-                        0,
-                    ),
-                    transition(AnimationTransitionSourceDescriptor::Any, "c", 2, 0.4, 1),
-                ],
             },
             motion_match(5, false),
             motion_match(6, true),
@@ -459,11 +426,11 @@ fn a_recorded_animator_simulates_as_an_unrecorded_one_across_a_restore() {
     };
     ticks(&mut runs, 2);
     for (app, entity) in &mut runs {
-        raise(app, *entity, "go");
+        play_channel_state(app, *entity, 4, 1, 0.5);
     }
     ticks(&mut runs, 2);
     for (app, entity) in &mut runs {
-        raise(app, *entity, "stop");
+        play_channel_state(app, *entity, 4, 2, 0.4);
     }
     // Saved inside the interruption, with an asynchronous query pending.
     ticks(&mut runs, 2);
@@ -471,7 +438,7 @@ fn a_recorded_animator_simulates_as_an_unrecorded_one_across_a_restore() {
         let (app, entity) = &runs[1];
         let animator = app.world.get::<Animator3D>(*entity).unwrap();
         let runtime = &animator.graph_instance.runtime;
-        assert!(!runtime.state_machine_transition_poses.is_empty());
+        assert!(!runtime.channel_fade_poses.is_empty());
         assert!(!runtime.pending_motion_queries.is_empty());
     }
     let saved = runs
@@ -485,8 +452,8 @@ fn a_recorded_animator_simulates_as_an_unrecorded_one_across_a_restore() {
 
     let frozen: Vec<bool> = records
         .iter()
-        .flat_map(|record| &record.state_machines)
-        .filter_map(|machine| machine.transition.as_ref())
+        .flat_map(|record| &record.playback_channels)
+        .filter_map(|channel| channel.transition.as_ref())
         .map(|transition| transition.frozen)
         .collect();
     assert!(

@@ -25,7 +25,7 @@ public class AnimationRuntimeTests
         const string json = """
         {"graph":"00000000-0000-0000-0000-000000000001",
          "parameters":{"floats":[0.5],"bools":[true],"ints":[-3],"triggers":[false],"vec3s":[[1,2,3]],"revision":17},
-         "state_machines":[{"node":2,"state":1,"normalized_time":null,"transition":{"index":0,"target":2,"target_normalized_time":0.25,"progress":0.5,"frozen":true}}],
+         "playback_channels":[{"node":2,"state":1,"normalized_time":null,"transition":{"target":2,"target_normalized_time":0.25,"progress":0.5,"frozen":true}}],
          "clips":[{"clip_id":"00000000-0000-0000-0000-000000000002","previous_cursor":0.2,"cursor":0.3,"weight":1}],
          "motion_matches":[{"node":3,"database":"00000000-0000-0000-0000-000000000003","clip_index":1,"cursor":0.4,
           "query":{"features":[1,2],"candidates":[{"frame":4000000000,"clip_index":1,"time":0.4,"cost":10,"group_costs":[1,2,3,4]}],"accepted":true,"seconds_since_query":0.1}}]}
@@ -38,9 +38,9 @@ public class AnimationRuntimeTests
         Assert.False(snapshot.Parameters.Triggers[0]);
         Assert.Equal(new Vector3(1, 2, 3), snapshot.Parameters.Vectors[0]);
         Assert.Equal(17UL, snapshot.Parameters.Revision);
-        Assert.Null(snapshot.StateMachines[0].NormalizedTime);
-        Assert.Equal(0.5f, snapshot.StateMachines[0].Transition!.Progress);
-        Assert.True(snapshot.StateMachines[0].Transition!.Frozen);
+        Assert.Null(snapshot.PlaybackChannels[0].NormalizedTime);
+        Assert.Equal(0.5f, snapshot.PlaybackChannels[0].Transition!.Progress);
+        Assert.True(snapshot.PlaybackChannels[0].Transition!.Frozen);
         Assert.Equal(0.3f, snapshot.Clips[0].Cursor);
         Assert.True(snapshot.MotionMatches[0].Query!.Accepted);
         Assert.Equal(4000000000UL, snapshot.MotionMatches[0].Query!.Candidates[0].Frame);

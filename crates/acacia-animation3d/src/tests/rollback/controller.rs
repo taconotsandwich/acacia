@@ -114,7 +114,7 @@ fn fixture() -> Fixture {
                 clip: clips[1].into(),
                 speed_parameter: None,
             },
-            AnimationNodeDescriptor::StateMachine {
+            AnimationNodeDescriptor::PlaybackChannel {
                 id: id(3),
                 states: vec![
                     AnimationStateDescriptor {
@@ -128,17 +128,6 @@ fn fixture() -> Fixture {
                         tags: vec![],
                     },
                 ],
-                transitions: vec![AnimationTransitionDescriptor {
-                    source: AnimationTransitionSourceDescriptor::State("a".into()),
-                    target: "b".into(),
-                    condition: AnimationConditionDescriptor::Bool {
-                        parameter: AnimationParameterId(1),
-                        expected: true,
-                    },
-                    duration: 1.0,
-                    priority: 0,
-                    interruptible: true,
-                }],
             },
             AnimationNodeDescriptor::Inertialize {
                 id: id(4),
@@ -252,9 +241,7 @@ fn advance(fixture: &mut Fixture) -> Vec<u8> {
 fn controller_restore_replays_transition_montage_and_look_at_exactly() {
     let mut f = fixture();
     advance(&mut f);
-    f.animator
-        .parameters
-        .set_bool(&f.graph.parameter_layout, "switch", true);
+    blend_to_second_state(&mut f);
     advance(&mut f);
     advance(&mut f);
     let bytes = f.animator.capture_state().unwrap().to_bytes().unwrap();
@@ -307,7 +294,17 @@ fn restore_replays_outgoing_fades_results_and_overrides_exactly() {
 }
 
 fn fixture_state(state: u16) -> StateTarget {
-    StateTarget { machine: 3, state }
+    StateTarget { channel: 3, state }
+}
+
+fn blend_to_second_state(f: &mut Fixture) {
+    f.animator.play_state(
+        fixture_state(1),
+        PlayStateOptions {
+            fade: 1.0,
+            ..PlayStateOptions::default()
+        },
+    );
 }
 
 fn round_trips(checkpoint: &AnimatorState) {
@@ -339,8 +336,6 @@ fn restore_replays_a_played_fade_and_its_follow_on_exactly() {
     f.animator
         .seek_state(fixture_state(1), 0.5, SeekEvents::Silent);
 
-    // The fade is running, which a machine's active transition index reads as
-    // no authored transition.
     let checkpoint = f.animator.capture_state().unwrap();
     round_trips(&checkpoint);
     let status = f.animator.playback_status(played);
@@ -426,7 +421,7 @@ fn malformed_or_different_graph_state_never_partially_restores() {
         |s: &mut AnimatorState| s.montages.get_mut("overlay").unwrap().section_links[0] = Some(999),
         |s: &mut AnimatorState| s.playbacks = PlaybackTable::new(),
         |s: &mut AnimatorState| {
-            s.runtime.state_machine_channels.insert(
+            s.runtime.playback_channels.insert(
                 3,
                 PlayChannel {
                     active: Some(ChannelPlayback {
@@ -439,7 +434,7 @@ fn malformed_or_different_graph_state_never_partially_restores() {
             );
         },
         |s: &mut AnimatorState| {
-            s.runtime.state_machine_channels.insert(
+            s.runtime.playback_channels.insert(
                 3,
                 PlayChannel {
                     commands: vec![ChannelCommand::PlayNow {
@@ -551,18 +546,18 @@ fn canonical_maps_and_tag_events_ignore_insertion_order() {
 }
 
 #[test]
-fn a_running_transition_must_be_the_active_one() {
+fn a_restored_channel_index_must_name_a_state() {
     let mut f = fixture();
     let offset = f
         .graph
         .nodes
         .iter()
         .find_map(|node| match node {
-            GraphNode::StateMachine { state_offset, .. } => Some(*state_offset as usize),
+            GraphNode::PlaybackChannel { state_offset, .. } => Some(*state_offset as usize),
             _ => None,
         })
         .unwrap();
-    // The machine's target state is at +4 and its active transition at +14.
+    // The channel's current state is at +0, its previous at +2, its target at +4.
     let field = |state: &AnimatorState, at: usize| {
         u16::from_le_bytes(
             state.state[offset + at..offset + at + 2]
@@ -576,19 +571,16 @@ fn a_running_transition_must_be_the_active_one() {
         state
     };
     let spawn = f.animator.capture_state().unwrap();
-    f.animator
-        .parameters
-        .set_bool(&f.graph.parameter_layout, "switch", true);
+    blend_to_second_state(&mut f);
     advance(&mut f);
     let running = f.animator.capture_state().unwrap();
-    assert_eq!((field(&running, 4), field(&running, 14)), (1, 0));
+    assert_eq!(field(&running, 4), 1);
     let before = running.to_bytes().unwrap();
     for bad in [
-        with(&running, 14, 1),
-        with(&running, 14, 7),
-        with(&running, 14, u16::MAX),
-        // Transition 0 leads to state 1, not state 0.
-        with(&running, 4, 0),
+        with(&running, 0, 7),
+        with(&running, 2, 7),
+        with(&running, 4, 7),
+        with(&running, 4, 2),
     ] {
         assert!(f.animator.restore_state(&bad).is_err());
         assert_eq!(
@@ -600,18 +592,8 @@ fn a_running_transition_must_be_the_active_one() {
         advance(&mut f);
     }
     let settled = f.animator.capture_state().unwrap();
-    assert_eq!(
-        (field(&settled, 4), field(&settled, 14)),
-        (u16::MAX, u16::MAX)
-    );
-    // Outside a transition the active index is never read.
-    for good in [
-        with(&spawn, 14, 7),
-        spawn,
-        with(&settled, 14, 7),
-        settled,
-        running,
-    ] {
+    assert_eq!(field(&settled, 4), u16::MAX);
+    for good in [spawn, settled, running] {
         f.animator.restore_state(&good).unwrap();
     }
 }

@@ -124,7 +124,7 @@ public sealed class AnimationGraph
         return new AnimationBlendSpace2DBuilder(this, x, y);
     }
 
-    public AnimationStateMachineBuilder StateMachine() => new(this);
+    public AnimationPlaybackChannelBuilder PlaybackChannel() => new(this);
 
     public AnimationPose Select(AnimationInt parameter, params AnimationPose[] branches)
     {
@@ -389,25 +389,12 @@ public sealed class AnimationGraph
         return AddNode(new AnimationBlendSpace2DNodeDescriptor(NextNode(), x.Id, y.Id, entries.ToArray()));
     }
 
-    internal AnimationPose AddStateMachine(
-        AnimationNodeId? id,
-        IReadOnlyList<AnimationStateDescriptor> states,
-        IReadOnlyList<AnimationTransitionDescriptor> transitions)
+    internal AnimationPose AddPlaybackChannel(AnimationNodeId? id, IReadOnlyList<AnimationStateDescriptor> states)
     {
         ArgumentNullException.ThrowIfNull(states);
-        ArgumentNullException.ThrowIfNull(transitions);
         if (states.Count == 0)
-            throw new InvalidOperationException("StateMachine requires at least one state.");
-        var names = new HashSet<string>(states.Select(state => state.Name), StringComparer.Ordinal);
-        foreach (var transition in transitions)
-        {
-            if (!string.Equals(transition.Source, AnimationStateMachineBuilder.AnyState, StringComparison.Ordinal)
-                && !names.Contains(transition.Source))
-                throw new InvalidOperationException($"Animation transition source state '{transition.Source}' does not exist.");
-            if (!names.Contains(transition.Target))
-                throw new InvalidOperationException($"Animation transition target state '{transition.Target}' does not exist.");
-        }
-        return AddNode(new AnimationStateMachineNodeDescriptor(id ?? NextNode(), states.ToArray(), transitions.ToArray()));
+            throw new InvalidOperationException("PlaybackChannel requires at least one state.");
+        return AddNode(new AnimationPlaybackChannelNodeDescriptor(id ?? NextNode(), states.ToArray()));
     }
 
     private AnimationPose AddMontageSlot(AnimationSlot slot, AnimationPose source, AnimationBoneMask? mask)

@@ -94,7 +94,7 @@ pub(super) fn graph_node_output_slot(node: &GraphNode) -> Option<u8> {
         | GraphNode::BlendSpace2D { out, .. }
         | GraphNode::AdditiveBlend { out, .. }
         | GraphNode::LayerBlend { out, .. }
-        | GraphNode::StateMachine { out, .. }
+        | GraphNode::PlaybackChannel { out, .. }
         | GraphNode::MotionMatch { out, .. }
         | GraphNode::Select { out, .. }
         | GraphNode::Mirror { out, .. }
@@ -167,7 +167,7 @@ pub(super) fn state_clip_remaining(
         .then(|| (clip.duration - read_f32(state_blob, *cursor_offset)) / speed)
 }
 
-/// The nodes `state` owns, when they follow its machine's node at `first`.
+/// The nodes `state` owns, when they follow its channel's node at `first`.
 pub(super) fn state_nodes(
     nodes: &[GraphNode],
     state: &State,
@@ -177,7 +177,7 @@ pub(super) fn state_nodes(
     (first <= range.start && range.start < range.end && range.end <= nodes.len()).then_some(range)
 }
 
-/// Where the nodes a machine's states own end; they start at `first`.
+/// Where the nodes a channel's states own end; they start at `first`.
 pub(super) fn states_end(nodes: &[GraphNode], states: &[State], first: usize) -> usize {
     states
         .iter()
@@ -218,8 +218,8 @@ pub(super) fn reset_node_state(
                 sampling.reset_cursor(entry.cursor_offset);
             }
         }
-        GraphNode::StateMachine { state_offset, .. } => {
-            zero(*state_offset, STATE_MACHINE_STATE_BYTES as usize)
+        GraphNode::PlaybackChannel { state_offset, .. } => {
+            zero(*state_offset, PLAYBACK_CHANNEL_STATE_BYTES as usize)
         }
         GraphNode::MotionMatch { state_offset, .. } => {
             zero(*state_offset, MOTION_MATCH_STATE_BYTES as usize);

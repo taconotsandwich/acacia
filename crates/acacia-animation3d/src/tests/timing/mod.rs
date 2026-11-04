@@ -20,6 +20,7 @@ mod view_lod;
 use crate::clip::streaming::{BakedClipSegment, ClipSegment};
 use crate::clip::{BoneTrack, LoopMode, RootMotionTrack};
 use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
+use crate::graph::eval::{FollowOnOptions, PlayRestart, PlayStateOptions, StateTarget};
 use crate::graph::node::GraphNode;
 use crate::graph::parameter::ParameterLayout;
 use crate::runtime_plugin::AnimationRuntimePlugin;
@@ -92,6 +93,41 @@ fn load_segment(
 
 fn scene(mode: AnimationUpdateMode) -> (App, Entity) {
     scene_with(mode, SceneIds::new())
+}
+
+/// Play `state` of the entity's playback channel `channel`, blending for `fade`
+/// seconds.
+fn play_channel_state(app: &mut App, entity: Entity, channel: u32, state: u16, fade: f32) {
+    app.world
+        .get_component_mut::<Animator3D>(entity)
+        .unwrap()
+        .play_state(
+            StateTarget { channel, state },
+            PlayStateOptions {
+                fade,
+                ..PlayStateOptions::default()
+            },
+        );
+}
+
+/// Keep the entity's playback channel `channel` on its first state, whose clock
+/// keeps running, and follow it with `state` as `options` say.
+fn follow_first_state(
+    app: &mut App,
+    entity: Entity,
+    channel: u32,
+    state: u16,
+    options: FollowOnOptions,
+) {
+    let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
+    let first = animator.play_state(
+        StateTarget { channel, state: 0 },
+        PlayStateOptions {
+            restart: PlayRestart::Continue,
+            ..PlayStateOptions::default()
+        },
+    );
+    animator.then_state(first, StateTarget { channel, state }, options);
 }
 
 fn scene_with(mode: AnimationUpdateMode, ids: SceneIds) -> (App, Entity) {

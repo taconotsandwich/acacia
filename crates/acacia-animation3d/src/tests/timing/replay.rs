@@ -141,10 +141,9 @@ fn a_pending_sampler_draws_its_held_pose_after_a_restore() {
     assert_eq!(second.state(), HandleState::Loading);
 }
 
-/// A frame-clock scene whose graph is a state machine: `go` blends from `a` to
-/// `b`, and `stop` interrupts any state or transition into `c`, whose clip
-/// has only a `late` tag.
-fn machine_scene() -> (App, Entity) {
+/// A frame-clock scene whose graph is a playback channel, node 4, on the states
+/// `a`, `b` and `c`, whose clip has only a `late` tag.
+fn channel_scene() -> (App, Entity) {
     let ids = SceneIds::new();
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
     let server = app.world.resource_mut::<AssetServer>();
@@ -159,11 +158,6 @@ fn machine_scene() -> (App, Entity) {
     let late_id = AssetId::new();
     crate::test_assets::load(server, late_id, &late);
     let id = AnimationNodeId;
-    let flag = |parameter, name: &str| AnimationParameterDescriptor {
-        id: AnimationParameterId(parameter),
-        name: name.into(),
-        default_value: AnimationParameterDefault::Bool(false),
-    };
     let clip = |node, clip: AssetId| AnimationNodeDescriptor::Clip {
         id: id(node),
         clip: clip.into(),
@@ -174,39 +168,17 @@ fn machine_scene() -> (App, Entity) {
         pose: id(node),
         tags: Vec::new(),
     };
-    let transition =
-        |source, target: &str, parameter, duration, priority| AnimationTransitionDescriptor {
-            source,
-            target: target.into(),
-            condition: AnimationConditionDescriptor::Bool {
-                parameter: AnimationParameterId(parameter),
-                expected: true,
-            },
-            duration,
-            priority,
-            interruptible: true,
-        };
     let graph = compile_descriptor(&AnimationGraphDescriptor {
         skeleton_id: ids.skeleton,
-        parameters: vec![flag(1, "go"), flag(2, "stop")],
+        parameters: Vec::new(),
         slots: Vec::new(),
         nodes: vec![
             clip(1, ids.clip),
             clip(2, ids.clip),
             clip(3, late_id),
-            AnimationNodeDescriptor::StateMachine {
+            AnimationNodeDescriptor::PlaybackChannel {
                 id: id(4),
                 states: vec![state("a", 1), state("b", 2), state("c", 3)],
-                transitions: vec![
-                    transition(
-                        AnimationTransitionSourceDescriptor::State("a".into()),
-                        "b",
-                        1,
-                        0.5,
-                        0,
-                    ),
-                    transition(AnimationTransitionSourceDescriptor::Any, "c", 2, 0.4, 1),
-                ],
             },
         ],
         output: id(4),
@@ -219,23 +191,15 @@ fn machine_scene() -> (App, Entity) {
     (app, entity)
 }
 
-/// Set a flag of the machine scene. The animator takes the graph's parameter
-/// layout on its first tick.
-fn raise(app: &mut App, entity: Entity, flag: &str) {
-    let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
-    let layout = animator.parameter_layout.clone();
-    assert!(animator.set_bool(&layout, flag, true));
-}
-
-/// The state the machine blends to, or `u16::MAX` outside a transition.
-fn blend_target(app: &App, entity: Entity) -> u16 {
+/// The channel's state index `at` bytes into its animator state.
+fn channel_field(app: &App, entity: Entity, at: usize) -> u16 {
     let animator = app.world.get::<Animator3D>(entity).unwrap();
     let graph = animator.graph_instance.graph.get().unwrap();
     let offset = graph
         .nodes
         .iter()
         .find_map(|node| match node {
-            GraphNode::StateMachine { state_offset, .. } => Some(*state_offset as usize + 4),
+            GraphNode::PlaybackChannel { state_offset, .. } => Some(*state_offset as usize + at),
             _ => None,
         })
         .unwrap();
@@ -246,18 +210,23 @@ fn blend_target(app: &App, entity: Entity) -> u16 {
     )
 }
 
+/// The state the channel blends to, or `u16::MAX` outside a transition.
+fn blend_target(app: &App, entity: Entity) -> u16 {
+    channel_field(app, entity, 4)
+}
+
 #[test]
-fn a_state_machine_replays_from_inside_a_transition_and_an_interruption() {
+fn a_playback_channel_replays_from_inside_a_transition_and_an_interruption() {
     for interrupted in [false, true] {
-        let (mut app, entity) = machine_scene();
+        let (mut app, entity) = channel_scene();
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
-        raise(&mut app, entity, "go");
+        play_channel_state(&mut app, entity, 4, 1, 0.5);
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
         assert_eq!(blend_target(&app, entity), 1);
         if interrupted {
             tick(&mut app, 0.1, FrameExecution::UpdateOnly);
-            raise(&mut app, entity, "stop");
+            play_channel_state(&mut app, entity, 4, 2, 0.4);
             tick(&mut app, 0.1, FrameExecution::UpdateOnly);
             assert_eq!(blend_target(&app, entity), 2);
             // The interruption blends from a frozen copy of the pose it cut.
@@ -267,7 +236,7 @@ fn a_state_machine_replays_from_inside_a_transition_and_an_interruption() {
                     .unwrap()
                     .graph_instance
                     .runtime
-                    .state_machine_transition_poses
+                    .channel_fade_poses
                     .is_empty()
             );
         }
@@ -348,4 +317,37 @@ fn a_fixed_replay_drawn_at_another_view_level_simulates_the_same() {
     );
     assert_eq!(app.world.get::<Animator3D>(entity).unwrap().lod_level, 2);
     assert!(frames.iter().any(|(_, tags)| !tags.is_empty()));
+}
+
+#[test]
+fn a_then_replays_from_before_the_update_it_starts() {
+    let early = FollowOnOptions {
+        fade: 0.2,
+        early_fade: 0.2,
+        ..FollowOnOptions::default()
+    };
+    for options in [FollowOnOptions::default(), early] {
+        let (mut app, entity) = channel_scene();
+        tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+        follow_first_state(&mut app, entity, 4, 1, options);
+        for _ in 0..5 {
+            tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+        }
+        // The one-second clip ends inside the window, and its follow-on's fade
+        // finishes there too.
+        let frames = assert_replays(
+            &mut app,
+            entity,
+            10,
+            FrameExecution::UpdateOnly,
+            |_| {},
+            |app, entity| {
+                let shown = (channel_field(app, entity, 0), blend_target(app, entity));
+                (shown, snapshot(app, entity))
+            },
+        );
+        let shown = |frame: &Frame<((u16, u16), Vec<u8>)>| frame.0.0;
+        assert_eq!(shown(&frames[0]).0, 0, "{options:?}");
+        assert_eq!(shown(&frames[9]), (1, u16::MAX), "{options:?}");
+    }
 }

@@ -1,9 +1,9 @@
-//! Which state machine state owns each node, and the node order that follows.
+//! Which playback channel state owns each node, and the node order that follows.
 //!
 //! A state owns a node when every path from the node to the output passes
-//! through the state's pose into its machine; the innermost such state wins.
-//! The order places the nodes each state owns right after the machine, state
-//! by state, so the machine can run and reset a state as one range. Nodes no
+//! through the state's pose into its channel; the innermost such state wins.
+//! The order places the nodes each state owns right after the channel, state
+//! by state, so the channel can run and reset a state as one range. Nodes no
 //! state owns keep their topological order.
 
 use std::collections::HashMap;
@@ -12,13 +12,13 @@ use std::ops::Range;
 use super::node_dependencies;
 use crate::graph::descriptor::{AnimationNodeDescriptor, AnimationNodeId};
 
-/// The (machine, state index) pairs a node sits under, outermost first.
+/// The (channel, state index) pairs a node sits under, outermost first.
 type Context = Vec<(AnimationNodeId, usize)>;
 
 pub(super) struct Layout {
     /// Every node, in emission order.
     pub(super) order: Vec<AnimationNodeId>,
-    /// For each machine, the index range of the nodes each state owns.
+    /// For each channel, the index range of the nodes each state owns.
     pub(super) states: HashMap<AnimationNodeId, Vec<Range<u16>>>,
 }
 
@@ -53,10 +53,10 @@ fn contexts(
     for id in sorted.iter().rev() {
         let node = node_by_id[id];
         let context = agreed.entry(*id).or_default().clone();
-        let machine = matches!(node, AnimationNodeDescriptor::StateMachine { .. });
+        let channel = matches!(node, AnimationNodeDescriptor::PlaybackChannel { .. });
         for (state, input) in node_dependencies(node).into_iter().enumerate() {
             let mut edge = context.clone();
-            if machine {
+            if channel {
                 edge.push((*id, state));
             }
             match agreed.get_mut(&input) {
@@ -85,7 +85,7 @@ impl Layout {
         };
         for id in ids {
             self.order.push(*id);
-            let AnimationNodeDescriptor::StateMachine { states, .. } = node_by_id[id] else {
+            let AnimationNodeDescriptor::PlaybackChannel { states, .. } = node_by_id[id] else {
                 continue;
             };
             let mut ranges = Vec::with_capacity(states.len());

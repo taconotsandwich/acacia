@@ -19,7 +19,7 @@ fn stop_ends_the_playback_and_what_follows_it_on_the_next_evaluation() {
     assert_eq!(scene.shown(jump), PlaybackContribution::None);
     assert_eq!(scene.result(fall), PlaybackResult::Cancelled);
     assert_eq!(scene.channels(), 0);
-    // A machine always shows a state: this one stays, and nothing follows it.
+    // A channel always shows a state: this one stays, and nothing follows it.
     near(scene.evaluates(8).y, 1.0);
 }
 
@@ -151,7 +151,7 @@ fn a_request_waits_through_the_first_graph_load() {
     let mut server = AssetServer::new();
     server.register_loader(AnimationClipLoader3D);
     let clips = scene_clips(&mut server);
-    let graph = machine_graph(&clips, clips.len());
+    let graph = channel_graph(&clips, clips.len());
     let mut scene = Scene::with_graph(server, clips, graph);
     scene.animator = Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default());
 
@@ -193,13 +193,13 @@ fn resetting_the_graph_state_loses_what_played_on_it() {
 }
 
 #[test]
-fn a_reload_of_the_same_machine_keeps_its_channel() {
+fn a_reload_of_the_same_channel_keeps_what_plays() {
     let mut scene = Scene::new();
     let jump = scene.play(JUMP, 0.0);
     let fall = scene.then(jump, FALL, 0.0);
     scene.evaluate();
 
-    let reloaded = Arc::new(machine_graph(&scene.clips, scene.clips.len()));
+    let reloaded = Arc::new(channel_graph(&scene.clips, scene.clips.len()));
     scene.animator.sync_to_graph(&reloaded);
     scene.graph = reloaded;
     assert_eq!(scene.result(jump), PlaybackResult::Active);
@@ -211,7 +211,7 @@ fn a_reload_of_the_same_machine_keeps_its_channel() {
 }
 
 #[test]
-fn a_reload_without_the_machine_loses_its_playbacks() {
+fn a_reload_without_the_channel_loses_its_playbacks() {
     let mut scene = Scene::new();
     let jump = scene.play(JUMP, 0.0);
     let fall = scene.then(jump, FALL, 0.0);
@@ -231,7 +231,7 @@ fn a_reload_without_the_state_loses_its_playback_on_the_next_evaluation() {
     let land = scene.play(LAND, 0.0);
     scene.evaluate();
 
-    let reloaded = Arc::new(machine_graph(&scene.clips, 3));
+    let reloaded = Arc::new(channel_graph(&scene.clips, 3));
     scene.animator.sync_to_graph(&reloaded);
     scene.graph = reloaded;
     assert_eq!(scene.result(land), PlaybackResult::Active);
@@ -242,7 +242,7 @@ fn a_reload_without_the_state_loses_its_playback_on_the_next_evaluation() {
 }
 
 #[test]
-fn entering_a_state_interrupts_what_played_on_its_nested_machine() {
+fn entering_a_state_interrupts_what_played_on_its_nested_channel() {
     let mut server = AssetServer::new();
     server.register_loader(AnimationClipLoader3D);
     let clips = vec![
@@ -253,26 +253,24 @@ fn entering_a_state_interrupts_what_played_on_its_nested_machine() {
         vec![
             clip_node(1, clips[0]),
             clip_node(2, clips[1]),
-            AnimationNodeDescriptor::StateMachine {
+            AnimationNodeDescriptor::PlaybackChannel {
                 id: AnimationNodeId(20),
                 states: vec![state_descriptor("A", 1), state_descriptor("B", 2)],
-                transitions: Vec::new(),
             },
-            AnimationNodeDescriptor::StateMachine {
+            AnimationNodeDescriptor::PlaybackChannel {
                 id: AnimationNodeId(21),
                 states: vec![state_descriptor("Nested", 20)],
-                transitions: Vec::new(),
             },
         ],
         21,
     );
     let mut scene = Scene::with_graph(server, clips, graph);
     let inner = StateTarget {
-        machine: 20,
+        channel: 20,
         state: 1,
     };
     let outer = StateTarget {
-        machine: 21,
+        channel: 21,
         state: 0,
     };
     let nested = scene.play(inner, 0.0);

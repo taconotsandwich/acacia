@@ -34,24 +34,3 @@ fn test_compiled_graph_default() {
     assert_eq!(graph.max_concurrent_poses, 4);
     assert_eq!(graph.state_size, 0);
 }
-
-#[test]
-fn test_transition_condition_and() {
-    let cond = TransitionCondition::And(vec![
-        TransitionCondition::BoolParam {
-            index: 0,
-            expected: true,
-        },
-        TransitionCondition::FloatCompare {
-            index: 1,
-            op: CompareOp::Greater,
-            threshold: 0.5,
-        },
-    ]);
-    match &cond {
-        TransitionCondition::And(children) => {
-            assert_eq!(children.len(), 2);
-        }
-        _ => panic!("expected And condition"),
-    }
-}

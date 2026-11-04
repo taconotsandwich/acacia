@@ -8,11 +8,8 @@ use crate::graph::parameter::ParameterLayout;
 use crate::pose::BoneMask;
 use crate::sync::SyncGroupConfig;
 
-pub const STATE_MACHINE_STATE_BYTES: u32 = 16;
-pub const STATE_MACHINE_NO_TARGET: u16 = u16::MAX;
-/// The active transition of a fade a play started; no authored transition has
-/// this index.
-pub const STATE_MACHINE_PLAYED_TRANSITION: u16 = u16::MAX - 1;
+pub const PLAYBACK_CHANNEL_STATE_BYTES: u32 = 14;
+pub const PLAYBACK_CHANNEL_NO_TARGET: u16 = u16::MAX;
 pub const MOTION_MATCH_STATE_BYTES: u32 = 16;
 pub const INERTIALIZE_STATE_BYTES: u32 = 64;
 pub const LOOK_AT_BONE_STATE_BYTES: u32 = 16;
@@ -27,8 +24,8 @@ pub const FOOT_PLACEMENT_STATE_BYTES: u32 = 4;
 ///
 /// Each node reads from upstream nodes via `u8` slot indices and writes its
 /// output pose to the slot indicated by `out`. Nodes run in array order, so
-/// every node's inputs are ready before it runs, except the nodes a state
-/// machine's states own: they follow the machine and run when it runs their
+/// every node's inputs are ready before it runs, except the nodes a playback
+/// channel's states own: they follow the channel and run when it runs their
 /// state (see [`State::nodes`]).
 #[derive(Debug, Clone, Serialize)]
 pub enum GraphNode {
@@ -73,11 +70,10 @@ pub enum GraphNode {
         alpha_param: u16,
         out: u8,
     },
-    StateMachine {
-        /// The authored node id, which names this machine to play requests.
+    PlaybackChannel {
+        /// The authored node id, which names this channel to play requests.
         id: u32,
         states: Vec<State>,
-        transitions: Vec<Transition>,
         state_offset: u32,
         out: u8,
     },
@@ -148,8 +144,8 @@ pub enum GraphNode {
 /// A fully compiled animation graph ready for evaluation.
 ///
 /// Produced by the graph compiler from the editor-authored asset. Contains a
-/// flat array of [`GraphNode`]s in evaluation order (a state machine's
-/// states' nodes follow the machine), a shared
+/// flat array of [`GraphNode`]s in evaluation order (a playback channel's
+/// states' nodes follow the channel), a shared
 /// [`ParameterLayout`], and bookkeeping metadata.
 #[derive(Debug, Clone, Serialize)]
 pub struct AnimationGraph {
@@ -181,76 +177,21 @@ pub struct StateDebugInfo {
 }
 
 // ---------------------------------------------------------------------------
-// State Machine types
+// Playback Channel types
 // ---------------------------------------------------------------------------
 
-/// A state within a state machine node.
+/// A state within a playback channel node.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct State {
     pub name: String,
     /// The node whose pose the state shows; `None` shows the rest pose.
     pub pose: Option<u16>,
-    /// The nodes only this state feeds, nested machines' states included.
-    /// They follow the machine node, run only while the machine shows the
-    /// state and return to their spawn state when the machine enters it.
+    /// The nodes only this state feeds, nested channels' states included.
+    /// They follow the channel node, run only while the channel shows the
+    /// state and return to their spawn state when the channel enters it.
     /// Empty when the state shares its pose with the rest of the graph.
     pub nodes: std::ops::Range<u16>,
     pub tags: Vec<String>,
-}
-
-/// A transition between states (or from `Any` state).
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Transition {
-    pub source: TransitionSource,
-    pub target: u16,
-    pub condition: TransitionCondition,
-    pub duration: f32,
-    pub priority: i16,
-    pub interruptible: bool,
-}
-
-/// Identifies where a transition originates.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum TransitionSource {
-    State(u16),
-    Any,
-}
-
-/// A boolean expression tree evaluated to decide whether a transition fires.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum TransitionCondition {
-    BoolParam {
-        index: u16,
-        expected: bool,
-    },
-    FloatCompare {
-        index: u16,
-        op: CompareOp,
-        threshold: f32,
-    },
-    IntCompare {
-        index: u16,
-        op: CompareOp,
-        threshold: i32,
-    },
-    Trigger {
-        index: u16,
-    },
-    And(Vec<TransitionCondition>),
-    Or(Vec<TransitionCondition>),
-    Not(Box<TransitionCondition>),
-    ClipEnded,
-}
-
-/// Comparison operator used by [`TransitionCondition`] numeric comparisons.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum CompareOp {
-    Greater,
-    Less,
-    GreaterEqual,
-    LessEqual,
-    Equal,
-    NotEqual,
 }
 
 // ---------------------------------------------------------------------------

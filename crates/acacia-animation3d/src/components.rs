@@ -258,7 +258,7 @@ impl Animator3D {
         {
             let transferred = transfer_state(&self.graph_instance, &previous, graph);
             let old = std::mem::replace(&mut self.graph_instance, transferred);
-            self.lose_dropped_playbacks(&old.runtime.state_machine_channels);
+            self.lose_dropped_playbacks(&old.runtime.playback_channels);
         }
         self.last_synced_graph = Some(Arc::clone(graph));
         self.graph_instance.ensure_state_size(graph.state_size);

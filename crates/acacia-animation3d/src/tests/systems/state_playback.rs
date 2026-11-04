@@ -1,5 +1,6 @@
-//! Direct play of a state machine's states: requests queue, the machine applies
-//! them in its evaluation, and what it decides reads back through the handle.
+//! Direct play of a playback channel's states: requests queue, the channel
+//! applies them in its evaluation, and what it decides reads back through the
+//! handle.
 
 use super::*;
 use crate::graph::descriptor::*;
@@ -12,22 +13,22 @@ mod follow_ons;
 
 /// Every update advances by this binary fraction, so cursors add up exactly.
 const DT: f32 = 0.125;
-const MACHINE: u32 = 10;
+const CHANNEL: u32 = 10;
 
 const fn target(state: u16) -> StateTarget {
     StateTarget {
-        machine: MACHINE,
+        channel: CHANNEL,
         state,
     }
 }
 
-/// Loops for a second at height 0. The machine spawns here.
+/// Loops for a second at height 0. The channel spawns here.
 const IDLE: StateTarget = target(0);
 /// Plays once for half a second at height 1.
 const JUMP: StateTarget = target(1);
 /// Loops for a second at height 2.
 const FALL: StateTarget = target(2);
-/// Plays once for half a second at height 3. "auth" transitions here from anywhere.
+/// Plays once for half a second at height 3.
 const LAND: StateTarget = target(3);
 /// Plays once for one update at height 4.
 const BLINK: StateTarget = target(4);
@@ -80,11 +81,7 @@ fn state_descriptor(name: &str, pose: u32) -> AnimationStateDescriptor {
 fn compile(nodes: Vec<AnimationNodeDescriptor>, output: u32) -> AnimationGraph {
     compile_descriptor(&AnimationGraphDescriptor {
         skeleton_id: AssetId::NIL,
-        parameters: vec![AnimationParameterDescriptor {
-            id: AnimationParameterId(1),
-            name: "auth".into(),
-            default_value: AnimationParameterDefault::Bool(false),
-        }],
+        parameters: Vec::new(),
         slots: Vec::new(),
         nodes,
         output: AnimationNodeId(output),
@@ -92,9 +89,8 @@ fn compile(nodes: Vec<AnimationNodeDescriptor>, output: u32) -> AnimationGraph {
     .expect("compile graph")
 }
 
-/// The scene's machine with its first `count` states. An authored transition
-/// needs Land, so a graph without it has none.
-fn machine_graph(clips: &[AssetId], count: usize) -> AnimationGraph {
+/// The scene's channel with its first `count` states.
+fn channel_graph(clips: &[AssetId], count: usize) -> AnimationGraph {
     let names = ["Idle", "Jump", "Fall", "Land", "Blink"];
     let mut nodes: Vec<_> = clips
         .iter()
@@ -102,32 +98,16 @@ fn machine_graph(clips: &[AssetId], count: usize) -> AnimationGraph {
         .take(count)
         .map(|(clip, id)| clip_node(id, *clip))
         .collect();
-    let transitions = if count > 3 {
-        vec![AnimationTransitionDescriptor {
-            source: AnimationTransitionSourceDescriptor::Any,
-            target: "Land".into(),
-            condition: AnimationConditionDescriptor::Bool {
-                parameter: AnimationParameterId(1),
-                expected: true,
-            },
-            duration: 0.5,
-            priority: 0,
-            interruptible: false,
-        }]
-    } else {
-        Vec::new()
-    };
-    nodes.push(AnimationNodeDescriptor::StateMachine {
-        id: AnimationNodeId(MACHINE),
+    nodes.push(AnimationNodeDescriptor::PlaybackChannel {
+        id: AnimationNodeId(CHANNEL),
         states: names
             .iter()
             .zip(1..)
             .take(count)
             .map(|(name, pose)| state_descriptor(name, pose))
             .collect(),
-        transitions,
     });
-    compile(nodes, MACHINE)
+    compile(nodes, CHANNEL)
 }
 
 fn scene_clips(server: &mut AssetServer) -> Vec<AssetId> {
@@ -156,7 +136,7 @@ impl Scene {
         let mut server = AssetServer::new();
         server.register_loader(AnimationClipLoader3D);
         let clips = scene_clips(&mut server);
-        let graph = machine_graph(&clips, clips.len());
+        let graph = channel_graph(&clips, clips.len());
         Self::with_graph(server, clips, graph)
     }
 
@@ -251,17 +231,8 @@ impl Scene {
         self.animator.playback_status(handle).contribution
     }
 
-    fn set_authored(&mut self, value: bool) {
-        let layout = self.graph.parameter_layout.clone();
-        assert!(self.animator.set_bool(&layout, "auth", value));
-    }
-
     fn channels(&self) -> usize {
-        self.animator
-            .graph_instance
-            .runtime
-            .state_machine_channels
-            .len()
+        self.animator.graph_instance.runtime.playback_channels.len()
     }
 }
 
@@ -360,14 +331,13 @@ fn sync_starts_the_state_at_the_time_of_the_one_it_leaves() {
 }
 
 #[test]
-fn a_play_interrupts_an_authored_transition_that_is_not_interruptible() {
+fn a_play_during_a_fade_starts_from_the_pose_it_showed() {
     let mut scene = Scene::new();
-    scene.set_authored(true);
+    scene.play(LAND, 0.5);
     near(scene.evaluate().y, 0.75);
 
-    scene.set_authored(false);
     let fall = scene.play(FALL, 0.25);
-    // From the pose the transition showed, halfway to Fall.
+    // From the pose the fade showed, halfway to Fall.
     near(scene.evaluate().y, 0.75 * 0.5 + 2.0 * 0.5);
     assert_eq!(scene.shown(fall), PlaybackContribution::Active);
     near(scene.evaluate().y, 2.0);
@@ -388,53 +358,6 @@ fn a_play_during_a_played_fade_leaves_the_old_playback_outgoing() {
     near(scene.evaluate().y, 2.0);
     assert_eq!(scene.shown(jump), PlaybackContribution::None);
     assert_eq!(scene.result(fall), PlaybackResult::Active);
-}
-
-#[test]
-fn an_authored_transition_waits_for_a_played_fade() {
-    let mut scene = Scene::new();
-    let fall = scene.play(FALL, 0.5);
-    near(scene.evaluate().y, 0.5);
-
-    scene.set_authored(true);
-    near(scene.evaluate().y, 1.0);
-    near(scene.evaluates(2).y, 2.0);
-    assert_eq!(scene.result(fall), PlaybackResult::Active);
-
-    near(scene.evaluate().y, 2.0 + 0.25);
-    assert_eq!(scene.result(fall), PlaybackResult::Interrupted);
-    assert_eq!(scene.shown(fall), PlaybackContribution::Outgoing);
-}
-
-#[test]
-fn an_authored_transition_does_not_decide_what_a_pending_play_continues() {
-    let mut scene = Scene::new();
-    scene.evaluates(2);
-    scene.set_authored(true);
-    let idle = scene.animator.play_state(
-        IDLE,
-        PlayStateOptions {
-            restart: PlayRestart::Continue,
-            ..PlayStateOptions::default()
-        },
-    );
-
-    let pose = scene.evaluate();
-    near(pose.x, 3.0 * DT);
-    near(pose.y, 0.0);
-    assert_eq!(scene.result(idle), PlaybackResult::Active);
-}
-
-#[test]
-fn a_pending_play_wins_over_an_authored_transition_on_its_update() {
-    let mut scene = Scene::new();
-    scene.set_authored(true);
-    let jump = scene.play(JUMP, 0.0);
-    near(scene.evaluate().y, 1.0);
-    assert_eq!(scene.result(jump), PlaybackResult::Active);
-
-    near(scene.evaluate().y, 1.0 + 2.0 * 0.25);
-    assert_eq!(scene.result(jump), PlaybackResult::Interrupted);
 }
 
 #[test]
@@ -467,25 +390,25 @@ fn an_unknown_state_is_rejected_and_keeps_what_plays() {
 }
 
 #[test]
-fn an_unknown_machine_is_rejected_by_the_next_evaluation() {
+fn an_unknown_channel_is_rejected_by_the_next_evaluation() {
     let mut scene = Scene::new();
     let clip_node_id = StateTarget {
-        machine: 1,
+        channel: 1,
         state: 0,
     };
     let missing = scene.play(
         StateTarget {
-            machine: 77,
+            channel: 77,
             state: 0,
         },
         0.0,
     );
-    let not_a_machine = scene.play(clip_node_id, 0.0);
+    let not_a_channel = scene.play(clip_node_id, 0.0);
     assert_eq!(scene.result(missing), PlaybackResult::Active);
 
     near(scene.evaluate().y, 0.0);
     assert_eq!(scene.result(missing), PlaybackResult::Rejected);
-    assert_eq!(scene.result(not_a_machine), PlaybackResult::Rejected);
+    assert_eq!(scene.result(not_a_channel), PlaybackResult::Rejected);
     assert_eq!(scene.channels(), 0);
 }
 
@@ -511,27 +434,9 @@ fn invalid_times_are_rejected_at_once() {
 }
 
 #[test]
-fn an_authored_transition_ends_the_played_state_and_what_follows_it() {
-    let mut scene = Scene::new();
-    let jump = scene.play(JUMP, 0.0);
-    let fall = scene.then(jump, FALL, 0.0);
-    scene.evaluate();
-
-    scene.set_authored(true);
-    near(scene.evaluate().y, 1.0 + 2.0 * 0.25);
-    assert_eq!(scene.result(jump), PlaybackResult::Interrupted);
-    assert_eq!(scene.shown(jump), PlaybackContribution::Outgoing);
-    assert_eq!(scene.result(fall), PlaybackResult::Cancelled);
-
-    near(scene.evaluates(3).y, 3.0);
-    assert_eq!(scene.shown(jump), PlaybackContribution::None);
-}
-
-#[test]
-fn a_machine_nobody_plays_evaluates_as_before() {
+fn a_channel_nobody_plays_stays_on_its_first_state() {
     let mut scene = Scene::new();
     near(scene.evaluates(3).x, 3.0 * DT);
-    scene.set_authored(true);
-    near(scene.evaluate().y, 0.75);
+    near(scene.evaluate().y, 0.0);
     assert_eq!(scene.channels(), 0);
 }

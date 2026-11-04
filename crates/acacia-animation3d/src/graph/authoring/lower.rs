@@ -190,7 +190,7 @@ fn lower_node(
                 context.parameter_ids,
             )?,
         },
-        Keys::NODE_STATE_MACHINE => lower_state_machine(node, id, context)?,
+        Keys::NODE_PLAYBACK_CHANNEL => lower_playback_channel(node, id, context)?,
         Keys::NODE_SELECT => AnimationNodeDescriptor::Select {
             id,
             condition_parameter: required_parameter(
@@ -249,19 +249,19 @@ fn lower_node(
     })
 }
 
-fn lower_state_machine(
+fn lower_playback_channel(
     node: &GraphNode,
     id: AnimationNodeId,
     context: &LoweringContext<'_>,
 ) -> ValueResult<AnimationNodeDescriptor> {
     let mut states = complex::states(node)?;
-    let poses = context.inputs(node, Keys::PORT_STATE_MACHINE_STATES_POSE)?;
+    let poses = context.inputs(node, Keys::PORT_PLAYBACK_CHANNEL_STATES_POSE)?;
     if states.len() != poses.len() {
         return Err(Box::new(
             GraphDiagnostic::error(
                 "animation3d.state_pose_count",
                 format!(
-                    "state machine has {} states but {} state pose inputs",
+                    "playback channel has {} states but {} state pose inputs",
                     states.len(),
                     poses.len()
                 ),
@@ -272,11 +272,7 @@ fn lower_state_machine(
     for (state, pose) in states.iter_mut().zip(poses) {
         state.pose = pose;
     }
-    Ok(AnimationNodeDescriptor::StateMachine {
-        id,
-        states,
-        transitions: complex::transitions(node, context.parameter_ids)?,
-    })
+    Ok(AnimationNodeDescriptor::PlaybackChannel { id, states })
 }
 
 fn lower_ik_chain(

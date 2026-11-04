@@ -44,10 +44,6 @@ impl<'a> GraphReader<'a> {
         Ok(u16::from_le_bytes(self.read_exact::<2>()?))
     }
 
-    pub(super) fn read_i16(&mut self) -> Result<i16, AnimationGraphDecodeError> {
-        Ok(i16::from_le_bytes(self.read_exact::<2>()?))
-    }
-
     pub(super) fn read_u32(&mut self) -> Result<u32, AnimationGraphDecodeError> {
         Ok(u32::from_le_bytes(self.read_exact::<4>()?))
     }

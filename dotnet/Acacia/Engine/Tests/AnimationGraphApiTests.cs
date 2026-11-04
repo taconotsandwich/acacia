@@ -32,14 +32,12 @@ public class AnimationGraphApiTests
             .Build();
         var groundedPose = graph.Blend(idle, locomotion, speed);
         var airPose = graph.Clip(jumpClip);
-        var stateMachine = graph.StateMachine()
+        var channel = graph.PlaybackChannel()
             .State("Grounded", groundedPose, "Locomotion")
             .State("Air", airPose)
-            .Transition("Grounded", "Air", jump.Fired().Or(grounded.Is(false)), duration: 0.08f)
-            .Transition("Air", "Grounded", grounded.Is(), duration: 0.12f)
             .Build();
 
-        graph.Output(graph.MontageSlot(upperBody, stateMachine, upperBodyMask));
+        graph.Output(graph.MontageSlot(upperBody, channel, upperBodyMask));
         var descriptor = graph.Build();
 
         Assert.Equal("HeroLocomotion", descriptor.Name);
@@ -51,13 +49,9 @@ public class AnimationGraphApiTests
         Assert.Single(descriptor.Slots);
         Assert.Equal(upperBody, descriptor.Slots[0]);
 
-        var stateNode = Assert.IsType<AnimationStateMachineNodeDescriptor>(
-            descriptor.Nodes.Single(node => node.Kind == AnimationNodeKind.StateMachine));
-        Assert.Equal(2, stateNode.States.Count);
-        Assert.Equal(2, stateNode.Transitions.Count);
-        Assert.Equal(AnimationConditionKind.Or, stateNode.Transitions[0].Condition.Kind);
-        Assert.Equal(AnimationConditionKind.Trigger, stateNode.Transitions[0].Condition.Children[0].Kind);
-        Assert.Equal(jump.Id, stateNode.Transitions[0].Condition.Children[0].Parameter);
+        var stateNode = Assert.IsType<AnimationPlaybackChannelNodeDescriptor>(
+            descriptor.Nodes.Single(node => node.Kind == AnimationNodeKind.PlaybackChannel));
+        Assert.Equal(new[] { "Grounded", "Air" }, stateNode.States.Select(state => state.Name));
 
         var montageNode = Assert.IsType<AnimationMontageSlotNodeDescriptor>(
             descriptor.Nodes.Single(node => node.Kind == AnimationNodeKind.MontageSlot));
@@ -70,6 +64,7 @@ public class AnimationGraphApiTests
         Assert.Equal((byte)'C', runtimeBytes[1]);
         Assert.Equal((byte)'A', runtimeBytes[2]);
         Assert.Equal((byte)'G', runtimeBytes[3]);
+        Assert.Equal(2, BitConverter.ToUInt16(runtimeBytes, 4));
         Assert.True(runtimeBytes.Length > 32);
     }
 
@@ -194,10 +189,6 @@ public class AnimationGraphApiTests
         Assert.Throws<ArgumentNullException>(() => AnimationBoneMask.From(null!));
         Assert.Throws<ArgumentOutOfRangeException>(() => AnimationBoneMask.From(float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => AnimationBoneMask.From(1.1f));
-        Assert.Throws<ArgumentException>(() => default(AnimationFloat).GreaterThan(1f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => speed.GreaterThan(float.NaN));
-        Assert.Throws<ArgumentException>(() => AnimationCondition.ClipEnded().And(default));
-        Assert.Throws<ArgumentException>(() => default(AnimationCondition).Not());
         Assert.Throws<ArgumentOutOfRangeException>(() => graph.Inertialize(pose, -0.01f));
         Assert.Throws<ArgumentNullException>(() => graph.IKChain(pose, null!, target, weight));
         Assert.Throws<ArgumentOutOfRangeException>(() => graph.IKChain(pose, new[] { new BoneIndex(0), new BoneIndex(1) }, target, weight, (ChainIKSolver)255));
@@ -211,7 +202,7 @@ public class AnimationGraphApiTests
     }
 
     [Fact]
-    public void AnimationGraph_BuildersAreImmutableAfterBuildAndAnyIsExact()
+    public void AnimationGraph_BuildersAreImmutableAfterBuild()
     {
         var graph = AnimationGraph.Create("BuilderGuards");
         var clip = AssetRef<AnimationClip3D>.From(AssetId.FromStableName("clip:builder"));
@@ -222,28 +213,14 @@ public class AnimationGraphApiTests
         blendSpace.Build();
         Assert.Throws<InvalidOperationException>(() => blendSpace.Entry(1f, clip));
 
-        var stateMachine = graph.StateMachine()
+        var channel = graph.PlaybackChannel()
             .State("Idle", pose)
-            .State("Run", pose)
-            .Transition("Idle", "Run", speed.GreaterThan(0.1f));
-        stateMachine.Build();
-        Assert.Throws<InvalidOperationException>(() => stateMachine.State("Jump", pose));
+            .State("Run", pose);
+        channel.Build();
+        Assert.Throws<InvalidOperationException>(() => channel.State("Jump", pose));
 
-        Assert.Throws<ArgumentException>(() => graph.StateMachine().State(AnimationStateMachineBuilder.AnyState, pose));
-        Assert.Throws<ArgumentException>(() => graph.StateMachine().State("Tagged", pose, ""));
-
-        var lowerAny = graph.StateMachine()
-            .State("IdleLower", pose)
-            .State("RunLower", pose)
-            .Transition("any", "RunLower", speed.GreaterThan(0.1f));
-        Assert.Throws<InvalidOperationException>(() => lowerAny.Build());
-
-        var exactAny = graph.StateMachine()
-            .State("IdleExact", pose)
-            .State("RunExact", pose)
-            .Transition(AnimationStateMachineBuilder.AnyState, "RunExact", speed.GreaterThan(0.1f))
-            .Build();
-        Assert.False(exactAny.Id.IsEmpty);
+        Assert.Throws<ArgumentException>(() => graph.PlaybackChannel().State("Tagged", pose, ""));
+        Assert.Throws<InvalidOperationException>(() => graph.PlaybackChannel().Build());
     }
 
     [Fact]
@@ -272,27 +249,18 @@ public class AnimationGraphApiTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => new AnimationGraphAsset { Descriptor = malformedGraph }.ToRuntimeBytes());
 
-        var malformedCondition = new AnimationConditionDescriptor(
-            AnimationConditionKind.Float,
-            speed.Id,
-            AnimationCompareOp.Greater,
-            float.NaN,
-            0,
-            false,
-            Array.Empty<AnimationConditionDescriptor>());
-        var malformedStateMachine = new AnimationStateMachineNodeDescriptor(
+        var emptyChannel = new AnimationPlaybackChannelNodeDescriptor(
             new AnimationNodeId(101),
-            new[] { new AnimationStateDescriptor("Idle", pose.Id, Array.Empty<string>()) },
-            new[] { new AnimationTransitionDescriptor("Idle", "Idle", malformedCondition, 0.1f, 0, true) });
-        var malformedConditionGraph = new AnimationGraphDescriptor(
-            "MalformedCondition",
+            Array.Empty<AnimationStateDescriptor>());
+        var emptyChannelGraph = new AnimationGraphDescriptor(
+            "EmptyChannel",
             default,
             descriptor.Parameters,
             descriptor.Slots,
-            new AnimationNodeDescriptor[] { malformedStateMachine },
-            malformedStateMachine.Id);
+            new AnimationNodeDescriptor[] { emptyChannel },
+            emptyChannel.Id);
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AnimationGraphAsset { Descriptor = malformedConditionGraph }.ToRuntimeBytes());
+        Assert.Throws<InvalidOperationException>(() => new AnimationGraphAsset { Descriptor = emptyChannelGraph }.ToRuntimeBytes());
     }
 
     [Fact]

@@ -21,7 +21,7 @@ public class AnimationRetargetApiTests
 
         using var reader = new BinaryReader(new MemoryStream(new AnimationGraphAsset { Descriptor = descriptor }.ToRuntimeBytes()));
         Assert.Equal("ACAG", System.Text.Encoding.ASCII.GetString(reader.ReadBytes(4)));
-        Assert.Equal(1, reader.ReadUInt16());
+        Assert.Equal(2, reader.ReadUInt16());
         Assert.Equal(0, reader.ReadUInt16());
         Assert.Equal(Guid.Empty, new Guid(reader.ReadBytes(16), bigEndian: true));
         Assert.Equal(0u, reader.ReadUInt32());

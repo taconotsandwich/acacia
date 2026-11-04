@@ -165,16 +165,6 @@ pub(super) fn map_f32(
     value_f32(map_required(map, field, node, path)?, node, path)
 }
 
-pub(super) fn map_i16(
-    map: &BTreeMap<String, GraphValue>,
-    field: &str,
-    node: &GraphNode,
-    path: &str,
-) -> ValueResult<i16> {
-    let value = value_i64(map_required(map, field, node, path)?, node, path)?;
-    i16::try_from(value).map_err(|_| property_error(node, path, "integer is outside i16 range"))
-}
-
 pub(super) fn map_u16(
     map: &BTreeMap<String, GraphValue>,
     field: &str,

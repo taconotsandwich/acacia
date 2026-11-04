@@ -16,7 +16,7 @@ use crate::blend;
 use crate::clip::AnimationClip3D;
 use crate::clip_source::{ClipSampleDiagnostic, ClipSampleError, ClipSamplingContext, ClipSource};
 use crate::debug::{
-    AnimatorDebug3D, ConsumedQuery, MotionMatchDebug, StateMachineDebug, TransitionDebug,
+    AnimatorDebug3D, ConsumedQuery, MotionMatchDebug, PlaybackChannelDebug, TransitionDebug,
 };
 use crate::fbik;
 use crate::graph::node::*;
@@ -105,63 +105,6 @@ pub struct EvalResult {
 }
 
 // ---------------------------------------------------------------------------
-// TransitionCondition evaluation
-// ---------------------------------------------------------------------------
-
-impl TransitionCondition {
-    /// Evaluate this condition tree against the current parameter values.
-    ///
-    /// `clip_ended` is `true` when the currently playing clip in the source
-    /// state has reached its end (used by the `ClipEnded` leaf).
-    pub fn evaluate(&self, params: &AnimationParameters, clip_ended: bool) -> bool {
-        match self {
-            TransitionCondition::BoolParam { index, expected } => {
-                params.bool_val(*index) == *expected
-            }
-            TransitionCondition::FloatCompare {
-                index,
-                op,
-                threshold,
-            } => {
-                let val = params.float(*index);
-                match op {
-                    CompareOp::Greater => val > *threshold,
-                    CompareOp::Less => val < *threshold,
-                    CompareOp::GreaterEqual => val >= *threshold,
-                    CompareOp::LessEqual => val <= *threshold,
-                    CompareOp::Equal => (val - *threshold).abs() < f32::EPSILON,
-                    CompareOp::NotEqual => (val - *threshold).abs() >= f32::EPSILON,
-                }
-            }
-            TransitionCondition::IntCompare {
-                index,
-                op,
-                threshold,
-            } => {
-                let val = params.int(*index);
-                match op {
-                    CompareOp::Greater => val > *threshold,
-                    CompareOp::Less => val < *threshold,
-                    CompareOp::GreaterEqual => val >= *threshold,
-                    CompareOp::LessEqual => val <= *threshold,
-                    CompareOp::Equal => val == *threshold,
-                    CompareOp::NotEqual => val != *threshold,
-                }
-            }
-            TransitionCondition::Trigger { index } => params.trigger(*index),
-            TransitionCondition::And(children) => {
-                children.iter().all(|c| c.evaluate(params, clip_ended))
-            }
-            TransitionCondition::Or(children) => {
-                children.iter().any(|c| c.evaluate(params, clip_ended))
-            }
-            TransitionCondition::Not(inner) => !inner.evaluate(params, clip_ended),
-            TransitionCondition::ClipEnded => clip_ended,
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
 // Main evaluate function
 // ---------------------------------------------------------------------------
 
@@ -171,7 +114,7 @@ impl TransitionCondition {
 /// reads from upstream pose slots and writes its result to the slot indicated
 /// by its `out` field. The array is assumed to be in topological order so
 /// that every node's inputs are ready before it executes, except the nodes a
-/// state machine's states own: they follow the machine, which runs only the
+/// playback channel's states own: they follow the channel, which runs only the
 /// states it shows and restarts a state when it enters it.
 ///
 /// Returns the output pose slot index from the `Output` node, or `None` if the
@@ -206,7 +149,7 @@ pub fn evaluate_detailed_with_instance(
     evaluate_recorded_with_instance(nodes, instance, params, arena, ctx, None)
 }
 
-/// [`evaluate_detailed_with_instance`], recording the state machines and
+/// [`evaluate_detailed_with_instance`], recording the playback channels and
 /// motion match nodes that run into `debug`.
 pub(crate) fn evaluate_recorded_with_instance(
     nodes: &[GraphNode],

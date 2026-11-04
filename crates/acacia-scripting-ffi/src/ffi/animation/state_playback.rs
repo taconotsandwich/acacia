@@ -20,7 +20,7 @@ fn is_valid_seconds(seconds: f32) -> bool {
     seconds.is_finite() && seconds >= 0.0
 }
 
-/// Ask a state machine node to show one of its states. The machine applies the
+/// Ask a playback channel node to show one of its states. The channel applies the
 /// request in its next evaluation; the handle written to `out` is valid at once.
 /// A request that cannot apply still gets a handle, whose result reads `Rejected`.
 ///
@@ -31,7 +31,7 @@ fn is_valid_seconds(seconds: f32) -> bool {
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_animator3d_play_state(
     entity: FfiEntity,
-    machine: u32,
+    channel: u32,
     state: u16,
     fade: f32,
     curve: u8,
@@ -55,7 +55,7 @@ pub unsafe extern "C" fn acacia_animator3d_play_state(
     let Some(sync) = PlaySync::from_raw(sync) else {
         return invalid_argument("unknown sync mode");
     };
-    let target = StateTarget { machine, state };
+    let target = StateTarget { channel, state };
     let options = PlayStateOptions {
         fade,
         curve,
@@ -98,7 +98,7 @@ pub unsafe extern "C" fn acacia_animator3d_play_state(
 pub unsafe extern "C" fn acacia_animator3d_then_state(
     entity: FfiEntity,
     predecessor: FfiPlaybackHandle,
-    machine: u32,
+    channel: u32,
     state: u16,
     fade: f32,
     curve: u8,
@@ -119,7 +119,7 @@ pub unsafe extern "C" fn acacia_animator3d_then_state(
         return invalid_argument("unknown sync mode");
     };
     let predecessor = PlaybackHandle::from_raw(predecessor.id);
-    let target = StateTarget { machine, state };
+    let target = StateTarget { channel, state };
     let options = FollowOnOptions {
         fade,
         curve,
@@ -152,11 +152,11 @@ pub unsafe extern "C" fn acacia_animator3d_then_state(
 }
 
 /// Move the shown state's clips to `normalized` of their duration, when the
-/// machine next evaluates. A seek naming a state not shown by then does nothing.
+/// channel next evaluates. A seek naming a state not shown by then does nothing.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_seek_state(
     entity: FfiEntity,
-    machine: u32,
+    channel: u32,
     state: u16,
     normalized: f32,
     events: u8,
@@ -167,7 +167,7 @@ pub extern "C" fn acacia_animator3d_seek_state(
     let Some(events) = SeekEvents::from_raw(events) else {
         return invalid_argument("unknown seek event mode");
     };
-    let target = StateTarget { machine, state };
+    let target = StateTarget { channel, state };
 
     if is_deferred() {
         push_domain_command(AnimationCommand::SeekState {

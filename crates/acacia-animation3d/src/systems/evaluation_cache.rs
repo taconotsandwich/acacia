@@ -135,7 +135,7 @@ fn graph_requires_continuous_evaluation(graph: &AnimationGraph) -> bool {
             crate::graph::node::GraphNode::SampleClip { .. }
                 | crate::graph::node::GraphNode::BlendSpace1D { .. }
                 | crate::graph::node::GraphNode::BlendSpace2D { .. }
-                | crate::graph::node::GraphNode::StateMachine { .. }
+                | crate::graph::node::GraphNode::PlaybackChannel { .. }
                 | crate::graph::node::GraphNode::MotionMatch { .. }
                 | crate::graph::node::GraphNode::FootPlacement { .. }
         )

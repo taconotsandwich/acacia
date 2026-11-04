@@ -70,8 +70,8 @@ fn set_graph(app: &mut App, entity: Entity, ids: SceneIds, graph: AnimationGraph
         .set_graph_handle(loaded_as(ids.graph, graph));
 }
 
-/// A state machine that plays the scene clip until it ends and then `second`,
-/// and the offset of its current state in the animator state.
+/// A playback channel, node 3, on the scene clip with `second` as its other
+/// state, and the offset of its current state in the animator state.
 fn two_states(ids: SceneIds, second: AssetId) -> (AnimationGraph, usize) {
     let id = AnimationNodeId;
     let clip = |node, asset: AssetId| AnimationNodeDescriptor::Clip {
@@ -91,17 +91,9 @@ fn two_states(ids: SceneIds, second: AssetId) -> (AnimationGraph, usize) {
         nodes: vec![
             clip(1, ids.clip),
             clip(2, second),
-            AnimationNodeDescriptor::StateMachine {
+            AnimationNodeDescriptor::PlaybackChannel {
                 id: id(3),
                 states: vec![state("first", 1), state("second", 2)],
-                transitions: vec![AnimationTransitionDescriptor {
-                    source: AnimationTransitionSourceDescriptor::State("first".into()),
-                    target: "second".into(),
-                    condition: AnimationConditionDescriptor::ClipEnded,
-                    duration: 0.0,
-                    priority: 0,
-                    interruptible: true,
-                }],
             },
         ],
         output: id(3),
@@ -111,7 +103,7 @@ fn two_states(ids: SceneIds, second: AssetId) -> (AnimationGraph, usize) {
         .nodes
         .iter()
         .find_map(|node| match node {
-            GraphNode::StateMachine { state_offset, .. } => Some(*state_offset as usize),
+            GraphNode::PlaybackChannel { state_offset, .. } => Some(*state_offset as usize),
             _ => None,
         })
         .unwrap();
@@ -332,6 +324,10 @@ fn a_later_state_clip_start_stays_held_while_the_first_state_plays() {
                 app.world.resource::<AssetServer>().process_dependencies();
             }
         });
+        if frame == 0 {
+            follow_first_state(&mut streaming, a, 3, 1, FollowOnOptions::default());
+            follow_first_state(&mut resident, b, 3, 1, FollowOnOptions::default());
+        }
         let state = current_state(&streaming, a, offset);
         assert_eq!(current_state(&resident, b, offset), state, "frame {frame}");
         assert_eq!(
@@ -505,9 +501,12 @@ fn prefetching_never_changes_simulation() {
     });
     let mut shown_early = false;
     for frame in 0..20 {
-        for (app, _) in &mut twins {
+        for (app, entity) in &mut twins {
             tick(app, 0.1, FrameExecution::UpdateOnly);
             app.world.resource::<AssetServer>().process_dependencies();
+            if frame == 0 {
+                follow_first_state(app, *entity, 3, 1, FollowOnOptions::default());
+            }
         }
         let [(on, a), (off, b)] = &mut twins;
         assert_eq!(simulation(on, *a), simulation(off, *b), "frame {frame}");

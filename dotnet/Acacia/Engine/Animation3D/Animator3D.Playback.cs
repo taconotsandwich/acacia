@@ -12,7 +12,7 @@ public sealed partial class Animator3D
     // -----------------------------------------------------------------------
 
     /// <summary>
-    /// Ask a state's machine to show it. The machine applies the request in its next
+    /// Ask a state's channel to show it. The channel applies the request in its next
     /// evaluation; the playback is valid at once and reads the outcome.
     /// </summary>
     /// <param name="state">The state, as the builder's AddState returned it.</param>
@@ -36,7 +36,7 @@ public sealed partial class Animator3D
             FfiPlaybackHandle result;
             ThrowIfFailed(
                 NativeMethods.acacia_animator3d_play_state(
-                    Entity.Inner, state.Machine.Value, state.Index, fade.Seconds, (byte)fade.Curve,
+                    Entity.Inner, state.Channel.Value, state.Index, fade.Seconds, (byte)fade.Curve,
                     (byte)restart, (byte)sync, owner.Id, (nint)(&result)),
                 "State play failed");
             return NewPlayback(result);
@@ -60,7 +60,7 @@ public sealed partial class Animator3D
             FfiPlaybackHandle result;
             ThrowIfFailed(
                 NativeMethods.acacia_animator3d_then_state(
-                    Entity.Inner, Ffi(predecessor), state.Machine.Value, state.Index, fade.Seconds,
+                    Entity.Inner, Ffi(predecessor), state.Channel.Value, state.Index, fade.Seconds,
                     (byte)fade.Curve, earlyFade, (byte)sync, (nint)(&result)),
                 "State follow-on failed");
             return NewPlayback(result);
@@ -69,7 +69,7 @@ public sealed partial class Animator3D
 
     /// <summary>
     /// Move the state's clips to <paramref name="normalizedTime"/> of their duration, if
-    /// it is the state shown when its machine next evaluates. Silent by default, for a
+    /// it is the state shown when its channel next evaluates. Silent by default, for a
     /// scrub that must not fire gameplay events.
     /// </summary>
     public void Seek(
@@ -82,7 +82,7 @@ public sealed partial class Animator3D
         EnumGuards.ThrowIfUndefined(events, nameof(events));
         ThrowIfFailed(
             NativeMethods.acacia_animator3d_seek_state(
-                Entity.Inner, state.Machine.Value, state.Index, normalizedTime, (byte)events),
+                Entity.Inner, state.Channel.Value, state.Index, normalizedTime, (byte)events),
             "State seek failed");
     }
 

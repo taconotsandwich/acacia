@@ -110,31 +110,31 @@ public class AnimationPlaybackTests
     }
 
     [Fact]
-    public void AddStateNamesItsMachineAndIndexInAuthoringOrder()
+    public void AddStateNamesItsChannelAndIndexInAuthoringOrder()
     {
         var clip = AssetRef<AnimationClip3D>.From(AssetId.FromStableName("clip:idle"));
         var graph = AnimationGraph.Create(
             "Played", AssetRef<SkeletonAsset>.From(AssetId.FromStableName("skeleton:hero")));
         var pose = graph.Clip(clip);
-        var builder = graph.StateMachine();
+        var builder = graph.PlaybackChannel();
 
         var idle = builder.AddState("Idle", pose);
         var jump = builder.AddState("Jump", pose, "Airborne");
         builder.State("Fall", pose);
         var land = builder.AddState("Land", pose);
         graph.Output(builder.Build());
-        var machine = Assert.IsType<AnimationStateMachineNodeDescriptor>(
-            graph.Build().Nodes.Single(node => node.Kind == AnimationNodeKind.StateMachine));
+        var channel = Assert.IsType<AnimationPlaybackChannelNodeDescriptor>(
+            graph.Build().Nodes.Single(node => node.Kind == AnimationNodeKind.PlaybackChannel));
 
-        Assert.Equal(machine.Id, idle.Machine);
-        Assert.Equal(machine.Id, land.Machine);
+        Assert.Equal(channel.Id, idle.Channel);
+        Assert.Equal(channel.Id, land.Channel);
         Assert.Equal(new ushort[] { 0, 1, 3 }, new[] { idle.Index, jump.Index, land.Index });
-        Assert.Equal(new[] { "Idle", "Jump", "Fall", "Land" }, machine.States.Select(state => state.Name));
+        Assert.Equal(new[] { "Idle", "Jump", "Fall", "Land" }, channel.States.Select(state => state.Name));
         Assert.Equal("Jump", jump.Name);
     }
 
     [Fact]
-    public void AMachineBuiltWithoutAddStateKeepsItsNodeIds()
+    public void AChannelBuiltWithoutAddStateKeepsItsNodeIds()
     {
         AnimationGraphDescriptor Build(bool addState)
         {
@@ -142,7 +142,7 @@ public class AnimationPlaybackTests
             var graph = AnimationGraph.Create(
                 "Ids", AssetRef<SkeletonAsset>.From(AssetId.FromStableName("skeleton:hero")));
             var pose = graph.Clip(clip);
-            var builder = graph.StateMachine();
+            var builder = graph.PlaybackChannel();
             if (addState)
                 builder.AddState("Idle", pose);
             else

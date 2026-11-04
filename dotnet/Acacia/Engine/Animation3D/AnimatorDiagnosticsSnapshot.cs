@@ -8,8 +8,8 @@ public sealed record AnimationParameterSnapshot(
     IReadOnlyList<float> Floats, IReadOnlyList<bool> Bools, IReadOnlyList<int> Ints,
     IReadOnlyList<bool> Triggers, IReadOnlyList<Vector3> Vectors, ulong Revision);
 public sealed record AnimationTransitionSnapshot(
-    ushort Index, ushort Target, float? TargetNormalizedTime, float Progress, bool Frozen);
-public sealed record AnimationStateMachineSnapshot(
+    ushort Target, float? TargetNormalizedTime, float Progress, bool Frozen);
+public sealed record AnimationPlaybackChannelSnapshot(
     ushort Node, ushort State, float? NormalizedTime, AnimationTransitionSnapshot? Transition);
 public sealed record AnimationClipSampleSnapshot(AssetId Clip, float PreviousCursor, float Cursor, float Weight);
 public sealed record MotionCandidateSnapshot(
@@ -23,7 +23,7 @@ public sealed record MotionMatchSnapshot(
 /// <summary>Detached diagnostic data from the last recorded evaluation, not restorable state.</summary>
 public sealed record AnimatorDiagnosticsSnapshot(
     AssetId Graph, AnimationParameterSnapshot Parameters,
-    IReadOnlyList<AnimationStateMachineSnapshot> StateMachines,
+    IReadOnlyList<AnimationPlaybackChannelSnapshot> PlaybackChannels,
     IReadOnlyList<AnimationClipSampleSnapshot> Clips,
     IReadOnlyList<MotionMatchSnapshot> MotionMatches)
 {
@@ -40,14 +40,14 @@ public sealed record AnimatorDiagnosticsSnapshot(
             Array(parameters, "triggers", static v => v.GetBoolean()),
             Array(parameters, "vec3s", static v => new Vector3(v[0].GetSingle(), v[1].GetSingle(), v[2].GetSingle())),
             parameters.GetProperty("revision").GetUInt64()),
-            Array(root, "state_machines", ReadState), Array(root, "clips", ReadClip),
+            Array(root, "playback_channels", ReadState), Array(root, "clips", ReadClip),
             Array(root, "motion_matches", ReadMotion));
     }
 
-    private static AnimationStateMachineSnapshot ReadState(JsonElement value) => new(
+    private static AnimationPlaybackChannelSnapshot ReadState(JsonElement value) => new(
         value.GetProperty("node").GetUInt16(), value.GetProperty("state").GetUInt16(),
         OptionalFloat(value, "normalized_time"), Optional(value, "transition", static transition => new AnimationTransitionSnapshot(
-            transition.GetProperty("index").GetUInt16(), transition.GetProperty("target").GetUInt16(),
+            transition.GetProperty("target").GetUInt16(),
             OptionalFloat(transition, "target_normalized_time"), transition.GetProperty("progress").GetSingle(),
             transition.GetProperty("frozen").GetBoolean())));
 

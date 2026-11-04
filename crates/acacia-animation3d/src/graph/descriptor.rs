@@ -19,7 +19,7 @@ mod encode;
 
 #[cfg(feature = "graph-authoring")]
 pub(crate) use asset::referenced_assets;
-pub(super) use asset::{ANIMATION_GRAPH_BINARY_V1, ANIMATION_GRAPH_MAGIC};
+pub(super) use asset::{ANIMATION_GRAPH_BINARY_V2, ANIMATION_GRAPH_MAGIC};
 pub use asset::{AnimationGraphLoader, encode_clip_graph_descriptor};
 pub use compile::compile_descriptor;
 pub(crate) use decode::decode_animation_graph_descriptor;
@@ -105,10 +105,9 @@ pub enum AnimationNodeDescriptor {
         mask: Option<BoneMask>,
         alpha_parameter: AnimationParameterId,
     },
-    StateMachine {
+    PlaybackChannel {
         id: AnimationNodeId,
         states: Vec<AnimationStateDescriptor>,
-        transitions: Vec<AnimationTransitionDescriptor>,
     },
     Select {
         id: AnimationNodeId,
@@ -175,7 +174,7 @@ impl AnimationNodeDescriptor {
             | Self::BlendSpace2D { id, .. }
             | Self::AdditiveBlend { id, .. }
             | Self::LayerBlend { id, .. }
-            | Self::StateMachine { id, .. }
+            | Self::PlaybackChannel { id, .. }
             | Self::Select { id, .. }
             | Self::Mirror { id, .. }
             | Self::Inertialize { id, .. }
@@ -198,7 +197,7 @@ impl AnimationNodeDescriptor {
             Self::BlendSpace2D { .. } => "BlendSpace2D",
             Self::AdditiveBlend { .. } => "AdditiveBlend",
             Self::LayerBlend { .. } => "LayerBlend",
-            Self::StateMachine { .. } => "StateMachine",
+            Self::PlaybackChannel { .. } => "PlaybackChannel",
             Self::Select { .. } => "Select",
             Self::Mirror { .. } => "Mirror",
             Self::Inertialize { .. } => "Inertialize",
@@ -230,57 +229,6 @@ pub struct AnimationStateDescriptor {
     pub name: String,
     pub pose: AnimationNodeId,
     pub tags: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AnimationTransitionDescriptor {
-    pub source: AnimationTransitionSourceDescriptor,
-    pub target: String,
-    pub condition: AnimationConditionDescriptor,
-    pub duration: f32,
-    pub priority: i16,
-    pub interruptible: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum AnimationTransitionSourceDescriptor {
-    State(String),
-    Any,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub enum AnimationConditionDescriptor {
-    Bool {
-        parameter: AnimationParameterId,
-        expected: bool,
-    },
-    Float {
-        parameter: AnimationParameterId,
-        op: AnimationCompareOp,
-        threshold: f32,
-    },
-    Int {
-        parameter: AnimationParameterId,
-        op: AnimationCompareOp,
-        threshold: i32,
-    },
-    Trigger {
-        parameter: AnimationParameterId,
-    },
-    ClipEnded,
-    And(Vec<AnimationConditionDescriptor>),
-    Or(Vec<AnimationConditionDescriptor>),
-    Not(Box<AnimationConditionDescriptor>),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum AnimationCompareOp {
-    Greater,
-    Less,
-    GreaterOrEqual,
-    LessOrEqual,
-    Equal,
-    NotEqual,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -386,7 +334,7 @@ pub enum DescriptorCompileError {
     CycleDetected,
     #[error("node {node} has invalid input: {reason}")]
     InvalidNodeInput { node: u32, reason: String },
-    #[error("state machine node {node} has invalid state '{state}'")]
+    #[error("playback channel node {node} has invalid state '{state}'")]
     InvalidState { node: u32, state: String },
 }
 

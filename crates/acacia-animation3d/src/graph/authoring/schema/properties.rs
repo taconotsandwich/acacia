@@ -53,15 +53,13 @@ pub(super) fn properties(kind: &str) -> Vec<PropertyDescriptor> {
                 Keys::TYPE_BLEND_ENTRY_2D,
             ),
         ],
-        Keys::NODE_STATE_MACHINE => vec![
-            required(Keys::PROPERTY_STATES, "States", Keys::TYPE_STATE_LIST),
-            list(
-                Keys::PROPERTY_TRANSITIONS,
-                "Transitions",
-                Keys::TYPE_TRANSITION_LIST,
-                Keys::TYPE_TRANSITION,
-            ),
-        ],
+        Keys::NODE_PLAYBACK_CHANNEL => {
+            vec![required(
+                Keys::PROPERTY_STATES,
+                "States",
+                Keys::TYPE_STATE_LIST,
+            )]
+        }
         Keys::NODE_SELECT => vec![required(
             Keys::PROPERTY_CONDITION_PARAM,
             "Branch Parameter",

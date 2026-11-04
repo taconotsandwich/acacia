@@ -13,26 +13,22 @@ fn loops<const N: usize>(server: &mut AssetServer) -> [AssetId; N] {
     })
 }
 
-/// `a` blends into `b` over half a second once "go" is set, after four steps.
+/// `a` blends into `b` over half a second after four steps.
 fn blending() -> (Player, [AssetId; 2]) {
     let mut server = clip_server();
     let [a, b] = loops(&mut server);
     let graph = compile(
-        bools(&["go"]),
+        Vec::new(),
         vec![
             clip(1, a),
             clip(2, b),
-            machine(
-                3,
-                vec![state("a", 1), state("b", 2)],
-                vec![when(Some("a"), "b", 1, true, 0.5)],
-            ),
+            channel(3, vec![state("a", 1), state("b", 2)]),
         ],
         3,
     );
     let mut player = Player::new(server, graph);
     player.steps(4);
-    player.set("go", true);
+    player.play(3, 1, 0.5);
     (player, [a, b])
 }
 
@@ -58,42 +54,33 @@ fn a_blended_transition_runs_its_source_until_it_completes() {
     close(player.cursor(a), 8.0 * DT);
 }
 
-/// `a` blends into `b` for three steps; "to_c" then interrupts with a
-/// one-second blend into `c`, which "to_d" can interrupt in turn.
+const INTERRUPTED_CHANNEL: u32 = 5;
+
+/// `a` blends into `b` for three steps; a one-second blend into `c` then
+/// interrupts it.
 fn interrupting() -> (Player, [AssetId; 4]) {
     let mut server = clip_server();
     let clips = loops(&mut server);
-    let interruptible =
-        |transition: AnimationTransitionDescriptor, priority| AnimationTransitionDescriptor {
-            priority,
-            interruptible: true,
-            ..transition
-        };
     let graph = compile(
-        bools(&["to_b", "to_c", "to_d"]),
+        Vec::new(),
         vec![
             clip(1, clips[0]),
             clip(2, clips[1]),
             clip(3, clips[2]),
             clip(4, clips[3]),
-            machine(
-                5,
+            channel(
+                INTERRUPTED_CHANNEL,
                 vec![state("a", 1), state("b", 2), state("c", 3), state("d", 4)],
-                vec![
-                    interruptible(when(Some("a"), "b", 1, true, 1.0), 0),
-                    interruptible(when(None, "c", 2, true, 1.0), 1),
-                    interruptible(when(None, "d", 3, true, 1.0), 2),
-                ],
             ),
         ],
-        5,
+        INTERRUPTED_CHANNEL,
     );
     let mut player = Player::new(server, graph);
     player.steps(2);
-    player.set("to_b", true);
+    player.play(INTERRUPTED_CHANNEL, 1, 1.0);
     let blending = player.steps(3);
     close(blending.translation.y, 1.375);
-    player.set("to_c", true);
+    player.play(INTERRUPTED_CHANNEL, 2, 1.0);
     (player, clips)
 }
 
@@ -124,39 +111,32 @@ fn a_second_interruption_starts_from_the_pose_shown() {
     let (mut player, _) = interrupting();
     player.step();
     let shown = player.step().translation.y;
-    player.set("to_d", true);
+    player.play(INTERRUPTED_CHANNEL, 3, 1.0);
     let jumped = player.step();
     let from = player.frozen("a").expect("frozen pose").transforms[0].translation;
     close(from.y, shown);
     close(jumped.translation.y, shown + (4.0 - shown) * 0.125);
 }
 
-/// One looping state that restarts itself while "again" is set.
+/// One looping state, played again after four steps.
 fn again(duration: f32) -> (Player, AssetId) {
     let mut server = clip_server();
     let [a] = loops(&mut server);
     let graph = compile(
-        bools(&["again"]),
-        vec![
-            clip(1, a),
-            machine(
-                2,
-                vec![state("a", 1)],
-                vec![when(Some("a"), "a", 1, true, duration)],
-            ),
-        ],
+        Vec::new(),
+        vec![clip(1, a), channel(2, vec![state("a", 1)])],
         2,
     );
-    (Player::new(server, graph), a)
+    let mut player = Player::new(server, graph);
+    player.steps(4);
+    player.play(2, 0, duration);
+    (player, a)
 }
 
 #[test]
 fn an_instant_self_transition_restarts_its_state() {
     let (mut player, a) = again(0.0);
-    player.steps(4);
-    player.set("again", true);
     let restarted = player.step();
-    player.set("again", false);
     close(player.cursor(a), DT);
     close(restarted.translation.x, DT);
     close(player.step().translation.x, 2.0 * DT);
@@ -165,10 +145,7 @@ fn an_instant_self_transition_restarts_its_state() {
 #[test]
 fn a_blended_self_transition_restarts_from_the_pose_it_leaves() {
     let (mut player, a) = again(0.5);
-    player.steps(4);
-    player.set("again", true);
     let restarted = player.step();
-    player.set("again", false);
     close(player.cursor(a), DT);
     // A quarter of the way from the pose left at 0.625 s to the first frame.
     close(restarted.translation.x, 0.625 + (DT - 0.625) * 0.25);

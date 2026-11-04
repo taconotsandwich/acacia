@@ -162,30 +162,8 @@ fn layer_blend_node(id: u32, mask: Option<BoneMask>) -> AnimationNodeDescriptor 
     }
 }
 
-fn state_machine_node() -> AnimationNodeDescriptor {
-    let condition = AnimationConditionDescriptor::And(vec![
-        AnimationConditionDescriptor::Bool {
-            parameter: AnimationParameterId(2),
-            expected: true,
-        },
-        AnimationConditionDescriptor::Float {
-            parameter: AnimationParameterId(1),
-            op: AnimationCompareOp::GreaterOrEqual,
-            threshold: 0.75,
-        },
-        AnimationConditionDescriptor::Or(vec![
-            AnimationConditionDescriptor::Int {
-                parameter: AnimationParameterId(3),
-                op: AnimationCompareOp::NotEqual,
-                threshold: 4,
-            },
-            AnimationConditionDescriptor::Trigger {
-                parameter: AnimationParameterId(4),
-            },
-            AnimationConditionDescriptor::Not(Box::new(AnimationConditionDescriptor::ClipEnded)),
-        ]),
-    ]);
-    AnimationNodeDescriptor::StateMachine {
+fn playback_channel_node() -> AnimationNodeDescriptor {
+    AnimationNodeDescriptor::PlaybackChannel {
         id: AnimationNodeId(7),
         states: vec![
             AnimationStateDescriptor {
@@ -197,24 +175,6 @@ fn state_machine_node() -> AnimationNodeDescriptor {
                 name: "Airborne".to_string(),
                 pose: AnimationNodeId(27),
                 tags: vec!["Air".to_string()],
-            },
-        ],
-        transitions: vec![
-            AnimationTransitionDescriptor {
-                source: AnimationTransitionSourceDescriptor::State("Grounded".to_string()),
-                target: "Airborne".to_string(),
-                condition,
-                duration: 0.15,
-                priority: -3,
-                interruptible: true,
-            },
-            AnimationTransitionDescriptor {
-                source: AnimationTransitionSourceDescriptor::Any,
-                target: "Grounded".to_string(),
-                condition: AnimationConditionDescriptor::ClipEnded,
-                duration: 0.3,
-                priority: 9,
-                interruptible: false,
             },
         ],
     }
@@ -413,7 +373,7 @@ round_trip_node_test!(blend_round_trips, blend_node());
 round_trip_node_test!(blend_space_1d_round_trips, blend_space_1d_node());
 round_trip_node_test!(blend_space_2d_round_trips, blend_space_2d_node());
 round_trip_node_test!(additive_blend_round_trips, additive_blend_node());
-round_trip_node_test!(state_machine_round_trips, state_machine_node());
+round_trip_node_test!(playback_channel_round_trips, playback_channel_node());
 round_trip_node_test!(select_round_trips, select_node());
 round_trip_node_test!(mirror_round_trips, mirror_node());
 round_trip_node_test!(inertialize_round_trips, inertialize_node());
@@ -504,7 +464,7 @@ fn all_eighteen_node_kinds_round_trip_together() {
                 weights: vec![0.2, 0.6, 1.0],
             }),
         ),
-        state_machine_node(),
+        playback_channel_node(),
         select_node(),
         mirror_node(),
         inertialize_node(),
@@ -520,9 +480,17 @@ fn all_eighteen_node_kinds_round_trip_together() {
 }
 
 #[test]
-fn encoded_descriptor_starts_with_acag_magic_and_version_one() {
+fn encoded_descriptor_starts_with_acag_magic_and_version_two() {
     let bytes = encode_animation_graph_descriptor(&descriptor(vec![clip_node()]));
-    assert_eq!(&bytes[..6], b"ACAG\x01\x00");
+    assert_eq!(&bytes[..6], b"ACAG\x02\x00");
+}
+
+#[test]
+fn a_binary_of_the_version_with_authored_transitions_is_rejected() {
+    let mut bytes = encode_animation_graph_descriptor(&descriptor(vec![clip_node()]));
+    bytes[4] = 1;
+    let error = decode_animation_graph_descriptor(&bytes).unwrap_err();
+    assert!(error.to_string().contains("expected v2"), "{error}");
 }
 
 #[test]

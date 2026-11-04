@@ -40,6 +40,32 @@ fn unknown_node_kind_reports_node_unsupported() {
 }
 
 #[test]
+fn the_removed_state_machine_kind_reports_node_unsupported() {
+    let mut builder = GraphBuilder::new(asset("skeleton"));
+    let machine = builder.node(
+        "acacia.animation3d.node.state_machine",
+        Some("acacia.animation3d.port.state_machine.pose"),
+        &[],
+        props([]),
+    );
+    builder.output(&machine);
+    assert_code(&builder, "animation3d.node_unsupported");
+}
+
+#[test]
+fn transitions_on_a_playback_channel_report_property_unknown() {
+    let mut builder = GraphBuilder::new(asset("skeleton"));
+    let channel = builder.node(
+        Keys::NODE_PLAYBACK_CHANNEL,
+        Some(Keys::PORT_PLAYBACK_CHANNEL_POSE),
+        &[(Keys::PORT_PLAYBACK_CHANNEL_STATES_POSE, PortCapacity::Multi)],
+        props([("acacia.animation3d.property.transitions", list(Vec::new()))]),
+    );
+    builder.output(&channel);
+    assert_code(&builder, "animation3d.property_unknown");
+}
+
+#[test]
 fn unknown_variable_type_reports_variable_type() {
     let mut builder = GraphBuilder::new(asset("skeleton"));
     builder.variable(

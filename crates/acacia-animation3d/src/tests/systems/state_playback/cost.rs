@@ -1,33 +1,57 @@
-//! What a play channel costs a crowd of one-bone machines, where it weighs the
-//! most against the rest of an evaluation.
+//! What direct play costs a crowd of one-bone channels, where it weighs the most
+//! against the rest of an evaluation, and what a whole crowd pays per frame.
 
 use super::*;
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 
-const CHARACTERS: usize = 64;
+const CROWDS: [usize; 3] = [64, 1024, 4096];
 const FRAMES: usize = 60;
 const RUNS: usize = 7;
+/// A decision every half second at 60 updates per second.
+const UPDATES_PER_DECISION: usize = 30;
 
-fn crowd() -> Vec<Scene> {
-    (0..CHARACTERS).map(|_| Scene::new()).collect()
+fn crowd(size: usize) -> Vec<Scene> {
+    (0..size).map(|_| Scene::new()).collect()
 }
 
 /// The median over [`RUNS`] of one character's update.
-fn update_cost(mut crowd: Vec<Scene>, mut before: impl FnMut(&mut Scene)) -> Duration {
+fn update_cost(mut crowd: Vec<Scene>, mut before: impl FnMut(&mut Scene, usize)) -> Duration {
     for scene in &mut crowd {
         scene.evaluate();
     }
+    let characters = crowd.len();
     let mut runs: Vec<_> = (0..RUNS)
         .map(|_| {
             let start = Instant::now();
-            for _ in 0..FRAMES {
-                for scene in &mut crowd {
-                    before(scene);
+            for frame in 0..FRAMES {
+                for (index, scene) in crowd.iter_mut().enumerate() {
+                    before(scene, frame + index);
                     black_box(scene.evaluate());
                 }
             }
-            start.elapsed() / (FRAMES * CHARACTERS) as u32
+            start.elapsed() / (FRAMES * characters) as u32
+        })
+        .collect();
+    runs.sort();
+    runs[RUNS / 2]
+}
+
+/// The median over [`RUNS`] of queuing one play and its follow-on.
+fn request_cost(crowd: &mut [Scene]) -> Duration {
+    let characters = crowd.len();
+    let mut runs: Vec<_> = (0..RUNS)
+        .map(|_| {
+            let start = Instant::now();
+            for scene in crowd.iter_mut() {
+                let jump = scene.play(JUMP, 0.0);
+                black_box(scene.then(jump, FALL, 0.0));
+            }
+            let elapsed = start.elapsed();
+            for scene in crowd.iter_mut() {
+                scene.evaluate();
+            }
+            elapsed / characters as u32
         })
         .collect();
     runs.sort();
@@ -49,30 +73,63 @@ fn snapshot_cost(scene: &Scene) -> (usize, Duration) {
     (bytes.len(), runs[RUNS / 2])
 }
 
+fn report(name: &str, characters: usize, cost: Duration) {
+    println!(
+        "{characters:>5} characters, {name}: {cost:?} each, {:?} a frame",
+        cost * characters as u32
+    );
+}
+
 #[test]
 #[ignore = "explicit single-threaded CPU measurement; no GPU, assets or camera required"]
 fn measure_play_channels_in_a_crowd_and_a_snapshot() {
-    println!("nobody plays:      {:?}", update_cost(crowd(), |_| {}));
+    for characters in CROWDS {
+        let idle = update_cost(crowd(characters), |_, _| {});
+        report("nobody plays", characters, idle);
 
-    let mut holding = crowd();
-    for scene in &mut holding {
-        let jump = scene.play(JUMP, 0.0);
-        scene.evaluates(6);
-        assert_eq!(scene.result(jump), PlaybackResult::Completed);
+        let mut holding = crowd(characters);
+        for scene in &mut holding {
+            let jump = scene.play(JUMP, 0.0);
+            scene.evaluates(6);
+            assert_eq!(scene.result(jump), PlaybackResult::Completed);
+        }
+        report(
+            "clip ended, held",
+            characters,
+            update_cost(holding, |_, _| {}),
+        );
+
+        let mut waiting = crowd(characters);
+        for scene in &mut waiting {
+            let idle = scene.play(IDLE, 0.0);
+            scene.then(idle, FALL, 0.0);
+        }
+        report(
+            "follow-on waiting",
+            characters,
+            update_cost(waiting, |_, _| {}),
+        );
+
+        let decisions = update_cost(crowd(characters), |scene, clock| {
+            if clock % UPDATES_PER_DECISION == 0 {
+                let jump = scene.play(JUMP, DT);
+                scene.then(jump, FALL, DT);
+            }
+        });
+        report("play and then every 30 updates", characters, decisions);
+
+        let plays = update_cost(crowd(characters), |scene, _| {
+            scene.play(FALL, DT);
+        });
+        report("a play per update", characters, plays);
+
+        let mut requests = crowd(characters);
+        report(
+            "queuing a play and a then",
+            characters,
+            request_cost(&mut requests),
+        );
     }
-    println!("clip ended, held:  {:?}", update_cost(holding, |_| {}));
-
-    let mut waiting = crowd();
-    for scene in &mut waiting {
-        let idle = scene.play(IDLE, 0.0);
-        scene.then(idle, FALL, 0.0);
-    }
-    println!("follow-on waiting: {:?}", update_cost(waiting, |_| {}));
-
-    let plays = update_cost(crowd(), |scene| {
-        scene.play(FALL, DT);
-    });
-    println!("a play per update: {plays:?}");
 
     let mut scene = Scene::new();
     scene.evaluate();

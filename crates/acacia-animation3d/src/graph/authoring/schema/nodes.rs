@@ -17,7 +17,7 @@ pub(super) fn nodes() -> Vec<NodeKindDescriptor> {
         (Keys::NODE_ADDITIVE_BLEND, "Additive Blend", "Blending"),
         (Keys::NODE_LAYER_BLEND, "Layer Blend", "Blending"),
         (Keys::NODE_INERTIALIZE, "Inertialize", "Blending"),
-        (Keys::NODE_STATE_MACHINE, "State Machine", "Flow"),
+        (Keys::NODE_PLAYBACK_CHANNEL, "Playback Channel", "Flow"),
         (Keys::NODE_SELECT, "Select", "Flow"),
         (Keys::NODE_MONTAGE_SLOT, "Montage Slot", "Flow"),
         (Keys::NODE_MIRROR, "Mirror", "Pose"),
@@ -83,9 +83,9 @@ fn ports(kind: &str) -> Vec<PortDescriptor> {
             &[(Keys::PORT_INERTIALIZE_INPUT, "Input")],
             Some(Keys::PORT_INERTIALIZE_POSE),
         ),
-        Keys::NODE_STATE_MACHINE => (
-            &[(Keys::PORT_STATE_MACHINE_STATES_POSE, "States")],
-            Some(Keys::PORT_STATE_MACHINE_POSE),
+        Keys::NODE_PLAYBACK_CHANNEL => (
+            &[(Keys::PORT_PLAYBACK_CHANNEL_STATES_POSE, "States")],
+            Some(Keys::PORT_PLAYBACK_CHANNEL_POSE),
         ),
         Keys::NODE_SELECT => (
             &[(Keys::PORT_SELECT_BRANCHES, "Branches")],
@@ -128,7 +128,7 @@ fn ports(kind: &str) -> Vec<PortDescriptor> {
         .map(|(order, (key, title))| {
             let multiple = matches!(
                 *key,
-                Keys::PORT_STATE_MACHINE_STATES_POSE | Keys::PORT_SELECT_BRANCHES
+                Keys::PORT_PLAYBACK_CHANNEL_STATES_POSE | Keys::PORT_SELECT_BRANCHES
             );
             port(key, title, PortDirection::Input, multiple, order as i32)
         })

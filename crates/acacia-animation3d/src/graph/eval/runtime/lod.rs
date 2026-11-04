@@ -33,7 +33,7 @@ impl GraphRuntimeState {
             .previous_output_pose
             .iter_mut()
             .chain(self.previous_previous_output_pose.iter_mut())
-            .chain(self.state_machine_transition_poses.values_mut())
+            .chain(self.channel_fade_poses.values_mut())
         {
             remap(pose);
         }

@@ -71,17 +71,14 @@ public sealed class AnimationBlendSpace2DBuilder
     }
 }
 
-public sealed class AnimationStateMachineBuilder
+public sealed class AnimationPlaybackChannelBuilder
 {
-    public const string AnyState = "Any";
-
     private readonly AnimationGraph _graph;
     private readonly List<AnimationStateDescriptor> _states = new();
-    private readonly List<AnimationTransitionDescriptor> _transitions = new();
     private AnimationNodeId? _id;
     private AnimationPose? _built;
 
-    internal AnimationStateMachineBuilder(AnimationGraph graph) => _graph = graph;
+    internal AnimationPlaybackChannelBuilder(AnimationGraph graph) => _graph = graph;
 
     /// <summary>Adds a state like <see cref="State"/> and returns what plays it.</summary>
     public AnimationState AddState(string name, AnimationPose pose, params string[] tags)
@@ -91,12 +88,10 @@ public sealed class AnimationStateMachineBuilder
         return new AnimationState(_id.Value, checked((ushort)(_states.Count - 1)), name);
     }
 
-    public AnimationStateMachineBuilder State(string name, AnimationPose pose, params string[] tags)
+    public AnimationPlaybackChannelBuilder State(string name, AnimationPose pose, params string[] tags)
     {
         EnsureNotBuilt();
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        if (string.Equals(name, AnyState, StringComparison.Ordinal))
-            throw new ArgumentException($"'{AnyState}' is reserved for any-state transitions.", nameof(name));
         if (pose.Id.IsEmpty)
             throw new ArgumentException("Animation pose handle is empty.", nameof(pose));
         if (_states.Any(state => state.Name == name))
@@ -108,38 +103,14 @@ public sealed class AnimationStateMachineBuilder
         return this;
     }
 
-    public AnimationStateMachineBuilder Transition(
-        string source,
-        string target,
-        AnimationCondition condition,
-        float duration = 0.15f,
-        short priority = 0,
-        bool interruptible = true)
-    {
-        EnsureNotBuilt();
-        ArgumentException.ThrowIfNullOrWhiteSpace(source);
-        ArgumentException.ThrowIfNullOrWhiteSpace(target);
-        if (condition.IsEmpty)
-            throw new ArgumentException("Animation transition condition is empty.", nameof(condition));
-        AnimationGraph.RequireNonNegative(duration, nameof(duration));
-        _transitions.Add(new AnimationTransitionDescriptor(
-            source,
-            target,
-            condition.Descriptor,
-            duration,
-            priority,
-            interruptible));
-        return this;
-    }
+    public AnimationPose Build() => _built ??= _graph.AddPlaybackChannel(_id, _states);
 
-    public AnimationPose Build() => _built ??= _graph.AddStateMachine(_id, _states, _transitions);
-
-    public static implicit operator AnimationPose(AnimationStateMachineBuilder builder) => builder.Build();
+    public static implicit operator AnimationPose(AnimationPlaybackChannelBuilder builder) => builder.Build();
 
     private void EnsureNotBuilt()
     {
         if (_built.HasValue)
-            throw new InvalidOperationException("StateMachine has already been built.");
+            throw new InvalidOperationException("PlaybackChannel has already been built.");
     }
 }
 

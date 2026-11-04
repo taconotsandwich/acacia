@@ -1,5 +1,5 @@
-//! Direct play of a state machine's states. Each machine has a channel: the
-//! requests waiting for its next evaluation and the playback that holds it.
+//! Direct play of a playback channel's states: the requests waiting for the
+//! node's next evaluation and the playback that holds it.
 
 use acacia_core::playback::{PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult};
 use serde::{Deserialize, Serialize};
@@ -14,11 +14,11 @@ const MAX_CHANNEL_OUTGOING: usize = 4;
 /// One play, its follow-ons and a stop for each playback a channel holds.
 const MAX_CHANNEL_COMMANDS: usize = 2 * (MAX_FOLLOW_ONS + 1);
 
-/// A state of a state machine node: the node's authored id and the state's
+/// A state of a playback channel node: the node's authored id and the state's
 /// index in authoring order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct StateTarget {
-    pub machine: u32,
+    pub channel: u32,
     pub state: u16,
 }
 
@@ -125,7 +125,7 @@ impl FollowOnOptions {
     }
 }
 
-/// A request waiting for the machine's next evaluation.
+/// A request waiting for the channel's next evaluation.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub(crate) enum ChannelCommand {
     PlayNow {
@@ -309,13 +309,13 @@ impl PlayChannel {
         self.cancel_follow_ons(0, outcomes);
     }
 
-    /// The machine went back to its spawn state. Queued requests still apply.
+    /// The node went back to its spawn state. Queued requests still apply.
     pub(super) fn interrupt(&mut self, outcomes: &mut Vec<PlaybackOutcome>) {
         self.end_active(PlaybackResult::Interrupted, outcomes);
         self.clear_outgoing(outcomes);
     }
 
-    /// Checks a restored channel. A state or machine the graph does not have is
+    /// Checks a restored channel. A state or node the graph does not have is
     /// not malformed: a reload can leave that, and the next evaluation ends it.
     pub(crate) fn is_valid(&self) -> bool {
         self.commands.len() <= MAX_CHANNEL_COMMANDS

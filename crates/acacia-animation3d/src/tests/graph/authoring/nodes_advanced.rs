@@ -5,11 +5,9 @@ use glam::Vec3;
 
 use crate::graph::authoring::AnimationGraphDescriptorKeys as Keys;
 use crate::graph::descriptor::{
-    AnimationChainIKDescriptor, AnimationConditionDescriptor, AnimationFBIKEffectorDescriptor,
-    AnimationGraphLoader, AnimationLookAtDescriptor, AnimationMotionMatchDescriptor,
-    AnimationNodeDescriptor, AnimationNodeId, AnimationParameterId, AnimationStateDescriptor,
-    AnimationTransitionDescriptor, AnimationTransitionSourceDescriptor,
-    AnimationTwoBoneIKDescriptor,
+    AnimationChainIKDescriptor, AnimationFBIKEffectorDescriptor, AnimationGraphLoader,
+    AnimationLookAtDescriptor, AnimationMotionMatchDescriptor, AnimationNodeDescriptor,
+    AnimationNodeId, AnimationParameterId, AnimationStateDescriptor, AnimationTwoBoneIKDescriptor,
 };
 use crate::graph::node::{
     AxisLimit, ChainIKSolver, FBIKBoneSetting, FBIKRootBehavior, FBIKSolverSettings,
@@ -20,72 +18,40 @@ use super::builders::*;
 use super::nodes_basic::{asset, play_clip};
 
 #[test]
-fn state_machine_round_trips() {
+fn playback_channel_round_trips() {
     let mut builder = GraphBuilder::new(asset("skeleton"));
-    let ready = builder.variable("ready", Keys::TYPE_BOOL, Some(GraphValue::Bool(false)));
     let pose = play_clip(&mut builder, asset("idle"), None);
-    let machine = builder.node(
-        Keys::NODE_STATE_MACHINE,
-        Some(Keys::PORT_STATE_MACHINE_POSE),
-        &[(Keys::PORT_STATE_MACHINE_STATES_POSE, PortCapacity::Multi)],
-        props([
-            (
-                Keys::PROPERTY_STATES,
-                list(vec![map([
-                    ("name", GraphValue::String("Idle".to_string())),
-                    (
-                        "tags",
-                        list(vec![GraphValue::String("grounded".to_string())]),
-                    ),
-                ])]),
-            ),
-            (
-                Keys::PROPERTY_TRANSITIONS,
-                list(vec![map([
-                    ("source", GraphValue::String("any".to_string())),
-                    ("target", GraphValue::String("Idle".to_string())),
-                    (
-                        "condition",
-                        map([
-                            ("kind", GraphValue::String("bool".to_string())),
-                            ("parameter", variable_value(ready)),
-                            ("expected", GraphValue::Bool(true)),
-                        ]),
-                    ),
-                    ("duration", GraphValue::F64(0.2)),
-                    ("priority", GraphValue::I64(-2)),
-                    ("interruptible", GraphValue::Bool(true)),
-                ])]),
-            ),
-        ]),
+    let channel = builder.node(
+        Keys::NODE_PLAYBACK_CHANNEL,
+        Some(Keys::PORT_PLAYBACK_CHANNEL_POSE),
+        &[(Keys::PORT_PLAYBACK_CHANNEL_STATES_POSE, PortCapacity::Multi)],
+        props([(
+            Keys::PROPERTY_STATES,
+            list(vec![map([
+                ("name", GraphValue::String("Idle".to_string())),
+                (
+                    "tags",
+                    list(vec![GraphValue::String("grounded".to_string())]),
+                ),
+            ])]),
+        )]),
     );
     builder.connect(
         &pose,
-        &machine,
-        Keys::PORT_STATE_MACHINE_STATES_POSE,
+        &channel,
+        Keys::PORT_PLAYBACK_CHANNEL_STATES_POSE,
         Some(0),
     );
-    builder.output(&machine);
+    builder.output(&channel);
 
     assert_eq!(
         compile_decode(&builder.graph).nodes[1],
-        AnimationNodeDescriptor::StateMachine {
+        AnimationNodeDescriptor::PlaybackChannel {
             id: AnimationNodeId(2),
             states: vec![AnimationStateDescriptor {
                 name: "Idle".to_string(),
                 pose: AnimationNodeId(1),
                 tags: vec!["grounded".to_string()],
-            }],
-            transitions: vec![AnimationTransitionDescriptor {
-                source: AnimationTransitionSourceDescriptor::Any,
-                target: "Idle".to_string(),
-                condition: AnimationConditionDescriptor::Bool {
-                    parameter: AnimationParameterId(1),
-                    expected: true,
-                },
-                duration: 0.2,
-                priority: -2,
-                interruptible: true,
             }],
         }
     );

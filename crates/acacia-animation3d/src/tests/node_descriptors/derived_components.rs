@@ -54,14 +54,14 @@ fn assert_fresh_animator(animator: &Animator3D, graph: AssetId, speed: f32, lod_
         animator
             .graph_instance
             .runtime
-            .state_machine_transition_poses
+            .channel_fade_poses
             .is_empty()
     );
     assert!(
         animator
             .graph_instance
             .runtime
-            .state_machine_transition_deltas
+            .channel_fade_deltas
             .is_empty()
     );
     assert!(

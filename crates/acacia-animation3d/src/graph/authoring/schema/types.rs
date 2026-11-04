@@ -25,7 +25,6 @@ pub(super) fn types() -> Vec<GraphTypeDescriptor> {
         (Keys::TYPE_BLEND_ENTRY_1D, "Blend Entry 1D"),
         (Keys::TYPE_BLEND_ENTRY_2D, "Blend Entry 2D"),
         (Keys::TYPE_STATE, "State"),
-        (Keys::TYPE_TRANSITION, "Transition"),
         (Keys::TYPE_EFFECTOR, "Effector"),
         (Keys::TYPE_BONE_SETTING, "Bone Setting"),
         (Keys::TYPE_FLOAT_LIST, "Float List"),
@@ -33,7 +32,6 @@ pub(super) fn types() -> Vec<GraphTypeDescriptor> {
         (Keys::TYPE_BLEND_ENTRY_1D_LIST, "Blend Entry 1D List"),
         (Keys::TYPE_BLEND_ENTRY_2D_LIST, "Blend Entry 2D List"),
         (Keys::TYPE_STATE_LIST, "State List"),
-        (Keys::TYPE_TRANSITION_LIST, "Transition List"),
         (Keys::TYPE_EFFECTOR_LIST, "Effector List"),
         (Keys::TYPE_BONE_SETTING_LIST, "Bone Setting List"),
     ]

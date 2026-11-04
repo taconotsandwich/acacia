@@ -434,7 +434,7 @@ name = "acacia_animator3d_play_state"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "machine", type = "u32" },
+    { name = "channel", type = "u32" },
     { name = "state", type = "u16" },
     { name = "fade", type = "f32" },
     { name = "curve", type = "u8" },
@@ -443,7 +443,7 @@ params = [
     { name = "owner", type = "u64" },
     { name = "out", type = "*mut PlaybackHandle" },
 ]
-doc = "Ask a state machine node to show one of its states, when it next evaluates. Writes a handle that is valid at once."
+doc = "Ask a playback channel node to show one of its states, when it next evaluates. Writes a handle that is valid at once."
 
 [[functions]]
 name = "acacia_animator3d_then_state"
@@ -451,7 +451,7 @@ returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "predecessor", type = "PlaybackHandle" },
-    { name = "machine", type = "u32" },
+    { name = "channel", type = "u32" },
     { name = "state", type = "u16" },
     { name = "fade", type = "f32" },
     { name = "curve", type = "u8" },
@@ -466,12 +466,12 @@ name = "acacia_animator3d_seek_state"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "machine", type = "u32" },
+    { name = "channel", type = "u32" },
     { name = "state", type = "u16" },
     { name = "normalized", type = "f32" },
     { name = "events", type = "u8" },
 ]
-doc = "Move the shown state's clips to a normalized time, when the machine next evaluates."
+doc = "Move the shown state's clips to a normalized time, when the channel next evaluates."
 
 [[functions]]
 name = "acacia_animator3d_stop_playback"

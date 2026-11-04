@@ -61,15 +61,8 @@ fn restarting_a_state_drops_its_held_pose_while_the_first_segment_is_pending() {
     );
 
     let graph = compile(
-        bools(&["again"]),
-        vec![
-            clip(1, id),
-            machine(
-                2,
-                vec![state("a", 1)],
-                vec![when(Some("a"), "a", 1, true, 0.0)],
-            ),
-        ],
+        Vec::new(),
+        vec![clip(1, id), channel(2, vec![state("a", 1)])],
         2,
     );
     let mut player = Player::new(server, graph);
@@ -79,7 +72,7 @@ fn restarting_a_state_drops_its_held_pose_while_the_first_segment_is_pending() {
     write_f32(&mut player.instance.state, offset, 1.0);
     close(step_streamed(&mut player, &mut scratch), 1.0 + DT);
 
-    player.set("again", true);
+    player.play(2, 0, 0.0);
     close(step_streamed(&mut player, &mut scratch), 0.0);
     close(player.cursor(id), DT);
     assert_eq!(pending.state(), HandleState::Loading);

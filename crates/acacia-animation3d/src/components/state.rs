@@ -41,7 +41,7 @@ pub enum AnimationStateError {
 
 impl AnimatorState {
     const TYPE_NAME: &'static str = "acacia.animation.animatorstate";
-    const VERSION: u16 = 3;
+    const VERSION: u16 = 4;
     const MAX_BYTES: usize = 16 * 1024 * 1024;
 
     pub fn to_bytes(&self) -> Result<Vec<u8>, AnimationStateError> {

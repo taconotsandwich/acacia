@@ -38,7 +38,7 @@ fn every_node_kind_compiles_and_decodes_together() {
     ));
     assert!(matches!(
         &decoded.nodes[6],
-        AnimationNodeDescriptor::StateMachine { .. }
+        AnimationNodeDescriptor::PlaybackChannel { .. }
     ));
     assert!(matches!(
         &decoded.nodes[7],
@@ -127,7 +127,7 @@ fn every_kind_graph() -> (GraphBuilder, Vec<AssetId>) {
         Some(GraphValue::Vec3([0.0, 1.0, 0.0])),
     );
     builder.variable("bool", Keys::TYPE_BOOL, Some(GraphValue::Bool(false)));
-    let trigger = builder.variable("trigger", Keys::TYPE_TRIGGER, None);
+    builder.variable("trigger", Keys::TYPE_TRIGGER, None);
 
     let play = play_clip(&mut builder, clip, Some(float));
     let blend = builder.node(
@@ -200,41 +200,22 @@ fn every_kind_graph() -> (GraphBuilder, Vec<AssetId>) {
     );
     builder.connect(&additive, &layer, Keys::PORT_LAYER_BLEND_BASE, None);
     builder.connect(&blend_2d, &layer, Keys::PORT_LAYER_BLEND_OVERLAY, None);
-    let machine = builder.node(
-        Keys::NODE_STATE_MACHINE,
-        Some(Keys::PORT_STATE_MACHINE_POSE),
-        &[(Keys::PORT_STATE_MACHINE_STATES_POSE, PortCapacity::Multi)],
-        props([
-            (
-                Keys::PROPERTY_STATES,
-                list(vec![map([
-                    ("name", GraphValue::String("Idle".to_string())),
-                    ("tags", list(Vec::new())),
-                ])]),
-            ),
-            (
-                Keys::PROPERTY_TRANSITIONS,
-                list(vec![map([
-                    ("source", GraphValue::String("any".to_string())),
-                    ("target", GraphValue::String("Idle".to_string())),
-                    (
-                        "condition",
-                        map([
-                            ("kind", GraphValue::String("trigger".to_string())),
-                            ("parameter", variable_value(trigger)),
-                        ]),
-                    ),
-                    ("duration", GraphValue::F64(0.1)),
-                    ("priority", GraphValue::I64(0)),
-                    ("interruptible", GraphValue::Bool(true)),
-                ])]),
-            ),
-        ]),
+    let channel = builder.node(
+        Keys::NODE_PLAYBACK_CHANNEL,
+        Some(Keys::PORT_PLAYBACK_CHANNEL_POSE),
+        &[(Keys::PORT_PLAYBACK_CHANNEL_STATES_POSE, PortCapacity::Multi)],
+        props([(
+            Keys::PROPERTY_STATES,
+            list(vec![map([
+                ("name", GraphValue::String("Idle".to_string())),
+                ("tags", list(Vec::new())),
+            ])]),
+        )]),
     );
     builder.connect(
         &play,
-        &machine,
-        Keys::PORT_STATE_MACHINE_STATES_POSE,
+        &channel,
+        Keys::PORT_PLAYBACK_CHANNEL_STATES_POSE,
         Some(0),
     );
     let select = builder.node(
@@ -244,7 +225,7 @@ fn every_kind_graph() -> (GraphBuilder, Vec<AssetId>) {
         props([(Keys::PROPERTY_CONDITION_PARAM, variable_value(int))]),
     );
     builder.connect(&layer, &select, Keys::PORT_SELECT_BRANCHES, Some(0));
-    builder.connect(&machine, &select, Keys::PORT_SELECT_BRANCHES, Some(1));
+    builder.connect(&channel, &select, Keys::PORT_SELECT_BRANCHES, Some(1));
     let mirror = single_input_node(
         &mut builder,
         Keys::NODE_MIRROR,

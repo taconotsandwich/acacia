@@ -20,8 +20,8 @@ mod lod;
 ///
 /// Contains the flat state blob whose layout is defined by the
 /// [`AnimationGraph`] this instance was created from. Each entity with
-/// an animation graph gets its own `GraphInstance` so that cursors, state
-/// machine indices, and other per-entity bookkeeping are isolated.
+/// an animation graph gets its own `GraphInstance` so that cursors, channel
+/// state indices, and other per-entity bookkeeping are isolated.
 #[derive(Debug, Clone)]
 pub struct GraphInstance {
     pub graph: Handle<AnimationGraph>,
@@ -74,15 +74,15 @@ pub struct GraphRuntimeState {
     pub pending_motion_queries:
         HashMap<u32, crate::motion_matching::async_query::MotionMatchRequest>,
     #[serde(serialize_with = "crate::state_codec::ordered_map")]
-    pub state_machine_transition_poses: HashMap<u32, PoseBuffer>,
+    pub channel_fade_poses: HashMap<u32, PoseBuffer>,
     #[serde(serialize_with = "crate::state_codec::ordered_map")]
-    pub state_machine_transition_deltas: HashMap<u32, RootMotionDelta>,
+    pub channel_fade_deltas: HashMap<u32, RootMotionDelta>,
     pub previous_previous_output_pose: Option<PoseBuffer>,
     pub previous_output_pose: Option<PoseBuffer>,
     pub previous_entity_global: Option<Mat4>,
-    /// Requests and playbacks of each state machine, by node id.
+    /// Requests and playbacks of each playback channel, by node id.
     #[serde(serialize_with = "crate::state_codec::ordered_map")]
-    pub(crate) state_machine_channels: HashMap<u32, PlayChannel>,
+    pub(crate) playback_channels: HashMap<u32, PlayChannel>,
     /// What the running evaluation decided about playbacks, until the animator
     /// records it.
     #[serde(skip)]
@@ -100,8 +100,8 @@ impl GraphRuntimeState {
         self.inertializers.clear();
         self.motion_match_inertializers.clear();
         self.pending_motion_queries.clear();
-        self.state_machine_transition_poses.clear();
-        self.state_machine_transition_deltas.clear();
+        self.channel_fade_poses.clear();
+        self.channel_fade_deltas.clear();
         self.previous_previous_output_pose = None;
         self.previous_output_pose = None;
         self.previous_entity_global = None;
@@ -118,12 +118,12 @@ impl GraphRuntimeState {
                 // The query in flight, if any, is never applied.
                 self.pending_motion_queries.remove(state_offset);
             }
-            GraphNode::StateMachine {
+            GraphNode::PlaybackChannel {
                 id, state_offset, ..
             } => {
-                self.state_machine_transition_poses.remove(state_offset);
-                self.state_machine_transition_deltas.remove(state_offset);
-                if let Some(channel) = self.state_machine_channels.get_mut(id) {
+                self.channel_fade_poses.remove(state_offset);
+                self.channel_fade_deltas.remove(state_offset);
+                if let Some(channel) = self.playback_channels.get_mut(id) {
                     channel.interrupt(&mut self.playback_outcomes);
                 }
             }

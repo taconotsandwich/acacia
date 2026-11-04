@@ -39,7 +39,7 @@ pub(super) fn simulation(app: &App, entity: Entity) -> (Vec3, Quat, Vec<u8>) {
     let runtime = &mut animator.graph_instance.runtime;
     runtime.previous_output_pose = None;
     runtime.previous_previous_output_pose = None;
-    runtime.state_machine_transition_poses.clear();
+    runtime.channel_fade_poses.clear();
     let state = animator.capture_state().unwrap().to_bytes().unwrap();
     (root.position, root.rotation, state)
 }
@@ -201,7 +201,7 @@ fn once_clip_ends_its_state_on_the_same_frame_while_its_pose_streams() {
                 speed_parameter: None,
             },
             AnimationNodeDescriptor::RestPose { id: id(2) },
-            AnimationNodeDescriptor::StateMachine {
+            AnimationNodeDescriptor::PlaybackChannel {
                 id: id(3),
                 states: vec![
                     AnimationStateDescriptor {
@@ -215,14 +215,6 @@ fn once_clip_ends_its_state_on_the_same_frame_while_its_pose_streams() {
                         tags: Vec::new(),
                     },
                 ],
-                transitions: vec![AnimationTransitionDescriptor {
-                    source: AnimationTransitionSourceDescriptor::State("play".into()),
-                    target: "done".into(),
-                    condition: AnimationConditionDescriptor::ClipEnded,
-                    duration: 0.0,
-                    priority: 0,
-                    interruptible: true,
-                }],
             },
         ],
         output: id(3),
@@ -232,7 +224,7 @@ fn once_clip_ends_its_state_on_the_same_frame_while_its_pose_streams() {
         .nodes
         .iter()
         .find_map(|node| match node {
-            GraphNode::StateMachine { state_offset, .. } => Some(*state_offset as usize),
+            GraphNode::PlaybackChannel { state_offset, .. } => Some(*state_offset as usize),
             _ => None,
         })
         .unwrap();
@@ -247,6 +239,10 @@ fn once_clip_ends_its_state_on_the_same_frame_while_its_pose_streams() {
     for frame in 0..15 {
         tick(&mut resident, 0.1, FrameExecution::UpdateOnly);
         tick(&mut waiting, 0.1, FrameExecution::UpdateOnly);
+        if frame == 0 {
+            follow_first_state(&mut resident, a, 3, 1, FollowOnOptions::default());
+            follow_first_state(&mut waiting, b, 3, 1, FollowOnOptions::default());
+        }
         assert_eq!(
             simulation(&waiting, b),
             simulation(&resident, a),

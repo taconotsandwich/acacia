@@ -30,7 +30,6 @@ pub(super) struct KindGraph {
     float: VariableId,
     int: VariableId,
     vec3: VariableId,
-    trigger: VariableId,
 }
 
 impl KindGraph {
@@ -43,7 +42,6 @@ impl KindGraph {
             Keys::TYPE_VEC3,
             Some(GraphValue::Vec3([0.0, 1.0, 0.0])),
         );
-        let trigger = builder.variable("trigger", Keys::TYPE_TRIGGER, None);
         let node = builder.instantiate(kind);
         let rest_pose = self::kind(Keys::NODE_REST_POSE);
         for input in kind
@@ -64,7 +62,6 @@ impl KindGraph {
             float,
             int,
             vec3,
-            trigger,
         }
     }
 
@@ -133,23 +130,6 @@ impl KindGraph {
             Keys::TYPE_STATE_LIST => typed_list(
                 Keys::TYPE_STATE,
                 vec![map([("name", GraphValue::String("Idle".to_string()))])],
-            ),
-            Keys::TYPE_TRANSITION_LIST => typed_list(
-                Keys::TYPE_TRANSITION,
-                vec![map([
-                    ("source", GraphValue::String("any".to_string())),
-                    ("target", GraphValue::String("Idle".to_string())),
-                    (
-                        "condition",
-                        map([
-                            ("kind", GraphValue::String("trigger".to_string())),
-                            ("parameter", GraphValue::Variable(self.trigger)),
-                        ]),
-                    ),
-                    ("duration", GraphValue::F64(0.1)),
-                    ("priority", GraphValue::I64(0)),
-                    ("interruptible", GraphValue::Bool(true)),
-                ])],
             ),
             Keys::TYPE_EFFECTOR_LIST => typed_list(
                 Keys::TYPE_EFFECTOR,

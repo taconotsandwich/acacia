@@ -38,7 +38,7 @@ fn animation_graph_loader_decodes_runtime_binary_shape() {
     let clip_id = AssetId::new();
     let mut bytes = Vec::new();
     bytes.extend_from_slice(ANIMATION_GRAPH_MAGIC);
-    write_u16(&mut bytes, ANIMATION_GRAPH_BINARY_V1);
+    write_u16(&mut bytes, ANIMATION_GRAPH_BINARY_V2);
     write_u16(&mut bytes, 0);
     write_asset(&mut bytes, AssetId::NIL);
 
@@ -117,7 +117,7 @@ fn compile_descriptor_builds_typed_graph() {
     let walk = AnimationNodeId(2);
     let blend = AnimationNodeId(3);
     let air = AnimationNodeId(4);
-    let state_machine = AnimationNodeId(5);
+    let playback_channel = AnimationNodeId(5);
 
     let descriptor = AnimationGraphDescriptor {
         skeleton_id: asset("skeleton:hero"),
@@ -161,8 +161,8 @@ fn compile_descriptor_builds_typed_graph() {
                 clip: (asset("clip:air")).into(),
                 speed_parameter: None,
             },
-            AnimationNodeDescriptor::StateMachine {
-                id: state_machine,
+            AnimationNodeDescriptor::PlaybackChannel {
+                id: playback_channel,
                 states: vec![
                     AnimationStateDescriptor {
                         name: "Grounded".to_string(),
@@ -175,30 +175,9 @@ fn compile_descriptor_builds_typed_graph() {
                         tags: Vec::new(),
                     },
                 ],
-                transitions: vec![
-                    AnimationTransitionDescriptor {
-                        source: AnimationTransitionSourceDescriptor::State("Grounded".to_string()),
-                        target: "Air".to_string(),
-                        condition: AnimationConditionDescriptor::Trigger { parameter: jump },
-                        duration: 0.1,
-                        priority: 0,
-                        interruptible: true,
-                    },
-                    AnimationTransitionDescriptor {
-                        source: AnimationTransitionSourceDescriptor::State("Air".to_string()),
-                        target: "Grounded".to_string(),
-                        condition: AnimationConditionDescriptor::Bool {
-                            parameter: grounded,
-                            expected: true,
-                        },
-                        duration: 0.2,
-                        priority: 0,
-                        interruptible: true,
-                    },
-                ],
             },
         ],
-        output: state_machine,
+        output: playback_channel,
     };
 
     let compiled = compile_descriptor(&descriptor).expect("compile descriptor");
@@ -216,20 +195,15 @@ fn compile_descriptor_builds_typed_graph() {
         .nodes
         .iter()
         .find_map(|node| match node {
-            GraphNode::StateMachine {
-                states,
-                transitions,
-                ..
-            } => Some((states, transitions)),
+            GraphNode::PlaybackChannel { states, .. } => Some(states),
             _ => None,
         })
-        .expect("state machine node");
-    // The machine precedes the nodes its states own: Grounded's idle, walk
+        .expect("playback channel node");
+    // The channel precedes the nodes its states own: Grounded's idle, walk
     // and blend, then Air's clip.
-    assert_eq!(state_node.0[0].pose, Some(3));
-    assert_eq!(state_node.0[0].nodes, 1..4);
-    assert_eq!(state_node.0[1].nodes, 4..5);
-    assert_eq!(state_node.1.len(), 2);
+    assert_eq!(state_node[0].pose, Some(3));
+    assert_eq!(state_node[0].nodes, 1..4);
+    assert_eq!(state_node[1].nodes, 4..5);
 }
 
 #[test]

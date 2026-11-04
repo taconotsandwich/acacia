@@ -1,7 +1,7 @@
 use super::*;
 
 pub(crate) const ANIMATION_GRAPH_MAGIC: &[u8; 4] = b"ACAG";
-pub(crate) const ANIMATION_GRAPH_BINARY_V1: u16 = 1;
+pub(crate) const ANIMATION_GRAPH_BINARY_V2: u16 = 2;
 
 /// Encode the minimal runtime graph that plays a single clip for a skeleton.
 ///
@@ -90,7 +90,7 @@ pub(crate) fn referenced_assets(descriptor: &AnimationGraphDescriptor) -> Vec<As
             | AnimationNodeDescriptor::RestPose { .. }
             | AnimationNodeDescriptor::AdditiveBlend { .. }
             | AnimationNodeDescriptor::LayerBlend { .. }
-            | AnimationNodeDescriptor::StateMachine { .. }
+            | AnimationNodeDescriptor::PlaybackChannel { .. }
             | AnimationNodeDescriptor::Select { .. }
             | AnimationNodeDescriptor::Inertialize { .. }
             | AnimationNodeDescriptor::IKTwoBone { .. }

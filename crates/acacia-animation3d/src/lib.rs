@@ -85,7 +85,7 @@ pub use curve::{AnimationCurve, InterpolationMode, Keyframe};
 #[cfg(feature = "runtime")]
 pub use debug::{
     AnimatorDebug3D, AnimatorDebugSnapshot, MotionCandidateDebug, MotionMatchDebug,
-    MotionQueryDebug, StateMachineDebug, TransitionDebug,
+    MotionQueryDebug, PlaybackChannelDebug, TransitionDebug,
 };
 #[cfg(feature = "runtime")]
 pub use graph::lod::{LodAsset, LodDependency, derive_lod_bones, lod_dependencies};

@@ -5,10 +5,9 @@ use crate::graph::node::{AxisLimit, ChainIKSolver, FBIKRootBehavior};
 use crate::pose::BoneMask;
 
 use super::{
-    ANIMATION_GRAPH_BINARY_V1, ANIMATION_GRAPH_MAGIC, AnimationCompareOp,
-    AnimationConditionDescriptor, AnimationGraphDescriptor, AnimationNodeDescriptor,
-    AnimationNodeId, AnimationParameterDefault, AnimationParameterDescriptor, AnimationParameterId,
-    AnimationTransitionDescriptor, AnimationTransitionSourceDescriptor,
+    ANIMATION_GRAPH_BINARY_V2, ANIMATION_GRAPH_MAGIC, AnimationGraphDescriptor,
+    AnimationNodeDescriptor, AnimationNodeId, AnimationParameterDefault,
+    AnimationParameterDescriptor, AnimationParameterId,
 };
 
 struct GraphWriter {
@@ -33,10 +32,6 @@ impl GraphWriter {
     }
 
     fn write_u16(&mut self, value: u16) {
-        self.bytes.extend_from_slice(&value.to_le_bytes());
-    }
-
-    fn write_i16(&mut self, value: i16) {
         self.bytes.extend_from_slice(&value.to_le_bytes());
     }
 
@@ -65,7 +60,7 @@ impl GraphWriter {
 pub fn encode_animation_graph_descriptor(descriptor: &AnimationGraphDescriptor) -> Vec<u8> {
     let mut writer = GraphWriter::new();
     writer.bytes.extend_from_slice(ANIMATION_GRAPH_MAGIC);
-    writer.write_u16(ANIMATION_GRAPH_BINARY_V1);
+    writer.write_u16(ANIMATION_GRAPH_BINARY_V2);
     writer.write_u16(0);
     writer.write_asset_id(descriptor.skeleton_id);
 
@@ -188,11 +183,7 @@ fn write_node_descriptor(writer: &mut GraphWriter, node: &AnimationNodeDescripto
             write_parameter_id(writer, *alpha_parameter);
             write_bone_mask(writer, mask.as_ref());
         }
-        AnimationNodeDescriptor::StateMachine {
-            id,
-            states,
-            transitions,
-        } => {
+        AnimationNodeDescriptor::PlaybackChannel { id, states } => {
             write_node_header(writer, 6, *id);
             writer.write_u32(states.len() as u32);
             for state in states {
@@ -202,10 +193,6 @@ fn write_node_descriptor(writer: &mut GraphWriter, node: &AnimationNodeDescripto
                 for tag in &state.tags {
                     writer.write_string(tag);
                 }
-            }
-            writer.write_u32(transitions.len() as u32);
-            for transition in transitions {
-                write_transition_descriptor(writer, transition);
             }
         }
         AnimationNodeDescriptor::Select {
@@ -364,80 +351,6 @@ fn write_node_descriptor(writer: &mut GraphWriter, node: &AnimationNodeDescripto
     }
 }
 
-fn write_transition_descriptor(
-    writer: &mut GraphWriter,
-    transition: &AnimationTransitionDescriptor,
-) {
-    match &transition.source {
-        AnimationTransitionSourceDescriptor::State(name) => {
-            writer.write_u8(0);
-            writer.write_string(name);
-        }
-        AnimationTransitionSourceDescriptor::Any => writer.write_u8(1),
-    }
-    writer.write_string(&transition.target);
-    write_condition_descriptor(writer, &transition.condition);
-    writer.write_f32(transition.duration);
-    writer.write_i16(transition.priority);
-    writer.write_bool(transition.interruptible);
-}
-
-fn write_condition_descriptor(writer: &mut GraphWriter, condition: &AnimationConditionDescriptor) {
-    match condition {
-        AnimationConditionDescriptor::Bool {
-            parameter,
-            expected,
-        } => {
-            writer.write_u8(0);
-            write_parameter_id(writer, *parameter);
-            writer.write_bool(*expected);
-        }
-        AnimationConditionDescriptor::Float {
-            parameter,
-            op,
-            threshold,
-        } => {
-            writer.write_u8(1);
-            write_parameter_id(writer, *parameter);
-            write_compare_op(writer, *op);
-            writer.write_f32(*threshold);
-        }
-        AnimationConditionDescriptor::Int {
-            parameter,
-            op,
-            threshold,
-        } => {
-            writer.write_u8(2);
-            write_parameter_id(writer, *parameter);
-            write_compare_op(writer, *op);
-            writer.write_i32(*threshold);
-        }
-        AnimationConditionDescriptor::Trigger { parameter } => {
-            writer.write_u8(3);
-            write_parameter_id(writer, *parameter);
-        }
-        AnimationConditionDescriptor::ClipEnded => writer.write_u8(4),
-        AnimationConditionDescriptor::And(children) => {
-            writer.write_u8(5);
-            writer.write_u32(children.len() as u32);
-            for child in children {
-                write_condition_descriptor(writer, child);
-            }
-        }
-        AnimationConditionDescriptor::Or(children) => {
-            writer.write_u8(6);
-            writer.write_u32(children.len() as u32);
-            for child in children {
-                write_condition_descriptor(writer, child);
-            }
-        }
-        AnimationConditionDescriptor::Not(child) => {
-            writer.write_u8(7);
-            write_condition_descriptor(writer, child);
-        }
-    }
-}
-
 fn write_node_header(writer: &mut GraphWriter, kind: u8, id: AnimationNodeId) {
     writer.write_u8(kind);
     writer.write_u32(id.0);
@@ -486,17 +399,6 @@ fn write_fixed_bone_chain(writer: &mut GraphWriter, chain: [u16; 3]) {
     for bone in chain {
         writer.write_u16(bone);
     }
-}
-
-fn write_compare_op(writer: &mut GraphWriter, op: AnimationCompareOp) {
-    writer.write_u8(match op {
-        AnimationCompareOp::Greater => 0,
-        AnimationCompareOp::Less => 1,
-        AnimationCompareOp::GreaterOrEqual => 2,
-        AnimationCompareOp::LessOrEqual => 3,
-        AnimationCompareOp::Equal => 4,
-        AnimationCompareOp::NotEqual => 5,
-    });
 }
 
 fn write_chain_solver(writer: &mut GraphWriter, solver: ChainIKSolver) {

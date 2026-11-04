@@ -1,4 +1,4 @@
-//! Requests to play a state machine's states. They only queue here: the machine
+//! Requests to play a playback channel's states. They only queue here: the node
 //! applies them in its next evaluation, and what it decides comes back as
 //! outcomes when that evaluation is done.
 
@@ -14,7 +14,7 @@ use crate::graph::eval::{
 use crate::graph::node::GraphNode;
 
 impl Animator3D {
-    /// Ask a state machine to show `target`. A newer play on the same machine
+    /// Ask a playback channel to show `target`. A newer play on the same channel
     /// replaces this one if both are still queued. The returned handle answers
     /// queries whether or not the play is accepted.
     pub fn play_state(&mut self, target: StateTarget, options: PlayStateOptions) -> PlaybackHandle {
@@ -40,8 +40,8 @@ impl Animator3D {
         let channel = self
             .graph_instance
             .runtime
-            .state_machine_channels
-            .entry(target.machine)
+            .playback_channels
+            .entry(target.channel)
             .or_default();
         let playbacks = &mut self.playbacks;
         channel.commands.retain(|command| match command {
@@ -65,7 +65,7 @@ impl Animator3D {
 
     /// Ask `target` to follow `predecessor` on the update its clip ends. Rejected
     /// unless `predecessor` is the last playback queued, playing or waiting on
-    /// `target`'s machine, and the machine has room for one more follow-on.
+    /// `target`'s channel, and the channel has room for one more follow-on.
     pub fn then_state(
         &mut self,
         predecessor: PlaybackHandle,
@@ -95,8 +95,8 @@ impl Animator3D {
         let channel = self
             .graph_instance
             .runtime
-            .state_machine_channels
-            .get_mut(&target.machine)
+            .playback_channels
+            .get_mut(&target.channel)
             .filter(|channel| {
                 options.is_valid() && channel.holds(predecessor) && channel.has_follow_on_room()
             });
@@ -113,8 +113,8 @@ impl Animator3D {
         self.touch_playback();
     }
 
-    /// Move the shown state's clips of `target`'s machine to `normalized` of
-    /// their duration, when the machine next evaluates. A later seek replaces
+    /// Move the shown state's clips of `target`'s channel to `normalized` of
+    /// their duration, when the channel next evaluates. A later seek replaces
     /// this one; a seek naming a state not shown by then does nothing.
     pub fn seek_state(&mut self, target: StateTarget, normalized: f32, events: SeekEvents) {
         if !normalized.is_finite() {
@@ -122,8 +122,8 @@ impl Animator3D {
         }
         self.graph_instance
             .runtime
-            .state_machine_channels
-            .entry(target.machine)
+            .playback_channels
+            .entry(target.channel)
             .or_default()
             .seek = Some(StateSeek {
             state: target.state,
@@ -133,11 +133,11 @@ impl Animator3D {
         self.touch_playback();
     }
 
-    /// Stop a playback held by a state machine. One still queued is cancelled at
-    /// once, with what was queued to follow it. Any other ends in the machine's
-    /// next evaluation. Returns whether a machine holds `handle`.
+    /// Stop a playback held by a playback channel. One still queued is cancelled at
+    /// once, with what was queued to follow it. Any other ends in the channel's
+    /// next evaluation. Returns whether a channel holds `handle`.
     pub(super) fn stop_channel_playback(&mut self, handle: PlaybackHandle) -> bool {
-        let channels = &mut self.graph_instance.runtime.state_machine_channels;
+        let channels = &mut self.graph_instance.runtime.playback_channels;
         let Some(channel) = channels.values_mut().find(|channel| channel.holds(handle)) else {
             return false;
         };
@@ -169,11 +169,11 @@ impl Animator3D {
         true
     }
 
-    /// Record what the evaluation decided, and turn away requests for a machine
+    /// Record what the evaluation decided, and turn away requests for a channel
     /// the graph it ran does not have.
     pub(crate) fn settle_play_channels(&mut self, nodes: &[GraphNode]) {
         let runtime = &mut self.graph_instance.runtime;
-        if runtime.state_machine_channels.is_empty() && runtime.playback_outcomes.is_empty() {
+        if runtime.playback_channels.is_empty() && runtime.playback_outcomes.is_empty() {
             return;
         }
         for outcome in runtime.playback_outcomes.drain(..) {
@@ -187,10 +187,10 @@ impl Animator3D {
             }
         }
         let playbacks = &mut self.playbacks;
-        runtime.state_machine_channels.retain(|machine, channel| {
-            let known = nodes
-                .iter()
-                .any(|node| matches!(node, GraphNode::StateMachine { id, .. } if id == machine));
+        runtime.playback_channels.retain(|channel_id, channel| {
+            let known = nodes.iter().any(
+                |node| matches!(node, GraphNode::PlaybackChannel { id, .. } if id == channel_id),
+            );
             if !known {
                 end_channel(channel, PlaybackResult::Rejected, playbacks);
             }
@@ -200,19 +200,19 @@ impl Animator3D {
 
     /// The graph these channels played on is gone.
     pub(super) fn lose_play_channels(&mut self) {
-        let channels = std::mem::take(&mut self.graph_instance.runtime.state_machine_channels);
+        let channels = std::mem::take(&mut self.graph_instance.runtime.playback_channels);
         for channel in channels.values() {
             end_channel(channel, PlaybackResult::TargetLost, &mut self.playbacks);
         }
     }
 
-    /// A reload kept what `old` machines it could. Whatever else they held has no
+    /// A reload kept what `old` channels it could. Whatever else they held has no
     /// target left.
     pub(super) fn lose_dropped_playbacks(&mut self, old: &HashMap<u32, PlayChannel>) {
         let kept: HashSet<PlaybackHandle> = self
             .graph_instance
             .runtime
-            .state_machine_channels
+            .playback_channels
             .values()
             .flat_map(PlayChannel::handles)
             .collect();

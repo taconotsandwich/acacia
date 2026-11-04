@@ -27,9 +27,9 @@ fn mirror(id: u32, input: u32) -> AnimationNodeDescriptor {
     }
 }
 
-/// A machine with one state per pose and no transitions.
-fn machine(id: u32, poses: &[u32]) -> AnimationNodeDescriptor {
-    AnimationNodeDescriptor::StateMachine {
+/// A channel with one state per pose.
+fn channel(id: u32, poses: &[u32]) -> AnimationNodeDescriptor {
+    AnimationNodeDescriptor::PlaybackChannel {
         id: AnimationNodeId(id),
         states: poses
             .iter()
@@ -40,7 +40,6 @@ fn machine(id: u32, poses: &[u32]) -> AnimationNodeDescriptor {
                 tags: Vec::new(),
             })
             .collect(),
-        transitions: Vec::new(),
     }
 }
 
@@ -68,12 +67,12 @@ fn order(graph: &AnimationGraph) -> Vec<u32> {
         .collect()
 }
 
-/// The pose and owned nodes of each state of machine `id`.
+/// The pose and owned nodes of each state of channel `id`.
 fn states(graph: &AnimationGraph, id: u32) -> Vec<(Option<u16>, Range<u16>)> {
     let index = order(graph).iter().position(|node| *node == id);
-    let Some(GraphNode::StateMachine { states, .. }) = index.map(|index| &graph.nodes[index])
+    let Some(GraphNode::PlaybackChannel { states, .. }) = index.map(|index| &graph.nodes[index])
     else {
-        panic!("node {id} is not a state machine");
+        panic!("node {id} is not a playback channel");
     };
     states
         .iter()
@@ -82,20 +81,20 @@ fn states(graph: &AnimationGraph, id: u32) -> Vec<(Option<u16>, Range<u16>)> {
 }
 
 #[test]
-fn a_graph_without_machines_keeps_its_topological_order() {
+fn a_graph_without_channels_keeps_its_topological_order() {
     let graph = compile(vec![mirror(4, 2), clip(2), blend(3, 1, 2), clip(1)], 4);
     assert_eq!(order(&graph), [1, 2, 3, 4]);
 }
 
 #[test]
-fn a_nested_machine_and_its_states_nodes_sit_inside_the_outer_state() {
+fn a_nested_channel_and_its_states_nodes_sit_inside_the_outer_state() {
     let graph = compile(
         vec![
             clip(1),
             clip(2),
-            machine(3, &[1, 2]),
+            channel(3, &[1, 2]),
             clip(4),
-            machine(5, &[3, 4]),
+            channel(5, &[3, 4]),
         ],
         5,
     );
@@ -106,7 +105,7 @@ fn a_nested_machine_and_its_states_nodes_sit_inside_the_outer_state() {
 
 #[test]
 fn states_sharing_a_pose_own_nothing() {
-    let graph = compile(vec![clip(1), clip(2), machine(3, &[1, 1, 2])], 3);
+    let graph = compile(vec![clip(1), clip(2), channel(3, &[1, 1, 2])], 3);
     assert_eq!(order(&graph), [1, 3, 2]);
     assert_eq!(
         states(&graph, 3),
@@ -115,9 +114,9 @@ fn states_sharing_a_pose_own_nothing() {
 }
 
 #[test]
-fn a_pose_used_outside_its_machine_is_owned_by_no_state() {
+fn a_pose_used_outside_its_channel_is_owned_by_no_state() {
     let graph = compile(
-        vec![clip(1), clip(2), machine(3, &[1, 2]), blend(4, 3, 1)],
+        vec![clip(1), clip(2), channel(3, &[1, 2]), blend(4, 3, 1)],
         4,
     );
     assert_eq!(order(&graph), [1, 3, 2, 4]);
@@ -126,7 +125,7 @@ fn a_pose_used_outside_its_machine_is_owned_by_no_state() {
 
 #[test]
 fn a_pose_feeding_an_unused_node_is_owned_by_no_state() {
-    let graph = compile(vec![clip(1), clip(2), machine(3, &[1, 2]), mirror(4, 1)], 3);
+    let graph = compile(vec![clip(1), clip(2), channel(3, &[1, 2]), mirror(4, 1)], 3);
     assert_eq!(order(&graph), [1, 3, 2, 4]);
     assert_eq!(states(&graph, 3), [(Some(0), 2..2), (Some(2), 2..3)]);
 }
@@ -140,7 +139,7 @@ fn a_node_feeding_two_states_is_owned_by_neither() {
             clip(3),
             blend(4, 1, 2),
             blend(5, 1, 3),
-            machine(6, &[4, 5]),
+            channel(6, &[4, 5]),
         ],
         6,
     );
