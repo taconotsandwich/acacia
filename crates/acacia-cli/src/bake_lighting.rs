@@ -2,8 +2,8 @@ use std::path::Path;
 
 use crate::error::CliError;
 
-/// Bake every enabled probe volume of the scene at `scene` into
-/// its canonical baked asset sources, then print each file written.
+/// Bake every enabled probe volume and lightmap target of the scene at `scene`
+/// into its canonical baked asset sources, then print each file written.
 pub fn cmd_bake_lighting(
     project: &Path,
     scene: &Path,
