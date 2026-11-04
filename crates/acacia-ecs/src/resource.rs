@@ -1,8 +1,10 @@
-use acacia_core::__private::collections::HashMap;
 use alloc::boxed::Box;
 use core::any::{Any, TypeId};
 
-use crate::borrow::{Borrow, BorrowCell, BorrowMut};
+use crate::{
+    borrow::{Borrow, BorrowCell, BorrowMut},
+    id_map::IdMap,
+};
 
 pub use acacia_core::Resource;
 
@@ -30,13 +32,13 @@ impl ResourceEntry {
 /// project different resources simultaneously without requiring
 /// `&mut Resources`.
 pub struct Resources {
-    data: HashMap<TypeId, BorrowCell<ResourceEntry>>,
+    data: IdMap<TypeId, BorrowCell<ResourceEntry>>,
 }
 
 impl Resources {
     pub fn new() -> Self {
         Self {
-            data: HashMap::new(),
+            data: IdMap::default(),
         }
     }
 
@@ -141,7 +143,7 @@ impl Resources {
     /// skipped -- this is intentional for non-cloneable resources such as GPU
     /// handles and script hosts.
     pub fn clone_cloneable(&self) -> Self {
-        let mut cloned = HashMap::new();
+        let mut cloned = IdMap::default();
         for (type_id, cell) in &self.data {
             let entry = cell.borrow();
             if let Some(clone_fn) = entry.clone_fn {

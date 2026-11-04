@@ -322,12 +322,10 @@ impl World {
     pub fn get_component_mut<T: 'static>(&mut self, entity: Entity) -> Option<&mut T> {
         let (archetype_id, row) = self.entity_location(entity)?;
         let type_id = ComponentTypeId::of::<T>();
-        if !self.archetypes.get(archetype_id).has_component(type_id) {
+        let table = self.archetypes.get_mut(archetype_id);
+        if !table.mark_changed_exclusive(type_id, row, &mut self.change_clock) {
             return None;
         }
-        let change = self.change_clock.next();
-        let table = self.archetypes.get_mut(archetype_id);
-        table.mark_changed(type_id, row, change);
         table
             .typed_slice_mut_by_id::<T>(type_id)
             .expect("typed get resolved to a non-typed component column")

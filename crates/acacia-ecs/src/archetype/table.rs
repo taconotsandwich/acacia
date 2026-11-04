@@ -7,14 +7,15 @@ use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
 use super::activity::{ActivityBits, RowActivation};
 use crate::borrow::{Borrow, BorrowMut};
 use crate::change_detection::{
-    CHANGE_CHUNK_ROWS, ChangeCursor, ChangeRead, ComponentChangeChunkIter, ComponentChangeTrackers,
-    RowChange,
+    CHANGE_CHUNK_ROWS, ChangeClock, ChangeCursor, ChangeRead, ComponentChangeChunkIter,
+    ComponentChangeTrackers, RowChange,
 };
 use crate::column::{
     ByteColumn, ColumnCell, ColumnRegistration, ColumnSet, ComponentColumn, ComponentSlot,
     ComponentSlotMut, ComponentSource, OwnedColumn, SplitBorrow, TypedColumn,
 };
 use crate::disable::Disabled;
+use crate::id_map::IdMap;
 use crate::query::ActivityPolicyKind;
 
 /// A table that stores all entities sharing the exact same set of component
@@ -29,10 +30,10 @@ pub struct ArchetypeTable {
     /// Entity handles, one per row. `entities[row]` owns the data at `columns[*][row]`.
     pub(super) entities: Vec<Entity>,
     /// Component data columns, keyed by component type.
-    pub(super) columns: HashMap<ComponentTypeId, ColumnCell>,
+    pub(super) columns: IdMap<ComponentTypeId, ColumnCell>,
     /// Per-component row versions. Storage is fixed per row and does not grow
     /// with the number of systems or external change readers.
-    pub(super) changes: HashMap<ComponentTypeId, ComponentChangeTrackers>,
+    pub(super) changes: IdMap<ComponentTypeId, ComponentChangeTrackers>,
     /// Per-row hierarchy activity, kept in lockstep with `entities`.
     pub(super) activity: ActivityBits,
 }
@@ -517,6 +518,22 @@ impl ArchetypeTable {
             .get(&component)
             .expect("component change tracker must exist")
             .mark_changed(row, cursor);
+    }
+
+    /// Stamp a row through exclusive access. Returns false, without advancing
+    /// the clock, when this table does not store the component.
+    #[inline]
+    pub(crate) fn mark_changed_exclusive(
+        &mut self,
+        component: ComponentTypeId,
+        row: usize,
+        clock: &mut ChangeClock,
+    ) -> bool {
+        let Some(trackers) = self.changes.get_mut(&component) else {
+            return false;
+        };
+        trackers.mark_changed_exclusive(row, clock.next_exclusive());
+        true
     }
 
     #[inline]
