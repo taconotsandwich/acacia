@@ -53,6 +53,30 @@ impl Tween {
         let content = ClipContent::animation(target, None, to, duration, &settings)?;
         runtime::play_node(world, &PreparedNode::leaf(content, settings, duration))
     }
+    pub fn from_to<T: TweenType>(
+        world: &mut World,
+        target: TweenTarget<T>,
+        from: T,
+        to: T,
+        duration: f64,
+        settings: TweenSettings,
+    ) -> Result<TweenHandle, TweenError> {
+        let from = from
+            .into_value()
+            .validated()
+            .ok_or(TweenError::InvalidValue)?;
+        let content = ClipContent::animation(target, Some(from), to, duration, &settings)?;
+        runtime::play_node(world, &PreparedNode::leaf(content, settings, duration))
+    }
+    pub fn delay(world: &mut World, duration: f64) -> Result<TweenHandle, TweenError> {
+        crate::error::validate_time(duration)?;
+        let node = PreparedNode::leaf(
+            ClipContent::Delay(duration),
+            TweenSettings::default(),
+            duration,
+        );
+        runtime::play_node(world, &node)
+    }
     pub fn position(
         world: &mut World,
         entity: Entity,

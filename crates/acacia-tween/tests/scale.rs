@@ -81,8 +81,9 @@ fn with_curve(target: Entity, curve: &TweenCurve) -> TweenClip {
     .unwrap()
 }
 
-fn all_params(target: Entity) -> TweenClip {
-    TweenClip::from_to(
+fn all_params(world: &mut World, target: Entity) -> TweenHandle {
+    Tween::from_to(
+        world,
         TweenTarget::local_position_3d(target).unwrap(),
         Vec3::ZERO,
         Vec3::ONE,
@@ -114,7 +115,7 @@ fn custom(world: &mut World) -> TweenHandle {
 }
 
 fn delay(world: &mut World) -> TweenHandle {
-    let handle = TweenClip::delay(LONG).unwrap().play(world).unwrap();
+    let handle = Tween::delay(world, LONG).unwrap();
     handle
         .on_complete(world, |_| {
             black_box(());
@@ -288,7 +289,7 @@ fn measure(case: &str, count: usize) -> Option<Record> {
     Some(match case {
         "start" => starting(count, true, false, one_line),
         "start_tick" => starting(count, true, true, one_line),
-        "start_all" => starting(count, true, false, |w, t| play(all_params(t), w)),
+        "start_all" => starting(count, true, false, all_params),
         "start_distinct" => starting(count, false, false, one_line),
         "start_tick_distinct" => starting(count, false, true, one_line),
         "delay_start" => starting(count, true, false, |w, _| delay(w)),
