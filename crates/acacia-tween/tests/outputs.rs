@@ -180,6 +180,62 @@ fn output_callbacks_are_released_once_their_writers_end() {
     assert_eq!(Arc::strong_count(&held), 1);
 }
 #[test]
+fn a_callback_can_kill_its_own_tween_while_it_runs() {
+    let mut world = World::new();
+    let own = Arc::new(Mutex::new(None::<TweenHandle>));
+    let (cell, calls) = (own.clone(), Arc::new(Mutex::new(0)));
+    let count = calls.clone();
+    let target = TweenTarget::output(0f32, move |world, _| {
+        *count.lock().unwrap() += 1;
+        cell.lock().unwrap().unwrap().kill(world).unwrap();
+    })
+    .unwrap();
+    let handle = TweenClip::to(target, 1., 1., Default::default())
+        .unwrap()
+        .play(&mut world)
+        .unwrap();
+    *own.lock().unwrap() = Some(handle);
+    advance(&mut world, 0.25);
+    assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
+    assert!(!handle.is_active(&world));
+    assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
+    assert_eq!(*calls.lock().unwrap(), 1);
+    assert_eq!(Arc::strong_count(&calls), 1);
+    assert_eq!(TweenPlugin::get_statistics(&world).reserved_callbacks, 0);
+}
+#[test]
+fn a_callback_can_rewrite_its_own_output_while_it_runs() {
+    let mut world = World::new();
+    let own = Arc::new(Mutex::new(None::<TweenHandle>));
+    let (cell, values) = (own.clone(), Arc::new(Mutex::new(Vec::new())));
+    let capture = values.clone();
+    let target = TweenTarget::output(0f32, move |world, value| {
+        let mut values = capture.lock().unwrap();
+        values.push(value);
+        if values.len() == 1 {
+            cell.lock().unwrap().unwrap().seek(world, 0.75).unwrap();
+        }
+    })
+    .unwrap();
+    let handle = TweenClip::to(target, 8., 1., Default::default())
+        .unwrap()
+        .play(&mut world)
+        .unwrap();
+    *own.lock().unwrap() = Some(handle);
+    advance(&mut world, 0.25);
+    assert_eq!(TweenPlugin::drain_callbacks(&mut world).invoked, 1);
+    assert_eq!(*values.lock().unwrap(), [2.]);
+    assert_eq!(TweenPlugin::drain_callbacks(&mut world).invoked, 1);
+    assert_eq!(*values.lock().unwrap(), [2., 6.]);
+    advance(&mut world, 0.125);
+    assert_eq!(TweenPlugin::drain_callbacks(&mut world).invoked, 1);
+    assert_eq!(*values.lock().unwrap(), [2., 6., 7.]);
+    handle.kill(&mut world).unwrap();
+    assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
+    assert_eq!(Arc::strong_count(&values), 1);
+    assert_eq!(TweenPlugin::get_statistics(&world).reserved_callbacks, 0);
+}
+#[test]
 fn an_output_shared_between_worlds_delivers_to_each_world_once() {
     let mut worlds = [World::new(), World::new()];
     let (target, values) = scalar(0.);

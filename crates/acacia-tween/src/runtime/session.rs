@@ -34,11 +34,9 @@ pub(crate) fn begin_reset(world: &mut World) -> bool {
     state.active = true;
     if let Some(runtime) = world.get_resource_mut::<super::TweenRuntime>() {
         runtime.resetting = true;
-    }
-    // Undelivered runtime setters belong to the ending session. Preview's
-    // restoration writes still reach their destinations through the same drain.
-    if let Some(outputs) = world.get_resource_mut::<crate::output::OutputQueue>() {
-        outputs.reset_playbacks();
+        // Undelivered runtime setters belong to the ending session. Preview's
+        // restoration writes still reach their destinations through the same drain.
+        runtime.outputs.reset_playbacks();
     }
     super::preview::restore_all(world);
     crate::lifecycle::reset(world);

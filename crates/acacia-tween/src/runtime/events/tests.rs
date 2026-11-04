@@ -49,7 +49,11 @@ fn a_retirement_notification_does_not_join_an_in_flight_world_write() {
                     .position,
                 glam::Vec3::ZERO
             );
-            assert!(playback.evaluate(world, 1., false).unwrap());
+            assert!(
+                playback
+                    .evaluate(world, &mut runtime.outputs, 1., false)
+                    .unwrap()
+            );
             assert_eq!(
                 world
                     .get_component::<LocalTransform3D>(entity)
@@ -115,7 +119,11 @@ fn retirement_events_waits_and_callbacks_share_the_winning_result() {
                         scope.spawn(|| lease.terminate(winner)).join().unwrap();
                     });
                     let terminal = lease.snapshot();
-                    assert!(playback.evaluate(world, 1., false).unwrap());
+                    assert!(
+                        playback
+                            .evaluate(world, &mut runtime.outputs, 1., false)
+                            .unwrap()
+                    );
                     runtime.retire(world, lease.id, requested);
                     runtime.retire(world, lease.id, requested);
                     runtime.flush_endings();

@@ -6,31 +6,22 @@ use super::TweenRuntime;
 #[derive(Clone, Copy)]
 pub(super) struct ExternalPending {
     pub(super) queued: usize,
-    pub(super) preview_writers: usize,
 }
 
 impl ExternalPending {
     pub(super) fn of(world: &World) -> Self {
-        let outputs = world.get_resource::<crate::output::OutputQueue>();
         Self {
-            queued: outputs.as_ref().map_or(0, |q| q.pending_count())
-                + world
-                    .get_resource::<crate::CompletionQueueFfi>()
-                    .map_or(0, |q| q.pending.len()),
-            preview_writers: outputs.map_or(0, |q| q.preview_writers),
+            queued: world
+                .get_resource::<crate::CompletionQueueFfi>()
+                .map_or(0, |q| q.pending.len()),
         }
     }
 
     pub(super) fn of_exclusive(world: &mut World) -> Self {
-        let (outputs, preview_writers) = world
-            .get_resource_mut::<crate::output::OutputQueue>()
-            .map_or((0, 0), |q| (q.pending_count(), q.preview_writers));
         Self {
-            queued: outputs
-                + world
-                    .get_resource_mut::<crate::CompletionQueueFfi>()
-                    .map_or(0, |q| q.pending.len()),
-            preview_writers,
+            queued: world
+                .get_resource_mut::<crate::CompletionQueueFfi>()
+                .map_or(0, |q| q.pending.len()),
         }
     }
 }

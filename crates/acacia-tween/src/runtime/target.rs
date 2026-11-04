@@ -457,7 +457,12 @@ impl ResolvedTarget {
 
     /// Takes a reference because a value freshly written field by field stalls
     /// the CPU if copied whole, and a tick does this once per tween.
-    pub fn write(&self, world: &mut World, value: &TweenValue) -> Result<(), TweenOutcome> {
+    pub fn write(
+        &self,
+        world: &mut World,
+        outputs: &mut crate::output::OutputQueue,
+        value: &TweenValue,
+    ) -> Result<(), TweenOutcome> {
         measure_stage!(Writes);
         measure_count!(writes);
         if value.kind() != self.kind {
@@ -466,10 +471,7 @@ impl ResolvedTarget {
         if let (TargetBinding::Output(output), TargetAccess::Output(access)) =
             (&self.binding, &self.access)
         {
-            return world
-                .get_resource_mut::<crate::output::OutputQueue>()
-                .ok_or(TweenOutcome::BindingInvalidated)?
-                .write(output, value, access.owner);
+            return outputs.write(output, value, access.owner);
         }
         if let Some(adapter) = self.adapter() {
             return adapter.write(world, value.saturated().adapter_value());
@@ -487,6 +489,7 @@ impl ResolvedTarget {
             }
             return source.write(
                 world,
+                outputs,
                 &TweenValue::from_components(source.kind as u8, parts)
                     .ok_or(TweenOutcome::BindingInvalidated)?,
             );

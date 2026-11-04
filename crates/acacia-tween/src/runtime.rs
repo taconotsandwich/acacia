@@ -72,6 +72,7 @@ pub struct TweenRuntime {
     live_sequences: u32,
     in_flight_notifications: usize,
     callbacks: VecDeque<Notification>,
+    outputs: crate::output::OutputQueue,
     endings: Vec<Notification>,
     writes: Vec<WriteRecord>,
     retiring: Vec<(SlotId, TweenOutcome, f64)>,
@@ -160,6 +161,7 @@ impl TweenRuntime {
             live_sequences: 0,
             in_flight_notifications: 0,
             callbacks: VecDeque::with_capacity(limits.pending_notifications as usize),
+            outputs: crate::output::OutputQueue::new(limits.callbacks as usize),
             scheduled: Vec::with_capacity(limits.pending_notifications as usize),
             endings: Vec::with_capacity(limits.pending_notifications as usize),
             writes: Vec::with_capacity(capacity as usize),
@@ -236,6 +238,7 @@ impl TweenRuntime {
 
     fn pending_count_with(&self, external: ExternalPending) -> usize {
         external.queued
+            + self.outputs.pending_count()
             + self.callbacks.len()
             + self.endings.len()
             + self.scheduled.len()
@@ -248,7 +251,7 @@ impl TweenRuntime {
         }
         let external = ExternalPending::of(world);
         let reserved =
-            self.active_count() + self.live_callback_nodes + external.preview_writers * 2;
+            self.active_count() + self.live_callback_nodes + self.outputs.preview_writers * 2;
         if self.pending_count_with(external) + reserved + additional
             > self.limits.pending_notifications as usize
         {
@@ -268,7 +271,7 @@ impl TweenRuntime {
                 + self.active_count()
                 + self.live_callback_nodes
                 + self.live_outputs
-                + external.preview_writers * 2,
+                + self.outputs.preview_writers * 2,
         )
     }
 }
@@ -307,7 +310,7 @@ pub(crate) fn preflight(
             .playbacks
             .iter()
             .filter(|(_, p)| p.advances_in(clock, phase.unwrap_or(p.phase)))
-            .map(|(_, p)| p.new_outputs(world))
+            .map(|(_, p)| p.new_outputs(&runtime.outputs))
             .sum();
         runtime.require_output_space(world, outputs)?;
     }
@@ -356,40 +359,38 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
     let instance = runtime.instance;
     let session = runtime.session;
     let count = runtime.callbacks.len();
-    let outputs = world
-        .get_resource_mut::<crate::output::OutputQueue>()
-        .map_or(0, |q| q.begin_dispatch());
-    // A delivery stays in flight until the next lookup, so each one costs a
-    // single visit to the runtime however its callback left the world.
-    let mut in_flight = 0;
+    let outputs = runtime.outputs.begin_dispatch();
+    // Each delivery stays in flight, holding its callback, until the next visit
+    // to the runtime, so it costs one visit however its callback left the world.
+    let mut delivered = None;
     for _ in 0..outputs {
         let Some(runtime) = world
             .get_resource_mut::<TweenRuntime>()
             .filter(|runtime| runtime.instance == instance)
         else {
-            in_flight = 0;
+            delivered = None;
             break;
         };
-        runtime.in_flight_notifications -= std::mem::take(&mut in_flight);
+        if let Some(lent) = delivered.take() {
+            runtime.in_flight_notifications -= 1;
+            runtime.outputs.give_back(lent);
+        }
         if runtime.session != session {
             break;
         }
-        runtime.in_flight_notifications += 1;
-        in_flight = 1;
-        let Some(sample) = world
-            .get_resource_mut::<crate::output::OutputQueue>()
-            .and_then(|q| q.pop())
-        else {
+        let Some(delivery) = runtime.outputs.pop() else {
             break;
         };
-        sample.dispatch(world, sink);
+        runtime.in_flight_notifications += 1;
+        delivered = Some(delivery.dispatch(world, sink));
     }
-    if in_flight != 0 {
+    if let Some(lent) = delivered {
         if let Some(runtime) = world
             .get_resource_mut::<TweenRuntime>()
             .filter(|runtime| runtime.instance == instance)
         {
-            runtime.in_flight_notifications -= in_flight;
+            runtime.in_flight_notifications -= 1;
+            runtime.outputs.give_back(lent);
         }
     }
     for _ in 0..count {
@@ -529,6 +530,23 @@ pub(crate) fn register_retirement_callback<R>(
     }
     let retirement = playback.retirement.get_or_insert_default();
     register(&mut retirement.callbacks, &runtime.callback_budget).map(Some)
+}
+
+/// Runs `write` with the output queue, for writes made while the runtime is in the
+/// world. With no runtime nothing could deliver a sample, so none can queue.
+fn with_outputs<R>(
+    world: &mut World,
+    write: impl FnOnce(&mut World, &mut crate::output::OutputQueue) -> R,
+) -> R {
+    let mut write = Some(write);
+    let scoped = world.resource_scope::<TweenRuntime, _>(|world, runtime| {
+        (write.take().expect("runs once"))(world, &mut runtime.outputs)
+    });
+    match (scoped, write) {
+        (Some(result), _) => result,
+        (None, Some(write)) => write(world, &mut crate::output::OutputQueue::new(0)),
+        (None, None) => unreachable!("a scope that ran returned a result"),
+    }
 }
 
 /// The lease for a live playback, created on first use. `None` once it has

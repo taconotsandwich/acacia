@@ -134,12 +134,7 @@ impl TweenRuntime {
             });
         }
         self.release_outputs(&mut playback);
-        if let Some(queue) = world
-            .get_resource_mut::<crate::output::OutputQueue>()
-            .filter(|_| playback.output_count() != 0)
-        {
-            playback.release_output_slots(queue);
-        }
+        playback.release_output_slots(&mut self.outputs);
         for node in &playback.nodes {
             if let NodeContent::Callback(callback) = &node.content {
                 self.endings.push(Notification::Release {

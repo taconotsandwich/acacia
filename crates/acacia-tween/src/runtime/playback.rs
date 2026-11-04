@@ -139,14 +139,13 @@ impl Playback {
                 .sum::<usize>()
     }
 
-    pub(super) fn new_outputs(&self, world: &World) -> usize {
-        let queue = world.get_resource::<crate::output::OutputQueue>();
+    pub(super) fn new_outputs(&self, queue: &crate::output::OutputQueue) -> usize {
         self.nodes
             .iter()
             .filter(|node| match &node.content {
-                NodeContent::Leaf { target, .. } => target.output().is_some_and(|output| {
-                    queue.as_ref().is_none_or(|q| !q.contains(&output.state))
-                }),
+                NodeContent::Leaf { target, .. } => target
+                    .output()
+                    .is_some_and(|output| !queue.contains(&output.state)),
                 _ => false,
             })
             .count()
@@ -391,7 +390,11 @@ impl Playback {
         self.root_duration
     }
 
-    pub fn restore_baseline(&mut self, world: &mut World) -> Result<(), TweenOutcome> {
+    pub fn restore_baseline(
+        &mut self,
+        world: &mut World,
+        outputs: &mut crate::output::OutputQueue,
+    ) -> Result<(), TweenOutcome> {
         self.ordered_writes.clear();
         for &index in self.activation_order.iter().rev() {
             let node = &self.nodes[index];
@@ -408,14 +411,16 @@ impl Playback {
                         self.ordered_writes.len(),
                     ));
                 } else {
-                    restore_target.write(world, baseline)?;
+                    restore_target.write(world, outputs, baseline)?;
                 }
             }
         }
         self.ordered_writes
             .sort_unstable_by_key(|&(_, _, depth, order)| (depth, order));
         for (index, value, _, _) in &self.ordered_writes {
-            self.nodes[*index].restoration().write(world, value)?;
+            self.nodes[*index]
+                .restoration()
+                .write(world, outputs, value)?;
         }
         Ok(())
     }
@@ -423,32 +428,34 @@ impl Playback {
     pub fn evaluate(
         &mut self,
         world: &mut World,
+        outputs: &mut crate::output::OutputQueue,
         elapsed: f64,
         seek: bool,
     ) -> Result<bool, TweenOutcome> {
         self.validate_targets(world)?;
-        self.evaluate_staged(world, elapsed, seek, None)
+        self.evaluate_staged(world, outputs, elapsed, seek, None)
     }
 
     pub(super) fn evaluate_staged(
         &mut self,
         world: &mut World,
+        outputs: &mut crate::output::OutputQueue,
         elapsed: f64,
         seek: bool,
         staged_capture: Option<f64>,
     ) -> Result<bool, TweenOutcome> {
         if seek {
-            self.restore_baseline(world)?;
+            self.restore_baseline(world, outputs)?;
         }
         if self.capture_cursor < self.capture_order.len() {
-            self.capture_through(world, elapsed, staged_capture)?;
+            self.capture_through(world, outputs, elapsed, staged_capture)?;
         }
         let old_cycle = root_cycle(&self.nodes[0], self.elapsed);
         let new_cycle = root_cycle(&self.nodes[0], elapsed);
         if new_cycle != old_cycle && self.nodes[0].settings.repeat.mode == TweenCycleMode::Restart {
-            self.restore_baseline(world)?;
+            self.restore_baseline(world, outputs)?;
         }
-        self.write_at(world, elapsed)?;
+        self.write_at(world, outputs, elapsed)?;
         self.elapsed = elapsed.min(self.duration());
         self.started = true;
         let complete = elapsed >= self.duration();

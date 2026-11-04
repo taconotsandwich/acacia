@@ -1,6 +1,5 @@
 use super::*;
 use crate::{TweenId, TweenOutcome};
-use acacia_ecs::Resource;
 use hashbrown::HashMap;
 
 /// One output's place in the queue, kept across deliveries while a writer lives
@@ -27,10 +26,19 @@ struct OutputSample {
 }
 
 pub(crate) struct OutputDelivery {
-    callback: OutputCallback,
+    lent: LentCallback,
     kind: TweenValueKind,
     components: [f32; 4],
     playback: TweenId,
+}
+
+/// A callback out of its slot while it runs. Calling it needs the world, which
+/// holds the queue, so it can't stay borrowed there; lending it rather than
+/// cloning it spares a locked reference count update on each delivery.
+pub(crate) struct LentCallback {
+    slot: u32,
+    output: u64,
+    callback: OutputCallback,
 }
 
 pub(crate) struct OutputQueue {
@@ -47,7 +55,6 @@ pub(crate) struct OutputQueue {
     order: u64,
     pub preview_writers: usize,
 }
-impl Resource for OutputQueue {}
 impl OutputQueue {
     pub fn new(capacity: usize) -> Self {
         Self {
@@ -234,18 +241,34 @@ impl OutputQueue {
         }
         self.delivering.len()
     }
+    /// Returns a callback `pop` lent. It is dropped instead if its slot moved on,
+    /// or a write during the call already gave the slot one.
+    pub fn give_back(&mut self, lent: LentCallback) {
+        let slot = &mut self.slots[lent.slot as usize];
+        if slot.id == lent.output && slot.callback.is_none() {
+            slot.callback = Some(lent.callback);
+        }
+    }
     pub fn pop(&mut self) -> Option<OutputDelivery> {
         let sample = *self.delivering.get(self.delivered)?;
         self.delivered += 1;
         let slot = &mut self.slots[sample.slot as usize];
         slot.queued -= 1;
-        let callback = if slot.retired && slot.queued == 0 {
+        let output = slot.id;
+        let callback = if slot.queued != 0 {
+            // A later sample can be delivered before this callback returns.
+            slot.callback.clone()
+        } else if slot.retired {
             self.vacate(sample.slot)
         } else {
-            slot.callback.clone()
+            slot.callback.take()
         };
         Some(OutputDelivery {
-            callback: callback.expect("queued samples keep their slot"),
+            lent: LentCallback {
+                slot: sample.slot,
+                output,
+                callback: callback.expect("queued samples keep their slot"),
+            },
             kind: sample.kind,
             components: sample.components,
             playback: sample.playback,
@@ -254,8 +277,12 @@ impl OutputQueue {
 }
 
 impl OutputDelivery {
-    pub fn dispatch(self, world: &mut World, sink: &mut impl crate::dispatch::Sink) {
-        match self.callback {
+    pub fn dispatch(
+        self,
+        world: &mut World,
+        sink: &mut impl crate::dispatch::Sink,
+    ) -> LentCallback {
+        match &self.lent.callback {
             OutputCallback::Native(callback) => {
                 crate::dispatch::invoke(sink, self.playback, || {
                     callback(world, TweenValue::from_stored(self.kind, self.components))
@@ -271,12 +298,13 @@ impl OutputDelivery {
                         tween_id_index: self.playback.slot.index,
                         tween_id_generation: self.playback.slot.generation,
                         entity_bits: self.playback.session,
-                        callback_id: id,
+                        callback_id: *id,
                         invoke: 5,
                         value_kind: self.kind as u8,
                         value: self.components,
                     });
             }
         }
+        self.lent
     }
 }

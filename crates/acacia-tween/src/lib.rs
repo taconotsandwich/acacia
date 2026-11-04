@@ -141,9 +141,6 @@ impl TweenPlugin {
         if world.get_resource::<CompletionQueueFfi>().is_none() {
             world.insert_resource(CompletionQueueFfi::default());
         }
-        if world.get_resource::<output::OutputQueue>().is_none() {
-            world.insert_resource(output::OutputQueue::new(capacity.callbacks as usize));
-        }
         // Write ordering queries hierarchy even for targets without transforms.
         // Provision the global and thread-local type caches before advancement.
         let _ = acacia_core::ComponentTypeId::of::<acacia_ecs::hierarchy::Parent>();

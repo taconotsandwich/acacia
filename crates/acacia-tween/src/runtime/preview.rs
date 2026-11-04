@@ -40,12 +40,9 @@ impl PreviewEntry {
         if count == 0 {
             return;
         }
-        let queue = world
-            .get_resource_mut::<crate::output::OutputQueue>()
-            .expect("initialized outputs");
-        queue.preview_writers -= count;
-        self.playback.release_output_slots(queue);
         if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
+            runtime.outputs.preview_writers -= count;
+            self.playback.release_output_slots(&mut runtime.outputs);
             runtime.release_outputs(&mut self.playback);
             runtime.flush_endings();
         }
@@ -54,9 +51,11 @@ impl PreviewEntry {
         // Every surviving binding is restored even if an earlier target died.
         // These are physical local fields, so parent order and reparenting do
         // not change what gets restored.
-        for (target, value) in &self.originals {
-            let _ = target.write(world, value);
-        }
+        super::with_outputs(world, |world, outputs| {
+            for (target, value) in &self.originals {
+                let _ = target.write(world, outputs, value);
+            }
+        });
     }
 }
 
@@ -156,8 +155,9 @@ pub(crate) fn begin(
         playback.marker_reservations = Some(runtime.callback_budget.reserve(outputs as u32)?);
         drop(runtime);
         world
-            .get_resource_mut::<crate::output::OutputQueue>()
-            .expect("initialized outputs")
+            .get_resource_mut::<TweenRuntime>()
+            .expect("initialized runtime")
+            .outputs
             .preview_writers += outputs;
     }
     let lease = Arc::new(PreviewLease {
@@ -238,10 +238,14 @@ pub(crate) fn seek(
                 .find(|entry| Arc::ptr_eq(lease, &entry.lease))
                 .ok_or(TweenError::InvalidHandle)?;
             if let Some(runtime) = world.get_resource::<TweenRuntime>() {
-                runtime.require_output_space(world, entry.playback.new_outputs(world))?;
+                runtime
+                    .require_output_space(world, entry.playback.new_outputs(&runtime.outputs))?;
             }
             entry.restore_values(world);
-            if entry.playback.evaluate(world, time, false).is_err() {
+            let evaluated = super::with_outputs(world, |world, outputs| {
+                entry.playback.evaluate(world, outputs, time, false)
+            });
+            if evaluated.is_err() {
                 entry.restore_values(world);
                 return Err(TweenError::MissingBinding);
             }

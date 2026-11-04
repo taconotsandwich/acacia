@@ -36,7 +36,7 @@ pub(crate) fn control(
                     .playbacks
                     .get(slot)
                     .ok_or(TweenError::InvalidHandle)?
-                    .new_outputs(world);
+                    .new_outputs(&runtime.outputs);
                 runtime.require_output_space(world, outputs)?;
             }
             let marker_budget = runtime.marker_budget(world);
@@ -75,18 +75,20 @@ pub(crate) fn control(
                     None
                 }
                 Control::Terminate(outcome) => Some(outcome),
-                Control::Seek(seconds) => match playback.evaluate(world, seconds, true) {
-                    Ok(_) => {
-                        playback.skip_callbacks_through(playback.elapsed);
-                        None
+                Control::Seek(seconds) => {
+                    match playback.evaluate(world, &mut runtime.outputs, seconds, true) {
+                        Ok(_) => {
+                            playback.skip_callbacks_through(playback.elapsed);
+                            None
+                        }
+                        Err(outcome) => Some(outcome),
                     }
-                    Err(outcome) => Some(outcome),
-                },
+                }
                 Control::Complete => {
                     let previous = playback.elapsed;
                     let first = !playback.started;
                     let duration = playback.duration();
-                    match playback.evaluate(world, duration, false) {
+                    match playback.evaluate(world, &mut runtime.outputs, duration, false) {
                         Ok(_) => {
                             runtime.scheduled.clear();
                             playback.collect_callbacks(

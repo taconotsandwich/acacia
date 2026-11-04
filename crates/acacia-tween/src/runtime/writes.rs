@@ -75,7 +75,7 @@ impl TweenRuntime {
             let NodeContent::Leaf { target, .. } = &playback.nodes[write.node].content else {
                 continue;
             };
-            if let Err(outcome) = target.write(world, &write.value) {
+            if let Err(outcome) = target.write(world, &mut self.outputs, &write.value) {
                 playback.write_failed = true;
                 self.retiring.push((write.owner, outcome, at));
             }

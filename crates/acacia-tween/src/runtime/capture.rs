@@ -130,6 +130,7 @@ impl Playback {
     pub(super) fn capture_through(
         &mut self,
         world: &mut World,
+        outputs: &mut crate::output::OutputQueue,
         elapsed: f64,
         mut staged_capture: Option<f64>,
     ) -> Result<(), TweenOutcome> {
@@ -140,7 +141,7 @@ impl Playback {
             match event.kind {
                 CaptureKind::Leaf => {
                     if staged_capture != Some(event.at) {
-                        self.write_at(world, event.at)?;
+                        self.write_at(world, outputs, event.at)?;
                     }
                     if let NodeContent::Leaf { target, from, .. } =
                         &mut self.nodes[event.node].content
@@ -149,13 +150,13 @@ impl Playback {
                     }
                 }
                 CaptureKind::GroupStart => {
-                    self.write_group_start(world, event.at, event.node)?;
+                    self.write_group_start(world, outputs, event.at, event.node)?;
                     self.capture_group(world, event.node, false)?;
                 }
                 CaptureKind::GroupEnd => {
                     // Sample the ending first leg exactly, before right-continuous
                     // repetition moves the playhead to the next iteration.
-                    self.write_group_endpoint(world, event.at, event.node)?;
+                    self.write_group_endpoint(world, outputs, event.at, event.node)?;
                     self.capture_group(world, event.node, true)?;
                 }
             }

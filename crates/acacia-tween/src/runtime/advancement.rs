@@ -364,7 +364,13 @@ impl TweenRuntime {
                 let next = callback_end.min(playback.duration());
                 let first = !playback.started;
                 measure_stage!(Evaluation);
-                match playback.evaluate_staged(world, next, false, staged_capture) {
+                match playback.evaluate_staged(
+                    world,
+                    &mut self.outputs,
+                    next,
+                    false,
+                    staged_capture,
+                ) {
                     Ok(completed) => {
                         if completed {
                             let within = ((playback.duration() - previous) / playback.time_scale)

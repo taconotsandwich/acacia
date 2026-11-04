@@ -4,43 +4,52 @@ use super::{
 };
 use crate::{
     TweenCycleMode, TweenOutcome, TweenValue,
+    output::OutputQueue,
     time::{remainder, sample_cycles},
 };
 use acacia_ecs::World;
 
 impl Playback {
-    pub(super) fn write_at(&mut self, world: &mut World, elapsed: f64) -> Result<(), TweenOutcome> {
-        self.write_sample(world, elapsed, None, None)
+    pub(super) fn write_at(
+        &mut self,
+        world: &mut World,
+        outputs: &mut OutputQueue,
+        elapsed: f64,
+    ) -> Result<(), TweenOutcome> {
+        self.write_sample(world, outputs, elapsed, None, None)
     }
 
     pub(super) fn write_group_endpoint(
         &mut self,
         world: &mut World,
+        outputs: &mut OutputQueue,
         elapsed: f64,
         group: usize,
     ) -> Result<(), TweenOutcome> {
-        self.write_sample(world, elapsed, Some(group), None)
+        self.write_sample(world, outputs, elapsed, Some(group), None)
     }
 
     pub(super) fn write_group_start(
         &mut self,
         world: &mut World,
+        outputs: &mut OutputQueue,
         elapsed: f64,
         group: usize,
     ) -> Result<(), TweenOutcome> {
-        self.write_sample(world, elapsed, None, Some(group))
+        self.write_sample(world, outputs, elapsed, None, Some(group))
     }
 
     fn write_sample(
         &mut self,
         world: &mut World,
+        outputs: &mut OutputQueue,
         elapsed: f64,
         endpoint: Option<usize>,
         start: Option<usize>,
     ) -> Result<(), TweenOutcome> {
         if !self.has_world_targets {
             return self.sample_values_for(elapsed, endpoint, start, |_, target, value| {
-                target.write(world, value)
+                target.write(world, outputs, value)
             });
         }
         let mut writes = core::mem::take(&mut self.ordered_writes);
@@ -54,7 +63,7 @@ impl Playback {
                 writes.sort_unstable_by_key(|&(_, _, depth, order)| (depth, order));
                 for (index, value, _, _) in &writes {
                     if let NodeContent::Leaf { target, .. } = &self.nodes[*index].content {
-                        target.write(world, value)?;
+                        target.write(world, outputs, value)?;
                     }
                 }
                 Ok(())
