@@ -1,0 +1,79 @@
+<html>
+  <head>
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+      #output-panel { width: 100%; height: 100%; display: flex; flex-direction: column; }
+      #audio-doc-chrome { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
+      .output-body { display: flex; flex-direction: row; flex-grow: 1; min-height: 0; gap: 8px; }
+      .output-controls { display: flex; flex-direction: column; width: 600px; flex-shrink: 0; overflow-y: auto; }
+      .output-results { display: flex; flex-direction: column; flex-grow: 1; min-width: 0; overflow-y: auto; }
+      .output-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
+      .output-row input { width: 110px; }
+      .output-results label { flex-shrink: 0; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <div id="output-panel">
+      <div id="audio-doc-chrome">
+        <label id="audio-doc-title"></label>
+        <label id="audio-doc-status"></label>
+        <button id="audio-doc-save">Save</button>
+        <button id="audio-doc-reload">Reload</button>
+        <button id="audio-doc-undo">Undo</button>
+        <button id="audio-doc-redo">Redo</button>
+        <button id="audio-doc-next-panel">Next Panel</button>
+        <button id="audio-doc-close">Close</button>
+        <label id="audio-doc-diagnostics"></label>
+      </div>
+      <div class="output-body">
+        <div class="output-controls">
+          <label>Secondary output: name, bus, device, backend, volume in dB</label>
+          <div class="output-row">
+            <input id="output-secondary-name" />
+            <input id="output-secondary-bus" />
+            <input id="output-secondary-device" />
+            <input id="output-secondary-backend" />
+            <input id="output-secondary-volume" />
+          </div>
+          <div class="output-row">
+            <button id="output-secondary-set">Set Output</button>
+            <button id="output-secondary-remove">Remove Output</button>
+          </div>
+          <label>Ambisonic order, 1 to 5</label>
+          <div class="output-row">
+            <input id="output-ambisonic-order" />
+            <button id="output-ambisonic-set">Set Order</button>
+          </div>
+          <label>Audio objects: bus, most objects, fallback</label>
+          <div class="output-row">
+            <input id="output-objects-bus" />
+            <input id="output-objects-max" />
+            <input id="output-objects-fallback" />
+            <button id="output-objects-set">Set Objects</button>
+            <button id="output-objects-clear">Clear Objects</button>
+          </div>
+          <label>Haptic bus: bus, device, low gain, high gain, attack ms, release ms, hop, mode</label>
+          <div class="output-row">
+            <input id="output-haptic-bus" />
+            <input id="output-haptic-device" />
+            <input id="output-haptic-low" />
+            <input id="output-haptic-high" />
+            <input id="output-haptic-attack" />
+            <input id="output-haptic-release" />
+            <input id="output-haptic-hop" />
+            <input id="output-haptic-mode" />
+          </div>
+          <div class="output-row">
+            <button id="output-haptic-set">Set Haptic Bus</button>
+            <button id="output-haptic-remove">Remove Haptic Bus</button>
+          </div>
+        </div>
+        <div class="output-results">
+          <label id="output-rows"></label>
+          <label id="output-check"></label>
+          <label>Kept in the project's mixer settings. A running game does not open them yet.</label>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

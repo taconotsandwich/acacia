@@ -11,6 +11,8 @@ mod conversion;
 mod dialogue;
 #[path = "audio_delivery/language.rs"]
 mod language;
+#[path = "audio_delivery/output.rs"]
+mod output;
 
 fn canvas(editor: &Documents, id: &str) -> Option<acacia_core::Entity> {
     editor

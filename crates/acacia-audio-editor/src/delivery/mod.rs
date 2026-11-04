@@ -4,6 +4,7 @@ mod banks;
 mod conversion;
 mod dialogue;
 mod language;
+mod output;
 
 pub use banks::AudioBanksWindow;
 

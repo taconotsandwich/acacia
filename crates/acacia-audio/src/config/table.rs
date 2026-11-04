@@ -94,6 +94,7 @@ impl From<AudioConfigTable> for AudioConfig {
             output_backend: table.output_backend,
             output_fallback_backend: table.output_fallback_backend,
             output_mode: table.output_mode,
+            ..Default::default()
         }
     }
 }
