@@ -59,6 +59,11 @@ fn teleport_suppresses_only_the_jump_for_every_camera() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
+    let required = acacia_gpu::api::GraphicsFeatures::MULTI_DRAW_INDIRECT
+        | acacia_gpu::api::GraphicsFeatures::TEXTURE_BINDING_ARRAY
+        | acacia_gpu::api::GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
+        | acacia_gpu::api::GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
+    let expected_live_batch = gpu.features().contains(required);
     for (samples, scale) in [(1, 1.0), (4, 1.0), (1, 0.5), (4, 0.5)] {
         let (mut app, target, camera) = composed_mixed_app(
             &gpu,
@@ -123,10 +128,13 @@ fn teleport_suppresses_only_the_jump_for_every_camera() {
             app.world.set_parent(child, parent);
         }
         render_probed(&mut app, &target, &gpu);
-        assert!(app
-            .world
-            .get_resource::<acacia_material::gpu_driven_unlit::UnlitGpuDrivenState>()
-            .is_some());
+        assert_eq!(
+            app.world
+                .get_resource::<acacia_material::gpu_driven_unlit::UnlitGpuDrivenState>()
+                .is_some(),
+            expected_live_batch,
+            "live batching must match the device's required features"
+        );
 
         app.world
             .get_component_mut::<LocalTransform3D>(parent)
