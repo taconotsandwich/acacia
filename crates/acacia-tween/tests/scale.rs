@@ -178,6 +178,8 @@ fn resident_bytes() -> u64 {
 
 struct Record {
     samples: Vec<u128>,
+    /// The first round of starts, before any recycled storage exists.
+    cold_ns: u128,
     resident_per_root: u64,
     allocations_per_root: u64,
     bytes_per_root: u64,
@@ -209,6 +211,7 @@ fn ticking(
         .collect();
     Record {
         samples,
+        cold_ns: 0,
         resident_per_root,
         allocations_per_root: 0,
         bytes_per_root: 0,
@@ -225,6 +228,7 @@ fn starting(
     let mut handles = Vec::with_capacity(count);
     let rounds = ((1usize << 20) / count).clamp(8, 64);
     let mut samples = Vec::with_capacity(rounds);
+    let mut cold_ns = 0;
     let (mut allocations_per_root, mut bytes_per_root) = (0, 0);
     for round in 0..=rounds {
         handles.clear();
@@ -245,7 +249,9 @@ fn starting(
             }
         }
         TweenPlugin::drain_callbacks(&mut world);
-        if round > 0 {
+        if round == 0 {
+            cold_ns = elapsed;
+        } else {
             samples.push(elapsed);
             allocations_per_root = allocation.allocations / count as u64;
             bytes_per_root = allocation.allocated_bytes / count as u64;
@@ -253,6 +259,7 @@ fn starting(
     }
     Record {
         samples,
+        cold_ns,
         resident_per_root: 0,
         allocations_per_root,
         bytes_per_root,
@@ -354,11 +361,12 @@ fn scale_costs() {
         };
         record.samples.sort_unstable();
         println!(
-            "{{\"case\":\"{name}\",\"count\":{count},\"samples\":{},\"best_ns\":{},\"p50_ns\":{},\"mean_ns\":{},\"resident_per_root\":{},\"allocations_per_root\":{},\"bytes_per_root\":{}}}",
+            "{{\"case\":\"{name}\",\"count\":{count},\"samples\":{},\"best_ns\":{},\"p50_ns\":{},\"mean_ns\":{},\"cold_ns\":{},\"resident_per_root\":{},\"allocations_per_root\":{},\"bytes_per_root\":{}}}",
             record.samples.len(),
             record.samples[0],
             record.samples[record.samples.len() / 2],
             record.samples.iter().sum::<u128>() / record.samples.len() as u128,
+            record.cold_ns,
             record.resident_per_root,
             record.allocations_per_root,
             record.bytes_per_root,
