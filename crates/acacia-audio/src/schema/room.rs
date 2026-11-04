@@ -218,8 +218,8 @@ impl AudioDiffractionSettings {
         Ok(())
     }
 
-    /// The obstruction a route turning by `degrees` picks up. Points join in
-    /// straight lines whatever `shape` says, and the ends hold beyond the range.
+    /// The obstruction a route turning by `degrees` picks up. `shape` bends the
+    /// way between two points, and the ends hold beyond the range.
     pub fn obstruction(&self, degrees: f32) -> f32 {
         let Some(above) = self.points.iter().position(|(at, _)| *at >= degrees) else {
             return self.points.last().map_or(0.0, |(_, value)| *value);
@@ -229,7 +229,8 @@ impl AudioDiffractionSettings {
             return high;
         }
         let (low_at, low) = self.points[above - 1];
-        low + (high - low) * (degrees - low_at) / (high_at - low_at)
+        let progress = f64::from((degrees - low_at) / (high_at - low_at));
+        low + (high - low) * self.shape.sample(progress) as f32
     }
 
     pub fn validate(&self) -> Result<(), AudioError> {

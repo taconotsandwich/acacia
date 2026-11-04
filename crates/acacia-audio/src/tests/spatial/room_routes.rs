@@ -1,5 +1,5 @@
 use super::*;
-use crate::{AudioListener, ListenerState};
+use crate::{AudioListener, CurveShape, ListenerState};
 
 const HALL: Vec3 = Vec3::new(0.0, 0.0, 0.0);
 const KITCHEN: Vec3 = Vec3::new(10.0, 0.0, 0.0);
@@ -306,6 +306,35 @@ fn the_curve_joins_its_points_and_holds_its_ends() {
     assert_eq!(settings.obstruction(90.0), 0.4);
     near(settings.obstruction(120.0), 0.7);
     assert_eq!(settings.obstruction(180.0), 1.0);
+}
+
+#[test]
+fn the_curve_shape_bends_between_points_and_keeps_them() {
+    let settings = |shape| AudioDiffractionSettings {
+        points: vec![(0.0, 0.2), (100.0, 0.8)],
+        shape,
+        ..Default::default()
+    };
+    for shape in [
+        CurveShape::Linear,
+        CurveShape::Log,
+        CurveShape::Exponential,
+        CurveShape::SCurve,
+        CurveShape::Constant,
+    ] {
+        let settings = settings(shape);
+        assert_eq!(settings.obstruction(0.0), 0.2);
+        assert_eq!(settings.obstruction(100.0), 0.8);
+        near(
+            settings.obstruction(25.0),
+            0.2 + 0.6 * shape.sample(0.25) as f32,
+        );
+    }
+    near(settings(CurveShape::Constant).obstruction(99.0), 0.2);
+    assert!(
+        settings(CurveShape::Log).obstruction(50.0)
+            > settings(CurveShape::Exponential).obstruction(50.0)
+    );
 }
 
 fn at(position: Vec3) -> AudioListener {
