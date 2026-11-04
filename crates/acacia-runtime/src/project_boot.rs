@@ -148,13 +148,8 @@ pub(crate) fn boot_project(
         );
         return;
     }
-    #[cfg(feature = "scripting")]
-    {
-        if let Err(err) = load_managed_scripts(app, data_dir) {
-            StartupFailure::record(app, format!("failed to load managed scripts: {err}"));
-            return;
-        }
-    }
+    // Plugins come before managed scripts: managed startup code can call one, and
+    // loading it is what lets a plugin refuse to run before any game code starts.
     #[cfg(feature = "native-plugin-dylib")]
     if let Err(err) = load_native_plugins(app, data_dir, &config.native_plugins) {
         StartupFailure::record(app, err);
@@ -162,6 +157,13 @@ pub(crate) fn boot_project(
     }
     #[cfg(feature = "native-plugin-embedded")]
     register_embedded_native_plugins(app, &config.embedded_native_plugins);
+    #[cfg(feature = "scripting")]
+    {
+        if let Err(err) = load_managed_scripts(app, data_dir) {
+            StartupFailure::record(app, format!("failed to load managed scripts: {err}"));
+            return;
+        }
+    }
     // Rust scripts are compiled into this binary, so wiring no longer depends on
     // a native-plugin vehicle being selected.
     #[cfg(all(not(target_arch = "wasm32"), feature = "scripting-rs"))]

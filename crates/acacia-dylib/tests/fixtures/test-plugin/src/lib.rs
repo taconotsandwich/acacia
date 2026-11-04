@@ -6,8 +6,8 @@ use acacia_asset::{
     ImporterSettingsSchema,
 };
 use acacia_dylib::{
-    export_plugin, release_owned_native_importer_response, NativeBytes, NativeImporterDeclaration,
-    NativeImporterManifest, NativeImporterResponse, NATIVE_IMPORTER_ABI,
+    export_plugin, release_owned_native_importer_response, set_last_error, NativeBytes,
+    NativeImporterDeclaration, NativeImporterManifest, NativeImporterResponse, NATIVE_IMPORTER_ABI,
 };
 use acacia_import_protocol::{decode_importer_request, encode_importer_response};
 
@@ -19,6 +19,12 @@ pub extern "C" fn add(a: i32, b: i32) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn get_value() -> i32 {
     1
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn record_error() -> i32 {
+    set_last_error("test-plugin failure");
+    -1
 }
 
 const FIXTURE_DECLARATION: &[u8] = br#"{

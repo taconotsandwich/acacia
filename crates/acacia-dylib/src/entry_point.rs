@@ -1,7 +1,6 @@
 #[cfg(feature = "std")]
 use alloc::format;
-use alloc::{ffi::CString, string::String};
-use core::ffi::CStr;
+use alloc::string::String;
 #[cfg(feature = "std")]
 use core::{any::Any, panic::AssertUnwindSafe};
 #[cfg(feature = "std")]
@@ -55,20 +54,23 @@ pub unsafe fn run_plugin_load(
     // SAFETY: this function's `# Safety` section requires `host` to point to the
     // engine's host table, which outlives the call to `load`.
     let host = unsafe { &*host };
-    let message = match guard_entry_point("load", || load(host)) {
-        Ok(Ok(())) => return PLUGIN_OK,
-        Ok(Err(message)) => message,
-        // SAFETY: `get_last_error` returns this thread's NUL-terminated message,
-        // which the guard just set and nothing replaces before this copy.
-        Err(EntryPointFault) => unsafe { CStr::from_ptr(crate::get_last_error().cast()) }
-            .to_string_lossy()
-            .into_owned(),
-    };
-    let message = CString::new(message.replace('\0', "")).unwrap_or_default();
-    // SAFETY: `set_error` is the host's own function, and `message` is a
-    // NUL-terminated string it copies before returning.
-    unsafe { (host.set_error)(message.as_ptr()) };
-    PLUGIN_LOAD_FAILED
+    crate::last_error::connect_host(host.set_error);
+    match guard_entry_point("load", || load(host)) {
+        Ok(Ok(())) => PLUGIN_OK,
+        Ok(Err(message)) => {
+            crate::set_last_error(message);
+            PLUGIN_LOAD_FAILED
+        }
+        // The guard already reported the panic.
+        Err(EntryPointFault) => PLUGIN_LOAD_FAILED,
+    }
+}
+
+/// The `load` of a Rust plugin that declares none. It still runs, because
+/// connecting to the host is what lets `set_last_error` reach C#.
+#[doc(hidden)]
+pub fn no_plugin_load(_host: &PluginHost) -> Result<(), String> {
+    Ok(())
 }
 
 /// Run a Rust plugin's `unload` on behalf of [`export_plugin!`](crate::export_plugin).

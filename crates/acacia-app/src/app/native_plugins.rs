@@ -53,8 +53,9 @@ impl Resource for DylibRegistry {}
 #[derive(Default)]
 struct PluginLibraries {
     names: std::collections::HashMap<String, String>,
-    // Keep published paths resident through app teardown, including concurrent
-    // managed resolution and imports cached against previous generations.
+    // Once a scripting host is connected, keep published paths resident through app
+    // teardown, including concurrent managed resolution and imports cached against
+    // previous generations.
     #[cfg(feature = "hot-reload")]
     images: alloc::vec::Vec<alloc::sync::Arc<acacia_dylib::LoadedLibrary>>,
 }
@@ -101,7 +102,8 @@ pub type PluginUnregisterFn = unsafe extern "C" fn(*const u8, i32);
 /// Seam connecting native dylib (un)loading to the scripting host's DllImport
 /// resolver. `acacia-app` does not depend on `acacia-script-cs`, so the hooks
 /// are stored as plain C-ABI function pointers. The runtime (which depends on
-/// both crates) wires the scripting host's pointers into this resource.
+/// both crates) connects the scripting host's pointers through
+/// [`App::connect_plugin_library_notifier`].
 #[derive(Default)]
 pub struct PluginLibraryNotifier {
     pub register: Option<PluginRegisterFn>,
@@ -109,7 +111,74 @@ pub struct PluginLibraryNotifier {
 }
 impl Resource for PluginLibraryNotifier {}
 
+/// What each plugin's managed import resolves to, kept for a scripting host that
+/// connects after the plugins loaded.
+#[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
+#[derive(Default)]
+struct PluginImportPaths(
+    alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
+);
+#[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
+impl Resource for PluginImportPaths {}
+
 impl App {
+    /// Connect the scripting host's resolver, telling it about every plugin already
+    /// loaded. Plugins load first so that they are ready before any managed code
+    /// runs, so this has to happen before that code can import one.
+    #[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
+    pub fn connect_plugin_library_notifier(&mut self, notifier: PluginLibraryNotifier) {
+        if let Some(register) = notifier.register
+            && let Some(paths) = self.world.get_resource::<PluginImportPaths>()
+        {
+            for (name, path) in &paths.0 {
+                // SAFETY: `register` is a valid C-ABI hook supplied by the
+                // runtime, and the managed callee copies the bytes during the call.
+                unsafe {
+                    register(
+                        name.as_ptr(),
+                        name.len() as i32,
+                        path.as_ptr(),
+                        path.len() as i32,
+                    );
+                }
+            }
+        }
+        #[cfg(all(not(target_arch = "wasm32"), feature = "hot-reload"))]
+        if notifier.register.is_some() {
+            self.retain_published_images();
+        }
+        self.world.insert_resource(notifier);
+    }
+
+    /// Managed code may now import every plugin loaded so far, and keeps calling a
+    /// generation it imported, so each of those images has to stay resident.
+    #[cfg(all(not(target_arch = "wasm32"), feature = "hot-reload"))]
+    fn retain_published_images(&mut self) {
+        let images = match (
+            self.world.get_resource::<PluginLibraries>(),
+            self.world.get_resource::<DylibRegistry>(),
+        ) {
+            (Some(plugins), Some(registry)) => plugins
+                .names
+                .keys()
+                .filter_map(|name| registry.library(name))
+                .collect::<alloc::vec::Vec<_>>(),
+            _ => return,
+        };
+        self.world
+            .resource_mut::<PluginLibraries>()
+            .images
+            .extend(images);
+    }
+
+    /// Whether a connected scripting host can import plugins.
+    #[cfg(all(not(target_arch = "wasm32"), feature = "hot-reload"))]
+    fn scripting_host_connected(&self) -> bool {
+        self.world
+            .get_resource::<PluginLibraryNotifier>()
+            .is_some_and(|notifier| notifier.register.is_some())
+    }
+
     /// Load a native plugin dylib and register it in the FunctionRegistry.
     ///
     /// The shared library must export the plugin entry symbol named after it.
@@ -149,24 +218,15 @@ impl App {
             self.world
                 .insert_resource(DylibRegistry(acacia_dylib::FunctionRegistry::new()));
         }
-        #[cfg(feature = "hot-reload")]
-        let published = self
-            .world
-            .get_resource::<PluginLibraryNotifier>()
-            .is_some_and(|notifier| notifier.register.is_some());
         let registry = self.world.resource_mut::<DylibRegistry>();
+        // A scripting host that connects later may import this image for good, so
+        // load a generation that leaves the source free for the next build.
         // SAFETY: `path` is one of the project's native plugins, which this
         // entry point loads as trusted code by contract (see the doc above), so
         // its initializers and manifest function are the project's to vouch
         // for.
         #[cfg(feature = "hot-reload")]
-        let image = unsafe {
-            if published {
-                registry.load_generation(path)
-            } else {
-                registry.load(path)
-            }
-        }?;
+        let image = unsafe { registry.load_generation(path) }?;
         // SAFETY: as above, `path` is a trusted project plugin.
         #[cfg(not(feature = "hot-reload"))]
         let image = unsafe { registry.load(path) }?;
@@ -176,7 +236,7 @@ impl App {
             .names
             .insert(name.clone(), import_name.into());
         #[cfg(feature = "hot-reload")]
-        if published {
+        if self.scripting_host_connected() {
             self.world
                 .resource_mut::<PluginLibraries>()
                 .images
@@ -210,48 +270,23 @@ impl App {
         registry.unload(name)
     }
 
-    /// Notify the scripting host that a plugin library is now resolvable at
-    /// `path`, passing the canonicalized absolute path so the C# DllImport
-    /// resolver can locate it. No-op if no notifier/hook is registered.
-    #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
-    pub(crate) fn notify_plugin_registered(&self, name: &str, path: &Path) {
-        let Some(notifier) = self.world.get_resource::<PluginLibraryNotifier>() else {
-            return;
-        };
-        let Some(register) = notifier.register else {
-            return;
-        };
-        let abs = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-        let abs_str = abs.to_string_lossy();
-        // SAFETY: `register` is a valid C-ABI hook supplied by the runtime. The
-        // managed callee copies the UTF-8 bytes during the call, so the `name`
-        // and `abs_str` pointers remain valid for the entire call.
-        unsafe {
-            register(
-                name.as_ptr(),
-                name.len() as i32,
-                abs_str.as_ptr(),
-                abs_str.len() as i32,
-            );
+    /// Record what a plugin's managed import resolves to, and tell the scripting
+    /// host if one is connected.
+    #[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
+    fn publish_plugin_path(&mut self, name: &str, path: &str) {
+        if self.world.get_resource::<PluginImportPaths>().is_none() {
+            self.world.insert_resource(PluginImportPaths::default());
         }
-    }
-
-    /// Register a native plugin embedded in the release host cargo graph.
-    ///
-    /// There is no dylib to load or canonicalize. Instead the plugin is
-    /// registered under the `@main` sentinel path, which the C# resolver maps to
-    /// `NativeLibrary.GetMainProgramHandle()`, resolving the plugin's symbols
-    /// straight out of the host process. No-op if no notifier/hook is
-    /// registered.
-    #[cfg(feature = "native-plugin-embedded")]
-    pub fn register_embedded_native_plugin(&self, name: &str) {
+        self.world
+            .resource_mut::<PluginImportPaths>()
+            .0
+            .insert(name.into(), path.into());
         let Some(notifier) = self.world.get_resource::<PluginLibraryNotifier>() else {
             return;
         };
         let Some(register) = notifier.register else {
             return;
         };
-        let path = "@main";
         // SAFETY: `register` is a valid C-ABI hook supplied by the runtime. The
         // managed callee copies the UTF-8 bytes during the call, so the `name`
         // and `path` pointers remain valid for the entire call.
@@ -265,10 +300,32 @@ impl App {
         }
     }
 
+    /// Publish that a plugin library is now resolvable at `path`, passing the
+    /// canonicalized absolute path so the C# DllImport resolver can locate it.
+    #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
+    pub(crate) fn notify_plugin_registered(&mut self, name: &str, path: &Path) {
+        let abs = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+        self.publish_plugin_path(name, &abs.to_string_lossy());
+    }
+
+    /// Register a native plugin embedded in the release host cargo graph.
+    ///
+    /// There is no dylib to load or canonicalize. Instead the plugin is
+    /// published under the `@main` sentinel path, which the C# resolver maps to
+    /// `NativeLibrary.GetMainProgramHandle()`, resolving the plugin's symbols
+    /// straight out of the host process.
+    #[cfg(feature = "native-plugin-embedded")]
+    pub fn register_embedded_native_plugin(&mut self, name: &str) {
+        self.publish_plugin_path(name, "@main");
+    }
+
     /// Notify the scripting host that a plugin library is no longer resolvable.
     /// No-op if no notifier/hook is registered.
     #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
-    pub(crate) fn notify_plugin_unregistered(&self, name: &str) {
+    pub(crate) fn notify_plugin_unregistered(&mut self, name: &str) {
+        if let Some(paths) = self.world.get_resource_mut::<PluginImportPaths>() {
+            paths.0.remove(name);
+        }
         let Some(notifier) = self.world.get_resource::<PluginLibraryNotifier>() else {
             return;
         };
@@ -307,11 +364,7 @@ impl App {
             .get_resource::<PluginLibraries>()
             .and_then(|plugins| plugins.names.get(name).cloned());
         if let Some(import_name) = import_name {
-            if self
-                .world
-                .get_resource::<PluginLibraryNotifier>()
-                .is_some_and(|notifier| notifier.register.is_some())
-            {
+            if self.scripting_host_connected() {
                 self.world
                     .resource_mut::<PluginLibraries>()
                     .images
@@ -332,10 +385,7 @@ impl App {
     /// and the production NativeAOT host has no unloadable `AssemblyLoadContext`.
     /// So managed code picks up reloaded plugin code only after a managed reload
     /// (play-mode restart / editor domain reload) -- the same constraint Unity
-    /// has for native plugins. The editor/CoreCLR path could close this gap via
-    /// its collectible-ALC reload infrastructure (GameplayAssemblyLoader /
-    /// ReloadBridge) by wiring the CoreCLR plugin notifier and triggering a full
-    /// ALC reload here; left for when the editor runtime lands.
+    /// has for native plugins.
     #[cfg(all(not(target_arch = "wasm32"), feature = "hot-reload"))]
     pub fn process_lib_reloads(&mut self) {
         let Some(watcher) = self.world.get_resource_mut::<DylibWatcher>() else {

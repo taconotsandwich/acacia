@@ -439,6 +439,11 @@ impl FunctionRegistry {
             })
     }
 
+    /// A shared handle to a loaded library, which keeps it resident.
+    pub fn library(&self, name: &str) -> Option<Arc<LoadedLibrary>> {
+        self.libraries.get(name).cloned()
+    }
+
     /// Check if a library is loaded.
     pub fn is_loaded(&self, name: &str) -> bool {
         self.libraries.contains_key(name)

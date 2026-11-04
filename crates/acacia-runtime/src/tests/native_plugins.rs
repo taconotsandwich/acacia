@@ -7,7 +7,7 @@ use super::*;
 // `CARGO_BUILD_TARGET` is cleared: the dylib path is read from the flat
 // `<shared target>/debug` layout and the library is dlopen'd in this process,
 // so the build must stay host-native.
-fn build_fixture() -> std::path::PathBuf {
+pub(super) fn build_fixture() -> std::path::PathBuf {
     let manifest_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let workspace = manifest_dir
         .parent()

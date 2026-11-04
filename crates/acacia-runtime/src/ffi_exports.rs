@@ -23,5 +23,9 @@ pub fn retain_managed_pinvoke_exports() {
     // from the engine's Rust module tree the way this hand-list used to.
     super::retain_generated_ffi_exports();
 
+    // Read by C#'s `PluginError`, which looks it up by name.
+    #[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
+    retain_ffi_symbol(acacia_dylib::acacia_plugin_last_error as *const () as usize);
+
     supplemental::retain_supplemental_ffi_exports();
 }

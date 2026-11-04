@@ -473,33 +473,27 @@ fn test_plugin_last_error_across_dylib_boundary() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("error-plugin");
 
-    // The macro-emitted getter is not a declared export, so loading still
-    // validates cleanly against the plugin's `exports` list.
     let mut registry = FunctionRegistry::new();
     // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_plugin!` code.
     let library = unsafe { registry.load(&dylib_path) }.expect("load should succeed");
     let meta = library.metadata();
     assert_eq!(meta.name, "error_plugin");
 
-    // SAFETY: The registry already mapped `dylib_path`, so this `Library::new` reopens the same
-    // image without rerunning initializers and holds its own reference for the block.
-    // `trigger_error` and the `export_plugin!` getter are exported as `extern "C" fn() -> i32` and
-    // `extern "C" fn() -> *const u8`, the exact types requested. The getter returns the NUL-
-    // terminated thread-local message `trigger()` just stored, and nothing on this thread replaces
-    // it before `CStr::from_ptr` reads it.
+    // The plugin holds its own copy of acacia-dylib, so its message reaches this
+    // copy, where C# reads it, only through the host it got from `load`.
+    // SAFETY: the fixture exports `trigger_error` as `extern "C" fn() -> i32`, the
+    // type requested, and the registry keeps it mapped. `acacia_plugin_last_error`
+    // returns this thread's NUL-terminated message, which nothing on this thread
+    // replaces before `CStr::from_ptr` reads it.
     unsafe {
-        let lib = libloading::Library::new(&dylib_path).expect("library should load");
-
-        let trigger: libloading::Symbol<unsafe extern "C" fn() -> i32> = lib
-            .get(b"trigger_error\0")
+        let trigger = registry
+            .symbol_value::<extern "C" fn() -> i32>("error_plugin", b"trigger_error\0")
+            .unwrap()
             .expect("trigger_error should exist");
-        let get_last_error: libloading::Symbol<unsafe extern "C" fn() -> *const u8> = lib
-            .get(b"acacia_plugin_get_last_error\0")
-            .expect("acacia_plugin_get_last_error should exist");
 
         assert_eq!(trigger(), -1);
 
-        let ptr = get_last_error();
+        let ptr = acacia_dylib::acacia_plugin_last_error();
         let msg = CStr::from_ptr(ptr as *const std::ffi::c_char);
         assert_eq!(msg.to_str().unwrap(), "error-plugin failure: boom");
     }

@@ -57,14 +57,14 @@ unsafe extern "C" fn get_service(name: *const c_char, version: u32) -> *const c_
 /// # Safety
 /// `message` must be null or a valid NUL-terminated string.
 unsafe extern "C" fn set_error(message: *const c_char) {
-    if message.is_null() {
-        crate::set_last_error("");
-        return;
-    }
-    // SAFETY: `message` is non-null, and this function's `# Safety` section
-    // requires it to be NUL-terminated; it is copied before this returns.
-    let message = unsafe { CStr::from_ptr(message) };
-    crate::set_last_error(message.to_string_lossy());
+    let message = if message.is_null() {
+        c""
+    } else {
+        // SAFETY: `message` is non-null, and this function's `# Safety` section
+        // requires it to be NUL-terminated; it is copied before this returns.
+        unsafe { CStr::from_ptr(message) }
+    };
+    crate::last_error::store_last_error(message.to_owned());
 }
 
 static LOG: LogV1 = LogV1 { write: log_write };

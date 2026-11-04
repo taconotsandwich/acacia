@@ -277,7 +277,7 @@ mod plugin_notifier {
 
     #[test]
     fn notify_is_noop_without_resource() {
-        let app = App::new();
+        let mut app = App::new();
         // Must not panic when no PluginLibraryNotifier resource is present.
         app.notify_plugin_registered("x", Path::new("/tmp/y"));
         app.notify_plugin_unregistered("x");

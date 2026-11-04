@@ -1,61 +1,21 @@
-// End-to-end test for reading a native plugin's thread-local error message.
-//
-// Proves that after a Rust plugin's `extern "C"` fn fails and records a
-// message via `acacia_dylib::set_last_error`, the C# side can read it back
-// through `PluginError.GetLastError`. The fixture is the `error-plugin`
-// cdylib under crates/acacia-dylib/tests/fixtures/error-plugin (manifest
-// name `error_plugin`), whose `trigger_error() -> i32` sets
-// "error-plugin failure: boom" and returns -1.
-//
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
+// `PluginError` reads the message the engine keeps for each thread, so reading a
+// real plugin's message takes an engine that loaded that plugin. That end-to-end
+// path is tested from Rust, in acacia-runtime's managed plugin import tests. These
+// tests cover what a process without a plugin host sees.
 using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-public partial class PluginErrorTests
+public class PluginErrorTests
 {
-    private const string PluginName = "error_plugin";
-
-    // The import lives in this test assembly, NOT in Acacia.Engine.
-    // `NativeLibrary.SetDllImportResolver` is per-assembly, so the engine's
-    // own resolver does not cover this declaration -- the test must call
-    // `EnsureInstalledFor(thisAssembly)` for it to resolve.
-    [LibraryImport(PluginName)]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int trigger_error();
-
     [Fact]
-    public void GetLastError_AfterFailedPluginCall_ReturnsPluginMessage()
+    public void GetLastError_UnregisteredPlugin_ReturnsNull()
     {
-        if (!NativePluginFixture.TryPrepare(
-            "native-plugin.error",
-            "error-plugin",
-            PluginName,
-            out string dylibPath))
-        {
-            return;
-        }
-
-        NativeLibraryResolver.RegisterPluginLibrary(
-            PluginName,
-            Path.Combine(
-                Path.GetDirectoryName(dylibPath)!,
-                "missing-plugin.dylib"));
-        Assert.Null(PluginError.GetLastError(PluginName));
-
-        NativeLibraryResolver.RegisterPluginLibrary(PluginName, dylibPath);
-        NativeLibraryResolver.EnsureInstalledFor(typeof(PluginErrorTests).Assembly);
-
-        // The plugin's error message is thread-local: `trigger_error` and the
-        // subsequent `GetLastError` MUST run on the same thread, so both stay
-        // inline in this synchronous test body.
-        Assert.Equal(-1, trigger_error());
-        Assert.Equal("error-plugin failure: boom", PluginError.GetLastError(PluginName));
+        Assert.Null(PluginError.GetLastError("plugin_that_was_never_registered"));
     }
 
     [Fact]
-    public void GetLastError_StaticMainRegistrationWithoutRecordedError_ReturnsNull()
+    public void GetLastError_HostWithoutPluginExport_ReturnsNull()
     {
         const string StaticPluginName = "static_plugin_without_error_export";
 
@@ -76,5 +36,4 @@ public partial class PluginErrorTests
             NativeLibraryResolver.UnregisterPluginLibrary(StaticPluginName);
         }
     }
-
 }

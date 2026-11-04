@@ -63,6 +63,15 @@ pub(super) fn load_coreclr_scripts(
             ));
         }
     };
+    #[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
+    if let Err(error) =
+        super::native_plugins::connect_coreclr_plugin_imports(app, host, &engine_dll)
+    {
+        super::play::cancel_managed_play_session_start(&mut app.world, owner);
+        return Err(format!(
+            "failed to connect native plugins to CoreCLR scripts: {error}"
+        ));
+    }
     app.world.insert_resource(play_dispatcher);
     app.world.insert_resource(ManagedCoreClrRuntimeResource {
         host,

@@ -4,9 +4,32 @@ use super::CoreClrHost;
 use super::callback::{callback_error, require_managed_abi};
 use super::managed_types;
 use crate::dispatch::ManagedPlayDispatcher;
+use crate::hosting::nativeaot::{RegisterPluginLibraryFn, UnregisterPluginLibraryFn};
 use crate::hosting::runtime::ScriptingError;
 
 impl CoreClrHost {
+    /// The managed hooks that tell the import resolver where a native plugin is.
+    pub fn plugin_library_hooks(
+        &self,
+        engine_dll: &Path,
+    ) -> Result<(RegisterPluginLibraryFn, UnregisterPluginLibraryFn), ScriptingError> {
+        let script_bridge = managed_types::SCRIPT_BRIDGE;
+        // SAFETY: `ScriptBridge.RegisterPluginLibrary` and `UnregisterPluginLibrary`
+        // are the `UnmanagedCallersOnly` entries whose native signatures are these
+        // hook types.
+        unsafe {
+            let register = self
+                .runtime
+                .get_function_pointer(engine_dll, script_bridge, "RegisterPluginLibrary")
+                .map_err(callback_error(script_bridge, "RegisterPluginLibrary"))?;
+            let unregister = self
+                .runtime
+                .get_function_pointer(engine_dll, script_bridge, "UnregisterPluginLibrary")
+                .map_err(callback_error(script_bridge, "UnregisterPluginLibrary"))?;
+            Ok((register, unregister))
+        }
+    }
+
     pub fn resolve_play_dispatcher(
         &self,
         engine_dll: &Path,

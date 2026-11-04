@@ -27,7 +27,7 @@ impl ValidatedPlugin {
         let Some(load) = self.load else {
             return Ok(());
         };
-        crate::set_last_error("");
+        crate::last_error::store_last_error(c"".to_owned());
         // SAFETY: `load` comes from the description of the image `self.library`
         // keeps mapped, and `load_library`'s caller vouched that it is sound to
         // run. `HOST` is a static it only reads.

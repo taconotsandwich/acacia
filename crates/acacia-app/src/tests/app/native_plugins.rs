@@ -152,33 +152,78 @@ fn reloaded_plugin_notifier_selects_the_same_stateful_image() {
     // second reload. Each `getter()` result is that NUL-terminated thread-local string, which
     // nothing on this thread replaces before `CStr::from_ptr` reads it.
     unsafe {
-        let trigger = app
+        let exchange = app
             .world
             .resource::<DylibRegistry>()
-            .symbol_value::<extern "C" fn() -> i32>("error_plugin", b"trigger_error\0")
+            .symbol_value::<extern "C" fn(i32) -> i32>("error_plugin", b"fixture_exchange\0")
             .unwrap()
             .unwrap();
-        assert_eq!(trigger(), -1);
+        assert_eq!(exchange(73), 0);
         let managed = acacia_dylib::DynamicLibrary::load(&first_path).unwrap();
-        let getter = managed
-            .symbol_value::<extern "C" fn() -> *const core::ffi::c_char>(
-                b"acacia_plugin_get_last_error\0",
-            )
+        let published = managed
+            .symbol_value::<extern "C" fn(i32) -> i32>(b"fixture_exchange\0")
             .unwrap();
-        assert_eq!(
-            core::ffi::CStr::from_ptr(getter()).to_str().unwrap(),
-            "error-plugin failure: boom"
-        );
+        assert_eq!(published(73), 73, "the path must name the same image");
         app.reload_native_plugin("error_plugin", &source).unwrap();
         assert!(
             first_path.is_file(),
             "published generation must survive a subsequent reload"
         );
-        assert_eq!(
-            core::ffi::CStr::from_ptr(getter()).to_str().unwrap(),
-            "error-plugin failure: boom"
-        );
+        assert_eq!(published(73), 73, "the old generation must stay callable");
     }
+}
+
+#[test]
+fn a_host_connected_after_loading_is_told_about_loaded_plugins() {
+    let (_directory, path) = fixture();
+    let mut app = App::new();
+    let name = app.load_dylib_plugin("late_host", &path).unwrap();
+    REGISTRATIONS.with_borrow(|log| assert!(log.is_empty()));
+
+    app.connect_plugin_library_notifier(PluginLibraryNotifier {
+        register: Some(register),
+        unregister: Some(unregister),
+    });
+
+    let registered = REGISTRATIONS.with_borrow(|log| {
+        assert_eq!(log.len(), 1);
+        assert_eq!(log[0].0, "late_host");
+        PathBuf::from(&log[0].1)
+    });
+    assert!(registered.is_file());
+
+    app.unload_native_plugin(&name).unwrap();
+    REMOVALS.with_borrow(|log| assert_eq!(log.last().unwrap(), "late_host"));
+    #[cfg(feature = "hot-reload")]
+    assert!(
+        registered.is_file(),
+        "an image managed code may have imported must survive unload"
+    );
+
+    // An unloaded plugin is not replayed to a host that connects after it.
+    REGISTRATIONS.with_borrow_mut(Vec::clear);
+    app.connect_plugin_library_notifier(PluginLibraryNotifier {
+        register: Some(register),
+        unregister: Some(unregister),
+    });
+    REGISTRATIONS.with_borrow(|log| assert!(log.is_empty()));
+}
+
+#[test]
+#[cfg(feature = "native-plugin-embedded")]
+fn a_host_connected_after_registration_is_told_about_embedded_plugins() {
+    let mut app = App::new();
+    app.register_embedded_native_plugin("embedded");
+    REGISTRATIONS.with_borrow(|log| assert!(log.is_empty()));
+
+    app.connect_plugin_library_notifier(PluginLibraryNotifier {
+        register: Some(register),
+        unregister: Some(unregister),
+    });
+
+    REGISTRATIONS.with_borrow(|log| {
+        assert_eq!(log.as_slice(), &[("embedded".into(), "@main".into())]);
+    });
 }
 
 #[test]

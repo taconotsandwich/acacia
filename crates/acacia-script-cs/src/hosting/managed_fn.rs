@@ -73,6 +73,9 @@ managed_fn! {
     unsafe extern "C" fn(i32, *const u8, i32, *mut *mut u8, *mut i32) -> i32,
     // Editor tool pointer events.
     unsafe extern "C" fn(i32, i32, i32, *const f32) -> i32,
+    // Native plugin library registration with the managed import resolver.
+    unsafe extern "C" fn(*const u8, i32, *const u8, i32),
+    unsafe extern "C" fn(*const u8, i32),
     // The script-cs test fixtures below take only plain values, or raw
     // pointers where the type is `unsafe`.
     unsafe extern "C" fn(*const u8) -> i32,

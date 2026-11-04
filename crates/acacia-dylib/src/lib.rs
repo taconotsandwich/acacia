@@ -43,13 +43,15 @@ pub use abi::{
 pub use dynamic::DynamicLibrary;
 pub use entry_point::{EntryPointFault, guard_entry_point};
 #[doc(hidden)]
-pub use entry_point::{run_plugin_load, run_plugin_unload};
+pub use entry_point::{no_plugin_load, run_plugin_load, run_plugin_unload};
 #[cfg(feature = "library")]
 pub use error::{DylibError, format_error_chain};
 #[cfg(feature = "loader")]
 pub use host::register_service;
 #[cfg(feature = "host-symbol")]
 pub use host_symbol::main_program_symbol_value;
+#[cfg(any(feature = "loader", feature = "host-symbol"))]
+pub use last_error::acacia_plugin_last_error;
 pub use last_error::{get_last_error, set_last_error};
 #[cfg(feature = "native-importer")]
 pub use native_importer::{
@@ -65,11 +67,8 @@ pub use registry::{FunctionRegistry, LoadedLibrary};
 pub use watcher::{LibWatcher, WatchEvent};
 
 /// Declares a Rust plugin: its description, and the entry symbol the engine finds
-/// it by, named after this crate's library.
-///
-/// This also emits an `acacia_plugin_get_last_error` C symbol so a C# caller can
-/// read the per-thread error message set by [`set_last_error`] after a failed
-/// plugin call. It is a dlsym-able symbol, not a declared export.
+/// it by, named after this crate's library. Once the engine has loaded the plugin,
+/// [`set_last_error`] reaches the engine, where C#'s `PluginError` reads it.
 ///
 /// # Example
 ///
@@ -139,27 +138,17 @@ macro_rules! export_plugin {
             pub extern "C" fn entry() -> *const $crate::PluginInfo {
                 INFO
             }
-
-            /// Per-thread last-error getter. Called by the engine (via C#) after a
-            /// failed plugin call to read the message set by `set_last_error`.
-            ///
-            /// Returns a pointer to a NUL-terminated UTF-8 string, or an empty
-            /// string if no error has been set on the calling thread.
-            #[unsafe(no_mangle)]
-            pub extern "C" fn acacia_plugin_get_last_error() -> *const u8 {
-                $crate::get_last_error()
-            }
         };
     };
 }
 
-/// One optional hook of [`export_plugin!`]: nothing, or a C thunk around the
-/// plugin's Rust function.
+/// One hook of [`export_plugin!`]: a C thunk around the plugin's Rust function, or
+/// for an `unload` it doesn't declare, nothing.
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __plugin_hook {
     (load) => {
-        None
+        $crate::__plugin_hook!(load $crate::no_plugin_load)
     };
     (unload) => {
         None

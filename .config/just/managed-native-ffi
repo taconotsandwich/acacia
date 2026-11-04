@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds the three native libraries the managed tests load and the two plugin
-# fixtures the native-plugin tests import, and stages each one into
+# Builds the three native libraries the managed tests load and the plugin
+# fixture the native-plugin tests import, and stages each one into
 # target/acacia-dev/managed-native-ffi, the folder the dotnet test steps name as
 # AcaciaWorkspaceTargetDir. Building the fixtures here keeps cargo out of the
 # tests, where its output, a wait for its file lock among it, would not reach
@@ -36,8 +36,7 @@ if [ "$profile" = network ]; then
 fi
 mkdir -p "$out"
 rm -f "$out/libacacia_http.$extension" "$out/libacacia_net.$extension" \
-    "$out/libacacia_runtime.$extension" "$out/libtest_plugin.$extension" \
-    "$out/liberror_plugin.$extension"
+    "$out/libacacia_runtime.$extension" "$out/libtest_plugin.$extension"
 
 # stage <cargo target name> <cargo build arguments>...
 stage() {
@@ -97,7 +96,5 @@ if [ "$profile" = network ]; then
     exit 0
 fi
 stage test_plugin --manifest-path crates/acacia-dylib/tests/fixtures/test-plugin/Cargo.toml
-stage error_plugin --manifest-path crates/acacia-dylib/tests/fixtures/error-plugin/Cargo.toml
 .config/just/require-produced "$out/libacacia_http.$extension" "$out/libacacia_net.$extension" \
-    "$out/libacacia_runtime.$extension" "$out/libtest_plugin.$extension" \
-    "$out/liberror_plugin.$extension"
+    "$out/libacacia_runtime.$extension" "$out/libtest_plugin.$extension"
