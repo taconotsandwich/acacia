@@ -348,10 +348,11 @@ impl ResolvedTarget {
         }
     }
 
-    pub fn write(&self, world: &mut World, value: TweenValue) -> Result<(), TweenOutcome> {
+    /// Takes a reference because a value freshly written field by field stalls
+    /// the CPU if copied whole, and a tick does this once per tween.
+    pub fn write(&self, world: &mut World, value: &TweenValue) -> Result<(), TweenOutcome> {
         measure_stage!(Writes);
         measure_count!(writes);
-        let value = value.saturated();
         if value.kind() != self.kind {
             return Err(TweenOutcome::BindingInvalidated);
         }
@@ -361,13 +362,13 @@ impl ResolvedTarget {
             return world
                 .get_resource_mut::<crate::output::OutputQueue>()
                 .ok_or(TweenOutcome::BindingInvalidated)?
-                .write(output, value, access.owner);
+                .write(output, value.saturated(), access.owner);
         }
         if let Some(adapter) = self.adapter() {
-            return adapter.write(world, value.adapter_value());
+            return adapter.write(world, value.saturated().adapter_value());
         }
         if let TargetBinding::Channels { mask, .. } = self.binding {
-            let TweenValue::F32(value) = value else {
+            let &TweenValue::F32(value) = value else {
                 return Err(TweenOutcome::BindingInvalidated);
             };
             let source = self.source().expect("resolved source");
@@ -379,7 +380,7 @@ impl ResolvedTarget {
             }
             return source.write(
                 world,
-                TweenValue::from_components(source.kind as u8, parts)
+                &TweenValue::from_components(source.kind as u8, parts)
                     .ok_or(TweenOutcome::BindingInvalidated)?,
             );
         }
@@ -393,47 +394,48 @@ impl ResolvedTarget {
         })
     }
 
-    fn write_value(&self, world: &mut World, value: TweenValue) -> Option<()> {
+    fn write_value(&self, world: &mut World, value: &TweenValue) -> Option<()> {
         match &self.binding {
-            TargetBinding::Component { entity, .. } => self.field()?.write(world, *entity, value),
-            TargetBinding::Field { entity, .. } => self.field()?.write(world, *entity, value),
+            TargetBinding::Component { entity, .. } | TargetBinding::Field { entity, .. } => {
+                self.field()?.write(world, *entity, value.saturated())
+            }
             #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
             TargetBinding::Transform { entity, property } => {
                 match (*property, value) {
                     #[cfg(feature = "dimension-2d")]
-                    (TransformProperty::LocalPosition2D, TweenValue::Vec2(v)) => {
+                    (TransformProperty::LocalPosition2D, &TweenValue::Vec2(v)) => {
                         world
                             .get_component_mut::<LocalTransform2D>(*entity)?
                             .position = v
                     }
                     #[cfg(feature = "dimension-2d")]
-                    (TransformProperty::LocalRotation2D, TweenValue::F32(v)) => {
+                    (TransformProperty::LocalRotation2D, &TweenValue::F32(v)) => {
                         world
                             .get_component_mut::<LocalTransform2D>(*entity)?
                             .rotation = v
                     }
                     #[cfg(feature = "dimension-2d")]
-                    (TransformProperty::LocalScale2D, TweenValue::Vec2(v)) => {
+                    (TransformProperty::LocalScale2D, &TweenValue::Vec2(v)) => {
                         world.get_component_mut::<LocalTransform2D>(*entity)?.scale = v
                     }
                     #[cfg(feature = "dimension-3d")]
-                    (TransformProperty::LocalPosition3D, TweenValue::Vec3(v)) => {
+                    (TransformProperty::LocalPosition3D, &TweenValue::Vec3(v)) => {
                         world
                             .get_component_mut::<LocalTransform3D>(*entity)?
                             .position = v
                     }
                     #[cfg(feature = "dimension-3d")]
-                    (TransformProperty::LocalRotation3D, TweenValue::Quat(v)) => {
+                    (TransformProperty::LocalRotation3D, &TweenValue::Quat(v)) => {
                         world
                             .get_component_mut::<LocalTransform3D>(*entity)?
                             .rotation = v
                     }
                     #[cfg(feature = "dimension-3d")]
-                    (TransformProperty::LocalScale3D, TweenValue::Vec3(v)) => {
+                    (TransformProperty::LocalScale3D, &TweenValue::Vec3(v)) => {
                         world.get_component_mut::<LocalTransform3D>(*entity)?.scale = v
                     }
                     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-                    _ => return self.write_world(world, *entity, *property, value),
+                    _ => return self.write_world(world, *entity, *property, *value),
                     #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
                     _ => return None,
                 }

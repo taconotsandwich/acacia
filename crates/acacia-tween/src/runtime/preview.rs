@@ -54,7 +54,7 @@ impl PreviewEntry {
         // These are physical local fields, so parent order and reparenting do
         // not change what gets restored.
         for (target, value) in &self.originals {
-            let _ = target.write(world, *value);
+            let _ = target.write(world, value);
         }
     }
 }

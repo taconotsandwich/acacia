@@ -50,7 +50,7 @@ impl TweenRuntime {
                     self.writes.push(WriteRecord {
                         owner: id,
                         node,
-                        value,
+                        value: *value,
                         depth: target.hierarchy_depth(world)?,
                         order: self.writes.len(),
                     });
@@ -75,7 +75,7 @@ impl TweenRuntime {
             let NodeContent::Leaf { target, .. } = &playback.nodes[write.node].content else {
                 continue;
             };
-            if let Err(outcome) = target.write(world, write.value) {
+            if let Err(outcome) = target.write(world, &write.value) {
                 playback.write_failed = true;
                 self.retiring.push((write.owner, outcome, at));
             }

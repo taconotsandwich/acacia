@@ -494,14 +494,14 @@ impl Playback {
                         self.ordered_writes.len(),
                     ));
                 } else {
-                    restore_target.write(world, *baseline)?;
+                    restore_target.write(world, baseline)?;
                 }
             }
         }
         self.ordered_writes
             .sort_unstable_by_key(|&(_, _, depth, order)| (depth, order));
-        for &(index, value, _, _) in &self.ordered_writes {
-            self.nodes[index].restoration().write(world, value)?;
+        for (index, value, _, _) in &self.ordered_writes {
+            self.nodes[*index].restoration().write(world, value)?;
         }
         Ok(())
     }

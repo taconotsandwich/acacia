@@ -47,13 +47,13 @@ impl Playback {
         writes.clear();
         let result = self
             .sample_values_for(elapsed, endpoint, start, |index, target, value| {
-                writes.push((index, value, target.hierarchy_depth(world)?, writes.len()));
+                writes.push((index, *value, target.hierarchy_depth(world)?, writes.len()));
                 Ok(())
             })
             .and_then(|()| {
                 writes.sort_unstable_by_key(|&(_, _, depth, order)| (depth, order));
-                for &(index, value, _, _) in &writes {
-                    if let NodeContent::Leaf { target, .. } = &self.nodes[index].content {
+                for (index, value, _, _) in &writes {
+                    if let NodeContent::Leaf { target, .. } = &self.nodes[*index].content {
                         target.write(world, value)?;
                     }
                 }
@@ -66,7 +66,7 @@ impl Playback {
     pub(super) fn sample_values(
         &mut self,
         elapsed: f64,
-        visit: impl FnMut(usize, &ResolvedTarget, TweenValue) -> Result<(), TweenOutcome>,
+        visit: impl FnMut(usize, &ResolvedTarget, &TweenValue) -> Result<(), TweenOutcome>,
     ) -> Result<(), TweenOutcome> {
         self.sample_values_for(elapsed, None, None, visit)
     }
@@ -76,7 +76,7 @@ impl Playback {
         elapsed: f64,
         endpoint: Option<usize>,
         start: Option<usize>,
-        mut visit: impl FnMut(usize, &ResolvedTarget, TweenValue) -> Result<(), TweenOutcome>,
+        mut visit: impl FnMut(usize, &ResolvedTarget, &TweenValue) -> Result<(), TweenOutcome>,
     ) -> Result<(), TweenOutcome> {
         for (index, node) in self.nodes.iter().enumerate() {
             let scale = if node.parent.is_none() {
@@ -192,7 +192,7 @@ impl Playback {
                             continue;
                         }
                         let value = self.apply_group_offsets(leaf, from, Some(index))?;
-                        visit(leaf, target, value)?;
+                        visit(leaf, target, &value)?;
                     }
                 }
             }
@@ -226,7 +226,7 @@ impl Playback {
                 if !node.offsets.is_empty() {
                     value = self.apply_group_offsets(index, value, None)?;
                 }
-                visit(index, target, value)?;
+                visit(index, target, &value)?;
             }
         }
         Ok(())

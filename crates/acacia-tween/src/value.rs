@@ -35,6 +35,7 @@ pub enum TweenValue {
 }
 
 impl TweenValue {
+    #[inline(always)]
     pub fn components(self) -> [f32; 4] {
         match self {
             Self::F32(v) => [v, 0.0, 0.0, 0.0],
@@ -45,22 +46,46 @@ impl TweenValue {
         }
     }
 
-    #[inline]
+    /// Per kind, with no array of components between the math and the result:
+    /// reading back a whole array just written part by part stalls the CPU.
+    #[inline(always)]
     pub fn interpolate(self, to: Self, progress: f32) -> Option<Self> {
-        if self.kind() != to.kind() || !progress.is_finite() {
+        if !progress.is_finite() {
             return None;
-        }
-        if let (Self::Quat(a), Self::Quat(b)) = (self, to) {
-            return Self::Quat(a.slerp(b, progress)).validated();
         }
         // The endpoints may be finite even when their f32 difference is
         // not. Compute the intermediate in f64 before narrowing once.
-        let mut components = self.components();
-        for (part, end) in components.iter_mut().zip(to.components()) {
-            let start = f64::from(*part);
-            *part = (start + (f64::from(end) - start) * f64::from(progress)) as f32;
+        let t = f64::from(progress);
+        #[inline(always)]
+        fn mix(from: f32, to: f32, t: f64) -> f32 {
+            let start = f64::from(from);
+            (start + (f64::from(to) - start) * t) as f32
         }
-        Self::from_sample(self.kind() as u8, components)
+        #[inline(always)]
+        fn mix4(a: Vec4, b: Vec4, t: f64) -> Vec4 {
+            Vec4::new(
+                mix(a.x, b.x, t),
+                mix(a.y, b.y, t),
+                mix(a.z, b.z, t),
+                mix(a.w, b.w, t),
+            )
+        }
+        let value = match (self, to) {
+            (Self::F32(a), Self::F32(b)) => Self::F32(mix(a, b, t)),
+            (Self::Vec2(a), Self::Vec2(b)) => {
+                Self::Vec2(Vec2::new(mix(a.x, b.x, t), mix(a.y, b.y, t)))
+            }
+            (Self::Vec3(a), Self::Vec3(b)) => Self::Vec3(Vec3::new(
+                mix(a.x, b.x, t),
+                mix(a.y, b.y, t),
+                mix(a.z, b.z, t),
+            )),
+            (Self::Vec4(a), Self::Vec4(b)) => Self::Vec4(mix4(a, b, t)),
+            (Self::Color(a), Self::Color(b)) => Self::Color(mix4(a, b, t)),
+            (Self::Quat(a), Self::Quat(b)) => Self::Quat(a.slerp(b, progress)),
+            _ => return None,
+        };
+        value.validated()
     }
 
     pub fn kind(self) -> TweenValueKind {
@@ -107,7 +132,7 @@ impl TweenValue {
         Self::from_sample(kind, components)
     }
 
-    #[inline]
+    #[inline(always)]
     pub(crate) fn from_sample(kind: u8, components: [f32; 4]) -> Option<Self> {
         if !components.iter().all(|v| v.is_finite()) {
             return None;
