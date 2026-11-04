@@ -204,10 +204,14 @@ impl ResolvedTarget {
     /// remove) can invalidate this target. Tween writes stay finite, so plain
     /// numeric values hold. Rotations and colors have value invariants an
     /// overlapping writer can break, and adapters and world-space paths read state
-    /// the structural epoch does not cover.
+    /// the structural epoch does not cover. An output's value is only ever a
+    /// validated sample, and no world state can invalidate it.
     pub(super) fn is_guarded_by_structure(&self) -> bool {
         if let Some(source) = self.source() {
             return source.is_guarded_by_structure();
+        }
+        if matches!(self.binding, TargetBinding::Output(_)) {
+            return true;
         }
         !self.is_world()
             && self.adapter().is_none()

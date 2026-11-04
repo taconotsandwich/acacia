@@ -1,8 +1,8 @@
-use crate::{TweenError, TweenTarget, TweenType, TweenValue};
+use crate::{TweenError, TweenTarget, TweenType, TweenValue, value::TweenValueKind};
 use acacia_ecs::World;
 use std::sync::{
-    Arc, Mutex,
-    atomic::{AtomicU64, Ordering},
+    Arc,
+    atomic::{AtomicU32, AtomicU64, Ordering},
 };
 
 mod queue;
@@ -17,9 +17,12 @@ pub(crate) struct ResolvedOutput {
     pub owner: crate::TweenId,
 }
 
+/// The last sampled value. Stored as atomics so writing one each tick takes no
+/// lock; only the world thread writes, so readers never see a mixed value.
 pub(crate) struct OutputState {
     pub id: u64,
-    value: Mutex<TweenValue>,
+    kind: TweenValueKind,
+    components: [AtomicU32; 4],
 }
 impl OutputState {
     pub fn new(value: TweenValue) -> Result<Arc<Self>, TweenError> {
@@ -29,14 +32,28 @@ impl OutputState {
             .map_err(|_| TweenError::CapacityExceeded)?;
         Ok(Arc::new(Self {
             id,
-            value: Mutex::new(value),
+            kind: value.kind(),
+            components: value
+                .components()
+                .map(|part| AtomicU32::new(part.to_bits())),
         }))
     }
-    pub fn read(&self) -> TweenValue {
-        *self.value.lock().unwrap_or_else(|p| p.into_inner())
+    #[inline]
+    pub fn kind(&self) -> TweenValueKind {
+        self.kind
     }
+    #[inline]
+    pub fn read(&self) -> TweenValue {
+        TweenValue::from_stored(
+            self.kind,
+            core::array::from_fn(|i| f32::from_bits(self.components[i].load(Ordering::Relaxed))),
+        )
+    }
+    #[inline]
     fn write(&self, value: TweenValue) {
-        *self.value.lock().unwrap_or_else(|p| p.into_inner()) = value;
+        for (slot, part) in self.components.iter().zip(value.components()) {
+            slot.store(part.to_bits(), Ordering::Relaxed);
+        }
     }
 }
 

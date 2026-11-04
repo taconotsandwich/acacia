@@ -42,7 +42,7 @@ impl OutputQueue {
     ) -> Result<(), TweenOutcome> {
         let value = value
             .validated()
-            .filter(|v| v.kind() == target.state.read().kind())
+            .filter(|v| v.kind() == target.state.kind())
             .ok_or(TweenOutcome::BindingInvalidated)?;
         let sample = OutputSample {
             target: target.clone(),

@@ -120,6 +120,19 @@ impl TweenValue {
         })
     }
 
+    /// Rebuilds a value this kind already validated, without validating it again.
+    #[inline]
+    pub(crate) fn from_stored(kind: TweenValueKind, [x, y, z, w]: [f32; 4]) -> Self {
+        match kind {
+            TweenValueKind::Scalar => Self::F32(x),
+            TweenValueKind::Vector2 => Self::Vec2(Vec2::new(x, y)),
+            TweenValueKind::Vector3 => Self::Vec3(Vec3::new(x, y, z)),
+            TweenValueKind::Vector4 => Self::Vec4(Vec4::new(x, y, z, w)),
+            TweenValueKind::Quaternion => Self::Quat(Quat::from_xyzw(x, y, z, w)),
+            TweenValueKind::Color => Self::Color(Vec4::new(x, y, z, w)),
+        }
+    }
+
     pub(crate) fn saturated(self) -> Self {
         match self {
             Self::Color(value) => Self::Color(value.clamp(Vec4::ZERO, Vec4::ONE)),
