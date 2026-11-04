@@ -163,6 +163,8 @@ acacia-tilemap3d = [
     "dimension-3d",
     "acacia-scripting-ffi/acacia-tilemap3d",
 ]
+# Fixture exports the managed engine test suite calls. Off in shipped builds.
+test-fixtures = ["acacia-scripting-ffi/test-fixtures"]
 
 [dependencies]
 acacia-scripting-core = { path = "../acacia-scripting-core" }

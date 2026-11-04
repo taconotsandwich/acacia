@@ -1,5 +1,7 @@
 #[cfg(feature = "acacia-animation3d")]
 pub mod animation;
+#[cfg(all(feature = "acacia-animation2d", feature = "test-fixtures"))]
+pub mod animation_test_fixtures;
 #[cfg(feature = "acacia-animation2d")]
 pub mod animator2d;
 pub mod application;

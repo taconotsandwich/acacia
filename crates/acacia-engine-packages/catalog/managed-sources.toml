@@ -264,8 +264,10 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-animation2d"]]
 files = [
+  "Animation2D/Animator2D.Playback.cs",
   "Animation2D/Animator2D.cs",
   "Animation2D/SpriteAnimationClip.cs",
+  "Animation2D/SpritePlayback.cs",
   "Enablement/Animator2D.g.cs",
 ]
 

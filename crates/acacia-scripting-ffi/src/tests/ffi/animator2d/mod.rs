@@ -184,3 +184,5 @@ fn null_id_and_outs_report_the_argument() {
     })
     .expect("no world is bound");
 }
+
+mod owned;

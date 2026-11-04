@@ -244,8 +244,10 @@
     <Compile Include="ZoneProfile.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D'))))">
+    <Compile Include="Animation2D/Animator2D.Playback.cs" />
     <Compile Include="Animation2D/Animator2D.cs" />
     <Compile Include="Animation2D/SpriteAnimationClip.cs" />
+    <Compile Include="Animation2D/SpritePlayback.cs" />
     <Compile Include="Enablement/Animator2D.g.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE'))))">

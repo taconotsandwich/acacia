@@ -204,3 +204,5 @@ fn finite_progress_covers_all_traversals() {
     p.seek(1.0);
     assert_eq!(p.progress(), Some(0.5));
 }
+
+mod playback;

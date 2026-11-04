@@ -49,3 +49,53 @@ params = [
     { name = "out", type = "*mut i32" },
 ]
 doc = "Write the currently-resolved frame index to out, or -1 when the bound animation has not finished loading."
+
+[[functions]]
+name = "acacia_animator2d_play_owned"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "speed", type = "f32" },
+    { name = "owner", type = "u64" },
+    { name = "replacement", type = "u8" },
+    { name = "out", type = "*mut PlaybackHandle" },
+]
+doc = "Play a SpriteAnimationClip on the entity's existing Animator2D. Writes a handle that is valid at once, for a deferred call too. Replacement 0 interrupts what is running, 1 refuses the request while anything runs."
+
+[[functions]]
+name = "acacia_animator2d_stop_playback"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "handle", type = "PlaybackHandle" },
+]
+doc = "End a playback: its result reads Cancelled and the animator holds the frame it reached."
+
+[[functions]]
+name = "acacia_animator2d_query_playback"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "handle", type = "PlaybackHandle" },
+    { name = "out", type = "*mut PlaybackStatus" },
+]
+doc = "Read a playback's result and remaining contribution. A target that is gone reads TargetLost."
+
+[[functions]]
+name = "acacia_animator2d_release_playback"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "handle", type = "PlaybackHandle" },
+]
+doc = "Give up a handle and reclaim its result. A playback still running keeps playing."
+
+[[functions]]
+name = "acacia_animator2d_release_playback_owner"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "owner", type = "u64" },
+]
+doc = "An owner has exited: stop what it still plays and reclaim its results."

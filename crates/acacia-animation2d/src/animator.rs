@@ -8,14 +8,64 @@
 //! it in place of the entity's `SpriteRenderer.sprite`. The renderer's
 //! authored `sprite` field is never mutated — editor preview and gameplay
 //! scripts can both read the authored frame.
+//!
+//! [`Animator2D::play`] is the direct form: one call and nothing to track. A
+//! caller that has to know how a clip ended uses [`Animator2D::play_owned`],
+//! whose handle reads the shared [`acacia_core::playback`] results until it is
+//! released. A sprite animator holds one clip and has nothing to fade, so a
+//! playback keeps contributing its frame, whatever its result, until another
+//! request replaces it or its clip is lost.
 
 use acacia_app::Time;
+use acacia_core::playback::{
+    PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStatus,
+    PlaybackTable,
+};
 use acacia_ecs::system::param::{Query, Res};
 use acacia_ecs::{Active, Component};
-use acacia_loader::Handle;
+use acacia_loader::{Handle, HandleState};
 use acacia_render2d::sprite_asset::Sprite;
 
 use crate::clip::SpriteAnimationClip;
+
+/// What an owned play does while the animator is already playing.
+#[repr(u8)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SpriteReplacement {
+    /// The new request takes over; what was running reads `Interrupted`.
+    #[default]
+    Interrupt = 0,
+    /// The new request reads `Rejected`; what was running carries on.
+    Reject = 1,
+}
+
+impl SpriteReplacement {
+    pub const fn from_raw(raw: u8) -> Option<Self> {
+        match raw {
+            0 => Some(Self::Interrupt),
+            1 => Some(Self::Reject),
+            _ => None,
+        }
+    }
+}
+
+/// How one owned play runs.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpritePlayOptions {
+    pub speed: f32,
+    pub owner: PlaybackOwner,
+    pub replacement: SpriteReplacement,
+}
+
+impl Default for SpritePlayOptions {
+    fn default() -> Self {
+        Self {
+            speed: 1.0,
+            owner: PlaybackOwner::NONE,
+            replacement: SpriteReplacement::default(),
+        }
+    }
+}
 
 /// Frame-based sprite-animation playback component.
 ///
@@ -48,6 +98,11 @@ pub struct Animator2D {
     playing: bool,
     #[node_component(skip)]
     finished_pulse: bool,
+    #[node_component(skip)]
+    playbacks: PlaybackTable,
+    /// The owned playback the animator shows, invalid after a direct play.
+    #[node_component(skip)]
+    current: PlaybackHandle,
 }
 
 impl Animator2D {
@@ -59,16 +114,88 @@ impl Animator2D {
             speed: 1.0,
             playing: false,
             finished_pulse: false,
+            playbacks: PlaybackTable::new(),
+            current: PlaybackHandle::INVALID,
         }
     }
 
     /// Bind a new animation handle, reset `time` to 0, and start playback.
-    /// Equivalent to construction + `resume()`.
+    /// Equivalent to construction + `resume()`. An owned playback it replaces
+    /// reads `Interrupted`.
     pub fn play(&mut self, animation: Handle<SpriteAnimationClip>) {
-        self.animation = animation;
-        self.time = 0.0;
-        self.playing = true;
-        self.finished_pulse = false;
+        self.replace_current();
+        self.current = PlaybackHandle::INVALID;
+        self.start(animation);
+    }
+
+    /// Reserve a playback's identity for a request that is applied later.
+    pub fn issue_playback(&self) -> PlaybackHandle {
+        self.playbacks.issue()
+    }
+
+    /// Play `animation` from time 0 and return the handle its result is read by.
+    pub fn play_owned(
+        &mut self,
+        animation: Handle<SpriteAnimationClip>,
+        options: SpritePlayOptions,
+    ) -> PlaybackHandle {
+        let handle = self.issue_playback();
+        self.play_owned_as(handle, animation, options);
+        handle
+    }
+
+    /// [`Animator2D::play_owned`] under a handle from
+    /// [`Animator2D::issue_playback`]. A handle this animator did not issue, or
+    /// has already seen, changes nothing.
+    pub fn play_owned_as(
+        &mut self,
+        handle: PlaybackHandle,
+        animation: Handle<SpriteAnimationClip>,
+        options: SpritePlayOptions,
+    ) {
+        if !self.playbacks.begin(handle, options.owner) {
+            return;
+        }
+        let running = self.playing || self.playbacks.is_running(self.current);
+        if options.replacement == SpriteReplacement::Reject && running {
+            self.playbacks.finish(handle, PlaybackResult::Rejected);
+            return;
+        }
+        self.replace_current();
+        self.current = handle;
+        self.playbacks
+            .set_contribution(handle, PlaybackContribution::Active);
+        self.speed = options.speed;
+        self.start(animation);
+    }
+
+    pub fn playback_status(&self, handle: PlaybackHandle) -> PlaybackStatus {
+        self.playbacks.state(handle)
+    }
+
+    /// End a playback: its result reads `Cancelled` and the animator holds the
+    /// frame it reached. One that has already ended keeps its result.
+    pub fn stop_playback(&mut self, handle: PlaybackHandle) {
+        if handle == self.current && self.playbacks.finish(handle, PlaybackResult::Cancelled) {
+            self.playing = false;
+        }
+    }
+
+    /// Give up a handle and reclaim its result. A running playback keeps playing.
+    pub fn release_playback(&mut self, handle: PlaybackHandle) {
+        self.playbacks.release(handle);
+    }
+
+    /// The owner's execution ended: stop what it still plays and reclaim its
+    /// results.
+    pub fn release_owner(&mut self, owner: PlaybackOwner) {
+        if owner == PlaybackOwner::NONE {
+            return;
+        }
+        if self.playbacks.owner(self.current) == owner {
+            self.stop_playback(self.current);
+        }
+        self.playbacks.release_owner(owner);
     }
 
     /// Pause playback. `time` is preserved.
@@ -150,6 +277,57 @@ impl Animator2D {
         self.finished_pulse
     }
 
+    /// Advance by `dt` seconds of playback, as the tick system does each frame.
+    /// A clip still loading holds; a failed or missing one loses the playback.
+    pub fn tick(&mut self, dt: f32) {
+        let animation = self.animation.clone();
+        if let Some(anim) = animation.get() {
+            self.advance(&anim, dt);
+            return;
+        }
+        self.finished_pulse = false;
+        if matches!(
+            animation.state(),
+            HandleState::Failed | HandleState::Missing
+        ) {
+            self.lose_current();
+        }
+    }
+
+    fn start(&mut self, animation: Handle<SpriteAnimationClip>) {
+        self.animation = animation;
+        self.time = 0.0;
+        self.playing = true;
+        self.finished_pulse = false;
+    }
+
+    fn replace_current(&mut self) {
+        self.playbacks
+            .finish(self.current, PlaybackResult::Interrupted);
+        self.playbacks
+            .set_contribution(self.current, PlaybackContribution::None);
+    }
+
+    /// Only an owned playback ends here: a direct play on a clip that cannot
+    /// play keeps the state it always had, and nobody is waiting on it.
+    fn lose_current(&mut self) {
+        if self
+            .playbacks
+            .finish(self.current, PlaybackResult::TargetLost)
+        {
+            self.playing = false;
+            self.playbacks
+                .set_contribution(self.current, PlaybackContribution::None);
+        }
+    }
+
+    fn complete(&mut self) {
+        self.playing = false;
+        self.finished_pulse = true;
+        self.playbacks
+            .finish(self.current, PlaybackResult::Completed);
+    }
+
     fn resolve_frame(&self, anim: &SpriteAnimationClip) -> usize {
         anim.frame_at(self.time)
     }
@@ -161,6 +339,7 @@ impl Animator2D {
         }
         let traversal_duration = anim.traversal_duration();
         if !traversal_duration.is_finite() || traversal_duration <= 0.0 {
+            self.lose_current();
             return;
         }
 
@@ -179,12 +358,10 @@ impl Animator2D {
                 let new_time = current + advance;
                 if advance > 0.0 && new_time >= playback_duration {
                     self.time = playback_duration;
-                    self.playing = false;
-                    self.finished_pulse = true;
+                    self.complete();
                 } else if advance < 0.0 && new_time <= 0.0 {
                     self.time = 0.0;
-                    self.playing = false;
-                    self.finished_pulse = true;
+                    self.complete();
                 } else {
                     self.time = new_time;
                 }
@@ -203,12 +380,7 @@ pub fn animator2d_tick_system(
 ) {
     let dt = time.map_or(0.0, |t| t.delta_secs());
     for player in players.iter_mut() {
-        let animation = player.animation.clone();
-        let Some(anim) = animation.get() else {
-            player.finished_pulse = false;
-            continue;
-        };
-        player.advance(&anim, dt);
+        player.tick(dt);
     }
 }
 

@@ -6,11 +6,18 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
-pub(crate) fn write_play(world: &mut acacia_ecs::World, entity: acacia_core::Entity, id: AssetId) {
-    let handle = match world.get_resource::<AssetServer>() {
+pub(super) fn clip_handle(
+    world: &acacia_ecs::World,
+    id: AssetId,
+) -> acacia_loader::Handle<SpriteAnimationClip> {
+    match world.get_resource::<AssetServer>() {
         Some(server) => server.load::<SpriteAnimationClip>(id),
         None => acacia_loader::Handle::<SpriteAnimationClip>::new(id),
-    };
+    }
+}
+
+pub(crate) fn write_play(world: &mut acacia_ecs::World, entity: acacia_core::Entity, id: AssetId) {
+    let handle = clip_handle(world, id);
     if world.get_component::<Animator2D>(entity).is_none() {
         world.add_component(entity, Animator2D::new(handle.clone()));
     }

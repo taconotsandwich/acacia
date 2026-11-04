@@ -15,6 +15,11 @@
 //! **get-or-insert** the `Animator2D` component, so a script can
 //! attach playback to any live entity without authoring the component in the
 //! scene first.
+//!
+//! `play_owned` is the tracked form of `play`. Its handle reads how the clip
+//! ended through `query_playback`, in the vocabulary of
+//! [`acacia_core::playback`], until `release_playback` or
+//! `release_playback_owner` reclaims it.
 
 mod playback;
 pub use playback::{
@@ -25,6 +30,14 @@ pub(crate) use playback::{write_pause, write_play, write_resume, write_speed};
 
 mod queries;
 pub use queries::{acacia_animator2d_current_frame, acacia_animator2d_just_finished};
+
+mod owned;
+pub(crate) use owned::write_play_owned;
+pub use owned::{
+    acacia_animator2d_play_owned, acacia_animator2d_query_playback,
+    acacia_animator2d_release_playback, acacia_animator2d_release_playback_owner,
+    acacia_animator2d_stop_playback,
+};
 
 #[cfg(test)]
 #[path = "../tests/ffi/animator2d/mod.rs"]

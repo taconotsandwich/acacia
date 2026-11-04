@@ -38,9 +38,19 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_play();
         #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_play_owned();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_query_playback();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_release_playback();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_release_playback_owner();
+        #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_resume();
         #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_set_speed();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_stop_playback();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_capture_checkpoint();
         #[cfg(feature = "acacia-animation3d")]
@@ -2380,9 +2390,19 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_play as *const () as usize);
     #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_play_owned as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_query_playback as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_release_playback as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_release_playback_owner as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_resume as *const () as usize);
     #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_set_speed as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_stop_playback as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_capture_checkpoint as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
