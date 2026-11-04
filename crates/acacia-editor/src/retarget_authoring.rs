@@ -12,6 +12,7 @@ use crate::state::SkeletonPoseView;
 mod draft;
 pub use draft::{RetargetEditorSession, RetargetEditorSnapshot};
 mod preview;
+pub(crate) use preview::pose_frame;
 pub use preview::{
     RetargetMotionPreview, RetargetPoseFrame, RetargetPosePreview, RetargetPreviewSnapshot,
 };

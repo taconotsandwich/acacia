@@ -441,6 +441,18 @@ params = [
 doc = "Play a montage on the entity's Animator3D. Writes a handle that is valid at once, for a deferred call too."
 
 [[functions]]
+name = "acacia_animator3d_play_montage_authored"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "montage_handle", type = "u64" },
+    { name = "speed", type = "f32" },
+    { name = "owner", type = "u64" },
+    { name = "out", type = "*mut PlaybackHandle" },
+]
+doc = "Play a montage on the entity's Animator3D under the interruption policy authored on it. Writes a handle that is valid at once, for a deferred call too."
+
+[[functions]]
 name = "acacia_animator3d_play_state"
 returns = "StatusCode"
 params = [

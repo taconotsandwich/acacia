@@ -1599,6 +1599,7 @@ acacia_status_code acacia_animator3d_set_root_motion_mode(acacia_entity entity, 
 acacia_status_code acacia_animator3d_get_root_motion_delta(acacia_entity entity, acacia_root_motion_delta* out);
 acacia_status_code acacia_animator3d_is_tag_active(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, uint8_t* out);
 acacia_status_code acacia_animator3d_play_montage(acacia_entity entity, uint64_t montage_handle, float speed, uint64_t owner, uint8_t replacement, uint8_t on_owner_exit, acacia_playback_handle* out);
+acacia_status_code acacia_animator3d_play_montage_authored(acacia_entity entity, uint64_t montage_handle, float speed, uint64_t owner, acacia_playback_handle* out);
 acacia_status_code acacia_animator3d_play_state(acacia_entity entity, uint32_t channel, uint16_t state, float fade, uint8_t curve, uint8_t restart, uint8_t sync, uint64_t owner, acacia_playback_handle* out);
 acacia_status_code acacia_animator3d_then_state(acacia_entity entity, acacia_playback_handle predecessor, uint32_t channel, uint16_t state, float fade, uint8_t curve, float early_fade, uint8_t sync, acacia_playback_handle* out);
 acacia_status_code acacia_animator3d_seek_state(acacia_entity entity, uint32_t channel, uint16_t state, float normalized, uint8_t events);

@@ -22,6 +22,7 @@ use crate::fbik;
 use crate::graph::node::*;
 use crate::graph::parameter::AnimationParameters;
 use crate::ik;
+use crate::montage::SectionExit;
 use crate::motion_matching::async_query::{MotionMatchAsyncQueries, MotionMatchQueryKey};
 use crate::motion_matching::database::MotionDatabase;
 use crate::motion_matching::lod::{MotionMatchLodConfig, effective_query_rate};
@@ -81,6 +82,10 @@ pub struct EvalContext<'a> {
 #[derive(Debug, Clone, Copy)]
 pub struct ActiveMontageSample {
     pub handle: PlaybackHandle,
+    pub montage_id: AssetId,
+    pub section: u16,
+    /// The section a link left this update, which still owes its events.
+    pub left_section: Option<SectionExit>,
     pub clip: ClipSource,
     pub previous_cursor: f32,
     pub cursor: f32,

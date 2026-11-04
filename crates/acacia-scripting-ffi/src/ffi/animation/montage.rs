@@ -64,7 +64,43 @@ pub extern "C" fn acacia_animator3d_play_montage(
     let Some((montage, montage_id)) = resolve_montage_asset(montage_handle) else {
         return invalid_argument("montage asset not loaded or invalid handle");
     };
+    play_montage(entity, montage, montage_id, options, out)
+}
 
+/// Play a montage on the entity's Animator3D under the interruption policy
+/// authored on it. Everything else matches `acacia_animator3d_play_montage`.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_animator3d_play_montage_authored(
+    entity: FfiEntity,
+    montage_handle: u64,
+    speed: f32,
+    owner: u64,
+    out: Out<'_, FfiPlaybackHandle>,
+) -> StatusCode {
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
+    if !speed.is_finite() {
+        return invalid_argument("montage speed must be finite");
+    }
+    let Some((montage, montage_id)) = resolve_montage_asset(montage_handle) else {
+        return invalid_argument("montage asset not loaded or invalid handle");
+    };
+    let options = MontagePlayOptions {
+        speed,
+        owner: PlaybackOwner::from_raw(owner),
+        ..MontagePlayOptions::authored(&montage)
+    };
+    play_montage(entity, montage, montage_id, options, out)
+}
+
+fn play_montage(
+    entity: FfiEntity,
+    montage: Arc<Montage>,
+    montage_id: acacia_core::AssetId,
+    options: MontagePlayOptions,
+    out: Out<'_, FfiPlaybackHandle>,
+) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         return with_animator!(entity, |animator| {
             let handle = animator.issue_playback();

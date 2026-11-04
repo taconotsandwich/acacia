@@ -27,6 +27,7 @@ fn update_clip(
         cursor,
         duration,
         loop_mode,
+        lands: true,
     }])
 }
 

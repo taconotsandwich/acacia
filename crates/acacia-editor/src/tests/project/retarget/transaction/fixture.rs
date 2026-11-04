@@ -2,7 +2,7 @@ use serde_json::json;
 use std::path::{Path, PathBuf};
 
 /// Generated geometry and motion; no external character or animation content.
-pub(super) fn write_rig(directory: &Path, name: &str, rest_y: f32) -> PathBuf {
+pub(crate) fn write_rig(directory: &Path, name: &str, rest_y: f32) -> PathBuf {
     let mut bytes = Vec::new();
     let mut views = Vec::new();
     let mut append = |data: Vec<u8>| {

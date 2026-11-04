@@ -393,6 +393,7 @@ fn an_active_montage_holds_the_start_of_its_next_section() {
         clip_end: 1.0,
         next_section: next_section.map(Into::into),
         speed: 1.0,
+        tags: Vec::new(),
     };
     let instant = BlendParams {
         duration: 0.0,
@@ -409,7 +410,7 @@ fn an_active_montage_holds_the_start_of_its_next_section() {
         blend_out: instant,
         blend_out_trigger: 0.0,
         root_motion: false,
-        tags: Vec::new(),
+        interruption: Default::default(),
     };
     let server = app.world.resource_mut::<AssetServer>();
     let baked = segment(server, ids.clip, next, 0.5);

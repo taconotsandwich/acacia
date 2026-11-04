@@ -121,6 +121,8 @@ pub struct EditorPanelSnapshot {
     /// selected, and during Play.
     #[cfg(feature = "editor-package-acacia-animation3d")]
     pub clip_preview: Option<crate::clip_preview::ClipPreviewSnapshot>,
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    pub montage_panel: Option<crate::montage_authoring::MontageEditorSnapshot>,
     /// Read-only imported skeleton data, including an explicit failure when its
     /// active-target object cannot be read or validated.
     pub skeleton_inspection: Option<super::SkeletonInspectionView>,

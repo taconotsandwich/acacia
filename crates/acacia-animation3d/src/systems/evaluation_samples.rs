@@ -35,18 +35,81 @@ fn resolve_animation_clip_asset(
     None
 }
 
+/// One stretch of a montage section this update covered, for its events.
+struct SampledSection {
+    montage: Arc<Montage>,
+    section: u16,
+    previous_cursor: f32,
+    cursor: f32,
+    lands: bool,
+}
+
+impl SampledSection {
+    fn tag_sample(&self) -> Option<AnimationTagSample<'_>> {
+        let section = self.montage.sections.get(self.section as usize)?;
+        Some(AnimationTagSample {
+            tags: &section.tags,
+            previous_cursor: self.previous_cursor - section.clip_start,
+            cursor: self.cursor - section.clip_start,
+            duration: section.clip_end - section.clip_start,
+            loop_mode: LoopMode::Once,
+            lands: self.lands,
+        })
+    }
+}
+
+/// What each montage covered this update, in slot order so events replay exactly.
+fn collect_sampled_sections(
+    montages: &HashMap<String, Vec<ActiveMontageSample>>,
+    server: &AssetServer,
+    sampled: &mut Vec<SampledSection>,
+) {
+    sampled.clear();
+    let mut slots: Vec<_> = montages
+        .iter()
+        .filter(|(_, samples)| !samples.is_empty())
+        .collect();
+    slots.sort_unstable_by_key(|(slot, _)| *slot);
+    for sample in slots.into_iter().flat_map(|(_, samples)| samples) {
+        let MontageAssetState::Ready(montage) = montage_asset_state(server, sample.montage_id)
+        else {
+            continue;
+        };
+        if let Some(left) = sample.left_section {
+            sampled.push(SampledSection {
+                montage: Arc::clone(&montage),
+                section: left.section,
+                previous_cursor: left.from,
+                cursor: left.to,
+                lands: false,
+            });
+        }
+        sampled.push(SampledSection {
+            montage,
+            section: sample.section,
+            previous_cursor: sample.previous_cursor,
+            cursor: sample.cursor,
+            lands: true,
+        });
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 fn emit_sampled_clip_tag_events(
     animator: &mut Animator3D,
     entity: Entity,
     sampled_clips: &[SampledClipRange],
+    montages: &HashMap<String, Vec<ActiveMontageSample>>,
     asset_server: Option<&AssetServer>,
     tag_events: Option<&mut EventWriter<'_, AnimationTagEvent>>,
     sampled_assets: &mut Vec<(Arc<AnimationClip3D>, f32, f32)>,
+    sampled_sections: &mut Vec<SampledSection>,
 ) {
     sampled_assets.clear();
     let Some(server) = asset_server else {
         return;
     };
+    collect_sampled_sections(montages, server, sampled_sections);
 
     for range in sampled_clips {
         let Some(clip) = resolve_animation_clip_asset(server, range.clip_id) else {
@@ -55,19 +118,23 @@ fn emit_sampled_clip_tag_events(
         sampled_assets.push((clip.clone(), range.cursor, range.previous_cursor));
     }
 
-    let events = animator
-        .tag_tracker_mut()
-        .update_many(
-            sampled_assets
-                .iter()
-                .map(|(clip, cursor, previous_cursor)| AnimationTagSample {
-                    tags: &clip.tags,
-                    previous_cursor: *previous_cursor,
-                    cursor: *cursor,
-                    duration: clip.duration,
-                    loop_mode: clip.loop_mode,
-                }),
-        );
+    let events = animator.tag_tracker_mut().update_many(
+        sampled_assets
+            .iter()
+            .map(|(clip, cursor, previous_cursor)| AnimationTagSample {
+                tags: &clip.tags,
+                previous_cursor: *previous_cursor,
+                cursor: *cursor,
+                duration: clip.duration,
+                loop_mode: clip.loop_mode,
+                lands: true,
+            })
+            .chain(
+                sampled_sections
+                    .iter()
+                    .filter_map(SampledSection::tag_sample),
+            ),
+    );
 
     if let Some(writer) = tag_events {
         for (tag_name, event_type, payload) in events {

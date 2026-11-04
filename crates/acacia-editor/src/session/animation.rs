@@ -2,6 +2,8 @@ use super::{EditorCommandResult, EditorProjectError, EditorRefreshHint, EditorSe
 
 #[path = "animation/clip_preview.rs"]
 mod clip_preview;
+#[path = "animation/montage.rs"]
+mod montage;
 #[path = "animation/retarget.rs"]
 mod retarget;
 

@@ -334,17 +334,19 @@ fn advance_instance(
     dt: f32,
     montage: &Montage,
 ) -> Option<ActiveMontageSample> {
-    let previous_section = instance.current_section;
     let previous_cursor = instance.cursor;
-    instance.tick(dt, montage);
+    let left_section = instance.tick(dt, montage);
     if instance.is_finished() {
         return None;
     }
     let section = montage.sections.get(instance.current_section as usize)?;
     Some(ActiveMontageSample {
         handle: instance.handle,
+        montage_id: instance.montage_id,
+        section: instance.current_section,
+        left_section,
         clip: section.clip,
-        previous_cursor: if previous_section == instance.current_section {
+        previous_cursor: if left_section.is_none() {
             previous_cursor
         } else {
             section.entry_cursor(instance.speed)

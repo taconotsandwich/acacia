@@ -104,6 +104,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
             (
                 "acacia-editor-ui",
                 "integration",
+                "montage",
+                "+editor-package-acacia-animation3d",
+            ),
+            (
+                "acacia-editor-ui",
+                "integration",
                 "skeletal_clip",
                 "+editor-package-acacia-animation3d",
             ),

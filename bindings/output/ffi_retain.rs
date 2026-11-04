@@ -92,6 +92,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_play_montage();
         #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_play_montage_authored();
+        #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_play_state();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_query_playback();
@@ -2445,6 +2447,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_animator3d_parameter_kind as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_play_montage as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_play_montage_authored as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_play_state as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]

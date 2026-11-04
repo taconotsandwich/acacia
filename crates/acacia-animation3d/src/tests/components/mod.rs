@@ -23,6 +23,7 @@ fn make_montage() -> Montage {
             clip_end: 2.0,
             next_section: None,
             speed: 1.0,
+            tags: Vec::new(),
         }],
         duration: 2.0,
         blend_in: BlendParams {
@@ -35,7 +36,7 @@ fn make_montage() -> Montage {
         },
         blend_out_trigger: 0.0,
         root_motion: false,
-        tags: vec![],
+        interruption: Default::default(),
     }
 }
 
@@ -199,6 +200,7 @@ fn test_animator_tag_active() {
             cursor: 0.5,
             duration: 2.0,
             loop_mode: crate::clip::LoopMode::Once,
+            lands: true,
         }]);
 
     assert!(animator.is_tag_active("attack"));

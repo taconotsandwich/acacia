@@ -84,31 +84,41 @@ pub(crate) fn read_retarget_preview(
     RetargetMotionPreview::new(document, source, destination, clip)
 }
 
-fn read_imported<T: Asset + serde::de::DeserializeOwned>(
+/// The bytes of an imported asset, checked to be of the type it is asked for.
+pub(super) fn read_imported_bytes<T: Asset, E: From<EditorProjectError>>(
     store: &ProjectImportStore,
     target: &ImportTarget,
     id: AssetId,
-) -> Result<T, RetargetAuthoringError> {
+    unreadable: fn(String) -> E,
+) -> Result<Vec<u8>, E> {
     let output = store
         .manifest(target)
         .and_then(|manifest| manifest.output(id))
         .ok_or_else(|| {
-            RetargetAuthoringError::Source(format!(
+            unreadable(format!(
                 "asset {id} has no imported output for {}",
                 target.cache_key()
             ))
         })?;
     if output.type_name != T::TYPE_NAME {
-        return Err(RetargetAuthoringError::Source(format!(
+        return Err(unreadable(format!(
             "asset {id} is {}, expected {}",
             output.type_name,
             T::TYPE_NAME
         )));
     }
-    let bytes = store
+    store
         .read_output(target, id)
         .map_err(EditorProjectError::from)?
-        .ok_or_else(|| RetargetAuthoringError::Source(format!("asset {id} is unavailable")))?;
+        .ok_or_else(|| unreadable(format!("asset {id} is unavailable")))
+}
+
+fn read_imported<T: Asset + serde::de::DeserializeOwned>(
+    store: &ProjectImportStore,
+    target: &ImportTarget,
+    id: AssetId,
+) -> Result<T, RetargetAuthoringError> {
+    let bytes = read_imported_bytes::<T, _>(store, target, id, RetargetAuthoringError::Source)?;
     acacia_animation3d::asset_codec::decode(&bytes).map_err(|error| {
         RetargetAuthoringError::Source(format!("cannot decode asset {id}: {error}"))
     })

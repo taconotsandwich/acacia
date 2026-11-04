@@ -279,7 +279,7 @@ pub unsafe extern "C" fn acacia_animator3d_is_tag_active(
 pub(crate) mod montage;
 pub use montage::{
     acacia_animator3d_is_montage_active, acacia_animator3d_montage_jump,
-    acacia_animator3d_play_montage,
+    acacia_animator3d_play_montage, acacia_animator3d_play_montage_authored,
 };
 
 mod playback;

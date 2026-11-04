@@ -19,6 +19,8 @@ pub mod graph_authoring;
 mod history;
 pub mod host;
 pub mod material_fields;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+pub mod montage_authoring;
 pub mod panels;
 pub mod play;
 pub mod presentation;

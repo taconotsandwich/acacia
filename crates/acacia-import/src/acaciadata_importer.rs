@@ -51,6 +51,7 @@ impl AcaciaDataImporter {
         typed.insert(animation_clips::sprite_animation_clip(animation2d_enabled));
         typed.insert(animation_clips::animation_clip_3d(animation3d_enabled));
         typed.insert(retarget::retarget_map(animation3d_enabled));
+        typed.insert(montage::montage(animation3d_enabled));
         typed.insert(motion_database::motion_database(animation3d_enabled));
         typed.insert(Arc::new(timeline::TimelineImporter));
         #[cfg(feature = "acacia-graph")]
@@ -141,6 +142,7 @@ mod animation_clips;
 mod authored_enum;
 mod lighting;
 mod materials;
+mod montage;
 mod motion_database;
 mod registry;
 mod retarget;

@@ -191,6 +191,7 @@ impl EditorState {
             retarget_panel: None,
             #[cfg(feature = "editor-package-acacia-animation3d")]
             clip_preview: None,
+            montage_panel: None,
             skeleton_inspection: None,
             inspector_skeleton_inspection: None,
             can_redo: self.history.can_redo(),

@@ -20,6 +20,7 @@ fn section(name: &str, next: Option<&str>) -> MontageSection {
         clip_end: 1.0,
         next_section: next.map(str::to_string),
         speed: 1.0,
+        tags: Vec::new(),
     }
 }
 
@@ -32,7 +33,7 @@ fn montage_on(slot: &str, blend_in: f32, blend_out: f32) -> Montage {
         blend_out: blend(blend_out),
         blend_out_trigger: 0.0,
         root_motion: false,
-        tags: Vec::new(),
+        interruption: Default::default(),
     }
 }
 

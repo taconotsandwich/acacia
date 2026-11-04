@@ -1,6 +1,7 @@
 <html><head><style>
 .retarget-panel { display: flex; flex-direction: column; flex-shrink: 0; max-height: 100%; overflow-y: auto; gap: 4px; padding: 6px; }
 .retarget-row { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; gap: 4px; min-height: 26px; }
+.retarget-new { flex-basis: 0; flex-grow: 1; min-width: 0; }
 .retarget-row input { min-width: 40px; flex-basis: 0; flex-grow: 1; }
 .retarget-row .flat-button { min-width: 24px; min-height: 22px; padding: 0 6px; }
 .retarget-asset { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -19,10 +20,12 @@
     </div>
   </div>
 </ui-template>
+<ui-component name="retarget-new">
+  <div class="retarget-row retarget-new" data-bind-visible="retarget-closed"><input id="retarget-create-name" placeholder="Retarget map name" data-bind-value="retarget-create-name"><button id="retarget-create" class="flat-button" data-action="retarget-create" focusable="false">Create retarget map</button><button id="retarget-open" class="flat-button" data-action="retarget-open" data-bind-visible="retarget-selected" focusable="false">Open selected map</button></div>
+</ui-component>
 <ui-component name="retarget-panel">
-  <div class="retarget-panel">
-    <div class="retarget-row" data-bind-visible="retarget-closed"><input id="retarget-create-name" placeholder="Retarget map name" data-bind-value="retarget-create-name"><button id="retarget-create" class="flat-button" data-action="retarget-create" focusable="false">Create retarget map</button><button id="retarget-open" class="flat-button" data-action="retarget-open" data-bind-visible="retarget-selected" focusable="false">Open selected map</button></div>
-    <div data-bind-visible="retarget-open">
+  <div class="retarget-panel" data-bind-visible="retarget-open">
+    <div>
       <label data-bind-text="retarget-name"></label>
       <div class="retarget-row">
         <button id="retarget-apply" class="flat-button" data-action="retarget-apply" data-bind-enabled="retarget-apply" focusable="false">Apply</button>

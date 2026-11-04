@@ -355,6 +355,7 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
             clip_end: 1.0,
             next_section: None,
             speed: 1.0,
+            tags: Vec::new(),
         }],
         duration: 1.0,
         blend_in: BlendParams {
@@ -367,7 +368,7 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
         },
         blend_out_trigger: 0.0,
         root_motion: true,
-        tags: Vec::new(),
+        interruption: Default::default(),
     };
 
     let mut server = AssetServer::new();

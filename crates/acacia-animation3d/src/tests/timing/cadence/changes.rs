@@ -97,13 +97,14 @@ fn montage(ids: SceneIds) -> Montage {
             clip_end: 0.9,
             next_section: None,
             speed: 1.0,
+            tags: Vec::new(),
         }],
         duration: 0.7,
         blend_in: instant,
         blend_out: instant,
         blend_out_trigger: 0.0,
         root_motion: false,
-        tags: Vec::new(),
+        interruption: Default::default(),
     }
 }
 

@@ -67,6 +67,9 @@ pub struct AnimationTagSample<'a> {
     pub cursor: f32,
     pub duration: f32,
     pub loop_mode: LoopMode,
+    /// False when this update left the clip: it still crosses points on the way
+    /// out but lands on no range.
+    pub lands: bool,
 }
 
 impl AnimationTagSample<'_> {
@@ -146,7 +149,7 @@ impl ActiveTagTracker {
                         events.push((tag.name.clone(), TagEventType::Enter, tag.payload.clone()));
                         events.push((tag.name.clone(), TagEventType::Exit, tag.payload.clone()));
                     }
-                } else {
+                } else if sample.lands {
                     let time = sample.loop_mode.wrap(sample.cursor, sample.duration);
                     if tag.start_time <= time && time < tag.end_time {
                         now_active.insert(tag.name.clone(), tag.payload.clone());

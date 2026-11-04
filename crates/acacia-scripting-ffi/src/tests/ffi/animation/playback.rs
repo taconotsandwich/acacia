@@ -1,7 +1,9 @@
 use acacia_animation3d::ParameterLayout;
-use acacia_animation3d::montage::{BlendCurve, BlendParams, Montage, MontageSection};
+use acacia_animation3d::montage::{
+    BlendCurve, BlendParams, Montage, MontageSection, SlotReplacement,
+};
 use acacia_binary::typed_payload;
-use acacia_core::playback::{PlaybackContribution, PlaybackResult};
+use acacia_core::playback::{PlaybackContribution, PlaybackResult, PlaybackStop};
 use acacia_core::{Asset, AssetId};
 use acacia_ecs::World;
 use acacia_loader::handle::UntypedHandle;
@@ -46,6 +48,7 @@ fn montage_asset() -> Montage {
         clip_end: 1.0,
         next_section: next.map(str::to_string),
         speed: 1.0,
+        tags: Vec::new(),
     };
     Montage {
         slot: "UpperBody".to_string(),
@@ -55,11 +58,15 @@ fn montage_asset() -> Montage {
         blend_out: blend(0.5),
         blend_out_trigger: 0.0,
         root_motion: false,
-        tags: Vec::new(),
+        interruption: Default::default(),
     }
 }
 
 fn scene() -> Scene {
+    scene_of(montage_asset())
+}
+
+fn scene_of(asset: Montage) -> Scene {
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("speed".into(), 0);
     layout.bool_names.insert("armed".into(), 0);
@@ -76,8 +83,7 @@ fn scene() -> Scene {
          keys = [\"project://assets/montage.acaciadata\"]\n"
     );
     server.add_catalog(TomlCatalog::from_toml(&catalog).unwrap());
-    let bytes =
-        typed_payload::encode(Montage::TYPE_NAME, &montage_asset()).expect("encode montage");
+    let bytes = typed_payload::encode(Montage::TYPE_NAME, &asset).expect("encode montage");
     let handle = server.load_from_bytes::<Montage>(id, &bytes);
     server.process_dependencies();
     assert_eq!(handle.state(), HandleState::Loaded);
@@ -119,6 +125,19 @@ impl Scene {
 
     fn play(&self, replacement: u8) -> FfiPlaybackHandle {
         self.play_as(NO_OWNER, replacement, STOP_FADE)
+    }
+
+    fn play_authored(&self, owner: u64) -> FfiPlaybackHandle {
+        let mut out = FfiPlaybackHandle { id: u64::MAX };
+        let status = acacia_animator3d_play_montage_authored(
+            self.ffi(),
+            self.montage,
+            1.0,
+            owner,
+            Out::from(&mut out),
+        );
+        assert_eq!(status, StatusCode::Ok);
+        out
     }
 
     fn query(&self, handle: FfiPlaybackHandle) -> (u8, u8) {
@@ -214,6 +233,46 @@ fn deferred_plays_keep_their_own_handles_in_call_order() {
     assert_eq!(scene.query(first), (INTERRUPTED, OUTGOING));
     assert_eq!(scene.query(second), (ACTIVE, SHOWN));
     assert_eq!(scene.query(refused), (REJECTED, NONE));
+}
+
+#[test]
+fn a_play_naming_no_policy_takes_the_one_authored_on_the_montage() {
+    for (replacement, held, incoming) in [
+        (SlotReplacement::Reject, (ACTIVE, SHOWN), (REJECTED, NONE)),
+        (
+            SlotReplacement::BlendOut,
+            (INTERRUPTED, OUTGOING),
+            (ACTIVE, SHOWN),
+        ),
+        (SlotReplacement::Cut, (INTERRUPTED, NONE), (ACTIVE, SHOWN)),
+    ] {
+        let mut asset = montage_asset();
+        asset.interruption.replacement = replacement;
+        let scene = scene_of(asset);
+        let first = scene.play_authored(NO_OWNER);
+        let second = scene.play_authored(NO_OWNER);
+        assert_eq!(scene.query(first), held, "{replacement:?}");
+        assert_eq!(scene.query(second), incoming, "{replacement:?}");
+    }
+}
+
+#[test]
+fn an_owner_ending_stops_its_playback_as_the_montage_authored() {
+    for (on_owner_exit, outgoing) in [(PlaybackStop::BlendOut, 1), (PlaybackStop::Immediate, 0)] {
+        let mut asset = montage_asset();
+        asset.interruption.on_owner_exit = on_owner_exit;
+        let mut scene = scene_of(asset);
+        scene.play_authored(7);
+        assert_eq!(
+            acacia_animator3d_release_playback_owner(scene.ffi(), 7),
+            StatusCode::Ok
+        );
+        assert!(!scene.animator(|animator| animator.is_montage_active("UpperBody")));
+        assert_eq!(
+            scene.animator(|animator| animator.outgoing_montages().len()),
+            outgoing
+        );
+    }
 }
 
 #[test]

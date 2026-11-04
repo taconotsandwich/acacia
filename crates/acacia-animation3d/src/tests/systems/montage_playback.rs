@@ -18,6 +18,7 @@ fn one_section_montage(clip: AssetId, blend_in: f32, blend_out: f32) -> Montage 
             clip_end: 1.0,
             next_section: None,
             speed: 1.0,
+            tags: Vec::new(),
         }],
         duration: 1.0,
         blend_in: BlendParams {
@@ -30,7 +31,7 @@ fn one_section_montage(clip: AssetId, blend_in: f32, blend_out: f32) -> Montage 
         },
         blend_out_trigger: 0.0,
         root_motion: false,
-        tags: Vec::new(),
+        interruption: Default::default(),
     }
 }
 

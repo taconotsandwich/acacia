@@ -143,11 +143,47 @@ public sealed partial class Animator3D
                 NativeMethods.acacia_animator3d_play_montage(
                     Entity.Inner, handle, speed, owner.Id, (byte)replacement, (byte)onOwnerExit, (nint)(&result)),
                 "Montage play failed");
-            var playback = new PlaybackHandle(result.Id);
-            if (!playback.IsValid)
-                throw new InvalidOperationException("Montage play returned an invalid handle.");
-            return new AnimationPlayback(this, playback);
+            return MontagePlayback(result);
         }
+    }
+
+    /// <summary>
+    /// Play a montage under the interruption policy authored on it: what happens to a
+    /// montage already holding the slot, and how this one leaves when its owner is released.
+    /// The montage asset must already be loaded. The playback is valid at once, also from a
+    /// behaviour whose commands apply later.
+    /// </summary>
+    /// <param name="montage">Loaded montage asset.</param>
+    /// <param name="speed">Playback speed multiplier; negative plays backwards.</param>
+    /// <param name="owner">Who is running this montage, if anyone.</param>
+    public AnimationPlayback PlayMontage(
+        AssetHandle<MontageAsset> montage,
+        float speed = 1f,
+        PlaybackOwner owner = default)
+    {
+        ArgumentNullException.ThrowIfNull(montage);
+        AnimationGraph.RequireFinite(speed, nameof(speed));
+        var handle = montage.Handle;
+        if (handle == 0)
+            throw new InvalidOperationException($"Montage asset '{montage.Ref}' is not loaded.");
+
+        unsafe
+        {
+            FfiPlaybackHandle result;
+            ThrowIfFailed(
+                NativeMethods.acacia_animator3d_play_montage_authored(
+                    Entity.Inner, handle, speed, owner.Id, (nint)(&result)),
+                "Montage play failed");
+            return MontagePlayback(result);
+        }
+    }
+
+    private AnimationPlayback MontagePlayback(FfiPlaybackHandle result)
+    {
+        var playback = new PlaybackHandle(result.Id);
+        if (!playback.IsValid)
+            throw new InvalidOperationException("Montage play returned an invalid handle.");
+        return new AnimationPlayback(this, playback);
     }
 
     /// <summary>Check if a montage holds the given slot. One that is only fading does not.</summary>

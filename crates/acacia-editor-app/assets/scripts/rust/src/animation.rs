@@ -11,6 +11,8 @@ use crate::{
 #[cfg(feature = "editor-package-acacia-animation3d")]
 mod clip;
 mod editing;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+mod montage;
 mod presentation;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 mod retarget;
@@ -35,6 +37,11 @@ pub struct Animation {
     retarget: retarget::Retarget,
     #[cfg(feature = "editor-package-acacia-animation3d")]
     clip: clip::ClipPlayback,
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    montage: montage::MontagePanel,
+    /// The create row stays folded away: this panel can be 184 pixels tall, and
+    /// the lanes need that room more often than the row does.
+    new_open: bool,
 }
 
 impl Animation {
@@ -44,7 +51,10 @@ impl Animation {
 
     pub fn cancel(&mut self, session: &SessionHandle) -> bool {
         #[cfg(feature = "editor-package-acacia-animation3d")]
-        self.retarget.cancel();
+        {
+            self.retarget.cancel();
+            self.montage.cancel();
+        }
         let active = self.capture.take().is_some();
         self.editing.cancel(&session.read().snapshot) || active
     }
@@ -137,12 +147,22 @@ impl Animation {
         event: &UiActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
+        if event.authored_id() == "animation-new" {
+            if event.what() == (UiEventId::Command, UiEventPhase::End) {
+                self.new_open = !self.new_open;
+            }
+            return Some(Ok(()));
+        }
         #[cfg(feature = "editor-package-acacia-animation3d")]
         if let Some(result) = self.retarget.handle(event, session) {
             return Some(result);
         }
         #[cfg(feature = "editor-package-acacia-animation3d")]
         if let Some(result) = clip::ClipPlayback::handle(event, session) {
+            return Some(result);
+        }
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        if let Some(result) = self.montage.handle(event, session) {
             return Some(result);
         }
         if !event.authored_id().starts_with("animation-") {

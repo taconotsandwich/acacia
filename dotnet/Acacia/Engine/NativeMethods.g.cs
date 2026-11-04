@@ -979,6 +979,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    /// <summary>Play a montage on the entity's Animator3D under the interruption policy authored on it. Writes a handle that is valid at once, for a deferred call too.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_play_montage_authored")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator3d_play_montage_authored_native(Entity entity, ulong montage_handle, float speed, ulong owner, IntPtr @out);
+
+    internal static StatusCode acacia_animator3d_play_montage_authored(Entity entity, ulong montage_handle, float speed, ulong owner, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_play_montage_authored_native(entity, montage_handle, speed, owner, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_play_montage_authored_native(entity, montage_handle, speed, owner, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_play_montage_authored", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     /// <summary>Ask a playback channel node to show one of its states, when it next evaluates. Writes a handle that is valid at once.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_play_state")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

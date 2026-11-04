@@ -167,9 +167,12 @@ fn clips_blend_spaces_and_montages_retarget_before_blending() {
         "upper".into(),
         vec![ActiveMontageSample {
             handle: acacia_core::playback::PlaybackHandle::from_raw(1),
+            montage_id: acacia_core::AssetId::NIL,
+            section: 0,
             clip,
             previous_cursor: 0.0,
             cursor: 0.5,
+            left_section: None,
             weight: 1.0,
             root_motion: true,
         }],

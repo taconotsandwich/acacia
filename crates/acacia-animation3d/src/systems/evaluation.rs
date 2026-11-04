@@ -397,9 +397,11 @@ fn evaluate_single_entity_with_runtime(
         animator,
         entity,
         &eval_result.sampled_clips,
+        &scratch.active_montages,
         options.asset_server,
         tag_events,
         &mut scratch.sampled_assets,
+        &mut scratch.sampled_sections,
     );
     apply_sampled_clip_morph_tracks(
         targets.morph_weights,

@@ -111,7 +111,7 @@ fn empty_montage() -> Montage {
         blend_out: blend,
         blend_out_trigger: 0.0,
         root_motion: false,
-        tags: Vec::new(),
+        interruption: Default::default(),
     }
 }
 

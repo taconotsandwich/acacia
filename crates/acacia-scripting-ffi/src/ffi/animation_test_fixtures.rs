@@ -313,13 +313,14 @@ pub unsafe extern "C" fn acacia_test_animation_load_montage(
             clip_end: seconds,
             next_section: None,
             speed: 1.0,
+            tags: Vec::new(),
         }],
         duration: seconds,
         blend_in: blend(0.0),
         blend_out: blend(0.0),
         blend_out_trigger: 0.0,
         root_motion: false,
-        tags: Vec::new(),
+        interruption: Default::default(),
     };
     load_payload(&montage, out_id)
 }

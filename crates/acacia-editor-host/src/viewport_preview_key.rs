@@ -49,6 +49,15 @@ pub enum ViewportPreviewKey {
         revision: u64,
         selected: Option<usize>,
     },
+    #[cfg(all(
+        feature = "editor-package-acacia-animation3d",
+        feature = "editor-package-acacia-editor"
+    ))]
+    Montage {
+        asset_id: acacia_core::AssetId,
+        draft_revision: u64,
+        preview_revision: u64,
+    },
     #[cfg(feature = "editor-package-acacia-ui")]
     UiDocument {
         asset_id: String,
@@ -89,6 +98,13 @@ impl ViewportPreviewKey {
                     && source_skeleton == old_source
                     && target_skeleton == old_target
             }
+            (
+                Self::Montage { asset_id, .. },
+                Some(Self::Montage {
+                    asset_id: old_asset,
+                    ..
+                }),
+            ) => asset_id == old_asset,
             _ => false,
         }
     }

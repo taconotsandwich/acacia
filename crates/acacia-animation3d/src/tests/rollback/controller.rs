@@ -166,7 +166,7 @@ fn fixture() -> Fixture {
         slot: "overlay".into(),
         duration: 5.0,
         root_motion: true,
-        tags: vec![],
+        interruption: Default::default(),
         blend_in: BlendParams {
             duration: 0.4,
             curve: BlendCurve::Linear,
@@ -183,6 +183,7 @@ fn fixture() -> Fixture {
             clip_end: 3.0,
             next_section: Some("loop".into()),
             speed: 1.0,
+            tags: Vec::new(),
         }],
     };
     crate::test_assets::load(&mut server, montage_id, &montage);
@@ -520,6 +521,7 @@ fn canonical_maps_and_tag_events_ignore_insertion_order() {
             cursor: 0.5,
             duration: 1.0,
             loop_mode: crate::clip::LoopMode::Once,
+            lands: true,
         }
     }
     let a = first.tags.update_many([sample(&tags(false))]);

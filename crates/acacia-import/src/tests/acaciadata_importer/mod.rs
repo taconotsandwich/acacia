@@ -18,6 +18,8 @@ mod authored_values;
 #[cfg(feature = "acacia-animation3d")]
 mod clip_compression;
 #[cfg(feature = "acacia-animation3d")]
+mod montage;
+#[cfg(feature = "acacia-animation3d")]
 mod motion_database;
 #[cfg(feature = "acacia-animation3d")]
 mod retarget;

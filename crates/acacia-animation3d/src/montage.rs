@@ -7,6 +7,13 @@ use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use crate::clip_source::ClipSource;
 use crate::tags::AnimationTag;
 
+#[path = "montage/source.rs"]
+mod source;
+pub use source::{
+    InvalidMontage, MontageDescriptor, MontageEventDescriptor, MontageSectionDescriptor,
+    MontageSource,
+};
+
 // ---------------------------------------------------------------------------
 // BlendCurve
 // ---------------------------------------------------------------------------
@@ -54,7 +61,7 @@ impl BlendCurve {
 // BlendParams
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct BlendParams {
     pub duration: f32,
     pub curve: BlendCurve,
@@ -72,6 +79,9 @@ pub struct MontageSection {
     pub clip_end: f32,
     pub next_section: Option<String>,
     pub speed: f32,
+    /// Events on this section. Times count clip seconds from `clip_start`, so an
+    /// event stays with its section however the sections are retimed or relinked.
+    pub tags: Vec<AnimationTag>,
 }
 
 // ---------------------------------------------------------------------------
@@ -100,7 +110,7 @@ pub struct Montage {
     /// How many seconds before the *end* of the last section blend-out begins.
     pub blend_out_trigger: f32,
     pub root_motion: bool,
-    pub tags: Vec<AnimationTag>,
+    pub interruption: MontageInterruption,
 }
 
 impl acacia_core::Resource for Montage {}
@@ -165,8 +175,9 @@ impl Montage {
 // Playback requests
 // ---------------------------------------------------------------------------
 
-/// What a new montage does to the playback already holding its slot. The caller
-/// always chooses: replacing a playback is never an accident.
+/// What a new montage does to the playback already holding its slot. Every play
+/// names one, or takes the one authored on the montage: replacing a playback is
+/// never an accident.
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SlotReplacement {
@@ -185,6 +196,25 @@ impl SlotReplacement {
             1 => Some(Self::BlendOut),
             2 => Some(Self::Cut),
             _ => None,
+        }
+    }
+}
+
+/// How a montage leaves and takes a slot unless its caller says otherwise.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MontageInterruption {
+    /// What this montage does to the playback already holding its slot.
+    pub replacement: SlotReplacement,
+    /// How this montage leaves the pose when its owner is released.
+    pub on_owner_exit: PlaybackStop,
+}
+
+impl Default for MontageInterruption {
+    fn default() -> Self {
+        Self {
+            replacement: SlotReplacement::BlendOut,
+            on_owner_exit: PlaybackStop::BlendOut,
         }
     }
 }
@@ -208,6 +238,14 @@ impl MontagePlayOptions {
             on_owner_exit: PlaybackStop::BlendOut,
         }
     }
+
+    /// Normal speed and no owner, under the policy authored on the montage.
+    pub fn authored(montage: &Montage) -> Self {
+        Self {
+            on_owner_exit: montage.interruption.on_owner_exit,
+            ..Self::new(montage.interruption.replacement)
+        }
+    }
 }
 
 /// What a playback that named a section it does not have, or that holds no
@@ -223,6 +261,14 @@ pub enum MontageSectionError {
 // ---------------------------------------------------------------------------
 // MontageInstance (per-entity, per-slot runtime state)
 // ---------------------------------------------------------------------------
+
+/// A section a link left during one tick, and the stretch of it the tick covered.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SectionExit {
+    pub section: u16,
+    pub from: f32,
+    pub to: f32,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MontageInstance {
@@ -275,22 +321,23 @@ impl MontageInstance {
 
     /// Advance the montage by `dt`. Handles section transitions and
     /// blend-in / blend-out weight ramping. Sections end in the direction the
-    /// cursor travels, during a blend-in too.
-    pub fn tick(&mut self, dt: f32, montage: &Montage) {
+    /// cursor travels, during a blend-in too. Returns the section a link left.
+    pub fn tick(&mut self, dt: f32, montage: &Montage) -> Option<SectionExit> {
         if self.phase == MontagePhase::Finished {
-            return;
+            return None;
         }
 
         let section = match montage.sections.get(self.current_section as usize) {
             Some(s) => s,
             None => {
                 self.phase = MontagePhase::Finished;
-                return;
+                return None;
             }
         };
 
         // Advance playback cursor.
         let rate = self.speed * section.speed;
+        let from = self.cursor;
         self.cursor += dt * rate;
 
         match self.phase {
@@ -309,9 +356,9 @@ impl MontageInstance {
                     self.blend_weight = 1.0;
                     self.phase = MontagePhase::Playing;
                 }
-                self.follow_sections(montage, section, rate);
+                self.follow_sections(montage, section, rate, from)
             }
-            MontagePhase::Playing => self.follow_sections(montage, section, rate),
+            MontagePhase::Playing => self.follow_sections(montage, section, rate, from),
             MontagePhase::BlendOut => {
                 self.cursor = self.cursor.clamp(section.clip_start, section.clip_end);
                 let blend_dur = montage.blend_out.duration;
@@ -328,8 +375,9 @@ impl MontageInstance {
                     self.blend_weight = 0.0;
                     self.phase = MontagePhase::Finished;
                 }
+                None
             }
-            MontagePhase::Finished => {}
+            MontagePhase::Finished => None,
         }
     }
 
@@ -380,7 +428,13 @@ impl MontageInstance {
         matches!(self.phase, MontagePhase::BlendOut | MontagePhase::Finished)
     }
 
-    fn follow_sections(&mut self, montage: &Montage, section: &MontageSection, rate: f32) {
+    fn follow_sections(
+        &mut self,
+        montage: &Montage,
+        section: &MontageSection,
+        rate: f32,
+        from: f32,
+    ) -> Option<SectionExit> {
         let reverse = rate < 0.0;
         let ended = if reverse {
             self.cursor <= section.clip_start
@@ -394,8 +448,18 @@ impl MontageInstance {
             .flatten();
         match next {
             Some(next_idx) if ended => {
+                let left = self.current_section;
                 self.current_section = next_idx;
                 self.cursor = montage.sections[next_idx as usize].entry_cursor(self.speed);
+                return Some(SectionExit {
+                    section: left,
+                    from,
+                    to: if reverse {
+                        section.clip_start
+                    } else {
+                        section.clip_end
+                    },
+                });
             }
             Some(_) => {}
             None if ended => self.begin_blend_out(montage),
@@ -410,6 +474,7 @@ impl MontageInstance {
                 }
             }
         }
+        None
     }
 
     fn begin_blend_out(&mut self, montage: &Montage) {

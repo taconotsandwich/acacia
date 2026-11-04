@@ -37,6 +37,7 @@ pub fn asset_kind_icon(kind: &str) -> &'static str {
         // stays generic (no clean glyph).
         "acacia.animation2d.spriteanimationclip"
         | "acacia.animation3d.animationclip3d"
+        | "acacia.animation3d.montage"
         | "TimelineAsset" => "film",
         // Video clips.
         "acacia.video.videoclip" => "video-camera",

@@ -6,6 +6,7 @@ pub mod assets;
 pub mod build;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 pub mod clip_preview;
+pub mod montage;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 pub mod retarget;
 mod views;

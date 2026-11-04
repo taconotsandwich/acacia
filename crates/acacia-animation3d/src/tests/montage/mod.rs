@@ -20,6 +20,7 @@ fn test_montage(blend_in_dur: f32, blend_out_dur: f32) -> Montage {
                 clip_end: 1.0,
                 next_section: Some("Strike".to_string()),
                 speed: 1.0,
+                tags: Vec::new(),
             },
             MontageSection {
                 name: "Strike".to_string(),
@@ -28,6 +29,7 @@ fn test_montage(blend_in_dur: f32, blend_out_dur: f32) -> Montage {
                 clip_end: 2.0,
                 next_section: Some("Recover".to_string()),
                 speed: 1.0,
+                tags: Vec::new(),
             },
             MontageSection {
                 name: "Recover".to_string(),
@@ -36,6 +38,7 @@ fn test_montage(blend_in_dur: f32, blend_out_dur: f32) -> Montage {
                 clip_end: 3.0,
                 next_section: None,
                 speed: 1.0,
+                tags: Vec::new(),
             },
         ],
         duration: 3.0,
@@ -49,7 +52,7 @@ fn test_montage(blend_in_dur: f32, blend_out_dur: f32) -> Montage {
         },
         blend_out_trigger: 0.5,
         root_motion: false,
-        tags: vec![],
+        interruption: Default::default(),
     }
 }
 

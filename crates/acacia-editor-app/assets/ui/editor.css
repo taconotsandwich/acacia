@@ -475,6 +475,7 @@ toggle#field-toggle::before { width: 6px; height: 6px; }
 .timeline-transport label { min-width: 0; white-space: nowrap; overflow: hidden; }
 .timeline-duration { flex-grow: 1; color: #9a9a9a; }
 .timeline-counts { color: #9a9a9a; }
+.animation-new { display: flex; flex-direction: row; flex-shrink: 0; gap: 8px; padding: 0 6px; }
 .animation-toolbar { display: flex; align-items: center; height: 26px; flex-shrink: 0; padding: 0 8px; gap: 6px; background-color: #111111; }
 .animation-toolbar label { color: #9a9a9a; overflow: hidden; white-space: nowrap; }
 .animation-toolbar .flat-button { height: 22px; padding: 0 6px; font-size: 11px; flex-shrink: 0; max-width: 200px; }
@@ -491,7 +492,7 @@ toggle#field-toggle::before { width: 6px; height: 6px; }
 .animation-tick label { position: absolute; left: 5px; height: 100%; width: 72px; color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; }
 .animation-tick.end label { left: -77px; text-align: right; }
 #animation-marker { position: absolute; top: 3px; width: 9px; height: 9px; border-radius: 1px; background-color: #ffffff; pointer-events: none; }
-.animation-lanes-host { position: relative; flex-grow: 1; min-height: 0; overflow: hidden; }
+.animation-lanes-host { position: relative; flex-basis: 0; flex-grow: 2; min-height: 0; overflow: hidden; }
 #animation-lanes, #animation-keys { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: box-none; }
 .animation-lane { position: absolute; left: 0; width: 100%; height: 32px; border-bottom-width: 1px; border-color: #202020; pointer-events: none; }
 .animation-property { display: flex; flex-direction: column; justify-content: flex-start; width: 240px; height: 100%; padding: 0 2px 0 8px; background-color: #111111; border-right-width: 1px; border-color: #343434; }
@@ -509,11 +510,11 @@ toggle#field-toggle::before { width: 6px; height: 6px; }
 .animation-key-hit { position: absolute; left: -11px; top: -16px; width: 22px; height: 32px; padding: 0; background-color: transparent; color: transparent; overflow: hidden; white-space: nowrap; }
 .animation-key-hit:hover, .animation-key-hit:active { background-color: transparent; }
 .animation-lanes-host > .empty-state { pointer-events: none; }
-.animation-transport { display: flex; align-items: center; height: 28px; flex-shrink: 0; padding: 0 8px; gap: 6px; background-color: #111111; }
+.animation-transport { display: flex; align-items: center; flex-shrink: 1; min-width: 0; gap: 6px; }
 .animation-transport label { color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; }
 .animation-transport .flat-button { height: 22px; padding: 0 6px; font-size: 11px; }
 .animation-transport .animation-preview-time { flex-grow: 1; min-width: 0; color: #ffffff; }
-.animation-outputs { display: flex; flex-direction: column; height: 132px; flex-shrink: 0; overflow-y: auto; overflow-x: hidden; padding: 2px 0; background-color: #080808; }
+.animation-outputs { display: flex; flex-direction: column; flex-basis: 0; flex-grow: 1; min-height: 0; max-height: 132px; overflow-y: auto; overflow-x: hidden; padding: 2px 0; background-color: #080808; }
 .animation-output { display: flex; align-items: center; flex-shrink: 0; height: 18px; padding: 0 8px; gap: 6px; }
 .animation-output label { font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .animation-output-label { width: 120px; flex-shrink: 0; color: #9a9a9a; }

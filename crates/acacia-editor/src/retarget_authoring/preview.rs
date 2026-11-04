@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acacia_animation3d::clip_source::{ClipSampleError, ClipSamplingScratch, LoadedClipSource};
-use acacia_animation3d::{AnimationClip3D, PoseBuffer, Skeleton};
+use acacia_animation3d::{AnimationClip3D, BoneTransform, PoseBuffer, Skeleton};
 use acacia_core::AssetId;
 use glam::{Mat4, Vec3};
 
@@ -22,7 +22,7 @@ pub struct RetargetPosePreview {
 }
 
 impl RetargetPosePreview {
-    pub(super) fn from_frames(source: RetargetPoseFrame, target: RetargetPoseFrame) -> Self {
+    pub(crate) fn from_frames(source: RetargetPoseFrame, target: RetargetPoseFrame) -> Self {
         let mut min = Vec3::splat(f32::INFINITY);
         let mut max = Vec3::splat(f32::NEG_INFINITY);
         for matrix in source.model_matrices.iter().chain(&target.model_matrices) {
@@ -166,8 +166,8 @@ impl RetargetMotionPreview {
             .map_err(ClipSampleError::from)?;
         self.clip
             .sample(&self.target, time, &mut self.target_pose, &mut self.scratch)?;
-        let source = pose_frame(&self.source, &self.source_pose)?;
-        let target = pose_frame(&self.target, &self.target_pose)?;
+        let source = pose_frame(&self.source, &self.source_pose.transforms)?;
+        let target = pose_frame(&self.target, &self.target_pose.transforms)?;
         Ok(RetargetPosePreview::from_frames(source, target))
     }
 }
@@ -176,18 +176,18 @@ impl RetargetMotionPreview {
 #[path = "../tests/retarget_authoring/preview.rs"]
 mod tests;
 
-fn pose_frame(
+pub(crate) fn pose_frame(
     skeleton: &Skeleton,
-    pose: &PoseBuffer,
+    pose: &[BoneTransform],
 ) -> Result<RetargetPoseFrame, RetargetAuthoringError> {
-    let mut matrices: Vec<Mat4> = Vec::with_capacity(pose.transforms.len());
-    let mut parents = Vec::with_capacity(pose.transforms.len());
-    if pose.transforms.len() != skeleton.parent_indices.len() {
+    let mut matrices: Vec<Mat4> = Vec::with_capacity(pose.len());
+    let mut parents = Vec::with_capacity(pose.len());
+    if pose.len() != skeleton.parent_indices.len() {
         return Err(RetargetAuthoringError::Source(
             "sampled pose does not match its skeleton".into(),
         ));
     }
-    for (index, transform) in pose.transforms.iter().enumerate() {
+    for (index, transform) in pose.iter().enumerate() {
         let parent = skeleton.parent_indices[index];
         let model = if parent == -1 {
             Mat4::IDENTITY

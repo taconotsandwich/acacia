@@ -11,7 +11,7 @@ use acacia_editor::{
 #[path = "skeletal_clip/authored.rs"]
 mod authored;
 #[path = "../../../../../../acacia-editor/src/tests/project/retarget/transaction/fixture.rs"]
-mod rig;
+pub(super) mod rig;
 
 const CLIP: &str = "acacia.animation3d.animationclip3d";
 const SKELETON: &str = "acacia.animation3d.skeleton";
@@ -327,6 +327,39 @@ fn an_imported_clip_shows_its_bones_and_scrubs_through_the_runtime_sampler() {
         ""
     );
     fixture.finish();
+}
+
+#[test]
+fn the_shortest_animation_panel_keeps_a_lane_beside_the_clip_outputs() {
+    let mut fixture = Fixture::new(&[("hero", 1.0)]);
+    let clip = fixture.asset(CLIP, "hero");
+    fixture.open_clip(&clip);
+    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let document = store.get(fixture.entity).unwrap();
+    let rect = |id: &str| {
+        let element = document.element_handle(id).unwrap();
+        acacia_ui::presentation_element_rect(&fixture.app.world, document, element).unwrap()
+    };
+    let bottom = |id: &str| rect(id).y + rect(id).height.get();
+    let panel = bottom("animation-panel");
+    assert!(rect("animation-lanes").height.get() >= acacia_editor_theme::LANE_HEIGHT);
+    assert!(rect("animation-outputs").height.get() > 0.0);
+    assert!(bottom("animation-outputs") <= panel);
+
+    // The transport shares the toolbar row, and the row still fits.
+    let right = |id: &str| rect(id).x + rect(id).width.get();
+    let toolbar = rect("animation-new").y;
+    for id in [
+        "animation-play",
+        "animation-preview-skeleton",
+        "animation-sample-rate",
+    ] {
+        assert_eq!(rect(id).y, toolbar, "{id}");
+        assert!(
+            right(id) <= right("animation-panel"),
+            "{id} leaves the panel"
+        );
+    }
 }
 
 #[test]

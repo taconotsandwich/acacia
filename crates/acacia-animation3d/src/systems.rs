@@ -21,7 +21,7 @@ use acacia_render3d::{
 };
 use glam::{Mat4, Vec3};
 
-use crate::clip::AnimationClip3D;
+use crate::clip::{AnimationClip3D, LoopMode};
 use crate::components::{
     Animator3D, MontageAssetState, PoseOutput, SkeletonRef, SkinRef, SocketAttachment,
     TransformAnimationTarget3D,

@@ -26,14 +26,20 @@ impl Animation {
             self.items.clear(commands);
             self.editing = Default::default();
             #[cfg(feature = "editor-package-acacia-animation3d")]
-            self.retarget.cancel();
+            {
+                self.retarget.cancel();
+                self.montage.cancel();
+            }
             self.document = Some((document, generation));
         }
         #[cfg(feature = "editor-package-acacia-animation3d")]
-        self.retarget
-            .publish(commands, document, snapshot, collections);
-        #[cfg(feature = "editor-package-acacia-animation3d")]
-        super::clip::publish(commands, document, snapshot, collections);
+        {
+            self.retarget
+                .publish(commands, document, snapshot, collections);
+            self.montage
+                .publish(commands, document, snapshot, collections);
+            super::clip::publish(commands, document, snapshot, collections);
+        }
         let view = snapshot.animation_panel.as_ref();
         let selection = &snapshot.animation_selection;
         self.context = selection.context.clone();
@@ -46,12 +52,12 @@ impl Animation {
             ("animation-selected", view.is_some()),
             (
                 "animation-empty",
-                view.is_none() && !retarget_open(snapshot),
+                view.is_none() && !authoring_open(snapshot),
             ),
             ("animation-has-lanes", !lanes.is_empty()),
             ("animation-no-lanes", view.is_some() && lanes.is_empty()),
             ("animation-has-key", key.is_some()),
-            ("animation-no-keys", keys.is_empty()),
+            ("animation-new-open", self.new_open),
             (
                 "animation-duration-readonly",
                 !selection.key_duration_editable,
@@ -94,14 +100,6 @@ impl Animation {
                 key.map_or(String::new(), |key| {
                     format!("{}  |  {}", key.value, key.source)
                 }),
-            ),
-            (
-                "animation-footer",
-                format!(
-                    "{} lanes · {}",
-                    lanes.len(),
-                    view.map_or("", |view| &view.status_label)
-                ),
             ),
         ] {
             text(commands, document, name, &value);
@@ -224,10 +222,10 @@ fn style(commands: &mut impl SetStyle, element: UiElementId, name: &str, value: 
     );
 }
 
-fn retarget_open(snapshot: &EditorPanelSnapshot) -> bool {
+fn authoring_open(snapshot: &EditorPanelSnapshot) -> bool {
     #[cfg(feature = "editor-package-acacia-animation3d")]
     {
-        snapshot.retarget_panel.is_some()
+        snapshot.retarget_panel.is_some() || snapshot.montage_panel.is_some()
     }
     #[cfg(not(feature = "editor-package-acacia-animation3d"))]
     {

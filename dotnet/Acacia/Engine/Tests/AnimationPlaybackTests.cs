@@ -74,6 +74,7 @@ public class AnimationPlaybackTests
         var aim = new AnimationVector3(new AnimationParameterId(4), "aim");
 
         Assert.Throws<ArgumentNullException>(() => animator.PlayMontage(null!, SlotReplacement.Reject));
+        Assert.Throws<ArgumentNullException>(() => animator.PlayMontage(null!));
         Assert.Throws<ArgumentException>(() => animator.StopPlayback(default));
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.StopPlayback(handle, (PlaybackStop)9));
         Assert.Throws<ArgumentException>(() => animator.ReleasePlayback(default));

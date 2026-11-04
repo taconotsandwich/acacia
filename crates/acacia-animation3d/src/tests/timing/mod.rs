@@ -2,6 +2,7 @@ use super::*;
 
 mod cadence;
 mod debug;
+mod montage_events;
 mod motion_replay;
 mod motion_slots;
 mod prefetch;

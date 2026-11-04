@@ -1,0 +1,57 @@
+<html><head><style>
+.montage-panel { display: flex; flex-direction: column; flex-shrink: 0; max-height: 100%; overflow-y: auto; gap: 4px; padding: 6px; }
+.montage-row { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; gap: 4px; min-height: 26px; }
+.montage-new { flex-basis: 0; flex-grow: 1; min-width: 0; }
+.montage-row input { min-width: 40px; flex-basis: 0; flex-grow: 1; }
+.montage-row .flat-button { min-width: 24px; min-height: 22px; padding: 0 6px; }
+.montage-asset { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.montage-status { flex-shrink: 0; white-space: pre-wrap; color: #9a9a9a; font-size: 11px; }
+.montage-item { display: flex; flex-direction: column; flex-shrink: 0; border-bottom-width: 1px; border-color: #343434; padding: 4px 0; }
+</style></head><body>
+<ui-template name="montage-section">
+  <div class="montage-item" data-item-key="$key">
+    <div class="montage-row"><label>Section</label><input id="montage-section-name" accessibility-label="Section name" data-bind-value="$item.name"><button id="montage-section-up" class="flat-button" data-action="montage-section-up" focusable="false">Up</button><button id="montage-section-down" class="flat-button" data-action="montage-section-down" focusable="false">Down</button><button id="montage-section-remove" class="flat-button destructive" data-action="montage-section-remove" focusable="false">Remove</button></div>
+    <div class="montage-row"><button id="montage-section-clip" class="flat-button montage-asset" data-action="montage-section-clip" data-bind-text="$item.clip" focusable="false"></button><button id="montage-section-map" class="flat-button montage-asset" data-action="montage-section-map" data-bind-text="$item.map" focusable="false"></button></div>
+    <div class="montage-row"><label>Start</label><input id="montage-section-start" accessibility-label="Section start" data-bind-value="$item.start"><label>End</label><input id="montage-section-end" accessibility-label="Section end" data-bind-value="$item.end"><label>Rate</label><input id="montage-section-rate" accessibility-label="Section rate" data-bind-value="$item.rate"></div>
+    <div class="montage-row"><button id="montage-section-next" class="flat-button montage-asset" data-action="montage-section-next" data-bind-text="$item.next" focusable="false"></button><button id="montage-section-add-event" class="flat-button" data-action="montage-section-add-event" focusable="false">Add event</button><button id="montage-section-add-marker" class="flat-button" data-action="montage-section-add-marker" focusable="false">Add marker</button></div>
+    <div class="montage-row"><button id="montage-preview-jump" class="flat-button" data-action="montage-preview-jump" focusable="false">Preview: jump here</button><button id="montage-preview-queue" class="flat-button" data-action="montage-preview-queue" focusable="false">Preview: queue next</button></div>
+  </div>
+</ui-template>
+<ui-template name="montage-event">
+  <div class="montage-item" data-item-key="$key">
+    <div class="montage-row"><label data-bind-text="$item.kind"></label><label data-bind-text="$item.owner"></label><input id="montage-event-name" accessibility-label="Event name" data-bind-value="$item.name"><button id="montage-event-remove" class="flat-button destructive" data-action="montage-event-remove" focusable="false">Remove</button></div>
+    <div class="montage-row"><label>From</label><input id="montage-event-start" accessibility-label="Event start" data-bind-value="$item.start"><label>To</label><input id="montage-event-end" accessibility-label="Event end" data-bind-value="$item.end"></div>
+  </div>
+</ui-template>
+<ui-component name="montage-new">
+  <div class="montage-row montage-new" data-bind-visible="montage-closed"><input id="montage-create-name" placeholder="Montage name" data-bind-value="montage-create-name"><button id="montage-create" class="flat-button" data-action="montage-create" focusable="false">Create montage</button><button id="montage-load" class="flat-button" data-action="montage-load" data-bind-visible="montage-selected" focusable="false">Open selected montage</button></div>
+</ui-component>
+<ui-component name="montage-panel">
+  <div id="montage-panel" class="montage-panel" data-bind-visible="montage-open">
+    <div>
+      <label id="montage-name" data-bind-text="montage-name"></label>
+      <div class="montage-row">
+        <button id="montage-apply" class="flat-button" data-action="montage-apply" data-bind-enabled="montage-apply" focusable="false">Apply</button>
+        <button id="montage-discard" class="flat-button" data-action="montage-discard" focusable="false">Discard</button>
+        <button id="montage-close" class="flat-button" data-action="montage-close" focusable="false">Close</button>
+        <button id="montage-undo" class="flat-button" data-action="montage-undo" data-bind-enabled="montage-undo" focusable="false">Undo draft</button>
+        <button id="montage-redo" class="flat-button" data-action="montage-redo" data-bind-enabled="montage-redo" focusable="false">Redo draft</button>
+      </div>
+      <label id="montage-status" class="montage-status" data-bind-text="montage-status"></label>
+      <div class="montage-row"><label>Slot</label><input id="montage-slot" accessibility-label="Slot" data-bind-value="montage-slot"><button id="montage-root-motion" class="flat-button" data-action="montage-root-motion" data-bind-text="montage-root-motion" focusable="false"></button></div>
+      <div class="montage-row"><label>Blend in (seconds)</label><input id="montage-blend-in" accessibility-label="Blend in" data-bind-value="montage-blend-in"><button id="montage-blend-in-curve" class="flat-button" data-action="montage-blend-in-curve" data-bind-text="montage-blend-in-curve" focusable="false"></button></div>
+      <div class="montage-row"><label>Blend out (seconds)</label><input id="montage-blend-out" accessibility-label="Blend out" data-bind-value="montage-blend-out"><button id="montage-blend-out-curve" class="flat-button" data-action="montage-blend-out-curve" data-bind-text="montage-blend-out-curve" focusable="false"></button></div>
+      <div class="montage-row"><label>Blend out before the end (seconds)</label><input id="montage-trigger" accessibility-label="Blend out trigger" data-bind-value="montage-trigger"></div>
+      <div class="montage-row"><button id="montage-replacement" class="flat-button montage-asset" data-action="montage-replacement" data-bind-text="montage-replacement" focusable="false"></button><button id="montage-owner-exit" class="flat-button montage-asset" data-action="montage-owner-exit" data-bind-text="montage-owner-exit" focusable="false"></button></div>
+      <div id="montage-sections" data-items="montage-sections" data-item-template="montage-section"></div>
+      <div class="montage-row"><button id="montage-add-section" class="flat-button" data-action="montage-add-section" focusable="false">Add section</button></div>
+      <div id="montage-events" data-items="montage-events" data-item-template="montage-event"></div>
+      <label class="montage-status">Event times count clip seconds from the start of their section. Equal times make a marker.</label>
+      <div class="montage-row"><label>Time (seconds)</label><input id="montage-time" accessibility-label="Preview time" data-bind-value="montage-time"><button id="montage-preview-restart" class="flat-button" data-action="montage-preview-restart" focusable="false">Restart</button><button id="montage-preview-interrupt" class="flat-button" data-action="montage-preview-interrupt" focusable="false">Interrupt</button><button id="montage-preview-stop" class="flat-button" data-action="montage-preview-stop" focusable="false">Stop</button><button id="montage-preview-stop-now" class="flat-button" data-action="montage-preview-stop-now" focusable="false">Stop at once</button></div>
+      <label id="montage-preview-status" class="montage-status" data-bind-text="montage-preview-status"></label>
+      <label id="montage-preview-active" class="montage-status" data-bind-text="montage-preview-active"></label>
+      <label id="montage-preview-outgoing" class="montage-status" data-bind-text="montage-preview-outgoing"></label>
+    </div>
+  </div>
+</ui-component>
+</body></html>
