@@ -16,10 +16,10 @@
 //!
 //! A graph built outside a camera view, with no
 //! [`CurrentViewHistory`](acacia_render::CurrentViewHistory), behaves exactly
-//! as the non-temporal pipeline (`ssr_hiz` -> `ssr` -> `ssr_composite`). That
-//! is what keeps every existing single-frame test byte-identical: those tests
-//! never render a view, so they never see a temporal-resolve or
-//! history-population pass.
+//! as the non-temporal pipeline (`ssr_hiz` -> `ssr`). That is what keeps every
+//! existing single-frame test byte-identical: those tests never render a view,
+//! so they never see a temporal-resolve or history-population pass. Such a
+//! graph has no attempt, so lighting keeps its probe fallback.
 //!
 //! The CPU reprojection math (`reproject_to_prev_uv`, `unproject_to_world`,
 //! [`Reprojection`]) is shared verbatim with the SSAO temporal module rather
@@ -456,11 +456,11 @@ impl SsrTemporalState {
     }
 
     /// A clone of the persistent `ssr_history` texture (the most recently
-    /// resolved reflection colour that the composite consumed, full-resolution
+    /// resolved reflection colour that lighting sampled, full-resolution
     /// `Rgba16Float`), or `None` if no frame has been populated yet.
     ///
     /// The history copy is a verbatim copy of the resolved SSR result, so this
-    /// is the exact signal the composite blended — the data multi-frame tests
+    /// is the exact signal lighting sampled — the data multi-frame tests
     /// inspect to verify accumulation, blending, and disocclusion rejection.
     /// The returned [`Texture`] is created with `COPY_SRC`, so callers can
     /// copy it to a staging buffer for readback.

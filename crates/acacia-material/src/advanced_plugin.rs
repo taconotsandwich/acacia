@@ -10,9 +10,7 @@
 //! ```text
 //! gbuffer -> depth_copy -> ssao -> ssao_blur ----.
 //!                       -> decals ---------------+-> deferred_lighting
-//!                                                  |
-//!                                                  v
-//!                                                  ssr -> ssr_composite
+//!                       -> ssr_hiz -> ssr -------'
 //! ```
 //!
 //! Anything that needs `depth_linear` (SSAO, SSR, decals) implicitly

@@ -215,8 +215,11 @@ enum Commands {
         publish_baseline: bool,
     },
 
-    /// Bake the light probes of a scene's probe volumes into
-    /// `<scene>.lighting.acaciadata`. Import the project first.
+    /// Bake a scene's probe volumes and lightmap targets. Import the project
+    /// first.
+    ///
+    /// Writes `<scene>.lighting-probes-<node>.acaciadata` and
+    /// `<scene>.lighting-lightmap-<node>.acaciadata` beside the scene.
     #[cfg(feature = "lighting")]
     BakeLighting {
         /// The scene's `.acacia` node file.
