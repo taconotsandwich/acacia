@@ -99,8 +99,8 @@ impl RenderFeature for SsrFeature {
     }
 }
 
-/// Copy the resolved SSR (`resolved_view`, the texture the composite consumes)
-/// into the persistent `ssr_history`, this frame's `depth_view` into
+/// Copy the resolved SSR (`resolved_view`, the texture lighting samples) into
+/// the persistent `ssr_history`, this frame's `depth_view` into
 /// `prev_depth`, and record the current view-projection — seeding next frame's
 /// reprojection.
 ///
@@ -109,8 +109,8 @@ impl RenderFeature for SsrFeature {
 /// history exists), so it is never dead-eliminated. It runs AFTER that pass's
 /// own dispatch, so on the temporal path it overwrites `ssr_history` only after
 /// the resolve already consumed last frame's copy. Both copies write ONLY the
-/// persistent textures, never `ssr_result`/`ssr_result_temporal`/`hdr`, so
-/// single-frame output stays byte-identical.
+/// persistent textures, never `ssr_result`/`hdr`, so single-frame output stays
+/// byte-identical.
 #[allow(clippy::too_many_arguments)]
 fn store_ssr_history(
     state: &SsrTemporalState,

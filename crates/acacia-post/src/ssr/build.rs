@@ -367,8 +367,8 @@ macro_rules! ssr_build {
                     );
                     // First-frame / post-resize history population. When the view
                     // holds a temporal state but no resolve pass runs (no valid prior
-                    // history), `ssr_result` IS the resolved SSR the composite
-                    // consumes, so snapshot it here into the persistent history. The
+                    // history), `ssr_result` IS the resolved SSR lighting
+                    // samples, so snapshot it here into the persistent history. The
                     // copy writes only the persistent textures, so `ssr_result` (and
                     // thus the snapshot test) stays byte-identical. When the resolve
                     // pass DOES run, it owns the snapshot instead (see below).
@@ -396,10 +396,10 @@ macro_rules! ssr_build {
             });
             // Pass 3: Temporal resolve (only with valid prior-frame history).
             // Reprojects last frame's resolved SSR via camera motion, blends it with
-            // this frame's `ssr_result`, and rejects history on disocclusion. Writes
-            // a full-res `ssr_result_temporal` that the composite then consumes.
-            // Outside a camera view or on its first frame this pass is skipped, so
-            // the composite reads `ssr_result` directly.
+            // this frame's `ssr_trace`, and rejects history on disocclusion. Writes
+            // the full-res `ssr_result` that lighting samples. Outside a camera view
+            // or on its first frame this pass is skipped and the trace pass writes
+            // `ssr_result` itself.
             if let Some(state) = temporal_state.filter(|_| use_temporal) {
                 let temporal_shaders = Arc::clone(&shader_packages);
                 let temporal_stream = self.temporal_params.clone();
@@ -605,10 +605,10 @@ macro_rules! ssr_build {
                         // History population for next frame. This runs AFTER the
                         // resolve dispatch above (which already consumed last frame's
                         // `ssr_history`/`prev_depth`), so it is safe to overwrite them
-                        // now: the just-resolved `ssr_result_temporal` (`out_view`)
-                        // becomes the new `ssr_history`, and this frame's depth the
-                        // new `prev_depth`. Both copies write only the persistent
-                        // textures, never `ssr_result_temporal`/`hdr`.
+                        // now: the just-resolved `ssr_result` (`out_view`) becomes
+                        // the new `ssr_history`, and this frame's depth the new
+                        // `prev_depth`. Both copies write only the persistent
+                        // textures, never `ssr_result`/`hdr`.
                         if store_ssr_history(
                             &*state,
                             device,

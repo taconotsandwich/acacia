@@ -8,6 +8,8 @@
 //! Feed sites covered:
 //! * `immediate/gpu.rs` — the debug immediate-mode module.
 //! * `depth_resolve.rs` — the resolve of a multisampled depth attachment.
+//! * `depth_resolve/packed.rs` — the resolve of a multisampled integer G-buffer
+//!   carrier.
 //!
 //! `camera_source.rs` and `compile.rs` contain no shader feeds: the former is
 //! the camera/compositor source-provider contract, the latter is render-graph

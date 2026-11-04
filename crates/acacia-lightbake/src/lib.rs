@@ -15,8 +15,10 @@
 //! lights reach a probe only after reflecting off a surface, while emissive
 //! surfaces and the environment are seen directly.
 //!
-//! With the `scene` feature, `bake_scene_lighting` bakes the probe volumes
-//! of a saved scene into its `<scene>.lighting.acaciadata` folder.
+//! With the `scene` feature, `bake_scene_lighting` bakes the probe volumes and
+//! lightmap targets of a saved scene, and `SceneBake::write` publishes each
+//! beside it as `<scene>.lighting-probes-<node>.acaciadata` or
+//! `<scene>.lighting-lightmap-<node>.acaciadata`.
 
 mod backend;
 mod bvh;

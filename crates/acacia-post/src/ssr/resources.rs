@@ -224,7 +224,7 @@ struct TextureCopyDispatch<'a> {
 /// `ssr_history` via `ssr_history_copy.wgsl`, current depth -> `prev_depth` via
 /// `ssao_history_copy.wgsl`). The copy writes only the persistent destination,
 /// so folding it into the existing `ssr` passes never perturbs `ssr_result` or
-/// the composite.
+/// the lighting that samples it.
 fn run_texture_copy(
     gpu: &GpuDevice,
     pass: &mut ComputePass<'_>,
