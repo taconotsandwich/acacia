@@ -53,8 +53,9 @@ pub use checkpoints::*;
 pub(crate) mod runtime;
 pub use parameters::{
     acacia_animator3d_get_bool, acacia_animator3d_get_float, acacia_animator3d_get_int,
-    acacia_animator3d_get_vec3, acacia_animator3d_set_bool, acacia_animator3d_set_float,
-    acacia_animator3d_set_int, acacia_animator3d_set_trigger, acacia_animator3d_set_vec3,
+    acacia_animator3d_get_vec3, acacia_animator3d_parameter_kind, acacia_animator3d_set_bool,
+    acacia_animator3d_set_float, acacia_animator3d_set_int, acacia_animator3d_set_trigger,
+    acacia_animator3d_set_vec3,
 };
 pub use runtime::*;
 

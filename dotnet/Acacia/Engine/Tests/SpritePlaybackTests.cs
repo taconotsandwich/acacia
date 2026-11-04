@@ -16,7 +16,7 @@ public class SpritePlaybackTests
 
     private static bool NativeIsAvailable => NativeFfiFixture.IsAvailable(
         "sprite playback",
-        ["acacia_animator2d_play_owned", .. AnimationNativeWorld.SpriteExports]);
+        ["acacia_animator2d_play_owned", .. AnimationNativeWorld.Exports]);
 
     [Fact]
     public void ReplacementValuesMatchTheNativeContract()
@@ -100,15 +100,15 @@ public class SpritePlaybackTests
         animator.Play(clip);
         var playback = animator.Play(clip, SpriteReplacement.Interrupt, speed: 2f);
 
-        world.TickSprite(entity, 0.25f);
+        world.Step(0.25f);
         Assert.Equal(PlaybackResult.Active, playback.Result);
         Assert.Equal(2, animator.CurrentFrame);
 
-        world.TickSprite(entity, 0.25f);
+        world.Step(0.25f);
         Assert.Equal(new PlaybackStatus(PlaybackResult.Completed, PlaybackContribution.Active), playback.Status);
         Assert.True(animator.JustFinished);
 
-        world.TickSprite(entity, 0.25f);
+        world.Step(0.25f);
         Assert.False(animator.JustFinished);
         Assert.Equal(PlaybackResult.Completed, playback.Result);
 
@@ -133,7 +133,7 @@ public class SpritePlaybackTests
 
         animator.ReleaseOwner(Owner);
         Assert.Equal(PlaybackStatus.Unknown, playback.Status);
-        world.TickSprite(entity, 0.25f);
+        world.Step(0.25f);
         Assert.Equal(0, animator.CurrentFrame);
     }
 

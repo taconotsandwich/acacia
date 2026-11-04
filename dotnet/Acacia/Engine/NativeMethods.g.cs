@@ -475,6 +475,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    /// <summary>Read how the animator's graph declares a parameter: Float 0, Bool 1, Int 2, Trigger 3, Vec3 4. NotReady while the graph can still arrive; InvalidArgument once it has none of that name.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_parameter_kind")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator3d_parameter_kind_native(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+
+    internal static StatusCode acacia_animator3d_parameter_kind(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_parameter_kind_native(entity, name_ptr, name_len, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_parameter_kind_native(entity, name_ptr, name_len, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_parameter_kind", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     /// <summary>Read a float animation parameter by name.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_get_float")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

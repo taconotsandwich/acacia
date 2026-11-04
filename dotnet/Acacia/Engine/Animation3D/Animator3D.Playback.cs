@@ -96,7 +96,8 @@ public sealed partial class Animator3D
 
     private static void RequireState(AnimationState state, string argumentName)
     {
-        if (string.IsNullOrEmpty(state.Name))
+        // A state's identity is its channel and index; its name only reads back for people.
+        if (state.Channel.IsEmpty)
             throw new ArgumentException("Animation state is empty.", argumentName);
     }
 
@@ -153,7 +154,12 @@ public sealed partial class Animator3D
     public bool IsMontageActive(AnimationSlot slot)
     {
         RequireSlot(slot, nameof(slot));
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(slot.Name);
+        return IsSlotActiveByName(slot.Name);
+    }
+
+    internal bool IsSlotActiveByName(string slot)
+    {
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(slot);
         unsafe
         {
             byte result;
@@ -261,62 +267,82 @@ public sealed partial class Animator3D
     /// </summary>
     public void Set(PlaybackOwner owner, AnimationFloat parameter, float value)
     {
-        RequireOwner(owner, nameof(owner));
         RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        SetOwnedByName(owner, parameter.Name, value);
+    }
+
+    /// <inheritdoc cref="Set(PlaybackOwner, AnimationFloat, float)"/>
+    public void Set(PlaybackOwner owner, AnimationBool parameter, bool value)
+    {
+        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        SetOwnedByName(owner, parameter.Name, value);
+    }
+
+    /// <inheritdoc cref="Set(PlaybackOwner, AnimationFloat, float)"/>
+    public void Set(PlaybackOwner owner, AnimationInt parameter, int value)
+    {
+        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        SetOwnedByName(owner, parameter.Name, value);
+    }
+
+    /// <inheritdoc cref="Set(PlaybackOwner, AnimationFloat, float)"/>
+    public void Set(PlaybackOwner owner, AnimationVector3 parameter, Vector3 value)
+    {
+        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        SetOwnedByName(owner, parameter.Name, value);
+    }
+
+    internal void SetOwnedByName(PlaybackOwner owner, string name, float value)
+    {
+        RequireOwner(owner, nameof(owner));
         AnimationGraph.RequireFinite(value, nameof(value));
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(parameter.Name);
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
         {
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_animator3d_set_owned_float(Entity.Inner, owner.Id, (nint)ptr, bytes.Length, value),
-                    $"Animation parameter '{parameter.Name}' override failed");
+                    $"Animation parameter '{name}' override failed");
             }
         }
     }
 
-    /// <inheritdoc cref="Set(PlaybackOwner, AnimationFloat, float)"/>
-    public void Set(PlaybackOwner owner, AnimationBool parameter, bool value)
+    internal void SetOwnedByName(PlaybackOwner owner, string name, bool value)
     {
         RequireOwner(owner, nameof(owner));
-        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(parameter.Name);
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
         {
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_animator3d_set_owned_bool(Entity.Inner, owner.Id, (nint)ptr, bytes.Length, value ? (byte)1 : (byte)0),
-                    $"Animation parameter '{parameter.Name}' override failed");
+                    $"Animation parameter '{name}' override failed");
             }
         }
     }
 
-    /// <inheritdoc cref="Set(PlaybackOwner, AnimationFloat, float)"/>
-    public void Set(PlaybackOwner owner, AnimationInt parameter, int value)
+    internal void SetOwnedByName(PlaybackOwner owner, string name, int value)
     {
         RequireOwner(owner, nameof(owner));
-        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(parameter.Name);
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
         {
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_animator3d_set_owned_int(Entity.Inner, owner.Id, (nint)ptr, bytes.Length, value),
-                    $"Animation parameter '{parameter.Name}' override failed");
+                    $"Animation parameter '{name}' override failed");
             }
         }
     }
 
-    /// <inheritdoc cref="Set(PlaybackOwner, AnimationFloat, float)"/>
-    public void Set(PlaybackOwner owner, AnimationVector3 parameter, Vector3 value)
+    internal void SetOwnedByName(PlaybackOwner owner, string name, Vector3 value)
     {
         RequireOwner(owner, nameof(owner));
-        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
         AnimationGraph.RequireFinite(value, nameof(value));
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(parameter.Name);
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         var native = new Vec3 { X = value.X, Y = value.Y, Z = value.Z };
         unsafe
         {
@@ -324,7 +350,38 @@ public sealed partial class Animator3D
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_animator3d_set_owned_vec3(Entity.Inner, owner.Id, (nint)ptr, bytes.Length, (nint)(&native)),
-                    $"Animation parameter '{parameter.Name}' override failed");
+                    $"Animation parameter '{name}' override failed");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Find how the graph declares a parameter. This is the one synchronous check there is, since
+    /// writes under deferred commands queue without validation.
+    /// </summary>
+    internal PoseParameterLookup FindParameter(string name, out AnimationParameterKind kind)
+    {
+        kind = default;
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
+        unsafe
+        {
+            byte native;
+            StatusCode status;
+            fixed (byte* ptr = bytes)
+            {
+                status = NativeMethods.acacia_animator3d_parameter_kind(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&native));
+            }
+
+            switch (status)
+            {
+                case StatusCode.NotReady:
+                    return PoseParameterLookup.GraphPending;
+                case StatusCode.InvalidArgument:
+                    return PoseParameterLookup.Unknown;
+                default:
+                    ThrowIfFailed(status, $"Animation parameter '{name}' lookup failed");
+                    kind = (AnimationParameterKind)native;
+                    return PoseParameterLookup.Found;
             }
         }
     }
@@ -342,4 +399,12 @@ public sealed partial class Animator3D
         if (owner == PlaybackOwner.None)
             throw new ArgumentException("Playback owner is empty.", argumentName);
     }
+}
+
+/// <summary>What looking a parameter up on an animator's graph found.</summary>
+internal enum PoseParameterLookup
+{
+    Found,
+    GraphPending,
+    Unknown,
 }

@@ -1,29 +1,59 @@
-//! Native half of the managed animation round-trip tests: a world whose
-//! animators run the runtime's own code, holding the assets a test asks for.
-//! Built only with `test-fixtures`, which `.config/just/managed-native-ffi` and
-//! the engine test project turn on, so no shipped runtime exports it.
+//! Native half of the managed animation round-trip tests: an app whose animators
+//! run the runtime's own systems, holding the assets a test asks for. Built only
+//! with `test-fixtures`, which `.config/just/managed-native-ffi` and the engine
+//! test project turn on, so no shipped runtime exports it.
 
-use acacia_animation2d::{Animator2D, PlaybackDirection, SpriteAnimationClip};
+use std::cell::RefCell;
+
+use acacia_animation2d::{AnimationPlugin2D, PlaybackDirection, SpriteAnimationClip};
+use acacia_animation3d::clip::{AnimationClip3D, LoopMode};
+use acacia_animation3d::components::{Animator3D, PoseOutput, SkeletonRef};
+use acacia_animation3d::graph::node::AnimationGraph;
+use acacia_animation3d::montage::{BlendCurve, BlendParams, Montage, MontageSection};
+use acacia_animation3d::skinning::SkinningData;
+use acacia_animation3d::{
+    AnimationRuntimePlugin, AnimationTag, BoneTransform, ParameterLayout, Skeleton, TagPayload,
+};
+use acacia_app::{App, MinimalPlugins, Time};
+use acacia_binary::typed_payload;
 use acacia_core::{Asset, AssetId};
 use acacia_ecs::World;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::{AssetServer, Handle, HandleState, TomlCatalog};
 use acacia_render2d::sprite_asset::Sprite;
-use acacia_scripting_core::FfiEntity;
-use acacia_scripting_core::abi::IdOut;
+use acacia_scripting_core::abi::{IdIn, IdOut, slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::world_ptr::{
-    install_owned_world, uninstall_owned_world, with_world_mut,
-};
+use acacia_scripting_core::ffi::world_ptr::{InstalledWorld, with_world_mut};
+use acacia_scripting_core::script_commands::{enter_deferred, exit_deferred};
+use acacia_scripting_core::{FfiEntity, report};
+use glam::{Mat4, Quat, Vec3};
+use serde::Serialize;
+
+use super::asset::required_asset_id;
+use crate::domain_commands::flush_domain_commands;
+
+/// The extension the plugin's own clip loader leaves to [`FixtureClipLoader`].
+const FIXTURE_CLIP_EXTENSION: &str = "fixtureclip";
+
+thread_local! {
+    /// The app [`acacia_test_animation_world_install`] pinned on this thread,
+    /// with the handle it returned.
+    static FIXTURE_APP: RefCell<Option<(u64, InstalledWorld<App>)>> = const { RefCell::new(None) };
+}
+
+fn app_world(app: &mut App) -> &mut World {
+    &mut app.world
+}
 
 /// Add `id` to the catalog under `type_name`, so managed references to it resolve.
-fn catalog_asset(server: &mut AssetServer, id: AssetId, type_name: &str) {
+/// The key's extension picks between loaders of one asset type.
+fn catalog_asset(server: &mut AssetServer, id: AssetId, type_name: &str, extension: &str) {
     let catalog = format!(
         "schema = 1\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\
          [[entries]]\nasset_id = \"{id}\"\ntype_name = \"{type_name}\"\n\
          content_group = 1\noffset = 0\ncompressed_size = 0\nuncompressed_size = 0\n\
-         keys = [\"project://assets/{id}.acaciadata\"]\n"
+         keys = [\"project://assets/{id}.{extension}\"]\n"
     );
     server.add_catalog(TomlCatalog::from_toml(&catalog).expect("fixture catalog"));
 }
@@ -52,54 +82,97 @@ impl AssetLoader for FixtureClipLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &[]
+        &[FIXTURE_CLIP_EXTENSION]
     }
 }
 
-/// Pin a fresh animation world on this thread and return its handle, or zero
-/// when a world is already pinned here.
+/// Pin a fresh animation app's world on this thread and return the app's
+/// handle, or zero when a world is already pinned here.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_animation_world_install() -> u64 {
-    let mut server = AssetServer::new();
-    server.register_loader(FixtureClipLoader);
-    let mut world = Box::new(World::new());
-    world.register_component::<Animator2D>("Animator2D");
-    world.insert_resource(server);
-    install_owned_world(world).unwrap_or_else(|| {
+    let mut app = Box::new(App::new());
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(AnimationPlugin2D);
+    app.add_plugin(AnimationRuntimePlugin);
+    app.world
+        .resource_mut::<AssetServer>()
+        .register_loader(FixtureClipLoader);
+    app.run_once();
+    let handle = &*app as *const App as u64;
+    let Ok(app) = InstalledWorld::install(app, app_world) else {
         set_last_error("script world pointer already set");
-        0
-    })
+        return 0;
+    };
+    FIXTURE_APP.with(|slot| *slot.borrow_mut() = Some((handle, app)));
+    handle
 }
 
-/// Unpin and free a world from [`acacia_test_animation_world_install`]. Returns
+/// Unpin and free an app from [`acacia_test_animation_world_install`]. Returns
 /// `false`, and frees nothing, for any other handle.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_animation_world_uninstall(handle: u64) -> bool {
-    uninstall_owned_world(handle)
+    let removed = FIXTURE_APP.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        let pinned = slot
+            .as_mut()
+            .is_some_and(|(pinned, app)| *pinned == handle && app.try_uninstall());
+        if pinned { slot.take() } else { None }
+    });
+    let uninstalled = removed.is_some();
+    // The app drops outside the slot's borrow.
+    drop(removed);
+    uninstalled
 }
 
-/// Load a one-shot forward clip and write its id, big-endian, to `out_id`.
+/// Run one frame of the app's systems, `seconds` after the last. Returns
+/// `false` for a handle other than the pinned app's.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_test_animation_load_sprite_clip(
-    frames: u32,
-    seconds: f32,
-    out_id: IdOut<'_>,
-) -> bool {
+pub extern "C" fn acacia_test_animation_step(handle: u64, seconds: f32) -> bool {
+    FIXTURE_APP
+        .with(|slot| {
+            let mut slot = slot.borrow_mut();
+            let (_, app) = slot.as_mut().filter(|(pinned, _)| *pinned == handle)?;
+            app.with_owner(|app| {
+                app.world
+                    .resource_mut::<Time>()
+                    .advance_seconds_before_schedule(seconds);
+                app.update();
+            })
+        })
+        .is_some()
+}
+
+/// Queue what script calls write until [`acacia_test_animation_end_script`], as
+/// a host does while its scripts run.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_test_animation_begin_script() {
+    enter_deferred();
+}
+
+/// Stop queueing and apply what the script queued.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_test_animation_end_script() {
+    exit_deferred();
+    with_world_mut(flush_domain_commands);
+}
+
+/// Load `bytes` as a new asset, cataloged so managed references resolve, and
+/// write the id, big-endian, to `out_id`.
+fn load_asset<T: Asset>(extension: &str, bytes: &[u8], out_id: IdOut<'_>) -> bool {
     if out_id.is_null() {
         return false;
     }
     let id = AssetId::new();
-    let mut bytes = frames.to_le_bytes().to_vec();
-    bytes.extend_from_slice(&seconds.to_le_bytes());
     let loaded = with_world_mut(|world| {
         let server = world.get_resource_mut::<AssetServer>()?;
-        catalog_asset(server, id, SpriteAnimationClip::TYPE_NAME);
-        Some(
-            server
-                .load_from_bytes::<SpriteAnimationClip>(id, &bytes)
-                .state()
-                == HandleState::Loaded,
-        )
+        catalog_asset(server, id, T::TYPE_NAME, extension);
+        let handle = server.load_from_bytes::<T>(id, bytes);
+        // A graph is not loaded until the clips it names are seen to be.
+        server.process_dependencies();
+        if let Some(error) = handle.error() {
+            set_last_error(&error.to_string());
+        }
+        Some(handle.state() == HandleState::Loaded)
     });
     if loaded.flatten() != Some(true) {
         return false;
@@ -108,15 +181,205 @@ pub extern "C" fn acacia_test_animation_load_sprite_clip(
     true
 }
 
-/// Advance one sprite animator through the call its tick system makes.
+/// Load `value` through the bytes an import writes for it.
+fn load_payload<T: Asset + Serialize>(value: &T, out_id: IdOut<'_>) -> bool {
+    match typed_payload::encode(T::TYPE_NAME, value) {
+        Ok(bytes) => load_asset::<T>("acaciadata", &bytes, out_id),
+        Err(error) => {
+            set_last_error(&error.to_string());
+            false
+        }
+    }
+}
+
+/// Catalog an asset of `type_name` whose content is nowhere, and write its id to
+/// `out_id`: a reference to it resolves, and loading it fails.
+///
+/// # Safety
+///
+/// `type_name_ptr` must point to `type_name_len` readable bytes.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_test_animator2d_tick(entity: FfiEntity, seconds: f32) -> bool {
-    with_world_mut(|world| {
-        let Some(animator) = world.get_component_mut::<Animator2D>(entity.into()) else {
+pub unsafe extern "C" fn acacia_test_animation_catalog_unloadable(
+    type_name_ptr: *const u8,
+    type_name_len: i32,
+    out_id: IdOut<'_>,
+) -> bool {
+    // SAFETY: the caller guarantees the name's bytes.
+    let name = match unsafe { utf8(type_name_ptr, type_name_len) } {
+        Ok(name) => name,
+        Err(err) => {
+            report("type_name_ptr", err);
             return false;
-        };
-        animator.tick(seconds);
-        true
+        }
+    };
+    if out_id.is_null() {
+        return false;
+    }
+    let id = AssetId::new();
+    let cataloged = with_world_mut(|world| {
+        catalog_asset(
+            world.get_resource_mut::<AssetServer>()?,
+            id,
+            name,
+            "acaciadata",
+        );
+        Some(())
+    });
+    if cataloged.flatten().is_none() {
+        return false;
+    }
+    out_id.write(*id.uuid().as_bytes());
+    true
+}
+
+/// Load a one-shot forward clip and write its id to `out_id`.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_test_animation_load_sprite_clip(
+    frames: u32,
+    seconds: f32,
+    out_id: IdOut<'_>,
+) -> bool {
+    let mut bytes = frames.to_le_bytes().to_vec();
+    bytes.extend_from_slice(&seconds.to_le_bytes());
+    load_asset::<SpriteAnimationClip>(FIXTURE_CLIP_EXTENSION, &bytes, out_id)
+}
+
+/// Load a pose clip that plays once with `tag` over its whole length, and
+/// write its id to `out_id`.
+///
+/// # Safety
+///
+/// `tag_ptr` must point to `tag_len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_test_animation_load_pose_clip(
+    seconds: f32,
+    tag_ptr: *const u8,
+    tag_len: i32,
+    out_id: IdOut<'_>,
+) -> bool {
+    // SAFETY: the caller guarantees the tag's bytes.
+    let tag = match unsafe { utf8(tag_ptr, tag_len) } {
+        Ok(tag) => tag,
+        Err(err) => {
+            report("tag_ptr", err);
+            return false;
+        }
+    };
+    let mut clip = AnimationClip3D::new(AssetId::NIL, seconds, 30.0);
+    clip.loop_mode = LoopMode::Once;
+    clip.tags.push(AnimationTag {
+        name: tag.to_string(),
+        start_time: 0.0,
+        end_time: seconds,
+        payload: TagPayload::None,
+    });
+    load_payload(&clip, out_id)
+}
+
+/// Load a one-section montage of `clip_id` for `slot`, and write its id to `out_id`.
+///
+/// # Safety
+///
+/// `slot_ptr` must point to `slot_len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_test_animation_load_montage(
+    clip_id: IdIn<'_>,
+    slot_ptr: *const u8,
+    slot_len: i32,
+    seconds: f32,
+    out_id: IdOut<'_>,
+) -> bool {
+    let Some(clip) = required_asset_id(clip_id, "clip_id") else {
+        return false;
+    };
+    // SAFETY: the caller guarantees the slot's bytes.
+    let slot = match unsafe { utf8(slot_ptr, slot_len) } {
+        Ok(slot) => slot,
+        Err(err) => {
+            report("slot_ptr", err);
+            return false;
+        }
+    };
+    let blend = |duration| BlendParams {
+        duration,
+        curve: BlendCurve::Linear,
+    };
+    let montage = Montage {
+        slot: slot.to_string(),
+        sections: vec![MontageSection {
+            name: "Main".to_string(),
+            clip: clip.into(),
+            clip_start: 0.0,
+            clip_end: seconds,
+            next_section: None,
+            speed: 1.0,
+        }],
+        duration: seconds,
+        blend_in: blend(0.0),
+        blend_out: blend(0.0),
+        blend_out_trigger: 0.0,
+        root_motion: false,
+        tags: Vec::new(),
+    };
+    load_payload(&montage, out_id)
+}
+
+/// Load a graph from the bytes a managed `AnimationGraphAsset` writes, and write
+/// its id to `out_id`.
+///
+/// # Safety
+///
+/// `bytes` must point to `len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_test_animation_load_graph(
+    bytes: *const u8,
+    len: i32,
+    out_id: IdOut<'_>,
+) -> bool {
+    // SAFETY: the caller guarantees the graph's bytes.
+    match unsafe { slice(bytes, len) } {
+        Ok(bytes) => load_asset::<AnimationGraph>("acaciadata", bytes, out_id),
+        Err(err) => {
+            report("bytes", err);
+            false
+        }
+    }
+}
+
+/// Give `entity` a pose animator on the graph `graph_id`, with a two-bone
+/// skeleton. The animator meets its graph on the next frame, as a spawned one does.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_test_animator3d_attach(entity: FfiEntity, graph_id: IdIn<'_>) -> bool {
+    let Some(graph_id) = required_asset_id(graph_id, "graph_id") else {
+        return false;
+    };
+    let bone = BoneTransform {
+        translation: Vec3::ZERO,
+        rotation: Quat::IDENTITY,
+        scale: Vec3::ONE,
+    };
+    let skeleton = Handle::new(AssetId::new());
+    skeleton.set_loading();
+    skeleton.set_loaded(Skeleton::new(
+        vec!["Root".to_string(), "Tip".to_string()],
+        vec![-1, 0],
+        vec![bone; 2],
+        vec![Mat4::IDENTITY; 2],
+    ));
+    with_world_mut(|world| {
+        let entity = entity.into();
+        world.add_component(entity, SkeletonRef { skeleton });
+        world.add_component(
+            entity,
+            Animator3D::new(graph_id, 0, &ParameterLayout::default()),
+        );
+        world.add_component(entity, PoseOutput::new(2));
+        world.add_component(
+            entity,
+            SkinningData {
+                matrices: Vec::new(),
+            },
+        );
     })
-    .unwrap_or(false)
+    .is_some()
 }

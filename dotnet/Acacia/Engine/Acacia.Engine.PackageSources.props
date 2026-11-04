@@ -256,6 +256,20 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))))">
     <Compile Include="Animation/Playback.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR'))))">
+    <Compile Include="Animation/Tasks/AnimationTaskBlackboard.cs" />
+    <Compile Include="Animation/Tasks/AnimationTaskTypes.cs" />
+    <Compile Include="Animation/Tasks/PlaybackTasks.cs" />
+    <Compile Include="Animation/Tasks/TaskPlayback.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR'))))">
+    <Compile Include="Animation2D/Tasks/SpriteTasks.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR'))))">
+    <Compile Include="Animation3D/Tasks/PoseObserveTasks.cs" />
+    <Compile Include="Animation3D/Tasks/PoseParameterTasks.cs" />
+    <Compile Include="Animation3D/Tasks/PosePlaybackTasks.cs" />
+  </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))))">
     <Compile Include="Animation3D/AnimationClip3D.cs" />
     <Compile Include="Animation3D/AnimationClipSource.cs" />

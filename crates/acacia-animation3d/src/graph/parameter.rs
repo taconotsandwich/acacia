@@ -3,6 +3,8 @@ use std::collections::HashMap;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
+use super::descriptor::ParameterKind;
+
 /// Maps parameter names to compact indices for each parameter type.
 ///
 /// Shared across all instances of an animation graph so that
@@ -31,6 +33,23 @@ impl acacia_core::Asset for ParameterLayout {
 }
 
 impl ParameterLayout {
+    /// How the graph declares a parameter of this name, if it does.
+    pub fn kind_of(&self, name: &str) -> Option<ParameterKind> {
+        if self.float_names.contains_key(name) {
+            Some(ParameterKind::Float)
+        } else if self.bool_names.contains_key(name) {
+            Some(ParameterKind::Bool)
+        } else if self.int_names.contains_key(name) {
+            Some(ParameterKind::Int)
+        } else if self.trigger_names.contains_key(name) {
+            Some(ParameterKind::Trigger)
+        } else if self.vec3_names.contains_key(name) {
+            Some(ParameterKind::Vec3)
+        } else {
+            None
+        }
+    }
+
     pub fn float_index(&self, name: &str) -> Option<u16> {
         self.float_names.get(name).copied()
     }

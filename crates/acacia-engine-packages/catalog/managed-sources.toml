@@ -284,6 +284,29 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-animation2d", "acacia-animation3d"], ["acacia-behavior"]]
+files = [
+  "Animation/Tasks/AnimationTaskBlackboard.cs",
+  "Animation/Tasks/AnimationTaskTypes.cs",
+  "Animation/Tasks/PlaybackTasks.cs",
+  "Animation/Tasks/TaskPlayback.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-animation2d"], ["acacia-behavior"]]
+files = [
+  "Animation2D/Tasks/SpriteTasks.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-animation3d"], ["acacia-behavior"]]
+files = [
+  "Animation3D/Tasks/PoseObserveTasks.cs",
+  "Animation3D/Tasks/PoseParameterTasks.cs",
+  "Animation3D/Tasks/PosePlaybackTasks.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-animation3d"]]
 files = [
   "Animation3D/AnimationClip3D.cs",

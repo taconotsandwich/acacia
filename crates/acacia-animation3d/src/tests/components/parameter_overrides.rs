@@ -1,5 +1,8 @@
 use super::*;
+use crate::graph::descriptor::ParameterKind;
 use crate::graph::node::{AnimationGraph, GraphNode};
+use acacia_core::{Asset, AssetId};
+use acacia_loader::{AssetServer, Handle, TomlCatalog};
 use std::sync::Arc;
 
 const A: PlaybackOwner = PlaybackOwner::from_raw(1);
@@ -178,4 +181,58 @@ fn malformed_override_lists_are_refused() {
     }
     let too_many = vec![valid; MAX_PARAMETER_OVERRIDES + 1];
     assert!(!is_valid(&too_many));
+}
+
+#[test]
+fn a_layout_says_how_it_declares_a_name() {
+    let mut layout = layout();
+    layout.trigger_names.insert("go".into(), 0);
+
+    assert_eq!(layout.kind_of("speed"), Some(ParameterKind::Float));
+    assert_eq!(layout.kind_of("armed"), Some(ParameterKind::Bool));
+    assert_eq!(layout.kind_of("combo"), Some(ParameterKind::Int));
+    assert_eq!(layout.kind_of("go"), Some(ParameterKind::Trigger));
+    assert_eq!(layout.kind_of("aim"), Some(ParameterKind::Vec3));
+    assert_eq!(layout.kind_of("nope"), None);
+}
+
+#[test]
+fn a_graph_is_pending_only_while_it_can_still_arrive() {
+    let id = AssetId::new();
+    let mut waiting = Animator3D::new(id, 0, &layout());
+    let empty = AssetServer::new();
+    assert!(!animator().is_graph_pending(&empty), "no graph is named");
+    assert!(!waiting.is_graph_pending(&empty), "nothing can load it");
+
+    let mut cataloged = AssetServer::new();
+    let catalog = format!(
+        "schema = 1\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\
+         [[entries]]\nasset_id = \"{id}\"\ntype_name = \"{}\"\n\
+         content_group = 1\noffset = 0\ncompressed_size = 0\nuncompressed_size = 0\n\
+         keys = [\"project://assets/graph.acaciadata\"]\n",
+        AnimationGraph::TYPE_NAME
+    );
+    cataloged.add_catalog(TomlCatalog::from_toml(&catalog).unwrap());
+    assert!(waiting.is_graph_pending(&cataloged), "a load can start");
+
+    let handle = Handle::<AnimationGraph>::new(id);
+    waiting.set_graph_handle(handle.clone());
+    assert!(handle.set_loading());
+    assert!(waiting.is_graph_pending(&empty), "a load is running");
+
+    assert!(handle.set_missing());
+    assert!(!waiting.is_graph_pending(&cataloged), "the load ended");
+
+    let graph = Arc::new(AnimationGraph {
+        skeleton_id: AssetId::NIL,
+        nodes: vec![GraphNode::RestPose { out: 0 }],
+        parameter_layout: layout(),
+        clip_references: Vec::new(),
+        max_concurrent_poses: 1,
+        state_size: 0,
+        state_metadata: Vec::new(),
+    });
+    let mut synced = Animator3D::new(id, 0, &layout());
+    synced.sync_to_graph(&graph);
+    assert!(!synced.is_graph_pending(&cataloged), "the graph arrived");
 }

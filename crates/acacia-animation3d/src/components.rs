@@ -6,7 +6,7 @@ use std::sync::Arc;
 use acacia_core::playback::PlaybackTable;
 use acacia_core::{AssetId, Entity};
 use acacia_derive::Component;
-use acacia_loader::Handle;
+use acacia_loader::{AssetServer, Handle, HandleState};
 
 use crate::graph::eval::GraphInstance;
 use crate::graph::hot_reload::transfer_state;
@@ -239,6 +239,24 @@ impl Animator3D {
             last_synced_graph: None,
             restore_revision: 0,
             playback_revision: 0,
+        }
+    }
+
+    /// Whether the named graph can still arrive, so `parameter_layout` may not
+    /// be the graph's yet. A graph that failed, or that nothing can load, is
+    /// not pending: it never will arrive.
+    pub fn is_graph_pending(&self, server: &AssetServer) -> bool {
+        let graph_id = self.graph_instance.graph_id();
+        if self.last_synced_graph.is_some() || graph_id == AssetId::NIL {
+            return false;
+        }
+        match self.graph_instance.graph.state() {
+            HandleState::Missing | HandleState::Failed => false,
+            HandleState::NotLoaded => {
+                server.has_catalog_entry(graph_id)
+                    || server.get_handle::<AnimationGraph>(graph_id).is_some()
+            }
+            _ => true,
         }
     }
 

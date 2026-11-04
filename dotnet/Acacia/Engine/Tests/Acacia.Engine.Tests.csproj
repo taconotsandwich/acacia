@@ -138,7 +138,7 @@
           Condition="'$(SkipCargoBuildForTests)' != 'true' AND '$(AcaciaNativeStagingIsDictated)' != 'true'">
     <Message Importance="normal"
              Text="Building acacia-runtime cdylib for FFI test host (skip with -p:SkipCargoBuildForTests=true)" />
-    <Exec Command="cargo build -p acacia-runtime-cdylib --lib --features acacia-runtime/acacia-ui,acacia-runtime/acacia-rendering2d,acacia-runtime/acacia-animation2d,acacia-runtime/acacia-rendering3d,acacia-runtime/acacia-physics3d,acacia-runtime/acacia-terrain3d,acacia-runtime/acacia-collections,acacia-runtime/acacia-video,acacia-runtime/internal-navigation,acacia-runtime/test-fixtures"
+    <Exec Command="cargo build -p acacia-runtime-cdylib --lib --features acacia-runtime/acacia-ui,acacia-runtime/acacia-rendering2d,acacia-runtime/acacia-animation2d,acacia-runtime/acacia-animation3d,acacia-runtime/acacia-rendering3d,acacia-runtime/acacia-physics3d,acacia-runtime/acacia-terrain3d,acacia-runtime/acacia-collections,acacia-runtime/acacia-video,acacia-runtime/internal-navigation,acacia-runtime/test-fixtures"
           WorkingDirectory="$(CargoWorkspaceRoot)" />
   </Target>
 </Project>

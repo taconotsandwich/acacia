@@ -221,6 +221,17 @@ params = [
 doc = "Fire a trigger animation parameter by name."
 
 [[functions]]
+name = "acacia_animator3d_parameter_kind"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Read how the animator's graph declares a parameter: Float 0, Bool 1, Int 2, Trigger 3, Vec3 4. NotReady while the graph can still arrive; InvalidArgument once it has none of that name."
+
+[[functions]]
 name = "acacia_animator3d_get_float"
 returns = "StatusCode"
 params = [

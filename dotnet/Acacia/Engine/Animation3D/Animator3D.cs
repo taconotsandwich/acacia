@@ -105,7 +105,7 @@ public sealed partial class Animator3D : Component3D
         }
     }
 
-    private void SetBoolByName(string name, bool value)
+    internal void SetBoolByName(string name, bool value)
     {
         var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
@@ -119,7 +119,7 @@ public sealed partial class Animator3D : Component3D
         }
     }
 
-    private void SetIntByName(string name, int value)
+    internal void SetIntByName(string name, int value)
     {
         var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
@@ -133,7 +133,7 @@ public sealed partial class Animator3D : Component3D
         }
     }
 
-    private void SetTriggerByName(string name)
+    internal void SetTriggerByName(string name)
     {
         var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
@@ -147,7 +147,7 @@ public sealed partial class Animator3D : Component3D
         }
     }
 
-    private void SetVector3ByName(string name, Vector3 value)
+    internal void SetVector3ByName(string name, Vector3 value)
     {
         var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
