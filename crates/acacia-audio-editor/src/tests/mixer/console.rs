@@ -22,21 +22,26 @@ const MIXER: &str = "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = 0.0\
 
 /// Frames rendered at a time, and so what one meter reading covers: a whole
 /// period of the sine.
-const BLOCK: usize = 16;
-const AUDITION: usize = 256;
+pub(super) const BLOCK: usize = 16;
+pub(super) const AUDITION: usize = 256;
 
-/// A game: the mixer `MIXER` declares, with a clip of `samples` on Music.
-struct Game {
+/// A game: a mixer's file playing, with a clip of `samples` on Music.
+pub(super) struct Game {
     audio: RefCell<(AudioState, AudioMixer)>,
     // The output the state renders through goes with the app.
     _app: App,
     refuses: Cell<bool>,
-    sent: Cell<usize>,
+    pub(super) sent: Cell<usize>,
 }
 
 impl Game {
     fn playing(samples: Vec<f32>) -> Self {
-        let mut config = load_mixer(MIXER).unwrap();
+        Self::of(MIXER, samples)
+    }
+
+    /// `mixer` playing `samples` on its bus with id 1.
+    pub(super) fn of(mixer: &str, samples: Vec<f32>) -> Self {
+        let mut config = load_mixer(mixer).unwrap();
         config.mix_layout = Some(SpeakerLayout::mono());
         config.sample_rate = 1_000;
         config.buffer_size = BLOCK as u32;
@@ -76,7 +81,7 @@ impl Game {
     }
 
     /// Render and give back the last block.
-    fn render(&self) -> Vec<f32> {
+    pub(super) fn render(&self) -> Vec<f32> {
         let audio = self.audio.borrow();
         let mut block = Vec::new();
         for _ in 0..AUDITION / BLOCK {

@@ -108,7 +108,7 @@ fn console_on(game: &Arc<Game>, editor: &mut Documents) {
 
 /// Show the tab beside the window, which keeps its instance and takes it out of
 /// view. The viewport may sit in another leaf, where selecting it hides nothing.
-fn hide_window(editor: &mut Documents) {
+pub(super) fn hide_window(editor: &mut Documents) {
     editor
         .thread
         .handle()
@@ -132,7 +132,7 @@ fn hide_window(editor: &mut Documents) {
 }
 
 /// Let the window's updates run for a while.
-fn run_frames(editor: &mut Documents) {
+pub(super) fn run_frames(editor: &mut Documents) {
     let start = Instant::now();
     editor.settle("frames pass", |_| {
         start.elapsed() > Duration::from_millis(400)

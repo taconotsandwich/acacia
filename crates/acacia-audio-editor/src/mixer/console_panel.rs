@@ -61,9 +61,15 @@ thread_local! {
     static BENCH: RefCell<ConsoleBench> = RefCell::default();
 }
 
-/// Answer this session's console from `source`. Call on the session thread.
+/// Answer this session's console and racks from `source`. Call on the session
+/// thread.
 pub fn set_mix_source(source: Rc<dyn MixSource>) {
     BENCH.with_borrow_mut(|bench| bench.injected = Some(source));
+}
+
+/// What [`set_mix_source`] set.
+pub(super) fn injected_source() -> Option<Rc<dyn MixSource>> {
+    BENCH.with_borrow(|bench| bench.injected.clone())
 }
 
 impl ConsoleBench {

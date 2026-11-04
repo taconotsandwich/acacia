@@ -4,6 +4,8 @@
 mod console;
 #[path = "audio_mixer/output.rs"]
 mod output;
+#[path = "audio_mixer/rack.rs"]
+mod rack;
 #[path = "audio_mixer/routing.rs"]
 mod routing;
 

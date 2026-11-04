@@ -2,6 +2,7 @@ use acacia_app::AuthoringSettingsProvider;
 use acacia_binary::Value;
 
 use super::*;
+use crate::DspEffectConfig;
 use crate::config::{
     AudioConfig, BusConfig, RetiredBusConfig, SendConfig, SendTap, SidechainConfig, VcaConfig,
 };
@@ -15,10 +16,6 @@ fn assert_declared(field: &SettingsFieldDef, stored: &Value, path: &str) {
         }
         (SettingsFieldType::Record { fields }, Value::Table(table)) => {
             for (key, value) in table {
-                // Effect chains are not edited through this schema.
-                if key == "effects" {
-                    continue;
-                }
                 let child = fields
                     .iter()
                     .find(|field| &field.key == key)
@@ -37,26 +34,45 @@ fn assert_declared(field: &SettingsFieldDef, stored: &Value, path: &str) {
 /// hold and the schema lacks could not be authored.
 #[test]
 fn the_schema_declares_every_field_a_mixer_stores() {
+    let every_effect = DspEffectKind::ALL
+        .into_iter()
+        .filter_map(|kind| toml::from_str(&format!("type = \"{}\"\nir = \"x\"", kind.name())).ok())
+        .chain([toml::from_str("type = \"MultibandDynamics\"\n[top_band]\n").unwrap()])
+        .collect::<Vec<DspEffectConfig>>();
+    assert!(every_effect.len() >= 25, "{}", every_effect.len());
+    let mut buses = vec![
+        BusConfig {
+            name: "Music".to_string(),
+            id: Some(1),
+            vca: Some("Group".to_string()),
+            sidechain: Some(SidechainConfig {
+                key_bus: "Stems".to_string(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        },
+        BusConfig {
+            name: "Stems".to_string(),
+            id: Some(2),
+            parent: Some("Music".to_string()),
+            ..Default::default()
+        },
+    ];
+    // A bus runs at most eight effects.
+    buses.extend(
+        every_effect
+            .chunks(8)
+            .enumerate()
+            .map(|(index, chain)| BusConfig {
+                name: format!("Rack {index}"),
+                id: Some(4 + index as u32),
+                effects: chain.to_vec(),
+                ..Default::default()
+            }),
+    );
     let config = AudioConfig {
         master: Default::default(),
-        buses: vec![
-            BusConfig {
-                name: "Music".to_string(),
-                id: Some(1),
-                vca: Some("Group".to_string()),
-                sidechain: Some(SidechainConfig {
-                    key_bus: "Stems".to_string(),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            },
-            BusConfig {
-                name: "Stems".to_string(),
-                id: Some(2),
-                parent: Some("Music".to_string()),
-                ..Default::default()
-            },
-        ],
+        buses,
         retired_buses: vec![RetiredBusConfig {
             id: 3,
             name: Some("Old".to_string()),

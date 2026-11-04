@@ -10,6 +10,8 @@ use crate::mixer::{load_mixer, plan_add_bus, plan_remove_bus, plan_rename_bus, p
 mod console;
 #[path = "mixer/output.rs"]
 mod output;
+#[path = "mixer/rack.rs"]
+mod rack;
 #[path = "mixer/routing.rs"]
 mod routing;
 

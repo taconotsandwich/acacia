@@ -3,12 +3,17 @@
 
 mod console;
 mod console_panel;
+mod live_rack;
 mod output;
 mod output_panel;
 mod panel;
 mod plans;
+mod rack;
+mod rack_panel;
 mod routing;
 mod routing_panel;
+mod voice_rack;
+mod voice_rack_panel;
 
 use acacia_editor_rs::{EditorGui, EditorWindow, WindowHandle, editor_window};
 
@@ -16,6 +21,7 @@ use crate::document::{DocumentDeck, MIXER_SETTINGS_PATH};
 
 pub use console::{BusSwitch, Console, LiveMix, MixSource, Strip};
 pub use console_panel::set_mix_source;
+pub use live_rack::{LiveRack, LiveTarget, live_chain_text, processors_text};
 pub use output::{OutputChoice, OutputEntry, OutputHost, SystemOutputHost, Trial};
 pub use output_panel::set_output_host;
 pub use panel::MIXER_DATA_TYPE;
@@ -23,10 +29,19 @@ pub use plans::{
     MASTER_BUS, load_mixer, plan_add_bus, plan_remove_bus, plan_rename_bus, plan_set_vca_volume,
     plan_set_volume,
 };
+pub use rack::{
+    BusChain, ParamPlace, bus_chain, descriptors_text, effect_kind, effect_kinds, kinds_text,
+    param_place, plan_add_effect, plan_move_effect, plan_remove_effect, plan_set_parameter,
+};
 pub use routing::{
     BusUse, Routing, SendChoice, parse_tap, plan_add_send, plan_add_vca, plan_clear_sidechain,
     plan_remove_send, plan_remove_vca, plan_set_parent, plan_set_send, plan_set_sidechain,
     plan_set_vca_member, removal_consequences, routing_problems,
+};
+
+pub use voice_rack::{
+    voice_add_builtin, voice_add_registered, voice_chain_text, voice_move, voice_remove,
+    voice_set_bypass, voice_set_parameter,
 };
 
 /// The settings category of the project's mixer.
@@ -53,15 +68,18 @@ impl EditorWindow for AudioMixerWindow {
             self.deck.update(&gui, window);
             output_panel::update(&gui)?;
             console_panel::update(&gui)?;
+            rack_panel::update(&gui)?;
         }
         Ok(())
     }
 
     fn on_became_invisible(&mut self, _window: &WindowHandle) -> Result<(), String> {
+        rack_panel::out_of_view();
         console_panel::out_of_view()
     }
 
     fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+        rack_panel::out_of_view();
         console_panel::out_of_view()?;
         self.deck.detach()
     }
