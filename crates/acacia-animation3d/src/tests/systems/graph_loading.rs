@@ -115,11 +115,13 @@ fn test_animation_evaluate_carries_sample_clip_cursor_across_graph_reload() {
         state_size: cursor_offset + 4,
         state_metadata: vec![
             crate::graph::node::StateDebugInfo {
+                source_node: None,
                 node_name: "SampleClip_1".to_string(),
                 editor_position: [0.0, 0.0],
                 node_type: "SampleClip".to_string(),
             },
             crate::graph::node::StateDebugInfo {
+                source_node: None,
                 node_name: "Output".to_string(),
                 editor_position: [0.0, 0.0],
                 node_type: "Output".to_string(),

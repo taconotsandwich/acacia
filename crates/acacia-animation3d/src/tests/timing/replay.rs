@@ -169,6 +169,7 @@ fn channel_scene() -> (App, Entity) {
         tags: Vec::new(),
     };
     let graph = compile_descriptor(&AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: ids.skeleton,
         parameters: Vec::new(),
         slots: Vec::new(),

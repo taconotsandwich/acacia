@@ -8,6 +8,7 @@ use acacia_graph::{
 
 fn type_descriptor(label: &str) -> GraphTypeDescriptor {
     GraphTypeDescriptor {
+        variable_type: None,
         reference: descriptor("acacia.test.float").unwrap(),
         display_name: label.to_string(),
         color: Some([0.2, 0.6, 1.0, 1.0]),
@@ -70,6 +71,9 @@ struct Schema;
 impl GraphSchemaProvider for Schema {
     fn schema(&self) -> GraphSchema {
         GraphSchema {
+            settings: Vec::new(),
+            variable_types: Vec::new(),
+            point_surfaces: Vec::new(),
             domain: descriptor("acacia.test").unwrap(),
             version: 1,
             capabilities: GraphCapabilities::GROUPS | GraphCapabilities::NOTES,

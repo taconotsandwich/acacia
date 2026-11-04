@@ -59,6 +59,7 @@ impl GraphSchemaProvider for BehaviorGraphSchema {
                 reference: key_ref(key),
                 display_name: name.to_string(),
                 color: None,
+                variable_type: None,
             })
             .collect(),
             edges: vec![EdgeKindDescriptor {
@@ -69,6 +70,9 @@ impl GraphSchemaProvider for BehaviorGraphSchema {
             }],
             nodes,
             templates: templates::templates(),
+            settings: Vec::new(),
+            variable_types: Vec::new(),
+            point_surfaces: Vec::new(),
         }
     }
 

@@ -1,3 +1,4 @@
+mod authored;
 mod builders;
 mod catalogue;
 mod choices;

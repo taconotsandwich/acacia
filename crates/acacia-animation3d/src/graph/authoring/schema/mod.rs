@@ -2,6 +2,7 @@
 //! compiler's own front end, so the schema and the build cannot disagree about
 //! which graphs are valid.
 
+mod authoring;
 mod conform;
 mod connect;
 mod nodes;
@@ -11,8 +12,9 @@ mod types;
 use std::sync::LazyLock;
 
 use acacia_graph::{
-    ConnectionDecision, ConnectionEnd, EdgeKindDescriptor, GraphCapabilities, GraphDiagnostics,
-    GraphDocument, GraphSchema, GraphSchemaProvider, NodeKindDescriptor, descriptor,
+    ConnectionDecision, ConnectionEnd, EdgeKindDescriptor, GRAPH_REQUIRED_PROPERTY,
+    GraphCapabilities, GraphDiagnostics, GraphDocument, GraphSchema, GraphSchemaProvider,
+    GraphTemplate, NodeKindDescriptor, descriptor,
 };
 
 use super::compiler::check;
@@ -23,6 +25,7 @@ use super::keys::{
 pub(super) use conform::{conform, node_unsupported};
 
 static NODE_KINDS: LazyLock<Vec<NodeKindDescriptor>> = LazyLock::new(nodes::nodes);
+static TEMPLATE: LazyLock<GraphTemplate> = LazyLock::new(authoring::rest_pose_template);
 
 /// The catalogued node kind named `key`, if the schema declares one.
 pub(super) fn node_kind(key: &str) -> Option<&'static NodeKindDescriptor> {
@@ -43,6 +46,9 @@ impl AnimationGraphSchema {
 impl GraphSchemaProvider for AnimationGraphSchema {
     fn schema(&self) -> GraphSchema {
         GraphSchema {
+            settings: authoring::settings(),
+            variable_types: authoring::variable_types(),
+            point_surfaces: authoring::point_surfaces(),
             domain: animation_graph_domain(),
             version: ANIMATION_GRAPH_DOMAIN_VERSION,
             capabilities: GraphCapabilities::VARIABLES
@@ -56,14 +62,24 @@ impl GraphSchemaProvider for AnimationGraphSchema {
                 port_types: Vec::new(),
             }],
             nodes: NODE_KINDS.clone(),
-            templates: Vec::new(),
+            templates: vec![TEMPLATE.clone()],
         }
     }
 
+    /// Everything the compiler's front end finds, but for unset required
+    /// properties: an editor reports each of those from the schema, where
+    /// lowering would stop at the first.
     fn validate(&self, graph: &GraphDocument, out: &mut GraphDiagnostics) {
-        if let Err(failure) = check(graph, out) {
-            out.extend(failure.diagnostics);
+        let mut found = GraphDiagnostics::new();
+        if let Err(failure) = check(graph, &mut found) {
+            found.extend(failure.diagnostics);
         }
+        out.extend(
+            found
+                .into_vec()
+                .into_iter()
+                .filter(|diagnostic| diagnostic.code != GRAPH_REQUIRED_PROPERTY),
+        );
     }
 
     fn connection_policy(

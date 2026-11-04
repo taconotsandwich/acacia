@@ -585,7 +585,7 @@ impl Update for EditorShell {
             self.notifications.next_expiry(now),
             self.graph.next_expiry(now),
             self.menus.next_expiry(now),
-            self.animation.next_expiry(&session),
+            self.animation.next_expiry(now, &session),
         ]
         .into_iter()
         .flatten()

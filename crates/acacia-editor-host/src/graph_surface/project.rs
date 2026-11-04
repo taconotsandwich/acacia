@@ -1,5 +1,8 @@
 use super::GraphSurfaceState;
-use crate::graph_projection::{GraphProjection, GraphProjector, GraphRect, graph_bounds};
+use crate::graph_projection::{
+    GraphPointPlane, GraphProjection, GraphProjector, GraphRect, GraphVariableTypeProjection,
+    graph_bounds, graph_point_plane, graph_variable_types,
+};
 use acacia_editor::graph_authoring::{GraphEditorSnapshot, GraphImportState};
 use acacia_editor::session::EditorSession;
 use std::collections::HashSet;
@@ -26,6 +29,10 @@ pub struct GraphPanel {
     /// The path to the region the view stands in. The top level alone at the
     /// top level.
     pub breadcrumbs: Vec<GraphCrumb>,
+    /// The types of variable the graph can add.
+    pub variable_types: Vec<GraphVariableTypeProjection>,
+    /// The surface of the selected node, when its kind declares one.
+    pub point_plane: Option<GraphPointPlane>,
 }
 
 impl GraphSurfaceState {
@@ -96,6 +103,12 @@ impl GraphSurfaceState {
             diagnostic: graph_diagnostic_summary(&snapshot),
             content,
             breadcrumbs: breadcrumbs(&snapshot),
+            variable_types: graph_variable_types(snapshot.schema.as_deref()),
+            point_plane: graph_point_plane(
+                &document,
+                snapshot.schema.as_deref(),
+                &snapshot.view.selection.iter().copied().collect::<Vec<_>>(),
+            ),
         }))
     }
 }
@@ -144,7 +157,10 @@ pub fn project_graph_snapshot(snapshot: &GraphEditorSnapshot) -> Result<GraphPro
         .iter()
         .copied()
         .collect::<HashSet<_>>();
-    GraphProjector::new(snapshot.schema.as_deref()).project(&snapshot.region_document(), &selected)
+    let mut projection = GraphProjector::new(snapshot.schema.as_deref())
+        .project(&snapshot.region_document(), &selected)?;
+    projection.add_document_rows(&snapshot.document, snapshot.schema.as_deref());
+    Ok(projection)
 }
 
 pub fn project_node_preview(
@@ -160,11 +176,13 @@ pub fn project_node_preview(
         .find(|candidate| candidate.id.to_string() == node)
         .ok_or("The dragged graph node no longer exists")?;
     node.position = [position[0] - origin[0], position[1] - origin[1]];
-    GraphProjector::new(snapshot.schema.as_deref()).project_at_origin(
+    let mut projection = GraphProjector::new(snapshot.schema.as_deref()).project_at_origin(
         &document,
         &snapshot.view.selection.iter().copied().collect(),
         origin,
-    )
+    )?;
+    projection.add_document_rows(&snapshot.document, snapshot.schema.as_deref());
+    Ok(projection)
 }
 
 fn breadcrumbs(snapshot: &GraphEditorSnapshot) -> Vec<GraphCrumb> {

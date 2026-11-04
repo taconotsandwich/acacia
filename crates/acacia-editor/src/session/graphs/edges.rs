@@ -5,7 +5,7 @@ use acacia_graph::PropertyDescriptor;
 
 use super::editing::{empty_text_unsets, parse_graph_value_component_text, parse_graph_value_text};
 use super::lifecycle::enum_options;
-use super::lists::{apply_list_op, new_list_element};
+use super::lists::{apply_list_op, new_list_element, set_list_element_text};
 use super::*;
 use crate::state::ComponentArrayOp;
 
@@ -127,6 +127,7 @@ impl EditorSession {
         edge: &str,
         property: &str,
         index: usize,
+        fields: &[&str],
         component: Option<usize>,
         text: &str,
     ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
@@ -137,15 +138,7 @@ impl EditorSession {
                 )));
             };
             let mut list = list.clone();
-            let element = list.values.get_mut(index).ok_or_else(|| {
-                GraphAuthoringError::InvalidEdit(format!(
-                    "list '{property}' has no element {index}"
-                ))
-            })?;
-            *element = match component {
-                Some(component) => parse_graph_value_component_text(element, component, text)?,
-                None => parse_graph_value_text(element, text)?,
-            };
+            set_list_element_text(&mut list, property, index, fields, component, text)?;
             Ok(GraphValue::List(list))
         })
     }
@@ -164,6 +157,15 @@ impl EditorSession {
         let Some(target) = graph.edges.iter().find(|edge| edge.id == id) else {
             return Vec::new();
         };
+        if let Some(GraphValue::Variable(held)) =
+            self.graph.schemas.edge_field_value(graph, target, &key)
+        {
+            let declared = self
+                .graph
+                .schemas
+                .declared_edge_property(graph, target, &key);
+            return self.variable_options(graph, held, declared.map(|field| &field.value_type));
+        }
         enum_options(
             target.properties.get(&key),
             self.graph

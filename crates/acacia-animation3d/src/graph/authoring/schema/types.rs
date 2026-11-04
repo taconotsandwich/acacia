@@ -18,6 +18,9 @@ pub(super) fn types() -> Vec<GraphTypeDescriptor> {
         (Keys::TYPE_FLOAT_PARAMETER, "Float Parameter"),
         (Keys::TYPE_INT_PARAMETER, "Int Parameter"),
         (Keys::TYPE_VEC3_PARAMETER, "Vector3 Parameter"),
+        (Keys::TYPE_SKELETON, "Skeleton"),
+        (Keys::TYPE_RANGE, "Range"),
+        (Keys::TYPE_AXIS_LIMIT, "Axis Limit"),
         (Keys::TYPE_CLIP, "Animation Clip"),
         (Keys::TYPE_RETARGET_MAP, "Retarget Map"),
         (Keys::TYPE_MIRROR_MAP, "Mirror Map"),
@@ -40,6 +43,13 @@ pub(super) fn types() -> Vec<GraphTypeDescriptor> {
         reference: descriptor(key).expect("static animation type descriptor"),
         display_name: display_name.into(),
         color: None,
+        variable_type: match key {
+            Keys::TYPE_FLOAT_PARAMETER => Some(Keys::TYPE_FLOAT),
+            Keys::TYPE_INT_PARAMETER => Some(Keys::TYPE_INT),
+            Keys::TYPE_VEC3_PARAMETER => Some(Keys::TYPE_VEC3),
+            _ => None,
+        }
+        .map(|data_type| descriptor(data_type).expect("static animation variable type")),
     })
     .collect()
 }

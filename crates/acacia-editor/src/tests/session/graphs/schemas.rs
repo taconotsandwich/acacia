@@ -141,6 +141,9 @@ fn schema() -> GraphSchema {
         .nodes
         .push(nodes[0].instantiate([0.0, 0.0], None).unwrap());
     GraphSchema {
+        settings: Vec::new(),
+        variable_types: Vec::new(),
+        point_surfaces: Vec::new(),
         domain: descriptor(DOMAIN).unwrap(),
         version: 1,
         capabilities: GraphCapabilities::empty(),

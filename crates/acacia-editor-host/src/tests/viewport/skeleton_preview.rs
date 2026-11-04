@@ -152,6 +152,28 @@ fn link_ends_and_selected_axes_match_model_space_without_zero_length_nans() {
     assert!(link(Vec3::ZERO, Vec3::NAN, 0.01, 0).is_none());
 }
 
+/// A preview's frame draws a marker per bone and one per bone with a parent, as
+/// every other pose preview does.
+#[test]
+fn pose_graph_frame_draws_a_marker_per_bone_and_link() {
+    let Some(gpu) = crate::viewport_world::shared_test_gpu() else {
+        return;
+    };
+    let mut renderer = ViewportRenderer::new_with_gpu(64, 64, gpu);
+    let frame = acacia_editor::pose_preview::PosePreviewFrame {
+        parents: vec![None, Some(0)],
+        model_matrices: vec![
+            Mat4::IDENTITY.to_cols_array(),
+            Mat4::from_translation(Vec3::Y).to_cols_array(),
+        ],
+        bounds_min: [0.0; 3],
+        bounds_max: [0.0, 1.0, 0.0],
+    };
+    let before = renderer.world_entity_count();
+    renderer.show_pose_frame(&frame, true);
+    assert_eq!(renderer.world_entity_count(), before + 3);
+}
+
 #[test]
 fn skeleton_preview_rasterizes_both_poses_and_replaces_previous_markers() {
     let Some(gpu) = crate::viewport_world::shared_test_gpu() else {

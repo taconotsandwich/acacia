@@ -45,6 +45,7 @@ fn channel(id: u32, poses: &[u32]) -> AnimationNodeDescriptor {
 
 fn compile(nodes: Vec<AnimationNodeDescriptor>, output: u32) -> AnimationGraph {
     compile_descriptor(&AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: AssetId::NIL,
         parameters: vec![AnimationParameterDescriptor {
             id: AnimationParameterId(1),

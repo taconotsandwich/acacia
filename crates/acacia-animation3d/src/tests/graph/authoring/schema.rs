@@ -105,9 +105,15 @@ fn validation_reports_what_a_build_reports() {
     compile(&valid.builder.graph).expect("complete blend compiles");
     assert!(validate(&valid.builder.graph).is_empty());
 
-    let missing_alpha = KindGraph::new(&kind(Keys::NODE_BLEND));
-    let failure = compile(&missing_alpha.builder.graph).expect_err("alpha is required");
-    assert_eq!(validate(&missing_alpha.builder.graph), failure.diagnostics);
+    let mut wrong_alpha = KindGraph::complete(&kind(Keys::NODE_BLEND));
+    let node = wrong_alpha.node;
+    wrong_alpha
+        .builder
+        .node_mut(node)
+        .properties
+        .insert(key(Keys::PROPERTY_ALPHA_PARAM), GraphValue::Bool(true));
+    let failure = compile(&wrong_alpha.builder.graph).expect_err("alpha must be a variable");
+    assert_eq!(validate(&wrong_alpha.builder.graph), failure.diagnostics);
 
     let mut self_parented = KindGraph::complete(&kind(Keys::NODE_BLEND));
     let node = self_parented.node;

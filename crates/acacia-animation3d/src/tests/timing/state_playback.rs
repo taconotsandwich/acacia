@@ -97,6 +97,7 @@ fn channel_scene() -> (App, Entity) {
         speed_parameter: Some(AnimationParameterId(1)),
     };
     let graph = compile_descriptor(&AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id,
         parameters: vec![AnimationParameterDescriptor {
             id: AnimationParameterId(1),
@@ -180,6 +181,7 @@ fn a_request_wakes_an_animator_with_nothing_left_to_advance() {
     let (mut app, entity) = channel_scene();
     let graph = animator(&mut app, entity).graph_instance.graph.get();
     let rest_pose = compile_descriptor(&AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: graph.unwrap().skeleton_id,
         parameters: Vec::new(),
         slots: Vec::new(),

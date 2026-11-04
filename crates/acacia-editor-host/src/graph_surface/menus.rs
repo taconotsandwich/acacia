@@ -1,4 +1,5 @@
 use super::GraphSurfaceState;
+use crate::graph_projection::list_element;
 use acacia_core::AssetId;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor::graph_authoring::{GraphEditorSnapshot, GraphEnumOption, GraphNodeCreateOption};
@@ -271,7 +272,9 @@ impl GraphSurfaceState {
     ) {
         self.with_menus(window, |menu| {
             menu.enum_highlight = 0;
-            let options = if session.graph_has_edge(owner) {
+            let options = if let Some((list, index, fields)) = list_element(property) {
+                session.graph_list_element_options(owner, list, index, &fields)
+            } else if session.graph_has_edge(owner) {
                 session.graph_edge_property_options(owner, property)
             } else {
                 session.graph_node_property_options(owner, property)

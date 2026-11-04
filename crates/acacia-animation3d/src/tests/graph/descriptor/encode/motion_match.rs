@@ -12,6 +12,7 @@ const FIXTURE: &[u8] =
 /// Every MotionMatch field set to a non-default value.
 fn steering_graph() -> AnimationGraphDescriptor {
     AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: asset("skeleton:steering"),
         parameters: vec![
             parameter(

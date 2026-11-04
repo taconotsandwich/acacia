@@ -3,8 +3,9 @@
 //! it, and each default is the value lowering assumes when it is absent.
 
 use acacia_graph::{
-    GraphDiagnostic, GraphElementId, GraphPort, GraphValue, NodeKindDescriptor, OpaqueTable,
-    PortCapacity, PortDescriptor, PortDirection, PortId, PropertyDescriptor,
+    GRAPH_REQUIRED_PROPERTY, GraphDiagnostic, GraphElementId, GraphPort, GraphValue,
+    NodeKindDescriptor, OpaqueTable, PortCapacity, PortDescriptor, PortDirection, PortId,
+    PropertyDescriptor,
 };
 
 use crate::graph::authoring::AnimationGraphDescriptorKeys as Keys;
@@ -122,7 +123,7 @@ fn missing_required_properties_name_their_property() {
         for property in kind.properties.iter().filter(|property| property.required) {
             let mut graph = KindGraph::complete(&kind);
             graph.remove(property);
-            assert_property_invalid(&kind, &graph, property);
+            assert_property_error(&kind, &graph, property, GRAPH_REQUIRED_PROPERTY);
         }
     }
 }
@@ -186,7 +187,8 @@ fn defaults_hold_values_of_their_declared_type() {
                 (Keys::TYPE_FLOAT, GraphValue::F64(_))
                 | (Keys::TYPE_INT, GraphValue::I64(_))
                 | (Keys::TYPE_BOOL, GraphValue::Bool(_))
-                | (Keys::TYPE_STRING, GraphValue::String(_)) => {}
+                | (Keys::TYPE_STRING, GraphValue::String(_))
+                | (Keys::TYPE_RANGE, GraphValue::Vec2(_)) => {}
                 (list_type, GraphValue::List(list)) => {
                     assert!(list.values.is_empty(), "{context}");
                     assert_eq!(
@@ -363,10 +365,19 @@ fn assert_property_invalid(
     graph: &KindGraph,
     property: &PropertyDescriptor,
 ) {
+    assert_property_error(kind, graph, property, "animation3d.property_invalid");
+}
+
+fn assert_property_error(
+    kind: &NodeKindDescriptor,
+    graph: &KindGraph,
+    property: &PropertyDescriptor,
+    code: &str,
+) {
     let failure = compile(&graph.builder.graph).expect_err("graph should fail compilation");
     assert!(
         failure.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == "animation3d.property_invalid"
+            diagnostic.code == code
                 && diagnostic.element == Some(GraphElementId::Node(graph.node))
                 && diagnostic.property.as_ref() == Some(&property.reference)
         }),

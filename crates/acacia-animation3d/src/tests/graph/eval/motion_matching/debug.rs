@@ -320,6 +320,7 @@ fn leaving(database: AssetId) -> AnimationGraph {
         steering_half_life: DEFAULT_STEERING_HALF_LIFE,
     };
     compile_descriptor(&AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: AssetId::NIL,
         parameters: Vec::new(),
         slots: Vec::new(),

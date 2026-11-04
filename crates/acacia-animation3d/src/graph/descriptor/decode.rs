@@ -1,14 +1,15 @@
 use glam::Vec3;
 use thiserror::Error;
+use uuid::Uuid;
 
 use crate::graph::node::*;
 use crate::pose::BoneMask;
 
 use super::{
-    ANIMATION_GRAPH_BINARY_V2, ANIMATION_GRAPH_MAGIC, AnimationBlendSpace1DEntry,
+    ANIMATION_GRAPH_BINARY_VERSION, ANIMATION_GRAPH_MAGIC, AnimationBlendSpace1DEntry,
     AnimationBlendSpace2DEntry, AnimationChainIKDescriptor, AnimationFBIKEffectorDescriptor,
     AnimationGraphDescriptor, AnimationLookAtDescriptor, AnimationMotionMatchDescriptor,
-    AnimationNodeDescriptor, AnimationNodeId, AnimationParameterDefault,
+    AnimationNodeDescriptor, AnimationNodeId, AnimationNodeSource, AnimationParameterDefault,
     AnimationParameterDescriptor, AnimationParameterId, AnimationSlotDescriptor, AnimationSlotId,
     AnimationStateDescriptor, AnimationTwoBoneIKDescriptor,
 };
@@ -20,7 +21,7 @@ pub(crate) enum AnimationGraphDecodeError {
     #[error("animation graph binary has invalid magic")]
     InvalidMagic,
     #[error(
-        "animation graph binary: unsupported version {0}; expected {ANIMATION_GRAPH_BINARY_V2}"
+        "animation graph binary: unsupported version {0}; expected {ANIMATION_GRAPH_BINARY_VERSION}"
     )]
     UnsupportedVersion(u16),
     #[error("animation graph binary has trailing bytes")]
@@ -52,7 +53,7 @@ pub(crate) fn decode_animation_graph_descriptor(
         return Err(AnimationGraphDecodeError::InvalidMagic);
     }
     let version = reader.read_u16()?;
-    if version != ANIMATION_GRAPH_BINARY_V2 {
+    if version != ANIMATION_GRAPH_BINARY_VERSION {
         return Err(AnimationGraphDecodeError::UnsupportedVersion(version));
     }
     let _flags = reader.read_u16()?;
@@ -80,6 +81,15 @@ pub(crate) fn decode_animation_graph_descriptor(
     }
 
     let output = AnimationNodeId(reader.read_u32()?);
+
+    let source_count = reader.read_u32()?;
+    let mut source_nodes = Vec::with_capacity(source_count as usize);
+    for _ in 0..source_count {
+        source_nodes.push(AnimationNodeSource {
+            node: AnimationNodeId(reader.read_u32()?),
+            source: Uuid::from_bytes(reader.read_exact::<16>()?),
+        });
+    }
     reader.finish()?;
     Ok(AnimationGraphDescriptor {
         skeleton_id,
@@ -87,6 +97,7 @@ pub(crate) fn decode_animation_graph_descriptor(
         slots,
         nodes,
         output,
+        source_nodes,
     })
 }
 

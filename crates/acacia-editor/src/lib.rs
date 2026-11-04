@@ -30,6 +30,8 @@ pub mod montage_authoring;
 pub mod motion_database_authoring;
 pub mod panels;
 pub mod play;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+pub mod pose_preview;
 pub mod presentation;
 pub mod project;
 pub mod project_capabilities;

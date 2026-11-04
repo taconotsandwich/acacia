@@ -20,6 +20,8 @@ mod hierarchy;
 mod navigation;
 #[path = "graph/parity.rs"]
 mod parity;
+#[path = "graph/pose.rs"]
+mod pose;
 #[path = "graph/sourced.rs"]
 mod sourced;
 #[path = "graph/zoom.rs"]
@@ -44,6 +46,19 @@ fn project_fixture_source(
     acacia_core::Entity,
     std::path::PathBuf,
 ) {
+    project_fixture_packages(bytes, &["acacia-graph"])
+}
+
+fn project_fixture_packages(
+    bytes: &[u8],
+    packages: &[&str],
+) -> (
+    tempfile::TempDir,
+    App,
+    SessionThread,
+    acacia_core::Entity,
+    std::path::PathBuf,
+) {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("graph");
     acacia_editor::session::EditorSession::create_project(&root, None).unwrap();
@@ -52,10 +67,12 @@ fn project_fixture_source(
         .unwrap()
         .parse::<toml_edit::DocumentMut>()
         .unwrap();
-    manifest["engine"]["packages"]["enabled"]
-        .as_array_mut()
-        .unwrap()
-        .push("acacia-graph");
+    for package in packages {
+        manifest["engine"]["packages"]["enabled"]
+            .as_array_mut()
+            .unwrap()
+            .push(*package);
+    }
     std::fs::write(manifest_path, manifest.to_string()).unwrap();
     let (_, mut session) = acacia_editor_host::project_init::open_project(&root).unwrap();
     let source = root.join("assets/graphs/example.acaciadata");

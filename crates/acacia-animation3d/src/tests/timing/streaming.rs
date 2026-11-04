@@ -191,6 +191,7 @@ fn once_clip_ends_its_state_on_the_same_frame_while_its_pose_streams() {
     let ids = SceneIds::new();
     let id = AnimationNodeId;
     let graph = compile_descriptor(&AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: ids.skeleton,
         parameters: Vec::new(),
         slots: Vec::new(),

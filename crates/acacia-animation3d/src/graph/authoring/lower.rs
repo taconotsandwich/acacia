@@ -7,8 +7,8 @@ use acacia_graph::{
 
 use crate::graph::descriptor::{
     AnimationChainIKDescriptor, AnimationGraphDescriptor, AnimationLookAtDescriptor,
-    AnimationMotionMatchDescriptor, AnimationNodeDescriptor, AnimationNodeId, AnimationParameterId,
-    AnimationSlotId, AnimationTwoBoneIKDescriptor,
+    AnimationMotionMatchDescriptor, AnimationNodeDescriptor, AnimationNodeId, AnimationNodeSource,
+    AnimationParameterId, AnimationSlotId, AnimationTwoBoneIKDescriptor,
 };
 use crate::graph::node::{
     ChainIKSolver, DEFAULT_STEERING_HALF_LIFE, FBIKRootBehavior, FBIKSolverSettings,
@@ -115,6 +115,16 @@ fn lower_inner(graph: &GraphDocument) -> ValueResult<LoweredAnimationGraph> {
     }
 
     let output = context.single_input(output_node, Keys::PORT_OUTPUT_INPUT)?;
+    let mut source_nodes = source_node_by_id
+        .iter()
+        .map(
+            |(node, source): (&AnimationNodeId, &NodeId)| AnimationNodeSource {
+                node: *node,
+                source: source.uuid(),
+            },
+        )
+        .collect::<Vec<_>>();
+    source_nodes.sort_by_key(|source| source.node.0);
     Ok(LoweredAnimationGraph {
         descriptor: AnimationGraphDescriptor {
             skeleton_id,
@@ -122,6 +132,7 @@ fn lower_inner(graph: &GraphDocument) -> ValueResult<LoweredAnimationGraph> {
             slots,
             nodes,
             output,
+            source_nodes,
         },
         source_node_by_id,
         variable_by_parameter,

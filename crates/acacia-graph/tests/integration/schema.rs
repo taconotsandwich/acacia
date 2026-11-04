@@ -1,13 +1,14 @@
 use acacia_graph::{
     ConnectionDecision, ConnectionEnd, DynamicPortPolicy, EdgeKindDescriptor, GraphCapabilities,
-    GraphDocument, GraphId, GraphRegistryError, GraphSchema, GraphSchemaProvider, GraphTemplate,
-    GraphTypeDescriptor, GraphValue, NodeCapabilities, NodeKindDescriptor, PortCapacity,
-    PortDescriptor, PortDirection, PortFlags, PortOrientation, PropertyChoice, PropertyDescriptor,
-    descriptor, exact_type_connection,
+    GraphDocument, GraphId, GraphPointSurface, GraphRegistryError, GraphSchema,
+    GraphSchemaProvider, GraphTemplate, GraphTypeDescriptor, GraphValue, NodeCapabilities,
+    NodeKindDescriptor, PortCapacity, PortDescriptor, PortDirection, PortFlags, PortOrientation,
+    PropertyChoice, PropertyDescriptor, VariableTypeDescriptor, descriptor, exact_type_connection,
 };
 
 fn type_descriptor(key: &str, label: &str) -> GraphTypeDescriptor {
     GraphTypeDescriptor {
+        variable_type: None,
         reference: descriptor(key).unwrap(),
         display_name: label.to_string(),
         color: None,
@@ -125,6 +126,9 @@ fn template(domain: &str, version: u32) -> GraphTemplate {
 
 fn schema() -> GraphSchema {
     GraphSchema {
+        settings: Vec::new(),
+        variable_types: Vec::new(),
+        point_surfaces: Vec::new(),
         domain: descriptor("acacia.test").unwrap(),
         version: 1,
         capabilities: GraphCapabilities::GROUPS,
@@ -196,6 +200,9 @@ fn an_edge_kind_is_chosen_by_the_type_it_joins() {
         "acacia.test.edge.value"
     );
     let typed_only = GraphSchema {
+        settings: Vec::new(),
+        variable_types: Vec::new(),
+        point_surfaces: Vec::new(),
         edges: vec![edge("acacia.test.edge.flow", &["acacia.test.type.flow"])],
         ..schema
     };
@@ -278,6 +285,63 @@ fn a_schema_round_trips_through_json() {
     let schema = schema();
     let json = serde_json::to_string(&schema).unwrap();
     assert_eq!(serde_json::from_str::<GraphSchema>(&json).unwrap(), schema);
+}
+
+fn surface() -> GraphPointSurface {
+    GraphPointSurface {
+        node_kind: descriptor("acacia.test.node.blend").unwrap(),
+        list: descriptor("acacia.test.property.mode").unwrap(),
+        position: "position".to_string(),
+        label: Some("clip".to_string()),
+        x_range: descriptor("acacia.test.property.label").unwrap(),
+        y_range: Some(descriptor("acacia.test.property.label").unwrap()),
+    }
+}
+
+#[test]
+fn what_a_schema_says_about_its_documents_round_trips_through_json() {
+    let mut schema = schema();
+    schema.settings = blend_node().properties;
+    schema.variable_types = vec![VariableTypeDescriptor {
+        data_type: descriptor("acacia.test.type.float").unwrap(),
+        display_name: "Float".to_string(),
+        default_value: Some(GraphValue::F64(0.0)),
+    }];
+    schema.point_surfaces = vec![surface()];
+    schema.types[0].variable_type = Some(descriptor("acacia.test.type.flow").unwrap());
+    schema.validate().unwrap();
+    let json = serde_json::to_string(&schema).unwrap();
+    assert_eq!(serde_json::from_str::<GraphSchema>(&json).unwrap(), schema);
+}
+
+#[test]
+fn a_point_surface_names_only_what_its_node_kind_declares() {
+    let rejected = |surface: GraphPointSurface| {
+        let mut schema = schema();
+        schema.point_surfaces = vec![surface];
+        matches!(
+            schema.validate(),
+            Err(GraphRegistryError::PointSurface { .. })
+        )
+    };
+    let unknown = descriptor("acacia.test.property.unknown").unwrap();
+    assert!(!rejected(surface()));
+    assert!(rejected(GraphPointSurface {
+        node_kind: descriptor("acacia.test.node.unknown").unwrap(),
+        ..surface()
+    }));
+    assert!(rejected(GraphPointSurface {
+        list: unknown.clone(),
+        ..surface()
+    }));
+    assert!(rejected(GraphPointSurface {
+        x_range: unknown.clone(),
+        ..surface()
+    }));
+    assert!(rejected(GraphPointSurface {
+        y_range: Some(unknown),
+        ..surface()
+    }));
 }
 
 struct Domain;

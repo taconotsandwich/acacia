@@ -2,12 +2,14 @@ use std::collections::{BTreeMap, HashMap};
 
 use acacia_core::AssetId;
 use acacia_graph::{
-    DescriptorKey, DescriptorRef, GraphDiagnostic, GraphElementId, GraphNode, GraphValue,
-    VariableId,
+    DescriptorKey, DescriptorRef, GRAPH_REQUIRED_PROPERTY, GraphDiagnostic, GraphElementId,
+    GraphNode, GraphValue, VariableId,
 };
 
 use crate::graph::descriptor::AnimationParameterId;
 use crate::pose::BoneMask;
+
+use super::keys::AnimationGraphDescriptorKeys as Keys;
 
 pub(super) type ValueResult<T> = Result<T, Box<GraphDiagnostic>>;
 
@@ -23,6 +25,7 @@ pub(super) fn required_asset(node: &GraphNode, key: &str) -> ValueResult<AssetId
 
 pub(super) fn optional_asset(node: &GraphNode, key: &str) -> ValueResult<Option<AssetId>> {
     property(node, key)
+        .filter(|value| !value.is_nil_reference())
         .map(|value| value_asset(value, node, key))
         .transpose()
 }
@@ -41,6 +44,7 @@ pub(super) fn optional_parameter(
     parameters: &HashMap<VariableId, AnimationParameterId>,
 ) -> ValueResult<Option<AnimationParameterId>> {
     property(node, key)
+        .filter(|value| !value.is_nil_reference())
         .map(|value| value_parameter(value, node, key, parameters))
         .transpose()
 }
@@ -79,6 +83,20 @@ pub(super) fn string_or(node: &GraphNode, key: &str, default: &str) -> ValueResu
         .map(|value| value_string(value, node, key))
         .transpose()
         .map(|value| value.unwrap_or_else(|| default.to_string()))
+}
+
+/// The `[min, max]` span a blend space axis authors, or the default span.
+pub(super) fn axis_range(node: &GraphNode, key: &str) -> ValueResult<[f32; 2]> {
+    let [min, max] = match property(node, key) {
+        None => Keys::RANGE_DEFAULT,
+        Some(GraphValue::Vec2(range)) => *range,
+        Some(_) => return Err(property_error(node, key, "expected a [min, max] pair")),
+    };
+    let (min, max) = (min as f32, max as f32);
+    if !(min.is_finite() && max.is_finite() && min < max) {
+        return Err(property_error(node, key, "minimum must be below maximum"));
+    }
+    Ok([min, max])
 }
 
 pub(super) fn f32_list(node: &GraphNode, key: &str) -> ValueResult<Vec<f32>> {
@@ -314,12 +332,12 @@ pub(super) fn value_parameter(
         return Err(property_error(node, path, "expected a variable reference"));
     };
     parameters.get(variable).copied().ok_or_else(|| {
-        node_diagnostic(
-            node,
-            path,
-            "animation3d.parameter_missing",
-            format!("property '{path}' references unknown variable {variable}"),
-        )
+        let problem = if variable.is_nil() {
+            format!("property '{path}' names no variable")
+        } else {
+            format!("property '{path}' references unknown variable {variable}")
+        };
+        node_diagnostic(node, path, "animation3d.parameter_missing", problem)
     })
 }
 
@@ -353,6 +371,17 @@ fn node_diagnostic(
     })
 }
 
+/// The value of a required property. A nil reference names nothing, so it
+/// counts as unset, and the error carries the code an editor reports it under.
 fn required_property<'a>(node: &'a GraphNode, key: &str) -> ValueResult<&'a GraphValue> {
-    property(node, key).ok_or_else(|| property_error(node, key, "property is required"))
+    property(node, key)
+        .filter(|value| !value.is_nil_reference())
+        .ok_or_else(|| {
+            node_diagnostic(
+                node,
+                key,
+                GRAPH_REQUIRED_PROPERTY,
+                format!("property '{key}' is required"),
+            )
+        })
 }

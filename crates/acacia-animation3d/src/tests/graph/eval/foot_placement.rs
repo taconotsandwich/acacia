@@ -69,6 +69,7 @@ fn descriptor() -> AnimationGraphDescriptor {
     let rest_pose = AnimationNodeId(1);
     let foot_placement = AnimationNodeId(2);
     AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: AssetId::new(),
         parameters: Vec::new(),
         slots: Vec::new(),

@@ -117,6 +117,9 @@ fn a_selected_edge_shows_the_fields_its_schema_declares_on_a_card_of_its_own() {
     let (id, other_id) = (chosen.id, other.id);
     let source = graph(vec![a, b], vec![chosen, other]);
     let schema = GraphSchema {
+        settings: Vec::new(),
+        variable_types: Vec::new(),
+        point_surfaces: Vec::new(),
         domain: source.domain.clone(),
         version: 1,
         capabilities: GraphCapabilities::empty(),
@@ -144,11 +147,7 @@ fn a_selected_edge_shows_the_fields_its_schema_declares_on_a_card_of_its_own() {
 
     let bare = projector.project(&source, &HashSet::new()).unwrap();
     assert!(bare.edge_panels.is_empty());
-    assert!(
-        bare.properties
-            .iter()
-            .all(|row| { !matches!(row.owner, GraphElementId::Edge(_)) })
-    );
+    assert!(bare.properties.iter().all(|row| row.owner != id.uuid()));
 
     let selected = HashSet::from([GraphElementId::Edge(id)]);
     let projection = projector.project(&source, &selected).unwrap();
@@ -161,7 +160,7 @@ fn a_selected_edge_shows_the_fields_its_schema_declares_on_a_card_of_its_own() {
     let [row] = rows else {
         panic!("the edge declares one field");
     };
-    assert_eq!(row.owner, GraphElementId::Edge(id));
+    assert_eq!(row.owner, id.uuid());
     assert_eq!(row.owner_id(), id.to_string());
     assert_eq!((row.label.as_str(), row.control_kind), ("Weight", "slider"));
     assert_eq!(row.value, "0.5");

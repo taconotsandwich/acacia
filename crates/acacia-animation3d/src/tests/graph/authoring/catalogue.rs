@@ -29,7 +29,7 @@ pub(super) struct KindGraph {
     pub(super) node: NodeId,
     float: VariableId,
     int: VariableId,
-    vec3: VariableId,
+    pub(super) vec3: VariableId,
 }
 
 impl KindGraph {

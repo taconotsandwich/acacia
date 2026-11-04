@@ -38,7 +38,10 @@ impl ReferenceTarget for PropertyReference {
 }
 
 impl Graph {
-    fn shown_property(&self, event: &UiActionEvent) -> Option<(&GraphPropertyProjection, Target)> {
+    pub(super) fn shown_property(
+        &self,
+        event: &UiActionEvent,
+    ) -> Option<(&GraphPropertyProjection, Target)> {
         let (owner, property) = event
             .item_text_key()?
             .strip_prefix("property:")?
@@ -90,7 +93,7 @@ impl Graph {
         }
         let (row, mut target) = self.shown_property(event)?;
         let operation = list_field::operation(button, row.list_index)?;
-        if let Some((list, _)) = list_element(&target.property) {
+        if let Some((list, _, _)) = list_element(&target.property) {
             target.property = list.to_owned();
         }
         Some(commit_edit(target, session, move |session, target| {

@@ -223,7 +223,8 @@ fn an_empty_list_gets_its_first_element_from_its_schema_and_each_later_one_too()
             .0
             .is_success()
     );
-    let (result, _) = session.set_graph_node_list_element_by_text(&target, STEPS, 0, None, "walk");
+    let (result, _) =
+        session.set_graph_node_list_element_by_text(&target, STEPS, 0, &[], None, "walk");
     assert!(result.is_success(), "{}", result.message);
     let (result, _) = session.edit_graph_node_list(&target, STEPS, ComponentArrayOp::Insert);
     assert!(result.is_success(), "{}", result.message);

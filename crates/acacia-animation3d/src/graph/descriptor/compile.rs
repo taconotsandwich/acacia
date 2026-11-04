@@ -34,6 +34,11 @@ pub fn compile_descriptor(
     let mut clip_references = Vec::new();
     let mut nodes = Vec::with_capacity(layout.order.len() + 1);
     let mut metadata = Vec::with_capacity(layout.order.len() + 1);
+    let source_by_node = descriptor
+        .source_nodes
+        .iter()
+        .map(|source| (source.node, source.source))
+        .collect::<HashMap<_, _>>();
 
     for (index, node_id) in layout.order.iter().enumerate() {
         let source = node_by_id[node_id];
@@ -54,6 +59,7 @@ pub fn compile_descriptor(
             node_name: format!("{}_{}", source.kind_name(), source.id().0),
             editor_position: [0.0, 0.0],
             node_type: source.kind_name().to_string(),
+            source_node: source_by_node.get(node_id).copied(),
         });
     }
 
@@ -65,6 +71,7 @@ pub fn compile_descriptor(
         node_name: "Output".to_string(),
         editor_position: [0.0, 0.0],
         node_type: "Output".to_string(),
+        source_node: None,
     });
 
     Ok(AnimationGraph {

@@ -192,6 +192,9 @@ fn declared_fixture() -> (
         choice_source: None,
     };
     let schema = GraphSchema {
+        settings: Vec::new(),
+        variable_types: Vec::new(),
+        point_surfaces: Vec::new(),
         domain: descriptor("acacia.test").unwrap(),
         version: 1,
         capabilities: GraphCapabilities::empty(),

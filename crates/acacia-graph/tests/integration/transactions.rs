@@ -17,6 +17,28 @@ mod hierarchy;
 mod paste;
 
 #[test]
+fn a_document_setting_is_set_and_removed_by_a_command() {
+    let graph = graph();
+    let setting = descriptor("acacia.test.setting").unwrap().key;
+    assert!(!graph.settings.contains_key(&setting));
+    let set = |graph: &acacia_graph::GraphDocument, value| {
+        let mut transaction =
+            GraphTransaction::begin(graph, 7, "setting", CoalesceKey::none()).unwrap();
+        transaction
+            .apply(GraphCommand::SetGraphSetting {
+                setting: setting.clone(),
+                value,
+            })
+            .unwrap();
+        transaction.commit().unwrap().after().clone()
+    };
+
+    let held = set(&graph, Some(GraphValue::F64(2.0)));
+    assert_eq!(held.settings[&setting], GraphValue::F64(2.0));
+    assert_eq!(set(&held, None).settings, graph.settings);
+}
+
+#[test]
 fn invalid_command_batch_is_atomic() {
     let graph = graph();
     let node = graph.nodes[0].id;

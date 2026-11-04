@@ -79,6 +79,14 @@ pub enum ViewportPreviewKey {
         revision: u64,
         preview_revision: u64,
     },
+    #[cfg(all(
+        feature = "editor-package-acacia-animation3d",
+        feature = "editor-package-acacia-editor"
+    ))]
+    PoseGraph {
+        asset_id: acacia_core::AssetId,
+        revision: u64,
+    },
     #[cfg(feature = "editor-package-acacia-ui")]
     UiDocument {
         asset_id: String,

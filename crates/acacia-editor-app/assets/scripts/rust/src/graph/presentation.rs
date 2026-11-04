@@ -5,7 +5,7 @@ use acacia_editor_host::graph_projection::{GraphRect, minimap_fit_region};
 use acacia_ui::script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::UiDocumentInstanceId;
 
-use super::{Graph, geometry, regions, rows};
+use super::{Graph, geometry, regions, rows, side};
 use crate::{
     elements::Elements,
     presentation::{flag, text},
@@ -106,7 +106,10 @@ impl Graph {
                 panel.is_some() && self.view.minimap_visible,
             ),
             ("graph-nested", panel.is_some_and(regions::nested)),
-        ] {
+        ]
+        .into_iter()
+        .chain(side::flags(panel))
+        {
             flag(commands, document, name, value);
         }
         for (name, value) in [
@@ -118,6 +121,7 @@ impl Graph {
                 "graph-domain",
                 panel.map_or("", |panel| panel.domain.as_str()),
             ),
+            ("graph-plane-class", panel.map_or("", side::plane_class)),
             (
                 "graph-status-class",
                 if panel.is_some_and(|panel| !panel.diagnostic.is_empty()) {
@@ -167,7 +171,10 @@ impl Graph {
                 "graph-items",
                 "graph-minimap-nodes",
                 "graph-crumbs",
-            ] {
+            ]
+            .into_iter()
+            .chain(side::COLLECTIONS)
+            {
                 frame.publish(name, Vec::new(), Vec::new());
             }
             self.items.retain(commands, |_, _, _| false);
@@ -175,8 +182,24 @@ impl Graph {
         };
         frame.publish("graph-crumbs", regions::crumbs(panel), Vec::new());
         let mut projection = panel.projection.clone();
-        self.editing.preserve(&mut projection);
+        self.editing.preserve(&mut projection.properties);
         let projection = &projection;
+        for (name, rows) in side::rows(&self.editing, &self.sliders, panel, projection, assets) {
+            frame.publish(name, rows, Vec::new());
+        }
+        let (points, rects) = self.plane.points(panel.point_plane.as_ref(), assets);
+        frame.publish(
+            "graph-plane-points",
+            points,
+            rects
+                .into_iter()
+                .map(|(key, rect)| {
+                    let mut paint = Paint::new(key, "graph-plane-point");
+                    paint.rect = Some(rect);
+                    paint
+                })
+                .collect(),
+        );
         let pan = self.input.preview.pan.unwrap_or(panel.pan);
         if let Some(surface) = elements.get("graph-surface") {
             geometry::length(

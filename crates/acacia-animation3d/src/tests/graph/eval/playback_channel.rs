@@ -106,6 +106,7 @@ fn compile(
     output: u32,
 ) -> AnimationGraph {
     compile_descriptor(&AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: AssetId::NIL,
         parameters,
         slots: Vec::new(),

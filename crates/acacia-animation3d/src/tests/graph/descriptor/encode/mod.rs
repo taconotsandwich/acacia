@@ -62,6 +62,7 @@ fn descriptor(nodes: Vec<AnimationNodeDescriptor>) -> AnimationGraphDescriptor {
         .map(AnimationNodeDescriptor::id)
         .unwrap_or(AnimationNodeId(99));
     AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: asset("skeleton:test"),
         parameters: parameters(),
         slots: slots(),
@@ -415,6 +416,7 @@ macro_rules! parameter_round_trip_test {
         #[test]
         fn $name() {
             let graph = AnimationGraphDescriptor {
+                source_nodes: Vec::new(),
                 skeleton_id: asset("skeleton:parameters"),
                 parameters: vec![parameter(42, "authored_parameter", $default)],
                 slots: slots(),
@@ -480,17 +482,24 @@ fn all_eighteen_node_kinds_round_trip_together() {
 }
 
 #[test]
-fn encoded_descriptor_starts_with_acag_magic_and_version_two() {
+fn encoded_descriptor_starts_with_acag_magic_and_version() {
     let bytes = encode_animation_graph_descriptor(&descriptor(vec![clip_node()]));
-    assert_eq!(&bytes[..6], b"ACAG\x02\x00");
+    assert_eq!(&bytes[..6], b"ACAG\x03\x00");
 }
 
 #[test]
-fn a_binary_of_the_version_with_authored_transitions_is_rejected() {
-    let mut bytes = encode_animation_graph_descriptor(&descriptor(vec![clip_node()]));
-    bytes[4] = 1;
-    let error = decode_animation_graph_descriptor(&bytes).unwrap_err();
-    assert!(error.to_string().contains("expected v2"), "{error}");
+fn a_binary_of_an_earlier_version_is_rejected() {
+    for version in [1, 2] {
+        let mut bytes = encode_animation_graph_descriptor(&descriptor(vec![clip_node()]));
+        bytes[4] = version;
+        let error = decode_animation_graph_descriptor(&bytes).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains(&format!("unsupported version {version}; expected 3")),
+            "{error}"
+        );
+    }
 }
 
 #[test]

@@ -85,6 +85,7 @@ fn two_states(ids: SceneIds, second: AssetId) -> (AnimationGraph, usize) {
         tags: Vec::new(),
     };
     let graph = compile_descriptor(&AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: ids.skeleton,
         parameters: Vec::new(),
         slots: Vec::new(),
@@ -118,6 +119,7 @@ fn blend_space(ids: SceneIds, second: AssetId) -> AnimationGraph {
         clip: clip.into(),
     };
     compile_descriptor(&AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: ids.skeleton,
         parameters: vec![AnimationParameterDescriptor {
             id: AnimationParameterId(1),

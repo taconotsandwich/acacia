@@ -39,7 +39,9 @@ pub use descriptor::{
     PropertyChoiceSource, PropertyDescriptor, descriptor, exact_type_connection,
     refuse_self_connection,
 };
-pub use diagnostics::{DiagnosticSeverity, GraphDiagnostic, GraphDiagnostics, GraphQuickFix};
+pub use diagnostics::{
+    DiagnosticSeverity, GRAPH_REQUIRED_PROPERTY, GraphDiagnostic, GraphDiagnostics, GraphQuickFix,
+};
 pub use document::{
     GRAPH_FORMAT_VERSION, GRAPH_SCHEMA, GRAPH_SOURCE_TYPE, GraphDocument, GraphEdge, GraphEndpoint,
     GraphGroup, GraphNode, GraphNote, GraphPort, GraphVariable, PortCapacity, PortDirection,
@@ -52,7 +54,7 @@ pub use registry::{
     EdgeKindRegistry, GraphRegistryError, GraphSchemaRegistry, GraphTypeRegistry, NodeKindRegistry,
     RegisterOutcome,
 };
-pub use schema::{GraphSchema, GraphTemplate};
+pub use schema::{GraphPointSurface, GraphSchema, GraphTemplate, VariableTypeDescriptor};
 pub use source::{
     GraphDocumentApplyError, GraphSourceDocument, GraphSourceEdit, GraphSourceEditError,
     GraphSourceError, GraphSourceIndex, GraphSourceSplice, SourceSpan,

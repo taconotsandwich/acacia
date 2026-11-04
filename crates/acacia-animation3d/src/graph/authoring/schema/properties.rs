@@ -1,4 +1,10 @@
-use acacia_graph::{GraphListValue, GraphValue, PropertyDescriptor, descriptor};
+use std::collections::BTreeMap;
+
+use acacia_core::AssetId;
+use acacia_graph::{
+    GraphAssetValue, GraphListValue, GraphMapValue, GraphValue, PropertyDescriptor, VariableId,
+    descriptor,
+};
 
 use super::super::keys::AnimationGraphDescriptorKeys as Keys;
 
@@ -28,6 +34,7 @@ pub(super) fn properties(kind: &str) -> Vec<PropertyDescriptor> {
                 "Parameter",
                 Keys::TYPE_FLOAT_PARAMETER,
             ),
+            range(Keys::PROPERTY_RANGE_X, "Parameter Range"),
             list(
                 Keys::PROPERTY_ENTRIES,
                 "Entries",
@@ -46,6 +53,8 @@ pub(super) fn properties(kind: &str) -> Vec<PropertyDescriptor> {
                 "Y Parameter",
                 Keys::TYPE_FLOAT_PARAMETER,
             ),
+            range(Keys::PROPERTY_RANGE_X, "X Range"),
+            range(Keys::PROPERTY_RANGE_Y, "Y Range"),
             list(
                 Keys::PROPERTY_ENTRIES,
                 "Entries",
@@ -220,13 +229,130 @@ fn property(
         reference: descriptor(key).expect("static animation property descriptor"),
         display_name: title.into(),
         value_type: descriptor(value_type).expect("static animation property type"),
+        blank: default_value.is_none().then(|| blank(value_type)).flatten(),
         default_value,
         required,
         choices: Vec::new(),
-        blank: None,
-        element: None,
+        element: element(value_type),
         choice_source: None,
     }
+}
+
+/// The value a field of `value_type` edits from while its property is unset.
+/// Nil references read as unset everywhere, so a blank is never a value.
+fn blank(value_type: &str) -> Option<GraphValue> {
+    Some(match value_type {
+        Keys::TYPE_CLIP
+        | Keys::TYPE_RETARGET_MAP
+        | Keys::TYPE_MIRROR_MAP
+        | Keys::TYPE_MOTION_DATABASE
+        | Keys::TYPE_SKELETON => nil_asset(value_type),
+        Keys::TYPE_FLOAT_PARAMETER | Keys::TYPE_INT_PARAMETER | Keys::TYPE_VEC3_PARAMETER => {
+            nil_variable()
+        }
+        Keys::TYPE_STRING => GraphValue::String(String::new()),
+        Keys::TYPE_BONE => GraphValue::U64(0),
+        Keys::TYPE_TWO_BONE_CHAIN => empty_list(Keys::TYPE_BONE),
+        Keys::TYPE_STATE_LIST => empty_list(Keys::TYPE_STATE),
+        _ => return None,
+    })
+}
+
+fn empty_list(element_type: &str) -> GraphValue {
+    GraphValue::List(GraphListValue {
+        element_type: descriptor(element_type).expect("static animation element type"),
+        values: Vec::new(),
+    })
+}
+
+/// The element an insert adds to a list of `list_type`.
+fn element(list_type: &str) -> Option<GraphValue> {
+    Some(match list_type {
+        Keys::TYPE_STATE_LIST => map(
+            Keys::TYPE_STATE,
+            [
+                ("name", GraphValue::String(String::new())),
+                ("tags", empty_list(Keys::TYPE_STRING)),
+            ],
+        ),
+        Keys::TYPE_FLOAT_LIST => GraphValue::F64(1.0),
+        Keys::TYPE_BONE_LIST | Keys::TYPE_TWO_BONE_CHAIN => GraphValue::U64(0),
+        Keys::TYPE_BLEND_ENTRY_1D_LIST => {
+            blend_entry(Keys::TYPE_BLEND_ENTRY_1D, GraphValue::F64(0.0))
+        }
+        Keys::TYPE_BLEND_ENTRY_2D_LIST => {
+            blend_entry(Keys::TYPE_BLEND_ENTRY_2D, GraphValue::Vec2([0.0, 0.0]))
+        }
+        Keys::TYPE_EFFECTOR_LIST => map(
+            Keys::TYPE_EFFECTOR,
+            [
+                ("bone_index", GraphValue::U64(0)),
+                ("target_position_param", nil_variable()),
+                ("target_rotation_param", nil_variable()),
+                ("position_alpha", GraphValue::F64(1.0)),
+                ("rotation_alpha", GraphValue::F64(1.0)),
+                ("strength", GraphValue::F64(1.0)),
+                ("chain_depth", GraphValue::U64(0)),
+            ],
+        ),
+        Keys::TYPE_BONE_SETTING_LIST => map(
+            Keys::TYPE_BONE_SETTING,
+            [
+                ("bone_index", GraphValue::U64(0)),
+                ("rotation_stiffness", GraphValue::F64(0.0)),
+                ("position_stiffness", GraphValue::F64(0.0)),
+                ("preferred_angles", GraphValue::Vec3([0.0, 0.0, 0.0])),
+                ("use_preferred_angles", GraphValue::Bool(false)),
+                ("x_limit", free_axis()),
+                ("y_limit", free_axis()),
+                ("z_limit", free_axis()),
+            ],
+        ),
+        _ => return None,
+    })
+}
+
+fn blend_entry(entry_type: &str, position: GraphValue) -> GraphValue {
+    map(
+        entry_type,
+        [
+            ("position", position),
+            ("clip", nil_asset(Keys::TYPE_CLIP)),
+            ("retarget_map", nil_asset(Keys::TYPE_RETARGET_MAP)),
+        ],
+    )
+}
+
+fn free_axis() -> GraphValue {
+    map(
+        Keys::TYPE_AXIS_LIMIT,
+        [
+            ("kind", GraphValue::String("free".into())),
+            ("min", GraphValue::F64(0.0)),
+            ("max", GraphValue::F64(0.0)),
+        ],
+    )
+}
+
+fn map<const N: usize>(value_type: &str, fields: [(&str, GraphValue); N]) -> GraphValue {
+    GraphValue::Map(GraphMapValue {
+        value_type: descriptor(value_type).expect("static animation map type"),
+        values: fields
+            .into_iter()
+            .map(|(field, value)| (field.to_string(), value))
+            .collect::<BTreeMap<_, _>>(),
+    })
+}
+
+fn nil_asset(asset_type: &str) -> GraphValue {
+    GraphValue::Asset(GraphAssetValue {
+        asset: AssetId::NIL,
+        expected: Some(descriptor(asset_type).expect("static animation asset type")),
+    })
+}
+
+fn nil_variable() -> GraphValue {
+    GraphValue::Variable(VariableId::NIL)
 }
 
 fn required(key: &str, title: &str, value_type: &str) -> PropertyDescriptor {
@@ -266,6 +392,16 @@ fn list(key: &str, title: &str, list_type: &str, element_type: &str) -> Property
         values: Vec::new(),
     });
     value(key, title, list_type, empty)
+}
+
+/// The span of one blend space axis, as a `[min, max]` pair.
+fn range(key: &str, title: &str) -> PropertyDescriptor {
+    value(
+        key,
+        title,
+        Keys::TYPE_RANGE,
+        GraphValue::Vec2(Keys::RANGE_DEFAULT),
+    )
 }
 
 fn bone(key: &str, title: &str) -> PropertyDescriptor {

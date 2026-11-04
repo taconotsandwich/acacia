@@ -8,7 +8,7 @@ namespace Acacia.Engine.Animation3D;
 internal static class AnimationGraphBinary
 {
     private static readonly byte[] Magic = Encoding.ASCII.GetBytes("ACAG");
-    private const ushort BinaryV2 = 2;
+    private const ushort BinaryVersion = 3;
 
     internal static byte[] Write(AnimationGraphDescriptor descriptor)
     {
@@ -17,7 +17,7 @@ internal static class AnimationGraphBinary
         using var writer = new BinaryWriter(stream, RuntimeReferenceGuards.StrictUtf8, leaveOpen: true);
 
         writer.Write(Magic);
-        writer.Write(BinaryV2);
+        writer.Write(BinaryVersion);
         writer.Write((ushort)0);
         WriteAsset(writer, descriptor.Skeleton.Id);
 
@@ -41,6 +41,8 @@ internal static class AnimationGraphBinary
         if (descriptor.Output.IsEmpty)
             throw new InvalidOperationException("Animation graph has no output pose.");
         writer.Write(descriptor.Output.Value);
+        // Source node mappings: a graph built from code has no authored nodes.
+        writer.Write(0u);
         writer.Flush();
         return stream.ToArray();
     }

@@ -1,5 +1,5 @@
 <html>
-<head><link rel="ui-component" href="retarget.html"><link rel="ui-component" href="montage.html"><link rel="ui-component" href="timeline_details.html"><link rel="ui-component" href="motion_database.html"><link rel="ui-component" href="ik.html"><link rel="ui-component" href="graph.html"><link rel="ui-component" href="build.html"><link rel="ui-component" href="activity.html"><link rel="ui-component" href="profiler.html"><link rel="ui-component" href="slider.html"><link rel="ui-component" href="transport.html"><link rel="ui-component" href="game_view.html"><link rel="ui-component" href="tooltip.html"><link rel="stylesheet" href="editor.css"><link rel="stylesheet" href="animation.css"><link rel="stylesheet" href="icons.css"></head>
+<head><link rel="ui-component" href="pose_preview.html"><link rel="ui-component" href="retarget.html"><link rel="ui-component" href="montage.html"><link rel="ui-component" href="timeline_details.html"><link rel="ui-component" href="motion_database.html"><link rel="ui-component" href="ik.html"><link rel="ui-component" href="graph.html"><link rel="ui-component" href="build.html"><link rel="ui-component" href="activity.html"><link rel="ui-component" href="profiler.html"><link rel="ui-component" href="slider.html"><link rel="ui-component" href="transport.html"><link rel="ui-component" href="game_view.html"><link rel="ui-component" href="tooltip.html"><link rel="stylesheet" href="editor.css"><link rel="stylesheet" href="animation.css"><link rel="stylesheet" href="icons.css"></head>
 <body>
   <ui-template name="declared-tool">
     <button id="declared-tool" data-action="viewport-declared-tool" data-item-key="$key" data-bind-class="$item.state" data-bind-enabled="$item.enabled" focusable="false"><img id="declared-tool-icon" src="project://assets/ui/icons/wrench-screwdriver.png" data-bind-visible="$item.asset"><div id="declared-tool-builtin-icon" class="asset-icon tool-builtin-icon" data-bind-class="$item.builtin-icon" data-bind-visible="$item.builtin"></div><ui-use component="bound-tooltip" text="$item.label"></ui-use></button>
@@ -406,6 +406,7 @@
         </div>
         <div id="animation-panel" class="panel" focusable="true" tab-index="-1">
           <div class="animation-new" data-bind-visible="animation-new-open"><ui-use component="retarget-new"></ui-use><ui-use component="montage-new"></ui-use><ui-use component="motion-database-new"></ui-use></div>
+          <ui-use component="pose-preview-panel"></ui-use>
           <ui-use component="retarget-panel"></ui-use>
           <ui-use component="montage-panel"></ui-use>
           <ui-use component="motion-database-panel"></ui-use>

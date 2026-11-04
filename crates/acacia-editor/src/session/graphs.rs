@@ -20,6 +20,8 @@ use crate::state::AssetLifecycleState;
 
 #[path = "graphs/connections.rs"]
 mod connections;
+#[path = "graphs/document.rs"]
+mod document;
 #[path = "graphs/edges.rs"]
 mod edges;
 #[path = "graphs/editing.rs"]

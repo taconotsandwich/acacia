@@ -4,7 +4,10 @@
 use std::borrow::Cow;
 
 use acacia_core::AssetId;
-use acacia_graph::{GraphEdge, GraphValue, PropertyDescriptor, PropertyMap};
+use acacia_graph::{
+    GraphEdge, GraphListValue, GraphValue, GraphVariable, PropertyDescriptor, PropertyMap,
+};
+use uuid::Uuid;
 
 use super::*;
 
@@ -12,10 +15,13 @@ use super::*;
 /// so no property of its own reads as an element.
 const LIST_ELEMENT_SEPARATOR: char = '\n';
 
-/// The list property and element index an element row's `property` names.
-pub fn list_element(property: &str) -> Option<(&str, usize)> {
-    let (list, index) = property.split_once(LIST_ELEMENT_SEPARATOR)?;
-    Some((list, index.parse().ok()?))
+/// The list property, element index and path of fields into a map element that
+/// an element row's `property` names.
+pub fn list_element(property: &str) -> Option<(&str, usize, Vec<&str>)> {
+    let mut parts = property.split(LIST_ELEMENT_SEPARATOR);
+    let list = parts.next()?;
+    let index = parts.next()?.parse().ok()?;
+    Some((list, index, parts.collect()))
 }
 
 fn component_layout(value: &GraphValue) -> Option<(&'static [&'static str], bool)> {
@@ -74,8 +80,8 @@ pub(super) fn property_panel_top(node: &GraphNode) -> f32 {
 
 /// One row of a node's or edge's property panel: a value it holds, or a field its
 /// schema declares that it does not hold yet.
-struct PropertyField<'a> {
-    key: &'a DescriptorKey,
+pub(super) struct PropertyField<'a> {
+    pub(super) key: &'a DescriptorKey,
     value: Cow<'a, GraphValue>,
     declared: Option<&'a PropertyDescriptor>,
     /// The owner holds no value and the schema names no default, so `value` only
@@ -99,7 +105,7 @@ fn edge_fields<'a>(edge: &'a GraphEdge, schema: Option<&'a GraphSchema>) -> Vec<
     property_fields(&edge.properties, declared)
 }
 
-fn property_fields<'a>(
+pub(super) fn property_fields<'a>(
     properties: &'a PropertyMap,
     declared: &'a [PropertyDescriptor],
 ) -> Vec<PropertyField<'a>> {
@@ -131,15 +137,23 @@ fn property_fields<'a>(
     fields
 }
 
-/// How many rows fields take: one each, plus one per list element.
+/// How many rows fields take: one each, plus what each list element takes.
 fn row_count(fields: &[PropertyField<'_>]) -> usize {
     fields
         .iter()
         .map(|field| match field.value.as_ref() {
-            GraphValue::List(list) => 1 + list.values.len(),
+            GraphValue::List(list) => 1 + list.values.iter().map(element_row_count).sum::<usize>(),
             _ => 1,
         })
         .sum()
+}
+
+/// One row, plus one per field of a map, its own maps counted the same way.
+fn element_row_count(element: &GraphValue) -> usize {
+    match element {
+        GraphValue::Map(map) => 1 + map.values.values().map(element_row_count).sum::<usize>(),
+        _ => 1,
+    }
 }
 
 pub(super) fn property_row_count(node: &GraphNode, schema: Option<&GraphSchema>) -> usize {
@@ -159,13 +173,15 @@ pub(super) fn node_property_rows(
     node: &GraphNode,
     layout: GraphRect,
     schema: Option<&GraphSchema>,
+    variables: &[GraphVariable],
 ) -> Vec<GraphPropertyProjection> {
     field_rows(
-        GraphElementId::Node(node.id),
+        node.id.uuid(),
         node_fields(node, schema),
         &node.properties,
         layout,
         property_panel_top(node),
+        variables,
     )
 }
 
@@ -174,32 +190,116 @@ pub(super) fn edge_property_rows(
     edge: &GraphEdge,
     card: GraphRect,
     schema: Option<&GraphSchema>,
+    variables: &[GraphVariable],
 ) -> Vec<GraphPropertyProjection> {
     field_rows(
-        GraphElementId::Edge(edge.id),
+        edge.id.uuid(),
         edge_fields(edge, schema),
         &edge.properties,
         card,
         NODE_HEADER_HEIGHT + 4.0,
+        variables,
     )
 }
 
-fn field_rows(
-    owner: GraphElementId,
+/// Where a run of rows lands, and the rows so far.
+struct RowStack<'a> {
+    owner: Uuid,
+    x: f32,
+    top: f32,
+    width: f32,
+    variables: &'a [GraphVariable],
+    rows: Vec<GraphPropertyProjection>,
+}
+
+impl RowStack<'_> {
+    fn row(&self, key: &DescriptorKey, value: &GraphValue) -> GraphPropertyProjection {
+        let y = self.top + self.rows.len() as f32 * PROPERTY_ROW_HEIGHT;
+        classify_property_row(self.owner, key, value, self.x, y, self.width)
+    }
+
+    /// One element's row, then a row per field when it is a map. An enum or
+    /// nested list has no element control of its own, since their popups and
+    /// buttons address a whole property, so they read as text. A field reads as
+    /// text rather than a slider, whose gesture addresses the whole element.
+    fn add_element(
+        &mut self,
+        key: &DescriptorKey,
+        property: String,
+        label: String,
+        list_index: i32,
+        element: &GraphValue,
+    ) {
+        let mut row = self.row(key, element);
+        row.property = property.clone();
+        row.label = label;
+        row.list_index = list_index;
+        match element {
+            GraphValue::Map(_) => {
+                row.control_kind = "header";
+                row.value.clear();
+            }
+            GraphValue::List(list) => {
+                row.control_kind = "text";
+                row.value = element_list_text(list);
+            }
+            GraphValue::Enum(_) => {
+                row.control_kind = "text";
+                row.value = graph_value_text(element);
+            }
+            GraphValue::F64(_) if list_index < 0 => row.control_kind = "text",
+            _ => name_variable(&mut row, element, self.variables),
+        }
+        self.rows.push(row);
+        if let GraphValue::Map(map) = element {
+            for (field, value) in &map.values {
+                self.add_element(
+                    key,
+                    format!("{property}{LIST_ELEMENT_SEPARATOR}{field}"),
+                    field_label(field),
+                    -1,
+                    value,
+                );
+            }
+        }
+    }
+}
+
+/// A list of strings reads as the comma-separated text it edits as. Any other
+/// list has no text form, so its row only counts it.
+fn element_list_text(list: &GraphListValue) -> String {
+    let strings = list
+        .values
+        .iter()
+        .map(|value| match value {
+            GraphValue::String(value) => Some(value.as_str()),
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>();
+    match strings {
+        Some(strings) => strings.join(", "),
+        None => format!("{} values", list.values.len()),
+    }
+}
+
+pub(super) fn field_rows(
+    owner: Uuid,
     fields: Vec<PropertyField<'_>>,
     properties: &PropertyMap,
     layout: GraphRect,
     top: f32,
+    variables: &[GraphVariable],
 ) -> Vec<GraphPropertyProjection> {
-    let x = layout.x + 8.0;
-    let width = layout.width - 16.0;
-    let mut rows = Vec::new();
-    let next_y = |rows: &Vec<GraphPropertyProjection>| {
-        layout.y + top + rows.len() as f32 * PROPERTY_ROW_HEIGHT
+    let mut stack = RowStack {
+        owner,
+        x: layout.x + 8.0,
+        top: layout.y + top,
+        width: layout.width - 16.0,
+        variables,
+        rows: Vec::new(),
     };
     for field in fields {
-        let y = next_y(&rows);
-        let mut row = classify_property_row(owner, field.key, &field.value, x, y, width);
+        let mut row = stack.row(field.key, &field.value);
         if let Some(declared) = field.declared {
             apply_declared_names(&mut row, declared, &field.value);
             if row.control_kind == "text" && picks_from_reference(declared, properties) {
@@ -210,17 +310,21 @@ fn field_rows(
         if field.blank && !matches!(field.value.as_ref(), GraphValue::List(_)) {
             row.value.clear();
         }
-        rows.push(row);
+        name_variable(&mut row, &field.value, variables);
+        stack.rows.push(row);
         if let GraphValue::List(list) = field.value.as_ref() {
             for (index, element) in list.values.iter().enumerate() {
-                let y = next_y(&rows);
-                rows.push(list_element_row(
-                    owner, field.key, index, element, x, y, width,
-                ));
+                stack.add_element(
+                    field.key,
+                    format!("{}{LIST_ELEMENT_SEPARATOR}{index}", field.key),
+                    format!("Element {index}"),
+                    index as i32,
+                    element,
+                );
             }
         }
     }
-    rows
+    stack.rows
 }
 
 /// Whether a field offers what an asset its owner references declares. With no
@@ -235,26 +339,38 @@ fn picks_from_reference(declared: &PropertyDescriptor, properties: &PropertyMap)
     })
 }
 
-/// One element's row. An enum or nested list has no element control of its own,
-/// since their popups and buttons address a whole property, so they read as text.
-fn list_element_row(
-    owner: GraphElementId,
-    key: &DescriptorKey,
-    index: usize,
-    element: &GraphValue,
-    x: f32,
-    y: f32,
-    width: f32,
-) -> GraphPropertyProjection {
-    let mut row = classify_property_row(owner, key, element, x, y, width);
-    row.property = format!("{key}{LIST_ELEMENT_SEPARATOR}{index}");
-    row.label = format!("Element {index}");
-    row.list_index = index as i32;
-    if matches!(row.control_kind, "enum" | "list") {
-        row.control_kind = "text";
-        row.value = graph_value_text(element);
-    }
-    row
+/// A field that names a variable picks from the variables, showing the name.
+fn name_variable(
+    row: &mut GraphPropertyProjection,
+    value: &GraphValue,
+    variables: &[GraphVariable],
+) {
+    let GraphValue::Variable(id) = value else {
+        return;
+    };
+    row.control_kind = "enum";
+    row.value = if id.is_nil() {
+        "None".to_string()
+    } else {
+        variables
+            .iter()
+            .find(|variable| variable.id == *id)
+            .map_or_else(|| "Missing".to_string(), |variable| variable.name.clone())
+    };
+}
+
+/// A map field's key as a row reads it: `some_field` as "Some Field".
+fn field_label(field: &str) -> String {
+    field
+        .split('_')
+        .map(|word| {
+            let mut letters = word.chars();
+            letters.next().map_or_else(String::new, |first| {
+                first.to_uppercase().chain(letters).collect()
+            })
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// A row reads as its schema names it: the property's display name and, for an
@@ -285,7 +401,7 @@ fn apply_declared_names(
 /// Value/channel texts come from `graph_value_text`/`f64::to_string` so the
 /// by-text setters parse them back.
 pub(super) fn classify_property_row(
-    owner: GraphElementId,
+    owner: Uuid,
     key: &DescriptorKey,
     value: &GraphValue,
     x: f32,
@@ -303,6 +419,7 @@ pub(super) fn classify_property_row(
         value: String::new(),
         asset_kind: String::new(),
         list_index: -1,
+        removable: false,
         checked: false,
         component_count: 0,
         value_x: String::new(),
@@ -367,7 +484,7 @@ pub(super) fn classify_property_row(
     row
 }
 
-fn graph_value_text(value: &GraphValue) -> String {
+pub(super) fn graph_value_text(value: &GraphValue) -> String {
     match value {
         GraphValue::Bool(value) => value.to_string(),
         GraphValue::I64(value) => value.to_string(),

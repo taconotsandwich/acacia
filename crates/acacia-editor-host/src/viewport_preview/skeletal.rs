@@ -100,6 +100,53 @@ pub(super) fn sync(
         feature = "editor-package-acacia-rendering3d"
     ))]
     if let Some(view) = snapshot
+        .pose_preview
+        .as_ref()
+        .filter(|view| view.asset_id.to_string() == snapshot.selected_asset_id)
+        && let Some(pose) = &view.frame
+    {
+        if let Some(pose) = &view.frame {
+            let key = ViewportPreviewKey::PoseGraph {
+                asset_id: view.asset_id,
+                revision: view.revision,
+            };
+            if preview_content_matches(active_key.as_ref(), &key) {
+                return Ok(Some(false));
+            }
+            // A pose moving under a preview keeps the orbit; opening one frames it.
+            let frame = !matches!(
+                active_key,
+                Some(ViewportPreviewKey::PoseGraph { asset_id, .. }) if *asset_id == view.asset_id
+            );
+            renderer.reload_world(&empty_viewport_preview_world("pose-graph").world)?;
+            renderer.set_selection(None);
+            #[cfg(feature = "editor-package-acacia-ui")]
+            renderer.set_ui_selection_highlight(None);
+            renderer.show_pose_frame(pose, frame);
+            *active_key = Some(key);
+            return Ok(Some(true));
+        }
+        // A pose moving under a preview keeps the orbit; opening one frames it.
+        let frame = !matches!(
+            active_key,
+            Some(
+                ViewportPreviewKey::PoseMask { asset_id, .. }
+                    | ViewportPreviewKey::PoseGraph { asset_id, .. }
+            ) if *asset_id == view.asset_id
+        );
+        renderer.reload_world(&empty_viewport_preview_world("pose-graph").world)?;
+        renderer.set_selection(None);
+        #[cfg(feature = "editor-package-acacia-ui")]
+        renderer.set_ui_selection_highlight(None);
+        renderer.show_pose_frame(pose, frame);
+        *active_key = Some(key);
+        return Ok(Some(true));
+    }
+    #[cfg(all(
+        feature = "editor-package-acacia-animation3d",
+        feature = "editor-package-acacia-rendering3d"
+    ))]
+    if let Some(view) = snapshot
         .retarget_panel
         .as_ref()
         .filter(|view| view.asset_id.to_string() == snapshot.selected_asset_id)

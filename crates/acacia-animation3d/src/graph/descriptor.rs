@@ -5,6 +5,7 @@ use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+use uuid::Uuid;
 
 use crate::clip_source::ClipSource;
 use crate::graph::node::*;
@@ -19,7 +20,7 @@ mod encode;
 
 #[cfg(feature = "graph-authoring")]
 pub(crate) use asset::referenced_assets;
-pub(super) use asset::{ANIMATION_GRAPH_BINARY_V2, ANIMATION_GRAPH_MAGIC};
+pub(super) use asset::{ANIMATION_GRAPH_BINARY_VERSION, ANIMATION_GRAPH_MAGIC};
 pub use asset::{AnimationGraphLoader, encode_clip_graph_descriptor};
 pub use compile::compile_descriptor;
 pub(crate) use decode::decode_animation_graph_descriptor;
@@ -63,6 +64,15 @@ pub struct AnimationGraphDescriptor {
     pub slots: Vec<AnimationSlotDescriptor>,
     pub nodes: Vec<AnimationNodeDescriptor>,
     pub output: AnimationNodeId,
+    /// The authored node behind each descriptor node, for tools that show a
+    /// running graph on its source. Empty when there is no source document.
+    pub source_nodes: Vec<AnimationNodeSource>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AnimationNodeSource {
+    pub node: AnimationNodeId,
+    pub source: Uuid,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

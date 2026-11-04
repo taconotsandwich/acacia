@@ -16,6 +16,7 @@ mod menus;
 mod presentation;
 mod regions;
 mod rows;
+mod side;
 mod sliders;
 
 #[derive(Clone, Default)]
@@ -29,6 +30,7 @@ pub struct Graph {
     input: input::Input,
     editing: editing::Editing,
     sliders: sliders::Sliders,
+    plane: side::Plane,
     menus: menus::Menus,
     edit_target: Option<acacia_core::AssetId>,
     clipboard: bool,
@@ -112,7 +114,10 @@ impl Graph {
             session,
             bounds[2] <= 0.0 || bounds[3] <= 0.0,
         );
-        changed || cancelled || edit_cancelled || slider_cancelled
+        let plane_changed =
+            self.plane
+                .observe(snapshot, frames, elements, session, &mut self.input.access);
+        changed || cancelled || edit_cancelled || slider_cancelled || plane_changed
     }
 
     pub fn refresh(&mut self, session: &SessionHandle) {

@@ -38,7 +38,7 @@ fn animation_graph_loader_decodes_runtime_binary_shape() {
     let clip_id = AssetId::new();
     let mut bytes = Vec::new();
     bytes.extend_from_slice(ANIMATION_GRAPH_MAGIC);
-    write_u16(&mut bytes, ANIMATION_GRAPH_BINARY_V2);
+    write_u16(&mut bytes, ANIMATION_GRAPH_BINARY_VERSION);
     write_u16(&mut bytes, 0);
     write_asset(&mut bytes, AssetId::NIL);
 
@@ -69,6 +69,7 @@ fn animation_graph_loader_decodes_runtime_binary_shape() {
     write_f32(&mut bytes, 1.0);
 
     write_u32(&mut bytes, 2);
+    write_u32(&mut bytes, 0);
 
     let loader = AnimationGraphLoader;
     let mut ctx = LoadContext::new(graph_id);
@@ -120,6 +121,7 @@ fn compile_descriptor_builds_typed_graph() {
     let playback_channel = AnimationNodeId(5);
 
     let descriptor = AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: asset("skeleton:hero"),
         parameters: vec![
             AnimationParameterDescriptor {
@@ -209,6 +211,7 @@ fn compile_descriptor_builds_typed_graph() {
 #[test]
 fn compiled_parameter_layout_seeds_authored_defaults() {
     let descriptor = AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: AssetId::NIL,
         parameters: vec![
             AnimationParameterDescriptor {
@@ -260,6 +263,7 @@ fn compile_descriptor_allocates_look_at_state_per_chain_bone() {
     let rest_pose = AnimationNodeId(1);
     let look_at = AnimationNodeId(2);
     let descriptor = AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: asset("skeleton:look-at"),
         parameters: vec![AnimationParameterDescriptor {
             id: target,
@@ -304,6 +308,7 @@ fn compile_descriptor_rejects_parameter_kind_mismatch() {
     let b = AnimationNodeId(2);
     let blend = AnimationNodeId(3);
     let descriptor = AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: AssetId::NIL,
         parameters: vec![AnimationParameterDescriptor {
             id: speed,

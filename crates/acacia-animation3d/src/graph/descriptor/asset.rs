@@ -1,7 +1,7 @@
 use super::*;
 
 pub(crate) const ANIMATION_GRAPH_MAGIC: &[u8; 4] = b"ACAG";
-pub(crate) const ANIMATION_GRAPH_BINARY_V2: u16 = 2;
+pub(crate) const ANIMATION_GRAPH_BINARY_VERSION: u16 = 3;
 
 /// Encode the minimal runtime graph that plays a single clip for a skeleton.
 ///
@@ -9,6 +9,7 @@ pub(crate) const ANIMATION_GRAPH_BINARY_V2: u16 = 2;
 /// animated meshes. Author-authored graphs still use the full descriptor path.
 pub fn encode_clip_graph_descriptor(skeleton_id: AssetId, clip_id: AssetId) -> Vec<u8> {
     encode_animation_graph_descriptor(&AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id,
         parameters: Vec::new(),
         slots: Vec::new(),

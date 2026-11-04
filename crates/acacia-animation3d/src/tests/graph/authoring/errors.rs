@@ -20,10 +20,13 @@ fn wrong_domain_version_reports_domain_version() {
 }
 
 #[test]
-fn missing_skeleton_reports_missing_skeleton() {
+fn a_skeleton_that_is_not_an_asset_reports_skeleton_invalid() {
     let mut builder = GraphBuilder::new(asset("skeleton"));
-    builder.graph.settings.clear();
-    assert_code(&builder, "animation3d.missing_skeleton");
+    builder
+        .graph
+        .settings
+        .insert(key(Keys::PROPERTY_SKELETON), GraphValue::Bool(true));
+    assert_code(&builder, "animation3d.skeleton_invalid");
 }
 
 #[test]

@@ -95,6 +95,27 @@ impl ViewportRenderer {
         );
     }
 
+    /// Show one evaluated pose, the way a retarget preview shows its source.
+    pub fn show_pose_frame(
+        &mut self,
+        pose: &acacia_editor::pose_preview::PosePreviewFrame,
+        frame: bool,
+    ) {
+        let thickness = ((Vec3::from_array(pose.bounds_max) - Vec3::from_array(pose.bounds_min))
+            .length()
+            * 0.006)
+            .max(0.001);
+        let bones: Vec<_> = pose
+            .parents
+            .iter()
+            .copied()
+            .zip(pose.model_matrices.iter().map(Mat4::from_cols_array))
+            .collect();
+        let mut markers = Vec::new();
+        append_pose_markers(&mut markers, &bones, 0, None, thickness);
+        self.show_pose_markers(markers, pose.bounds_min, pose.bounds_max, frame);
+    }
+
     fn show_pose_markers(
         &mut self,
         markers: Vec<Marker>,

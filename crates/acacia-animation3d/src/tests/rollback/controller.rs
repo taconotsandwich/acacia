@@ -86,6 +86,7 @@ fn fixture() -> Fixture {
     }
     let id = AnimationNodeId;
     let graph = compile_descriptor(&AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id,
         parameters: vec![
             AnimationParameterDescriptor {

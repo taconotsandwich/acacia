@@ -1,0 +1,27 @@
+<html><head><style>
+.pose-preview-panel { display: flex; flex-direction: column; flex-shrink: 1; min-height: 0; overflow-y: auto; gap: 4px; padding: 4px 8px; }
+#pose-preview-states { flex-shrink: 0; }
+.pose-preview-row { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; gap: 4px; min-height: 26px; }
+.pose-preview-row .flat-button { min-width: 24px; min-height: 22px; padding: 0 6px; }
+.pose-preview-state { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pose-preview-status { flex-shrink: 0; white-space: pre-wrap; color: #9a9a9a; font-size: 11px; }
+</style></head><body>
+<ui-template name="pose-preview-state">
+  <div class="pose-preview-row" data-item-key="$key">
+    <label class="pose-preview-state" data-bind-text="$item.label"></label>
+    <button id="pose-preview-play" class="flat-button" data-action="pose-preview-play" focusable="false">Play</button>
+    <button id="pose-preview-then" class="flat-button" data-action="pose-preview-then" data-bind-enabled="$item.can-follow" focusable="false">Then</button>
+    <button id="pose-preview-reveal" class="flat-button" data-action="pose-preview-reveal" data-bind-enabled="$item.can-reveal" focusable="false">Reveal</button>
+  </div>
+</ui-template>
+<ui-component name="pose-preview-panel">
+  <div id="pose-preview-panel" class="pose-preview-panel" data-bind-visible="pose-preview-offered">
+    <div class="pose-preview-row">
+      <button id="pose-preview-open" class="flat-button" data-action="pose-preview-open" data-bind-visible="pose-preview-closed" focusable="false">Preview Graph</button>
+      <button id="pose-preview-close" class="flat-button" data-action="pose-preview-close" data-bind-visible="pose-preview-running" focusable="false">Close Preview</button>
+    </div>
+    <label id="pose-preview-status" class="pose-preview-status" data-bind-visible="pose-preview-running" data-bind-text="pose-preview-status"></label>
+    <div id="pose-preview-states" data-bind-visible="pose-preview-running" data-items="pose-preview-states" data-item-template="pose-preview-state"></div>
+  </div>
+</ui-component>
+</body></html>

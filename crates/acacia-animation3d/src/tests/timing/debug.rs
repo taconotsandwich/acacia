@@ -219,6 +219,7 @@ fn a_settled_animator_records_its_parameters_without_evaluating() {
     let ids = SceneIds::new();
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
     let graph = compile_descriptor(&AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: ids.skeleton,
         parameters: vec![AnimationParameterDescriptor {
             id: AnimationParameterId(1),
@@ -368,6 +369,7 @@ fn replay_scene(ids: SceneIds, late: AssetId, database: AssetId, debug: bool) ->
         alpha_parameter: AnimationParameterId(3),
     };
     let graph = compile_descriptor(&AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: ids.skeleton,
         parameters: vec![parameter(3, "mix", AnimationParameterDefault::Float(0.5))],
         slots: Vec::new(),

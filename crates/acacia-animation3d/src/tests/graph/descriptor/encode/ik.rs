@@ -13,6 +13,7 @@ const FIXTURE: &[u8] = include_bytes!("../../../../../tests/fixtures/animation-g
 /// limited axis.
 fn ik_graph() -> AnimationGraphDescriptor {
     AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: asset("skeleton:ik"),
         parameters: vec![
             parameter(

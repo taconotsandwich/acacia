@@ -203,6 +203,8 @@ impl EditorState {
             montage_panel: None,
             #[cfg(feature = "editor-package-acacia-animation3d")]
             motion_database_panel: None,
+            #[cfg(feature = "editor-package-acacia-animation3d")]
+            pose_preview: None,
             skeleton_inspection: None,
             inspector_skeleton_inspection: None,
             can_redo: self.history.can_redo(),

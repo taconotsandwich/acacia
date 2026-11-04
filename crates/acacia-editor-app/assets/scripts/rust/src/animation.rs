@@ -18,6 +18,8 @@ mod ik;
 mod montage;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 mod motion_database;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+mod pose_preview;
 mod presentation;
 mod preview;
 #[cfg(feature = "editor-package-acacia-animation3d")]
@@ -53,6 +55,8 @@ pub struct Animation {
     /// The create row stays folded away: this panel can be 184 pixels tall, and
     /// the lanes need that room more often than the row does.
     new_open: bool,
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    pose_preview: pose_preview::PosePreview,
 }
 
 impl Animation {
@@ -130,6 +134,7 @@ impl Animation {
         let previewed = self.preview.drive(now, visible, session);
         #[cfg(feature = "editor-package-acacia-animation3d")]
         {
+            self.pose_preview.advance(now, visible, session);
             self.clip.update(visible, now, session) || previewed
         }
         #[cfg(not(feature = "editor-package-acacia-animation3d"))]
@@ -138,13 +143,25 @@ impl Animation {
         }
     }
 
-    /// Seconds until a running clock needs another frame.
-    pub fn next_expiry(&self, session: &SessionHandle) -> Option<f64> {
+    /// Seconds until a preview clock needs another frame, while one runs.
+    pub fn next_expiry(&self, now: f64, session: &SessionHandle) -> Option<f64> {
+        let previewed = self.preview.next_expiry(session);
         #[cfg(feature = "editor-package-acacia-animation3d")]
-        if let Some(expiry) = clip::ClipPlayback::next_expiry(session) {
-            return Some(expiry);
+        {
+            [
+                clip::ClipPlayback::next_expiry(session),
+                self.pose_preview.next_expiry(now),
+                previewed,
+            ]
+            .into_iter()
+            .flatten()
+            .reduce(f64::min)
         }
-        self.preview.next_expiry(session)
+        #[cfg(not(feature = "editor-package-acacia-animation3d"))]
+        {
+            let _ = now;
+            previewed
+        }
     }
 
     /// The reference field a press in this panel asks to open, and its anchor.
@@ -212,6 +229,10 @@ impl Animation {
         }
         #[cfg(feature = "editor-package-acacia-animation3d")]
         if let Some(result) = self.ik.handle(event, session) {
+            return Some(result);
+        }
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        if let Some(result) = self.pose_preview.handle(event, session) {
             return Some(result);
         }
         if !event.authored_id().starts_with("animation-") {

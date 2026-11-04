@@ -64,7 +64,7 @@ public class AnimationGraphApiTests
         Assert.Equal((byte)'C', runtimeBytes[1]);
         Assert.Equal((byte)'A', runtimeBytes[2]);
         Assert.Equal((byte)'G', runtimeBytes[3]);
-        Assert.Equal(2, BitConverter.ToUInt16(runtimeBytes, 4));
+        Assert.Equal(3, BitConverter.ToUInt16(runtimeBytes, 4));
         Assert.True(runtimeBytes.Length > 32);
     }
 

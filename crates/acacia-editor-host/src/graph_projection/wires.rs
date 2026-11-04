@@ -2,7 +2,7 @@
 //! wire from a node to itself loops above it, so each one shows, and takes presses,
 //! on its own. A selected edge's fields stand on a card beside its wire.
 
-use acacia_graph::GraphEdge;
+use acacia_graph::{GraphEdge, GraphVariable};
 
 use super::interaction::cubic_point;
 use super::properties::{edge_property_row_count, edge_property_rows};
@@ -88,6 +88,7 @@ pub(super) struct WireViews<'a> {
     pub port_anchors: &'a BTreeMap<PortId, [f32; 2]>,
     pub port_tints: &'a HashMap<PortId, [u8; 3]>,
     pub schema: Option<&'a GraphSchema>,
+    pub variables: &'a [GraphVariable],
 }
 
 impl WireViews<'_> {
@@ -174,7 +175,7 @@ impl WireViews<'_> {
             height: NODE_HEADER_HEIGHT + rows as f32 * PROPERTY_ROW_HEIGHT + 8.0,
         };
         let prop_start = properties.len();
-        properties.extend(edge_property_rows(edge, rect, self.schema));
+        properties.extend(edge_property_rows(edge, rect, self.schema, self.variables));
         let declared = self
             .schema
             .and_then(|schema| schema.edge_kind(&edge.kind.key));

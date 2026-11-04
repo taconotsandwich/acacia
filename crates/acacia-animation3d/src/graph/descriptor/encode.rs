@@ -5,7 +5,7 @@ use crate::graph::node::{AxisLimit, ChainIKSolver, FBIKRootBehavior};
 use crate::pose::BoneMask;
 
 use super::{
-    ANIMATION_GRAPH_BINARY_V2, ANIMATION_GRAPH_MAGIC, AnimationGraphDescriptor,
+    ANIMATION_GRAPH_BINARY_VERSION, ANIMATION_GRAPH_MAGIC, AnimationGraphDescriptor,
     AnimationNodeDescriptor, AnimationNodeId, AnimationParameterDefault,
     AnimationParameterDescriptor, AnimationParameterId,
 };
@@ -60,7 +60,7 @@ impl GraphWriter {
 pub fn encode_animation_graph_descriptor(descriptor: &AnimationGraphDescriptor) -> Vec<u8> {
     let mut writer = GraphWriter::new();
     writer.bytes.extend_from_slice(ANIMATION_GRAPH_MAGIC);
-    writer.write_u16(ANIMATION_GRAPH_BINARY_V2);
+    writer.write_u16(ANIMATION_GRAPH_BINARY_VERSION);
     writer.write_u16(0);
     writer.write_asset_id(descriptor.skeleton_id);
 
@@ -81,6 +81,12 @@ pub fn encode_animation_graph_descriptor(descriptor: &AnimationGraphDescriptor) 
     }
 
     writer.write_u32(descriptor.output.0);
+
+    writer.write_u32(descriptor.source_nodes.len() as u32);
+    for source in &descriptor.source_nodes {
+        writer.write_u32(source.node.0);
+        writer.bytes.extend_from_slice(source.source.as_bytes());
+    }
     writer.finish()
 }
 

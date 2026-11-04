@@ -76,7 +76,7 @@ pub(super) fn items(projection: &GraphProjection, zoom: f32, assets: &[AssetEntr
     items
 }
 
-fn property_item(property: &GraphPropertyProjection, assets: &[AssetEntry]) -> Item {
+pub(super) fn property_item(property: &GraphPropertyProjection, assets: &[AssetEntry]) -> Item {
     let key = format!("property:{}:{}", property.owner_id(), property.property);
     Item {
         row: row(
@@ -135,6 +135,10 @@ fn row(
         .text("y", property.map_or("", |property| &property.value_y))
         .text("z", property.map_or("", |property| &property.value_z))
         .text("w", property.map_or("", |property| &property.value_w))
+        .flag(
+            "removable",
+            property.is_some_and(|property| property.removable),
+        )
         .flag("asset", control == "asset")
         .flag(
             "has-open",

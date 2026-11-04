@@ -47,6 +47,8 @@ impl Animation {
                 .publish(commands, document, snapshot, collections);
             super::ik::publish(commands, document, snapshot, collections);
             super::clip::publish(commands, document, snapshot, collections);
+            self.pose_preview
+                .publish(commands, document, snapshot, collections);
         }
         let view = snapshot.animation_panel.as_ref();
         let selection = &snapshot.animation_selection;

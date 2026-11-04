@@ -35,6 +35,21 @@ use crate::tags::AnimationTagEvent;
 
 pub struct AnimationRuntimePlugin;
 
+/// Teach `server` to load every asset kind the animation runtime reads.
+pub fn register_animation_loaders(server: &mut AssetServer) {
+    server.register_loader(AnimationClipLoader3D);
+    server.register_loader(crate::clip::streaming::ClipSegmentLoader);
+    server.register_loader(AnimationGraphLoader);
+    server.register_loader(SkeletonLoader);
+    server.register_loader(SkinLoader);
+    server.register_loader(MontageLoader);
+    server.register_loader(MirrorMappingLoader);
+    server.register_loader(MotionDatabaseLoader);
+    server.register_loader(BoneMaskLoader);
+    server.register_loader(RetargetMapLoader);
+    server.register_loader(MorphTargetLoader);
+}
+
 impl Plugin for AnimationRuntimePlugin {
     fn build(&self, app: &mut App) {
         app.world.register_component::<SkeletonRef>("SkeletonRef");
@@ -92,20 +107,7 @@ impl Plugin for AnimationRuntimePlugin {
         if app.world.get_resource::<AssetServer>().is_none() {
             app.add_resource(AssetServer::new());
         }
-        {
-            let server = app.world.resource_mut::<AssetServer>();
-            server.register_loader(AnimationClipLoader3D);
-            server.register_loader(crate::clip::streaming::ClipSegmentLoader);
-            server.register_loader(AnimationGraphLoader);
-            server.register_loader(SkeletonLoader);
-            server.register_loader(SkinLoader);
-            server.register_loader(MontageLoader);
-            server.register_loader(MirrorMappingLoader);
-            server.register_loader(MotionDatabaseLoader);
-            server.register_loader(BoneMaskLoader);
-            server.register_loader(RetargetMapLoader);
-            server.register_loader(MorphTargetLoader);
-        }
+        register_animation_loaders(app.world.resource_mut::<AssetServer>());
 
         app.add_event::<AnimationTagEvent>();
         if app.world.get_resource::<MotionMatchLodConfig>().is_none() {

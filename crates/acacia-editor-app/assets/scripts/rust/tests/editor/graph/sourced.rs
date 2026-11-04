@@ -74,6 +74,9 @@ fn schema() -> GraphSchema {
         capabilities: GraphCapabilities::empty(),
         types: Vec::new(),
         edges: Vec::new(),
+        settings: Vec::new(),
+        variable_types: Vec::new(),
+        point_surfaces: Vec::new(),
         nodes: vec![NodeKindDescriptor {
             reference: descriptor("acacia.test.node.source").unwrap(),
             version: 1,

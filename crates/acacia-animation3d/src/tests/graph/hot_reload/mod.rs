@@ -65,16 +65,19 @@ fn test_transfer_state_matches_node_identity_not_offsets() {
     };
     old_graph.state_metadata = vec![
         StateDebugInfo {
+            source_node: None,
             node_name: "clip".to_string(),
             editor_position: [0.0, 0.0],
             node_type: "PlayClip".to_string(),
         },
         StateDebugInfo {
+            source_node: None,
             node_name: "inertialize".to_string(),
             editor_position: [0.0, 0.0],
             node_type: "Inertialize".to_string(),
         },
         StateDebugInfo {
+            source_node: None,
             node_name: "output".to_string(),
             editor_position: [0.0, 0.0],
             node_type: "Output".to_string(),

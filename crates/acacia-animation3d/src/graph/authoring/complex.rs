@@ -11,7 +11,24 @@ use crate::graph::node::{AxisLimit, FBIKBoneSetting};
 use super::keys::AnimationGraphDescriptorKeys as Keys;
 use super::values::*;
 
+/// The clip of a blend entry. A nil retarget map means the entry has none.
+fn entry_clip(
+    entry: &BTreeMap<String, GraphValue>,
+    node: &GraphNode,
+    path: &str,
+) -> ValueResult<crate::ClipSource> {
+    Ok(crate::ClipSource {
+        clip_id: map_asset(entry, "clip", node, path)?,
+        retarget_map: entry
+            .get("retarget_map")
+            .filter(|value| !value.is_nil_reference())
+            .map(|value| value_asset(value, node, &format!("{path}.retarget_map")))
+            .transpose()?,
+    })
+}
+
 pub(super) fn blend_entries_1d(node: &GraphNode) -> ValueResult<Vec<AnimationBlendSpace1DEntry>> {
+    axis_range(node, Keys::PROPERTY_RANGE_X)?;
     let Some(values) = optional_list(node, Keys::PROPERTY_ENTRIES)? else {
         return Ok(Vec::new());
     };
@@ -23,19 +40,15 @@ pub(super) fn blend_entries_1d(node: &GraphNode) -> ValueResult<Vec<AnimationBle
             let entry = value_map(value, node, &path)?;
             Ok(AnimationBlendSpace1DEntry {
                 position: map_f32(entry, "position", node, &path)?,
-                clip: crate::ClipSource {
-                    clip_id: map_asset(entry, "clip", node, &path)?,
-                    retarget_map: entry
-                        .get("retarget_map")
-                        .map(|value| value_asset(value, node, &format!("{path}.retarget_map")))
-                        .transpose()?,
-                },
+                clip: entry_clip(entry, node, &path)?,
             })
         })
         .collect()
 }
 
 pub(super) fn blend_entries_2d(node: &GraphNode) -> ValueResult<Vec<AnimationBlendSpace2DEntry>> {
+    axis_range(node, Keys::PROPERTY_RANGE_X)?;
+    axis_range(node, Keys::PROPERTY_RANGE_Y)?;
     let Some(values) = optional_list(node, Keys::PROPERTY_ENTRIES)? else {
         return Ok(Vec::new());
     };
@@ -55,13 +68,7 @@ pub(super) fn blend_entries_2d(node: &GraphNode) -> ValueResult<Vec<AnimationBle
             }
             Ok(AnimationBlendSpace2DEntry {
                 position,
-                clip: crate::ClipSource {
-                    clip_id: map_asset(entry, "clip", node, &path)?,
-                    retarget_map: entry
-                        .get("retarget_map")
-                        .map(|value| value_asset(value, node, &format!("{path}.retarget_map")))
-                        .transpose()?,
-                },
+                clip: entry_clip(entry, node, &path)?,
             })
         })
         .collect()
@@ -84,8 +91,16 @@ pub(super) fn states(node: &GraphNode) -> ValueResult<Vec<AnimationStateDescript
                     })
                     .collect::<ValueResult<_>>()?,
             };
+            let name = map_string(state, "name", node, &path)?;
+            if name.is_empty() {
+                return Err(property_error(
+                    node,
+                    Keys::PROPERTY_STATES,
+                    "state name must not be empty",
+                ));
+            }
             Ok(AnimationStateDescriptor {
-                name: map_string(state, "name", node, &path)?,
+                name,
                 pose: crate::graph::descriptor::AnimationNodeId(0),
                 tags,
             })

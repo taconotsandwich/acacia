@@ -97,6 +97,9 @@ fn snapshot_projection_gives_the_fields_its_schema_declares_rows_and_room() {
         ordered_children: false,
     };
     snapshot.schema = Some(Arc::new(GraphSchema {
+        settings: Vec::new(),
+        variable_types: Vec::new(),
+        point_surfaces: Vec::new(),
         domain: snapshot.document.domain.clone(),
         version: 1,
         capabilities: GraphCapabilities::empty(),
@@ -110,10 +113,7 @@ fn snapshot_projection_gives_the_fields_its_schema_declares_rows_and_room() {
             .unwrap()
             .properties
             .into_iter()
-            .filter(|row| {
-                row.owner == GraphElementId::Node(node.id)
-                    && row.property.starts_with("acacia.test.")
-            })
+            .filter(|row| row.owner == node.id.uuid() && row.property.starts_with("acacia.test."))
             .map(|row| (row.label, row.control_kind, row.value))
             .collect::<Vec<_>>()
     };
@@ -196,6 +196,9 @@ fn snapshot_projection_gives_a_declared_blank_an_empty_row_without_touching_the_
         ordered_children: false,
     };
     snapshot.schema = Some(Arc::new(GraphSchema {
+        settings: Vec::new(),
+        variable_types: Vec::new(),
+        point_surfaces: Vec::new(),
         domain: snapshot.document.domain.clone(),
         version: 1,
         capabilities: GraphCapabilities::empty(),
@@ -209,9 +212,7 @@ fn snapshot_projection_gives_a_declared_blank_an_empty_row_without_touching_the_
         .unwrap()
         .properties
         .into_iter()
-        .filter(|row| {
-            row.owner == GraphElementId::Node(node.id) && row.property.starts_with("acacia.test.")
-        })
+        .filter(|row| row.owner == node.id.uuid() && row.property.starts_with("acacia.test."))
         .collect::<Vec<_>>();
     assert_eq!(
         rows.iter()

@@ -67,6 +67,9 @@ fn kind(key: &str, title: &str, parents: &[&str], ordered: bool) -> NodeKindDesc
 
 fn schema() -> GraphSchema {
     GraphSchema {
+        settings: Vec::new(),
+        variable_types: Vec::new(),
+        point_surfaces: Vec::new(),
         domain: descriptor(DOMAIN).unwrap(),
         version: 1,
         capabilities: GraphCapabilities::empty(),

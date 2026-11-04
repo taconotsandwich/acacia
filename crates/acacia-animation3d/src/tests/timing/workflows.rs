@@ -157,6 +157,7 @@ fn authored_scene(motion_matching: bool) -> (App, Entity) {
         }
     };
     let descriptor = AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: target_id,
         parameters: vec![],
         slots: vec![],

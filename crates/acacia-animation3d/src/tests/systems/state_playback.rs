@@ -80,6 +80,7 @@ fn state_descriptor(name: &str, pose: u32) -> AnimationStateDescriptor {
 
 fn compile(nodes: Vec<AnimationNodeDescriptor>, output: u32) -> AnimationGraph {
     compile_descriptor(&AnimationGraphDescriptor {
+        source_nodes: Vec::new(),
         skeleton_id: AssetId::NIL,
         parameters: Vec::new(),
         slots: Vec::new(),

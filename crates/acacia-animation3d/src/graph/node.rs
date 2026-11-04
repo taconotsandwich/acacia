@@ -174,6 +174,9 @@ pub struct StateDebugInfo {
     pub node_name: String,
     pub editor_position: [f32; 2],
     pub node_type: String,
+    /// The authored node this graph node was compiled from, when its
+    /// descriptor kept the mapping.
+    pub source_node: Option<uuid::Uuid>,
 }
 
 // ---------------------------------------------------------------------------

@@ -8,6 +8,7 @@ use crate::graph::descriptor::{
     compile_descriptor, encode_animation_graph_descriptor, referenced_assets,
 };
 
+use super::document;
 use super::keys::{
     ANIMATION_GRAPH_COMPILER_VERSION, ANIMATION_GRAPH_DOMAIN_KEY, ANIMATION_GRAPH_DOMAIN_VERSION,
     AnimationGraphDescriptorKeys as Keys, animation_graph_domain,
@@ -95,6 +96,7 @@ pub(super) fn check(
 
     let lowered = lower(graph)?;
     compile_descriptor(&lowered.descriptor).map_err(|error| descriptor_failure(error, &lowered))?;
+    document::warnings(graph, lowered.descriptor.skeleton_id, warnings);
     Ok(lowered)
 }
 

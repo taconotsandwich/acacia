@@ -348,7 +348,7 @@ pub(super) fn row(
         .unwrap()
         .properties
         .into_iter()
-        .find(|row| row.owner == GraphElementId::Node(node) && row.property == field(property))
+        .find(|row| row.owner == node.uuid() && row.property == field(property))
         .unwrap_or_else(|| panic!("a row for {property}"))
 }
 

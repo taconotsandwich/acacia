@@ -2,7 +2,7 @@ use acacia_graph::{DescriptorRef, descriptor};
 
 pub const ANIMATION_GRAPH_DOMAIN_KEY: &str = "acacia.animation3d";
 pub const ANIMATION_GRAPH_DOMAIN_VERSION: u32 = 1;
-pub const ANIMATION_GRAPH_COMPILER_VERSION: &str = "animation-graph-playback-channel";
+pub const ANIMATION_GRAPH_COMPILER_VERSION: &str = "animation-graph-source-nodes";
 
 pub fn animation_graph_domain() -> DescriptorRef {
     descriptor(ANIMATION_GRAPH_DOMAIN_KEY).expect("static Animation Graph domain key is valid")
@@ -31,6 +31,9 @@ impl AnimationGraphDescriptorKeys {
     pub const TYPE_STATE: &'static str = "acacia.animation3d.type.state";
     pub const TYPE_EFFECTOR: &'static str = "acacia.animation3d.type.effector";
     pub const TYPE_BONE_SETTING: &'static str = "acacia.animation3d.type.bone_setting";
+    pub const TYPE_AXIS_LIMIT: &'static str = "acacia.animation3d.type.axis_limit";
+    /// A `[min, max]` pair spanning one blend space axis.
+    pub const TYPE_RANGE: &'static str = "acacia.animation3d.type.range";
     pub const TYPE_FLOAT_LIST: &'static str = "acacia.animation3d.type.float_list";
     pub const TYPE_BONE_LIST: &'static str = "acacia.animation3d.type.bone_list";
     pub const TYPE_BLEND_ENTRY_1D_LIST: &'static str =
@@ -40,6 +43,8 @@ impl AnimationGraphDescriptorKeys {
     pub const TYPE_STATE_LIST: &'static str = "acacia.animation3d.type.state_list";
     pub const TYPE_EFFECTOR_LIST: &'static str = "acacia.animation3d.type.effector_list";
     pub const TYPE_BONE_SETTING_LIST: &'static str = "acacia.animation3d.type.bone_setting_list";
+    pub const TYPE_SKELETON: &'static str =
+        <crate::skeleton::Skeleton as acacia_core::Asset>::TYPE_NAME;
     pub const TYPE_CLIP: &'static str =
         <crate::clip::AnimationClip3D as acacia_core::Asset>::TYPE_NAME;
     pub const TYPE_RETARGET_MAP: &'static str =
@@ -116,7 +121,13 @@ impl AnimationGraphDescriptorKeys {
     pub const PORT_MONTAGE_SLOT_POSE: &'static str = "acacia.animation3d.port.montage_slot.pose";
     pub const PORT_OUTPUT_INPUT: &'static str = "acacia.animation3d.port.output.input";
 
+    pub const TEMPLATE_REST_POSE: &'static str = "acacia.animation3d.template.rest_pose";
+
     pub const PROPERTY_SKELETON: &'static str = "acacia.animation3d.property.skeleton";
+    pub const PROPERTY_RANGE_X: &'static str = "acacia.animation3d.property.range_x";
+    pub const PROPERTY_RANGE_Y: &'static str = "acacia.animation3d.property.range_y";
+    /// The span of an axis that does not author its own.
+    pub const RANGE_DEFAULT: [f64; 2] = [0.0, 1.0];
     pub const PROPERTY_CLIP: &'static str = "acacia.animation3d.property.clip";
     pub const PROPERTY_RETARGET_MAP: &'static str = "acacia.animation3d.property.retarget_map";
     pub const PROPERTY_SPEED_PARAM: &'static str = "acacia.animation3d.property.speed_param";

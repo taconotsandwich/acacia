@@ -1,9 +1,9 @@
 use super::GraphSurfaceState;
-use crate::graph_projection::list_element;
+use crate::graph_projection::{VARIABLE_NAME, list_element};
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor::state::ComponentArrayOp;
 
-/// Commit a field's text to the node or edge that owns it.
+/// Commit a field's text to the node, edge, variable or graph that owns it.
 pub fn commit_property(
     session: &mut EditorSession,
     owner: &str,
@@ -11,15 +11,26 @@ pub fn commit_property(
     component: i32,
     text: &str,
 ) -> EditorCommandResult {
-    let edge = session.graph_has_edge(owner);
     let component = (component >= 0).then_some(component as usize);
+    if session.graph_is_document(owner) {
+        return session
+            .set_graph_setting_by_text(property, component, text)
+            .0;
+    }
+    if session.graph_has_variable(owner) {
+        let committed = if property == VARIABLE_NAME {
+            session.rename_graph_variable(owner, text)
+        } else {
+            session.set_graph_variable_default_by_text(owner, component, text)
+        };
+        return committed.0;
+    }
+    let edge = session.graph_has_edge(owner);
     let committed = match (list_element(property), component) {
-        (Some((list, index)), component) if edge => {
-            session.set_graph_edge_list_element_by_text(owner, list, index, component, text)
-        }
-        (Some((list, index)), component) => {
-            session.set_graph_node_list_element_by_text(owner, list, index, component, text)
-        }
+        (Some((list, index, fields)), component) if edge => session
+            .set_graph_edge_list_element_by_text(owner, list, index, &fields, component, text),
+        (Some((list, index, fields)), component) => session
+            .set_graph_node_list_element_by_text(owner, list, index, &fields, component, text),
         (None, None) if edge => session.set_graph_edge_property_by_text(owner, property, text),
         (None, None) => session.set_graph_node_property_by_text(owner, property, text),
         (None, Some(component)) if edge => {

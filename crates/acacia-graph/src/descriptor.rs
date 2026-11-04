@@ -118,6 +118,14 @@ pub struct GraphTypeDescriptor {
     pub display_name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<[f32; 4]>,
+    /// The data type of the document variables a value of this type names,
+    /// for a type whose values are references to variables.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "optional_descriptor_ref_serde"
+    )]
+    pub variable_type: Option<DescriptorRef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

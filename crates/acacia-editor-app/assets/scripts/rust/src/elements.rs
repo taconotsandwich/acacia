@@ -123,6 +123,8 @@ impl Elements {
             "graph-minimap-nodes",
             "graph-minimap-viewport",
             "graph-marquee",
+            "graph-point-plane",
+            "graph-plane-points",
             "world-surface",
             "world-overlay",
             "world-input",

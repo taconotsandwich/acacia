@@ -222,7 +222,7 @@ fn missing_required_properties(
             if declared.required && held.is_none_or(GraphValue::is_nil_reference) {
                 missing.push(
                     GraphDiagnostic::error(
-                        "graph.required_property",
+                        acacia_graph::GRAPH_REQUIRED_PROPERTY,
                         format!("{} needs a value for {}", kind.title, declared.display_name),
                     )
                     .with_element(GraphElementId::Node(node.id))
@@ -240,7 +240,7 @@ fn missing_required_properties(
             if declared.required && held.is_none_or(GraphValue::is_nil_reference) {
                 missing.push(
                     GraphDiagnostic::error(
-                        "graph.required_property",
+                        acacia_graph::GRAPH_REQUIRED_PROPERTY,
                         format!(
                             "{} needs a value for {}",
                             kind.display_name, declared.display_name

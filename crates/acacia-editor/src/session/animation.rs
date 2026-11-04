@@ -11,6 +11,9 @@ mod keys;
 mod montage;
 #[path = "animation/motion_database.rs"]
 mod motion_database;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+#[path = "animation/pose_preview.rs"]
+mod pose_preview;
 #[path = "animation/retarget.rs"]
 mod retarget;
 #[path = "animation/sprite_frames.rs"]

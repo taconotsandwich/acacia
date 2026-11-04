@@ -49,6 +49,9 @@ fn node_kind(key: &str, ports: Vec<PortDescriptor>) -> NodeKindDescriptor {
 
 fn wire_schema(domain: &str) -> GraphSchema {
     GraphSchema {
+        settings: Vec::new(),
+        variable_types: Vec::new(),
+        point_surfaces: Vec::new(),
         domain: descriptor(domain).unwrap(),
         version: 1,
         capabilities: GraphCapabilities::empty(),
