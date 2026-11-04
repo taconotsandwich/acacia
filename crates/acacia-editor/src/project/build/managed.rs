@@ -459,21 +459,7 @@ pub(super) fn run_script_metadata_extraction(
     })?;
 
     if output.status.success() {
-        for artifact in [
-            "script_fields.rs",
-            "field_map.bin",
-            "behavior_manifest.json",
-            "data_manifest.json",
-            "descriptor_manifest.json",
-        ] {
-            let path = output_dir.join(artifact);
-            if !path.is_file() {
-                return Err(EditorProjectError::ScriptMetadataFailed(format!(
-                    "Acacia.Weaver did not produce {}",
-                    path.display()
-                )));
-            }
-        }
+        require_script_metadata_artifacts(output_dir)?;
         return Ok(assembly);
     }
 
@@ -484,6 +470,29 @@ pub(super) fn run_script_metadata_extraction(
         stdout.trim(),
         stderr.trim()
     )))
+}
+
+/// Refuses an extraction that left out a file the editor reads afterwards.
+pub(in crate::project) fn require_script_metadata_artifacts(
+    output_dir: &Path,
+) -> Result<(), EditorProjectError> {
+    for artifact in [
+        "script_fields.rs",
+        "field_map.bin",
+        "behavior_manifest.json",
+        "data_manifest.json",
+        "descriptor_manifest.json",
+        "behavior_task_manifest.json",
+    ] {
+        let path = output_dir.join(artifact);
+        if !path.is_file() {
+            return Err(EditorProjectError::ScriptMetadataFailed(format!(
+                "Acacia.Weaver did not produce {}",
+                path.display()
+            )));
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn reset_metadata_assembly_list(path: &Path) -> Result<(), EditorProjectError> {

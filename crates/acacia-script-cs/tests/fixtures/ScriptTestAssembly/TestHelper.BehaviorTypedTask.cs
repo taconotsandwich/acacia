@@ -18,6 +18,39 @@ public static partial class TestHelper
     public static ulong CreateBehaviorRegionsBrain() =>
         AllocBehaviorLifecycleBrain(BehaviorLifecycleBrain.CacheRegionsGraph());
 
+    private static AssetRef<BehaviorGraphAsset> _authoredGraph;
+
+    /// <summary>Loads a compiled graph asset the way an imported one loads, and keeps it for the next brain.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "cache_authored_behavior_graph")]
+    public static unsafe int CacheAuthoredBehaviorGraph(byte* payload, int length)
+    {
+        EnsureGeneratedRuntime();
+        var id = AssetId.New();
+        _authoredGraph = AssetRef<BehaviorGraphAsset>.From(id);
+        return DataBridge.CacheDataAsset(id, new ReadOnlySpan<byte>(payload, length));
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "create_authored_behavior_brain")]
+    public static ulong CreateAuthoredBehaviorBrain() => AllocBehaviorLifecycleBrain(_authoredGraph);
+
+    /// <summary>1 means assigning the kept graph failed, because a task it names has no type.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "assign_authored_behavior_graph")]
+    public static int AssignAuthoredBehaviorGraph(ulong gcHandle)
+    {
+        MarkScriptThread();
+        if (MarshalHelper.GetBehaviour(gcHandle) is not BehaviorLifecycleBrain brain)
+            return -1;
+        try
+        {
+            brain.SetGraph(_authoredGraph);
+            return 0;
+        }
+        catch (BehaviorContractException failure)
+        {
+            return failure.Problems.Single().Kind == BehaviorBindingProblemKind.MissingTaskType ? 1 : 2;
+        }
+    }
+
     /// <summary>Bit 1 presses attack, bit 2 finishes it, bit 4 starts the body's pivot.</summary>
     [UnmanagedCallersOnly(EntryPoint = "set_behavior_region_conditions")]
     public static void SetBehaviorRegionConditions(int conditions) =>

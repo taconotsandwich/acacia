@@ -11,6 +11,8 @@ const BRAIN: &str = "ScriptTestAssembly.BehaviorLifecycleBrain";
 const HELPER: &str = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 const DELTA: f32 = 0.016;
 
+#[path = "behavior_authored.rs"]
+mod behavior_authored;
 #[path = "behavior_regions.rs"]
 mod behavior_regions;
 

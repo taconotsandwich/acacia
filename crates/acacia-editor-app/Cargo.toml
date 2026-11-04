@@ -193,6 +193,7 @@ editor-package-acacia-behavior = [
     "acacia-editor?/editor-package-acacia-behavior",
     "acacia-editor-host/editor-package-acacia-behavior",
     "acacia-editor-runtime/editor-package-acacia-behavior",
+    "acacia-graph-editor?/behavior",
 ]
 editor-package-acacia-particles2d = [
     "editor-package-acacia-rendering2d",

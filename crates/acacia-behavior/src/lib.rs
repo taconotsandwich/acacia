@@ -8,6 +8,9 @@ mod model;
 mod snapshot;
 mod vm;
 
+#[cfg(feature = "graph-authoring")]
+pub use graph::authoring;
+
 pub use ecs::{
     BehaviorInstance, BehaviorInstanceId, BehaviorOwner, BehaviorPlugin, BehaviorRuntimeSet,
     ReleasedOwner,

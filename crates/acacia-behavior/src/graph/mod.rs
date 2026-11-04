@@ -1,3 +1,5 @@
+#[cfg(feature = "graph-authoring")]
+pub mod authoring;
 mod binary;
 mod compile;
 mod compiled;

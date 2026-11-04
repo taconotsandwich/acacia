@@ -2,9 +2,9 @@ use crate::{AbortPolicy, BtNodeKind, LayerStatus, ParallelPolicy, RegionKind, Ro
 
 use super::GraphError;
 
-const MAGIC: &[u8; 4] = b"ACBG";
-const BEHAVIOR_GRAPH_V2: u16 = 2;
-const MAX_BT_DEPTH: usize = 1024;
+pub(super) const MAGIC: &[u8; 4] = b"ACBG";
+pub(super) const BEHAVIOR_GRAPH_V2: u16 = 2;
+pub(super) const MAX_BT_DEPTH: usize = 1024;
 
 pub(super) struct RawGraph {
     pub root_completion: RootCompletion,

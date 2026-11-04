@@ -91,6 +91,7 @@ acacia-graph = [
     "dep:acacia-shader",
     "acacia-shader/graph-authoring",
     "acacia-animation3d?/graph-authoring",
+    "acacia-behavior?/graph-authoring",
 ]
 acacia-video = [
     "acacia-ui",
@@ -116,7 +117,10 @@ acacia-cameras = [
 ]
 acacia-navigation2d = ["acacia-core"]
 acacia-navigation3d = ["acacia-core"]
-acacia-behavior = ["acacia-core"]
+acacia-behavior = [
+    "acacia-core",
+    "dep:acacia-behavior",
+]
 acacia-particles2d = ["acacia-rendering2d"]
 acacia-particles3d = ["acacia-rendering3d"]
 acacia-collections = ["acacia-core"]
@@ -213,6 +217,7 @@ acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-graph-view-build = { path = "../acacia-graph-view-build", optional = true }
 acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
+acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-aseprite = { path = "../acacia-aseprite", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-ecs = { path = "../acacia-ecs" }

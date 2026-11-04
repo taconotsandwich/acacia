@@ -12,26 +12,31 @@ use super::EditorServices;
 
 extern crate acacia_graph_editor;
 
-const GRAPH_EDITOR: &str = "acacia_graph_editor";
+pub(super) const GRAPH_EDITOR: &str = "acacia_graph_editor";
 const TEMPLATE: &str = "acacia.shader.template.unlit";
 
-/// A project that enables the graph package, opened after the edit so its
-/// importers include the graph compilers.
-fn services(project: &Path) -> Rc<EditorServices> {
+/// A project that enables `packages`, opened after the edit so its importers
+/// include the graph compilers.
+pub(super) fn services(project: &Path, packages: &[&str]) -> Rc<EditorServices> {
     drop(EditorSession::create_project(project, None).unwrap());
     let manifest_path = project.join("acacia.toml");
     let mut manifest: toml::Table =
         toml::from_str(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap();
-    manifest["engine"]["packages"]["enabled"]
+    let enabled = manifest["engine"]["packages"]["enabled"]
         .as_array_mut()
-        .unwrap()
-        .push("acacia-graph".into());
+        .unwrap();
+    for package in packages {
+        let package = toml::Value::from(*package);
+        if !enabled.contains(&package) {
+            enabled.push(package);
+        }
+    }
     std::fs::write(&manifest_path, toml::to_string(&manifest).unwrap()).unwrap();
     let (session, _) = EditorSession::open_project(project).unwrap();
     crate::startup::tests::services_for_session(session)
 }
 
-fn install(services: &Rc<EditorServices>, project: &Path, linked: &[&str]) {
+pub(super) fn install(services: &Rc<EditorServices>, project: &Path, linked: &[&str]) {
     let linked = crate::managed_editor::LinkedDeclarations::of(
         services.linked_editor.as_deref().unwrap(),
         linked.iter().map(|name| (*name).to_owned()).collect(),
@@ -51,7 +56,7 @@ fn install(services: &Rc<EditorServices>, project: &Path, linked: &[&str]) {
     services.install_extensions(loaded).unwrap();
 }
 
-fn create(session: &mut EditorSession, kind: &str) -> GraphNode {
+pub(super) fn create(session: &mut EditorSession, kind: &str) -> GraphNode {
     let (result, outcome) = session.create_graph_node(kind, 0.0, 0.0);
     assert!(result.is_success(), "{}", result.message);
     let id = outcome
@@ -72,7 +77,7 @@ fn create(session: &mut EditorSession, kind: &str) -> GraphNode {
         .clone()
 }
 
-fn port(node: &GraphNode, key: &str) -> String {
+pub(super) fn port(node: &GraphNode, key: &str) -> String {
     node.ports
         .iter()
         .find(|port| port.definition.key.as_str() == key)
@@ -85,17 +90,17 @@ fn port(node: &GraphNode, key: &str) -> String {
 fn the_linked_graph_editor_authors_shader_graphs() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("shader-project");
-    let services = services(&project);
+    let services = services(&project, &["acacia-graph"]);
 
     install(&services, &project, &[GRAPH_EDITOR]);
     {
         let mut session = services.session().borrow_mut();
         let templates = session.graph_templates();
-        assert_eq!(templates.len(), 1);
-        assert_eq!(
-            (templates[0].key.as_str(), templates[0].label.as_str()),
-            (TEMPLATE, "Shader Graph")
-        );
+        let shader = templates
+            .iter()
+            .find(|template| template.key == TEMPLATE)
+            .unwrap();
+        assert_eq!(shader.label, "Shader Graph");
         let created = session.create_and_select_asset(AssetCreation::Graph(TEMPLATE));
         assert!(created.is_success(), "{}", created.message);
         let snapshot = session.graph_snapshot().unwrap();

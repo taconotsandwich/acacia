@@ -19,3 +19,26 @@ fn omits_animation_graph_compiler_when_animation_is_disabled() {
 
     assert!(graph_compilers(false).get(&domain.key).is_none());
 }
+
+#[cfg(feature = "acacia-behavior")]
+fn behavior_graph_compilers(behavior_enabled: bool) -> GraphCompilerRegistry {
+    built_in_graph_compilers(|package| {
+        package == PACKAGE_GRAPH || (behavior_enabled && package == PACKAGE_BEHAVIOR)
+    })
+}
+
+#[cfg(feature = "acacia-behavior")]
+#[test]
+fn registers_behavior_graph_compiler_when_graph_and_behavior_are_enabled() {
+    let domain = acacia_behavior::authoring::behavior_graph_domain();
+
+    assert!(behavior_graph_compilers(true).get(&domain.key).is_some());
+}
+
+#[cfg(feature = "acacia-behavior")]
+#[test]
+fn omits_behavior_graph_compiler_when_behavior_is_disabled() {
+    let domain = acacia_behavior::authoring::behavior_graph_domain();
+
+    assert!(behavior_graph_compilers(false).get(&domain.key).is_none());
+}

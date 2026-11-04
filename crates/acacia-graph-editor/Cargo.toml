@@ -8,7 +8,11 @@ publish = false
 # package compiles, linked into the editor and run for projects that enable
 # the package.
 
+[features]
+behavior = ["dep:acacia-behavior", "acacia-behavior/graph-authoring"]
+
 [dependencies]
+acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-core = { path = "../acacia-core" }
 acacia-editor-rs = { path = "../acacia-editor-rs", features = ["graph"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }

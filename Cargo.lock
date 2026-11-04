@@ -311,9 +311,15 @@ name = "acacia-behavior"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-graph",
  "acacia-scripting-core",
+ "base64 0.23.1",
+ "serde",
+ "serde_json",
+ "tempfile",
  "thiserror 2.0.21",
 ]
 
@@ -946,6 +952,7 @@ dependencies = [
  "acacia-api-manifest",
  "acacia-app",
  "acacia-asset",
+ "acacia-behavior",
  "acacia-binary",
  "acacia-console",
  "acacia-core",
@@ -1442,6 +1449,7 @@ dependencies = [
 name = "acacia-graph-editor"
 version = "0.1.0"
 dependencies = [
+ "acacia-behavior",
  "acacia-core",
  "acacia-editor-rs",
  "acacia-graph",
@@ -1545,6 +1553,7 @@ dependencies = [
  "acacia-aseprite",
  "acacia-asset",
  "acacia-audio",
+ "acacia-behavior",
  "acacia-binary",
  "acacia-core",
  "acacia-dylib",
@@ -2620,6 +2629,7 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
+ "acacia-graph",
  "acacia-input",
  "acacia-loader",
  "acacia-net",

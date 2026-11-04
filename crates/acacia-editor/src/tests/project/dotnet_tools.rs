@@ -68,13 +68,15 @@ fn a_bundle_without_its_engine_never_falls_back_to_the_workspace() {
     let temp = tempfile::tempdir().unwrap();
     let workspace = editor_engine_dir(&temp.path().join("workspace"));
 
-    assert!(resolve_editor_dotnet_tools_in(
-        None,
-        Some(temp.path().join("bundle/lib/dotnet")),
-        &[workspace],
-        None
-    )
-    .is_none());
+    assert!(
+        resolve_editor_dotnet_tools_in(
+            None,
+            Some(temp.path().join("bundle/lib/dotnet")),
+            &[workspace],
+            None
+        )
+        .is_none()
+    );
 }
 
 #[test]
@@ -95,8 +97,13 @@ fn a_cargo_built_editor_references_the_editor_assembly_it_loads() {
     let editor_dir = editor_engine_dir(&temp.path().join("editor"));
     std::fs::write(editor_dir.join("Acacia.Editor.dll"), b"editor").unwrap();
 
-    let tools = resolve_editor_dotnet_tools_in(None, None, std::slice::from_ref(&workspace), Some(&editor_dir))
-        .expect("the workspace engine should resolve");
+    let tools = resolve_editor_dotnet_tools_in(
+        None,
+        None,
+        std::slice::from_ref(&workspace),
+        Some(&editor_dir),
+    )
+    .expect("the workspace engine should resolve");
 
     assert_eq!(
         tools.engine_paths.engine_dll,
@@ -216,4 +223,28 @@ fn the_editor_script_build_sets_acacia_editor() {
     );
 
     assert!(args.iter().any(|arg| arg == "-p:AcaciaEditor=true"));
+}
+
+#[test]
+fn script_metadata_extraction_requires_the_behavior_task_manifest() {
+    let temp = tempfile::tempdir().unwrap();
+    for artifact in [
+        "script_fields.rs",
+        "field_map.bin",
+        "behavior_manifest.json",
+        "data_manifest.json",
+        "descriptor_manifest.json",
+    ] {
+        std::fs::write(temp.path().join(artifact), b"{}").unwrap();
+    }
+
+    let missing = require_script_metadata_artifacts(temp.path())
+        .expect_err("a palette source the weaver left out must fail the build");
+    assert!(
+        missing.to_string().contains("behavior_task_manifest.json"),
+        "{missing}"
+    );
+
+    std::fs::write(temp.path().join("behavior_task_manifest.json"), b"{}").unwrap();
+    require_script_metadata_artifacts(temp.path()).expect("every artifact is present");
 }

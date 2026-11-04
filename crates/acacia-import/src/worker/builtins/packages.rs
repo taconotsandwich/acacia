@@ -4,6 +4,7 @@ use acacia_graph::GraphCompilerRegistry;
     feature = "acacia-graph",
     any(
         feature = "acacia-animation3d",
+        feature = "acacia-behavior",
         feature = "acacia-rendering",
         feature = "import-worker-fixtures"
     )
@@ -16,6 +17,8 @@ const PACKAGE_ANIMATION: &str = "acacia-animation3d";
 const PACKAGE_ANIMATION2D: &str = "acacia-animation2d";
 #[cfg(feature = "acacia-audio")]
 const PACKAGE_AUDIO: &str = "acacia-audio";
+#[cfg(all(feature = "acacia-graph", feature = "acacia-behavior"))]
+const PACKAGE_BEHAVIOR: &str = "acacia-behavior";
 #[cfg(feature = "acacia-rendering")]
 const PACKAGE_RENDER: &str = "acacia-rendering";
 #[cfg(feature = "acacia-graph")]
@@ -230,6 +233,14 @@ fn built_in_graph_compilers(package_enabled: impl Fn(&str) -> bool) -> GraphComp
                 acacia_animation3d::graph::authoring::AnimationGraphCompiler::new(),
             ))
             .expect("the built-in Animation Graph compiler domain is unique and valid");
+    }
+    #[cfg(feature = "acacia-behavior")]
+    if package_enabled(PACKAGE_GRAPH) && package_enabled(PACKAGE_BEHAVIOR) {
+        graph_compilers
+            .register(Arc::new(
+                acacia_behavior::authoring::BehaviorGraphCompiler::new(),
+            ))
+            .expect("the built-in Behavior Graph compiler domain is unique and valid");
     }
     graph_compilers
 }
