@@ -4,11 +4,13 @@
 //! bus controls, because a voice's samples do not exist when the voices before
 //! it are summed.
 
+use std::sync::atomic::{AtomicU32, Ordering};
+
 use super::{BusGraph, RenderLimits};
 use crate::memory::buffer::DspBuffer;
 use crate::mixer::topology::BusRoute;
 use crate::voice::fade::FadeState;
-use crate::{AudioError, AudioMemory, BusId, HdrConfig, HdrReleaseMode};
+use crate::{AudioError, AudioMemory, BusHdrInspection, BusId, HdrConfig, HdrReleaseMode};
 
 /// Frames between the levels a window reads. Voices interpolate the gain across
 /// them, so window movement does not depend on how a callback cuts its blocks.
@@ -25,6 +27,41 @@ const LET_GO: HdrConfig = HdrConfig {
     release_seconds: 0.0,
     release_mode: HdrReleaseMode::Exponential,
 };
+
+/// A bus's window as the render last ran it, for the control thread to read.
+#[derive(Debug, Default)]
+pub(crate) struct HdrMeter {
+    threshold_db: AtomicU32,
+    /// Zero without a window, which no window's ratio can be.
+    ratio: AtomicU32,
+    reduction_db: AtomicU32,
+}
+
+impl HdrMeter {
+    fn publish(&self, config: Option<HdrConfig>, reduction_db: f32) {
+        let (threshold_db, ratio) =
+            config.map_or((0.0, 0.0), |config| (config.threshold_db, config.ratio));
+        self.threshold_db
+            .store(threshold_db.to_bits(), Ordering::Relaxed);
+        self.ratio.store(ratio.to_bits(), Ordering::Relaxed);
+        self.reduction_db
+            .store(reduction_db.to_bits(), Ordering::Relaxed);
+    }
+
+    pub(crate) fn reset(&self) {
+        self.publish(None, 0.0);
+    }
+
+    pub(crate) fn read(&self, bus: BusId) -> Option<BusHdrInspection> {
+        let ratio = f32::from_bits(self.ratio.load(Ordering::Relaxed));
+        (ratio != 0.0).then(|| BusHdrInspection {
+            bus,
+            threshold_db: f32::from_bits(self.threshold_db.load(Ordering::Relaxed)),
+            ratio,
+            reduction_db: f32::from_bits(self.reduction_db.load(Ordering::Relaxed)),
+        })
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum WindowGain {
@@ -331,6 +368,10 @@ impl BusGraph {
                 &tables.levels[index * stride..][..stride],
                 &mut tables.knots[index * stride..][..stride],
             );
+            self.buses[index]
+                .meter
+                .hdr
+                .publish(window.config, window.reduction_db);
             active |= window.config.is_some()
                 || window.reduction_db != 0.0
                 || window.gain != WindowGain::Unity;

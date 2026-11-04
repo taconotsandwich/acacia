@@ -42,6 +42,7 @@ fn with_rows(rows: Vec<BusAnalysisInspection>) -> AudioInspection {
     snapshot.mix = Some(MixInspection {
         voices: Vec::new(),
         analysis: rows,
+        hdr: Vec::new(),
     });
     snapshot
 }

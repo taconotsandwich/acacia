@@ -210,7 +210,15 @@ impl Game {
 
     /// A centered, looping sine whose loop lands on a whole cycle.
     pub(super) fn tone(&mut self, hz: f32, level: f32) -> VoiceId {
-        let samples: Arc<[f32]> = sine(hz, level, RATE / 5).into();
+        self.play_looping(sine(hz, level, RATE / 5).into())
+    }
+
+    /// A centered, looping constant, whose readings are the level itself.
+    pub(super) fn hold(&mut self, level: f32) -> VoiceId {
+        self.play_looping(vec![level; RATE / 5].into())
+    }
+
+    fn play_looping(&mut self, samples: Arc<[f32]>) -> VoiceId {
         let frames = samples.len();
         let clip = AudioClip::buffered(
             samples,

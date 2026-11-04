@@ -276,6 +276,11 @@ impl AudioMixer {
         self.bus(id).map(BusInfo::meter)
     }
 
+    /// The bus's HDR window as the render last ran it, if it has one.
+    pub fn bus_hdr(&self, id: BusId) -> Option<crate::BusHdrInspection> {
+        self.bus(id)?.meter.hdr.read(id)
+    }
+
     fn bus_index(&self, bus: BusId) -> Result<usize, AudioError> {
         self.layout
             .index(bus)

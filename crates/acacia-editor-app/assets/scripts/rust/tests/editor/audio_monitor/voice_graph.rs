@@ -1,0 +1,68 @@
+//! The voice graph window on a game under an HDR window.
+
+use acacia_audio_editor::audio::{BusId, HdrConfig, HdrReleaseMode};
+
+use super::game::{Game, editor, enter_play, exit_play, type_into};
+use crate::*;
+
+const WINDOW: &str = "acacia-audio.voice-graph";
+const STATUS: &str = "voice-graph-status";
+const WINDOWS: &str = "voice-graph-windows";
+const VOICES: &str = "voice-graph-voices";
+
+#[test]
+fn the_window_reads_a_voice_through_its_hdr_window() {
+    let _turn = managed_session_turn();
+    let mut editor = editor(WINDOW);
+    editor.settle("the window says nothing is playing", |editor| {
+        editor.shown(STATUS).contains("Not playing")
+    });
+
+    let game = Game::start(editor.project.path());
+    game.borrow_mut()
+        .state
+        .set_bus_hdr(
+            BusId(0),
+            Some(HdrConfig {
+                threshold_db: -12.0,
+                ratio: 4.0,
+                attack_seconds: 0.0,
+                release_seconds: 0.0,
+                release_mode: HdrReleaseMode::Exponential,
+            }),
+        )
+        .unwrap();
+    let voice = game.borrow_mut().hold(0.5);
+    enter_play(&mut editor);
+    let row = format!(
+        "Voice {}: gain -12.0 dB, peak -18.0 dB, RMS -18.0 dB",
+        voice.0
+    );
+    editor.settle("the voice reads through the window", |editor| {
+        game.borrow_mut().frame();
+        editor.shown(VOICES).contains(&row)
+    });
+    assert_eq!(
+        editor.shown(WINDOWS),
+        "Master: window at -12.0 dB, 4.0:1, lowering 9.0 dB"
+    );
+    assert!(
+        editor
+            .shown(VOICES)
+            .ends_with("  Through Master: window at -12.0 dB, 4.0:1, lowering 9.0 dB")
+    );
+
+    type_into(&mut editor, "voice-graph-voice", "4096");
+    editor.settle("the box narrows to no voice", |editor| {
+        game.borrow_mut().frame();
+        editor.shown(VOICES) == "Voice 4096 is not sounding."
+    });
+
+    exit_play(&mut editor);
+    editor.settle("the window says the game has stopped", |editor| {
+        game.borrow_mut().frame();
+        editor.shown(STATUS).contains("Not playing")
+    });
+    assert_eq!(editor.shown(VOICES), "");
+    editor.stop();
+}

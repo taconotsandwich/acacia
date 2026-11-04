@@ -7,6 +7,7 @@ mod present;
 pub mod profiler;
 pub mod recording;
 mod source;
+pub mod voice_graph;
 
 pub use present::{Mailbox, Refresh, Shown, VIEW_REFRESH};
 pub use source::{LiveSource, mix_edit, status_line};

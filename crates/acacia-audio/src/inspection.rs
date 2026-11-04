@@ -16,8 +16,8 @@ mod delivery;
 pub use delivery::DeliveryInspection;
 mod mix;
 pub use mix::{
-    BusAnalysisInspection, LoudnessInspection, MAX_SPECTRUM_BANDS, MixInspection,
-    SpectrumInspection, VoiceContributionInspection,
+    BusAnalysisInspection, BusHdrInspection, LoudnessInspection, MAX_SPECTRUM_BANDS, MixInspection,
+    SpectrumInspection, VoiceContributionInspection, VoicePathInspection,
 };
 mod music;
 pub use music::MusicInspection;

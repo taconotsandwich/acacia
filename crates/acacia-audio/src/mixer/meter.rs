@@ -72,6 +72,8 @@ pub struct BusMeter {
     rms: [AtomicU32; MAX_AUDIO_CHANNELS],
     /// What each effect slot of the bus costs, written where the chain runs.
     pub(crate) effects: [EffectMeter; MAX_EFFECTS],
+    /// The bus's HDR window, written where the window moves.
+    pub(crate) hdr: super::graph::hdr::HdrMeter,
     _storage: Option<crate::memory::MemoryReservation>,
 }
 
@@ -84,6 +86,7 @@ impl Default for BusMeter {
             peak: std::array::from_fn(|_| AtomicU32::new(0)),
             rms: std::array::from_fn(|_| AtomicU32::new(0)),
             effects: std::array::from_fn(|_| EffectMeter::default()),
+            hdr: Default::default(),
             _storage: None,
         }
     }
@@ -137,6 +140,7 @@ impl BusMeter {
     pub(crate) fn reset(&self) {
         self.exclusive_cost.reset();
         self.inclusive_cost.reset();
+        self.hdr.reset();
         for value in self.peak.iter().chain(&self.rms) {
             value.store(0, Ordering::Relaxed);
         }

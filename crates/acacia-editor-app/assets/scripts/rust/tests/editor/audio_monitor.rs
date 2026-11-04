@@ -8,3 +8,5 @@ mod game;
 mod profiler;
 #[path = "audio_monitor/recording.rs"]
 mod recording;
+#[path = "audio_monitor/voice_graph.rs"]
+mod voice_graph;

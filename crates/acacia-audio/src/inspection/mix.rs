@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::spatial::paths::VoicePath;
 use crate::voice::monitor::VoiceContribution;
 use crate::{AudioEvents, AudioMixer, AudioState, BeatClock, BusId, LoudnessSnapshot, VoiceId};
 
@@ -7,14 +8,27 @@ use crate::{AudioEvents, AudioMixer, AudioState, BeatClock, BusId, LoudnessSnaps
 /// stays small however long its window is.
 pub const MAX_SPECTRUM_BANDS: usize = 512;
 
-/// Present while a voice is putting sound into the mix or a bus runs an
-/// analyzer.
+/// Present while a voice is putting sound into the mix, a bus runs an analyzer,
+/// or a bus has an HDR window.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MixInspection {
     pub voices: Vec<VoiceContributionInspection>,
     /// Every bus with an analyzer running.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub analysis: Vec<BusAnalysisInspection>,
+    /// Every bus with an HDR window.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hdr: Vec<BusHdrInspection>,
+}
+
+/// A bus's HDR window as the render last ran it.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct BusHdrInspection {
+    pub bus: BusId,
+    pub threshold_db: f32,
+    pub ratio: f32,
+    /// How far the window is lowering what runs under it, in positive dB.
+    pub reduction_db: f32,
 }
 
 /// What a bus's analyzers read last. A running analyzer with no reading has
@@ -154,6 +168,17 @@ pub struct VoiceContributionInspection {
     pub peak: f32,
     /// Every channel's samples over the last block.
     pub rms: f32,
+    /// The room routes the voice is heard along, one for each listener that has
+    /// one. A voice without routes is heard straight from its source.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub paths: Vec<VoicePathInspection>,
+}
+
+/// The room route to one listener.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct VoicePathInspection {
+    pub listener: u8,
+    pub path: VoicePath,
 }
 
 pub(super) fn capture(
@@ -164,10 +189,15 @@ pub(super) fn capture(
 ) -> Option<MixInspection> {
     let contributions = audio.voice_contributions();
     let analysis = bus_analysis(mixer);
+    let hdr: Vec<_> = mixer
+        .buses()
+        .iter()
+        .filter_map(|info| mixer.bus_hdr(info.id))
+        .collect();
     let sounding = contributions
         .iter()
         .any(|(_, _, contribution)| *contribution != VoiceContribution::default());
-    (sounding || !analysis.is_empty()).then(|| MixInspection {
+    (sounding || !analysis.is_empty() || !hdr.is_empty()).then(|| MixInspection {
         voices: contributions
             .iter()
             .map(|(voice, bus, contribution)| VoiceContributionInspection {
@@ -177,10 +207,25 @@ pub(super) fn capture(
                 bus_path: bus_path(mixer, *bus),
                 peak: contribution.peak,
                 rms: contribution.rms,
+                paths: voice_paths(audio, *voice),
             })
             .collect(),
         analysis,
+        hdr,
     })
+}
+
+fn voice_paths(audio: &AudioState, voice: VoiceId) -> Vec<VoicePathInspection> {
+    let paths = audio.voice_paths(voice).0;
+    (0u8..)
+        .zip(paths)
+        .filter_map(|(listener, path)| {
+            Some(VoicePathInspection {
+                listener,
+                path: path?,
+            })
+        })
+        .collect()
 }
 
 fn bus_analysis(mixer: &AudioMixer) -> Vec<BusAnalysisInspection> {
@@ -239,3 +284,7 @@ mod tests;
 #[cfg(test)]
 #[path = "../tests/mixer/bus_analysis.rs"]
 mod bus_analysis_tests;
+
+#[cfg(test)]
+#[path = "../tests/mixer/voice_graph.rs"]
+mod voice_graph_tests;
