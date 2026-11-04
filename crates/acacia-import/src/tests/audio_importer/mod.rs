@@ -3,6 +3,7 @@ use acacia_audio::stream::imported::{ImportedAudioBytes, parse_imported_audio};
 use acacia_core::AssetId;
 
 mod ambisonics;
+mod conversion;
 
 const TONE_FLAC: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),

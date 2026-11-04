@@ -75,7 +75,7 @@ type = "acacia.audio.audioconversionprofile"
 name = "speech"
 
 [settings]
-codec = "Vorbis"
+codec = "Opus"
 quality = 0.75
 "#;
 

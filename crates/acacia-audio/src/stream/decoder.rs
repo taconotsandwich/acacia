@@ -1,4 +1,6 @@
-use super::source::DecoderSource;
+use std::sync::Arc;
+
+use super::source::{DecoderSource, ReadLimit, StreamSource};
 use crate::AudioCodec;
 use crate::error::AudioError;
 
@@ -52,6 +54,15 @@ fn open_configured(
             )))
         }
     }
+}
+
+/// A decoder for a whole encoded file in memory, chosen by its codec. A codec
+/// whose feature is off is an `UnsupportedFormat` error.
+pub fn open_bytes(codec: AudioCodec, bytes: &[u8]) -> Result<Box<dyn AudioDecoder>, AudioError> {
+    open_configured(
+        codec,
+        DecoderSource::new(StreamSource::Bytes(Arc::from(bytes)), ReadLimit::default()),
+    )
 }
 
 pub trait AudioDecoder: Send + 'static {

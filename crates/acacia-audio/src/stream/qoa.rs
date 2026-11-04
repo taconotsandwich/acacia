@@ -51,13 +51,13 @@ pub const DEQUANT_TAB: [[i32; 8]; 16] = [
 ];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Lms {
-    pub(crate) history: [i32; LMS_LEN],
-    pub(crate) weights: [i32; LMS_LEN],
+pub struct Lms {
+    pub history: [i32; LMS_LEN],
+    pub weights: [i32; LMS_LEN],
 }
 
 impl Lms {
-    pub(crate) fn predict(&self) -> i32 {
+    pub fn predict(&self) -> i32 {
         // The bitstream defines the predictor as a wrapping 32-bit dot
         // product; widening here changes valid extreme LMS states.
         let prediction = self
@@ -70,7 +70,7 @@ impl Lms {
         prediction >> 13
     }
 
-    pub(crate) fn update(&mut self, sample: i32, residual: i32) {
+    pub fn update(&mut self, sample: i32, residual: i32) {
         let delta = residual >> 4;
         for (weight, history) in self.weights.iter_mut().zip(&self.history) {
             *weight = weight.wrapping_add(if *history < 0 { -delta } else { delta });
@@ -89,7 +89,7 @@ struct FrameHeader {
 }
 
 /// Byte size of a frame holding `samples` per channel, header included.
-pub(crate) fn frame_size(channels: usize, samples: usize) -> usize {
+pub fn frame_size(channels: usize, samples: usize) -> usize {
     FRAME_HEADER_LEN + channels * (LMS_STATE_LEN + SLICE_BYTES * samples.div_ceil(SLICE_LEN))
 }
 

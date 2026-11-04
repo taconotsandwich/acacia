@@ -45,13 +45,15 @@ mod clip_loader {
 
     use crate::clip::AudioClip;
     use crate::error::AudioError;
-    use crate::stream::decoder::AudioDecoder;
+    use crate::stream::decoder::{AudioDecoder, open_bytes};
     use crate::stream::imported::parse_imported_audio;
     use crate::{AudioClipLoadType, AudioCodec};
 
     /// The `AssetLoader::load` body shared by the encoded audio loaders:
-    /// an imported clip is checked against `codec` and either decoded whole or
-    /// handed over still encoded for streaming; raw bytes are decoded whole.
+    /// an imported clip is either decoded whole or handed over still encoded
+    /// for streaming; raw bytes are decoded whole. The catalog picks a loader
+    /// by the source's extension and a conversion profile may have changed the
+    /// codec since, so an imported clip's header decides its codec, not `codec`.
     pub(crate) fn load_clip<D: AudioDecoder>(
         bytes: &[u8],
         ctx: &LoadContext,
@@ -63,14 +65,15 @@ mod clip_loader {
         let imported = parse_imported_audio(bytes)
             .transpose()
             .map_err(|e| AssetError::Deserialize(e.to_string()))?;
-        if imported
-            .as_ref()
-            .is_some_and(|imported| imported.codec != codec)
-        {
-            return Err(AssetError::Deserialize(format!(
-                "imported audio codec does not match {name} loader"
-            )));
-        }
+        let loader_codec = codec;
+        let codec = imported.as_ref().map_or(codec, |imported| imported.codec);
+        let open = |bytes: &[u8]| -> Result<Box<dyn AudioDecoder>, AudioError> {
+            if codec == loader_codec {
+                Ok(Box::new(open(bytes)?))
+            } else {
+                open_bytes(codec, bytes)
+            }
+        };
         let clip = match imported.as_ref() {
             None => decode_clip(bytes, 0, 0, name, open),
             Some(imported) if imported.load_type == AudioClipLoadType::Buffer => decode_clip(
@@ -114,12 +117,12 @@ mod clip_loader {
         Ok(clip)
     }
 
-    fn decode_clip<D: AudioDecoder>(
+    fn decode_clip(
         bytes: &[u8],
         expected_sample_rate: u32,
         expected_channels: u16,
         name: &str,
-        open: impl Fn(&[u8]) -> Result<D, AudioError>,
+        open: impl Fn(&[u8]) -> Result<Box<dyn AudioDecoder>, AudioError>,
     ) -> Result<AudioClip, AssetError> {
         let mut decoder = open(bytes).map_err(|e| AssetError::Deserialize(e.to_string()))?;
         let sample_rate = decoder.sample_rate();
@@ -139,7 +142,7 @@ mod clip_loader {
                 "imported {name} channel metadata does not match payload"
             )));
         }
-        super::buffered::decode_buffered(&mut decoder, None, Default::default())
+        super::buffered::decode_buffered(decoder.as_mut(), None, Default::default())
             .map_err(|error| AssetError::Deserialize(error.to_string()))
     }
 

@@ -52,7 +52,7 @@ fn profile() -> AudioConversionProfile {
     AudioConversionProfile {
         name: "music".into(),
         settings: AudioConversionSettings {
-            codec: AudioCodec::Vorbis,
+            codec: AudioCodec::Mp3,
             channels: Some(2),
             sample_rate: Some(44_100),
             quality: 0.75,

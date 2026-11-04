@@ -6,7 +6,15 @@ use super::{invalid, non_empty, unit_range};
 use crate::event::nested_field;
 use crate::{AudioCodec, AudioError};
 
-const OPUS_SAMPLE_RATES: [u32; 5] = [8_000, 12_000, 16_000, 24_000, 48_000];
+/// The rates an MPEG audio frame header can name.
+const MP3_SAMPLE_RATES: [u32; 9] = [
+    8_000, 11_025, 12_000, 16_000, 22_050, 24_000, 32_000, 44_100, 48_000,
+];
+/// QOA frame headers hold a channel count the decoder caps here, and the FLAC
+/// format holds no more.
+const MAX_QOA_FLAC_CHANNELS: u16 = 8;
+/// QOA frame headers hold the rate in 24 bits.
+const MAX_QOA_SAMPLE_RATE: u32 = (1 << 24) - 1;
 
 /// How one import encodes its clip. Absent channels and rates keep the source's.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -28,7 +36,7 @@ fn default_quality() -> f32 {
 impl Default for AudioConversionSettings {
     fn default() -> Self {
         Self {
-            codec: AudioCodec::Vorbis,
+            codec: AudioCodec::Opus,
             channels: None,
             sample_rate: None,
             quality: default_quality(),
@@ -37,8 +45,16 @@ impl Default for AudioConversionSettings {
 }
 
 impl AudioConversionSettings {
-    fn validate(&self) -> Result<(), AudioError> {
+    /// The rates Opus encodes. It always decodes at 48 kHz, whichever it encoded.
+    pub const OPUS_SAMPLE_RATES: [u32; 5] = [8_000, 12_000, 16_000, 24_000, 48_000];
+
+    /// Whether the importer can encode this codec at these channels and this
+    /// rate. Vorbis clips still decode; no acceptable encoder writes them.
+    pub fn validate(&self) -> Result<(), AudioError> {
         unit_range("quality", self.quality)?;
+        if self.codec == AudioCodec::Vorbis {
+            return Err(invalid("codec: vorbis has no encoder, use opus"));
+        }
         if let Some(channels) = self.channels {
             if channels == 0 || usize::from(channels) > crate::MAX_AUDIO_CHANNELS {
                 return Err(invalid(format!(
@@ -46,18 +62,37 @@ impl AudioConversionSettings {
                     crate::MAX_AUDIO_CHANNELS
                 )));
             }
-            if self.codec == AudioCodec::Mp3 && channels > 2 {
-                return Err(invalid("channels: mp3 holds at most two channels"));
+            match self.codec {
+                AudioCodec::Mp3 if channels > 2 => {
+                    return Err(invalid("channels: mp3 holds at most two channels"));
+                }
+                AudioCodec::Opus if channels > 2 => {
+                    return Err(invalid("channels: opus holds at most two channels"));
+                }
+                AudioCodec::Flac | AudioCodec::Qoa if channels > MAX_QOA_FLAC_CHANNELS => {
+                    return Err(invalid(format!(
+                        "channels: {:?} holds at most {MAX_QOA_FLAC_CHANNELS} channels",
+                        self.codec
+                    )));
+                }
+                _ => {}
             }
         }
-        match self.sample_rate {
-            Some(0) => Err(invalid("sample_rate: must be nonzero")),
-            Some(rate) if self.codec == AudioCodec::Opus && !OPUS_SAMPLE_RATES.contains(&rate) => {
+        match (self.codec, self.sample_rate) {
+            (_, Some(0)) => Err(invalid("sample_rate: must be nonzero")),
+            (AudioCodec::Opus, Some(rate)) if !Self::OPUS_SAMPLE_RATES.contains(&rate) => {
                 Err(invalid(format!(
-                    "sample_rate: opus cannot encode {rate} Hz, only {OPUS_SAMPLE_RATES:?}"
+                    "sample_rate: opus cannot encode {rate} Hz, only {:?}",
+                    Self::OPUS_SAMPLE_RATES
                 )))
             }
-            Some(_) | None => Ok(()),
+            (AudioCodec::Mp3, Some(rate)) if !MP3_SAMPLE_RATES.contains(&rate) => Err(invalid(
+                format!("sample_rate: mp3 cannot encode {rate} Hz, only {MP3_SAMPLE_RATES:?}"),
+            )),
+            (AudioCodec::Qoa, Some(rate)) if rate > MAX_QOA_SAMPLE_RATE => Err(invalid(format!(
+                "sample_rate: qoa holds at most {MAX_QOA_SAMPLE_RATE} Hz, not {rate}"
+            ))),
+            _ => Ok(()),
         }
     }
 }
@@ -93,9 +128,17 @@ impl AudioConversionProfile {
         Ok(profile)
     }
 
-    /// Fails while the import pipeline cannot apply conversion profiles.
+    /// The import pipeline applies conversion profiles.
     pub fn require_runtime_support() -> Result<(), AudioError> {
-        crate::event::gate::delivery::conversion_profiles()
+        Ok(())
+    }
+
+    /// The settings a build target encodes with: its override, else the profile's.
+    pub fn settings_for(&self, target: &str) -> &AudioConversionSettings {
+        self.targets
+            .iter()
+            .find(|override_| override_.target == target)
+            .map_or(&self.settings, |override_| &override_.settings)
     }
 
     pub fn validate(&self) -> Result<(), AudioError> {

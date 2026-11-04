@@ -23,10 +23,6 @@ pub(in crate::event) fn dialogue() -> AudioError {
     unsupported("dynamic dialogue")
 }
 
-pub(crate) fn conversion_profiles() -> Result<(), AudioError> {
-    Err(unsupported("audio conversion profile"))
-}
-
 pub(crate) fn language_variants() -> Result<(), AudioError> {
     Err(unsupported("audio language variants"))
 }

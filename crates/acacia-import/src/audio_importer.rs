@@ -11,6 +11,11 @@ use acacia_audio::stream::probe::{AudioProbe, probe};
 use acacia_audio::{AudioClipLoadType, AudioCodec};
 use serde::Deserialize;
 
+mod convert;
+mod encode;
+mod qoa;
+mod resample;
+
 pub const DEFAULT_STREAMING_THRESHOLD_SECONDS: f64 = 2.0;
 
 pub fn audio_import_settings_schema() -> ImporterSettingsSchema {
@@ -40,6 +45,17 @@ pub fn audio_import_settings_schema() -> ImporterSettingsSchema {
                 ImporterSettingValue::String("auto".to_string()),
             )
             .expect("audio load-type setting must be valid"),
+        ),
+        (
+            "conversion_profile",
+            ImporterSettingField::new(
+                ImporterSettingType::Optional {
+                    value: Box::new(ImporterSettingType::String),
+                    default: ImporterSettingValue::String(String::new()),
+                },
+                ImporterSettingValue::String(String::new()),
+            )
+            .expect("audio conversion-profile setting must be valid"),
         ),
         (
             "streaming_threshold_seconds",
@@ -87,6 +103,10 @@ pub struct AudioImportSettings {
     pub ambisonic_format: AudioImportAmbisonic,
     pub load_type: AudioImportLoadType,
     pub streaming_threshold_seconds: f64,
+    /// An `AudioConversionProfile` document, by path from the asset root. Empty
+    /// keeps the source's encoded bytes.
+    #[serde(default)]
+    pub conversion_profile: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -143,8 +163,8 @@ fn decode_audio_settings(
 /// Importer for audio files (WAV, Ogg Vorbis/Opus, FLAC, Opus, QOA, and MP3).
 ///
 /// Copies the source audio data to the cache wrapped in a thin engine header
-/// that records the original format. Full transcoding (e.g., WAV -> Opus) is
-/// deferred to a future pass.
+/// that records its format, or, when its settings name a conversion profile,
+/// the source decoded and encoded again as that profile says.
 pub struct AudioImporter;
 
 impl Importer for AudioImporter {
@@ -166,8 +186,16 @@ impl Importer for AudioImporter {
         &self,
         request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        decode_audio_settings(request.settings())?;
-        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?)
+        let settings = decode_audio_settings(request.settings())?;
+        let analysis = ImportAnalysis::new(self.metadata().algorithm_version)?;
+        if settings.conversion_profile.is_empty() {
+            return Ok(analysis);
+        }
+        let profile = convert::profile_path(
+            Path::new(request.asset_root()),
+            &settings.conversion_profile,
+        )?;
+        Ok(analysis.with_source_inputs(vec![profile])?)
     }
 
     fn execute(
@@ -206,10 +234,22 @@ impl Importer for AudioImporter {
         }
 
         let metadata = read_audio_metadata(format, &source_bytes)?;
+        let settings = decode_audio_settings(ctx.settings())?;
+        let (audio_bytes, metadata) = if settings.conversion_profile.is_empty() {
+            (source_bytes, metadata)
+        } else {
+            let profile =
+                convert::profile_path(Path::new(ctx.asset_root()), &settings.conversion_profile)?;
+            convert::convert(
+                &source_bytes,
+                metadata.codec,
+                &profile,
+                ctx.target().platform(),
+            )?
+        };
         let frames = metadata.total_frames.ok_or_else(|| {
             AssetRegistryError::Import("audio file does not declare its frame count".to_string())
         })?;
-        let settings = decode_audio_settings(ctx.settings())?;
         let ambisonic_format = settings.ambisonic_format.resolve(source);
         if ambisonic_format.is_some() && metadata.channels != 4 {
             return Err(AssetRegistryError::Import(
@@ -239,7 +279,7 @@ impl Importer for AudioImporter {
         //   [8] frame count (u64 LE)
         //   [4] data length (u32 LE)
         //   [4] soundfield format (0 ordinary, 1 Ambix, 2 FuMa)
-        //   [N] original encoded audio data
+        //   [N] encoded audio data, the source's own unless a profile converted it
         //
         // The pipeline keys the cache directory by exact target, so we
         // route through `ctx.cache_path` to land in the correct subdirectory.
@@ -250,7 +290,7 @@ impl Importer for AudioImporter {
         }
 
         let mut data: Vec<u8> = Vec::with_capacity(
-            acacia_audio::stream::imported::IMPORTED_AUDIO_HEADER_LEN + source_bytes.len(),
+            acacia_audio::stream::imported::IMPORTED_AUDIO_HEADER_LEN + audio_bytes.len(),
         );
         write_imported_audio_header(
             metadata.codec,
@@ -258,12 +298,12 @@ impl Importer for AudioImporter {
             metadata.sample_rate,
             metadata.channels,
             frames,
-            source_bytes.len(),
+            audio_bytes.len(),
             ambisonic_format,
             &mut data,
         )
         .map_err(|err| AssetRegistryError::Import(err.to_string()))?;
-        data.extend_from_slice(&source_bytes);
+        data.extend_from_slice(&audio_bytes);
 
         fs::write(&output_path, &data)?;
         Ok(ImportResult::single(
