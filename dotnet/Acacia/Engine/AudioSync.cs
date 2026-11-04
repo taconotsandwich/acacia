@@ -50,4 +50,51 @@ public static partial class Audio
         fixed (byte* data = bytes)
             AudioInterop.Check(NativeMethods.acacia_audio_sync_clear_owner_parameter(owner, (IntPtr)data, bytes.Length), "Audio owner parameter clear failed");
     }
+
+    /// <summary>Registers a state group from its JSON form. Registering a known name replaces its definition.</summary>
+    public static unsafe void RegisterStateGroup(string json)
+    {
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(json, nameof(json));
+        fixed (byte* data = bytes)
+            AudioInterop.Check(NativeMethods.acacia_audio_sync_register_state_group((IntPtr)data, bytes.Length), "Audio state group registration failed");
+    }
+
+    /// <summary>Forgets a state group. Its snapshot fades out over the default transition.</summary>
+    public static unsafe void UnregisterStateGroup(string group)
+    {
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(group, nameof(group));
+        fixed (byte* data = bytes)
+            AudioInterop.Check(NativeMethods.acacia_audio_sync_unregister_state_group((IntPtr)data, bytes.Length), "Audio state group removal failed");
+    }
+
+    /// <summary>Asks for a state. The next game sync tick moves the mix there once its snapshot has loaded.</summary>
+    public static unsafe void SetState(string group, string state)
+    {
+        byte[] groupBytes = RuntimeReferenceGuards.GetUtf8Bytes(group, nameof(group));
+        byte[] stateBytes = RuntimeReferenceGuards.GetUtf8Bytes(state, nameof(state));
+        fixed (byte* groupData = groupBytes, stateData = stateBytes)
+            AudioInterop.Check(NativeMethods.acacia_audio_sync_set_state((IntPtr)groupData, groupBytes.Length, (IntPtr)stateData, stateBytes.Length), "Audio state change failed");
+    }
+
+    /// <summary>The state the game last asked for.</summary>
+    public static unsafe string GetState(string group)
+    {
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(group, nameof(group));
+        return AudioInterop.ReadText(0, (_, buffer, capacity) =>
+        {
+            fixed (byte* data = bytes)
+                return NativeMethods.acacia_audio_sync_get_state((IntPtr)data, bytes.Length, buffer, capacity);
+        });
+    }
+
+    /// <summary>Why a group cannot reach its requested state, or an empty string.</summary>
+    public static unsafe string GetStateError(string group)
+    {
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(group, nameof(group));
+        return AudioInterop.ReadText(0, (_, buffer, capacity) =>
+        {
+            fixed (byte* data = bytes)
+                return NativeMethods.acacia_audio_sync_get_state_error((IntPtr)data, bytes.Length, buffer, capacity);
+        });
+    }
 }

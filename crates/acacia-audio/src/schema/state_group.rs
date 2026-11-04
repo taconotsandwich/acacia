@@ -51,9 +51,9 @@ impl AudioStateGroup {
         Ok(group)
     }
 
-    /// Fails while the runtime cannot apply state groups.
+    /// The runtime applies state groups: see `AudioEvents::register_audio_state_group`.
     pub fn require_runtime_support() -> Result<(), AudioError> {
-        crate::event::gate::sync::state_groups()
+        Ok(())
     }
 
     pub fn asset_references(&self) -> impl Iterator<Item = &str> {
@@ -131,7 +131,7 @@ impl AudioStateGroup {
         nested_field("fade", transition.fade.validate())
     }
 
-    fn has_state(&self, name: &str) -> bool {
+    pub(crate) fn has_state(&self, name: &str) -> bool {
         self.states.iter().any(|state| state.name == name)
     }
 }

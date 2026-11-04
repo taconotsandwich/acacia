@@ -5,16 +5,19 @@ use super::{BuiltinParameter, ParameterFlags, ParameterKind};
 use crate::AudioError;
 
 pub(super) mod owners;
+pub(super) mod state_groups;
 
 pub use owners::{
     AudioOwnerId, AudioOwnerInspection, AudioOwnerParameterInspection, DEFAULT_AUDIO_OWNER_BUDGET,
 };
+pub use state_groups::AudioStateGroupInspection;
 
 /// Game sync state of `AudioEvents`. It lives on the main thread, so the audio
 /// thread and replay only ever see the commands it causes.
 #[derive(Default)]
 pub(super) struct GameSyncs {
     pub(super) owners: owners::OwnerTable,
+    pub(super) state_groups: state_groups::StateGroupTable,
 }
 
 impl AudioEvents {
@@ -154,8 +157,20 @@ fn validate_velocity(value: f32) -> Result<(), AudioError> {
 impl AudioEvents {
     /// Per-frame game sync work. Installed as a system by the audio plugin,
     /// ahead of `audio_event_update`, so events read this frame's values.
-    pub fn update_game_syncs(&mut self) {
+    pub fn update_game_syncs(
+        &mut self,
+        audio: &crate::AudioState,
+        mixer: &mut crate::AudioMixer,
+        resolve_snapshot: impl FnMut(
+            &str,
+        )
+            -> Result<acacia_loader::Handle<super::SnapshotData>, AudioError>,
+    ) {
         self.advance_owner_parameters();
+        let sample = audio.clock_handle().current_samples();
+        self.syncs
+            .state_groups
+            .update(sample, mixer, resolve_snapshot);
     }
 }
 

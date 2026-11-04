@@ -92,23 +92,154 @@ pub unsafe extern "C" fn acacia_audio_sync_clear_owner_parameter(
     mutate(|events| events.clear_owner_parameter(AudioOwnerId(owner), name))
 }
 
+/// `document` is the JSON form of an `AudioStateGroup`.
+///
+/// # Safety
+/// `document` must be null or point to `len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_sync_register_state_group(
+    document: *const u8,
+    len: i32,
+) -> StatusCode {
+    // SAFETY: the caller passes `document` as null or readable for `len`
+    // bytes, as this export's contract states.
+    let document = match value::name("document", unsafe { abi::utf8(document, len) }) {
+        Ok(document) => document,
+        Err(status) => return status,
+    };
+    mutate(|events| {
+        let group = serde_json::from_str(document)
+            .map_err(|error| AudioError::InvalidEvent(error.to_string()))?;
+        events.register_audio_state_group(group)
+    })
+}
+
+/// # Safety
+/// `group` must be null or point to `len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_sync_unregister_state_group(
+    group: *const u8,
+    len: i32,
+) -> StatusCode {
+    // SAFETY: the caller passes `group` as null or readable for `len` bytes,
+    // as this export's contract states.
+    let group = match value::name("group", unsafe { abi::utf8(group, len) }) {
+        Ok(group) => group,
+        Err(status) => return status,
+    };
+    mutate(|events| events.unregister_audio_state_group(group))
+}
+
+/// # Safety
+/// `group` and `state` must each be null or point to `group_len` and
+/// `state_len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_sync_set_state(
+    group: *const u8,
+    group_len: i32,
+    state: *const u8,
+    state_len: i32,
+) -> StatusCode {
+    // SAFETY: the caller passes `group` as null or readable for `group_len`
+    // bytes, as this export's contract states.
+    let group = match value::name("group", unsafe { abi::utf8(group, group_len) }) {
+        Ok(group) => group,
+        Err(status) => return status,
+    };
+    // SAFETY: the caller passes `state` as null or readable for `state_len`
+    // bytes, as this export's contract states.
+    let state = match value::name("state", unsafe { abi::utf8(state, state_len) }) {
+        Ok(state) => state,
+        Err(status) => return status,
+    };
+    mutate(|events| events.set_audio_state(group, state))
+}
+
+/// Returns the length of the requested state's name, or -1 for an unknown group.
+///
+/// # Safety
+/// `group` must be null or point to `len` readable bytes. `out` must be null or
+/// point to at least `capacity` writable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_sync_get_state(
+    group: *const u8,
+    len: i32,
+    out: *mut u8,
+    capacity: i32,
+) -> i32 {
+    // SAFETY: the caller passes `group` as null or readable for `len` bytes,
+    // as this export's contract states.
+    let Ok(group) = value::name("group", unsafe { abi::utf8(group, len) }) else {
+        return -1;
+    };
+    read(|events| {
+        let state = events
+            .audio_state(group)
+            .ok_or_else(|| AudioError::InvalidEvent("unknown audio state group".into()))?;
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // bytes, as this export's contract states.
+        let out = unsafe { abi::query_out_slice(out, capacity) };
+        Ok(value::copy_text(state, out))
+    })
+    .unwrap_or(-1)
+}
+
+/// Returns the length of the group's error text, 0 without one, or -1 for an
+/// unknown group.
+///
+/// # Safety
+/// `group` must be null or point to `len` readable bytes. `out` must be null or
+/// point to at least `capacity` writable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_sync_get_state_error(
+    group: *const u8,
+    len: i32,
+    out: *mut u8,
+    capacity: i32,
+) -> i32 {
+    // SAFETY: the caller passes `group` as null or readable for `len` bytes,
+    // as this export's contract states.
+    let Ok(group) = value::name("group", unsafe { abi::utf8(group, len) }) else {
+        return -1;
+    };
+    read(|events| {
+        if events.audio_state(group).is_none() {
+            return Err(AudioError::InvalidEvent("unknown audio state group".into()));
+        }
+        let error = events.audio_state_error(group).unwrap_or("");
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // bytes, as this export's contract states.
+        let out = unsafe { abi::query_out_slice(out, capacity) };
+        Ok(value::copy_text(error, out))
+    })
+    .unwrap_or(-1)
+}
+
 macro_rules! with_sync_exports {
     ($($exports:tt)*) => {
         use sync::{
             acacia_audio_sync_clear_owner_parameter, acacia_audio_sync_get_owner_parameter,
+            acacia_audio_sync_get_state, acacia_audio_sync_get_state_error,
             acacia_audio_sync_owner_live, acacia_audio_sync_register_owner,
-            acacia_audio_sync_release_owner, acacia_audio_sync_set_event_owner,
-            acacia_audio_sync_set_owner_budget, acacia_audio_sync_set_owner_parameter,
+            acacia_audio_sync_register_state_group, acacia_audio_sync_release_owner,
+            acacia_audio_sync_set_event_owner, acacia_audio_sync_set_owner_budget,
+            acacia_audio_sync_set_owner_parameter, acacia_audio_sync_set_state,
+            acacia_audio_sync_unregister_state_group,
         };
         container::with_container_exports! {
             acacia_audio_sync_clear_owner_parameter,
             acacia_audio_sync_get_owner_parameter,
+            acacia_audio_sync_get_state,
+            acacia_audio_sync_get_state_error,
             acacia_audio_sync_owner_live,
             acacia_audio_sync_register_owner,
+            acacia_audio_sync_register_state_group,
             acacia_audio_sync_release_owner,
             acacia_audio_sync_set_event_owner,
             acacia_audio_sync_set_owner_budget,
             acacia_audio_sync_set_owner_parameter,
+            acacia_audio_sync_set_state,
+            acacia_audio_sync_unregister_state_group,
             $($exports)*
         }
     };

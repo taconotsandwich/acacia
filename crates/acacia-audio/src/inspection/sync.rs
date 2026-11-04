@@ -1,11 +1,14 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{AudioEvents, AudioMixer, AudioOwnerInspection, AudioState, BeatClock};
+use crate::{
+    AudioEvents, AudioMixer, AudioOwnerInspection, AudioState, AudioStateGroupInspection, BeatClock,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SyncInspection {
     pub owner_budget: usize,
     pub owners: Vec<AudioOwnerInspection>,
+    pub state_groups: Vec<AudioStateGroupInspection>,
 }
 
 pub(super) fn capture(
@@ -16,11 +19,13 @@ pub(super) fn capture(
 ) -> Option<SyncInspection> {
     let events = events?;
     let owners = events.audio_owner_inspection();
-    if owners.is_empty() {
+    let state_groups = events.audio_state_group_inspection();
+    if owners.is_empty() && state_groups.is_empty() {
         return None;
     }
     Some(SyncInspection {
         owner_budget: events.audio_owner_budget(),
         owners,
+        state_groups,
     })
 }

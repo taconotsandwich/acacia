@@ -18,7 +18,3 @@ pub(in crate::event) fn check(definition: &AudioEventDefinition) -> Result<(), A
     }
     Ok(())
 }
-
-pub(crate) fn state_groups() -> Result<(), AudioError> {
-    Err(unsupported("audio state group"))
-}

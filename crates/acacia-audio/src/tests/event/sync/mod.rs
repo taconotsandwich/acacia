@@ -6,6 +6,7 @@ use std::{collections::HashMap, sync::Arc};
 
 mod owners;
 mod snapshot_blend;
+mod state_groups;
 
 /// Drives one `AudioEvents` through a real mixer, the way a game frame does.
 struct Harness {
@@ -51,7 +52,13 @@ impl Harness {
 
     /// One game frame: game syncs, then the event update.
     fn tick(&mut self) {
-        self.events.update_game_syncs();
+        self.events
+            .update_game_syncs(&self.audio, &mut self.mixer, |path| {
+                self.snapshots
+                    .get(path)
+                    .cloned()
+                    .ok_or_else(|| AudioError::InvalidEvent(path.into()))
+            });
         self.events.update(
             &mut self.audio,
             &mut self.mixer,
@@ -75,6 +82,7 @@ impl Harness {
                     .ok_or_else(|| AudioError::InvalidEvent(path.into()))
             },
         );
+        self.mixer.update_snapshots().unwrap();
     }
 
     fn drain(&mut self) {

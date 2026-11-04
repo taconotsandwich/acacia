@@ -21,14 +21,14 @@ fn activate(h: &mut Harness, data: &SnapshotData, fade: Fade) {
 }
 
 /// Sends the current mix to the engine and returns the master gain at `sample` in dB.
-fn sampled_db(h: &mut Harness, sample: u64) -> f32 {
+pub(super) fn sampled_db(h: &mut Harness, sample: u64) -> f32 {
     h.mixer.update_snapshots().unwrap();
     h.drain();
     20.0 * h.engine.graph.buses[0].snapshot.gain_at(sample).log10()
 }
 
 /// Largest change between neighbouring samples across `samples`, in dB.
-fn largest_step(h: &mut Harness, samples: impl Iterator<Item = u64>) -> f32 {
+pub(super) fn largest_step(h: &mut Harness, samples: impl Iterator<Item = u64>) -> f32 {
     h.mixer.update_snapshots().unwrap();
     h.drain();
     let mix = &h.engine.graph.buses[0].snapshot;

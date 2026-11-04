@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{AudioLiveContext, AudioLiveEditResult};
-use crate::{AudioError, AudioOwnerId};
+use crate::{AudioError, AudioOwnerId, AudioStateGroup};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
@@ -14,6 +14,16 @@ pub enum SyncLiveEdit {
     ClearOwnerParameter {
         owner: AudioOwnerId,
         name: String,
+    },
+    RegisterStateGroup {
+        group: AudioStateGroup,
+    },
+    UnregisterStateGroup {
+        group: String,
+    },
+    SetState {
+        group: String,
+        state: String,
     },
 }
 
@@ -30,6 +40,17 @@ impl SyncLiveEdit {
             }
             Self::ClearOwnerParameter { owner, name } => {
                 context.events()?.clear_owner_parameter(*owner, name)?;
+            }
+            Self::RegisterStateGroup { group } => {
+                context
+                    .events()?
+                    .register_audio_state_group(group.clone())?;
+            }
+            Self::UnregisterStateGroup { group } => {
+                context.events()?.unregister_audio_state_group(group)?;
+            }
+            Self::SetState { group, state } => {
+                context.events()?.set_audio_state(group, state)?;
             }
         }
         Ok(AudioLiveEditResult::Accepted)

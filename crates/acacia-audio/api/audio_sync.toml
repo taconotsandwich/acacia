@@ -65,3 +65,53 @@ params = [
     { name = "name", type = "*const u8" },
     { name = "len", type = "i32" },
 ]
+
+[[functions]]
+name = "acacia_audio_sync_register_state_group"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "document", type = "*const u8" }, { name = "len", type = "i32" }]
+doc = "Register a state group from its JSON form. Registering a known name replaces its definition."
+
+[[functions]]
+name = "acacia_audio_sync_unregister_state_group"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "group", type = "*const u8" }, { name = "len", type = "i32" }]
+doc = "Forget a state group. Its snapshot fades out over the default transition."
+
+[[functions]]
+name = "acacia_audio_sync_set_state"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "group", type = "*const u8" },
+    { name = "group_len", type = "i32" },
+    { name = "state", type = "*const u8" },
+    { name = "state_len", type = "i32" },
+]
+doc = "Ask for a state. The next game sync tick moves the mix there once its snapshot has loaded."
+
+[[functions]]
+name = "acacia_audio_sync_get_state"
+ffi_group = "Audio"
+returns = "i32"
+params = [
+    { name = "group", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+doc = "Length of the requested state's name, or -1 for an unknown group."
+
+[[functions]]
+name = "acacia_audio_sync_get_state_error"
+ffi_group = "Audio"
+returns = "i32"
+params = [
+    { name = "group", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+doc = "Length of the group's error text, 0 without one, or -1 for an unknown group."

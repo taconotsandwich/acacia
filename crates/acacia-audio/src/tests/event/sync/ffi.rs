@@ -111,3 +111,68 @@ fn owner_scope_crosses_the_c_abi() {
     })
     .expect("no world is bound");
 }
+
+#[test]
+fn state_groups_cross_the_c_abi() {
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    app.add_resource(AudioConfig::default());
+    app.add_plugin(AudioPlugin::without_output());
+    let events = AudioEvents::new(&app.world.resource::<AudioState>(), 8, 7).unwrap();
+    app.add_resource(events);
+
+    let document =
+        br#"{"name":"music","states":[{"name":"calm"},{"name":"fight"}],"default_state":"calm"}"#;
+    let group = b"music";
+    let read_state = || {
+        let mut text = [0_u8; 16];
+        // SAFETY: `group` holds 5 readable bytes and `text` 16 writable ones.
+        let len = unsafe {
+            acacia_audio_sync_get_state(group.as_ptr(), 5, text.as_mut_ptr(), text.len() as i32)
+        };
+        String::from_utf8(text[..len as usize].to_vec()).unwrap()
+    };
+    enter_world(&mut app.world, |_| {
+        // SAFETY: every pointer passed below is readable for the length beside
+        // it, and each null output comes with capacity 0.
+        unsafe {
+            let broken = b"{";
+            assert_ne!(
+                acacia_audio_sync_register_state_group(broken.as_ptr(), 1),
+                StatusCode::Ok
+            );
+            assert_eq!(
+                acacia_audio_sync_get_state(group.as_ptr(), 5, std::ptr::null_mut(), 0),
+                -1
+            );
+            assert_eq!(
+                acacia_audio_sync_register_state_group(document.as_ptr(), document.len() as i32),
+                StatusCode::Ok
+            );
+            assert_eq!(read_state(), "calm");
+            assert_eq!(
+                acacia_audio_sync_set_state(group.as_ptr(), 5, b"fight".as_ptr(), 5),
+                StatusCode::Ok
+            );
+            assert_eq!(read_state(), "fight");
+            assert_ne!(
+                acacia_audio_sync_set_state(group.as_ptr(), 5, b"none".as_ptr(), 4),
+                StatusCode::Ok
+            );
+            assert_eq!(read_state(), "fight");
+            assert_eq!(
+                acacia_audio_sync_get_state_error(group.as_ptr(), 5, std::ptr::null_mut(), 0),
+                0
+            );
+            assert_eq!(
+                acacia_audio_sync_unregister_state_group(group.as_ptr(), 5),
+                StatusCode::Ok
+            );
+            assert_eq!(
+                acacia_audio_sync_get_state_error(group.as_ptr(), 5, std::ptr::null_mut(), 0),
+                -1
+            );
+        }
+    })
+    .expect("no world is bound");
+}

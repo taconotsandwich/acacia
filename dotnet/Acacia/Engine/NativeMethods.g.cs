@@ -16438,6 +16438,126 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Register a state group from its JSON form. Registering a known name replaces its definition.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_sync_register_state_group")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_sync_register_state_group_native(IntPtr document, int len);
+
+    internal static StatusCode acacia_audio_sync_register_state_group(IntPtr document, int len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_sync_register_state_group_native(document, len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_sync_register_state_group_native(document, len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_sync_register_state_group", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Forget a state group. Its snapshot fades out over the default transition.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_sync_unregister_state_group")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_sync_unregister_state_group_native(IntPtr group, int len);
+
+    internal static StatusCode acacia_audio_sync_unregister_state_group(IntPtr group, int len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_sync_unregister_state_group_native(group, len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_sync_unregister_state_group_native(group, len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_sync_unregister_state_group", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Ask for a state. The next game sync tick moves the mix there once its snapshot has loaded.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_sync_set_state")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_sync_set_state_native(IntPtr group, int group_len, IntPtr state, int state_len);
+
+    internal static StatusCode acacia_audio_sync_set_state(IntPtr group, int group_len, IntPtr state, int state_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_sync_set_state_native(group, group_len, state, state_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_sync_set_state_native(group, group_len, state, state_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_sync_set_state", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Length of the requested state's name, or -1 for an unknown group.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_sync_get_state")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_sync_get_state_native(IntPtr group, int len, IntPtr @out, int capacity);
+
+    internal static int acacia_audio_sync_get_state(IntPtr group, int len, IntPtr @out, int capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_sync_get_state_native(group, len, @out, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_sync_get_state_native(group, len, @out, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_sync_get_state", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Length of the group's error text, 0 without one, or -1 for an unknown group.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_sync_get_state_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_sync_get_state_error_native(IntPtr group, int len, IntPtr @out, int capacity);
+
+    internal static int acacia_audio_sync_get_state_error(IntPtr group, int len, IntPtr @out, int capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_sync_get_state_error_native(group, len, @out, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_sync_get_state_error_native(group, len, @out, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_sync_get_state_error", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

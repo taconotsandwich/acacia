@@ -4,8 +4,7 @@ use super::*;
 use crate::{
     AmbisonicOrder, AudioConfig, AudioConversionProfile, AudioDiffractionSettings,
     AudioLanguageVariants, AudioObjectConfig, AudioPortal, AudioReflectSettings, AudioRoom,
-    AudioState, AudioStateGroup, AudioSurfaceMaterial, HdrConfig, MultiPositionEmitter,
-    SecondaryOutputConfig,
+    AudioState, AudioSurfaceMaterial, HdrConfig, MultiPositionEmitter, SecondaryOutputConfig,
 };
 
 fn automated(target: AutomationTarget) -> AudioEventDefinition {
@@ -143,10 +142,6 @@ fn create_still_accepts_ungated_definitions() {
 #[test]
 fn settings_types_refuse_by_name_until_their_runtime_lands() {
     for (feature, result) in [
-        (
-            "audio state group",
-            AudioStateGroup::require_runtime_support(),
-        ),
         (
             "audio surface material",
             AudioSurfaceMaterial::require_runtime_support(),

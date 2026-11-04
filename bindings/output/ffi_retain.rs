@@ -1181,9 +1181,15 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_sync_get_owner_parameter();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_sync_get_state();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_sync_get_state_error();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_sync_owner_live();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_sync_register_owner();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_sync_register_state_group();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_sync_release_owner();
         #[cfg(feature = "acacia-audio")]
@@ -1192,6 +1198,10 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_sync_set_owner_budget();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_sync_set_owner_parameter();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_sync_set_state();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_sync_unregister_state_group();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_vca_count();
         #[cfg(feature = "acacia-audio")]
@@ -4459,9 +4469,15 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_sync_get_owner_parameter as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_sync_get_state as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_sync_get_state_error as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_sync_owner_live as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_sync_register_owner as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_sync_register_state_group as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_sync_release_owner as *const () as usize);
     #[cfg(feature = "acacia-audio")]
@@ -4470,6 +4486,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_sync_set_owner_budget as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_sync_set_owner_parameter as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_sync_set_state as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_sync_unregister_state_group as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_vca_count as *const () as usize);
     #[cfg(feature = "acacia-audio")]

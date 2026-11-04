@@ -213,6 +213,7 @@ pub use dsp::{
     DspSnapshotError, DspValue, PreparedDspValue,
 };
 pub use error::AudioError;
+pub use event::AudioStateGroupInspection;
 pub use event::{
     ActiveSnapshot, AudioEventDefinition, AudioEventId, AudioEvents, AudioNotice, Automation,
     AutomationTarget, BlendedMix, BuiltinParameter, BusVolumeMix, ConcurrencyDecision,
