@@ -947,6 +947,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_modulator_restart();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_music_post_trigger();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_output_device_selection_supported();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_output_mode_pending();
@@ -4242,6 +4244,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_modulator_remove as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_modulator_restart as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_music_post_trigger as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_output_device_selection_supported as *const () as usize);
     #[cfg(feature = "acacia-audio")]

@@ -15791,6 +15791,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Ask the music an event plays for the stinger of a named trigger. Fails when the event is not playing or no stinger table in it has the trigger.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_music_post_trigger")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_music_post_trigger_native(uint @event, IntPtr trigger, int len);
+
+    internal static StatusCode acacia_audio_music_post_trigger(uint @event, IntPtr trigger, int len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_music_post_trigger_native(@event, trigger, len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_music_post_trigger_native(@event, trigger, len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_music_post_trigger", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_processor_register_dsp")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_processor_register_dsp_native(IntPtr name, int name_len, IntPtr descriptor, IntPtr @out);

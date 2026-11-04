@@ -6,12 +6,14 @@ mod boundary;
 mod cursor;
 mod jump;
 mod playhead;
+mod trigger;
 
 use super::{AudioEventId, EventInstance, EventState};
 
 pub(super) use boundary::{local_boundary, music_boundary};
 pub(super) use cursor::{HeldSegment, PlaylistRun};
 pub(super) use jump::{EventJump, MusicEntry, entry_seconds, stop_event_voices_at};
+pub use trigger::TriggerStatus;
 
 /// What an event's music scheduling keeps between ticks.
 #[derive(Default)]
@@ -26,6 +28,8 @@ pub(super) struct MusicState {
     pub superseded: Option<AudioEventId>,
     /// Where a playlist is, from its first tick.
     pub playlist: Option<PlaylistRun>,
+    /// What the triggers posted on this event have done.
+    pub triggers: trigger::TriggerState,
 }
 
 /// Whether a playlist whose segment just ended goes on. A stop or an error ends

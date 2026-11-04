@@ -402,25 +402,3 @@ fn a_nested_parent_stays_until_its_playlist_has_played_out() {
     assert_eq!(h.events.state(id), EventState::Stopped);
     assert_eq!(h.events.instances.len(), 1);
 }
-
-#[test]
-fn a_stinger_table_on_a_playlist_stays_refused_by_name() {
-    let mut h = Harness::new(8);
-    let mut playlist = MusicPlaylist {
-        root: segment("a", 1),
-        stingers: Default::default(),
-        child: Default::default(),
-    };
-    playlist.stingers.entries.push(crate::event::Stinger {
-        trigger: "hit".into(),
-        event: "hit".into(),
-        sync: MusicSync::Immediate,
-        dont_repeat_seconds: 0.0,
-    });
-    let error = h
-        .events
-        .create(Arc::new(definition(Instrument::Playlist(playlist))))
-        .err()
-        .expect("refused");
-    assert!(error.to_string().contains("stinger table"), "{error}");
-}

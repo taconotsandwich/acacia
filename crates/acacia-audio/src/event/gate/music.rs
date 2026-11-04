@@ -4,9 +4,6 @@ use crate::event::{AudioEventDefinition, Instrument, TransitionDestination};
 
 pub(in crate::event) fn check(definition: &AudioEventDefinition) -> Result<(), AudioError> {
     match &definition.instrument {
-        Instrument::Playlist(playlist) if !playlist.stingers.is_empty() => {
-            return Err(unsupported("stinger table"));
-        }
         Instrument::MusicSwitch(_) => return Err(music_switch()),
         Instrument::Command { .. }
         | Instrument::Snapshot { .. }
@@ -20,11 +17,7 @@ pub(in crate::event) fn check(definition: &AudioEventDefinition) -> Result<(), A
         | Instrument::Dialogue(_)
         | Instrument::Programmer { .. } => {}
     }
-    let timeline = &definition.timeline;
-    if !timeline.stingers.is_empty() {
-        return Err(unsupported("stinger table"));
-    }
-    for transition in &timeline.transitions {
+    for transition in &definition.timeline.transitions {
         if matches!(transition.destination, TransitionDestination::Event { .. }) {
             if transition.bridge_seconds.is_some() {
                 return Err(unsupported("event transition bridge"));

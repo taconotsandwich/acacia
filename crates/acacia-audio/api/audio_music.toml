@@ -1,1 +1,12 @@
 namespace = "Acacia.Engine"
+
+[[functions]]
+name = "acacia_audio_music_post_trigger"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "event", type = "u32" },
+    { name = "trigger", type = "*const u8" },
+    { name = "len", type = "i32" },
+]
+doc = "Ask the music an event plays for the stinger of a named trigger. Fails when the event is not playing or no stinger table in it has the trigger."

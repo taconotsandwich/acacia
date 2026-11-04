@@ -75,6 +75,7 @@ pub use definition::{AudioEventDefinition, AudioEventLoader, StealingMode};
 pub use dialogue::{DIALOGUE_WILDCARD, DialogueEntry, DialogueEvent};
 pub use instrument::{EventLayer, Instrument, SelectionMode};
 pub use layer_crossfade::LayerCrossfade;
+pub use music::TriggerStatus;
 pub use music_switch::{MusicRuleMatch, MusicSwitchContainer, MusicTransitionRule};
 pub use parameter::{BuiltinParameter, ParameterDefinition, ParameterFlags, ParameterKind};
 pub use parameters::AudioStateGroupInspection;

@@ -21,22 +21,12 @@ fn automated(target: AutomationTarget) -> AudioEventDefinition {
     definition
 }
 
-fn single_with(edit: impl FnOnce(&mut Timeline)) -> AudioEventDefinition {
-    let mut definition = single();
-    edit(&mut definition.timeline);
-    definition
-}
-
 /// Every event feature the runtime cannot play yet, with the name it refuses by.
 fn gated() -> Vec<(&'static str, AudioEventDefinition)> {
     vec![
         (
             "music switch container",
             surface_event(Instrument::MusicSwitch(music_switch())),
-        ),
-        (
-            "stinger table",
-            single_with(|timeline| timeline.stingers = stingers()),
         ),
         (
             "dynamic dialogue",

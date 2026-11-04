@@ -45,6 +45,7 @@ impl AudioEvents {
         instance: &mut EventInstance,
         tick: &mut EventTick<'_>,
     ) -> Result<(), AudioError> {
+        self.update_triggers(instance, tick);
         let definition = Arc::clone(&instance.definition);
         match &definition.instrument {
             Instrument::Command { command } => {

@@ -1,17 +1,27 @@
 use serde::{Deserialize, Serialize};
 
 use super::{AudioLiveContext, AudioLiveEditResult};
-use crate::AudioError;
+use crate::{AudioError, AudioEventId};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
-pub enum MusicLiveEdit {}
+pub enum MusicLiveEdit {
+    PostTrigger {
+        event: AudioEventId,
+        trigger: String,
+    },
+}
 
 impl MusicLiveEdit {
     pub(super) fn apply(
         &self,
-        _context: &mut AudioLiveContext<'_>,
+        context: &mut AudioLiveContext<'_>,
     ) -> Result<AudioLiveEditResult, AudioError> {
-        match *self {}
+        match self {
+            Self::PostTrigger { event, trigger } => {
+                context.events()?.post_trigger(*event, trigger)?;
+            }
+        }
+        Ok(AudioLiveEditResult::Accepted)
     }
 }
