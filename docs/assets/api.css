@@ -1,0 +1,100 @@
+/* The site's chrome on top of mdBook's. Colours come from mdBook's variables,
+   so every theme keeps working. */
+
+/* They step to the alphabetically next type, which means nothing in a reference. */
+.nav-wrapper,
+.nav-wide-wrapper {
+  display: none !important;
+}
+
+.sidebar li[hidden] {
+  display: none;
+}
+
+/* A kind folder has no page, which mdBook styles as a chapter yet to be written. */
+.sidebar .chapter-link-wrapper > span {
+  flex-grow: 1;
+  color: var(--sidebar-fg);
+  cursor: pointer;
+}
+
+.menu-title {
+  flex: none;
+  margin: 0 1.2rem;
+  font-size: 1.8rem;
+  font-weight: 500;
+}
+
+.menu-title a,
+.menu-title a:hover {
+  color: inherit;
+  text-decoration: none;
+}
+
+.api-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.api-tabs a {
+  padding: 0.3rem 1.2rem;
+  border-radius: 0.6rem;
+  color: var(--icons);
+  font-size: 1.4rem;
+  text-decoration: none;
+}
+
+.api-tabs a:hover {
+  color: var(--icons-hover);
+}
+
+.api-tabs a[aria-current] {
+  background: var(--links);
+  color: var(--bg);
+  font-weight: 500;
+}
+
+.right-buttons {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+#mdbook-menu-bar .api-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: auto;
+  padding: 0 1rem;
+  border: 1px solid var(--searchbar-border-color);
+  border-radius: 0.6rem;
+  font-size: 1.3rem;
+  line-height: 2.6rem;
+}
+
+#mdbook-menu-bar .api-search .fa-svg {
+  padding: 0;
+  line-height: inherit;
+}
+
+.api-crumbs {
+  display: block;
+  color: var(--icons);
+  font-size: 1.4rem;
+}
+
+.api-kind {
+  margin-inline-end: 0.6rem;
+  padding: 0.1rem 0.8rem;
+  border: 1px solid var(--table-border-color);
+  border-radius: 0.6rem;
+  color: var(--icons);
+  font-size: 1.3rem;
+}
+
+@media (max-width: 600px) {
+  .menu-title {
+    display: none;
+  }
+}
