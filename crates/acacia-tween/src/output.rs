@@ -23,6 +23,9 @@ pub(crate) struct OutputState {
     pub id: u64,
     kind: TweenValueKind,
     components: [AtomicU32; 4],
+    /// Where a queue last placed this output. Queues check it against their own
+    /// slot, because an output can be shared between worlds.
+    slot: AtomicU32,
 }
 impl OutputState {
     pub fn new(value: TweenValue) -> Result<Arc<Self>, TweenError> {
@@ -36,6 +39,7 @@ impl OutputState {
             components: value
                 .components()
                 .map(|part| AtomicU32::new(part.to_bits())),
+            slot: AtomicU32::new(u32::MAX),
         }))
     }
     #[inline]
@@ -63,6 +67,17 @@ pub(crate) enum OutputCallback {
     Native(OutputFunction),
     #[cfg(feature = "ffi")]
     Managed(u64),
+}
+impl OutputCallback {
+    fn same(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Native(a), Self::Native(b)) => Arc::ptr_eq(a, b),
+            #[cfg(feature = "ffi")]
+            (Self::Managed(a), Self::Managed(b)) => a == b,
+            #[cfg(feature = "ffi")]
+            _ => false,
+        }
+    }
 }
 
 #[derive(Clone)]

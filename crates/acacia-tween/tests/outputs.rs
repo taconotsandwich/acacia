@@ -160,6 +160,50 @@ fn output_capacity_recycles_after_kill_reset_and_preview() {
     assert_eq!(TweenPlugin::get_statistics(&world).reserved_callbacks, 0);
 }
 #[test]
+fn output_callbacks_are_released_once_their_writers_end() {
+    let mut world = World::new();
+    let held = Arc::new(());
+    let capture = held.clone();
+    let target = TweenTarget::output(0f32, move |_, _| {
+        let _ = &capture;
+    })
+    .unwrap();
+    let handle = TweenClip::to(target, 1., 1., Default::default())
+        .unwrap()
+        .play(&mut world)
+        .unwrap();
+    advance(&mut world, 0.25);
+    assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
+    advance(&mut world, 0.25);
+    handle.kill(&mut world).unwrap();
+    assert_eq!(TweenPlugin::drain_callbacks(&mut world).invoked, 1);
+    assert_eq!(Arc::strong_count(&held), 1);
+}
+#[test]
+fn an_output_shared_between_worlds_delivers_to_each_world_once() {
+    let mut worlds = [World::new(), World::new()];
+    let (target, values) = scalar(0.);
+    for world in &mut worlds {
+        TweenClip::to(target.clone(), 8., 1., Default::default())
+            .unwrap()
+            .play(world)
+            .unwrap();
+    }
+    // The second world activates after the first sampled, so it starts from 1.
+    for expected in [[2., 2.75], [4., 4.5]] {
+        for _ in 0..2 {
+            for world in &mut worlds {
+                advance(world, 0.125);
+            }
+        }
+        for world in &mut worlds {
+            assert_eq!(TweenPlugin::drain_callbacks(world).invoked, 1);
+        }
+        assert_eq!(*values.lock().unwrap(), expected);
+        values.lock().unwrap().clear();
+    }
+}
+#[test]
 fn output_sampling_dispatch_and_completion_do_not_allocate() {
     let mut world = World::new();
     let target = TweenTarget::output(0f32, |_, _| {}).unwrap();

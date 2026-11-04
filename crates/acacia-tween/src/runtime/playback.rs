@@ -142,11 +142,20 @@ impl Playback {
             .iter()
             .filter(|node| match &node.content {
                 NodeContent::Leaf { target, .. } => target.output().is_some_and(|output| {
-                    queue.as_ref().is_none_or(|q| !q.contains(output.state.id))
+                    queue.as_ref().is_none_or(|q| !q.contains(&output.state))
                 }),
                 _ => false,
             })
             .count()
+    }
+    pub(super) fn release_output_slots(&self, queue: &mut crate::output::OutputQueue) {
+        for node in &self.nodes {
+            if let NodeContent::Leaf { target, .. } = &node.content {
+                if let Some(output) = target.output() {
+                    queue.release(output.state.id);
+                }
+            }
+        }
     }
     pub(super) fn output_count(&self) -> usize {
         self.nodes.iter().filter(|node| matches!(&node.content, NodeContent::Leaf { target, .. } if target.output().is_some())).count()

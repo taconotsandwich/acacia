@@ -40,10 +40,11 @@ impl PreviewEntry {
         if count == 0 {
             return;
         }
-        world
+        let queue = world
             .get_resource_mut::<crate::output::OutputQueue>()
-            .expect("initialized outputs")
-            .preview_writers -= count;
+            .expect("initialized outputs");
+        queue.preview_writers -= count;
+        self.playback.release_output_slots(queue);
         if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
             runtime.release_outputs(&mut self.playback);
             runtime.flush_endings();
