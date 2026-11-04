@@ -66,6 +66,7 @@ default	-	-	acacia-core	-	-	300	none	none
 default	-	-	acacia-derive	-	-	300	none	none
 default	-	-	acacia-editor-cli	test|-p|acacia-editor-cli|--features|import-worker-fixtures	-	600	import-worker-play-child	none
 default	-	-	acacia-editor-host	test|-p|acacia-editor-host|--features|import-worker-fixtures	-	1800	import-worker-play-child	gpu-adapter
+default	-	-	acacia-editor-ui	-	-	1800	import-worker-managed-editor	dotnet-toolchain
 default	-	-	acacia-engine-identity	test|-p|acacia-engine-identity|--features|capture	-	600	none	none
 default	-	-	acacia-environment	test|-p|acacia-environment|--features|ffi,authoring,runtime-render	-	600	none	none
 default	-	-	acacia-gpu	-	-	1200	none	gpu-adapter

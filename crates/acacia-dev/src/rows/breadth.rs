@@ -25,6 +25,7 @@ use policy::{Catalog, DefaultPolicy, Fixture, StepPolicy, Target};
 
 pub(crate) const BUILD_IMPORT_WORKER_FIXTURE: &str = "import.build-libtest-worker";
 const IMPORT_WORKER_FIXTURE: &str = "import.fixture-worker";
+const MANAGED_EDITOR_OUTPUT: &str = "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug";
 
 const IMPORT_WORKER_OWNERS: &[&str] = &[
     "acacia-build",
@@ -70,6 +71,9 @@ impl Fixture {
             Self::None => &[],
             Self::ImportWorker => &[IMPORT_WORKER_FIXTURE],
             Self::ImportWorkerAndPlayChild => &[IMPORT_WORKER_FIXTURE, "editor.play-child-fixture"],
+            Self::ImportWorkerAndManagedEditor => {
+                &[IMPORT_WORKER_FIXTURE, "editor.managed-declarations"]
+            }
             Self::SiblingImportWorker => &[IMPORT_WORKER_FIXTURE, BUILD_IMPORT_WORKER_FIXTURE],
             Self::AcceptanceExecutables => &[
                 IMPORT_WORKER_FIXTURE,
@@ -243,6 +247,7 @@ fn validate_fixture(package: &str, fixture: Fixture) -> Result<(), String> {
         Fixture::ImportWorkerAndPlayChild => {
             matches!(package, "acacia-editor-cli" | "acacia-editor-host")
         }
+        Fixture::ImportWorkerAndManagedEditor => package == "acacia-editor-ui",
         Fixture::SiblingImportWorker => SIBLING_IMPORT_WORKER_OWNERS.contains(&package),
         Fixture::AcceptanceExecutables => package == "acacia-acceptance",
     };
@@ -549,7 +554,9 @@ fn breadth_row(first: &TargetRow, suites: Vec<Suite>) -> Row {
     };
     match first.fixture {
         Fixture::None | Fixture::SiblingImportWorker => {}
-        Fixture::ImportWorker | Fixture::ImportWorkerAndPlayChild => {
+        Fixture::ImportWorker
+        | Fixture::ImportWorkerAndPlayChild
+        | Fixture::ImportWorkerAndManagedEditor => {
             with_executable(
                 &mut row,
                 "ACACIA_IMPORT_FIXTURE_WORKER_PATH",
@@ -557,6 +564,10 @@ fn breadth_row(first: &TargetRow, suites: Vec<Suite>) -> Row {
             );
             if first.fixture == Fixture::ImportWorkerAndPlayChild {
                 with_executable(&mut row, "ACACIA_PLAY_CHILD_PATH", PLAY_CHILD.published);
+            }
+            if first.fixture == Fixture::ImportWorkerAndManagedEditor {
+                row.workspace_env
+                    .push(("ACACIA_EDITOR_DOTNET_DIR", MANAGED_EDITOR_OUTPUT));
             }
         }
         Fixture::AcceptanceExecutables => {
