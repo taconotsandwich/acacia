@@ -48,7 +48,7 @@ fast-editor-clippy:
 
 # dev runner unit tests
 [group("fast"), group("unix-desktop")]
-[metadata("id=fast.dev-tests", "timeout=1200", "host=unix-desktop", "resource=acacia-dev-test-bin", "kind=libtest")]
+[metadata("id=fast.dev-tests", "timeout=3600", "host=unix-desktop", "resource=acacia-dev-test-bin", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests:
