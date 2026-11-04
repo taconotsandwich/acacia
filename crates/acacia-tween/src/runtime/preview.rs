@@ -172,7 +172,17 @@ pub(crate) fn begin(
             playback,
             originals,
         });
+    sync_open(world);
     Ok(lease)
+}
+
+fn sync_open(world: &mut World) {
+    let open = world
+        .get_resource_mut::<Previews>()
+        .is_some_and(|previews| !previews.0.is_empty());
+    if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
+        runtime.previews_open = open;
+    }
 }
 
 pub(super) fn check_conflicts(world: &mut World, playback: &Playback) -> Result<(), TweenError> {
@@ -221,7 +231,7 @@ pub(crate) fn restore(world: &mut World, lease: &Arc<PreviewLease>) -> Result<()
     if lease.restored.load(Ordering::Acquire) {
         return Ok(());
     }
-    world
+    let result = world
         .resource_scope::<Previews, _>(|world, previews| {
             let index = previews
                 .0
@@ -234,7 +244,9 @@ pub(crate) fn restore(world: &mut World, lease: &Arc<PreviewLease>) -> Result<()
             lease.restored.store(true, Ordering::Release);
             Ok(())
         })
-        .ok_or(TweenError::InvalidHandle)?
+        .ok_or(TweenError::InvalidHandle)?;
+    sync_open(world);
+    result
 }
 
 pub(super) fn collect_abandoned(world: &mut World) {
@@ -255,6 +267,7 @@ pub(super) fn collect_abandoned(world: &mut World) {
             false
         });
     });
+    sync_open(world);
 }
 
 pub(super) fn restore_all(world: &mut World) {
@@ -265,4 +278,5 @@ pub(super) fn restore_all(world: &mut World) {
             entry.lease.restored.store(true, Ordering::Release);
         }
     });
+    sync_open(world);
 }

@@ -36,6 +36,7 @@ impl<T> Arena<T> {
         }
     }
 
+    #[inline(always)]
     pub fn insert(&mut self, value: T) -> Option<SlotId> {
         let index = self.free.pop()?;
         let slot = &mut self.slots[index as usize];

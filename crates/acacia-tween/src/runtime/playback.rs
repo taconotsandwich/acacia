@@ -124,6 +124,7 @@ pub(super) struct Playback {
 }
 
 impl Playback {
+    #[inline(always)]
     pub fn compile(
         world: &World,
         templates: &[super::definition::PreparedNode],
@@ -151,6 +152,7 @@ impl Playback {
         )
     }
 
+    #[inline(always)]
     fn compile_storage(
         world: &World,
         templates: &[super::definition::PreparedNode],

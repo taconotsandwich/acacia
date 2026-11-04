@@ -1,10 +1,7 @@
 use super::{
     ExternalPending, Playback, TweenRuntime, definition::PreparedNode, playback, preview, session,
 };
-use crate::{
-    TweenBindings, TweenClip, TweenError, TweenHandle,
-    id::{SlotId, TweenId},
-};
+use crate::{TweenBindings, TweenClip, TweenError, TweenHandle, id::TweenId};
 use acacia_ecs::World;
 
 fn runtime(world: &mut World) -> &mut TweenRuntime {
@@ -22,22 +19,33 @@ pub(crate) fn play(
     admit_nodes(world, &clip.prepared()?.nodes, bindings)
 }
 
-pub(crate) fn play_node(world: &mut World, node: PreparedNode) -> Result<TweenHandle, TweenError> {
+pub(crate) fn play_node(world: &mut World, node: &PreparedNode) -> Result<TweenHandle, TweenError> {
     prepare_admission(world)?;
-    admit_nodes(world, core::slice::from_ref(&node), TweenBindings::empty())
+    admit_nodes(world, core::slice::from_ref(node), TweenBindings::empty())
 }
 
+#[inline]
 fn prepare_admission(world: &mut World) -> Result<(), TweenError> {
-    session::ensure_creation_allowed(world)?;
-    preview::collect_abandoned(world);
-    crate::TweenPlugin::ensure_initialized(world)?;
-    if runtime(world).playbacks.has_space() {
+    let ready = world
+        .get_resource_mut::<TweenRuntime>()
+        .filter(|live| live.accepts_plays_directly());
+    let has_space = match ready {
+        Some(live) => live.playbacks.has_space(),
+        None => {
+            session::ensure_creation_allowed(world)?;
+            preview::collect_abandoned(world);
+            crate::TweenPlugin::ensure_initialized(world)?;
+            runtime(world).playbacks.has_space()
+        }
+    };
+    if has_space {
         Ok(())
     } else {
         Err(TweenError::CapacityExceeded)
     }
 }
 
+#[inline(always)]
 fn admit_nodes(
     world: &mut World,
     templates: &[PreparedNode],
@@ -48,7 +56,7 @@ fn admit_nodes(
     if live.live_nodes + count > live.limits.timeline_nodes as usize {
         return Err(TweenError::CapacityExceeded);
     }
-    let sequence = live.sequence;
+    let (sequence, previews_open) = (live.sequence, live.previews_open);
     let mut storage = live.storage.take(count);
     let mut playback = match Playback::compile(world, templates, bindings, sequence, &mut storage) {
         Ok(playback) => playback,
@@ -57,20 +65,28 @@ fn admit_nodes(
             return Err(error);
         }
     };
-    let Admission {
-        id,
-        next_sequence,
-        is_sequence,
-        outputs,
-        markers,
-    } = match admit(world, &mut playback) {
-        Ok(admission) => admission,
-        Err(error) => {
+    let is_sequence = matches!(playback.nodes[0].content, playback::NodeContent::Sequence);
+    let markers = playback
+        .nodes
+        .iter()
+        .filter(|node| matches!(node.content, playback::NodeContent::Callback(_)))
+        .count();
+    let outputs = playback.output_count();
+    if previews_open {
+        if let Err(error) = preview::check_conflicts(world, &playback) {
             runtime(world).storage.recycle(&mut playback);
             return Err(error);
         }
-    };
+    }
+    if let Err(error) = claim_capacity(world, &mut playback, is_sequence, markers, outputs) {
+        runtime(world).storage.recycle(&mut playback);
+        return Err(error);
+    }
     let live = runtime(world);
+    let Some(id) = live.playbacks.next_id() else {
+        live.storage.recycle(&mut playback);
+        return Err(TweenError::CapacityExceeded);
+    };
     let tween_id = TweenId::new(live.session, id);
     playback.id = tween_id;
     playback.set_output_owners();
@@ -87,30 +103,21 @@ fn admit_nodes(
         .insert(playback)
         .expect("admission checked arena space before publishing");
     debug_assert_eq!(allocated, id);
-    live.sequence = next_sequence;
+    live.sequence += 1;
     if let Some(queues) = queues {
         queues.reserve(world);
     }
     Ok(TweenHandle::new(tween_id))
 }
 
-struct Admission {
-    id: SlotId,
-    next_sequence: u64,
+#[inline]
+fn claim_capacity(
+    world: &mut World,
+    playback: &mut Playback,
     is_sequence: bool,
-    outputs: usize,
     markers: usize,
-}
-
-fn admit(world: &mut World, playback: &mut Playback) -> Result<Admission, TweenError> {
-    preview::check_conflicts(world, playback)?;
-    let is_sequence = matches!(playback.nodes[0].content, playback::NodeContent::Sequence);
-    let markers = playback
-        .nodes
-        .iter()
-        .filter(|node| matches!(node.content, playback::NodeContent::Callback(_)))
-        .count();
-    let outputs = playback.output_count();
+    outputs: usize,
+) -> Result<(), TweenError> {
     let external = ExternalPending::of_exclusive(world);
     let live = runtime(world);
     let (roots, limit) = if is_sequence {
@@ -124,23 +131,14 @@ fn admit(world: &mut World, playback: &mut Playback) -> Result<Admission, TweenE
     if roots >= limit || live.marker_budget_with(external) < markers + outputs * 2 + 1 {
         return Err(TweenError::CapacityExceeded);
     }
-    playback.marker_reservations = Some(live.callback_budget.reserve((markers + outputs) as u32)?);
-    let next_sequence = live
-        .sequence
-        .checked_add(1)
-        .ok_or(TweenError::CapacityExceeded)?;
+    if markers + outputs != 0 {
+        playback.marker_reservations =
+            Some(live.callback_budget.reserve((markers + outputs) as u32)?);
+    }
+    if live.sequence == u64::MAX {
+        return Err(TweenError::CapacityExceeded);
+    }
     // Admission reserves a root only. Targets are claimed when their leaf
     // activates; future children cannot replace existing writers.
-    playback.prepare_targets(world)?;
-    let id = runtime(world)
-        .playbacks
-        .next_id()
-        .ok_or(TweenError::CapacityExceeded)?;
-    Ok(Admission {
-        id,
-        next_sequence,
-        is_sequence,
-        outputs,
-        markers,
-    })
+    playback.prepare_targets(world)
 }

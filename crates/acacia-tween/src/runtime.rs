@@ -86,6 +86,10 @@ pub struct TweenRuntime {
     retirement_headroom: usize,
     /// Set once the resources and events this runtime relies on are in the world.
     installed: bool,
+    /// Mirrors of world state a play must respect, so the usual case can skip
+    /// looking up the resources that hold it.
+    resetting: bool,
+    previews_open: bool,
     scheduled: Vec<ScheduledNotification>,
 }
 
@@ -154,6 +158,8 @@ impl TweenRuntime {
             live_outputs: 0,
             retirement_headroom: 0,
             installed: false,
+            resetting: false,
+            previews_open: false,
         })
     }
 
@@ -161,8 +167,15 @@ impl TweenRuntime {
         self.installed
     }
 
-    pub(crate) fn mark_installed(&mut self) {
+    pub(crate) fn mark_installed(&mut self, resetting: bool) {
         self.installed = true;
+        self.resetting = resetting;
+    }
+
+    /// Whether a play needs none of the checks that look up other resources.
+    #[inline]
+    fn accepts_plays_directly(&self) -> bool {
+        self.installed && !self.resetting && !self.previews_open
     }
 
     pub fn active_count(&self) -> usize {

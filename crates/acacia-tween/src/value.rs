@@ -76,23 +76,27 @@ impl TweenValue {
 
     /// Reject nonfinite values. Normalize every finite nonzero quaternion;
     /// scaling first avoids overflow and underflow in the length calculation.
+    #[inline]
     pub fn validated(self) -> Option<Self> {
         match self {
-            Self::F32(v) if v.is_finite() => Some(self),
-            Self::Vec2(v) if v.is_finite() => Some(self),
-            Self::Vec3(v) if v.is_finite() => Some(self),
-            Self::Vec4(v) if v.is_finite() => Some(self),
-            Self::Color(v) if v.is_finite() => Some(self),
-            Self::Quat(q) if q.is_finite() => {
-                let scale = Vec4::from_array(q.to_array()).abs().max_element();
-                if scale == 0.0 {
-                    return None;
-                }
-                let q = Quat::from_array(q.to_array().map(|v| v / scale));
-                Some(Self::Quat(q.normalize()))
-            }
-            _ => None,
+            Self::F32(v) => v.is_finite().then_some(self),
+            Self::Vec2(v) => v.is_finite().then_some(self),
+            Self::Vec3(v) => v.is_finite().then_some(self),
+            Self::Vec4(v) | Self::Color(v) => v.is_finite().then_some(self),
+            Self::Quat(q) => Self::normalized(q),
         }
+    }
+
+    fn normalized(q: Quat) -> Option<Self> {
+        if !q.is_finite() {
+            return None;
+        }
+        let scale = Vec4::from_array(q.to_array()).abs().max_element();
+        if scale == 0.0 {
+            return None;
+        }
+        let q = Quat::from_array(q.to_array().map(|v| v / scale));
+        Some(Self::Quat(q.normalize()))
     }
 
     pub fn from_components(kind: u8, components: [f32; 4]) -> Option<Self> {

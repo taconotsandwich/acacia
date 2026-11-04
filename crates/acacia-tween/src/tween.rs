@@ -51,7 +51,7 @@ impl Tween {
         settings: TweenSettings,
     ) -> Result<TweenHandle, TweenError> {
         let content = ClipContent::animation(target, None, to, duration, &settings)?;
-        runtime::play_node(world, PreparedNode::leaf(content, settings, duration))
+        runtime::play_node(world, &PreparedNode::leaf(content, settings, duration))
     }
     pub fn position(
         world: &mut World,

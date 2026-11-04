@@ -4,6 +4,7 @@ use crate::{bindings::TweenBindings, clip::ClipContent, error::TweenError};
 
 use super::{Node, NodeContent, ResolvedTarget};
 
+#[inline(always)]
 pub(super) fn instantiate_node(
     world: &World,
     template: &crate::runtime::definition::PreparedNode,

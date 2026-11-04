@@ -59,6 +59,7 @@ pub(crate) enum ClipContent {
 }
 
 impl ClipContent {
+    #[inline]
     pub(crate) fn animation<T: TweenType>(
         target: TweenTarget<T>,
         from: Option<TweenValue>,

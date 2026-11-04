@@ -7,11 +7,14 @@ struct ResetState {
 }
 impl Resource for ResetState {}
 
-pub(crate) fn ensure_creation_allowed(world: &mut World) -> Result<(), TweenError> {
-    if world
+pub(crate) fn is_resetting(world: &mut World) -> bool {
+    world
         .get_resource_mut::<ResetState>()
         .is_some_and(|state| state.active)
-    {
+}
+
+pub(crate) fn ensure_creation_allowed(world: &mut World) -> Result<(), TweenError> {
+    if is_resetting(world) {
         Err(TweenError::SessionResetInProgress)
     } else {
         Ok(())
@@ -29,6 +32,9 @@ pub(crate) fn begin_reset(world: &mut World) -> bool {
         return false;
     }
     state.active = true;
+    if let Some(runtime) = world.get_resource_mut::<super::TweenRuntime>() {
+        runtime.resetting = true;
+    }
     // Undelivered runtime setters belong to the ending session. Preview's
     // restoration writes still reach their destinations through the same drain.
     if let Some(outputs) = world.get_resource_mut::<crate::output::OutputQueue>() {
@@ -46,6 +52,9 @@ pub(crate) fn begin_reset(world: &mut World) -> bool {
 pub(crate) fn end_reset(world: &mut World) {
     if let Some(state) = world.get_resource_mut::<ResetState>() {
         state.active = false;
+    }
+    if let Some(runtime) = world.get_resource_mut::<super::TweenRuntime>() {
+        runtime.resetting = false;
     }
 }
 

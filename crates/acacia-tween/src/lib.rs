@@ -164,10 +164,11 @@ impl TweenPlugin {
             .expect("initialized queue")
             .pending
             .reserve(capacity);
+        let resetting = runtime::session::is_resetting(world);
         world
             .get_resource_mut::<runtime::TweenRuntime>()
             .expect("initialized runtime")
-            .mark_installed();
+            .mark_installed(resetting);
         Ok(())
     }
 
