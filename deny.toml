@@ -14,9 +14,6 @@ yanked = "deny"
 ignore = [
     { id = "RUSTSEC-2024-0436", reason = "paste is a locked transitive pending upstream migration" },
     { id = "RUSTSEC-2026-0192", reason = "ttf-parser is locked transitively pending upstream migration" },
-    { id = "RUSTSEC-2026-0367", reason = "zip 8 extraction APIs are unused; SDK extraction masks modes to 0o777; zip 9 is a separate major upgrade" },
-    { id = "RUSTSEC-2026-0368", reason = "zip 8 extraction APIs are unused; SDK extraction rejects symlinks and uses enclosed_name; zip 9 is a separate major upgrade" },
-    { id = "RUSTSEC-2026-0369", reason = "zip 8 extraction APIs are unused; SDK extraction rejects symlinks before applying modes; zip 9 is a separate major upgrade" },
     { id = "RUSTSEC-2026-0370", reason = "zvariant is an unmaintained Linux accessibility/file-reveal dependency without a compatible replacement" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names is an unmaintained Linux accessibility/file-reveal dependency without a compatible replacement" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive is an unmaintained Linux accessibility/file-reveal dependency without a compatible replacement" },
