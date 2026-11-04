@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use super::*;
+use crate::docs::{Content, Member, NameList, Section};
 
 fn entry(language: Language, group: &str, name: &str, path: &str, page: &str) -> Entry {
     Entry {
@@ -10,6 +11,7 @@ fn entry(language: Language, group: &str, name: &str, path: &str, page: &str) ->
         kind: "type_alias".to_string(),
         path: path.to_string(),
         page: page.to_string(),
+        content: Content::default(),
     }
 }
 
@@ -91,8 +93,82 @@ fn a_page_names_what_it_documents() {
         "<span class=\"api-crumbs\">[Rust](../../../../api/rust.md) / \
          [acacia_ecs](../../../../api/rust/acacia_ecs.md)</span>\n\n\
          # `Id`\n\n\
-         <span class=\"api-kind\">type alias</span> `acacia_ecs::world::Id`\n\n\
-         Content to be determined.\n"
+         <span class=\"api-kind\">type alias</span> `acacia_ecs::world::Id`\n"
+    );
+}
+
+fn with_members() -> Entry {
+    let mut entry = entry(
+        Language::Rust,
+        "acacia_ecs",
+        "World",
+        "acacia_ecs::World",
+        "api/rust/acacia_ecs/struct.World.md",
+    );
+    entry.content = Content {
+        signature: "pub struct World".to_string(),
+        docs: "Holds entities.\n\n# Safety\n\nCareful.".to_string(),
+        sections: vec![
+            Section {
+                heading: "Fields".to_string(),
+                members: Vec::new(),
+            },
+            Section {
+                heading: "Methods".to_string(),
+                members: vec![Member {
+                    label: "spawn".to_string(),
+                    anchor: "method.spawn".to_string(),
+                    signature: "pub fn spawn(&mut self)".to_string(),
+                    docs: "Adds one.\n\n# Panics\n\nWhen full.".to_string(),
+                }],
+            },
+        ],
+        lists: vec![
+            NameList {
+                heading: "Implementors".to_string(),
+                names: Vec::new(),
+            },
+            NameList {
+                heading: "Trait implementations".to_string(),
+                names: vec!["Clone".to_string(), "From<u32>".to_string()],
+            },
+        ],
+    };
+    entry
+}
+
+#[test]
+fn a_page_lists_its_members_and_leaves_out_what_is_empty() {
+    let page = render_page(&with_members());
+    let body = page.split_once("`acacia_ecs::World`\n").unwrap().1;
+    assert_eq!(
+        body,
+        "\n```rust\npub struct World\n```\n\n\
+         Holds entities.\n\n## Safety\n\nCareful.\n\n\
+         ## Methods\n\n\
+         ### `spawn` {#method.spawn}\n\n\
+         ```rust\npub fn spawn(&mut self)\n```\n\n\
+         Adds one.\n\n#### Panics\n\nWhen full.\n\n\
+         ## Trait implementations\n\n`Clone`, `From<u32>`\n"
+    );
+}
+
+#[test]
+fn a_link_to_the_site_is_relative_to_the_page_it_is_on() {
+    let mut entry = with_members();
+    entry.content.docs = format!("See [`Other`]({SITE_ROOT}api/rust/x/struct.Other.html#field.a).");
+    entry.content.sections[1].members[0].docs =
+        format!("<a href=\"{SITE_ROOT}api/csharp/A/B.html\">B</a>");
+
+    let page = render_page(&entry);
+
+    assert!(
+        page.contains("See [`Other`](../../../api/rust/x/struct.Other.html#field.a)."),
+        "{page}"
+    );
+    assert!(
+        page.contains("<a href=\"../../../api/csharp/A/B.html\">B</a>"),
+        "{page}"
     );
 }
 

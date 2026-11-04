@@ -6,7 +6,7 @@ use std::{path::Path, process::Command};
 
 use serde::Deserialize;
 
-use super::{read_text, run, Entry, Language};
+use super::{read_text, run, Content, Entry, Language};
 
 const PROJECT: &str = "dotnet/Acacia/Engine/Acacia.Engine.csproj";
 
@@ -100,6 +100,7 @@ fn entry(api: ApiType) -> Entry {
         kind: api.kind,
         path,
         page,
+        content: Content::default(),
     }
 }
 

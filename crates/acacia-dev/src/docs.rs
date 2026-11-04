@@ -5,6 +5,7 @@
 //! has none. What a page says is decided in one place, `pages::render_page`.
 
 mod csharp;
+mod markdown;
 mod pages;
 mod rust;
 
@@ -49,6 +50,14 @@ impl Language {
             Self::Rust => "::",
         }
     }
+
+    /// The label on a code block of this language.
+    const fn code_label(self) -> &'static str {
+        match self {
+            Self::CSharp => "csharp",
+            Self::Rust => "rust",
+        }
+    }
 }
 
 /// One public API, and so one page of the site.
@@ -63,7 +72,47 @@ struct Entry {
     path: String,
     /// Its page, relative to `docs/src`.
     page: String,
+    content: Content,
 }
+
+/// What an entry's page says about it. Anything empty is left off the page.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+struct Content {
+    /// Its declaration, as code.
+    signature: String,
+    /// Its doc text. Markdown, with links to the site starting at `SITE_ROOT`.
+    docs: String,
+    sections: Vec<Section>,
+    lists: Vec<NameList>,
+}
+
+/// Members of one kind, such as a type's methods.
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct Section {
+    heading: String,
+    members: Vec<Member>,
+}
+
+/// A member lives on its owner's page, under a heading of its own.
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct Member {
+    label: String,
+    /// Unique on the page.
+    anchor: String,
+    signature: String,
+    docs: String,
+}
+
+/// Names with no text of their own, such as a trait's implementors.
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct NameList {
+    heading: String,
+    names: Vec<String>,
+}
+
+/// Starts a link to a page of the site, until `pages::render_page` knows how
+/// deep the linking page sits.
+const SITE_ROOT: &str = "site-root:/";
 
 pub(super) fn docs(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {

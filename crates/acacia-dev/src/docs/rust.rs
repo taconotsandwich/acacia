@@ -10,7 +10,7 @@ use std::{
 use cargo_metadata::{DependencyKind, Metadata, Package};
 use serde::{de::IgnoredAny, Deserialize};
 
-use super::{read_text, run, Entry, Language};
+use super::{read_text, run, Content, Entry, Language};
 use crate::cargo_inventory::workspace_metadata;
 
 /// The rustdoc JSON format the walk reads. rustdoc may change it with any
@@ -291,6 +291,7 @@ fn entry(lib: &str, found: &Found) -> Entry {
         kind: (*kind).to_string(),
         path: path.join(Language::Rust.separator()),
         page: format!("api/{}/{folders}/{kind}.{name}.md", Language::Rust.folder()),
+        content: Content::default(),
     }
 }
 

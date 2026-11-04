@@ -4,7 +4,7 @@
 
 use std::{collections::BTreeMap, fmt::Write as _, fs, path::Path};
 
-use super::{rust::SCRIPT_LIB, Entry, Language};
+use super::{markdown::shift_headings, rust::SCRIPT_LIB, Entry, Language, SITE_ROOT};
 
 const API_FOLDER: &str = "api";
 
@@ -137,15 +137,15 @@ fn by_kind(group: &[Entry]) -> Vec<(&str, Vec<&Entry>)> {
         .collect()
 }
 
-/// What a page says, and the one place to change when pages get real content.
+/// What a page says, and the one place to change it. Members stay on their
+/// owner's page: its headings are what the search links to.
 fn render_page(entry: &Entry) -> String {
     let root = "../".repeat(entry.page.matches('/').count());
-    format!(
+    let mut page = format!(
         "<span class=\"api-crumbs\">[{language}]({root}{language_page}) / \
          [{group}]({root}{group_page})</span>\n\n\
          # `{name}`\n\n\
-         <span class=\"api-kind\">{kind}</span> `{path}`\n\n\
-         Content to be determined.\n",
+         <span class=\"api-kind\">{kind}</span> `{path}`\n",
         language = entry.language.title(),
         language_page = language_page(entry.language),
         group = group_label(&entry.group),
@@ -153,7 +153,38 @@ fn render_page(entry: &Entry) -> String {
         name = entry.name,
         kind = entry.kind.replace('_', " "),
         path = entry.path,
-    )
+    );
+    let code = entry.language.code_label();
+    let content = &entry.content;
+    write_declaration(&mut page, code, &content.signature, &content.docs, 1);
+    for section in content.sections.iter().filter(|s| !s.members.is_empty()) {
+        let _ = write!(page, "\n## {}\n", section.heading);
+        for member in &section.members {
+            let _ = write!(page, "\n### `{}` {{#{}}}\n", member.label, member.anchor);
+            write_declaration(&mut page, code, &member.signature, &member.docs, 3);
+        }
+    }
+    for list in content.lists.iter().filter(|l| !l.names.is_empty()) {
+        let names = list.names.iter().map(|name| format!("`{name}`"));
+        let _ = write!(
+            page,
+            "\n## {}\n\n{}\n",
+            list.heading,
+            names.collect::<Vec<_>>().join(", ")
+        );
+    }
+    page.replace(SITE_ROOT, &root)
+}
+
+/// `level` is the heading level of what is being declared, so doc headings
+/// nest under it.
+fn write_declaration(page: &mut String, code: &str, signature: &str, docs: &str, level: usize) {
+    if !signature.is_empty() {
+        let _ = write!(page, "\n```{code}\n{signature}\n```\n");
+    }
+    if !docs.is_empty() {
+        let _ = write!(page, "\n{}\n", shift_headings(docs, level));
+    }
 }
 
 /// `group` must be sorted. Its links are relative to the group's own page,
