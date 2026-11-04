@@ -153,7 +153,7 @@ impl StreamDriver {
         }
         let permit = StreamPermit::acquire(&self.count, permit_cap)?;
         let ring_frames = open.buffers.capacity_frames(open.source_rate)?;
-        let (producer, mut consumer) = streaming_voice_with_capacity(
+        let (mut producer, mut consumer) = streaming_voice_with_capacity(
             open.source_rate,
             open.channels,
             ring_frames,
@@ -166,6 +166,7 @@ impl StreamDriver {
             Arc::clone(&self.shared.clock),
             Arc::clone(&self.shared.storage),
         );
+        let start_frame = super::prefetch::fill(&open, &mut producer);
         let (release, release_consumer) = if open
             .loop_region
             .as_ref()
@@ -194,7 +195,7 @@ impl StreamDriver {
             source: open.source,
             codec: open.codec,
             source_rate: open.source_rate,
-            start_frame: open.start_frame,
+            start_frame,
             looping: open.looping,
             loop_region: open.loop_region,
             release,
@@ -287,6 +288,10 @@ mod tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "../tests/stream/worker_memory.rs"]
 mod memory_tests;
+
+#[cfg(all(test, feature = "wav", not(target_arch = "wasm32")))]
+#[path = "../tests/stream/prefetch.rs"]
+mod prefetch_tests;
 
 #[cfg(not(target_arch = "wasm32"))]
 fn run(shared: Arc<SharedDriver>) {

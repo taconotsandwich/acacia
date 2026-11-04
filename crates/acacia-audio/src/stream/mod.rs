@@ -6,6 +6,7 @@ pub(crate) mod io;
 mod mp3;
 #[cfg(feature = "opus")]
 pub mod opus;
+pub mod prefetch;
 pub mod probe;
 #[cfg(feature = "qoa")]
 pub mod qoa;
