@@ -238,7 +238,7 @@ name = "acacia_mesh_asset_bounds"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
-    { name = "out_ptr", type = "*mut f32" },
+    { name = "out_ptr", type = "*mut f32", web_fixed_elements = 6 },
 ]
 doc = "Copy loaded MeshAsset bounds as min xyz followed by max xyz."
 
@@ -279,7 +279,7 @@ name = "acacia_material_asset_base_color"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
-    { name = "out_ptr", type = "*mut f32" },
+    { name = "out_ptr", type = "*mut f32", web_fixed_elements = 4 },
 ]
 doc = "Copy loaded MaterialAsset base color as RGBA floats."
 
@@ -304,7 +304,7 @@ name = "acacia_material_diffusion_profile_values"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
-    { name = "out_ptr", type = "*mut f32" },
+    { name = "out_ptr", type = "*mut f32", web_fixed_elements = 10 },
 ]
 doc = "Copy a loaded DiffusionProfileAsset as scatter color rgb, scatter distance, transmission tint rgb, ior, then thickness min and max."
 

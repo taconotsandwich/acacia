@@ -157,7 +157,6 @@ fn full_api_outputs_after_a_buffer_length_are_one_value() {
         ("acacia_input_read_trace_with_payloads", "out_payload_required"),
         ("acacia_input_get_value_custom", "out_required"),
         ("acacia_input_read_history_with_payloads", "out_payload_required"),
-        ("acacia_input_text_composition", "out_selection"),
         ("acacia_input_provider_take_maps", "out_user"),
         ("acacia_input_binding_overrides_save", "out_summary"),
         ("acacia_input_binding_overrides_parse", "out_summary"),
@@ -246,8 +245,10 @@ fn full_api_capacity_buffers_cover_their_capacity() {
     }
 }
 
+/// The loader cannot tell these from one value: nothing in a signature says how many elements
+/// native reads or writes. Each count comes from the native function.
 #[test]
-fn full_api_fixed_outputs_cover_every_element() {
+fn full_api_fixed_arrays_cover_every_element() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let model = ApiModel::load_workspace(&root).unwrap();
     for (function, parameter, bytes) in [
@@ -256,6 +257,25 @@ fn full_api_fixed_outputs_cover_every_element() {
         ("acacia_reflection_probe_data_values", "out_dimensions", 8),
         ("acacia_shape_outline_evaluate", "out_xy", 8),
         ("acacia_asset_reload_ref", "asset_id_ptr", 16),
+        ("acacia_mesh_asset_bounds", "out_ptr", 24),
+        ("acacia_material_asset_base_color", "out_ptr", 16),
+        ("acacia_material_diffusion_profile_values", "out_ptr", 40),
+        ("acacia_input_text_composition", "out_selection", 8),
+        ("acacia_input_device_glyph", "out_glyph", 16),
+        ("acacia_input_binding_glyph", "out_glyph", 16),
+        ("acacia_input_provider_display", "glyph", 16),
+        ("acacia_node_load_get_node_id", "out", 16),
+        ("acacia_terrain2d_get_local_bounds", "out_bounds", 16),
+        ("acacia_terrain2d_get_profile", "out_value", 16),
+        ("acacia_terrain2d_set_profile", "value", 16),
+        ("acacia_tilemap3d_get_cell_bounds", "out_bounds", 24),
+        ("acacia_tilemap3d_tile_data_get_cell_bounds", "out_bounds", 24),
+        ("acacia_tilemap3d_world_to_tile", "out_cell", 12),
+        ("acacia_tilemap3d_local_to_tile", "out_cell", 12),
+        ("acacia_tilemap3d_raycast", "out_cell", 12),
+        ("acacia_tilemap3d_raycast", "out_normal", 12),
+        ("acacia_tilemap3d_tile_data_raycast", "out_cell", 12),
+        ("acacia_tilemap3d_tile_data_raycast", "out_normal", 12),
     ] {
         let pointer = full_api_pointer(&model, function, parameter);
         assert_eq!(pointer.length_param, None, "{function}.{parameter}");

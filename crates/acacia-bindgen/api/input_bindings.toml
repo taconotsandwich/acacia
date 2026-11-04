@@ -187,7 +187,7 @@ returns = "u8"
 params = [
     { name = "device_id", type = "u32" },
     { name = "path", type = "u32" },
-    { name = "out_glyph", type = "*mut u8" },
+    { name = "out_glyph", type = "*mut u8", web_fixed_elements = 16 },
 ]
 
 [[functions]]
@@ -195,5 +195,5 @@ name = "acacia_input_binding_glyph"
 returns = "u8"
 params = [
     { name = "key", type = "*const InputBindingKey" },
-    { name = "out_glyph", type = "*mut u8" },
+    { name = "out_glyph", type = "*mut u8", web_fixed_elements = 16 },
 ]

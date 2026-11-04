@@ -206,7 +206,7 @@ name = "acacia_node_load_get_node_id"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
-    { name = "out", type = "*mut u8" },
+    { name = "out", type = "*mut u8", web_fixed_elements = 16 },
 ]
 doc = "Get the node ID of a node load operation. Writes 16 bytes to out."
 
