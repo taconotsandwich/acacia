@@ -11,7 +11,7 @@ acacia-test = { path = "../acacia-test", default-features = false }
 acacia-test-runner = { path = "../acacia-test-runner", default-features = false }
 acacia-validation = { path = "../acacia-validation" }
 serde_json.workspace = true
-zip = { version = "=8.6.0", default-features = false, features = ["deflate"] }
+zip = { version = "=9.0.5", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }

@@ -88,7 +88,10 @@ fn extract_zip(
             .by_index(index)
             .map_err(|error| DotnetSdkError::Archive(error.to_string()))?;
         let relative = entry.enclosed_name().ok_or_else(|| {
-            DotnetSdkError::Archive(format!("unsafe zip entry path {}", entry.name()))
+            DotnetSdkError::Archive(format!(
+                "unsafe zip entry path {}",
+                String::from_utf8_lossy(entry.name_raw())
+            ))
         })?;
         if !validate_relative_path(&relative)? {
             if entry.is_dir() {
