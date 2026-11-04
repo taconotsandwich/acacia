@@ -180,6 +180,7 @@ fn start_stream_voice(
             bus: BusId(settings.bus()),
             priority: settings.priority(),
             protected: false,
+            virtualization: Default::default(),
             evicted_voice: None,
             start_at: None,
             start_frame: 0,
