@@ -4,9 +4,11 @@ expression: names
 ---
 [
   "gbuffer",
+  "decal_decode",
   "depth_copy",
   "decals",
   "ssr_hiz",
+  "decal_encode",
   "ssao",
   "ssr",
   "ssao_blur",
