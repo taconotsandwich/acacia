@@ -146,6 +146,13 @@ impl DspEffectConfig {
                 semitones: pitch_semitones_default(),
                 mix: pitch_mix_default(),
             },
+            DspEffectKind::Harmonizer => Self::Harmonizer {
+                voice_1_semitones: harmonizer_voice_1_semitones_default(),
+                voice_1_level: harmonizer_voice_1_level_default(),
+                voice_2_semitones: harmonizer_voice_2_semitones_default(),
+                voice_2_level: harmonizer_voice_2_level_default(),
+                mix: harmonizer_mix_default(),
+            },
             DspEffectKind::Normalize => Self::Normalize {
                 fade_ms: normalize_fade_ms_default(),
                 threshold: normalize_threshold_default(),

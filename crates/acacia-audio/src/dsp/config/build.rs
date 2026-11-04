@@ -16,6 +16,9 @@ impl DspEffectConfig {
             Self::PitchShift { .. } => {
                 crate::dsp::owned::build(memory, || PitchShift::new(channels, sample_rate, memory))?
             }
+            Self::Harmonizer { .. } => {
+                crate::dsp::owned::build(memory, || Harmonizer::new(channels, sample_rate, memory))?
+            }
             Self::Normalize { .. } => {
                 crate::dsp::owned::build(memory, || Ok(Normalize::new(sample_rate)))?
             }

@@ -6,8 +6,9 @@ use serde::{Deserialize, Serialize};
 use super::ConvolutionReverb;
 use super::{
     BandPass, Bitcrusher, Chorus, Compressor, Delay, Distortion, DspEffect, DspEffectKind,
-    DynamicsBandConfig, Eq, Flanger, Gain, Gate, HighPass, HighShelf, Limiter, LowPass, LowShelf,
-    MultibandDynamics, Normalize, Notch, Pan, Peaking, Phaser, PitchShift, Reverb, Tremolo,
+    DynamicsBandConfig, Eq, Flanger, Gain, Gate, Harmonizer, HighPass, HighShelf, Limiter, LowPass,
+    LowShelf, MultibandDynamics, Normalize, Notch, Pan, Peaking, Phaser, PitchShift, Reverb,
+    Tremolo,
 };
 
 mod defaults;
@@ -274,6 +275,18 @@ pub enum DspEffectConfig {
         #[serde(default = "pitch_mix_default")]
         mix: f32,
     },
+    Harmonizer {
+        #[serde(default = "harmonizer_voice_1_semitones_default")]
+        voice_1_semitones: f32,
+        #[serde(default = "harmonizer_voice_1_level_default")]
+        voice_1_level: f32,
+        #[serde(default = "harmonizer_voice_2_semitones_default")]
+        voice_2_semitones: f32,
+        #[serde(default = "harmonizer_voice_2_level_default")]
+        voice_2_level: f32,
+        #[serde(default = "harmonizer_mix_default")]
+        mix: f32,
+    },
     Normalize {
         #[serde(default = "normalize_fade_ms_default")]
         fade_ms: f32,
@@ -310,6 +323,7 @@ impl DspEffectConfig {
             Self::Gate { .. } => DspEffectKind::Gate,
             Self::Reverb { .. } => DspEffectKind::Reverb,
             Self::PitchShift { .. } => DspEffectKind::PitchShift,
+            Self::Harmonizer { .. } => DspEffectKind::Harmonizer,
             Self::Normalize { .. } => DspEffectKind::Normalize,
             Self::Chorus { .. } => DspEffectKind::Chorus,
             Self::Flanger { .. } => DspEffectKind::Flanger,

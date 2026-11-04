@@ -13,6 +13,7 @@ pub mod distortion;
 pub mod dynamics;
 pub mod eq;
 pub mod gain_pan;
+pub mod harmonizer;
 pub mod modulated_delay;
 pub mod multiband;
 pub mod normalize;
@@ -37,6 +38,7 @@ pub use distortion::Distortion;
 pub use dynamics::{Compressor, Gate, Limiter};
 pub use eq::Eq;
 pub use gain_pan::{Gain, Pan};
+pub use harmonizer::Harmonizer;
 pub use modulated_delay::{Chorus, Flanger};
 pub use multiband::{DynamicsBandConfig, MultibandDynamics};
 pub use normalize::Normalize;
@@ -90,10 +92,11 @@ pub enum DspEffectKind {
     /// are the table the effect itself reports.
     Custom = 24,
     MultibandDynamics = 25,
+    Harmonizer = 26,
 }
 
 impl DspEffectKind {
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 27] = [
         Self::LowPass,
         Self::HighPass,
         Self::BandPass,
@@ -120,6 +123,7 @@ impl DspEffectKind {
         Self::Normalize,
         Self::Custom,
         Self::MultibandDynamics,
+        Self::Harmonizer,
     ];
 
     pub const fn params(self) -> &'static [DspParam] {
@@ -153,6 +157,7 @@ impl DspEffectKind {
             Self::Normalize => Normalize::PARAMS,
             Self::Custom => &[],
             Self::MultibandDynamics => MultibandDynamics::PARAMS,
+            Self::Harmonizer => Harmonizer::PARAMS,
         }
     }
 
@@ -184,6 +189,7 @@ impl DspEffectKind {
             Self::Normalize => "Normalize",
             Self::Custom => "Custom",
             Self::MultibandDynamics => "MultibandDynamics",
+            Self::Harmonizer => "Harmonizer",
         }
     }
 }

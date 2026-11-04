@@ -20,6 +20,22 @@ pub(super) fn pitch_mix_default() -> f32 {
     float(&PitchShift::PARAMS[PitchShift::MIX])
 }
 
+pub(super) fn harmonizer_voice_1_semitones_default() -> f32 {
+    float(&Harmonizer::PARAMS[Harmonizer::VOICE_1_SEMITONES])
+}
+pub(super) fn harmonizer_voice_1_level_default() -> f32 {
+    float(&Harmonizer::PARAMS[Harmonizer::VOICE_1_LEVEL])
+}
+pub(super) fn harmonizer_voice_2_semitones_default() -> f32 {
+    float(&Harmonizer::PARAMS[Harmonizer::VOICE_2_SEMITONES])
+}
+pub(super) fn harmonizer_voice_2_level_default() -> f32 {
+    float(&Harmonizer::PARAMS[Harmonizer::VOICE_2_LEVEL])
+}
+pub(super) fn harmonizer_mix_default() -> f32 {
+    float(&Harmonizer::PARAMS[Harmonizer::MIX])
+}
+
 pub(super) fn low_pass_cutoff_default() -> f32 {
     float(&LowPass::PARAMS[LowPass::CUTOFF])
 }

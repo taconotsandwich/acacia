@@ -30,6 +30,7 @@ public enum AudioEffectType : byte
     /// but cannot add one: an effect implementation cannot cross the C ABI.</summary>
     Custom = 24,
     MultibandDynamics = 25,
+    Harmonizer = 26,
 }
 
 public enum AudioLowPassParam
@@ -252,4 +253,13 @@ public enum AudioMultibandDynamicsParam
     TopReleaseMs = 30,
     TopGainDb = 31,
     TopMix = 32,
+}
+
+public enum AudioHarmonizerParam
+{
+    Voice1Semitones = 0,
+    Voice1Level = 1,
+    Voice2Semitones = 2,
+    Voice2Level = 3,
+    Mix = 4,
 }

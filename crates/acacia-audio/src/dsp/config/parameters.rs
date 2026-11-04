@@ -27,6 +27,19 @@ impl DspEffectConfig {
                 visit(&values)
             }
             Self::PitchShift { semitones, mix } => visit(&[*semitones, *mix]),
+            Self::Harmonizer {
+                voice_1_semitones,
+                voice_1_level,
+                voice_2_semitones,
+                voice_2_level,
+                mix,
+            } => visit(&[
+                *voice_1_semitones,
+                *voice_1_level,
+                *voice_2_semitones,
+                *voice_2_level,
+                *mix,
+            ]),
             Self::Normalize {
                 fade_ms,
                 threshold,
