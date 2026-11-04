@@ -67,7 +67,9 @@ pub mod tilemap3d;
 mod tool;
 mod viewport;
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs::editor::{asset_postprocessor, build_processor, editor_tool};
+pub use acacia_script_rs::editor::{
+    asset_postprocessor, asset_preview_provider, build_processor, editor_tool,
+};
 #[cfg(feature = "graph")]
 mod graph_schemas;
 #[cfg(feature = "graph")]
@@ -103,6 +105,11 @@ mod session;
 #[cfg(feature = "plugin")]
 pub use session::EditorPluginSession;
 #[cfg(feature = "plugin")]
+pub use session::previews::{
+    AssetPreviewAnswer, AssetPreviewAsset, AssetPreviewProvider, AssetPreviewRequest,
+    AssetPreviewState,
+};
+#[cfg(feature = "plugin")]
 mod linked;
 #[cfg(feature = "plugin")]
 pub use linked::LinkedEditorSession;
@@ -136,6 +143,8 @@ pub mod __private {
     pub use crate::panels::{
         EDITOR_PANEL_FACTORIES, PanelFactory, create_overlay, create_settings_page,
     };
+    #[cfg(feature = "plugin")]
+    pub use crate::session::previews::{AssetPreviewFactory, EDITOR_ASSET_PREVIEW_FACTORIES};
     #[cfg(feature = "plugin")]
     pub use crate::tool::{EDITOR_TOOL_FACTORIES, ToolFactory};
     #[cfg(feature = "plugin")]

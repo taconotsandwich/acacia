@@ -262,6 +262,17 @@ pub fn editor_tool(attr: TokenStream, item: TokenStream) -> TokenStream {
     editor_runtime::tool(attr.into(), item.into()).into()
 }
 
+/// Declare a Default-constructible `impl AssetPreviewProvider for Type`:
+/// `#[asset_preview_provider("acme.wave", name = "Wave Preview", data_types =
+/// ["AudioClip"], extensions = [".wav"], order = 0)]`. Data types choose it for
+/// a data asset, because those all share the `.acaciadata` extension, and
+/// extensions choose it for a source file. The lowest order wins an asset
+/// several providers preview.
+#[proc_macro_attribute]
+pub fn asset_preview_provider(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_runtime::asset_preview_provider(attr.into(), item.into()).into()
+}
+
 /// Declare a graph domain's schema: `#[graph_schema("acacia.shader")]` on a
 /// Default-constructible `impl GraphSchemaProvider for Type`. The editor
 /// builds the domain's palette, nodes, edges and new assets from the schema

@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Inspection;
@@ -386,6 +387,50 @@ public static partial class EditorPluginBootstrap
             IReadOnlyList<string> failures = Array.Empty<string>();
             Invoke(() => failures = assetPostprocessors.Run(changesJson));
             return failures;
+        }
+
+        /// <summary>
+        /// Run one asset preview operation on the provider it names. What the
+        /// provider throws becomes the reply's error, so the panel shows its
+        /// message and not a stack trace.
+        /// </summary>
+        internal AssetPreviewReply CallAssetPreview(string callJson)
+        {
+            AssetPreviewReply reply = new();
+            Invoke(() =>
+            {
+                try
+                {
+                    reply = CallAssetPreview(JsonSerializer.Deserialize<AssetPreviewCall>(callJson, JsonOptions)!);
+                }
+                catch (Exception error)
+                {
+                    reply = new AssetPreviewReply(Error: error.Message);
+                }
+            });
+            return reply;
+        }
+
+        private AssetPreviewReply CallAssetPreview(AssetPreviewCall call)
+        {
+            var arguments = call.Arguments;
+            var provider = host.Declarations.PreviewProvider(arguments.Provider)
+                ?? throw new InvalidOperationException($"No asset preview provider '{arguments.Provider}' is registered.");
+            switch (call.Operation)
+            {
+                case "assetPreviewOpen":
+                    return AssetPreviewReply.Of(provider.Open(new AssetPreviewRequest(
+                        arguments.Request,
+                        arguments.Project ?? throw new InvalidOperationException("An asset preview open has no project."),
+                        arguments.Asset ?? throw new InvalidOperationException("An asset preview open has no asset."))));
+                case "assetPreviewPoll":
+                    return AssetPreviewReply.Of(provider.Poll(arguments.Request));
+                case "assetPreviewRelease":
+                    provider.Release(arguments.Request);
+                    return new AssetPreviewReply();
+                default:
+                    throw new InvalidOperationException($"Unknown asset preview operation '{call.Operation}'.");
+            }
         }
 
         /// <summary>Present the canvases the editor mounted: the windows' and the inspector GUIs'.</summary>

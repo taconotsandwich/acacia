@@ -260,6 +260,8 @@ pub struct AssetPreviewProviderDeclaration {
     pub display_name: String,
     #[serde(default)]
     pub extensions: Vec<String>,
+    #[serde(default)]
+    pub data_types: Vec<String>,
     pub order: i32,
 }
 

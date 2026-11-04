@@ -19,6 +19,7 @@ public static partial class EditorPluginBootstrap
     private static System.Runtime.InteropServices.GCHandle resultHandle;
     private static System.Runtime.InteropServices.GCHandle buildFailuresHandle;
     private static System.Runtime.InteropServices.GCHandle assetFailuresHandle;
+    private static System.Runtime.InteropServices.GCHandle assetPreviewHandle;
     private static EditorPluginStartupSession? startupSession;
     private static EditorPluginStartupSession? pendingSession;
     private static EditorPluginStartupSession? stoppedSession;
@@ -219,6 +220,31 @@ public static partial class EditorPluginBootstrap
         if (code == 0)
         {
             PinJson(ref assetFailuresHandle, failures, resultJsonPtr, resultJsonLen);
+        }
+
+        return code;
+    }
+
+    /// <summary>
+    /// Run one asset preview operation on the loaded session and write the
+    /// provider's answer as JSON. The buffer stays pinned for the native caller
+    /// until the next call.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(RunStartupAssetPreview))]
+    public static unsafe int RunStartupAssetPreview(
+        byte* callJsonPtr,
+        int callJsonLen,
+        byte** resultJsonPtr,
+        int* resultJsonLen)
+    {
+        AssetPreviewReply reply = new();
+        var code = WithStartupSession(
+            callJsonPtr,
+            callJsonLen,
+            (session, callJson) => reply = session.CallAssetPreview(callJson));
+        if (code == 0)
+        {
+            PinJson(ref assetPreviewHandle, reply, resultJsonPtr, resultJsonLen);
         }
 
         return code;

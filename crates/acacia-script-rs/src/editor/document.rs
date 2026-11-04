@@ -248,6 +248,7 @@ fn asset_preview_provider_of(
         id: provider.id.to_string(),
         display_name: provider.display_name.to_string(),
         extensions: strings_of(provider.extensions),
+        data_types: strings_of(provider.data_types),
         order: provider.order,
     }
 }

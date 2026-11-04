@@ -18,7 +18,7 @@ use acacia_editor_rs::LinkedEditors;
 use serde_json::{Value, json};
 
 use super::EditorServices;
-use crate::managed_editor::{ExtensionProvider, LinkedDeclarations, LoadedEditorDeclarations};
+use crate::managed_editor::LinkedDeclarations;
 
 const PLUGIN: &str = "recording_previews";
 const PROVIDER: &str = "recording.wave";
@@ -454,33 +454,9 @@ fn a_project_without_providers_never_reaches_extension_code() {
     assert!(fixture.previews.take().is_empty());
 }
 
-#[test]
-fn a_managed_provider_shows_as_a_failure_in_the_panel() {
-    let document = serde_json::from_value(json!({
-        "assetPreviewProviders": [{ "id": PROVIDER, "displayName": "Wave Preview", "order": 0 }],
-    }))
-    .unwrap();
-    let declarations =
-        LoadedEditorDeclarations::from_provider(document, ExtensionProvider::CoreClr);
-    assert_eq!(
-        declarations.invocations.asset_preview_provider(PROVIDER),
-        Ok(ExtensionProvider::CoreClr)
-    );
-    assert!(
-        declarations
-            .invocations
-            .asset_preview_provider("unknown")
-            .is_err()
-    );
-
-    let fixture = Fixture::new();
-    let linked = fixture
-        .services
-        .extension_invocations
-        .replace(declarations.invocations);
-    assert!(fixture.sync("first"));
-    let detail = fixture.panel_detail();
-    assert!(detail.contains("no preview entry point"), "{detail}");
-    assert!(fixture.previews.take().is_empty());
-    fixture.services.extension_invocations.replace(linked);
-}
+#[cfg(all(
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-ui"
+))]
+#[path = "asset_preview/providers.rs"]
+mod providers;

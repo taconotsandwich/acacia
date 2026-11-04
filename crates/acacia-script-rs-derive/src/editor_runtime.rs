@@ -183,6 +183,111 @@ fn graph_schema_registration(attr: TokenStream, item: &TokenStream) -> syn::Resu
     })
 }
 
+pub fn asset_preview_provider(attr: TokenStream, item: TokenStream) -> TokenStream {
+    match preview_provider_registration(attr, &item) {
+        Ok(registration) => quote!(#item #registration),
+        Err(error) => {
+            let error = error.to_compile_error();
+            quote!(#error #item)
+        }
+    }
+}
+
+fn preview_provider_registration(
+    attr: TokenStream,
+    item: &TokenStream,
+) -> syn::Result<TokenStream> {
+    let input = implementation(item, "AssetPreviewProvider")?;
+    let ty = &input.self_ty;
+    let mut args = Args::parse_terminated.parse2(attr.clone())?.into_iter();
+    let id = match args.next() {
+        Some(Expr::Lit(ExprLit {
+            lit: Lit::Str(id), ..
+        })) if !id.value().trim().is_empty() && id.value().trim() == id.value() => id,
+        _ => {
+            return Err(syn::Error::new_spanned(
+                attr,
+                "#[asset_preview_provider] needs a nonempty provider id, then data_types = [...] or extensions = [...]",
+            ));
+        }
+    };
+    let (mut name, mut data_types, mut extensions, mut order) = (None, None, None, None);
+    for arg in args {
+        match named_argument(&arg) {
+            Some((key, value)) if key == "name" && name.is_none() => {
+                name = Some(string_value("name", value)?)
+            }
+            Some((key, value)) if key == "order" && order.is_none() => {
+                order = Some(order_value(value)?)
+            }
+            Some((key, Expr::Array(array))) if key == "data_types" && data_types.is_none() => {
+                let mut values = Vec::new();
+                for value in &array.elems {
+                    let text = string_value("data_types", value)?;
+                    if text.trim() != text {
+                        return Err(syn::Error::new_spanned(
+                            value,
+                            "An asset preview data type must not have surrounding whitespace",
+                        ));
+                    }
+                    values.push(text);
+                }
+                data_types = Some(values);
+            }
+            Some((key, Expr::Array(array))) if key == "extensions" && extensions.is_none() => {
+                let mut values = Vec::new();
+                for value in &array.elems {
+                    let text = string_value("extensions", value)?;
+                    if text.len() < 2 || !text.starts_with('.') {
+                        return Err(syn::Error::new_spanned(
+                            value,
+                            "An asset preview extension must start with '.'",
+                        ));
+                    }
+                    values.push(text);
+                }
+                extensions = Some(values);
+            }
+            _ => {
+                return Err(syn::Error::new_spanned(
+                    arg,
+                    "Expected name, data_types, extensions or order",
+                ));
+            }
+        }
+    }
+    let data_types = data_types.unwrap_or_default();
+    let extensions = extensions.unwrap_or_default();
+    if data_types.is_empty() && extensions.is_empty() {
+        return Err(syn::Error::new_spanned(
+            id,
+            "An asset preview provider that names no data type and no extension previews nothing",
+        ));
+    }
+    let name = name.unwrap_or_else(|| match ty.as_ref() {
+        syn::Type::Path(path) => path.path.segments.last().unwrap().ident.to_string(),
+        _ => quote!(#ty).to_string(),
+    });
+    let order = order.unwrap_or(0);
+    let data = declaration(quote! {
+        AssetPreviewProvider(::acacia_script_rs::editor::EditorAssetPreviewProvider {
+            id: #id, display_name: #name, extensions: &[#(#extensions),*],
+            data_types: &[#(#data_types),*], order: #order,
+        })
+    });
+    Ok(quote! {
+        #data
+        const _: () = {
+            #[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_ASSET_PREVIEW_FACTORIES)]
+            #[linkme(crate = ::acacia_script_rs::editor::linkme)]
+            static FACTORY: ::acacia_editor_rs::__private::AssetPreviewFactory = ::acacia_editor_rs::__private::AssetPreviewFactory {
+                id: #id, plugin: ::core::env!("CARGO_CRATE_NAME"),
+                create: || ::std::boxed::Box::new(<#ty as ::core::default::Default>::default()),
+            };
+        };
+    })
+}
+
 pub fn processor(trait_name: &str, attr: TokenStream, item: TokenStream) -> TokenStream {
     let expanded = (|| {
         let input = implementation(&item, trait_name)?;

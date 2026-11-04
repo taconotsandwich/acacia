@@ -1,0 +1,5 @@
+error: An asset preview data type must not have surrounding whitespace
+ --> tests/fixtures/preview_provider_padded_data_type.rs:7:56
+  |
+7 | #[asset_preview_provider("fixture.wave", data_types = [" Wave"])]
+  |                                                        ^^^^^^^

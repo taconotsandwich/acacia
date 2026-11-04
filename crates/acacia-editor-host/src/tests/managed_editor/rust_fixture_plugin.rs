@@ -149,6 +149,7 @@ static FIXTURE_ASSET_PREVIEW_PROVIDER: EditorDeclaration = EditorDeclaration {
         id: "fixture.preview.png",
         display_name: "Fixture Preview",
         extensions: &[".png"],
+        data_types: &["FixtureData"],
         order: 50,
     }),
 };

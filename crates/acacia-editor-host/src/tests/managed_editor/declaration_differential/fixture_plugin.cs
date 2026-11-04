@@ -125,7 +125,13 @@ public sealed class FixtureCameraFollowEditor : ComponentEditor<CameraFollow2D>
 public sealed class FixturePreviewProvider : AssetPreviewProvider
 {
     public override AssetPreviewProviderDescriptor Descriptor =>
-        new("fixture.preview.png", "Fixture Preview", new[] { ".png" }, 50);
+        new("fixture.preview.png", "Fixture Preview", new[] { ".png" }, 50, new[] { "FixtureData" });
 
-    public override AssetPreview CreatePreview(AssetInfo asset) => new(asset.Id, 0, 0, null);
+    public override AssetPreviewAnswer Open(AssetPreviewRequest request) => AssetPreviewAnswer.Ready(request.Request);
+
+    public override AssetPreviewAnswer Poll(ulong request) => AssetPreviewAnswer.Ready(request);
+
+    public override void Release(ulong request)
+    {
+    }
 }

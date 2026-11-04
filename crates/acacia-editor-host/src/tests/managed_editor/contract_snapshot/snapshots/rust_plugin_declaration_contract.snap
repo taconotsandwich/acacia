@@ -81,6 +81,9 @@ expression: document
       "extensions": [
         ".png"
       ],
+      "dataTypes": [
+        "FixtureData"
+      ],
       "order": 50
     }
   ],

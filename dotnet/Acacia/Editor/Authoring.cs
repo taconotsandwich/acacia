@@ -230,17 +230,82 @@ public sealed record AssetActionContext(
     string Path,
     IReadOnlyDictionary<string, string> Arguments);
 
+/// <param name="Id">Names this provider in every call the editor makes to it.</param>
+/// <param name="DisplayName">The name the preview panel shows for this provider.</param>
+/// <param name="Extensions">The source file extensions this provider previews, with their dot.</param>
+/// <param name="Order">The lowest order wins an asset several providers preview.</param>
+/// <param name="DataTypes">
+/// The data types this provider previews. Every data asset has the same
+/// extension, so its data type is what chooses a provider.
+/// </param>
 public sealed record AssetPreviewProviderDescriptor(
     string Id,
     string DisplayName,
     IReadOnlyList<string> Extensions,
-    int Order);
+    int Order,
+    IReadOnlyList<string>? DataTypes = null);
 
+/// <summary>The asset a provider is asked to preview.</summary>
+/// <param name="Id">The asset's id in the project.</param>
+/// <param name="Path">The asset's path in the project.</param>
+/// <param name="Kind">The asset's kind.</param>
+/// <param name="DataType">The data type of a data asset, and null for a source file.</param>
+/// <param name="Revision">Changes when the asset is imported again.</param>
+public sealed record AssetPreviewAsset(string Id, string Path, string Kind, string? DataType, string Revision);
+
+/// <summary>One preview to open.</summary>
+/// <param name="Request">Names this preview in every later call and answer. It is never reused.</param>
+/// <param name="Project">The open project's root directory.</param>
+/// <param name="Asset">The asset to preview.</param>
+public sealed record AssetPreviewRequest(ulong Request, string Project, AssetPreviewAsset Asset);
+
+public enum AssetPreviewState
+{
+    /// <summary>Not done yet: the editor polls on every tick.</summary>
+    Pending,
+
+    /// <summary>Done: the panel shows the answer's text. An empty detail shows the provider's name instead.</summary>
+    Ready,
+}
+
+/// <summary>
+/// A provider's answer about one preview. A provider working in the background
+/// may name a preview it was told to release: the editor does not show that
+/// one, and releases it again.
+/// </summary>
+public sealed record AssetPreviewAnswer(
+    ulong Request,
+    AssetPreviewState State,
+    string Detail = "",
+    string Message = "")
+{
+    public static AssetPreviewAnswer Pending(ulong request) => new(request, AssetPreviewState.Pending);
+
+    public static AssetPreviewAnswer Ready(ulong request, string detail = "", string message = "") =>
+        new(request, AssetPreviewState.Ready, detail, message);
+}
+
+/// <summary>
+/// Previews assets in the Asset Preview panel. Every call runs on the editor's
+/// session thread and must not block: start long work in <see cref="Open"/> and
+/// report it from <see cref="Poll"/>. What a call throws shows in the panel.
+/// </summary>
 public abstract class AssetPreviewProvider
 {
     public abstract AssetPreviewProviderDescriptor Descriptor { get; }
 
-    public abstract AssetPreview CreatePreview(AssetInfo asset);
+    /// <summary>Start previewing an asset. The editor holds one preview at a time and releases the last one first.</summary>
+    public abstract AssetPreviewAnswer Open(AssetPreviewRequest request);
+
+    /// <summary>Report how far the preview <paramref name="request"/> has come, on each tick while it is pending.</summary>
+    public abstract AssetPreviewAnswer Poll(ulong request);
+
+    /// <summary>
+    /// Free what the preview <paramref name="request"/> holds. The asset changed,
+    /// the panel closed, the project closed or this code is reloading. It may
+    /// have failed or been released already.
+    /// </summary>
+    public abstract void Release(ulong request);
 }
 
 public static class AssetActionRegistry

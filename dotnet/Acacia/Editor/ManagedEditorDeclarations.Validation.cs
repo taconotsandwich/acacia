@@ -27,9 +27,12 @@ internal sealed partial class ManagedEditorDeclarationHost
             return Duplicate("asset preview provider", descriptor.Id);
         }
 
-        previewProviders[descriptor.Id] = new AssetPreviewProviderRegistration(providerType, descriptor, factory);
+        previewProviders[descriptor.Id] = new AssetPreviewProviderRegistration(providerType, descriptor, provider);
         return EditorHostResponse.Success();
     }
+
+    internal AssetPreviewProvider? PreviewProvider(string id) =>
+        previewProviders.TryGetValue(id, out var registration) ? registration.Provider : null;
 
     private IReadOnlyList<AssetPreviewProviderDescriptor> PreviewProviders() =>
         previewProviders.Values
@@ -153,6 +156,10 @@ internal sealed partial class ManagedEditorDeclarationHost
         RequireId(descriptor.Id, "asset preview provider id");
         RequireText(descriptor.DisplayName, "asset preview provider display name");
         ValidateExtensions(descriptor.Extensions);
+        foreach (var dataType in descriptor.DataTypes ?? [])
+        {
+            RequireText(dataType, "asset preview provider data type");
+        }
     }
 
     private static void ValidatePlacement(NodeCreationDescriptor descriptor)
@@ -327,7 +334,7 @@ internal sealed partial class ManagedEditorDeclarationHost
     private sealed record AssetPreviewProviderRegistration(
         Type ProviderType,
         AssetPreviewProviderDescriptor Descriptor,
-        Delegate Factory);
+        AssetPreviewProvider Provider);
 
     private static class EmptyArguments
     {

@@ -28,6 +28,8 @@ internal sealed class NativeEditorHost : IEditorHost
         events = new ManagedEditorEventHost(editorWindows.OnEditorEvent);
     }
 
+    internal ManagedEditorDeclarationHost Declarations => editorDeclarations;
+
     internal ManagedEditorWindowHost Windows => editorWindows;
     /// <summary>The overlays this session registered and the instances its open viewports hold.</summary>
     internal ManagedEditorOverlayHost Overlays => editorOverlays;

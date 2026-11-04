@@ -322,6 +322,12 @@ pub fn run_asset_postprocessors(
     invoke_startup_json("RunStartupAssetPostprocessors", changes_json)
 }
 
+/// Run one asset preview operation on the provider it names. The reply is the
+/// provider's answer, or an `error` field with why it has none.
+pub fn call_asset_preview(call_json: &str) -> Result<serde_json::Value, ManagedEditorInvokeError> {
+    invoke_startup_json("RunStartupAssetPreview", call_json)
+}
+
 /// Call a startup entry that takes one string and returns JSON.
 fn invoke_startup_json<T: serde::de::DeserializeOwned>(
     entry: &str,

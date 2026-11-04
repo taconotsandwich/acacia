@@ -24,11 +24,22 @@ impl ExtensionPreviews<'_> {
             .borrow()
             .asset_preview_provider(provider)?;
         if route == ExtensionProvider::CoreClr {
-            return Err(format!(
-                "The managed asset preview provider '{provider}' cannot run: the managed editor has no preview entry point."
-            ));
+            return call_managed(operation, arguments);
         }
         self.services.call_rust_editor(route, operation, arguments)
+    }
+}
+
+/// Run a preview operation on the managed session. What a managed provider
+/// threw comes back as an `error` field, so the panel shows its message and not
+/// the stack trace a failing entry point reports.
+fn call_managed(operation: &str, arguments: Value) -> Result<Value, String> {
+    let call = json!({ "operation": operation, "arguments": arguments }).to_string();
+    let reply =
+        crate::managed_editor::call_asset_preview(&call).map_err(|error| error.to_string())?;
+    match reply["error"].as_str() {
+        Some(error) => Err(error.to_owned()),
+        None => Ok(reply),
     }
 }
 
@@ -126,8 +137,7 @@ impl EditorServices {
             .map(|declaration| AssetPreviewProvider {
                 id: declaration.id.clone(),
                 display_name: declaration.display_name.clone(),
-                // A declaration names extensions alone for now.
-                data_types: Vec::new(),
+                data_types: declaration.data_types.clone(),
                 extensions: declaration.extensions.clone(),
                 order: declaration.order,
             })
