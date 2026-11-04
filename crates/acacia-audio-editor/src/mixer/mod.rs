@@ -14,6 +14,8 @@ mod routing;
 mod routing_panel;
 mod snapshot_mix;
 mod snapshot_panel;
+mod state_group;
+mod state_group_panel;
 mod voice_rack;
 mod voice_rack_panel;
 
@@ -44,6 +46,12 @@ pub use snapshot_mix::{
     BusChange, Layer, audition, audition_text, entries_text, plan_remove_bus_volume,
     plan_remove_effect_value, plan_set_bus_volume, plan_set_effect_value,
 };
+pub use state_group::{
+    parse_fade, plan_add_state, plan_map_snapshot, plan_remove_state, plan_remove_transition,
+    plan_rename_state, plan_set_default_state, plan_set_default_transition, plan_set_transition,
+    states_text, transitions_text,
+};
+pub use state_group_panel::STATE_GROUP_DATA_TYPE;
 
 pub use voice_rack::{
     voice_add_builtin, voice_add_registered, voice_chain_text, voice_move, voice_remove,

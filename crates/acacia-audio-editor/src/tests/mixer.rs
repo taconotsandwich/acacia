@@ -16,6 +16,8 @@ mod rack;
 mod routing;
 #[path = "mixer/snapshot.rs"]
 mod snapshot;
+#[path = "mixer/state_group.rs"]
+mod state_group;
 
 const MIXER: &str = r#"type = "AudioMixerSettings"
 

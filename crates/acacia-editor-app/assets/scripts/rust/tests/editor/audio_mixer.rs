@@ -10,6 +10,8 @@ mod rack;
 mod routing;
 #[path = "audio_mixer/snapshot.rs"]
 mod snapshot;
+#[path = "audio_mixer/state_group.rs"]
+mod state_group;
 
 use acacia_ui::UiDocumentStore;
 
