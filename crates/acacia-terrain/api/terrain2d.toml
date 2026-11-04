@@ -363,7 +363,7 @@ params = [
     { name = "open_ended", type = "u8" },
     { name = "segment", type = "i32" },
     { name = "t", type = "f32" },
-    { name = "out_xy", type = "*mut f32" },
+    { name = "out_xy", type = "*mut f32", web_fixed_elements = 2 },
 ]
 
 [[functions]]

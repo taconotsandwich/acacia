@@ -126,6 +126,12 @@ pub struct ParamDesc {
     pub ty: String,
     #[serde(default)]
     pub web_single_value: bool,
+    /// Integer parameter holding the element count of a pointer it does not directly follow.
+    #[serde(default)]
+    pub web_length: Option<String>,
+    /// Element count of a fixed-size array output that has no length parameter.
+    #[serde(default)]
+    pub web_fixed_elements: Option<usize>,
     /// Scalar parameter multiplying the inferred element count for strided buffers.
     #[serde(default)]
     pub web_length_multiplier: Option<String>,

@@ -121,7 +121,7 @@ name = "acacia_input_binding_overrides_save"
 returns = "StatusCode"
 params = [
     { name = "user_index", type = "i32" },
-    { name = "out_summary", type = "*mut InputOverrideSummary" },
+    { name = "out_summary", type = "*mut InputOverrideSummary", web_single_value = true },
     { name = "out_issues", type = "*mut InputBindingOverrideIssue" },
     { name = "capacity", type = "i32" },
 ]
@@ -132,7 +132,7 @@ returns = "StatusCode"
 params = [
     { name = "text_ptr", type = "*const u8" },
     { name = "text_len", type = "i32" },
-    { name = "out_summary", type = "*mut InputOverrideSummary" },
+    { name = "out_summary", type = "*mut InputOverrideSummary", web_single_value = true },
     { name = "out_issues", type = "*mut InputBindingOverrideIssue" },
     { name = "capacity", type = "i32" },
 ]

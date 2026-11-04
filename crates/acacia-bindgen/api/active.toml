@@ -10,7 +10,7 @@ doc = "Check whether an entity is active."
 name = "acacia_entity_get_active_batch"
 returns = "StatusCode"
 params = [
-    { name = "entities", type = "*const Entity" },
+    { name = "entities", type = "*const Entity", web_length = "count" },
     { name = "out_values", type = "*mut bool" },
     { name = "count", type = "usize" },
 ]
@@ -29,8 +29,8 @@ doc = "Set an entity's active state."
 name = "acacia_entity_set_active_batch"
 returns = "StatusCode"
 params = [
-    { name = "entities", type = "*const Entity" },
-    { name = "active_values", type = "*const bool" },
+    { name = "entities", type = "*const Entity", web_length = "count" },
+    { name = "active_values", type = "*const bool", web_length = "count" },
     { name = "statuses", type = "*mut StatusCode" },
     { name = "count", type = "usize" },
 ]
@@ -48,7 +48,7 @@ doc = "Check whether an entity is active in the hierarchy."
 name = "acacia_entity_get_active_in_hierarchy_batch"
 returns = "StatusCode"
 params = [
-    { name = "entities", type = "*const Entity" },
+    { name = "entities", type = "*const Entity", web_length = "count" },
     { name = "out_values", type = "*mut bool" },
     { name = "count", type = "usize" },
 ]

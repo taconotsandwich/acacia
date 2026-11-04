@@ -105,7 +105,7 @@ params = [
     { name = "count", type = "i32" },
     { name = "stride", type = "i32" },
     { name = "buffer_type", type = "i32" },
-    { name = "out_handle", type = "*mut u64" },
+    { name = "out_handle", type = "*mut u64", web_single_value = true },
 ]
 doc = "Create a new compute buffer with the given element count, stride, and type."
 

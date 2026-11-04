@@ -69,7 +69,7 @@ package = "acacia-rendering3d"
 returns = "i32"
 params = [
     { name = "handle", type = "u64" },
-    { name = "out_dimensions", type = "*mut u32" },
+    { name = "out_dimensions", type = "*mut u32", web_fixed_elements = 2 },
     { name = "out_ptr", type = "*mut u16" },
     { name = "out_len", type = "i32" },
 ]

@@ -117,17 +117,22 @@ fn pointer_spec(
                 | "acacia_ui_element_get_attribute"
                 | "acacia_ui_element_get_style"
         );
-    let length_param = if param.web_single_value {
+    let length_param = if param.web_single_value || param.web_fixed_elements.is_some() {
         None
     } else if string_out || param.web_buffer_release.is_some() {
         string_output_length_param_index(func, index)
     } else {
-        length_param_index(func, index, base)
+        length_param_index(func, index)
     };
-    let fixed_bytes = length_param
-        .is_none()
-        .then(|| fixed_bytes_for_pointer(param, base))
-        .flatten();
+    let fixed_bytes = param
+        .web_fixed_elements
+        .map(|elements| elements * element_size)
+        .or_else(|| {
+            length_param
+                .is_none()
+                .then(|| fixed_bytes_for_pointer(param, base))
+                .flatten()
+        });
     let length_multiplier = param.web_length_multiplier.as_ref().map(|name| {
         func.params
             .iter()
@@ -211,46 +216,58 @@ fn string_output_length_param_index(func: &FunctionDesc, index: usize) -> Option
     None
 }
 
-fn length_param_index(func: &FunctionDesc, index: usize, inner: &str) -> Option<usize> {
+/// The parameter holding a pointer's element count: the one it declares, else the length
+/// right after it. Without either the pointer addresses one value.
+fn length_param_index(func: &FunctionDesc, index: usize) -> Option<usize> {
+    match &func.params[index].web_length {
+        Some(name) => func
+            .params
+            .iter()
+            .position(|candidate| candidate.name == *name),
+        None => func
+            .params
+            .get(index + 1)
+            .is_some_and(is_length_param)
+            .then_some(index + 1),
+    }
+}
+
+/// The length a pointer could be meant to pair with when its signature cannot say. A pointer
+/// is one value only if every length before it already has its own buffer and none follows;
+/// anything else must declare its extent, because no name or position settles it.
+pub(crate) fn undeclared_web_length(func: &FunctionDesc, index: usize) -> Option<&str> {
     let param = &func.params[index];
-    if index + 1 < func.params.len() {
-        let next = &func.params[index + 1];
-        if is_integer_type(&next.ty) && is_length_name(&next.name) {
-            return Some(index + 1);
-        }
-    }
-    let stem = param
-        .name
-        .strip_suffix("_ptr")
-        .or_else(|| param.name.strip_suffix("_buf"))
-        .or_else(|| param.name.strip_prefix("out_"))
-        .unwrap_or(&param.name);
-    let candidates = [
-        format!("{stem}_len"),
-        format!("{stem}_length"),
-        format!("{stem}_count"),
-        format!("{stem}_capacity"),
-        "len".to_string(),
-        "length".to_string(),
-        "count".to_string(),
-        "capacity".to_string(),
-        "metadata_count".to_string(),
-        "buf_len".to_string(),
-        "data_len".to_string(),
-        "out_capacity".to_string(),
-    ];
-    for (candidate_index, candidate) in func.params.iter().enumerate() {
-        if candidate_index == index || !is_integer_type(&candidate.ty) {
-            continue;
-        }
-        if candidates.iter().any(|name| name == &candidate.name) {
-            return Some(candidate_index);
-        }
-    }
-    if inner == "u8" && param.name.ends_with("_id") {
+    let inner = param
+        .ty
+        .strip_prefix("*const ")
+        .or_else(|| param.ty.strip_prefix("*mut "))?;
+    let nested = inner.starts_with('*') && !param.ty.starts_with("*const *const u8");
+    if param.web_single_value
+        || param.web_length.is_some()
+        || param.web_fixed_elements.is_some()
+        || param.web_buffer_release.is_some()
+        || nested
+        || base_type(inner) == "void"
+        || fixed_bytes_for_pointer(param, base_type(inner)).is_some()
+        || length_param_index(func, index).is_some()
+    {
         return None;
     }
-    None
+    let claimed = |length: usize| {
+        func.params.iter().enumerate().any(|(owner, candidate)| {
+            is_pointer(&candidate.ty)
+                && !candidate.web_single_value
+                && candidate.web_fixed_elements.is_none()
+                && length_param_index(func, owner) == Some(length)
+        })
+    };
+    func.params
+        .iter()
+        .enumerate()
+        .find(|(position, candidate)| {
+            is_length_param(candidate) && (*position > index || !claimed(*position))
+        })
+        .map(|(_, candidate)| candidate.name.as_str())
 }
 
 fn fixed_bytes_for_pointer(param: &ParamDesc, inner: &str) -> Option<usize> {
@@ -264,6 +281,10 @@ fn fixed_bytes_for_pointer(param: &ParamDesc, inner: &str) -> Option<usize> {
         return Some(16);
     }
     None
+}
+
+fn is_length_param(param: &ParamDesc) -> bool {
+    is_integer_type(&param.ty) && is_length_name(&param.name)
 }
 
 fn is_length_name(name: &str) -> bool {
