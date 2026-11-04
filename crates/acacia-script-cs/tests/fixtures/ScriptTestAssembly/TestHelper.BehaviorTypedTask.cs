@@ -14,6 +14,15 @@ public static partial class TestHelper
     public static ulong CreateBehaviorUnboundTaskBrain() =>
         AllocBehaviorLifecycleBrain(BehaviorLifecycleHoldTask.CacheGraph(AssetId.New()));
 
+    [UnmanagedCallersOnly(EntryPoint = "create_behavior_regions_brain")]
+    public static ulong CreateBehaviorRegionsBrain() =>
+        AllocBehaviorLifecycleBrain(BehaviorLifecycleBrain.CacheRegionsGraph());
+
+    /// <summary>Bit 1 presses attack, bit 2 finishes it, bit 4 starts the body's pivot.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "set_behavior_region_conditions")]
+    public static void SetBehaviorRegionConditions(int conditions) =>
+        BehaviorLifecycleBrain.RegionConditions = conditions;
+
     /// <summary>1 means the owner a task saw is the brain's own entity.</summary>
     [UnmanagedCallersOnly(EntryPoint = "behavior_typed_task_saw_its_owner")]
     public static int BehaviorTypedTaskSawItsOwner(ulong gcHandle)
@@ -50,6 +59,7 @@ public static partial class TestHelper
         BehaviorLifecycleBrain.Events.Clear();
         BehaviorLifecycleBrain.ThrowOnTaskExit = false;
         BehaviorLifecycleBrain.LastLeafDelta = 0f;
+        BehaviorLifecycleBrain.RegionConditions = 0;
         return MarshalHelper.Alloc(new BehaviorLifecycleBrain { Graph = graph });
     }
 }

@@ -11,6 +11,9 @@ const BRAIN: &str = "ScriptTestAssembly.BehaviorLifecycleBrain";
 const HELPER: &str = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 const DELTA: f32 = 0.016;
 
+#[path = "behavior_regions.rs"]
+mod behavior_regions;
+
 pub(super) fn retain_exports() {
     std::hint::black_box(behavior::acacia_behavior_create as *const ());
     std::hint::black_box(behavior::acacia_behavior_destroy as *const ());

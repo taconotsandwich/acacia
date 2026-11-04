@@ -1,6 +1,6 @@
 use crate::{
     BehaviorClock, BehaviorGraph, BehaviorVm, BtNodeKind, ExecutionId, ExitCause, LayerStatus,
-    LeafKind, LeafResult, RootCompletion, TaskExit, VmYield,
+    LeafKind, LeafResult, RootCompletion, TaskExit, VmFeedback, VmYield,
 };
 
 use super::{
@@ -18,6 +18,7 @@ pub(super) struct Driver {
     pub(super) tasks: Vec<(String, ExecutionId, bool)>,
     pub(super) task_deltas: Vec<f32>,
     pub(super) states: Vec<ExecutionId>,
+    pub(super) feedback: Vec<VmFeedback>,
 }
 
 impl Driver {
@@ -31,6 +32,7 @@ impl Driver {
             tasks: Vec::new(),
             task_deltas: Vec::new(),
             states: Vec::new(),
+            feedback: Vec::new(),
         }
     }
 
@@ -58,6 +60,7 @@ impl Driver {
                 VmYield::Feedback(feedback) => {
                     self.trace
                         .push(format!("feedback:{}", feedback.outcome.value));
+                    self.feedback.push(feedback);
                     self.vm.continue_event().expect("feedback delivered")
                 }
                 VmYield::Leaf(request) => {

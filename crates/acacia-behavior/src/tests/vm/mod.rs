@@ -2,6 +2,8 @@ mod clock;
 mod driver;
 mod feedback;
 mod lifecycle;
+mod parallel_completion;
+mod parallel_regions;
 
 use crate::{
     AbortPolicy, BehaviorGraph, BehaviorVm, BtNodeKind, ExitCause, LayerStatus, LeafKind,

@@ -10,7 +10,10 @@ public sealed class BehaviorLifecycleHoldTask : BehaviorTask<BehaviorLifecycleHo
 {
     private const string OwnerKey = "script-test.owner";
 
+    internal const ulong FinishValue = 99;
+
     private int _ticks;
+    private bool _finished;
 
     public readonly record struct Config(string Label, float Speed = 2f, AssetRef<BehaviorGraphAsset> Graph = default);
 
@@ -25,14 +28,17 @@ public sealed class BehaviorLifecycleHoldTask : BehaviorTask<BehaviorLifecycleHo
         _ticks++;
         BehaviorLifecycleBrain.LastLeafDelta = context.DeltaTime;
         BehaviorLifecycleBrain.Events.Add($"tick:{_ticks}:{context.Execution}");
-        return LayerStatus.Running;
+        return _finished ? LayerStatus.Success : LayerStatus.Running;
     }
 
     protected override void Exit(BehaviorTaskContext context, ExitCause cause) =>
         BehaviorLifecycleBrain.Events.Add($"exit:{cause}:{context.Execution}");
 
-    protected override void Feedback(BehaviorTaskContext context, uint kind, ulong value) =>
+    protected override void Feedback(BehaviorTaskContext context, uint kind, ulong value)
+    {
+        _finished = value == FinishValue;
         BehaviorLifecycleBrain.Events.Add($"hook:{kind}:{value}:{context.Execution}");
+    }
 
     internal static bool OwnerWas(Blackboard blackboard, EntityRef entity) =>
         blackboard.TryGet(OwnerKey, out EntityRef owner) && owner.Equals(entity);
