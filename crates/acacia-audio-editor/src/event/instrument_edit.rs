@@ -4,18 +4,26 @@
 
 use std::collections::HashSet;
 
-use acacia_audio::{AudioEventDefinition, EventLayer, Instrument, SelectionMode};
+use acacia_audio::{AudioEventDefinition, EventLayer, Instrument, SelectionMode, Timeline};
 
 use crate::document::Diagnostic;
 
 use super::fields::{
     apply_effect_rows, error, number, parse_fade, parse_layer, parse_send, rows, whole,
 };
+use super::variants::{
+    COMMAND_SET, COMMAND_SET_GLOBAL, COMMAND_START, COMMAND_STOP, NESTED_INHERIT_BUS,
+    NESTED_INHERIT_PARAMETERS, apply_variant_click, apply_variant_text, new_variant,
+};
 
 pub(super) const KIND_SINGLE: &str = "instrument-kind-single";
 pub(super) const KIND_MULTI: &str = "instrument-kind-multi";
 pub(super) const KIND_SCATTERER: &str = "instrument-kind-scatterer";
 pub(super) const KIND_LAYERED: &str = "instrument-kind-layered";
+pub(super) const KIND_NESTED: &str = "instrument-kind-nested";
+pub(super) const KIND_COMMAND: &str = "instrument-kind-command";
+pub(super) const KIND_SNAPSHOT: &str = "instrument-kind-snapshot";
+pub(super) const KIND_PROGRAMMER: &str = "instrument-kind-programmer";
 pub(super) const SELECT_RANDOM: &str = "instrument-selection-random";
 pub(super) const SELECT_SEQUENTIAL: &str = "instrument-selection-sequential";
 pub(super) const SELECT_SHUFFLE: &str = "instrument-selection-shuffle";
@@ -67,6 +75,10 @@ pub(super) fn holds_voices(instrument: &Instrument) -> bool {
 /// cannot show, it never rewrites.
 pub(super) fn converts(instrument: &Instrument) -> bool {
     holds_voices(instrument)
+        || matches!(
+            instrument,
+            Instrument::Nested { .. } | Instrument::Command { .. } | Instrument::Snapshot { .. }
+        )
 }
 
 /// What the panel says about an instrument it only shows.
@@ -93,12 +105,52 @@ fn clips_of(instrument: &Instrument) -> Vec<String> {
     }
 }
 
+/// Refuse an instrument without voices for an event that holds what only voices
+/// carry, as the runtime would when it loads the event.
+fn refuse_voiceless(event: &AudioEventDefinition, kind: &str) -> Result<(), Diagnostic> {
+    let carries = !event.effects.is_empty()
+        || !event.sends.is_empty()
+        || !event.modulators.is_empty()
+        || event.timeline != Timeline::default();
+    if carries {
+        return Err(error(
+            "instrument",
+            format!(
+                "A {kind} instrument holds no voices; clear this event's sends, effects, modulators and timeline first."
+            ),
+        ));
+    }
+    Ok(())
+}
+
+/// The instrument of a kind without clips that `target` chooses, when it does.
+fn variant_target(target: &str) -> Option<&'static str> {
+    match target {
+        KIND_NESTED => Some("nested"),
+        KIND_COMMAND => Some("command"),
+        KIND_SNAPSHOT => Some("snapshot"),
+        KIND_PROGRAMMER => Some("programmer"),
+        _ => None,
+    }
+}
+
 fn convert(event: &mut AudioEventDefinition, target: &str) -> Result<(), Diagnostic> {
     if let Some(note) = read_only_note(&event.instrument) {
         return Err(error("instrument", note));
     }
-    let clips = clips_of(&event.instrument);
     let same = instrument_kind(&event.instrument);
+    if let Some(kind) = variant_target(target) {
+        if kind != same {
+            if kind != "programmer" {
+                refuse_voiceless(event, kind)?;
+            }
+            if let Some(instrument) = new_variant(event, kind) {
+                event.instrument = instrument;
+            }
+        }
+        return Ok(());
+    }
+    let clips = clips_of(&event.instrument);
     event.instrument = match target {
         KIND_SINGLE if same != "single" => Instrument::Single {
             clip: clips.into_iter().next().unwrap_or_default(),
@@ -148,11 +200,18 @@ fn set_selection(event: &mut AudioEventDefinition, mode: SelectionMode) -> Resul
 /// The press of a button.
 pub(super) fn apply_click(event: &mut AudioEventDefinition, id: &str) -> Result<(), Diagnostic> {
     match id {
-        KIND_SINGLE | KIND_MULTI | KIND_SCATTERER | KIND_LAYERED => convert(event, id),
+        KIND_SINGLE | KIND_MULTI | KIND_SCATTERER | KIND_LAYERED | KIND_NESTED | KIND_COMMAND
+        | KIND_SNAPSHOT | KIND_PROGRAMMER => convert(event, id),
         SELECT_RANDOM => set_selection(event, SelectionMode::Random),
         SELECT_SEQUENTIAL => set_selection(event, SelectionMode::Sequential),
         SELECT_SHUFFLE => set_selection(event, SelectionMode::Shuffle),
         SELECT_NO_REPEAT => set_selection(event, SelectionMode::RandomNoRepeat),
+        NESTED_INHERIT_PARAMETERS
+        | NESTED_INHERIT_BUS
+        | COMMAND_START
+        | COMMAND_STOP
+        | COMMAND_SET
+        | COMMAND_SET_GLOBAL => apply_variant_click(event, id),
         _ => Ok(()),
     }
 }
@@ -268,7 +327,7 @@ pub(super) fn apply_text(
             Ok(())
         }
         EFFECTS => apply_effect_rows("effects", &mut event.effects, text),
-        _ => Ok(()),
+        _ => apply_variant_text(&mut event.instrument, id, text),
     }
 }
 

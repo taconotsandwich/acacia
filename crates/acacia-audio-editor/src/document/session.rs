@@ -157,7 +157,7 @@ impl DocumentSession {
             self.diagnostics.clear();
             return Ok(true);
         };
-        self.diagnostics = diagnose(&self.data_type, &draft);
+        self.diagnostics = diagnose(&self.data_type, path, &draft);
         if self.diagnostics.iter().any(Diagnostic::is_error) {
             return Ok(false);
         }

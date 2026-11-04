@@ -209,9 +209,27 @@ impl DocumentDeck {
         if self.pending || self.stale_chrome {
             self.present(gui);
         }
+        self.poll_panel(gui);
         if let Ok(mut properties) = window.properties_mut() {
             properties.has_unsaved_changes = self.is_dirty();
         }
+    }
+
+    fn poll_panel<T: EditorWindow>(&mut self, gui: &EditorGui<T>) {
+        let news = self
+            .mounted
+            .as_mut()
+            .and_then(|mounted| mounted.panel.poll());
+        let Some((id, text)) = news else {
+            return;
+        };
+        let Some(presentation) = self.presentation(gui) else {
+            return;
+        };
+        if let Ok(Some(element)) = presentation.find_element(id) {
+            let _ = presentation.set_text(element, &text);
+        }
+        let _ = gui.request_repaint();
     }
 
     fn sync(&mut self) {

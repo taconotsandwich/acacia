@@ -15,12 +15,12 @@ mod session;
 mod source_panel;
 mod stage;
 
-pub(crate) use check::document_check;
 pub use check::{
     DOCUMENT_CHECKS, Diagnostic, DocumentCheck, MIXER_SETTINGS_PATH, Severity,
     asset_reference_diagnostics, bus_reference_diagnostics, parse_document, parse_valid,
     project_bus_names,
 };
+pub(crate) use check::{checked_path, document_check};
 pub use deck::{CHROME_ACTIONS, DocumentDeck};
 pub use host::{FieldEdit, UndoGroup};
 pub(crate) use panel::audio_panel;

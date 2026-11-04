@@ -6,6 +6,8 @@ use acacia_ui::UiDocumentStore;
 
 #[path = "audio_event/instrument.rs"]
 mod instrument;
+#[path = "audio_event/variants.rs"]
+mod variants;
 
 const STATUS: &str = "audio-doc-status";
 const DIAGNOSTICS: &str = "audio-doc-diagnostics";
@@ -117,12 +119,9 @@ impl Author for Documents {
             }
             let title = self.shown("audio-doc-title");
             self.click(NEXT_PANEL);
-            let start = std::time::Instant::now();
             self.settle("the next panel shows", |editor| {
                 editor.has(landmark)
-                    || start.elapsed() > std::time::Duration::from_millis(200)
-                        && editor.has(NEXT_PANEL)
-                        && editor.shown("audio-doc-title") == title
+                    || editor.has(NEXT_PANEL) && editor.shown("audio-doc-title") != title
             });
         }
         panic!("no panel of this document has {landmark}");

@@ -35,6 +35,13 @@ pub trait AudioPanel {
     /// Handle an action of an element the registration lists. The deck shows
     /// an error returned here as a diagnostic, and the window stays usable.
     fn action(&mut self, host: &mut PanelHost<'_>, action: UiAction<'_>) -> Result<(), String>;
+
+    /// What work of the panel's that runs apart from the window has to say:
+    /// the element to show it on, and the text. The deck asks on every update
+    /// and sets only that element, so a field being typed into keeps its text.
+    fn poll(&mut self) -> Option<(&'static str, String)> {
+        None
+    }
 }
 
 /// One panel, as [`audio_panel!`] registers it.

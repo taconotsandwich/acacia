@@ -2,6 +2,7 @@
 //! data types it knows with [`document_check!`]; a session runs every check of
 //! its data type on the text it is about to write.
 
+use std::cell::RefCell;
 use std::collections::HashSet;
 use std::fmt;
 
@@ -95,8 +96,19 @@ macro_rules! document_check {
 }
 pub(crate) use document_check;
 
-/// Every finding of the checks of `data_type` on `text`.
-pub(super) fn diagnose(data_type: &str, text: &str) -> Vec<Diagnostic> {
+thread_local! {
+    static CHECKED_PATH: RefCell<String> = const { RefCell::new(String::new()) };
+}
+
+/// The project path of the document whose checks are running, for a check that
+/// must know where a document stands among the documents it refers to.
+pub(crate) fn checked_path() -> String {
+    CHECKED_PATH.with_borrow(Clone::clone)
+}
+
+/// Every finding of the checks of `data_type` on `text`, the document at `path`.
+pub(super) fn diagnose(data_type: &str, path: &str, text: &str) -> Vec<Diagnostic> {
+    CHECKED_PATH.with_borrow_mut(|checked| path.clone_into(checked));
     DOCUMENT_CHECKS
         .iter()
         .filter(|check| check.data_type == data_type)

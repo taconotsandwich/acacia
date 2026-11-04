@@ -1,64 +1,141 @@
 <html>
+  <head>
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
+      .event-scroll { flex-grow: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+      .event-body { display: flex; flex-direction: column; flex-shrink: 0; padding: 4px; gap: 2px; }
+      .event-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
+      .event-part { display: flex; flex-direction: column; flex-shrink: 0; gap: 2px; }
+      .event-text { width: 100%; flex-shrink: 0; white-space: pre-wrap; }
+    </style>
+  </head>
   <body>
-    <div id="audio-event-instrument">
-      <div id="audio-doc-chrome">
-        <label id="audio-doc-title"></label>
-        <label id="audio-doc-status"></label>
-        <button id="audio-doc-save">Save</button>
-        <button id="audio-doc-reload">Reload</button>
-        <button id="audio-doc-undo">Undo</button>
-        <button id="audio-doc-redo">Redo</button>
-        <button id="audio-doc-next-panel">Next Panel</button>
-        <button id="audio-doc-close">Close</button>
-        <label id="audio-doc-diagnostics"></label>
+    <div id="audio-event-instrument" class="event-scroll">
+      <div class="event-body">
+        <div id="audio-doc-chrome" class="event-row">
+          <label id="audio-doc-title"></label>
+          <label id="audio-doc-status"></label>
+          <button id="audio-doc-save">Save</button>
+          <button id="audio-doc-reload">Reload</button>
+          <button id="audio-doc-undo">Undo</button>
+          <button id="audio-doc-redo">Redo</button>
+          <button id="audio-doc-next-panel">Next Panel</button>
+          <button id="audio-doc-close">Close</button>
+          <label id="audio-doc-diagnostics" class="event-text"></label>
+        </div>
+        <label>Instrument</label>
+        <label id="instrument-kind"></label>
+        <label id="instrument-note" class="event-text"></label>
+        <label id="instrument-restriction" class="event-text"></label>
+        <div class="event-row">
+          <button id="instrument-kind-single">Single</button>
+          <button id="instrument-kind-multi">Multi</button>
+          <button id="instrument-kind-scatterer">Scatterer</button>
+          <button id="instrument-kind-layered">Layered</button>
+          <button id="instrument-kind-nested">Nested</button>
+          <button id="instrument-kind-command">Command</button>
+          <button id="instrument-kind-snapshot">Snapshot</button>
+          <button id="instrument-kind-programmer">Programmer</button>
+        </div>
+        <div id="instrument-part-clips" class="event-part">
+          <label>Clips, one per line</label>
+          <textarea id="instrument-clips"></textarea>
+        </div>
+        <div id="instrument-part-selection" class="event-part">
+          <label>Selection</label>
+          <label id="instrument-selection"></label>
+          <div class="event-row">
+            <button id="instrument-selection-random">Random</button>
+            <button id="instrument-selection-sequential">Sequential</button>
+            <button id="instrument-selection-shuffle">Shuffle</button>
+            <button id="instrument-selection-no-repeat">Random, No Repeat</button>
+          </div>
+        </div>
+        <div id="instrument-part-scatter" class="event-part">
+          <label>Interval Seconds, Least</label>
+          <input id="scatter-min" />
+          <label>Interval Seconds, Most</label>
+          <input id="scatter-max" />
+          <label>Spread</label>
+          <input id="scatter-spread" />
+          <label>Count</label>
+          <input id="scatter-count" />
+        </div>
+        <div id="instrument-part-layers" class="event-part">
+          <label>Layers, one per line: reference, volume=1, rate=1; or event reference</label>
+          <textarea id="instrument-layers"></textarea>
+        </div>
+        <div id="instrument-part-nested" class="event-part">
+          <label>Event</label>
+          <input id="nested-event" />
+          <label>Parameter Overrides: name=value, name=value</label>
+          <input id="nested-parameters" />
+          <label id="nested-inherits"></label>
+          <div class="event-row">
+            <button id="nested-inherit-parameters">Inherit Parameters</button>
+            <button id="nested-inherit-bus">Inherit Bus</button>
+          </div>
+        </div>
+        <div id="instrument-part-command" class="event-part">
+          <label>Command</label>
+          <label id="command-kind"></label>
+          <div class="event-row">
+            <button id="command-start">Start Event</button>
+            <button id="command-stop">Stop Event</button>
+            <button id="command-set">Set Parameter</button>
+            <button id="command-set-global">Set Global Parameter</button>
+          </div>
+          <div id="command-part-event" class="event-part">
+            <label>Event</label>
+            <input id="command-event" />
+          </div>
+          <div id="command-part-parameter" class="event-part">
+            <label>Parameter</label>
+            <input id="command-parameter" />
+            <label>Value</label>
+            <input id="command-value" />
+          </div>
+          <div id="command-part-fade" class="event-part">
+            <label>Fade: seconds, shape</label>
+            <input id="command-fade" />
+          </div>
+          <div id="command-part-parameters" class="event-part">
+            <label>Parameter Overrides: name=value, name=value</label>
+            <input id="command-parameters" />
+          </div>
+        </div>
+        <div id="instrument-part-snapshot" class="event-part">
+          <label>Snapshot</label>
+          <input id="snapshot-reference" />
+          <label>Duration Seconds, empty holds until stopped</label>
+          <input id="snapshot-duration" />
+        </div>
+        <div id="instrument-part-programmer" class="event-part">
+          <label>Request Name</label>
+          <input id="programmer-name" />
+          <label>Audition With, empty leaves the request unanswered</label>
+          <input id="programmer-preview-clip" />
+          <div class="event-row">
+            <button id="programmer-preview">Audition</button>
+            <button id="programmer-stop">Stop</button>
+          </div>
+          <label id="programmer-status" class="event-text"></label>
+        </div>
+        <label>Fade In: seconds, shape</label>
+        <input id="instrument-fade-in" />
+        <label>Fade Out: seconds, shape</label>
+        <input id="instrument-fade-out" />
+        <label>Bus</label>
+        <input id="instrument-bus" />
+        <div id="instrument-part-voice" class="event-part">
+          <label>Sends, one per line: bus id=level, pre</label>
+          <textarea id="instrument-sends"></textarea>
+          <label>Voice Effects, one per line: kind, bypass, parameter=value</label>
+          <textarea id="instrument-effects"></textarea>
+        </div>
+        <label>Depends On</label>
+        <label id="instrument-dependencies" class="event-text"></label>
       </div>
-      <label>Instrument</label>
-      <label id="instrument-kind"></label>
-      <label id="instrument-note"></label>
-      <button id="instrument-kind-single">Single</button>
-      <button id="instrument-kind-multi">Multi</button>
-      <button id="instrument-kind-scatterer">Scatterer</button>
-      <button id="instrument-kind-layered">Layered</button>
-      <div id="instrument-part-clips">
-        <label>Clips, one per line</label>
-        <textarea id="instrument-clips"></textarea>
-      </div>
-      <div id="instrument-part-selection">
-        <label>Selection</label>
-        <label id="instrument-selection"></label>
-        <button id="instrument-selection-random">Random</button>
-        <button id="instrument-selection-sequential">Sequential</button>
-        <button id="instrument-selection-shuffle">Shuffle</button>
-        <button id="instrument-selection-no-repeat">Random, No Repeat</button>
-      </div>
-      <div id="instrument-part-scatter">
-        <label>Interval Seconds, Least</label>
-        <input id="scatter-min" />
-        <label>Interval Seconds, Most</label>
-        <input id="scatter-max" />
-        <label>Spread</label>
-        <input id="scatter-spread" />
-        <label>Count</label>
-        <input id="scatter-count" />
-      </div>
-      <div id="instrument-part-layers">
-        <label>Layers, one per line: reference, volume=1, rate=1; or event reference</label>
-        <textarea id="instrument-layers"></textarea>
-      </div>
-      <label>Fade In: seconds, shape</label>
-      <input id="instrument-fade-in" />
-      <label>Fade Out: seconds, shape</label>
-      <input id="instrument-fade-out" />
-      <label>Bus</label>
-      <input id="instrument-bus" />
-      <div id="instrument-part-voice">
-        <label>Sends, one per line: bus id=level, pre</label>
-        <textarea id="instrument-sends"></textarea>
-        <label>Voice Effects, one per line: kind, bypass, parameter=value</label>
-        <textarea id="instrument-effects"></textarea>
-      </div>
-      <label>Depends On</label>
-      <label id="instrument-dependencies"></label>
     </div>
   </body>
 </html>

@@ -208,7 +208,7 @@ fn stopping_an_instance_ends_its_voice_in_the_engine() {
     });
     let event = Arc::new(parse(&text));
     let id = {
-        let mut events = stage.app.world.resource_mut::<AudioEvents>();
+        let events = stage.app.world.resource_mut::<AudioEvents>();
         let id = events.create(event).unwrap();
         events.start(id, Quantization::Immediate).unwrap();
         id
