@@ -41,6 +41,15 @@ public sealed class AudioBankTests
     }
 
     [Fact]
+    public void LanguageDocumentsAreNamedByTheNativeBankKind()
+    {
+        Assert.Equal((byte)4, (byte)AudioBankAssetKind.LanguageVariants);
+        var bank = new AudioBank(1);
+        Assert.Throws<InvalidOperationException>(() => bank.Asset<AudioLanguageVariantsAsset>("line"));
+        Assert.Throws<InvalidOperationException>(() => bank.Insert("line", new AudioLanguageVariantsAsset(AssetId.New(), ulong.MaxValue)));
+    }
+
+    [Fact]
     public void BankOperationsReportUnavailableRuntimeThroughTheNativeBindings()
     {
         Assert.Throws<InvalidOperationException>(() => AudioMemory.FromRuntime());

@@ -2,7 +2,7 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 
-public enum AudioBankAssetKind : byte { Clip, Event, SourceGraph, Snapshot }
+public enum AudioBankAssetKind : byte { Clip, Event, SourceGraph, Snapshot, LanguageVariants }
 
 public enum AudioCodec : byte { Wav, Vorbis, Opus, Flac, Qoa, Mp3 }
 
@@ -131,6 +131,7 @@ public readonly record struct AudioBank(ulong Id)
             AudioEventAsset audioEvent => audioEvent.Handle,
             AudioSourceGraphAsset graph => graph.Handle,
             AudioSnapshotAsset snapshot => snapshot.Handle,
+            AudioLanguageVariantsAsset language => language.Handle,
             _ => throw new ArgumentException("Asset is not an audio bank asset.", nameof(asset)),
         };
         byte[] utf8 = AudioBanks.Name(name);
@@ -146,6 +147,7 @@ public readonly record struct AudioBank(ulong Id)
             : typeof(T) == typeof(AudioEventAsset) ? AudioBankAssetKind.Event
             : typeof(T) == typeof(AudioSourceGraphAsset) ? AudioBankAssetKind.SourceGraph
             : typeof(T) == typeof(AudioSnapshotAsset) ? AudioBankAssetKind.Snapshot
+            : typeof(T) == typeof(AudioLanguageVariantsAsset) ? AudioBankAssetKind.LanguageVariants
             : throw new ArgumentException("Type is not an audio bank asset.");
         byte[] utf8 = AudioBanks.Name(name);
         byte* bytes = stackalloc byte[16];
@@ -161,6 +163,7 @@ public readonly record struct AudioBank(ulong Id)
                 AudioBankAssetKind.Event => new AudioEventAsset(id, handle),
                 AudioBankAssetKind.SourceGraph => new AudioSourceGraphAsset(id, handle),
                 AudioBankAssetKind.Snapshot => new AudioSnapshotAsset(id, handle),
+                AudioBankAssetKind.LanguageVariants => new AudioLanguageVariantsAsset(id, handle),
                 _ => throw new InvalidOperationException("Unknown bank asset kind."),
             };
             return new AssetHandle<T>(AssetRef<T>.From(id), handle, (T)value);
