@@ -135,7 +135,10 @@ class AcaciaWebBridge {
   }
 
   prepareCStringArray(name, param, dotPtr, args, dotHeap) {
-    const count = param.lengthParam === null ? 0 : Number(args[param.lengthParam]);
+    if (param.lengthParam === null) {
+      throw new Error(`Acacia web bridge has no length for the C string array passed to ${name}`);
+    }
+    const count = Number(args[param.lengthParam]);
     if (dotPtr === 0 || count === 0) {
       return { kind: "none", rustArg: 0 };
     }

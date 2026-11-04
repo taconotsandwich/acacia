@@ -397,6 +397,46 @@ assert(rustResponseFreed === 1, "Rust response was freed");
         run_js_module(&script);
     }
 
+    #[test]
+    fn a_c_string_array_without_a_length_fails_instead_of_passing_nothing() {
+        let model = ApiModel::load_str(
+            r#"
+[[types]]
+name = "u8"
+kind = "primitive"
+
+[[functions]]
+name = "acacia_shape"
+returns = "void"
+params = [{ name = "names", type = "*const *const u8" }]
+"#,
+        )
+        .unwrap();
+        let mut script = emit_web_bridge_js(&model);
+        script.push_str(
+            r#"
+const rust = {
+  memory: { buffer: new ArrayBuffer(4096) },
+  acacia_web_bridge_alloc() { return 512; },
+  acacia_web_bridge_free() {},
+  acacia_shape() {},
+};
+const bridge = installAcaciaWebBridge(rust);
+const managed = new Uint8Array(4096);
+for (const pointer of [64, 0]) {
+  let message = `the call with ${pointer} succeeded`;
+  try {
+    bridge.invoke('acacia_shape', () => managed, () => 0, () => {}, [pointer]);
+  } catch (error) {
+    message = error.message;
+  }
+  if (!message.includes('C string array') || !message.includes('acacia_shape')) throw new Error(message);
+}
+"#,
+        );
+        run_js_module(&script);
+    }
+
     fn js_function_spec<'a>(js: &'a str, symbol: &str) -> &'a str {
         let start = js
             .find(&format!("\"{symbol}\""))
