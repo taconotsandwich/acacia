@@ -42,6 +42,32 @@ public readonly record struct AudioGraphValue
         }));
 }
 
+public enum AudioModalMaterial { Metal, Wood, Glass, Stone }
+
+/// <summary>One decaying sine: frequency in Hz, seconds to fall 60 dB, and the amplitude a full strike gives it.</summary>
+public readonly record struct AudioModalMode(float Frequency, float Decay, float Gain);
+
+public readonly record struct AudioModalOptions
+{
+    public AudioModalOptions() { }
+    public AudioModalMaterial Material { get; init; } = AudioModalMaterial.Metal;
+    public float FundamentalHz { get; init; } = 440f;
+    /// <summary>Replaces the material's preset when not empty; frequencies are then in Hz.</summary>
+    public IReadOnlyList<AudioModalMode>? Modes { get; init; }
+}
+
+public readonly record struct AudioWindOptions
+{
+    public AudioWindOptions() { }
+    public uint Seed { get; init; } = 0x9E37_79B9;
+    public float Speed { get; init; } = 0.5f;
+    public float Intensity { get; init; } = 1f;
+    public float LowHz { get; init; } = 200f;
+    public float HighHz { get; init; } = 4000f;
+    public float Q { get; init; } = 1f;
+    public float Turbulence { get; init; } = 0.3f;
+}
+
 public readonly record struct AudioGraphPin(uint Node, string Pin)
 {
     internal Dictionary<string, object> ToValue() => AudioSourceGraphNode.Table(("node", Node), ("pin", Pin));
@@ -70,6 +96,25 @@ public sealed class AudioSourceGraphNode
         _ = o.ToNative();
         return new(Table(("type", "oscillator"), ("options", Table(
             ("waveform", o.Waveform.ToString().ToLowerInvariant()), ("frequency", o.Frequency), ("noise_seed", o.NoiseSeed)))));
+    }
+
+    public static AudioSourceGraphNode Wind(AudioWindOptions? options = null)
+    {
+        var o = options ?? new AudioWindOptions();
+        return new(Table(("type", "wind"), ("options", Table(
+            ("seed", o.Seed), ("speed", o.Speed), ("intensity", o.Intensity), ("low_hz", o.LowHz),
+            ("high_hz", o.HighHz), ("q", o.Q), ("turbulence", o.Turbulence)))));
+    }
+
+    public static AudioSourceGraphNode Modal(AudioModalOptions? options = null)
+    {
+        var o = options ?? new AudioModalOptions();
+        EnumGuards.ThrowIfUndefined(o.Material, nameof(o.Material));
+        var value = Table(("material", o.Material.ToString().ToLowerInvariant()), ("fundamental_hz", o.FundamentalHz));
+        if (o.Modes is { Count: > 0 } modes)
+            value.Add("modes", modes.Select(mode => (object)Table(
+                ("frequency", mode.Frequency), ("decay", mode.Decay), ("gain", mode.Gain))).ToArray());
+        return new(Table(("type", "modal"), ("options", value)));
     }
 
     public static AudioSourceGraphNode Clip(string clip, ushort channels, bool looping = false, bool autoplay = true) =>

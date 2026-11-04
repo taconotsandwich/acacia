@@ -284,8 +284,8 @@ pub use session::{
 pub use source_graph::{
     AudioPlayable, GraphComposition, GraphConnection, GraphError, GraphInterfacePin, GraphLayout,
     GraphMath, GraphNodeLayout, GraphOutput, GraphPin, GraphPreset, GraphReplacementState,
-    GraphSignal, GraphValue, SourceGraph, SourceGraphDefinition, SourceGraphNode,
-    SourceGraphNodeKind, SourceGraphOptions,
+    GraphSignal, GraphValue, MAX_MODAL_MODES, ModalMaterial, ModalMode, ModalOptions, SourceGraph,
+    SourceGraphDefinition, SourceGraphNode, SourceGraphNodeKind, SourceGraphOptions, WindOptions,
 };
 pub use spatial::PreparedAttenuation;
 pub use spatial::listeners::{
