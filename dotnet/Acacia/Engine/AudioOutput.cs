@@ -191,6 +191,29 @@ public static unsafe partial class Audio
             AudioInterop.Check(NativeMethods.acacia_audio_output_set_secondary_volume((IntPtr)data, bytes.Length, volumeDb), "Audio secondary output volume failed");
     }
 
+    /// <summary>Ranks positioned voices on exactly this bus by priority and then age. Those over <paramref name="maxObjects"/> fold through the fallback; the rest keep their spatializer. No backend passes objects to the operating system.</summary>
+    public static void SetAudioObjects(string bus, uint maxObjects, bool hrtfFallback = false)
+    {
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(bus, nameof(bus));
+        fixed (byte* data = bytes)
+            AudioInterop.Check(NativeMethods.acacia_audio_output_set_objects((IntPtr)data, bytes.Length, maxObjects, hrtfFallback ? (byte)1 : (byte)0), "Audio objects configuration failed");
+    }
+
+    /// <summary>Stops ranking audio objects. The next update returns every folded voice to the default spatializer.</summary>
+    public static void ClearAudioObjects() =>
+        AudioInterop.Check(NativeMethods.acacia_audio_output_clear_objects(), "Audio objects clear failed");
+
+    /// <summary>The voices kept as objects and folded by the last update.</summary>
+    public static (uint Objects, uint Folded) AudioObjectCounts
+    {
+        get
+        {
+            uint objects, folded;
+            AudioInterop.Check(NativeMethods.acacia_audio_output_object_counts((IntPtr)(&objects), (IntPtr)(&folded)), "Audio object counts read failed");
+            return (objects, folded);
+        }
+    }
+
     private static string ReadOutputText(OutputTextReader reader) =>
         AudioInterop.ReadText(0, (_, buffer, capacity) => reader(buffer, capacity));
 }

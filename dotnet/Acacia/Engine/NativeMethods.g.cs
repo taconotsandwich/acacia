@@ -15959,6 +15959,78 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Rank positioned voices on exactly this bus by priority and then age. Those over max_objects fold through the fallback, 0 panning or 1 HRTF; the rest keep their spatializer. No backend passes objects to the operating system.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_output_set_objects")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_output_set_objects_native(IntPtr bus, int bus_len, uint max_objects, byte fallback);
+
+    internal static StatusCode acacia_audio_output_set_objects(IntPtr bus, int bus_len, uint max_objects, byte fallback)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_output_set_objects_native(bus, bus_len, max_objects, fallback);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_output_set_objects_native(bus, bus_len, max_objects, fallback);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_output_set_objects", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Stop ranking audio objects. The next update returns every folded voice to the default spatializer.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_output_clear_objects")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_output_clear_objects_native();
+
+    internal static StatusCode acacia_audio_output_clear_objects()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_output_clear_objects_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_output_clear_objects_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_output_clear_objects", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>The voices kept as objects and folded by the last update.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_output_object_counts")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_output_object_counts_native(IntPtr objects, IntPtr folded);
+
+    internal static StatusCode acacia_audio_output_object_counts(IntPtr objects, IntPtr folded)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_output_object_counts_native(objects, folded);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_output_object_counts_native(objects, folded);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_output_object_counts", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_processor_register_dsp")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_processor_register_dsp_native(IntPtr name, int name_len, IntPtr descriptor, IntPtr @out);

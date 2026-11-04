@@ -5,6 +5,9 @@ use crate::*;
 #[path = "analyzers.rs"]
 mod analyzers;
 mod attenuation;
+#[cfg(feature = "dimension-3d")]
+#[path = "audio_objects.rs"]
+mod audio_objects;
 #[path = "bus_graph_state.rs"]
 mod bus_graph_state;
 #[path = "checkpoint.rs"]

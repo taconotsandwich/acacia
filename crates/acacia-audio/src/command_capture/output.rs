@@ -1,21 +1,41 @@
 use serde::{Deserialize, Serialize};
 
 use super::super::graph_replay::ReplayContext;
+use super::super::spatializers::{BorrowedSpatializers, RecordedSpatializers};
 use crate::command::OutputCommand;
-use crate::{AudioCommand, AudioError};
+use crate::{AudioCommand, AudioError, VoiceId};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]
-pub enum Recorded {}
+pub enum Recorded<S = RecordedSpatializers> {
+    SetVoiceSpatializer {
+        voice_id: VoiceId,
+        spatializer: Option<Box<S>>,
+    },
+}
 
-pub(super) type Borrowed<'a> = Recorded;
+pub(super) type Borrowed<'a> = Recorded<BorrowedSpatializers<'a>>;
 
+/// A spatializer that cannot save its state has no recipe, as at voice start.
 pub(super) fn capture(command: &OutputCommand) -> Option<Borrowed<'_>> {
-    match *command {}
+    match command {
+        OutputCommand::SetVoiceSpatializer {
+            voice_id,
+            spatializer,
+        } => Some(Recorded::SetVoiceSpatializer {
+            voice_id: *voice_id,
+            spatializer: match spatializer {
+                Some(prepared) => Some(Box::new(BorrowedSpatializers::capture(prepared)?)),
+                None => None,
+            },
+        }),
+    }
 }
 
 pub(super) fn kind(command: &OutputCommand) -> &'static str {
-    match *command {}
+    match command {
+        OutputCommand::SetVoiceSpatializer { .. } => "set_voice_spatializer",
+    }
 }
 
 impl Recorded {
@@ -23,8 +43,18 @@ impl Recorded {
         self,
         _layout: &crate::SpeakerLayout,
         _rate: u32,
-        _context: &mut ReplayContext,
+        context: &mut ReplayContext,
     ) -> Result<AudioCommand, AudioError> {
-        match self {}
+        match self {
+            Self::SetVoiceSpatializer {
+                voice_id,
+                spatializer,
+            } => Ok(AudioCommand::Output(OutputCommand::SetVoiceSpatializer {
+                voice_id,
+                spatializer: spatializer
+                    .map(|recorded| recorded.prepare(&context.graphs.memory))
+                    .transpose()?,
+            })),
+        }
     }
 }

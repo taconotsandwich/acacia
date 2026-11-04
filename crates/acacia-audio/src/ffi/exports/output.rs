@@ -1,5 +1,6 @@
-use acacia_scripting_core::abi::{self, In};
+use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::report;
+use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::{
     FfiAudioSpeakerLayout, StatusCode, error_buffer::set_last_error, ffi::access::write_world,
 };
@@ -7,8 +8,8 @@ use acacia_scripting_core::{
 use crate::ffi::voice::with_audio_state_mut;
 use crate::ffi::{channels, status_from_audio_error, value};
 use crate::{
-    AmbisonicOrder, AudioBackend, AudioError, AudioMixer, AudioState, ChannelMixMatrix,
-    SecondaryOutputConfig,
+    AmbisonicOrder, AudioBackend, AudioError, AudioMixer, AudioObjectConfig, AudioState,
+    ChannelMixMatrix, SecondaryOutputConfig, Spatializer,
 };
 
 fn with_state_and_mixer(
@@ -119,6 +120,75 @@ pub unsafe extern "C" fn acacia_audio_output_set_secondary_volume(
     with_audio_state_mut(|state| state.set_secondary_output_volume(name, volume_db))
 }
 
+/// Rank positioned voices on a bus and fold those over `max_objects` through a
+/// fallback: 0 is panning, 1 is HRTF.
+///
+/// # Safety
+///
+/// `bus` must point to `bus_len` readable UTF-8 bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_output_set_objects(
+    bus: *const u8,
+    bus_len: i32,
+    max_objects: u32,
+    fallback: u8,
+) -> StatusCode {
+    // SAFETY: the caller passes `bus` as readable for `bus_len` bytes, as
+    // this export's contract states.
+    let bus = match value::name("bus", unsafe { abi::utf8(bus, bus_len) }) {
+        Ok(bus) => bus,
+        Err(status) => return status,
+    };
+    let fallback = match fallback {
+        0 => Spatializer::Panning,
+        1 => Spatializer::Hrtf,
+        _ => return value::invalid("unknown audio object fallback"),
+    };
+    let config = AudioObjectConfig {
+        bus: bus.to_owned(),
+        max_objects,
+        fallback,
+    };
+    with_state_and_mixer(|state, mixer| state.set_audio_objects(mixer, &config))
+}
+
+/// Stop ranking. The next update returns every folded voice.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_output_clear_objects() -> StatusCode {
+    with_audio_state_mut(|state| {
+        state.clear_audio_objects();
+        Ok(())
+    })
+}
+
+/// The voices kept as objects and folded by the last update.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_output_object_counts(
+    objects: Out<'_, u32>,
+    folded: Out<'_, u32>,
+) -> StatusCode {
+    if objects.is_null() {
+        return report("objects", ArgError::Null { len: None });
+    }
+    if folded.is_null() {
+        return report("folded", ArgError::Null { len: None });
+    }
+    let counts = read_resource::<AudioState, _>(|state| {
+        (
+            state.audio_objects().len() as u32,
+            state.folded_audio_objects().count() as u32,
+        )
+    });
+    match counts {
+        Ok((kept, dropped)) => {
+            objects.write(kept);
+            folded.write(dropped);
+            StatusCode::Ok
+        }
+        Err(status) => status,
+    }
+}
+
 /// Copies the matrix gains into the caller's buffer, or writes nothing.
 ///
 /// # Safety
@@ -197,14 +267,19 @@ pub unsafe extern "C" fn acacia_audio_output_soundfield_decoding_matrix(
 macro_rules! with_output_exports {
     ($($exports:tt)*) => {
         use output::{
-            acacia_audio_output_close_secondary, acacia_audio_output_open_secondary,
+            acacia_audio_output_clear_objects, acacia_audio_output_close_secondary,
+            acacia_audio_output_object_counts, acacia_audio_output_open_secondary,
+            acacia_audio_output_set_objects,
             acacia_audio_output_set_secondary_volume,
             acacia_audio_output_soundfield_decoding_matrix,
             acacia_audio_output_soundfield_encoding_matrix,
         };
         synth::with_synth_exports! {
+            acacia_audio_output_clear_objects,
             acacia_audio_output_close_secondary,
+            acacia_audio_output_object_counts,
             acacia_audio_output_open_secondary,
+            acacia_audio_output_set_objects,
             acacia_audio_output_set_secondary_volume,
             acacia_audio_output_soundfield_decoding_matrix,
             acacia_audio_output_soundfield_encoding_matrix,

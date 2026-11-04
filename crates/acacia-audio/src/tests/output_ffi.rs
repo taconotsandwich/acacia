@@ -59,6 +59,50 @@ fn a_secondary_output_crosses_the_c_abi() {
 }
 
 #[test]
+fn audio_objects_cross_the_c_abi() {
+    let mut app = app();
+    let bus = b"Music";
+    let set = |max_objects: u32, fallback: u8| {
+        // SAFETY: `bus` is a live slice of `bus.len()` readable bytes.
+        unsafe {
+            acacia_audio_output_set_objects(bus.as_ptr(), bus.len() as i32, max_objects, fallback)
+        }
+    };
+    enter_world(&mut app.world, |scope| {
+        assert_eq!(set(4, 2), StatusCode::InvalidArgument);
+        assert_eq!(set(0, 0), StatusCode::InvalidArgument);
+        assert_eq!(set(4, 0), StatusCode::Ok);
+        let max_objects = scope.with_mut(|world| {
+            world
+                .resource::<AudioState>()
+                .audio_object_config()
+                .unwrap()
+                .max_objects
+        });
+        assert_eq!(max_objects, 4);
+        let (mut objects, mut folded) = (9, 9);
+        assert_eq!(
+            acacia_audio_output_object_counts(Out::from(&mut objects), Out::from(&mut folded)),
+            StatusCode::Ok
+        );
+        assert_eq!((objects, folded), (0, 0));
+        assert_eq!(
+            acacia_audio_output_object_counts(Out::null(), Out::from(&mut folded)),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_audio_output_clear_objects(), StatusCode::Ok);
+        let cleared = scope.with_mut(|world| {
+            world
+                .resource::<AudioState>()
+                .audio_object_config()
+                .is_none()
+        });
+        assert!(cleared);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
 fn soundfield_matrices_cross_the_c_abi() {
     let mut encoded = vec![0.0; 16];
     // SAFETY: `encoded` holds the 16 writable floats claimed.

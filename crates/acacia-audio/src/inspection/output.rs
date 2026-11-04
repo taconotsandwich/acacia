@@ -1,10 +1,21 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{AudioEvents, AudioMixer, AudioState, BeatClock, BusId};
+use crate::{AudioEvents, AudioMixer, AudioState, BeatClock, BusId, Spatializer, VoiceId};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OutputInspection {
     pub secondaries: Vec<SecondaryOutputInspection>,
+    pub objects: Option<AudioObjectInspection>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AudioObjectInspection {
+    pub bus: String,
+    pub max_objects: u32,
+    pub fallback: Spatializer,
+    pub objects: Vec<VoiceId>,
+    pub folded: Vec<VoiceId>,
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -52,5 +63,18 @@ pub(super) fn capture(
             }
         })
         .collect();
-    (!secondaries.is_empty()).then_some(OutputInspection { secondaries })
+    let objects = audio
+        .audio_object_config()
+        .map(|config| AudioObjectInspection {
+            bus: config.bus.clone(),
+            max_objects: config.max_objects,
+            fallback: config.fallback,
+            objects: audio.audio_objects().to_vec(),
+            folded: audio.folded_audio_objects().collect(),
+            error: audio.audio_objects_error().map(str::to_owned),
+        });
+    (!secondaries.is_empty() || objects.is_some()).then_some(OutputInspection {
+        secondaries,
+        objects,
+    })
 }

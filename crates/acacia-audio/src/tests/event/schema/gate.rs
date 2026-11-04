@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use super::*;
-use crate::{AudioConfig, AudioObjectConfig, AudioState};
+use crate::{AudioConfig, AudioState};
 
 fn automated(target: AutomationTarget) -> AudioEventDefinition {
     let mut definition = match target {
@@ -65,14 +65,4 @@ fn create_still_accepts_ungated_definitions() {
             sequence: None,
         })))
         .unwrap();
-}
-
-#[test]
-fn settings_types_refuse_by_name_until_their_runtime_lands() {
-    for (feature, result) in [(
-        "audio objects",
-        AudioObjectConfig::require_runtime_support(),
-    )] {
-        assert_invalid(result, feature);
-    }
 }

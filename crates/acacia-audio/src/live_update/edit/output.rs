@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{AudioLiveContext, AudioLiveEditResult};
-use crate::{AudioError, SecondaryOutputConfig};
+use crate::{AudioError, AudioObjectConfig, SecondaryOutputConfig};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
@@ -9,6 +9,8 @@ pub enum OutputLiveEdit {
     OpenSecondary { config: SecondaryOutputConfig },
     CloseSecondary { name: String },
     SecondaryVolume { name: String, volume_db: f32 },
+    SetObjects { config: AudioObjectConfig },
+    ClearObjects,
 }
 
 impl OutputLiveEdit {
@@ -33,6 +35,10 @@ impl OutputLiveEdit {
                     .audio
                     .set_secondary_output_volume(name, *volume_db)?;
             }
+            Self::SetObjects { config } => {
+                context.audio.set_audio_objects(context.mixer, config)?;
+            }
+            Self::ClearObjects => context.audio.clear_audio_objects(),
         }
         Ok(AudioLiveEditResult::Accepted)
     }

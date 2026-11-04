@@ -1,15 +1,27 @@
+use crate::PreparedSpatializers;
+
 #[derive(Debug)]
-pub enum OutputCommand {}
+pub enum OutputCommand {
+    /// Replace a voice's spatializer. `None` selects the mixer's own renderer.
+    SetVoiceSpatializer {
+        voice_id: crate::VoiceId,
+        spatializer: Option<Box<PreparedSpatializers>>,
+    },
+}
 
 impl OutputCommand {
     pub(super) fn route_delivery(
         &mut self,
         _queue: crate::voice::monitor::delivery::DeliveryQueue,
     ) {
-        match *self {}
+        match self {
+            Self::SetVoiceSpatializer { .. } => {}
+        }
     }
 
     pub(super) fn report_retired(&self, _state: crate::PlaybackState, _sample: u64) {
-        match *self {}
+        match self {
+            Self::SetVoiceSpatializer { .. } => {}
+        }
     }
 }
