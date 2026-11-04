@@ -2,9 +2,12 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use glam::{Quat, Vec3};
 
-use crate::{TweenClip, TweenError, TweenHandle, TweenSettings, TweenTarget, TweenType, runtime};
+use crate::{
+    TweenError, TweenHandle, TweenSettings, TweenTarget, TweenType, clip::ClipContent, runtime,
+    runtime::definition::PreparedNode,
+};
 
-/// Immediate playback conveniences over the same immutable clip definitions.
+/// Immediate playback conveniences over the same definitions clips prepare.
 pub struct Tween;
 
 impl Tween {
@@ -47,7 +50,8 @@ impl Tween {
         duration: f64,
         settings: TweenSettings,
     ) -> Result<TweenHandle, TweenError> {
-        TweenClip::to(target, to, duration, settings)?.play(world)
+        let content = ClipContent::animation(target, None, to, duration, &settings)?;
+        runtime::play_node(world, PreparedNode::leaf(content, settings, duration))
     }
     pub fn position(
         world: &mut World,

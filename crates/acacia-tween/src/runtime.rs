@@ -13,7 +13,7 @@ use crate::{
 };
 
 mod admission;
-pub(crate) use admission::play;
+pub(crate) use admission::{play, play_node};
 mod advancement;
 pub(crate) use advancement::run_manual;
 mod capture;

@@ -58,6 +58,31 @@ pub(crate) enum ClipContent {
     },
 }
 
+impl ClipContent {
+    pub(crate) fn animation<T: TweenType>(
+        target: TweenTarget<T>,
+        from: Option<TweenValue>,
+        to: T,
+        duration: f64,
+        settings: &TweenSettings,
+    ) -> Result<Self, TweenError> {
+        validate_time(duration)?;
+        settings.validate(duration)?;
+        let to = to
+            .into_value()
+            .validated()
+            .ok_or(TweenError::InvalidValue)?;
+        Ok(Self::To {
+            target: target.binding,
+            kind: T::KIND,
+            from,
+            to,
+            duration,
+            effect: None,
+        })
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct ClipNode {
     pub content: ClipContent,
@@ -84,7 +109,7 @@ impl TweenClip {
             .map_err(|error| *error)
     }
     pub fn play(&self, world: &mut World) -> Result<crate::handle::TweenHandle, TweenError> {
-        self.play_with(world, &crate::bindings::TweenBindings::new())
+        self.play_with(world, crate::bindings::TweenBindings::empty())
     }
 
     pub fn play_with(
@@ -124,23 +149,8 @@ impl TweenClip {
         duration: f64,
         settings: TweenSettings,
     ) -> Result<Self, TweenError> {
-        validate_time(duration)?;
-        settings.validate(duration)?;
-        let to = to
-            .into_value()
-            .validated()
-            .ok_or(TweenError::InvalidValue)?;
-        Ok(Self::new(
-            ClipContent::To {
-                target: target.binding,
-                kind: T::KIND,
-                from,
-                to,
-                duration,
-                effect: None,
-            },
-            settings,
-        ))
+        let content = ClipContent::animation(target, from, to, duration, &settings)?;
+        Ok(Self::new(content, settings))
     }
 
     pub fn delay(duration: f64) -> Result<Self, TweenError> {

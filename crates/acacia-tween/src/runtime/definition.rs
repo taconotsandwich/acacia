@@ -3,7 +3,20 @@ use crate::{
     TweenError, TweenSettings,
     clip::{ClipContent, TweenClip},
 };
-use std::sync::Arc;
+use std::{ops::Deref, sync::Arc};
+
+/// Child node indices. Leaves have none, so starting one allocates nothing here.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct ChildIndices(Option<Arc<[usize]>>);
+
+impl Deref for ChildIndices {
+    type Target = [usize];
+
+    #[inline]
+    fn deref(&self) -> &[usize] {
+        self.0.as_deref().unwrap_or(&[])
+    }
+}
 
 #[derive(Debug)]
 pub(crate) struct PreparedNode {
@@ -12,11 +25,29 @@ pub(crate) struct PreparedNode {
     pub parent: Option<usize>,
     pub at: f64,
     pub duration: f64,
-    pub children: Arc<[usize]>,
+    pub children: ChildIndices,
     pub subtree_end: usize,
     pub depth: u8,
     pub has_callbacks: bool,
     pub warp: Option<Arc<TimeWarp>>,
+}
+
+impl PreparedNode {
+    /// A one-node definition for a start nothing will replay.
+    pub(crate) fn leaf(content: ClipContent, settings: TweenSettings, duration: f64) -> Self {
+        Self {
+            content,
+            settings,
+            parent: None,
+            at: 0.,
+            duration,
+            children: ChildIndices::default(),
+            subtree_end: 1,
+            depth: 0,
+            has_callbacks: false,
+            warp: None,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -99,7 +130,7 @@ fn append(
         at,
         duration,
         depth,
-        children: Arc::from([]),
+        children: ChildIndices::default(),
         subtree_end: 0,
         has_callbacks: matches!(clip.node.content, ClipContent::Callback(_)),
         warp,
@@ -111,7 +142,7 @@ fn append(
             nodes[index].has_callbacks |= nodes[child].has_callbacks;
             indices.push(child);
         }
-        nodes[index].children = indices.into();
+        nodes[index].children = ChildIndices(Some(indices.into()));
     }
     nodes[index].subtree_end = nodes.len();
     Ok(index)

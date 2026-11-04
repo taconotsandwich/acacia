@@ -28,6 +28,12 @@ impl TweenBindings {
         Self::default()
     }
 
+    /// Shared by plays that bind nothing, so they need not build maps to say so.
+    pub(crate) fn empty() -> &'static Self {
+        static EMPTY: std::sync::OnceLock<TweenBindings> = std::sync::OnceLock::new();
+        EMPTY.get_or_init(Self::default)
+    }
+
     pub fn bind_target<T: TweenType>(
         &mut self,
         name: impl Into<Arc<str>>,

@@ -50,7 +50,7 @@ pub(super) struct Node {
     pub duration: f64,
     pub first_start: f64,
     pub content: NodeContent,
-    pub children: Arc<[usize]>,
+    pub children: super::definition::ChildIndices,
     pub has_callbacks: bool,
     pub subtree_end: usize,
     pub offsets: Vec<GroupOffset>,
@@ -106,12 +106,12 @@ pub(super) struct Playback {
 impl Playback {
     pub fn compile(
         world: &World,
-        clip: &TweenClip,
+        templates: &[super::definition::PreparedNode],
         bindings: &TweenBindings,
         sequence: u64,
         storage: &mut super::storage::Storage,
     ) -> Result<Self, TweenError> {
-        Self::compile_storage(world, clip, bindings, sequence, false, storage)
+        Self::compile_storage(world, templates, bindings, sequence, false, storage)
     }
 
     pub(super) fn compile_mode(
@@ -123,7 +123,7 @@ impl Playback {
     ) -> Result<Self, TweenError> {
         Self::compile_storage(
             world,
-            clip,
+            &clip.prepared()?.nodes,
             bindings,
             sequence,
             preview,
@@ -133,14 +133,13 @@ impl Playback {
 
     fn compile_storage(
         world: &World,
-        clip: &TweenClip,
+        templates: &[super::definition::PreparedNode],
         bindings: &TweenBindings,
         sequence: u64,
         preview: bool,
         storage: &mut super::storage::Storage,
     ) -> Result<Self, TweenError> {
         measure_stage!(Instantiation);
-        let prepared = clip.prepared()?;
         let super::storage::Storage {
             nodes,
             completion_backup,
@@ -149,8 +148,8 @@ impl Playback {
             capture_order,
             ordered_writes,
         } = storage;
-        nodes.reserve(prepared.nodes.len());
-        for template in &prepared.nodes {
+        nodes.reserve(templates.len());
+        for template in templates {
             nodes.push(instantiate_node(world, template, bindings, preview)?);
         }
         super::capture::prepare_offsets(nodes);
@@ -203,7 +202,7 @@ impl Playback {
             callback_position: 0.0,
             callbacks_started: false,
             paused: false,
-            time_scale: clip.settings().time_scale,
+            time_scale: templates[0].settings.time_scale,
             sequence,
             has_world_targets,
             has_warps,

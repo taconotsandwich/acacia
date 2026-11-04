@@ -1,4 +1,6 @@
-use super::{ExternalPending, Playback, TweenRuntime, playback, preview, session};
+use super::{
+    ExternalPending, Playback, TweenRuntime, definition::PreparedNode, playback, preview, session,
+};
 use crate::{
     TweenBindings, TweenClip, TweenError, TweenHandle,
     id::{SlotId, TweenId},
@@ -16,20 +18,39 @@ pub(crate) fn play(
     clip: &TweenClip,
     bindings: &TweenBindings,
 ) -> Result<TweenHandle, TweenError> {
+    prepare_admission(world)?;
+    admit_nodes(world, &clip.prepared()?.nodes, bindings)
+}
+
+pub(crate) fn play_node(world: &mut World, node: PreparedNode) -> Result<TweenHandle, TweenError> {
+    prepare_admission(world)?;
+    admit_nodes(world, core::slice::from_ref(&node), TweenBindings::empty())
+}
+
+fn prepare_admission(world: &mut World) -> Result<(), TweenError> {
     session::ensure_creation_allowed(world)?;
     preview::collect_abandoned(world);
     crate::TweenPlugin::ensure_initialized(world)?;
-    let live = runtime(world);
-    if !live.playbacks.has_space() {
-        return Err(TweenError::CapacityExceeded);
+    if runtime(world).playbacks.has_space() {
+        Ok(())
+    } else {
+        Err(TweenError::CapacityExceeded)
     }
-    let count = clip.prepared()?.nodes.len();
+}
+
+fn admit_nodes(
+    world: &mut World,
+    templates: &[PreparedNode],
+    bindings: &TweenBindings,
+) -> Result<TweenHandle, TweenError> {
+    let live = runtime(world);
+    let count = templates.len();
     if live.live_nodes + count > live.limits.timeline_nodes as usize {
         return Err(TweenError::CapacityExceeded);
     }
     let sequence = live.sequence;
     let mut storage = live.storage.take(count);
-    let mut playback = match Playback::compile(world, clip, bindings, sequence, &mut storage) {
+    let mut playback = match Playback::compile(world, templates, bindings, sequence, &mut storage) {
         Ok(playback) => playback,
         Err(error) => {
             runtime(world).storage.restore(storage);
@@ -60,8 +81,7 @@ pub(crate) fn play(
     live.live_callback_nodes += outputs + markers;
     let queues = live.provision();
     live.ownership.insert(id, &playback);
-    live.domain_order
-        .insert(id, clip.settings().clock, clip.settings().update_phase);
+    live.domain_order.insert(id, playback.clock, playback.phase);
     let allocated = live
         .playbacks
         .insert(playback)
