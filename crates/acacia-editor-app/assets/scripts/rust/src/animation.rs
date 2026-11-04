@@ -14,6 +14,8 @@ mod clip;
 mod editing;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 mod montage;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+mod motion_database;
 mod presentation;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 mod retarget;
@@ -40,6 +42,8 @@ pub struct Animation {
     clip: clip::ClipPlayback,
     #[cfg(feature = "editor-package-acacia-animation3d")]
     montage: montage::MontagePanel,
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    motion_database: motion_database::MotionDatabasePanel,
     /// The create row stays folded away: this panel can be 184 pixels tall, and
     /// the lanes need that room more often than the row does.
     new_open: bool,
@@ -55,6 +59,7 @@ impl Animation {
         {
             self.retarget.cancel();
             self.montage.cancel();
+            self.motion_database.cancel();
         }
         let active = self.capture.take().is_some();
         self.editing.cancel(&session.read().snapshot) || active
@@ -136,6 +141,7 @@ impl Animation {
         {
             clip::reference_field(event, session)
                 .or_else(|| retarget::reference_field(event, session))
+                .or_else(|| motion_database::reference_field(event, session))
         }
         #[cfg(not(feature = "editor-package-acacia-animation3d"))]
         {
@@ -165,6 +171,10 @@ impl Animation {
         }
         #[cfg(feature = "editor-package-acacia-animation3d")]
         if let Some(result) = self.montage.handle(event, session) {
+            return Some(result);
+        }
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        if let Some(result) = self.motion_database.handle(event, session) {
             return Some(result);
         }
         if !event.authored_id().starts_with("animation-") {

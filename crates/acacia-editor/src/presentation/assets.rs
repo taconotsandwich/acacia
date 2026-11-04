@@ -23,7 +23,7 @@ pub fn asset_kind_icon(kind: &str) -> &'static str {
     match kind {
         // Harvested AcaciaData / ScriptableObject-style data assets (the registry
         // id, or a never-built game file inferred from its extension).
-        "acacia.asset.data" | "acaciadata" => "circle-stack",
+        "acacia.asset.data" | "acaciadata" | "acacia.animation3d.motiondatabase" => "circle-stack",
         // 2D image-family assets: textures, sprites, atlases, raw images.
         "acacia.image.texture"
         | "acacia.render2d.sprite"

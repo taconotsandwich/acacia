@@ -8,6 +8,8 @@ pub mod build;
 pub mod clip_preview;
 pub mod montage;
 #[cfg(feature = "editor-package-acacia-animation3d")]
+pub mod motion_database;
+#[cfg(feature = "editor-package-acacia-animation3d")]
 pub mod retarget;
 mod views;
 pub use views::AssetBrowserView;

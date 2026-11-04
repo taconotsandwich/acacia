@@ -6,6 +6,8 @@ mod clip_preview;
 mod keys;
 #[path = "animation/montage.rs"]
 mod montage;
+#[path = "animation/motion_database.rs"]
+mod motion_database;
 #[path = "animation/retarget.rs"]
 mod retarget;
 

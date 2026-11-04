@@ -29,6 +29,7 @@ impl Animation {
             {
                 self.retarget.cancel();
                 self.montage.cancel();
+                self.motion_database.cancel();
             }
             self.document = Some((document, generation));
         }
@@ -37,6 +38,8 @@ impl Animation {
             self.retarget
                 .publish(commands, document, snapshot, collections);
             self.montage
+                .publish(commands, document, snapshot, collections);
+            self.motion_database
                 .publish(commands, document, snapshot, collections);
             super::clip::publish(commands, document, snapshot, collections);
         }
@@ -242,7 +245,9 @@ fn style(commands: &mut impl SetStyle, element: UiElementId, name: &str, value: 
 fn authoring_open(snapshot: &EditorPanelSnapshot) -> bool {
     #[cfg(feature = "editor-package-acacia-animation3d")]
     {
-        snapshot.retarget_panel.is_some() || snapshot.montage_panel.is_some()
+        snapshot.retarget_panel.is_some()
+            || snapshot.montage_panel.is_some()
+            || snapshot.motion_database_panel.is_some()
     }
     #[cfg(not(feature = "editor-package-acacia-animation3d"))]
     {

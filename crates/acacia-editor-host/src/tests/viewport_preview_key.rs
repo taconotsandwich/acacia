@@ -38,6 +38,24 @@ fn montage_edits_and_scrubbing_keep_the_orbit_until_another_asset_shows() {
 }
 
 #[test]
+fn motion_database_edits_and_scrubbing_keep_the_orbit_until_another_asset_shows() {
+    let asset_id = AssetId::new();
+    let key = |asset_id, draft_revision, preview_revision| ViewportPreviewKey::MotionDatabase {
+        asset_id,
+        draft_revision,
+        preview_revision,
+    };
+    let opened = key(asset_id, 0, 0);
+    assert!(!opened.preserves_retarget_framing(None));
+    assert!(!opened.preserves_retarget_framing(Some(&ViewportPreviewKey::World)));
+    assert_ne!(key(asset_id, 1, 0), opened);
+    assert_ne!(key(asset_id, 0, 1), opened);
+    assert!(key(asset_id, 1, 0).preserves_retarget_framing(Some(&opened)));
+    assert!(key(asset_id, 0, 1).preserves_retarget_framing(Some(&opened)));
+    assert!(!key(AssetId::new(), 0, 0).preserves_retarget_framing(Some(&opened)));
+}
+
+#[test]
 fn retarget_skeleton_changes_reframe_while_scrubbing_preserves_orbit() {
     let asset_id = AssetId::new();
     let source_skeleton = AssetId::new();

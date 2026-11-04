@@ -77,6 +77,14 @@ mod montage;
 pub(crate) use montage::{
     commit_montage_edit, create_montage_asset, open_montage_source, read_montage_player,
 };
+#[cfg(feature = "editor-package-acacia-animation3d")]
+#[path = "project/motion_database.rs"]
+mod motion_database;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+pub(crate) use motion_database::{
+    check_motion_database, commit_motion_database_edit, create_motion_database_asset,
+    open_motion_database_source, read_motion_database_retarget,
+};
 #[path = "project/asset_create.rs"]
 mod asset_create;
 #[path = "project/asset_document.rs"]

@@ -252,6 +252,40 @@ pub fn evaluate_single_entity_with_outputs(
     );
 }
 
+/// [`evaluate_single_entity_with_outputs`] for an inspector: `debug` records
+/// what the evaluation read, ran and sampled.
+pub fn evaluate_single_entity_recorded(
+    skeleton: &Arc<Skeleton>,
+    graph: &AnimationGraph,
+    animator: &mut Animator3D,
+    targets: AnimationEvalTargets<'_>,
+    options: AnimationEvalOptions<'_>,
+    entity: Entity,
+    debug: &mut AnimatorDebug3D,
+) {
+    let mut scratch = AnimationEntityEvaluationScratch::default();
+    evaluate_single_entity_with_runtime(
+        skeleton,
+        graph,
+        animator,
+        targets,
+        options,
+        entity,
+        AnimationRuntimeInputs {
+            skeleton_id: graph.skeleton_id,
+            physics_world: None,
+            entity_global: None,
+            tag_events: None,
+            motion_match_lod_level: 0,
+            motion_match_lod_config: None,
+            motion_match_async_queries: None,
+            scratch: &mut scratch,
+            prefetch: None,
+            debug: Some(debug),
+        },
+    );
+}
+
 fn evaluate_single_entity_with_runtime(
     shared_skeleton: &Arc<Skeleton>,
     graph: &AnimationGraph,

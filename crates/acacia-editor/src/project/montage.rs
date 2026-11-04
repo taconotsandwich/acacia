@@ -11,7 +11,7 @@ use acacia_animation3d::{AnimationClip3D, RetargetMap, Skeleton};
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::{Asset, AssetId};
 use acacia_import::ProjectImportService;
-use acacia_loader::{AssetServer, DevelopmentCatalog};
+use acacia_loader::AssetServer;
 
 use crate::montage_authoring::{
     MontageAuthoringError, MontageDocument, MontagePlayer, preview_server,
@@ -20,7 +20,7 @@ use crate::state::EditorState;
 
 use super::asset_document::AssetDocument;
 use super::paths::{normalize_asset_stem, open_project_dir_from_state, resolve_asset_source_file};
-use super::retarget::read_imported_bytes;
+use super::retarget::{load_imported, read_imported_bytes};
 use super::{AssetFilesystemOperation, EditorProjectError, import_project_asset};
 
 const DEFAULT_SLOT: &str = "default";
@@ -165,23 +165,13 @@ fn read_imported<T: Asset + serde::de::DeserializeOwned>(
     })
 }
 
-/// The server finds what an asset depends on through its catalogs, so each asset
-/// gets an entry here even though its bytes come straight from the store.
 fn load<T: Asset>(
     server: &mut AssetServer,
     store: &ProjectImportStore,
     target: &ImportTarget,
     id: AssetId,
 ) -> Result<(), MontageAuthoringError> {
-    if server.get_handle::<T>(id).is_none() {
-        let bytes = read_imported_bytes::<T, _>(store, target, id, MontageAuthoringError::Source)?;
-        let mut catalog = DevelopmentCatalog::new();
-        catalog.register(id, T::TYPE_NAME, "project-import", None);
-        server.add_catalog(catalog);
-        server.load_from_bytes::<T>(id, &bytes);
-        server.process_dependencies();
-    }
-    Ok(())
+    load_imported::<T, _>(server, store, target, id, MontageAuthoringError::Source)
 }
 
 /// Journaled like any asset edit, and refused if the source moved on from the

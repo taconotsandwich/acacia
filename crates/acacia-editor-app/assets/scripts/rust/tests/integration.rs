@@ -301,6 +301,9 @@ mod animation;
 #[path = "editor/montage.rs"]
 mod montage;
 
+#[path = "editor/motion_database.rs"]
+mod motion_database;
+
 #[path = "editor/graph.rs"]
 mod graph;
 

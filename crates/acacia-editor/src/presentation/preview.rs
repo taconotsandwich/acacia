@@ -127,6 +127,31 @@ pub fn asset_preview_context(
     }
     #[cfg(feature = "editor-package-acacia-animation3d")]
     if let Some(view) = snapshot
+        .motion_database_panel
+        .as_ref()
+        .filter(|view| view.asset_id.to_string() == snapshot.selected_asset_id)
+    {
+        let renders = cfg!(feature = "editor-package-acacia-rendering3d");
+        let (detail, enabled) = match &view.preview {
+            Ok(preview) => (
+                super::motion_database::preview_status(preview),
+                preview.pose.is_ok(),
+            ),
+            Err(error) => (error.clone(), false),
+        };
+        return (
+            "Motion database preview".into(),
+            detail,
+            if renders {
+                "Scrub in Animation. Drag here to orbit.".into()
+            } else {
+                "Preview rendering requires the rendering3d editor package.".into()
+            },
+            renders && enabled,
+        );
+    }
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    if let Some(view) = snapshot
         .retarget_panel
         .as_ref()
         .filter(|view| view.asset_id.to_string() == snapshot.selected_asset_id)

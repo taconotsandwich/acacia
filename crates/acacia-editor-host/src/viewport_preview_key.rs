@@ -58,6 +58,15 @@ pub enum ViewportPreviewKey {
         draft_revision: u64,
         preview_revision: u64,
     },
+    #[cfg(all(
+        feature = "editor-package-acacia-animation3d",
+        feature = "editor-package-acacia-editor"
+    ))]
+    MotionDatabase {
+        asset_id: acacia_core::AssetId,
+        draft_revision: u64,
+        preview_revision: u64,
+    },
     #[cfg(feature = "editor-package-acacia-ui")]
     UiDocument {
         asset_id: String,
@@ -101,6 +110,13 @@ impl ViewportPreviewKey {
             (
                 Self::Montage { asset_id, .. },
                 Some(Self::Montage {
+                    asset_id: old_asset,
+                    ..
+                }),
+            )
+            | (
+                Self::MotionDatabase { asset_id, .. },
+                Some(Self::MotionDatabase {
                     asset_id: old_asset,
                     ..
                 }),

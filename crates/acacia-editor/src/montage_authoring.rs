@@ -241,7 +241,7 @@ fn render(source: &MontageSource) -> Result<DocumentMut, MontageAuthoringError> 
 }
 
 /// The serializer widens each `f32`, which would write 0.2 as 0.20000000298023224.
-fn shorten_floats(table: &mut Table) {
+pub(crate) fn shorten_floats(table: &mut Table) {
     for (_, item) in table.iter_mut() {
         match item {
             Item::Value(value) => shorten_float(value),
@@ -269,7 +269,7 @@ fn shorten_float(value: &mut Value) {
 
 /// Make `current` say what `next` says, keeping the keys, comments and layout of
 /// everything that stayed. Array entries are matched by position.
-fn merge_table(current: &mut Table, next: &Table) {
+pub(crate) fn merge_table(current: &mut Table, next: &Table) {
     let stale: Vec<String> = current
         .iter()
         .filter(|(key, _)| !next.contains_key(key))

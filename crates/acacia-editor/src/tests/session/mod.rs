@@ -57,6 +57,9 @@ mod jobs_build;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 #[path = "montage_preview.rs"]
 mod montage_preview;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+#[path = "motion_database.rs"]
+mod motion_database;
 #[path = "play.rs"]
 mod play;
 #[path = "play_frames.rs"]

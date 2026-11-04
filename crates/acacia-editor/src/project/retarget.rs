@@ -5,6 +5,7 @@ use acacia_animation3d::{AnimationClip3D, ClipTrackStorage, Skeleton};
 use acacia_asset::{ImportTarget, ProjectImportStore, Sha256Digest};
 use acacia_core::{Asset, AssetId};
 use acacia_import::{ImportOptions, ProjectImportService};
+use acacia_loader::{AssetServer, DevelopmentCatalog};
 
 use crate::EditorTransactionId;
 use crate::retarget_authoring::{
@@ -124,6 +125,27 @@ pub(super) fn read_imported_bytes<T: Asset, E: From<EditorProjectError>>(
         .read_output(target, id)
         .map_err(EditorProjectError::from)?
         .ok_or_else(|| unreadable(format!("asset {id} is unavailable")))
+}
+
+/// Puts an imported asset on a preview's server. The server finds what an asset
+/// depends on through its catalogs, so each asset gets an entry here even though
+/// its bytes come straight from the store.
+pub(super) fn load_imported<T: Asset, E: From<EditorProjectError>>(
+    server: &mut AssetServer,
+    store: &ProjectImportStore,
+    target: &ImportTarget,
+    id: AssetId,
+    unreadable: fn(String) -> E,
+) -> Result<(), E> {
+    if server.get_handle::<T>(id).is_none() {
+        let bytes = read_imported_bytes::<T, E>(store, target, id, unreadable)?;
+        let mut catalog = DevelopmentCatalog::new();
+        catalog.register(id, T::TYPE_NAME, "project-import", None);
+        server.add_catalog(catalog);
+        server.load_from_bytes::<T>(id, &bytes);
+        server.process_dependencies();
+    }
+    Ok(())
 }
 
 fn read_imported<T: Asset + serde::de::DeserializeOwned>(

@@ -11,6 +11,35 @@ pub(super) fn sync(
         feature = "editor-package-acacia-rendering3d"
     ))]
     if let Some(view) = snapshot
+        .motion_database_panel
+        .as_ref()
+        .filter(|view| view.asset_id.to_string() == snapshot.selected_asset_id)
+    {
+        let preview = view.preview.as_ref().ok();
+        let key = ViewportPreviewKey::MotionDatabase {
+            asset_id: view.asset_id,
+            draft_revision: view.revision,
+            preview_revision: preview.map_or(0, |preview| preview.revision),
+        };
+        if preview_content_matches(active_key.as_ref(), &key) {
+            return Ok(Some(false));
+        }
+        let frame = !key.preserves_retarget_framing(active_key.as_ref());
+        renderer.reload_world(&empty_viewport_preview_world("motion-database").world)?;
+        renderer.set_selection(None);
+        #[cfg(feature = "editor-package-acacia-ui")]
+        renderer.set_ui_selection_highlight(None);
+        if let Some(pose) = preview.and_then(|preview| preview.pose.as_ref().ok()) {
+            renderer.show_retarget_pose(pose, frame);
+        }
+        *active_key = Some(key);
+        return Ok(Some(true));
+    }
+    #[cfg(all(
+        feature = "editor-package-acacia-animation3d",
+        feature = "editor-package-acacia-rendering3d"
+    ))]
+    if let Some(view) = snapshot
         .montage_panel
         .as_ref()
         .filter(|view| view.asset_id.to_string() == snapshot.selected_asset_id)
