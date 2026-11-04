@@ -8,6 +8,8 @@ use crate::{
     BusId, Instrument, ListenerState, PlayOptions, StealingMode, VoiceId,
 };
 
+#[path = "emitters.rs"]
+mod emitters;
 #[path = "reflections.rs"]
 mod reflections;
 #[path = "surfaces.rs"]

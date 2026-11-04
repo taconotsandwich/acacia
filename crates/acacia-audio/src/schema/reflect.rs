@@ -63,18 +63,40 @@ pub enum MultiPositionMode {
     MultiSource,
 }
 
-/// One voice heard from several places.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// One voice heard from several places. A scene component on the entity playing
+/// the voice, its positions local to that entity. Scale does not apply.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, acacia_ecs::Component)]
+#[cfg_attr(
+    any(feature = "dimension-2d", feature = "dimension-3d"),
+    derive(acacia_node::NodeComponent),
+    node_component(
+        key = "acacia.audio.MultiPositionEmitter",
+        icon = acacia_node::EditorIcons::SPEAKER_WAVE,
+        category = Audio
+    )
+)]
+#[component(enableable)]
 pub struct MultiPositionEmitter {
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(
+            rename = "Positions",
+            group = crate::spatial::rooms::descriptors::EmitterPositions
+        )
+    )]
     pub positions: Vec<Vec3>,
     #[serde(default)]
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(rename = "Mode")
+    )]
     pub mode: MultiPositionMode,
 }
 
 impl MultiPositionEmitter {
-    /// Fails while the runtime cannot render several positions.
+    /// The runtime renders every position on one voice.
     pub fn require_runtime_support() -> Result<(), AudioError> {
-        crate::event::gate::reflect::multi_position()
+        Ok(())
     }
 
     pub fn validate(&self) -> Result<(), AudioError> {

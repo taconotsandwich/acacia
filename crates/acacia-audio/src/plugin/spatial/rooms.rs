@@ -18,13 +18,15 @@ use super::surfaces::SurfaceMaterials;
 use crate::mixer::AudioMixer;
 use crate::spatial::rooms::descriptors::{
     register_audio_portal_descriptor, register_audio_room_descriptor,
-    register_audio_surface_descriptor,
+    register_audio_surface_descriptor, register_multi_position_emitter_descriptor,
 };
+use crate::spatial::rooms::emitters::VoiceEmitter;
 use crate::spatial::rooms::{ReflectiveRoom, RoomGraph, world_bounds};
+use crate::state::{AudioSourceDomain, AudioSourceKey};
 use crate::{
     AudioError, AudioEventDefinition, AudioEventId, AudioEvents, AudioPortal, AudioRoom,
-    AudioState, AudioSurface, EventState, Fade, Placement, Quantization, ReverbZone,
-    ReverbZoneBounds,
+    AudioState, AudioSurface, EventState, Fade, MultiPositionEmitter, Placement, Quantization,
+    ReverbZone, ReverbZoneBounds, VoiceId,
 };
 
 const TONE_FADE_OUT: Fade = Fade {
@@ -84,10 +86,13 @@ pub(in crate::plugin) fn install_rooms(app: &mut App) {
     app.world.register_component::<AudioRoom>("AudioRoom");
     app.world.register_component::<AudioPortal>("AudioPortal");
     app.world.register_component::<AudioSurface>("AudioSurface");
+    app.world
+        .register_component::<MultiPositionEmitter>("MultiPositionEmitter");
     let registry = app.world.resource_mut::<NodeComponentRegistry>();
     register_audio_room_descriptor(registry);
     register_audio_portal_descriptor(registry);
     register_audio_surface_descriptor(registry);
+    register_multi_position_emitter_descriptor(registry);
     app.add_resource(RoomTones::default());
     app.add_resource(SurfaceMaterials::default());
     app.add_system(Phase::LateUpdate, update_rooms);
@@ -97,6 +102,7 @@ pub(in crate::plugin) fn install_rooms(app: &mut App) {
 fn update_rooms(
     rooms: Query<'_, (Entity, &'static AudioRoom, Pose3D, Pose2D), Active>,
     portals: Query<'_, (&'static AudioPortal, Pose3D, Pose2D), Active>,
+    emitters: EmitterQuery<'_>,
     audio: Option<ResMut<'_, AudioState>>,
     mixer: Option<Res<'_, AudioMixer>>,
     events: Option<ResMut<'_, AudioEvents>>,
@@ -138,6 +144,8 @@ fn update_rooms(
         issues.extend(materials.issues());
     }
 
+    let voice_emitters = voice_emitters(&emitters, &audio, &mut issues);
+    audio.set_voice_emitters(voice_emitters);
     audio.update_room_paths(&graph);
     audio.update_room_reflections(&graph, &reflective, &mut issues);
     let zones = room_zones(&entities, &placed_rooms, mixer.as_deref(), &mut issues);
@@ -153,6 +161,39 @@ fn update_rooms(
         );
     }
     audio.set_room_issues(issues);
+}
+
+type EmitterQuery<'w> = Query<'w, (Entity, &'static MultiPositionEmitter, Pose3D, Pose2D), Active>;
+
+/// Each active emitter in world space, for every voice its entity plays. An
+/// entity with no transform is in world space. An invalid emitter is reported,
+/// and its voices play from where they are.
+fn voice_emitters(
+    emitters: &EmitterQuery<'_>,
+    audio: &AudioState,
+    issues: &mut Vec<String>,
+) -> HashMap<VoiceId, VoiceEmitter> {
+    let mut voices = HashMap::new();
+    for (entity, emitter, pose_3d, pose_2d) in emitters.iter() {
+        let (translation, rotation) = pose_3d
+            .pose()
+            .or_else(|| pose_2d.pose())
+            .unwrap_or((Vec3::ZERO, Quat::IDENTITY));
+        let placed = match VoiceEmitter::placed(emitter, translation, rotation) {
+            Ok(placed) => placed,
+            Err(error) => {
+                issues.push(format!("multi-position emitter: {error}"));
+                continue;
+            }
+        };
+        for domain in [AudioSourceDomain::Source3D, AudioSourceDomain::Source2D] {
+            let key = AudioSourceKey { entity, domain };
+            for voice in audio.tracked_audio_sources.get(&key).unwrap_or_default() {
+                voices.insert(*voice, placed.clone());
+            }
+        }
+    }
+    voices
 }
 
 /// One zone per valid room with a reverb bus. A zone covers only the room, so

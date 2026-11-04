@@ -13,6 +13,8 @@ use crate::{
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub mod descriptors;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+pub(crate) mod emitters;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub(crate) mod reflections;
 mod route;
 

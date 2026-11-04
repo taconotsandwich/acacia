@@ -7,12 +7,16 @@ use crate::{
     AudioCommand,
     command::ReflectCommand,
     mixer::state::{ReflectionLimits, ReflectionStorage},
+    spatial::rooms::emitters::VoiceEmitter,
 };
 use crate::{AudioError, AudioReflectSettings, VoiceId};
 
 #[derive(Default)]
 pub(crate) struct ReflectState {
     settings: AudioReflectSettings,
+    /// Where multi-position emitters place the voices their entities play.
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+    emitters: HashMap<VoiceId, VoiceEmitter>,
     /// What the mixer last accepted for each voice.
     published: HashMap<VoiceId, Box<[VoiceTap]>>,
     /// What the mixer's storage was last built to hold.
@@ -60,6 +64,19 @@ impl AudioState {
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 impl AudioState {
+    /// Takes effect on the next room update.
+    pub(crate) fn set_voice_emitters(&mut self, emitters: HashMap<VoiceId, VoiceEmitter>) {
+        self.lanes.reflect.emitters = emitters;
+    }
+
+    pub(crate) fn voice_emitter(&self, voice: VoiceId) -> Option<&VoiceEmitter> {
+        self.lanes.reflect.emitters.get(&voice)
+    }
+
+    pub(crate) fn has_voice_emitters(&self) -> bool {
+        !self.lanes.reflect.emitters.is_empty()
+    }
+
     /// Whether anything is published, on this runtime, that an update has to
     /// take back.
     pub(crate) fn has_published_taps(&mut self) -> bool {

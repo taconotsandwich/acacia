@@ -113,6 +113,9 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         acacia_audio::spatial::rooms::descriptors::register_audio_room_descriptor(registry);
         acacia_audio::spatial::rooms::descriptors::register_audio_portal_descriptor(registry);
         acacia_audio::spatial::rooms::descriptors::register_audio_surface_descriptor(registry);
+        acacia_audio::spatial::rooms::descriptors::register_multi_position_emitter_descriptor(
+            registry,
+        );
     });
 
     register_owned(

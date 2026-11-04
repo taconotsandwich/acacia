@@ -10,6 +10,8 @@ use crate::{
 };
 use glam::{Quat, Vec3};
 
+#[path = "reflect_emitters.rs"]
+mod emitters;
 #[path = "reflect_taps.rs"]
 mod taps;
 
