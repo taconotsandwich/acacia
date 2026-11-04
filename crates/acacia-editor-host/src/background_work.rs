@@ -82,7 +82,7 @@ impl BackgroundWorkCoordinator {
         &self,
         session: &mut EditorSession,
         render: &RenderCoordinator,
-        request: crate::lighting_bakes::LightingBakeRequest,
+        request: acacia_editor_protocol::routes::LightingBakeAction,
     ) -> Result<EditorJobId, String> {
         self.state
             .borrow_mut()
