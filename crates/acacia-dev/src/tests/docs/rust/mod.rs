@@ -2,28 +2,78 @@ use serde_json::{json, Value};
 
 use super::*;
 
-/// A crate: the root module `demo` (id 0) lists `root_items`, and `items` holds
-/// the rest of the index as `(id, name, crate_id, inner)`.
-fn krate(root_items: &[u32], items: &[(u32, &str, u32, Value)]) -> Crate {
+pub(super) fn no_generics() -> Value {
+    json!({"params": [], "where_predicates": []})
+}
+
+pub(super) fn unit_struct() -> Value {
+    json!({"struct": {"kind": "unit", "generics": no_generics(), "impls": []}})
+}
+
+fn no_header() -> Value {
+    json!({"is_const": false, "is_unsafe": false, "is_async": false, "abi": "Rust"})
+}
+
+pub(super) fn method(has_body: bool) -> Value {
+    json!({"function": {
+        "sig": {"inputs": [], "output": null, "is_c_variadic": false},
+        "generics": no_generics(),
+        "header": no_header(),
+        "has_body": has_body,
+    }})
+}
+
+/// An item with no docs and no span.
+pub(super) fn item(name: &str, inner: &Value) -> Value {
+    json!({
+        "name": name,
+        "crate_id": 0,
+        "span": null,
+        "visibility": "public",
+        "docs": null,
+        "links": {},
+        "inner": inner,
+    })
+}
+
+/// A crate: the root module `name` (id 0) lists `root_items`, and `items` holds
+/// the rest of the index.
+pub(super) fn named_crate(
+    name: &str,
+    root_items: &[u32],
+    items: Vec<(u32, Value)>,
+    paths: &Value,
+) -> Crate {
     let mut index = serde_json::Map::new();
     index.insert(
         "0".to_string(),
-        json!({"name": "demo", "crate_id": 0, "inner": {"module": {"items": root_items}}}),
+        item(name, &json!({"module": {"items": root_items}})),
     );
-    for (id, name, crate_id, inner) in items {
-        index.insert(
-            id.to_string(),
-            json!({"name": name, "crate_id": crate_id, "inner": inner}),
-        );
+    for (id, item) in items {
+        index.insert(id.to_string(), item);
     }
     parse_crate(
-        &json!({"format_version": RUSTDOC_FORMAT_VERSION, "root": 0, "index": index}).to_string(),
+        &json!({"format_version": RUSTDOC_FORMAT_VERSION, "root": 0, "index": index, "paths": paths})
+            .to_string(),
     )
     .unwrap()
 }
 
+/// A crate called `demo`, whose `items` are `(id, name, crate_id, inner)`.
+fn krate(root_items: &[u32], items: &[(u32, &str, u32, Value)]) -> Crate {
+    let items = items
+        .iter()
+        .map(|(id, name, crate_id, inner)| {
+            let mut item = item(name, inner);
+            item["crate_id"] = json!(crate_id);
+            (*id, item)
+        })
+        .collect();
+    named_crate("demo", root_items, items, &json!({}))
+}
+
 fn listed(krate: &Crate) -> Vec<(String, String)> {
-    let mut listed: Vec<_> = crate_entries(krate)
+    let mut listed: Vec<_> = crate_entries(std::slice::from_ref(krate))
         .unwrap()
         .into_iter()
         .map(|entry| (entry.path, entry.page))
@@ -53,24 +103,69 @@ fn a_changed_format_reports_itself() {
 
 #[test]
 fn every_kind_of_public_item_gets_a_page_and_the_rest_do_not() {
+    let unknown = json!({"primitive": "u8"});
     let kinds = [
-        ("Struct", "struct", "struct"),
-        ("Enum", "enum", "enum"),
-        ("Union", "union", "union"),
-        ("Trait", "trait", "trait"),
-        ("Alias", "type_alias", "type_alias"),
-        ("func", "function", "function"),
-        ("CONSTANT", "constant", "constant"),
-        ("STATIC", "static", "static"),
-        ("rules", "macro", "macro"),
-        ("derive", "proc_macro", "macro"),
+        ("Struct", unit_struct(), "struct"),
+        (
+            "Enum",
+            json!({"enum": {"generics": no_generics(), "variants": [], "impls": []}}),
+            "enum",
+        ),
+        (
+            "Union",
+            json!({"union": {"generics": no_generics(), "fields": [], "impls": []}}),
+            "union",
+        ),
+        (
+            "Trait",
+            json!({"trait": {
+                "is_auto": false,
+                "is_unsafe": false,
+                "items": [],
+                "generics": no_generics(),
+                "bounds": [],
+                "implementations": [],
+            }}),
+            "trait",
+        ),
+        (
+            "Alias",
+            json!({"type_alias": {"type": unknown, "generics": no_generics()}}),
+            "type_alias",
+        ),
+        ("func", method(true), "function"),
+        (
+            "CONSTANT",
+            json!({"constant": {"type": unknown, "const": {"expr": "1", "value": null}}}),
+            "constant",
+        ),
+        (
+            "STATIC",
+            json!({"static": {"type": unknown, "is_mutable": false, "is_unsafe": false, "expr": "_"}}),
+            "static",
+        ),
+        ("rules", json!({"macro": "macro_rules! rules {}"}), "macro"),
+        ("derive", json!({"proc_macro": {"kind": "derive"}}), "macro"),
     ];
     let mut items: Vec<_> = kinds
         .iter()
         .zip(1u32..)
-        .map(|((name, tag, _), id)| (id, *name, 0, json!({ *tag: {"x": 1} })))
+        .map(|((name, inner, _), id)| (id, *name, 0, inner.clone()))
         .collect();
-    items.push((100, "Impl", 0, json!({"impl": {"x": 1}})));
+    items.push((
+        100,
+        "Impl",
+        0,
+        json!({"impl": {
+            "generics": no_generics(),
+            "trait": null,
+            "for": unknown,
+            "items": [],
+            "is_negative": false,
+            "is_synthetic": false,
+            "blanket_impl": null,
+        }}),
+    ));
     items.push((101, "Foreign", 0, json!("extern_type")));
     let root: Vec<_> = items.iter().map(|item| item.0).collect();
     let krate = krate(&root, &items);
@@ -95,7 +190,7 @@ fn items_in_public_modules_carry_their_module_path() {
         &[
             (1, "outer", 0, module(&[2])),
             (2, "inner", 0, module(&[3])),
-            (3, "Deep", 0, json!({"struct": {}})),
+            (3, "Deep", 0, unit_struct()),
         ],
     );
     assert_eq!(
@@ -114,7 +209,7 @@ fn a_reexport_lists_an_item_of_a_private_module_at_the_public_path() {
         &[1],
         &[
             (1, "Renamed", 0, reexport(Some(3), "Renamed", false)),
-            (3, "Original", 0, json!({"struct": {}})),
+            (3, "Original", 0, unit_struct()),
         ],
     );
     assert_eq!(
@@ -130,7 +225,7 @@ fn an_item_reachable_twice_is_listed_once_at_its_shortest_path() {
         &[
             (1, "deep", 0, module(&[3])),
             (2, "Item", 0, reexport(Some(3), "Item", false)),
-            (3, "Item", 0, json!({"struct": {}})),
+            (3, "Item", 0, unit_struct()),
         ],
     );
     assert_eq!(
@@ -146,7 +241,7 @@ fn a_glob_of_a_module_lists_its_items_at_the_glob() {
         &[
             (1, "", 0, reexport(Some(2), "private", true)),
             (2, "private", 0, module(&[3])),
-            (3, "Item", 0, json!({"struct": {}})),
+            (3, "Item", 0, unit_struct()),
         ],
     );
     assert_eq!(
@@ -162,7 +257,7 @@ fn a_named_reexport_of_a_module_lists_its_items_under_the_new_name() {
         &[
             (1, "public", 0, reexport(Some(2), "public", false)),
             (2, "private", 0, module(&[3])),
-            (3, "Item", 0, json!({"struct": {}})),
+            (3, "Item", 0, unit_struct()),
         ],
     );
     assert_eq!(
@@ -182,8 +277,13 @@ fn reexports_of_other_crates_and_of_enum_variants_get_no_page() {
             (1, "Foreign", 0, reexport(Some(10), "Foreign", false)),
             (2, "Unresolved", 0, reexport(None, "Unresolved", false)),
             (3, "", 0, reexport(Some(11), "Choice", true)),
-            (10, "Foreign", 7, json!({"struct": {}})),
-            (11, "Choice", 0, json!({"enum": {}})),
+            (10, "Foreign", 7, unit_struct()),
+            (
+                11,
+                "Choice",
+                0,
+                json!({"enum": {"generics": no_generics(), "variants": [], "impls": []}}),
+            ),
         ],
     );
     assert_eq!(listed(&krate), []);
@@ -196,7 +296,7 @@ fn a_module_cycle_ends() {
         &[
             (1, "a", 0, module(&[2, 3])),
             (2, "back", 0, reexport(Some(1), "back", false)),
-            (3, "Item", 0, json!({"struct": {}})),
+            (3, "Item", 0, unit_struct()),
         ],
     );
     assert_eq!(
@@ -210,9 +310,9 @@ fn the_same_name_in_two_modules_gets_two_pages() {
     let krate = krate(
         &[1, 2],
         &[
-            (1, "Descriptor", 0, json!({"struct": {}})),
+            (1, "Descriptor", 0, unit_struct()),
             (2, "api", 0, module(&[3])),
-            (3, "Descriptor", 0, json!({"struct": {}})),
+            (3, "Descriptor", 0, unit_struct()),
         ],
     );
     assert_eq!(
@@ -229,12 +329,71 @@ fn the_same_name_in_two_modules_gets_two_pages() {
 
 #[test]
 fn a_root_that_is_not_a_module_is_an_error() {
-    let index = json!({"0": {"name": "demo", "crate_id": 0, "inner": {"struct": {}}}});
+    let index = json!({"0": item("demo", &unit_struct())});
     let krate = parse_crate(
-        &json!({"format_version": RUSTDOC_FORMAT_VERSION, "root": 0, "index": index}).to_string(),
+        &json!({"format_version": RUSTDOC_FORMAT_VERSION, "root": 0, "index": index, "paths": {}})
+            .to_string(),
     )
     .unwrap();
-    assert!(crate_entries(&krate).is_err());
+    assert!(crate_entries(std::slice::from_ref(&krate)).is_err());
+}
+
+#[test]
+fn a_doc_link_finds_its_target_in_its_crate_and_in_another() {
+    let mut linking = item("Linking", &unit_struct());
+    linking["docs"] = json!(
+        "[`Local`] [`Field`] [`Other`] [`Foreign`] [`Unresolved`] [not_code] [`Named`] \
+               [a](Self::gone) [b](../folder/index.html) [c](https://example.com/d.html)\n\n\
+               [`Named`]: crate::Local"
+    );
+    linking["links"] = json!({
+        "`Local`": 2,
+        "`Field`": 3,
+        "`Other`": 9,
+        "`Foreign`": 10,
+        "crate::Local": 2,
+    });
+    let plain = json!({"plain": {"fields": [3], "has_stripped_fields": false}});
+    let local = json!({"struct": {"kind": plain, "generics": no_generics(), "impls": []}});
+    let demo = named_crate(
+        "demo",
+        &[1, 2],
+        vec![
+            (1, linking),
+            (2, item("Local", &local)),
+            (3, item("x", &json!({"struct_field": {"primitive": "u8"}}))),
+        ],
+        &json!({
+            "9": {"path": ["other", "inner", "Thing"]},
+            "10": {"path": ["std", "vec", "Vec"]},
+        }),
+    );
+    let other = named_crate(
+        "other",
+        &[5],
+        vec![(5, item("Thing", &unit_struct()))],
+        &json!({"5": {"path": ["other", "inner", "Thing"]}}),
+    );
+
+    let entries = crate_entries(&[demo, other]).unwrap();
+    let linking = entries
+        .iter()
+        .find(|entry| entry.name == "Linking")
+        .unwrap();
+    assert_eq!(
+        linking.content.docs,
+        "[`Local`](site-root:/api/rust/demo/struct.Local.html) \
+         [`Field`](site-root:/api/rust/demo/struct.Local.html#field.x) \
+         [`Other`](site-root:/api/rust/other/struct.Thing.html) \
+         `Foreign` \
+         `Unresolved` \
+         [not_code] \
+         [`Named`] \
+         a \
+         b \
+         [c](https://example.com/d.html)\n\n\
+         [`Named`]: site-root:/api/rust/demo/struct.Local.html"
+    );
 }
 
 #[test]

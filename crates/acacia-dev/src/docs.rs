@@ -9,7 +9,7 @@ mod markdown;
 mod pages;
 mod rust;
 
-use std::{path::Path, process::Command};
+use std::{collections::HashMap, path::Path, process::Command};
 
 use crate::cargo_target::cargo_target_dir;
 use crate::dev_tools::PINS;
@@ -113,6 +113,43 @@ struct NameList {
 /// Starts a link to a page of the site, until `pages::render_page` knows how
 /// deep the linking page sits.
 const SITE_ROOT: &str = "site-root:/";
+
+/// A link to a page of the site, or to a member on it. It names the built page,
+/// because mdBook leaves links inside raw HTML as they are.
+fn site_link(page: &str, anchor: Option<&str>) -> String {
+    let built = page.strip_suffix(".md").unwrap_or(page);
+    match anchor {
+        Some(anchor) => format!("{SITE_ROOT}{built}.html#{anchor}"),
+        None => format!("{SITE_ROOT}{built}.html"),
+    }
+}
+
+/// Gives a page's members their anchors. Overloads share a name, so the later
+/// ones take a counter.
+#[derive(Default)]
+struct Anchors(HashMap<String, usize>);
+
+impl Anchors {
+    fn next(&mut self, kind: &str, name: &str) -> String {
+        let name: String = name
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '_' {
+                    c
+                } else {
+                    '-'
+                }
+            })
+            .collect();
+        let anchor = format!("{kind}.{name}");
+        let count = self.0.entry(anchor.clone()).or_default();
+        *count += 1;
+        match *count {
+            1 => anchor,
+            later => format!("{anchor}-{}", later - 1),
+        }
+    }
+}
 
 pub(super) fn docs(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {

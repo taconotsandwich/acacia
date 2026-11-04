@@ -22,7 +22,7 @@ use crate::prediction::seq::InputSeq;
 /// has consumed from this client so far; the client uses it to discard
 /// confirmed inputs and to decide whether reconciliation is needed.
 ///
-/// W6 INTEGRATION NOTE (ServerSnapshot<S> vs ReplicationMessage): W6
+/// W6 INTEGRATION NOTE (`ServerSnapshot<S>` vs ReplicationMessage): W6
 /// shipped a client-side bridge (Option (b) in the W4.5 integration
 /// prompt) at `prediction::bridge::PredictionReplicationBridge<S>`. The
 /// bridge synthesizes a `ServerSnapshot<S>` from the latest applied

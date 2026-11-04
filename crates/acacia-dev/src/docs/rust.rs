@@ -2,15 +2,21 @@
 //! offers, found by walking rustdoc's JSON from the crate root. The crates come
 //! from the facade's manifest, so a crate added to it needs no edit here.
 
+mod members;
+mod model;
+mod signature;
+
 use std::{
     collections::{BTreeMap, HashMap, HashSet, VecDeque},
     path::Path,
 };
 
 use cargo_metadata::{DependencyKind, Metadata, Package};
-use serde::{de::IgnoredAny, Deserialize};
+use serde::Deserialize;
 
-use super::{read_text, run, Content, Entry, Language};
+use self::members::{content, plan_sections, Links, PlannedSection};
+use self::model::{Crate, Inner, Use};
+use super::{read_text, run, site_link, Content, Entry, Language};
 use crate::cargo_inventory::workspace_metadata;
 
 /// The rustdoc JSON format the walk reads. rustdoc may change it with any
@@ -43,14 +49,14 @@ pub(super) fn entries(root: &Path, work: &Path) -> Result<Vec<Entry>, String> {
     }
     run(&mut command, "cargo doc")?;
 
-    let mut entries = Vec::new();
+    let mut parsed = Vec::new();
     for lib in crates.values() {
         let path = target.join("doc").join(format!("{lib}.json"));
         let krate = parse_crate(&read_text(&path)?)
             .map_err(|error| format!("read {}: {error}", path.display()))?;
-        entries.extend(crate_entries(&krate)?);
+        parsed.push(krate);
     }
-    Ok(entries)
+    crate_entries(&parsed)
 }
 
 /// Package names and their library names. Asking the metadata for the library
@@ -88,69 +94,22 @@ fn lib_name(package: &Package) -> Result<String, String> {
         .ok_or_else(|| format!("package {} has no library", package.name))
 }
 
-/// The part of rustdoc's JSON the walk reads.
-#[derive(Debug, Deserialize)]
-struct Crate {
-    root: u32,
-    index: HashMap<u32, Item>,
-}
-
-#[derive(Debug, Deserialize)]
-struct Item {
-    name: Option<String>,
-    crate_id: u32,
-    inner: Inner,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum Inner {
-    Module(Module),
-    Use(Use),
-    Struct(IgnoredAny),
-    Enum(IgnoredAny),
-    Union(IgnoredAny),
-    Trait(IgnoredAny),
-    TypeAlias(IgnoredAny),
-    Function(IgnoredAny),
-    Constant(IgnoredAny),
-    Static(IgnoredAny),
-    Macro(IgnoredAny),
-    ProcMacro(IgnoredAny),
-    // Fields, variants, impls and the rest: everything that lives on the page
-    // of the item it belongs to.
-    #[serde(untagged)]
-    Other(IgnoredAny),
-}
-
-impl Inner {
-    /// The kind of page this item gets, if it gets one.
-    const fn page_kind(&self) -> Option<&'static str> {
-        match self {
-            Self::Struct(_) => Some("struct"),
-            Self::Enum(_) => Some("enum"),
-            Self::Union(_) => Some("union"),
-            Self::Trait(_) => Some("trait"),
-            Self::TypeAlias(_) => Some("type_alias"),
-            Self::Function(_) => Some("function"),
-            Self::Constant(_) => Some("constant"),
-            Self::Static(_) => Some("static"),
-            Self::Macro(_) | Self::ProcMacro(_) => Some("macro"),
-            Self::Module(_) | Self::Use(_) | Self::Other(_) => None,
-        }
+/// The kind of page this item gets, if it gets one.
+const fn page_kind(inner: &Inner) -> Option<&'static str> {
+    match inner {
+        Inner::Struct(_) => Some("struct"),
+        Inner::Enum(_) => Some("enum"),
+        Inner::Union(_) => Some("union"),
+        Inner::Trait(_) => Some("trait"),
+        Inner::TypeAlias(_) => Some("type_alias"),
+        Inner::Function(_) => Some("function"),
+        Inner::Constant { .. } => Some("constant"),
+        Inner::Static(_) => Some("static"),
+        Inner::Macro(_) | Inner::ProcMacro(_) => Some("macro"),
+        // Fields, variants, impls and the rest live on the page of the item
+        // they belong to.
+        _ => None,
     }
-}
-
-#[derive(Debug, Deserialize)]
-struct Module {
-    items: Vec<u32>,
-}
-
-#[derive(Debug, Deserialize)]
-struct Use {
-    id: Option<u32>,
-    name: String,
-    is_glob: bool,
 }
 
 #[derive(Deserialize)]
@@ -216,7 +175,7 @@ impl Walk {
             }
             Inner::Use(target) => self.follow(krate, target, modules),
             inner => {
-                if let (Some(kind), Some(name)) = (inner.page_kind(), &item.name) {
+                if let (Some(kind), Some(name)) = (page_kind(inner), &item.name) {
                     self.add(id, kind, name, modules);
                 }
             }
@@ -238,7 +197,7 @@ impl Walk {
             // their enum's page.
             (_, true) => {}
             (inner, false) => {
-                if let Some(kind) = inner.page_kind() {
+                if let Some(kind) = page_kind(inner) {
                     self.add(id, kind, &target.name, modules);
                 }
             }
@@ -252,7 +211,9 @@ fn joined(modules: &[String], name: &str) -> Vec<String> {
     joined
 }
 
-fn crate_entries(krate: &Crate) -> Result<Vec<Entry>, String> {
+/// A crate's items, once its modules are walked, as `(id, entry)`. The entries
+/// have no content yet.
+fn walked_entries(krate: &Crate) -> Result<Vec<(u32, Entry)>, String> {
     let root = krate.index.get(&krate.root);
     let Some((Inner::Module(_), Some(lib))) = root.map(|item| (&item.inner, &item.name)) else {
         return Err(format!("root item {} is not a named module", krate.root));
@@ -267,7 +228,75 @@ fn crate_entries(krate: &Crate) -> Result<Vec<Entry>, String> {
             walk.visit(krate, id, &modules);
         }
     }
-    Ok(walk.found.values().map(|found| entry(lib, found)).collect())
+    Ok(walk
+        .found
+        .iter()
+        .map(|(id, found)| (*id, entry(lib, found)))
+        .collect())
+}
+
+/// An item's entry and its planned members.
+struct Page {
+    id: u32,
+    entry: Entry,
+    sections: Vec<PlannedSection>,
+}
+
+/// Doc links reach across crates, so every crate's pages and anchors are known
+/// before any doc text is written.
+fn crate_entries(crates: &[Crate]) -> Result<Vec<Entry>, String> {
+    let mut planned = Vec::new();
+    let mut by_path = HashMap::new();
+    for krate in crates {
+        let pages = plan_pages(krate)?;
+        let mut local = HashMap::new();
+        for page in &pages {
+            let url = site_link(&page.entry.page, None);
+            if let Some(summary) = krate.paths.get(&page.id) {
+                by_path.insert(summary.path.join("::"), url.clone());
+            }
+            local.insert(page.id, url);
+            for member in page.sections.iter().flat_map(|section| &section.members) {
+                let url = site_link(&page.entry.page, Some(&member.anchor));
+                local.insert(member.id, url);
+            }
+        }
+        planned.push((krate, pages, local));
+    }
+    let mut entries = Vec::new();
+    for (krate, pages, local) in planned {
+        let links = Links {
+            local: &local,
+            by_path: &by_path,
+            paths: &krate.paths,
+        };
+        for page in pages {
+            let Some(item) = krate.index.get(&page.id) else {
+                continue;
+            };
+            let mut entry = page.entry;
+            entry.content = content(krate, item, &page.sections, &links);
+            entries.push(entry);
+        }
+    }
+    Ok(entries)
+}
+
+fn plan_pages(krate: &Crate) -> Result<Vec<Page>, String> {
+    let mut pages = Vec::new();
+    for (id, entry) in walked_entries(krate)? {
+        let sections = krate
+            .index
+            .get(&id)
+            .map(|item| plan_sections(krate, item))
+            .unwrap_or_default();
+        pages.push(Page {
+            id,
+            entry,
+            sections,
+        });
+    }
+    Ok(pages)
 }
 
 fn entry(lib: &str, found: &Found) -> Entry {
