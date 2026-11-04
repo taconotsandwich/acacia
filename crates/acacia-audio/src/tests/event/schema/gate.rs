@@ -32,15 +32,6 @@ fn single_with(edit: impl FnOnce(&mut Timeline)) -> AudioEventDefinition {
 fn gated() -> Vec<(&'static str, AudioEventDefinition)> {
     vec![
         (
-            "layer crossfade",
-            event(Instrument::Layered {
-                layers: vec![EventLayer {
-                    crossfade: Some(crossfade("Distance")),
-                    ..layer("audio://clip")
-                }],
-            }),
-        ),
-        (
             "virtual behavior",
             single_with(|timeline| timeline.virtualization.behavior = VirtualBehavior::Kill),
         ),

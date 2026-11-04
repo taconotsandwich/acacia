@@ -35,7 +35,7 @@ impl LayerCrossfade {
         } else {
             1.0
         };
-        rise.min(fall).min(1.0)
+        self.shape.sample(f64::from(rise.min(fall))) as f32
     }
 
     pub(super) fn validate(&self) -> Result<(), AudioError> {

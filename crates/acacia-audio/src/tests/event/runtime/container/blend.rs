@@ -420,16 +420,43 @@ fn a_moving_blend_ticks_as_cheaply_as_a_nested_parent() {
 }
 
 #[test]
-fn a_crossfade_with_a_shape_is_refused_until_it_can_play_one() {
+fn a_crossfade_shape_bends_both_fades_and_keeps_their_ends() {
+    for shape in [
+        CurveShape::Linear,
+        CurveShape::Log,
+        CurveShape::Exponential,
+        CurveShape::SCurve,
+        CurveShape::Constant,
+    ] {
+        let mut fades = range(0.25, 0.75, 0.125, 0.25);
+        fades.shape = shape;
+        for (value, progress) in [
+            (0.25, 0.0),
+            (0.28125, 0.25),
+            (0.3125, 0.5),
+            (0.375, 1.0),
+            (0.5, 1.0),
+            (0.6875, 0.25),
+            (0.75, 0.0),
+        ] {
+            let gain = shape.sample(progress) as f32;
+            assert_eq!(fades.gain(value), gain, "{shape:?} at {value}");
+        }
+        assert_eq!(fades.gain(0.2), 0.0, "{shape:?} below the range");
+        assert_eq!(fades.gain(0.8), 0.0, "{shape:?} above the range");
+    }
+}
+
+#[test]
+fn a_shaped_crossfade_plays_at_the_shaped_gain() {
     let mut h = Harness::new(256);
-    let mut crossfade = range(0.0, 1.0, 0.5, 0.0);
+    tone(&mut h, "a", 480_000, A);
+    let mut crossfade = range(0.0, 1.0, 1.0, 0.0);
     crossfade.shape = CurveShape::SCurve;
-    let error = h
-        .events
-        .create(Arc::new(blend(0.0, vec![faded("a", crossfade)])))
-        .unwrap_err();
-    assert!(
-        error.to_string().contains("layer crossfade shape"),
-        "{error}"
-    );
+    let id = begin(&mut h, blend(0.0, vec![faded("a", crossfade)]));
+    h.tick();
+    h.events.set_parameter(id, "mix", 0.25).unwrap();
+    h.tick();
+    assert_eq!(volumes(&h, id), [0.15625]);
+    level(&h.render(64), 0.15625 * A);
 }
