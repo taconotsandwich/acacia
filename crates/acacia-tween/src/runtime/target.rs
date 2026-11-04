@@ -379,13 +379,14 @@ impl ResolvedTarget {
                     .ok_or(TweenOutcome::BindingInvalidated)?,
             );
         }
-        if !world.is_alive(self.entity()) {
-            return Err(TweenOutcome::TargetDestroyed);
+        if self.write_value(world, value).is_some() {
+            return Ok(());
         }
-        if self.write_value(world, value).is_none() {
-            return Err(TweenOutcome::BindingInvalidated);
-        }
-        Ok(())
+        Err(if world.is_alive(self.entity()) {
+            TweenOutcome::BindingInvalidated
+        } else {
+            TweenOutcome::TargetDestroyed
+        })
     }
 
     fn write_value(&self, world: &mut World, value: TweenValue) -> Option<()> {

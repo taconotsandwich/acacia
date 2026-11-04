@@ -14,6 +14,7 @@ pub(super) struct Step {
     pub(super) clock: TweenClock,
     pub(super) phase: TweenUpdatePhase,
     capture: bool,
+    world_targets: bool,
 }
 
 impl Step {
@@ -105,6 +106,7 @@ fn evaluate_domain(world: &mut World, delta: f64, clock: TweenClock, phase: Twee
         let mut offset = 0.0;
         loop {
             let remaining = delta - offset;
+            let mut world_targets = false;
             let boundary = {
                 measure_stage!(Boundaries);
                 runtime
@@ -115,6 +117,7 @@ fn evaluate_domain(world: &mut World, delta: f64, clock: TweenClock, phase: Twee
                         if !p.advances_in(clock, phase) {
                             return None;
                         }
+                        world_targets |= p.has_world_targets;
                         if !p.started {
                             return Some(0.0);
                         }
@@ -141,6 +144,7 @@ fn evaluate_domain(world: &mut World, delta: f64, clock: TweenClock, phase: Twee
                 clock,
                 phase,
                 capture,
+                world_targets,
             };
             measure_count!(boundaries);
             runtime.step(world, step);
@@ -196,11 +200,7 @@ impl TweenRuntime {
     }
 
     fn step(&mut self, world: &mut World, step: Step) {
-        let world_targets = self.ordered.iter().any(|&id| {
-            self.playbacks
-                .get(id)
-                .is_some_and(|p| p.has_world_targets && p.advances_in(step.clock, step.phase))
-        });
+        let world_targets = step.world_targets;
         self.step_sequence = self.step_sequence.wrapping_add(1);
         let ending = self.ordered.iter().any(|&id| {
             self.playbacks.get(id).is_some_and(|p| {
@@ -239,10 +239,7 @@ impl TweenRuntime {
                     && playback.elapsed + step.delta * playback.time_scale >= playback.duration()
                 {
                     self.ownership.release(id, playback);
-                    for node in &mut playback.nodes {
-                        node.end_candidate |= node.owned;
-                        node.owned = false;
-                    }
+                    playback.end_ownership();
                 }
             }
         }
@@ -251,18 +248,19 @@ impl TweenRuntime {
             measure_count!(visited_roots);
             let id = self.ordered[i];
             let epoch = world.structural_epoch();
-            if let Some(outcome) = self.playbacks.get_mut(id).and_then(|p| {
-                p.interruption()
-                    .or_else(|| p.validate_at_epoch(world, epoch).err())
-            }) {
+            let Some(playback) = self.playbacks.get_mut(id) else {
+                continue;
+            };
+            if let Some(outcome) = playback
+                .interruption()
+                .or_else(|| playback.validate_at_epoch(world, epoch).err())
+            {
                 self.retire_scheduled(world, id, outcome, step.at(0.0));
                 continue;
             }
-            let through = self
-                .playbacks
-                .get(id)
-                .filter(|p| p.advances_in(step.clock, step.phase))
-                .map(|p| (p.elapsed + step.delta * p.time_scale).min(p.duration()));
+            let through = playback.advances_in(step.clock, step.phase).then(|| {
+                (playback.elapsed + step.delta * playback.time_scale).min(playback.duration())
+            });
             if let Some(through) = through {
                 if !self.claim(world, id, through, Some(step)) {
                     continue;
@@ -309,10 +307,7 @@ impl TweenRuntime {
             if let Some(outcome) = outcome {
                 if outcome == TweenOutcome::Completed {
                     self.ownership.release(id, playback);
-                    for node in &mut playback.nodes {
-                        node.end_candidate |= node.owned;
-                        node.owned = false;
-                    }
+                    playback.end_ownership();
                     self.retiring.push((id, outcome, retirement_at));
                 } else {
                     self.retire_scheduled(world, id, outcome, retirement_at);

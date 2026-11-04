@@ -26,6 +26,9 @@ impl TweenRuntime {
                 return false;
             }
         }
+        if playback.pending_activations == 0 {
+            return true;
+        }
         let policy = playback.nodes[0].settings.conflict;
         let count = playback.nodes.len();
         for index in 0..count {
@@ -122,11 +125,9 @@ impl TweenRuntime {
             {
                 *saved = baseline;
             }
-            self.playbacks
-                .get_mut(id)
-                .expect("claimant retained")
-                .activation_order
-                .push(index);
+            let playback = self.playbacks.get_mut(id).expect("claimant retained");
+            playback.activation_order.push(index);
+            playback.pending_activations -= 1;
         }
         true
     }
@@ -135,6 +136,9 @@ impl TweenRuntime {
         let Some(playback) = self.playbacks.get(id) else {
             return;
         };
+        if !playback.has_end_candidates {
+            return;
+        }
         let count = playback.nodes.len();
         for index in 0..count {
             let enabled = {

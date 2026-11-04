@@ -91,6 +91,10 @@ pub(super) struct Playback {
     pub has_warps: bool,
     guarded_by_structure: bool,
     checked_at_epoch: Option<u64>,
+    /// Leaves still to claim their targets. Once zero, a step has nothing to activate.
+    pub(super) pending_activations: usize,
+    /// Whether any node has released ownership and may still need its final write.
+    pub(super) has_end_candidates: bool,
 }
 
 impl Playback {
@@ -154,6 +158,10 @@ impl Playback {
             NodeContent::Leaf { target, .. } => target.is_guarded_by_structure(),
             _ => true,
         });
+        let pending_activations = nodes
+            .iter()
+            .filter(|node| !node.activated && matches!(node.content, NodeContent::Leaf { .. }))
+            .count();
         activation_order.reserve(count);
         completion_backup.reserve(count);
         times.resize(count, None);
@@ -188,6 +196,8 @@ impl Playback {
             has_warps,
             guarded_by_structure,
             checked_at_epoch: None,
+            pending_activations,
+            has_end_candidates: false,
         };
         playback.rebuild_captures();
         Ok(playback)
@@ -273,6 +283,15 @@ impl Playback {
         Ok(())
     }
 
+    /// End this root's ownership, leaving each owned node as a final write candidate.
+    pub(super) fn end_ownership(&mut self) {
+        for node in &mut self.nodes {
+            node.end_candidate |= node.owned;
+            node.owned = false;
+        }
+        self.has_end_candidates = true;
+    }
+
     pub fn conflicts(&self, other: &Self) -> bool {
         self.nodes.iter().any(|node| {
             let NodeContent::Leaf { target, .. } = &node.content else {
@@ -290,12 +309,17 @@ impl Playback {
             .capture_order
             .get(self.capture_cursor)
             .map(|event| event.at);
-        let activation = self
-            .nodes
-            .iter()
-            .filter(|node| !node.activated && matches!(node.content, NodeContent::Leaf { .. }))
-            .map(|node| node.first_start)
-            .min_by(f64::total_cmp);
+        let activation = (self.pending_activations != 0)
+            .then(|| {
+                self.nodes
+                    .iter()
+                    .filter(|node| {
+                        !node.activated && matches!(node.content, NodeContent::Leaf { .. })
+                    })
+                    .map(|node| node.first_start)
+                    .min_by(f64::total_cmp)
+            })
+            .flatten();
         capture
             .into_iter()
             .chain(activation)
