@@ -71,6 +71,7 @@ impl TweenRuntime {
             u32::from(matches!(playback.nodes[0].content, NodeContent::Sequence));
         self.live_writes -= playback.write_capacity();
         self.live_outputs -= playback.output_count();
+        self.live_field_writers -= playback.field_writers;
         self.live_callback_nodes -= playback.output_count()
             + playback
                 .nodes

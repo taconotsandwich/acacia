@@ -146,10 +146,7 @@ fn a_new_playback_is_checked_once_without_a_structural_change() {
 }
 
 #[cfg(feature = "measurement")]
-#[test]
-fn rotation_targets_are_checked_on_every_pass() {
-    let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+fn paused_rotation(world: &mut World) -> acacia_core::Entity {
     let entity = world.spawn();
     world.add_component(entity, LocalTransform3D::identity());
     TweenClip::to(
@@ -159,13 +156,56 @@ fn rotation_targets_are_checked_on_every_pass() {
         Default::default(),
     )
     .unwrap()
+    .play(world)
+    .unwrap()
+    .pause(world)
+    .unwrap();
+    entity
+}
+
+#[cfg(feature = "measurement")]
+#[test]
+fn rotation_targets_skip_checks_while_nothing_writes_a_field() {
+    let mut world = World::new();
+    world.register_component::<LocalTransform3D>("Transform");
+    paused_rotation(&mut world);
+    measurement::take();
+    TweenPlugin::advance_manual(&mut world, 0.1).unwrap();
+    assert_eq!(measurement::take().target_checks, 1);
+}
+
+#[cfg(feature = "measurement")]
+#[test]
+fn rotation_targets_are_checked_on_every_pass_while_a_tween_writes_a_field() {
+    let mut world = World::new();
+    world.register_component::<LocalTransform3D>("Transform");
+    let entity = paused_rotation(&mut world);
+    let w = TweenBinding::register_native::<LocalTransform3D>(
+        &mut world,
+        "rotation.w",
+        (core::mem::offset_of!(LocalTransform3D, rotation) + 12) as u32,
+        |value| value.rotation.w,
+        |value, w| value.rotation.w = w,
+    )
+    .unwrap();
+    TweenClip::to(
+        TweenTarget::component(entity, w).unwrap(),
+        1.,
+        10.,
+        TweenSettings {
+            conflict: TweenConflictPolicy::Coexist,
+            ..Default::default()
+        },
+    )
+    .unwrap()
     .play(&mut world)
     .unwrap()
     .pause(&mut world)
     .unwrap();
     measurement::take();
     TweenPlugin::advance_manual(&mut world, 0.1).unwrap();
-    assert_eq!(measurement::take().target_checks, 2);
+    // The field writer itself is numeric, so only its first pass checks it.
+    assert_eq!(measurement::take().target_checks, 3);
 }
 
 #[test]

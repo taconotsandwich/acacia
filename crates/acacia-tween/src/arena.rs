@@ -50,6 +50,7 @@ impl<T> Arena<T> {
         Some(id)
     }
 
+    #[inline(always)]
     fn dense_index(&self, id: SlotId) -> Option<usize> {
         let slot = self.slots.get(id.index as usize)?;
         if slot.generation != id.generation {
@@ -58,10 +59,12 @@ impl<T> Arena<T> {
         slot.dense.map(|index| index as usize)
     }
 
+    #[inline(always)]
     pub fn get(&self, id: SlotId) -> Option<&T> {
         self.data.get(self.dense_index(id)?)
     }
 
+    #[inline(always)]
     pub fn get_mut(&mut self, id: SlotId) -> Option<&mut T> {
         let dense = self.dense_index(id)?;
         self.data.get_mut(dense)

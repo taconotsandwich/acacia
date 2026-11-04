@@ -95,6 +95,7 @@ fn admit_nodes(
     live.live_writes += playback.write_capacity();
     live.live_outputs += outputs;
     live.live_callback_nodes += outputs + markers;
+    live.live_field_writers += playback.field_writers;
     let queues = live.provision();
     live.ownership.insert(&mut playback);
     live.domain_order.insert(id, playback.clock, playback.phase);

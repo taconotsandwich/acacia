@@ -81,6 +81,9 @@ pub struct TweenRuntime {
     live_writes: usize,
     live_callback_nodes: usize,
     live_outputs: usize,
+    live_field_writers: usize,
+    /// Moves each time a tween may have written a named field.
+    field_epoch: u64,
     /// Retirements the event and completion queues can still take without
     /// growing, counted so a play need not look those queues up to check.
     retirement_headroom: usize,
@@ -156,6 +159,8 @@ impl TweenRuntime {
             live_writes: 0,
             live_callback_nodes: 0,
             live_outputs: 0,
+            live_field_writers: 0,
+            field_epoch: 0,
             retirement_headroom: 0,
             installed: false,
             resetting: false,
@@ -664,9 +669,11 @@ pub(crate) fn control(
                 }
             };
             playback.update_snapshot();
+            let fields_written = playback.field_writers != 0;
             if let Some(outcome) = outcome {
                 runtime.retire(world, slot, outcome);
             }
+            runtime.note_field_writes(fields_written);
             runtime.flush_endings();
             Ok(())
         })

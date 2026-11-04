@@ -201,11 +201,11 @@ impl ResolvedTarget {
     }
 
     /// Whether only a structural change (spawn, despawn, or component add or
-    /// remove) can invalidate this target. Tween writes stay finite, so plain
-    /// numeric values hold. Rotations and colors have value invariants an
-    /// overlapping writer can break, and adapters and world-space paths read state
-    /// the structural epoch does not cover. An output's value is only ever a
-    /// validated sample, and no world state can invalidate it.
+    /// remove) can invalidate this target, as long as no writer can break its
+    /// value (see [`Self::is_value_sensitive`]). Tween writes stay finite, so
+    /// values hold. Adapters and world-space paths read state the structural
+    /// epoch does not cover. An output's value is only ever a validated sample,
+    /// and no world state can invalidate it.
     pub(super) fn is_guarded_by_structure(&self) -> bool {
         if let Some(source) = self.source() {
             return source.is_guarded_by_structure();
@@ -215,16 +215,30 @@ impl ResolvedTarget {
         }
         !self.is_world()
             && self.adapter().is_none()
-            && !matches!(
-                self.kind,
-                TweenValueKind::Quaternion | TweenValueKind::Color
-            )
             && matches!(
                 self.binding,
                 TargetBinding::Transform { .. }
                     | TargetBinding::Field { .. }
                     | TargetBinding::Component { .. }
             )
+    }
+
+    /// Whether this value has an invariant beyond being finite, which a tween
+    /// writing only part of it can break: a rotation's length, a color's range.
+    pub(super) fn is_value_sensitive(&self) -> bool {
+        matches!(
+            self.kind,
+            TweenValueKind::Quaternion | TweenValueKind::Color
+        )
+    }
+
+    /// Whether this target writes a named field, which may be part of another
+    /// target's value.
+    pub(super) fn writes_a_field(&self) -> bool {
+        matches!(
+            self.binding,
+            TargetBinding::Field { .. } | TargetBinding::Component { .. }
+        )
     }
 
     pub(super) fn hierarchy_depth(&self, world: &World) -> Result<u32, TweenOutcome> {

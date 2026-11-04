@@ -187,11 +187,12 @@ impl TweenRuntime {
     // targets remain promptly reaped, including when another domain is stepped.
     fn reap_invalid(&mut self, world: &mut World) {
         let epoch = world.structural_epoch();
+        let field_epoch = self.field_epoch;
         for (id, playback) in self.playbacks.iter_mut() {
             measure_count!(maintenance_roots);
             let outcome = playback
                 .interruption()
-                .or_else(|| playback.validate_at_epoch(world, epoch).err());
+                .or_else(|| playback.validate_at_epoch(world, epoch, field_epoch).err());
             if let Some(outcome) = outcome {
                 self.retiring.push((id, outcome, 0.));
             }
@@ -202,6 +203,10 @@ impl TweenRuntime {
     fn step(&mut self, world: &mut World, step: Step) {
         let world_targets = step.world_targets;
         self.step_sequence = self.step_sequence.wrapping_add(1);
+        // Writers retiring during this step still wrote during it, so what they
+        // may have broken gets checked after it too.
+        let fields_written = self.live_field_writers != 0;
+        self.note_field_writes(fields_written);
         let ending = self.ordered.iter().any(|&id| {
             self.playbacks.get(id).is_some_and(|p| {
                 p.advances_in(step.clock, step.phase)
@@ -248,12 +253,13 @@ impl TweenRuntime {
             measure_count!(visited_roots);
             let id = self.ordered[i];
             let epoch = world.structural_epoch();
+            let field_epoch = self.field_epoch;
             let Some(playback) = self.playbacks.get_mut(id) else {
                 continue;
             };
             if let Some(outcome) = playback
                 .interruption()
-                .or_else(|| playback.validate_at_epoch(world, epoch).err())
+                .or_else(|| playback.validate_at_epoch(world, epoch, field_epoch).err())
             {
                 self.retire_scheduled(world, id, outcome, step.at(0.0));
                 continue;
@@ -261,12 +267,19 @@ impl TweenRuntime {
             let through = playback.advances_in(step.clock, step.phase).then(|| {
                 (playback.elapsed + step.delta * playback.time_scale).min(playback.duration())
             });
-            if let Some(through) = through {
+            // Past its activations, an unobserved root has nothing to claim.
+            let claims = playback.pending_activations != 0 || playback.lease.is_some();
+            if let (Some(through), true) = (through, claims) {
                 if !self.claim(world, id, through, Some(step)) {
                     continue;
                 }
             }
-            self.final_writes(id);
+            let Some(playback) = self.playbacks.get_mut(id) else {
+                continue;
+            };
+            if playback.has_end_candidates {
+                self.final_writes(id);
+            }
             let Some(playback) = self.playbacks.get_mut(id) else {
                 continue;
             };
@@ -328,5 +341,11 @@ impl TweenRuntime {
             );
         }
         self.flush_retirements(world);
+        self.note_field_writes(fields_written);
+    }
+
+    #[inline]
+    pub(super) fn note_field_writes(&mut self, written: bool) {
+        self.field_epoch = self.field_epoch.wrapping_add(u64::from(written));
     }
 }

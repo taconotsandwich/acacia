@@ -108,7 +108,12 @@ pub(super) struct Playback {
     pub has_world_targets: bool,
     pub has_warps: bool,
     guarded_by_structure: bool,
+    value_sensitive: bool,
+    /// Leaves writing a named field, counted so the runtime knows when a step may
+    /// have changed part of a sensitive value.
+    pub(super) field_writers: usize,
     checked_at_epoch: Option<u64>,
+    checked_at_field_epoch: u64,
     /// Root facts every pass over the live roots asks for. Keeping them here
     /// lets those passes stay in the arena instead of visiting each root's nodes.
     pub(super) clock: crate::TweenClock,
@@ -186,6 +191,13 @@ impl Playback {
             NodeContent::Leaf { target, .. } => target.is_guarded_by_structure(),
             _ => true,
         });
+        let value_sensitive = nodes.iter().any(
+            |node| matches!(&node.content, NodeContent::Leaf { target, .. } if target.is_value_sensitive()),
+        );
+        let field_writers = nodes
+            .iter()
+            .filter(|node| matches!(&node.content, NodeContent::Leaf { target, .. } if target.writes_a_field()))
+            .count();
         let pending_activations = nodes
             .iter()
             .filter(|node| !node.activated && matches!(node.content, NodeContent::Leaf { .. }))
@@ -242,7 +254,10 @@ impl Playback {
             has_world_targets,
             has_warps,
             guarded_by_structure,
+            value_sensitive,
+            field_writers,
             checked_at_epoch: None,
+            checked_at_field_epoch: 0,
             clock,
             phase,
             has_callbacks,
@@ -322,20 +337,37 @@ impl Playback {
     }
 
     /// The check each root gets every step and on every maintenance pass. Targets
-    /// only a structural change can invalidate skip it until one happens. A
-    /// non-finite value written directly to such a target goes unnoticed: a
-    /// running playback overwrites it, and a paused one leaves it in place.
+    /// only a structural change can invalidate skip it until one happens. A bad
+    /// value written directly to such a target goes unnoticed: a running playback
+    /// overwrites it, and a paused one leaves it in place. Rotations and colors
+    /// also recheck after any tween writes a named field, since writing part of a
+    /// value can break them without being a bad value itself.
+    #[inline(always)]
     pub(super) fn validate_at_epoch(
         &mut self,
         world: &World,
         epoch: u64,
+        field_epoch: u64,
     ) -> Result<(), TweenOutcome> {
-        if self.guarded_by_structure && self.checked_at_epoch == Some(epoch) {
+        if self.guarded_by_structure
+            && self.checked_at_epoch == Some(epoch)
+            && (!self.value_sensitive || self.checked_at_field_epoch == field_epoch)
+        {
             return Ok(());
         }
+        self.validate_now(world, epoch, field_epoch)
+    }
+
+    fn validate_now(
+        &mut self,
+        world: &World,
+        epoch: u64,
+        field_epoch: u64,
+    ) -> Result<(), TweenOutcome> {
         measure_count!(target_checks);
         self.validate_targets(world)?;
         self.checked_at_epoch = Some(epoch);
+        self.checked_at_field_epoch = field_epoch;
         Ok(())
     }
 
@@ -360,6 +392,7 @@ impl Playback {
         })
     }
 
+    #[inline]
     pub(super) fn next_capture_time(&self) -> Option<f64> {
         let capture = self
             .capture_order
@@ -383,6 +416,7 @@ impl Playback {
             .min_by(f64::total_cmp)
     }
 
+    #[inline(always)]
     pub(super) fn advances_in(
         &self,
         clock: crate::TweenClock,
@@ -526,7 +560,9 @@ impl Playback {
         if seek {
             self.restore_baseline(world)?;
         }
-        self.capture_through(world, elapsed, staged_capture)?;
+        if self.capture_cursor < self.capture_order.len() {
+            self.capture_through(world, elapsed, staged_capture)?;
+        }
         let old_cycle = root_cycle(&self.nodes[0], self.elapsed);
         let new_cycle = root_cycle(&self.nodes[0], elapsed);
         if new_cycle != old_cycle && self.nodes[0].settings.repeat.mode == TweenCycleMode::Restart {
