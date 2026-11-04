@@ -304,6 +304,7 @@ impl Tally {
 }
 
 /// What a replay of these samples would come to, to set beside one.
+#[cfg(test)]
 pub fn pass_of(samples: &[f32], channels: usize, sample_rate: u32) -> Pass {
     let mut tally = Tally::default();
     tally.add(samples);
