@@ -9,6 +9,14 @@ pub(super) fn add_media_plugins(app: &mut App, config: &RuntimeConfig) {
     if config.has_package("acacia-audio") {
         app.add_plugin(acacia_audio::AudioPlugin::without_output());
     }
+    #[cfg(all(
+        feature = "acacia-audio",
+        feature = "acacia-input",
+        not(feature = "server")
+    ))]
+    if config.has_package("acacia-audio") && config.has_package("acacia-input") {
+        app.add_system(acacia_ecs::Phase::LateUpdate, drive_haptic_buses);
+    }
     // `VfxPlugin` needs only the `AssetServer` (for effect resolution, set up
     // by `AssetLoaderPlugin`) and registers the particle system component
     // descriptors before the startup world loads. Render wiring lives in a
@@ -34,3 +42,29 @@ pub(crate) fn start_audio_output(app: &mut App, config: &RuntimeConfig) {
         app.add_plugin(acacia_audio::AudioPlugin);
     }
 }
+
+/// Runs once a frame however many fixed steps the frame took, and reads the newest
+/// level the mix published, so the motion does not depend on how the mix is blocked.
+#[cfg(all(
+    feature = "acacia-audio",
+    feature = "acacia-input",
+    not(feature = "server")
+))]
+fn drive_haptic_buses(
+    state: Option<acacia_ecs::ResMut<'_, acacia_audio::AudioState>>,
+    mixer: Option<acacia_ecs::Res<'_, acacia_audio::AudioMixer>>,
+    input: Option<acacia_ecs::ResMut<'_, acacia_input::InputResource>>,
+) {
+    if let (Some(mut state), Some(mixer), Some(mut input)) = (state, mixer, input) {
+        state.drive_haptics(&mixer, &mut input.providers);
+    }
+}
+
+#[cfg(all(
+    test,
+    feature = "acacia-audio",
+    feature = "acacia-input",
+    not(feature = "server")
+))]
+#[path = "../../tests/plugins/base/media.rs"]
+mod tests;
