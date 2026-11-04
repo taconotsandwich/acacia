@@ -103,6 +103,26 @@ fn a_restyle_that_ends_a_paragraph_reconciles_only_that_paragraph() {
 }
 
 #[test]
+fn a_new_copy_starts_no_paragraph_before_its_style_says_it_is_a_block() {
+    let markup = MARKUP
+        .replace(
+            r#"data-item-key="$key"></div>"#,
+            r#"data-item-key="$key"><span>row</span></div>"#,
+        )
+        .replace(".bar { flex-shrink", ".bar { display:flex; flex-shrink");
+    let (mut world, entity) = fixture_with(&markup, 0);
+    let chart = node_index(&world, entity, "#chart");
+    crate::replace_presentation_collection(
+        state_mut(&mut world, entity),
+        collection(),
+        vec![record(1)],
+    )
+    .unwrap();
+    settle(&mut world);
+    assert_eq!(reconciled(&take()), vec![Work::Structure(chart)]);
+}
+
+#[test]
 fn structural_queries_observe_each_write_before_physical_topology_settlement() {
     let (mut world, entity) = fixture_with(dependencies::OUTSIDE, 0);
     let inspector = node_index(&world, entity, "#inspector");

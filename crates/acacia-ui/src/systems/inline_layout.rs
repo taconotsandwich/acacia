@@ -270,22 +270,32 @@ struct Discovery {
     managed_by: HashMap<u32, u32>,
     box_owner: HashMap<u32, u32>,
     boxed_generated: HashSet<u32>,
+    /// Elements holding no paragraph with a restyle still ahead of them.
+    unresolved: HashSet<u32>,
 }
 
 fn discovery_for(state: &MountedUiInstance, nodes: impl IntoIterator<Item = u32>) -> Discovery {
     let mut discovery = Discovery::default();
-    discovery
-        .boxed_generated
-        .extend(nodes.into_iter().filter(|&node| {
-            acacia_ui_style::PseudoElement::BOXES
-                .into_iter()
-                .any(|slot| {
-                    state
-                        .generated
-                        .get(node, slot)
-                        .is_some_and(|generated| !text_sized(&generated.computed_style))
-                })
-        }));
+    for node in nodes {
+        if acacia_ui_style::PseudoElement::BOXES
+            .into_iter()
+            .any(|slot| {
+                state
+                    .generated
+                    .get(node, slot)
+                    .is_some_and(|generated| !text_sized(&generated.computed_style))
+            })
+        {
+            discovery.boxed_generated.insert(node);
+        }
+        if state.nodes[node as usize]
+            .dirty
+            .contains(acacia_ui_layout::DirtyFlags::STYLE_DIRTY)
+            && !state.inline_layout.contexts.contains_key(&node)
+        {
+            discovery.unresolved.insert(node);
+        }
+    }
     discovery
 }
 
@@ -382,7 +392,10 @@ fn establishes_inline_context(view: MountedDom<'_>, node: u32, discovery: &Disco
     // A block's paragraph may consist entirely of styled or bound spans sized
     // by their text. Explicitly sized elements remain boxes, as do flex/grid
     // items; moving their contents into a paragraph would discard those sizes.
+    // Only a resolved style can say an element is a block, so one still waiting
+    // for its restyle starts nothing yet.
     span_paragraph_candidate(view, node)
+        && !discovery.unresolved.contains(&node)
         && !discovery.boxed_generated.contains(&node)
         && view
             .dom
