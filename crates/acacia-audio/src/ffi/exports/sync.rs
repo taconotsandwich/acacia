@@ -215,19 +215,63 @@ pub unsafe extern "C" fn acacia_audio_sync_get_state_error(
     .unwrap_or(-1)
 }
 
+/// `document` is the JSON form of an `AudioBusBindings` table.
+///
+/// # Safety
+/// `document` must be null or point to `len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_sync_set_bus_bindings(
+    document: *const u8,
+    len: i32,
+) -> StatusCode {
+    // SAFETY: the caller passes `document` as null or readable for `len`
+    // bytes, as this export's contract states.
+    let document = match value::name("document", unsafe { abi::utf8(document, len) }) {
+        Ok(document) => document,
+        Err(status) => return status,
+    };
+    mutate(|events| {
+        let table = serde_json::from_str(document)
+            .map_err(|error| AudioError::InvalidEvent(error.to_string()))?;
+        events.set_audio_bus_bindings(table)
+    })
+}
+
+/// # Safety
+/// `out` must be null or point to at least `capacity` writable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_sync_get_bus_binding_error(
+    index: u32,
+    out: *mut u8,
+    capacity: i32,
+) -> i32 {
+    read(|events| {
+        let error = events
+            .audio_bus_binding_error(index as usize)
+            .ok_or_else(|| AudioError::InvalidEvent("unknown bus binding".into()))?;
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // bytes, as this export's contract states.
+        let out = unsafe { abi::query_out_slice(out, capacity) };
+        Ok(value::copy_text(error.unwrap_or(""), out))
+    })
+    .unwrap_or(-1)
+}
+
 macro_rules! with_sync_exports {
     ($($exports:tt)*) => {
         use sync::{
-            acacia_audio_sync_clear_owner_parameter, acacia_audio_sync_get_owner_parameter,
-            acacia_audio_sync_get_state, acacia_audio_sync_get_state_error,
-            acacia_audio_sync_owner_live, acacia_audio_sync_register_owner,
-            acacia_audio_sync_register_state_group, acacia_audio_sync_release_owner,
+            acacia_audio_sync_clear_owner_parameter, acacia_audio_sync_get_bus_binding_error,
+            acacia_audio_sync_get_owner_parameter, acacia_audio_sync_get_state,
+            acacia_audio_sync_get_state_error, acacia_audio_sync_owner_live,
+            acacia_audio_sync_register_owner, acacia_audio_sync_register_state_group,
+            acacia_audio_sync_release_owner, acacia_audio_sync_set_bus_bindings,
             acacia_audio_sync_set_event_owner, acacia_audio_sync_set_owner_budget,
             acacia_audio_sync_set_owner_parameter, acacia_audio_sync_set_state,
             acacia_audio_sync_unregister_state_group,
         };
         container::with_container_exports! {
             acacia_audio_sync_clear_owner_parameter,
+            acacia_audio_sync_get_bus_binding_error,
             acacia_audio_sync_get_owner_parameter,
             acacia_audio_sync_get_state,
             acacia_audio_sync_get_state_error,
@@ -235,6 +279,7 @@ macro_rules! with_sync_exports {
             acacia_audio_sync_register_owner,
             acacia_audio_sync_register_state_group,
             acacia_audio_sync_release_owner,
+            acacia_audio_sync_set_bus_bindings,
             acacia_audio_sync_set_event_owner,
             acacia_audio_sync_set_owner_budget,
             acacia_audio_sync_set_owner_parameter,

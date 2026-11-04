@@ -225,6 +225,7 @@ pub use event::{
     TransitionCondition, TransitionDestination, TransitionLatePolicy, TransitionPhase,
     TransitionStatus, blend,
 };
+pub use event::{AudioBusBindingInspection, AudioBusBindings};
 pub use event::{
     AudioOwnerId, AudioOwnerInspection, AudioOwnerParameterInspection, DEFAULT_AUDIO_OWNER_BUDGET,
 };

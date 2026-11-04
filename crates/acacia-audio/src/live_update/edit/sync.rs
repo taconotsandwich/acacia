@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{AudioLiveContext, AudioLiveEditResult};
-use crate::{AudioError, AudioOwnerId, AudioStateGroup};
+use crate::{AudioBusBindings, AudioError, AudioOwnerId, AudioStateGroup};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
@@ -24,6 +24,9 @@ pub enum SyncLiveEdit {
     SetState {
         group: String,
         state: String,
+    },
+    SetBusBindings {
+        bindings: AudioBusBindings,
     },
 }
 
@@ -51,6 +54,9 @@ impl SyncLiveEdit {
             }
             Self::SetState { group, state } => {
                 context.events()?.set_audio_state(group, state)?;
+            }
+            Self::SetBusBindings { bindings } => {
+                context.events()?.set_audio_bus_bindings(bindings.clone())?;
             }
         }
         Ok(AudioLiveEditResult::Accepted)

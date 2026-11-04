@@ -32,25 +32,6 @@ fn single_with(edit: impl FnOnce(&mut Timeline)) -> AudioEventDefinition {
 fn gated() -> Vec<(&'static str, AudioEventDefinition)> {
     vec![
         (
-            "bus automation target",
-            automated(AutomationTarget::BusVolume { bus: "sfx".into() }),
-        ),
-        (
-            "bus automation target",
-            automated(AutomationTarget::BusSendLevel {
-                bus: "sfx".into(),
-                target_bus: "reverb".into(),
-            }),
-        ),
-        (
-            "bus automation target",
-            automated(AutomationTarget::BusEffectParam {
-                bus: "sfx".into(),
-                slot: 0,
-                index: 0,
-            }),
-        ),
-        (
             "layer crossfade",
             event(Instrument::Layered {
                 layers: vec![EventLayer {

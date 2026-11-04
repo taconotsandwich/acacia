@@ -16558,6 +16558,54 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Replace the project table of bus bindings from its JSON form.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_sync_set_bus_bindings")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_sync_set_bus_bindings_native(IntPtr document, int len);
+
+    internal static StatusCode acacia_audio_sync_set_bus_bindings(IntPtr document, int len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_sync_set_bus_bindings_native(document, len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_sync_set_bus_bindings_native(document, len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_sync_set_bus_bindings", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Length of the binding's error text, 0 without one, or -1 for an unknown binding.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_sync_get_bus_binding_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_sync_get_bus_binding_error_native(uint index, IntPtr @out, int capacity);
+
+    internal static int acacia_audio_sync_get_bus_binding_error(uint index, IntPtr @out, int capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_sync_get_bus_binding_error_native(index, @out, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_sync_get_bus_binding_error_native(index, @out, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_sync_get_bus_binding_error", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

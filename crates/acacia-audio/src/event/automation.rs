@@ -1,7 +1,6 @@
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
-use super::parameter::{ParameterDefinition, ParameterFlags};
 use super::{CurveShape, Instrument};
 use crate::error::AudioError;
 
@@ -29,8 +28,9 @@ pub enum AutomationTarget {
     LayerPlaybackRate {
         layer: u8,
     },
-    /// Bus state is shared by every instance, so the three bus targets take
-    /// their value from a global parameter and never from a single instance.
+    /// Bus state is shared by every instance, so the three bus targets belong
+    /// to the project table `AudioBusBindings`, driven by a global parameter.
+    /// An event refuses them.
     BusVolume {
         bus: String,
     },
@@ -46,20 +46,15 @@ pub enum AutomationTarget {
 }
 
 impl AutomationTarget {
-    /// Check what the target needs from the event, given the parameter driving
-    /// the curve when the event declares it.
-    pub(super) fn validate(
-        &self,
-        instrument: &Instrument,
-        parameter: Option<&ParameterDefinition>,
-    ) -> Result<(), AudioError> {
+    /// Check what the target needs from the event.
+    pub(super) fn validate(&self, instrument: &Instrument) -> Result<(), AudioError> {
         let invalid = |reason: &str| Err(AudioError::InvalidEvent(reason.into()));
         match self {
             Self::Volume
             | Self::PlaybackRate
             | Self::Transposition
             | Self::EffectParam { .. }
-            | Self::SendLevel { .. } => return Ok(()),
+            | Self::SendLevel { .. } => Ok(()),
             Self::LayerVolume { layer } | Self::LayerPlaybackRate { layer } => {
                 let count = match instrument {
                     Instrument::Layered { layers } => layers.len(),
@@ -78,12 +73,26 @@ impl AutomationTarget {
                 if usize::from(*layer) >= count {
                     return invalid("layer: the instrument has no such layer");
                 }
-                return Ok(());
+                Ok(())
             }
+            Self::BusVolume { .. } | Self::BusSendLevel { .. } | Self::BusEffectParam { .. } => {
+                invalid(
+                    "bus: bus state is shared by every instance, so bus targets belong in the \
+                     project bus binding table, not on an event",
+                )
+            }
+        }
+    }
+
+    /// Check a row of the project bus binding table, the only home of bus targets.
+    pub(super) fn validate_bus(&self) -> Result<(), AudioError> {
+        let invalid = |reason: &str| Err(AudioError::InvalidEvent(reason.into()));
+        match self {
             Self::BusVolume { bus } | Self::BusEffectParam { bus, .. } => {
                 if bus.is_empty() {
                     return invalid("bus: must not be empty");
                 }
+                Ok(())
             }
             Self::BusSendLevel { bus, target_bus } => {
                 if bus.is_empty() || target_bus.is_empty() {
@@ -92,12 +101,18 @@ impl AutomationTarget {
                 if bus == target_bus {
                     return invalid("target_bus: a bus cannot send to itself");
                 }
+                Ok(())
+            }
+            Self::Volume
+            | Self::PlaybackRate
+            | Self::Transposition
+            | Self::EffectParam { .. }
+            | Self::SendLevel { .. }
+            | Self::LayerVolume { .. }
+            | Self::LayerPlaybackRate { .. } => {
+                invalid("kind: the table only binds bus targets; other targets belong on an event")
             }
         }
-        if !parameter.is_some_and(|parameter| parameter.flags.contains(ParameterFlags::GLOBAL)) {
-            return invalid("bus targets must be driven by a global parameter of the event");
-        }
-        Ok(())
     }
 }
 

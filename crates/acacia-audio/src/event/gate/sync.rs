@@ -1,17 +1,6 @@
-use super::unsupported;
 use crate::AudioError;
-use crate::event::{AudioEventDefinition, AutomationTarget};
+use crate::event::AudioEventDefinition;
 
-pub(in crate::event) fn check(definition: &AudioEventDefinition) -> Result<(), AudioError> {
-    for automation in &definition.automation {
-        if matches!(
-            automation.target,
-            AutomationTarget::BusVolume { .. }
-                | AutomationTarget::BusSendLevel { .. }
-                | AutomationTarget::BusEffectParam { .. }
-        ) {
-            return Err(unsupported("bus automation target"));
-        }
-    }
+pub(in crate::event) fn check(_definition: &AudioEventDefinition) -> Result<(), AudioError> {
     Ok(())
 }

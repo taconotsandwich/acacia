@@ -3294,6 +3294,8 @@ acacia_status_code acacia_audio_sync_unregister_state_group(const uint8_t* group
 acacia_status_code acacia_audio_sync_set_state(const uint8_t* group, int32_t group_len, const uint8_t* state, int32_t state_len);
 int32_t acacia_audio_sync_get_state(const uint8_t* group, int32_t len, uint8_t* out, int32_t capacity);
 int32_t acacia_audio_sync_get_state_error(const uint8_t* group, int32_t len, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_sync_set_bus_bindings(const uint8_t* document, int32_t len);
+int32_t acacia_audio_sync_get_bus_binding_error(uint32_t index, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

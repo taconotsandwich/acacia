@@ -1,8 +1,8 @@
 use super::*;
 use crate::event::{ParameterDefinition, ParameterFlags, ParameterKind, Timeline};
 use crate::{
-    AudioConfig, AudioEventDefinition, AudioEvents, AudioPlugin, AudioState, Fade, Instrument,
-    StealingMode,
+    AudioBusBindings, AudioConfig, AudioEventDefinition, AudioEvents, AudioPlugin, AudioState,
+    Automation, AutomationTarget, Fade, Instrument, StealingMode,
 };
 use acacia_app::App;
 use acacia_loader::AssetLoaderPlugin;
@@ -175,4 +175,79 @@ fn state_groups_cross_the_c_abi() {
         }
     })
     .expect("no world is bound");
+}
+
+#[test]
+fn bus_bindings_cross_the_c_abi() {
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    app.add_resource(AudioConfig::default());
+    app.add_plugin(AudioPlugin::without_output());
+    let events = AudioEvents::new(&app.world.resource::<AudioState>(), 8, 7).unwrap();
+    app.add_resource(events);
+
+    let level = |flags| ParameterDefinition {
+        name: "level".into(),
+        kind: ParameterKind::Continuous {
+            min: 0.0,
+            max: 1.0,
+            default: 0.5,
+        },
+        flags,
+    };
+    let document = serde_json::to_vec(&AudioBusBindings {
+        parameters: vec![level(ParameterFlags::GLOBAL)],
+        bindings: vec![
+            Automation::new(
+                "level",
+                AutomationTarget::BusVolume {
+                    bus: "Nowhere".into(),
+                },
+                vec![(0.0, 0.0), (1.0, 1.0)],
+            )
+            .unwrap(),
+        ],
+    })
+    .unwrap();
+    let owner_scoped = serde_json::to_vec(&AudioBusBindings {
+        parameters: vec![level(ParameterFlags::OWNER)],
+        bindings: Vec::new(),
+    })
+    .unwrap();
+    let read_error = |index: u32| {
+        let mut text = [0_u8; 64];
+        // SAFETY: `text` holds 64 writable bytes.
+        let len = unsafe {
+            acacia_audio_sync_get_bus_binding_error(index, text.as_mut_ptr(), text.len() as i32)
+        };
+        (len, text)
+    };
+    enter_world(&mut app.world, |_| {
+        // SAFETY: every document pointer is readable for the length beside it.
+        unsafe {
+            assert_ne!(
+                acacia_audio_sync_set_bus_bindings(b"{".as_ptr(), 1),
+                StatusCode::Ok
+            );
+            assert_ne!(
+                acacia_audio_sync_set_bus_bindings(
+                    owner_scoped.as_ptr(),
+                    owner_scoped.len() as i32
+                ),
+                StatusCode::Ok
+            );
+            assert_eq!(read_error(0).0, -1);
+            assert_eq!(
+                acacia_audio_sync_set_bus_bindings(document.as_ptr(), document.len() as i32),
+                StatusCode::Ok
+            );
+        }
+        assert_eq!(read_error(0).0, 0);
+    })
+    .expect("no world is bound");
+    app.update();
+    let (len, text) = enter_world(&mut app.world, |_| read_error(0)).expect("no world is bound");
+    assert!(len > 0);
+    let error = String::from_utf8_lossy(&text[..(len as usize).min(text.len())]);
+    assert!(error.contains("Nowhere"), "{error}");
 }

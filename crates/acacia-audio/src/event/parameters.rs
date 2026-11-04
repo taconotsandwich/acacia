@@ -4,9 +4,11 @@ use super::runtime::AudioEvents;
 use super::{BuiltinParameter, ParameterFlags, ParameterKind};
 use crate::AudioError;
 
+pub(super) mod bus_bindings;
 pub(super) mod owners;
 pub(super) mod state_groups;
 
+pub use bus_bindings::{AudioBusBindingInspection, AudioBusBindings};
 pub use owners::{
     AudioOwnerId, AudioOwnerInspection, AudioOwnerParameterInspection, DEFAULT_AUDIO_OWNER_BUDGET,
 };
@@ -18,6 +20,7 @@ pub use state_groups::AudioStateGroupInspection;
 pub(super) struct GameSyncs {
     pub(super) owners: owners::OwnerTable,
     pub(super) state_groups: state_groups::StateGroupTable,
+    pub(super) bus_bindings: bus_bindings::BusBindingTable,
 }
 
 impl AudioEvents {
@@ -167,6 +170,7 @@ impl AudioEvents {
             -> Result<acacia_loader::Handle<super::SnapshotData>, AudioError>,
     ) {
         self.advance_owner_parameters();
+        self.update_bus_bindings(mixer);
         let sample = audio.clock_handle().current_samples();
         self.syncs
             .state_groups

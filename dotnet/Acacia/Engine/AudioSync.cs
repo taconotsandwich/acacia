@@ -97,4 +97,19 @@ public static partial class Audio
                 return NativeMethods.acacia_audio_sync_get_state_error((IntPtr)data, bytes.Length, buffer, capacity);
         });
     }
+
+    /// <summary>Replaces the project table of bus bindings from its JSON form.</summary>
+    public static unsafe void SetBusBindings(string json)
+    {
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(json, nameof(json));
+        fixed (byte* data = bytes)
+            AudioInterop.Check(NativeMethods.acacia_audio_sync_set_bus_bindings((IntPtr)data, bytes.Length), "Audio bus binding table was refused");
+    }
+
+    /// <summary>Why a bus binding cannot reach its target, or an empty string.</summary>
+    public static unsafe string GetBusBindingError(uint index)
+    {
+        return AudioInterop.ReadText(index, (id, buffer, capacity) =>
+            NativeMethods.acacia_audio_sync_get_bus_binding_error(id, buffer, capacity));
+    }
 }

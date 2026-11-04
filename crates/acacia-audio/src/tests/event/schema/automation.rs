@@ -19,12 +19,6 @@ fn bus_targets() -> [AutomationTarget; 3] {
     ]
 }
 
-fn global_driver() -> AudioEventDefinition {
-    let mut definition = single();
-    definition.parameters = vec![continuous("level", ParameterFlags::GLOBAL)];
-    definition
-}
-
 #[test]
 fn curve_shapes_and_targets_round_trip() {
     for shape in [
@@ -86,55 +80,18 @@ fn layer_targets_must_name_a_layer() {
 }
 
 #[test]
-fn bus_targets_need_a_global_driver() {
+fn events_refuse_bus_targets_for_good() {
     for target in bus_targets() {
-        let mut definition = global_driver();
-        definition.automation = vec![automation("level", target.clone())];
-        definition.validate().unwrap();
-
-        definition.parameters = vec![continuous("level", ParameterFlags::OWNER)];
-        assert_invalid(definition.validate(), "global parameter");
-
-        definition.parameters = vec![continuous("level", ParameterFlags::empty())];
-        assert_invalid(definition.validate(), "global parameter");
-
-        definition.automation = vec![automation("Distance", target)];
-        assert_invalid(definition.validate(), "global parameter");
-    }
-}
-
-#[test]
-fn bus_targets_reject_invalid_names() {
-    for (target, expected) in [
-        (
-            AutomationTarget::BusVolume { bus: String::new() },
-            "target.bus",
-        ),
-        (
-            AutomationTarget::BusEffectParam {
-                bus: String::new(),
-                slot: 0,
-                index: 0,
-            },
-            "target.bus",
-        ),
-        (
-            AutomationTarget::BusSendLevel {
-                bus: "sfx".into(),
-                target_bus: String::new(),
-            },
-            "target.bus",
-        ),
-        (
-            AutomationTarget::BusSendLevel {
-                bus: "sfx".into(),
-                target_bus: "sfx".into(),
-            },
-            "target.target_bus",
-        ),
-    ] {
-        let mut definition = global_driver();
-        definition.automation = vec![automation("level", target)];
-        assert_invalid(definition.validate(), expected);
+        for flags in [
+            ParameterFlags::GLOBAL,
+            ParameterFlags::OWNER,
+            ParameterFlags::empty(),
+        ] {
+            let mut definition = single();
+            definition.parameters = vec![continuous("level", flags)];
+            definition.automation = vec![automation("level", target.clone())];
+            assert_invalid(definition.validate(), "automation[0].target.bus");
+            assert_invalid(definition.validate(), "project bus binding table");
+        }
     }
 }

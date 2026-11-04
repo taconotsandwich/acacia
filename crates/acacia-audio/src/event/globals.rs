@@ -22,7 +22,17 @@ impl PreparedGlobals {
         definition: &AudioEventDefinition,
         memory: &AudioMemory,
     ) -> Result<Self, AudioError> {
-        let mut missing = definition.parameters.iter().filter(|parameter| {
+        Self::from_parameters(globals, &definition.parameters, memory)
+    }
+
+    /// Rows for the global and owner parameters of `parameters` that `globals`
+    /// does not hold yet.
+    pub fn from_parameters(
+        globals: &GlobalTable,
+        parameters: &[ParameterDefinition],
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let mut missing = parameters.iter().filter(|parameter| {
             parameter
                 .flags
                 .intersects(ParameterFlags::GLOBAL | ParameterFlags::OWNER)

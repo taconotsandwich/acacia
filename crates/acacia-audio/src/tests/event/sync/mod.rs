@@ -4,6 +4,7 @@ use acacia_core::AssetId;
 use acacia_loader::Handle;
 use std::{collections::HashMap, sync::Arc};
 
+mod bus_bindings;
 mod curve_shapes;
 mod owners;
 mod snapshot_blend;
