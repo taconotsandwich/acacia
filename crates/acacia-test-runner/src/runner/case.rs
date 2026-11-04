@@ -204,6 +204,17 @@ pub(super) fn run_case(
             }
         })();
         let shutdown = backend.shutdown();
+        // Read after the page is gone and whatever the exchange ended in, so a case that hung or
+        // failed still shows what the page said, such as a managed exception it contained.
+        for log in backend.take_browser_console() {
+            event(TestEvent::Log {
+                id: descriptor.id.clone(),
+                frame: log.frame,
+                level: log.level.clone(),
+                message: log.message.clone(),
+            });
+            result.logs.push(log);
+        }
         if let Err(failure) = exchange {
             result.failures.push(failure);
         }

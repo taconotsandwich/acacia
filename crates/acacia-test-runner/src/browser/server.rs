@@ -13,16 +13,44 @@ use std::{
     time::Duration,
 };
 
+use acacia_test::TestLog;
+
 fn error(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
 
 const MAX_BYTES: usize = 16 * 1024 * 1024;
 
+/// What the page wrote to its console, in order, up to [`MAX_BYTES`] of text.
+#[derive(Default)]
+struct Console {
+    lines: Vec<TestLog>,
+    bytes: usize,
+}
+
+impl Console {
+    fn keep(&mut self, lines: Vec<TestLog>) {
+        for line in lines {
+            let within_bound = self.bytes <= MAX_BYTES;
+            self.bytes = self.bytes.saturating_add(line.message.len());
+            if self.bytes <= MAX_BYTES {
+                self.lines.push(line);
+            } else if within_bound {
+                self.lines.push(TestLog {
+                    frame: 0,
+                    level: "warning".to_owned(),
+                    message: "browser console output truncated at 16 MiB".to_owned(),
+                });
+            }
+        }
+    }
+}
+
 pub(super) struct BrowserServer {
     canceled: Arc<AtomicBool>,
     control: TcpStream,
     connection: Arc<Mutex<Option<TcpStream>>>,
+    console: Arc<Mutex<Console>>,
     thread: Option<JoinHandle<Result<(), String>>>,
 }
 
@@ -50,17 +78,29 @@ impl BrowserServer {
         let signal = Arc::clone(&canceled);
         let connection = Arc::new(Mutex::new(None));
         let active = Arc::clone(&connection);
-        let thread = std::thread::spawn(move || serve(http, control, root, signal, active));
+        let console = Arc::default();
+        let written = Arc::clone(&console);
+        let thread =
+            std::thread::spawn(move || serve(http, control, root, signal, active, written));
         Ok((
             Self {
                 canceled,
                 control: handle,
                 connection,
+                console,
                 thread: Some(thread),
             },
             client,
             url,
         ))
+    }
+
+    /// What the page has written to its console since the last call.
+    pub(super) fn take_console(&self) -> Vec<TestLog> {
+        self.console
+            .lock()
+            .map(|mut console| std::mem::take(&mut console.lines))
+            .unwrap_or_default()
     }
 
     pub(super) fn close(&mut self) -> Result<(), String> {
@@ -89,6 +129,7 @@ fn serve(
     root: PathBuf,
     canceled: Arc<AtomicBool>,
     connection: Arc<Mutex<Option<TcpStream>>>,
+    console: Arc<Mutex<Console>>,
 ) -> Result<(), String> {
     let mut requests = BufReader::new(control.try_clone().map_err(error)?);
     let mut answers = control;
@@ -139,6 +180,20 @@ fn serve(
                     .and_then(|_| answers.flush())
                     .map_err(error)?;
                 response(&mut stream, 204, "text/plain", &[])
+            }
+            Ok(request) if request.path == "/__acacia_test/console" && request.method == "POST" => {
+                match serde_json::from_slice(&request.body) {
+                    Ok(lines) => {
+                        console.lock().map_err(error)?.keep(lines);
+                        response(&mut stream, 204, "text/plain", &[])
+                    }
+                    Err(_) => response(&mut stream, 400, "text/plain", b"invalid console lines"),
+                }
+            }
+            Ok(request)
+                if request.path == "/__acacia_test/console.js" && request.method == "GET" =>
+            {
+                response(&mut stream, 200, "text/javascript", CONSOLE.as_bytes())
             }
             Ok(request)
                 if request.path == "/__acacia_test/bridge.js" && request.method == "GET" =>
@@ -294,7 +349,7 @@ fn asset(root: &Path, request: &str) -> Result<(&'static str, Vec<u8>), String> 
     };
     if relative == Path::new("index.html") {
         bytes.extend_from_slice(
-            b"<script type=\"module\" src=\"/__acacia_test/bridge.js\"></script>",
+            b"<script src=\"/__acacia_test/console.js\"></script><script type=\"module\" src=\"/__acacia_test/bridge.js\"></script>",
         );
     }
     Ok((mime, bytes))
@@ -320,6 +375,34 @@ fn percent_decode(value: &str) -> Result<String, String> {
     }
     String::from_utf8(result).map_err(error)
 }
+
+/// Runs while the page parses, ahead of its module scripts, so a runtime that keeps its own
+/// reference to a console method keeps this one. A worker's console is not seen, and lines still
+/// waiting when the page stops running are lost.
+const CONSOLE: &str = r#"
+(() => {
+    const pending = [];
+    const text = value => {
+        try { return value instanceof Error ? value.stack ?? String(value) : String(value); }
+        catch { return '[unprintable]'; }
+    };
+    const send = async () => {
+        if (pending.length === 0) return;
+        const body = JSON.stringify(pending.splice(0));
+        await fetch('/__acacia_test/console', {method:'POST', body}).catch(() => {});
+    };
+    let sending = Promise.resolve();
+    globalThis.__acaciaTestFlushConsole = () => (sending = sending.then(send));
+    for (const [method, level] of [['debug', 'info'], ['info', 'info'], ['log', 'info'], ['warn', 'warning'], ['error', 'error']]) {
+        const write = console[method];
+        console[method] = (...args) => {
+            write.apply(console, args);
+            pending.push({frame:0, level, message:args.map(text).join(' ')});
+            globalThis.__acaciaTestFlushConsole();
+        };
+    }
+})();
+"#;
 
 const BRIDGE: &str = r#"
 let failure;
@@ -354,6 +437,7 @@ for (;;) {
     }
     catch (error) { response = JSON.stringify({id:envelope.id,response:{Invalid:String(error)}}); }
     finally { rejectPending = undefined; }
+    await globalThis.__acaciaTestFlushConsole?.();
     await fetch('/__acacia_test/answer', {method:'POST', body:response});
     if (envelope.request === 'Shutdown') break;
 }

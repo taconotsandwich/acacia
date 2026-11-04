@@ -33,6 +33,7 @@ public sealed class ManagedSchemeCase
         Expect.Equal("Gamepad,Touch,KeyboardMouse", string.Join(",", delivered.Select(item => item.Scheme)));
         Expect.Equal(1, delivered.Select(item => item.Frame).Distinct().Count());
         test.Observe("records_in_one_drain", delivered.Count);
+        Console.Error.WriteLine("managed scheme case reached the browser console");
     }
 
     private static void Select(string scheme)

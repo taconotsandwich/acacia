@@ -7,8 +7,8 @@ use std::{
 
 use acacia_process_supervisor::LineChannel;
 use acacia_test::{
-    EvidenceRequest, EvidenceResponse, FailureKind, TestFailure, TestResult, TestSessionRequest,
-    TestSessionResponse, WorkerRequest, WorkerRequestEnvelope, WorkerResponse,
+    EvidenceRequest, EvidenceResponse, FailureKind, TestFailure, TestLog, TestResult,
+    TestSessionRequest, TestSessionResponse, WorkerRequest, WorkerRequestEnvelope, WorkerResponse,
     WorkerResponseEnvelope,
 };
 
@@ -83,6 +83,14 @@ impl WorkerClient {
             lease,
             closed: false,
         })
+    }
+
+    /// What a browser's page wrote to its console, which no worker response carries.
+    pub(crate) fn take_browser_console(&self) -> Vec<TestLog> {
+        match &self.lease {
+            Lease::Browser(lease) => lease.take_console(),
+            Lease::Native | Lease::Device(_) => Vec::new(),
+        }
     }
 
     pub(crate) fn is_remote(&self) -> bool {
