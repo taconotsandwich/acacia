@@ -4,6 +4,8 @@ use super::*;
 mod jump;
 #[path = "music/playlist.rs"]
 mod playlist;
+#[path = "music/switch.rs"]
+mod switch;
 #[path = "music/tempo.rs"]
 mod tempo;
 #[path = "music/trigger.rs"]

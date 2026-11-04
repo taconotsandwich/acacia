@@ -26,8 +26,8 @@ pub(in crate::event) fn child_inheritance(instrument: &Instrument) -> (bool, boo
         | Instrument::Single { .. }
         | Instrument::Multi { .. }
         | Instrument::Scatterer { .. }
-        | Instrument::Programmer { .. }
-        | Instrument::MusicSwitch(_) => (false, false),
+        | Instrument::Programmer { .. } => (false, false),
+        Instrument::MusicSwitch(music_switch) => (music_switch.child.inherit_bus, false),
     }
 }
 

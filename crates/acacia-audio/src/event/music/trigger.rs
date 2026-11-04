@@ -277,7 +277,7 @@ impl AudioEvents {
         found
     }
 
-    fn playing_segment<'a>(&'a self, instance: &'a EventInstance) -> &'a EventInstance {
+    pub(super) fn playing_segment<'a>(&'a self, instance: &'a EventInstance) -> &'a EventInstance {
         let mut segment = instance;
         while let Some(child) = self.playing_child(segment) {
             segment = child;

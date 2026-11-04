@@ -1,25 +1,6 @@
-use super::unsupported;
 use crate::AudioError;
-use crate::event::{AudioEventDefinition, Instrument};
+use crate::event::AudioEventDefinition;
 
-pub(in crate::event) fn check(definition: &AudioEventDefinition) -> Result<(), AudioError> {
-    match &definition.instrument {
-        Instrument::MusicSwitch(_) => return Err(music_switch()),
-        Instrument::Command { .. }
-        | Instrument::Snapshot { .. }
-        | Instrument::Nested { .. }
-        | Instrument::Layered { .. }
-        | Instrument::Single { .. }
-        | Instrument::Multi { .. }
-        | Instrument::Scatterer { .. }
-        | Instrument::Switch(_)
-        | Instrument::Playlist(_)
-        | Instrument::Dialogue(_)
-        | Instrument::Programmer { .. } => {}
-    }
+pub(in crate::event) fn check(_definition: &AudioEventDefinition) -> Result<(), AudioError> {
     Ok(())
-}
-
-pub(in crate::event) fn music_switch() -> AudioError {
-    unsupported("music switch container")
 }

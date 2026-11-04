@@ -18,14 +18,6 @@ fn automated(target: AutomationTarget) -> AudioEventDefinition {
     definition
 }
 
-/// Every event feature the runtime cannot play yet, with the name it refuses by.
-fn gated() -> Vec<(&'static str, AudioEventDefinition)> {
-    vec![(
-        "music switch container",
-        surface_event(Instrument::MusicSwitch(music_switch())),
-    )]
-}
-
 fn events() -> (
     AudioEvents,
     crossbeam_channel::Receiver<crate::AudioCommand>,
@@ -34,20 +26,6 @@ fn events() -> (
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let audio = AudioState::new(sender, &config);
     (AudioEvents::new(&audio, 8, 1).unwrap(), receiver)
-}
-
-#[test]
-fn create_refuses_each_gated_feature_by_name() {
-    let (mut runtime, _receiver) = events();
-    for (feature, definition) in gated() {
-        definition.validate().unwrap_or_else(|error| {
-            panic!("validate must accept {feature}: {error}");
-        });
-        let error = runtime.create(Arc::new(definition)).unwrap_err();
-        let text = error.to_string();
-        assert!(text.contains(feature), "{feature} not in: {text}");
-        assert!(text.contains("not supported"), "{text}");
-    }
 }
 
 #[test]

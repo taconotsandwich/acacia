@@ -7,6 +7,7 @@ mod cursor;
 mod instrument;
 mod jump;
 mod playhead;
+mod switch;
 mod trigger;
 
 use super::{AudioEventId, EventInstance, EventState};
@@ -29,17 +30,21 @@ pub(super) struct MusicState {
     pub superseded: Option<AudioEventId>,
     /// Where a playlist is, from its first tick.
     pub playlist: Option<PlaylistRun>,
+    /// Where a music switch is.
+    pub switch: switch::SwitchRun,
     /// What the triggers posted on this event have done.
     pub triggers: trigger::TriggerState,
 }
 
-/// Whether a playlist whose segment just ended goes on. A stop or an error ends
-/// it with what is sounding, and a held segment is for its next tick to settle.
+/// Whether a playlist or music switch whose segment just ended goes on. A stop or
+/// an error ends it with what is sounding, and a held segment is for its next tick
+/// to settle.
 pub(super) fn playlist_continues(instance: &EventInstance) -> bool {
-    instance.music.playlist.as_ref().is_some_and(|run| {
-        run.held.is_some()
-            || (instance.state != EventState::Stopping
-                && instance.error.is_none()
-                && !run.exhausted())
-    })
+    switch::moves_on(instance)
+        || instance.music.playlist.as_ref().is_some_and(|run| {
+            run.held.is_some()
+                || (instance.state != EventState::Stopping
+                    && instance.error.is_none()
+                    && !run.exhausted())
+        })
 }
