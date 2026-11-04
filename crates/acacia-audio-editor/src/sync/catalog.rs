@@ -10,9 +10,12 @@ use acacia_audio::{
 };
 
 use super::modulator_form::named;
-use super::names::{SyncTarget, visit_labels, visit_parameters, visit_triggers};
+use super::names::{
+    SyncTarget, visit_binding_parameters, visit_labels, visit_parameters, visit_triggers,
+};
 use super::parameters::scope_name;
 use super::project::ProjectDocuments;
+use crate::document::MIXER_SETTINGS_PATH;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum SyncKind {
@@ -80,6 +83,15 @@ fn parameter_entries(documents: &ProjectDocuments) -> Vec<SyncEntry> {
             });
         });
     }
+    visit_binding_parameters(
+        &mut documents.mixer.bus_bindings.clone(),
+        &mut |site, name| {
+            uses.entry(name.clone()).or_default().push(SyncUse {
+                path: MIXER_SETTINGS_PATH.to_string(),
+                site,
+            });
+        },
+    );
     uses.into_iter()
         .map(|(name, uses)| {
             let switch = documents
@@ -132,13 +144,19 @@ fn declarations<'a>(
     documents: &'a ProjectDocuments,
     name: &'a str,
 ) -> impl Iterator<Item = (&'a str, &'a ParameterDefinition)> {
-    documents.events.iter().flat_map(move |(path, event)| {
-        event
-            .parameters
-            .iter()
-            .filter(move |definition| definition.name == name)
-            .map(move |definition| (path.as_str(), definition))
-    })
+    let events = documents
+        .events
+        .iter()
+        .flat_map(|(path, event)| event.parameters.iter().map(move |one| (path.as_str(), one)));
+    let mixer = documents
+        .mixer
+        .bus_bindings
+        .parameters
+        .iter()
+        .map(|one| (MIXER_SETTINGS_PATH, one));
+    events
+        .chain(mixer)
+        .filter(move |(_, definition)| definition.name == name)
 }
 
 fn scope_of(documents: &ProjectDocuments, name: &str) -> &'static str {
@@ -218,6 +236,12 @@ pub(super) fn uses_of(documents: &ProjectDocuments, target: &SyncTarget) -> Vec<
             });
         });
     }
+    target.visit_mixer(&mut documents.mixer.bus_bindings.clone(), &mut |site, _| {
+        uses.push(SyncUse {
+            path: MIXER_SETTINGS_PATH.to_string(),
+            site,
+        });
+    });
     uses
 }
 
@@ -240,7 +264,9 @@ pub(super) fn project_problems(documents: &ProjectDocuments) -> Vec<String> {
     let declared: BTreeSet<&str> = documents
         .events
         .iter()
-        .flat_map(|(_, event)| event.parameters.iter().map(|one| one.name.as_str()))
+        .flat_map(|(_, event)| event.parameters.iter())
+        .chain(&documents.mixer.bus_bindings.parameters)
+        .map(|one| one.name.as_str())
         .collect();
     for name in declared {
         problems.extend(shared_conflict(documents, name).map(|(first, second)| {
@@ -389,6 +415,13 @@ pub(super) fn check_scope(
     let flags = named(&SCOPES, "a scope", scope)?;
     readable(documents)?;
     built_in(name)?;
+    let mut bound = documents.mixer.bus_bindings.parameters.iter();
+    if flags != ParameterFlags::GLOBAL && bound.any(|one| one.name == *name) {
+        return Err(format!(
+            "{MIXER_SETTINGS_PATH} binds buses to '{name}', and bus state is shared by every \
+             instance, so it stays global."
+        ));
+    }
     let mut declared = declarations(documents, name);
     let Some((first, definition)) = declared.next() else {
         return Err(format!(

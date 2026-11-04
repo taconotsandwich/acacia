@@ -6,8 +6,11 @@ use std::collections::BTreeMap;
 
 use acacia_audio::event::{DIALOGUE_WILDCARD, MusicRuleMatch, StingerTable, SwitchCase};
 use acacia_audio::{
-    AudioEventDefinition, AudioStateGroup, EventCommand, EventLayer, Instrument, ParameterKind,
+    AudioBusBindings, AudioEventDefinition, AudioStateGroup, EventCommand, EventLayer, Instrument,
+    ParameterKind,
 };
+
+use crate::document::FieldEdit;
 
 /// Called with a site's field path and the name it holds.
 pub(super) type Visit<'a> = dyn FnMut(String, &mut String) + 'a;
@@ -74,6 +77,29 @@ pub(super) fn visit_parameters(event: &mut AudioEventDefinition, visit: &mut Vis
         | Instrument::Multi { .. }
         | Instrument::Scatterer { .. }
         | Instrument::Programmer { .. } => {}
+    }
+}
+
+/// Every parameter name the mixer's bus bindings hold. Each site is the path a
+/// settings edit takes.
+pub(super) fn visit_binding_parameters(table: &mut AudioBusBindings, visit: &mut Visit<'_>) {
+    for (index, parameter) in table.parameters.iter_mut().enumerate() {
+        visit(
+            format!("bus_bindings.parameters[{index}].name"),
+            &mut parameter.name,
+        );
+    }
+    for (index, binding) in table.bindings.iter_mut().enumerate() {
+        visit(
+            format!("bus_bindings.bindings[{index}].parameter"),
+            &mut binding.parameter,
+        );
+    }
+    for (index, meter) in table.meters.iter_mut().enumerate() {
+        visit(
+            format!("bus_bindings.meters[{index}].parameter"),
+            &mut meter.parameter,
+        );
     }
 }
 
@@ -260,6 +286,28 @@ impl SyncTarget {
             }
             _ => {}
         }
+    }
+
+    /// Visit each site in the mixer that holds this name. Of the game syncs, only a
+    /// parameter is named there.
+    pub(super) fn visit_mixer(&self, bindings: &mut AudioBusBindings, visit: &mut Visit<'_>) {
+        let Self::Parameter(old) = self else {
+            return;
+        };
+        visit_binding_parameters(bindings, &mut |site, held| {
+            if held == old {
+                visit(site, held);
+            }
+        });
+    }
+
+    /// The settings edits that rename this in the mixer.
+    pub(super) fn rename_mixer(&self, bindings: &AudioBusBindings, name: &str) -> Vec<FieldEdit> {
+        let mut edits = Vec::new();
+        self.visit_mixer(&mut bindings.clone(), &mut |site, _| {
+            edits.push(FieldEdit::set(site, name));
+        });
+        edits
     }
 
     pub(super) fn rename_event(&self, event: &mut AudioEventDefinition, name: &str) {

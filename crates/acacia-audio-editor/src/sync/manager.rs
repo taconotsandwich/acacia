@@ -11,8 +11,11 @@ use acacia_editor_rs::{
     EditorContext, EditorEventKind, EditorGui, EditorWindow, WindowHandle, editor_window,
 };
 
-use crate::document::{DOCUMENT_CHECKS, DocumentSession, UndoGroup, action_text, host};
+use crate::document::{
+    DOCUMENT_CHECKS, DocumentSession, FieldEdit, MIXER_SETTINGS_PATH, UndoGroup, action_text, host,
+};
 use crate::event::EVENT_DATA_TYPE;
+use crate::mixer::{MIXER_CATEGORY, MIXER_DATA_TYPE};
 
 use super::catalog::{
     SYNC_KINDS, SyncEntry, SyncKind, check_rename, check_scope, index, matches_search,
@@ -115,20 +118,22 @@ fn entry_line(entry: &SyncEntry) -> String {
     line
 }
 
-/// Change every event and state group as one undo step, returning how many documents
-/// changed. Every document is checked before the first is written, so a refusal leaves
+/// Change every event and state group, and edit the mixer, as one undo step, returning
+/// how many documents changed. Every document is checked before the first is written, so a refusal leaves
 /// the project and its undo history alone. A write that fails even so takes the step
 /// back, so the project never holds a half-renamed sync.
 fn write_everywhere(
     label: &str,
     change_event: impl Fn(&mut AudioEventDefinition),
     change_group: impl Fn(&mut AudioStateGroup),
+    mixer_edits: &[FieldEdit],
 ) -> Result<usize, String> {
     let nothing = |message: String| format!("Nothing changed: {message}");
     let mut documents = staged_documents(&change_event, &change_group).map_err(nothing)?;
     let group = UndoGroup::begin(label)?;
     let mut written = 0;
-    let outcome = save_all(&mut documents, label, &mut written);
+    let outcome = save_all(&mut documents, label, &mut written)
+        .and_then(|()| save_mixer(mixer_edits, label, &mut written));
     group.end()?;
     let Err(message) = outcome else {
         return Ok(written);
@@ -198,6 +203,24 @@ fn save_all(
         }
         *written += 1;
     }
+    Ok(())
+}
+
+fn save_mixer(edits: &[FieldEdit], label: &str, written: &mut usize) -> Result<(), String> {
+    if edits.is_empty() {
+        return Ok(());
+    }
+    let mut mixer =
+        DocumentSession::open_settings(MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE)?;
+    if !mixer.edit_fields(label, edits)? {
+        let reasons: Vec<String> = mixer
+            .diagnostics()
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        return Err(format!("{MIXER_SETTINGS_PATH}: {}", reasons.join("; ")));
+    }
+    *written += 1;
     Ok(())
 }
 
@@ -355,6 +378,7 @@ impl GameSyncWindow {
             &format!("Rename {old} to {name}"),
             |event| target.rename_event(event, &name),
             |group| target.rename_group(group, &name),
+            &target.rename_mixer(&documents.mixer.bus_bindings, &name),
         )?;
         self.documents = None;
         // The fields follow the name, so the list and uses still show this sync.
@@ -384,6 +408,7 @@ impl GameSyncWindow {
             &format!("Set scope of {name} to {scope}"),
             |event| set_scope(event, name, flags),
             |_| {},
+            &[],
         )?;
         self.documents = None;
         Ok(format!(

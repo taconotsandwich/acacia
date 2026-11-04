@@ -14,6 +14,7 @@ use super::names_tests::{
 };
 use super::project::ProjectDocuments;
 use super::tests::event;
+use crate::document::MIXER_SETTINGS_PATH;
 
 fn listed_project() -> ProjectDocuments {
     let mut scored = event_with(vec![
@@ -414,4 +415,44 @@ fn what_is_wrong_across_the_project_is_reported() {
     assert!(holds("e.acaciadata: bad"), "{problems:?}");
     // Each instance holds its own, so instance parameters may differ.
     assert!(!holds("'apart'"), "{problems:?}");
+}
+
+#[test]
+fn what_the_mixer_binds_is_a_global_parameter_of_the_project() {
+    let mut documents = project(vec![(
+        "assets/runner.acaciadata",
+        event_with(vec![continuous("speed", 1.0, ParameterFlags::GLOBAL)]),
+    )]);
+    let bound = continuous("speed", 1.0, ParameterFlags::GLOBAL);
+    documents.mixer.bus_bindings.parameters.push(bound);
+    let entries = index(&documents);
+    let speed = entries.iter().find(|entry| entry.name == "speed").unwrap();
+    assert_eq!(speed.scope, "global");
+    assert!(speed.uses.iter().any(|used| {
+        used.path == MIXER_SETTINGS_PATH && used.site == "bus_bindings.parameters[0].name"
+    }));
+    assert_eq!(project_problems(&documents), Vec::<String>::new());
+
+    let refused = check_scope(&documents, &parameter("speed"), "instance").unwrap_err();
+    assert!(refused.contains("stays global"), "{refused}");
+    assert!(check_scope(&documents, &parameter("speed"), "owner").is_err());
+    assert!(check_scope(&documents, &parameter("speed"), "global").is_ok());
+
+    // The engine shares the row only when both say the same.
+    documents.mixer.bus_bindings.parameters[0] = continuous("speed", 2.0, ParameterFlags::GLOBAL);
+    let problems = project_problems(&documents);
+    assert!(
+        problems
+            .iter()
+            .any(|line| line.contains("declare 'speed' differently")
+                && line.contains(MIXER_SETTINGS_PATH)),
+        "{problems:?}"
+    );
+
+    // A parameter only the mixer declares has a scope, and its name is taken.
+    documents.events.clear();
+    let entries = index(&documents);
+    let speed = entries.iter().find(|entry| entry.name == "speed").unwrap();
+    assert_eq!(speed.scope, "global");
+    assert!(check_rename(&documents, &entries, &parameter("rain"), "speed").is_err());
 }

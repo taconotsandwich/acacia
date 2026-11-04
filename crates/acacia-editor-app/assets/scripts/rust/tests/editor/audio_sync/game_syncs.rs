@@ -374,3 +374,62 @@ fn a_document_that_refuses_changes_nothing_and_makes_no_step() {
 
     manager.stop();
 }
+
+const MIXER_PATH: &str = "settings/project/audio_mixer.acaciadata";
+const MIXER: &str = "type = \"AudioMixerSettings\"\nfuture_key = \"kept\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[bus_bindings]\n\n[[bus_bindings.parameters]]\nname = \"speed\"\nflags = \"GLOBAL\"\nkind = { type = \"continuous\", min = 0.0, max = 1.0, default = 0.0 }\n\n[[bus_bindings.bindings]]\nparameter = \"speed\"\ntarget = { bus_volume = { bus = \"Music\" } }\npoints = [[0.0, 0.0], [1.0, 1.0]]\n\n[[bus_bindings.meters]]\nbus = \"Music\"\nparameter = \"speed\"\n";
+
+/// A rename the mixer's bus bindings follow, on one undo step with the events, since the
+/// engine would otherwise run the buses from a parameter nothing else sets.
+#[test]
+fn a_rename_reaches_the_mixers_bus_bindings_and_undoes_with_the_events() {
+    let _turn = managed_session_turn();
+    let runner = runner();
+    let event = runner.clone();
+    let mut manager = EventDocument {
+        editor: Documents::package_window(WINDOW, move |session| {
+            let (result, _) =
+                session.write_asset_bytes(RUNNER_PATH, event.as_bytes(), "Add runner");
+            assert!(result.is_success(), "{result:?}");
+            let mixer = std::path::Path::new(session.project_path()).join(MIXER_PATH);
+            std::fs::write(mixer, MIXER).unwrap();
+        }),
+    };
+    manager.settle_shown(LIST, "rtpc speed (global)");
+    manager.type_into(NAME, "speed");
+    manager.settle_shown(USES, "bus_bindings.bindings[0].parameter");
+    manager.settle_shown(USES, "bus_bindings.meters[0].parameter");
+
+    // Scope stays with the bindings.
+    manager.type_into(SCOPE, "instance");
+    manager.click(SET_SCOPE);
+    manager.settle_shown(STATUS, "stays global");
+    assert_eq!(file(&manager, MIXER_PATH), MIXER);
+
+    rename(&mut manager, "speed", "", "pace");
+    manager.settle_shown(STATUS, "Renamed 'speed' to 'pace' in 2 documents.");
+    let written = file(&manager, MIXER_PATH);
+    assert!(written.contains("future_key = \"kept\""), "{written}");
+    let mixer = acacia_audio_editor::mixer::load_mixer(&written).unwrap();
+    assert_eq!(mixer.bus_bindings.parameters[0].name, "pace");
+    assert_eq!(mixer.bus_bindings.bindings[0].parameter, "pace");
+    assert_eq!(mixer.bus_bindings.meters[0].parameter, "pace");
+    assert_quotes(&manager, RUNNER_PATH, &[("speed", 0)]);
+
+    let on_disk = |editor: &Documents, path: &str| {
+        std::fs::read_to_string(editor.project.path().join(path)).unwrap()
+    };
+    manager.click(UNDO_STEP);
+    manager
+        .editor
+        .settle("the rename is undone everywhere", |editor| {
+            on_disk(editor, MIXER_PATH) == MIXER && on_disk(editor, RUNNER_PATH) == runner
+        });
+    manager.click(REDO_STEP);
+    manager
+        .editor
+        .settle("the rename is back everywhere", |editor| {
+            on_disk(editor, MIXER_PATH) == written
+        });
+
+    manager.stop();
+}

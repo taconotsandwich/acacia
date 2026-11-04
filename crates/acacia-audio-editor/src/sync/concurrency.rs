@@ -4,10 +4,9 @@
 
 use std::collections::BTreeMap;
 
-use acacia_app::SettingsProvider;
 use acacia_audio::{AudioConfig, AudioEventDefinition, Instrument, StealingMode};
+use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
-use acacia_editor_rs::{EditorContext, UiAction};
 
 use crate::document::{
     AudioPanel, Diagnostic, MIXER_SETTINGS_PATH, PanelHost, action_text, audio_panel,
@@ -17,7 +16,7 @@ use crate::event::EVENT_DATA_TYPE;
 use crate::mixer::event_group_problems;
 
 use super::modulator_form::{name_of, named};
-use super::project::project_documents;
+use super::project::{project_documents, project_mixer};
 use super::write_event;
 
 const GROUPS: &str = "sync-concurrency-groups";
@@ -198,20 +197,6 @@ pub(super) fn known_groups(
             format!("{group}: {}", members.join(", "))
         })
         .collect()
-}
-
-/// The mixer the project's settings declare.
-fn project_mixer() -> Result<AudioConfig, String> {
-    let context = EditorContext::current()?;
-    let root = context.project_root().ok_or("No project is open")?;
-    match std::fs::read(root.join(MIXER_SETTINGS_PATH)) {
-        Ok(bytes) => {
-            let table = acacia_app::decode_authored_settings_table(&bytes)?;
-            AudioConfig::from_settings_table(&table).map_err(|error| error.to_string())
-        }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(AudioConfig::default()),
-        Err(error) => Err(error.to_string()),
-    }
 }
 
 /// The conflicts within the document. Those across the project show on the panel,

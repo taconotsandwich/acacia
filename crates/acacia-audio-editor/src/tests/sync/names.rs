@@ -8,15 +8,16 @@ use acacia_audio::event::{
     SwitchCase, SwitchContainer,
 };
 use acacia_audio::{
-    AudioEventDefinition, AudioStateGroup, Automation, AutomationTarget, CurveShape, EventCommand,
-    EventLayer, EventTransition, Instrument, ParameterDefinition, ParameterFlags, ParameterKind,
-    TimelineAction,
+    AudioBusBindings, AudioEventDefinition, AudioStateGroup, Automation, AutomationTarget,
+    CurveShape, EventCommand, EventLayer, EventTransition, Instrument, ParameterDefinition,
+    ParameterFlags, ParameterKind, TimelineAction,
 };
 
 use super::catalog::uses_of;
 use super::names::SyncTarget;
 use super::project::ProjectDocuments;
 use super::tests::{EVENT, event, merged};
+use crate::document::FieldEdit;
 
 const CLIP: &str = "project://assets/step.wav";
 pub(super) const GROUP: &str = "type = \"acacia.audio.audiostategroup\"\nname = \"combat\"\ndefault_state = \"calm\"\n\n[[states]]\nname = \"calm\"\n\n[[states]]\nname = \"alert\"\n\n[[transitions]]\nfrom = \"calm\"\nto = \"alert\"\n\n[[transitions]]\nfrom = \"alert\"\nto = \"calm\"\n";
@@ -521,4 +522,47 @@ fn a_state_renamed_keeps_its_group_valid() {
     let before = unrelated.clone();
     state.rename_event(&mut unrelated, "peace");
     assert_eq!(unrelated, before);
+}
+
+#[test]
+fn a_parameter_rename_reaches_the_mixers_bus_bindings() {
+    let bindings: AudioBusBindings = toml::from_str(
+        r#"
+[[parameters]]
+name = "speed"
+flags = "GLOBAL"
+kind = { type = "continuous", min = 0.0, max = 1.0, default = 0.0 }
+
+[[parameters]]
+name = "load"
+flags = "GLOBAL"
+kind = { type = "continuous", min = 0.0, max = 1.0, default = 0.0 }
+
+[[bindings]]
+parameter = "load"
+target = { bus_volume = { bus = "Music" } }
+points = [[0.0, 0.0], [1.0, 1.0]]
+
+[[bindings]]
+parameter = "speed"
+target = { bus_volume = { bus = "Music" } }
+points = [[0.0, 0.0], [1.0, 1.0]]
+
+[[meters]]
+bus = "Music"
+parameter = "speed"
+"#,
+    )
+    .unwrap();
+    assert_eq!(
+        parameter("speed").rename_mixer(&bindings, "pace"),
+        vec![
+            FieldEdit::set("bus_bindings.parameters[0].name", "pace"),
+            FieldEdit::set("bus_bindings.bindings[1].parameter", "pace"),
+            FieldEdit::set("bus_bindings.meters[0].parameter", "pace"),
+        ]
+    );
+    assert_eq!(parameter("rain").rename_mixer(&bindings, "pace"), vec![]);
+    let trigger = SyncTarget::Trigger("speed".to_string());
+    assert_eq!(trigger.rename_mixer(&bindings, "pace"), vec![]);
 }
