@@ -5,10 +5,12 @@ use super::{BuiltinParameter, ParameterFlags, ParameterKind};
 use crate::AudioError;
 
 pub(super) mod bus_bindings;
+pub(super) mod bus_meters;
 pub(super) mod owners;
 pub(super) mod state_groups;
 
 pub use bus_bindings::{AudioBusBindingInspection, AudioBusBindings};
+pub use bus_meters::{AudioBusMeter, AudioBusMeterInspection};
 pub use owners::{
     AudioOwnerId, AudioOwnerInspection, AudioOwnerParameterInspection, DEFAULT_AUDIO_OWNER_BUDGET,
 };

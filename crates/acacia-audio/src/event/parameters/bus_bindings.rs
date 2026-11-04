@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use super::bus_meters::{AudioBusMeter, AudioBusMeterInspection, MeterRows, validate_meters};
 use crate::config::SendTap;
 use crate::event::globals::PreparedGlobals;
 use crate::event::parameter_value::invalid;
@@ -17,12 +18,14 @@ const BUS_VOLUME_RAMP: Fade = Fade::linear(0.01);
 /// Bus state is shared by every instance, so one project-level writer owns each
 /// target and the value follows its parameter with no event playing. The table
 /// declares the parameters it reads, and an event declaring the same name with
-/// the same definition shares the row.
+/// the same definition shares the row. Its meters run first each frame, so a
+/// binding follows a metered parameter in the same frame.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AudioBusBindings {
     pub parameters: Vec<ParameterDefinition>,
     pub bindings: Vec<Automation>,
+    pub meters: Vec<AudioBusMeter>,
 }
 
 impl AudioBusBindings {
@@ -66,7 +69,7 @@ impl AudioBusBindings {
                 )));
             }
         }
-        Ok(())
+        validate_meters(&self.meters, &self.parameters)
     }
 }
 
@@ -90,10 +93,12 @@ struct BindingRow {
 pub(in crate::event) struct BusBindingTable {
     table: AudioBusBindings,
     rows: Vec<BindingRow>,
+    meters: MeterRows,
 }
 
 impl AudioEvents {
-    /// Replaces the table. A bus that loses its binding keeps its last value.
+    /// Replaces the table. A bus that loses its binding keeps its last value, and
+    /// the next tick stops the envelopes the old meters started.
     pub fn set_audio_bus_bindings(&mut self, table: AudioBusBindings) -> Result<(), AudioError> {
         table.validate()?;
         for parameter in &table.parameters {
@@ -107,8 +112,12 @@ impl AudioEvents {
         }
         PreparedGlobals::from_parameters(&self.globals, &table.parameters, &self.memory)?
             .install(&mut self.globals);
-        self.syncs.bus_bindings.rows = vec![BindingRow::default(); table.bindings.len()];
-        self.syncs.bus_bindings.table = table;
+        let syncs = &mut self.syncs.bus_bindings;
+        syncs.rows = vec![BindingRow::default(); table.bindings.len()];
+        syncs
+            .meters
+            .replace(&syncs.table.meters, table.meters.len());
+        syncs.table = table;
         Ok(())
     }
 
@@ -123,6 +132,16 @@ impl AudioEvents {
             .rows
             .get(index)
             .map(|row| row.error.as_deref())
+    }
+
+    /// Why meter `index` cannot read its bus, `None` for an unknown index.
+    pub fn audio_bus_meter_error(&self, index: usize) -> Option<Option<&str>> {
+        self.syncs.bus_bindings.meters.error(index)
+    }
+
+    pub fn audio_bus_meter_inspection(&self) -> Vec<AudioBusMeterInspection> {
+        let syncs = &self.syncs.bus_bindings;
+        syncs.meters.inspection(&syncs.table.meters)
     }
 
     pub fn audio_bus_binding_inspection(&self) -> Vec<AudioBusBindingInspection> {
@@ -146,7 +165,12 @@ impl AudioEvents {
     /// One pass over the table. A target already at its value costs no
     /// command, and a target it cannot reach reports and retries next tick.
     pub(super) fn update_bus_bindings(&mut self, mixer: &mut AudioMixer) {
-        let BusBindingTable { table, rows } = &mut self.syncs.bus_bindings;
+        let BusBindingTable {
+            table,
+            rows,
+            meters,
+        } = &mut self.syncs.bus_bindings;
+        meters.update(&table.meters, &mut self.globals, mixer);
         for (binding, row) in table.bindings.iter().zip(rows) {
             let value = self
                 .globals

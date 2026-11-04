@@ -1181,6 +1181,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_sync_get_bus_binding_error();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_sync_get_bus_meter_error();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_sync_get_owner_parameter();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_sync_get_state();
@@ -4472,6 +4474,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_sync_clear_owner_parameter as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_sync_get_bus_binding_error as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_sync_get_bus_meter_error as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_sync_get_owner_parameter as *const () as usize);
     #[cfg(feature = "acacia-audio")]

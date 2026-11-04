@@ -257,11 +257,32 @@ pub unsafe extern "C" fn acacia_audio_sync_get_bus_binding_error(
     .unwrap_or(-1)
 }
 
+/// # Safety
+/// `out` must be null or point to at least `capacity` writable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_sync_get_bus_meter_error(
+    index: u32,
+    out: *mut u8,
+    capacity: i32,
+) -> i32 {
+    read(|events| {
+        let error = events
+            .audio_bus_meter_error(index as usize)
+            .ok_or_else(|| AudioError::InvalidEvent("unknown bus meter".into()))?;
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // bytes, as this export's contract states.
+        let out = unsafe { abi::query_out_slice(out, capacity) };
+        Ok(value::copy_text(error.unwrap_or(""), out))
+    })
+    .unwrap_or(-1)
+}
+
 macro_rules! with_sync_exports {
     ($($exports:tt)*) => {
         use sync::{
             acacia_audio_sync_clear_owner_parameter, acacia_audio_sync_get_bus_binding_error,
-            acacia_audio_sync_get_owner_parameter, acacia_audio_sync_get_state,
+            acacia_audio_sync_get_bus_meter_error, acacia_audio_sync_get_owner_parameter,
+            acacia_audio_sync_get_state,
             acacia_audio_sync_get_state_error, acacia_audio_sync_owner_live,
             acacia_audio_sync_register_owner, acacia_audio_sync_register_state_group,
             acacia_audio_sync_release_owner, acacia_audio_sync_set_bus_bindings,
@@ -272,6 +293,7 @@ macro_rules! with_sync_exports {
         container::with_container_exports! {
             acacia_audio_sync_clear_owner_parameter,
             acacia_audio_sync_get_bus_binding_error,
+            acacia_audio_sync_get_bus_meter_error,
             acacia_audio_sync_get_owner_parameter,
             acacia_audio_sync_get_state,
             acacia_audio_sync_get_state_error,

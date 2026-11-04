@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AudioBusBindingInspection, AudioEvents, AudioMixer, AudioOwnerInspection, AudioState,
-    AudioStateGroupInspection, BeatClock,
+    AudioBusBindingInspection, AudioBusMeterInspection, AudioEvents, AudioMixer,
+    AudioOwnerInspection, AudioState, AudioStateGroupInspection, BeatClock,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -11,6 +11,7 @@ pub struct SyncInspection {
     pub owners: Vec<AudioOwnerInspection>,
     pub state_groups: Vec<AudioStateGroupInspection>,
     pub bus_bindings: Vec<AudioBusBindingInspection>,
+    pub bus_meters: Vec<AudioBusMeterInspection>,
 }
 
 pub(super) fn capture(
@@ -23,7 +24,12 @@ pub(super) fn capture(
     let owners = events.audio_owner_inspection();
     let state_groups = events.audio_state_group_inspection();
     let bus_bindings = events.audio_bus_binding_inspection();
-    if owners.is_empty() && state_groups.is_empty() && bus_bindings.is_empty() {
+    let bus_meters = events.audio_bus_meter_inspection();
+    if owners.is_empty()
+        && state_groups.is_empty()
+        && bus_bindings.is_empty()
+        && bus_meters.is_empty()
+    {
         return None;
     }
     Some(SyncInspection {
@@ -31,5 +37,6 @@ pub(super) fn capture(
         owners,
         state_groups,
         bus_bindings,
+        bus_meters,
     })
 }

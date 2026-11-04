@@ -112,4 +112,11 @@ public static partial class Audio
         return AudioInterop.ReadText(index, (id, buffer, capacity) =>
             NativeMethods.acacia_audio_sync_get_bus_binding_error(id, buffer, capacity));
     }
+
+    /// <summary>Why a bus meter cannot read its bus, or an empty string.</summary>
+    public static unsafe string GetBusMeterError(uint index)
+    {
+        return AudioInterop.ReadText(index, (id, buffer, capacity) =>
+            NativeMethods.acacia_audio_sync_get_bus_meter_error(id, buffer, capacity));
+    }
 }

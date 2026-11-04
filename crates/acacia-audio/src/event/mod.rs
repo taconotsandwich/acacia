@@ -78,6 +78,7 @@ pub use music_switch::{MusicRuleMatch, MusicSwitchContainer, MusicTransitionRule
 pub use parameter::{BuiltinParameter, ParameterDefinition, ParameterFlags, ParameterKind};
 pub use parameters::AudioStateGroupInspection;
 pub use parameters::{AudioBusBindingInspection, AudioBusBindings};
+pub use parameters::{AudioBusMeter, AudioBusMeterInspection};
 pub use parameters::{
     AudioOwnerId, AudioOwnerInspection, AudioOwnerParameterInspection, DEFAULT_AUDIO_OWNER_BUDGET,
 };

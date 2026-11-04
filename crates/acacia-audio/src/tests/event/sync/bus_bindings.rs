@@ -11,7 +11,7 @@ fn unit_curve(target: AutomationTarget) -> Automation {
     Automation::new("level", target, vec![(0.0, 0.0), (1.0, 1.0)]).unwrap()
 }
 
-fn volume_of(bus: &str) -> AutomationTarget {
+pub(super) fn volume_of(bus: &str) -> AutomationTarget {
     AutomationTarget::BusVolume { bus: bus.into() }
 }
 
@@ -19,10 +19,11 @@ fn table(bindings: Vec<Automation>) -> AudioBusBindings {
     AudioBusBindings {
         parameters: vec![level(ParameterFlags::GLOBAL)],
         bindings,
+        ..Default::default()
     }
 }
 
-fn play_on(h: &mut Harness, bus: &str) {
+pub(super) fn play_on(h: &mut Harness, bus: &str) {
     let bus = h.mixer.find_bus(bus).unwrap();
     h.audio
         .play(
@@ -42,7 +43,7 @@ fn settled(h: &mut Harness) -> f32 {
 }
 
 /// Commands the next game frame sends.
-fn sent_by_tick(h: &mut Harness) -> usize {
+pub(super) fn sent_by_tick(h: &mut Harness) -> usize {
     h.drain();
     h.tick();
     h.receiver.len()
@@ -55,6 +56,7 @@ fn owner_and_local_parameters_are_rejected() {
         let rejected = AudioBusBindings {
             parameters: vec![level(flags)],
             bindings: vec![unit_curve(volume_of("SFX"))],
+            ..Default::default()
         };
         let error = h
             .events
@@ -78,6 +80,7 @@ fn a_name_held_with_owner_scope_by_an_event_conflicts() {
         .set_audio_bus_bindings(AudioBusBindings {
             parameters: vec![continuous("gain", ParameterFlags::GLOBAL, 1.0)],
             bindings: Vec::new(),
+            ..Default::default()
         })
         .unwrap_err();
     assert!(error.to_string().contains("conflicting"), "{error}");
@@ -90,6 +93,7 @@ fn an_event_shares_a_matching_table_parameter_and_conflicts_otherwise() {
         .set_audio_bus_bindings(AudioBusBindings {
             parameters: vec![continuous("gain", ParameterFlags::GLOBAL, 1.0)],
             bindings: Vec::new(),
+            ..Default::default()
         })
         .unwrap();
     h.events.set_global_parameter("gain", 0.25).unwrap();
@@ -139,12 +143,14 @@ fn bad_rows_are_rejected_by_name() {
     let doubled = AudioBusBindings {
         parameters: vec![level(ParameterFlags::GLOBAL), level(ParameterFlags::GLOBAL)],
         bindings: Vec::new(),
+        ..Default::default()
     };
     let error = doubled.validate().unwrap_err().to_string();
     assert!(error.contains("declared twice"), "{error}");
     let both = AudioBusBindings {
         parameters: vec![level(ParameterFlags::GLOBAL | ParameterFlags::OWNER)],
         bindings: Vec::new(),
+        ..Default::default()
     };
     assert!(both.validate().is_err());
 }
