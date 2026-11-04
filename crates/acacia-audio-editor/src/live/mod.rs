@@ -7,6 +7,7 @@ mod client;
 mod endpoint;
 mod link;
 mod socket;
+pub mod views;
 
 pub use client::{
     LiveClient, LiveCommandId, LiveCommandState, LiveObservation, LiveOptions, LiveStatus,

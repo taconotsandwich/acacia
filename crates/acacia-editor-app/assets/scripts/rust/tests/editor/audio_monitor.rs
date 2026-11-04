@@ -1,1 +1,6 @@
 //! Analysis, profiling and replay views in the running editor.
+
+#[path = "audio_monitor/analysis.rs"]
+mod analysis;
+#[path = "audio_monitor/game.rs"]
+mod game;

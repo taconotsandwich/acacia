@@ -1,0 +1,238 @@
+//! A game for a view to read: real audio, a real service, a real socket. And a
+//! scripted link, for what a game cannot be asked to do on cue.
+
+use std::collections::HashMap;
+use std::f32::consts::PI;
+use std::io::Write;
+use std::path::Path;
+use std::sync::Arc;
+use std::thread::sleep;
+use std::time::{Duration, Instant};
+
+use acacia_app::App;
+use acacia_audio::{
+    AudioClip, AudioConfig, AudioInspection, AudioLiveContext, AudioLiveEdit, AudioLiveUpdate,
+    AudioLiveUpdateOptions, AudioMixer, AudioPlugin, AudioState, Fade, PlayOptions, VoiceId,
+};
+use acacia_loader::AssetLoaderPlugin;
+
+use crate::live::{
+    LiveClient, LiveCommandId, LiveCommandState, LiveEndpoint, LiveObservation, LiveOptions,
+    LiveStatus,
+};
+
+use super::LiveSource;
+
+pub const RATE: usize = 48_000;
+/// A frame of the game's render, at a tenth of a second to the frame so readings
+/// come quickly.
+const FRAME: usize = RATE / 10;
+const TOKEN: &str = "12345678901234567890123456789012";
+/// The most a test waits for the game and the client to agree.
+const PATIENCE: Duration = Duration::from_secs(20);
+
+pub struct Game {
+    _app: App,
+    pub state: AudioState,
+    pub mixer: AudioMixer,
+    service: AudioLiveUpdate,
+    voices: Vec<VoiceId>,
+}
+
+impl Game {
+    pub fn start() -> Self {
+        let mut app = App::new();
+        app.add_plugin(AssetLoaderPlugin);
+        app.add_plugin(AudioPlugin::without_output());
+        let state = app.world.remove_resource::<AudioState>().unwrap();
+        let mixer = app.world.remove_resource::<AudioMixer>().unwrap();
+        let service = AudioLiveUpdate::bind(AudioLiveUpdateOptions {
+            token: TOKEN.to_owned(),
+            ..AudioLiveUpdateOptions::default()
+        })
+        .unwrap();
+        Self {
+            _app: app,
+            state,
+            mixer,
+            service,
+            voices: Vec::new(),
+        }
+    }
+
+    pub fn client(&self) -> LiveClient {
+        LiveClient::connect(
+            LiveEndpoint {
+                address: self.service.status().address,
+                token: TOKEN.to_owned(),
+            },
+            LiveOptions {
+                inspect_every: Duration::from_millis(20),
+                stall_after: Duration::from_secs(10),
+                give_up_after: Duration::from_secs(60),
+                retry_every: Duration::from_millis(20),
+            },
+        )
+        .unwrap()
+    }
+
+    /// A centered, looping sine whose loop lands on a whole cycle.
+    pub fn tone(&mut self, hz: f32, level: f32) -> VoiceId {
+        let samples: Arc<[f32]> = sine(hz, level, RATE / 5).into();
+        let frames = samples.len();
+        let clip = AudioClip::buffered(
+            samples,
+            RATE as u32,
+            1,
+            frames as u64,
+            frames as f64 / RATE as f64,
+        );
+        let options = PlayOptions {
+            looping: true,
+            ..Default::default()
+        };
+        let voice = self.state.play(&clip, &options).unwrap();
+        self.voices.push(voice);
+        voice
+    }
+
+    /// Stop every tone.
+    pub fn silence(&mut self) {
+        for voice in std::mem::take(&mut self.voices) {
+            self.state.stop(voice, Fade::NONE).unwrap();
+        }
+    }
+
+    /// One frame of the game: its sound, then its service.
+    pub fn frame(&mut self) {
+        self.state.render(FRAME).unwrap();
+        let mut context = AudioLiveContext {
+            audio: &mut self.state,
+            mixer: &mut self.mixer,
+            events: None,
+            beat: None,
+            input: None,
+            processors: None,
+        };
+        self.service.poll(&mut context).unwrap();
+    }
+
+    /// Run the game and the client until `done`.
+    pub fn drive(
+        &mut self,
+        client: &mut LiveClient,
+        what: &str,
+        mut done: impl FnMut(&mut LiveClient) -> bool,
+    ) {
+        let started = Instant::now();
+        loop {
+            self.frame();
+            client.update();
+            if done(client) {
+                return;
+            }
+            assert!(started.elapsed() < PATIENCE, "Gave up waiting for {what}");
+            sleep(Duration::from_millis(2));
+        }
+    }
+}
+
+pub fn sine(hz: f32, level: f32, frames: usize) -> Vec<f32> {
+    (0..frames)
+        .map(|frame| level * (2.0 * PI * hz * frame as f32 / RATE as f32).sin())
+        .collect()
+}
+
+/// A mono, 16 bit WAV file of the samples.
+pub fn write_wav(path: &Path, samples: &[f32]) {
+    let data = (samples.len() * 2) as u32;
+    let mut bytes = Vec::with_capacity(44 + data as usize);
+    bytes.extend_from_slice(b"RIFF");
+    bytes.extend_from_slice(&(36 + data).to_le_bytes());
+    bytes.extend_from_slice(b"WAVEfmt ");
+    bytes.extend_from_slice(&16u32.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.extend_from_slice(&(RATE as u32).to_le_bytes());
+    bytes.extend_from_slice(&(RATE as u32 * 2).to_le_bytes());
+    bytes.extend_from_slice(&2u16.to_le_bytes());
+    bytes.extend_from_slice(&16u16.to_le_bytes());
+    bytes.extend_from_slice(b"data");
+    bytes.extend_from_slice(&data.to_le_bytes());
+    for sample in samples {
+        bytes.extend_from_slice(&((sample * 32_767.0) as i16).to_le_bytes());
+    }
+    std::fs::File::create(path)
+        .unwrap()
+        .write_all(&bytes)
+        .unwrap();
+}
+
+/// What a silent game inspects as, to change for a test.
+pub fn inspection() -> AudioInspection {
+    let config = AudioConfig::default();
+    let (sender, _receiver) = crossbeam_channel::bounded(1);
+    let state = AudioState::new(sender, &config);
+    let mixer = AudioMixer::new(&state, &config).unwrap();
+    AudioInspection::capture(&state, &mixer, None, None)
+}
+
+pub fn observation(sequence: u64, runtime: u64, snapshot: AudioInspection) -> Arc<LiveObservation> {
+    Arc::new(LiveObservation {
+        sequence,
+        runtime,
+        received_at: Instant::now(),
+        snapshot: Box::new(snapshot),
+    })
+}
+
+/// A link that does as a test says.
+#[derive(Default)]
+pub struct Scripted {
+    pub status: Option<LiveStatus>,
+    pub observation: Option<Arc<LiveObservation>>,
+    /// Every edit sent, in its wire form.
+    pub sent: Vec<serde_json::Value>,
+    pub commands: HashMap<u64, LiveCommandState>,
+}
+
+impl Scripted {
+    /// Every edit sent so far took effect in the observation `sequence`.
+    pub fn observe_all(&mut self, sequence: u64) {
+        for state in self.commands.values_mut() {
+            *state = LiveCommandState::Observed {
+                result: acacia_audio::AudioLiveEditResult::Accepted,
+                sequence,
+            };
+        }
+    }
+
+    /// The operations of the edits sent, in order.
+    pub fn operations(&self) -> Vec<&str> {
+        self.sent
+            .iter()
+            .map(|edit| edit["edit"]["operation"].as_str().unwrap())
+            .collect()
+    }
+}
+
+impl LiveSource for Scripted {
+    fn status(&self) -> Option<LiveStatus> {
+        self.status.clone()
+    }
+
+    fn observation(&self) -> Option<Arc<LiveObservation>> {
+        self.observation.clone()
+    }
+
+    fn send(&mut self, edit: AudioLiveEdit) -> Result<LiveCommandId, String> {
+        self.sent.push(serde_json::to_value(&edit).unwrap());
+        let id = self.sent.len() as u64;
+        self.commands.insert(id, LiveCommandState::Pending);
+        Ok(LiveCommandId(id))
+    }
+
+    fn command(&self, id: LiveCommandId) -> Option<LiveCommandState> {
+        self.commands.get(&id.0).cloned()
+    }
+}

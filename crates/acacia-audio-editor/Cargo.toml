@@ -15,6 +15,7 @@ ignored = ["acacia-script-rs"]
 [dependencies]
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-audio = { path = "../acacia-audio", features = [
+    "analysis",
     "authoring",
     "graph-authoring",
     "wav",
