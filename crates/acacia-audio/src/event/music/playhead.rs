@@ -94,6 +94,36 @@ impl SegmentPlayhead {
         Some(self.after(end - position + found - start))
     }
 
+    /// The sample the segment next reaches the clip position `cue`, where a loop's
+    /// end counts as a position of its own. None when playback never reaches it:
+    /// behind a playhead that does not loop, or outside the loop.
+    pub fn reach(&self, cue: f64) -> Option<u64> {
+        let Some((start, end)) = self.loop_region else {
+            return (cue >= self.position).then(|| self.after(cue - self.position));
+        };
+        if cue > end {
+            return None;
+        }
+        let position = if self.position >= end {
+            start + (self.position - start) % (end - start)
+        } else {
+            self.position
+        };
+        if cue >= position {
+            return Some(self.after(cue - position));
+        }
+        (cue >= start).then(|| self.after(end - position + cue - start))
+    }
+
+    /// The sample the segment holds its current position on.
+    pub fn now(&self) -> u64 {
+        self.reached
+    }
+
+    pub fn loop_end(&self) -> Option<f64> {
+        self.loop_region.map(|(_, end)| end)
+    }
+
     fn after(&self, seconds: f64) -> u64 {
         self.reached
             .saturating_add(frames(seconds, self.speed, self.rate))

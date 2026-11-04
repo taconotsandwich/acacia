@@ -1,5 +1,7 @@
 use super::*;
 
+#[path = "music/jump.rs"]
+mod jump;
 #[path = "music/tempo.rs"]
 mod tempo;
 

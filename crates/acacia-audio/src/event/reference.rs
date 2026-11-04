@@ -26,14 +26,32 @@ impl AudioEvents {
         parameters: &BTreeMap<String, f32>,
         start_at: Option<crate::ScheduledTime>,
     ) -> Result<AudioEventId, AudioError> {
-        if source.nested.ancestors.len() >= 15
-            || Arc::ptr_eq(&definition, &source.definition)
+        if Arc::ptr_eq(&definition, &source.definition)
             || source
                 .nested
                 .ancestors
                 .iter()
                 .any(|ancestor| Arc::ptr_eq(ancestor, &definition))
         {
+            return Err(invalid(
+                "event reference cycle or depth greater than sixteen",
+            ));
+        }
+        self.start_reference(source, definition, reference, parameters, start_at)
+    }
+
+    /// `start_referenced` without the cycle check, for a transition that hands
+    /// over to the event it may have come from. Nothing nests under the source
+    /// here, so depth stays bounded and only a cycle-free caller may use it.
+    pub(super) fn start_reference(
+        &mut self,
+        source: &EventInstance,
+        definition: Arc<AudioEventDefinition>,
+        reference: &str,
+        parameters: &BTreeMap<String, f32>,
+        start_at: Option<crate::ScheduledTime>,
+    ) -> Result<AudioEventId, AudioError> {
+        if source.nested.ancestors.len() >= 15 {
             return Err(invalid(
                 "event reference cycle or depth greater than sixteen",
             ));

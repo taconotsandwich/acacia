@@ -243,6 +243,7 @@ fn event_destination() -> TransitionDestination {
         event: "audio://next".into(),
         marker: Some("entry".into()),
         offset_seconds: 0.5,
+        sync: MusicSync::default(),
     }
 }
 

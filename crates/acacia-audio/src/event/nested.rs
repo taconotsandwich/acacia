@@ -360,6 +360,13 @@ impl AudioEvents {
             self.retire_child(child_id);
             instance.nested.children.current = None;
         }
+        if instance.definition.instrument.has_clip_timeline() {
+            // A clip event ends in its own tick, once its voices have left too.
+            if instance.music.shell {
+                instance.state = EventState::Stopping;
+            }
+            return;
+        }
         if instance.nested.children.retiring.is_empty() {
             self.finish_parent(id, instance);
         } else {

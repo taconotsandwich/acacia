@@ -48,6 +48,10 @@ pub enum TransitionDestination {
         /// Nonnegative offset from the entry point.
         #[serde(default)]
         offset_seconds: f64,
+        /// When the source hands over. `Immediate` leaves that to the
+        /// transition's `quantization`.
+        #[serde(default)]
+        sync: super::MusicSync,
     },
 }
 
@@ -112,10 +116,12 @@ impl TransitionDestination {
                 event,
                 marker,
                 offset_seconds,
+                sync,
             } => {
                 if event.is_empty() || marker.as_ref().is_some_and(String::is_empty) {
                     return Err(invalid("destination must name an event and its marker"));
                 }
+                sync.validate()?;
                 (0.0, *offset_seconds, None)
             }
         };

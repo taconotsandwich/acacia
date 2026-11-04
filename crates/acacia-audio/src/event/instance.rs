@@ -56,6 +56,7 @@ pub struct EventInstance {
     pub(super) auto_release: bool,
     pub(super) snapshot: super::snapshot_runtime::SnapshotState,
     pub(super) nested: super::nested::NestedState,
+    pub(super) music: super::music::MusicState,
     pub(super) inherited: super::nested::InheritedControls,
     pub(super) effects: crate::memory::buffer::DspBuffer<super::effects::EventEffect>,
     pub(super) sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
@@ -142,6 +143,7 @@ impl EventInstance {
             transition_matches,
             layer_start: None,
             auto_release: false,
+            music: Default::default(),
             nested: {
                 let (inherit_bus, inherit_parameters) =
                     super::nested::storage::child_inheritance(&definition.instrument);

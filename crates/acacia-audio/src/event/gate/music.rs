@@ -18,18 +18,18 @@ pub(in crate::event) fn check(definition: &AudioEventDefinition) -> Result<(), A
         | Instrument::Programmer { .. } => {}
     }
     let timeline = &definition.timeline;
-    if timeline.cues.is_some() {
-        return Err(unsupported("segment cues"));
-    }
     if !timeline.stingers.is_empty() {
         return Err(unsupported("stinger table"));
     }
-    if timeline
-        .transitions
-        .iter()
-        .any(|transition| matches!(transition.destination, TransitionDestination::Event { .. }))
-    {
-        return Err(unsupported("event transition destination"));
+    for transition in &timeline.transitions {
+        if matches!(transition.destination, TransitionDestination::Event { .. }) {
+            if transition.bridge_seconds.is_some() {
+                return Err(unsupported("event transition bridge"));
+            }
+            if transition.instrument.is_some() {
+                return Err(unsupported("event transition instrument"));
+            }
+        }
     }
     Ok(())
 }

@@ -51,6 +51,7 @@ impl AudioEvents {
             .retiring
             .retain(|voice| !voice.monitor.read().state.is_terminal());
         if instance.state == EventState::Stopping {
+            self.stop_event_destination(instance)?;
             for voice in instance
                 .voices
                 .iter_mut()
@@ -67,6 +68,9 @@ impl AudioEvents {
             {
                 self.finish_parent(id, instance);
             }
+            return Ok(None);
+        }
+        if self.update_event_transition(id, instance, tick)? {
             return Ok(None);
         }
         self.evaluate_transitions(instance)?;

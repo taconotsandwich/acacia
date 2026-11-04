@@ -36,16 +36,8 @@ fn gated() -> Vec<(&'static str, AudioEventDefinition)> {
             surface_event(Instrument::MusicSwitch(music_switch())),
         ),
         (
-            "segment cues",
-            single_with(|timeline| timeline.cues = Some(SegmentCues::default())),
-        ),
-        (
             "stinger table",
             single_with(|timeline| timeline.stingers = stingers()),
-        ),
-        (
-            "event transition destination",
-            single_with(|timeline| timeline.transitions = vec![transition(event_destination())]),
         ),
         (
             "dynamic dialogue",

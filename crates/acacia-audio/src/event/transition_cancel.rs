@@ -17,6 +17,13 @@ impl AudioEvents {
         let Some(request) = &mut instance.transition else {
             return Ok(false);
         };
+        if request
+            .event
+            .as_ref()
+            .is_some_and(super::music::EventJump::stop_sent)
+        {
+            return Ok(false);
+        }
         if request.progress.as_ref().is_some_and(|progress| {
             !matches!(
                 progress.read().0,

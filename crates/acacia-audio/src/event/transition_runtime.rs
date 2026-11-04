@@ -1,4 +1,5 @@
 use super::instance::EventVoice;
+use super::music::EventJump;
 use super::transition_storage::{PreparedLayer, PreviousTransition};
 use super::{AudioEventId, AudioEvents, EventInstance, EventState, EventTransition, Instrument};
 use crate::{
@@ -24,6 +25,9 @@ pub(super) struct PendingTransition {
     pub pending_instrument: Option<Handle<crate::AudioClip>>,
     pub instrument_voice: Option<EventVoice>,
     pub immediate_cursor: bool,
+    /// Set when the destination is another event, which plays this request out
+    /// by itself and never reaches `prepare_transition`.
+    pub event: Option<EventJump>,
 }
 
 impl PendingTransition {
@@ -52,6 +56,7 @@ impl PendingTransition {
             pending_instrument: None,
             instrument_voice: None,
             immediate_cursor,
+            event: None,
         }
     }
 
@@ -124,12 +129,13 @@ impl AudioEvents {
         if !matches!(instance.state, EventState::Playing | EventState::Sustaining) {
             return Err(invalid("transitions require a playing event"));
         }
-        let transition = instance
+        let (index, transition) = instance
             .definition
             .timeline
             .transitions
             .iter()
-            .find(|transition| transition.name == name)
+            .enumerate()
+            .find(|(_, transition)| transition.name == name)
             .ok_or_else(|| invalid("unknown transition"))?;
         if !self.transition_matches(instance, transition) {
             return Err(invalid(
@@ -139,7 +145,7 @@ impl AudioEvents {
         let seconds = transition
             .destination
             .resolve(&instance.definition.timeline)?;
-        let request = PendingTransition::new(
+        let mut request = PendingTransition::new(
             seconds,
             transition.quantization,
             transition.fade,
@@ -148,6 +154,7 @@ impl AudioEvents {
             PreparedLayer::copy(transition.instrument.as_ref(), &self.memory)?,
             transition.bridge_seconds,
         );
+        request.event = EventJump::of(index, transition);
         let memory = self.memory.clone();
         let instance = self.instance_mut(id)?;
         Self::request_transition(instance, request, &memory)
@@ -158,6 +165,20 @@ impl AudioEvents {
         mut request: PendingTransition,
         memory: &crate::AudioMemory,
     ) -> Result<(), AudioError> {
+        if let Some(jump) = instance
+            .transition
+            .as_mut()
+            .and_then(|previous| previous.event.as_mut())
+        {
+            if jump.stop_sent() {
+                return Err(invalid(
+                    "the source already stops at a scheduled event transition",
+                ));
+            }
+            if let Some(held) = jump.take_held() {
+                instance.music.superseded = Some(held);
+            }
+        }
         let storage = instance
             .transition
             .as_ref()
@@ -227,24 +248,23 @@ impl AudioEvents {
             return Ok(());
         }
         if let Some(index) = selected {
-            let transition = &instance.definition.timeline.transitions[index];
+            let definition = Arc::clone(&instance.definition);
+            let transition = &definition.timeline.transitions[index];
             let seconds = transition
                 .destination
-                .resolve(&instance.definition.timeline)
+                .resolve(&definition.timeline)
                 .expect("validated destination");
-            Self::request_transition(
-                instance,
-                PendingTransition::new(
-                    seconds,
-                    transition.quantization,
-                    transition.fade,
-                    transition.late_policy,
-                    false,
-                    PreparedLayer::copy(transition.instrument.as_ref(), &self.memory)?,
-                    transition.bridge_seconds,
-                ),
-                &self.memory,
-            )?;
+            let mut request = PendingTransition::new(
+                seconds,
+                transition.quantization,
+                transition.fade,
+                transition.late_policy,
+                false,
+                PreparedLayer::copy(transition.instrument.as_ref(), &self.memory)?,
+                transition.bridge_seconds,
+            );
+            request.event = EventJump::of(index, transition);
+            Self::request_transition(instance, request, &self.memory)?;
         }
         Ok(())
     }
@@ -275,7 +295,7 @@ impl AudioEvents {
         let Some(request) = instance
             .transition
             .as_ref()
-            .filter(|request| request.start.is_none())
+            .filter(|request| request.start.is_none() && request.event.is_none())
         else {
             return Ok(());
         };
