@@ -81,6 +81,11 @@ pub struct TweenRuntime {
     live_writes: usize,
     live_callback_nodes: usize,
     live_outputs: usize,
+    /// Retirements the event and completion queues can still take without
+    /// growing, counted so a play need not look those queues up to check.
+    retirement_headroom: usize,
+    /// Set once the resources and events this runtime relies on are in the world.
+    installed: bool,
     scheduled: Vec<ScheduledNotification>,
 }
 
@@ -146,7 +151,17 @@ impl TweenRuntime {
             live_writes: 0,
             live_callback_nodes: 0,
             live_outputs: 0,
+            retirement_headroom: 0,
+            installed: false,
         })
+    }
+
+    pub(crate) fn is_installed(&self) -> bool {
+        self.installed
+    }
+
+    pub(crate) fn mark_installed(&mut self) {
+        self.installed = true;
     }
 
     pub fn active_count(&self) -> usize {
@@ -184,28 +199,25 @@ impl TweenRuntime {
     }
 
     fn pending_count(&self, world: &World) -> usize {
-        world
-            .get_resource::<crate::output::OutputQueue>()
-            .map_or(0, |q| q.pending_count())
+        self.pending_count_with(ExternalPending::of(world))
+    }
+
+    fn pending_count_with(&self, external: ExternalPending) -> usize {
+        external.queued
             + self.callbacks.len()
             + self.endings.len()
             + self.scheduled.len()
             + self.in_flight_notifications
-            + world
-                .get_resource::<crate::CompletionQueueFfi>()
-                .map_or(0, |q| q.pending.len())
     }
 
     fn require_output_space(&self, world: &World, additional: usize) -> Result<(), TweenError> {
         if additional == 0 {
             return Ok(());
         }
-        let reserved = self.active_count()
-            + self.live_callback_nodes
-            + world
-                .get_resource::<crate::output::OutputQueue>()
-                .map_or(0, |q| q.preview_writers * 2);
-        if self.pending_count(world) + reserved + additional
+        let external = ExternalPending::of(world);
+        let reserved =
+            self.active_count() + self.live_callback_nodes + external.preview_writers * 2;
+        if self.pending_count_with(external) + reserved + additional
             > self.limits.pending_notifications as usize
         {
             Err(TweenError::CapacityExceeded)
@@ -215,30 +227,93 @@ impl TweenRuntime {
     }
 
     fn marker_budget(&self, world: &World) -> usize {
+        self.marker_budget_with(ExternalPending::of(world))
+    }
+
+    fn marker_budget_with(&self, external: ExternalPending) -> usize {
         (self.limits.pending_notifications as usize).saturating_sub(
-            self.pending_count(world)
+            self.pending_count_with(external)
                 + self.active_count()
                 + self.live_callback_nodes
                 + self.live_outputs
-                + world
-                    .get_resource::<crate::output::OutputQueue>()
-                    .map_or(0, |q| q.preview_writers * 2),
+                + external.preview_writers * 2,
         )
     }
 }
 
+/// Notifications held in the queues other resources own.
+#[derive(Clone, Copy)]
+struct ExternalPending {
+    queued: usize,
+    preview_writers: usize,
+}
+
+impl ExternalPending {
+    fn of(world: &World) -> Self {
+        let outputs = world.get_resource::<crate::output::OutputQueue>();
+        Self {
+            queued: outputs.as_ref().map_or(0, |q| q.pending_count())
+                + world
+                    .get_resource::<crate::CompletionQueueFfi>()
+                    .map_or(0, |q| q.pending.len()),
+            preview_writers: outputs.map_or(0, |q| q.preview_writers),
+        }
+    }
+
+    fn of_exclusive(world: &mut World) -> Self {
+        let (outputs, preview_writers) = world
+            .get_resource_mut::<crate::output::OutputQueue>()
+            .map_or((0, 0), |q| (q.pending_count(), q.preview_writers));
+        Self {
+            queued: outputs
+                + world
+                    .get_resource_mut::<crate::CompletionQueueFfi>()
+                    .map_or(0, |q| q.pending.len()),
+            preview_writers,
+        }
+    }
+}
+
+/// Queue space a play still has to claim, once the runtime's counted headroom
+/// can no longer cover every live root retiring.
+struct QueueReservation {
+    events: usize,
+    completions: usize,
+}
+
+impl QueueReservation {
+    fn reserve(self, world: &mut World) {
+        world
+            .events()
+            .send_queue::<crate::TweenCompleted>()
+            .reserve(self.events);
+        world
+            .events()
+            .send_queue::<crate::TweenTerminated>()
+            .reserve(self.events);
+        if let Some(queue) = world.get_resource_mut::<crate::CompletionQueueFfi>() {
+            queue
+                .pending
+                .reserve(self.completions.saturating_sub(queue.pending.len()));
+        }
+    }
+}
+
 impl TweenRuntime {
-    fn provision(&mut self, world: &mut World) {
-        // Creation owns buffer growth. Provision an ordinary full retirement,
-        // including marker delivery and managed delegate-release records.
+    /// Creation owns buffer growth. Provision an ordinary full retirement,
+    /// including marker delivery and managed delegate-release records.
+    fn provision(&mut self) -> Option<QueueReservation> {
         let roots = self.playbacks.len() + 1;
         self.writes.reserve(self.live_writes);
         self.retiring.reserve(self.live_nodes + roots);
-        if let Some(queue) = world.get_resource_mut::<crate::CompletionQueueFfi>() {
-            queue.pending.reserve(
-                (self.limits.pending_notifications as usize).saturating_sub(queue.pending.len()),
-            );
+        if self.retirement_headroom >= roots {
+            return None;
         }
+        self.retirement_headroom = self.capacity();
+        Some(QueueReservation {
+            events: self.capacity(),
+            completions: self.limits.pending_notifications as usize,
+        })
     }
 }
 
@@ -269,20 +344,18 @@ pub(crate) fn preflight(
         let outputs = runtime
             .playbacks
             .iter()
-            .filter(|(_, p)| {
-                p.advances_in(clock, phase.unwrap_or(p.nodes[0].settings.update_phase))
-            })
+            .filter(|(_, p)| p.advances_in(clock, phase.unwrap_or(p.phase)))
             .map(|(_, p)| p.new_outputs(world))
             .sum();
         runtime.require_output_space(world, outputs)?;
     }
+    if runtime.live_callback_nodes == 0 {
+        return Ok(());
+    }
     let mut remaining = runtime.marker_budget(world);
     for (_, playback) in runtime.playbacks.iter() {
-        if !playback.nodes[0].has_callbacks
-            || !playback.advances_in(
-                clock,
-                phase.unwrap_or(playback.nodes[0].settings.update_phase),
-            )
+        if !playback.has_callbacks
+            || !playback.advances_in(clock, phase.unwrap_or(playback.phase))
             || playback.validate_targets(world).is_err()
         {
             continue;

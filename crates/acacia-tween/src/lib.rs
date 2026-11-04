@@ -164,13 +164,19 @@ impl TweenPlugin {
             .expect("initialized queue")
             .pending
             .reserve(capacity);
+        world
+            .get_resource_mut::<runtime::TweenRuntime>()
+            .expect("initialized runtime")
+            .mark_installed();
         Ok(())
     }
 
     pub(crate) fn ensure_initialized(world: &mut acacia_ecs::World) -> Result<(), TweenError> {
-        let capacity = world
-            .get_resource::<runtime::TweenRuntime>()
-            .map_or_else(TweenCapacity::default, |runtime| runtime.limits());
+        let capacity = match world.get_resource_mut::<runtime::TweenRuntime>() {
+            Some(runtime) if runtime.is_installed() => return Ok(()),
+            Some(runtime) => runtime.limits(),
+            None => TweenCapacity::default(),
+        };
         Self::initialize(world, capacity)
     }
 

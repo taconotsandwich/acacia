@@ -175,13 +175,16 @@ pub(crate) fn begin(
     Ok(lease)
 }
 
-pub(super) fn check_conflicts(world: &World, playback: &Playback) -> Result<(), TweenError> {
-    if world.get_resource::<Previews>().is_some_and(|previews| {
-        previews
-            .0
-            .iter()
-            .any(|entry| playback.conflicts(&entry.playback))
-    }) {
+pub(super) fn check_conflicts(world: &mut World, playback: &Playback) -> Result<(), TweenError> {
+    if world
+        .get_resource_mut::<Previews>()
+        .is_some_and(|previews| {
+            previews
+                .0
+                .iter()
+                .any(|entry| playback.conflicts(&entry.playback))
+        })
+    {
         Err(TweenError::ConflictingTarget)
     } else {
         Ok(())
@@ -235,6 +238,12 @@ pub(crate) fn restore(world: &mut World, lease: &Arc<PreviewLease>) -> Result<()
 }
 
 pub(super) fn collect_abandoned(world: &mut World) {
+    if world
+        .get_resource_mut::<Previews>()
+        .is_none_or(|previews| previews.0.is_empty())
+    {
+        return;
+    }
     world.resource_scope::<Previews, _>(|world, previews| {
         previews.0.retain_mut(|entry| {
             if !entry.lease.abandoned.load(Ordering::Acquire) {

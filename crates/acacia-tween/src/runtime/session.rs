@@ -7,9 +7,9 @@ struct ResetState {
 }
 impl Resource for ResetState {}
 
-pub(crate) fn ensure_creation_allowed(world: &World) -> Result<(), TweenError> {
+pub(crate) fn ensure_creation_allowed(world: &mut World) -> Result<(), TweenError> {
     if world
-        .get_resource::<ResetState>()
+        .get_resource_mut::<ResetState>()
         .is_some_and(|state| state.active)
     {
         Err(TweenError::SessionResetInProgress)
