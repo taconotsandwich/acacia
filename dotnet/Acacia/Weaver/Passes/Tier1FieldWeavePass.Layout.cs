@@ -246,8 +246,7 @@ public sealed partial class Tier1FieldWeavePass
     // Plan
     // ------------------------------------------------------------------
 
-    private static Dictionary<FieldDefinition, WovenField> BuildPlan(
-        WeaveContext context, ModuleDefinition module, List<ManifestType> manifestTypes)
+    private static Dictionary<FieldDefinition, WovenField> BuildPlan(ModuleDefinition module, List<ManifestType> manifestTypes)
     {
         // In-module type lookup normalizing Cecil's nested-type '/' separator to
         // the '.' the generator's fully-qualified names use.
@@ -281,6 +280,13 @@ public sealed partial class Tier1FieldWeavePass
                     LocateField(scriptType, field.MemberPath[0]);
                 if (located is null)
                 {
+                    if (IsWovenByBaseInOtherAssembly(module, scriptType, field.MemberPath[0]))
+                    {
+                        // That assembly's accessor serves the slot. ValidateInheritedLayouts
+                        // has already proved the slot is where the accessor looks.
+                        continue;
+                    }
+
                     throw new WeaverException(
                         $"ECS field manifest lists field '{field.Name}' on '{manifestType.FullName}', " +
                         "but no such instance field exists on the type or its base chain. The generated " +
@@ -291,18 +297,7 @@ public sealed partial class Tier1FieldWeavePass
 
                 if (declaring.Module != module)
                 {
-                    // The field is inherited from a base type in another assembly,
-                    // which was woven when that assembly was built. Its blob offset
-                    // there may differ from this derived type's layout (derived-first
-                    // ordering), so re-weaving here is unsound. Cross-assembly
-                    // Cross-assembly inherited fields cannot be re-woven safely;
-                    // leave the inherited accessor to serve the base's offset.
-                    context.Diagnostics.Add(
-                        $"Acacia.Weaver : warning ACACIAWEAVE011 : script '{manifestType.FullName}' inherits " +
-                        $"serialized field '{field.Name}' from '{declaring.FullName}' in another " +
-                        "assembly; cross-assembly inherited field weaving is not yet supported, so this " +
-                        "field's ECS-blob offset in the derived type is not re-woven.");
-                    continue;
+                    throw CrossAssemblyFieldError(manifestType.FullName, field.Name, declaring);
                 }
 
                 (FieldWeaveKind kind, TypeReference? refElement) = ClassifyField(field, definition);
@@ -367,12 +362,7 @@ public sealed partial class Tier1FieldWeavePass
 
                 if (declaring.Module != module)
                 {
-                    context.Diagnostics.Add(
-                        $"Acacia.Weaver : warning ACACIAWEAVE011 : script '{manifestType.FullName}' inherits " +
-                        $"serialized string field '{dynamicField.Name}' from '{declaring.FullName}' in another " +
-                        "assembly; cross-assembly inherited field weaving is not yet supported, so this " +
-                        "field is not re-woven.");
-                    continue;
+                    throw CrossAssemblyFieldError(manifestType.FullName, dynamicField.Name, declaring);
                 }
 
                 if (plan.ContainsKey(definition))

@@ -94,6 +94,10 @@ impl Brain {
 
         let entity = world.spawn();
         let type_id = managed_script_type_id(BRAIN);
+        let fields = woven_field_map_entries(assembly_dll)
+            .into_iter()
+            .find(|entry| entry.type_id == type_id.0)
+            .expect("the woven brain must have a field map entry");
         let mask = CallbackMask(
             CallbackMask::CB_UPDATE
                 | CallbackMask::CB_FIXED
@@ -103,7 +107,21 @@ impl Brain {
         );
         register_script_type(&mut world, type_id, BRAIN, mask);
         add_script_slot(&mut world, entity, type_id, gc_handle, mask, false, true);
-        bind_script_attachments(&mut world, [(entity, type_id)]);
+        add_script_field_blob(
+            &mut world,
+            entity,
+            type_id,
+            &fields.default_blob,
+            fields.blob_alignment as usize,
+        );
+        // SAFETY: `AssignBehaviorLifecycleBrainGraph` is an `[UnmanagedCallersOnly]` method with
+        // exactly this signature, it takes a plain handle, and the shared runtime stays loaded.
+        let assign_graph: extern "C" fn(u64) -> i32 =
+            unsafe { resolve(runtime, assembly_dll, "AssignBehaviorLifecycleBrainGraph") };
+        enter_world(&mut world, |_| {
+            assert_eq!(assign_graph(gc_handle), 0, "the brain must take its graph");
+        })
+        .expect("managed operation must bind the world");
         acacia_script_cs::systems::script_active_transitions(&mut world);
 
         // SAFETY: each export is an `[UnmanagedCallersOnly]` method with exactly the signature

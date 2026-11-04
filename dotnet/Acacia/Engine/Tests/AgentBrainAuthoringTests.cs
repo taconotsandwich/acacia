@@ -35,14 +35,21 @@ public class AgentBrainValidatorTests
     [Fact]
     public void Brain_WithNoGraph_ThrowsClearError()
     {
-        var entity = new Entity { Bits = 0x0000_0001_0000_3000UL };
-        var brain = new EnemyBrain
-        {
-            Entity = new EntityRef(entity),
-        };
+        var brain = DetachedScripts.Create<DetachedBrain>();
 
         var ex = Assert.Throws<InvalidOperationException>(() => brain.EnsureInitialized());
         Assert.Contains("no behavior graph", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Brain_Graph_IsHeldInTheScriptBlob()
+    {
+        var brain = DetachedScripts.Create<DetachedBrain>();
+        var graph = AssetRef<BehaviorGraphAsset>.From(Guid.Parse("00000000-0000-0000-0000-0000000000b1"));
+
+        brain.Graph = graph;
+
+        Assert.Equal(graph, brain.Graph);
     }
 
     [Fact]

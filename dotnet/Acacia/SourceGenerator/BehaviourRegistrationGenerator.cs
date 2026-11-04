@@ -162,6 +162,19 @@ namespace Acacia.SourceGenerator
             IncrementalValueProvider<ImmutableArray<BehaviourInfo?>> collected =
                 behaviourProvider.Collect();
 
+            IncrementalValueProvider<ImmutableArray<InheritableScriptInfo?>> inheritableScripts =
+                context.SyntaxProvider.CreateSyntaxProvider(
+                    predicate: static (node, _) => node is ClassDeclarationSyntax,
+                    transform: static (ctx, _) => GetInheritableScriptInfo(ctx))
+                .Where(static info => info != null)
+                .Collect();
+            context.RegisterSourceOutput(inheritableScripts, static (spc, scripts) =>
+            {
+                string? source = BuildInheritableFields(scripts);
+                if (source != null)
+                    spc.AddSource("GeneratedInheritableFields.g.cs", SourceText.From(source, Encoding.UTF8));
+            });
+
             // MSBuild surfaces <CompilerVisibleProperty Include="AcaciaGameAssembly" />
             // as the analyzer config key build_property.AcaciaGameAssembly. The acacia
             // CLI injects <AcaciaGameAssembly>true</AcaciaGameAssembly> into EVERY game

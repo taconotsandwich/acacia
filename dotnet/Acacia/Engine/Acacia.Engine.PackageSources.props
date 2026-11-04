@@ -20,6 +20,7 @@
     <Compile Include="AcaciaScriptHashSet.cs" />
     <Compile Include="AcaciaScriptList.cs" />
     <Compile Include="AcaciaWeavedAttribute.cs" />
+    <Compile Include="AcaciaInheritableFieldAttribute.cs" />
     <Compile Include="AcaciaWovenFieldsAttribute.cs" />
     <Compile Include="AddComponentMenuAttribute.cs" />
     <Compile Include="Application.cs" />

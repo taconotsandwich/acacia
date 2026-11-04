@@ -11,11 +11,24 @@ namespace Acacia.SourceGenerator
             INamedTypeSymbol symbol,
             Compilation compilation,
             ReferenceModelBuilder? referenceBuilder = null,
-            bool baseFirst = false)
+            bool inheritedView = false)
         {
+            // A base's fields come first, so every type deriving from it keeps them at the
+            // offsets and field IDs the base's woven accessors bake. A base in another assembly
+            // precedes every type of this one, and its woven fields are properties.
             List<FixedNativeFieldInfo> fixedNativeFields = new List<FixedNativeFieldInfo>();
+            foreach (WovenInheritedField inherited in OwnerWovenInheritedFields(symbol, baseFirst: true))
+            {
+                FixedNativeFieldInfo? wovenField = CreateFixedNativeFieldInfo(
+                    inherited.Property.Type,
+                    inherited.Property.Name,
+                    new[] { inherited.Property.Name },
+                    inherited.Default);
+                if (wovenField != null)
+                    fixedNativeFields.Add(wovenField);
+            }
             IAssemblySymbol consumer = compilation.Assembly;
-            foreach (IFieldSymbol field in OwnerSerializedFields(symbol, consumer, baseFirst))
+            foreach (IFieldSymbol field in OwnerSerializedFields(symbol, consumer, baseFirst: true, inheritedView))
             {
                 ReferenceContractInfo? referenceContract =
                     referenceBuilder?.AnalyzeField(field);
@@ -50,7 +63,7 @@ namespace Acacia.SourceGenerator
                             string canonicalName = string.Join(".", memberPath);
                             FieldDefaultInfo leafDefault = defaults[string.Join(".", leaf.RelativePath)];
                             FixedNativeFieldInfo? flattened = CreateFixedNativeFieldInfo(
-                                leaf.Field,
+                                leaf.Field.Type,
                                 canonicalName,
                                 memberPath,
                                 leafDefault,
@@ -74,7 +87,7 @@ namespace Acacia.SourceGenerator
                         ? referenceContract
                         : null;
                 FixedNativeFieldInfo? directNative = CreateFixedNativeFieldInfo(
-                    field,
+                    field.Type,
                     field.Name,
                     new[] { field.Name },
                     fieldDefault,
@@ -93,16 +106,16 @@ namespace Acacia.SourceGenerator
         }
 
         private static FixedNativeFieldInfo? CreateFixedNativeFieldInfo(
-            IFieldSymbol field,
+            ITypeSymbol fieldType,
             string name,
             IReadOnlyList<string> memberPath,
             FieldDefaultInfo fieldDefault,
             ReferenceContractInfo? referenceContract = null)
         {
-            string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            string fullTypeName = field.Type.ClrName();
+            string codeTypeName = fieldType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            string fullTypeName = fieldType.ClrName();
 
-            if (referenceContract != null && IsDirectReferenceFieldType(field.Type))
+            if (referenceContract != null && IsDirectReferenceFieldType(fieldType))
             {
                 return new FixedNativeFieldInfo(
                     name,
@@ -114,7 +127,7 @@ namespace Acacia.SourceGenerator
                     referenceTypeName: codeTypeName);
             }
 
-            if (TryGetAssetRefType(field.Type, out _, out _))
+            if (TryGetAssetRefType(fieldType, out _, out _))
             {
                 return new FixedNativeFieldInfo(
                     name,
@@ -125,7 +138,7 @@ namespace Acacia.SourceGenerator
                     memberPath: memberPath);
             }
 
-            if (IsNodeType(field.Type))
+            if (IsNodeType(fieldType))
             {
                 return new FixedNativeFieldInfo(
                     name,
@@ -135,7 +148,7 @@ namespace Acacia.SourceGenerator
                     memberPath: memberPath);
             }
 
-            if (field.Type is INamedTypeSymbol componentType && GeneratorTypes.InheritsFrom(componentType, "Component"))
+            if (fieldType is INamedTypeSymbol componentType && GeneratorTypes.InheritsFrom(componentType, "Component"))
             {
                 return new FixedNativeFieldInfo(
                     name,
@@ -146,7 +159,7 @@ namespace Acacia.SourceGenerator
                     memberPath: memberPath);
             }
 
-            if (field.Type.TypeKind == TypeKind.Enum && field.Type is INamedTypeSymbol enumType &&
+            if (fieldType.TypeKind == TypeKind.Enum && fieldType is INamedTypeSymbol enumType &&
                 enumType.EnumUnderlyingType != null)
             {
                 string underlyingName = enumType.EnumUnderlyingType
@@ -312,24 +325,30 @@ namespace Acacia.SourceGenerator
         /// less two kinds the generated code cannot address. An inherited non-public field must be
         /// protected so code on <paramref name="symbol"/> can reach it. A field whose name a
         /// more-derived non-serialized field takes is dropped: the weaver binds fields by name, so it
-        /// would reach the hiding field; ACACIA017 reports it.
+        /// would reach the hiding field; ACACIA017 reports it. With <paramref name="inheritedView"/>
+        /// the fields are those a type deriving from <paramref name="symbol"/> reaches, so a
+        /// non-public field of <paramref name="symbol"/> itself must be protected too.
         /// </summary>
         private static List<IFieldSymbol> OwnerSerializedFields(
             INamedTypeSymbol symbol,
             IAssemblySymbol consumer,
-            bool baseFirst = false)
+            bool baseFirst = false,
+            bool inheritedView = false)
         {
             List<IFieldSymbol> fields = GeneratorFields.Collect(symbol, consumer, IsOwnerHierarchyRoot, baseFirst);
             fields.RemoveAll(field =>
-                !IsReachableFromOwner(symbol, field) || GeneratorFields.FindHidingField(symbol, field) != null);
+                !(inheritedView ? IsReachableFromDerived(field) : IsReachableFromOwner(symbol, field)) ||
+                GeneratorFields.FindHidingField(symbol, field) != null);
             return fields;
         }
 
         /// <summary>True when code on <paramref name="symbol"/> can reach <paramref name="field"/>.</summary>
         private static bool IsReachableFromOwner(INamedTypeSymbol symbol, IFieldSymbol field) =>
-            SymbolEqualityComparer.Default.Equals(field.ContainingType, symbol) ||
-            field.DeclaredAccessibility == Accessibility.Public ||
-            IsInheritedFieldAccessible(field);
+            SymbolEqualityComparer.Default.Equals(field.ContainingType, symbol) || IsReachableFromDerived(field);
+
+        /// <summary>True when code on a type deriving from the declaring type of <paramref name="field"/> can reach it.</summary>
+        private static bool IsReachableFromDerived(IFieldSymbol field) =>
+            field.DeclaredAccessibility == Accessibility.Public || IsInheritedFieldAccessible(field);
 
         /// <summary>The first base type whose fields a script or reference type does not serialize.</summary>
         private static bool IsOwnerHierarchyRoot(INamedTypeSymbol type) =>

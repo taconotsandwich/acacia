@@ -11,6 +11,9 @@ use acacia_behavior::authoring::{BehaviorGraphDescriptorKeys as Keys, authored_r
 use acacia_behavior::inspection::BEHAVIOR_INSPECTION_DOMAIN;
 use acacia_editor::host::EditorHost;
 use acacia_editor::play::ipc_backend::IpcPlayBackend;
+use acacia_editor::presentation::{
+    asset_structure::AssetStructurePanel, inspector::InspectorPanel,
+};
 use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_editor_rs::{Value, json};
@@ -31,12 +34,8 @@ const BRAIN: &str = r#"using Acacia.Engine;
 using Acacia.Engine.Behavior;
 using Acacia.Engine.Gameplay;
 
-public sealed partial class InspectedBrain : AgentBrain, IAwake
+public sealed partial class InspectedBrain : AgentBrain
 {
-    public AssetRef<BehaviorGraphAsset> Behavior;
-
-    public void Awake() => Graph = Behavior;
-
     [Condition]
     public bool Ready() => false;
 
@@ -208,6 +207,30 @@ fn console(session: &EditorSession) -> Vec<String> {
         .collect()
 }
 
+/// The inspector row a brain's graph is assigned through, and a default its engine base declares.
+fn assert_inspector_assigns_the_graph(session: &mut EditorSession, asset: &str) {
+    let selected = session.select_node("00000000-0000-0000-0000-0000000000a1");
+    assert!(selected.is_success(), "{}", selected.message);
+    let snapshot = session.snapshot();
+    let panel =
+        InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot));
+    let row = |field: &str| {
+        panel
+            .rows
+            .iter()
+            .find(|row| row.script && row.field_key == field)
+            .unwrap_or_else(|| panic!("no script row for {field}: {:?}", panel.rows))
+    };
+    let graph = row("_graph");
+    assert_eq!(graph.editor_kind, "asset", "{graph:?}");
+    assert!(graph.editable, "{graph:?}");
+    assert_eq!(graph.raw_value, asset, "{graph:?}");
+    assert_eq!(row("_tickInterval").value, "1");
+    // The graph view follows the selected asset, and the rest of the session reads that view.
+    let reselected = session.select_asset(asset);
+    assert!(reselected.is_success(), "{}", reselected.message);
+}
+
 #[test]
 #[ignore = "builds C# scripts and runs them in the compiled play child"]
 fn a_running_session_answers_for_the_authored_parallel_graph() {
@@ -249,7 +272,7 @@ dimension = "general"
 order = 0
 
 [node.scripts.InspectedBrain]
-Behavior = "{}"
+_graph = "{}"
 "#,
                 authored.asset
             ),
@@ -257,6 +280,7 @@ Behavior = "{}"
         .unwrap();
         let opened = session.open_world("assets/worlds/inspected.acacia");
         assert!(opened.is_success(), "{}", opened.message);
+        assert_inspector_assigns_the_graph(&mut session, &authored.asset);
         session
             .install_play_backend(IpcPlayBackend::spawn(&play_child()).unwrap())
             .unwrap();

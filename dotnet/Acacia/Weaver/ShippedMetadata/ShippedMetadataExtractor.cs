@@ -204,7 +204,8 @@ public static partial class ShippedMetadataCompiler
         {
             CustomAttribute[] attributes = type.CustomAttributes.Where(attribute =>
                 attribute.AttributeType.FullName == WovenFieldsAttributeFullName).ToArray();
-            if (attributes.Length == 0)
+            // An abstract base is woven for the scripts deriving from it, but ships no layout.
+            if (attributes.Length == 0 || type.IsAbstract)
                 continue;
             if (!expectedAttributes.TryGetValue(type, out HashSet<ulong>? expectedTypeIds))
             {

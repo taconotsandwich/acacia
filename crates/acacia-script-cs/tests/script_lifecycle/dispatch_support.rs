@@ -309,7 +309,7 @@ fn managed_script_type_id(fully_qualified_name: &str) -> ScriptTypeId {
     ))
 }
 
-#[cfg(feature = "dimension-3d")]
+#[cfg(any(feature = "dimension-3d", feature = "acacia-behavior"))]
 fn add_script_field_blob(
     world: &mut World,
     entity: acacia_core::Entity,

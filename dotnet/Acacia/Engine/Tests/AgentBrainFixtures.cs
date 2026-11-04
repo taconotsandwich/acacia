@@ -1,6 +1,7 @@
 
 #nullable enable
 
+using System.Reflection;
 using Acacia.Engine.Behavior;
 using Acacia.Engine.Gameplay;
 using static Acacia.Engine.Behavior.LayerStatus;
@@ -94,6 +95,13 @@ public sealed partial class EnemyBrain : AgentBrain
 /// A second, deliberately different brain used for swap and independence tests.
 /// Its graph is a flat Patrol &lt;-&gt; Rest FSM.
 /// </summary>
+// This assembly is not woven, so the brain names the layout its engine base was woven with.
+internal sealed partial class DetachedBrain : AgentBrain
+{
+    protected override ulong WovenScriptLayoutId =>
+        typeof(AgentBrain).GetCustomAttribute<AcaciaWovenFieldsAttribute>()!.LayoutId;
+}
+
 public sealed partial class PatrolBrain : AgentBrain
 {
     public bool Tired;

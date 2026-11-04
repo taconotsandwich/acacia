@@ -116,8 +116,7 @@ public sealed partial class Tier1FieldWeavePass
         };
     }
 
-    private static Dictionary<FieldDefinition, WovenSetField> BuildSetPlan(
-        WeaveContext context, ModuleDefinition module, List<ManifestType> manifestTypes)
+    private static Dictionary<FieldDefinition, WovenSetField> BuildSetPlan(ModuleDefinition module, List<ManifestType> manifestTypes)
     {
         var typesByName = new Dictionary<string, TypeDefinition>(System.StringComparer.Ordinal);
         foreach (TypeDefinition type in module.GetTypes())
@@ -174,12 +173,7 @@ public sealed partial class Tier1FieldWeavePass
 
                 if (declaring.Module != module)
                 {
-                    context.Diagnostics.Add(
-                        $"Acacia.Weaver : warning ACACIAWEAVE011 : script '{manifestType.FullName}' inherits " +
-                        $"serialized set field '{dynamicField.Name}' from '{declaring.FullName}' in another " +
-                        "assembly; cross-assembly inherited field weaving is not yet supported, so this field " +
-                        "is not re-woven.");
-                    continue;
+                    throw CrossAssemblyFieldError(manifestType.FullName, dynamicField.Name, declaring);
                 }
 
                 if (plan.ContainsKey(definition))

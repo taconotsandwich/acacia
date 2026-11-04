@@ -85,7 +85,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine();
             sb.AppendLine("namespace Acacia.Generated");
             sb.AppendLine("{");
-            sb.AppendLine("    internal static class EcsFieldManifest");
+            sb.AppendLine("    internal static partial class EcsFieldManifest");
             sb.AppendLine("    {");
             sb.AppendLine($"        internal const string Json = {GeneratorStrings.Quote(manifestJson)};");
             sb.AppendLine("    }");

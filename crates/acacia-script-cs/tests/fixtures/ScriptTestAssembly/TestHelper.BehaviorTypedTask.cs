@@ -19,6 +19,7 @@ public static partial class TestHelper
         AllocBehaviorLifecycleBrain(BehaviorLifecycleBrain.CacheRegionsGraph());
 
     private static AssetRef<BehaviorGraphAsset> _authoredGraph;
+    private static AssetRef<BehaviorGraphAsset> _nextBrainGraph;
 
     /// <summary>Loads a compiled graph asset the way an imported one loads, and keeps it for the next brain.</summary>
     [UnmanagedCallersOnly(EntryPoint = "cache_authored_behavior_graph")]
@@ -93,6 +94,18 @@ public static partial class TestHelper
         BehaviorLifecycleBrain.ThrowOnTaskExit = false;
         BehaviorLifecycleBrain.LastLeafDelta = 0f;
         BehaviorLifecycleBrain.RegionConditions = 0;
-        return MarshalHelper.Alloc(new BehaviorLifecycleBrain { Graph = graph });
+        _nextBrainGraph = graph;
+        return MarshalHelper.Alloc(new BehaviorLifecycleBrain());
+    }
+
+    /// <summary>A brain holds its graph in its script blob, so it can take one only once attached.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "assign_behavior_lifecycle_brain_graph")]
+    public static int AssignBehaviorLifecycleBrainGraph(ulong gcHandle)
+    {
+        MarkScriptThread();
+        if (MarshalHelper.GetBehaviour(gcHandle) is not BehaviorLifecycleBrain brain)
+            return -1;
+        brain.Graph = _nextBrainGraph;
+        return 0;
     }
 }

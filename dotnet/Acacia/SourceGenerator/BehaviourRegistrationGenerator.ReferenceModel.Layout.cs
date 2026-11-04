@@ -95,8 +95,7 @@ namespace Acacia.SourceGenerator
                         List<FixedNativeFieldInfo> fixedFields = CollectFixedNativeFields(
                             symbol,
                             _compilation,
-                            this,
-                            baseFirst: true);
+                            this);
                         List<SerializableFieldInfo> dynamicFields = CollectDynamicFields(
                             symbol,
                             _compilation,

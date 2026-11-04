@@ -37,6 +37,7 @@ files = [
   "AcaciaScriptHashSet.cs",
   "AcaciaScriptList.cs",
   "AcaciaWeavedAttribute.cs",
+  "AcaciaInheritableFieldAttribute.cs",
   "AcaciaWovenFieldsAttribute.cs",
   "AddComponentMenuAttribute.cs",
   "Application.cs",

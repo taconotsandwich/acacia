@@ -3,6 +3,7 @@ hints:
   GeneratedBehaviorManifest.g.cs
   GeneratedDescriptorManifest.g.cs
   GeneratedEcsFieldManifest.g.cs
+  GeneratedInheritableFields.g.cs
   InputProviderRegistration.g.cs
   ReferenceFactoryRegistration.g.cs
   ScriptFactory.g.cs

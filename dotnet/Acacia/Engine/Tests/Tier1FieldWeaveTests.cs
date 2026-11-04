@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using Acacia.Engine.Cameras3D;
+using Acacia.Engine.Gameplay;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -132,6 +133,11 @@ public class Tier1FieldWeaveTests
         // woven property, the shipped field_map, and the native blob all
         // address the same byte.
         var expected = ExpectedFixedFieldOffsets(ReadManifestJson());
+        foreach (var (fullName, offsets) in ExpectedFixedFieldOffsets(ReadManifestJson("InheritableBasesJson")))
+        {
+            expected.Add(fullName, offsets);
+        }
+
 
         foreach (var type in WovenTypes())
         {
@@ -172,13 +178,33 @@ public class Tier1FieldWeaveTests
         Assert.Equal(1000f, fields[nameof(VirtualCamera3D.FarClip)].GetProperty("defaultValue").GetSingle());
     }
 
+    [Fact]
+    public void The_brain_base_holds_its_fields_in_the_blob_and_describes_them_to_other_assemblies()
+    {
+        const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
+        Type brain = typeof(AgentBrain);
+        Assert.Null(brain.GetField("_graph", instance));
+        Assert.NotNull(brain.GetProperty("_graph", instance));
+
+        AcaciaInheritableFieldAttribute[] fields = EngineAssembly
+            .GetCustomAttributes<AcaciaInheritableFieldAttribute>()
+            .Where(field => field.DeclaringType == brain)
+            .OrderBy(field => field.Order)
+            .ToArray();
+        Assert.Equal(
+            new[] { "_graph", "_clock", "_tickInterval", "_pausePolicy" },
+            fields.Select(field => field.Name));
+        Assert.True(fields[2].HasInitializer);
+        Assert.Equal("1", fields[2].DefaultValueJson);
+    }
+
     // ------------------------------------------------------------------
 
-    private static string ReadManifestJson()
+    private static string ReadManifestJson(string constName = "Json")
     {
         var manifestType = EngineAssembly.GetType("Acacia.Generated.EcsFieldManifest")!;
         var jsonField = manifestType.GetField(
-            "Json", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!;
+            constName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!;
         return (string)jsonField.GetRawConstantValue()!;
     }
 

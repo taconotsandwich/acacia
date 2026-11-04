@@ -18,6 +18,8 @@ public sealed partial class Tier1FieldWeavePass
             return false;
         }
 
+        List<ManifestType> inheritableBases = ReadInheritableBases(module);
+
         ParsedManifest manifest = ParseManifest(module, manifestJson);
         List<ManifestType> manifestTypes = manifest.ScriptTypes;
         Dictionary<string, OwnerLayoutMetadata> ownerLayoutMetadata =
@@ -35,18 +37,26 @@ public sealed partial class Tier1FieldWeavePass
             manifest.ScriptTypes,
             manifest.ReferenceTypes,
             ownerLayoutMetadata);
+        foreach (ManifestType inheritableBase in inheritableBases)
+        {
+            ownerLayoutMetadata[inheritableBase.FullName] =
+                ComputeScriptPacketLayoutMetadata(inheritableBase);
+        }
+
+        List<ManifestType> scriptsAndBases = manifestTypes.Concat(inheritableBases).ToList();
+        ValidateInheritedLayouts(module, scriptsAndBases, ownerLayoutMetadata);
         List<ReferenceObjectWeavePlan> referenceObjectPlans =
             BuildReferenceObjectPlans(module, manifest.ReferenceTypes);
-        if (manifestTypes.Count == 0 && referenceObjectPlans.Count == 0)
+        if (scriptsAndBases.Count == 0 && referenceObjectPlans.Count == 0)
         {
             return false;
         }
 
-        var plan = BuildPlan(context, module, manifestTypes);
-        var arrayPlan = BuildArrayPlan(context, module, manifestTypes);
-        var listPlan = BuildListPlan(context, module, manifestTypes);
-        var dictionaryPlan = BuildDictionaryPlan(context, module, manifestTypes);
-        var setPlan = BuildSetPlan(context, module, manifestTypes);
+        var plan = BuildPlan(module, scriptsAndBases);
+        var arrayPlan = BuildArrayPlan(module, manifestTypes);
+        var listPlan = BuildListPlan(module, manifestTypes);
+        var dictionaryPlan = BuildDictionaryPlan(module, manifestTypes);
+        var setPlan = BuildSetPlan(module, manifestTypes);
         var aggregatePlan = BuildAggregatePlan(module, manifestTypes);
         var api = new WeaveApi(module);
 
@@ -236,7 +246,7 @@ public sealed partial class Tier1FieldWeavePass
             module,
             api,
             ownerLayoutMetadata,
-            manifest.ScriptTypes.Concat(manifest.ReferenceTypes).ToArray());
+            scriptsAndBases.Concat(manifest.ReferenceTypes).ToArray());
         return true;
     }
 
