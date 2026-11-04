@@ -30,14 +30,6 @@ fn single_with(edit: impl FnOnce(&mut Timeline)) -> AudioEventDefinition {
 /// Every event feature the runtime cannot play yet, with the name it refuses by.
 fn gated() -> Vec<(&'static str, AudioEventDefinition)> {
     vec![
-        (
-            "virtual behavior",
-            single_with(|timeline| timeline.virtualization.behavior = VirtualBehavior::Kill),
-        ),
-        (
-            "virtual behavior",
-            single_with(|timeline| timeline.virtualization.volume_threshold_db = Some(-60.0)),
-        ),
         ("music playlist", event(Instrument::Playlist(playlist()))),
         (
             "music switch container",

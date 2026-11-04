@@ -26,6 +26,8 @@ pub struct RecordedPreparedVoice<
     pub release_snapshot: Option<S>,
     pub stream_routes: [Option<RecordedStreamRoute>; 2],
     pub state: VoiceState,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub virtual_away: bool,
     pub transport: RecordedVoiceTransport<S, M>,
     pub reverb: RecordedReverbSends,
     pub listener_occlusion: [Option<crate::OcclusionParams>; crate::MAX_LISTENERS],
@@ -177,6 +179,7 @@ impl<'a> BorrowedPreparedVoice<'a> {
             bus: voice.bus,
             priority: voice.priority,
             protected: voice.protected,
+            virtualization: voice.virtualization,
             evicted_voice: voice.evicted_voice,
             start_at: voice
                 .start_at
@@ -221,6 +224,7 @@ impl<'a> BorrowedPreparedVoice<'a> {
                 source,
             },
             state: voice.state,
+            virtual_away: voice.virtual_away,
             fade: RecordedFade::capture(&voice.fade)?,
             ducking: RecordedFade::capture(&voice.ducking_fade)?,
             ducking_sample: voice.ducking_sample,
@@ -405,6 +409,7 @@ impl RecordedPreparedVoice {
                 .transpose()?;
         }
         voice.state = self.state;
+        voice.virtual_away = self.virtual_away;
         self.transport.restore(&mut voice, context)?;
         voice.reverb = self.reverb.prepare();
         voice.listener_occlusion = self.listener_occlusion;

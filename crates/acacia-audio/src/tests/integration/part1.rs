@@ -541,6 +541,7 @@ fn play_voice_command_snapshot() {
             bus: BusId(2),
             priority: 128,
             protected: false,
+            virtualization: Default::default(),
             evicted_voice: None,
             start_at: None,
             start_frame: 0,

@@ -9,6 +9,9 @@ pub(crate) trait PlayPresetOptions: std::borrow::Borrow<crate::PlayOptions> {
     fn preset_parameters(&self) -> Option<&[effect::PresetParameters]> {
         None
     }
+    fn virtualization(&self) -> crate::event::VirtualSettings {
+        Default::default()
+    }
 }
 
 impl PlayPresetOptions for crate::PlayOptions {}

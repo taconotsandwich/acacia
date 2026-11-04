@@ -61,6 +61,7 @@ pub struct VoiceMonitor(Arc<MonitorData>, Option<Arc<delivery::DeliveryRoute>>);
 struct MonitorData {
     status: AtomicU64,
     preset_ready: AtomicBool,
+    rewind_requested: AtomicBool,
     timeline: PlaybackTimeline,
     effect_meters: [crate::mixer::effect_meter::EffectMeter; crate::dsp::chain::MAX_EFFECTS],
     delivery_storage: Arc<crate::memory::MemoryReservation>,
@@ -144,6 +145,7 @@ impl VoiceMonitor {
             Arc::new(MonitorData {
                 status: AtomicU64::new(0),
                 preset_ready: AtomicBool::new(true),
+                rewind_requested: AtomicBool::new(false),
                 effect_meters: std::array::from_fn(|_| Default::default()),
                 timeline,
                 delivery_storage: Arc::new(delivery_storage),
@@ -165,6 +167,16 @@ impl VoiceMonitor {
 
     pub(crate) fn preset_ready(&self) -> bool {
         self.0.preset_ready.load(Ordering::Acquire)
+    }
+
+    /// Ask the game side to reopen this voice's stream from its start.
+    pub(crate) fn request_rewind(&self) {
+        self.0.rewind_requested.store(true, Ordering::Release);
+    }
+
+    pub(crate) fn take_rewind(&self) -> bool {
+        self.0.rewind_requested.load(Ordering::Relaxed)
+            && self.0.rewind_requested.swap(false, Ordering::AcqRel)
     }
 
     pub fn position_seconds(&self) -> f64 {

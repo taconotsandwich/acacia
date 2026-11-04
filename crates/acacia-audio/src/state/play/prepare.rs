@@ -43,6 +43,7 @@ impl AudioState {
         replacement: bool,
     ) -> Result<PreparedVoice, AudioError> {
         let parameters = options.preset_parameters();
+        let virtualization = options.virtualization();
         let options = options.borrow();
         let output_sample_rate = self.clock.sample_rate();
         source
@@ -345,6 +346,7 @@ impl AudioState {
             bus: options.bus,
             priority: options.priority,
             protected: options.concurrency.protected,
+            virtualization,
             start_at: options.start_at.clone(),
             start_frame,
             looping: loop_region.is_some(),

@@ -5,12 +5,16 @@ use crate::{AudioClip, AudioError, AudioMemory, AudioMemoryCategory, BusId, Fade
 pub(super) struct PreparedEventVoiceOptions {
     options: PlayOptions,
     parameters: crate::memory::buffer::DspBuffer<crate::preset::effect::PresetParameters>,
+    virtualization: super::VirtualSettings,
     _storage: MemoryReservation,
 }
 
 impl crate::preset::PlayPresetOptions for PreparedEventVoiceOptions {
     fn preset_parameters(&self) -> Option<&[crate::preset::effect::PresetParameters]> {
         Some(&self.parameters)
+    }
+    fn virtualization(&self) -> super::VirtualSettings {
+        self.virtualization
     }
 }
 
@@ -150,6 +154,7 @@ impl EventVoiceOptions {
         Ok(PreparedEventVoiceOptions {
             options,
             parameters,
+            virtualization: instance.definition.timeline.virtualization,
             _storage: storage,
         })
     }
@@ -193,3 +198,7 @@ fn invalid_storage() -> AudioError {
         reason: "preset storage exceeds the addressable range",
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/event/voice_virtualization.rs"]
+mod tests;

@@ -83,6 +83,8 @@ impl ActiveVoice {
             bus: start.bus,
             priority: start.priority,
             protected: start.protected,
+            virtualization: start.virtualization,
+            virtual_away: false,
             evicted_voice: start.evicted_voice,
             volume,
             volume_fade: FadeState::new_instant(volume),

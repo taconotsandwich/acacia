@@ -68,6 +68,9 @@ pub struct ActiveVoice {
     pub bus: BusId,
     pub priority: u8,
     pub protected: bool,
+    pub(crate) virtualization: crate::event::VirtualSettings,
+    /// Lost its physical slot under a behaviour that resumes on return.
+    pub(crate) virtual_away: bool,
     pub(crate) evicted_voice: Option<VoiceId>,
     pub volume: f32,
     pub volume_fade: FadeState,

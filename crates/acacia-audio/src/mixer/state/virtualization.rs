@@ -1,4 +1,6 @@
 use super::*;
+use crate::event::VirtualBehavior;
+use crate::voice::fade::FadeShape;
 
 impl MixerEngine {
     pub(super) fn select_physical_voices(&mut self, sample: u64) {
@@ -14,7 +16,13 @@ impl MixerEngine {
                 continue;
             }
             let volume = voice.audibility(&self.listeners, sample);
-            let score = if voice.state == VoiceState::Paused || self.graph.paused(voice.bus) {
+            let paused = voice.state == VoiceState::Paused || self.graph.paused(voice.bus);
+            // Truncation below keeps low scores when slots are spare, so a
+            // voice under its threshold has to leave before the ranking.
+            if !paused && voice.below_virtual_threshold(volume) {
+                continue;
+            }
+            let score = if paused {
                 f32::NEG_INFINITY
             } else {
                 crate::voice::scoring::priority_score(voice.priority, volume)
@@ -61,10 +69,89 @@ impl MixerEngine {
             self.spatial_voices[slot].bind(voice.id);
             voice.physical_slot = Some(slot);
         }
+        self.settle_virtual_behaviors(sample);
+    }
+
+    /// Act on what selection just decided, for voices whose behaviour cares.
+    /// A voice that is paused or not started yet is not playing, so it neither
+    /// dies nor rewinds here. A protected voice stays virtual instead of dying.
+    fn settle_virtual_behaviors(&mut self, sample: u64) {
+        let ramp = playhead::seek_ramp_frames(self.output_sample_rate);
+        for index in 0..self.active_voices.slots().len() {
+            let Some(voice) = self.active_voices.slots_mut()[index].as_mut() else {
+                continue;
+            };
+            if voice.virtualization.behavior == VirtualBehavior::Continue
+                || voice.preset_pending
+                || voice.state == VoiceState::Paused
+                || self.graph.paused(voice.bus)
+                || voice
+                    .group_start
+                    .as_ref()
+                    .is_some_and(|group| group.sample().is_none())
+            {
+                continue;
+            }
+            if voice.physical_slot.is_some() {
+                if voice.virtual_away {
+                    voice.return_from_virtual(ramp);
+                }
+            } else if voice.virtualization.behavior != VirtualBehavior::Kill {
+                voice.leave_for_virtual();
+            } else if !voice.protected {
+                let id = voice.id;
+                self.evict_voice(id, sample);
+            }
+        }
     }
 }
 
 impl ActiveVoice {
+    fn below_virtual_threshold(&self, volume: f32) -> bool {
+        self.virtualization
+            .volume_threshold_db
+            .is_some_and(|db| volume < crate::config::db_to_linear(db))
+    }
+
+    /// Whether the source holds its position until the voice returns.
+    pub(super) fn frozen_while_virtual(&self) -> bool {
+        self.virtual_away && self.virtualization.behavior == VirtualBehavior::PlayFromBeginning
+    }
+
+    /// A voice on its way out plays out from where it is.
+    fn rewinds_on_return(&self) -> bool {
+        self.virtualization.behavior == VirtualBehavior::PlayFromBeginning
+            && self.state != VoiceState::Stopping
+            && !self.transition_out
+    }
+
+    fn leave_for_virtual(&mut self) {
+        if self.virtual_away {
+            return;
+        }
+        self.virtual_away = true;
+        // Only the game side can reopen a decoder. Asking now lets the new
+        // stream prime while the voice is away.
+        if self.rewinds_on_return()
+            && matches!(self.sample_source, VoiceSampleSource::Stream(_))
+            && let Some(monitor) = &self.monitor
+        {
+            monitor.request_rewind();
+        }
+    }
+
+    fn return_from_virtual(&mut self, ramp: u32) {
+        self.virtual_away = false;
+        if self.rewinds_on_return() {
+            self.seek_to(0);
+        }
+        // A voice leaving through a transition fades on this same ramp, and a
+        // pending jump owns it until the jump lands.
+        if !self.transition_out && self.pending_seek.is_none() {
+            self.seek_ramp = FadeState::new_fade_in(ramp, FadeShape::Linear);
+        }
+    }
+
     /// Gain this voice reaches the listeners with at `sample`, from its own
     /// fade, automation, and listener attenuation. Bus gains are not included.
     pub(super) fn audibility(&self, listeners: &ListenerSet, sample: u64) -> f32 {

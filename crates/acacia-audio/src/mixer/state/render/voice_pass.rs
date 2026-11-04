@@ -276,6 +276,10 @@ fn render_voice_to_scratch(
         scratch.clear();
         return process_voice(voice, shape, context, scratch, spatial_state, true, 0);
     }
+    if voice.frozen_while_virtual() {
+        scratch.clear();
+        return process_voice(voice, shape, context, scratch, spatial_state, false, 0);
+    }
     let clip_channels = usize::from(voice.clip_channels);
     if clip_channels == 0 {
         scratch.clear();

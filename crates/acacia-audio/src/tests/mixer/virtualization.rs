@@ -1,4 +1,6 @@
 use crate::*;
+#[path = "virtualization/behaviors.rs"]
+mod behaviors;
 #[path = "virtualization/eviction.rs"]
 mod eviction;
 #[path = "virtualization/history.rs"]

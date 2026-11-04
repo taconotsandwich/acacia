@@ -93,6 +93,8 @@ mod time_stretch_state;
 mod transition_streams;
 #[path = "transitions.rs"]
 mod transitions;
+#[path = "virtual_behavior.rs"]
+mod virtual_behavior;
 #[path = "voice_history.rs"]
 mod voice_history;
 #[path = "voice_paths.rs"]

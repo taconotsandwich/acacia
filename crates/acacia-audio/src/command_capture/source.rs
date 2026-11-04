@@ -37,6 +37,11 @@ pub struct RecordedVoiceStart<
     pub bus: crate::BusId,
     pub priority: u8,
     pub protected: bool,
+    #[serde(
+        default,
+        skip_serializing_if = "crate::event::VirtualSettings::is_default"
+    )]
+    pub virtualization: crate::event::VirtualSettings,
     pub evicted_voice: Option<crate::VoiceId>,
     pub start_at: Option<super::RecordedScheduledTime>,
     pub start_frame: u64,
@@ -93,6 +98,7 @@ impl<'a>
             bus: start.bus,
             priority: start.priority,
             protected: start.protected,
+            virtualization: start.virtualization,
             evicted_voice: start.evicted_voice,
             start_at,
             start_frame: start.start_frame,
@@ -154,6 +160,7 @@ impl RecordedVoiceStart {
             bus: self.bus,
             priority: self.priority,
             protected: self.protected,
+            virtualization: self.virtualization,
             evicted_voice: self.evicted_voice,
             start_at: self.start_at.map(|time| schedule.time(time)).transpose()?,
             start_frame: self.start_frame,
@@ -410,6 +417,14 @@ impl<'a> BorrowedPlayback<'a> {
 
 impl RecordedPlayback {
     pub(super) fn validate(&self, rate: u32) -> Result<(), AudioError> {
+        if self
+            .start
+            .virtualization
+            .volume_threshold_db
+            .is_some_and(|db| !db.is_finite())
+        {
+            return Err(super::replay::invalid("non-finite virtual threshold"));
+        }
         match &self.source {
             RecordedSource::Midi { sampler } => sampler.validate(rate)?,
             RecordedSource::Stream { stream, release } => {

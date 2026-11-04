@@ -1,11 +1,7 @@
-use super::unsupported;
 use crate::AudioError;
 use crate::event::AudioEventDefinition;
 
-pub(in crate::event) fn check(definition: &AudioEventDefinition) -> Result<(), AudioError> {
-    if !definition.timeline.virtualization.is_default() {
-        return Err(unsupported("virtual behavior"));
-    }
+pub(in crate::event) fn check(_definition: &AudioEventDefinition) -> Result<(), AudioError> {
     Ok(())
 }
 

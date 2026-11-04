@@ -47,6 +47,7 @@ pub struct VoiceStart {
     pub bus: BusId,
     pub priority: u8,
     pub protected: bool,
+    pub virtualization: crate::event::VirtualSettings,
     /// Retire the controller-selected capacity victim when accepting this start.
     pub evicted_voice: Option<VoiceId>,
     pub start_at: Option<crate::ScheduledTime>,
@@ -100,6 +101,7 @@ impl Default for VoiceStart {
             bus: BusId(0),
             priority: 128,
             protected: false,
+            virtualization: Default::default(),
             evicted_voice: None,
             start_at: None,
             start_frame: 0,

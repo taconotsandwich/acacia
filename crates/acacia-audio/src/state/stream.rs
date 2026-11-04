@@ -162,6 +162,7 @@ impl AudioState {
             ducking: crate::command::DuckingRamp::default(),
             key_off: false,
             preset_pending: false,
+            virtualization: Default::default(),
             modulators: [None; crate::MAX_MODULATORS],
             effects: Default::default(),
             sends: [None; crate::voice::routing::MAX_VOICE_SENDS],

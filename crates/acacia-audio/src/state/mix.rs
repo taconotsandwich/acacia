@@ -20,4 +20,22 @@ impl AudioState {
         })?;
         self.send_control(AudioCommand::Mix(MixCommand::SetBusHdr { bus, config }))
     }
+
+    /// Reopen the streams whose voices went virtual under Play from Beginning.
+    /// A seek that cannot run now keeps its request for the next update.
+    pub(crate) fn service_virtual_rewinds(&mut self) {
+        loop {
+            let requested = self
+                .tracked_voices
+                .iter()
+                .find_map(|(id, tracked)| tracked.monitor.take_rewind().then_some(*id));
+            let Some(voice) = requested else { return };
+            if self.seek(voice, 0.0).is_err() {
+                if let Some(tracked) = self.tracked_voices.get(&voice) {
+                    tracked.monitor.request_rewind();
+                }
+                return;
+            }
+        }
+    }
 }
