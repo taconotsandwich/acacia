@@ -64,9 +64,12 @@ impl AudioState {
             options.channels,
             self.clock.sample_rate(),
         )?;
-        if options.bus.0 as usize > self.runtime_config.buses.len() {
-            return Err(AudioError::InvalidBus(options.bus.0.to_string()));
-        }
+        crate::mixer::topology::GraphLayout::with_config(&self.runtime_config, |layout| {
+            layout
+                .index(options.bus)
+                .map(|_| ())
+                .ok_or_else(|| AudioError::InvalidBus(options.bus.0.to_string()))
+        })?;
         let (producer, consumer) = crate::voice::stream::streaming_voice_with_drift(
             options.sample_rate,
             options.channels,

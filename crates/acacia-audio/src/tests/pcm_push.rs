@@ -353,3 +353,33 @@ fn pcm_memory_rejection_does_not_queue_a_voice_and_reclamation_keeps_live_owners
     drop(stream);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
+
+#[test]
+fn pcm_stream_goes_by_bus_id_not_by_how_many_buses_stand() {
+    let config = AudioConfig {
+        sample_rate: 48_000,
+        buffer_size: 32,
+        buses: vec![crate::BusConfig {
+            name: "Far".into(),
+            id: Some(41),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let (tx, _rx) = crossbeam_channel::bounded(8);
+    let mut audio = AudioState::new(tx, &config);
+    audio
+        .play_pcm_stream(AudioPcmStreamOptions {
+            bus: crate::BusId(41),
+            ..options()
+        })
+        .unwrap();
+    // An id below the count that no bus holds is no bus either.
+    assert!(matches!(
+        audio.play_pcm_stream(AudioPcmStreamOptions {
+            bus: crate::BusId(1),
+            ..options()
+        }),
+        Err(crate::AudioError::InvalidBus(_))
+    ));
+}
