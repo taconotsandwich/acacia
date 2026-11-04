@@ -240,7 +240,9 @@ fn validate_fixture(package: &str, fixture: Fixture) -> Result<(), String> {
     let valid = match fixture {
         Fixture::None => true,
         Fixture::ImportWorker => IMPORT_WORKER_OWNERS.contains(&package),
-        Fixture::ImportWorkerAndPlayChild => package == "acacia-editor-host",
+        Fixture::ImportWorkerAndPlayChild => {
+            matches!(package, "acacia-editor-cli" | "acacia-editor-host")
+        }
         Fixture::SiblingImportWorker => SIBLING_IMPORT_WORKER_OWNERS.contains(&package),
         Fixture::AcceptanceExecutables => package == "acacia-acceptance",
     };

@@ -197,3 +197,21 @@ fn host_breadth_waits_for_the_compiled_child_it_executes() {
         (false, true)
     );
 }
+
+#[test]
+fn cli_breadth_waits_for_the_play_child_its_tests_launch() {
+    let steps = live_catalog_steps();
+    let cli = steps
+        .iter()
+        .find(|step| step.id == "breadth.acacia-editor-cli")
+        .unwrap();
+    for producer in ["import.fixture-worker", "editor.play-child-fixture"] {
+        assert!(cli.dependencies.iter().any(|id| id == producer));
+    }
+    assert_eq!(
+        cli.env.get("ACACIA_PLAY_CHILD_PATH"),
+        Some(&crate::step_catalog::EnvValue::Workspace(
+            crate::fixtures::PLAY_CHILD.published.to_owned()
+        ))
+    );
+}
