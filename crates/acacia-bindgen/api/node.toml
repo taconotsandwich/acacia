@@ -61,7 +61,7 @@ doc = "Destroy a runtime node and its descendants."
 name = "acacia_node_destroy_batch"
 returns = "StatusCode"
 params = [
-    { name = "entities", type = "*const Entity" },
+    { name = "entities", type = "*const Entity", web_length = "count" },
     { name = "statuses", type = "*mut StatusCode" },
     { name = "count", type = "usize" },
 ]
@@ -287,13 +287,13 @@ returns = "StatusCode"
 params = [
     { name = "bytes", type = "*const u8" },
     { name = "len", type = "i32" },
-    { name = "offsets", type = "*const i32" },
-    { name = "lengths", type = "*const i32" },
+    { name = "offsets", type = "*const i32", web_length = "count" },
+    { name = "lengths", type = "*const i32", web_length = "count" },
     { name = "mode", type = "u8" },
     { name = "matching", type = "u8" },
     { name = "activity", type = "u8" },
-    { name = "out", type = "*mut Entity" },
-    { name = "counts", type = "*mut i32" },
+    { name = "out", type = "*mut Entity", web_length = "count", web_length_multiplier = "stride" },
+    { name = "counts", type = "*mut i32", web_length = "count" },
     { name = "stride", type = "i32" },
     { name = "count", type = "usize" },
 ]

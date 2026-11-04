@@ -34,7 +34,7 @@ params = [
     { name = "slot_index", type = "u32" },
     { name = "data", type = "*const u8" },
     { name = "data_len", type = "u32" },
-    { name = "metadata_keys", type = "*const *const u8" },
+    { name = "metadata_keys", type = "*const *const u8", web_length = "metadata_count" },
     { name = "metadata_values", type = "*const *const u8" },
     { name = "metadata_count", type = "u32" },
 ]
@@ -86,7 +86,7 @@ params = [
     { name = "slot_index", type = "u32" },
     { name = "data", type = "*const u8" },
     { name = "data_len", type = "u32" },
-    { name = "metadata_keys", type = "*const *const u8" },
+    { name = "metadata_keys", type = "*const *const u8", web_length = "metadata_count" },
     { name = "metadata_values", type = "*const *const u8" },
     { name = "metadata_count", type = "u32" },
 ]

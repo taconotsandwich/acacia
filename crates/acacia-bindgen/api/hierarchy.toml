@@ -10,7 +10,7 @@ doc = "Get the parent of an entity. Returns a null entity if none."
 name = "acacia_entity_get_parent_batch"
 returns = "StatusCode"
 params = [
-    { name = "entities", type = "*const Entity" },
+    { name = "entities", type = "*const Entity", web_length = "count" },
     { name = "out_values", type = "*mut Entity" },
     { name = "count", type = "usize" },
 ]
@@ -29,8 +29,8 @@ doc = "Set the parent of an entity."
 name = "acacia_entity_set_parent_batch"
 returns = "StatusCode"
 params = [
-    { name = "children", type = "*const Entity" },
-    { name = "parents", type = "*const Entity" },
+    { name = "children", type = "*const Entity", web_length = "count" },
+    { name = "parents", type = "*const Entity", web_length = "count" },
     { name = "statuses", type = "*mut StatusCode" },
     { name = "count", type = "usize" },
 ]
@@ -48,7 +48,7 @@ doc = "Remove the parent from an entity, making it a root entity."
 name = "acacia_entity_remove_parent_batch"
 returns = "StatusCode"
 params = [
-    { name = "children", type = "*const Entity" },
+    { name = "children", type = "*const Entity", web_length = "count" },
     { name = "statuses", type = "*mut StatusCode" },
     { name = "count", type = "usize" },
 ]
@@ -66,7 +66,7 @@ doc = "Get the number of children of an entity."
 name = "acacia_entity_get_child_count_batch"
 returns = "StatusCode"
 params = [
-    { name = "entities", type = "*const Entity" },
+    { name = "entities", type = "*const Entity", web_length = "count" },
     { name = "out_counts", type = "*mut i32" },
     { name = "count", type = "usize" },
 ]
@@ -85,8 +85,8 @@ doc = "Get a child entity by index."
 name = "acacia_entity_get_child_batch"
 returns = "StatusCode"
 params = [
-    { name = "entities", type = "*const Entity" },
-    { name = "indices", type = "*const i32" },
+    { name = "entities", type = "*const Entity", web_length = "count" },
+    { name = "indices", type = "*const i32", web_length = "count" },
     { name = "out_values", type = "*mut Entity" },
     { name = "count", type = "usize" },
 ]
@@ -96,9 +96,9 @@ doc = "Get indexed child entities for a batch of parent/index pairs."
 name = "acacia_entity_get_children_batch"
 returns = "StatusCode"
 params = [
-    { name = "entities", type = "*const Entity" },
-    { name = "out_children", type = "*mut Entity", web_length_multiplier = "children_per_entity" },
-    { name = "out_counts", type = "*mut i32" },
+    { name = "entities", type = "*const Entity", web_length = "count" },
+    { name = "out_children", type = "*mut Entity", web_length_multiplier = "children_per_entity", web_length = "count" },
+    { name = "out_counts", type = "*mut i32", web_length = "count" },
     { name = "children_per_entity", type = "i32" },
     { name = "count", type = "usize" },
 ]

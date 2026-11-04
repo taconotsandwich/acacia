@@ -114,7 +114,7 @@ name = "acacia_input_provider_take_maps"
 returns = "i32"
 params = [
  { name = "context", type = "u64" },
- { name = "out_user", type = "*mut i32" },
+ { name = "out_user", type = "*mut i32", web_single_value = true },
  { name = "out_maps", type = "*mut u64" },
  { name = "capacity", type = "i32" },
 ]

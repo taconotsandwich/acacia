@@ -25,7 +25,7 @@ doc = "Destroy an entity. Returns EntityDead if already dead."
 name = "acacia_entity_destroy_batch"
 returns = "StatusCode"
 params = [
-    { name = "entities", type = "*const Entity" },
+    { name = "entities", type = "*const Entity", web_length = "count" },
     { name = "statuses", type = "*mut StatusCode" },
     { name = "count", type = "usize" },
 ]
@@ -43,7 +43,7 @@ doc = "Check whether an entity is still alive."
 name = "acacia_entity_is_alive_batch"
 returns = "StatusCode"
 params = [
-    { name = "entities", type = "*const Entity" },
+    { name = "entities", type = "*const Entity", web_length = "count" },
     { name = "out_values", type = "*mut bool" },
     { name = "count", type = "usize" },
 ]

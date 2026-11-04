@@ -86,6 +86,27 @@ pub enum LoadError {
         parameter: String,
         multiplier: String,
     },
+    #[error("invalid web length {length} for {function}.{parameter}")]
+    InvalidWebLength {
+        function: String,
+        parameter: String,
+        length: String,
+    },
+    #[error("invalid web fixed element count {elements} for {function}.{parameter}")]
+    InvalidWebFixedElements {
+        function: String,
+        parameter: String,
+        elements: usize,
+    },
+    #[error(
+        "{function}.{parameter} does not say whether {length} is its length: \
+         declare web_length, web_single_value or web_fixed_elements"
+    )]
+    UndeclaredWebPointerLength {
+        function: String,
+        parameter: String,
+        length: String,
+    },
     #[error("invalid web byte slice {pointer}/{length} in {ty}")]
     InvalidWebByteSlice {
         ty: String,
@@ -223,10 +244,52 @@ impl ApiModel {
             if !known_types.contains(ret) {
                 return Err(LoadError::UndefinedType(func.returns.clone()));
             }
-            for param in &func.params {
+            for (index, param) in func.params.iter().enumerate() {
                 let ty = strip_pointer(&param.ty);
                 if !known_types.contains(ty) {
                     return Err(LoadError::UndefinedType(param.ty.clone()));
+                }
+                let is_pointer = param.ty.starts_with("*const ") || param.ty.starts_with("*mut ");
+                if let Some(length) = &param.web_length {
+                    let valid = is_pointer
+                        && !param.web_single_value
+                        && param.web_fixed_elements.is_none()
+                        && param.web_buffer_release.is_none()
+                        && func.params.iter().any(|candidate| {
+                            candidate.name == *length
+                                && matches!(
+                                    candidate.ty.as_str(),
+                                    "i32" | "u32" | "usize" | "u16" | "u8"
+                                )
+                        });
+                    if !valid {
+                        return Err(LoadError::InvalidWebLength {
+                            function: func.name.clone(),
+                            parameter: param.name.clone(),
+                            length: length.clone(),
+                        });
+                    }
+                }
+                if let Some(elements) = param.web_fixed_elements {
+                    let valid = is_pointer
+                        && elements > 0
+                        && !param.web_single_value
+                        && param.web_length_multiplier.is_none()
+                        && param.web_buffer_release.is_none();
+                    if !valid {
+                        return Err(LoadError::InvalidWebFixedElements {
+                            function: func.name.clone(),
+                            parameter: param.name.clone(),
+                            elements,
+                        });
+                    }
+                }
+                if let Some(length) = crate::emit_web_bridge::undeclared_web_length(func, index) {
+                    return Err(LoadError::UndeclaredWebPointerLength {
+                        function: func.name.clone(),
+                        parameter: param.name.clone(),
+                        length: length.to_owned(),
+                    });
                 }
                 if let Some(multiplier) = &param.web_length_multiplier {
                     let valid = (param.ty.starts_with("*const ") || param.ty.starts_with("*mut "))

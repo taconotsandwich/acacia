@@ -25,8 +25,8 @@ name = "acacia_entity_set_transform_2d_batch"
 returns = "StatusCode"
 ffi_mode = "command_write"
 params = [
-    { name = "entities", type = "*const Entity" },
-    { name = "transforms", type = "*const Transform2D" },
+    { name = "entities", type = "*const Entity", web_length = "count" },
+    { name = "transforms", type = "*const Transform2D", web_length = "count" },
     { name = "statuses", type = "*mut StatusCode" },
     { name = "count", type = "usize" },
 ]
@@ -47,8 +47,8 @@ name = "acacia_entity_get_position_2d_batch"
 returns = "StatusCode"
 ffi_mode = "snapshot_read"
 params = [
-    { name = "entities", type = "*const Entity" },
-    { name = "out", type = "*mut Vec2" },
+    { name = "entities", type = "*const Entity", web_length = "count" },
+    { name = "out", type = "*mut Vec2", web_length = "count" },
     { name = "statuses", type = "*mut StatusCode" },
     { name = "count", type = "usize" },
 ]
@@ -69,8 +69,8 @@ name = "acacia_entity_set_position_2d_batch"
 returns = "StatusCode"
 ffi_mode = "command_write"
 params = [
-    { name = "entities", type = "*const Entity" },
-    { name = "positions", type = "*const Vec2" },
+    { name = "entities", type = "*const Entity", web_length = "count" },
+    { name = "positions", type = "*const Vec2", web_length = "count" },
     { name = "statuses", type = "*mut StatusCode" },
     { name = "count", type = "usize" },
 ]
@@ -91,8 +91,8 @@ name = "acacia_entity_get_rotation_2d_batch"
 returns = "StatusCode"
 ffi_mode = "snapshot_read"
 params = [
-    { name = "entities", type = "*const Entity" },
-    { name = "out", type = "*mut f32" },
+    { name = "entities", type = "*const Entity", web_length = "count" },
+    { name = "out", type = "*mut f32", web_length = "count" },
     { name = "statuses", type = "*mut StatusCode" },
     { name = "count", type = "usize" },
 ]
@@ -113,8 +113,8 @@ name = "acacia_entity_set_rotation_2d_batch"
 returns = "StatusCode"
 ffi_mode = "command_write"
 params = [
-    { name = "entities", type = "*const Entity" },
-    { name = "rotations", type = "*const f32" },
+    { name = "entities", type = "*const Entity", web_length = "count" },
+    { name = "rotations", type = "*const f32", web_length = "count" },
     { name = "statuses", type = "*mut StatusCode" },
     { name = "count", type = "usize" },
 ]
@@ -135,8 +135,8 @@ name = "acacia_entity_get_global_transform_2d_batch"
 returns = "StatusCode"
 ffi_mode = "snapshot_read"
 params = [
-    { name = "entities", type = "*const Entity" },
-    { name = "out", type = "*mut Transform2D" },
+    { name = "entities", type = "*const Entity", web_length = "count" },
+    { name = "out", type = "*mut Transform2D", web_length = "count" },
     { name = "statuses", type = "*mut StatusCode" },
     { name = "count", type = "usize" },
 ]
@@ -157,8 +157,8 @@ name = "acacia_entity_get_global_position_2d_batch"
 returns = "StatusCode"
 ffi_mode = "snapshot_read"
 params = [
-    { name = "entities", type = "*const Entity" },
-    { name = "out", type = "*mut Vec2" },
+    { name = "entities", type = "*const Entity", web_length = "count" },
+    { name = "out", type = "*mut Vec2", web_length = "count" },
     { name = "statuses", type = "*mut StatusCode" },
     { name = "count", type = "usize" },
 ]
@@ -179,8 +179,8 @@ name = "acacia_entity_get_global_rotation_2d_batch"
 returns = "StatusCode"
 ffi_mode = "snapshot_read"
 params = [
-    { name = "entities", type = "*const Entity" },
-    { name = "out", type = "*mut f32" },
+    { name = "entities", type = "*const Entity", web_length = "count" },
+    { name = "out", type = "*mut f32", web_length = "count" },
     { name = "statuses", type = "*mut StatusCode" },
     { name = "count", type = "usize" },
 ]

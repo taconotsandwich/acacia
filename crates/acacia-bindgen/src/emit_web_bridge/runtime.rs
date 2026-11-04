@@ -96,9 +96,7 @@ class AcaciaWebBridge {
       return { kind: "none", rustArg: 0 };
     }
     const rustPtr = this.rustMalloc(byteLength, param.align);
-    if (!param.mutable || param.fixedBytes !== undefined || param.lengthParam !== null) {
-      this.rustHeap().set(dotHeap.subarray(dotPtr, dotPtr + byteLength), rustPtr);
-    }
+    this.rustHeap().set(dotHeap.subarray(dotPtr, dotPtr + byteLength), rustPtr);
     if (param.byteSlices) {
       const item = { kind: "many", rustArg: rustPtr, allocations: [{ ptr: rustPtr, size: byteLength, align: param.align }] };
       try {

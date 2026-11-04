@@ -196,7 +196,7 @@ name = "acacia_ui_text_renderer_add"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "data", type = "*const FfiTextRenderer" },
+    { name = "data", type = "*const FfiTextRenderer", web_single_value = true },
     { name = "text", type = "*const u8" },
     { name = "text_len", type = "i32" },
 ]

@@ -160,7 +160,7 @@ doc = "Find all elements whose AABBs overlap a sphere. Returns the number writte
 name = "acacia_collections_kd_tree_build"
 returns = "*mut void"
 params = [
-    { name = "points", type = "*const Vec3" },
+    { name = "points", type = "*const Vec3", web_length = "count" },
     { name = "values", type = "*const u64" },
     { name = "count", type = "i32" },
 ]
@@ -222,7 +222,7 @@ doc = "Find all points within radius of query. Returns the number written (cappe
 name = "acacia_collections_bvh_tree_build"
 returns = "*mut void"
 params = [
-    { name = "aabbs", type = "*const Aabb3D" },
+    { name = "aabbs", type = "*const Aabb3D", web_length = "count" },
     { name = "values", type = "*const u64" },
     { name = "count", type = "i32" },
 ]

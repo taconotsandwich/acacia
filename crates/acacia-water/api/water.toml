@@ -81,8 +81,8 @@ name = "acacia_water_sample"
 returns = "StatusCode"
 ffi_mode = "snapshot_read"
 params = [
-    { name = "positions", type = "*const Vec3" },
-    { name = "out_samples", type = "*mut FfiWaterSample" },
+    { name = "positions", type = "*const Vec3", web_length = "count" },
+    { name = "out_samples", type = "*mut FfiWaterSample", web_length = "count" },
     { name = "out_found", type = "*mut u8" },
     { name = "count", type = "usize" },
 ]
