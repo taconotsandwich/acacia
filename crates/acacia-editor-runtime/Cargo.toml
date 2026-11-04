@@ -447,6 +447,7 @@ acacia-window = { path = "../acacia-window", features = ["input-injection"], opt
 acacia-world-hydrate = { path = "../acacia-world-hydrate", optional = true }
 glam = { workspace = true }
 image = { workspace = true }
+serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
 tracing.workspace = true

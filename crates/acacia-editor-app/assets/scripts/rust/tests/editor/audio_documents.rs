@@ -29,7 +29,7 @@ mod panels;
 const MANAGED_WINDOW: &str = "fixture.audio-documents";
 const MANAGED_SOURCE: &str = include_str!("audio_documents/documents_window.cs");
 const MANAGED_DOCUMENT: &str = include_str!("audio_documents/AudioDocuments.html");
-const AUDIO_WINDOW: &str = "acacia-audio.window";
+pub(super) const AUDIO_WINDOW: &str = "acacia-audio.window";
 const MIXER_WINDOW: &str = "acacia-audio.mixer";
 
 const SOURCE: &str = "audio-source-text";
@@ -132,12 +132,12 @@ pub(super) fn import_project(root: &std::path::Path) {
 
 /// The editor on a project of audio documents, with one window open in the
 /// leaf that showed the viewport.
-struct Documents {
-    app: App,
-    thread: SessionThread,
+pub(super) struct Documents {
+    pub(super) app: App,
+    pub(super) thread: SessionThread,
     root: acacia_core::Entity,
     backend: Backend,
-    project: std::rc::Rc<tempfile::TempDir>,
+    pub(super) project: std::rc::Rc<tempfile::TempDir>,
     _build: tempfile::TempDir,
 }
 
@@ -154,7 +154,7 @@ impl Documents {
     }
 
     /// The package's window `window`, on a session `prepare` set up.
-    fn package_window(
+    pub(super) fn package_window(
         window: &'static str,
         prepare: impl FnOnce(&mut acacia_editor::session::EditorSession),
     ) -> Self {
@@ -226,7 +226,7 @@ impl Documents {
         Self::start(backend, project, window, prepare)
     }
 
-    fn stop(mut self) {
+    pub(super) fn stop(mut self) {
         self.app.shutdown().unwrap();
         self.thread.stop().unwrap();
     }
@@ -265,7 +265,7 @@ impl Documents {
     }
 
     /// The text of the element `id`, or nothing when no window shows it.
-    fn shown(&self, id: &str) -> String {
+    pub(super) fn shown(&self, id: &str) -> String {
         let Some(canvas) = self.canvas(id) else {
             return String::new();
         };
@@ -276,7 +276,7 @@ impl Documents {
     }
 
     /// Run frames until `done`: window updates arrive on the plugin's clock.
-    fn settle(&mut self, what: &str, done: impl Fn(&Self) -> bool) {
+    pub(super) fn settle(&mut self, what: &str, done: impl Fn(&Self) -> bool) {
         let start = std::time::Instant::now();
         while !done(self) {
             assert!(

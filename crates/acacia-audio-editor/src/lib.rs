@@ -10,7 +10,7 @@ mod delivery;
 pub mod document;
 pub mod event;
 pub mod graph;
-mod live;
+pub mod live;
 mod media;
 pub mod mixer;
 mod music;
@@ -24,12 +24,18 @@ use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window};
 
 use document::{DocumentDeck, create_asset};
+use live::{LiveLink, LiveStatus};
+
+/// The engine this editor is built on, for its tests in other crates.
+#[doc(hidden)]
+pub use acacia_audio as audio;
 
 acacia_editor_rs::package_asset!("audio.html");
 
 const HOME: &str = "package://acacia-audio/audio.html";
 const HUB_NAME: &str = "audio-new-name";
 const HUB_STATUS: &str = "audio-hub-status";
+const HUB_LIVE: &str = "audio-live-status";
 
 /// The audio window: the hub that creates documents, and the deck that shows
 /// the one the asset browser or the hub opened in it.
@@ -38,6 +44,7 @@ struct AudioWindow {
     gui: Option<EditorGui<Self>>,
     deck: DocumentDeck,
     new_name: String,
+    live: Option<LiveLink>,
 }
 
 #[editor_window(
@@ -75,7 +82,9 @@ impl EditorWindow for AudioWindow {
         })?;
         hub_button(gui, "audio-open-mixer", |_, _| {
             EditorWindows::open::<mixer::AudioMixerWindow>().map(|_| ())
-        })
+        })?;
+        self.live = Some(LiveLink::shared()?);
+        Ok(())
     }
 
     fn on_asset_opened(
@@ -91,6 +100,7 @@ impl EditorWindow for AudioWindow {
     fn on_update(&mut self, window: &WindowHandle) -> Result<(), String> {
         if let Some(gui) = self.gui.clone() {
             self.deck.update(&gui, window);
+            self.show_live(&gui);
         }
         Ok(())
     }
@@ -102,11 +112,23 @@ impl EditorWindow for AudioWindow {
     }
 
     fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+        self.live = None;
         self.deck.detach()
     }
 }
 
 impl AudioWindow {
+    /// Say how the game's audio stands, while the hub is what the window shows.
+    fn show_live(&self, gui: &EditorGui<Self>) {
+        let (Some(live), Ok(presentation)) = (&self.live, gui.presentation()) else {
+            return;
+        };
+        live.update();
+        if let Ok(Some(line)) = presentation.find_element(HUB_LIVE) {
+            let _ = presentation.set_text(line, &live_line(live));
+        }
+    }
+
     fn create_document(
         &mut self,
         gui: &EditorGui<Self>,
@@ -116,6 +138,22 @@ impl AudioWindow {
         let name = self.new_name.trim().to_string();
         let (id, path) = create_asset(&name, &template(&name), label)?;
         self.deck.open_asset(gui, &id, &path)
+    }
+}
+
+fn live_line(live: &LiveLink) -> String {
+    let connecting = || "Connecting to the game's audio.".to_owned();
+    match live.status() {
+        None => "Not playing.".to_owned(),
+        Some(LiveStatus::Waiting {
+            reason: Some(reason),
+        }) => reason,
+        Some(LiveStatus::Waiting { reason: None } | LiveStatus::Connecting) => connecting(),
+        Some(LiveStatus::Connected { .. }) => live.observation().map_or_else(connecting, |seen| {
+            format!("Live: {} voices", seen.snapshot.voices.len())
+        }),
+        Some(LiveStatus::Stalled { .. }) => "The game's audio is not answering.".to_owned(),
+        Some(LiveStatus::Refused { message }) => message,
     }
 }
 

@@ -29,6 +29,7 @@ acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-rs = { path = "../acacia-editor-rs", features = ["graph"] }
 acacia-graph = { path = "../acacia-graph" }
 acacia-loader = { path = "../acacia-loader" }
+acacia-paths = { path = "../acacia-paths" }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
 base64.workspace = true
 serde.workspace = true
@@ -37,6 +38,7 @@ toml = { workspace = true, features = ["parse", "display"] }
 toml_edit.workspace = true
 
 [dev-dependencies]
+crossbeam-channel.workspace = true
 tempfile.workspace = true
 
 [build-dependencies]

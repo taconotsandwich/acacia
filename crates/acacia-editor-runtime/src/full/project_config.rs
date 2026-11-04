@@ -17,6 +17,10 @@ use acacia_project::native_plugins::{
 use acacia_runtime::{OffscreenScreen, PlayerComposition, PlayerGraphics, PlayerOutput};
 use acacia_scripting_ffi::ffi::application::editor_play_native_payload_dir;
 
+#[cfg(feature = "editor-package-acacia-audio")]
+#[path = "audio_live.rs"]
+mod audio_live;
+
 /// Whether a built managed script assembly is present to load.
 pub(super) fn scripts_dir_has_runtime_config(dir: &Path) -> bool {
     std::fs::read_dir(dir)
@@ -217,6 +221,7 @@ pub(super) fn start_audio_output(_app: &mut App, project_root: &Path) -> Result<
     #[cfg(feature = "editor-package-acacia-audio")]
     if packages.contains("acacia-audio") {
         _app.add_plugin(acacia_audio::AudioPlugin);
+        audio_live::install(_app, project_root);
     }
     Ok(())
 }
