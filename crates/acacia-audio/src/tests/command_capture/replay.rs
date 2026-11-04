@@ -93,6 +93,8 @@ mod transition_streams;
 mod transitions;
 #[path = "voice_history.rs"]
 mod voice_history;
+#[path = "voice_paths.rs"]
+mod voice_paths;
 #[path = "voice_transport.rs"]
 mod voice_transport;
 

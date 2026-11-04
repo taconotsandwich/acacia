@@ -245,7 +245,12 @@ fn render_voice_to_scratch(
             return VoiceRenderResult::Skipped;
         }
         ambisonic.configure_occlusion(&voice.listener_occlusion, shape.sample_rate);
-        ambisonic.configure(listener, voice.listeners, voice.spatial.as_ref());
+        let routed = voice.paths.listeners(listener);
+        ambisonic.configure(
+            routed.as_ref().unwrap_or(listener),
+            voice.listeners,
+            voice.spatial.as_ref(),
+        );
     }
     let modulation_before = transposition::prepare(voice, shape, scratch);
 
@@ -372,7 +377,11 @@ fn process_voice(
                 {
                     spatial_state.as_ref().map_or(0, |spatial_state| {
                         let spatial = voice.spatial.as_ref().expect("spatial voice");
-                        let mix = listener.select(voice.listeners, spatial.position);
+                        let routed = voice.paths.listeners(listener);
+                        let mix = routed
+                            .as_ref()
+                            .unwrap_or(listener)
+                            .select(voice.listeners, spatial.position);
                         spatial_state.tail_frames(&mix, voice.spatializer.as_deref())
                     })
                 } else {

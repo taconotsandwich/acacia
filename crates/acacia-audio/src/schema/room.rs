@@ -24,31 +24,73 @@ fn non_empty_reference(field: &str, value: Option<&String>) -> Result<(), AudioE
 
 /// A volume of space with its own reverb and tone. The highest priority room
 /// holding a point owns it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, acacia_ecs::Component)]
+#[cfg_attr(
+    any(feature = "dimension-2d", feature = "dimension-3d"),
+    derive(acacia_node::NodeComponent),
+    node_component(
+        key = "acacia.audio.AudioRoom",
+        icon = acacia_node::EditorIcons::CUBE,
+        category = Audio
+    )
+)]
+#[component(enableable)]
 pub struct AudioRoom {
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(rename = "Name", default = String::from("Room"))
+    )]
     pub name: String,
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(rename = "Bounds", group = crate::spatial::rooms::descriptors::BoundsFields)
+    )]
     pub bounds: ReverbZoneBounds,
     #[serde(default)]
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(rename = "Priority")
+    )]
     pub priority: i32,
     /// The bus receiving this room's reverb sends.
     #[serde(default)]
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(rename = "ReverbBus", group = crate::spatial::rooms::descriptors::OptionalName)
+    )]
     pub reverb_bus: Option<String>,
     #[serde(default = "unity")]
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(rename = "ReverbLevel", default = 1.0)
+    )]
     pub reverb_level: f32,
     /// An event looped while the listener is in the room.
     #[serde(default)]
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(rename = "RoomTone", group = crate::spatial::rooms::descriptors::OptionalName)
+    )]
     pub room_tone: Option<String>,
     #[serde(default = "unity")]
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(rename = "RoomToneVolume", default = 1.0)
+    )]
     pub room_tone_volume: f32,
     /// An `AudioSurfaceMaterial` asset for the room's walls.
     #[serde(default)]
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(rename = "WallMaterial", group = crate::spatial::rooms::descriptors::OptionalName)
+    )]
     pub wall_material: Option<String>,
 }
 
 impl AudioRoom {
-    /// Fails while the runtime cannot apply rooms.
+    /// The runtime applies rooms: see `RoomGraph`.
     pub fn require_runtime_support() -> Result<(), AudioError> {
-        crate::event::gate::spatial::rooms()
+        Ok(())
     }
 
     pub fn asset_references(&self) -> impl Iterator<Item = &str> {
@@ -84,23 +126,53 @@ impl AudioRoom {
 
 /// An opening between two rooms, or between a room and outdoors when a side is
 /// absent. Rooms are named as in [`AudioRoom::name`].
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, acacia_ecs::Component)]
+#[cfg_attr(
+    any(feature = "dimension-2d", feature = "dimension-3d"),
+    derive(acacia_node::NodeComponent),
+    node_component(
+        key = "acacia.audio.AudioPortal",
+        icon = acacia_node::EditorIcons::ARROWS_POINTING_OUT,
+        category = Audio
+    )
+)]
+#[component(enableable)]
 pub struct AudioPortal {
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(rename = "Name", default = String::from("Portal"))
+    )]
     pub name: String,
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(rename = "Bounds", group = crate::spatial::rooms::descriptors::BoundsFields)
+    )]
     pub bounds: ReverbZoneBounds,
     #[serde(default)]
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(rename = "FrontRoom", group = crate::spatial::rooms::descriptors::OptionalName)
+    )]
     pub front_room: Option<String>,
     #[serde(default)]
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(rename = "BackRoom", group = crate::spatial::rooms::descriptors::OptionalName)
+    )]
     pub back_room: Option<String>,
     /// From 0 for fully closed to 1 for fully open.
     #[serde(default = "unity")]
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(rename = "Openness", default = 1.0)
+    )]
     pub openness: f32,
 }
 
 impl AudioPortal {
-    /// Fails while the runtime cannot route sound through portals.
+    /// The runtime routes sound through portals: see `RoomGraph`.
     pub fn require_runtime_support() -> Result<(), AudioError> {
-        crate::event::gate::spatial::portals()
+        Ok(())
     }
 
     pub fn validate(&self) -> Result<(), AudioError> {

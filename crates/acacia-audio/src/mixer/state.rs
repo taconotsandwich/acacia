@@ -28,6 +28,7 @@ pub(crate) use render::graph_clip::GraphClip;
 pub struct ActiveVoice {
     pub(crate) reverb: reverb_zones::ReverbSends,
     pub(crate) listener_occlusion: [Option<crate::OcclusionParams>; crate::MAX_LISTENERS],
+    pub(crate) paths: crate::spatial::paths::VoicePaths,
     pub ambisonic: Option<Box<crate::PreparedAmbisonic>>,
     pub mix_matrix: Option<crate::PreparedMixMatrix>,
     pub default_mix_matrix: Option<crate::PreparedMixMatrix>,

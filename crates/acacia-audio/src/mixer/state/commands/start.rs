@@ -44,6 +44,7 @@ impl ActiveVoice {
         let mut voice = ActiveVoice {
             reverb: Default::default(),
             listener_occlusion: [None; crate::MAX_LISTENERS],
+            paths: Default::default(),
             ambisonic: start.ambisonic,
             mix_matrix: start.mix_matrix,
             default_mix_matrix: start.default_mix_matrix,

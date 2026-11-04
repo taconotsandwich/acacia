@@ -1,5 +1,11 @@
+use std::collections::HashMap;
+
 use super::AudioState;
+use crate::spatial::paths::VoicePaths;
 use crate::{AudioCommand, AudioError, DirectionalCone, OcclusionParams, VoiceId, VoiceState};
+
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+mod rooms;
 
 #[cfg(test)]
 #[path = "../tests/listener_occlusion.rs"]
@@ -88,7 +94,29 @@ impl AudioState {
         self.try_send(command)
             .map_err(|_| AudioError::CommandQueueFull)
     }
+
+    /// The route the room graph last published for this voice. A voice no room
+    /// separates from its listeners has none.
+    pub fn voice_paths(&self, voice: VoiceId) -> VoicePaths {
+        self.lanes
+            .spatial
+            .paths
+            .get(&voice)
+            .copied()
+            .unwrap_or_default()
+    }
+
+    /// Rooms, portals, and room resources the last update could not apply.
+    pub fn room_issues(&self) -> &[String] {
+        &self.lanes.spatial.issues
+    }
 }
 
 #[derive(Default)]
-pub(crate) struct SpatialState;
+pub(crate) struct SpatialState {
+    /// Only voices with a route; absent means no route was published.
+    paths: HashMap<VoiceId, VoicePaths>,
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+    zones: HashMap<acacia_core::Entity, crate::ReverbZoneId>,
+    issues: Vec<String>,
+}

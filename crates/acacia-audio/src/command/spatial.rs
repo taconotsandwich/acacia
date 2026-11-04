@@ -1,7 +1,8 @@
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-use crate::{AttenuationModel, AudioError, AudioMemory, PreparedAttenuation};
+use crate::spatial::paths::VoicePaths;
+use crate::{AttenuationModel, AudioError, AudioMemory, PreparedAttenuation, VoiceId};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SpatialParams<A = AttenuationModel> {
@@ -47,17 +48,20 @@ impl SpatialParams {
 }
 
 #[derive(Debug)]
-pub enum SpatialCommand {}
+pub enum SpatialCommand {
+    /// Replace what the room graph found for one voice.
+    SetVoicePaths {
+        voice_id: VoiceId,
+        paths: VoicePaths,
+    },
+}
 
 impl SpatialCommand {
     pub(super) fn route_delivery(
         &mut self,
         _queue: crate::voice::monitor::delivery::DeliveryQueue,
     ) {
-        match *self {}
     }
 
-    pub(super) fn report_retired(&self, _state: crate::PlaybackState, _sample: u64) {
-        match *self {}
-    }
+    pub(super) fn report_retired(&self, _state: crate::PlaybackState, _sample: u64) {}
 }

@@ -29,6 +29,7 @@ pub struct RecordedPreparedVoice<
     pub transport: RecordedVoiceTransport<S, M>,
     pub reverb: RecordedReverbSends,
     pub listener_occlusion: [Option<crate::OcclusionParams>; crate::MAX_LISTENERS],
+    pub paths: crate::spatial::paths::VoicePaths,
     pub fade: RecordedFade,
     pub ducking: RecordedFade,
     pub ducking_sample: u64,
@@ -208,6 +209,7 @@ impl<'a> BorrowedPreparedVoice<'a> {
             transport: RecordedVoiceTransport::capture(voice)?,
             reverb: RecordedReverbSends::capture(&voice.reverb)?,
             listener_occlusion: voice.listener_occlusion,
+            paths: voice.paths,
             modulators,
             resample_phase_bits: voice.resample_phase.to_bits(),
             resample_history_bits: super::processor_snapshot::BorrowedSampleBits(
@@ -333,6 +335,7 @@ impl RecordedPreparedVoice {
         for params in self.listener_occlusion.iter().flatten() {
             params.validate()?;
         }
+        self.paths.validate()?;
         for analyzer in self.analyzers.iter().flatten() {
             analyzer.validate()?;
         }
@@ -405,6 +408,7 @@ impl RecordedPreparedVoice {
         self.transport.restore(&mut voice, context)?;
         voice.reverb = self.reverb.prepare();
         voice.listener_occlusion = self.listener_occlusion;
+        voice.paths = self.paths;
         voice.fade = self.fade.prepare();
         voice.ducking_fade = self.ducking.prepare();
         voice.ducking_sample = self.ducking_sample;

@@ -64,7 +64,11 @@ pub(super) fn apply_voice_gains(
         );
     }
     if let Some(spatial) = voice.spatial.as_ref().filter(|_| voice.ambisonic.is_none()) {
-        let mix = listener.select(voice.listeners, spatial.position);
+        let routed = voice.paths.listeners(listener);
+        let mix = routed
+            .as_ref()
+            .unwrap_or(listener)
+            .select(voice.listeners, spatial.position);
         let gains = spatial_state.configure(
             spatial,
             &mix,

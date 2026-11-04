@@ -79,7 +79,10 @@ impl ActiveVoice {
             1.0
         };
         let attenuation = self.spatial.as_ref().map_or(ambient_gain, |spatial| {
-            listeners
+            let routed = self.paths.listeners(listeners);
+            routed
+                .as_ref()
+                .unwrap_or(listeners)
                 .select(self.listeners, spatial.position)
                 .gain(spatial)
         });
