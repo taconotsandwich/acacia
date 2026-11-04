@@ -1,7 +1,8 @@
-use acacia_core::Asset;
+use acacia_core::{Asset, AssetId};
 use acacia_graph::{
-    DescriptorRef, GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler,
-    GraphDiagnostic, GraphDocument, GraphElementId, validate_core,
+    DescriptorRef, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext,
+    GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDiagnostic, GraphDocument,
+    GraphElementId, GraphTargetProfile, validate_core,
 };
 
 use super::keys::{
@@ -20,6 +21,31 @@ pub struct AudioGraphCompiler;
 impl AudioGraphCompiler {
     pub const fn new() -> Self {
         Self
+    }
+
+    /// Compile `graph` taking every asset reference as it stands, for a caller
+    /// that looks the assets up itself, or not at all.
+    pub fn compile_any_asset(
+        &self,
+        graph: &GraphDocument,
+    ) -> Result<GraphCompileOutput, GraphCompileFailure> {
+        let target = GraphTargetProfile::default();
+        let mut resolver = AnyAsset;
+        let mut context = GraphCompileContext::new(&target, &mut resolver);
+        self.compile(graph, &mut context)
+    }
+}
+
+/// Takes every reference as it stands.
+pub(super) struct AnyAsset;
+
+impl GraphAssetResolver for AnyAsset {
+    fn resolve(
+        &mut self,
+        asset: AssetId,
+        _expected: Option<&DescriptorRef>,
+    ) -> Result<AssetId, GraphAssetResolveError> {
+        Ok(asset)
     }
 }
 

@@ -48,6 +48,7 @@ impl AudioGraphDescriptorKeys {
     pub const SIGNAL_TRIGGER: &'static str = "acacia.audio.signal.trigger";
 
     pub const TEMPLATE_TONE: &'static str = "acacia.audio.template.tone";
+    pub const TEMPLATE_EMPTY: &'static str = "acacia.audio.template.empty";
 
     pub fn node(kind: &str) -> String {
         format!("{}{kind}", Self::NODE_PREFIX)

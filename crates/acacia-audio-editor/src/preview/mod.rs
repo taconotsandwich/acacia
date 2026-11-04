@@ -5,6 +5,7 @@
 //! selection is the trigger, and the panel says what is playing, or why not.
 
 mod engine;
+pub mod graph;
 
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};

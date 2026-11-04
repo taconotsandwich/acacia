@@ -1,22 +1,22 @@
 //! What the Audio Graph domain offers its authors. Defaults come from the
 //! runtime option types, so a new node starts as the runtime would.
 
-use acacia_core::AssetId;
 use acacia_graph::{
-    DescriptorRef, DynamicPortPolicy, EdgeId, EdgeKindDescriptor, GraphAssetResolveError,
-    GraphAssetResolver, GraphCapabilities, GraphCompileContext, GraphCompiler, GraphDiagnostic,
-    GraphDiagnostics, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphSchema,
-    GraphSchemaProvider, GraphTargetProfile, GraphTemplate, GraphTypeDescriptor, GraphValue,
-    NodeCapabilities, NodeKindDescriptor, PortCapacity, PortDescriptor, PortDirection, PortFlags,
-    PortOrientation, PropertyChoice, PropertyDescriptor, descriptor,
+    DescriptorRef, DynamicPortPolicy, EdgeId, EdgeKindDescriptor, GraphCapabilities,
+    GraphCompileContext, GraphCompiler, GraphDiagnostic, GraphDiagnostics, GraphDocument,
+    GraphEdge, GraphEndpoint, GraphId, GraphSchema, GraphSchemaProvider, GraphTargetProfile,
+    GraphTemplate, GraphTypeDescriptor, GraphValue, NodeCapabilities, NodeKindDescriptor,
+    PortCapacity, PortDescriptor, PortDirection, PortFlags, PortOrientation, PropertyChoice,
+    PropertyDescriptor, descriptor,
 };
 
-use super::compiler::AudioGraphCompiler;
+use super::compiler::{AnyAsset, AudioGraphCompiler};
 use super::keys::{
     AUDIO_GRAPH_DOMAIN_VERSION, AudioGraphDescriptorKeys as Keys, audio_graph_domain,
 };
 
 mod nodes;
+mod palette;
 
 use nodes::node_kinds;
 
@@ -56,11 +56,12 @@ impl GraphSchemaProvider for AudioGraphSchema {
                 edge_kind(Keys::EDGE_TRIGGER, "Trigger", &[Keys::TYPE_TRIGGER]),
             ],
             nodes: node_kinds(),
-            templates: vec![tone_template()],
+            templates: vec![tone_template(), empty_template()],
         }
     }
 
-    /// What the compiler would report, before the asset imports.
+    /// What the compiler would report, before the asset imports. Validation
+    /// never loads assets.
     fn validate(&self, graph: &GraphDocument, out: &mut GraphDiagnostics) {
         let target = GraphTargetProfile::default();
         let mut resolver = AnyAsset;
@@ -72,19 +73,6 @@ impl GraphSchemaProvider for AudioGraphSchema {
             }
             Err(failure) => out.extend(failure.diagnostics),
         }
-    }
-}
-
-/// Validation never loads assets; it takes every reference as it stands.
-struct AnyAsset;
-
-impl GraphAssetResolver for AnyAsset {
-    fn resolve(
-        &mut self,
-        asset: AssetId,
-        _expected: Option<&DescriptorRef>,
-    ) -> Result<AssetId, GraphAssetResolveError> {
-        Ok(asset)
     }
 }
 
@@ -335,6 +323,21 @@ fn tone_template() -> GraphTemplate {
         reference: key_ref(Keys::TEMPLATE_TONE),
         display_name: "Audio Graph".to_string(),
         document,
+        name_setting: None,
+    }
+}
+
+/// A graph with nothing in it, to start from a blank canvas. It compiles to
+/// silence until it has nodes.
+fn empty_template() -> GraphTemplate {
+    GraphTemplate {
+        reference: key_ref(Keys::TEMPLATE_EMPTY),
+        display_name: "Empty Audio Graph".to_string(),
+        document: GraphDocument::new(
+            GraphId::new(),
+            audio_graph_domain(),
+            AUDIO_GRAPH_DOMAIN_VERSION,
+        ),
         name_setting: None,
     }
 }

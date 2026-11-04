@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 
 use acacia_binary::{Table, Value};
+use acacia_core::AssetId;
 use acacia_graph::{
     GraphCompileContext, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphEdge,
     GraphElementId, GraphNode, GraphPort, GraphValue, NodeId, PortDirection, PortId,
@@ -128,11 +129,19 @@ pub(super) fn lower(
     if out.has_errors() {
         return Err(out);
     }
+    if graph.nodes.is_empty() {
+        context.push_diagnostic(GraphDiagnostic::warning(
+            "audio.empty",
+            "the graph has no nodes yet, so it plays silence",
+        ));
+        definition = silence();
+    }
 
     match definition.structure_layout() {
         Ok(layout) => check_port_types(&ports, &layout, &mut out),
         Err(error) => out.push(diagnostic(error, &source_nodes)),
     }
+    resolve_table_assets(&definition, context, &mut out);
     if out.has_errors() {
         return Err(out);
     }
@@ -140,6 +149,59 @@ pub(super) fn lower(
         definition,
         source_nodes,
     })
+}
+
+/// What a graph with no nodes plays: a source with its gain at nothing, because
+/// the runtime has no silent source of its own.
+fn silence() -> SourceGraphDefinition {
+    let source = GraphPin::new(2, "audio");
+    SourceGraphDefinition {
+        nodes: vec![
+            SourceGraphNode {
+                id: 1,
+                kind: SourceGraphNodeKind::Oscillator {
+                    options: Default::default(),
+                },
+            },
+            SourceGraphNode {
+                id: 2,
+                kind: SourceGraphNodeKind::Gain {
+                    channels: 1,
+                    gain: 0.0,
+                },
+            },
+        ],
+        connections: vec![GraphConnection {
+            from: GraphPin::new(1, "audio"),
+            to: source.clone(),
+        }],
+        outputs: vec![GraphOutput {
+            name: "audio".to_string(),
+            source,
+        }],
+    }
+}
+
+/// An asset named inside a table property arrives as plain text, so nothing
+/// resolved it while lowering. The graph depends on it all the same.
+fn resolve_table_assets(
+    definition: &SourceGraphDefinition,
+    context: &mut GraphCompileContext<'_>,
+    out: &mut GraphDiagnostics,
+) {
+    for reference in definition.asset_references() {
+        let resolved = reference
+            .parse::<AssetId>()
+            .map_err(|_| format!("'{reference}' is not an asset id"))
+            .and_then(|asset| {
+                context
+                    .resolve_asset(asset, None)
+                    .map_err(|error| error.to_string())
+            });
+        if let Err(message) = resolved {
+            out.push(GraphDiagnostic::error("audio.asset", message));
+        }
+    }
 }
 
 pub(super) fn lower_node(
@@ -227,6 +289,13 @@ fn lower_value(
             let key = key.as_str();
             Value::String(key.rsplit('.').next().unwrap_or(key).to_string())
         }
+        GraphValue::Asset(reference) if reference.asset == AssetId::NIL => {
+            return Err(on_node(
+                node,
+                "audio.asset_unset",
+                "choose an asset for this node",
+            ));
+        }
         GraphValue::Asset(reference) => {
             let asset = context
                 .resolve_asset(reference.asset, reference.expected.as_ref())
@@ -245,6 +314,9 @@ fn lower_value(
                 .map(|(key, value)| Ok((key.clone(), lower_value(value, node, context)?)))
                 .collect::<LowerResult<_>>()?,
         ),
+        // A table the author typed, in the runtime's own form.
+        GraphValue::Opaque(value) => acacia_binary::to_value(value)
+            .map_err(|error| on_node(node, "audio.property_value", error.to_string()))?,
         other => {
             return Err(on_node(
                 node,
@@ -441,7 +513,7 @@ fn check_port_types(
     }
 }
 
-fn signal_type(signal: GraphSignal) -> &'static str {
+pub(super) fn signal_type(signal: GraphSignal) -> &'static str {
     match signal {
         GraphSignal::Audio { .. } => Keys::TYPE_AUDIO,
         GraphSignal::Float => Keys::TYPE_FLOAT,
