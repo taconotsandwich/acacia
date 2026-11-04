@@ -2,6 +2,8 @@
 
 #[path = "audio_mixer/bus_bindings.rs"]
 mod bus_bindings;
+#[path = "audio_mixer/concurrency.rs"]
+mod concurrency;
 #[path = "audio_mixer/console.rs"]
 mod console;
 #[path = "audio_mixer/hdr.rs"]

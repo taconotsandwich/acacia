@@ -14,6 +14,7 @@ mod parameters;
 mod project;
 
 pub use manager::GameSyncWindow;
+pub(crate) use project::project_events;
 
 use acacia_audio::AudioEventDefinition;
 

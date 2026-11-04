@@ -7,10 +7,13 @@ use crate::event::EVENT_DATA_TYPE;
 
 pub(super) const STATE_GROUP_DATA_TYPE: &str = "acacia.audio.audiostategroup";
 
+/// Events, each with the path of its document.
+pub(crate) type PathedEvents = Vec<(String, AudioEventDefinition)>;
+
 #[derive(Default)]
 pub(super) struct ProjectDocuments {
     /// Each event with its path.
-    pub(super) events: Vec<(String, AudioEventDefinition)>,
+    pub(super) events: PathedEvents,
     /// Each state group with its path.
     pub(super) state_groups: Vec<(String, AudioStateGroup)>,
     /// What could not be read, as a line naming the document and why.
@@ -44,4 +47,11 @@ pub(super) fn project_documents() -> Result<ProjectDocuments, String> {
         }
     }
     Ok(documents)
+}
+
+/// The project's events with their paths, and a line for each document that could
+/// not be read.
+pub(crate) fn project_events() -> Result<(PathedEvents, Vec<String>), String> {
+    let documents = project_documents()?;
+    Ok((documents.events, documents.unreadable))
 }

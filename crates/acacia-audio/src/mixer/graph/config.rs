@@ -40,9 +40,11 @@ impl PreparedConfig {
         }
         let storage = memory.reserve(AudioMemoryCategory::Dsp, bytes.0 as u64)?;
         Ok(Self {
-            // The events hold the bus bindings. No graph reads them.
+            // The events hold the bus bindings and the concurrency groups. No
+            // graph reads them.
             config: AudioConfig {
                 bus_bindings: Default::default(),
+                concurrency: Vec::new(),
                 ..config.clone()
             },
             _storage: storage,

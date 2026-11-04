@@ -28,7 +28,8 @@ mod output;
 mod output_schema;
 mod table;
 pub use mixer::{
-    BusConfig, MasterConfig, RetiredBusConfig, SendConfig, SendTap, SidechainConfig, VcaConfig,
+    BusConfig, ConcurrencyGroupConfig, MasterConfig, RetiredBusConfig, SendConfig, SendTap,
+    SidechainConfig, VcaConfig,
 };
 use table::AudioConfigTable;
 
@@ -68,6 +69,10 @@ pub struct AudioConfig {
     /// parameters. Loaded into the event system, not the graph.
     #[serde(default)]
     pub bus_bindings: crate::AudioBusBindings,
+    /// The concurrency groups events and voices join. Scripts may still set up
+    /// others at runtime.
+    #[serde(default)]
+    pub concurrency: Vec<ConcurrencyGroupConfig>,
     /// The `AudioDeviceInfo::id` of the output to open; `None` opens the
     /// selected backend's default. Browser selection requires `setSinkId` support.
     #[serde(default)]
@@ -137,6 +142,7 @@ impl Default for AudioConfig {
             sends: Vec::new(),
             vcas: Vec::new(),
             bus_bindings: Default::default(),
+            concurrency: Vec::new(),
             output_device: None,
             output_backend: None,
             output_fallback_backend: None,
@@ -365,6 +371,7 @@ impl AudioConfig {
                 field: "bus_bindings".into(),
                 message: error.to_string(),
             })?;
+        validate_concurrency(&self.concurrency)?;
         let mut retired = HashSet::with_capacity(self.retired_buses.len());
         for (index, bus) in self.retired_buses.iter().enumerate() {
             let invalid = |message: &str| SettingsError::InvalidValue {
@@ -389,6 +396,31 @@ impl AudioConfig {
         })?;
         Ok(())
     }
+}
+
+fn validate_concurrency(groups: &[ConcurrencyGroupConfig]) -> Result<(), SettingsError> {
+    if groups.len() > crate::event::MAX_CONCURRENCY_GROUPS {
+        return Err(SettingsError::InvalidValue {
+            field: "concurrency".into(),
+            message: format!(
+                "at most {} concurrency groups are supported",
+                crate::event::MAX_CONCURRENCY_GROUPS
+            ),
+        });
+    }
+    let mut names = HashSet::with_capacity(groups.len());
+    for (index, group) in groups.iter().enumerate() {
+        let invalid = |message: String| SettingsError::InvalidValue {
+            field: format!("concurrency[{index}]"),
+            message,
+        };
+        crate::event::validate_group(&group.name, group.settings)
+            .map_err(|error| invalid(error.to_string()))?;
+        if !names.insert(group.name.as_str()) {
+            return Err(invalid(format!("duplicate group '{}'", group.name)));
+        }
+    }
+    Ok(())
 }
 
 fn validate_hdr(

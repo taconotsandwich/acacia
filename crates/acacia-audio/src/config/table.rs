@@ -1,6 +1,6 @@
 use super::{
-    AudioConfig, BusConfig, MasterConfig, RetiredBusConfig, SendConfig, VcaConfig,
-    deserialize_device_id, deserialize_finite_float,
+    AudioConfig, BusConfig, ConcurrencyGroupConfig, MasterConfig, RetiredBusConfig, SendConfig,
+    VcaConfig, deserialize_device_id, deserialize_finite_float,
 };
 use serde::Deserialize;
 #[cfg(any(feature = "authoring", test))]
@@ -32,6 +32,8 @@ pub(super) struct AudioConfigTable {
     vcas: Vec<VcaConfig>,
     #[serde(skip_serializing_if = "no_bindings")]
     bus_bindings: crate::AudioBusBindings,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    concurrency: Vec<ConcurrencyGroupConfig>,
     #[serde(deserialize_with = "deserialize_device_id")]
     output_device: Option<String>,
     output_backend: Option<crate::AudioBackend>,
@@ -69,6 +71,7 @@ impl Default for AudioConfigTable {
             sends: config.sends,
             vcas: config.vcas,
             bus_bindings: config.bus_bindings,
+            concurrency: config.concurrency,
             output_device: config.output_device,
             output_backend: config.output_backend,
             output_fallback_backend: config.output_fallback_backend,
@@ -100,6 +103,7 @@ impl From<AudioConfigTable> for AudioConfig {
             sends: table.sends,
             vcas: table.vcas,
             bus_bindings: table.bus_bindings,
+            concurrency: table.concurrency,
             output_device: table.output_device,
             output_backend: table.output_backend,
             output_fallback_backend: table.output_fallback_backend,
@@ -132,6 +136,7 @@ impl From<&AudioConfig> for AudioConfigTable {
             sends: config.sends.clone(),
             vcas: config.vcas.clone(),
             bus_bindings: config.bus_bindings.clone(),
+            concurrency: config.concurrency.clone(),
             output_device: config.output_device.clone(),
             output_backend: config.output_backend,
             output_fallback_backend: config.output_fallback_backend,

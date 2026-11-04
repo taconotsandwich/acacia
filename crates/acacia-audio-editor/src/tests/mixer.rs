@@ -8,6 +8,8 @@ use crate::mixer::{load_mixer, plan_add_bus, plan_remove_bus, plan_rename_bus, p
 
 #[path = "mixer/bus_bindings.rs"]
 mod bus_bindings;
+#[path = "mixer/concurrency.rs"]
+mod concurrency;
 #[path = "mixer/console.rs"]
 mod console;
 #[path = "mixer/hdr.rs"]

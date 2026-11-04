@@ -85,6 +85,9 @@ fn concurrency_settings_round_trip_and_their_conflicts_show() {
     assert!(edited.contains("stealing = \"quietest\""), "{edited}");
     assert_eq!(document.undo_label(), "Set Concurrency");
 
+    // A group the mixer declares nothing for refuses to play.
+    document.settle_shown(PROBLEMS, "'voices' has no settings");
+
     // A group that only looks like one elsewhere is another group.
     document.settle_shown(PROBLEMS, "joins 'Music', which looks like 'music'");
 

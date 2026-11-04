@@ -4,6 +4,8 @@
 mod bus_bindings;
 mod bus_bindings_panel;
 mod bus_bindings_view;
+mod concurrency;
+mod concurrency_panel;
 mod console;
 mod console_panel;
 mod hdr;
@@ -35,6 +37,10 @@ pub use bus_bindings::{
 };
 pub use bus_bindings_view::{
     binding_problems, bindings_text, global_conflicts, live_bindings_text, send_bindings,
+};
+pub use concurrency::{
+    event_group_problems, group_problems, group_settings, groups_text, parse_ducking_mode,
+    parse_rule, parse_steal_shape, plan_remove_group, plan_set_group,
 };
 pub use console::{BusSwitch, Console, LiveMix, MixSource, Strip};
 pub use console_panel::set_mix_source;

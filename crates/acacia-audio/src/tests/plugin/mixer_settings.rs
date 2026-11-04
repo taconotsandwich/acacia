@@ -1,14 +1,15 @@
 use acacia_app::{App, AuthoringSettingsProvider, SettingsError, SettingsProvider};
 use acacia_loader::AssetLoaderPlugin;
 
-use crate::config::{BusConfig, MasterConfig};
+use crate::config::{BusConfig, ConcurrencyGroupConfig, MasterConfig};
 use crate::mixer::graph::BusGraph;
 use crate::mixer::limits::RenderLimits;
 use crate::plugin::AudioPlugin;
 use crate::{
     AudioBusBindings, AudioClip, AudioConfig, AudioEvents, AudioMemory, AudioMixer, AudioState,
-    Automation, AutomationTarget, HdrConfig, HdrReleaseMode, ParameterDefinition, ParameterFlags,
-    ParameterKind, PlayOptions, SpeakerLayout,
+    Automation, AutomationTarget, ConcurrencyDucking, ConcurrencyOptions, ConcurrencySettings,
+    HdrConfig, HdrReleaseMode, ParameterDefinition, ParameterFlags, ParameterKind, PlayOptions,
+    SpeakerLayout,
 };
 
 const BLOCK: usize = 128;
@@ -324,4 +325,87 @@ fn a_mixer_file_round_trips_and_refuses_what_it_cannot_run() {
         panic!("a ratio under one was accepted");
     };
     assert_eq!(field, "master.hdr");
+}
+
+fn group(name: &str, max_count: u32) -> ConcurrencyGroupConfig {
+    ConcurrencyGroupConfig {
+        name: name.to_string(),
+        settings: ConcurrencySettings {
+            max_count,
+            ducking: ConcurrencyDucking {
+                volume_scale: 0.5,
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+    }
+}
+
+fn grouped(groups: Vec<ConcurrencyGroupConfig>) -> AudioConfig {
+    AudioConfig {
+        concurrency: groups,
+        ..mixer(None, None)
+    }
+}
+
+impl Mix {
+    /// Start a voice in the group `name`, as a game does.
+    fn join(&mut self, name: &str) -> Result<crate::VoiceId, crate::AudioError> {
+        let clip = AudioClip::buffered(vec![0.5; 480].into(), 48_000, 1, 480, 0.01);
+        let options = PlayOptions {
+            concurrency: ConcurrencyOptions {
+                groups: vec![name.to_string()],
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        self.app
+            .world
+            .resource_mut::<AudioState>()
+            .play(&clip, &options)
+    }
+
+    fn group(&self, name: &str) -> Option<ConcurrencySettings> {
+        self.app
+            .world
+            .resource::<AudioState>()
+            .concurrency_settings(name)
+    }
+}
+
+#[test]
+fn a_declared_group_holds_its_voices_once_the_plugin_builds() {
+    let mut mix = Mix::of(grouped(vec![group("Steps", 1)]));
+    assert_eq!(mix.group("Steps"), Some(group("Steps", 1).settings));
+    mix.join("Steps").unwrap();
+    assert!(mix.join("Steps").is_err(), "the rule prevents a second one");
+    assert!(
+        mix.join("Voices").is_err(),
+        "a group nothing declares refuses, as a script's unset group does"
+    );
+}
+
+#[test]
+fn a_changed_file_changes_and_removes_its_groups_and_leaves_a_scripts() {
+    let mut mix = Mix::of(grouped(vec![group("Steps", 1), group("Voices", 2)]));
+    mix.app
+        .world
+        .resource_mut::<AudioState>()
+        .configure_concurrency("Script", ConcurrencySettings::default())
+        .unwrap();
+    mix.apply(grouped(vec![group("Steps", 3), group("Wind", 4)]));
+    assert_eq!(mix.group("Steps"), Some(group("Steps", 3).settings));
+    assert_eq!(mix.group("Wind"), Some(group("Wind", 4).settings));
+    assert_eq!(mix.group("Voices"), None);
+    assert_eq!(mix.group("Script"), Some(ConcurrencySettings::default()));
+}
+
+#[test]
+fn a_group_with_members_keeps_what_it_had_while_they_play() {
+    let mut mix = Mix::of(grouped(vec![group("Steps", 1), group("Voices", 2)]));
+    mix.join("Steps").unwrap();
+    mix.join("Voices").unwrap();
+    mix.apply(grouped(vec![group("Steps", 3)]));
+    assert_eq!(mix.group("Steps"), Some(group("Steps", 1).settings));
+    assert_eq!(mix.group("Voices"), Some(group("Voices", 2).settings));
 }

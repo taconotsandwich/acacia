@@ -15,6 +15,8 @@ pub(crate) const MAX_POLLED_DECISIONS: usize = 2 * super::notices::MAX_PENDING_N
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex, MutexGuard};
 
+pub(crate) const MAX_CONCURRENCY_GROUPS: usize = 64;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
@@ -54,13 +56,13 @@ impl ConcurrencyOptions {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ConcurrencySettings {
     pub max_count: u32,
     pub rule: ConcurrencyRule,
     pub limit_to_owner: bool,
     pub retrigger_seconds: f32,
     pub steal_fade: Fade,
-    #[serde(default)]
     pub ducking: super::ConcurrencyDucking,
 }
 
@@ -263,8 +265,7 @@ impl Concurrency {
         name: &str,
         settings: ConcurrencySettings,
     ) -> Result<(), AudioError> {
-        validate_name(name)?;
-        settings.validate()?;
+        validate_group(name, settings)?;
         self.prune_finished();
         if self.settings.get(name).map(|group| group.value) == Some(settings) {
             return Ok(());
@@ -278,7 +279,7 @@ impl Concurrency {
                 "cannot change concurrency settings while the group is active",
             ));
         }
-        if !self.settings.contains_key(name) && self.settings.len() >= 64 {
+        if !self.settings.contains_key(name) && self.settings.len() >= MAX_CONCURRENCY_GROUPS {
             return Err(invalid("at most 64 concurrency groups are supported"));
         }
         let id = if let Some(group) = self.settings.get_mut(name) {
@@ -467,6 +468,12 @@ fn select<'a>(
         _ => false,
     };
     (!reject).then_some(selected)
+}
+
+/// What a group has to hold before any mix runs it.
+pub(crate) fn validate_group(name: &str, settings: ConcurrencySettings) -> Result<(), AudioError> {
+    validate_name(name)?;
+    settings.validate()
 }
 
 pub(super) fn validate_name(name: &str) -> Result<(), AudioError> {

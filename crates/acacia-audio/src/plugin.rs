@@ -310,6 +310,7 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         app.add_resource(events);
     }
     mixer_settings::install_bus_bindings(&mut app.world);
+    mixer_settings::install_concurrency(&mut app.world);
     if app.schedule.insert_marker::<AudioSystemsRegistered>() {
         app.add_event::<crate::AudioNotice>();
         app.add_system(

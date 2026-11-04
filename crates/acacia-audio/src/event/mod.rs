@@ -70,6 +70,7 @@ pub use concurrency::{
     ConcurrencyDecision, ConcurrencyDecisionKind, ConcurrencyDiagnostics, ConcurrencyOptions,
     ConcurrencyPlayback, ConcurrencyReason, ConcurrencyRule, ConcurrencyScope, ConcurrencySettings,
 };
+pub(crate) use concurrency::{MAX_CONCURRENCY_GROUPS, validate_group};
 pub use curve::CurveShape;
 pub use definition::{AudioEventDefinition, AudioEventLoader, StealingMode};
 pub use dialogue::{DIALOGUE_WILDCARD, DialogueEntry, DialogueEvent};

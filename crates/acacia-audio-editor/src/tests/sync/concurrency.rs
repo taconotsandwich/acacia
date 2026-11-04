@@ -1,6 +1,9 @@
 //! Concurrency settings, their conflicts, and their round trip.
 
-use acacia_audio::{AudioEventDefinition, EventCommand, Instrument, StealingMode};
+use acacia_audio::config::ConcurrencyGroupConfig;
+use acacia_audio::{
+    AudioConfig, AudioEventDefinition, ConcurrencySettings, EventCommand, Instrument, StealingMode,
+};
 
 use super::concurrency::{ConcurrencyForm, concurrency_problems, known_groups};
 use super::tests::{EVENT, event, merged};
@@ -24,12 +27,33 @@ fn applied(form: &ConcurrencyForm) -> Result<AudioEventDefinition, String> {
     Ok(event)
 }
 
+fn group(name: &str, max_count: u32) -> ConcurrencyGroupConfig {
+    ConcurrencyGroupConfig {
+        name: name.to_string(),
+        settings: ConcurrencySettings {
+            max_count,
+            ..Default::default()
+        },
+    }
+}
+
 fn messages(
     event: &AudioEventDefinition,
     others: &[(String, AudioEventDefinition)],
     voices: u32,
 ) -> Vec<String> {
-    concurrency_problems(event, others, voices)
+    // Every group the event joins is declared, and holds whatever it could ask.
+    let concurrency = event
+        .concurrency
+        .iter()
+        .map(|name| group(name, 4096))
+        .collect();
+    let mixer = AudioConfig {
+        virtual_voices: voices,
+        concurrency,
+        ..Default::default()
+    };
+    concurrency_problems(event, others, &mixer)
         .iter()
         .map(ToString::to_string)
         .collect()
@@ -225,4 +249,25 @@ fn the_settings_round_trip_through_the_document() {
     assert!(joined.contains("concurrency"), "{joined}");
     let left = merged(&joined, |event| event.concurrency.clear());
     assert!(!left.contains("concurrency"), "{left}");
+}
+
+#[test]
+fn a_group_the_mixer_leaves_out_or_keeps_too_small_is_a_conflict() {
+    let mut joined = event();
+    joined.concurrency = vec!["Steps".to_string(), "Voices".to_string()];
+    joined.max_instances = 4;
+    let mixer = AudioConfig {
+        concurrency: vec![group("Steps", 2)],
+        ..Default::default()
+    };
+    let shown: Vec<String> = concurrency_problems(&joined, &[], &mixer)
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(shown.len(), 2, "{shown:?}");
+    assert!(
+        shown[0].contains("cannot be reached in 'Steps'"),
+        "{shown:?}"
+    );
+    assert!(shown[1].contains("'Voices' has no settings"), "{shown:?}");
 }

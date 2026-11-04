@@ -1,6 +1,6 @@
 //! The concurrency panel: the groups an event joins, how many of it may play, and
-//! who yields at the limit. A group's own rule, count and ducking have no document:
-//! scripts set them at runtime.
+//! who yields at the limit. A group's own rule, count and ducking are the mixer's,
+//! on its Concurrency page.
 
 use std::collections::BTreeMap;
 
@@ -14,6 +14,7 @@ use crate::document::{
     document_check, parse_document,
 };
 use crate::event::EVENT_DATA_TYPE;
+use crate::mixer::event_group_problems;
 
 use super::modulator_form::{name_of, named};
 use super::project::project_documents;
@@ -105,9 +106,16 @@ fn look_alike(a: &str, b: &str) -> bool {
 pub(super) fn concurrency_problems(
     event: &AudioEventDefinition,
     others: &[(String, AudioEventDefinition)],
-    voices: u32,
+    mixer: &AudioConfig,
 ) -> Vec<Diagnostic> {
+    let voices = mixer.virtual_voices;
     let mut problems = Vec::new();
+    for (index, problem) in event_group_problems(event, &mixer.concurrency) {
+        problems.push(Diagnostic::warning(
+            Some(&format!("concurrency[{index}]")),
+            problem,
+        ));
+    }
     for (index, name) in event.concurrency.iter().enumerate() {
         let field = format!("concurrency[{index}]");
         if let Some(other) = event.concurrency[..index]
@@ -192,19 +200,18 @@ pub(super) fn known_groups(
         .collect()
 }
 
-/// How many voices the project's settings allow, physical ones among them.
-fn project_voices() -> Result<u32, String> {
+/// The mixer the project's settings declare.
+fn project_mixer() -> Result<AudioConfig, String> {
     let context = EditorContext::current()?;
     let root = context.project_root().ok_or("No project is open")?;
-    let config = match std::fs::read(root.join(MIXER_SETTINGS_PATH)) {
+    match std::fs::read(root.join(MIXER_SETTINGS_PATH)) {
         Ok(bytes) => {
             let table = acacia_app::decode_authored_settings_table(&bytes)?;
-            AudioConfig::from_settings_table(&table).map_err(|error| error.to_string())?
+            AudioConfig::from_settings_table(&table).map_err(|error| error.to_string())
         }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => AudioConfig::default(),
-        Err(error) => return Err(error.to_string()),
-    };
-    Ok(config.virtual_voices)
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(AudioConfig::default()),
+        Err(error) => Err(error.to_string()),
+    }
 }
 
 /// The conflicts within the document. Those across the project show on the panel,
@@ -213,10 +220,10 @@ fn check_concurrency(text: &str) -> Vec<Diagnostic> {
     let Ok(event) = parse_document::<AudioEventDefinition>(text) else {
         return Vec::new();
     };
-    let Ok(voices) = project_voices() else {
+    let Ok(mixer) = project_mixer() else {
         return Vec::new();
     };
-    concurrency_problems(&event, &[], voices)
+    concurrency_problems(&event, &[], &mixer)
 }
 
 struct ConcurrencyPanel {
@@ -240,7 +247,7 @@ impl ConcurrencyPanel {
             .collect();
         let known = known_groups(&event, &others).join("\n");
         host.set_text(KNOWN, &known)?;
-        let mut lines: Vec<String> = concurrency_problems(&event, &others, project_voices()?)
+        let mut lines: Vec<String> = concurrency_problems(&event, &others, &project_mixer()?)
             .iter()
             .map(ToString::to_string)
             .collect();

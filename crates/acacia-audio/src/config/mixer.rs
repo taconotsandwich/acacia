@@ -81,3 +81,11 @@ impl Default for SidechainConfig {
         }
     }
 }
+
+/// A concurrency group the project declares, set up when the game starts.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ConcurrencyGroupConfig {
+    pub name: String,
+    #[serde(default)]
+    pub settings: crate::ConcurrencySettings,
+}

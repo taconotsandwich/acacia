@@ -1,5 +1,7 @@
 use super::*;
 
+mod concurrency;
+
 #[test]
 fn mixer_layout_round_trips_and_rejects_invalid_speaker_definitions() {
     for layout in [

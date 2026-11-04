@@ -170,6 +170,10 @@ fn the_schema_declares_every_field_a_mixer_stores() {
             name: "Group".to_string(),
             volume_db: 0.0,
         }],
+        concurrency: vec![crate::config::ConcurrencyGroupConfig {
+            name: "Steps".to_string(),
+            settings: crate::ConcurrencySettings::default(),
+        }],
         ..Default::default()
     };
     let table = config.to_value_table().unwrap();

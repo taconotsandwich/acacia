@@ -204,6 +204,66 @@ fn binding_target() -> SettingsFieldDef {
     )
 }
 
+fn choice(key: &str, label: &str, variants: &[&str]) -> SettingsFieldDef {
+    SettingsFieldDef {
+        // The first variant is what a new group starts with: the runtime's default.
+        variants: Some(variants.iter().map(|name| name.to_string()).collect()),
+        ..field(key, label, SettingsFieldType::Enum)
+    }
+}
+
+fn concurrency() -> SettingsFieldDef {
+    let settings = vec![
+        field("max_count", "Max Count", SettingsFieldType::Int),
+        choice(
+            "rule",
+            "Rule",
+            &[
+                "prevent_new",
+                "stop_oldest",
+                "stop_farthest_then_prevent_new",
+                "stop_farthest_then_oldest",
+                "stop_lowest_priority",
+                "stop_quietest",
+                "stop_lowest_priority_then_prevent_new",
+            ],
+        ),
+        field("limit_to_owner", "Limit to Owner", SettingsFieldType::Bool),
+        number("retrigger_seconds", "Retrigger (s)"),
+        record(
+            "steal_fade",
+            "Steal Fade",
+            vec![
+                number("seconds", "Seconds"),
+                choice(
+                    "shape",
+                    "Shape",
+                    &["linear", "ease_in", "ease_out", "s_curve"],
+                ),
+            ],
+        ),
+        record(
+            "ducking",
+            "Ducking",
+            vec![
+                number("volume_scale", "Volume Scale"),
+                choice("mode", "Mode", &["age", "distance", "priority"]),
+                number("attack_seconds", "Attack (s)"),
+                number("recovery_seconds", "Recovery (s)"),
+                field("can_recover", "Can Recover", SettingsFieldType::Bool),
+            ],
+        ),
+    ];
+    records(
+        "concurrency",
+        "Concurrency Groups",
+        vec![
+            text("name", "Name"),
+            record("settings", "Settings", settings),
+        ],
+    )
+}
+
 fn bus_bindings() -> SettingsFieldDef {
     record(
         "bus_bindings",
@@ -304,6 +364,7 @@ pub(super) fn section() -> SettingsSection {
                 vec![text("name", "Name"), number("volume_db", "Volume (dB)")],
             ),
             bus_bindings(),
+            concurrency(),
         ],
     }
 }
