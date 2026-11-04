@@ -9,6 +9,7 @@ mod asset;
 mod dependencies;
 mod entries;
 mod inspection;
+mod language;
 mod loading;
 pub use asset::{AudioBankAsset, AudioBankAssetKind};
 pub(crate) mod memory;
@@ -53,6 +54,7 @@ struct Registry {
     assets: Table<[u8; 16], entries::ResidentAsset>,
     memory: crate::AudioMemory,
     usage: u64,
+    language: Option<String>,
 }
 
 /// Control-thread bank ownership shared by the state's playback admission and

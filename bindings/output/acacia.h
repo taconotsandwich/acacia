@@ -3188,6 +3188,7 @@ int32_t acacia_audio_command_replay_read_loudness_histogram(uint64_t id, uint64_
 acacia_status_code acacia_audio_command_replay_read_pcm(uint64_t id, uint64_t analyzer, float* samples, uint32_t sample_count, acacia_audio_pcm_read_t* out);
 acacia_status_code acacia_audio_command_replay_take_recording(uint64_t id, uint64_t analyzer, uint8_t* out_id, uint64_t* out_handle, acacia_audio_recording_status* out_status);
 acacia_status_code acacia_audio_command_replay_export_capture(uint64_t id, uint64_t analyzer, const uint8_t* path, int32_t length, acacia_audio_capture_status* out);
+acacia_status_code acacia_audio_delivery_set_language(const uint8_t* language, int32_t len);
 acacia_status_code acacia_audio_input_start_file_recording(uint64_t session, const uint8_t* path, int32_t len, uint8_t format, uint32_t buffer_ms, uint64_t max_frames, uint64_t* out);
 acacia_status_code acacia_audio_file_recording_get_format(uint64_t id, acacia_audio_pcm_format* out);
 acacia_status_code acacia_audio_file_recording_get_status(uint64_t id, acacia_audio_file_recording_status* out);

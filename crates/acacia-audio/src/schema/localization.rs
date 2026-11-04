@@ -1,3 +1,5 @@
+use acacia_binary::Value;
+use acacia_core::{Asset, Resource};
 use serde::{Deserialize, Serialize};
 
 use super::{invalid, non_empty};
@@ -17,10 +19,35 @@ pub struct AudioLanguageVariants {
     pub variants: Vec<AudioLanguageVariant>,
 }
 
+impl Resource for AudioLanguageVariants {}
+
+impl Asset for AudioLanguageVariants {
+    const TYPE_NAME: &'static str = "acacia.audio.audiolanguagevariants";
+}
+
 impl AudioLanguageVariants {
-    /// Fails while the runtime cannot select by language.
+    /// Build a document from its decoded `.acaciadata` value.
+    pub fn from_value(value: Value) -> Result<Self, AudioError> {
+        let document: Self =
+            acacia_binary::from_value(value).map_err(|error| invalid(error.to_string()))?;
+        document.validate()?;
+        Ok(document)
+    }
+
+    /// Banks select by language.
     pub fn require_runtime_support() -> Result<(), AudioError> {
-        crate::event::gate::delivery::language_variants()
+        Ok(())
+    }
+
+    /// The asset this document means in `language`.
+    pub fn reference_for(&self, language: Option<&str>) -> &str {
+        language
+            .and_then(|language| {
+                self.variants
+                    .iter()
+                    .find(|variant| variant.language == language)
+            })
+            .map_or(&self.reference, |variant| &variant.reference)
     }
 
     pub fn asset_references(&self) -> impl Iterator<Item = &str> {

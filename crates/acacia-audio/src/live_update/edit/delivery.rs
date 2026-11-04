@@ -5,13 +5,18 @@ use crate::AudioError;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
-pub enum DeliveryLiveEdit {}
+pub enum DeliveryLiveEdit {
+    SetLanguage { language: String },
+}
 
 impl DeliveryLiveEdit {
     pub(super) fn apply(
         &self,
-        _context: &mut AudioLiveContext<'_>,
+        context: &mut AudioLiveContext<'_>,
     ) -> Result<AudioLiveEditResult, AudioError> {
-        match *self {}
+        match self {
+            Self::SetLanguage { language } => context.audio.set_language(language)?,
+        }
+        Ok(AudioLiveEditResult::Accepted)
     }
 }

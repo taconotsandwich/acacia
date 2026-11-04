@@ -27,10 +27,20 @@ impl AudioBanks {
         references: impl IntoIterator<Item = &'a str>,
         inherited: &[Arc<AudioBankLease>],
     ) -> Result<DspBuffer<Arc<AudioBankLease>>, AudioError> {
-        let mut registry = self.lock();
+        self.retain_locked(&mut self.lock(), references, inherited)
+    }
+
+    /// A language document depends on what it means in the registry's language,
+    /// not on every language it can mean.
+    pub(super) fn retain_locked<'a>(
+        &self,
+        registry: &mut Registry,
+        references: impl IntoIterator<Item = &'a str>,
+        inherited: &[Arc<AudioBankLease>],
+    ) -> Result<DspBuffer<Arc<AudioBankLease>>, AudioError> {
         let memory = registry.memory.clone();
         let mut pending = DspVec::default();
-        enqueue(&registry, &mut pending, references)?;
+        enqueue(registry, &mut pending, references)?;
         let mut assets = Table::default();
         let mut banks = Table::default();
         let mut cursor = 0;
@@ -70,7 +80,14 @@ impl AudioBanks {
                 assets
                     .prepare_insert(&key, &memory)?
                     .commit(std::iter::once((key, ())));
-                enqueue(&registry, &mut pending, resident.value.references())?;
+                let language = resident
+                    .value
+                    .language_reference(registry.language.as_deref());
+                enqueue(
+                    registry,
+                    &mut pending,
+                    resident.value.references().chain(language),
+                )?;
             }
         }
         drop(pending);

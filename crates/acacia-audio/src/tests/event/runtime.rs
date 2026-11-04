@@ -20,6 +20,8 @@ mod effects;
 #[cfg(feature = "ffi")]
 #[path = "runtime/ffi_notices.rs"]
 mod ffi_notices;
+#[path = "runtime/language.rs"]
+mod language;
 #[path = "runtime/layer_seek.rs"]
 mod layer_seek;
 #[path = "runtime/layer_stream_seek.rs"]

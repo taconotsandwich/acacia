@@ -4,8 +4,8 @@ use acacia_loader::Handle;
 use super::{
     AudioBankAsset, AudioBankAssetKind, AudioBankId, AudioBanks, Registry, invalid, validate_name,
 };
-use crate::AudioError;
 use crate::memory::table::Table;
+use crate::{AudioError, AudioLanguageVariants};
 
 pub(super) struct Entry {
     pub(super) id: AssetId,
@@ -66,26 +66,25 @@ impl AudioBanks {
     /// Resolve a bank entry or a resident original asset UUID. `None` leaves an
     /// ordinary asset reference to the caller's asset server. Explicit missing
     /// bank references and type mismatches are errors rather than fallbacks.
+    /// Asked for anything but a language document, a language document resolves
+    /// to what it means in the current language.
     pub fn resolve<T: Asset>(&self, reference: &str) -> Option<Result<Handle<T>, AudioError>> {
         let mut registry = self.lock();
-        let (asset, bank) = match registry.reference(reference)? {
+        let (mut asset, mut bank) = match registry.reference(reference)? {
             Ok(value) => value,
             Err(error) => return Some(Err(error)),
         };
-        let value = registry.assets[asset.uuid().as_bytes()].value.clone();
-        let used = registry.touch();
-        if let Some(id) = bank {
-            registry
-                .banks
-                .get_mut(&id)
-                .expect("resolved bank")
-                .last_used = used;
-        } else {
-            let Registry { banks, assets, .. } = &mut *registry;
-            for (&id, _) in assets[asset.uuid().as_bytes()].owners.iter() {
-                banks.get_mut(&id).expect("resident asset owner").last_used = used;
-            }
+        registry.mark_used(asset, bank);
+        if T::TYPE_NAME != AudioLanguageVariants::TYPE_NAME
+            && let Some(target) = registry.language_target(asset)
+        {
+            (asset, bank) = match target {
+                Ok(value) => value,
+                Err(error) => return Some(Err(error)),
+            };
+            registry.mark_used(asset, bank);
         }
+        let value = registry.assets[asset.uuid().as_bytes()].value.clone();
         drop(registry);
         Some(value.typed())
     }
@@ -180,6 +179,18 @@ impl Registry {
         )));
         bank.last_used = used;
         Ok(())
+    }
+
+    fn mark_used(&mut self, asset: AssetId, bank: Option<AudioBankId>) {
+        let used = self.touch();
+        if let Some(id) = bank {
+            self.banks.get_mut(&id).expect("resolved bank").last_used = used;
+        } else {
+            let Registry { banks, assets, .. } = self;
+            for (&id, _) in assets[asset.uuid().as_bytes()].owners.iter() {
+                banks.get_mut(&id).expect("resident asset owner").last_used = used;
+            }
+        }
     }
 
     pub(super) fn remove_bank(&mut self, id: AudioBankId) {

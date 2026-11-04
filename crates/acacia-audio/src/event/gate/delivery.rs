@@ -22,7 +22,3 @@ pub(in crate::event) fn check(definition: &AudioEventDefinition) -> Result<(), A
 pub(in crate::event) fn dialogue() -> AudioError {
     unsupported("dynamic dialogue")
 }
-
-pub(crate) fn language_variants() -> Result<(), AudioError> {
-    Err(unsupported("audio language variants"))
-}

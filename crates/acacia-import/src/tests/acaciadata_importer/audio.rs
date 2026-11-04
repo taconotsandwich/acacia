@@ -199,6 +199,7 @@ fn document_types_match_their_runtime_assets() {
         AudioStateGroup::TYPE_NAME,
         AudioSurfaceMaterial::TYPE_NAME,
         AudioConversionProfile::TYPE_NAME,
+        acacia_audio::AudioLanguageVariants::TYPE_NAME,
     ];
     expected.sort_unstable();
     assert_eq!(type_names, expected);

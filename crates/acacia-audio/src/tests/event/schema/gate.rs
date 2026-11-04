@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use super::*;
 use crate::{
-    AmbisonicOrder, AudioConfig, AudioLanguageVariants, AudioObjectConfig, AudioReflectSettings,
-    AudioState, MultiPositionEmitter, SecondaryOutputConfig,
+    AmbisonicOrder, AudioConfig, AudioObjectConfig, AudioReflectSettings, AudioState,
+    MultiPositionEmitter, SecondaryOutputConfig,
 };
 
 fn automated(target: AutomationTarget) -> AudioEventDefinition {
@@ -98,10 +98,6 @@ fn settings_types_refuse_by_name_until_their_runtime_lands() {
         (
             "audio objects",
             AudioObjectConfig::require_runtime_support(),
-        ),
-        (
-            "audio language variants",
-            AudioLanguageVariants::require_runtime_support(),
         ),
     ] {
         assert_invalid(result, feature);

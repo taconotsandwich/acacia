@@ -7,8 +7,8 @@ use std::sync::Arc;
 
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
 use acacia_audio::{
-    AudioConversionProfile, AudioError, AudioEventDefinition, AudioStateGroup,
-    AudioSurfaceMaterial, SnapshotData,
+    AudioConversionProfile, AudioError, AudioEventDefinition, AudioLanguageVariants,
+    AudioStateGroup, AudioSurfaceMaterial, SnapshotData,
 };
 use acacia_core::Asset;
 use serde::Serialize;
@@ -26,6 +26,7 @@ pub(super) fn importers() -> Vec<Arc<dyn TypedDataImporter>> {
         Arc::new(DocumentImporter::<AudioStateGroup>::new()),
         Arc::new(DocumentImporter::<AudioSurfaceMaterial>::new()),
         Arc::new(DocumentImporter::<AudioConversionProfile>::new()),
+        Arc::new(DocumentImporter::<AudioLanguageVariants>::new()),
     ]
 }
 
@@ -74,6 +75,16 @@ impl AudioDocument for AudioSurfaceMaterial {
 impl AudioDocument for AudioConversionProfile {
     fn check(&self) -> Result<(), AudioError> {
         self.validate()
+    }
+}
+
+impl AudioDocument for AudioLanguageVariants {
+    fn check(&self) -> Result<(), AudioError> {
+        self.validate()
+    }
+
+    fn references_mut(&mut self) -> Vec<&mut String> {
+        self.asset_references_mut()
     }
 }
 
@@ -287,3 +298,7 @@ fn visit_string_value(
         _ => {}
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/acaciadata_importer/audio_language.rs"]
+mod language_tests;

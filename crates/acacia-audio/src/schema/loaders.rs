@@ -3,7 +3,7 @@
 use acacia_binary::binary_value;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
-use super::{AudioConversionProfile, AudioStateGroup, AudioSurfaceMaterial};
+use super::{AudioConversionProfile, AudioLanguageVariants, AudioStateGroup, AudioSurfaceMaterial};
 
 macro_rules! document_loader {
     ($loader:ident, $asset:ty) => {
@@ -27,6 +27,7 @@ macro_rules! document_loader {
 document_loader!(AudioStateGroupLoader, AudioStateGroup);
 document_loader!(AudioSurfaceMaterialLoader, AudioSurfaceMaterial);
 document_loader!(AudioConversionProfileLoader, AudioConversionProfile);
+document_loader!(AudioLanguageVariantsLoader, AudioLanguageVariants);
 
 #[cfg(test)]
 #[path = "../tests/event/schema/loaders.rs"]

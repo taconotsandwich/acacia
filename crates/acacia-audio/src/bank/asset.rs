@@ -4,7 +4,8 @@ use acacia_core::{Asset, AssetId};
 use acacia_loader::{Handle, UntypedHandle};
 
 use crate::{
-    AudioClip, AudioClipData, AudioError, AudioEventDefinition, SnapshotData, SourceGraphDefinition,
+    AudioClip, AudioClipData, AudioError, AudioEventDefinition, AudioLanguageVariants,
+    SnapshotData, SourceGraphDefinition,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -14,6 +15,7 @@ pub enum AudioBankAssetKind {
     Event,
     SourceGraph,
     Snapshot,
+    LanguageVariants,
 }
 
 /// An immutable loaded asset version. Its original identity is retained so
@@ -24,6 +26,7 @@ pub enum AudioBankAsset {
     Event(AssetId, Arc<AudioEventDefinition>),
     SourceGraph(AssetId, Arc<SourceGraphDefinition>),
     Snapshot(AssetId, Arc<SnapshotData>),
+    LanguageVariants(AssetId, Arc<AudioLanguageVariants>),
 }
 
 impl AudioBankAsset {
@@ -32,7 +35,8 @@ impl AudioBankAsset {
             Self::Clip(id, _)
             | Self::Event(id, _)
             | Self::SourceGraph(id, _)
-            | Self::Snapshot(id, _) => *id,
+            | Self::Snapshot(id, _)
+            | Self::LanguageVariants(id, _) => *id,
         }
     }
 
@@ -42,6 +46,7 @@ impl AudioBankAsset {
             Self::Event(..) => AudioBankAssetKind::Event,
             Self::SourceGraph(..) => AudioBankAssetKind::SourceGraph,
             Self::Snapshot(..) => AudioBankAssetKind::Snapshot,
+            Self::LanguageVariants(..) => AudioBankAssetKind::LanguageVariants,
         }
     }
 
@@ -57,6 +62,7 @@ impl AudioBankAsset {
                 .map(|_| ())
                 .map_err(|error| AudioError::InvalidEvent(error.to_string())),
             Self::Snapshot(_, snapshot) => snapshot.validate(),
+            Self::LanguageVariants(_, document) => document.validate(),
         }
     }
 
@@ -75,6 +81,7 @@ impl AudioBankAsset {
             Self::Event(id, asset) => snapshot(*id, asset),
             Self::SourceGraph(id, asset) => snapshot(*id, asset),
             Self::Snapshot(id, asset) => snapshot(*id, asset),
+            Self::LanguageVariants(id, asset) => snapshot(*id, asset),
         }
     }
 
@@ -93,6 +100,7 @@ impl AudioBankAsset {
             (Self::Event(_, left), Self::Event(_, right)) => left == right,
             (Self::SourceGraph(_, left), Self::SourceGraph(_, right)) => left == right,
             (Self::Snapshot(_, left), Self::Snapshot(_, right)) => left == right,
+            (Self::LanguageVariants(_, left), Self::LanguageVariants(_, right)) => left == right,
             _ => false,
         }
     }
@@ -160,6 +168,7 @@ loaded_asset!(AudioClip, Clip);
 loaded_asset!(AudioEventDefinition, Event);
 loaded_asset!(SourceGraphDefinition, SourceGraph);
 loaded_asset!(SnapshotData, Snapshot);
+loaded_asset!(AudioLanguageVariants, LanguageVariants);
 
 impl TryFrom<&UntypedHandle> for AudioBankAsset {
     type Error = AudioError;
@@ -175,6 +184,9 @@ impl TryFrom<&UntypedHandle> for AudioBankAsset {
             return Self::try_from(&handle);
         }
         if let Some(handle) = handle.typed::<SnapshotData>() {
+            return Self::try_from(&handle);
+        }
+        if let Some(handle) = handle.typed::<AudioLanguageVariants>() {
             return Self::try_from(&handle);
         }
         Err(super::invalid("unsupported audio bank asset type"))

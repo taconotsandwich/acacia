@@ -21,7 +21,8 @@ pub use crate::event::{
 pub use conversion::{AudioConversionProfile, AudioConversionSettings, AudioConversionTarget};
 pub use hdr::{HdrConfig, HdrReleaseMode};
 pub use loaders::{
-    AudioConversionProfileLoader, AudioStateGroupLoader, AudioSurfaceMaterialLoader,
+    AudioConversionProfileLoader, AudioLanguageVariantsLoader, AudioStateGroupLoader,
+    AudioSurfaceMaterialLoader,
 };
 pub use localization::{AudioLanguageVariant, AudioLanguageVariants};
 pub use material::{AudioSurface, AudioSurfaceMaterial};

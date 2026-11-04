@@ -14111,6 +14111,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Select the language language documents resolve to. Fails, keeping the old language, unless every resident document's asset in it is resident.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_delivery_set_language")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_delivery_set_language_native(IntPtr language, int len);
+
+    internal static StatusCode acacia_audio_delivery_set_language(IntPtr language, int len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_delivery_set_language_native(language, len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_delivery_set_language_native(language, len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_delivery_set_language", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_input_start_file_recording")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_input_start_file_recording_native(ulong session, IntPtr path, int len, byte format, uint buffer_ms, ulong max_frames, IntPtr @out);
