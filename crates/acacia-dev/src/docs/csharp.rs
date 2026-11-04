@@ -1,39 +1,26 @@
 //! The C# half of the site: the public types of `Acacia.Engine`, in the player
 //! configuration shipped games compile against, so no page promises a type a
-//! shipped build lacks.
+//! shipped build lacks. DocFX reads the woven assembly and its XML docs into YAML
+//! with every type and member. Only that YAML is used: DocFX's own site could
+//! not hold the Rust half.
 
-use std::{path::Path, process::Command};
+mod members;
+mod model;
 
-use serde::Deserialize;
+use std::{
+    env::consts::EXE_EXTENSION,
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
-use super::{read_text, run, Content, Entry, Language};
+use self::model::TypeFile;
+use super::{read_text, run, Entry};
+use crate::dev_tools::PINS;
 
 const PROJECT: &str = "dotnet/Acacia/Engine/Acacia.Engine.csproj";
 
-/// Public only because the source generator and the native layer reach them.
-/// A name missing here costs one extra page.
-const INTERNAL_TYPES: &[&str] = &[
-    "DataRegistration",
-    "FfiTypes",
-    "LayoutAssertions",
-    "LayoutHashes",
-    "NativeMethods",
-    "ScriptFactory",
-    "ScriptRegistration",
-    "StatusCode",
-];
-
-/// The one `Ffi` type scripts use.
-const PUBLIC_FFI_TYPE: &str = "FfiRenderMode";
-
-/// One row of `Acacia.Weaver --api-inventory`.
-#[derive(Deserialize)]
-struct ApiType {
-    namespace: String,
-    name: String,
-    display: String,
-    kind: String,
-}
+const ASSEMBLY: &str = "Acacia.Engine";
 
 pub(super) fn entries(root: &Path, work: &Path) -> Result<Vec<Entry>, String> {
     // Its own artifacts folder, so this configuration does not overwrite the
@@ -50,58 +37,115 @@ pub(super) fn entries(root: &Path, work: &Path) -> Result<Vec<Entry>, String> {
             .env("UseSharedCompilation", "false"),
         "dotnet build",
     )?;
-    let inventory = work.join("csharp-api.json");
-    let output = artifacts.join("bin");
+    let docfx = docfx_tool(root, work)?;
+    // Cleared every run: the YAML of a removed type would keep its page alive.
+    let folder = work.join("csharp");
+    if folder.exists() {
+        fs::remove_dir_all(&folder)
+            .map_err(|error| format!("clear {}: {error}", folder.display()))?;
+    }
+    let built = artifacts.join("bin").join(ASSEMBLY).join("debug");
+    copy_input(&built, &folder.join("input"))?;
+    write_text(&folder.join("docfx.json"), &docfx_config().to_string())?;
     run(
-        Command::new("dotnet")
-            .arg(output.join("Acacia.Weaver/debug/Acacia.Weaver.dll"))
-            .args(["--api-inventory", "--assembly"])
-            .arg(output.join("Acacia.Engine/debug/Acacia.Engine.dll"))
-            .arg("--output")
-            .arg(&inventory),
-        "Acacia.Weaver --api-inventory",
+        Command::new(docfx)
+            .current_dir(&folder)
+            .args(["metadata", "docfx.json"]),
+        "docfx metadata",
     )?;
-    let types: Vec<ApiType> = serde_json::from_str(&read_text(&inventory)?)
-        .map_err(|error| format!("parse {}: {error}", inventory.display()))?;
-    Ok(types
-        .into_iter()
-        .filter(|api| !is_internal(&api.name))
-        .map(entry)
-        .collect())
+    Ok(members::entries(read_type_files(&folder.join("api"))?))
 }
 
-/// `name` is a metadata name such as `Outer`1.Inner`. A type nested in an
-/// internal one is internal too.
-fn is_internal(name: &str) -> bool {
-    name.split('.').any(|part| {
-        let part = part.split('`').next().unwrap_or(part);
-        INTERNAL_TYPES.contains(&part) || (part.starts_with("Ffi") && part != PUBLIC_FFI_TYPE)
+/// Under the target folder and per pin, rather than in `.config/dotnet-tools.json`:
+/// `dotnet tool restore` runs in the fast verify path, and every verifier would
+/// download it.
+fn docfx_tool(root: &Path, work: &Path) -> Result<PathBuf, String> {
+    let folder = work.join("tools").join(format!("docfx-{}", PINS.docfx));
+    let tool = folder.join("docfx").with_extension(EXE_EXTENSION);
+    if !tool.is_file() {
+        run(
+            Command::new("dotnet")
+                .current_dir(root)
+                .args(["tool", "install", "docfx", "--version", &PINS.docfx])
+                .arg("--tool-path")
+                .arg(&folder),
+            "dotnet tool install docfx",
+        )?;
+    }
+    Ok(tool)
+}
+
+fn docfx_config() -> serde_json::Value {
+    serde_json::json!({
+        "metadata": [{
+            "src": [{ "src": "input", "files": [format!("{ASSEMBLY}.dll")] }],
+            "dest": "api",
+            "memberLayout": "samePage",
+            "namespaceLayout": "flattened",
+        }],
     })
 }
 
-fn entry(api: ApiType) -> Entry {
-    let (group, path) = if api.namespace.is_empty() {
-        ("global".to_string(), api.display.clone())
-    } else {
-        let path = format!("{}.{}", api.namespace, api.display);
-        (api.namespace, path)
-    };
-    // A backtick would end the link in `SUMMARY.md`, and the arity keeps
-    // `Foo` and `Foo<T>` apart.
-    let page = format!(
-        "api/{}/{group}/{}.md",
-        Language::CSharp.folder(),
-        api.name.replace('`', "-")
-    );
-    Entry {
-        language: Language::CSharp,
-        group,
-        name: api.display,
-        kind: api.kind,
-        path,
-        page,
-        content: Content::default(),
+/// The assembly, what it references, and its XML docs made to fit it.
+fn copy_input(built: &Path, input: &Path) -> Result<(), String> {
+    let describe = |error| format!("copy from {}: {error}", built.display());
+    fs::create_dir_all(input).map_err(|error| format!("create {}: {error}", input.display()))?;
+    for file in fs::read_dir(built).map_err(describe)? {
+        let path = file.map_err(describe)?.path();
+        if let Some(name) = path.file_name().filter(|_| has_extension(&path, "dll")) {
+            fs::copy(&path, input.join(name)).map_err(describe)?;
+        }
     }
+    let xml = format!("{ASSEMBLY}.xml");
+    write_text(
+        &input.join(&xml),
+        &with_woven_fields(&read_text(&built.join(&xml))?),
+    )
+}
+
+/// The Weaver turns a script's public fields into properties after the compiler
+/// has written the XML, so their docs name fields that no longer exist. Each
+/// field's docs are repeated under the property's name, and DocFX ignores
+/// whichever of the two names no member has.
+fn with_woven_fields(xml: &str) -> String {
+    const FIELD: &str = "<member name=\"F:";
+    const CLOSE: &str = "</member>";
+    let mut patched = String::with_capacity(xml.len());
+    let mut rest = xml;
+    while let Some(start) = rest.find(FIELD) {
+        let Some(length) = rest[start..].find(CLOSE) else {
+            break;
+        };
+        let end = start + length + CLOSE.len();
+        patched.push_str(&rest[..end]);
+        patched.push('\n');
+        patched.push_str(&rest[start..end].replacen("name=\"F:", "name=\"P:", 1));
+        rest = &rest[end..];
+    }
+    patched.push_str(rest);
+    patched
+}
+
+fn read_type_files(api: &Path) -> Result<Vec<TypeFile>, String> {
+    let describe = |error| format!("read {}: {error}", api.display());
+    let mut files = Vec::new();
+    for file in fs::read_dir(api).map_err(describe)? {
+        let path = file.map_err(describe)?.path();
+        if has_extension(&path, "yml") && !path.ends_with("toc.yml") {
+            let file = serde_saphyr::from_str(&read_text(&path)?)
+                .map_err(|error| format!("read {}: {error}", path.display()))?;
+            files.push(file);
+        }
+    }
+    Ok(files)
+}
+
+fn has_extension(path: &Path, extension: &str) -> bool {
+    path.extension().is_some_and(|found| found == extension)
+}
+
+fn write_text(path: &Path, text: &str) -> Result<(), String> {
+    fs::write(path, text).map_err(|error| format!("write {}: {error}", path.display()))
 }
 
 #[cfg(test)]
