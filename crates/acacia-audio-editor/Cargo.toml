@@ -1,0 +1,23 @@
+[package]
+name = "acacia-audio-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# The acacia-audio package's editor: its windows and the documents they show,
+# linked into the editor and run for projects that enable the package.
+
+# package_asset! and #[editor_window] expand acacia-script-rs linkme
+# registration in this crate.
+[package.metadata.cargo-machete]
+ignored = ["acacia-script-rs"]
+
+[dependencies]
+acacia-editor-rs = { path = "../acacia-editor-rs" }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
+
+[build-dependencies]
+acacia-editor-build = { path = "../acacia-editor-build" }
+
+[lints]
+workspace = true

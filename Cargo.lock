@@ -325,6 +325,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-audio-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-editor-build",
+ "acacia-editor-rs",
+ "acacia-script-rs",
+]
+
+[[package]]
 name = "acacia-audio-plugin-api"
 version = "0.1.0"
 
@@ -889,6 +898,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-asset",
+ "acacia-audio-editor",
  "acacia-binary",
  "acacia-console",
  "acacia-core",
@@ -1238,6 +1248,7 @@ dependencies = [
  "acacia-api-manifest",
  "acacia-app",
  "acacia-asset",
+ "acacia-audio-editor",
  "acacia-binary",
  "acacia-console",
  "acacia-core",

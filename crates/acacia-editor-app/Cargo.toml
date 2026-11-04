@@ -19,6 +19,7 @@ acacia-editor-ui = { path = "assets/scripts/rust" }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["application", "scripting-rs", "acacia-ui"] }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
+acacia-audio-editor = { path = "../acacia-audio-editor", optional = true }
 acacia-graph-editor = { path = "../acacia-graph-editor", optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false }
 acacia-tilemap-editor = { path = "../acacia-tilemap-editor", optional = true }
@@ -135,6 +136,7 @@ editor-package-acacia-audio = [
     "acacia-editor?/editor-package-acacia-audio",
     "acacia-editor-host/editor-package-acacia-audio",
     "acacia-editor-runtime/editor-package-acacia-audio",
+    "dep:acacia-audio-editor",
 ]
 editor-package-acacia-video = [
     "editor-package-acacia-ui",
