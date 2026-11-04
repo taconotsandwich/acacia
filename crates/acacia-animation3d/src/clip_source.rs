@@ -194,6 +194,15 @@ impl LoadedClipSource<'_> {
         })
     }
 
+    /// The same assets, reading a streamed clip's segments from `server`.
+    pub fn reading_segments_from<'a>(&self, server: &'a AssetServer) -> LoadedClipSource<'a> {
+        LoadedClipSource {
+            clip: Arc::clone(&self.clip),
+            server: Some(server),
+            retarget: self.retarget.clone(),
+        }
+    }
+
     /// A retargeted source validates its map against both skeletons once per
     /// map, source and target identity in `scratch`, not on every sample.
     pub fn sample(

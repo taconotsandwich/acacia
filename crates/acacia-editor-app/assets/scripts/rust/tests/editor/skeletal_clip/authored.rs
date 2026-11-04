@@ -63,10 +63,9 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0, 1.0] }, { time = 1.0, value =
     text
 }
 
-#[test]
-fn a_compressed_streamed_clip_shows_morphs_root_motion_and_events() {
-    let mut fixture = Fixture::new(&[("hero", 1.0)]);
-    let skeleton = fixture.asset(SKELETON, "hero");
+/// Import the authored clip as `assets/run.acaciadata`, for the rig's skeleton.
+pub(super) fn import_run(fixture: &mut SkeletalClipFixture, rig: &str) -> String {
+    let skeleton = fixture.asset(SKELETON, rig);
     let path = fixture.root().join("assets/run.acaciadata");
     std::fs::write(&path, authored_clip(&skeleton)).unwrap();
     let id = fixture
@@ -87,6 +86,13 @@ fn a_compressed_streamed_clip_shows_morphs_root_motion_and_events() {
         })
         .unwrap();
     run_until_idle(&mut fixture.app);
+    id
+}
+
+#[test]
+fn a_compressed_streamed_clip_shows_morphs_root_motion_and_events() {
+    let mut fixture = SkeletalClipFixture::new(&[("hero", 1.0)]);
+    let id = import_run(&mut fixture, "hero");
     fixture.open_clip(&id);
     fixture.click_structure_row("bone:1");
 
@@ -143,7 +149,7 @@ fn a_compressed_streamed_clip_shows_morphs_root_motion_and_events() {
 
 #[test]
 fn a_clip_naming_no_skeleton_previews_on_a_chosen_one_and_reports_what_misses() {
-    let mut fixture = Fixture::new(&[("hero", 1.0)]);
+    let mut fixture = SkeletalClipFixture::new(&[("hero", 1.0)]);
     std::fs::write(
         fixture.root().join("assets/loose.acaciadata"),
         r#"type = "acacia.animation3d.animationclip3d"

@@ -2,7 +2,7 @@ use std::path::Path;
 
 use acacia_core::AssetId;
 
-use crate::project;
+use crate::project::{self, EditorProjectError};
 use crate::retarget_authoring::{
     RetargetAuthoringError, RetargetEditorSession, RetargetEditorSnapshot, RetargetMapDocument,
     RetargetMapEdit, RetargetMotionPreview,
@@ -33,11 +33,16 @@ impl PreviewHooks for RetargetEditorSession {
             return PreviewDisposition::Keep;
         }
         if self.is_dirty() {
-            // Keep the draft. Apply will reject its old saved revision until an explicit reload.
-            session.workspace.state.report_warn(
-                "The retarget source changed. The unsaved draft was retained; reload it before applying.",
-                "retarget",
-            );
+            // A skeleton's reimport leaves the saved revision standing. Otherwise keep
+            // the draft: apply rejects its old saved revision until an explicit reload.
+            let saved =
+                std::fs::read(self.source_path()).is_ok_and(|bytes| bytes == self.saved_bytes());
+            if !saved {
+                session.workspace.state.report_warn(
+                    "The retarget source changed. The unsaved draft was retained; reload it before applying.",
+                    "retarget",
+                );
+            }
         } else {
             match project::open_retarget_map_source(&session.workspace.state, self.asset_id()) {
                 Ok((path, document)) => {
@@ -96,6 +101,10 @@ impl PreviewHooks for RetargetEditorSession {
 
     fn project(&self, snapshot: &mut EditorPanelSnapshot) {
         snapshot.retarget_panel = Some(self.snapshot());
+    }
+
+    fn watched_assets(&self) -> Vec<AssetId> {
+        self.dependencies()
     }
 }
 
@@ -362,6 +371,15 @@ impl EditorSession {
         }
     }
 
+    /// Back to comparing the two rest poses.
+    pub fn clear_retarget_preview(&mut self) -> EditorCommandResult {
+        let Some(draft) = self.retarget_draft_mut() else {
+            return self.report_retarget_error(RetargetAuthoringError::NoOpenMap);
+        };
+        let changed = draft.clear_preview();
+        self.retarget_success("Cleared retarget motion preview.", changed)
+    }
+
     pub fn scrub_retarget_preview(&mut self, time: f32) -> EditorCommandResult {
         let Some(draft) = self.retarget_draft_mut() else {
             return self.report_retarget_error(RetargetAuthoringError::NoOpenMap);
@@ -414,7 +432,17 @@ impl EditorSession {
             _ => EditorCommandErrorKind::Validation,
         };
         let message = error.to_string();
-        self.workspace.state.report_error(&message, "retarget");
+        // An apply that stops in its import belongs to what stopped it, as a
+        // reimport's failure does, and the panel names it from there.
+        let scoped = match &error {
+            RetargetAuthoringError::Project(EditorProjectError::Import(failure)) => {
+                self.record_import_failure_diagnostic(failure)
+            }
+            _ => false,
+        };
+        if !scoped {
+            self.workspace.state.report_error(&message, "retarget");
+        }
         EditorCommandResult::failed(message, "retarget", kind, REFRESH.to_vec())
     }
 }

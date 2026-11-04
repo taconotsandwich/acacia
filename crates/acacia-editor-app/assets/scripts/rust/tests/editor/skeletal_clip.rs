@@ -10,20 +10,22 @@ use acacia_editor::{
 
 #[path = "skeletal_clip/authored.rs"]
 mod authored;
+#[path = "skeletal_clip/retarget.rs"]
+mod retarget;
 #[path = "../../../../../../acacia-editor/src/tests/project/retarget/transaction/fixture.rs"]
 pub(super) mod rig;
 
 const CLIP: &str = "acacia.animation3d.animationclip3d";
 const SKELETON: &str = "acacia.animation3d.skeleton";
 
-struct Fixture {
+struct SkeletalClipFixture {
     temp: tempfile::TempDir,
     app: App,
     thread: SessionThread,
     entity: acacia_core::Entity,
 }
 
-impl Fixture {
+impl SkeletalClipFixture {
     /// A project holding one imported glTF rig per name.
     fn new(rigs: &'static [(&'static str, f32)]) -> Self {
         let temp = tempfile::tempdir().unwrap();
@@ -175,10 +177,39 @@ impl Fixture {
         run_until_idle(&mut self.app);
     }
 
+    /// Where a press lands on the lowest notification, while one is showing.
+    fn notification(&self) -> Option<[f32; 2]> {
+        let store = self.app.world.resource::<UiDocumentStore>();
+        let document = store.get(self.entity).unwrap();
+        let rect = acacia_ui::presentation_element_rect(
+            &self.app.world,
+            document,
+            document.element_handle("notifications").unwrap(),
+        )
+        .unwrap();
+        (rect.height.get() > 0.0).then(|| {
+            [
+                rect.x + rect.width.get() / 2.0,
+                rect.y + rect.height.get() - 16.0,
+            ]
+        })
+    }
+
+    /// Press the notifications away: they sit over the end of the inspector's list.
+    fn dismiss_notifications(&mut self) {
+        while let Some(point) = self.notification() {
+            pointer_frame(&mut self.app, point, true);
+            pointer_frame(&mut self.app, point, false);
+            pointer_frame(&mut self.app, [0.0, 0.0], false);
+            run_until_idle(&mut self.app);
+        }
+    }
+
     /// Press the inspector's reimport button, at the end of its list, and move
     /// the pointer off it: a hovered button at the bottom of the scrolled list
     /// flips the list's scroll extents every frame.
     fn reimport_from_inspector(&mut self) {
+        self.dismiss_notifications();
         let rows = fields::panel(&self.thread).rows;
         fields::scroll(&mut self.app, self.entity, rows.len() as f32 * 34.0);
         let actions = rows
@@ -215,7 +246,7 @@ fn joint_height(preview: &ClipPreviewSnapshot) -> f32 {
 
 #[test]
 fn an_imported_clip_shows_its_bones_and_scrubs_through_the_runtime_sampler() {
-    let mut fixture = Fixture::new(&[("hero", 1.0)]);
+    let mut fixture = SkeletalClipFixture::new(&[("hero", 1.0)]);
     let clip = fixture.asset(CLIP, "hero");
     let source = std::fs::read(fixture.root().join("assets/hero.gltf")).unwrap();
     fixture.open_clip(&clip);
@@ -331,7 +362,7 @@ fn an_imported_clip_shows_its_bones_and_scrubs_through_the_runtime_sampler() {
 
 #[test]
 fn the_shortest_animation_panel_keeps_a_lane_beside_the_clip_outputs() {
-    let mut fixture = Fixture::new(&[("hero", 1.0)]);
+    let mut fixture = SkeletalClipFixture::new(&[("hero", 1.0)]);
     let clip = fixture.asset(CLIP, "hero");
     fixture.open_clip(&clip);
     let store = fixture.app.world.resource::<UiDocumentStore>();
@@ -364,7 +395,7 @@ fn the_shortest_animation_panel_keeps_a_lane_beside_the_clip_outputs() {
 
 #[test]
 fn the_transport_runs_an_explicit_clock_that_stops_with_its_panel() {
-    let mut fixture = Fixture::new(&[("hero", 1.0)]);
+    let mut fixture = SkeletalClipFixture::new(&[("hero", 1.0)]);
     let clip = fixture.asset(CLIP, "hero");
     fixture.open_clip(&clip);
     assert_eq!(fixture.text("animation-play"), "Play");
@@ -414,7 +445,7 @@ fn the_transport_runs_an_explicit_clock_that_stops_with_its_panel() {
 
 #[test]
 fn reimporting_keeps_the_preview_and_rebinds_or_clears_the_selected_bone() {
-    let mut fixture = Fixture::new(&[("hero", 1.0)]);
+    let mut fixture = SkeletalClipFixture::new(&[("hero", 1.0)]);
     let clip = fixture.asset(CLIP, "hero");
     fixture.open_clip(&clip);
     fixture.click_structure_row("bone:1");
@@ -477,7 +508,7 @@ fn reimporting_keeps_the_preview_and_rebinds_or_clears_the_selected_bone() {
 
 #[test]
 fn another_rigs_skeleton_is_refused_as_the_runtime_would_refuse_it() {
-    let mut fixture = Fixture::new(&[("hero", 1.0), ("guest", 2.0)]);
+    let mut fixture = SkeletalClipFixture::new(&[("hero", 1.0), ("guest", 2.0)]);
     let clip = fixture.asset(CLIP, "hero");
     let guest: acacia_core::AssetId = fixture.asset(SKELETON, "guest").parse().unwrap();
     let own: acacia_core::AssetId = fixture.asset(SKELETON, "hero").parse().unwrap();

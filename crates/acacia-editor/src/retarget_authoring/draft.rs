@@ -20,6 +20,7 @@ pub struct RetargetEditorSnapshot {
     pub can_undo: bool,
     pub can_redo: bool,
     pub validation: Result<(), String>,
+    /// Whether the map's last import still binds the skeletons it was built from.
     pub source_skeleton: Option<SkeletonPoseView>,
     pub target_skeleton: Option<SkeletonPoseView>,
     pub preview: Option<RetargetPreviewSnapshot>,
@@ -86,6 +87,19 @@ impl RetargetEditorSession {
     }
     pub fn is_dirty(&self) -> bool {
         self.saved_bytes() != self.document.source_bytes()
+    }
+
+    /// What this draft reads from the project: the skeletons of its saved map
+    /// and of its edits, and the clip it previews.
+    pub fn dependencies(&self) -> Vec<AssetId> {
+        let mut assets = Vec::new();
+        for document in [&self.saved, &self.document] {
+            let descriptor = document.descriptor();
+            assets.push(descriptor.source_skeleton);
+            assets.push(descriptor.target_skeleton);
+        }
+        assets.extend(self.preview_clip());
+        assets
     }
 
     pub fn snapshot(&self) -> RetargetEditorSnapshot {
@@ -155,6 +169,12 @@ impl RetargetEditorSession {
         self.validation = validation;
         self.source_skeleton = source;
         self.target_skeleton = target;
+    }
+
+    pub fn clear_preview(&mut self) -> bool {
+        let cleared = self.preview.take().is_some();
+        self.revision = self.revision.saturating_add(1);
+        cleared
     }
 
     pub fn preview_clip(&self) -> Option<AssetId> {

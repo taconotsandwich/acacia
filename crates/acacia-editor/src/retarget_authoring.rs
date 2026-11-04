@@ -1,6 +1,7 @@
 pub use acacia_animation3d::retarget::{
-    BonePath, RetargetBoneMapping, RetargetError, RetargetMap, RetargetMapDescriptor,
-    RetargetMapSource, RetargetRootMotion, RetargetTranslation, UnmappedBonePolicy,
+    BonePath, RetargetBoneMapping, RetargetChain, RetargetChainMapping, RetargetError,
+    RetargetGoal, RetargetGoalSpace, RetargetMap, RetargetMapDescriptor, RetargetMapSource,
+    RetargetRootMotion, RetargetTranslation, UnmappedBonePolicy,
 };
 pub use acacia_animation3d::{AnimationClip3D, Skeleton};
 use acacia_core::AssetId;
@@ -39,6 +40,14 @@ pub enum RetargetMapEdit {
     RemoveMapping {
         index: usize,
     },
+    AppendChain(RetargetChainMapping),
+    SetChain {
+        index: usize,
+        mapping: RetargetChainMapping,
+    },
+    RemoveChain {
+        index: usize,
+    },
     RootMotion(Option<RetargetRootMotion>),
 }
 
@@ -50,7 +59,7 @@ pub enum RetargetAuthoringError {
     Io(#[from] std::io::Error),
     #[error("invalid retarget source: {0}")]
     Source(String),
-    #[error("retarget mapping index {0} is out of range")]
+    #[error("retarget row index {0} is out of range")]
     MappingIndex(usize),
     #[error("no retarget map is open")]
     NoOpenMap,
@@ -123,6 +132,11 @@ impl RetargetMapDocument {
                     .mappings
                     .iter()
                     .any(|mapping| mapping.target.0 == bone.path)
+                && !self
+                    .descriptor()
+                    .chains
+                    .iter()
+                    .any(|chain| chain_covers(&chain.target, &bone.path))
             {
                 candidate =
                     candidate.edited(RetargetMapEdit::AppendMapping(RetargetBoneMapping {
@@ -192,12 +206,21 @@ impl RetargetMapDocument {
                 .into(),
             ),
             RetargetMapEdit::AppendMapping(mapping) => {
-                edit_mappings(map, None, Some(mapping_table(&mapping)?))?
+                edit_rows(map, "mappings", None, Some(row_table(&mapping)?))?
             }
             RetargetMapEdit::SetMapping { index, mapping } => {
-                edit_mappings(map, Some(index), Some(mapping_table(&mapping)?))?
+                edit_rows(map, "mappings", Some(index), Some(row_table(&mapping)?))?
             }
-            RetargetMapEdit::RemoveMapping { index } => edit_mappings(map, Some(index), None)?,
+            RetargetMapEdit::RemoveMapping { index } => {
+                edit_rows(map, "mappings", Some(index), None)?
+            }
+            RetargetMapEdit::AppendChain(chain) => {
+                edit_rows(map, "chains", None, Some(row_table(&chain)?))?
+            }
+            RetargetMapEdit::SetChain { index, mapping } => {
+                edit_rows(map, "chains", Some(index), Some(row_table(&mapping)?))?
+            }
+            RetargetMapEdit::RemoveChain { index } => edit_rows(map, "chains", Some(index), None)?,
             RetargetMapEdit::RootMotion(root) => {
                 if let Some(root) = root {
                     let table = toml::to_string(&root)
@@ -226,6 +249,11 @@ impl RetargetMapDocument {
     }
 }
 
+/// Whether a chain walks through the bone at `path`.
+pub fn chain_covers(chain: &RetargetChain, path: &[String]) -> bool {
+    path.starts_with(&chain.root.0) && chain.tip.0.starts_with(path)
+}
+
 fn source_error(error: impl std::fmt::Display) -> RetargetAuthoringError {
     RetargetAuthoringError::Source(error.to_string())
 }
@@ -237,31 +265,43 @@ fn set_value(table: &mut Table, key: &str, mut value: Value) {
     table.insert(key, Item::Value(value));
 }
 
+/// A field the replacement leaves out, such as a cleared goal, goes with it.
 fn replace_fields(current: &mut Table, replacement: Table) {
+    current.retain(|key, _| replacement.contains_key(key));
     for (key, item) in replacement {
-        if let Item::Value(value) = item {
-            set_value(current, &key, value);
+        match (current.get_mut(&key), item) {
+            (Some(Item::Table(nested)), Item::Value(Value::InlineTable(fields))) => {
+                replace_fields(nested, fields.into_table());
+            }
+            (_, Item::Value(value)) => set_value(current, &key, value),
+            _ => {}
         }
     }
 }
 
-fn mapping_table(mapping: &RetargetBoneMapping) -> Result<Table, RetargetAuthoringError> {
-    Ok(toml::to_string(mapping)
+fn row_table(row: &impl serde::Serialize) -> Result<Table, RetargetAuthoringError> {
+    let mut table = toml::to_string(row)
         .map_err(source_error)?
         .parse::<DocumentMut>()
         .map_err(source_error)?
-        .into_table())
+        .into_table();
+    // A row's nested tables stay in the row, not after it as sections of their own.
+    for (_, item) in table.iter_mut() {
+        item.make_value();
+    }
+    Ok(table)
 }
 
-fn edit_mappings(
+fn edit_rows(
     map: &mut Table,
+    key: &str,
     index: Option<usize>,
     replacement: Option<Table>,
 ) -> Result<(), RetargetAuthoringError> {
-    let mappings = map
-        .get_mut("mappings")
-        .ok_or_else(|| source_error("missing mappings"))?;
-    match mappings {
+    let rows = map
+        .entry(key)
+        .or_insert_with(|| Item::ArrayOfTables(Default::default()));
+    match rows {
         Item::ArrayOfTables(tables) => {
             if let Some(index) = index {
                 let current = tables
@@ -277,7 +317,7 @@ fn edit_mappings(
             }
             // An empty array of tables would disappear from TOML and lose the required field.
             if tables.is_empty() {
-                *mappings = toml_edit::value(toml_edit::Array::new());
+                *rows = toml_edit::value(toml_edit::Array::new());
             }
         }
         Item::Value(Value::Array(array)) => {
@@ -288,7 +328,8 @@ fn edit_mappings(
                 if let Some(replacement) = replacement {
                     let current = current
                         .as_inline_table_mut()
-                        .ok_or_else(|| source_error("mapping must be a table"))?;
+                        .ok_or_else(|| source_error("a row must be a table"))?;
+                    current.retain(|key, _| replacement.contains_key(key));
                     for (key, mut value) in replacement.into_inline_table() {
                         if let Some(previous) = current.get(&key) {
                             *value.decor_mut() = previous.decor().clone();
@@ -303,7 +344,7 @@ fn edit_mappings(
                 array.push(Value::InlineTable(replacement.into_inline_table()));
             }
         }
-        _ => return Err(source_error("mappings must be an array of tables")),
+        _ => return Err(source_error("rows must be an array of tables")),
     }
     Ok(())
 }

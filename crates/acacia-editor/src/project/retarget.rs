@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
-use acacia_animation3d::{AnimationClip3D, Skeleton};
+use acacia_animation3d::clip::streaming::ClipSegment;
+use acacia_animation3d::{AnimationClip3D, ClipTrackStorage, Skeleton};
 use acacia_asset::{ImportTarget, ProjectImportStore, Sha256Digest};
 use acacia_core::{Asset, AssetId};
 use acacia_import::{ImportOptions, ProjectImportService};
@@ -81,7 +82,19 @@ pub(crate) fn read_retarget_preview(
     let store = ProjectImportStore::open(project).map_err(EditorProjectError::from)?;
     let (source, destination) = read_skeleton_pair(&store, target, document)?;
     let clip: AnimationClip3D = read_imported(&store, target, clip_id)?;
-    RetargetMotionPreview::new(document, source, destination, clip)
+    let mut segments = Vec::new();
+    if let ClipTrackStorage::Segmented(index) = &clip.tracks {
+        for reference in index.segments() {
+            let bytes = read_imported_bytes::<ClipSegment, _>(
+                &store,
+                target,
+                reference.id,
+                RetargetAuthoringError::Source,
+            )?;
+            segments.push((reference.id, bytes));
+        }
+    }
+    RetargetMotionPreview::new(document, source, destination, clip)?.with_segments(segments)
 }
 
 /// The bytes of an imported asset, checked to be of the type it is asked for.
@@ -256,6 +269,7 @@ fn finish_map_write(
         }
     };
     let transaction_id = state.record_asset_filesystem_edit(label.clone(), assets);
+    state.clear_asset_import_diagnostics([asset_id.to_string().as_str()]);
     Ok(AssetFilesystemOperation {
         transaction_id,
         label,

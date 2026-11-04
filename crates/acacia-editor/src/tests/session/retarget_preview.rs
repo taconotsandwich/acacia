@@ -217,9 +217,112 @@ fn renaming_a_clean_map_follows_it_to_its_new_path() {
     assert_eq!(panel.validation, Ok(()));
     assert_eq!(project.session.preview_owners(), vec![owner]);
 
+    project.apply_scale(2.0);
+    let panel = project.panel();
+    assert_eq!(panel.descriptor.translation_scale, 2.0);
+    assert!(!panel.dirty);
+    assert!(panel.source_path.ends_with("Stride.acaciadata"));
+
+    assert!(project.session.undo().is_success());
+    assert_eq!(project.panel().descriptor.translation_scale, 1.0);
+    assert!(project.panel().source_path.ends_with("Stride.acaciadata"));
+
     assert!(project.session.undo().is_success());
     assert_eq!(project.panel().source_path, before);
     assert_eq!(project.panel().validation, Ok(()));
+    assert_eq!(project.session.preview_owners(), vec![owner]);
+}
+
+#[test]
+fn a_renamed_rig_reimports_at_its_new_path_and_its_outputs_still_read() {
+    let mut project = MapProject::new();
+    project.create_map();
+    let selected = project.session.set_retarget_preview_clip(project.clip);
+    assert!(selected.is_success(), "{selected:?}");
+    let rig = project.source.to_string();
+
+    let renamed = project.session.rename_asset(&rig, "Stride.gltf");
+    assert!(renamed.is_success(), "{renamed:?}");
+    assert!(project.panel().preview.unwrap().pose.is_ok());
+
+    let reimported = project.session.reimport_asset(&rig);
+
+    assert!(reimported.is_success(), "{reimported:?}");
+    let panel = project.panel();
+    assert_eq!(panel.validation, Ok(()));
+    assert!(panel.preview.unwrap().pose.is_ok());
+}
+
+#[test]
+fn a_map_applies_after_the_rig_it_binds_was_renamed() {
+    let mut project = MapProject::new();
+    project.create_map();
+    let rig = project.source.to_string();
+    let renamed = project.session.rename_asset(&rig, "Stride.gltf");
+    assert!(renamed.is_success(), "{renamed:?}");
+
+    project.apply_scale(2.0);
+
+    assert!(!project.panel().dirty);
+}
+
+#[test]
+fn a_rig_reimports_after_the_map_that_binds_it_was_renamed() {
+    let mut project = MapProject::new();
+    project.create_map();
+    let map = project.panel().asset_id.to_string();
+    let renamed = project.session.rename_asset(&map, "Stride.acaciadata");
+    assert!(renamed.is_success(), "{renamed:?}");
+    let rig = project.target.to_string();
+
+    let reimported = project.session.reimport_asset(&rig);
+
+    assert!(reimported.is_success(), "{reimported:?}");
+    assert_eq!(project.panel().validation, Ok(()));
+}
+
+#[test]
+fn a_renamed_rig_takes_the_map_that_binds_it_into_its_reimport() {
+    let mut project = MapProject::new();
+    project.create_map();
+    let matched = project.session.retarget_match_exact_paths();
+    assert!(matched.is_success(), "{matched:?}");
+    let applied = project.session.apply_retarget_map();
+    assert!(applied.is_success(), "{applied:?}");
+    let rig = project.target.to_string();
+    let renamed = project.session.rename_asset(&rig, "Stride.gltf");
+    assert!(renamed.is_success(), "{renamed:?}");
+    let gltf = std::path::Path::new(project.session.project_path()).join("assets/Stride.gltf");
+    let mut document: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&gltf).unwrap()).unwrap();
+    document["nodes"][2]["name"] = serde_json::json!("arm");
+    std::fs::write(&gltf, serde_json::to_vec(&document).unwrap()).unwrap();
+
+    let reimported = project.session.reimport_asset(&rig);
+
+    assert!(!reimported.is_success(), "{reimported:?}");
+    assert!(
+        reimported.message.contains("does not exist"),
+        "{reimported:?}"
+    );
+    let panel = project.panel();
+    let bones = panel.target_skeleton.unwrap().bones;
+    assert!(bones.iter().any(|bone| bone.path == ["root", "joint"]));
+}
+
+#[test]
+fn a_skeleton_reimported_under_a_dirty_draft_keeps_it_without_a_source_warning() {
+    let mut project = MapProject::new();
+    let owner = project.create_map();
+    project.set_scale(3.0);
+    let rig = project.target.to_string();
+
+    let reimported = project.session.reimport_asset(&rig);
+
+    assert!(reimported.is_success(), "{reimported:?}");
+    let panel = project.panel();
+    assert!(panel.dirty);
+    assert_eq!(panel.descriptor.translation_scale, 3.0);
     assert_eq!(project.session.preview_owners(), vec![owner]);
     assert!(!project.warned_about_its_source());
 }

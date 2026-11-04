@@ -5,7 +5,7 @@ use acacia_asset::{AssetKey, ImportManifest, ImportTarget};
 use acacia_core::{AssetId, DependencyGraph, DependencyGraphError};
 use acacia_import_protocol::ImportFailure;
 
-use super::{Candidate, ImportBatchPlan, planning_failure, project_source_key};
+use super::{Candidate, ImportBatchPlan, current_source_key, planning_failure, project_source_key};
 
 pub(super) fn build_batch_plan(
     mut candidates: Vec<Candidate>,
@@ -208,7 +208,7 @@ fn resolve_dependency_owner(
         }
     }
     if let Some(record) = manifest.record_for_output(dependency) {
-        let source = record.action.primary().source_key().clone();
+        let source = current_source_key(record, registry);
         collect_source_owner(
             &source,
             index_by_source,

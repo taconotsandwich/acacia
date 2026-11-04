@@ -134,6 +134,7 @@ impl Animation {
         #[cfg(feature = "editor-package-acacia-animation3d")]
         {
             clip::reference_field(event, session)
+                .or_else(|| retarget::reference_field(event, session))
         }
         #[cfg(not(feature = "editor-package-acacia-animation3d"))]
         {

@@ -380,10 +380,7 @@ impl ProjectImportService {
     pub fn dependency_index(&self) -> Result<BTreeMap<String, Vec<String>>, ImportFailure> {
         let generation = ProjectImportStore::open(&self.inner.project_root)
             .map_err(|error| self.publication_failure(ImportFailureKind::StoreRejected, error))?;
-        Ok(generation
-            .manifest(&self.inner.target)
-            .map(dependency_index_from_manifest)
-            .unwrap_or_default())
+        Ok(self.published_dependency_index(&generation))
     }
 
     pub fn dependency_index_for_generation(
@@ -395,10 +392,20 @@ impl ProjectImportService {
                 .map_err(|error| {
                     self.publication_failure(ImportFailureKind::StoreRejected, error)
                 })?;
-        Ok(generation
+        Ok(self.published_dependency_index(&generation))
+    }
+
+    fn published_dependency_index(
+        &self,
+        generation: &ProjectImportStore,
+    ) -> BTreeMap<String, Vec<String>> {
+        generation
             .manifest(&self.inner.target)
-            .map(dependency_index_from_manifest)
-            .unwrap_or_default())
+            .map(|manifest| {
+                PublishedImportGraph::from_manifest(manifest, generation.registry())
+                    .dependency_index()
+            })
+            .unwrap_or_default()
     }
 
     pub fn stale_assets(&self) -> Result<Vec<AssetId>, ImportFailure> {
@@ -496,12 +503,6 @@ impl ProjectImportService {
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
-}
-
-fn dependency_index_from_manifest(
-    manifest: &acacia_asset::ImportManifest,
-) -> BTreeMap<String, Vec<String>> {
-    PublishedImportGraph::from_manifest(manifest).dependency_index()
 }
 
 impl acacia_ecs::Resource for ProjectImportService {}

@@ -1,6 +1,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use acacia_asset::{AssetKey, ImportManifest};
+use acacia_asset::{AssetKey, AssetRegistry, ImportManifest, ImportRecord};
+
+/// Where a record's source lives now. A move rekeys the registry and leaves the
+/// record under the key it was imported at until the source imports again.
+pub(crate) fn current_source_key(record: &ImportRecord, registry: &AssetRegistry) -> AssetKey {
+    let primary = record.action.primary();
+    registry
+        .lookup(primary.asset_id())
+        .map_or_else(|| primary.source_key().clone(), |entry| entry.key().clone())
+}
 
 pub(crate) struct PublishedImportGraph {
     dependents: BTreeMap<AssetKey, BTreeSet<AssetKey>>,
@@ -9,16 +18,16 @@ pub(crate) struct PublishedImportGraph {
 }
 
 impl PublishedImportGraph {
-    pub(crate) fn from_manifest(manifest: &ImportManifest) -> Self {
+    pub(crate) fn from_manifest(manifest: &ImportManifest, registry: &AssetRegistry) -> Self {
         let mut graph = Self {
             dependents: BTreeMap::new(),
             prerequisites: BTreeMap::new(),
             claimed_owners: BTreeMap::new(),
         };
         for record in manifest.all_records() {
-            let consumer = record.action.primary().source_key().clone();
+            let consumer = current_source_key(record, registry);
             for input in record.action.source_inputs() {
-                if input.source_key() == &consumer {
+                if input.source_key() == record.action.primary().source_key() {
                     continue;
                 }
                 let owners = if input.is_claimed() {
@@ -36,7 +45,7 @@ impl PublishedImportGraph {
                 else {
                     continue;
                 };
-                let producer = producer_record.action.primary().source_key().clone();
+                let producer = current_source_key(producer_record, registry);
                 if producer == consumer {
                     continue;
                 }

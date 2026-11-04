@@ -1,8 +1,10 @@
 use std::sync::Arc;
 
-use acacia_animation3d::clip_source::{ClipSampleError, ClipSamplingScratch, LoadedClipSource};
+use acacia_animation3d::clip::streaming::{ClipSegment, ClipSegmentLoader};
+use acacia_animation3d::clip_source::{ClipSamplingScratch, LoadedClipSource};
 use acacia_animation3d::{AnimationClip3D, BoneTransform, PoseBuffer, Skeleton};
 use acacia_core::AssetId;
+use acacia_loader::{AssetServer, Handle};
 use glam::{Mat4, Vec3};
 
 use super::{RetargetAuthoringError, RetargetMapDocument};
@@ -101,7 +103,12 @@ impl RetargetPreviewState {
 
 /// An isolated scrub preview. Sampling never advances gameplay clocks or emits events.
 pub struct RetargetMotionPreview {
-    clip: LoadedClipSource<'static>,
+    clip: Arc<AnimationClip3D>,
+    /// The clip on the skeleton it was authored for, and through the map.
+    unmapped: LoadedClipSource<'static>,
+    retargeted: LoadedClipSource<'static>,
+    server: AssetServer,
+    _segments: Vec<Handle<ClipSegment>>,
     source: Arc<Skeleton>,
     target: Arc<Skeleton>,
     source_pose: PoseBuffer,
@@ -132,23 +139,48 @@ impl RetargetMotionPreview {
         let map = document.validate(&source, &target)?;
         let source = Arc::new(source);
         let target = Arc::new(target);
-        let clip = LoadedClipSource::from_assets(
-            Arc::new(clip),
+        let clip = Arc::new(clip);
+        let unmapped = LoadedClipSource::from_assets(Arc::clone(&clip), clip.skeleton_id, None)?;
+        let retargeted = LoadedClipSource::from_assets(
+            Arc::clone(&clip),
             document.descriptor().target_skeleton,
             Some((Arc::new(map), Arc::clone(&source))),
         )?;
+        let mut server = AssetServer::new();
+        server.register_loader(ClipSegmentLoader);
         Ok(Self {
             source_pose: PoseBuffer::from_rest_pose(&source),
             target_pose: PoseBuffer::from_rest_pose(&target),
             clip,
+            unmapped,
+            retargeted,
+            server,
+            _segments: Vec::new(),
             source,
             target,
             scratch: ClipSamplingScratch::default(),
         })
     }
 
+    /// Load the imported segments a streamed clip reads its tracks from.
+    pub fn with_segments(
+        mut self,
+        segments: Vec<(AssetId, Vec<u8>)>,
+    ) -> Result<Self, RetargetAuthoringError> {
+        for (id, bytes) in segments {
+            let segment = self.server.load_from_bytes::<ClipSegment>(id, &bytes);
+            if let Some(error) = segment.error() {
+                return Err(RetargetAuthoringError::Source(format!(
+                    "cannot decode clip segment {id}: {error}"
+                )));
+            }
+            self._segments.push(segment);
+        }
+        Ok(self)
+    }
+
     pub fn duration(&self) -> f32 {
-        self.clip.clip.duration
+        self.clip.duration
     }
 
     pub fn sample(&mut self, time: f32) -> Result<RetargetPosePreview, RetargetAuthoringError> {
@@ -157,18 +189,29 @@ impl RetargetMotionPreview {
                 "preview time must be within the clip duration".into(),
             ));
         }
-        self.source_pose
-            .transforms
-            .clone_from(&self.source.rest_pose);
-        self.clip
-            .clip
-            .sample(time, &self.source, &mut self.source_pose)
-            .map_err(ClipSampleError::from)?;
-        self.clip
-            .sample(&self.target, time, &mut self.target_pose, &mut self.scratch)?;
+        self.scratch.streams.begin_frame();
+        let sampled = self.sample_poses(time);
+        self.scratch.streams.finish_frame();
+        sampled?;
         let source = pose_frame(&self.source, &self.source_pose.transforms)?;
         let target = pose_frame(&self.target, &self.target_pose.transforms)?;
         Ok(RetargetPosePreview::from_frames(source, target))
+    }
+
+    fn sample_poses(&mut self, time: f32) -> Result<(), RetargetAuthoringError> {
+        self.unmapped.reading_segments_from(&self.server).sample(
+            &self.source,
+            time,
+            &mut self.source_pose,
+            &mut self.scratch,
+        )?;
+        self.retargeted.reading_segments_from(&self.server).sample(
+            &self.target,
+            time,
+            &mut self.target_pose,
+            &mut self.scratch,
+        )?;
+        Ok(())
     }
 }
 

@@ -97,6 +97,74 @@ fn mapping_edits_round_trip_empty_and_populated_tables_without_mutating_the_orig
     ));
 }
 
+fn chain() -> RetargetChainMapping {
+    RetargetChainMapping {
+        source: RetargetChain {
+            root: BonePath::new(["root"]),
+            tip: BonePath::new(["root", "hand"]),
+        },
+        target: RetargetChain {
+            root: BonePath::new(["root"]),
+            tip: BonePath::new(["root", "arm", "hand"]),
+        },
+        optional: false,
+        translation: RetargetTranslation::RestPose,
+        relative_scale: false,
+        goal: None,
+    }
+}
+
+#[test]
+fn chain_edits_keep_the_row_comments_and_a_cleared_goal_leaves_the_source() {
+    let appended = document()
+        .edited(RetargetMapEdit::AppendChain(chain()))
+        .unwrap();
+    assert_eq!(appended.descriptor().chains, [chain()]);
+    let text = std::str::from_utf8(appended.source_bytes())
+        .unwrap()
+        .replace("[[map.chains]]", "# the left arm\n[[map.chains]]");
+    let commented = RetargetMapDocument::parse(text.as_bytes()).unwrap();
+
+    let mut with_goal = chain();
+    with_goal.optional = true;
+    with_goal.goal = Some(RetargetGoal {
+        space: RetargetGoalSpace::Model,
+        weight: 0.5,
+    });
+    let changed = commented
+        .edited(RetargetMapEdit::SetChain {
+            index: 0,
+            mapping: with_goal.clone(),
+        })
+        .unwrap();
+    assert_eq!(changed.descriptor().chains, [with_goal]);
+    let text = std::str::from_utf8(changed.source_bytes()).unwrap();
+    assert!(text.contains("# the left arm\n[[map.chains]]"), "{text}");
+
+    let cleared = changed
+        .edited(RetargetMapEdit::SetChain {
+            index: 0,
+            mapping: chain(),
+        })
+        .unwrap();
+    assert_eq!(cleared.descriptor().chains, [chain()]);
+    let text = std::str::from_utf8(cleared.source_bytes()).unwrap();
+    assert!(!text.contains("goal"), "{text}");
+    assert!(text.contains("# the left arm\n[[map.chains]]"), "{text}");
+
+    assert!(matches!(
+        cleared.edited(RetargetMapEdit::RemoveChain { index: 1 }),
+        Err(RetargetAuthoringError::MappingIndex(1))
+    ));
+    let removed = cleared
+        .edited(RetargetMapEdit::RemoveChain { index: 0 })
+        .unwrap();
+    assert!(removed.descriptor().chains.is_empty());
+    assert_eq!(removed.descriptor().mappings, [mapping()]);
+    let reread = RetargetMapDocument::parse(removed.source_bytes()).unwrap();
+    assert!(reread.descriptor().chains.is_empty());
+}
+
 #[test]
 fn root_motion_requires_an_explicit_mapped_pair_and_can_be_removed_again() {
     let original = document();
@@ -189,6 +257,31 @@ fn exact_path_matching_does_not_guess_leaf_names_or_ambiguous_paths() {
     assert_eq!(original.descriptor().mappings.len(), 1);
     let repeat = changed.match_exact_paths(&source, &target).unwrap();
     assert_eq!(repeat.source_bytes(), changed.source_bytes());
+
+    // A bone a chain walks through is already driven.
+    let without_root = original
+        .edited(RetargetMapEdit::RemoveMapping { index: 0 })
+        .unwrap();
+    let mut left = chain();
+    left.source = RetargetChain {
+        root: BonePath::new(["root"]),
+        tip: BonePath::new(["root", "left", "tip"]),
+    };
+    left.target = left.source.clone();
+    let chained = without_root
+        .edited(RetargetMapEdit::AppendChain(left))
+        .unwrap()
+        .match_exact_paths(&source, &target)
+        .unwrap();
+    assert_eq!(
+        chained
+            .descriptor()
+            .mappings
+            .iter()
+            .map(|mapping| mapping.target.0.clone())
+            .collect::<Vec<_>>(),
+        vec![vec!["root", "right", "tip"]]
+    );
 }
 
 #[test]

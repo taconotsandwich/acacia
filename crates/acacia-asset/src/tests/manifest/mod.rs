@@ -283,9 +283,9 @@ fn duplicate_output_ownership_is_rejected_but_objects_may_be_shared() {
     let mut duplicate = record("second.asset", shared_id, target.clone(), Vec::new());
     duplicate.outputs[0].object_sha256 = first.outputs[0].object_sha256.clone();
     let mut manifest = ImportManifest::new(target.clone());
-    manifest.upsert(first).unwrap();
+    manifest.insert_new(first).unwrap();
     assert!(matches!(
-        manifest.upsert(duplicate),
+        manifest.insert_new(duplicate),
         Err(AssetRegistryError::Duplicate(_))
     ));
 
@@ -294,6 +294,23 @@ fn duplicate_output_ownership_is_rejected_but_objects_may_be_shared() {
         .object_sha256
         .clone();
     manifest.upsert(shared_object).unwrap();
+}
+
+#[test]
+fn a_moved_source_supersedes_its_record_at_the_old_path() {
+    let target = ImportTarget::default();
+    let id = AssetId::new();
+    let mut manifest = ImportManifest::new(target.clone());
+    let before = record("before.asset", id, target.clone(), Vec::new());
+    manifest.upsert(before.clone()).unwrap();
+
+    let after = record("after.asset", id, target, Vec::new());
+    let previous = manifest.upsert(after.clone()).unwrap();
+
+    assert_eq!(previous, Some(before));
+    let kept: Vec<_> = manifest.all_records().collect();
+    assert_eq!(kept, vec![&after]);
+    assert_eq!(manifest.output(id).map(|output| output.asset_id), Some(id));
 }
 
 #[test]

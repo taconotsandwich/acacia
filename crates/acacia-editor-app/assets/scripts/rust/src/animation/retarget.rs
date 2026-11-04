@@ -2,12 +2,15 @@ use std::collections::BTreeMap;
 
 use acacia_core::{Asset, AssetId};
 use acacia_editor::{
-    presentation::retarget::{bone_label, stamp},
+    presentation::retarget::{bone_label, diagnostics, stamp},
     retarget_authoring::{
         BonePath, RetargetBoneMapping, RetargetEditorSnapshot, RetargetMap, RetargetMapEdit,
         RetargetRootMotion, RetargetTranslation, Skeleton, UnmappedBonePolicy,
     },
-    session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession},
+    session::{
+        EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint,
+        EditorSession,
+    },
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
@@ -15,6 +18,10 @@ use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPres
 use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
 
 use crate::presentation::{flag, text};
+
+mod chains;
+mod references;
+pub(super) use references::reference_field;
 
 #[derive(Clone, Default)]
 pub(super) struct Retarget {
@@ -58,7 +65,13 @@ impl Retarget {
         }
         text(commands, document, "retarget-create-name", &self.name);
         let Some(view) = view else {
-            collections.publish(commands, document, "retarget-mappings", Vec::new());
+            for key in [
+                "retarget-mappings",
+                "retarget-chains",
+                "retarget-diagnostics",
+            ] {
+                collections.publish(commands, document, key, Vec::new());
+            }
             return;
         };
         text(
@@ -192,6 +205,17 @@ impl Retarget {
                 })
                 .collect(),
         );
+        let rows = chains::rows(view, &self.drafts);
+        collections.publish(commands, document, "retarget-chains", rows);
+        collections.publish(
+            commands,
+            document,
+            "retarget-diagnostics",
+            diagnostics(view, &snapshot.diagnostics)
+                .into_iter()
+                .map(|row| UiCollectionRow::new(row.id).text("message", row.message))
+                .collect(),
+        );
     }
 
     pub(super) fn handle(
@@ -209,6 +233,10 @@ impl Retarget {
             }
             return Some(Ok(()));
         }
+        let index = event
+            .item_text_key()
+            .and_then(|key| key.parse::<usize>().ok());
+        let draft_key = index.map_or_else(|| id.to_owned(), |index| format!("{id}\n{index}"));
         if matches!(
             event.what(),
             (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Change, UiEventPhase::End)
@@ -216,7 +244,7 @@ impl Retarget {
             if let Some(value) = event.text() {
                 let draft = self
                     .drafts
-                    .entry(id.to_owned())
+                    .entry(draft_key)
                     .or_insert_with(|| (value.to_owned(), self.stamp.clone()));
                 if event.what() == (UiEventId::Change, UiEventPhase::End) {
                     draft.0 = value.to_owned();
@@ -228,38 +256,49 @@ impl Retarget {
             event.what(),
             (UiEventId::Submit, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End)
         ) {
-            self.drafts.remove(id);
+            self.drafts.remove(&draft_key);
             return Some(Ok(()));
         }
         let (value, expected) = if matches!(
             event.what(),
             (UiEventId::Submit, UiEventPhase::End) | (UiEventId::Focus, UiEventPhase::End)
         ) {
-            self.drafts.remove(id)?
+            self.drafts.remove(&draft_key)?
         } else if event.what() == (UiEventId::Command, UiEventPhase::End) {
             (String::new(), self.stamp.clone())
         } else {
             return None;
         };
         let id = id.to_owned();
-        let index = event
-            .item_text_key()
-            .and_then(|key| key.parse::<usize>().ok());
         let name = self.name.clone();
-        let result = session.command(move |session| {
-            match command(session, &expected, &id, index, &value, &name) {
-                Ok(result) => result,
-                Err(message) => EditorCommandResult::failed(
-                    message,
-                    "retarget",
-                    EditorCommandErrorKind::Validation,
-                    vec![EditorRefreshHint::Inspector],
-                ),
-            }
+        let result = run(session, move |session| {
+            command(session, &expected, &id, index, &value, &name)
         })?;
-        session.with_services(|services| services.render().request_asset_preview(3));
-        Some(crate::actions::result(result))
+        Some(result)
     }
+}
+
+/// Runs a panel action and redraws the preview it may have changed.
+fn run(
+    session: &SessionHandle,
+    action: impl FnOnce(&mut EditorSession) -> Result<EditorCommandResult, String> + Send + 'static,
+) -> Option<Result<(), String>> {
+    let result = session.command(move |session| match action(session) {
+        Ok(result) => result,
+        Err(message) => EditorCommandResult::failed(
+            message,
+            "retarget",
+            EditorCommandErrorKind::Validation,
+            vec![EditorRefreshHint::Inspector],
+        ),
+    })?;
+    session.with_services(|services| services.render().request_asset_preview(3));
+    // An edit that changes nothing, as a field committing its value again does,
+    // is not a failure to report.
+    if result.status == EditorCommandStatus::NoOp {
+        return Some(Ok(()));
+    }
+    Some(crate::actions::result(result))
 }
 
 fn number(value: &str) -> Result<f32, String> {
@@ -335,28 +374,10 @@ fn command(
         "retarget-redo" => return Ok(session.redo_retarget_draft()),
         "retarget-validate" => return Ok(session.validate_retarget_map()),
         "retarget-match" => return Ok(session.retarget_match_exact_paths()),
-        "retarget-clip" => {
-            let clip = next_asset(
-                &snapshot,
-                acacia_editor::retarget_authoring::AnimationClip3D::TYPE_NAME,
-                view.preview.as_ref().map(|preview| preview.clip_id),
-            )?;
-            return Ok(session.set_retarget_preview_clip(clip));
-        }
         "retarget-time" => return Ok(session.scrub_retarget_preview(number(value)?)),
         _ => {}
     }
     let edit = match id {
-        "retarget-source" => RetargetMapEdit::SourceSkeleton(next_asset(
-            &snapshot,
-            Skeleton::TYPE_NAME,
-            Some(view.descriptor.source_skeleton),
-        )?),
-        "retarget-target" => RetargetMapEdit::TargetSkeleton(next_asset(
-            &snapshot,
-            Skeleton::TYPE_NAME,
-            Some(view.descriptor.target_skeleton),
-        )?),
         "retarget-scale" => RetargetMapEdit::TranslationScale(number(value)?),
         "retarget-unmapped" => RetargetMapEdit::UnmappedBones(
             if view.descriptor.unmapped_bones == UnmappedBonePolicy::Reject {
@@ -372,6 +393,7 @@ fn command(
             translation: RetargetTranslation::RestPose,
             relative_scale: false,
         }),
+        "retarget-add-chain" => RetargetMapEdit::AppendChain(chains::unset()),
         "retarget-alignment-x" | "retarget-alignment-y" | "retarget-alignment-z" => {
             let (x, y, z) = view.descriptor.rest_alignment.to_euler(glam::EulerRot::XYZ);
             let mut angles = [x, y, z];
@@ -387,6 +409,9 @@ fn command(
                 angles[1],
                 angles[2],
             ))
+        }
+        _ if chains::owns(id) => {
+            chains::edit(&view, id, index.ok_or("Select a chain row.")?, value)?
         }
         _ => mapping_edit(&view, id, index.ok_or("Select a mapping row.")?)?,
     };
@@ -417,32 +442,6 @@ fn mapping_edit(
                     target: mapping.target,
                 },
             )));
-        }
-        "retarget-bone-source" | "retarget-bone-target" => {
-            let source = id == "retarget-bone-source";
-            let pose = if source {
-                view.source_skeleton.as_ref()
-            } else {
-                view.target_skeleton.as_ref()
-            }
-            .ok_or("Validate the imported skeletons first.")?;
-            let path = if source {
-                &mut mapping.source
-            } else {
-                &mut mapping.target
-            };
-            let next = pose
-                .bones
-                .iter()
-                .position(|bone| bone.path == path.0)
-                .map_or(0, |index| index + 1);
-            *path = BonePath(
-                pose.bones
-                    .get(next % pose.bones.len().max(1))
-                    .ok_or("Skeleton has no bones.")?
-                    .path
-                    .clone(),
-            );
         }
         "retarget-optional" => mapping.optional = !mapping.optional,
         "retarget-translation" => {

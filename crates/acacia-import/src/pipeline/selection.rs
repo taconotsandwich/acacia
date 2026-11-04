@@ -5,14 +5,14 @@ use acacia_asset::{AssetKey, AssetRegistryError};
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
 use super::failure::{FailingSource, source_failure};
-use super::{ImportPipeline, PublishedImportGraph};
+use super::{ImportPipeline, PublishedImportGraph, current_source_key};
 
 impl ImportPipeline {
     pub(super) fn authoritative_selected_source_keys(
         &self,
         selected: &BTreeSet<PathBuf>,
     ) -> Result<BTreeSet<AssetKey>, ImportFailure> {
-        let graph = PublishedImportGraph::from_manifest(&self.manifest);
+        let graph = PublishedImportGraph::from_manifest(&self.manifest, &self.registry);
         let mut retained = BTreeSet::new();
         for path in selected {
             let registry_path = self.registry_asset_path(path).map_err(|error| {
@@ -62,8 +62,8 @@ impl ImportPipeline {
         retained: &mut BTreeSet<AssetKey>,
     ) -> Result<(), ImportFailure> {
         for record in self.manifest.all_records() {
-            let source = record.action.primary().source_key();
-            if retained.contains(source) {
+            let source = current_source_key(record, &self.registry);
+            if retained.contains(&source) {
                 continue;
             }
             let valid = self.recorded_outputs_are_valid(record).map_err(|error| {
@@ -75,10 +75,10 @@ impl ImportPipeline {
                 )
             })?;
             if !valid {
-                retained.insert(source.clone());
+                retained.insert(source);
             }
         }
-        let graph = PublishedImportGraph::from_manifest(&self.manifest);
+        let graph = PublishedImportGraph::from_manifest(&self.manifest, &self.registry);
         graph.retain_dependents(retained);
         graph.retain_prerequisites(retained);
         Ok(())

@@ -1,3 +1,5 @@
+use std::collections::{BTreeMap, BTreeSet};
+
 use acacia_asset::{AssetKey, ImportTarget, ProjectImportStore, Sha256Digest};
 use acacia_core::AssetId;
 use acacia_import::{
@@ -74,6 +76,7 @@ pub fn reimport_project_asset(
         .registry()
         .lookup(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
+    let source_key = entry.key().path_without_scheme().to_owned();
     let source_path = source_path_from_registry_path(entry.path());
     let source_file = resolve_asset_source_file(&project_dir, &source_path)?
         .ok_or_else(|| EditorProjectError::InvalidAssetPath(source_path.clone()))?;
@@ -82,6 +85,8 @@ pub fn reimport_project_asset(
     let outcome = import_project_file(service, &source_file, ProjectImportOptions::new(true))?;
     state.set_assets(load_asset_registry(service, &project_dir)?);
     state.clear_asset_import_diagnostics_for_outcomes(std::slice::from_ref(&outcome));
+    let downstream = downstream_sources(&service.dependency_index()?, &source_key);
+    state.clear_asset_import_diagnostics_for_paths(&downstream);
     state.report_info(
         format!(
             "Reimported asset {source_path} with importer {}.",
@@ -90,6 +95,21 @@ pub fn reimport_project_asset(
         "assets",
     );
     Ok(outcome.asset_id)
+}
+
+/// What a reimport of `source` rebuilt along with it, which settles any failure
+/// recorded against those sources.
+fn downstream_sources(index: &BTreeMap<String, Vec<String>>, source: &str) -> Vec<String> {
+    let mut downstream = BTreeSet::new();
+    let mut frontier = vec![source];
+    while let Some(source) = frontier.pop() {
+        for owner in index.get(source).into_iter().flatten() {
+            if downstream.insert(owner.clone()) {
+                frontier.push(owner);
+            }
+        }
+    }
+    downstream.into_iter().collect()
 }
 
 /// Apply a completed background import to editor state — the entry point the
