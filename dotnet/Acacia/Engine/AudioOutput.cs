@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Acacia.Engine;
 
 /// <summary>Operating-system ownership of audio, independent of the application's mixer pause.</summary>
@@ -191,4 +193,33 @@ public static unsafe partial class Audio
 
     private static string ReadOutputText(OutputTextReader reader) =>
         AudioInterop.ReadText(0, (_, buffer, capacity) => reader(buffer, capacity));
+}
+
+/// <summary>Soundfields of order 1 to 5, as ACN channels with SN3D normalization.</summary>
+public static class AudioSoundfield
+{
+    /// <summary>Encodes mono at a direction in the Ambisonics axes: X forward, Y left, Z up.</summary>
+    public static unsafe AudioChannelMixMatrix EncodingMatrix(byte order, Vector3 direction)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(order, (byte)5);
+        ushort channels = (ushort)((order + 1) * (order + 1));
+        float[] gains = new float[channels];
+        fixed (float* pointer = gains)
+            AudioInterop.Check(NativeMethods.acacia_audio_output_soundfield_encoding_matrix(order, direction.X, direction.Y, direction.Z, (IntPtr)pointer, (uint)gains.Length), "Soundfield encoding matrix failed");
+        return new(1, channels, gains);
+    }
+
+    /// <summary>Decodes to named speakers, with the field actively rotated in the Ambisonics axes. Play a clip of this order by passing the result as its mix matrix.</summary>
+    public static unsafe AudioChannelMixMatrix DecodingMatrix(byte order, AudioSpeakerLayout output, Quaternion? rotation = null)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(order, (byte)5);
+        ushort channels = (ushort)((order + 1) * (order + 1));
+        Quaternion turn = rotation ?? Quaternion.Identity;
+        FfiAudioSpeakerLayout layout = output.ToNative();
+        float[] gains = new float[output.Channels * channels];
+        fixed (float* pointer = gains)
+            AudioInterop.Check(NativeMethods.acacia_audio_output_soundfield_decoding_matrix(order, (IntPtr)(&layout), turn.X, turn.Y, turn.Z, turn.W, (IntPtr)pointer, (uint)gains.Length), "Soundfield decoding matrix failed");
+        return new(channels, output.Channels, gains);
+    }
 }

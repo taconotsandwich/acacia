@@ -7,6 +7,7 @@ use crate::{AudioBackend, AudioError};
 use super::AudioState;
 
 pub(crate) mod secondary;
+mod soundfield;
 
 pub(crate) struct OutputRequest {
     pub(crate) device: Option<String>,

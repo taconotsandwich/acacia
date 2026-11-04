@@ -15911,6 +15911,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Encode mono at a direction in the Ambisonics axes, X forward, Y left, Z up, as ACN channels with SN3D normalization. Order is 1 to 5, and count must equal (order + 1) squared.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_output_soundfield_encoding_matrix")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_output_soundfield_encoding_matrix_native(byte order, float x, float y, float z, IntPtr gains, uint count);
+
+    internal static StatusCode acacia_audio_output_soundfield_encoding_matrix(byte order, float x, float y, float z, IntPtr gains, uint count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_output_soundfield_encoding_matrix_native(order, x, y, z, gains, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_output_soundfield_encoding_matrix_native(order, x, y, z, gains, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_output_soundfield_encoding_matrix", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Decode an ACN/SN3D soundfield to named speakers, with the field actively rotated in the Ambisonics axes. Pass it as a voice mix matrix to play a clip of that order. First order is the ambisonic decoder. Order is 1 to 5, and count must equal (order + 1) squared times the output channels.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_output_soundfield_decoding_matrix")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_output_soundfield_decoding_matrix_native(byte order, IntPtr layout, float x, float y, float z, float w, IntPtr gains, uint count);
+
+    internal static StatusCode acacia_audio_output_soundfield_decoding_matrix(byte order, IntPtr layout, float x, float y, float z, float w, IntPtr gains, uint count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_output_soundfield_decoding_matrix_native(order, layout, x, y, z, w, gains, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_output_soundfield_decoding_matrix_native(order, layout, x, y, z, w, gains, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_output_soundfield_decoding_matrix", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_processor_register_dsp")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_processor_register_dsp_native(IntPtr name, int name_len, IntPtr descriptor, IntPtr @out);

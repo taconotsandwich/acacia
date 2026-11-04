@@ -1,9 +1,15 @@
-use acacia_scripting_core::abi;
-use acacia_scripting_core::{StatusCode, error_buffer::set_last_error, ffi::access::write_world};
+use acacia_scripting_core::abi::{self, In};
+use acacia_scripting_core::error_buffer::report;
+use acacia_scripting_core::{
+    FfiAudioSpeakerLayout, StatusCode, error_buffer::set_last_error, ffi::access::write_world,
+};
 
 use crate::ffi::voice::with_audio_state_mut;
-use crate::ffi::{status_from_audio_error, value};
-use crate::{AudioBackend, AudioError, AudioMixer, AudioState, SecondaryOutputConfig};
+use crate::ffi::{channels, status_from_audio_error, value};
+use crate::{
+    AmbisonicOrder, AudioBackend, AudioError, AudioMixer, AudioState, ChannelMixMatrix,
+    SecondaryOutputConfig,
+};
 
 fn with_state_and_mixer(
     update: impl FnOnce(&mut AudioState, &mut AudioMixer) -> Result<(), AudioError>,
@@ -113,16 +119,95 @@ pub unsafe extern "C" fn acacia_audio_output_set_secondary_volume(
     with_audio_state_mut(|state| state.set_secondary_output_volume(name, volume_db))
 }
 
+/// Copies the matrix gains into the caller's buffer, or writes nothing.
+///
+/// # Safety
+///
+/// `gains` is null or points to `count` writable floats.
+unsafe fn write_soundfield_matrix(
+    result: Result<ChannelMixMatrix, AudioError>,
+    gains: *mut f32,
+    count: u32,
+) -> StatusCode {
+    let matrix = match result {
+        Ok(matrix) => matrix,
+        Err(error) => return status_from_audio_error(error),
+    };
+    if count as usize != matrix.gains().len() {
+        return value::invalid("soundfield matrix output has the wrong gain count");
+    }
+    // SAFETY: the caller's contract makes `gains` `count` writable floats
+    // that nothing else touches during this call.
+    let gains = match unsafe { abi::out_slice(gains, count) } {
+        Ok(gains) => gains,
+        Err(err) => return report("gains", err),
+    };
+    let _ = abi::copy_exact(gains, matrix.gains());
+    StatusCode::Ok
+}
+
+/// Encode mono at a direction in the Ambisonics axes, X forward, Y left, Z up,
+/// as ACN channels with SN3D normalization.
+///
+/// # Safety
+///
+/// `gains` is null or points to `count` writable floats.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_output_soundfield_encoding_matrix(
+    order: u8,
+    x: f32,
+    y: f32,
+    z: f32,
+    gains: *mut f32,
+    count: u32,
+) -> StatusCode {
+    let matrix = AmbisonicOrder(order).encoding_matrix(glam::Vec3::new(x, y, z));
+    // SAFETY: the caller's contract covers `gains`.
+    unsafe { write_soundfield_matrix(matrix, gains, count) }
+}
+
+/// Decode an ACN/SN3D soundfield to named speakers, with the field actively
+/// rotated in the Ambisonics axes. The identity quaternion leaves it as it is.
+///
+/// # Safety
+///
+/// `gains` is null or points to `count` writable floats.
+#[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn acacia_audio_output_soundfield_decoding_matrix(
+    order: u8,
+    layout: In<'_, FfiAudioSpeakerLayout>,
+    x: f32,
+    y: f32,
+    z: f32,
+    w: f32,
+    gains: *mut f32,
+    count: u32,
+) -> StatusCode {
+    let layout = match channels::layout("layout", layout) {
+        Ok(layout) => layout,
+        Err(status) => return status,
+    };
+    let rotation = glam::Quat::from_xyzw(x, y, z, w);
+    let matrix = AmbisonicOrder(order).rotated_decoding_matrix(&layout, rotation);
+    // SAFETY: the caller's contract covers `gains`.
+    unsafe { write_soundfield_matrix(matrix, gains, count) }
+}
+
 macro_rules! with_output_exports {
     ($($exports:tt)*) => {
         use output::{
             acacia_audio_output_close_secondary, acacia_audio_output_open_secondary,
             acacia_audio_output_set_secondary_volume,
+            acacia_audio_output_soundfield_decoding_matrix,
+            acacia_audio_output_soundfield_encoding_matrix,
         };
         synth::with_synth_exports! {
             acacia_audio_output_close_secondary,
             acacia_audio_output_open_secondary,
             acacia_audio_output_set_secondary_volume,
+            acacia_audio_output_soundfield_decoding_matrix,
+            acacia_audio_output_soundfield_encoding_matrix,
             $($exports)*
         }
     };

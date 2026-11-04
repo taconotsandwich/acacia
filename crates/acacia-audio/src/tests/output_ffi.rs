@@ -57,3 +57,44 @@ fn a_secondary_output_crosses_the_c_abi() {
     })
     .expect("no world is bound");
 }
+
+#[test]
+fn soundfield_matrices_cross_the_c_abi() {
+    let mut encoded = vec![0.0; 16];
+    // SAFETY: `encoded` holds the 16 writable floats claimed.
+    let status = unsafe {
+        acacia_audio_output_soundfield_encoding_matrix(3, 1.0, 0.0, 0.0, encoded.as_mut_ptr(), 16)
+    };
+    assert_eq!(status, StatusCode::Ok);
+    let expected = AmbisonicOrder(3).encoding_matrix(glam::Vec3::X).unwrap();
+    assert_eq!(encoded, expected.gains());
+
+    let stereo = crate::SpeakerLayout::stereo();
+    let layout = FfiAudioSpeakerLayout::from(&stereo);
+    let mut decoded = vec![0.0; 32];
+    let mut decode = |count: u32| {
+        // SAFETY: `decoded` holds 32 writable floats, at least `count`.
+        unsafe {
+            acacia_audio_output_soundfield_decoding_matrix(
+                3,
+                Some(&layout),
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                decoded.as_mut_ptr(),
+                count,
+            )
+        }
+    };
+    assert_eq!(decode(32), StatusCode::Ok);
+    assert_ne!(decode(31), StatusCode::Ok);
+    let expected = AmbisonicOrder(3).decoding_matrix(&stereo).unwrap();
+    assert_eq!(decoded, expected.gains());
+
+    // SAFETY: `encoded` holds the 16 writable floats claimed.
+    let refused = unsafe {
+        acacia_audio_output_soundfield_encoding_matrix(6, 1.0, 0.0, 0.0, encoded.as_mut_ptr(), 16)
+    };
+    assert_ne!(refused, StatusCode::Ok);
+}

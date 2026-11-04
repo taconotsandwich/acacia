@@ -36,3 +36,33 @@ params = [
     { name = "volume_db", type = "f32" },
 ]
 doc = "Move a secondary output's volume over a short ramp. The bus and the main output are not affected."
+
+[[functions]]
+name = "acacia_audio_output_soundfield_encoding_matrix"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "order", type = "u8" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "gains", type = "*mut f32" },
+    { name = "count", type = "u32" },
+]
+doc = "Encode mono at a direction in the Ambisonics axes, X forward, Y left, Z up, as ACN channels with SN3D normalization. Order is 1 to 5, and count must equal (order + 1) squared."
+
+[[functions]]
+name = "acacia_audio_output_soundfield_decoding_matrix"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "order", type = "u8" },
+    { name = "layout", type = "*const AudioSpeakerLayout", web_single_value = true },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "w", type = "f32" },
+    { name = "gains", type = "*mut f32" },
+    { name = "count", type = "u32" },
+]
+doc = "Decode an ACN/SN3D soundfield to named speakers, with the field actively rotated in the Ambisonics axes. Pass it as a voice mix matrix to play a clip of that order. First order is the ambisonic decoder. Order is 1 to 5, and count must equal (order + 1) squared times the output channels."
