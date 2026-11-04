@@ -1,7 +1,6 @@
 use super::{Playback, TweenRuntime, playback, preview, session};
-use crate::{TweenBindings, TweenClip, TweenError, TweenHandle, handle::PlaybackLease, id::SlotId};
+use crate::{TweenBindings, TweenClip, TweenError, TweenHandle, id::TweenId};
 use acacia_ecs::World;
-use std::sync::Arc;
 
 pub(crate) fn play(
     world: &mut World,
@@ -20,33 +19,15 @@ pub(crate) fn play(
             if runtime.live_nodes + count > runtime.limits.timeline_nodes as usize {
                 return Err(TweenError::CapacityExceeded);
             }
-            let duration = if clip.settings().repeat.legs == 0 {
-                f64::INFINITY
-            } else {
-                clip.settings().delay + clip.content_duration() * clip.settings().repeat.legs as f64
-            };
-            let lease = Arc::new(PlaybackLease::new(
-                runtime.session,
-                SlotId::INVALID,
-                duration,
-                clip.settings().time_scale,
-                runtime.callback_budget.clone(),
-            ));
             let mut storage = runtime.storage.take(count);
-            let mut playback = match Playback::compile(
-                world,
-                clip,
-                bindings,
-                lease,
-                runtime.sequence,
-                &mut storage,
-            ) {
-                Ok(playback) => playback,
-                Err(error) => {
-                    runtime.storage.restore(storage);
-                    return Err(error);
-                }
-            };
+            let mut playback =
+                match Playback::compile(world, clip, bindings, runtime.sequence, &mut storage) {
+                    Ok(playback) => playback,
+                    Err(error) => {
+                        runtime.storage.restore(storage);
+                        return Err(error);
+                    }
+                };
             let admission = (|| {
                 preview::check_conflicts(world, &playback)?;
                 let is_sequence =
@@ -95,11 +76,9 @@ pub(crate) fn play(
                     return Err(error);
                 }
             };
-            Arc::get_mut(&mut playback.lease)
-                .expect("an unpublished playback exclusively owns its lease")
-                .publish_id(id);
+            let tween_id = TweenId::new(runtime.session, id);
+            playback.id = tween_id;
             playback.set_output_owners();
-            let lease = playback.lease.clone();
             runtime.live_nodes += playback.nodes.len();
             runtime.live_sequences += u32::from(is_sequence);
             runtime.live_writes += playback.write_capacity();
@@ -121,7 +100,7 @@ pub(crate) fn play(
                 .expect("admission checked arena space before publishing");
             debug_assert_eq!(allocated, id);
             runtime.sequence = next_sequence;
-            Ok(TweenHandle { lease: Some(lease) })
+            Ok(TweenHandle::new(tween_id))
         })
         .ok_or(TweenError::MissingBinding)?
 }

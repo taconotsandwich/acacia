@@ -1,4 +1,7 @@
-use crate::{handle::tests::settled, *};
+use crate::{
+    handle::{PlaybackLease, tests::settled},
+    *,
+};
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use glam::Vec3;
 use std::{
@@ -9,19 +12,17 @@ use std::{
 };
 
 struct InterruptOnWake {
-    handle: TweenHandle,
+    lease: Arc<PlaybackLease>,
     terminal: bool,
 }
 impl Wake for InterruptOnWake {
     fn wake(self: Arc<Self>) {
         if self.terminal {
-            self.handle
-                .lease
-                .as_ref()
-                .unwrap()
-                .terminate(TweenOutcome::SessionReset);
+            self.lease.terminate(TweenOutcome::SessionReset);
         } else {
-            self.handle.request_cancel();
+            self.lease
+                .cancel_requested
+                .store(true, std::sync::atomic::Ordering::Release);
         }
     }
 }
@@ -60,7 +61,9 @@ fn an_owners_retirement_waker_interrupts_the_remaining_claims() {
         .play(&mut world)
         .unwrap();
         let waker = Waker::from(Arc::new(InterruptOnWake {
-            handle: incoming.clone(),
+            lease: runtime::observe(&mut world, incoming.id())
+                .unwrap()
+                .unwrap(),
             terminal,
         }));
         let mut wait = first.wait_async(&mut world, None).unwrap();
@@ -126,7 +129,9 @@ fn between_phase_interruptions_precede_claims_and_preserve_existing_owners() {
                 .play(&mut world)
                 .unwrap();
             let waker = Waker::from(Arc::new(InterruptOnWake {
-                handle: incoming.clone(),
+                lease: runtime::observe(&mut world, incoming.id())
+                    .unwrap()
+                    .unwrap(),
                 terminal,
             }));
             let mut wait = trigger.wait_async(&mut world, None).unwrap();

@@ -10,7 +10,7 @@ use super::{
     playback::{NodeContent, Playback},
     target::ResolvedTarget,
 };
-use crate::{TweenBindings, TweenClip, TweenError, TweenValue, handle::PlaybackLease, id::SlotId};
+use crate::{TweenBindings, TweenClip, TweenError, TweenValue};
 
 pub(crate) struct PreviewLease {
     abandoned: AtomicBool,
@@ -118,20 +118,7 @@ pub(crate) fn begin(
     super::session::ensure_creation_allowed(world)?;
     collect_abandoned(world);
     crate::TweenPlugin::ensure_initialized(world)?;
-    let mut playback = Playback::compile_mode(
-        world,
-        clip,
-        bindings,
-        Arc::new(PlaybackLease::new(
-            0,
-            SlotId::INVALID,
-            clip.duration(),
-            1.,
-            crate::capacity::CallbackBudget::new(0),
-        )),
-        0,
-        true,
-    )?;
+    let mut playback = Playback::compile_mode(world, clip, bindings, 0, true)?;
     check_conflicts(world, &playback)?;
     if world
         .get_resource_mut::<TweenRuntime>()

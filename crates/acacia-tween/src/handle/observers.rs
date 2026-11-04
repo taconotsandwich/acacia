@@ -27,27 +27,34 @@ pub(crate) struct Observers {
     pub failures: Vec<Box<dyn core::any::Any + Send>>,
 }
 
-/// Resolves on retirement, independently of callback dispatch.
+/// Resolves on retirement, independently of callback dispatch. Resolves to
+/// `None` if the playback had already retired when this wait was taken, because
+/// nothing retained its result.
 pub struct TweenWait {
-    pub(super) lease: Arc<PlaybackLease>,
+    pub(super) lease: Option<Arc<PlaybackLease>>,
     pub(super) id: u64,
 }
 
+impl TweenWait {
+    pub(super) fn retired() -> Self {
+        Self { lease: None, id: 0 }
+    }
+}
+
 impl Future for TweenWait {
-    type Output = TweenResult;
+    type Output = Option<TweenResult>;
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         let this = self.get_mut();
+        let Some(lease) = &this.lease else {
+            return Poll::Ready(None);
+        };
         // Registration and retirement both acquire observers before the snapshot,
         // so a waiter cannot miss retirement's transfer of wake ownership.
-        let mut observers = this
-            .lease
-            .observers
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
-        if let Some(result) = this.lease.snapshot().result {
+        let mut observers = lease.observers.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(result) = lease.snapshot().result {
             drop(observers);
-            return Poll::Ready(result);
+            return Poll::Ready(Some(result));
         }
         if let Some((_, waker)) = observers.waiters.iter_mut().find(|(id, _)| *id == this.id) {
             if !waker.will_wake(cx.waker()) {
@@ -62,12 +69,11 @@ impl Future for TweenWait {
 
 impl Drop for TweenWait {
     fn drop(&mut self) {
+        let Some(lease) = &self.lease else {
+            return;
+        };
         let waiter = {
-            let mut observers = self
-                .lease
-                .observers
-                .lock()
-                .unwrap_or_else(|p| p.into_inner());
+            let mut observers = lease.observers.lock().unwrap_or_else(|p| p.into_inner());
             observers
                 .waiters
                 .iter()

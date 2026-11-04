@@ -85,8 +85,8 @@ impl StoragePool {
         {
             return;
         }
-        // Release every target, delegate, curve and restoration value. Retained
-        // handles and queued notifications own leases independently of buffers.
+        // Release every target, delegate, curve and restoration value. Waits and
+        // queued notifications own leases independently of buffers.
         storage.nodes.clear();
         storage.completion_backup.clear();
         storage.activation_order.clear();

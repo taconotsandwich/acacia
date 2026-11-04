@@ -94,7 +94,10 @@ pub unsafe extern "C" fn acacia_tween_definition_play(
         }
         write_world(|world| match clip.play_with(world, &bindings) {
             Ok(handle) => {
-                let lease = handle.lease.expect("successful playback owns a lease");
+                let lease = crate::runtime::observe(world, handle.id())
+                    .ok()
+                    .flatten()
+                    .expect("a playback that was just admitted is live");
                 lease.managed_observer.store(observer, Ordering::Release);
                 // SAFETY: transfers one Arc ownership to the checked output pointer.
                 unsafe {

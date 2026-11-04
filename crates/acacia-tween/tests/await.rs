@@ -106,7 +106,7 @@ fn a_panicking_waker_cannot_strand_another_waiter_or_termination_delivery() {
     assert_eq!(second.calls.load(Ordering::Relaxed), 1);
     assert_eq!(called.load(Ordering::Relaxed), 0);
     assert!(
-        matches!(b.as_mut().poll(&mut Context::from_waker(&second_waker)), Poll::Ready(result) if result.outcome == TweenOutcome::Completed)
+        matches!(b.as_mut().poll(&mut Context::from_waker(&second_waker)), Poll::Ready(Some(result)) if result.outcome == TweenOutcome::Completed)
     );
     assert_eq!(runtime::dispatch(&mut world).len(), 1);
     assert_eq!(called.load(Ordering::Relaxed), 1);
@@ -128,7 +128,7 @@ fn an_already_canceled_token_retires_an_unstarted_playback() {
     )
     .unwrap();
     assert!(
-        matches!(wait.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Ready(result) if result.outcome == TweenOutcome::Canceled)
+        matches!(wait.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Ready(Some(result)) if result.outcome == TweenOutcome::Canceled)
     );
 }
 
@@ -229,7 +229,7 @@ fn every_outcome_readies_waiters_before_user_callback_dispatch() {
         assert_eq!(wakes.calls.load(Ordering::Relaxed), 1);
         assert_eq!(calls.load(Ordering::Relaxed), 0);
         assert!(
-            matches!(wait.as_mut().poll(&mut Context::from_waker(&waker)), Poll::Ready(result) if result.outcome == outcome && result.id == handle.id())
+            matches!(wait.as_mut().poll(&mut Context::from_waker(&waker)), Poll::Ready(Some(result)) if result.outcome == outcome && result.id == handle.id())
         );
         if let Some(world) = &mut world {
             assert!(TweenPlugin::drain_callbacks(world).failures.is_empty());

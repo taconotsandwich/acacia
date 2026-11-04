@@ -6,7 +6,8 @@ use crate::{
     bindings::{ResolvedCallback, TweenBindings},
     clip::{ClipContent, TweenClip},
     error::TweenError,
-    handle::{PlaybackLease, TweenPlaybackState},
+    handle::{PlaybackLease, TweenPlaybackState, TweenSnapshot},
+    id::TweenId,
     lifecycle::TweenOutcome,
     settings::{TweenCycleMode, TweenSettings},
     time::sample_cycles,
@@ -62,7 +63,10 @@ pub(super) struct NodeTime {
 }
 
 pub(super) struct Playback {
-    pub lease: Arc<PlaybackLease>,
+    pub id: TweenId,
+    /// Present once something observes this playback. Unobserved playbacks keep
+    /// their state here and allocate nothing to report it.
+    pub lease: Option<Arc<PlaybackLease>>,
     pub marker_reservations: Option<crate::capacity::CallbackReservation>,
     pub(super) completion_backup: Vec<(u64, f64, f64)>,
     pub nodes: Vec<Node>,
@@ -89,18 +93,16 @@ impl Playback {
         world: &World,
         clip: &TweenClip,
         bindings: &TweenBindings,
-        lease: Arc<PlaybackLease>,
         sequence: u64,
         storage: &mut super::storage::Storage,
     ) -> Result<Self, TweenError> {
-        Self::compile_storage(world, clip, bindings, lease, sequence, false, storage)
+        Self::compile_storage(world, clip, bindings, sequence, false, storage)
     }
 
     pub(super) fn compile_mode(
         world: &World,
         clip: &TweenClip,
         bindings: &TweenBindings,
-        lease: Arc<PlaybackLease>,
         sequence: u64,
         preview: bool,
     ) -> Result<Self, TweenError> {
@@ -108,19 +110,16 @@ impl Playback {
             world,
             clip,
             bindings,
-            lease,
             sequence,
             preview,
             &mut Default::default(),
         )
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn compile_storage(
         world: &World,
         clip: &TweenClip,
         bindings: &TweenBindings,
-        lease: Arc<PlaybackLease>,
         sequence: u64,
         preview: bool,
         storage: &mut super::storage::Storage,
@@ -157,7 +156,8 @@ impl Playback {
             }));
         }
         let mut playback = Self {
-            lease,
+            id: TweenId::INVALID,
+            lease: None,
             marker_reservations: None,
             completion_backup: std::mem::take(completion_backup),
             nodes: std::mem::take(nodes),
@@ -214,8 +214,8 @@ impl Playback {
                 ..
             } = &mut node.content
             {
-                target.set_output_owner(self.lease.identity());
-                restore_target.set_output_owner(self.lease.identity());
+                target.set_output_owner(self.id);
+                restore_target.set_output_owner(self.id);
             }
         }
     }
@@ -287,16 +287,30 @@ impl Playback {
     }
 
     pub(super) fn interruption(&self) -> Option<TweenOutcome> {
-        self.lease
+        let lease = self.lease.as_ref()?;
+        lease
             .snapshot()
             .result
             .map(|result| result.outcome)
             .or_else(|| {
-                self.lease
+                lease
                     .cancel_requested
                     .load(std::sync::atomic::Ordering::Acquire)
                     .then_some(TweenOutcome::Canceled)
             })
+    }
+
+    /// The lease observers share, created the first time something asks for it.
+    pub(super) fn observe(
+        &mut self,
+        callback_budget: &Arc<crate::capacity::CallbackBudget>,
+    ) -> Arc<PlaybackLease> {
+        if let Some(lease) = &self.lease {
+            return lease.clone();
+        }
+        let lease = Arc::new(PlaybackLease::new(self.snapshot(), callback_budget.clone()));
+        self.lease = Some(lease.clone());
+        lease
     }
 
     pub(super) fn completion_duration(&mut self) -> f64 {
@@ -434,33 +448,38 @@ impl Playback {
         Ok(complete)
     }
 
-    pub fn update_snapshot(&self) {
-        let mut snapshot = self.lease.snapshot();
-        snapshot.elapsed = self.elapsed;
-        snapshot.duration = self.duration();
-        snapshot.progress = if snapshot.duration == 0.0 {
-            f64::from(self.started)
-        } else if snapshot.duration.is_finite() {
-            (self.elapsed / snapshot.duration).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        snapshot.state = if self.paused {
-            TweenPlaybackState::Paused
-        } else if !self.started {
-            TweenPlaybackState::Pending
-        } else if self.elapsed < self.nodes[0].settings.delay {
-            TweenPlaybackState::Delayed
-        } else {
-            TweenPlaybackState::Playing
-        };
-        snapshot.time_scale = self.time_scale;
+    /// This playback's state, computed on demand so unobserved roots pay nothing
+    /// for it on each tick.
+    pub fn snapshot(&self) -> TweenSnapshot {
+        let duration = self.duration();
         let root = &self.nodes[0];
-        if !self.started || self.elapsed < root.settings.delay {
-            snapshot.completed_cycles = 0;
-            snapshot.cycle_progress = 0.;
-            snapshot.is_reversing = false;
-        } else {
+        let mut snapshot = TweenSnapshot {
+            id: self.id,
+            state: if self.paused {
+                TweenPlaybackState::Paused
+            } else if !self.started {
+                TweenPlaybackState::Pending
+            } else if self.elapsed < root.settings.delay {
+                TweenPlaybackState::Delayed
+            } else {
+                TweenPlaybackState::Playing
+            },
+            elapsed: self.elapsed,
+            duration,
+            progress: if duration == 0.0 {
+                f64::from(self.started)
+            } else if duration.is_finite() {
+                (self.elapsed / duration).clamp(0.0, 1.0)
+            } else {
+                0.0
+            },
+            cycle_progress: 0.,
+            is_reversing: false,
+            completed_cycles: 0,
+            time_scale: self.time_scale,
+            result: None,
+        };
+        if self.started && self.elapsed >= root.settings.delay {
             let cycle = sample_cycles(
                 self.elapsed - root.settings.delay,
                 root.duration,
@@ -474,13 +493,29 @@ impl Playback {
                     TweenCycleMode::Yoyo | TweenCycleMode::Rewind
                 );
         }
-        self.lease.store(snapshot);
+        snapshot
+    }
+
+    /// The state observers should see, which can already hold a result from a
+    /// retirement that happened outside the world.
+    pub fn current_snapshot(&self) -> TweenSnapshot {
+        self.lease
+            .as_ref()
+            .map_or_else(|| self.snapshot(), |lease| lease.snapshot())
+    }
+
+    pub fn update_snapshot(&self) {
+        if let Some(lease) = &self.lease {
+            lease.store(self.snapshot());
+        }
     }
 }
 
 impl Drop for Playback {
     fn drop(&mut self) {
-        self.lease.terminate(TweenOutcome::SessionReset);
+        if let Some(lease) = &self.lease {
+            lease.terminate(TweenOutcome::SessionReset);
+        }
     }
 }
 

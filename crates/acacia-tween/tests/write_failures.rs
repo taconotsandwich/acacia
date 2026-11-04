@@ -87,7 +87,7 @@ fn staged_failure_bursts_preserve_healthy_writes_and_recycled_roots() {
     );
     for (handle, _) in &failed {
         assert_eq!(
-            reported_outcome(&mut world, &handle),
+            reported_outcome(&mut world, handle),
             TweenOutcome::BindingInvalidated
         );
     }
@@ -103,9 +103,9 @@ fn staged_failure_bursts_preserve_healthy_writes_and_recycled_roots() {
     advance(&mut world, 10.);
     for (next, (old, _)) in replayed.iter().zip(&failed) {
         assert_ne!(next.id(), old.id());
-        assert_eq!(reported_outcome(&mut world, &next), TweenOutcome::Completed);
+        assert_eq!(reported_outcome(&mut world, next), TweenOutcome::Completed);
         assert_eq!(
-            reported_outcome(&mut world, &old),
+            reported_outcome(&mut world, old),
             TweenOutcome::BindingInvalidated
         );
     }

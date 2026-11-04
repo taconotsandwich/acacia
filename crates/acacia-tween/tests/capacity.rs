@@ -107,7 +107,8 @@ fn root_node_and_registration_limits_are_independent_and_reusable() {
     );
     root.kill(&mut world).unwrap();
     sequence.kill(&mut world).unwrap();
-    assert_eq!(TweenPlugin::get_statistics(&world).pending_notifications, 3);
+    // Only the marker's release: neither root was observed.
+    assert_eq!(TweenPlugin::get_statistics(&world).pending_notifications, 1);
     TweenPlugin::drain_callbacks(&mut world);
     assert_eq!(
         TweenPlugin::get_statistics(&world),
@@ -201,7 +202,7 @@ fn notification_overflow_is_atomic_and_cleanup_remains_available() {
     );
     assert_eq!(handle.get_snapshot(&world).unwrap(), at_three);
     handle.kill(&mut world).unwrap();
-    assert_eq!(TweenPlugin::get_statistics(&world).pending_notifications, 5);
+    assert_eq!(TweenPlugin::get_statistics(&world).pending_notifications, 4);
     let report = TweenPlugin::drain_callbacks(&mut world);
     assert_eq!((report.invoked, report.released), (3, 1));
     assert_eq!(calls.load(Ordering::Relaxed), 3);
@@ -319,7 +320,7 @@ fn failed_forced_completion_restores_infinite_settings_and_marker_cursor() {
     TweenPlugin::advance_manual(&mut world, 0.125).unwrap();
     assert!(handle.get_snapshot(&world).unwrap().duration.is_infinite());
     handle.kill(&mut world).unwrap();
-    assert_eq!(TweenPlugin::get_statistics(&world).pending_notifications, 5);
+    assert_eq!(TweenPlugin::get_statistics(&world).pending_notifications, 4);
     TweenPlugin::drain_callbacks(&mut world);
     assert_eq!(
         TweenPlugin::get_statistics(&world),

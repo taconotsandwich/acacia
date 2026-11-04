@@ -34,7 +34,7 @@ fn sample<T: TweenType>(
     let Ok(handle) = clip.play(world) else {
         return false;
     };
-    let valid = handle.seek(world, f64::from(t)).is_ok() && handle.is_active(&world);
+    let valid = handle.seek(world, f64::from(t)).is_ok() && handle.is_active(world);
     handle.kill(world).unwrap();
     valid
 }

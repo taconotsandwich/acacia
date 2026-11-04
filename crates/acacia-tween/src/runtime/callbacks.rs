@@ -127,7 +127,7 @@ impl Playback {
             }
             for _ in 0..node.settings.repeat.legs {
                 if let NodeContent::Callback(callback) = &node.content {
-                    output.emit(offset, self.sequence, self.lease.identity(), callback)?;
+                    output.emit(offset, self.sequence, self.id, callback)?;
                 }
                 for &child in node.children.iter() {
                     self.collect_node(child, 0.0, 0.0, true, factor, offset, output)?;

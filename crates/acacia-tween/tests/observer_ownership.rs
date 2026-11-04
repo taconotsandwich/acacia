@@ -71,7 +71,8 @@ fn world_destruction_releases_active_and_queued_observers_even_with_retained_han
         assert_eq!(Arc::strong_count(&witness), 3);
         drop(world);
         assert_eq!(Arc::strong_count(&witness), 1, "{outcome:?}");
-        let Poll::Ready(result) = Pin::new(&mut wait).poll(&mut Context::from_waker(Waker::noop()))
+        let Poll::Ready(Some(result)) =
+            Pin::new(&mut wait).poll(&mut Context::from_waker(Waker::noop()))
         else {
             panic!("world destruction settles every wait");
         };

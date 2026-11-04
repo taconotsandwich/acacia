@@ -76,7 +76,11 @@ impl TweenRuntime {
                 .iter()
                 .filter(|node| matches!(node.content, NodeContent::Callback(_)))
                 .count();
-        let result = playback.lease.terminate(outcome);
+        // A retirement that won outside the world decides the reported outcome.
+        let outcome = playback
+            .lease
+            .as_ref()
+            .map_or(outcome, |lease| lease.terminate(outcome).outcome);
         let entity = playback
             .nodes
             .iter()
@@ -85,24 +89,26 @@ impl TweenRuntime {
                 _ => None,
             })
             .unwrap_or(Entity::PLACEHOLDER);
-        if result.outcome == TweenOutcome::Completed {
+        if outcome == TweenOutcome::Completed {
             world.register_event::<TweenCompleted>();
             world.send_event(TweenCompleted {
-                tween_id: result.id,
+                tween_id: playback.id,
                 entity,
                 callback_id: 0,
             });
         }
         world.register_event::<TweenTerminated>();
         world.send_event(TweenTerminated {
-            tween_id: result.id,
+            tween_id: playback.id,
             entity,
-            outcome: result.outcome,
+            outcome,
         });
-        self.endings.push(Notification::Termination {
-            lease: playback.lease.clone(),
-            suppress_completion: false,
-        });
+        if let Some(lease) = &playback.lease {
+            self.endings.push(Notification::Termination {
+                lease: lease.clone(),
+                suppress_completion: false,
+            });
+        }
         self.release_outputs(&mut playback);
         for node in &playback.nodes {
             if let NodeContent::Callback(callback) = &node.content {

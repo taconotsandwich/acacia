@@ -150,7 +150,7 @@ fn raw_runtime_replacement_does_not_charge_the_new_instance_for_old_dispatch() {
         let report = TweenPlugin::drain_callbacks(&mut world);
         assert!(report.failures.is_empty());
         assert_eq!(calls.load(Ordering::Relaxed), 0);
-        assert_eq!(TweenPlugin::get_statistics(&world).pending_notifications, 3);
+        assert_eq!(TweenPlugin::get_statistics(&world).pending_notifications, 2);
         let report = TweenPlugin::drain_callbacks(&mut world);
         assert!(report.failures.is_empty());
         assert_eq!(calls.load(Ordering::Relaxed), 1);

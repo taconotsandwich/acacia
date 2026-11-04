@@ -1,6 +1,6 @@
 use std::sync::{
     Arc, Mutex,
-    atomic::{AtomicBool, AtomicU64, Ordering},
+    atomic::{AtomicBool, AtomicU64},
 };
 
 mod cancellation;
@@ -85,31 +85,17 @@ pub(crate) struct PlaybackLease {
 
 impl PlaybackLease {
     pub fn new(
-        session: u64,
-        id: SlotId,
-        duration: f64,
-        time_scale: f64,
+        snapshot: TweenSnapshot,
         callback_budget: Arc<crate::capacity::CallbackBudget>,
     ) -> Self {
         Self {
-            session,
-            id,
+            session: snapshot.id.session,
+            id: snapshot.id.slot,
             observers: Mutex::new(Observers::default()),
             cancel_requested: AtomicBool::new(false),
             managed_observer: AtomicU64::new(0),
             callback_budget,
-            snapshot: Mutex::new(TweenSnapshot {
-                id: TweenId::new(session, id),
-                state: TweenPlaybackState::Pending,
-                elapsed: 0.0,
-                duration,
-                progress: 0.0,
-                cycle_progress: 0.0,
-                is_reversing: false,
-                completed_cycles: 0,
-                time_scale,
-                result: None,
-            }),
+            snapshot: Mutex::new(snapshot),
         }
     }
 
@@ -117,13 +103,36 @@ impl PlaybackLease {
         TweenId::new(self.session, self.id)
     }
 
-    pub(crate) fn publish_id(&mut self, id: SlotId) {
-        self.id = id;
-        let identity = self.identity();
-        self.snapshot
-            .get_mut()
-            .unwrap_or_else(|p| p.into_inner())
-            .id = identity;
+    pub(crate) fn wait(
+        self: &Arc<Self>,
+        cancellation: Option<&TweenCancellationToken>,
+    ) -> Result<TweenWait, TweenError> {
+        let id = {
+            let mut observers = self.observers.lock().unwrap_or_else(|p| p.into_inner());
+            observers.next_waiter = observers
+                .next_waiter
+                .checked_add(1)
+                .ok_or(TweenError::CapacityExceeded)?;
+            // Tokens belong to playback, including after a particular future
+            // is dropped. One subscription per token avoids accumulating work
+            // when callers repeatedly obtain a wait for the same playback.
+            if self.snapshot().result.is_none() {
+                if let Some(token) = cancellation {
+                    if let hashbrown::hash_map::Entry::Vacant(entry) =
+                        observers.cancellations.entry(token.identity())
+                    {
+                        if let Some(subscription) = token.register(self)? {
+                            entry.insert(subscription);
+                        }
+                    }
+                }
+            }
+            observers.next_waiter
+        };
+        Ok(TweenWait {
+            lease: Some(self.clone()),
+            id,
+        })
     }
 
     pub fn snapshot(&self) -> TweenSnapshot {
@@ -232,62 +241,46 @@ impl PlaybackLease {
     }
 }
 
-/// One playback, retaining its terminal snapshot after the native slot is reused.
-#[derive(Clone, Default)]
+/// Identity and controls for one playback. A handle holds no playback state:
+/// queries read the live playback and report nothing once it has retired. To
+/// learn how a playback ended, take a wait or register an observer while it is
+/// live, or read its `TweenTerminated` event.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct TweenHandle {
-    pub(crate) lease: Option<Arc<PlaybackLease>>,
+    id: TweenId,
 }
 
 impl TweenHandle {
-    pub fn id(&self) -> TweenId {
-        self.lease
-            .as_ref()
-            .map_or(TweenId::INVALID, |lease| lease.identity())
+    pub(crate) fn new(id: TweenId) -> Self {
+        Self { id }
     }
 
-    pub fn request_cancel(&self) {
-        if let Some(lease) = &self.lease {
-            lease.cancel_requested.store(true, Ordering::Release);
+    pub fn id(&self) -> TweenId {
+        self.id
+    }
+
+    /// Resolves when this playback retires, or at once to `None` when it has
+    /// already retired, because nothing retained its result.
+    pub fn wait_async(
+        &self,
+        world: &mut World,
+        cancellation: Option<&TweenCancellationToken>,
+    ) -> Result<TweenWait, TweenError> {
+        match crate::runtime::observe(world, self.id)? {
+            Some(lease) => lease.wait(cancellation),
+            None => Ok(TweenWait::retired()),
         }
     }
 
-    pub fn wait_async(
-        &self,
-        _world: &mut World,
-        cancellation: Option<&TweenCancellationToken>,
-    ) -> Result<TweenWait, TweenError> {
-        let lease = self.lease.clone().ok_or(TweenError::InvalidHandle)?;
-        let id = {
-            let mut observers = lease.observers.lock().unwrap_or_else(|p| p.into_inner());
-            observers.next_waiter = observers
-                .next_waiter
-                .checked_add(1)
-                .ok_or(TweenError::CapacityExceeded)?;
-            // Tokens belong to playback, including after a particular future
-            // is dropped. One subscription per token avoids accumulating work
-            // when callers repeatedly obtain a wait for the same playback.
-            if lease.snapshot().result.is_none() {
-                if let Some(token) = cancellation {
-                    if let hashbrown::hash_map::Entry::Vacant(entry) =
-                        observers.cancellations.entry(token.identity())
-                    {
-                        if let Some(subscription) = token.register(&lease)? {
-                            entry.insert(subscription);
-                        }
-                    }
-                }
-            }
-            observers.next_waiter
-        };
-        Ok(TweenWait { lease, id })
-    }
-
+    /// Runs `callback` if this playback completes. Ignored once it has retired.
     pub fn on_complete(
         &self,
-        _world: &mut World,
+        world: &mut World,
         callback: impl Fn(&mut World) + Send + Sync + 'static,
     ) -> Result<&Self, TweenError> {
-        let lease = self.lease.as_ref().ok_or(TweenError::InvalidHandle)?;
+        let Some(lease) = crate::runtime::observe(world, self.id)? else {
+            return Ok(self);
+        };
         let mut observers = lease.observers.lock().unwrap_or_else(|p| p.into_inner());
         if !observers.delivered {
             if observers.complete.is_none() {
@@ -300,12 +293,15 @@ impl TweenHandle {
         Ok(self)
     }
 
+    /// Runs `callback` when this playback retires. Ignored once it has retired.
     pub fn on_terminated(
         &self,
-        _world: &mut World,
+        world: &mut World,
         callback: impl Fn(&mut World, TweenResult) + Send + Sync + 'static,
     ) -> Result<&Self, TweenError> {
-        let lease = self.lease.as_ref().ok_or(TweenError::InvalidHandle)?;
+        let Some(lease) = crate::runtime::observe(world, self.id)? else {
+            return Ok(self);
+        };
         let mut observers = lease.observers.lock().unwrap_or_else(|p| p.into_inner());
         if !observers.delivered {
             if observers.terminated.is_none() {
@@ -318,14 +314,13 @@ impl TweenHandle {
         Ok(self)
     }
 
-    pub fn is_active(&self, _world: &World) -> bool {
-        self.lease
-            .as_ref()
-            .is_some_and(|lease| lease.snapshot().result.is_none())
+    pub fn is_active(&self, world: &World) -> bool {
+        crate::runtime::is_active(world, self.id)
     }
 
-    pub fn get_snapshot(&self, _world: &World) -> Option<TweenSnapshot> {
-        self.lease.as_ref().map(|lease| lease.snapshot())
+    /// The live playback's state, or `None` once it has retired.
+    pub fn get_snapshot(&self, world: &World) -> Option<TweenSnapshot> {
+        crate::runtime::snapshot(world, self.id)
     }
 
     pub fn pause(&self, world: &mut World) -> Result<(), TweenError> {
@@ -365,14 +360,16 @@ impl TweenHandle {
         if !progress.is_finite() || !(0.0..=1.0).contains(&progress) {
             return Err(TweenError::InvalidTime);
         }
-        let duration = self
-            .get_snapshot(world)
-            .ok_or(TweenError::InvalidHandle)?
-            .duration;
-        if !duration.is_finite() {
+        if !self.id.is_valid() {
+            return Err(TweenError::InvalidHandle);
+        }
+        let Some(snapshot) = self.get_snapshot(world) else {
+            return Ok(());
+        };
+        if !snapshot.duration.is_finite() {
             return Err(TweenError::InvalidTime);
         }
-        self.seek(world, duration * progress)
+        self.seek(world, snapshot.duration * progress)
     }
 
     pub fn set_time_scale(&self, world: &mut World, time_scale: f32) -> Result<(), TweenError> {
@@ -381,22 +378,3 @@ impl TweenHandle {
         crate::runtime::control(world, self, crate::runtime::Control::TimeScale(time_scale))
     }
 }
-
-impl core::fmt::Debug for TweenHandle {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("TweenHandle")
-            .field("id", &self.id())
-            .finish()
-    }
-}
-
-impl PartialEq for TweenHandle {
-    fn eq(&self, other: &Self) -> bool {
-        match (&self.lease, &other.lease) {
-            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
-            (None, None) => true,
-            _ => false,
-        }
-    }
-}
-impl Eq for TweenHandle {}

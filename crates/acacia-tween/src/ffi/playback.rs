@@ -105,7 +105,10 @@ pub unsafe extern "C" fn acacia_tween_clip_play(
         write_world(|world| {
             match clip.play(world) {
                 Ok(handle) => {
-                    let lease = handle.lease.expect("successful playback owns a lease");
+                    let lease = runtime::observe(world, handle.id())
+                        .ok()
+                        .flatten()
+                        .expect("a playback that was just admitted is live");
                     lease.managed_observer.store(observer, Ordering::Release);
                     // SAFETY: writable output checked above; into_raw transfers one Arc reference.
                     unsafe {
@@ -223,7 +226,7 @@ pub unsafe extern "C" fn acacia_tween_lease_control(
             }
             _ => return StatusCode::InvalidArgument,
         };
-        let handle = TweenHandle { lease: Some(lease) };
+        let handle = TweenHandle::new(lease.identity());
         write_world(|world| {
             runtime::control(world, &handle, control).map_or_else(status, |()| StatusCode::Ok)
         })

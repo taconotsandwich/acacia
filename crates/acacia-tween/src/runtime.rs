@@ -6,8 +6,8 @@ use acacia_ecs::{Resource, world::World};
 use crate::{
     arena::Arena,
     error::TweenError,
-    handle::TweenHandle,
-    id::SlotId,
+    handle::{PlaybackLease, TweenHandle},
+    id::{SlotId, TweenId},
     lifecycle::TweenOutcome,
     settings::{TweenClock, TweenUpdatePhase},
 };
@@ -89,8 +89,10 @@ impl Resource for TweenRuntime {}
 impl Drop for TweenRuntime {
     fn drop(&mut self) {
         for (_, playback) in self.playbacks.iter_mut() {
-            playback.lease.terminate(TweenOutcome::SessionReset);
-            playback.lease.abandon_observers();
+            if let Some(lease) = &playback.lease {
+                lease.terminate(TweenOutcome::SessionReset);
+                lease.abandon_observers();
+            }
         }
         for notification in self
             .callbacks
@@ -153,7 +155,15 @@ impl TweenRuntime {
     pub(crate) fn snapshots(&self) -> impl ExactSizeIterator<Item = crate::TweenSnapshot> + '_ {
         self.playbacks
             .iter()
-            .map(|(_, playback)| playback.lease.snapshot())
+            .map(|(_, playback)| playback.current_snapshot())
+    }
+
+    /// The live playback an identity names. Retired slots and earlier sessions
+    /// name nothing, and a saturated slot retires rather than reviving old IDs.
+    fn live(&self, id: TweenId) -> Option<&Playback> {
+        (self.session == id.session)
+            .then(|| self.playbacks.get(id.slot))
+            .flatten()
     }
 
     pub fn capacity(&self) -> usize {
@@ -438,24 +448,62 @@ fn retire_session(world: &mut World) {
     });
 }
 
+/// The lease for a live playback, created on first use. `None` once it has
+/// retired, which is an ordinary answer rather than an error.
+pub(crate) fn observe(
+    world: &mut World,
+    id: TweenId,
+) -> Result<Option<Arc<PlaybackLease>>, TweenError> {
+    if !id.is_valid() {
+        return Err(TweenError::InvalidHandle);
+    }
+    let Some(runtime) = world.get_resource_mut::<TweenRuntime>() else {
+        return Ok(None);
+    };
+    if runtime.session != id.session {
+        return Ok(None);
+    }
+    let budget = runtime.callback_budget.clone();
+    Ok(runtime
+        .playbacks
+        .get_mut(id.slot)
+        .map(|playback| playback.observe(&budget)))
+}
+
+pub(crate) fn is_active(world: &World, id: TweenId) -> bool {
+    snapshot(world, id).is_some_and(|snapshot| snapshot.result.is_none())
+}
+
+pub(crate) fn snapshot(world: &World, id: TweenId) -> Option<crate::TweenSnapshot> {
+    world
+        .get_resource::<TweenRuntime>()?
+        .live(id)
+        .map(Playback::current_snapshot)
+}
+
 pub(crate) fn control(
     world: &mut World,
     handle: &TweenHandle,
     control: Control,
 ) -> Result<(), TweenError> {
-    let lease = handle.lease.as_ref().ok_or(TweenError::InvalidHandle)?;
-    if lease.snapshot().result.is_some() {
-        return Ok(());
+    let id = handle.id();
+    if !id.is_valid() {
+        return Err(TweenError::InvalidHandle);
     }
+    let slot = id.slot;
     world
         .resource_scope::<TweenRuntime, _>(|world, runtime| {
-            if runtime.session != lease.session {
-                return Err(TweenError::InvalidHandle);
+            // A retired playback has nothing left to control.
+            if runtime
+                .live(id)
+                .is_none_or(|playback| playback.current_snapshot().result.is_some())
+            {
+                return Ok(());
             }
             if matches!(control, Control::Seek(_) | Control::Complete) {
                 let outputs = runtime
                     .playbacks
-                    .get(lease.id)
+                    .get(slot)
                     .ok_or(TweenError::InvalidHandle)?
                     .new_outputs(world);
                 runtime.require_output_space(world, outputs)?;
@@ -463,24 +511,22 @@ pub(crate) fn control(
             let marker_budget = runtime.marker_budget(world);
             let playback = runtime
                 .playbacks
-                .get_mut(lease.id)
+                .get_mut(slot)
                 .ok_or(TweenError::InvalidHandle)?;
-            let original_duration = playback.duration();
-            let completing = matches!(&control, Control::Complete);
             let through = match control {
                 Control::Seek(seconds) => Some(seconds),
                 Control::Complete => Some(playback.prepare_completion(marker_budget)?),
                 _ => None,
             };
             if let Some(through) = through {
-                if !runtime.claim(world, lease.id, through, None) {
+                if !runtime.claim(world, slot, through, None) {
                     runtime.flush_endings();
                     return Ok(());
                 }
             }
             let playback = runtime
                 .playbacks
-                .get_mut(lease.id)
+                .get_mut(slot)
                 .ok_or(TweenError::InvalidHandle)?;
             let outcome = match control {
                 Control::Pause => {
@@ -531,16 +577,11 @@ pub(crate) fn control(
                 }
             };
             playback.update_snapshot();
-            if completing {
-                let mut snapshot = lease.snapshot();
-                snapshot.duration = original_duration;
-                lease.store(snapshot);
-            }
             if let Some(outcome) = outcome {
-                runtime.retire(world, lease.id, outcome);
+                runtime.retire(world, slot, outcome);
             }
             runtime.flush_endings();
             Ok(())
         })
-        .ok_or(TweenError::InvalidHandle)?
+        .unwrap_or(Ok(()))
 }

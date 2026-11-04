@@ -98,7 +98,7 @@ impl Traversal<'_, '_> {
                             0.
                         },
                         self.playback.sequence,
-                        self.playback.lease.identity(),
+                        self.playback.id,
                         callback,
                     )?;
                 }

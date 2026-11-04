@@ -21,20 +21,26 @@ const OUTCOMES: [TweenOutcome; 8] = [
 /// The result a wait resolved to. Panics if its playback has not retired.
 pub(crate) fn settled(wait: &mut TweenWait) -> TweenResult {
     match Pin::new(wait).poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(result) => result,
+        Poll::Ready(Some(result)) => result,
+        Poll::Ready(None) => panic!("this wait was taken after its playback retired"),
         Poll::Pending => panic!("this playback has not retired"),
     }
 }
 
 fn lease() -> Arc<PlaybackLease> {
     Arc::new(PlaybackLease::new(
-        1,
-        SlotId {
-            index: 0,
-            generation: 1,
+        TweenSnapshot {
+            id: TweenId::new(
+                1,
+                SlotId {
+                    index: 0,
+                    generation: 1,
+                },
+            ),
+            state: TweenPlaybackState::Pending,
+            duration: 2.,
+            ..Default::default()
         },
-        2.,
-        1.,
         CallbackBudget::new(4),
     ))
 }
@@ -55,11 +61,7 @@ fn progressed(mut snapshot: TweenSnapshot, state: TweenPlaybackState) -> TweenSn
 fn in_flight_snapshot_store_cannot_overwrite_a_terminal_result() {
     for outcome in OUTCOMES {
         let lease = lease();
-        let handle = TweenHandle {
-            lease: Some(lease.clone()),
-        };
-        let mut world = acacia_ecs::World::new();
-        let mut wait = handle.wait_async(&mut world, None).unwrap();
+        let mut wait = lease.wait(None).unwrap();
         let mut context = Context::from_waker(Waker::noop());
         assert_eq!(Pin::new(&mut wait).poll(&mut context), Poll::Pending);
         let read = Barrier::new(2);
@@ -77,14 +79,14 @@ fn in_flight_snapshot_store_cannot_overwrite_a_terminal_result() {
             let ready = Pin::new(&mut wait).poll(&mut context);
             retired.wait();
             assert_eq!(terminal.result, Some(result));
-            assert_eq!(ready, Poll::Ready(result));
+            assert_eq!(ready, Poll::Ready(Some(result)));
             terminal
         });
         assert_eq!(lease.snapshot(), terminal, "{outcome:?}");
         assert_eq!(terminal.state, TweenPlaybackState::Terminated);
         assert_eq!(
             Pin::new(&mut wait).poll(&mut context),
-            Poll::Ready(terminal.result.unwrap())
+            Poll::Ready(terminal.result)
         );
     }
 }

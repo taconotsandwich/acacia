@@ -297,7 +297,7 @@ fn retirement_notifies_waiters_before_dispatch_and_isolates_observer_panics() {
     )
     .unwrap();
     assert!(
-        matches!(wait.as_mut().poll(&mut context), Poll::Ready(result) if result.outcome == TweenOutcome::Completed)
+        matches!(wait.as_mut().poll(&mut context), Poll::Ready(Some(result)) if result.outcome == TweenOutcome::Completed)
     );
     assert_eq!(runtime::dispatch(&mut world).len(), 1);
     assert_eq!(*calls.lock().unwrap(), 1);

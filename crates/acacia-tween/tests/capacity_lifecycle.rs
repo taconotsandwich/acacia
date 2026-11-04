@@ -115,11 +115,11 @@ fn rejected_steps_still_retire_canceled_and_invalid_roots() {
             assert_eq!(result, Err(TweenError::CapacityExceeded));
             assert_eq!(blocker.get_snapshot(&world).unwrap(), before);
             for (handle, outcome) in &handles {
-                assert_eq!(reported_outcome(&mut world, &handle), *outcome);
+                assert_eq!(reported_outcome(&mut world, handle), *outcome);
             }
             for (wait, (_, outcome)) in waits.iter_mut().zip(&handles) {
                 assert!(
-                    matches!(wait.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Ready(result) if result.outcome == *outcome)
+                    matches!(wait.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Ready(Some(result)) if result.outcome == *outcome)
                 );
             }
             assert_eq!(

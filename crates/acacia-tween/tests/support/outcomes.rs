@@ -43,7 +43,8 @@ pub fn reported_outcome(world: &mut World, handle: &TweenHandle) -> TweenOutcome
 /// The result a wait resolved to. Panics if its playback has not retired.
 pub fn settled(wait: &mut TweenWait) -> TweenResult {
     match Pin::new(wait).poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(result) => result,
+        Poll::Ready(Some(result)) => result,
+        Poll::Ready(None) => panic!("this wait was taken after its playback retired"),
         Poll::Pending => panic!("this playback has not retired"),
     }
 }

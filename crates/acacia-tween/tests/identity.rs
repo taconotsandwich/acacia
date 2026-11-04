@@ -36,7 +36,8 @@ fn identities_survive_retirement_and_do_not_repeat_across_reuse_reset_or_worlds(
         }
     }
     for (handle, mut wait) in retained {
-        let Poll::Ready(result) = Pin::new(&mut wait).poll(&mut Context::from_waker(Waker::noop()))
+        let Poll::Ready(Some(result)) =
+            Pin::new(&mut wait).poll(&mut Context::from_waker(Waker::noop()))
         else {
             panic!("every retained playback has retired");
         };

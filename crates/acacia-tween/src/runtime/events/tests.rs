@@ -26,7 +26,7 @@ fn a_retirement_notification_does_not_join_an_in_flight_world_write() {
     .play(&mut world)
     .unwrap();
     runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
-    let lease = handle.lease.as_ref().unwrap();
+    let lease = runtime::observe(&mut world, handle.id()).unwrap().unwrap();
     let mut wait = handle.wait_async(&mut world, None).unwrap();
     world
         .resource_scope::<TweenRuntime, _>(|world, runtime| {
@@ -40,7 +40,7 @@ fn a_retirement_notification_does_not_join_an_in_flight_world_write() {
             let terminal = lease.snapshot();
             assert_eq!(
                 Pin::new(&mut wait).poll(&mut Context::from_waker(Waker::noop())),
-                Poll::Ready(terminal.result.unwrap())
+                Poll::Ready(terminal.result)
             );
             assert_eq!(
                 world
@@ -80,7 +80,7 @@ fn retirement_events_waits_and_callbacks_share_the_winning_result() {
             let mut world = World::new();
             TweenPlugin::initialize(&mut world, 4).unwrap();
             let handle = TweenClip::delay(1.).unwrap().play(&mut world).unwrap();
-            let lease = handle.lease.as_ref().unwrap();
+            let lease = runtime::observe(&mut world, handle.id()).unwrap().unwrap();
             let completed = Arc::new(AtomicUsize::new(0));
             let observed = completed.clone();
             handle
@@ -125,7 +125,10 @@ fn retirement_events_waits_and_callbacks_share_the_winning_result() {
             let result = terminal.result.unwrap();
             assert_eq!(result.outcome, winner);
             assert_eq!(result.elapsed, 0.25);
-            assert_eq!(Pin::new(&mut wait).poll(&mut context), Poll::Ready(result));
+            assert_eq!(
+                Pin::new(&mut wait).poll(&mut context),
+                Poll::Ready(Some(result))
+            );
             assert!(terminated.lock().unwrap().is_empty());
             assert_eq!(completed.load(Ordering::Relaxed), 0);
 

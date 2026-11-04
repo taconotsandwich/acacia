@@ -88,7 +88,7 @@ impl TweenSequence {
             return Err(TweenError::InvalidComposition);
         }
         let handle = self.clip.play_with(world, bindings)?;
-        self.playback = Some(handle.clone());
+        self.playback = Some(handle);
         self.started = true;
         Ok(handle)
     }
