@@ -394,8 +394,16 @@ impl Documents {
             return;
         }
         self.settle("a document panel shows", |editor| editor.has(NEXT_PANEL));
-        if !self.has(SOURCE) {
+        for _ in 0..16 {
+            if self.has(SOURCE) {
+                break;
+            }
+            let title = self.shown("audio-doc-title");
             self.click(NEXT_PANEL);
+            self.settle("the next panel shows", |editor| {
+                editor.has(SOURCE)
+                    || editor.has(NEXT_PANEL) && editor.shown("audio-doc-title") != title
+            });
         }
         self.settle("the source panel shows", |editor| {
             !editor.shown(SOURCE).is_empty()
