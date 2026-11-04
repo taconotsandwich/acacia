@@ -5,6 +5,9 @@ use crate::*;
 use acacia_ui::{UiBindingValue, presentation_binding, presentation_visible};
 use acacia_ui_api::UiBindingId;
 
+#[path = "audio_sync/modulators.rs"]
+mod modulators;
+
 const TITLE: &str = "audio-doc-title";
 const DIAGNOSTICS: &str = "audio-doc-diagnostics";
 const UNDO: &str = "audio-doc-undo";

@@ -16,7 +16,7 @@ use super::parameters::{ParameterForm, parameter_line};
 use crate::document::{Diagnostic, merge_document, panels_for};
 use crate::event::EVENT_DATA_TYPE;
 
-const EVENT: &str = "# Footsteps on every surface.\ntype = \"acacia.audio.audioevent\"\nname = \"footstep\"\nbus = \"Music\"\npriority = 128\nmax_instances = 4\nstealing = \"none\"\n\n[instrument]\ntype = \"single\"\nclip = \"project://assets/step.wav\"\n";
+pub(super) const EVENT: &str = "# Footsteps on every surface.\ntype = \"acacia.audio.audioevent\"\nname = \"footstep\"\nbus = \"Music\"\npriority = 128\nmax_instances = 4\nstealing = \"none\"\n\n[instrument]\ntype = \"single\"\nclip = \"project://assets/step.wav\"\n";
 
 const SHAPES: [CurveShape; 5] = [
     CurveShape::Linear,
@@ -26,7 +26,7 @@ const SHAPES: [CurveShape; 5] = [
     CurveShape::Constant,
 ];
 
-fn event() -> AudioEventDefinition {
+pub(super) fn event() -> AudioEventDefinition {
     toml::from_str(EVENT).unwrap()
 }
 
@@ -69,7 +69,8 @@ fn the_panels_follow_the_event_panels_and_precede_the_source() {
     let at = |title: &str| titles.iter().position(|known| *known == title).unwrap();
     assert!(at("General") < at("Parameters"));
     assert!(at("Parameters") < at("Automation"));
-    assert!(at("Automation") < at("Source"));
+    assert!(at("Automation") < at("Modulators"));
+    assert!(at("Modulators") < at("Source"));
 }
 
 #[test]
@@ -554,7 +555,7 @@ fn a_labeled_axis_says_what_its_numbers_stand_for() {
 }
 
 /// Change the event in `source` as a panel's save does, through the document.
-fn merged(source: &str, change: impl FnOnce(&mut AudioEventDefinition)) -> String {
+pub(super) fn merged(source: &str, change: impl FnOnce(&mut AudioEventDefinition)) -> String {
     let read: AudioEventDefinition = toml::from_str(source).unwrap();
     let before = toml::Table::try_from(&read).unwrap();
     let mut changed = read.clone();

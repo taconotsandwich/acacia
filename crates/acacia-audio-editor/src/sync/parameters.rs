@@ -171,7 +171,7 @@ impl ParameterForm {
     }
 }
 
-fn number<T: std::str::FromStr>(field: &str, text: &str) -> Result<T, String> {
+pub(super) fn number<T: std::str::FromStr>(field: &str, text: &str) -> Result<T, String> {
     text.trim()
         .parse()
         .map_err(|_| format!("{field} '{}' is not a usable number.", text.trim()))

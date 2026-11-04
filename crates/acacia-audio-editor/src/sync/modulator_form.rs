@@ -1,0 +1,395 @@
+//! The fields of one modulator as text, and the spelling of its target: what the
+//! panel shows and what it reads back, held to what the runtime accepts.
+
+use std::collections::BTreeMap;
+
+use acacia_audio::{
+    BusId, DspEffectKind, LfoWaveform, MAX_MODULATORS, ModulationCombination, ModulationTarget,
+    Modulator, ModulatorSource, SendTap,
+};
+use acacia_bindgen::audio_bus_gen::AudioBusEntry;
+
+use crate::document::MIXER_SETTINGS_PATH;
+use crate::mixer::MASTER_BUS;
+
+use super::parameters::number;
+
+pub(super) const WAVEFORM: &str = "sync-modulator-waveform";
+pub(super) const FREQUENCY: &str = "sync-modulator-frequency";
+pub(super) const PHASE: &str = "sync-modulator-phase";
+pub(super) const MIN: &str = "sync-modulator-min";
+pub(super) const MAX: &str = "sync-modulator-max";
+pub(super) const ATTACK: &str = "sync-modulator-attack";
+pub(super) const HOLD: &str = "sync-modulator-hold";
+pub(super) const DECAY: &str = "sync-modulator-decay";
+pub(super) const SUSTAIN: &str = "sync-modulator-sustain";
+pub(super) const RELEASE: &str = "sync-modulator-release";
+pub(super) const RATE: &str = "sync-modulator-rate";
+pub(super) const SEED: &str = "sync-modulator-seed";
+pub(super) const KEY_BUS: &str = "sync-modulator-key-bus";
+pub(super) const FLOOR: &str = "sync-modulator-floor";
+pub(super) const CEILING: &str = "sync-modulator-ceiling";
+pub(super) const INVERT: &str = "sync-modulator-invert";
+
+/// Every setting, with the text a new modulator starts from.
+pub(super) const SETTINGS: [(&str, &str); 16] = [
+    (WAVEFORM, "sine"),
+    (FREQUENCY, "1"),
+    (PHASE, "0"),
+    (MIN, "0"),
+    (MAX, "1"),
+    (ATTACK, "0.01"),
+    (HOLD, "0"),
+    (DECAY, "0.1"),
+    (SUSTAIN, "1"),
+    (RELEASE, "0.1"),
+    (RATE, "1"),
+    (SEED, "0"),
+    (KEY_BUS, MASTER_BUS),
+    (FLOOR, "-60"),
+    (CEILING, "0"),
+    (INVERT, "false"),
+];
+
+/// Each source, the settings it takes, and the limits the runtime holds them to.
+pub(super) const SOURCES: [(&str, &[&str], &str); 4] = [
+    (
+        "lfo",
+        &[WAVEFORM, FREQUENCY, PHASE, MIN, MAX],
+        "LFO: frequency above 0 up to 1000 Hz, phase from 0 up to but not 1, min and max within -16 to 16.",
+    ),
+    (
+        "ahdsr",
+        &[ATTACK, HOLD, DECAY, SUSTAIN, RELEASE],
+        "Envelope: times from 0 to 86400 seconds, sustain from 0 to 1.",
+    ),
+    (
+        "random",
+        &[MIN, MAX, RATE, SEED],
+        "Random: rate from 0 to 1000 Hz, where 0 keeps one value; min and max within -16 to 16.",
+    ),
+    (
+        "sidechain",
+        &[KEY_BUS, ATTACK, RELEASE, FLOOR, CEILING, MIN, MAX, INVERT],
+        "Sidechain: times from 0 to 86400 seconds, floor from -120 dB up to the ceiling, ceiling up to 24 dB, min and max within -16 to 16.",
+    ),
+];
+
+pub(super) const WAVEFORMS: [(&str, LfoWaveform); 4] = [
+    ("sine", LfoWaveform::Sine),
+    ("triangle", LfoWaveform::Triangle),
+    ("saw", LfoWaveform::Saw),
+    ("square", LfoWaveform::Square),
+];
+
+pub(super) const COMBINATIONS: [(&str, ModulationCombination); 3] = [
+    ("multiply", ModulationCombination::Multiply),
+    ("add", ModulationCombination::Add),
+    ("replace", ModulationCombination::Replace),
+];
+
+pub(super) const TAPS: [(&str, SendTap); 2] = [
+    ("pre_fader", SendTap::PreFader),
+    ("post_fader", SendTap::PostFader),
+];
+
+/// The implicit root every project has, which the mixer settings do not list.
+pub(super) const MASTER_ID: BusId = BusId(0);
+
+/// The name a table gives `value`.
+pub(super) fn name_of<T: PartialEq + Copy>(table: &[(&'static str, T)], value: T) -> &'static str {
+    table
+        .iter()
+        .find(|(_, known)| *known == value)
+        .map_or("", |(name, _)| name)
+}
+
+/// The value of the name `text`, or a reason that lists the names.
+fn named<T: Copy>(table: &[(&str, T)], what: &str, text: &str) -> Result<T, String> {
+    let text = text.trim();
+    table
+        .iter()
+        .find(|(name, _)| *name == text)
+        .map(|(_, value)| *value)
+        .ok_or_else(|| {
+            let names: Vec<&str> = table.iter().map(|(name, _)| *name).collect();
+            format!("'{text}' is not {what}: use {}.", names.join(", "))
+        })
+}
+
+pub(super) fn bus_text(bus: BusId, buses: &[AudioBusEntry]) -> String {
+    if bus == MASTER_ID {
+        return MASTER_BUS.to_string();
+    }
+    buses
+        .iter()
+        .find(|known| known.id == bus.0)
+        .map_or_else(|| bus.0.to_string(), |known| known.name.clone())
+}
+
+/// A bus by name, or by number for one the project does not declare yet.
+fn parse_bus(text: &str, buses: &[AudioBusEntry]) -> Result<BusId, String> {
+    let text = text.trim();
+    if text == MASTER_BUS {
+        return Ok(MASTER_ID);
+    }
+    if let Some(known) = buses.iter().find(|known| known.name == text) {
+        return Ok(BusId(known.id));
+    }
+    text.parse()
+        .map(BusId)
+        .map_err(|_| format!("There is no bus '{text}' in {MIXER_SETTINGS_PATH}."))
+}
+
+/// A target as the panel's field spells it.
+pub(super) fn target_text(target: &ModulationTarget, buses: &[AudioBusEntry]) -> String {
+    match *target {
+        ModulationTarget::Volume => "volume".into(),
+        ModulationTarget::PlaybackRate => "playback_rate".into(),
+        ModulationTarget::Pan => "pan".into(),
+        ModulationTarget::Transposition { amount } => format!("transposition {amount}"),
+        ModulationTarget::EffectParameter {
+            slot,
+            kind,
+            index,
+            amount,
+        } => format!("effect_param {slot} {} {index} {amount}", kind.name()),
+        ModulationTarget::SendLevel { bus, tap } => {
+            format!(
+                "send_level {} {}",
+                bus_text(bus, buses),
+                name_of(&TAPS, tap)
+            )
+        }
+    }
+}
+
+/// The target the panel's field spells.
+pub(super) fn parse_target(
+    text: &str,
+    buses: &[AudioBusEntry],
+) -> Result<ModulationTarget, String> {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    match words.as_slice() {
+        ["volume"] => Ok(ModulationTarget::Volume),
+        ["playback_rate"] => Ok(ModulationTarget::PlaybackRate),
+        ["pan"] => Ok(ModulationTarget::Pan),
+        ["transposition", amount] => Ok(ModulationTarget::Transposition {
+            amount: number("Amount", amount)?,
+        }),
+        ["effect_param", slot, kind, index, amount] => Ok(ModulationTarget::EffectParameter {
+            slot: number("Slot", slot)?,
+            kind: effect_kind(kind)?,
+            index: number("Parameter index", index)?,
+            amount: number("Amount", amount)?,
+        }),
+        ["send_level", bus @ .., tap] if !bus.is_empty() => Ok(ModulationTarget::SendLevel {
+            bus: parse_bus(&bus.join(" "), buses)?,
+            tap: named(&TAPS, "a send tap", tap)?,
+        }),
+        _ => Err(format!(
+            "'{}' is not a target: use volume, playback_rate, pan, transposition <amount>, effect_param <slot> <effect> <index> <amount> or send_level <bus> <tap>.",
+            text.trim()
+        )),
+    }
+}
+
+fn effect_kind(text: &str) -> Result<DspEffectKind, String> {
+    DspEffectKind::ALL
+        .into_iter()
+        .find(|kind| kind.name() == text)
+        .ok_or_else(|| {
+            let names: Vec<&str> = DspEffectKind::ALL.iter().map(|kind| kind.name()).collect();
+            format!("'{text}' is not an effect: use {}.", names.join(", "))
+        })
+}
+
+/// One modulator as the panel's fields hold it: text, until it is set.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct ModulatorForm {
+    pub(super) target: String,
+    pub(super) combination: String,
+    pub(super) source: String,
+    /// Each setting by its element. A source reads the ones it takes, and the
+    /// others wait in case the source changes back.
+    pub(super) settings: BTreeMap<&'static str, String>,
+}
+
+impl ModulatorForm {
+    pub(super) fn fresh() -> Self {
+        Self {
+            target: "volume".into(),
+            combination: "multiply".into(),
+            source: "lfo".into(),
+            settings: SETTINGS
+                .iter()
+                .map(|(id, text)| (*id, text.to_string()))
+                .collect(),
+        }
+    }
+
+    pub(super) fn of(modulator: &Modulator, buses: &[AudioBusEntry]) -> Self {
+        let (source, settings): (&str, Vec<(&'static str, String)>) = match modulator.source {
+            ModulatorSource::Lfo {
+                waveform,
+                frequency_hz,
+                phase,
+                min,
+                max,
+            } => (
+                "lfo",
+                vec![
+                    (WAVEFORM, name_of(&WAVEFORMS, waveform).to_string()),
+                    (FREQUENCY, frequency_hz.to_string()),
+                    (PHASE, phase.to_string()),
+                    (MIN, min.to_string()),
+                    (MAX, max.to_string()),
+                ],
+            ),
+            ModulatorSource::Ahdsr {
+                attack,
+                hold,
+                decay,
+                sustain,
+                release,
+            } => (
+                "ahdsr",
+                vec![
+                    (ATTACK, attack.to_string()),
+                    (HOLD, hold.to_string()),
+                    (DECAY, decay.to_string()),
+                    (SUSTAIN, sustain.to_string()),
+                    (RELEASE, release.to_string()),
+                ],
+            ),
+            ModulatorSource::Random {
+                min,
+                max,
+                rate_hz,
+                seed,
+            } => (
+                "random",
+                vec![
+                    (MIN, min.to_string()),
+                    (MAX, max.to_string()),
+                    (RATE, rate_hz.to_string()),
+                    (SEED, seed.to_string()),
+                ],
+            ),
+            ModulatorSource::Sidechain {
+                key_bus,
+                attack,
+                release,
+                floor_db,
+                ceiling_db,
+                min,
+                max,
+                invert,
+            } => (
+                "sidechain",
+                vec![
+                    (KEY_BUS, bus_text(key_bus, buses)),
+                    (ATTACK, attack.to_string()),
+                    (RELEASE, release.to_string()),
+                    (FLOOR, floor_db.to_string()),
+                    (CEILING, ceiling_db.to_string()),
+                    (MIN, min.to_string()),
+                    (MAX, max.to_string()),
+                    (INVERT, invert.to_string()),
+                ],
+            ),
+        };
+        let mut form = Self::fresh();
+        form.target = target_text(&modulator.target, buses);
+        form.combination = name_of(&COMBINATIONS, modulator.combination).to_string();
+        form.source = source.to_string();
+        form.settings.extend(settings);
+        form
+    }
+
+    pub(super) fn text(&self, id: &str) -> &str {
+        self.settings.get(id).map_or("", String::as_str)
+    }
+
+    fn source(&self, buses: &[AudioBusEntry]) -> Result<ModulatorSource, String> {
+        match self.source.trim() {
+            "lfo" => Ok(ModulatorSource::Lfo {
+                waveform: named(&WAVEFORMS, "a waveform", self.text(WAVEFORM))?,
+                frequency_hz: number("Frequency", self.text(FREQUENCY))?,
+                phase: number("Phase", self.text(PHASE))?,
+                min: number("Minimum", self.text(MIN))?,
+                max: number("Maximum", self.text(MAX))?,
+            }),
+            "ahdsr" => Ok(ModulatorSource::Ahdsr {
+                attack: number("Attack", self.text(ATTACK))?,
+                hold: number("Hold", self.text(HOLD))?,
+                decay: number("Decay", self.text(DECAY))?,
+                sustain: number("Sustain", self.text(SUSTAIN))?,
+                release: number("Release", self.text(RELEASE))?,
+            }),
+            "random" => {
+                let seed: u64 = number("Seed", self.text(SEED))?;
+                // A document holds integers as an i64.
+                if i64::try_from(seed).is_err() {
+                    return Err(format!("Seed {seed} is above {}.", i64::MAX));
+                }
+                Ok(ModulatorSource::Random {
+                    min: number("Minimum", self.text(MIN))?,
+                    max: number("Maximum", self.text(MAX))?,
+                    rate_hz: number("Rate", self.text(RATE))?,
+                    seed,
+                })
+            }
+            "sidechain" => Ok(ModulatorSource::Sidechain {
+                key_bus: parse_bus(self.text(KEY_BUS), buses)?,
+                attack: number("Attack", self.text(ATTACK))?,
+                release: number("Release", self.text(RELEASE))?,
+                floor_db: number("Floor", self.text(FLOOR))?,
+                ceiling_db: number("Ceiling", self.text(CEILING))?,
+                min: number("Minimum", self.text(MIN))?,
+                max: number("Maximum", self.text(MAX))?,
+                invert: self.text(INVERT).trim().parse().map_err(|_| {
+                    format!("Invert '{}' is neither true nor false.", self.text(INVERT))
+                })?,
+            }),
+            other => Err(format!(
+                "'{other}' is not a source: use lfo, ahdsr, random or sidechain."
+            )),
+        }
+    }
+
+    /// The modulator these fields describe, held to what the runtime accepts.
+    pub(super) fn modulator(&self, buses: &[AudioBusEntry]) -> Result<Modulator, String> {
+        let modulator = Modulator {
+            target: parse_target(&self.target, buses)?,
+            source: self.source(buses)?,
+            combination: named(&COMBINATIONS, "a combination", &self.combination)?,
+        };
+        modulator.validate().map_err(|error| error.to_string())?;
+        Ok(modulator)
+    }
+
+    /// The limits of what the fields hold, and the parameters of a named effect.
+    pub(super) fn limits(&self) -> String {
+        let mut lines = vec![format!("At most {MAX_MODULATORS} modulators on an event.")];
+        if let Some((_, _, limits)) = SOURCES
+            .iter()
+            .find(|(name, ..)| *name == self.source.trim())
+        {
+            lines.push(limits.to_string());
+        }
+        let words: Vec<&str> = self.target.split_whitespace().collect();
+        if let ["effect_param", _, kind, ..] = words.as_slice()
+            && let Ok(kind) = effect_kind(kind)
+        {
+            let parameters: Vec<String> = kind
+                .params()
+                .iter()
+                .enumerate()
+                .map(|(index, parameter)| format!("{index} = {}", parameter.name))
+                .collect();
+            lines.push(format!("{}: {}", kind.name(), parameters.join(", ")));
+        }
+        lines.join("\n")
+    }
+}
