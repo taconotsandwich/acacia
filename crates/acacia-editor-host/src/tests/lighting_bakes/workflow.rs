@@ -29,7 +29,7 @@ fn start(
     work.start(
         session,
         render,
-        LightingBakeRequest::Scene {
+        LightingBakeAction::Scene {
             profile: Some("assets/fast.acaciadata".into()),
         },
     )

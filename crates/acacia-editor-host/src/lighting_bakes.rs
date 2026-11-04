@@ -3,6 +3,7 @@ use acacia_editor::session::{
     EditorCommandErrorKind, EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest,
     EditorRefreshHint, EditorSession,
 };
+use acacia_editor_protocol::routes::LightingBakeAction;
 use acacia_light3d::ReflectionProbeData;
 use acacia_lightbake::{BakeControl, BakeProgress, SceneBake};
 use acacia_material::{ReflectionBakeError, ReflectionBakeEvent, ReflectionBakeTicket};
@@ -14,8 +15,6 @@ mod input;
 mod worker;
 use input::Input;
 use worker::{Failure, Publication};
-
-pub use acacia_editor_protocol::routes::LightingBakeAction as LightingBakeRequest;
 
 enum Work {
     Capture {
@@ -52,14 +51,14 @@ impl LightingBakes {
         &mut self,
         session: &mut EditorSession,
         render: &RenderCoordinator,
-        request: LightingBakeRequest,
+        request: LightingBakeAction,
     ) -> Result<EditorJobId, String> {
         if self.active.is_some() {
             return Err("A lighting bake is already running.".into());
         }
         let input = Input::saved(session)?;
         let (label, work) = match request {
-            LightingBakeRequest::Reflections => {
+            LightingBakeAction::Reflections => {
                 render.reflect_authoring(session)?;
                 let tickets = render.request_reflection_bakes()?;
                 if tickets.is_empty() {
@@ -75,7 +74,7 @@ impl LightingBakes {
                     },
                 )
             }
-            LightingBakeRequest::Scene { profile } => {
+            LightingBakeAction::Scene { profile } => {
                 let profile = input.profile(profile.as_deref())?;
                 let (sender, progress) = mpsc::channel();
                 let control = BakeControl::with_progress(sender);

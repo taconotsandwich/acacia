@@ -13,13 +13,13 @@ use acacia_editor_protocol::routes::{
 };
 
 /// Every route spec declared across `ROUTE_GROUPS`.
-const TOTAL_ROUTES: usize = 186;
+const TOTAL_ROUTES: usize = 189;
 /// Routes reachable on the host surface (`Host` plus `Override` bindings).
 const HOST_BOUND_ROUTES: usize = 176;
 /// Routes reachable on the live surface (`Live` plus `Override` bindings).
-const LIVE_BOUND_ROUTES: usize = 12;
+const LIVE_BOUND_ROUTES: usize = 15;
 /// Routes that only exist on the live surface (`Live` bindings).
-const LIVE_ONLY_ROUTES: usize = 10;
+const LIVE_ONLY_ROUTES: usize = 13;
 /// Routes bound on both surfaces at once (`Override` bindings).
 const OVERRIDE_ROUTES: usize = 2;
 
@@ -31,8 +31,8 @@ const HOST_JOB: usize = 2;
 
 /// Every route per kind, live-only routes included.
 const TOTAL_QUERY: usize = 57;
-const TOTAL_COMMAND: usize = 68;
-const TOTAL_COMMAND_VALUE: usize = 59;
+const TOTAL_COMMAND: usize = 69;
+const TOTAL_COMMAND_VALUE: usize = 61;
 const TOTAL_JOB: usize = 2;
 
 /// Managed route ids carry no spec; `route_ids` chains them after the specs.
@@ -55,11 +55,11 @@ const GROUP_LENGTHS: [(&str, usize); 15] = [
     ("diagnostics", 7),
     ("graph", 14),
     ("jobs", 4),
-    ("live", 10),
+    ("live", 13),
 ];
 
 /// Every `LiveRoute` variant; each one must be bound by exactly one spec.
-const LIVE_ROUTES: [LiveRoute; 12] = [
+const LIVE_ROUTES: [LiveRoute; 15] = [
     LiveRoute::BuildPipelineBuild,
     LiveRoute::ViewportRenderFrame,
     LiveRoute::GameViewRenderFrame,
@@ -69,6 +69,9 @@ const LIVE_ROUTES: [LiveRoute; 12] = [
     LiveRoute::GameViewInputState,
     LiveRoute::DockSelectPanel,
     LiveRoute::BuildScripts,
+    LiveRoute::BakeReflectionProbes,
+    LiveRoute::BakeSceneLighting,
+    LiveRoute::CancelJob,
     LiveRoute::ReloadScripts,
     LiveRoute::SelectAsset,
     LiveRoute::TimelineScrub,
