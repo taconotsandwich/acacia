@@ -7,6 +7,8 @@ use acacia_ui_api::UiBindingId;
 
 #[path = "audio_sync/concurrency.rs"]
 mod concurrency;
+#[path = "audio_sync/game_syncs.rs"]
+mod game_syncs;
 #[path = "audio_sync/modulators.rs"]
 mod modulators;
 

@@ -1,0 +1,48 @@
+<html>
+  <head>
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
+      .sync-controls { display: flex; flex-direction: column; flex-shrink: 0; padding: 4px; gap: 4px; }
+      .sync-lists { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; padding: 4px; gap: 4px; overflow-y: auto; overflow-x: hidden; }
+      .sync-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
+      .sync-row input { width: 120px; height: 20px; flex-shrink: 0; }
+      .sync-line { width: 100%; flex-shrink: 0; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <div id="sync-manager-controls" class="sync-controls">
+      <div class="sync-row">
+        <label>Kind</label>
+        <input id="sync-manager-kind" />
+        <label>Search</label>
+        <input id="sync-manager-search" />
+        <button id="sync-manager-undo">Undo</button>
+        <button id="sync-manager-redo">Redo</button>
+      </div>
+      <div class="sync-row">
+        <label>Name</label>
+        <input id="sync-manager-name" />
+        <label>Value</label>
+        <input id="sync-manager-value" />
+      </div>
+      <div class="sync-row">
+        <label>New name</label>
+        <input id="sync-manager-new-name" />
+        <button id="sync-manager-rename">Rename</button>
+        <label>Scope</label>
+        <input id="sync-manager-scope" />
+        <button id="sync-manager-set-scope">Set Scope</button>
+      </div>
+      <label id="sync-manager-status" class="sync-line"></label>
+    </div>
+    <div id="sync-manager-lists" class="sync-lists">
+      <label id="sync-manager-problems" class="sync-line"></label>
+      <label class="sync-line">Used by</label>
+      <label id="sync-manager-uses" class="sync-line"></label>
+      <label class="sync-line">Game syncs</label>
+      <label id="sync-manager-list" class="sync-line"></label>
+      <label class="sync-line">Kind is all, state, switch, rtpc or trigger. Value is a state or label, blank for the sync itself. Scope is instance, global or owner.</label>
+      <label class="sync-line">Only documents are searched and renamed. A name a script passes as text keeps working only if the script changes too.</label>
+    </div>
+  </body>
+</html>

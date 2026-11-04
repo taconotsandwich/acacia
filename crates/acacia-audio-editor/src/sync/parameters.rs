@@ -193,7 +193,7 @@ fn labels_of(text: &str) -> Result<Vec<String>, String> {
     Ok(labels)
 }
 
-fn scope_name(flags: ParameterFlags) -> &'static str {
+pub(super) fn scope_name(flags: ParameterFlags) -> &'static str {
     if flags.contains(ParameterFlags::GLOBAL) {
         "global"
     } else if flags.contains(ParameterFlags::OWNER) {

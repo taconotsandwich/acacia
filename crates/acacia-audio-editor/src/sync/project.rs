@@ -1,14 +1,18 @@
-//! The events of the whole project, read as they are saved.
+//! The events and state groups of the whole project, read as they are saved.
 
-use acacia_audio::AudioEventDefinition;
+use acacia_audio::{AudioEventDefinition, AudioStateGroup};
 
 use crate::document::{DocumentSession, host};
 use crate::event::EVENT_DATA_TYPE;
+
+pub(super) const STATE_GROUP_DATA_TYPE: &str = "acacia.audio.audiostategroup";
 
 #[derive(Default)]
 pub(super) struct ProjectDocuments {
     /// Each event with its path.
     pub(super) events: Vec<(String, AudioEventDefinition)>,
+    /// Each state group with its path.
+    pub(super) state_groups: Vec<(String, AudioStateGroup)>,
     /// What could not be read, as a line naming the document and why.
     pub(super) unreadable: Vec<String>,
 }
@@ -20,17 +24,23 @@ pub(super) fn project_documents() -> Result<ProjectDocuments, String> {
             continue;
         }
         let read = DocumentSession::open_asset(&asset.id, &asset.path).and_then(|document| {
-            if document.data_type() != EVENT_DATA_TYPE {
-                return Ok(None);
+            match document.data_type() {
+                EVENT_DATA_TYPE => {
+                    let event = document.read()?;
+                    documents.events.push((asset.path.clone(), event));
+                }
+                STATE_GROUP_DATA_TYPE => {
+                    let group = document.read()?;
+                    documents.state_groups.push((asset.path.clone(), group));
+                }
+                _ => {}
             }
-            document.read::<AudioEventDefinition>().map(Some)
+            Ok(())
         });
-        match read {
-            Ok(Some(event)) => documents.events.push((asset.path, event)),
-            Ok(None) => {}
-            Err(reason) => documents
+        if let Err(reason) = read {
+            documents
                 .unreadable
-                .push(format!("{}: {reason}", asset.path)),
+                .push(format!("{}: {reason}", asset.path));
         }
     }
     Ok(documents)
