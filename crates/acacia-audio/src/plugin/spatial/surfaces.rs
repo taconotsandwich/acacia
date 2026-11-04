@@ -17,12 +17,11 @@ pub(in crate::plugin) struct SurfaceMaterials {
 impl acacia_ecs::Resource for SurfaceMaterials {}
 
 impl SurfaceMaterials {
-    /// The loss through a material. `None` until it loads, and if it cannot.
-    pub(in crate::plugin) fn transmission(
+    fn handle(
         &mut self,
         reference: &str,
         assets: Option<&AssetServer>,
-    ) -> Option<OcclusionParams> {
+    ) -> Option<&Handle<AudioSurfaceMaterial>> {
         if reference.is_empty() {
             return None;
         }
@@ -30,9 +29,29 @@ impl SurfaceMaterials {
             self.resolved
                 .insert(reference.to_owned(), resolve(reference, assets));
         }
-        let handle = self.resolved.get(reference)?.as_ref().ok()?;
-        let material = handle.get()?;
+        self.resolved.get(reference)?.as_ref().ok()
+    }
+
+    /// The loss through a material. `None` until it loads, and if it cannot.
+    pub(in crate::plugin) fn transmission(
+        &mut self,
+        reference: &str,
+        assets: Option<&AssetServer>,
+    ) -> Option<OcclusionParams> {
+        let material = self.handle(reference, assets)?.get()?;
         Some(material.transmission).filter(|value| value.validate().is_ok())
+    }
+
+    /// The energy a bounce off a material takes, its three bands as one number.
+    /// `None` until it loads, and if it cannot.
+    pub(in crate::plugin) fn absorption(
+        &mut self,
+        reference: &str,
+        assets: Option<&AssetServer>,
+    ) -> Option<f32> {
+        let material = self.handle(reference, assets)?.get()?;
+        let [low, mid, high] = material.absorption;
+        Some((low + mid + high) / 3.0).filter(|value| (0.0..=1.0).contains(value))
     }
 
     /// The references that failed, and why.

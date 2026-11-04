@@ -4,7 +4,7 @@
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-use crate::{AudioError, ListenerSet, MAX_LISTENERS, OcclusionParams};
+use crate::{AudioError, AudioListener, ListenerSet, MAX_LISTENERS, OcclusionParams};
 
 /// How a voice reaches one listener when the straight line is not the way. The
 /// default is no way at all: silence.
@@ -16,6 +16,49 @@ pub struct VoicePath {
     pub offset: Vec3,
     /// What the route adds to this listener's path filter.
     pub occlusion: OcclusionParams,
+}
+
+impl VoicePath {
+    /// `listener` as this path has it hear the voice. Moving the listener
+    /// opposite the offset puts the voice at the virtual position from its point
+    /// of view, so selection, attenuation, and panning need no other change.
+    pub(crate) fn listener(&self, listener: &AudioListener) -> AudioListener {
+        let mut listener = *listener;
+        listener.volume *= self.gain;
+        listener.state.position -= self.offset;
+        listener
+    }
+}
+
+/// One more way a voice reaches one listener, beside the path it renders on:
+/// its own signal again, later by `delay_frames`, from where `path` puts it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub struct VoiceTap {
+    /// Names the tap across updates, so one that moves keeps its state.
+    pub id: u32,
+    /// The listener slot that hears this tap.
+    pub listener: u8,
+    /// Its gain may pass one: a reflection's level is authored in decibels.
+    pub path: VoicePath,
+    pub delay_frames: u32,
+}
+
+impl VoiceTap {
+    pub fn validate(&self) -> Result<(), AudioError> {
+        if usize::from(self.listener) >= MAX_LISTENERS {
+            return Err(AudioError::InvalidParameter {
+                name: "voice tap",
+                reason: "listener must be a listener slot",
+            });
+        }
+        if !self.path.gain.is_finite() || self.path.gain < 0.0 || !self.path.offset.is_finite() {
+            return Err(AudioError::InvalidParameter {
+                name: "voice tap",
+                reason: "gain must be finite and nonnegative and offset must be finite",
+            });
+        }
+        self.path.occlusion.validate()
+    }
 }
 
 /// Two losses one after the other.
@@ -48,10 +91,7 @@ impl VoicePaths {
     }
 
     /// The listeners this voice renders against: a stack copy with each routed
-    /// listener changed, or `None` when the real set applies untouched. Moving
-    /// the listener opposite the offset puts the voice at the virtual position
-    /// from its point of view, so selection, attenuation, and panning need no
-    /// other change.
+    /// listener changed, or `None` when the real set applies untouched.
     pub(crate) fn listeners(&self, listeners: &ListenerSet) -> Option<ListenerSet> {
         if self.0.iter().all(Option::is_none) {
             return None;
@@ -61,11 +101,8 @@ impl VoicePaths {
             let (Some(path), Some(listener)) = (path, listeners.get(index)) else {
                 continue;
             };
-            let mut listener = *listener;
-            listener.volume *= path.gain;
-            listener.state.position -= path.offset;
             // A validated path keeps a valid listener valid.
-            routed.set(index, Some(listener)).ok();
+            routed.set(index, Some(path.listener(listener))).ok();
         }
         Some(routed)
     }

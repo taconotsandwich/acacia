@@ -20,7 +20,7 @@ use crate::spatial::rooms::descriptors::{
     register_audio_portal_descriptor, register_audio_room_descriptor,
     register_audio_surface_descriptor,
 };
-use crate::spatial::rooms::{RoomGraph, world_bounds};
+use crate::spatial::rooms::{ReflectiveRoom, RoomGraph, world_bounds};
 use crate::{
     AudioError, AudioEventDefinition, AudioEventId, AudioEvents, AudioPortal, AudioRoom,
     AudioState, AudioSurface, EventState, Fade, Placement, Quantization, ReverbZone,
@@ -117,14 +117,29 @@ fn update_rooms(
         .collect();
     let mut graph = RoomGraph::new(&placed_rooms, &placed_portals);
     let mut issues = graph.issues().to_vec();
+    let mut reflective: Vec<_> = placed_rooms
+        .iter()
+        .map(|(_, bounds)| ReflectiveRoom {
+            bounds: *bounds,
+            absorption: 0.0,
+        })
+        .collect();
     if let Some(mut materials) = materials {
         graph.resolve_walls(&placed_rooms, |reference| {
             materials.transmission(reference, assets.as_deref())
         });
+        for ((room, _), reflective) in placed_rooms.iter().zip(&mut reflective) {
+            if let Some(reference) = &room.wall_material {
+                reflective.absorption = materials
+                    .absorption(reference, assets.as_deref())
+                    .unwrap_or(0.0);
+            }
+        }
         issues.extend(materials.issues());
     }
 
     audio.update_room_paths(&graph);
+    audio.update_room_reflections(&graph, &reflective, &mut issues);
     let zones = room_zones(&entities, &placed_rooms, mixer.as_deref(), &mut issues);
     audio.sync_room_zones(&zones, &mut issues);
     if let (Some(mut tones), Some(mut events)) = (tones, events) {

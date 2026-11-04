@@ -16322,6 +16322,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Set how rooms turn into early reflections. Takes effect on the next room update.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_reflect_set_settings")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_reflect_set_settings_native(byte enabled, byte max_order, ushort max_reflections, float max_distance, float level_db);
+
+    internal static StatusCode acacia_audio_reflect_set_settings(byte enabled, byte max_order, ushort max_reflections, float max_distance, float level_db)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_reflect_set_settings_native(enabled, max_order, max_reflections, max_distance, level_db);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_reflect_set_settings_native(enabled, max_order, max_reflections, max_distance, level_db);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_reflect_set_settings", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Register a game object. Fails once the owner budget is reached. Ids are never reissued.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_sync_register_owner")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

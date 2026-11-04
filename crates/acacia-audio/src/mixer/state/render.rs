@@ -8,6 +8,7 @@ pub(crate) mod graph_clip;
 mod hdr;
 mod output_pass;
 mod playback_rate;
+pub(crate) mod reflections;
 mod routing;
 mod source;
 mod stream;
@@ -154,6 +155,7 @@ impl MixerEngine {
         }
 
         self.prepare_hdr(frames, sample_rate, dispatch_sample);
+        self.sync_reflections();
         self.render_voice_pass(frames, channels, sample_rate, dispatch_sample);
         self.render_bus_pass(frames, channels, sample_rate, dispatch_sample);
         self.render_output_pass(output, sample_count);

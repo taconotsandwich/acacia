@@ -3284,6 +3284,7 @@ int32_t acacia_audio_plugin_get_name(uint64_t id, uint8_t* out, int32_t capacity
 int32_t acacia_audio_plugin_get_path(uint64_t id, uint8_t* out, int32_t capacity);
 int32_t acacia_audio_plugin_get_processor_count(uint64_t id);
 acacia_status_code acacia_audio_plugin_get_processor_at(uint64_t id, uint32_t index, uint64_t* out);
+acacia_status_code acacia_audio_reflect_set_settings(uint8_t enabled, uint8_t max_order, uint16_t max_reflections, float max_distance, float level_db);
 acacia_status_code acacia_audio_sync_register_owner(uint64_t* out);
 acacia_status_code acacia_audio_sync_release_owner(uint64_t owner);
 uint8_t acacia_audio_sync_owner_live(uint64_t owner);

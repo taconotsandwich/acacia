@@ -81,6 +81,9 @@ mod prepared_automation;
 mod queue_memory;
 #[path = "recordings.rs"]
 mod recordings;
+#[cfg(feature = "dimension-3d")]
+#[path = "reflect.rs"]
+mod reflect;
 #[path = "schedule.rs"]
 mod schedule;
 #[path = "spatializers.rs"]

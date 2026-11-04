@@ -1,10 +1,12 @@
+use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 
 use acacia_core::Entity;
 
 use crate::command::SpatialCommand;
 use crate::spatial::paths::VoicePaths;
-use crate::spatial::rooms::RoomGraph;
+use crate::spatial::rooms::reflections::ReflectionScene;
+use crate::spatial::rooms::{ReflectiveRoom, RoomGraph};
 use crate::{AudioCommand, AudioState, ListenerSelection, ReverbZone};
 
 impl AudioState {
@@ -57,6 +59,59 @@ impl AudioState {
 
     /// Make the reverb zones owned by rooms match `desired`, one per room
     /// entity. A rejected zone is reported and tried again next update.
+    /// Mirror each voice in the walls of the room it shares with its listeners
+    /// and hand the mixer what that adds up to. With reflections off and nothing
+    /// published no command leaves here, so this costs a scene nothing.
+    pub(crate) fn update_room_reflections(
+        &mut self,
+        graph: &RoomGraph,
+        rooms: &[ReflectiveRoom],
+        issues: &mut Vec<String>,
+    ) {
+        let settings = *self.reflection_settings();
+        if !self.has_published_taps() && !settings.enabled {
+            return;
+        }
+        let mut desired = HashMap::new();
+        if settings.enabled {
+            let scene = ReflectionScene {
+                graph,
+                rooms,
+                settings,
+                speed_of_sound: self.speed_of_sound,
+                sample_rate: self.clock.sample_rate(),
+            };
+            let listeners = self.listeners();
+            for (&voice, tracked) in self.tracked_voices.iter() {
+                if tracked.monitor.read().state.is_terminal() {
+                    continue;
+                }
+                let position = *tracked
+                    .position
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                let Some(position) = position else { continue };
+                let selection =
+                    ListenerSelection::from_bits(tracked.listeners.load(Ordering::Acquire));
+                let mut reflections = Vec::new();
+                for (slot, listener, _) in listeners.select(selection, position).iter() {
+                    scene.collect(
+                        position,
+                        position,
+                        slot,
+                        listener.state.position,
+                        &mut reflections,
+                    );
+                }
+                let taps = scene.taps(reflections);
+                if !taps.is_empty() {
+                    desired.insert(voice, taps.into_boxed_slice());
+                }
+            }
+        }
+        self.publish_voice_taps(desired, issues);
+    }
+
     pub(crate) fn sync_room_zones(
         &mut self,
         desired: &[(Entity, ReverbZone)],

@@ -19,6 +19,7 @@ struct VoiceRenderContext<'a> {
     listener: &'a ListenerSet,
     buses: &'a [crate::mixer::bus::Bus],
     compensation: Option<crate::mixer::compensation::ChainCompensation<'a>>,
+    reflections: Option<super::reflections::ReflectionPass<'a>>,
 }
 
 impl MixerEngine {
@@ -111,7 +112,12 @@ impl MixerEngine {
                     .compensation
                     .as_ref()
                     .filter(|_| voice.physical_slot.is_some())
-                    .map_or(0, |c| c.voice_tail(voice, &self.graph.layout));
+                    .map_or(0, |c| c.voice_tail(voice, &self.graph.layout))
+                    .saturating_add(
+                        self.reflections
+                            .as_deref()
+                            .map_or(0, |reflections| reflections.voice_tail(voice)),
+                    );
                 if let Some(remaining) = &mut voice.tail_remaining {
                     *remaining = remaining
                         .saturating_add(compensation_tail)
@@ -139,6 +145,9 @@ impl MixerEngine {
                                 dispatch_sample,
                             )
                         }),
+                        reflections: voice
+                            .physical_slot
+                            .and_then(|slot| self.reflections.as_deref_mut()?.pass(slot)),
                     },
                     speed_of_sound,
                     scratch,
@@ -472,7 +481,13 @@ fn process_voice(
         .filter(|frame| *frame <= shape.frames);
     let fade_end = stop_end.into_iter().chain(transition_end).min();
     if let Some(spatial_state) = spatial_state {
+        let reflections = context
+            .reflections
+            .map(|pass| pass.prepare(voice, shape, scratch));
         apply_voice_gains(voice, shape, listener, scratch, spatial_state);
+        if let Some(pass) = reflections {
+            pass.mix(voice, shape, listener, scratch);
+        }
     } else {
         gains::advance_virtual_gains(voice, shape, scratch);
     }

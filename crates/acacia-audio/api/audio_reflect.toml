@@ -1,1 +1,14 @@
 namespace = "Acacia.Engine"
+
+[[functions]]
+name = "acacia_audio_reflect_set_settings"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "enabled", type = "u8" },
+    { name = "max_order", type = "u8" },
+    { name = "max_reflections", type = "u16" },
+    { name = "max_distance", type = "f32" },
+    { name = "level_db", type = "f32" },
+]
+doc = "Set how rooms turn into early reflections. Takes effect on the next room update."

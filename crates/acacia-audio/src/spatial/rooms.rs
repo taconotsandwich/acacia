@@ -12,8 +12,12 @@ use crate::{
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub mod descriptors;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+pub(crate) mod reflections;
 mod route;
 
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+pub use reflections::ReflectiveRoom;
 pub use route::RoomRoute;
 
 /// The node of every point no room holds.

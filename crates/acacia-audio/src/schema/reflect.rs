@@ -31,9 +31,9 @@ impl Default for AudioReflectSettings {
 }
 
 impl AudioReflectSettings {
-    /// Fails while the runtime cannot render reflections.
+    /// The runtime renders reflections off declared rooms.
     pub fn require_runtime_support() -> Result<(), AudioError> {
-        crate::event::gate::reflect::reflections()
+        Ok(())
     }
 
     pub fn validate(&self) -> Result<(), AudioError> {

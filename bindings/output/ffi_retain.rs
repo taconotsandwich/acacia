@@ -1061,6 +1061,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_recording_stop();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_reflect_set_settings();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_remove_concurrency();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_render();
@@ -4360,6 +4362,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_recording_set_paused as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_recording_stop as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_reflect_set_settings as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_remove_concurrency as *const () as usize);
     #[cfg(feature = "acacia-audio")]

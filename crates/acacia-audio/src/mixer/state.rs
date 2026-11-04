@@ -22,6 +22,7 @@ mod groups;
 mod transitions;
 mod virtualization;
 pub(crate) use render::graph_clip::GraphClip;
+pub(crate) use render::reflections::{ReflectionLimits, ReflectionStorage};
 
 /// Per-voice render state held by the mixer on the audio thread.
 #[derive(Debug)]
@@ -153,6 +154,7 @@ pub struct MixerEngine {
     mix_layout: Arc<crate::mixer::prepared_layout::PreparedLayout>,
     render_scratch: RenderScratch,
     spatial_voices: crate::memory::buffer::DspBuffer<crate::spatial::voice::SpatialVoiceState>,
+    reflections: Option<Box<ReflectionStorage>>,
     voice_ranking: Vec<(usize, f32)>,
     spatializer: crate::spatial::hrtf::Spatializer,
     diagnostics: AudioDiagnostics,
@@ -248,6 +250,7 @@ impl MixerEngine {
             output_sample_rate: config.sample_rate,
             mix_layout,
             render_scratch,
+            reflections: None,
             spatial_voices: crate::memory::buffer::DspBuffer::try_from_fn(
                 physical_voices.clamp(1, 256),
                 memory,
@@ -416,6 +419,11 @@ impl MixerEngine {
         }
         if let Some(delivery) = &self.delivery {
             delivery.retire(sample);
+        }
+        if let Some(storage) = self.reflections.take() {
+            reclaimer.defer(Reclaim::Command(crate::AudioCommand::Reflect(
+                crate::command::ReflectCommand::Prepare { storage },
+            )));
         }
         self.master_volume = 1.0;
         self.speed_of_sound = self.default_speed_of_sound;
