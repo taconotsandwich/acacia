@@ -425,6 +425,7 @@ fn hdr_live_edit_carries_the_window_on_the_wire() {
         beat: None,
         input: None,
         processors: None,
+        capture: None,
     });
     assert!(matches!(
         result,

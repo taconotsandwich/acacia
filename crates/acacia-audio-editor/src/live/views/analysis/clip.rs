@@ -3,8 +3,8 @@
 //! only looks at the latest reading.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
@@ -15,6 +15,8 @@ use acacia_audio::{
     LoudnessInspection, SpectrumInspection, SpectrumOptions, SpectrumSnapshot,
 };
 use acacia_loader::AssetLoaderPlugin;
+
+use crate::live::views::Mailbox;
 
 /// The most frames to scan for the length of a stream that does not say.
 const SCAN_FRAMES: u64 = u32::MAX as u64;
@@ -40,23 +42,10 @@ pub struct ClipReading {
     pub error: Option<String>,
 }
 
-#[derive(Debug, Default)]
-struct Mailbox(Mutex<Option<ClipReading>>);
-
-impl Mailbox {
-    fn put(&self, reading: ClipReading) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(reading);
-    }
-
-    fn take(&self) -> Option<ClipReading> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner).take()
-    }
-}
-
 /// One clip being read. Dropping it ends the read.
 #[derive(Debug)]
 pub struct ClipRun {
-    mailbox: Arc<Mailbox>,
+    mailbox: Arc<Mailbox<ClipReading>>,
     stop: Arc<AtomicBool>,
 }
 
@@ -94,7 +83,7 @@ impl Drop for ClipRun {
 fn read(
     path: &Path,
     options: SpectrumOptions,
-    mailbox: &Mailbox,
+    mailbox: &Mailbox<ClipReading>,
     stop: &AtomicBool,
 ) -> Result<(), String> {
     let (app, clip) = open(path)?;

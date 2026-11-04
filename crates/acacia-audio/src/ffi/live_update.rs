@@ -90,6 +90,7 @@ fn dispatch<T>(
                 beat: beat.as_deref_mut(),
                 input: input.as_deref(),
                 processors: processors.as_deref(),
+                capture: None,
             },
         )
     })

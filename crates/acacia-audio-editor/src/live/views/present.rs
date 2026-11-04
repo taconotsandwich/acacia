@@ -2,10 +2,31 @@
 //! come, and writes only what changed.
 
 use std::collections::HashMap;
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use acacia_editor_rs::UiPresentation;
 use acacia_editor_rs::ui::UiDocumentInstanceId;
+
+/// One slot a view's worker thread leaves its newest word in.
+#[derive(Debug)]
+pub struct Mailbox<T>(Mutex<Option<T>>);
+
+impl<T> Default for Mailbox<T> {
+    fn default() -> Self {
+        Self(Mutex::new(None))
+    }
+}
+
+impl<T> Mailbox<T> {
+    pub fn put(&self, word: T) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(word);
+    }
+
+    pub fn take(&self) -> Option<T> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).take()
+    }
+}
 
 /// The time between redraws of a view.
 pub const VIEW_REFRESH: Duration = Duration::from_millis(100);

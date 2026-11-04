@@ -405,6 +405,7 @@ fn a_live_edit_switches_the_language_and_reports_a_refusal() {
         beat: None,
         input: None,
         processors: None,
+        capture: None,
     };
     assert!(matches!(
         edit.apply(&mut context).unwrap(),

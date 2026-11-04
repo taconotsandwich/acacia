@@ -62,6 +62,7 @@ impl Game {
             beat: None,
             input: None,
             processors: None,
+            capture: None,
         };
         let bytes = self.session.process(&request, &mut context).unwrap();
         serde_json::from_slice(&bytes).unwrap()

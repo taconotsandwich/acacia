@@ -7,7 +7,7 @@ use std::sync::{
 use crate::{AudioError, AudioInspection, DspClock};
 
 mod edit;
-pub use edit::{AudioLiveContext, AudioLiveEdit, AudioLiveEditResult};
+pub use edit::{AudioLiveCaptureHost, AudioLiveContext, AudioLiveEdit, AudioLiveEditResult};
 #[cfg(not(target_arch = "wasm32"))]
 mod tcp;
 #[cfg(not(target_arch = "wasm32"))]

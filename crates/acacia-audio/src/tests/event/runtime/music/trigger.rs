@@ -594,6 +594,7 @@ fn a_live_edit_posts_a_trigger() {
         beat: None,
         input: None,
         processors: None,
+        capture: None,
     };
     edit("hit").apply(&mut context).unwrap();
     let error = edit("nope").apply(&mut context).unwrap_err().to_string();

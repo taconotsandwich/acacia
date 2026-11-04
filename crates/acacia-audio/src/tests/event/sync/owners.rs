@@ -214,6 +214,7 @@ fn inspection_lists_owner_values_and_live_edits_reach_them() {
         beat: None,
         input: None,
         processors: None,
+        capture: None,
     };
     edit.apply(&mut context).unwrap();
 

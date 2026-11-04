@@ -208,6 +208,16 @@ pub struct AudioLiveContext<'a> {
     pub beat: Option<&'a mut BeatClock>,
     pub input: Option<&'a crate::AudioInput>,
     pub processors: Option<&'a crate::processor::AudioProcessors>,
+    /// Who keeps this game's command captures, if anyone does.
+    pub capture: Option<&'a mut (dyn AudioLiveCaptureHost + 'a)>,
+}
+
+/// Keeps a game's command captures, for the live edits that start and stop them.
+pub trait AudioLiveCaptureHost {
+    /// Refuses while a capture is running.
+    fn start(&mut self, audio: &AudioState) -> Result<(), AudioError>;
+    /// Close the running capture and keep its log. Refuses when none is running.
+    fn stop(&mut self) -> Result<(), AudioError>;
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

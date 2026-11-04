@@ -517,6 +517,7 @@ fn the_plugin_ranks_every_frame_and_edits_and_inspection_reach_it() {
             beat: None,
             input: None,
             processors: None,
+            capture: None,
         })
         .map(|_| ())
     }

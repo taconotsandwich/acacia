@@ -333,6 +333,7 @@ fn inspection_and_live_edits_reach_a_haptic_bus() {
             beat: None,
             input: None,
             processors: None,
+            capture: None,
         })
         .map(|_| ())
     }

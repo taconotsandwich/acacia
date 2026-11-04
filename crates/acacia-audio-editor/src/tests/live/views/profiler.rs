@@ -437,6 +437,7 @@ fn watching_the_most_a_game_can_run_costs_little() {
             beat: None,
             input: None,
             processors: None,
+            capture: None,
         };
         answer = session.process(&request, &mut context).unwrap();
     }

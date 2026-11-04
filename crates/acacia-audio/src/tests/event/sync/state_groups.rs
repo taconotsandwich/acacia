@@ -512,6 +512,7 @@ fn inspection_lists_groups_and_live_edits_reach_them() {
             beat: None,
             input: None,
             processors: None,
+            capture: None,
         };
         edit.apply(&mut context).unwrap();
     };

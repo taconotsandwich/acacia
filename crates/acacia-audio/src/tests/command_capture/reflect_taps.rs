@@ -379,6 +379,7 @@ fn inspection_and_live_edits_read_and_set_the_settings() {
         beat: None,
         input: None,
         processors: None,
+        capture: None,
     });
     assert!(matches!(
         result,
@@ -403,6 +404,7 @@ fn inspection_and_live_edits_read_and_set_the_settings() {
                 beat: None,
                 input: None,
                 processors: None,
+                capture: None,
             })
             .is_err()
     );

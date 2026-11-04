@@ -43,6 +43,7 @@ fn live_update_authentication_runtime_identity_and_queue_errors_preserve_control
         beat: None,
         input: None,
         processors: None,
+        capture: None,
     };
     let mut session = AudioLiveSession::new(TOKEN.into()).unwrap();
     assert!(AudioLiveSession::new("short".into()).is_err());
@@ -92,6 +93,7 @@ fn live_update_authentication_runtime_identity_and_queue_errors_preserve_control
         beat: None,
         input: None,
         processors: None,
+        capture: None,
     };
     let stale = request(AudioLiveCommand::Edit {
         runtime,
@@ -123,6 +125,7 @@ fn live_update_uses_typed_effect_validation_and_rejects_stale_handles() {
         beat: None,
         input: None,
         processors: None,
+        capture: None,
     };
     AudioLiveEdit::EffectParameter {
         effect: handle,
@@ -245,6 +248,7 @@ mod tcp {
             beat: None,
             input: None,
             processors: None,
+            capture: None,
         };
         let mut server = AudioLiveUpdate::bind(AudioLiveUpdateOptions {
             token: TOKEN.into(),
@@ -306,6 +310,7 @@ mod tcp {
             beat: None,
             input: None,
             processors: None,
+            capture: None,
         };
         let mut server = AudioLiveUpdate::bind(AudioLiveUpdateOptions {
             token: TOKEN.into(),
@@ -337,6 +342,7 @@ mod tcp {
             beat: None,
             input: None,
             processors: None,
+            capture: None,
         };
         let mut server = AudioLiveUpdate::bind(AudioLiveUpdateOptions {
             token: TOKEN.into(),
@@ -386,5 +392,98 @@ mod tcp {
         drop(excess);
         drop(clients);
         poll_until(&mut server, &mut context, |status| status.clients == 0);
+    }
+}
+
+#[derive(Default)]
+struct Captures {
+    running: bool,
+    closed: u32,
+}
+
+impl AudioLiveCaptureHost for Captures {
+    fn start(&mut self, audio: &AudioState) -> Result<(), AudioError> {
+        audio.capture_commands(AudioCommandCaptureOptions::default())?;
+        self.running = true;
+        Ok(())
+    }
+
+    fn stop(&mut self) -> Result<(), AudioError> {
+        self.running = false;
+        self.closed += 1;
+        Ok(())
+    }
+}
+
+fn capture_edit(operation: &str) -> AudioLiveEdit {
+    serde_json::from_value(serde_json::json!({
+        "operation": "mix",
+        "edit": {"operation": operation},
+    }))
+    .unwrap()
+}
+
+#[test]
+fn live_update_capture_edits_reach_the_host_of_a_game_that_keeps_captures() {
+    let config = AudioConfig::default();
+    let (tx, _rx) = crossbeam_channel::bounded(16);
+    let mut audio = AudioState::new(tx, &config);
+    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mut captures = Captures::default();
+    let mut session = AudioLiveSession::new(TOKEN.into()).unwrap();
+    let mut context = AudioLiveContext {
+        audio: &mut audio,
+        mixer: &mut mixer,
+        events: None,
+        beat: None,
+        input: None,
+        processors: None,
+        capture: Some(&mut captures),
+    };
+    let runtime = inspect(&mut session, &mut context);
+    for operation in ["start_capture", "stop_capture"] {
+        let edit = request(AudioLiveCommand::Edit {
+            runtime,
+            edit: capture_edit(operation),
+        });
+        let answer = session.handle(edit, &mut context);
+        assert!(
+            matches!(answer.outcome, AudioLiveOutcome::Applied { .. }),
+            "{operation}: {:?}",
+            answer.outcome
+        );
+    }
+    assert!(!captures.running);
+    assert_eq!(captures.closed, 1);
+}
+
+#[test]
+fn live_update_capture_edits_are_refused_where_no_one_keeps_captures() {
+    let config = AudioConfig::default();
+    let (tx, _rx) = crossbeam_channel::bounded(16);
+    let mut audio = AudioState::new(tx, &config);
+    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mut session = AudioLiveSession::new(TOKEN.into()).unwrap();
+    let mut context = AudioLiveContext {
+        audio: &mut audio,
+        mixer: &mut mixer,
+        events: None,
+        beat: None,
+        input: None,
+        processors: None,
+        capture: None,
+    };
+    let runtime = inspect(&mut session, &mut context);
+    for operation in ["start_capture", "stop_capture"] {
+        let edit = request(AudioLiveCommand::Edit {
+            runtime,
+            edit: capture_edit(operation),
+        });
+        let AudioLiveOutcome::Error { code, message } = session.handle(edit, &mut context).outcome
+        else {
+            panic!("{operation} was not refused");
+        };
+        assert_eq!(code, AudioLiveErrorCode::InvalidRequest, "{operation}");
+        assert!(message.contains("keeps no captures"), "{message}");
     }
 }

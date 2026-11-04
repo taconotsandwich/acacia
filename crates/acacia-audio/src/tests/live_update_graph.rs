@@ -106,6 +106,7 @@ fn graph_edits_reject_replaced_identity_and_follow_rejection_back_to_active_cont
         beat: None,
         input: None,
         processors: None,
+        capture: None,
     };
     let original = identity(&context, voice);
     assert!(matches!(
@@ -204,6 +205,7 @@ fn graph_definition_edit_prepares_bank_assets_and_preserves_audio_on_refusal() {
         beat: None,
         input: None,
         processors: None,
+        capture: None,
     };
     let original = identity(&context, voice);
     let edit = AudioLiveEdit::GraphDefinition {

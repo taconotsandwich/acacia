@@ -417,6 +417,7 @@ fn inspection_and_live_edits_reach_a_secondary_output() {
             beat: None,
             input: None,
             processors: None,
+            capture: None,
         })
         .map(|_| ())
     }

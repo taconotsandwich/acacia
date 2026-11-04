@@ -18,8 +18,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioLiveCommand, AudioLiveEdit, AudioLiveErrorCode, AudioLiveOutcome, AudioLiveRequest,
-    AudioLiveResponse,
+    AudioCommandCaptureLog, AudioLiveCommand, AudioLiveEdit, AudioLiveErrorCode, AudioLiveOutcome,
+    AudioLiveRequest, AudioLiveResponse,
 };
 use acacia_editor_play::PlayModeBackend;
 use acacia_editor_runtime::RuntimePlayBackend;
@@ -306,4 +306,84 @@ fn a_stale_endpoint_from_a_crash_is_written_over() {
     assert_ne!(endpoint.token, "from a session that crashed");
     Peer::connect(endpoint.address, &endpoint.token).inspect(&mut backend);
     backend.exit().unwrap();
+}
+
+fn capture_edit(operation: &str) -> AudioLiveEdit {
+    serde_json::from_value(serde_json::json!({
+        "operation": "mix",
+        "edit": {"operation": operation},
+    }))
+    .unwrap()
+}
+
+fn captures_in(project: &Path) -> Vec<std::path::PathBuf> {
+    let mut logs: Vec<_> = std::fs::read_dir(project.join("caches").join("audio_captures"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    logs.sort();
+    logs
+}
+
+#[test]
+fn play_keeps_a_log_of_each_capture_and_closes_a_running_one_on_stop() {
+    let _turn = output_turn();
+    let project = audio_project();
+    let mut backend = play(project.path());
+    let endpoint = published(project.path());
+    let mut peer = Peer::connect(endpoint.address, &endpoint.token);
+    let runtime = peer.inspect(&mut backend);
+    let mut edit = |backend: &mut RuntimePlayBackend, operation: &str| {
+        peer.ask(
+            backend,
+            AudioLiveCommand::Edit {
+                runtime,
+                edit: capture_edit(operation),
+            },
+        )
+        .outcome
+    };
+
+    let refused = edit(&mut backend, "stop_capture");
+    assert!(
+        matches!(&refused, AudioLiveOutcome::Error { message, .. } if message.contains("no capture is running")),
+        "{refused:?}"
+    );
+    let started = edit(&mut backend, "start_capture");
+    assert!(
+        matches!(started, AudioLiveOutcome::Applied { .. }),
+        "{started:?}"
+    );
+    let again = edit(&mut backend, "start_capture");
+    assert!(
+        matches!(&again, AudioLiveOutcome::Error { message, .. } if message.contains("already running")),
+        "{again:?}"
+    );
+    backend.step(1).unwrap();
+    let stopped = edit(&mut backend, "stop_capture");
+    assert!(
+        matches!(stopped, AudioLiveOutcome::Applied { .. }),
+        "{stopped:?}"
+    );
+
+    let started = edit(&mut backend, "start_capture");
+    assert!(
+        matches!(started, AudioLiveOutcome::Applied { .. }),
+        "{started:?}"
+    );
+    backend.step(1).unwrap();
+    backend.exit().unwrap();
+
+    let logs = captures_in(project.path());
+    assert_eq!(logs.len(), 2, "{logs:?}");
+    for path in &logs {
+        let name = path.file_name().unwrap().to_str().unwrap();
+        assert!(
+            name.starts_with("play-") && name.ends_with(".json"),
+            "{name}"
+        );
+        let log: AudioCommandCaptureLog =
+            serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        assert!(!log.status.recording, "{name}");
+    }
 }

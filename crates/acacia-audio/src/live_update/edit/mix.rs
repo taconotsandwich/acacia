@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
-use super::{AudioLiveContext, AudioLiveEditResult};
-use crate::{AudioError, BusId, HdrConfig};
+use super::{AudioLiveContext, AudioLiveEditResult, unavailable};
+use crate::{AudioError, AudioState, BusId, HdrConfig};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
@@ -33,6 +33,10 @@ pub enum MixLiveEdit {
     ResetLoudness {
         bus: BusId,
     },
+    /// Start capturing the game's commands, in a game that keeps captures.
+    StartCapture,
+    /// Close the running capture and keep its log.
+    StopCapture,
 }
 
 impl MixLiveEdit {
@@ -49,7 +53,20 @@ impl MixLiveEdit {
             Self::StartLoudness { bus } => context.mixer.start_loudness(*bus)?,
             Self::StopLoudness { bus } => context.mixer.stop_loudness(*bus)?,
             Self::ResetLoudness { bus } => context.mixer.reset_loudness(*bus)?,
+            Self::StartCapture => {
+                let audio: &AudioState = context.audio;
+                let host = context.capture.as_deref_mut();
+                host.ok_or_else(no_capture_host)?.start(audio)?
+            }
+            Self::StopCapture => {
+                let host = context.capture.as_deref_mut();
+                host.ok_or_else(no_capture_host)?.stop()?
+            }
         }
         Ok(AudioLiveEditResult::Accepted)
     }
+}
+
+fn no_capture_host() -> AudioError {
+    unavailable("this game keeps no captures")
 }

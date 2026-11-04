@@ -65,6 +65,7 @@ impl Audio {
             beat: None,
             input: None,
             processors: None,
+            capture: None,
         };
         service.poll(&mut context).unwrap().clients
     }

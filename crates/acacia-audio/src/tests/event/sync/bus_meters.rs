@@ -537,6 +537,7 @@ fn inspection_lists_meters_and_live_edits_reach_them() {
         beat: None,
         input: None,
         processors: None,
+        capture: None,
     };
     edit.apply(&mut context).unwrap();
     h.tick();

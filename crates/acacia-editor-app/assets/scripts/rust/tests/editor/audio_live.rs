@@ -66,6 +66,7 @@ impl Game {
             beat: None,
             input: None,
             processors: None,
+            capture: None,
         };
         self.service.poll(&mut context).unwrap().clients
     }

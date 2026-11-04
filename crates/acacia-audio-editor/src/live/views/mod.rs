@@ -5,9 +5,10 @@
 pub mod analysis;
 mod present;
 pub mod profiler;
+pub mod recording;
 mod source;
 
-pub use present::{Refresh, Shown, VIEW_REFRESH};
+pub use present::{Mailbox, Refresh, Shown, VIEW_REFRESH};
 pub use source::{LiveSource, mix_edit, status_line};
 
 #[cfg(test)]

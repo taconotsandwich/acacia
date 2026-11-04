@@ -4,14 +4,15 @@
 use std::collections::HashMap;
 use std::f32::consts::PI;
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioConfig, AudioInspection, AudioLiveContext, AudioLiveEdit, AudioLiveUpdate,
+    AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioConfig, AudioError,
+    AudioInspection, AudioLiveCaptureHost, AudioLiveContext, AudioLiveEdit, AudioLiveUpdate,
     AudioLiveUpdateOptions, AudioMixer, AudioPlugin, AudioState, Fade, PlayOptions, VoiceId,
 };
 use acacia_loader::AssetLoaderPlugin;
@@ -37,6 +38,41 @@ pub struct Game {
     pub mixer: AudioMixer,
     service: AudioLiveUpdate,
     voices: Vec<VoiceId>,
+    captures: Option<Captures>,
+}
+
+/// Keeps captures as Play does, on the frame, and what was played meanwhile.
+struct Captures {
+    directory: PathBuf,
+    options: AudioCommandCaptureOptions,
+    running: Option<AudioCommandCapture>,
+    written: u32,
+    played: Vec<f32>,
+}
+
+impl AudioLiveCaptureHost for Captures {
+    fn start(&mut self, audio: &AudioState) -> Result<(), AudioError> {
+        self.running = Some(audio.capture_commands(self.options)?);
+        self.played.clear();
+        Ok(())
+    }
+
+    fn stop(&mut self) -> Result<(), AudioError> {
+        let capture = self.running.take().ok_or(AudioError::InvalidParameter {
+            name: "live update",
+            reason: "no capture is running",
+        })?;
+        capture.stop();
+        std::fs::create_dir_all(&self.directory).unwrap();
+        self.written += 1;
+        std::fs::write(
+            self.directory
+                .join(format!("play-{:04}.json", self.written)),
+            serde_json::to_vec(&capture.snapshot()).unwrap(),
+        )
+        .unwrap();
+        Ok(())
+    }
 }
 
 impl Game {
@@ -57,7 +93,24 @@ impl Game {
             mixer,
             service,
             voices: Vec::new(),
+            captures: None,
         }
+    }
+
+    /// Answer capture edits, keeping the logs where the project's are read from.
+    pub fn keep_captures(&mut self, project: &Path, options: AudioCommandCaptureOptions) {
+        self.captures = Some(Captures {
+            directory: crate::live::views::recording::captures_dir(project),
+            options,
+            running: None,
+            written: 0,
+            played: Vec::new(),
+        });
+    }
+
+    /// What the game played through its last capture.
+    pub fn captured_sound(&self) -> &[f32] {
+        &self.captures.as_ref().unwrap().played
     }
 
     pub fn client(&self) -> LiveClient {
@@ -105,7 +158,10 @@ impl Game {
 
     /// One frame of the game: its sound, then its service.
     pub fn frame(&mut self) {
-        self.state.render(FRAME).unwrap();
+        let sound = self.state.render(FRAME).unwrap();
+        if let Some(captures) = self.captures.as_mut().filter(|host| host.running.is_some()) {
+            captures.played.extend_from_slice(&sound);
+        }
         self.state.reconcile_voices();
         let mut context = AudioLiveContext {
             audio: &mut self.state,
@@ -114,6 +170,10 @@ impl Game {
             beat: None,
             input: None,
             processors: None,
+            capture: self
+                .captures
+                .as_mut()
+                .map(|host| host as &mut dyn AudioLiveCaptureHost),
         };
         self.service.poll(&mut context).unwrap();
     }

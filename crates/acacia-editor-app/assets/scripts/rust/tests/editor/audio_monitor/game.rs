@@ -3,12 +3,13 @@
 
 use std::cell::RefCell;
 use std::f32::consts::PI;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use acacia_audio_editor::audio::{
-    AudioClip, AudioLiveContext, AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer, AudioPlugin,
-    AudioState, Fade, PlayOptions, VoiceId,
+    AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioError, AudioLiveCaptureHost,
+    AudioLiveContext, AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer, AudioPlugin, AudioState,
+    Fade, PlayOptions, VoiceId,
 };
 use acacia_audio_editor::live::endpoint_path;
 
@@ -134,6 +135,38 @@ pub(super) struct Game {
     pub(super) state: AudioState,
     pub(super) mixer: AudioMixer,
     service: AudioLiveUpdate,
+    captures: Option<Captures>,
+}
+
+/// Keeps captures as Play does, on the frame.
+struct Captures {
+    directory: PathBuf,
+    running: Option<AudioCommandCapture>,
+    written: u32,
+}
+
+impl AudioLiveCaptureHost for Captures {
+    fn start(&mut self, audio: &AudioState) -> Result<(), AudioError> {
+        self.running = Some(audio.capture_commands(AudioCommandCaptureOptions::default())?);
+        Ok(())
+    }
+
+    fn stop(&mut self) -> Result<(), AudioError> {
+        let capture = self.running.take().ok_or(AudioError::InvalidParameter {
+            name: "live update",
+            reason: "no capture is running",
+        })?;
+        capture.stop();
+        std::fs::create_dir_all(&self.directory).unwrap();
+        self.written += 1;
+        std::fs::write(
+            self.directory
+                .join(format!("play-{:04}.json", self.written)),
+            serde_json::to_vec(&capture.snapshot()).unwrap(),
+        )
+        .unwrap();
+        Ok(())
+    }
 }
 
 impl Game {
@@ -162,7 +195,17 @@ impl Game {
             state,
             mixer,
             service,
+            captures: None,
         })
+    }
+
+    /// Answer capture edits, keeping the logs where the project's are read from.
+    pub(super) fn keep_captures(&mut self, project: &Path) {
+        self.captures = Some(Captures {
+            directory: project.join("caches").join("audio_captures"),
+            running: None,
+            written: 0,
+        });
     }
 
     /// A centered, looping sine whose loop lands on a whole cycle.
@@ -198,6 +241,10 @@ impl Game {
             beat: None,
             input: None,
             processors: None,
+            capture: self
+                .captures
+                .as_mut()
+                .map(|host| host as &mut dyn AudioLiveCaptureHost),
         };
         self.service.poll(&mut context).unwrap();
     }

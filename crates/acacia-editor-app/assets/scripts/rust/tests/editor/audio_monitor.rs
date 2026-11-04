@@ -6,3 +6,5 @@ mod analysis;
 mod game;
 #[path = "audio_monitor/profiler.rs"]
 mod profiler;
+#[path = "audio_monitor/recording.rs"]
+mod recording;

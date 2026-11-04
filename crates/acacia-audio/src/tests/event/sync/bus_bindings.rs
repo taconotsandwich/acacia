@@ -508,6 +508,7 @@ fn inspection_lists_bindings_and_live_edits_reach_them() {
         beat: None,
         input: None,
         processors: None,
+        capture: None,
     };
     edit.apply(&mut context).unwrap();
     h.events.set_global_parameter("level", 0.5).unwrap();
