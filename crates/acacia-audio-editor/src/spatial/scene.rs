@@ -3,7 +3,8 @@
 
 use acacia_editor_protocol::routes::api::{
     INSPECTION_INSPECTOR_INSPECT, INSPECTION_INSPECTOR_SET_VALUE, WORLD_SELECTION_ACTIVE,
-    WORLD_WORLD_NODES_GET_NODE, WORLD_WORLD_NODES_GET_TRANSFORM3_D,
+    WORLD_WORLD_NODES_GET_CHILDREN, WORLD_WORLD_NODES_GET_NODE, WORLD_WORLD_NODES_GET_ROOT_NODES,
+    WORLD_WORLD_NODES_GET_TRANSFORM3_D,
 };
 use acacia_editor_rs::{EditorContext, PropertyValue};
 use serde_json::{Value, json};
@@ -29,22 +30,67 @@ pub(crate) struct Selected {
     pub(crate) attached: Vec<Attached>,
 }
 
+/// One node of the open world and what it holds.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct WorldNode {
+    pub(crate) name: String,
+    pub(crate) attached: Vec<Attached>,
+}
+
+/// The active selected node.
+pub(crate) fn active() -> Result<Option<String>, String> {
+    let active = EditorContext::current()?.invoke(WORLD_SELECTION_ACTIVE, json!({}))?;
+    Ok(active.as_str().map(str::to_owned))
+}
+
+/// The components `node` holds.
+pub(crate) fn inspected(node: &str) -> Result<Vec<Attached>, String> {
+    let inspected =
+        EditorContext::current()?.invoke(INSPECTION_INSPECTOR_INSPECT, json!({ "node": node }))?;
+    Ok(attached(&inspected))
+}
+
 /// The active selected node, when it has a place in the 3D world.
 pub(crate) fn selected() -> Result<Option<Selected>, String> {
-    let context = EditorContext::current()?;
-    let active = context.invoke(WORLD_SELECTION_ACTIVE, json!({}))?;
-    let Some(node) = active.as_str() else {
+    let Some(node) = active()? else {
         return Ok(None);
     };
-    let Some(pose) = pose(&context, node)? else {
+    let Some(pose) = pose(&EditorContext::current()?, &node)? else {
         return Ok(None);
     };
-    let inspected = context.invoke(INSPECTION_INSPECTOR_INSPECT, json!({ "node": node }))?;
     Ok(Some(Selected {
-        node: node.to_owned(),
+        attached: inspected(&node)?,
+        node,
         pose,
-        attached: attached(&inspected),
     }))
+}
+
+/// Every node of the open world, each parent before its children.
+pub(crate) fn world() -> Result<Vec<WorldNode>, String> {
+    let context = EditorContext::current()?;
+    let roots = context.invoke(WORLD_WORLD_NODES_GET_ROOT_NODES, json!({}))?;
+    let mut nodes = Vec::new();
+    gather(&context, &roots, &mut nodes)?;
+    Ok(nodes)
+}
+
+fn gather(
+    context: &EditorContext,
+    listed: &Value,
+    nodes: &mut Vec<WorldNode>,
+) -> Result<(), String> {
+    for info in listed.as_array().into_iter().flatten() {
+        let Some(node) = info["node"].as_str() else {
+            continue;
+        };
+        nodes.push(WorldNode {
+            name: info["name"].as_str().unwrap_or_default().to_owned(),
+            attached: inspected(node)?,
+        });
+        let children = context.invoke(WORLD_WORLD_NODES_GET_CHILDREN, json!({ "node": node }))?;
+        gather(context, &children, nodes)?;
+    }
+    Ok(())
 }
 
 /// The world pose of `node`. `None` when it has no 3D transform. An ancestor
@@ -101,7 +147,18 @@ pub(crate) fn set_value(
     path: &str,
     value: FieldValue,
 ) -> Result<(), String> {
-    let value = PropertyValue::from(value);
+    write(node, component, path, PropertyValue::from(value))
+}
+
+/// Write one text field, as one undo step.
+pub(crate) fn set_text(node: &str, component: &str, path: &str, text: &str) -> Result<(), String> {
+    let value = PropertyValue::String {
+        value: text.to_owned(),
+    };
+    write(node, component, path, value)
+}
+
+fn write(node: &str, component: &str, path: &str, value: PropertyValue) -> Result<(), String> {
     EditorContext::current()?.invoke(
         INSPECTION_INSPECTOR_SET_VALUE,
         json!({"node": node, "componentType": component, "path": path, "value": value}),

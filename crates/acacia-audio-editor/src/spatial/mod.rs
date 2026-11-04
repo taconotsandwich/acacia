@@ -7,10 +7,12 @@ mod fields;
 mod geometry;
 mod gizmo;
 mod handle;
+mod material;
 mod room;
 mod scene;
 mod source;
 mod tool;
+mod window;
 
 #[cfg(test)]
 #[path = "../tests/spatial.rs"]

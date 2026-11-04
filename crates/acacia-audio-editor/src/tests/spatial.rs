@@ -10,6 +10,8 @@ use super::{
     scene, source,
 };
 
+#[path = "spatial/materials.rs"]
+mod materials;
 #[path = "spatial/rooms.rs"]
 mod rooms;
 #[path = "spatial/sources.rs"]

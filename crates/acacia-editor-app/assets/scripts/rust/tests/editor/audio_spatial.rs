@@ -1,5 +1,7 @@
 //! Spatial audio inspectors and gizmos in the running editor.
 
+#[path = "audio_spatial/materials.rs"]
+mod materials;
 #[path = "audio_spatial/rooms.rs"]
 mod rooms;
 #[path = "audio_spatial/sources.rs"]
