@@ -18,8 +18,9 @@ pub(crate) struct ResolvedTarget {
     pub binding: TargetBinding,
     pub kind: TweenValueKind,
     access: TargetAccess,
+    /// Scratch for walking a world-space target's parents. Only those allocate it.
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    pub ancestors: std::sync::Mutex<Vec<Entity>>,
+    pub ancestors: Option<Box<std::sync::Mutex<Vec<Entity>>>>,
 }
 
 impl ResolvedTarget {
@@ -92,12 +93,16 @@ impl ResolvedTarget {
             }
             _ => TargetAccess::Direct,
         };
+        #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+        let ancestors =
+            matches!(binding, TargetBinding::Transform { property, .. } if (property as u8) >= 6)
+                .then(Box::default);
         Ok(Self {
             binding,
             kind,
             access,
             #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-            ancestors: std::sync::Mutex::new(Vec::new()),
+            ancestors,
         })
     }
 

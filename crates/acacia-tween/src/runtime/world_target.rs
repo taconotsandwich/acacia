@@ -10,7 +10,11 @@ impl ResolvedTarget {
         world: &World,
         entity: Entity,
     ) -> Option<std::sync::MutexGuard<'_, Vec<Entity>>> {
-        let mut path = self.ancestors.lock().unwrap_or_else(|p| p.into_inner());
+        let mut path = self
+            .ancestors
+            .as_ref()?
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
         path.clear();
         let mut next = Some(entity);
         while let Some(current) = next {

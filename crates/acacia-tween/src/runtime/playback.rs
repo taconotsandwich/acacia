@@ -129,15 +129,45 @@ pub(super) struct Playback {
 }
 
 impl Playback {
+    /// A playback with nothing compiled into it yet. Filling this in place keeps
+    /// a start from copying the whole struct at each step on its way to the arena.
     #[inline(always)]
-    pub fn compile(
-        world: &World,
-        templates: &[super::definition::PreparedNode],
-        bindings: &TweenBindings,
-        sequence: u64,
-        storage: &mut super::storage::Storage,
-    ) -> Result<Self, TweenError> {
-        Self::compile_storage(world, templates, bindings, sequence, false, storage)
+    pub fn vacant(sequence: u64) -> Self {
+        Self {
+            id: TweenId::INVALID,
+            lease: None,
+            marker_reservations: None,
+            completion_backup: SmallVec::new(),
+            nodes: SmallVec::new(),
+            activation_order: SmallVec::new(),
+            times: SmallVec::new(),
+            capture_order: SmallVec::new(),
+            capture_cursor: 0,
+            ordered_writes: Vec::new(),
+            elapsed: 0.0,
+            last_step: u64::MAX,
+            write_failed: false,
+            started: false,
+            callback_position: 0.0,
+            callbacks_started: false,
+            paused: false,
+            time_scale: 1.0,
+            sequence,
+            has_world_targets: false,
+            has_warps: false,
+            guarded_by_structure: false,
+            value_sensitive: false,
+            field_writers: 0,
+            checked_at_epoch: None,
+            checked_at_field_epoch: 0,
+            clock: crate::TweenClock::Scaled,
+            phase: crate::TweenUpdatePhase::Update,
+            has_callbacks: false,
+            root_duration: 0.0,
+            ownership_keys: 0,
+            pending_activations: 0,
+            has_end_candidates: false,
+        }
     }
 
     pub(super) fn compile_mode(
@@ -147,127 +177,97 @@ impl Playback {
         sequence: u64,
         preview: bool,
     ) -> Result<Self, TweenError> {
-        Self::compile_storage(
+        let mut playback = Self::vacant(sequence);
+        playback.compile(
             world,
             &clip.prepared()?.nodes,
             bindings,
-            sequence,
             preview,
             &mut Default::default(),
-        )
+        )?;
+        Ok(playback)
     }
 
     #[inline(always)]
-    fn compile_storage(
+    pub fn compile(
+        &mut self,
         world: &World,
         templates: &[super::definition::PreparedNode],
         bindings: &TweenBindings,
-        sequence: u64,
         preview: bool,
         storage: &mut super::storage::Storage,
-    ) -> Result<Self, TweenError> {
+    ) -> Result<(), TweenError> {
         measure_stage!(Instantiation);
-        // Inline for one-node tweens, so they allocate nothing and sit in the arena.
-        let mut nodes = SmallVec::<[Node; 1]>::from_vec(std::mem::take(&mut storage.nodes));
-        nodes.reserve_exact(templates.len());
+        let count = templates.len();
+        // One-node tweens stay inline, so they allocate nothing and sit in the arena.
+        if count > 1 {
+            self.nodes = SmallVec::from_vec(std::mem::take(&mut storage.nodes));
+            self.nodes.reserve_exact(count);
+        }
         for template in templates {
             match instantiate_node(world, template, bindings, preview) {
-                Ok(node) => nodes.push(node),
+                Ok(node) => self.nodes.push(node),
                 Err(error) => {
-                    nodes.clear();
-                    storage.nodes = nodes.into_vec();
+                    self.nodes.clear();
+                    storage.nodes = std::mem::take(&mut self.nodes).into_vec();
                     return Err(error);
                 }
             }
         }
-        super::capture::prepare_offsets(&mut nodes);
-        let count = nodes.len();
+        super::capture::prepare_offsets(&mut self.nodes);
+        let nodes = &self.nodes;
         let writes = count + nodes.iter().map(|node| node.offsets.len()).sum::<usize>();
-        let has_world_targets = nodes
+        self.has_world_targets = nodes
             .iter()
             .any(|n| matches!(&n.content, NodeContent::Leaf { target, .. } if target.is_world()));
-        let has_warps = nodes.iter().any(|node| node.warp.is_some());
-        let guarded_by_structure = nodes.iter().all(|node| match &node.content {
+        self.has_warps = nodes.iter().any(|node| node.warp.is_some());
+        self.guarded_by_structure = nodes.iter().all(|node| match &node.content {
             NodeContent::Leaf { target, .. } => target.is_guarded_by_structure(),
             _ => true,
         });
-        let value_sensitive = nodes.iter().any(
+        self.value_sensitive = nodes.iter().any(
             |node| matches!(&node.content, NodeContent::Leaf { target, .. } if target.is_value_sensitive()),
         );
-        let field_writers = nodes
+        self.field_writers = nodes
             .iter()
             .filter(|node| matches!(&node.content, NodeContent::Leaf { target, .. } if target.writes_a_field()))
             .count();
-        let pending_activations = nodes
+        self.pending_activations = nodes
             .iter()
             .filter(|node| !node.activated && matches!(node.content, NodeContent::Leaf { .. }))
             .count();
-        let mut activation_order =
-            SmallVec::from_vec(std::mem::take(&mut storage.activation_order));
-        activation_order.reserve_exact(count);
-        let mut completion_backup =
-            SmallVec::from_vec(std::mem::take(&mut storage.completion_backup));
-        completion_backup.reserve_exact(count);
-        let mut times = SmallVec::from_vec(std::mem::take(&mut storage.times));
-        times.resize(count, None);
-        let mut capture_order = SmallVec::from_vec(std::mem::take(&mut storage.capture_order));
-        // A lone node has at most one capture; a group can add two of its own.
         if count > 1 {
-            capture_order.reserve_exact(count * 2);
+            self.activation_order =
+                SmallVec::from_vec(std::mem::take(&mut storage.activation_order));
+            self.activation_order.reserve_exact(count);
+            self.completion_backup =
+                SmallVec::from_vec(std::mem::take(&mut storage.completion_backup));
+            self.completion_backup.reserve_exact(count);
+            self.times = SmallVec::from_vec(std::mem::take(&mut storage.times));
+            self.times.reserve_exact(count);
+            // A lone node has at most one capture; a group can add two of its own.
+            self.capture_order = SmallVec::from_vec(std::mem::take(&mut storage.capture_order));
+            self.capture_order.reserve_exact(count * 2);
+            self.ordered_writes = std::mem::take(&mut storage.ordered_writes);
         }
-        let mut ordered_writes = std::mem::take(&mut storage.ordered_writes);
-        if has_world_targets {
-            ordered_writes.reserve_exact(writes);
+        self.times.resize(count, None);
+        if self.has_world_targets {
+            self.ordered_writes.reserve_exact(writes);
         }
-        let root = &nodes[0];
-        let (clock, phase, has_callbacks) = (
-            root.settings.clock,
-            root.settings.update_phase,
-            root.has_callbacks,
-        );
-        let root_duration = total_duration(root);
+        let root = &self.nodes[0];
+        self.clock = root.settings.clock;
+        self.phase = root.settings.update_phase;
+        self.has_callbacks = root.has_callbacks;
+        self.root_duration = total_duration(root);
+        self.time_scale = templates[0].settings.time_scale;
         if preview {
-            activation_order.extend(nodes.iter().enumerate().filter_map(|(i, node)| {
+            let leaves = self.nodes.iter().enumerate().filter_map(|(i, node)| {
                 matches!(node.content, NodeContent::Leaf { .. }).then_some(i)
-            }));
+            });
+            self.activation_order.extend(leaves);
         }
-        let mut playback = Self {
-            id: TweenId::INVALID,
-            lease: None,
-            marker_reservations: None,
-            completion_backup,
-            nodes,
-            activation_order,
-            times,
-            capture_order,
-            capture_cursor: 0,
-            ordered_writes,
-            elapsed: 0.0,
-            last_step: u64::MAX,
-            write_failed: false,
-            started: false,
-            callback_position: 0.0,
-            callbacks_started: false,
-            paused: false,
-            time_scale: templates[0].settings.time_scale,
-            sequence,
-            has_world_targets,
-            has_warps,
-            guarded_by_structure,
-            value_sensitive,
-            field_writers,
-            checked_at_epoch: None,
-            checked_at_field_epoch: 0,
-            clock,
-            phase,
-            has_callbacks,
-            root_duration,
-            ownership_keys: 0,
-            pending_activations,
-            has_end_candidates: false,
-        };
-        playback.rebuild_captures();
-        Ok(playback)
+        self.rebuild_captures();
+        Ok(())
     }
 
     pub(super) fn write_capacity(&self) -> usize {

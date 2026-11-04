@@ -58,13 +58,11 @@ fn admit_nodes(
     }
     let (sequence, previews_open) = (live.sequence, live.previews_open);
     let mut storage = live.storage.take(count);
-    let mut playback = match Playback::compile(world, templates, bindings, sequence, &mut storage) {
-        Ok(playback) => playback,
-        Err(error) => {
-            runtime(world).storage.restore(storage);
-            return Err(error);
-        }
-    };
+    let mut playback = Playback::vacant(sequence);
+    if let Err(error) = playback.compile(world, templates, bindings, false, &mut storage) {
+        runtime(world).storage.restore(storage);
+        return Err(error);
+    }
     let is_sequence = matches!(playback.nodes[0].content, playback::NodeContent::Sequence);
     let markers = playback
         .nodes
