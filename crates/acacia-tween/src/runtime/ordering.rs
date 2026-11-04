@@ -18,19 +18,23 @@ impl Default for Link {
 
 pub(super) struct DomainOrder {
     links: Vec<Link>,
-    heads: [SlotId; 12],
-    tails: [SlotId; 12],
+    heads: [SlotId; Self::COUNT],
+    tails: [SlotId; Self::COUNT],
 }
 impl DomainOrder {
     pub fn new(capacity: usize) -> Self {
         Self {
             links: vec![Link::default(); capacity],
-            heads: [SlotId::INVALID; 12],
-            tails: [SlotId::INVALID; 12],
+            heads: [SlotId::INVALID; Self::COUNT],
+            tails: [SlotId::INVALID; Self::COUNT],
         }
     }
+    pub const COUNT: usize = 12;
+    pub fn domain(clock: TweenClock, phase: TweenUpdatePhase) -> usize {
+        phase as usize * 3 + clock as usize
+    }
     pub fn insert(&mut self, id: SlotId, clock: TweenClock, phase: TweenUpdatePhase) {
-        let domain = phase as usize * 3 + clock as usize;
+        let domain = Self::domain(clock, phase);
         let previous = self.tails[domain];
         self.links[id.index as usize] = Link {
             previous,
@@ -64,7 +68,7 @@ impl DomainOrder {
     }
     pub fn copy(&self, clock: TweenClock, phase: TweenUpdatePhase, output: &mut Vec<SlotId>) {
         output.clear();
-        let mut id = self.heads[phase as usize * 3 + clock as usize];
+        let mut id = self.heads[Self::domain(clock, phase)];
         while id != SlotId::INVALID {
             output.push(id);
             id = self.links[id.index as usize].next;

@@ -15,6 +15,29 @@ pub(super) struct Step {
     pub(super) phase: TweenUpdatePhase,
     capture: bool,
     world_targets: bool,
+    /// The domain's schedule rules out any root reaching its end in this step.
+    quiet: bool,
+}
+
+/// What the last scan of one update domain found, good until a root changes.
+#[derive(Clone, Copy, Default)]
+pub(super) struct DomainSchedule {
+    scanned_at: u64,
+    /// Domain seconds in which no root can start, capture or end.
+    quiet_for: f64,
+    world_targets: bool,
+}
+
+impl DomainSchedule {
+    /// Each root accumulates its own elapsed time, so this running total drifts
+    /// from theirs by rounding. Rescanning within this long and stopping short by
+    /// this margin keeps that drift from hiding a root's end.
+    const LONGEST_QUIET: f64 = 1.0;
+    const MARGIN: f64 = 1e-6;
+
+    fn covers(&self, epoch: u64, seconds: f64) -> bool {
+        self.scanned_at == epoch && self.quiet_for > seconds + seconds * Self::MARGIN + Self::MARGIN
+    }
 }
 
 impl Step {
@@ -103,28 +126,16 @@ fn evaluate_domain(world: &mut World, delta: f64, clock: TweenClock, phase: Twee
                 .domain_order
                 .copy(clock, phase, &mut runtime.ordered);
         }
+        let domain = super::ordering::DomainOrder::domain(clock, phase);
         let mut offset = 0.0;
         loop {
             let remaining = delta - offset;
-            let mut world_targets = false;
-            let boundary = {
+            let quiet = runtime.schedules[domain].covers(runtime.schedule_epoch, remaining);
+            let boundary = if quiet {
+                None
+            } else {
                 measure_stage!(Boundaries);
-                runtime
-                    .ordered
-                    .iter()
-                    .filter_map(|&id| {
-                        let p = runtime.playbacks.get(id)?;
-                        if !p.advances_in(clock, phase) {
-                            return None;
-                        }
-                        world_targets |= p.has_world_targets;
-                        if !p.started {
-                            return Some(0.0);
-                        }
-                        p.next_capture_time()
-                            .map(|start| ((start - p.elapsed) / p.time_scale).max(0.0))
-                    })
-                    .min_by(f64::total_cmp)
+                runtime.scan_schedule(domain, clock, phase)
             };
             let capture = boundary.is_some_and(|at| at <= remaining);
             let amount = if capture {
@@ -144,10 +155,12 @@ fn evaluate_domain(world: &mut World, delta: f64, clock: TweenClock, phase: Twee
                 clock,
                 phase,
                 capture,
-                world_targets,
+                world_targets: runtime.schedules[domain].world_targets,
+                quiet,
             };
             measure_count!(boundaries);
             runtime.step(world, step);
+            runtime.schedules[domain].quiet_for -= amount;
             if amount >= remaining {
                 break;
             }
@@ -172,6 +185,44 @@ pub(crate) fn maintain(world: &mut World) {
 }
 
 impl TweenRuntime {
+    /// The soonest capture among this domain's advancing roots, recording how
+    /// long the domain can go without another look at them.
+    fn scan_schedule(
+        &mut self,
+        domain: usize,
+        clock: TweenClock,
+        phase: TweenUpdatePhase,
+    ) -> Option<f64> {
+        let mut world_targets = false;
+        let mut first_end = f64::INFINITY;
+        let boundary = self
+            .ordered
+            .iter()
+            .filter_map(|&id| {
+                let p = self.playbacks.get(id)?;
+                if !p.advances_in(clock, phase) {
+                    return None;
+                }
+                world_targets |= p.has_world_targets;
+                first_end = first_end.min((p.duration() - p.elapsed) / p.time_scale);
+                if !p.started {
+                    return Some(0.0);
+                }
+                p.next_capture_time()
+                    .map(|start| ((start - p.elapsed) / p.time_scale).max(0.0))
+            })
+            .min_by(f64::total_cmp);
+        self.schedules[domain] = DomainSchedule {
+            scanned_at: self.schedule_epoch,
+            quiet_for: boundary
+                .unwrap_or(f64::INFINITY)
+                .min(first_end)
+                .min(DomainSchedule::LONGEST_QUIET),
+            world_targets,
+        };
+        boundary
+    }
+
     fn flush_scheduled(&mut self) {
         self.scheduled.sort_unstable_by(|a, b| {
             a.at.total_cmp(&b.at)
@@ -207,12 +258,13 @@ impl TweenRuntime {
         // may have broken gets checked after it too.
         let fields_written = self.live_field_writers != 0;
         self.note_field_writes(fields_written);
-        let ending = self.ordered.iter().any(|&id| {
-            self.playbacks.get(id).is_some_and(|p| {
-                p.advances_in(step.clock, step.phase)
-                    && p.elapsed + step.delta * p.time_scale >= p.duration()
-            })
-        });
+        let ending = !step.quiet
+            && self.ordered.iter().any(|&id| {
+                self.playbacks.get(id).is_some_and(|p| {
+                    p.advances_in(step.clock, step.phase)
+                        && p.elapsed + step.delta * p.time_scale >= p.duration()
+                })
+            });
         // A sole local root already determines the final write order. Stage the
         // exact capture instant once, then reuse it for the first leaf capture.
         let single_local = !world_targets && self.ordered.len() == 1;

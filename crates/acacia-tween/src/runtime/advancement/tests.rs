@@ -28,6 +28,50 @@ impl Wake for InterruptOnWake {
 }
 
 #[test]
+fn a_domain_schedule_lasts_only_until_a_root_changes() {
+    const FRAME: f64 = 1. / 60.;
+    fn tick(world: &mut World) {
+        runtime::advance(world, FRAME, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    }
+    fn covered(world: &World) -> bool {
+        let runtime = world.get_resource::<runtime::TweenRuntime>().unwrap();
+        let domain = crate::runtime::ordering::DomainOrder::domain(
+            TweenClock::Scaled,
+            TweenUpdatePhase::Update,
+        );
+        runtime.schedules[domain].covers(runtime.schedule_epoch, FRAME)
+    }
+    let mut world = World::new();
+    world.register_component::<LocalTransform3D>("Transform");
+    let entity = world.spawn();
+    world.add_component(entity, LocalTransform3D::identity());
+    let clip = TweenClip::to(
+        TweenTarget::local_position_3d(entity).unwrap(),
+        Vec3::X,
+        10.,
+        TweenSettings {
+            conflict: TweenConflictPolicy::Coexist,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let handle = clip.play(&mut world).unwrap();
+    assert!(!covered(&world));
+    tick(&mut world);
+    assert!(covered(&world));
+    handle.set_time_scale(&mut world, 2.).unwrap();
+    assert!(!covered(&world));
+    tick(&mut world);
+    assert!(covered(&world));
+    let other = clip.play(&mut world).unwrap();
+    assert!(!covered(&world));
+    tick(&mut world);
+    assert!(covered(&world));
+    other.kill(&mut world).unwrap();
+    assert!(!covered(&world));
+}
+
+#[test]
 fn an_owners_retirement_waker_interrupts_the_remaining_claims() {
     for terminal in [false, true] {
         let mut world = World::new();

@@ -65,6 +65,9 @@ pub struct TweenRuntime {
     playbacks: Arena<Playback>,
     ordered: Vec<SlotId>,
     domain_order: ordering::DomainOrder,
+    schedules: [advancement::DomainSchedule; ordering::DomainOrder::COUNT],
+    /// Moves whenever a root joins, leaves or is controlled, voiding the schedules.
+    schedule_epoch: u64,
     storage: storage::StoragePool,
     claims: Vec<SlotId>,
     claim_seen: Vec<u64>,
@@ -147,6 +150,8 @@ impl TweenRuntime {
             claim_seen: vec![0; capacity as usize],
             claim_epoch: 0,
             ownership: ownership_index::OwnershipIndex::default(),
+            schedules: Default::default(),
+            schedule_epoch: 1,
             step_sequence: 0,
             limits,
             callback_budget: crate::capacity::CallbackBudget::new(limits.callbacks),
@@ -542,6 +547,7 @@ pub(crate) fn control(
                 runtime.require_output_space(world, outputs)?;
             }
             let marker_budget = runtime.marker_budget(world);
+            runtime.schedule_epoch += 1;
             let playback = runtime
                 .playbacks
                 .get_mut(slot)

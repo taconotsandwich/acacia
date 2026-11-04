@@ -97,6 +97,7 @@ fn admit_nodes(
     let queues = live.provision();
     live.ownership.insert(&mut playback);
     live.domain_order.insert(id, playback.clock, playback.phase);
+    live.schedule_epoch += 1;
     let allocated = live
         .playbacks
         .insert(playback)
