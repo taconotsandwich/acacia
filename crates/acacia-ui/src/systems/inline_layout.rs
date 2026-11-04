@@ -1,5 +1,6 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+use acacia_ui_core::dom::is_inline_text_element;
 use acacia_ui_layout::LayoutTree;
 
 use crate::canvas_state::{InlineContextState, InlineLayoutState};
@@ -428,13 +429,6 @@ fn text_sized(style: &acacia_ui_style::ComputedStyle) -> bool {
     ]
     .into_iter()
     .all(|size| size == Auto)
-}
-
-pub(super) fn is_inline_text_element(tag: &str) -> bool {
-    matches!(
-        tag,
-        "span" | "label" | "b" | "strong" | "i" | "em" | "small" | "code" | "s" | "u"
-    )
 }
 
 fn node_depth(view: MountedDom<'_>, mut node: u32) -> usize {
