@@ -148,7 +148,8 @@ impl Playback {
             capture_order,
             ordered_writes,
         } = storage;
-        nodes.reserve(templates.len());
+        // Exact: amortized growth would give a one-leaf tween room for four nodes.
+        nodes.reserve_exact(templates.len());
         for template in templates {
             nodes.push(instantiate_node(world, template, bindings, preview)?);
         }
@@ -167,11 +168,12 @@ impl Playback {
             .iter()
             .filter(|node| !node.activated && matches!(node.content, NodeContent::Leaf { .. }))
             .count();
-        activation_order.reserve(count);
-        completion_backup.reserve(count);
+        activation_order.reserve_exact(count);
+        completion_backup.reserve_exact(count);
+        times.reserve_exact(count);
         times.resize(count, None);
-        capture_order.reserve(count * 2);
-        ordered_writes.reserve(writes);
+        capture_order.reserve_exact(count * 2);
+        ordered_writes.reserve_exact(writes);
         let root = &nodes[0];
         let (clock, phase, has_callbacks) = (
             root.settings.clock,
