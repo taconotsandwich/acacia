@@ -370,6 +370,11 @@ impl DocumentDeck {
     }
 
     fn panel_action<T: EditorWindow>(&mut self, gui: &EditorGui<T>, action: UiAction<'_>) {
+        // A document mounts between callbacks, and its controls can answer before
+        // the next update: presenting after an action would take back what it set.
+        if self.pending {
+            self.present(gui);
+        }
         let Some(presentation) = self.presentation(gui) else {
             return;
         };
