@@ -1,6 +1,9 @@
+use std::path::Path;
+
 use acacia_asset::ImportTarget;
 use acacia_core::Asset;
-use acacia_light3d::{ProbeVolumeData, ProbeVolumeSample, ReflectionProbeData};
+use acacia_light3d::{LightmapData, ProbeVolumeData, ProbeVolumeSample, ReflectionProbeData};
+use uuid::Uuid;
 
 #[test]
 fn saved_scene_lighting_outputs_enter_the_runtime_catalog_through_the_worker() {
@@ -10,27 +13,34 @@ fn saved_scene_lighting_outputs_enter_the_runtime_catalog_through_the_worker() {
         ImportTarget::default(),
         &["acacia-rendering3d"],
     );
-    let cube = ReflectionProbeData::new(1, 1, vec![0; 24])
-        .unwrap()
-        .encode();
-    let probes = ProbeVolumeData::from_samples([2; 3], &[ProbeVolumeSample::default(); 8])
-        .unwrap()
-        .encode();
-    for (relative, bytes, type_name) in [
+    let scene = Path::new("assets/room.acacia");
+    let cube = ReflectionProbeData::new(1, 1, vec![0; 24]).unwrap();
+    let probes = ProbeVolumeData::from_samples([2; 3], &[ProbeVolumeSample::default(); 8]).unwrap();
+    let lightmap = LightmapData::from_samples([1; 2], &[ProbeVolumeSample::default()]).unwrap();
+    // Each source as the bake publishes it, at the key the renderer loads.
+    for (relative, text, bytes, type_name) in [
         (
-            "assets/room.lighting.acaciadata/reflections/00000000-0000-0000-0000-000000000001.cube",
-            cube,
+            ReflectionProbeData::baked_path(scene, Uuid::from_u128(1)),
+            cube.to_source().unwrap(),
+            cube.encode(),
             ReflectionProbeData::TYPE_NAME,
         ),
         (
-            "assets/room.lighting.acaciadata/probes/00000000-0000-0000-0000-000000000002.probes",
-            probes,
+            ProbeVolumeData::baked_path(scene, Uuid::from_u128(2)),
+            probes.to_source().unwrap(),
+            probes.encode(),
             ProbeVolumeData::TYPE_NAME,
         ),
+        (
+            LightmapData::baked_path(scene, Uuid::from_u128(3)),
+            lightmap.to_source().unwrap(),
+            lightmap.encode(),
+            LightmapData::TYPE_NAME,
+        ),
     ] {
-        let source = project.path().join(relative);
+        let source = project.path().join(&relative);
         std::fs::create_dir_all(source.parent().unwrap()).unwrap();
-        std::fs::write(&source, &bytes).unwrap();
+        std::fs::write(&source, text).unwrap();
         let imported = service.import_file(&source).unwrap();
         assert!(imported.executed);
         assert_eq!(imported.artifacts.len(), 1);
@@ -39,7 +49,10 @@ fn saved_scene_lighting_outputs_enter_the_runtime_catalog_through_the_worker() {
             bytes
         );
         let transaction = service.begin().unwrap();
-        let entry = transaction.registry().lookup_by_path(relative).unwrap();
+        let entry = transaction
+            .registry()
+            .lookup_by_path(relative.to_str().unwrap())
+            .unwrap();
         assert_eq!(entry.type_name(), type_name);
         drop(transaction);
         assert!(service.import_file(&source).unwrap().is_skipped());
