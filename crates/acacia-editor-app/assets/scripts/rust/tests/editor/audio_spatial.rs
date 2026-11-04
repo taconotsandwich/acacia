@@ -1,1 +1,362 @@
 //! Spatial audio inspectors and gizmos in the running editor.
+
+#[path = "audio_spatial/sources.rs"]
+mod sources;
+
+use std::sync::{Arc, Mutex};
+
+use acacia_editor::{
+    presentation::{
+        asset_structure::AssetStructurePanel,
+        inspector::{InspectorPanel, InspectorRow},
+    },
+    session::{EditorSession, InspectorFieldEdit},
+    state::{EditorPanelSnapshot, EditorState},
+};
+use acacia_editor_host::{
+    editor_services::{EditorServiceInputs, EditorServices},
+    managed_editor::{ToolModifiers, fixture::managed_editor_dir},
+    render_coordinator::{VIEWPORT_SINGLE_FRAME_REQUEST, VisibleRenderers},
+    viewport_contract::ViewportRenderer,
+    viewport_input::{WorldPointer, WorldPointerPhase},
+};
+use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, native::HostRequest};
+use serde_json::{Value, json};
+
+use crate::*;
+
+const TOOL: &str = "acacia-audio.spatial";
+
+type Vec3 = [f32; 3];
+
+/// A pointer's ray through the world.
+#[derive(Clone, Copy, Debug, Default)]
+struct Aimed {
+    origin: Vec3,
+    direction: Vec3,
+}
+
+/// A ray down +Z through `point`.
+fn along_z([x, y, z]: Vec3) -> Aimed {
+    Aimed {
+        origin: [x, y, z - 20.0],
+        direction: [0.0, 0.0, 1.0],
+    }
+}
+
+/// A ray down +Y through `point`.
+fn along_y([x, y, z]: Vec3) -> Aimed {
+    Aimed {
+        origin: [x, y - 20.0, z],
+        direction: [0.0, 1.0, 0.0],
+    }
+}
+
+/// One line the tool drew.
+#[derive(Clone, Copy, Debug, serde::Deserialize)]
+struct Line {
+    from: Vec3,
+    to: Vec3,
+}
+
+#[derive(Default)]
+struct Aim {
+    ray: Mutex<Aimed>,
+    drawn: Mutex<Vec<Line>>,
+}
+
+/// The linked package editors, between the editor and its tool. This test
+/// binary's viewport renderer has no camera to make a pointer's ray from and
+/// nothing to draw a tool's lines with, so the ray comes from the test and
+/// the lines go to it. Everything else runs as it does in an editor.
+struct AimedEditors {
+    linked: LinkedEditorSession,
+    aim: Arc<Aim>,
+}
+
+impl LinkedEditors for AimedEditors {
+    fn plugins(&self) -> std::collections::BTreeSet<&'static str> {
+        self.linked.plugins()
+    }
+
+    fn declarations(&self, plugins: &std::collections::BTreeSet<String>) -> Result<Value, String> {
+        self.linked.declarations(plugins)
+    }
+
+    fn initialize(
+        &self,
+        plugins: &std::collections::BTreeSet<String>,
+        project: Option<&std::path::Path>,
+        state: &Value,
+        host: Box<dyn Fn(HostRequest) -> Result<Value, String>>,
+    ) -> Result<Value, String> {
+        self.linked.initialize(plugins, project, state, host)
+    }
+
+    fn is_running(&self) -> bool {
+        self.linked.is_running()
+    }
+
+    fn call(&self, operation: &str, arguments: &Value) -> Result<Value, String> {
+        if operation == "toolPointer" {
+            let ray = *self.aim.ray.lock().unwrap();
+            let mut aimed = arguments.clone();
+            aimed["rayOrigin"] = json!(ray.origin);
+            aimed["rayDirection"] = json!(ray.direction);
+            return self.linked.call(operation, &aimed);
+        }
+        let result = self.linked.call(operation, arguments)?;
+        if operation == "drawTool" {
+            *self.aim.drawn.lock().unwrap() =
+                serde_json::from_value(result.clone()).map_err(|error| error.to_string())?;
+        }
+        Ok(result)
+    }
+
+    fn package_asset(
+        &self,
+        plugins: &std::collections::BTreeSet<String>,
+        uri: &str,
+    ) -> Result<&'static [u8], String> {
+        self.linked.package_asset(plugins, uri)
+    }
+
+    fn shutdown(&self) -> Value {
+        self.linked.shutdown()
+    }
+}
+
+/// The spatial components, as an editor that links the audio package has them.
+fn audio_manifest() -> acacia_api_manifest::DescriptorManifest {
+    use acacia_audio_editor::audio::{
+        node_descriptors::{
+            register_audio_listener3d_descriptor, register_audio_source3d_descriptor,
+        },
+        spatial::rooms::descriptors::{
+            register_audio_portal_descriptor, register_audio_room_descriptor,
+            register_audio_surface_descriptor, register_multi_position_emitter_descriptor,
+        },
+    };
+    let mut registry = acacia_node::NodeComponentRegistry::new();
+    register_audio_source3d_descriptor(&mut registry);
+    register_audio_listener3d_descriptor(&mut registry);
+    register_audio_room_descriptor(&mut registry);
+    register_audio_portal_descriptor(&mut registry);
+    register_audio_surface_descriptor(&mut registry);
+    register_multi_position_emitter_descriptor(&mut registry);
+    let mut manifest = acacia_api_manifest::DescriptorManifest::new();
+    manifest.components = registry
+        .descriptors()
+        .map(|descriptor| descriptor.component_descriptor.clone())
+        .collect();
+    manifest
+}
+
+/// An editor running the audio package's editor, on a world `prepare` built.
+struct Spatial {
+    app: App,
+    thread: SessionThread,
+    aim: Arc<Aim>,
+    _project: tempfile::TempDir,
+}
+
+impl Spatial {
+    fn open(prepare: impl FnOnce(&mut EditorSession)) -> Self {
+        let _managed_editor = managed_editor_dir();
+        let project = tempfile::tempdir().unwrap();
+        std::fs::write(
+            project.path().join("acacia.toml"),
+            "[project]\nname = \"spatial\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-ui\", \"acacia-audio\"]\n",
+        )
+        .unwrap();
+        let mut editor = EditorState::default();
+        editor.set_project("Spatial", project.path().display().to_string(), "Loaded");
+        let mut session = EditorSession::from_state(editor);
+        session.set_component_manifest(audio_manifest());
+        assert!(session.new_world(None).is_success());
+        prepare(&mut session);
+        let aim = Arc::new(Aim::default());
+        let editors = Arc::clone(&aim);
+        let thread = SessionThread::spawn_services(move || {
+            let (_, logs) = acacia_console::LogCollector::channel();
+            EditorServices::new(EditorServiceInputs {
+                session: std::rc::Rc::new(std::cell::RefCell::new(session)),
+                managed_editor: Default::default(),
+                dock: acacia_editor::dock::controller::DockState::new(),
+                renderers: VisibleRenderers {
+                    viewport: ViewportRenderer::new(1, 1),
+                    asset_preview: ViewportRenderer::new(1, 1),
+                    game_view: ViewportRenderer::new(1, 1),
+                },
+                thumbnail_renderer: ViewportRenderer::new(1, 1),
+                logs,
+            })
+            .map(|services| {
+                services.with_linked_editors(std::rc::Rc::new(AimedEditors {
+                    linked: LinkedEditorSession::default(),
+                    aim: editors,
+                }))
+            })
+        })
+        .unwrap();
+        let (mut app, thread, _) = fixture_from(thread);
+        thread
+            .handle()
+            .with_services(|services| {
+                services
+                    .reload_extensions(None)
+                    .map(|_| ())
+                    .map_err(|error| error.to_string())
+            })
+            .unwrap()
+            .unwrap();
+        run_until_idle(&mut app);
+        Self {
+            app,
+            thread,
+            aim,
+            _project: project,
+        }
+    }
+
+    fn stop(mut self) {
+        self.app.shutdown().unwrap();
+        self.thread.stop().unwrap();
+    }
+
+    fn session<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut EditorSession) -> T + Send + 'static,
+    ) -> T {
+        self.thread
+            .handle()
+            .with_services(move |services| job(&mut services.session().borrow_mut()))
+            .unwrap()
+    }
+
+    fn snapshot(&self) -> EditorPanelSnapshot {
+        self.session(|session| session.snapshot())
+    }
+
+    /// Select `node` with the spatial tool active.
+    fn select(&self, node: &str) {
+        let node = node.to_owned();
+        self.thread
+            .handle()
+            .with_services(move |services| {
+                services.session().borrow_mut().select_node(&node);
+                let activated = services.activate_tool(TOOL);
+                assert!(activated.is_success(), "{activated:?}");
+                services.sync_active_tool();
+            })
+            .unwrap();
+    }
+
+    fn pointer(&self, phase: WorldPointerPhase, ray: Aimed) {
+        *self.aim.ray.lock().unwrap() = ray;
+        self.thread
+            .handle()
+            .with_services(move |services| {
+                services.world_pointer(WorldPointer {
+                    phase,
+                    button: "left",
+                    modifiers: ToolModifiers::default(),
+                    position: [0.0, 0.0],
+                    buffer_position: [0.0, 0.0],
+                });
+            })
+            .unwrap();
+    }
+
+    /// Press on `from`, drag to `to`, and release there.
+    fn gesture(&self, from: Aimed, to: Aimed) {
+        self.pointer(WorldPointerPhase::Down, from);
+        self.pointer(WorldPointerPhase::Move, to);
+        self.pointer(WorldPointerPhase::Up, to);
+    }
+
+    /// The lines the tool draws for the frame the viewport renders next.
+    fn drawn(&self) -> Vec<Line> {
+        self.thread
+            .handle()
+            .with_services(|services| {
+                services
+                    .render()
+                    .request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+                services.draw_extension_tool();
+            })
+            .unwrap();
+        self.aim.drawn.lock().unwrap().clone()
+    }
+
+    /// The Inspector's row for `field` of the selected node's `component`.
+    fn row(&self, component: &str, field: &str) -> InspectorRow {
+        let snapshot = self.snapshot();
+        let panel = InspectorPanel::from_snapshot(
+            &snapshot,
+            &AssetStructurePanel::from_snapshot(&snapshot),
+        );
+        let rows = panel.rows;
+        rows.iter()
+            .find(|row| row.component == component && row.field_key == field)
+            .cloned()
+            .unwrap_or_else(|| {
+                let shown: Vec<_> = rows
+                    .iter()
+                    .map(|row| (&row.component, &row.field_key, &row.value))
+                    .collect();
+                panic!("no row for {component}.{field}: {shown:?}")
+            })
+    }
+
+    /// Commit `value` in the row, the way typing it does.
+    fn type_value(&self, component: &str, field: &str, value: &str) {
+        let stamp = self.row(component, field).stamp;
+        let value = value.to_owned();
+        let edited = self.session(move |session| {
+            session.edit_inspector_field(&stamp, InspectorFieldEdit::Value(&value))
+        });
+        assert!(edited.is_success(), "{edited:?}");
+    }
+
+    fn undo(&self) {
+        let undone = self.session(|session| session.undo());
+        assert!(undone.is_success(), "{undone:?}");
+    }
+
+    fn redo(&self) {
+        let redone = self.session(|session| session.redo());
+        assert!(redone.is_success(), "{redone:?}");
+    }
+
+    /// The component's whole stored table on `node`, as text.
+    fn stored(&self, node: &str, component: &str) -> String {
+        let snapshot = self.snapshot();
+        let node = snapshot
+            .nodes
+            .iter()
+            .find(|candidate| candidate.id == node)
+            .unwrap();
+        format!("{:?}", node.components[component])
+    }
+}
+
+fn distance(a: Vec3, b: Vec3) -> f32 {
+    a.iter()
+        .zip(b)
+        .map(|(a, b)| (a - b) * (a - b))
+        .sum::<f32>()
+        .sqrt()
+}
+
+/// Whether the lines include a whole ring `radius` from `center`.
+fn draws_sphere(lines: &[Line], center: Vec3, radius: f32) -> bool {
+    lines
+        .iter()
+        .filter(|line| {
+            (distance(line.from, center) - radius).abs() < 1e-3
+                && (distance(line.to, center) - radius).abs() < 1e-3
+        })
+        .count()
+        >= 48
+}

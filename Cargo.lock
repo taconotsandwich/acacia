@@ -343,6 +343,7 @@ dependencies = [
  "acacia-ui-style",
  "base64 0.23.1",
  "crossbeam-channel",
+ "glam 0.34.2",
  "serde",
  "serde_json",
  "tempfile",
