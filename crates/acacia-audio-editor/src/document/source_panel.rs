@@ -47,6 +47,7 @@ source_panel!("acacia.audio.audiosnapshot");
 source_panel!("acacia.audio.audiostategroup");
 source_panel!("acacia.audio.audiosurfacematerial");
 source_panel!("acacia.audio.audioconversionprofile");
+source_panel!("acacia.audio.audiolanguagevariants");
 
 document_check!("acacia.audio.audiostategroup", check_state_group);
 document_check!("acacia.audio.audiosurfacematerial", check_surface_material);

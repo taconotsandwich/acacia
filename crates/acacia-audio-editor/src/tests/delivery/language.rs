@@ -95,3 +95,12 @@ fn the_report_says_when_nothing_is_missing() {
         ["No document names a language yet."]
     );
 }
+
+#[test]
+fn a_language_document_keeps_its_source_panel() {
+    let titles: Vec<_> = crate::document::panels_for(super::LANGUAGE_DATA_TYPE)
+        .iter()
+        .map(|panel| panel.title)
+        .collect();
+    assert!(titles.contains(&"Source"), "{titles:?}");
+}
