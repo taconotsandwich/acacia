@@ -21,6 +21,7 @@ pub(crate) struct DevTools {
     pub(crate) cargo_mutants: String,
     pub(crate) just: String,
     pub(crate) kani_verifier: String,
+    pub(crate) mdbook: String,
     pub(crate) miri_toolchain: String,
 }
 
