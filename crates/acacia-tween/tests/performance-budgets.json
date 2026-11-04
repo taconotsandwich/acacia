@@ -82,18 +82,23 @@
   "budgets": {
     "native.play.warm.1": {
       "p95_ns": 10000,
-      "allocations": 8,
-      "allocated_bytes": 2048
+      "allocations": 3,
+      "allocated_bytes": 256
     },
     "native.play.warm.16": {
       "p95_ns": 25000,
-      "allocations": 16,
-      "allocated_bytes": 8192
+      "allocations": 12,
+      "allocated_bytes": 3584
     },
     "native.play.warm.128": {
       "p95_ns": 100000,
-      "allocations": 32,
-      "allocated_bytes": 32768
+      "allocations": 21,
+      "allocated_bytes": 28672
+    },
+    "native.play.oneshot.1": {
+      "p95_ns": 10000,
+      "allocations": 7,
+      "allocated_bytes": 2048
     },
     "native.unrelated.2048": {
       "p95_ns": 4000000,
@@ -112,11 +117,15 @@
       "allocations": 0
     },
     "native.mixed.2048": {
-      "p95_ns": 2000000,
+      "p95_ns": 1000000,
       "allocations": 0
     },
     "native.steady.2048": {
-      "p95_ns": 1500000,
+      "p95_ns": 1000000,
+      "allocations": 0
+    },
+    "native.frame.2048": {
+      "p95_ns": 800000,
       "allocations": 0
     },
     "native.delivery.2048": {
@@ -129,42 +138,46 @@
     },
     "managed.play.warm.1.markers-False": {
       "p95_ns": 25000,
-      "managed_bytes": 256
+      "managed_bytes": 0
     },
     "managed.play.warm.1.markers-True": {
       "p95_ns": 25000,
-      "managed_bytes": 256
+      "managed_bytes": 0
     },
     "managed.play.warm.16.markers-False": {
       "p95_ns": 75000,
-      "managed_bytes": 256
+      "managed_bytes": 0
     },
     "managed.play.warm.16.markers-True": {
       "p95_ns": 75000,
-      "managed_bytes": 256
+      "managed_bytes": 0
     },
     "managed.play.warm.128.markers-False": {
       "p95_ns": 250000,
-      "managed_bytes": 256
+      "managed_bytes": 0
     },
     "managed.play.warm.128.markers-True": {
       "p95_ns": 250000,
-      "managed_bytes": 256
+      "managed_bytes": 0
+    },
+    "managed.play.oneshot.1": {
+      "p95_ns": 25000,
+      "managed_bytes": 6144
     },
     "native.bridge.warm.1": {
       "p95_ns": 25000,
-      "allocations": 8,
-      "allocated_bytes": 2048
+      "allocations": 4,
+      "allocated_bytes": 640
     },
     "native.bridge.warm.16": {
       "p95_ns": 50000,
-      "allocations": 24,
-      "allocated_bytes": 16384
+      "allocations": 13,
+      "allocated_bytes": 6144
     },
     "native.bridge.warm.128": {
       "p95_ns": 150000,
-      "allocations": 40,
-      "allocated_bytes": 65536
+      "allocations": 22,
+      "allocated_bytes": 49152
     },
     "native.play.cold.128": {
       "p95_ns": 250000
@@ -220,7 +233,7 @@
       "managed_bytes": 524288
     },
     "native.maintenance.2048": {
-      "p95_ns": 400000,
+      "p95_ns": 300000,
       "allocations": 0
     },
     "native.write-failures.2048": {
