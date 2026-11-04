@@ -47,6 +47,14 @@ pub(crate) fn remainder(elapsed: f64, duration: f64) -> f64 {
     if (0.0..duration).contains(&elapsed) {
         elapsed
     } else {
-        elapsed % duration
+        remainder_past_first_cycle(elapsed, duration)
     }
+}
+
+/// Apart so the compiler cannot make this call unconditional. It counts a float
+/// remainder as free of side effects and would compute it on both branches.
+#[cold]
+#[inline(never)]
+fn remainder_past_first_cycle(elapsed: f64, duration: f64) -> f64 {
+    elapsed % duration
 }
