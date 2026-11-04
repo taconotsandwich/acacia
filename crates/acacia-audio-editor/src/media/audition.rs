@@ -11,13 +11,12 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use acacia_audio::{TimeStretchOptions, TimeStretchQuality};
-use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{
     EditorContext, EditorEventKind, EditorGui, EditorWindow, WindowHandle, editor_window,
 };
 
+use super::controls::{on_click, on_field};
 use super::waveform::{Peaks, WaveformView, Waveforms};
-use crate::document::action_text;
 use crate::preview::{
     Audition, AuditionClip, AuditionStatus, Transport, audition, audition_status,
 };
@@ -130,12 +129,7 @@ impl EditorWindow for ClipAuditionWindow {
             ("audition-transpose", |window| &mut window.transpose),
         ];
         for (id, field) in fields {
-            gui.on_action(id, move |window, _, action| {
-                if let Some(text) = action_text(&action)? {
-                    *field(window) = text;
-                }
-                Ok(())
-            })?;
+            on_field(gui, id, field)?;
         }
         let changed = self.assets_changed.clone();
         self.subscription = Some(
@@ -387,17 +381,4 @@ impl ClipAuditionWindow {
             quality,
         }
     }
-}
-
-fn on_click(
-    gui: &EditorGui<ClipAuditionWindow>,
-    id: &'static str,
-    run: impl Fn(&mut ClipAuditionWindow) + 'static,
-) -> Result<(), String> {
-    gui.on_action(id, move |window, _, action| {
-        if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
-            run(window);
-        }
-        Ok(())
-    })
 }

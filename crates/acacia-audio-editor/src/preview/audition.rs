@@ -38,15 +38,30 @@ pub enum PreviewOutput {
 }
 
 impl PreviewOutput {
-    fn config(self) -> AudioConfig {
-        AudioConfig {
-            output_backend: (self == Self::Unavailable).then_some(if cfg!(target_os = "windows") {
+    /// An engine with the mixer of `config`, holding no device yet.
+    pub(crate) fn engine(self, config: AudioConfig) -> App {
+        let output_backend =
+            (self == Self::Unavailable).then_some(if cfg!(target_os = "windows") {
                 AudioBackend::CoreAudio
             } else {
                 AudioBackend::Wasapi
-            }),
-            ..AudioConfig::default()
+            });
+        let mut app = App::new();
+        app.add_plugin(AssetLoaderPlugin);
+        app.add_resource(AudioConfig {
+            output_backend,
+            ..config
+        });
+        app.add_plugin(AudioPlugin::without_output());
+        app
+    }
+
+    /// Take the device, where this output has one.
+    pub(crate) fn open(self, app: &mut App) -> Result<(), acacia_audio::AudioError> {
+        if self != Self::Manual {
+            switch_audio_output_mode(&mut app.world, AudioOutputMode::Realtime)?;
         }
+        Ok(())
     }
 }
 
@@ -263,10 +278,7 @@ impl Engine {
     /// An engine with the clip loaded, playing nothing yet.
     fn load(file: &Path, output: PreviewOutput) -> Result<(App, Arc<AudioClip>), String> {
         let codec = codec_of(file)?;
-        let mut app = App::new();
-        app.add_plugin(AssetLoaderPlugin);
-        app.add_resource(output.config());
-        app.add_plugin(AudioPlugin::without_output());
+        let app = output.engine(AudioConfig::default());
 
         let clip = {
             let state = app.world.resource::<AudioState>();
@@ -324,9 +336,7 @@ impl Engine {
         let (mut app, clip) = Self::load(file, selected.output)
             .map_err(|error| format!("{}: {error}", file.display()))?;
         let manual = selected.output == PreviewOutput::Manual;
-        if !manual
-            && let Err(error) = switch_audio_output_mode(&mut app.world, AudioOutputMode::Realtime)
-        {
+        if let Err(error) = selected.output.open(&mut app) {
             return Ok(Started::Silent {
                 reason: error.to_string(),
             });

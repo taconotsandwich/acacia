@@ -52,6 +52,12 @@ pub fn set_preview_output(output: PreviewOutput) {
     SESSION.with(|session| session.output.set(output));
 }
 
+/// What previews render to. Anything else on the session thread that needs an
+/// output takes the same one. Call on the session thread.
+pub fn preview_output() -> PreviewOutput {
+    SESSION.with(|session| session.output.get())
+}
+
 /// What this session's previews hold, readable from any thread and after the
 /// session has stopped. Call on the session thread.
 pub fn preview_counters() -> Arc<SharedCounters> {
@@ -72,6 +78,23 @@ pub fn audition(action: Audition) -> bool {
         .is_some_and(|commands| commands.send(Command::Audition(action)).is_ok())
 }
 
+/// Keep `playing` true while the game has the output, until the returned
+/// subscription is given up.
+pub(crate) fn follow_play(playing: &Arc<AtomicBool>) -> Result<u64, String> {
+    let context = EditorContext::current()?;
+    let state = context.invoke(api::EDITOR_APPLICATION_PLAY_MODE_STATE, json!({}))?;
+    playing.store(state.as_str() != Some("Edit"), Ordering::Release);
+    let playing = playing.clone();
+    context
+        .events
+        .subscribe(EditorEventKind::PlayModeChanged, move |event| {
+            playing.store(
+                event.data.get("state").and_then(|state| state.as_str()) != Some("Edit"),
+                Ordering::Release,
+            );
+        })
+}
+
 #[derive(Default)]
 pub struct AudioPreview {
     worker: Option<PreviewWorker>,
@@ -84,23 +107,9 @@ pub struct AudioPreview {
 
 impl AudioPreview {
     fn follow_play(&mut self) -> Result<(), String> {
-        if self.play_subscription.is_some() {
-            return Ok(());
+        if self.play_subscription.is_none() {
+            self.play_subscription = Some(follow_play(&self.playing)?);
         }
-        let context = EditorContext::current()?;
-        let state = context.invoke(api::EDITOR_APPLICATION_PLAY_MODE_STATE, json!({}))?;
-        self.playing
-            .store(state.as_str() != Some("Edit"), Ordering::Release);
-        let playing = self.playing.clone();
-        self.play_subscription = Some(context.events.subscribe(
-            EditorEventKind::PlayModeChanged,
-            move |event| {
-                playing.store(
-                    event.data.get("state").and_then(|state| state.as_str()) != Some("Edit"),
-                    Ordering::Release,
-                );
-            },
-        )?);
         Ok(())
     }
 

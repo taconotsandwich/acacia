@@ -8,6 +8,8 @@ use crate::*;
 
 #[path = "audio_media/audition.rs"]
 mod audition;
+#[path = "audio_media/input.rs"]
+mod input;
 
 fn canvas(editor: &Documents, id: &str) -> Option<acacia_core::Entity> {
     editor
