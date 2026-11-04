@@ -124,6 +124,35 @@ fn delay(world: &mut World) -> TweenHandle {
     handle
 }
 
+fn one_shot_sequence(world: &mut World, target: Entity) -> TweenHandle {
+    Tween::sequence()
+        .join(
+            TweenTarget::local_position_3d(target).unwrap(),
+            END,
+            LONG,
+            coexisting(),
+        )
+        .unwrap()
+        .join(
+            TweenTarget::local_scale_3d(target).unwrap(),
+            Vec3::ZERO,
+            LONG,
+            coexisting(),
+        )
+        .unwrap()
+        .join(
+            TweenTarget::local_rotation_3d(target).unwrap(),
+            Quat::from_rotation_z(10f32.to_radians()),
+            LONG,
+            coexisting(),
+        )
+        .unwrap()
+        .with(coexisting())
+        .unwrap()
+        .play(world)
+        .unwrap()
+}
+
 fn sequence(world: &mut World, target: Entity) -> TweenHandle {
     TweenClip::sequence()
         .join(position(target, LONG))
@@ -293,7 +322,8 @@ fn measure(case: &str, count: usize) -> Option<Record> {
         "start_distinct" => starting(count, false, false, one_line),
         "start_tick_distinct" => starting(count, false, true, one_line),
         "delay_start" => starting(count, true, false, |w, _| delay(w)),
-        "sequence_start" => starting(count, true, false, sequence),
+        "sequence_start" => starting(count, true, false, one_shot_sequence),
+        "clip_sequence_start" => starting(count, true, false, sequence),
         "position" => ticking(count, true, step, |w, t| {
             play(position(t, LONG), w);
         }),
@@ -325,7 +355,7 @@ fn measure(case: &str, count: usize) -> Option<Record> {
     })
 }
 
-const CASES: [(&str, usize); 20] = [
+const CASES: [(&str, usize); 21] = [
     ("start", ITERATIONS),
     ("start_tick", ITERATIONS),
     ("start_all", ITERATIONS),
@@ -333,6 +363,7 @@ const CASES: [(&str, usize); 20] = [
     ("start_tick_distinct", ITERATIONS),
     ("delay_start", ITERATIONS),
     ("sequence_start", SEQUENCES),
+    ("clip_sequence_start", SEQUENCES),
     ("position", ITERATIONS),
     ("position", 2048),
     ("position_distinct", ITERATIONS),

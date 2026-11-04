@@ -35,6 +35,7 @@ pub mod ffi;
 pub mod handle;
 pub mod id;
 pub mod lifecycle;
+pub mod one_shot;
 mod output;
 pub mod registry;
 pub mod repeat;
@@ -64,6 +65,7 @@ pub use handle::{
 };
 pub use id::TweenId;
 pub use lifecycle::{TweenOutcome, TweenTerminated};
+pub use one_shot::OneShotSequence;
 pub use registry::TweenRegistry;
 pub use repeat::TweenRepeat;
 pub use runtime::{TweenPreview, diagnostics::TweenAdvanceDiagnostic};

@@ -14,7 +14,7 @@ use crate::{
 
 mod admission;
 mod budget;
-pub(crate) use admission::{play, play_node};
+pub(crate) use admission::{play, play_node, play_nodes};
 use budget::ExternalPending;
 mod advancement;
 pub(crate) use advancement::run_manual;

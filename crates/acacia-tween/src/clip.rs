@@ -59,6 +59,14 @@ pub(crate) enum ClipContent {
 }
 
 impl ClipContent {
+    pub(crate) fn empty_sequence() -> Self {
+        Self::Sequence {
+            children: Placements::default(),
+            duration: 0.0,
+            join_at: 0.0,
+        }
+    }
+
     #[inline(always)]
     pub(crate) fn animation<T: TweenType>(
         target: TweenTarget<T>,
@@ -181,14 +189,7 @@ impl TweenClip {
     }
 
     pub fn sequence() -> Self {
-        Self::new(
-            ClipContent::Sequence {
-                children: Placements::default(),
-                duration: 0.0,
-                join_at: 0.0,
-            },
-            TweenSettings::default(),
-        )
+        Self::new(ClipContent::empty_sequence(), TweenSettings::default())
     }
 
     pub fn with(&self, settings: TweenSettings) -> Result<Self, TweenError> {

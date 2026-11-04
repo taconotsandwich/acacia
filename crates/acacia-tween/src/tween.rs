@@ -10,6 +10,11 @@ use crate::{
 pub struct Tween;
 
 impl Tween {
+    /// Builds a sequence to play once, without the per-child clips that make a
+    /// [`crate::TweenClip`] replayable.
+    pub fn sequence() -> crate::OneShotSequence {
+        crate::OneShotSequence::new()
+    }
     pub fn float(
         world: &mut World,
         entity: Entity,

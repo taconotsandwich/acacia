@@ -1,5 +1,6 @@
 use super::{
     ExternalPending, Playback, TweenRuntime,
+    definition::PreparedNode,
     playback::{self, NodeContent},
     preview, session,
 };
@@ -29,7 +30,23 @@ pub(crate) fn play(
     bindings: &TweenBindings,
 ) -> Result<TweenHandle, TweenError> {
     prepare_admission(world)?;
-    let templates = &clip.prepared()?.nodes;
+    admit_templates(world, &clip.prepared()?.nodes, bindings)
+}
+
+/// Plays a definition nothing will replay, with no clip behind it.
+pub(crate) fn play_nodes(
+    world: &mut World,
+    templates: &[PreparedNode],
+) -> Result<TweenHandle, TweenError> {
+    prepare_admission(world)?;
+    admit_templates(world, templates, TweenBindings::empty())
+}
+
+fn admit_templates(
+    world: &mut World,
+    templates: &[PreparedNode],
+    bindings: &TweenBindings,
+) -> Result<TweenHandle, TweenError> {
     let live = runtime(world);
     check_node_space(live, templates.len())?;
     let (sequence, previews_open) = (live.sequence, live.previews_open);
