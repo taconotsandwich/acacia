@@ -201,7 +201,7 @@ macro_rules! ssr_build {
                         return;
                     };
                     let Some(&ssr_id) = res.resource_names.get(trace_name) else {
-                        tracing::warn!("ssr: ssr_result resource not found");
+                        tracing::warn!("ssr: {trace_name} resource not found");
                         return;
                     };
                     let Some(depth_handle) = res.allocations.texture_handle(depth_id) else {
@@ -217,7 +217,7 @@ macro_rules! ssr_build {
                         return;
                     };
                     let Some(ssr_handle) = res.allocations.texture_handle(ssr_id) else {
-                        tracing::warn!("ssr: ssr_result texture handle missing");
+                        tracing::warn!("ssr: {trace_name} texture handle missing");
                         return;
                     };
                     let Ok(depth_view) = res.textures.view(depth_handle) else {
@@ -245,7 +245,7 @@ macro_rules! ssr_build {
                         .map(|texture| texture.create_view(&TextureViewDescriptor::default()));
                     let previous_depth_view = previous_depth_view.as_ref().unwrap_or(depth_view);
                     let Ok(ssr_view) = res.textures.view(ssr_handle) else {
-                        tracing::warn!("ssr: ssr_result texture view failed");
+                        tracing::warn!("ssr: {trace_name} texture view failed");
                         return;
                     };
                     // SSR-owned HiZ pyramid (built by the ssr_hiz prepass). Its
@@ -415,7 +415,7 @@ macro_rules! ssr_build {
                             return;
                         }
                         let Some(&ssr_id) = res.resource_names.get("ssr_trace") else {
-                            tracing::warn!("ssr_temporal: ssr_result resource not found");
+                            tracing::warn!("ssr_temporal: ssr_trace resource not found");
                             return;
                         };
                         let Some(&depth_id) = res.resource_names.get("depth_linear") else {
@@ -423,11 +423,11 @@ macro_rules! ssr_build {
                             return;
                         };
                         let Some(&out_id) = res.resource_names.get("ssr_result") else {
-                            tracing::warn!("ssr_temporal: ssr_result_temporal resource not found");
+                            tracing::warn!("ssr_temporal: ssr_result resource not found");
                             return;
                         };
                         let Some(ssr_handle) = res.allocations.texture_handle(ssr_id) else {
-                            tracing::warn!("ssr_temporal: ssr_result texture handle missing");
+                            tracing::warn!("ssr_temporal: ssr_trace texture handle missing");
                             return;
                         };
                         let Some(depth_handle) = res.allocations.texture_handle(depth_id) else {
@@ -435,13 +435,11 @@ macro_rules! ssr_build {
                             return;
                         };
                         let Some(out_handle) = res.allocations.texture_handle(out_id) else {
-                            tracing::warn!(
-                                "ssr_temporal: ssr_result_temporal texture handle missing"
-                            );
+                            tracing::warn!("ssr_temporal: ssr_result texture handle missing");
                             return;
                         };
                         let Ok(ssr_view) = res.textures.view(ssr_handle) else {
-                            tracing::warn!("ssr_temporal: ssr_result texture view failed");
+                            tracing::warn!("ssr_temporal: ssr_trace texture view failed");
                             return;
                         };
                         let Ok(depth_view) = res.textures.view(depth_handle) else {
@@ -449,7 +447,7 @@ macro_rules! ssr_build {
                             return;
                         };
                         let Ok(out_view) = res.textures.view(out_handle) else {
-                            tracing::warn!("ssr_temporal: ssr_result_temporal texture view failed");
+                            tracing::warn!("ssr_temporal: ssr_result texture view failed");
                             return;
                         };
                         let device = res.gpu;

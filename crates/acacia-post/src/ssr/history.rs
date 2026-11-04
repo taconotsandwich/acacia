@@ -1,5 +1,10 @@
 /// The SSR source snapshot after scene shading and before display-colour draws.
 /// It shares SsrTemporalState and the existing copy kernel with the trace.
+///
+/// On a camera with depth of field the snapshot already holds the lens blur, so
+/// reflections can blur twice and follow the camera's focus. This is accepted:
+/// the snapshot must follow the world sprites, and depth of field must precede
+/// them because they have no depth to blur by.
 pub struct SsrSceneHistoryFeature;
 impl RenderFeature for SsrSceneHistoryFeature {
     fn id(&self) -> &'static str {

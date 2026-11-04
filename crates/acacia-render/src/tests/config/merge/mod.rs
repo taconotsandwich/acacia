@@ -169,30 +169,41 @@ fn canonical_2d_context_prefers_2d_ranks() {
     );
 }
 
-/// Every id the 3D renderer table ranks, in the order it ranks them.
-const CANONICAL_3D_IDS: [&str; 27] = [
+/// Every id the 3D renderer table ranks, in the order it ranks them. The 2D
+/// table numbers its ids apart, so [`CANONICAL_2D_IDS`] covers those. Sprites and
+/// `acacia::light2d` are in both: a `Camera2D` layer also draws on a 3D chain.
+const CANONICAL_3D_IDS: [&str; 36] = [
     "acacia::shadow_csm",
+    "acacia::terrain_shadow",
+    "acacia::reflection_probes",
     "acacia::light_clusters",
     "acacia::gbuffer",
+    "acacia::terrain_gbuffer",
     "acacia::depth_copy",
     "acacia::decals",
     "acacia::ssao",
+    "acacia::contact_shadows",
     "acacia::ssr",
     "acacia::deferred_lighting",
     "acacia::subsurface",
     "acacia::opaque_unlit",
+    "acacia::terrain_forward",
     "acacia::object_motion",
+    "acacia::volumetric",
     "acacia::sky",
     "acacia::water",
     "acacia::transparent",
     "acacia::depth_of_field",
     "acacia::world_sprites",
+    "acacia::ssr_scene_history",
     "acacia::exposure",
     "acacia::temporal_aa",
+    "acacia::motion_blur",
     "acacia::bloom",
     "acacia::color_grading",
     "acacia::tonemap",
     "acacia::sprites",
+    "acacia::light2d",
     "acacia::ui_world_space",
     "acacia::ui_screen_camera",
     "acacia::ui_overlay",
@@ -206,9 +217,6 @@ fn rank_3d(id: &str) -> u32 {
 
 #[test]
 fn canonical_3d_ranks_are_distinct_and_ordered() {
-    let terrain = rank_3d("acacia::terrain_shadow");
-    assert!(rank_3d("acacia::shadow_csm") < terrain);
-    assert!(terrain < rank_3d("acacia::reflection_probes"));
     let ranks: Vec<u32> = CANONICAL_3D_IDS.iter().copied().map(rank_3d).collect();
     let mut distinct = ranks.clone();
     distinct.sort_unstable();
@@ -225,6 +233,9 @@ fn canonical_3d_ranks_are_distinct_and_ordered() {
         sorted, ranks,
         "3D ranks must ascend with the 3D chain order"
     );
+    // No authored config can name the SSR history, so the validator never sees
+    // this pair and only the rank keeps subsurface light in the retained colour.
+    assert!(rank_3d("acacia::subsurface") < rank_3d("acacia::ssr_scene_history"));
     // The UI passes write "ldr" and anti_aliasing snapshots it into
     // "anti_aliased_ldr", which composite then prefers.
     for ui in [

@@ -152,8 +152,8 @@ pub fn parse_lighting_bake_profile(source: &str) -> Result<LightingBakeProfile, 
     Ok(profile)
 }
 
-/// Bake every active probe volume of the scene at `scene`, a node file of
-/// the project at `project`.
+/// Bake every active probe volume and lightmap target of the scene at `scene`,
+/// a node file of the project at `project`.
 pub fn bake_scene_lighting(
     project: &Path,
     scene: &Path,
