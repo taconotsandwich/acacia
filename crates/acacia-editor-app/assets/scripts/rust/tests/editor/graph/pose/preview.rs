@@ -325,9 +325,15 @@ fn a_playback_channel_plays_its_states_from_the_preview_panel() {
     );
 
     // Time alone moves a running preview.
+    assert!(
+        app.world
+            .resource::<acacia_app::FrameDemand>()
+            .time_until_timed_frame()
+            .is_some(),
+        "the panel asks for the frame that moves it"
+    );
     let revision = view(&thread).revision;
-    std::thread::sleep(std::time::Duration::from_millis(60));
-    run_until_idle(&mut app);
+    wait(&mut app, 0.06);
     assert!(
         view(&thread).revision > revision,
         "the panel's tick evaluates it"
