@@ -26,7 +26,27 @@ pub(crate) struct ResolvedTarget {
 }
 
 impl ResolvedTarget {
+    /// Inlined so a plain transform reaches its node part by part rather than
+    /// being read back whole out of a returned `Result`.
+    #[inline(always)]
     pub fn new(
+        world: &World,
+        binding: TargetBinding,
+        kind: TweenValueKind,
+    ) -> Result<Self, crate::TweenError> {
+        #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+        if matches!(binding, TargetBinding::Transform { property, .. } if (property as u8) < 6) {
+            return Ok(Self {
+                binding,
+                kind,
+                access: TargetAccess::Direct,
+                ancestors: None,
+            });
+        }
+        Self::resolve(world, binding, kind)
+    }
+
+    fn resolve(
         world: &World,
         binding: TargetBinding,
         kind: TweenValueKind,
@@ -108,6 +128,7 @@ impl ResolvedTarget {
         })
     }
 
+    #[inline(always)]
     pub(super) fn prepare(&mut self, world: &mut World) -> Result<(), crate::TweenError> {
         match &mut self.access {
             TargetAccess::Source(source) => source.prepare(world),

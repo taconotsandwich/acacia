@@ -205,6 +205,25 @@ pub(super) fn check_conflicts(world: &mut World, playback: &Playback) -> Result<
     }
 }
 
+pub(super) fn check_target_conflicts(
+    world: &mut World,
+    target: &super::target::ResolvedTarget,
+) -> Result<(), TweenError> {
+    if world
+        .get_resource_mut::<Previews>()
+        .is_some_and(|previews| {
+            previews
+                .0
+                .iter()
+                .any(|entry| entry.playback.writes_over(target))
+        })
+    {
+        Err(TweenError::ConflictingTarget)
+    } else {
+        Ok(())
+    }
+}
+
 pub(crate) fn seek(
     world: &mut World,
     lease: &Arc<PreviewLease>,

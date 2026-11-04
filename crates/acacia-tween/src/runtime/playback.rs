@@ -20,6 +20,7 @@ use super::{
 };
 
 mod instantiate;
+pub(super) use instantiate::resolve_leaf;
 
 // Inline storage lets the bounded node pool reuse restoration targets without
 // allocating one box per leaf on each replay.
@@ -253,10 +254,14 @@ impl Playback {
             let NodeContent::Leaf { target, .. } = &node.content else {
                 return false;
             };
-            other.nodes.iter().any(|other| {
-                matches!(&other.content,
-                NodeContent::Leaf { target: other, .. } if target.overlaps(other))
-            })
+            other.writes_over(target)
+        })
+    }
+
+    pub fn writes_over(&self, target: &ResolvedTarget) -> bool {
+        self.nodes.iter().any(|node| {
+            matches!(&node.content,
+            NodeContent::Leaf { target: other, .. } if target.overlaps(other))
         })
     }
 

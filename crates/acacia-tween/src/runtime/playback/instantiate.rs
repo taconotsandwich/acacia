@@ -10,6 +10,7 @@ use crate::{
 use smallvec::SmallVec;
 
 use super::{Node, NodeContent, Playback, ResolvedTarget, total_duration};
+use crate::runtime::definition::PreparedNode;
 
 impl Playback {
     /// A playback with nothing compiled into it yet. Filling this in place keeps
@@ -76,7 +77,7 @@ impl Playback {
     pub fn compile(
         &mut self,
         world: &mut World,
-        templates: &[crate::runtime::definition::PreparedNode],
+        templates: &[PreparedNode],
         bindings: &TweenBindings,
         preview: bool,
         storage: &mut crate::runtime::storage::Storage,
@@ -98,6 +99,51 @@ impl Playback {
                 }
             }
         }
+        if count > 1 {
+            self.activation_order =
+                SmallVec::from_vec(std::mem::take(&mut storage.activation_order));
+            self.activation_order.reserve_exact(count);
+            self.completion_backup =
+                SmallVec::from_vec(std::mem::take(&mut storage.completion_backup));
+            self.completion_backup.reserve_exact(count);
+            self.times = SmallVec::from_vec(std::mem::take(&mut storage.times));
+            self.times.reserve_exact(count);
+            // A lone node has at most one capture; a group can add two of its own.
+            self.capture_order = SmallVec::from_vec(std::mem::take(&mut storage.capture_order));
+            self.capture_order.reserve_exact(count * 2);
+            self.ordered_writes = std::mem::take(&mut storage.ordered_writes);
+        }
+        self.finish_compile(preview);
+        Ok(())
+    }
+
+    /// Fills this vacant playback with one node, moving its parts in.
+    #[inline(always)]
+    pub fn place_node(
+        &mut self,
+        content: NodeContent,
+        settings: crate::TweenSettings,
+        duration: f64,
+    ) {
+        measure_stage!(Instantiation);
+        self.nodes.push(new_node(
+            content,
+            settings,
+            None,
+            0.,
+            duration,
+            Default::default(),
+            false,
+            1,
+            None,
+            false,
+        ));
+        self.finish_compile(false);
+    }
+
+    #[inline(always)]
+    fn finish_compile(&mut self, preview: bool) {
+        let count = self.nodes.len();
         crate::runtime::capture::prepare_offsets(&mut self.nodes);
         let nodes = &self.nodes;
         let writes = count + nodes.iter().map(|node| node.offsets.len()).sum::<usize>();
@@ -120,20 +166,6 @@ impl Playback {
             .iter()
             .filter(|node| !node.activated && matches!(node.content, NodeContent::Leaf { .. }))
             .count();
-        if count > 1 {
-            self.activation_order =
-                SmallVec::from_vec(std::mem::take(&mut storage.activation_order));
-            self.activation_order.reserve_exact(count);
-            self.completion_backup =
-                SmallVec::from_vec(std::mem::take(&mut storage.completion_backup));
-            self.completion_backup.reserve_exact(count);
-            self.times = SmallVec::from_vec(std::mem::take(&mut storage.times));
-            self.times.reserve_exact(count);
-            // A lone node has at most one capture; a group can add two of its own.
-            self.capture_order = SmallVec::from_vec(std::mem::take(&mut storage.capture_order));
-            self.capture_order.reserve_exact(count * 2);
-            self.ordered_writes = std::mem::take(&mut storage.ordered_writes);
-        }
         self.times.resize(count, None);
         if self.has_world_targets {
             self.ordered_writes.reserve_exact(writes);
@@ -143,7 +175,7 @@ impl Playback {
         self.phase = root.settings.update_phase;
         self.has_callbacks = root.has_callbacks;
         self.root_duration = total_duration(root);
-        self.time_scale = templates[0].settings.time_scale;
+        self.time_scale = root.settings.time_scale;
         if preview {
             let leaves = self.nodes.iter().enumerate().filter_map(|(i, node)| {
                 matches!(node.content, NodeContent::Leaf { .. }).then_some(i)
@@ -151,14 +183,13 @@ impl Playback {
             self.activation_order.extend(leaves);
         }
         self.rebuild_captures();
-        Ok(())
     }
 }
 
 #[inline(always)]
 fn instantiate_node(
     world: &mut World,
-    template: &crate::runtime::definition::PreparedNode,
+    template: &PreparedNode,
     bindings: &TweenBindings,
     preview: bool,
 ) -> Result<Node, TweenError> {
@@ -171,30 +202,15 @@ fn instantiate_node(
             effect,
             ..
         } => {
-            let target = ResolvedTarget::new(world, bindings.target(target, *kind)?, *kind)?;
-            if effect.is_none()
-                && (!target.accepts(*to) || from.is_some_and(|value| !target.accepts(value)))
-            {
-                return Err(TweenError::InvalidValue);
-            }
-            target
-                .validate_exclusive(world)
-                .map_err(|_| TweenError::MissingBinding)?;
-            let restore_target = (matches!(&target.binding, crate::target::TargetBinding::Channels { mask, .. } if mask.count_ones() > 1)
-                || target.has_adapter())
-            .then(|| target.restoration_target(world).map(Box::new))
-            .transpose()?;
-            // Claiming a leaf captures its baseline, and validating read this
-            // target already. Only previews start out active and need one now.
-            let baseline = if preview || restore_target.is_some() {
-                restore_target
-                    .as_deref()
-                    .unwrap_or(&target)
-                    .read(world)
-                    .map_err(|_| TweenError::MissingBinding)?
-            } else {
-                *to
-            };
+            let (target, restore_target, baseline) = resolve_leaf(
+                world,
+                bindings.target(target, *kind)?,
+                *kind,
+                *from,
+                *to,
+                *effect,
+                preview,
+            )?;
             NodeContent::Leaf {
                 target,
                 restore_target,
@@ -209,22 +225,95 @@ fn instantiate_node(
         ClipContent::Callback(callback) => NodeContent::Callback(bindings.callback(callback)?),
         ClipContent::Sequence { .. } => NodeContent::Sequence,
     };
-    Ok(Node {
-        parent: template.parent,
+    Ok(new_node(
+        content,
+        template.settings.clone(),
+        template.parent,
+        template.at,
+        template.duration,
+        template.children.clone(),
+        template.has_callbacks,
+        template.subtree_end,
+        template.warp.clone(),
+        preview,
+    ))
+}
+
+/// What a leaf needs from the world before it can be placed: its target, where
+/// restoring writes if that differs, and the value restoring starts from.
+#[inline(always)]
+pub(in crate::runtime) fn resolve_leaf(
+    world: &mut World,
+    binding: crate::target::TargetBinding,
+    kind: crate::value::TweenValueKind,
+    from: Option<crate::TweenValue>,
+    to: crate::TweenValue,
+    effect: Option<crate::effects::Effect>,
+    preview: bool,
+) -> Result<
+    (
+        ResolvedTarget,
+        Option<Box<ResolvedTarget>>,
+        crate::TweenValue,
+    ),
+    TweenError,
+> {
+    let target = ResolvedTarget::new(world, binding, kind)?;
+    if effect.is_none() && (!target.accepts(to) || from.is_some_and(|value| !target.accepts(value)))
+    {
+        return Err(TweenError::InvalidValue);
+    }
+    target
+        .validate_exclusive(world)
+        .map_err(|_| TweenError::MissingBinding)?;
+    let restore_target = (matches!(&target.binding, crate::target::TargetBinding::Channels { mask, .. } if mask.count_ones() > 1)
+        || target.has_adapter())
+    .then(|| target.restoration_target(world).map(Box::new))
+    .transpose()?;
+    // Claiming a leaf captures its baseline, and validating read this
+    // target already. Only previews start out active and need one now.
+    let baseline = if preview || restore_target.is_some() {
+        restore_target
+            .as_deref()
+            .unwrap_or(&target)
+            .read(world)
+            .map_err(|_| TweenError::MissingBinding)?
+    } else {
+        to
+    };
+    Ok((target, restore_target, baseline))
+}
+
+#[allow(clippy::too_many_arguments)]
+#[inline(always)]
+fn new_node(
+    content: NodeContent,
+    settings: crate::TweenSettings,
+    parent: Option<usize>,
+    at: f64,
+    duration: f64,
+    children: crate::runtime::definition::ChildIndices,
+    has_callbacks: bool,
+    subtree_end: usize,
+    warp: Option<std::sync::Arc<crate::runtime::warp::TimeWarp>>,
+    preview: bool,
+) -> Node {
+    Node {
+        parent,
         activated: preview,
         owned: preview,
         write_enabled: preview,
         end_candidate: false,
-        at: template.at,
-        settings: template.settings.clone(),
-        duration: template.duration,
+        at,
+        settings,
+        duration,
         first_start: 0., // Rebuilt from the prepared hierarchy below.
         content,
-        children: template.children.clone(),
-        has_callbacks: !preview && template.has_callbacks,
-        subtree_end: template.subtree_end,
+        children,
+        has_callbacks: !preview && has_callbacks,
+        subtree_end,
         offsets: Vec::new(),
-        warp: template.warp.clone(),
+        warp,
         owned_entries: Default::default(),
-    })
+    }
 }

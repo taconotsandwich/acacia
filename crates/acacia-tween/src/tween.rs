@@ -4,7 +4,6 @@ use glam::{Quat, Vec3};
 
 use crate::{
     TweenError, TweenHandle, TweenSettings, TweenTarget, TweenType, clip::ClipContent, runtime,
-    runtime::definition::PreparedNode,
 };
 
 /// Immediate playback conveniences over the same definitions clips prepare.
@@ -51,7 +50,7 @@ impl Tween {
         settings: TweenSettings,
     ) -> Result<TweenHandle, TweenError> {
         let content = ClipContent::animation(target, None, to, duration, &settings)?;
-        runtime::play_node(world, &PreparedNode::leaf(content, settings, duration))
+        runtime::play_node(world, content, settings, duration)
     }
     pub fn from_to<T: TweenType>(
         world: &mut World,
@@ -66,16 +65,16 @@ impl Tween {
             .validated()
             .ok_or(TweenError::InvalidValue)?;
         let content = ClipContent::animation(target, Some(from), to, duration, &settings)?;
-        runtime::play_node(world, &PreparedNode::leaf(content, settings, duration))
+        runtime::play_node(world, content, settings, duration)
     }
     pub fn delay(world: &mut World, duration: f64) -> Result<TweenHandle, TweenError> {
         crate::error::validate_time(duration)?;
-        let node = PreparedNode::leaf(
+        runtime::play_node(
+            world,
             ClipContent::Delay(duration),
             TweenSettings::default(),
             duration,
-        );
-        runtime::play_node(world, &node)
+        )
     }
     pub fn position(
         world: &mut World,

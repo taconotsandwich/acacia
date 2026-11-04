@@ -15,13 +15,6 @@ pub(crate) struct Arena<T> {
 }
 
 impl<T> Arena<T> {
-    pub fn next_id(&self) -> Option<SlotId> {
-        let index = *self.free.last()?;
-        Some(SlotId {
-            index,
-            generation: self.slots[index as usize].generation,
-        })
-    }
     pub fn new(capacity: u32) -> Self {
         Self {
             slots: (0..capacity)
@@ -36,8 +29,10 @@ impl<T> Arena<T> {
         }
     }
 
+    /// Inserts `value` and returns its place, so a caller can finish building it
+    /// where it stays.
     #[inline(always)]
-    pub fn insert(&mut self, value: T) -> Option<SlotId> {
+    pub fn emplace(&mut self, value: T) -> Option<(SlotId, &mut T)> {
         let index = self.free.pop()?;
         let slot = &mut self.slots[index as usize];
         let id = SlotId {
@@ -47,7 +42,7 @@ impl<T> Arena<T> {
         slot.dense = Some(self.data.len() as u32);
         self.data.push(value);
         self.ids.push(id);
-        Some(id)
+        self.data.last_mut().map(|value| (id, value))
     }
 
     #[inline(always)]
@@ -116,13 +111,13 @@ mod tests {
     #[test]
     fn moved_entries_keep_their_handles_and_recycled_handles_stay_stale() {
         let mut arena = Arena::new(4);
-        let a = arena.insert(10).unwrap();
-        let b = arena.insert(20).unwrap();
-        let c = arena.insert(30).unwrap();
+        let a = arena.emplace(10).unwrap().0;
+        let b = arena.emplace(20).unwrap().0;
+        let c = arena.emplace(30).unwrap().0;
         assert_eq!(arena.remove(b), Some(20));
         assert_eq!(arena.get(c), Some(&30));
         *arena.get_mut(c).unwrap() = 31;
-        let replacement = arena.insert(40).unwrap();
+        let replacement = arena.emplace(40).unwrap().0;
         assert_eq!(replacement.index, b.index);
         assert_ne!(replacement.generation, b.generation);
         assert!(arena.get(b).is_none());
@@ -134,7 +129,7 @@ mod tests {
     #[test]
     fn sparse_occupancy_iterates_only_dense_live_data() {
         let mut arena = Arena::new(65_536);
-        arena.insert(1);
+        arena.emplace(1);
         assert_eq!(arena.iter_mut().len(), 1);
         assert_eq!(arena.len(), 1);
     }

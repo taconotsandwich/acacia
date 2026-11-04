@@ -62,9 +62,10 @@ impl QueueReservation {
 
 impl TweenRuntime {
     /// Creation owns buffer growth. Provision an ordinary full retirement,
-    /// including marker delivery and managed delegate-release records.
+    /// including marker delivery and managed delegate-release records. Called
+    /// once the new root is in the arena.
     pub(super) fn provision(&mut self) -> Option<QueueReservation> {
-        let roots = self.playbacks.len() + 1;
+        let roots = self.playbacks.len();
         self.writes.reserve(self.live_writes);
         self.retiring.reserve(self.live_nodes + roots);
         if self.retirement_headroom >= roots {

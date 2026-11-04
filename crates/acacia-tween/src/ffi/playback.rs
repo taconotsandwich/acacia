@@ -13,7 +13,7 @@ use crate::{
     handle::{PlaybackLease, TweenHandle},
     id::{SlotId, TweenId},
     lifecycle::TweenOutcome,
-    runtime::{self, Control, definition::PreparedNode},
+    runtime::{self, Control},
     target::TargetBinding,
 };
 
@@ -52,7 +52,7 @@ pub struct TweenTransformStartFfi {
 }
 
 impl TweenTransformStartFfi {
-    fn node(&self) -> Result<PreparedNode, TweenError> {
+    fn node(&self) -> Result<(ClipContent, TweenSettings), TweenError> {
         let entity = Entity::new(self.entity_bits as u32, (self.entity_bits >> 32) as u32);
         if entity.generation() == 0 {
             return Err(TweenError::MissingBinding);
@@ -84,7 +84,7 @@ impl TweenTransformStartFfi {
             duration: self.duration,
             effect: None,
         };
-        Ok(PreparedNode::leaf(content, settings, self.duration))
+        Ok((content, settings))
     }
 }
 
@@ -108,20 +108,23 @@ pub unsafe extern "C" fn acacia_tween_start_transform(
             output.write(TweenIdFfi::default());
         }
         // SAFETY: caller provides a valid request for the duration of this call.
-        let node = match unsafe { &*request }.node() {
+        let request = unsafe { &*request };
+        let (content, settings) = match request.node() {
             Ok(node) => node,
             Err(error) => return status(error),
         };
-        write_world(|world| match runtime::play_node(world, &node) {
-            Ok(handle) => {
-                // SAFETY: writes the new identity to the checked output storage.
-                unsafe {
-                    output.write(handle.id().into());
+        write_world(
+            |world| match runtime::play_node(world, content, settings, request.duration) {
+                Ok(handle) => {
+                    // SAFETY: writes the new identity to the checked output storage.
+                    unsafe {
+                        output.write(handle.id().into());
+                    }
+                    StatusCode::Ok
                 }
-                StatusCode::Ok
-            }
-            Err(error) => status(error),
-        })
+                Err(error) => status(error),
+            },
+        )
         .unwrap_or(StatusCode::InternalError)
     })
 }

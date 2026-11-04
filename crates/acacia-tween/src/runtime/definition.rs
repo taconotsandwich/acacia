@@ -32,25 +32,6 @@ pub(crate) struct PreparedNode {
     pub warp: Option<Arc<TimeWarp>>,
 }
 
-impl PreparedNode {
-    /// A one-node definition for a start nothing will replay.
-    #[inline(always)]
-    pub(crate) fn leaf(content: ClipContent, settings: TweenSettings, duration: f64) -> Self {
-        Self {
-            content,
-            settings,
-            parent: None,
-            at: 0.,
-            duration,
-            children: ChildIndices::default(),
-            subtree_end: 1,
-            depth: 0,
-            has_callbacks: false,
-            warp: None,
-        }
-    }
-}
-
 #[derive(Debug)]
 pub(crate) struct PreparedClip {
     pub nodes: Vec<PreparedNode>,
