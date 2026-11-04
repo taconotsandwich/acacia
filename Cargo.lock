@@ -337,10 +337,12 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-editor-rs",
  "acacia-graph",
+ "acacia-loader",
  "acacia-script-rs",
  "base64 0.23.1",
  "serde",
  "serde_json",
+ "tempfile",
  "toml",
  "toml_edit",
 ]

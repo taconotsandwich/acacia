@@ -45,20 +45,24 @@ const CLOSE: &str = "audio-doc-close";
 const MIXER_PATH: &str = "settings/project/audio_mixer.acaciadata";
 const MIXER: &str = "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"Stems\"\nid = 2\nparent = \"Music\"\n";
 
-const EVENT_PATH: &str = "assets/audio/footstep.acaciadata";
+pub(super) const EVENT_PATH: &str = "assets/audio/footstep.acaciadata";
 const EVENT: &str = "# Footsteps on every surface.\ntype = \"acacia.audio.audioevent\"\nname = \"footstep\"\nbus = \"Master\"\npriority = 128\nmax_instances = 4\nstealing = \"none\"\n\n[instrument]\ntype = \"single\"\nclip = \"project://assets/step.wav\"\n";
 const SNAPSHOT_PATH: &str = "assets/audio/underwater.acaciadata";
 const SNAPSHOT: &str = "type = \"acacia.audio.audiosnapshot\"\nname = \"underwater\"\npriority = 3\nbus_volumes = [[\"Music\", -12.0]]\nfade_in_seconds = 0.25\nfade_out_seconds = 0.5\n";
 const STATE_GROUP_PATH: &str = "assets/audio/combat.acaciadata";
 const STATE_GROUP: &str = "type = \"acacia.audio.audiostategroup\"\nname = \"combat\"\ndefault_state = \"calm\"\n\n[[states]]\nname = \"calm\"\n\n[[states]]\nname = \"alert\"\nsnapshot = \"project://assets/audio/underwater.acaciadata\"\n";
-const MATERIAL_PATH: &str = "assets/audio/brick.acaciadata";
+pub(super) const MATERIAL_PATH: &str = "assets/audio/brick.acaciadata";
 const MATERIAL: &str = "type = \"acacia.audio.audiosurfacematerial\"\nname = \"brick\"\nabsorption = [0.1, 0.2, 0.3]\n";
 const PROFILE_PATH: &str = "assets/audio/speech.acaciadata";
 const PROFILE: &str = "type = \"acacia.audio.audioconversionprofile\"\nname = \"speech\"\n\n[settings]\ncodec = \"Vorbis\"\nquality = 0.75\n";
 
 /// A silent mono 16-bit clip the event documents can name.
 fn wav() -> Vec<u8> {
-    let samples = 64u32;
+    wav_of(64)
+}
+
+/// A silent mono 16-bit clip of `samples` at 48 kHz.
+pub(super) fn wav_of(samples: u32) -> Vec<u8> {
     let data = samples * 2;
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"RIFF");
@@ -78,6 +82,12 @@ fn wav() -> Vec<u8> {
 }
 
 fn write_project(root: &std::path::Path) {
+    write_documents(root);
+    import_project(root);
+}
+
+/// The project's manifest, its clip and its documents, not yet imported.
+pub(super) fn write_documents(root: &std::path::Path) {
     let write = |path: &str, bytes: &[u8]| {
         let path = root.join(path);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -102,6 +112,9 @@ fn write_project(root: &std::path::Path) {
     ] {
         write(path, text.as_bytes());
     }
+}
+
+pub(super) fn import_project(root: &std::path::Path) {
     let worker = std::path::PathBuf::from(
         std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
             .expect("the editor UI recipe supplies the fixture worker"),
@@ -434,7 +447,7 @@ fn show_window(app: &mut App, thread: &SessionThread, window: &'static str) {
 }
 
 /// An editor that runs its linked package editors, as a real editor does.
-fn linked_editor(
+pub(super) fn linked_editor(
     session: acacia_editor::session::EditorSession,
 ) -> (App, SessionThread, acacia_core::Entity) {
     let thread = SessionThread::spawn_services(move || {

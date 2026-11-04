@@ -481,6 +481,8 @@ fn click_on_second_field_after_drafting_the_first_reaches_it() {
 mod audio_documents;
 #[path = "editor/audio_editor.rs"]
 mod audio_editor;
+#[path = "editor/audio_preview.rs"]
+mod audio_preview;
 #[path = "editor/component_guis.rs"]
 mod component_guis;
 #[path = "editor/curve_controls.rs"]

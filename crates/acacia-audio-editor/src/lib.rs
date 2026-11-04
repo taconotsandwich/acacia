@@ -14,6 +14,7 @@ mod live;
 mod media;
 pub mod mixer;
 mod music;
+pub mod preview;
 mod remote;
 mod spatial;
 mod sync;
