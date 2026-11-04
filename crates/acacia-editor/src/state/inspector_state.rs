@@ -190,6 +190,11 @@ impl EditorState {
             animation_preview: None,
             #[cfg(feature = "editor-package-acacia-animation3d")]
             retarget_panel: None,
+            #[cfg(all(
+                feature = "editor-package-acacia-animation3d",
+                feature = "editor-package-acacia-graph"
+            ))]
+            ik_panel: None,
             #[cfg(feature = "editor-package-acacia-animation3d")]
             clip_preview: None,
             clip_source: None,

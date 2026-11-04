@@ -120,6 +120,12 @@ pub struct EditorPanelSnapshot {
     pub animation_preview: Option<super::AnimationPreviewView>,
     #[cfg(feature = "editor-package-acacia-animation3d")]
     pub retarget_panel: Option<crate::retarget_authoring::RetargetEditorSnapshot>,
+    /// The open inverse kinematics panel, while its graph is the one open.
+    #[cfg(all(
+        feature = "editor-package-acacia-animation3d",
+        feature = "editor-package-acacia-graph"
+    ))]
+    pub ik_panel: Option<crate::ik_authoring::IkPanelView>,
     /// The open preview of an imported 3D clip. `None` when no clip is
     /// selected, and during Play.
     #[cfg(feature = "editor-package-acacia-animation3d")]

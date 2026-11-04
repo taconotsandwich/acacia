@@ -13,6 +13,8 @@ use crate::{
 mod clip;
 mod editing;
 #[cfg(feature = "editor-package-acacia-animation3d")]
+mod ik;
+#[cfg(feature = "editor-package-acacia-animation3d")]
 mod montage;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 mod motion_database;
@@ -46,6 +48,8 @@ pub struct Animation {
     montage: montage::MontagePanel,
     #[cfg(feature = "editor-package-acacia-animation3d")]
     motion_database: motion_database::MotionDatabasePanel,
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    ik: ik::IkPanel,
     /// The create row stays folded away: this panel can be 184 pixels tall, and
     /// the lanes need that room more often than the row does.
     new_open: bool,
@@ -62,6 +66,7 @@ impl Animation {
             self.retarget.cancel();
             self.montage.cancel();
             self.motion_database.cancel();
+            self.ik.cancel();
         }
         let active = self.capture.take().is_some();
         self.editing.cancel(&session.read().snapshot) || active
@@ -84,6 +89,9 @@ impl Animation {
             .unwrap_or_default();
         let changed = self.bounds != bounds;
         self.bounds = bounds;
+        // A dragged target stands in another panel, so this one need not be showing.
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        self.ik.observe(frames, session);
         if !visible || self.context != session.read().snapshot.animation_selection.context {
             return self.cancel(session) || changed;
         }
@@ -149,10 +157,30 @@ impl Animation {
         if let Some(field) = clip::reference_field(event, session)
             .or_else(|| retarget::reference_field(event, session))
             .or_else(|| motion_database::reference_field(event, session))
+            .or_else(|| ik::reference_field(event, session))
         {
             return Some(field);
         }
         preview::reference_field(event, session)
+    }
+
+    /// A press on a target in the asset preview, and the drag it starts. Anything
+    /// else that happens there is the preview's own.
+    pub fn preview_pointer(
+        &mut self,
+        event: &UiActionEvent,
+        bounds: [f32; 4],
+        session: &SessionHandle,
+    ) -> Option<Result<(), String>> {
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        {
+            self.ik.preview_pointer(event, bounds, session)
+        }
+        #[cfg(not(feature = "editor-package-acacia-animation3d"))]
+        {
+            let _ = (event, bounds, session);
+            None
+        }
     }
 
     pub fn handle(
@@ -180,6 +208,10 @@ impl Animation {
         }
         #[cfg(feature = "editor-package-acacia-animation3d")]
         if let Some(result) = self.motion_database.handle(event, session) {
+            return Some(result);
+        }
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        if let Some(result) = self.ik.handle(event, session) {
             return Some(result);
         }
         if !event.authored_id().starts_with("animation-") {

@@ -480,6 +480,10 @@ impl Update for EditorShell {
                         .handle(event, &session, &self.elements, cx.elapsed())
                 })
                 .or_else(|| asset_structure::handle(event, &session))
+                .or_else(|| {
+                    self.animation
+                        .preview_pointer(event, self.asset_preview.bounds(), &session)
+                })
                 .or_else(|| self.asset_preview.handle(event, &session))
             {
                 self.notifications.report(cx.elapsed(), result);

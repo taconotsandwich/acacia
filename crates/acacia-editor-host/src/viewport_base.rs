@@ -129,6 +129,10 @@ impl ViewportRenderer {
         ([0.0; 3], [0.0; 3])
     }
 
+    pub fn screen_point(&self, _world: [f32; 3]) -> Option<[i32; 2]> {
+        None
+    }
+
     pub fn set_tool_shapes(&mut self, _shapes: Vec<ToolShape>) {}
 
     pub fn tool_view(&self) -> ToolView {

@@ -89,6 +89,11 @@ pub enum GraphCommand {
     DeleteVariable {
         variable: VariableId,
     },
+    /// Set one document setting, or remove it for `None`.
+    SetGraphSetting {
+        setting: DescriptorKey,
+        value: Option<GraphValue>,
+    },
     CreateGroup {
         group: GraphGroup,
     },
@@ -288,6 +293,10 @@ pub(crate) fn apply_command(
             }
             graph.variables.retain(|item| item.id != *variable);
             Ok(affected([GraphElementId::Variable(*variable)]))
+        }
+        GraphCommand::SetGraphSetting { setting, value } => {
+            set_property(&mut graph.settings, setting, value);
+            Ok(affected([]))
         }
         GraphCommand::CreateGroup { group } => {
             graph.groups.push(group.clone());

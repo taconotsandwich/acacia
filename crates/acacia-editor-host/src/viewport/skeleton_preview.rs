@@ -66,6 +66,18 @@ impl ViewportRenderer {
         self.show_pose_markers(markers, pose.bounds_min, pose.bounds_max, frame);
     }
 
+    /// The solved pose, with the bones the node names and the targets a drag can
+    /// move standing out from it.
+    #[cfg(feature = "editor-package-acacia-graph")]
+    pub fn show_ik_pose(&mut self, pose: &acacia_editor::ik_authoring::IkPosePreview, frame: bool) {
+        self.show_pose_markers(
+            ik_pose_markers(pose),
+            pose.bounds_min,
+            pose.bounds_max,
+            frame,
+        );
+    }
+
     /// The sampled pose in place, with the path the clip's root motion takes
     /// and where along it this frame is.
     pub fn show_clip_pose(
@@ -204,6 +216,36 @@ fn clip_pose_markers(
             },
             color: 1,
         });
+    }
+    markers
+}
+
+#[cfg(feature = "editor-package-acacia-graph")]
+fn ik_pose_markers(pose: &acacia_editor::ik_authoring::IkPosePreview) -> Vec<Marker> {
+    let radius = (Vec3::from_array(pose.bounds_max) - Vec3::from_array(pose.bounds_min)).length();
+    let thickness = (radius * 0.006).max(0.001);
+    let bones: Vec<_> = pose
+        .frame
+        .parents
+        .iter()
+        .copied()
+        .zip(pose.frame.model_matrices.iter().map(Mat4::from_cols_array))
+        .collect();
+    let mut markers = Vec::new();
+    append_pose_markers(&mut markers, &bones, 0, None, thickness);
+    let cube = |position: Vec3, size: f32, color: usize| Marker {
+        transform: GlobalTransform3D {
+            position,
+            rotation: Quat::IDENTITY,
+            scale: Vec3::splat(thickness * size),
+        },
+        color,
+    };
+    for (_, matrix) in pose.bones.iter().filter_map(|bone| bones.get(*bone)) {
+        markers.push(cube(matrix.w_axis.truncate(), 3.0, 2));
+    }
+    for handle in &pose.handles {
+        markers.push(cube(Vec3::from_array(handle.position), 5.0, 1));
     }
     markers
 }

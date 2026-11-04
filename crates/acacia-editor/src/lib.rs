@@ -18,6 +18,11 @@ pub mod clip_preview;
 pub mod graph_authoring;
 mod history;
 pub mod host;
+#[cfg(all(
+    feature = "editor-package-acacia-animation3d",
+    feature = "editor-package-acacia-graph"
+))]
+pub mod ik_authoring;
 pub mod material_fields;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 pub mod montage_authoring;

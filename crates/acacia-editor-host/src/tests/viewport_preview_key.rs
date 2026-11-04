@@ -83,3 +83,35 @@ fn retarget_skeleton_changes_reframe_while_scrubbing_preserves_orbit() {
     assert!(scrubbed.preserves_retarget_framing(Some(&playing)));
     assert!(!rest.preserves_retarget_framing(Some(&playing)));
 }
+
+#[cfg(all(
+    feature = "editor-package-acacia-animation3d",
+    feature = "editor-package-acacia-graph",
+    feature = "editor-package-acacia-editor"
+))]
+#[test]
+fn a_solve_redraws_for_each_edit_and_moved_target_and_keeps_the_orbit_for_its_skeleton() {
+    let (graph, skeleton) = (AssetId::new(), AssetId::new());
+    let key = |asset_id, skeleton, node: &str, revision, preview_revision| ViewportPreviewKey::Ik {
+        asset_id,
+        skeleton,
+        node: Some(node.into()),
+        revision,
+        preview_revision,
+    };
+    let opened = key(graph, Some(skeleton), "chain", 1, 0);
+    assert!(!opened.preserves_retarget_framing(None));
+    assert!(!opened.preserves_retarget_framing(Some(&ViewportPreviewKey::World)));
+    for same in [
+        key(graph, Some(skeleton), "chain", 2, 0),
+        key(graph, Some(skeleton), "chain", 1, 1),
+        key(graph, Some(skeleton), "body", 1, 0),
+    ] {
+        assert_ne!(same, opened);
+        assert!(same.preserves_retarget_framing(Some(&opened)));
+    }
+    let other_skeleton = key(graph, Some(AssetId::new()), "chain", 1, 0);
+    assert!(!other_skeleton.preserves_retarget_framing(Some(&opened)));
+    let other_graph = key(AssetId::new(), Some(skeleton), "chain", 1, 0);
+    assert!(!other_graph.preserves_retarget_framing(Some(&opened)));
+}

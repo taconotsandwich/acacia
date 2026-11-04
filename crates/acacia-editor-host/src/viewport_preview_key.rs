@@ -67,6 +67,18 @@ pub enum ViewportPreviewKey {
         draft_revision: u64,
         preview_revision: u64,
     },
+    #[cfg(all(
+        feature = "editor-package-acacia-animation3d",
+        feature = "editor-package-acacia-graph",
+        feature = "editor-package-acacia-editor"
+    ))]
+    Ik {
+        asset_id: acacia_core::AssetId,
+        skeleton: Option<acacia_core::AssetId>,
+        node: Option<String>,
+        revision: u64,
+        preview_revision: u64,
+    },
     #[cfg(feature = "editor-package-acacia-ui")]
     UiDocument {
         asset_id: String,
@@ -121,6 +133,21 @@ impl ViewportPreviewKey {
                     ..
                 }),
             ) => asset_id == old_asset,
+            #[cfg(all(
+                feature = "editor-package-acacia-animation3d",
+                feature = "editor-package-acacia-graph",
+                feature = "editor-package-acacia-editor"
+            ))]
+            (
+                Self::Ik {
+                    asset_id, skeleton, ..
+                },
+                Some(Self::Ik {
+                    asset_id: old_asset,
+                    skeleton: old_skeleton,
+                    ..
+                }),
+            ) => asset_id == old_asset && skeleton == old_skeleton,
             _ => false,
         }
     }

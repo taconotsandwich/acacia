@@ -44,6 +44,11 @@ impl AssetPreview {
         changed
     }
 
+    /// Where the preview's input stands in its window: x, y, width, height.
+    pub fn bounds(&self) -> [f32; 4] {
+        self.bounds
+    }
+
     pub fn cancel(&mut self) {
         self.control.last = None;
         self.control.dragged = false;
@@ -234,6 +239,10 @@ impl AssetPreview {
                 .is_some_and(|view| view.asset_id.to_string() == snapshot.selected_asset_id);
             self.skeleton |= snapshot
                 .motion_database_panel
+                .as_ref()
+                .is_some_and(|view| view.asset_id.to_string() == snapshot.selected_asset_id);
+            self.skeleton |= snapshot
+                .ik_panel
                 .as_ref()
                 .is_some_and(|view| view.asset_id.to_string() == snapshot.selected_asset_id);
         }

@@ -300,6 +300,9 @@ mod animation;
 mod animation_sprite;
 
 #[cfg(feature = "editor-package-acacia-animation3d")]
+#[path = "editor/ik.rs"]
+mod ik;
+#[cfg(feature = "editor-package-acacia-animation3d")]
 #[path = "editor/montage.rs"]
 mod montage;
 

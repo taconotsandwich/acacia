@@ -296,6 +296,16 @@ impl RenderCoordinator {
         self.state().viewport.ray_at(x, y)
     }
 
+    /// The world ray through render-buffer pixel `(x, y)` of the asset preview.
+    pub fn asset_preview_ray(&self, x: f32, y: f32) -> ([f32; 3], [f32; 3]) {
+        self.state().asset_preview.ray_at(x, y)
+    }
+
+    /// The render-buffer pixel of the asset preview a world point draws at.
+    pub fn asset_preview_screen_point(&self, world: [f32; 3]) -> Option<[i32; 2]> {
+        self.state().asset_preview.screen_point(world)
+    }
+
     /// Whether the world viewport has a frame to draw.
     pub fn viewport_frame_requested(&self) -> bool {
         self.state().viewport_requests > 0

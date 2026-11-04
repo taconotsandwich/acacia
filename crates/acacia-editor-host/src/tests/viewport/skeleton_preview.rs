@@ -52,6 +52,40 @@ fn clip_output(position: Vec3) -> acacia_editor::clip_preview::ClipBoneOutput {
     }
 }
 
+#[cfg(feature = "editor-package-acacia-graph")]
+#[test]
+fn a_solved_pose_marks_the_bones_the_node_names_and_the_targets_a_drag_can_move() {
+    use acacia_editor::ik_authoring::{IkHandle, IkPosePreview};
+    use acacia_editor::retarget_authoring::RetargetPoseFrame;
+    let at = |position: Vec3| Mat4::from_translation(position).to_cols_array();
+    let pose = IkPosePreview {
+        frame: RetargetPoseFrame {
+            parents: vec![None, Some(0), Some(1)],
+            model_matrices: vec![at(Vec3::ZERO), at(Vec3::Y), at(Vec3::Y * 2.0)],
+        },
+        bones: vec![1, 2, 9],
+        handles: vec![IkHandle {
+            variable: acacia_graph::VariableId::new(),
+            label: "Target".into(),
+            position: [1.0, 2.0, 3.0],
+        }],
+        bounds_min: [0.0; 3],
+        bounds_max: [0.0, 2.0, 0.0],
+    };
+    let markers = ik_pose_markers(&pose);
+    let named: Vec<_> = markers.iter().filter(|marker| marker.color == 2).collect();
+    assert_eq!(named.len(), 2, "the bone the skeleton lacks draws nothing");
+    assert_eq!(named[0].transform.position, Vec3::Y);
+    assert_eq!(named[1].transform.position, Vec3::Y * 2.0);
+    let target = markers.last().unwrap();
+    assert_eq!(target.color, 1);
+    assert_eq!(target.transform.position, Vec3::new(1.0, 2.0, 3.0));
+    assert!(
+        target.transform.scale.x > named[0].transform.scale.x,
+        "a target stands out from the bones"
+    );
+}
+
 #[test]
 fn a_clip_frame_draws_the_sampled_pose_and_where_root_motion_has_reached() {
     use acacia_editor::clip_preview::{

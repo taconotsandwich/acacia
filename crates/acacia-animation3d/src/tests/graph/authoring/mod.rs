@@ -2,6 +2,7 @@ mod builders;
 mod catalogue;
 mod errors;
 mod ik;
+mod ik_authoring;
 mod mapping;
 mod nodes_advanced;
 mod nodes_basic;

@@ -1,12 +1,17 @@
 mod compiler;
 mod complex;
 mod document;
+mod ik;
 mod keys;
 mod lower;
 mod schema;
 mod values;
 
 pub use compiler::AnimationGraphCompiler;
+pub use ik::{
+    IkEdit, IkHandle, IkIssue, IkPropertyEdit, IkRow, IkRowKind, IkSolve, ik_edit, ik_issues,
+    ik_preview_limit, ik_rows, ik_skeleton, ik_solve, ik_title, is_ik_node,
+};
 pub use keys::{
     ANIMATION_GRAPH_COMPILER_VERSION, ANIMATION_GRAPH_DOMAIN_KEY, ANIMATION_GRAPH_DOMAIN_VERSION,
     AnimationGraphDescriptorKeys, animation_graph_domain,

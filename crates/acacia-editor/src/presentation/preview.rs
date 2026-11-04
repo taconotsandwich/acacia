@@ -100,6 +100,27 @@ pub fn asset_preview_context(
             rendered && preview.frame.pose.is_ok(),
         );
     }
+    #[cfg(all(
+        feature = "editor-package-acacia-animation3d",
+        feature = "editor-package-acacia-graph"
+    ))]
+    if let Some(view) = snapshot
+        .ik_panel
+        .as_ref()
+        .filter(|view| view.asset_id.to_string() == snapshot.selected_asset_id)
+    {
+        let renders = cfg!(feature = "editor-package-acacia-rendering3d");
+        return (
+            "Inverse kinematics preview".into(),
+            view.title.clone(),
+            if renders {
+                "Drag a target to move it. Drag elsewhere to orbit.".into()
+            } else {
+                "Preview rendering requires the rendering3d editor package.".into()
+            },
+            renders && view.pose.is_some(),
+        );
+    }
     #[cfg(feature = "editor-package-acacia-animation3d")]
     if let Some(view) = snapshot
         .montage_panel

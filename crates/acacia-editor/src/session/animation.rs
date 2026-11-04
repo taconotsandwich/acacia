@@ -2,6 +2,9 @@ use super::{EditorCommandResult, EditorProjectError, EditorRefreshHint, EditorSe
 
 #[path = "animation/clip_preview.rs"]
 mod clip_preview;
+#[cfg(feature = "editor-package-acacia-graph")]
+#[path = "animation/ik.rs"]
+mod ik;
 #[path = "animation/keys.rs"]
 mod keys;
 #[path = "animation/montage.rs"]

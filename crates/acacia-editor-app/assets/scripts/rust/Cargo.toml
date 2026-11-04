@@ -50,6 +50,7 @@ acacia-engine-packages = { path = "../../../../acacia-engine-packages" }
 acacia-terrain = { path = "../../../../acacia-terrain", default-features = false, features = ["terrain2d"] }
 acacia-editor-manifest = { path = "../../../../acacia-editor-manifest", default-features = false, features = ["editor-package-acacia-terrain2d", "editor-package-acacia-tilemap3d"] }
 acacia-mesh = { path = "../../../../acacia-mesh" }
+acacia-animation3d = { path = "../../../../acacia-animation3d", features = ["graph-authoring"] }
 base64.workspace = true
 glam.workspace = true
 acacia-asset = { path = "../../../../acacia-asset", features = ["authoring"] }

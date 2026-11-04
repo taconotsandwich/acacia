@@ -56,7 +56,9 @@ mod asset_bytes;
 #[path = "project/skeleton.rs"]
 mod skeleton;
 #[cfg(feature = "editor-package-acacia-animation3d")]
-pub(crate) use skeleton::{inspect_skeleton, selected_skeleton_view, skeleton_view_for_asset};
+pub(crate) use skeleton::{
+    inspect_skeleton, read_imported_skeleton, selected_skeleton_view, skeleton_view_for_asset,
+};
 #[cfg(feature = "editor-package-acacia-animation3d")]
 #[path = "project/clip_preview.rs"]
 mod clip_preview;

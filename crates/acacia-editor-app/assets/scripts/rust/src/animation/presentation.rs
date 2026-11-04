@@ -33,6 +33,7 @@ impl Animation {
                 self.retarget.cancel();
                 self.montage.cancel();
                 self.motion_database.cancel();
+                self.ik.cancel();
             }
             self.document = Some((document, generation));
         }
@@ -44,6 +45,7 @@ impl Animation {
                 .publish(commands, document, snapshot, collections);
             self.motion_database
                 .publish(commands, document, snapshot, collections);
+            super::ik::publish(commands, document, snapshot, collections);
             super::clip::publish(commands, document, snapshot, collections);
         }
         let view = snapshot.animation_panel.as_ref();
@@ -352,6 +354,7 @@ fn authoring_open(snapshot: &EditorPanelSnapshot) -> bool {
         snapshot.retarget_panel.is_some()
             || snapshot.montage_panel.is_some()
             || snapshot.motion_database_panel.is_some()
+            || super::ik::in_view(snapshot)
     }
     #[cfg(not(feature = "editor-package-acacia-animation3d"))]
     {

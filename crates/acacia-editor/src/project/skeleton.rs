@@ -5,6 +5,30 @@ use glam::{Mat4, Vec3};
 
 use crate::state::{EditorState, SkeletonBoneView, SkeletonInspectionView, SkeletonPoseView};
 
+/// The imported skeleton `id`, for what solves against it.
+pub(crate) fn read_imported_skeleton(
+    state: &EditorState,
+    target: &ImportTarget,
+    id: AssetId,
+) -> Result<Skeleton, String> {
+    let store =
+        ProjectImportStore::open(state.project_path()).map_err(|error| error.to_string())?;
+    let output = store
+        .manifest(target)
+        .and_then(|manifest| manifest.output(id));
+    if !output.is_some_and(|output| output.type_name == Skeleton::TYPE_NAME) {
+        return Err(format!(
+            "Skeleton {id} has no imported output. Reimport it for the editor target."
+        ));
+    }
+    let bytes = store
+        .read_output(target, id)
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| "Skeleton output is unavailable. Reimport the asset.".to_string())?;
+    acacia_animation3d::asset_codec::decode(&bytes)
+        .map_err(|error| format!("Cannot decode skeleton {id}: {error}"))
+}
+
 pub(crate) fn selected_skeleton_view(
     state: &EditorState,
     target: Result<&ImportTarget, String>,

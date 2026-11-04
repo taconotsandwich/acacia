@@ -8,6 +8,37 @@ pub(super) fn sync(
 ) -> Result<Option<bool>, String> {
     #[cfg(all(
         feature = "editor-package-acacia-animation3d",
+        feature = "editor-package-acacia-graph",
+        feature = "editor-package-acacia-rendering3d"
+    ))]
+    if let Some(view) = snapshot
+        .ik_panel
+        .as_ref()
+        .filter(|view| view.asset_id.to_string() == snapshot.selected_asset_id)
+    {
+        let key = ViewportPreviewKey::Ik {
+            asset_id: view.asset_id,
+            skeleton: view.skeleton,
+            node: view.node.map(|node| node.to_string()),
+            revision: view.revision,
+            preview_revision: view.preview_revision,
+        };
+        if preview_content_matches(active_key.as_ref(), &key) {
+            return Ok(Some(false));
+        }
+        let frame = !key.preserves_retarget_framing(active_key.as_ref());
+        renderer.reload_world(&empty_viewport_preview_world("ik").world)?;
+        renderer.set_selection(None);
+        #[cfg(feature = "editor-package-acacia-ui")]
+        renderer.set_ui_selection_highlight(None);
+        if let Some(pose) = &view.pose {
+            renderer.show_ik_pose(pose, frame);
+        }
+        *active_key = Some(key);
+        return Ok(Some(true));
+    }
+    #[cfg(all(
+        feature = "editor-package-acacia-animation3d",
         feature = "editor-package-acacia-rendering3d"
     ))]
     if let Some(view) = snapshot
