@@ -4,8 +4,7 @@ use acacia_ecs::world::World;
 use smallvec::SmallVec;
 
 use crate::{
-    bindings::{ResolvedCallback, TweenBindings},
-    clip::TweenClip,
+    bindings::ResolvedCallback,
     error::TweenError,
     handle::{PlaybackLease, TweenPlaybackState, TweenSnapshot},
     id::TweenId,
@@ -21,7 +20,6 @@ use super::{
 };
 
 mod instantiate;
-use instantiate::instantiate_node;
 
 // Inline storage lets the bounded node pool reuse restoration targets without
 // allocating one box per leaf on each replay.
@@ -129,147 +127,6 @@ pub(super) struct Playback {
 }
 
 impl Playback {
-    /// A playback with nothing compiled into it yet. Filling this in place keeps
-    /// a start from copying the whole struct at each step on its way to the arena.
-    #[inline(always)]
-    pub fn vacant(sequence: u64) -> Self {
-        Self {
-            id: TweenId::INVALID,
-            lease: None,
-            marker_reservations: None,
-            completion_backup: SmallVec::new(),
-            nodes: SmallVec::new(),
-            activation_order: SmallVec::new(),
-            times: SmallVec::new(),
-            capture_order: SmallVec::new(),
-            capture_cursor: 0,
-            ordered_writes: Vec::new(),
-            elapsed: 0.0,
-            last_step: u64::MAX,
-            write_failed: false,
-            started: false,
-            callback_position: 0.0,
-            callbacks_started: false,
-            paused: false,
-            time_scale: 1.0,
-            sequence,
-            has_world_targets: false,
-            has_warps: false,
-            guarded_by_structure: false,
-            value_sensitive: false,
-            field_writers: 0,
-            checked_at_epoch: None,
-            checked_at_field_epoch: 0,
-            clock: crate::TweenClock::Scaled,
-            phase: crate::TweenUpdatePhase::Update,
-            has_callbacks: false,
-            root_duration: 0.0,
-            ownership_keys: 0,
-            pending_activations: 0,
-            has_end_candidates: false,
-        }
-    }
-
-    pub(super) fn compile_mode(
-        world: &World,
-        clip: &TweenClip,
-        bindings: &TweenBindings,
-        sequence: u64,
-        preview: bool,
-    ) -> Result<Self, TweenError> {
-        let mut playback = Self::vacant(sequence);
-        playback.compile(
-            world,
-            &clip.prepared()?.nodes,
-            bindings,
-            preview,
-            &mut Default::default(),
-        )?;
-        Ok(playback)
-    }
-
-    #[inline(always)]
-    pub fn compile(
-        &mut self,
-        world: &World,
-        templates: &[super::definition::PreparedNode],
-        bindings: &TweenBindings,
-        preview: bool,
-        storage: &mut super::storage::Storage,
-    ) -> Result<(), TweenError> {
-        measure_stage!(Instantiation);
-        let count = templates.len();
-        // One-node tweens stay inline, so they allocate nothing and sit in the arena.
-        if count > 1 {
-            self.nodes = SmallVec::from_vec(std::mem::take(&mut storage.nodes));
-            self.nodes.reserve_exact(count);
-        }
-        for template in templates {
-            match instantiate_node(world, template, bindings, preview) {
-                Ok(node) => self.nodes.push(node),
-                Err(error) => {
-                    self.nodes.clear();
-                    storage.nodes = std::mem::take(&mut self.nodes).into_vec();
-                    return Err(error);
-                }
-            }
-        }
-        super::capture::prepare_offsets(&mut self.nodes);
-        let nodes = &self.nodes;
-        let writes = count + nodes.iter().map(|node| node.offsets.len()).sum::<usize>();
-        self.has_world_targets = nodes
-            .iter()
-            .any(|n| matches!(&n.content, NodeContent::Leaf { target, .. } if target.is_world()));
-        self.has_warps = nodes.iter().any(|node| node.warp.is_some());
-        self.guarded_by_structure = nodes.iter().all(|node| match &node.content {
-            NodeContent::Leaf { target, .. } => target.is_guarded_by_structure(),
-            _ => true,
-        });
-        self.value_sensitive = nodes.iter().any(
-            |node| matches!(&node.content, NodeContent::Leaf { target, .. } if target.is_value_sensitive()),
-        );
-        self.field_writers = nodes
-            .iter()
-            .filter(|node| matches!(&node.content, NodeContent::Leaf { target, .. } if target.writes_a_field()))
-            .count();
-        self.pending_activations = nodes
-            .iter()
-            .filter(|node| !node.activated && matches!(node.content, NodeContent::Leaf { .. }))
-            .count();
-        if count > 1 {
-            self.activation_order =
-                SmallVec::from_vec(std::mem::take(&mut storage.activation_order));
-            self.activation_order.reserve_exact(count);
-            self.completion_backup =
-                SmallVec::from_vec(std::mem::take(&mut storage.completion_backup));
-            self.completion_backup.reserve_exact(count);
-            self.times = SmallVec::from_vec(std::mem::take(&mut storage.times));
-            self.times.reserve_exact(count);
-            // A lone node has at most one capture; a group can add two of its own.
-            self.capture_order = SmallVec::from_vec(std::mem::take(&mut storage.capture_order));
-            self.capture_order.reserve_exact(count * 2);
-            self.ordered_writes = std::mem::take(&mut storage.ordered_writes);
-        }
-        self.times.resize(count, None);
-        if self.has_world_targets {
-            self.ordered_writes.reserve_exact(writes);
-        }
-        let root = &self.nodes[0];
-        self.clock = root.settings.clock;
-        self.phase = root.settings.update_phase;
-        self.has_callbacks = root.has_callbacks;
-        self.root_duration = total_duration(root);
-        self.time_scale = templates[0].settings.time_scale;
-        if preview {
-            let leaves = self.nodes.iter().enumerate().filter_map(|(i, node)| {
-                matches!(node.content, NodeContent::Leaf { .. }).then_some(i)
-            });
-            self.activation_order.extend(leaves);
-        }
-        self.rebuild_captures();
-        Ok(())
-    }
-
     pub(super) fn write_capacity(&self) -> usize {
         self.nodes.len()
             + self
