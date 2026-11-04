@@ -124,7 +124,7 @@ impl Author for Documents {
     /// Step through the document's panels to the one that has `landmark`.
     fn open_panel(&mut self, landmark: &str) {
         self.settle("a document panel shows", |editor| editor.has(NEXT_PANEL));
-        for _ in 0..16 {
+        for _ in 0..32 {
             if self.has(landmark) {
                 return;
             }

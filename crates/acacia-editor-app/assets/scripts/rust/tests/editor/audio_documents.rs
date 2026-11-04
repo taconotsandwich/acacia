@@ -394,7 +394,7 @@ impl Documents {
             return;
         }
         self.settle("a document panel shows", |editor| editor.has(NEXT_PANEL));
-        for _ in 0..16 {
+        for _ in 0..32 {
             if self.has(SOURCE) {
                 break;
             }

@@ -35,7 +35,7 @@ fn show_dialogue(editor: &mut Documents) {
     editor.settle("a document panel shows", |editor| {
         canvas(editor, NEXT_PANEL).is_some()
     });
-    for _ in 0..8 {
+    for _ in 0..32 {
         if canvas(editor, ARGUMENTS).is_some() {
             return;
         }
