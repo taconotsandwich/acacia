@@ -19,7 +19,9 @@ pub use mix::{MixInspection, VoiceContributionInspection};
 mod music;
 pub use music::MusicInspection;
 mod output;
-pub use output::OutputInspection;
+pub use output::{
+    AudioObjectInspection, HapticBusInspection, OutputInspection, SecondaryOutputInspection,
+};
 mod reflect;
 pub use reflect::ReflectInspection;
 mod spatial;
