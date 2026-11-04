@@ -13,13 +13,14 @@ use crate::document::{
 };
 use crate::event::{EVENT_DATA_TYPE, SNAPSHOT_DATA_TYPE};
 
-use super::panel::{MIXER_DATA_TYPE, resolved_buses};
+use super::panel::MIXER_DATA_TYPE;
 use super::plans::plan_remove_bus;
 use super::routing::{
     BusUse, Routing, SendChoice, parse_tap, plan_add_send, plan_add_vca, plan_clear_sidechain,
     plan_remove_send, plan_remove_vca, plan_set_parent, plan_set_send, plan_set_sidechain,
     plan_set_vca_member, removal_consequences, routing_problems,
 };
+use crate::document::project_buses;
 
 const TREE: &str = "mixer-routing-tree";
 const SENDS: &str = "mixer-routing-sends";
@@ -206,7 +207,7 @@ impl RoutingPanel {
             REMOVE_VCA => (format!("Remove VCA {vca}"), plan_remove_vca(text, vca)?),
             REMOVE => (
                 format!("Remove bus {bus}"),
-                plan_remove_bus(text, &resolved_buses()?, bus)?,
+                plan_remove_bus(text, &project_buses()?, bus)?,
             ),
             _ => return Err(format!("{id} is not a routing command.")),
         })
@@ -250,7 +251,7 @@ impl RoutingPanel {
 
     fn show_removal(&self, text: &str) -> Result<String, String> {
         let bus = self.typed(BUS);
-        let lines = removal_consequences(text, &resolved_buses()?, bus, &bus_uses(bus)?)?;
+        let lines = removal_consequences(text, &project_buses()?, bus, &bus_uses(bus)?)?;
         Ok(lines.join("\n"))
     }
 }

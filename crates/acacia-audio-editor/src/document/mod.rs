@@ -21,7 +21,7 @@ pub use check::{
     asset_reference_diagnostics, bus_reference_diagnostics, parse_document, parse_valid,
     project_bus_names,
 };
-pub(crate) use check::{checked_path, document_check};
+pub(crate) use check::{checked_path, document_check, project_buses};
 #[cfg(test)]
 pub(crate) use curve::curve_surface;
 pub(crate) use curve::{

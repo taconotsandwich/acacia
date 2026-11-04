@@ -1,14 +1,14 @@
 //! The mixer panel: the declared buses, and the commands that change them.
 
 use acacia_audio::{AudioEventDefinition, SnapshotData};
-use acacia_bindgen::audio_bus_gen::{AudioBusEntry, load_audio_bus_config};
+use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
-use acacia_editor_rs::{EditorContext, UiAction};
 
 use crate::document::host;
+use crate::document::project_buses;
 use crate::document::{
-    AudioPanel, Diagnostic, DocumentSession, FieldEdit, MIXER_SETTINGS_PATH, PanelHost, UndoGroup,
-    action_text, audio_panel,
+    AudioPanel, Diagnostic, DocumentSession, FieldEdit, PanelHost, UndoGroup, action_text,
+    audio_panel,
 };
 use crate::event::{EVENT_DATA_TYPE, SNAPSHOT_DATA_TYPE};
 
@@ -107,7 +107,7 @@ impl MixerPanel {
                 rename_everywhere(host.document, bus, new_name, &edits)?;
             }
             REMOVE => {
-                let edits = plan_remove_bus(&text, &resolved_buses()?, bus)?;
+                let edits = plan_remove_bus(&text, &project_buses()?, bus)?;
                 host.document
                     .edit_fields(&format!("Remove bus {bus}"), &edits)?;
             }
@@ -115,12 +115,6 @@ impl MixerPanel {
         }
         Ok(())
     }
-}
-
-pub(super) fn resolved_buses() -> Result<Vec<AudioBusEntry>, String> {
-    let context = EditorContext::current()?;
-    let root = context.project_root().ok_or("No project is open")?;
-    load_audio_bus_config(&root.join(MIXER_SETTINGS_PATH)).map_err(|error| error.to_string())
 }
 
 /// Rename a bus in the mixer and in every event and snapshot that names it, as

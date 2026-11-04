@@ -1,10 +1,11 @@
 //! The modulator panel: what moves an event's sound on its own, from an LFO, an
 //! envelope, a random source or the level of another bus.
 
+use crate::document::project_buses;
 use acacia_audio::{AudioEventDefinition, BusId, ModulationTarget, Modulator, ModulatorSource};
-use acacia_bindgen::audio_bus_gen::{AudioBusEntry, load_audio_bus_config};
+use acacia_bindgen::audio_bus_gen::AudioBusEntry;
+use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
-use acacia_editor_rs::{EditorContext, UiAction};
 
 use crate::document::{
     AudioPanel, Diagnostic, MIXER_SETTINGS_PATH, PanelHost, action_text, audio_panel,
@@ -115,18 +116,6 @@ pub(super) fn modulator_problems(
         }
     }
     problems
-}
-
-/// The project's buses as the runtime numbers them. A project with no mixer
-/// settings has only Master.
-fn project_buses() -> Result<Vec<AudioBusEntry>, String> {
-    let context = EditorContext::current()?;
-    let root = context.project_root().ok_or("No project is open")?;
-    let path = root.join(MIXER_SETTINGS_PATH);
-    if !path.exists() {
-        return Ok(Vec::new());
-    }
-    load_audio_bus_config(&path).map_err(|error| error.to_string())
 }
 
 /// A text that does not decode is the event check's to report, and buses that

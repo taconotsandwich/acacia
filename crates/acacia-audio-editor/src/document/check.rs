@@ -8,6 +8,7 @@ use std::fmt;
 
 use acacia_app::SettingsProvider;
 use acacia_audio::AudioConfig;
+use acacia_bindgen::audio_bus_gen::{AudioBusEntry, load_audio_bus_config};
 use acacia_editor_rs::EditorContext;
 use serde::de::DeserializeOwned;
 
@@ -187,6 +188,18 @@ pub fn bus_reference_diagnostics<'a>(
             )
         })
         .collect()
+}
+
+/// The project's buses as the runtime numbers them. A project with no mixer
+/// settings has only Master.
+pub(crate) fn project_buses() -> Result<Vec<AudioBusEntry>, String> {
+    let context = EditorContext::current()?;
+    let root = context.project_root().ok_or("No project is open")?;
+    let path = root.join(MIXER_SETTINGS_PATH);
+    if !path.exists() {
+        return Ok(Vec::new());
+    }
+    load_audio_bus_config(&path).map_err(|error| error.to_string())
 }
 
 /// The buses the project's mixer settings declare, Master aside.
