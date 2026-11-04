@@ -2,6 +2,8 @@ use super::*;
 
 #[path = "container/blend.rs"]
 mod blend;
+#[path = "container/dialogue.rs"]
+mod dialogue;
 #[path = "container/nesting.rs"]
 mod nesting;
 #[path = "container/sequence.rs"]

@@ -23,16 +23,10 @@ fn automated(target: AutomationTarget) -> AudioEventDefinition {
 
 /// Every event feature the runtime cannot play yet, with the name it refuses by.
 fn gated() -> Vec<(&'static str, AudioEventDefinition)> {
-    vec![
-        (
-            "music switch container",
-            surface_event(Instrument::MusicSwitch(music_switch())),
-        ),
-        (
-            "dynamic dialogue",
-            dialogue_event(Instrument::Dialogue(dialogue())),
-        ),
-    ]
+    vec![(
+        "music switch container",
+        surface_event(Instrument::MusicSwitch(music_switch())),
+    )]
 }
 
 fn events() -> (

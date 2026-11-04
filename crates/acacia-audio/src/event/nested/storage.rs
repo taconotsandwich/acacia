@@ -16,6 +16,10 @@ pub(in crate::event) fn child_inheritance(instrument: &Instrument) -> (bool, boo
             playlist.child.inherit_bus,
             playlist.child.inherit_parameters,
         ),
+        Instrument::Dialogue(dialogue) => (
+            dialogue.child.inherit_bus,
+            dialogue.child.inherit_parameters,
+        ),
         Instrument::Command { .. }
         | Instrument::Snapshot { .. }
         | Instrument::Layered { .. }
@@ -23,8 +27,7 @@ pub(in crate::event) fn child_inheritance(instrument: &Instrument) -> (bool, boo
         | Instrument::Multi { .. }
         | Instrument::Scatterer { .. }
         | Instrument::Programmer { .. }
-        | Instrument::MusicSwitch(_)
-        | Instrument::Dialogue(_) => (false, false),
+        | Instrument::MusicSwitch(_) => (false, false),
     }
 }
 
@@ -65,7 +68,10 @@ impl PreparedReference {
         let inherited_parameters = DspBuffer::filled(
             if matches!(
                 source.definition.instrument,
-                Instrument::Nested { .. } | Instrument::Switch(_) | Instrument::Playlist(_)
+                Instrument::Nested { .. }
+                    | Instrument::Switch(_)
+                    | Instrument::Playlist(_)
+                    | Instrument::Dialogue(_)
             ) {
                 definition.parameters.len()
             } else {
