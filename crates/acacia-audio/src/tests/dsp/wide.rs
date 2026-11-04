@@ -34,7 +34,11 @@ fn effects_process_all_wide_channels_without_allocations_or_callback_partition_c
     for channels in [12, crate::MAX_AUDIO_CHANNELS] {
         for tag in CONFIG_TAGS {
             let config: DspEffectConfig = toml::from_str(&format!("type = \"{tag}\"")).unwrap();
-            let frames = if *tag == "PitchShift" { 4096 } else { 1024 };
+            let frames = if matches!(*tag, "PitchShift" | "Harmonizer") {
+                4096
+            } else {
+                1024
+            };
             let mut whole = config
                 .build(
                     frames,

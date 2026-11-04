@@ -34,6 +34,7 @@ const CONFIG_TAGS: &[&str] = &[
     "PitchShift",
     "Normalize",
     "MultibandDynamics",
+    "Harmonizer",
 ];
 
 fn default_effects() -> Vec<Box<dyn DspEffect>> {

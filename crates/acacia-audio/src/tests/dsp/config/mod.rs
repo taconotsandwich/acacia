@@ -16,6 +16,7 @@ const CASES: &[(&str, DspEffectKind)] = &[
     ("Gate", DspEffectKind::Gate),
     ("Reverb", DspEffectKind::Reverb),
     ("MultibandDynamics", DspEffectKind::MultibandDynamics),
+    ("Harmonizer", DspEffectKind::Harmonizer),
 ];
 
 #[test]

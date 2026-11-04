@@ -290,6 +290,7 @@ fn graph_dsp_nodes_and_live_parameters_never_allocate_on_the_render_thread() {
         "PitchShift",
         "Normalize",
         "MultibandDynamics",
+        "Harmonizer",
     ]
     .into_iter()
     .map(|tag| toml::from_str(&format!("type = \"{tag}\"")).unwrap())

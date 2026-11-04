@@ -19,6 +19,7 @@ fn kinds() -> impl Iterator<Item = DspEffectKind> {
             DspEffectKind::PitchShift,
             DspEffectKind::Normalize,
             DspEffectKind::MultibandDynamics,
+            DspEffectKind::Harmonizer,
         ])
         .chain(
             std::iter::once(DspEffectKind::ConvolutionReverb)

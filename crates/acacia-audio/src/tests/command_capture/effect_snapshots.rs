@@ -60,6 +60,7 @@ fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_contr
             DspEffectKind::PitchShift,
             DspEffectKind::Normalize,
             DspEffectKind::MultibandDynamics,
+            DspEffectKind::Harmonizer,
         ])
         .chain(
             std::iter::once(DspEffectKind::ConvolutionReverb)
