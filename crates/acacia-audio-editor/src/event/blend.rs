@@ -7,11 +7,12 @@ use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{CurveEdit, CurvePoint, UiAction};
 
 use crate::document::{
-    AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text, audio_panel,
+    AudioPanel, CurveOutcome, Diagnostic, DocumentSession, PanelHost, action_text, audio_panel,
+    parameter_axis,
 };
 
 use super::EVENT_DATA_TYPE;
-use super::blend_curve::{BlendCurve, CurveOutcome, crossfade_of, parameter_axis};
+use super::blend_curve::{BlendCurve, crossfade_curve, crossfade_of};
 use super::fields::show_part;
 
 const LAYER_NAME: &str = "blend-layer-name";
@@ -144,17 +145,7 @@ fn write_event(
         document.report(Diagnostic::error(Some("crossfade"), reason));
         return Ok(false);
     }
-    let before = document.text().to_string();
-    document.stage(|stored: &mut AudioEventDefinition| *stored = event)?;
-    if document.save(label)? {
-        return Ok(true);
-    }
-    let reasons = document.diagnostics().to_vec();
-    document.set_text(before);
-    for reason in reasons {
-        document.report(reason);
-    }
-    Ok(false)
+    document.write(label, event)
 }
 
 #[derive(Default)]
@@ -171,7 +162,7 @@ impl BlendPanel {
         let Instrument::Layered { layers } = &event.instrument else {
             show_part(host, FIELDS, false)?;
             host.set_text(NOTE, "Only a layered instrument blends.")?;
-            self.curve.show(&event, None)?;
+            self.curve.show(None)?;
             return self.curve.present(host.presentation);
         };
         show_part(host, FIELDS, true)?;
@@ -179,7 +170,7 @@ impl BlendPanel {
         let Some(layer) = layers.get(self.layer) else {
             host.set_text(NOTE, "This instrument has no layers yet.")?;
             host.set_text(LAYER_NAME, "")?;
-            self.curve.show(&event, None)?;
+            self.curve.show(None)?;
             return self.curve.present(host.presentation);
         };
         host.set_text(LAYER_NAME, &layer_text(self.layer, layers.len(), layer))?;
@@ -202,7 +193,9 @@ impl BlendPanel {
                 .and_then(|layer| layer.crossfade.as_ref()),
             _ => None,
         };
-        let refused = self.curve.show(event, crossfade)?;
+        let refused = self
+            .curve
+            .show(crossfade.map(|crossfade| crossfade_curve(event, crossfade)))?;
         let note = match (&refused, crossfade) {
             (Some(reason), _) => reason.as_str(),
             (None, None) => "This layer plays at full level whatever the parameter.",

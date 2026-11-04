@@ -10,23 +10,12 @@ use acacia_audio::{
     AudioClip, AudioClipLoadType, AudioCodec, AudioMemoryCategory, AudioSampleMemory,
 };
 
+use crate::preview::codec_of;
+
 use super::groups::{CatalogAsset, GroupClosure};
 
 /// Longest clip a rehearsal buffers: ten minutes at 48 kHz.
 const MAX_FRAMES: u64 = 48_000 * 600;
-
-fn codec_of(path: &str) -> Option<AudioCodec> {
-    let extension = Path::new(path).extension()?.to_str()?;
-    match extension.to_ascii_lowercase().as_str() {
-        "wav" => Some(AudioCodec::Wav),
-        "ogg" => Some(AudioCodec::Vorbis),
-        "opus" => Some(AudioCodec::Opus),
-        "flac" => Some(AudioCodec::Flac),
-        "qoa" => Some(AudioCodec::Qoa),
-        "mp3" => Some(AudioCodec::Mp3),
-        _ => None,
-    }
-}
 
 fn message(error: impl std::fmt::Display) -> String {
     error.to_string()
@@ -66,7 +55,7 @@ impl Residency {
             .map(|missing| format!("{group}: {} is missing", missing.id))
             .collect();
         for asset in &closure.assets {
-            let Some(codec) = codec_of(&asset.path) else {
+            let Ok(codec) = codec_of(Path::new(&asset.path)) else {
                 continue;
             };
             if let Err(reason) = self.load_clip(bank, asset, codec, &mut read) {

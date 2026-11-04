@@ -11,10 +11,9 @@ use acacia_audio::{
 use acacia_editor_rs::{CurveEditor, CurvePoint};
 
 use super::super::blend::{add_crossfade, remove_crossfade, write_points};
-use super::super::blend_curve::{
-    BlendCurve, BlendDomain, crossfade_of, gain, parameter_axis, points_of, surface,
-};
+use super::super::blend_curve::{BlendCurve, BlendDomain, crossfade_of, gain, points_of};
 use super::{EVENT, Runtime, SEED, authored, parse};
+use crate::document::{curve_surface, parameter_axis};
 
 const SHAPES: [CurveShape; 5] = [
     CurveShape::Linear,
@@ -102,7 +101,7 @@ fn the_curve_takes_a_crossfade_and_gives_it_back_to_the_bit() {
             let points = points_of(&authored);
             assert_eq!(crossfade_of("mix", &points).unwrap(), authored);
             let domain = BlendDomain::of(&event, &authored);
-            CurveEditor::new(surface().unwrap(), domain, points).unwrap();
+            CurveEditor::new(curve_surface::<BlendDomain>().unwrap(), domain, points).unwrap();
         }
     }
 }
@@ -132,7 +131,12 @@ fn a_dragged_corner_writes_what_the_runtime_reads() {
     let fade = crossfade(0.0, 1.0, 0.25, 0.25, CurveShape::SCurve);
     let mut event = blended(vec![Some(fade.clone())]);
     let domain = BlendDomain::of(&event, &fade);
-    let mut editor = CurveEditor::new(surface().unwrap(), domain, points_of(&fade)).unwrap();
+    let mut editor = CurveEditor::new(
+        curve_surface::<BlendDomain>().unwrap(),
+        domain,
+        points_of(&fade),
+    )
+    .unwrap();
 
     // The surface is 400 pixels across one unit, so 40 is a tenth.
     assert!(editor.press_point(1, [100.0, 40.0]));
@@ -160,7 +164,12 @@ fn zooming_the_view_leaves_the_values() {
     let fade = crossfade(0.0, 1.0, 0.25, 0.25, CurveShape::Linear);
     let event = blended(vec![Some(fade.clone())]);
     let domain = BlendDomain::of(&event, &fade);
-    let mut editor = CurveEditor::new(surface().unwrap(), domain, points_of(&fade)).unwrap();
+    let mut editor = CurveEditor::new(
+        curve_surface::<BlendDomain>().unwrap(),
+        domain,
+        points_of(&fade),
+    )
+    .unwrap();
     editor.zoom(2.0).unwrap();
     assert_eq!(crossfade_of("mix", editor.points()).unwrap(), fade);
 }
@@ -207,7 +216,14 @@ fn a_shape_is_the_whole_curves_and_persists() {
     let fade = crossfade(0.0, 1.0, 0.25, 0.25, CurveShape::Linear);
     let mut event = blended(vec![Some(fade.clone())]);
     let mut curve = BlendCurve::default();
-    assert_eq!(curve.show(&event, Some(&fade)).unwrap(), None);
+    assert_eq!(
+        curve
+            .show(Some(super::super::blend_curve::crossfade_curve(
+                &event, &fade
+            )))
+            .unwrap(),
+        None
+    );
     let edit = curve.set_shape(CurveShape::Log).unwrap().expect("a change");
     write_points(&mut event, 0, &edit.points).unwrap();
     assert_eq!(first_crossfade(&event).shape, CurveShape::Log);

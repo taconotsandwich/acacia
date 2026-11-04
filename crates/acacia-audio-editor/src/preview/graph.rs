@@ -15,15 +15,13 @@ use acacia_app::App;
 use acacia_audio::source_graph::authoring::AudioGraphCompiler;
 use acacia_audio::stream::source::StreamSource;
 use acacia_audio::{
-    AudioBackend, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioConfig,
-    AudioOutputMode, AudioPlugin, AudioState, Fade, GraphReplacementState, PlayOptions,
-    SourceGraph, SourceGraphDefinition, SourceGraphOptions, VoiceId, VoiceState,
-    switch_audio_output_mode,
+    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioOutputMode, AudioState,
+    Fade, GraphReplacementState, PlayOptions, SourceGraph, SourceGraphDefinition,
+    SourceGraphOptions, VoiceId, VoiceState, switch_audio_output_mode,
 };
 use acacia_graph::{DiagnosticSeverity, GraphCompileFailure, GraphDocument};
-use acacia_loader::AssetLoaderPlugin;
 
-use super::{PreviewOutput, SESSION};
+use super::{PreviewOutput, SESSION, codec_of};
 
 const BANK: &str = "graph-audition";
 const SCAN_FRAMES: u64 = u32::MAX as u64;
@@ -84,10 +82,7 @@ pub(crate) struct AuditionEngine {
 
 impl AuditionEngine {
     pub(crate) fn start(output: PreviewOutput) -> Result<Self, String> {
-        let mut app = App::new();
-        app.add_plugin(AssetLoaderPlugin);
-        app.add_resource(output_config(output));
-        app.add_plugin(AudioPlugin::without_output());
+        let mut app = output.engine(AudioConfig::default());
         let bank = app
             .world
             .resource::<AudioState>()
@@ -258,39 +253,6 @@ impl AuditionEngine {
             .unwrap();
         self.look_after_voice();
         rendered
-    }
-}
-
-/// [`PreviewOutput`] as the engine's configuration, as the asset preview has it.
-fn output_config(output: PreviewOutput) -> AudioConfig {
-    AudioConfig {
-        output_backend: (output == PreviewOutput::Unavailable).then_some(
-            if cfg!(target_os = "windows") {
-                AudioBackend::CoreAudio
-            } else {
-                AudioBackend::Wasapi
-            },
-        ),
-        ..AudioConfig::default()
-    }
-}
-
-fn codec_of(file: &Path) -> Result<AudioCodec, String> {
-    let extension = file
-        .extension()
-        .and_then(|extension| extension.to_str())
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    match extension.as_str() {
-        "wav" => Ok(AudioCodec::Wav),
-        "ogg" => Ok(AudioCodec::Vorbis),
-        "opus" => Ok(AudioCodec::Opus),
-        "flac" => Ok(AudioCodec::Flac),
-        "qoa" => Ok(AudioCodec::Qoa),
-        "mp3" => Ok(AudioCodec::Mp3),
-        _ => Err(format!(
-            "'.{extension}' is not a sound file this editor plays."
-        )),
     }
 }
 

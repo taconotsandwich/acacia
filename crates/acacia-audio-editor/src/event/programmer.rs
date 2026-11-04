@@ -16,15 +16,16 @@ use std::time::{Duration, Instant};
 use acacia_app::App;
 use acacia_audio::stream::source::StreamSource;
 use acacia_audio::{
-    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioConfig,
-    AudioEventDefinition, AudioEventId, AudioEvents, AudioNotice, AudioOutputMode, AudioPlugin,
-    AudioState, EventState, Fade, Quantization, switch_audio_output_mode,
+    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioEventDefinition,
+    AudioEventId, AudioEvents, AudioNotice, AudioOutputMode, AudioPlugin, AudioState, EventState,
+    Fade, Quantization, switch_audio_output_mode,
 };
 use acacia_editor_protocol::routes::api;
 use acacia_editor_rs::{EditorContext, EditorEventKind, json};
 use acacia_loader::AssetLoaderPlugin;
 
 use crate::document::MIXER_SETTINGS_PATH;
+use crate::preview::codec_of;
 
 use super::references::referenced_asset;
 
@@ -74,25 +75,6 @@ impl AuditionState {
 
     pub(super) fn is_over(&self) -> bool {
         matches!(self, Self::Ended | Self::Failed(_))
-    }
-}
-
-fn codec_of(file: &Path) -> Result<AudioCodec, String> {
-    let extension = file
-        .extension()
-        .and_then(|extension| extension.to_str())
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    match extension.as_str() {
-        "wav" => Ok(AudioCodec::Wav),
-        "ogg" => Ok(AudioCodec::Vorbis),
-        "opus" => Ok(AudioCodec::Opus),
-        "flac" => Ok(AudioCodec::Flac),
-        "qoa" => Ok(AudioCodec::Qoa),
-        "mp3" => Ok(AudioCodec::Mp3),
-        _ => Err(format!(
-            "'.{extension}' is not a sound file this editor plays."
-        )),
     }
 }
 

@@ -140,6 +140,27 @@ impl DocumentSession {
         Ok(())
     }
 
+    /// Put `value` in the document and save it as one undo step, returning whether
+    /// it saved. A change the document's checks refuse leaves the text as it was,
+    /// with the reasons in its diagnostics.
+    pub fn write<D: Serialize + DeserializeOwned>(
+        &mut self,
+        label: &str,
+        value: D,
+    ) -> Result<bool, String> {
+        let before = self.text().to_string();
+        self.stage(|stored: &mut D| *stored = value)?;
+        if self.save(label)? {
+            return Ok(true);
+        }
+        let reasons = self.diagnostics().to_vec();
+        self.set_text(before);
+        for reason in reasons {
+            self.report(reason);
+        }
+        Ok(false)
+    }
+
     /// Replace the document's text, unsaved.
     pub fn set_text(&mut self, text: String) {
         self.diagnostics.clear();

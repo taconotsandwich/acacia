@@ -8,6 +8,7 @@
 //! journaled routes, so saves undo, redo and reimport like any other edit.
 
 mod check;
+mod curve;
 mod deck;
 pub mod host;
 mod panel;
@@ -21,6 +22,11 @@ pub use check::{
     project_bus_names,
 };
 pub(crate) use check::{checked_path, document_check};
+#[cfg(test)]
+pub(crate) use curve::curve_surface;
+pub(crate) use curve::{
+    CURVE_SHAPES, CurveOutcome, PanelCurve, PanelCurveDomain, parameter_axis, smooth_axis,
+};
 pub use deck::{CHROME_ACTIONS, DocumentDeck};
 pub use host::{FieldEdit, UndoGroup};
 pub(crate) use panel::audio_panel;

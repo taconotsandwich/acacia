@@ -11,9 +11,9 @@ use acacia_editor_rs::{CurveDomain, CurveEditor};
 use super::automation::{
     label_note, new_curve, parse_points, parse_target, points_text, target_problems, target_text,
 };
-use super::curve::{AutomationDomain, control_points, surface, x_axis, y_axis};
+use super::curve::{AutomationDomain, control_points, y_axis};
 use super::parameters::{ParameterForm, parameter_line};
-use crate::document::{Diagnostic, merge_document, panels_for};
+use crate::document::{Diagnostic, curve_surface, merge_document, panels_for, parameter_axis};
 use crate::event::EVENT_DATA_TYPE;
 
 pub(super) const EVENT: &str = "# Footsteps on every surface.\ntype = \"acacia.audio.audioevent\"\nname = \"footstep\"\nbus = \"Music\"\npriority = 128\nmax_instances = 4\nstealing = \"none\"\n\n[instrument]\ntype = \"single\"\nclip = \"project://assets/step.wav\"\n";
@@ -358,7 +358,7 @@ fn points_round_trip_through_their_text() {
 
 #[test]
 fn the_x_axis_follows_the_parameter() {
-    let axis = |kind| x_axis(&with_parameter(kind), "surface");
+    let axis = |kind| parameter_axis(&with_parameter(kind), "surface");
 
     let continuous = axis(ParameterKind::Continuous {
         min: -1.0,
@@ -394,17 +394,17 @@ fn the_x_axis_follows_the_parameter() {
 fn the_x_axis_of_a_builtin_is_finite_and_a_parameter_may_shadow_it() {
     let plain = event();
     for builtin in BuiltinParameter::ALL {
-        let axis = x_axis(&plain, builtin.name());
+        let axis = parameter_axis(&plain, builtin.name());
         assert!(axis.range[0].is_finite() && axis.range[1].is_finite());
         assert!(axis.range[0] < axis.range[1]);
     }
-    assert_eq!(x_axis(&plain, "Direction").range, [-180.0, 180.0]);
-    assert_eq!(x_axis(&plain, "Distance").range, [0.0, 100.0]);
-    assert_eq!(x_axis(&plain, "Distance").unit, "m");
+    assert_eq!(parameter_axis(&plain, "Direction").range, [-180.0, 180.0]);
+    assert_eq!(parameter_axis(&plain, "Distance").range, [0.0, 100.0]);
+    assert_eq!(parameter_axis(&plain, "Distance").unit, "m");
 
     let mut shadowed = with_parameter(labeled(&["Near", "Far"]));
     shadowed.parameters[0].name = "Distance".to_string();
-    assert_eq!(x_axis(&shadowed, "Distance").range, [0.0, 1.0]);
+    assert_eq!(parameter_axis(&shadowed, "Distance").range, [0.0, 1.0]);
 }
 
 #[test]
@@ -506,8 +506,12 @@ fn a_gesture_stays_on_the_axes_and_writes_a_curve_the_importer_takes() {
     )
     .unwrap();
     let domain = AutomationDomain::of(&event, &automation);
-    let mut editor =
-        CurveEditor::new(surface().unwrap(), domain, control_points(&automation)).unwrap();
+    let mut editor = CurveEditor::new(
+        curve_surface::<AutomationDomain>().unwrap(),
+        domain,
+        control_points(&automation),
+    )
+    .unwrap();
 
     // Up past the top of the surface, and across only to whole labels.
     assert!(editor.press_point(1, [400.0, 100.0]));
@@ -542,7 +546,14 @@ fn a_curve_the_pool_cannot_show_stays_off_the_control() {
     let points = (0..13).map(|index| (index as f32, 1.0)).collect();
     let long = Automation::new("Distance", AutomationTarget::Volume, points).unwrap();
     let domain = AutomationDomain::of(&plain, &long);
-    assert!(CurveEditor::new(surface().unwrap(), domain, control_points(&long)).is_err());
+    assert!(
+        CurveEditor::new(
+            curve_surface::<AutomationDomain>().unwrap(),
+            domain,
+            control_points(&long)
+        )
+        .is_err()
+    );
 }
 
 #[test]

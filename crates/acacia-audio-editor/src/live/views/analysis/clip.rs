@@ -11,12 +11,13 @@ use acacia_app::App;
 use acacia_audio::stream::source::StreamSource;
 use acacia_audio::{
     AudioBankLoadOptions, AudioClip, AudioClipAnalysis, AudioClipAnalysisOptions,
-    AudioClipAnalysisState, AudioClipLoadType, AudioCodec, AudioPlugin, AudioState,
-    LoudnessInspection, SpectrumInspection, SpectrumOptions, SpectrumSnapshot,
+    AudioClipAnalysisState, AudioClipLoadType, AudioPlugin, AudioState, LoudnessInspection,
+    SpectrumInspection, SpectrumOptions, SpectrumSnapshot,
 };
 use acacia_loader::AssetLoaderPlugin;
 
 use crate::live::views::Mailbox;
+use crate::preview::codec_of;
 
 /// The most frames to scan for the length of a stream that does not say.
 const SCAN_FRAMES: u64 = u32::MAX as u64;
@@ -178,23 +179,4 @@ fn open(path: &Path) -> Result<(App, AudioClip), String> {
             .ok_or_else(|| "The clip loaded but holds no sound.".to_owned())?
     };
     Ok((app, AudioClip::clone(&clip)))
-}
-
-fn codec_of(file: &Path) -> Result<AudioCodec, String> {
-    let extension = file
-        .extension()
-        .and_then(|extension| extension.to_str())
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    match extension.as_str() {
-        "wav" => Ok(AudioCodec::Wav),
-        "ogg" => Ok(AudioCodec::Vorbis),
-        "opus" => Ok(AudioCodec::Opus),
-        "flac" => Ok(AudioCodec::Flac),
-        "qoa" => Ok(AudioCodec::Qoa),
-        "mp3" => Ok(AudioCodec::Mp3),
-        _ => Err(format!(
-            "'.{extension}' is not a sound file this editor reads."
-        )),
-    }
 }

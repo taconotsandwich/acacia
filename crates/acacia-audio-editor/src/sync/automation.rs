@@ -8,13 +8,13 @@ use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{CurveEdit, CurveEditKind, UiAction};
 
 use crate::document::{
-    AudioPanel, Diagnostic, PanelHost, action_text, audio_panel, bus_reference_diagnostics,
-    document_check, parse_document,
+    AudioPanel, CurveOutcome, Diagnostic, PanelHost, action_text, audio_panel,
+    bus_reference_diagnostics, document_check, parameter_axis, parse_document,
 };
 use crate::event::EVENT_DATA_TYPE;
 use crate::mixer::MASTER_BUS;
 
-use super::curve::{AutomationCurve, CurveOutcome, x_axis};
+use super::curve::{AutomationCurve, automation_curve};
 use super::write_event;
 
 const LIST: &str = "sync-automation-list";
@@ -194,7 +194,7 @@ pub(super) fn new_curve(
     parameter: &str,
     target: &AutomationTarget,
 ) -> Vec<(f32, f32)> {
-    let [low, high] = x_axis(event, parameter).range;
+    let [low, high] = parameter_axis(event, parameter).range;
     let rest = rest_value(target);
     vec![(low as f32, rest), (high as f32, rest)]
 }
@@ -317,7 +317,9 @@ impl AutomationPanel {
             host.set_text(TARGET, &self.target)?;
             host.set_text(POINTS, &self.points)?;
         }
-        let refused = self.curve.show(&event, automation)?;
+        let refused = self
+            .curve
+            .show(automation.map(|automation| automation_curve(&event, automation)))?;
         let note = refused
             .map(|reason| format!("Edit this curve as text: {reason}"))
             .or_else(|| automation.map(|automation| label_note(&event, automation)))
