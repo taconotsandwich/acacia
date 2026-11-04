@@ -8,6 +8,9 @@ use crate::{
     BusId, Instrument, ListenerState, PlayOptions, StealingMode, VoiceId,
 };
 
+#[path = "surfaces.rs"]
+mod surfaces;
+
 const HALL: Vec3 = Vec3::new(0.0, 0.0, 0.0);
 const KITCHEN: Vec3 = Vec3::new(10.0, 0.0, 0.0);
 const OUTSIDE: Vec3 = Vec3::new(0.0, 50.0, 0.0);

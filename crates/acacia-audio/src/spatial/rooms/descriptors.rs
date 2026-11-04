@@ -1,4 +1,4 @@
-//! The authored keys of the room and portal components.
+//! The authored keys of the room, portal, and surface components.
 
 use acacia_api_desc as desc;
 use acacia_binary::{Table, Value};
@@ -6,7 +6,7 @@ use acacia_node::node_component::{field_error, group_key};
 use acacia_node::{DescriptorFieldGroup, NodeComponentRegistry, NodeError};
 use glam::{Quat, Vec3};
 
-use crate::{AudioPortal, AudioRoom, ReverbZoneBounds};
+use crate::{AudioPortal, AudioRoom, AudioSurface, ReverbZoneBounds};
 
 /// Register the node descriptor and codecs for `AudioRoom`.
 pub fn register_audio_room_descriptor(registry: &mut NodeComponentRegistry) {
@@ -16,6 +16,11 @@ pub fn register_audio_room_descriptor(registry: &mut NodeComponentRegistry) {
 /// Register the node descriptor and codecs for `AudioPortal`.
 pub fn register_audio_portal_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(AudioPortal::node_component_registration());
+}
+
+/// Register the node descriptor and codecs for `AudioSurface`.
+pub fn register_audio_surface_descriptor(registry: &mut NodeComponentRegistry) {
+    registry.register_custom(AudioSurface::node_component_registration());
 }
 
 /// A name that may be absent. An inspector clears a text field by emptying it,

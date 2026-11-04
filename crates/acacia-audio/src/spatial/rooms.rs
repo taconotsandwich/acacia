@@ -3,7 +3,8 @@
 
 use glam::{Quat, Vec3};
 
-use super::paths::{VoicePath, VoicePaths};
+use super::occlusion::OcclusionFilter;
+use super::paths::{VoicePath, VoicePaths, accumulate};
 use crate::{
     AudioDiffractionSettings, AudioPortal, AudioRoom, ListenerSelection, ListenerSet,
     OcclusionParams, ReverbZone, ReverbZoneBounds,
@@ -42,6 +43,16 @@ pub struct RoomGraph {
     regions: Vec<Region>,
     edges: Vec<Edge>,
     issues: Vec<String>,
+    /// What each node's walls let through. Outdoors, and a room whose material
+    /// did not resolve, has none.
+    walls: Vec<Option<OcclusionParams>>,
+}
+
+/// The level a path leaves a signal at, as the voice filter would apply it.
+fn level(path: &VoicePath) -> f32 {
+    let mut filter = OcclusionFilter::default();
+    filter.configure(path.occlusion, 48_000);
+    path.gain * filter.recorded().gain
 }
 
 impl RoomGraph {
@@ -135,6 +146,23 @@ impl RoomGraph {
         }
     }
 
+    /// Give rooms their walls, from the same slice given to [`Self::new`].
+    /// `transmission` says what a material lets through, if it can tell yet.
+    pub fn resolve_walls(
+        &mut self,
+        rooms: &[(&AudioRoom, ReverbZoneBounds)],
+        mut transmission: impl FnMut(&str) -> Option<OcclusionParams>,
+    ) {
+        let mut walls = vec![None; self.names.len() + 1];
+        for region in &self.regions {
+            if let Some(reference) = rooms[region.room].0.wall_material.as_deref() {
+                let wall = &mut walls[region.node];
+                *wall = wall.or_else(|| transmission(reference));
+            }
+        }
+        self.walls = walls;
+    }
+
     /// True when no room exists, which means nothing is routed.
     pub fn is_empty(&self) -> bool {
         self.regions.is_empty()
@@ -193,34 +221,56 @@ impl RoomGraph {
         route::shortest(&self.edges, (from, source), (to, listener), hops)
     }
 
-    /// What `source` publishes for `listener`. `None` when they share a space,
-    /// and a zero gain when no route connects them.
+    /// What `source` publishes for `listener`: `None` when they share a space,
+    /// or else the louder of the way through portals and the way through walls.
+    /// A zero gain when neither exists.
     pub fn path(
         &self,
         source: Vec3,
         listener: Vec3,
         settings: &AudioDiffractionSettings,
     ) -> Option<VoicePath> {
-        if self.node_at(source) == self.node_at(listener) {
+        let (from, to) = (self.node_at(source), self.node_at(listener));
+        if from == to {
             return None;
         }
-        let Some(route) = self.route(source, listener, settings) else {
-            return Some(VoicePath::default());
+        let portals = self.route(source, listener, settings).map(|route| {
+            if settings.max_portals == 0 {
+                VoicePath {
+                    gain: route.openness,
+                    ..Default::default()
+                }
+            } else {
+                VoicePath {
+                    gain: route.openness,
+                    offset: route.virtual_position - source,
+                    occlusion: OcclusionParams {
+                        occlusion: 0.0,
+                        obstruction: settings.obstruction(route.angle_degrees),
+                    },
+                }
+            }
+        });
+        Some(match (portals, self.through_walls(from, to)) {
+            (Some(portals), Some(walls)) if level(&walls) > level(&portals) => walls,
+            (Some(portals), _) => portals,
+            (None, walls) => walls.unwrap_or_default(),
+        })
+    }
+
+    /// The straight way through the walls of the two rooms. A room with no
+    /// resolved material has no wall to pass; with neither, walls stay opaque.
+    fn through_walls(&self, from: usize, to: usize) -> Option<VoicePath> {
+        let wall = |node: usize| self.walls.get(node).copied().flatten();
+        let occlusion = match (wall(from), wall(to)) {
+            (Some(a), Some(b)) => accumulate(a, b),
+            (Some(wall), None) | (None, Some(wall)) => wall,
+            (None, None) => return None,
         };
-        Some(if settings.max_portals == 0 {
-            VoicePath {
-                gain: route.openness,
-                ..Default::default()
-            }
-        } else {
-            VoicePath {
-                gain: route.openness,
-                offset: route.virtual_position - source,
-                occlusion: OcclusionParams {
-                    occlusion: 0.0,
-                    obstruction: settings.obstruction(route.angle_degrees),
-                },
-            }
+        Some(VoicePath {
+            gain: 1.0,
+            occlusion,
+            ..Default::default()
         })
     }
 
@@ -272,3 +322,7 @@ mod tests;
 #[cfg(test)]
 #[path = "../tests/spatial/room_routes.rs"]
 mod route_tests;
+
+#[cfg(test)]
+#[path = "../tests/spatial/room_walls.rs"]
+mod wall_tests;

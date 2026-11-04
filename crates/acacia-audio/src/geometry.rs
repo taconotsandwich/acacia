@@ -19,6 +19,10 @@ pub struct GeometryOcclusionOptions {
     pub blocked: OcclusionParams,
     /// Minimum game-time interval between ray queries. Zero queries every update.
     pub query_interval_seconds: f32,
+    /// Off, any hit applies `blocked` once. On, the transmission of every surface
+    /// the ray crosses accumulates, and a collider without a usable
+    /// `AudioSurface` material costs `blocked`.
+    pub surface_materials: bool,
 }
 
 impl Default for GeometryOcclusionOptions {
@@ -32,6 +36,7 @@ impl Default for GeometryOcclusionOptions {
                 obstruction: 0.0,
             },
             query_interval_seconds: 0.1,
+            surface_materials: false,
         }
     }
 }

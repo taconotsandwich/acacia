@@ -33,9 +33,10 @@ impl AudioSurfaceMaterial {
         Ok(material)
     }
 
-    /// Fails while the runtime cannot apply surface materials.
+    /// The runtime applies surface materials: see `AudioSurface` and
+    /// `AudioRoom::wall_material`.
     pub fn require_runtime_support() -> Result<(), AudioError> {
-        crate::event::gate::spatial::surface_materials()
+        Ok(())
     }
 
     pub fn validate(&self) -> Result<(), AudioError> {
@@ -46,4 +47,26 @@ impl AudioSurfaceMaterial {
         }
         Ok(())
     }
+}
+
+/// What a collider's entity is made of, for geometry occlusion with
+/// `surface_materials` on.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, acacia_ecs::Component)]
+#[cfg_attr(
+    any(feature = "dimension-2d", feature = "dimension-3d"),
+    derive(acacia_node::NodeComponent),
+    node_component(
+        key = "acacia.audio.AudioSurface",
+        icon = acacia_node::EditorIcons::SWATCH,
+        category = Audio
+    )
+)]
+#[component(enableable)]
+pub struct AudioSurface {
+    /// An `AudioSurfaceMaterial` asset. Empty counts as no material.
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(rename = "Material", default = String::new())
+    )]
+    pub material: String,
 }

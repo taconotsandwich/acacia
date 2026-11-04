@@ -139,3 +139,13 @@ pub(crate) struct SpatialState {
     issues: Vec<String>,
     diffraction: AudioDiffractionSettings,
 }
+
+#[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
+impl SpatialState {
+    /// True when the room graph published a path from this voice to `listener`.
+    pub(super) fn has_route(&self, voice: VoiceId, listener: usize) -> bool {
+        self.paths
+            .get(&voice)
+            .is_some_and(|paths| paths.0[listener].is_some())
+    }
+}

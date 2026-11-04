@@ -16,3 +16,10 @@ mod physics_2d_3d_parallel;
     feature = "acacia-physics3d"
 ))]
 mod audio_geometry;
+
+#[cfg(all(
+    feature = "acacia-audio",
+    feature = "acacia-physics2d",
+    feature = "acacia-physics3d"
+))]
+mod audio_surfaces;

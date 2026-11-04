@@ -14,14 +14,17 @@ use acacia_loader::{AssetServer, Handle, HandleState};
 use acacia_node::NodeComponentRegistry;
 use glam::{Quat, Vec3};
 
+use super::surfaces::SurfaceMaterials;
 use crate::mixer::AudioMixer;
 use crate::spatial::rooms::descriptors::{
     register_audio_portal_descriptor, register_audio_room_descriptor,
+    register_audio_surface_descriptor,
 };
 use crate::spatial::rooms::{RoomGraph, world_bounds};
 use crate::{
     AudioError, AudioEventDefinition, AudioEventId, AudioEvents, AudioPortal, AudioRoom,
-    AudioState, EventState, Fade, Placement, Quantization, ReverbZone, ReverbZoneBounds,
+    AudioState, AudioSurface, EventState, Fade, Placement, Quantization, ReverbZone,
+    ReverbZoneBounds,
 };
 
 const TONE_FADE_OUT: Fade = Fade {
@@ -80,13 +83,17 @@ fn placed(bounds: ReverbZoneBounds, pose_3d: impl Pose, pose_2d: impl Pose) -> R
 pub(in crate::plugin) fn install_rooms(app: &mut App) {
     app.world.register_component::<AudioRoom>("AudioRoom");
     app.world.register_component::<AudioPortal>("AudioPortal");
+    app.world.register_component::<AudioSurface>("AudioSurface");
     let registry = app.world.resource_mut::<NodeComponentRegistry>();
     register_audio_room_descriptor(registry);
     register_audio_portal_descriptor(registry);
+    register_audio_surface_descriptor(registry);
     app.add_resource(RoomTones::default());
+    app.add_resource(SurfaceMaterials::default());
     app.add_system(Phase::LateUpdate, update_rooms);
 }
 
+#[allow(clippy::too_many_arguments)]
 fn update_rooms(
     rooms: Query<'_, (Entity, &'static AudioRoom, Pose3D, Pose2D), Active>,
     portals: Query<'_, (&'static AudioPortal, Pose3D, Pose2D), Active>,
@@ -95,6 +102,7 @@ fn update_rooms(
     events: Option<ResMut<'_, AudioEvents>>,
     assets: Option<Res<'_, AssetServer>>,
     tones: Option<ResMut<'_, RoomTones>>,
+    materials: Option<ResMut<'_, SurfaceMaterials>>,
 ) {
     let Some(mut audio) = audio else { return };
     let mut entities = Vec::new();
@@ -107,8 +115,14 @@ fn update_rooms(
         .iter()
         .map(|(portal, pose_3d, pose_2d)| (portal, placed(portal.bounds, pose_3d, pose_2d)))
         .collect();
-    let graph = RoomGraph::new(&placed_rooms, &placed_portals);
+    let mut graph = RoomGraph::new(&placed_rooms, &placed_portals);
     let mut issues = graph.issues().to_vec();
+    if let Some(mut materials) = materials {
+        graph.resolve_walls(&placed_rooms, |reference| {
+            materials.transmission(reference, assets.as_deref())
+        });
+        issues.extend(materials.issues());
+    }
 
     audio.update_room_paths(&graph);
     let zones = room_zones(&entities, &placed_rooms, mixer.as_deref(), &mut issues);

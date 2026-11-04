@@ -122,3 +122,12 @@ fn a_bad_shape_or_vector_is_rejected() {
     center.insert("BoundsCenter".to_string(), floats([1.0_f32, 2.0]));
     assert!(decode(center).is_err());
 }
+
+#[test]
+fn a_surface_round_trips_its_material() {
+    let surface = AudioSurface {
+        material: "materials/brick".into(),
+    };
+    let loaded = round_trip("AudioSurface", register_audio_surface_descriptor, &surface);
+    assert_eq!(loaded, surface);
+}

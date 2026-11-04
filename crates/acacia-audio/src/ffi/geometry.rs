@@ -45,6 +45,7 @@ impl TryFrom<FfiAudioGeometryOcclusionOptions> for GeometryOcclusionOptions {
                 obstruction: value.obstruction,
             },
             query_interval_seconds: value.query_interval_seconds,
+            ..Self::default()
         };
         result.validate()?;
         Ok(result)

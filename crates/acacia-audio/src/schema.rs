@@ -24,7 +24,7 @@ pub use loaders::{
     AudioConversionProfileLoader, AudioStateGroupLoader, AudioSurfaceMaterialLoader,
 };
 pub use localization::{AudioLanguageVariant, AudioLanguageVariants};
-pub use material::AudioSurfaceMaterial;
+pub use material::{AudioSurface, AudioSurfaceMaterial};
 pub use output::{AmbisonicOrder, AudioObjectConfig, SecondaryOutputConfig};
 pub use reflect::{AudioReflectSettings, MultiPositionEmitter, MultiPositionMode};
 pub use room::{AudioDiffractionSettings, AudioPortal, AudioRoom};

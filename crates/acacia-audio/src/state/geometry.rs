@@ -120,11 +120,13 @@ impl AudioState {
         Ok(())
     }
 
+    /// Run the rays due this update. `query` gives the loss along a ray, `None`
+    /// inside for a clear ray and `None` outside when the world is unavailable.
     #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
-    pub(crate) fn update_geometry_occlusion(
+    pub(crate) fn update_geometry_transmission(
         &mut self,
         delta_seconds: f32,
-        mut query: impl FnMut(GeometryRay) -> Option<bool>,
+        mut query: impl FnMut(GeometryRay) -> Option<Option<OcclusionParams>>,
     ) {
         let dt = if delta_seconds.is_finite() {
             f64::from(delta_seconds.max(0.0))
@@ -172,7 +174,13 @@ impl AudioState {
             let mut values = [None; MAX_LISTENERS];
             if let Some(source) = position {
                 for (index, listener, _) in selected.iter() {
-                    let Some(blocked) = query(GeometryRay {
+                    // Rooms own what lies between a voice and a listener they
+                    // separate, so a ray would count their wall a second time.
+                    if self.lanes.spatial.has_route(voice, index) {
+                        state.checked_listeners |= 1 << index;
+                        continue;
+                    }
+                    let Some(loss) = query(GeometryRay {
                         source,
                         listener: listener.state.position,
                         listener_index: index,
@@ -186,9 +194,9 @@ impl AudioState {
                         break;
                     };
                     state.checked_listeners |= 1 << index;
-                    if blocked {
+                    if let Some(loss) = loss {
                         state.blocked_listeners |= 1 << index;
-                        values[index] = Some(state.options.blocked);
+                        values[index] = Some(loss);
                     }
                 }
             } else {
@@ -208,8 +216,26 @@ impl AudioState {
             }
         }
     }
+
+    /// The binary form of [`Self::update_geometry_transmission`]: a hit applies
+    /// `blocked`.
+    #[cfg(all(test, any(feature = "physics-2d", feature = "physics-3d")))]
+    pub(crate) fn update_geometry_occlusion(
+        &mut self,
+        delta_seconds: f32,
+        mut query: impl FnMut(GeometryRay) -> Option<bool>,
+    ) {
+        self.update_geometry_transmission(delta_seconds, |ray| {
+            let blocked = ray.options.blocked;
+            Some(query(ray)?.then_some(blocked))
+        });
+    }
 }
 
 #[cfg(all(test, any(feature = "physics-2d", feature = "physics-3d")))]
 #[path = "../tests/geometry_occlusion.rs"]
 mod tests;
+
+#[cfg(all(test, any(feature = "physics-2d", feature = "physics-3d")))]
+#[path = "../tests/geometry_transmission.rs"]
+mod transmission_tests;
