@@ -43,7 +43,7 @@ pub fn ik_issues(
     if ik_skeleton(document).is_none() {
         issues.push(
             Keys::PROPERTY_SKELETON,
-            "Choose the skeleton this graph animates.",
+            "Choose the skeleton in this graph's settings.",
         );
     }
     let rows = ik_rows(node);

@@ -69,15 +69,6 @@ pub(super) fn publish(
         _ => "Select an inverse kinematics node in the graph.",
     };
     text(commands, document, "ik-title", title);
-    let skeleton = view.and_then(|view| view.skeleton).map(|id| id.to_string());
-    let label = skeleton.as_deref().map_or("Choose skeleton", |id| {
-        snapshot
-            .assets
-            .iter()
-            .find(|asset| asset.id == id)
-            .map_or(id, |asset| asset.path.as_str())
-    });
-    text(commands, document, "ik-skeleton", label);
     let rows = view.map_or_else(Vec::new, |view| {
         view.rows.iter().map(|row| item(view, row)).collect()
     });

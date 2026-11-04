@@ -6,8 +6,8 @@ use acacia_animation3d::graph::authoring::{
 };
 use acacia_core::AssetId;
 use acacia_graph::{
-    DescriptorKey, GraphAssetValue, GraphCommand, GraphDocument, GraphNode, GraphValue,
-    GraphVariable, NodeId, OpaqueTable, VariableId, VariableScope, descriptor,
+    GraphCommand, GraphDocument, GraphNode, GraphValue, GraphVariable, NodeId, OpaqueTable,
+    VariableId, VariableScope, descriptor,
 };
 
 use crate::ik_authoring::{
@@ -235,22 +235,6 @@ impl EditorSession {
             },
         ];
         self.apply_graph_commands(label, commands).0
-    }
-
-    /// Name the skeleton the graph solves against, in the graph's own settings.
-    pub fn set_ik_skeleton(&mut self, asset: AssetId) -> EditorCommandResult {
-        let setting = match DescriptorKey::new(Keys::PROPERTY_SKELETON) {
-            Ok(setting) => setting,
-            Err(error) => return self.report_ik_error(error.to_string()),
-        };
-        let command = GraphCommand::SetGraphSetting {
-            setting,
-            value: Some(GraphValue::Asset(GraphAssetValue {
-                asset,
-                expected: None,
-            })),
-        };
-        self.apply_graph_commands("Set Skeleton", vec![command]).0
     }
 
     /// Stand a target somewhere else in the preview, or back where the document

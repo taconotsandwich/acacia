@@ -281,7 +281,11 @@ fn a_move_of_a_variable_the_document_lost_is_forgotten() {
 fn a_skeleton_that_will_not_read_shows_as_an_issue_and_undoes_away() {
     let mut fixture = fixture().opened();
     let named = AssetId::new();
-    let set = fixture.session.set_ik_skeleton(named);
+    let (set, _) = fixture.session.set_graph_setting_by_text(
+        Keys::PROPERTY_SKELETON,
+        None,
+        &named.to_string(),
+    );
     assert!(set.is_success(), "{}", set.message);
     let view = fixture.view();
     assert_eq!(view.skeleton, Some(named));
@@ -303,7 +307,7 @@ fn a_skeleton_that_will_not_read_shows_as_an_issue_and_undoes_away() {
     assert_eq!(view.skeleton, None);
     assert_eq!(
         skeleton_issues(&view),
-        ["Choose the skeleton this graph animates."]
+        ["Choose the skeleton in this graph's settings."]
     );
 }
 

@@ -24,6 +24,7 @@ use acacia_editor_host::{
     },
     viewport_contract::ViewportRenderer,
 };
+use acacia_editor_ui::dock::EditorDock;
 use acacia_graph::{
     ConnectionDecision, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId, GraphId,
     GraphSchemaProvider, GraphSourceDocument, GraphValue, GraphVariable, NodeId, OpaqueTable,
@@ -379,10 +380,53 @@ impl Panel {
         asset.unwrap().id.clone()
     }
 
+    /// A control of the graph panel's row for the skeleton setting.
+    pub fn skeleton_row(&self, local: &str) -> UiElementId {
+        let key = format!("property:{}:{}", self.saved().id, Keys::PROPERTY_SKELETON);
+        self.item("graph-settings", &key, local)
+            .unwrap_or_else(|| panic!("no {local} in the settings row"))
+    }
+
+    /// Choose the rig from the row, with the graph panel showing.
+    pub fn choose_skeleton_in_row(&mut self) {
+        let skeleton = self.skeleton();
+        let point = self.center(self.skeleton_row("graph-property-asset"));
+        click_at(&mut self.app, point);
+        pointer_frame(&mut self.app, [0.0, 0.0], false);
+        run_until_idle(&mut self.app);
+        self.choose(&skeleton);
+    }
+
+    /// Name the rig in the graph's settings, as the row does. Only a panel over live
+    /// services has the row to press.
     pub fn choose_skeleton(&mut self) {
         let skeleton = self.skeleton();
-        self.press("ik-skeleton");
-        self.choose(&skeleton);
+        self.thread
+            .handle()
+            .with_session(move |session| {
+                let (set, _) =
+                    session.set_graph_setting_by_text(Keys::PROPERTY_SKELETON, None, &skeleton);
+                assert!(set.is_success(), "{}", set.message);
+            })
+            .unwrap();
+        run_until_idle(&mut self.app);
+    }
+
+    /// The dock leaf with `panel` among its tabs.
+    fn leaf_of(&self, panel: &str) -> usize {
+        let dock = self.app.world.resource::<EditorDock>();
+        let leaves = &dock.frames.get(&0).unwrap().leaves;
+        leaves
+            .iter()
+            .position(|leaf| leaf.tabs.iter().any(|tab| tab.panel_id == panel))
+            .unwrap()
+    }
+
+    /// Show the graph over the panel, in the leaves the default dock gives them.
+    pub fn show_graph_over_panel(&mut self) {
+        assert_ne!(self.leaf_of("graph"), self.leaf_of("animation"));
+        asset_preview::show(&mut self.app, "animation", "graph");
+        asset_preview::show(&mut self.app, "assets", "animation");
     }
 
     /// A chain from `root` to `joint`, solving to a new target.
