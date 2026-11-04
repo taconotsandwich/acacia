@@ -1,6 +1,7 @@
 use crate::command::MixCommand;
 use crate::mixer::topology::GraphLayout;
-use crate::{AudioCommand, AudioError, AudioState, BusId, HdrConfig};
+use crate::voice::monitor::VoiceContribution;
+use crate::{AudioCommand, AudioError, AudioState, BusId, HdrConfig, VoiceId};
 
 #[derive(Default)]
 pub(crate) struct MixState;
@@ -19,6 +20,22 @@ impl AudioState {
                 .ok_or_else(|| AudioError::InvalidBus(bus.0.to_string()))
         })?;
         self.send_control(AudioCommand::Mix(MixCommand::SetBusHdr { bus, config }))
+    }
+
+    /// What each live voice last put into the mix, in voice order.
+    pub(crate) fn voice_contributions(&self) -> Vec<(VoiceId, BusId, VoiceContribution)> {
+        let mut voices: Vec<_> = self
+            .voice_pool
+            .virtual_voices
+            .iter()
+            .filter_map(|voice| {
+                let monitor = &self.tracked_voices.get(&voice.id)?.monitor;
+                (!monitor.read().state.is_terminal())
+                    .then(|| (voice.id, voice.bus, monitor.contribution()))
+            })
+            .collect();
+        voices.sort_by_key(|voice| voice.0);
+        voices
     }
 
     /// Reopen the streams whose voices went virtual under Play from Beginning.

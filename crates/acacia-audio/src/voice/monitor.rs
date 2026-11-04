@@ -1,6 +1,6 @@
 use std::sync::{
     Arc,
-    atomic::{AtomicBool, AtomicU64, Ordering},
+    atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
 };
 
 pub(crate) mod delivery;
@@ -55,6 +55,21 @@ pub struct VoiceStatus {
     pub dsp_sample: u64,
 }
 
+/// What a voice last put into the mix.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct VoiceContribution {
+    pub(crate) rendered_gain: f32,
+    pub(crate) peak: f32,
+    pub(crate) rms: f32,
+}
+
+#[derive(Default)]
+struct ContributionMeter {
+    rendered_gain: AtomicU32,
+    peak: AtomicU32,
+    rms: AtomicU32,
+}
+
 #[derive(Clone)]
 pub struct VoiceMonitor(Arc<MonitorData>, Option<Arc<delivery::DeliveryRoute>>);
 
@@ -62,6 +77,7 @@ struct MonitorData {
     status: AtomicU64,
     preset_ready: AtomicBool,
     rewind_requested: AtomicBool,
+    contribution: ContributionMeter,
     timeline: PlaybackTimeline,
     effect_meters: [crate::mixer::effect_meter::EffectMeter; crate::dsp::chain::MAX_EFFECTS],
     delivery_storage: Arc<crate::memory::MemoryReservation>,
@@ -85,6 +101,37 @@ impl PartialEq for VoiceMonitor {
     fn eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
     }
+}
+
+/// The peak and energy of a block. This runs for every voice in every block,
+/// and one running float sum cannot vectorize, so it keeps eight.
+fn block_levels(samples: &[f32]) -> (f32, f64) {
+    const LANES: usize = 8;
+    let mut peaks = [0.0_f32; LANES];
+    let mut squares = [0.0_f32; LANES];
+    let (blocks, remainder) = samples.as_chunks::<LANES>();
+    for block in blocks {
+        for lane in 0..LANES {
+            let value = block[lane].abs();
+            peaks[lane] = peaks[lane].max(value);
+            squares[lane] += value * value;
+        }
+    }
+    for (lane, sample) in remainder.iter().enumerate() {
+        let value = sample.abs();
+        peaks[lane] = peaks[lane].max(value);
+        squares[lane] += value * value;
+    }
+    (
+        peaks.iter().fold(0.0, |peak, lane| lane.max(peak)),
+        squares.iter().map(|lane| f64::from(*lane)).sum(),
+    )
+}
+
+/// A bad sample must not pin the meter or reach the inspection JSON.
+fn store_finite(slot: &AtomicU32, value: f32) {
+    let value = if value.is_finite() { value } else { 0.0 };
+    slot.store(value.to_bits(), Ordering::Relaxed);
 }
 
 impl VoiceMonitor {
@@ -146,6 +193,7 @@ impl VoiceMonitor {
                 status: AtomicU64::new(0),
                 preset_ready: AtomicBool::new(true),
                 rewind_requested: AtomicBool::new(false),
+                contribution: Default::default(),
                 effect_meters: std::array::from_fn(|_| Default::default()),
                 timeline,
                 delivery_storage: Arc::new(delivery_storage),
@@ -167,6 +215,50 @@ impl VoiceMonitor {
 
     pub(crate) fn preset_ready(&self) -> bool {
         self.0.preset_ready.load(Ordering::Acquire)
+    }
+
+    /// Meter a block on its way out of the voice. `input` is the block before
+    /// the voice's gains and `output` the block after them. Peak and RMS take
+    /// every channel, and peak falls at a bus meter's rate. Gain is the ratio of
+    /// the two blocks' energy, so a silent input leaves it as it was.
+    pub(crate) fn record_contribution(
+        &self,
+        input: &[f32],
+        output: &[f32],
+        channels: usize,
+        sample_rate: u32,
+    ) {
+        let meter = &self.0.contribution;
+        let frames = output.len() / channels;
+        let decay = 10.0_f32.powf(-12.0 * frames as f32 / sample_rate as f32 / 20.0);
+        let held = f32::from_bits(meter.peak.load(Ordering::Relaxed)) * decay;
+        let (peak, energy_out) = block_levels(output);
+        let (_, energy_in) = block_levels(input);
+        store_finite(&meter.peak, peak.max(held));
+        store_finite(
+            &meter.rms,
+            (energy_out / output.len().max(1) as f64).sqrt() as f32,
+        );
+        if energy_in > 0.0 {
+            store_finite(&meter.rendered_gain, (energy_out / energy_in).sqrt() as f32);
+        }
+    }
+
+    /// This voice puts nothing into the mix right now.
+    pub(crate) fn clear_contribution(&self) {
+        let meter = &self.0.contribution;
+        for value in [&meter.rendered_gain, &meter.peak, &meter.rms] {
+            value.store(0, Ordering::Relaxed);
+        }
+    }
+
+    pub(crate) fn contribution(&self) -> VoiceContribution {
+        let meter = &self.0.contribution;
+        VoiceContribution {
+            rendered_gain: f32::from_bits(meter.rendered_gain.load(Ordering::Relaxed)),
+            peak: f32::from_bits(meter.peak.load(Ordering::Relaxed)),
+            rms: f32::from_bits(meter.rms.load(Ordering::Relaxed)),
+        }
     }
 
     /// Ask the game side to reopen this voice's stream from its start.

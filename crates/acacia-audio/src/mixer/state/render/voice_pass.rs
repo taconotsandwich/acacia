@@ -94,6 +94,7 @@ impl MixerEngine {
                     .unwrap_or(0);
                 if paused[bus_index] {
                     voice.report(crate::PlaybackState::Paused, dispatch_sample);
+                    clear_contribution(voice);
                     continue;
                 }
                 let state = match voice.state {
@@ -178,6 +179,8 @@ impl MixerEngine {
                     windows,
                 );
                 profile.voice(voice, layout, voice_stopwatch.elapsed());
+            } else if let Some(voice) = slot.as_ref() {
+                clear_contribution(voice);
             }
 
             if let Some(frame) = finished {
@@ -231,6 +234,14 @@ fn mix_rendered_voice(
             let pre_fader = samples.min(scratch.pre_fader.len());
             windows.apply(bus, &mut scratch.pre_fader[..pre_fader], shape.channels);
         }
+        if let Some(monitor) = &voice.monitor {
+            monitor.record_contribution(
+                &scratch.channel_matched[..shape.sample_count],
+                &scratch.processed[..shape.sample_count],
+                shape.channels,
+                shape.sample_rate,
+            );
+        }
         routing::mix_voice_routes(
             buses,
             solo,
@@ -240,6 +251,14 @@ fn mix_rendered_voice(
             shape,
             compensation,
         );
+    } else {
+        clear_contribution(voice);
+    }
+}
+
+fn clear_contribution(voice: &ActiveVoice) {
+    if let Some(monitor) = &voice.monitor {
+        monitor.clear_contribution();
     }
 }
 

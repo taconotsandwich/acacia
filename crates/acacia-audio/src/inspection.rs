@@ -15,7 +15,7 @@ pub use container::ContainerInspection;
 mod delivery;
 pub use delivery::DeliveryInspection;
 mod mix;
-pub use mix::MixInspection;
+pub use mix::{MixInspection, VoiceContributionInspection};
 mod music;
 pub use music::MusicInspection;
 mod output;
