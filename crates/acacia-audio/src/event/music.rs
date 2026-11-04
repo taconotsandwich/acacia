@@ -4,6 +4,7 @@
 
 mod boundary;
 mod cursor;
+mod instrument;
 mod jump;
 mod playhead;
 mod trigger;

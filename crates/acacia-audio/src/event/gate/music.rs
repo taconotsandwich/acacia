@@ -1,6 +1,6 @@
 use super::unsupported;
 use crate::AudioError;
-use crate::event::{AudioEventDefinition, Instrument, TransitionDestination};
+use crate::event::{AudioEventDefinition, Instrument};
 
 pub(in crate::event) fn check(definition: &AudioEventDefinition) -> Result<(), AudioError> {
     match &definition.instrument {
@@ -16,16 +16,6 @@ pub(in crate::event) fn check(definition: &AudioEventDefinition) -> Result<(), A
         | Instrument::Playlist(_)
         | Instrument::Dialogue(_)
         | Instrument::Programmer { .. } => {}
-    }
-    for transition in &definition.timeline.transitions {
-        if matches!(transition.destination, TransitionDestination::Event { .. }) {
-            if transition.bridge_seconds.is_some() {
-                return Err(unsupported("event transition bridge"));
-            }
-            if transition.instrument.is_some() {
-                return Err(unsupported("event transition instrument"));
-            }
-        }
     }
     Ok(())
 }

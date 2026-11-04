@@ -204,25 +204,3 @@ fn an_automatic_rule_reaches_the_destination() {
     let output = render_to(&mut h, 25_000, 480);
     assert_lands(&output, lead, 24_000, 0.0, "automatic");
 }
-
-#[test]
-fn instrument_and_bridge_on_an_event_destination_stay_refused_by_name() {
-    let mut h = Harness::new(256);
-    let mut instrument = source_to("destination", MusicSync::NextBeat, Quantization::Immediate);
-    instrument.timeline.transitions[0].instrument = Some(EventLayer {
-        clip: "source".into(),
-        volume: 1.0,
-        playback_rate: 1.0,
-        ..Default::default()
-    });
-    let mut bridge = instrument.clone();
-    bridge.timeline.transitions[0].bridge_seconds = Some(1.0);
-    for (data, name) in [
-        (instrument, "event transition instrument"),
-        (bridge, "event transition bridge"),
-    ] {
-        let error = h.events.create(Arc::new(data)).unwrap_err().to_string();
-        assert!(error.contains(name), "{error}");
-        assert!(error.contains("not supported"), "{error}");
-    }
-}

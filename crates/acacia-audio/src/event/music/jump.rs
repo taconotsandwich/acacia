@@ -9,6 +9,7 @@ use std::sync::Arc;
 use acacia_loader::{Handle, HandleState};
 
 use super::boundary::music_boundary;
+use super::instrument::{destination_start, instrument_ready};
 use crate::event::concurrency::ConcurrencyPlayback;
 use crate::event::tick::EventTick;
 use crate::event::{
@@ -30,7 +31,9 @@ pub(in crate::event) struct EventJump {
     held: Option<AudioEventId>,
     /// The source's voices have their stop at the boundary, and the renderer has
     /// no way to take that back.
-    stop_sent: bool,
+    pub(super) stop_sent: bool,
+    /// When a pause took hold of the bridge, until the resume moves it.
+    pub(super) paused_at: Option<u64>,
 }
 
 impl EventJump {
@@ -41,6 +44,7 @@ impl EventJump {
             pending: None,
             held: None,
             stop_sent: false,
+            paused_at: None,
         })
     }
 
@@ -114,7 +118,7 @@ pub(in crate::event) fn stop_event_voices_at(
 
 /// The controls a destination inherits. The source's own automation stays with
 /// the source's content.
-fn inherited_controls(instance: &EventInstance) -> (f32, f32) {
+pub(super) fn inherited_controls(instance: &EventInstance) -> (f32, f32) {
     let volume = (f64::from(instance.volume) * f64::from(instance.inherited.volume))
         .min(f64::from(f32::MAX)) as f32;
     let playback_rate =
@@ -156,7 +160,7 @@ impl AudioEvents {
             self.retire_destination(instance, held)?;
         }
         if instance.music.shell {
-            self.tick_shell(instance);
+            self.tick_shell(instance, tick)?;
             return Ok(true);
         }
         if instance.music.held {
@@ -195,6 +199,13 @@ impl AudioEvents {
                 if let Some(held) = held {
                     self.retire_destination(instance, held)?;
                 }
+                let voice = instance
+                    .transition
+                    .as_mut()
+                    .and_then(|request| request.instrument_voice.take());
+                if let Some(voice) = voice {
+                    instance.retiring.push_reserved(voice);
+                }
                 Self::reject_transition(instance, &error);
                 Ok(false)
             }
@@ -220,15 +231,18 @@ impl AudioEvents {
             {
                 self.stop(child, instance.stop_fade)?;
             }
-            return Ok(());
+            return self.stop_chain_tails(instance);
         }
-        let Some(jump) = instance
-            .transition
-            .as_mut()
-            .and_then(|request| request.event.take())
-        else {
+        let Some(request) = instance.transition.as_mut() else {
             return Ok(());
         };
+        let Some(jump) = request.event.take() else {
+            return Ok(());
+        };
+        if let Some(mut voice) = request.instrument_voice.take() {
+            voice.stop_sent = false;
+            instance.retiring.push_reserved(voice);
+        }
         if jump.stop_sent {
             for voice in &mut instance.voices {
                 voice.stop_sent = false;
@@ -337,6 +351,9 @@ impl AudioEvents {
         instance: &mut EventInstance,
         tick: &mut EventTick<'_>,
     ) -> Result<bool, AudioError> {
+        if self.hold_bridge(instance, tick)? {
+            return Ok(false);
+        }
         let held = instance
             .transition
             .as_ref()
@@ -356,11 +373,11 @@ impl AudioEvents {
             return Ok(false);
         }
         let request = instance.transition.as_ref().expect("pending transition");
-        let at = request.at.as_ref().expect("selected boundary");
-        if tick.beat.clock_sample() < at.dsp_sample() {
+        let start = destination_start(request, tick.beat.sample_rate()).dsp_sample();
+        if tick.beat.clock_sample() < start {
             return Ok(false);
         }
-        self.commit_jump(id, instance, held);
+        self.commit_jump(id, instance, held, start);
         Ok(true)
     }
 
@@ -373,6 +390,10 @@ impl AudioEvents {
         tick: &mut EventTick<'_>,
     ) -> Result<Option<AudioEventId>, AudioError> {
         if instance.paused() {
+            return Ok(None);
+        }
+        if !instrument_ready(instance, tick)? {
+            set_phase(instance, TransitionPhase::WaitingForData);
             return Ok(None);
         }
         let source = Arc::clone(&instance.definition);
@@ -407,19 +428,26 @@ impl AudioEvents {
             set_phase(instance, TransitionPhase::WaitingForData);
             return Ok(None);
         };
-        let Some(at) = jump_boundary(instance, index, quantization, tick)? else {
-            return Ok(None);
+        // After a pause in the bridge the departure is settled.
+        let settled = request.at.clone().filter(|_| jump.stop_sent);
+        let at = match settled {
+            Some(at) => at,
+            None => match jump_boundary(instance, index, quantization, tick)? {
+                Some(at) => at,
+                None => return Ok(None),
+            },
         };
         let seconds = entry_seconds(&definition, marker.as_deref(), *offset_seconds)?;
+        let request = instance.transition.as_mut().expect("pending transition");
+        request.at = Some(at);
         let entry = MusicEntry {
             event,
             seconds,
             fade,
-            at: at.clone(),
+            at: destination_start(request, tick.beat.sample_rate()),
         };
         let held = self.start_under_owner(id, instance, definition, entry)?;
         let request = instance.transition.as_mut().expect("pending transition");
-        request.at = Some(at);
         request.seconds = seconds;
         request.event.as_mut().expect("event jump").held = Some(held);
         if let Some(observation) = &mut instance.last_transition {
@@ -496,13 +524,15 @@ impl AudioEvents {
             if !ready && !deadline {
                 return Ok(false);
             }
-            if !ready {
+            if !ready && request.bridge_seconds.is_none() {
                 // It starts as soon as it can, not at a time already past.
                 self.instances
                     .get_mut(&held)
                     .expect("held destination")
                     .start_at = None;
             }
+            self.start_instrument(instance, tick)?;
+            let request = instance.transition.as_mut().expect("pending transition");
             let jump = request.event.as_mut().expect("event jump");
             jump.stop_sent = true;
             set_phase(instance, TransitionPhase::Scheduled);
@@ -511,6 +541,7 @@ impl AudioEvents {
         let at = request.at.clone().expect("selected boundary");
         let fade = request.fade;
         stop_event_voices_at(instance, tick.audio, &at, fade)?;
+        self.schedule_instrument_stop(instance, tick)?;
         Ok(true)
     }
 
@@ -525,21 +556,32 @@ impl AudioEvents {
         let Some(at) = jump_boundary(instance, index, quantization, tick)? else {
             return Ok(());
         };
+        let request = instance.transition.as_mut().expect("pending transition");
+        request.at = Some(at);
+        let start = destination_start(request, tick.beat.sample_rate());
         self.instances
             .get_mut(&held)
             .expect("held destination")
-            .start_at = Some(at.clone());
-        instance.transition.as_mut().expect("pending transition").at = Some(at);
+            .start_at = Some(start);
         Ok(())
     }
 
-    /// The boundary has passed: the destination is the chain's current child now.
-    fn commit_jump(&mut self, id: AudioEventId, instance: &mut EventInstance, held: AudioEventId) {
-        let request = instance.transition.take().expect("pending transition");
-        let at = request.at.expect("selected boundary").dsp_sample();
+    /// The boundary has passed: the destination is the chain's current child now,
+    /// and what still sounds of the instrument is the source's tail.
+    fn commit_jump(
+        &mut self,
+        id: AudioEventId,
+        instance: &mut EventInstance,
+        held: AudioEventId,
+        start: u64,
+    ) {
+        let mut request = instance.transition.take().expect("pending transition");
         if let Some(observation) = &mut instance.last_transition {
             observation.status.phase = TransitionPhase::Started;
-            observation.status.start_sample = Some(at);
+            observation.status.start_sample = Some(start);
+        }
+        if let Some(voice) = request.instrument_voice.take() {
+            instance.retiring.push_reserved(voice);
         }
         let destination = self.instances.get_mut(&held).expect("held destination");
         destination.music.held = false;
@@ -548,11 +590,15 @@ impl AudioEvents {
             let owner = self.instances.get_mut(&owner_id).expect("chain owner");
             owner.nested.children.retiring.push_reserved(id);
             owner.nested.children.current = Some(held);
-            instance.state = EventState::Stopping;
             instance.stop_fade = request.fade;
-            return;
+            if instance.retiring.is_empty() {
+                instance.state = EventState::Stopping;
+                return;
+            }
+        } else {
+            instance.nested.children.current = Some(held);
+            instance.stop_fade = request.fade;
         }
-        instance.nested.children.current = Some(held);
         instance.music.shell = true;
         instance.layer_start = None;
         instance.start_at = None;
@@ -561,25 +607,5 @@ impl AudioEvents {
             .lock()
             .members
             .remove(&ConcurrencyPlayback::Event(id));
-    }
-
-    /// The tick of an event whose destination took over: it only passes its
-    /// controls on, and ends after the child and its own tail.
-    fn tick_shell(&mut self, instance: &mut EventInstance) {
-        let Some(child) = instance.nested.children.current else {
-            instance.state = EventState::Stopping;
-            return;
-        };
-        let (volume, playback_rate) = inherited_controls(instance);
-        self.project_onto(instance, child, volume, playback_rate);
-        if instance.definition.instrument.timeline_follows_output() {
-            // `refresh_nested` leaves these alone for an event with its own timeline.
-            let child = self
-                .instances
-                .get(&child)
-                .expect("parent retains its child");
-            instance.timeline = child.timeline_position();
-            instance.played_seconds = child.played_seconds;
-        }
     }
 }

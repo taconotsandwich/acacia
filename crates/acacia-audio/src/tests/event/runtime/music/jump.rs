@@ -1,6 +1,8 @@
 use super::*;
 use crate::event::{MusicSync, SegmentCues};
 
+#[path = "jump_bridge.rs"]
+mod bridge;
 #[path = "jump_chain.rs"]
 mod chain;
 #[path = "jump_control.rs"]
