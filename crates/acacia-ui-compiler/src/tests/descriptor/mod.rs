@@ -483,6 +483,7 @@ fn an_element_answers_what_a_binding_can_drive_on_it() {
             CompiledBindingTarget::Visible,
             CompiledBindingTarget::Enabled,
             CompiledBindingTarget::Class,
+            CompiledBindingTarget::KeyClaims,
         ],
         "what an element offers is answered in declaration order"
     );

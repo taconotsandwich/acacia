@@ -31,7 +31,7 @@ required 0
 layout_hash None
 field 0 Clip
   id afdff036-c2a1-5124-81f4-b267d9b376a1
-  type AssetRef { asset_type: None }
+  type AssetRef { asset_type: Some(DescriptorRef { id: DescriptorId(056fddcb), key: DescriptorKey(\"acacia.animation2d.animationclip2d\") }) }
   display Clip
   default None
   attributes []
