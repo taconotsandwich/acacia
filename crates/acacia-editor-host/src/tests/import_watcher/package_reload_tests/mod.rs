@@ -3,6 +3,8 @@ use super::*;
 use std::path::Path;
 use std::time::{Duration, Instant, SystemTime};
 
+use acacia_editor::state::ConsoleLevel;
+
 use super::test_support::fixture_project_import_service;
 
 fn manifest_reads() -> u64 {
@@ -70,6 +72,43 @@ fn idle_ticks_read_the_package_manifest_only_once_it_changed() {
         reads_over_idle_ticks(&mut watcher, &mut session),
         1,
         "idle ticks read a changed manifest other than once"
+    );
+    watcher.shutdown();
+}
+
+#[test]
+fn a_manifest_that_fails_to_reload_tells_the_session_once() {
+    let project = tempfile::tempdir().expect("create project temp dir");
+    let root = project.path().join("broken");
+    EditorSession::create_project(&root, None).expect("create project");
+    let (mut session, _) = EditorSession::open_project(&root).expect("open project");
+    let manifest_path = root.join("acacia.toml");
+    written_ago(&manifest_path, Duration::from_secs(60));
+    let mut watcher = build_import_watcher(&session).expect("watch the project");
+    settle(&mut watcher, &mut session);
+    assert!(session.snapshot().asset_importers.is_ok());
+
+    let mut manifest = std::fs::read_to_string(&manifest_path).expect("read manifest");
+    manifest.push_str("\n[assets.labels]\nwalking = [\"not-a-uuid\"]\n");
+    std::fs::write(&manifest_path, manifest).expect("edit manifest");
+    written_ago(&manifest_path, Duration::from_secs(30));
+
+    let update = watcher.tick(&mut session);
+    assert!(
+        update.refresh_hints.contains(&EditorRefreshHint::Assets),
+        "the session lists the importers that went: {:?}",
+        update.refresh_hints
+    );
+    assert!(session.snapshot().asset_importers.is_err());
+    let console = session.snapshot().console_entries;
+    let entry = console.last().expect("the failure reaches the console");
+    assert_eq!(entry.level, ConsoleLevel::Error);
+    assert!(entry.message.contains("assets.labels.walking"), "{entry:?}");
+
+    let update = watcher.tick(&mut session);
+    assert!(
+        !update.refresh_hints.contains(&EditorRefreshHint::Assets),
+        "the same manifest reports nothing new"
     );
     watcher.shutdown();
 }
