@@ -1,8 +1,8 @@
 use acacia_core::Entity;
 use acacia_derive::Component;
-use glam::Vec3;
 #[cfg(any(feature = "physics", test))]
-use glam::{Mat4, Quat};
+use glam::Quat;
+use glam::{Mat4, Vec3};
 use std::collections::HashSet;
 
 use crate::skeleton::{BoneTransform, Skeleton, SkeletonError};
@@ -196,8 +196,8 @@ fn valid_transform(transform: BoneTransform) -> bool {
         && (transform.rotation.length_squared() - 1.0).abs() < 1e-3
 }
 
-#[cfg(any(feature = "physics", test))]
-pub(crate) fn decompose(matrix: Mat4, context: &str) -> Result<BoneTransform, RagdollError> {
+/// The rigid transform a body bound to `matrix` follows, or why it has none.
+pub fn decompose(matrix: Mat4, context: &str) -> Result<BoneTransform, RagdollError> {
     if !matrix.is_finite() || matrix.determinant().abs() < 1e-8 {
         return Err(RagdollError::Transform(context.into()));
     }

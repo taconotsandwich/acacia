@@ -225,6 +225,9 @@ impl AssetPreview {
                 .retarget_panel
                 .as_ref()
                 .is_some_and(|view| view.asset_id.to_string() == snapshot.selected_asset_id);
+            self.skeleton |=
+                acacia_editor::presentation::clip_preview::selected_clip_preview(snapshot)
+                    .is_some();
         }
         self.has_image = has_preview && source.is_none();
         let identity = asset.map(|asset| asset.id.as_str()).unwrap_or_default();

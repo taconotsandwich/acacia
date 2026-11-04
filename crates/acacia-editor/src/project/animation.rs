@@ -14,8 +14,11 @@ use super::{
     import_project_file, load_asset_registry, normalize_asset_stem, resolve_asset_source_file,
 };
 
+#[path = "animation/events.rs"]
+mod events;
 #[path = "animation/view.rs"]
 mod view;
+pub(super) use events::push_event_lanes;
 pub(super) use view::animation_clip_inspector_fields;
 pub(crate) use view::selected_animation_view;
 

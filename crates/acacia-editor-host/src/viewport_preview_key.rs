@@ -39,6 +39,16 @@ pub enum ViewportPreviewKey {
         draft_revision: u64,
         preview_revision: u64,
     },
+    #[cfg(all(
+        feature = "editor-package-acacia-animation3d",
+        feature = "editor-package-acacia-editor"
+    ))]
+    Clip {
+        asset_id: String,
+        skeleton_id: Option<acacia_core::AssetId>,
+        revision: u64,
+        selected: Option<usize>,
+    },
     #[cfg(feature = "editor-package-acacia-ui")]
     UiDocument {
         asset_id: String,
@@ -79,6 +89,26 @@ impl ViewportPreviewKey {
                     && source_skeleton == old_source
                     && target_skeleton == old_target
             }
+            _ => false,
+        }
+    }
+
+    /// A clip's pose moves inside fixed bounds, so only another clip or
+    /// skeleton frames again.
+    pub fn preserves_clip_framing(&self, previous: Option<&Self>) -> bool {
+        match (self, previous) {
+            (
+                Self::Clip {
+                    asset_id,
+                    skeleton_id,
+                    ..
+                },
+                Some(Self::Clip {
+                    asset_id: old_asset,
+                    skeleton_id: old_skeleton,
+                    ..
+                }),
+            ) => asset_id == old_asset && skeleton_id == old_skeleton,
             _ => false,
         }
     }

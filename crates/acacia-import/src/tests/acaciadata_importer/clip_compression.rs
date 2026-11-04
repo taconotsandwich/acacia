@@ -343,3 +343,62 @@ fn invalid_authored_streaming_names_the_field_and_setting() {
         "{error}"
     );
 }
+
+#[test]
+fn authored_tags_and_sync_markers_reach_the_clip() {
+    let clip = import_with_skeleton(
+        &["root"],
+        r#"
+[[tags]]
+name = "swing"
+start_time = 0.25
+end_time = 0.5
+payload = { Map = { strength = { Float = 2.0 } } }
+
+[[tags]]
+name = "plain"
+start_time = 0.0
+end_time = 1.0
+
+[[sync_markers]]
+name = "foot"
+time = 0.5
+"#,
+    )
+    .unwrap();
+    assert_eq!(clip.tags.len(), 2);
+    assert_eq!(clip.tags[0].name, "swing");
+    assert_eq!(clip.tags[0].end_time, 0.5);
+    assert!(matches!(
+        &clip.tags[0].payload,
+        acacia_animation3d::TagPayload::Map(values) if values.contains_key("strength")
+    ));
+    assert!(matches!(
+        clip.tags[1].payload,
+        acacia_animation3d::TagPayload::None
+    ));
+    assert_eq!(clip.sync_markers.len(), 1);
+    assert_eq!(clip.sync_markers[0].name, "foot");
+    assert_eq!(clip.sync_markers[0].time, 0.5);
+}
+
+#[test]
+fn invalid_authored_events_name_the_field() {
+    for (document, field) in [
+        (
+            "[[tags]]\nname = \" \"\nstart_time = 0.0\nend_time = 1.0\n",
+            "tags[0].name",
+        ),
+        (
+            "[[tags]]\nname = \"swing\"\nstart_time = 0.5\nend_time = 0.25\n",
+            "tags[0].end_time",
+        ),
+        (
+            "[[sync_markers]]\nname = \"\"\ntime = 0.5\n",
+            "sync_markers[0].name",
+        ),
+    ] {
+        let error = import_with_skeleton(&["root"], document).unwrap_err();
+        assert!(error.contains(field), "{field}: {error}");
+    }
+}

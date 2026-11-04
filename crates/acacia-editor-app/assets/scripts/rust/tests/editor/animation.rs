@@ -64,7 +64,7 @@ duration = 0.125
     (temp, app, thread, entity, source)
 }
 
-fn text_value(app: &App, entity: acacia_core::Entity, id: &str) -> String {
+pub(super) fn text_value(app: &App, entity: acacia_core::Entity, id: &str) -> String {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     acacia_ui::presentation_text(document, document.element_handle(id).unwrap()).unwrap()

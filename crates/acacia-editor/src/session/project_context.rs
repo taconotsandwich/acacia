@@ -566,10 +566,11 @@ impl EditorSession {
         // What it shows from files the session does not own comes as read,
         // so a build from facts it already has touches no disk.
         files.fill(&mut snapshot);
+        // Before the views: a preview can supply the panel one of them reads.
+        self.project_previews(&mut snapshot);
         snapshot.log_panel = self.log_view.project(&snapshot);
         snapshot.animation_selection = self.animation_view.project(&snapshot);
         snapshot.timeline_selection = self.timeline_view.project(&snapshot);
-        self.project_previews(&mut snapshot);
         snapshot
     }
 

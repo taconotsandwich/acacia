@@ -58,6 +58,11 @@ mod skeleton;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 pub(crate) use skeleton::{inspect_skeleton, selected_skeleton_view, skeleton_view_for_asset};
 #[cfg(feature = "editor-package-acacia-animation3d")]
+#[path = "project/clip_preview.rs"]
+mod clip_preview;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+pub(crate) use clip_preview::{focused_clip_view, imported_clip_view, read_clip_preview};
+#[cfg(feature = "editor-package-acacia-animation3d")]
 #[path = "project/retarget.rs"]
 mod retarget;
 #[cfg(feature = "editor-package-acacia-animation3d")]

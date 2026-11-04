@@ -32,6 +32,9 @@ mod architecture;
 mod asset_history;
 mod camera_asset_fields;
 mod camera_renderers;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+#[path = "clip_preview.rs"]
+mod clip_preview;
 #[path = "data_collections.rs"]
 mod data_collections;
 #[path = "editing.rs"]

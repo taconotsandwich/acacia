@@ -12,6 +12,8 @@ pub mod dock {
     pub mod registry;
     pub mod solve;
 }
+#[cfg(feature = "editor-package-acacia-animation3d")]
+pub mod clip_preview;
 #[cfg(feature = "editor-package-acacia-graph")]
 pub mod graph_authoring;
 mod history;
@@ -35,3 +37,7 @@ pub mod ui_style_properties;
 pub mod viewport;
 
 pub use history::{EditorHistoryReplay, EditorTransactionId};
+
+#[cfg(all(test, feature = "editor-package-acacia-animation3d"))]
+#[path = "tests/project/retarget/transaction/fixture.rs"]
+mod test_rig;

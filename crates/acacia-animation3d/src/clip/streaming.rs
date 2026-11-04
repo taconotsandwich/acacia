@@ -151,6 +151,10 @@ impl acacia_core::Asset for ClipSegment {
 }
 
 impl ClipSegment {
+    pub fn tracks(&self) -> &ClipTracks {
+        &self.tracks
+    }
+
     pub(crate) fn matches(&self, reference: &ClipSegmentRef) -> bool {
         self.start.to_bits() == reference.start.to_bits()
             && self.end.to_bits() == reference.end.to_bits()

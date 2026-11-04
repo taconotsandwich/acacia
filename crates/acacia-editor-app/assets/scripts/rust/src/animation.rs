@@ -4,8 +4,12 @@ use acacia_ui::script::{UiActionEvent, UiPresentationSnapshot};
 use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton};
 use acacia_window::{WindowId, WindowInputFrames};
 
-use crate::{collection_elements::CollectionElements, elements::Elements};
+use crate::{
+    collection_elements::CollectionElements, elements::Elements, reference_field::ReferenceField,
+};
 
+#[cfg(feature = "editor-package-acacia-animation3d")]
+mod clip;
 mod editing;
 mod presentation;
 #[cfg(feature = "editor-package-acacia-animation3d")]
@@ -29,6 +33,8 @@ pub struct Animation {
     editing: editing::Editing,
     #[cfg(feature = "editor-package-acacia-animation3d")]
     retarget: retarget::Retarget,
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    clip: clip::ClipPlayback,
 }
 
 impl Animation {
@@ -83,6 +89,49 @@ impl Animation {
         changed || cancelled
     }
 
+    /// Keep the clip preview on the selected asset and its clock running.
+    pub fn update(&mut self, visible: bool, now: f64, session: &SessionHandle) -> bool {
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        {
+            self.clip.update(visible, now, session)
+        }
+        #[cfg(not(feature = "editor-package-acacia-animation3d"))]
+        {
+            let _ = (visible, now, session);
+            false
+        }
+    }
+
+    /// Seconds until the clock needs another frame, while it runs.
+    pub fn next_expiry(&self, session: &SessionHandle) -> Option<f64> {
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        {
+            clip::ClipPlayback::next_expiry(session)
+        }
+        #[cfg(not(feature = "editor-package-acacia-animation3d"))]
+        {
+            let _ = session;
+            None
+        }
+    }
+
+    /// The reference field a press in this panel asks to open, and its anchor.
+    pub fn reference_field(
+        &self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<(ReferenceField, UiElementId)> {
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        {
+            clip::reference_field(event, session)
+        }
+        #[cfg(not(feature = "editor-package-acacia-animation3d"))]
+        {
+            let _ = (event, session);
+            None
+        }
+    }
+
     pub fn handle(
         &mut self,
         event: &UiActionEvent,
@@ -90,6 +139,10 @@ impl Animation {
     ) -> Option<Result<(), String>> {
         #[cfg(feature = "editor-package-acacia-animation3d")]
         if let Some(result) = self.retarget.handle(event, session) {
+            return Some(result);
+        }
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        if let Some(result) = clip::ClipPlayback::handle(event, session) {
             return Some(result);
         }
         if !event.authored_id().starts_with("animation-") {

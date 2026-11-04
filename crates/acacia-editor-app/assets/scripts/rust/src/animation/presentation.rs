@@ -32,6 +32,8 @@ impl Animation {
         #[cfg(feature = "editor-package-acacia-animation3d")]
         self.retarget
             .publish(commands, document, snapshot, collections);
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        super::clip::publish(commands, document, snapshot, collections);
         let view = snapshot.animation_panel.as_ref();
         let selection = &snapshot.animation_selection;
         self.context = selection.context.clone();

@@ -411,12 +411,12 @@ fn mapping_edit(
                 view.descriptor.root_motion.as_ref().is_some_and(|root| {
                     root.source == mapping.source && root.target == mapping.target
                 });
-            return Ok(RetargetMapEdit::RootMotion((!active).then(|| {
+            return Ok(RetargetMapEdit::RootMotion((!active).then_some(
                 RetargetRootMotion {
                     source: mapping.source,
                     target: mapping.target,
-                }
-            })));
+                },
+            )));
         }
         "retarget-bone-source" | "retarget-bone-target" => {
             let source = id == "retarget-bone-source";

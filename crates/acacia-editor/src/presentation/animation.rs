@@ -63,6 +63,12 @@ impl AnimationView {
         self.project(snapshot)
     }
 
+    /// Move the playhead without reconciling against a snapshot, for a clock
+    /// that already knows its time is inside the clip.
+    pub fn seek(&self, time: f32) {
+        self.state.borrow_mut().playhead = time;
+    }
+
     /// Reconcile selection once in the session, then publish owned values to all
     /// windows. A different document starts with its first key and time zero.
     pub fn project(&self, snapshot: &EditorPanelSnapshot) -> AnimationSelection {

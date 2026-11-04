@@ -42,6 +42,68 @@ fn preview_geometry_exposes_rest_bind_difference_in_the_actual_mesh_transforms()
     assert_eq!(overlay.iter().filter(|marker| marker.color == 2).count(), 4);
 }
 
+fn clip_output(position: Vec3) -> acacia_editor::clip_preview::ClipBoneOutput {
+    let model = Mat4::from_translation(position);
+    acacia_editor::clip_preview::ClipBoneOutput {
+        local: acacia_animation3d::BoneTransform::IDENTITY,
+        model: model.to_cols_array(),
+        skinning: model.to_cols_array(),
+        rigid: Ok(acacia_animation3d::BoneTransform::IDENTITY),
+    }
+}
+
+#[test]
+fn a_clip_frame_draws_the_sampled_pose_and_where_root_motion_has_reached() {
+    use acacia_editor::clip_preview::{
+        ClipPosePreview, ClipPreviewFacts, ClipPreviewFrame, ClipPreviewSnapshot,
+        ClipRootMotionPreview,
+    };
+    let pose = ClipPosePreview {
+        parents: vec![None, Some(0)],
+        bones: vec![clip_output(Vec3::ZERO), clip_output(Vec3::Y * 3.0)],
+    };
+    let mut facts = ClipPreviewFacts::unreadable("");
+    facts.bounds_min = [0.0; 3];
+    facts.bounds_max = [0.0, 3.0, 2.0];
+    facts.root_motion_trail = vec![[0.0; 3], [0.0, 0.0, 1.0], [0.0, 0.0, 2.0]];
+    let preview = ClipPreviewSnapshot {
+        asset_id: "clip".into(),
+        playing: false,
+        revision: 1,
+        facts,
+        frame: ClipPreviewFrame {
+            time: 0.5,
+            pose: Ok(pose.clone()),
+            morphs: Vec::new(),
+            root_motion: Some(ClipRootMotionPreview {
+                translation: [0.0, 0.0, 1.0],
+                rotation: [0.0, 0.0, 0.0, 1.0],
+            }),
+        },
+        notices: Vec::new(),
+    };
+
+    let markers = clip_pose_markers(&preview, &pose, None);
+    let in_pose: Vec<_> = markers.iter().filter(|marker| marker.color == 0).collect();
+    assert!(
+        in_pose
+            .iter()
+            .any(|marker| marker.transform.position == Vec3::Y * 3.0),
+        "the bone sits where the sample put it"
+    );
+    let on_trail: Vec<_> = markers.iter().filter(|marker| marker.color == 1).collect();
+    assert_eq!(
+        on_trail.len(),
+        3,
+        "two trail steps and the frame's position"
+    );
+    assert_eq!(on_trail[2].transform.position, Vec3::new(0.0, 0.0, 1.0));
+
+    let selected = clip_pose_markers(&preview, &pose, Some(1));
+    assert!(selected.iter().any(|marker| marker.color == 2));
+    assert!(!markers.iter().any(|marker| marker.color == 2));
+}
+
 #[test]
 fn link_ends_and_selected_axes_match_model_space_without_zero_length_nans() {
     let marker = link(Vec3::new(1.0, 2.0, 3.0), Vec3::new(1.0, -2.0, 3.0), 0.01, 0).unwrap();

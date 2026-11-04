@@ -571,6 +571,9 @@ mod viewport_overlays;
 
 #[path = "editor/asset_preview.rs"]
 mod asset_preview;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+#[path = "editor/skeletal_clip.rs"]
+mod skeletal_clip;
 
 #[path = "editor/ui_documents.rs"]
 mod ui_documents;

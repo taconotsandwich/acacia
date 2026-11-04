@@ -8,8 +8,7 @@ use crate::retarget_authoring::{
 use super::preview_sessions::play::{FixtureBackend, play_session};
 use super::*;
 
-#[path = "../project/retarget/transaction/fixture.rs"]
-mod rig;
+use crate::test_rig as rig;
 
 /// A project holding two imported rigs, for a map to retarget between.
 struct MapProject {

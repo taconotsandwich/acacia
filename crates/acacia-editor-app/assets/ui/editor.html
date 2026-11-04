@@ -32,6 +32,12 @@
       <div class="animation-lane-line"></div>
     </div>
   </ui-template>
+  <ui-template name="animation-output">
+    <div class="animation-output" data-item-key="$key">
+      <label class="animation-output-label" data-bind-text="$item.label"></label>
+      <label id="animation-output-value" class="animation-output-value" data-bind-text="$item.value"></label>
+    </div>
+  </ui-template>
   <ui-template name="animation-key">
     <div id="animation-key-span" class="animation-key-span" data-item-key="$key" data-bind-class="$item.class">
       <div class="animation-key-marker"></div>
@@ -299,14 +305,14 @@
           <list-view id="asset-structure" data-items="structure-rows" data-item-template="structure-row" item-height="20" overscan="3" data-bind-class="structure-drag"></list-view>
         </div>
         <div id="preview-panel" class="panel" focusable="true" tab-index="-1">
-          <div class="panel-scope preview-scope"><label>Asset Preview</label><label data-bind-text="preview-label"></label></div>
+          <div class="panel-scope preview-scope"><label>Asset Preview</label><label id="preview-label" data-bind-text="preview-label"></label></div>
           <div class="preview-modes" data-bind-visible="preview-ui">
             <button id="preview-mode-document" class="flat-button" data-action="preview-mode-document" data-bind-class="preview-mode-document" focusable="false"><img src="project://assets/ui/icons/rectangle-group.png"><ui-use component="tooltip" text="Document — preview the UI document in isolation"></ui-use></button>
             <button id="preview-mode-overlay" class="flat-button" data-action="preview-mode-overlay" data-bind-class="preview-mode-overlay" focusable="false"><img src="project://assets/ui/icons/square-2-stack.png"><ui-use component="tooltip" text="Overlay — preview as a screen-space overlay"></ui-use></button>
             <button id="preview-mode-camera2d" class="flat-button" data-action="preview-mode-camera2d" data-bind-class="preview-mode-camera2d" focusable="false"><img src="project://assets/ui/icons/camera.png"><ui-use component="tooltip" text="Camera — preview with a synthetic Camera2D target"></ui-use></button>
             <button id="preview-mode-world2d" class="flat-button" data-action="preview-mode-world2d" data-bind-class="preview-mode-world2d" focusable="false"><img src="project://assets/ui/icons/globe-alt.png"><ui-use component="tooltip" text="World — preview with a synthetic 2D world placement"></ui-use></button>
           </div>
-          <div class="preview-info" data-bind-visible="preview-info"><label data-bind-text="preview-detail"></label><label class="preview-message" data-bind-text="preview-message"></label></div>
+          <div class="preview-info" data-bind-visible="preview-info"><label id="preview-detail" data-bind-text="preview-detail"></label><label class="preview-message" data-bind-text="preview-message"></label></div>
           <div class="preview-modes" data-bind-visible="preview-skeleton">
             <button class="flat-button" data-action="preview-skeleton-rest" focusable="false">Rest</button>
             <button class="flat-button" data-action="preview-skeleton-bind" focusable="false">Bind</button>
@@ -387,12 +393,20 @@
           <ui-use component="retarget-panel"></ui-use>
           <div class="panel-scope scope-header"><label data-bind-text="animation-title"></label><label data-bind-text="animation-context"></label></div>
           <div class="animation-toolbar">
+            <button id="animation-clip-choice" class="flat-button" data-action="animation-clip-choice" focusable="false" accessibility-label="Choose animation clip" data-bind-visible="animation-clip-choosable" data-bind-text="animation-clip-label"></button>
             <label class="animation-status" data-bind-text="animation-status"></label>
             <label class="animation-key-count" data-bind-visible="animation-selected" data-bind-text="animation-key-count"></label>
             <label class="animation-fps" data-bind-visible="animation-selected">FPS</label>
             <input id="animation-sample-rate" accessibility-label="Animation sample rate" data-bind-visible="animation-selected" data-bind-enabled="animation-sample-rate-editable" data-bind-value="animation-sample-rate">
           </div>
-          <label class="empty-state" data-bind-visible="animation-empty">Select an AnimationClip asset or a node with an Animator.</label>
+          <div class="animation-transport" data-bind-visible="animation-clip-preview">
+            <button id="animation-play" class="flat-button" data-action="animation-play" focusable="false" data-bind-text="animation-play-label"></button>
+            <button id="animation-stop" class="flat-button" data-action="animation-stop" focusable="false">Stop</button>
+            <label id="animation-preview-time" class="animation-preview-time" data-bind-text="animation-preview-time"></label>
+            <label>Skeleton</label>
+            <button id="animation-preview-skeleton" class="flat-button" data-action="animation-preview-skeleton" focusable="false" accessibility-label="Next preview skeleton" data-bind-text="animation-preview-skeleton"></button>
+          </div>
+          <label class="empty-state" data-bind-visible="animation-empty">Choose a clip, or select a node with an Animator.</label>
           <div id="animation-ruler" data-bind-visible="animation-selected">
             <label class="animation-ruler-caption">Properties</label>
             <div id="animation-scrub" focusable="false" accessibility-label="Animation playhead"></div>
@@ -409,6 +423,7 @@
             <div id="animation-keys" data-items="animation-keys" data-item-template="animation-key"></div>
             <label class="empty-state" data-bind-visible="animation-no-lanes" data-bind-text="animation-status"></label>
           </div>
+          <div id="animation-outputs" class="animation-outputs" data-bind-visible="animation-clip-preview" data-items="animation-outputs" data-item-template="animation-output"></div>
           <div class="animation-footer" data-bind-visible="animation-selected">
             <div class="animation-key-details" data-bind-visible="animation-has-key">
               <div class="animation-key-label"><label>Selected key</label><label class="animation-detail-value strong" data-bind-text="animation-key-label"></label></div>

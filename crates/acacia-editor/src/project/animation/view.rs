@@ -207,7 +207,7 @@ fn timeline_number_f64(value: Option<&acacia_binary::Value>) -> f64 {
 /// `f32` view of [`timeline_number_f64`], for the panel's lane layout (Slint
 /// `float` is 32-bit). The inspector formats from the `f64` so the displayed
 /// duration always matches the value authored on disk.
-fn timeline_number(value: Option<&acacia_binary::Value>) -> f32 {
+pub(super) fn timeline_number(value: Option<&acacia_binary::Value>) -> f32 {
     timeline_number_f64(value) as f32
 }
 
@@ -384,6 +384,7 @@ fn animation_clip3d_lanes(table: &acacia_binary::Table) -> Vec<AnimationLaneView
         }
     }
 
+    super::events::push_authored_event_lanes(&mut lanes, table);
     lanes
 }
 

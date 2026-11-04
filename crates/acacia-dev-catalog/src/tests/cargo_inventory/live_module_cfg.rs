@@ -101,6 +101,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "shared_frames",
                 "all(+editor-package-acacia-rendering2d,+editor-package-acacia-ui,+editor-package-acacia-window)",
             ),
+            (
+                "acacia-editor-ui",
+                "integration",
+                "skeletal_clip",
+                "+editor-package-acacia-animation3d",
+            ),
             ("acacia-fbx", "integration", "mesh_feature", "+mesh"),
             ("acacia-fbx", "integration", "no_mesh_feature", "-mesh"),
             ("acacia-http", "integration", "ffi", "+ffi"),

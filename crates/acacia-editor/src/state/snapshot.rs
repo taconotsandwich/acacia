@@ -117,6 +117,10 @@ pub struct EditorPanelSnapshot {
     pub animation_selection: crate::presentation::animation::AnimationSelection,
     #[cfg(feature = "editor-package-acacia-animation3d")]
     pub retarget_panel: Option<crate::retarget_authoring::RetargetEditorSnapshot>,
+    /// The open preview of an imported 3D clip. `None` when no clip is
+    /// selected, and during Play.
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    pub clip_preview: Option<crate::clip_preview::ClipPreviewSnapshot>,
     /// Read-only imported skeleton data, including an explicit failure when its
     /// active-target object cannot be read or validated.
     pub skeleton_inspection: Option<super::SkeletonInspectionView>,

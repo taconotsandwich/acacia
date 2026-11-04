@@ -81,6 +81,26 @@ pub fn asset_preview_context(
     structure: &AssetStructurePanel,
 ) -> (String, String, String, bool) {
     #[cfg(feature = "editor-package-acacia-animation3d")]
+    if let Some(preview) = super::clip_preview::selected_clip_preview(snapshot) {
+        let rendered = cfg!(feature = "editor-package-acacia-rendering3d");
+        return (
+            "Animation clip preview".into(),
+            match &preview.frame.pose {
+                Ok(_) => format!(
+                    "{:.3} / {:.3} s. Bones: blue. Selected: yellow. Root motion: orange.",
+                    preview.frame.time, preview.facts.duration
+                ),
+                Err(error) => error.clone(),
+            },
+            if rendered {
+                "Scrub in Animation. Drag here to orbit.".into()
+            } else {
+                "Preview rendering requires the rendering3d editor package.".into()
+            },
+            rendered && preview.frame.pose.is_ok(),
+        );
+    }
+    #[cfg(feature = "editor-package-acacia-animation3d")]
     if let Some(view) = snapshot
         .retarget_panel
         .as_ref()

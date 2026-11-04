@@ -54,6 +54,45 @@ pub(super) fn sync(
         feature = "editor-package-acacia-animation3d",
         feature = "editor-package-acacia-rendering3d"
     ))]
+    if let Some(preview) =
+        acacia_editor::presentation::clip_preview::selected_clip_preview(snapshot)
+    {
+        let Ok(pose) = &preview.frame.pose else {
+            let empty = empty_viewport_preview_world("clip-error");
+            if preview_content_matches(active_key.as_ref(), &empty.key) {
+                return Ok(Some(false));
+            }
+            renderer.reload_world(&empty.world)?;
+            renderer.set_selection(None);
+            #[cfg(feature = "editor-package-acacia-ui")]
+            renderer.set_ui_selection_highlight(None);
+            *active_key = Some(empty.key);
+            return Ok(Some(true));
+        };
+        let selected =
+            acacia_editor::presentation::clip_preview::selected_clip_bone(snapshot, preview);
+        let key = ViewportPreviewKey::Clip {
+            asset_id: preview.asset_id.clone(),
+            skeleton_id: preview.facts.skeleton_id,
+            revision: preview.revision,
+            selected,
+        };
+        if preview_content_matches(active_key.as_ref(), &key) {
+            return Ok(Some(false));
+        }
+        let frame = !key.preserves_clip_framing(active_key.as_ref());
+        renderer.reload_world(&empty_viewport_preview_world("clip").world)?;
+        renderer.set_selection(None);
+        #[cfg(feature = "editor-package-acacia-ui")]
+        renderer.set_ui_selection_highlight(None);
+        renderer.show_clip_pose(preview, pose, selected, frame);
+        *active_key = Some(key);
+        return Ok(Some(true));
+    }
+    #[cfg(all(
+        feature = "editor-package-acacia-animation3d",
+        feature = "editor-package-acacia-rendering3d"
+    ))]
     if let Some(view) = &snapshot.skeleton_inspection {
         #[cfg(feature = "editor-package-acacia-ui")]
         renderer.set_ui_selection_highlight(None);

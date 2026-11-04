@@ -1,5 +1,7 @@
 use super::{EditorCommandResult, EditorProjectError, EditorRefreshHint, EditorSession, project};
 
+#[path = "animation/clip_preview.rs"]
+mod clip_preview;
 #[path = "animation/retarget.rs"]
 mod retarget;
 
@@ -9,6 +11,7 @@ impl EditorSession {
         index: usize,
     ) -> crate::presentation::animation::AnimationSelection {
         let selection = self.animation_view.select(&self.snapshot(), index);
+        self.seek_clip_preview(selection.playhead);
         self.publish_snapshot();
         selection
     }
@@ -18,6 +21,7 @@ impl EditorSession {
         time: f32,
     ) -> crate::presentation::animation::AnimationSelection {
         let selection = self.animation_view.scrub(&self.snapshot(), time);
+        self.seek_clip_preview(selection.playhead);
         self.publish_snapshot();
         selection
     }

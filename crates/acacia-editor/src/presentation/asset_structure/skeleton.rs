@@ -1,21 +1,51 @@
 use super::{AssetStructureKind, AssetStructurePanel};
+use crate::presentation::assets::selected_asset;
+use crate::presentation::clip_preview::selected_clip_preview;
 use crate::presentation::hierarchy::HierarchyRow;
 use crate::presentation::inspector::{InspectorRow, blank_inspector_row};
 use crate::state::{EditorPanelSnapshot, SkeletonPoseView};
 use std::collections::HashSet;
 
 pub(super) fn panel(snapshot: &EditorPanelSnapshot) -> Option<AssetStructurePanel> {
-    let view = snapshot.skeleton_inspection.as_ref()?;
+    if let Some(view) = snapshot.skeleton_inspection.as_ref() {
+        let status = "Read-only imported skeleton.";
+        return Some(pose_panel(
+            snapshot,
+            &view.asset_id,
+            &view.asset_name,
+            &view.data,
+            status,
+        ));
+    }
+    let preview = selected_clip_preview(snapshot)?;
+    let name = selected_asset(snapshot).map_or("", |asset| asset.name.as_str());
+    let status = "The skeleton this clip plays on.";
+    Some(pose_panel(
+        snapshot,
+        &preview.asset_id,
+        name,
+        &preview.facts.skeleton,
+        status,
+    ))
+}
+
+fn pose_panel(
+    snapshot: &EditorPanelSnapshot,
+    asset_id: &str,
+    name: &str,
+    data: &Result<SkeletonPoseView, String>,
+    status: &str,
+) -> AssetStructurePanel {
     let mut panel = AssetStructurePanel {
-        asset_id: view.asset_id.clone(),
-        name: view.asset_name.clone(),
+        asset_id: asset_id.to_string(),
+        name: name.to_string(),
         kind: AssetStructureKind::Skeleton,
         ..AssetStructurePanel::default()
     };
-    match &view.data {
+    match data {
         Ok(pose) => {
             let selection = &snapshot.presentation.structure_selection;
-            let selected = (selection.asset_id == view.asset_id)
+            let selected = (selection.asset_id == asset_id)
                 .then(|| selected_bone(&selection.element_id, pose))
                 .flatten();
             panel.selected_id = selected
@@ -23,11 +53,11 @@ pub(super) fn panel(snapshot: &EditorPanelSnapshot) -> Option<AssetStructurePane
                 .unwrap_or_default();
             let tree = &snapshot.presentation.asset_structure;
             panel.rows = skeleton_rows(pose, selected, &tree.collapsed, &tree.filter);
-            panel.status = format!("{} bones. Read-only imported skeleton.", pose.bones.len());
+            panel.status = format!("{} bones. {status}", pose.bones.len());
         }
         Err(error) => panel.status = error.clone(),
     }
-    Some(panel)
+    panel
 }
 
 pub fn selected_bone(id: &str, pose: &SkeletonPoseView) -> Option<usize> {

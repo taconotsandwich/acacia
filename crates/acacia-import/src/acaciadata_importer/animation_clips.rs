@@ -183,6 +183,10 @@ struct AnimationClip3DDocument {
     #[serde(default)]
     root_motion: Option<AnimationClip3DRootMotionDocument>,
     #[serde(default)]
+    tags: Vec<AnimationClip3DTagDocument>,
+    #[serde(default)]
+    sync_markers: Vec<AnimationClip3DSyncMarkerDocument>,
+    #[serde(default)]
     compression: acacia_animation3d::ClipCompressionSettings,
     #[serde(default)]
     streaming: acacia_animation3d::clip::streaming::ClipStreamingSettings,
@@ -212,6 +216,25 @@ struct AnimationClip3DMorphTrackDocument {
 struct AnimationClip3DRootMotionDocument {
     translations: AnimationCurveDocument<[f32; 3]>,
     rotations: AnimationCurveDocument<[f32; 4]>,
+}
+
+#[cfg(feature = "acacia-animation3d")]
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AnimationClip3DTagDocument {
+    name: String,
+    start_time: f32,
+    end_time: f32,
+    #[serde(default)]
+    payload: Option<acacia_animation3d::TagPayload>,
+}
+
+#[cfg(feature = "acacia-animation3d")]
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AnimationClip3DSyncMarkerDocument {
+    name: String,
+    time: f32,
 }
 
 #[cfg(feature = "acacia-animation3d")]
@@ -485,6 +508,37 @@ fn import_animation_clip_3d(
                 "root_motion.rotations",
             )?,
         });
+    }
+    for (index, tag) in file.tags.into_iter().enumerate() {
+        let prefix = format!("tags[{index}]");
+        if tag.name.trim().is_empty() {
+            return Err(field_error(format!("{prefix}.name"), "must not be empty"));
+        }
+        let start_time = ensure_finite(tag.start_time, &format!("{prefix}.start_time"))?;
+        let end_time = ensure_finite(tag.end_time, &format!("{prefix}.end_time"))?;
+        if end_time < start_time {
+            return Err(field_error(
+                format!("{prefix}.end_time"),
+                "must not precede start_time",
+            ));
+        }
+        clip.tags.push(acacia_animation3d::AnimationTag {
+            name: tag.name,
+            start_time,
+            end_time,
+            payload: tag.payload.unwrap_or(acacia_animation3d::TagPayload::None),
+        });
+    }
+    for (index, marker) in file.sync_markers.into_iter().enumerate() {
+        let prefix = format!("sync_markers[{index}]");
+        if marker.name.trim().is_empty() {
+            return Err(field_error(format!("{prefix}.name"), "must not be empty"));
+        }
+        clip.sync_markers
+            .push(acacia_animation3d::sync::SyncMarker {
+                name: marker.name,
+                time: ensure_finite(marker.time, &format!("{prefix}.time"))?,
+            });
     }
     let compression = resolve_compression(ctx, file.skeleton, &file.compression)?;
     let clip = clip

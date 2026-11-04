@@ -218,6 +218,57 @@ fn moving_server(id: AssetId, baked: &crate::clip::streaming::SegmentedClip) -> 
     server
 }
 
+#[test]
+fn morph_weights_come_from_the_segment_the_time_falls_in() {
+    use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
+    use crate::morph::MorphTrack;
+    let owner = AssetId::new();
+    let mut clip = AnimationClip3D::new(AssetId::NIL, 2.0, 30.0);
+    clip.tracks.resident_mut().unwrap().morphs.push(MorphTrack {
+        target_name: "smile".into(),
+        weights: AnimationCurve::new(
+            vec![
+                Keyframe {
+                    time: 0.0,
+                    value: 0.0,
+                },
+                Keyframe {
+                    time: 2.0,
+                    value: 1.0,
+                },
+            ],
+            InterpolationMode::Linear,
+        ),
+    });
+    let id = AssetId::new();
+    let baked = clip.segmented(owner, "", 1.0).unwrap();
+    let server = moving_server(id, &baked);
+    let handle = server.load::<AnimationClip3D>(id);
+    assert!(handle.get().is_some());
+    let mut scratch = ClipSamplingScratch::default();
+    let read = |time, scratch: &mut ClipSamplingScratch| {
+        let source = ClipSource::from(id).resolve(&server, AssetId::NIL).unwrap();
+        let mut weights = Vec::new();
+        let sampled = source.sample_morphs(time, scratch, |name, weight| {
+            weights.push((name.to_string(), weight));
+        });
+        sampled.map(|()| weights)
+    };
+
+    let weights = read(0.5, &mut scratch).unwrap();
+    assert_eq!(weights.len(), 1);
+    assert_eq!(weights[0].0, "smile");
+    close(weights[0].1, 0.25);
+
+    // The second segment is not resident until it is loaded.
+    assert!(read(1.5, &mut scratch).is_err());
+    let second = &baked.segments[1];
+    let segment = server.load_from_bytes::<ClipSegment>(second.id, &second.bytes);
+    assert!(segment.get().is_some());
+    let weights = read(1.5, &mut scratch).unwrap();
+    close(weights[0].1, 0.75);
+}
+
 fn one_bone() -> Skeleton {
     Skeleton::new(
         vec!["root".into()],

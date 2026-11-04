@@ -1,0 +1,199 @@
+use std::sync::Arc;
+
+use acacia_core::Asset;
+use acacia_editor::{
+    presentation::clip_preview::{
+        clip_output_rows, clip_preview_stale, clip_skeleton_label, selected_clip_preview,
+    },
+    retarget_authoring::AnimationClip3D,
+    state::EditorPanelSnapshot,
+};
+use acacia_editor_host::session_thread::SessionHandle;
+use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_api::{UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase};
+
+use crate::{
+    presentation::{flag, text},
+    reference_field::{ReferenceField, ReferenceTarget},
+};
+
+/// One frame's worth of a running clock.
+const TICK: f64 = 1.0 / 60.0;
+
+/// What runs the clip preview's clock: this script's, and only while the panel
+/// that can stop it is showing.
+#[derive(Clone, Default)]
+pub(super) struct ClipPlayback {
+    last: Option<f64>,
+}
+
+impl ClipPlayback {
+    pub(super) fn update(&mut self, visible: bool, now: f64, session: &SessionHandle) -> bool {
+        let snapshot = session.read().snapshot;
+        if clip_preview_stale(&snapshot) {
+            self.last = None;
+            session.with_session(|session| session.sync_clip_preview());
+            return true;
+        }
+        if !selected_clip_preview(&snapshot).is_some_and(|preview| preview.playing) {
+            self.last = None;
+            return false;
+        }
+        if !visible {
+            self.last = None;
+            session.with_session(|session| session.pause_clip_preview());
+            return true;
+        }
+        let Some(last) = self.last.replace(now) else {
+            return false;
+        };
+        let seconds = (now - last) as f32;
+        session.with_session(move |session| session.advance_clip_preview(seconds));
+        true
+    }
+
+    pub(super) fn next_expiry(session: &SessionHandle) -> Option<f64> {
+        let snapshot = session.read().snapshot;
+        selected_clip_preview(&snapshot)
+            .is_some_and(|preview| preview.playing)
+            .then_some(TICK)
+    }
+
+    pub(super) fn handle(
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), String>> {
+        if event.what() != (UiEventId::Command, UiEventPhase::End) {
+            return None;
+        }
+        match event.authored_id() {
+            "animation-play" => {
+                let snapshot = session.read().snapshot;
+                let playing =
+                    selected_clip_preview(&snapshot).is_some_and(|preview| preview.playing);
+                session.with_session(move |session| {
+                    if playing {
+                        session.pause_clip_preview();
+                    } else {
+                        session.play_clip_preview();
+                    }
+                });
+            }
+            "animation-stop" => {
+                session.with_session(|session| session.stop_clip_preview());
+            }
+            "animation-preview-skeleton" => {
+                session.with_session(|session| session.cycle_clip_preview_skeleton());
+            }
+            _ => return None,
+        }
+        Some(Ok(()))
+    }
+}
+
+/// The clip the panel shows is the selected asset. A glTF's clips have no row
+/// in the asset browser, so the panel lists every clip the project holds.
+struct SelectedClip;
+
+impl ReferenceTarget for SelectedClip {
+    fn current(&self, _snapshot: &EditorPanelSnapshot) -> bool {
+        true
+    }
+
+    fn commit(&self, session: &SessionHandle, value: &str) -> Result<(), String> {
+        let value = value.to_owned();
+        session
+            .command(move |session| {
+                if value.is_empty() {
+                    session.clear_selection()
+                } else {
+                    session.select_asset(&value)
+                }
+            })
+            .map(crate::actions::result)
+            .unwrap_or_else(|| Err("Editor session has stopped.".into()))
+    }
+}
+
+/// The clip picker a press on the panel's clip button asks to open.
+pub(super) fn reference_field(
+    event: &UiActionEvent,
+    session: &SessionHandle,
+) -> Option<(ReferenceField, UiElementId)> {
+    if event.authored_id() != "animation-clip-choice"
+        || event.what() != (UiEventId::Command, UiEventPhase::End)
+    {
+        return None;
+    }
+    let field = ReferenceField {
+        kind: "asset".into(),
+        filter: AnimationClip3D::TYPE_NAME.into(),
+        value: session.read().snapshot.selected_asset_id.clone(),
+        target: Arc::new(SelectedClip),
+    };
+    Some((field, event.source()))
+}
+
+/// The selected clip's name, for the button that changes it.
+fn selected_clip_label(snapshot: &EditorPanelSnapshot) -> &str {
+    snapshot
+        .assets
+        .iter()
+        .find(|asset| {
+            asset.id == snapshot.selected_asset_id && asset.kind == AnimationClip3D::TYPE_NAME
+        })
+        .map_or("Choose clip", |asset| asset.name.as_str())
+}
+
+pub(super) fn publish(
+    commands: &mut UiPresentationCommands,
+    document: UiDocumentInstanceId,
+    snapshot: &EditorPanelSnapshot,
+    collections: &mut UiCollectionRows,
+) {
+    flag(commands, document, "animation-clip-choosable", true);
+    text(
+        commands,
+        document,
+        "animation-clip-label",
+        selected_clip_label(snapshot),
+    );
+    let preview = selected_clip_preview(snapshot);
+    flag(
+        commands,
+        document,
+        "animation-clip-preview",
+        preview.is_some(),
+    );
+    let play = preview.is_some_and(|preview| preview.playing);
+    text(
+        commands,
+        document,
+        "animation-play-label",
+        if play { "Pause" } else { "Play" },
+    );
+    let time = preview.map_or(String::new(), |preview| {
+        format!(
+            "{:.3} / {:.3} s",
+            preview.frame.time, preview.facts.duration
+        )
+    });
+    text(commands, document, "animation-preview-time", &time);
+    let skeleton = preview.map_or(String::new(), |preview| {
+        clip_skeleton_label(snapshot, preview)
+    });
+    text(commands, document, "animation-preview-skeleton", &skeleton);
+    collections.publish(
+        commands,
+        document,
+        "animation-outputs",
+        clip_output_rows(snapshot)
+            .iter()
+            .map(|row| {
+                UiCollectionRow::new(&row.id)
+                    .text("label", &row.label)
+                    .text("value", &row.value)
+            })
+            .collect(),
+    );
+}

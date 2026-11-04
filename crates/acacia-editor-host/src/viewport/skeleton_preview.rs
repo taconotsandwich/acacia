@@ -1,5 +1,6 @@
 use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform3D;
+use acacia_editor::clip_preview::{ClipPosePreview, ClipPreviewSnapshot};
 use acacia_editor::state::{SkeletonPoseView, SkeletonPreviewMode};
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, UnlitMaterial};
@@ -63,6 +64,23 @@ impl ViewportRenderer {
             append_pose_markers(&mut markers, &bones, color, None, thickness);
         }
         self.show_pose_markers(markers, pose.bounds_min, pose.bounds_max, frame);
+    }
+
+    /// The sampled pose in place, with the path the clip's root motion takes
+    /// and where along it this frame is.
+    pub fn show_clip_pose(
+        &mut self,
+        preview: &ClipPreviewSnapshot,
+        pose: &ClipPosePreview,
+        selected: Option<usize>,
+        frame: bool,
+    ) {
+        self.show_pose_markers(
+            clip_pose_markers(preview, pose, selected),
+            preview.facts.bounds_min,
+            preview.facts.bounds_max,
+            frame,
+        );
     }
 
     fn show_pose_markers(
@@ -149,6 +167,43 @@ fn pose_markers(
             })
             .collect();
         append_pose_markers(&mut markers, &bones, color, selected, thickness);
+    }
+    markers
+}
+
+fn clip_pose_markers(
+    preview: &ClipPreviewSnapshot,
+    pose: &ClipPosePreview,
+    selected: Option<usize>,
+) -> Vec<Marker> {
+    let facts = &preview.facts;
+    let radius = (Vec3::from_array(facts.bounds_max) - Vec3::from_array(facts.bounds_min)).length();
+    let thickness = (radius * 0.006).max(0.001);
+    let bones: Vec<_> = pose
+        .parents
+        .iter()
+        .copied()
+        .zip(
+            pose.bones
+                .iter()
+                .map(|bone| Mat4::from_cols_array(&bone.model)),
+        )
+        .collect();
+    let mut markers = Vec::new();
+    append_pose_markers(&mut markers, &bones, 0, selected, thickness);
+    for step in facts.root_motion_trail.windows(2) {
+        let (start, end) = (Vec3::from_array(step[0]), Vec3::from_array(step[1]));
+        markers.extend(link(start, end, thickness, 1));
+    }
+    if let Some(root) = &preview.frame.root_motion {
+        markers.push(Marker {
+            transform: GlobalTransform3D {
+                position: Vec3::from_array(root.translation),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::splat(thickness * 3.0),
+            },
+            color: 1,
+        });
     }
     markers
 }

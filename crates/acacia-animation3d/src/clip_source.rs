@@ -230,6 +230,24 @@ impl LoadedClipSource<'_> {
         Ok(())
     }
 
+    /// Visit each morph target's weight at `time`, from the tracks a pose at
+    /// that time reads.
+    pub fn sample_morphs(
+        &self,
+        time: f32,
+        scratch: &mut ClipSamplingScratch,
+        mut visit: impl FnMut(&str, f32),
+    ) -> Result<(), ClipSampleError> {
+        let tracks = self
+            .clip
+            .resolve_tracks(self.server, time, &mut scratch.streams)?;
+        let time = self.clip.wrap_time(time);
+        for track in &tracks.tracks().morphs {
+            visit(&track.target_name, track.weights.sample(time));
+        }
+        Ok(())
+    }
+
     pub fn root_motion_delta(
         &self,
         previous: f32,

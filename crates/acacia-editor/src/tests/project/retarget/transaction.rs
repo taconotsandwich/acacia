@@ -3,8 +3,7 @@ use crate::retarget_authoring::RetargetMapEdit;
 use acacia_animation3d::retarget::{BonePath, RetargetBoneMapping, RetargetTranslation};
 use acacia_import::HostPluginRole;
 
-#[path = "transaction/fixture.rs"]
-mod fixture;
+use crate::test_rig as fixture;
 
 struct Fixture {
     _directory: tempfile::TempDir,
