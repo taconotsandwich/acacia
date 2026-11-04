@@ -13,6 +13,8 @@ mod names;
 mod parameters;
 mod project;
 
+pub use manager::GameSyncWindow;
+
 use acacia_audio::AudioEventDefinition;
 
 use crate::document::DocumentSession;

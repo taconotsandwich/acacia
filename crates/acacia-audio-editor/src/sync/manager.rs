@@ -202,7 +202,7 @@ fn save_all(
 }
 
 #[derive(Default)]
-struct GameSyncWindow {
+pub struct GameSyncWindow {
     gui: Option<EditorGui<Self>>,
     form: ManagerForm,
     status: String,

@@ -17,6 +17,8 @@ mod source;
 mod tool;
 mod window;
 
+pub use window::SpatialWindow;
+
 #[cfg(test)]
 #[path = "../tests/spatial.rs"]
 mod tests;

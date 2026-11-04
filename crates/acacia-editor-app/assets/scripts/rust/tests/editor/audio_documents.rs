@@ -19,6 +19,8 @@ use acacia_editor_ui::{authoring::EditorAuthoring, dock::EditorDock};
 
 #[path = "audio_documents/graph.rs"]
 mod graph;
+#[path = "audio_documents/hub.rs"]
+mod hub;
 #[path = "audio_documents/mixer.rs"]
 mod mixer;
 #[path = "audio_documents/paired.rs"]
@@ -343,6 +345,21 @@ impl Documents {
         let what = format!("{id} is shown");
         self.settle(&what, |editor| editor.has(id));
         let canvas = self.canvas(id).unwrap();
+        {
+            let store = self.app.world.resource_mut::<UiDocumentStore>();
+            let document = store.get_mut(canvas).unwrap();
+            let element = document.element_handle(id).unwrap();
+            acacia_ui::try_presentation_scroll_into_view(
+                document,
+                None,
+                canvas,
+                element,
+                acacia_ui_api::UiScrollAlignment::Center,
+                acacia_ui_api::UiScrollAlignment::Nearest,
+            )
+            .unwrap();
+        }
+        run_until_idle(&mut self.app);
         let center = {
             let store = self.app.world.resource::<UiDocumentStore>();
             let document = store.get(canvas).unwrap();
@@ -423,6 +440,11 @@ impl Documents {
 /// does: the app carries the dock frames and declarations of each session
 /// frame over to the shell, and this driver has no app.
 fn show_window(app: &mut App, thread: &SessionThread, window: &'static str) {
+    show_window_over(app, thread, "viewport", window);
+}
+
+/// Show the window in the leaf that shows `over`.
+fn show_window_over(app: &mut App, thread: &SessionThread, over: &str, window: &'static str) {
     let declarations = thread
         .handle()
         .with_services(move |services| {
@@ -447,7 +469,7 @@ fn show_window(app: &mut App, thread: &SessionThread, window: &'static str) {
         .unwrap()
         .leaves
         .iter_mut()
-        .find(|leaf| leaf.selected_panel == "viewport")
+        .find(|leaf| leaf.selected_panel == over)
         .unwrap();
     leaf.selected_panel = window.into();
     leaf.selected_panel_known = false;

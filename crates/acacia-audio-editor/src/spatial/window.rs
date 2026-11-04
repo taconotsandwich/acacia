@@ -20,7 +20,7 @@ const OPEN_REFLECTIONS: &str = "spatial-reflections";
 const STATUS: &str = "spatial-status";
 
 #[derive(Default)]
-struct SpatialWindow {
+pub struct SpatialWindow {
     gui: Option<EditorGui<Self>>,
     deck: DocumentDeck,
     new_name: String,

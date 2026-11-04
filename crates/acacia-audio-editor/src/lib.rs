@@ -80,9 +80,26 @@ impl EditorWindow for AudioWindow {
         hub_button(gui, "audio-new-graph", |window, _| {
             graph::create_graph(window.new_name.trim()).map(|_| ())
         })?;
-        hub_button(gui, "audio-open-mixer", |_, _| {
-            EditorWindows::open::<mixer::AudioMixerWindow>().map(|_| ())
+        hub_button(gui, "audio-new-empty-graph", |window, _| {
+            graph::create_empty_graph(window.new_name.trim()).map(|_| ())
         })?;
+        hub_opens::<mixer::AudioMixerWindow>(gui, "audio-open-mixer")?;
+        hub_opens::<graph::AudioGraphWindow>(gui, "audio-open-graph")?;
+        hub_opens::<sync::GameSyncWindow>(gui, "audio-open-game-syncs")?;
+        hub_opens::<spatial::SpatialWindow>(gui, "audio-open-spatial")?;
+        hub_opens::<delivery::AudioDeliveryWindow>(gui, "audio-open-delivery")?;
+        hub_opens::<delivery::AudioBanksWindow>(gui, "audio-open-banks")?;
+        hub_opens::<live::views::analysis::AudioAnalysisWindow>(gui, "audio-open-analysis")?;
+        hub_opens::<live::views::profiler::AudioProfilerWindow>(gui, "audio-open-profiler")?;
+        hub_opens::<live::views::voice_graph::AudioVoiceGraphWindow>(
+            gui,
+            "audio-open-voice-graph",
+        )?;
+        hub_opens::<live::views::recording::AudioCaptureWindow>(gui, "audio-open-capture")?;
+        hub_opens::<media::ClipAuditionWindow>(gui, "audio-open-clip-audition")?;
+        hub_opens::<media::AudioInputWindow>(gui, "audio-open-input")?;
+        hub_opens::<media::RecordingWindow>(gui, "audio-open-recording")?;
+        hub_opens::<media::MidiSamplerWindow>(gui, "audio-open-midi")?;
         self.live = Some(LiveLink::shared()?);
         Ok(())
     }
@@ -155,6 +172,11 @@ fn live_line(live: &LiveLink) -> String {
         Some(LiveStatus::Stalled { .. }) => "The game's audio is not answering.".to_owned(),
         Some(LiveStatus::Refused { message }) => message,
     }
+}
+
+/// A hub button that opens the window `W`, or brings it forward.
+fn hub_opens<W: EditorWindow>(gui: &EditorGui<AudioWindow>, id: &str) -> Result<(), String> {
+    hub_button(gui, id, |_, _| EditorWindows::open::<W>().map(|_| ()))
 }
 
 /// A hub button whose failure shows in the hub's status line.
