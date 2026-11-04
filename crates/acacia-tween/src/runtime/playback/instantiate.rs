@@ -19,6 +19,7 @@ impl Playback {
         Self {
             id: TweenId::INVALID,
             lease: None,
+            retirement: None,
             marker_reservations: None,
             completion_backup: SmallVec::new(),
             nodes: SmallVec::new(),

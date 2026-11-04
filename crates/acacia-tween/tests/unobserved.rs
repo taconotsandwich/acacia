@@ -11,7 +11,7 @@ use std::{
     future::Future,
     pin::Pin,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
     },
     task::{Context, Poll, Waker},
@@ -43,6 +43,95 @@ fn a_retired_handle_reports_nothing_and_ignores_controls() {
     handle.set_progress(&mut world, 0.5).unwrap();
     handle.set_time_scale(&mut world, 2.).unwrap();
     assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Killed);
+}
+
+#[test]
+fn retirement_callbacks_behave_the_same_with_or_without_a_lease() {
+    for leased in [false, true] {
+        for kill in [false, true] {
+            let mut world = World::new();
+            let handle = delay(&mut world);
+            let completed = Arc::new(AtomicUsize::new(0));
+            let results = Arc::new(Mutex::new(Vec::new()));
+            let (count, reported) = (completed.clone(), results.clone());
+            handle
+                .on_complete(&mut world, move |_| {
+                    count.fetch_add(1, Ordering::Relaxed);
+                })
+                .unwrap()
+                .on_terminated(&mut world, move |_, result| {
+                    reported.lock().unwrap().push(result);
+                })
+                .unwrap();
+            assert_eq!(TweenPlugin::get_statistics(&world).reserved_callbacks, 2);
+            // A lease appearing later takes the callbacks over from the playback.
+            let wait = leased.then(|| handle.wait_async(&mut world, None).unwrap());
+            tick(&mut world, 0.);
+            tick(&mut world, 0.25);
+            if kill {
+                handle.kill(&mut world).unwrap();
+            } else {
+                tick(&mut world, 1.);
+            }
+            let report = TweenPlugin::drain_callbacks(&mut world);
+            assert!(report.failures.is_empty());
+            assert_eq!(report.released, 2);
+            assert_eq!(completed.load(Ordering::Relaxed), usize::from(!kill));
+            let results = results.lock().unwrap();
+            assert_eq!(results.len(), 1);
+            assert_eq!(results[0].id, handle.id());
+            let (outcome, elapsed, cycles) = if kill {
+                (TweenOutcome::Killed, 0.25, 0)
+            } else {
+                (TweenOutcome::Completed, 1., 1)
+            };
+            assert_eq!(results[0].outcome, outcome);
+            assert_eq!(results[0].elapsed, elapsed);
+            assert_eq!(results[0].completed_cycles, cycles);
+            assert_eq!(TweenPlugin::get_statistics(&world).reserved_callbacks, 0);
+            drop(wait);
+        }
+    }
+}
+
+#[test]
+fn a_reset_suppresses_completion_but_reports_termination_without_a_lease() {
+    let mut world = World::new();
+    let handle = delay(&mut world);
+    let completed = Arc::new(AtomicUsize::new(0));
+    let results = Arc::new(Mutex::new(Vec::new()));
+    let (count, reported) = (completed.clone(), results.clone());
+    handle
+        .on_complete(&mut world, move |_| {
+            count.fetch_add(1, Ordering::Relaxed);
+        })
+        .unwrap()
+        .on_terminated(&mut world, move |_, result| {
+            reported.lock().unwrap().push(result.outcome);
+        })
+        .unwrap();
+    handle.complete(&mut world).unwrap();
+    assert!(TweenPlugin::reset(&mut world).failures.is_empty());
+    assert_eq!(completed.load(Ordering::Relaxed), 0);
+    assert_eq!(*results.lock().unwrap(), [TweenOutcome::Completed]);
+    assert_eq!(TweenPlugin::get_statistics(&world).reserved_callbacks, 0);
+}
+
+#[test]
+fn replacing_a_retirement_callback_keeps_one_reservation_and_drops_the_old_one() {
+    let mut world = World::new();
+    let handle = delay(&mut world);
+    let held = Arc::new(());
+    let capture = held.clone();
+    handle
+        .on_complete(&mut world, move |_| {
+            let _ = &capture;
+        })
+        .unwrap();
+    assert_eq!(Arc::strong_count(&held), 2);
+    handle.on_complete(&mut world, |_| {}).unwrap();
+    assert_eq!(Arc::strong_count(&held), 1);
+    assert_eq!(TweenPlugin::get_statistics(&world).reserved_callbacks, 1);
 }
 
 #[test]

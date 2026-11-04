@@ -7,7 +7,7 @@ use crate::{
     bindings::ResolvedCallback,
     completion::{CompletionQueueFfi, TweenCompleted, TweenCompletedFfiEntry},
     dispatch::{Sink, invoke},
-    handle::PlaybackLease,
+    handle::{LeaselessRetirement, PlaybackLease, RetirementCallbacks, TweenResult},
     id::{SlotId, TweenId},
     lifecycle::{TweenOutcome, TweenTerminated},
 };
@@ -29,6 +29,11 @@ pub(super) enum Notification {
     },
     Termination {
         lease: Arc<PlaybackLease>,
+        suppress_completion: bool,
+    },
+    /// A retired root that had callbacks but never needed a lease.
+    Retirement {
+        retirement: Box<LeaselessRetirement>,
         suppress_completion: bool,
     },
     Release {
@@ -111,6 +116,19 @@ impl TweenRuntime {
         if let Some(lease) = &playback.lease {
             self.endings.push(Notification::Termination {
                 lease: lease.clone(),
+                suppress_completion: false,
+            });
+        }
+        if let Some(mut retirement) = playback.retirement.take() {
+            let snapshot = playback.snapshot();
+            retirement.result = Some(TweenResult {
+                id: playback.id,
+                outcome,
+                elapsed: snapshot.elapsed,
+                completed_cycles: snapshot.completed_cycles,
+            });
+            self.endings.push(Notification::Retirement {
+                retirement,
                 suppress_completion: false,
             });
         }
@@ -204,33 +222,52 @@ impl Notification {
                 lease,
                 suppress_completion,
             } => {
-                let (complete, terminated) = {
+                let callbacks = {
                     let mut observers = lease.observers.lock().unwrap_or_else(|p| p.into_inner());
                     observers.delivered = true;
-                    observers.complete_reservation = None;
-                    observers.terminated_reservation = None;
                     observers.managed_reservations = Default::default();
                     for error in observers.failures.drain(..) {
                         sink.failed(lease.identity(), error);
                     }
-                    (observers.complete.take(), observers.terminated.take())
+                    std::mem::take(&mut observers.callbacks)
                 };
-                sink.released(u32::from(complete.is_some()) + u32::from(terminated.is_some()));
                 let result = lease.snapshot().result.expect("retired lease has a result");
-                if !suppress_completion && result.outcome == TweenOutcome::Completed {
-                    if let Some(callback) = complete {
-                        invoke(sink, result.id, || callback(world));
-                    }
-                }
-                if let Some(callback) = terminated {
-                    invoke(sink, result.id, || callback(world, result));
-                }
+                deliver_retirement(world, sink, callbacks, result, suppress_completion);
                 let id = lease.managed_observer.swap(0, Ordering::AcqRel);
                 if id != 0 {
                     managed(world, id, if suppress_completion { 3 } else { 4 });
                 }
             }
+            Self::Retirement {
+                retirement,
+                suppress_completion,
+            } => {
+                let LeaselessRetirement { callbacks, result } = *retirement;
+                let result = result.expect("retirement records its result");
+                deliver_retirement(world, sink, callbacks, result, suppress_completion);
+            }
         }
+    }
+}
+
+fn deliver_retirement(
+    world: &mut World,
+    sink: &mut impl Sink,
+    callbacks: RetirementCallbacks,
+    result: TweenResult,
+    suppress_completion: bool,
+) {
+    // Each reservation drops with its callback's slot, before any callback runs.
+    let complete = callbacks.complete.map(|(callback, _)| callback);
+    let terminated = callbacks.terminated.map(|(callback, _)| callback);
+    sink.released(u32::from(complete.is_some()) + u32::from(terminated.is_some()));
+    if !suppress_completion && result.outcome == TweenOutcome::Completed {
+        if let Some(callback) = complete {
+            invoke(sink, result.id, || callback(world));
+        }
+    }
+    if let Some(callback) = terminated {
+        invoke(sink, result.id, || callback(world, result));
     }
 }
 

@@ -86,6 +86,8 @@ pub(super) struct Playback {
     /// Present once something observes this playback. Unobserved playbacks keep
     /// their state here and allocate nothing to report it.
     pub lease: Option<Arc<PlaybackLease>>,
+    /// Boxed because most roots have none. Moves to the lease if one appears.
+    pub(super) retirement: Option<Box<crate::handle::LeaselessRetirement>>,
     pub marker_reservations: Option<crate::capacity::CallbackReservation>,
     pub(super) completion_backup: SmallVec<[(u64, f64, f64); 1]>,
     pub nodes: SmallVec<[Node; 1]>,
@@ -309,6 +311,13 @@ impl Playback {
             return lease.clone();
         }
         let lease = Arc::new(PlaybackLease::new(self.snapshot(), callback_budget.clone()));
+        if let Some(retirement) = self.retirement.take() {
+            lease
+                .observers
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .callbacks = retirement.callbacks;
+        }
         self.lease = Some(lease.clone());
         lease
     }

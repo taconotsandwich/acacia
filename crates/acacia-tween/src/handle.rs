@@ -8,8 +8,8 @@ mod observers;
 #[cfg(test)]
 pub(crate) mod tests;
 pub use cancellation::TweenCancellationToken;
-pub(crate) use observers::Observers;
 pub use observers::TweenWait;
+pub(crate) use observers::{LeaselessRetirement, Observers, RetirementCallbacks};
 
 use acacia_ecs::world::World;
 
@@ -315,18 +315,13 @@ impl TweenHandle {
         world: &mut World,
         callback: impl Fn(&mut World) + Send + Sync + 'static,
     ) -> Result<&Self, TweenError> {
-        let Some(lease) = crate::runtime::observe(world, self.id)? else {
-            return Ok(self);
-        };
-        let mut observers = lease.observers.lock().unwrap_or_else(|p| p.into_inner());
-        if !observers.delivered {
-            if observers.complete.is_none() {
-                observers.complete_reservation = Some(lease.callback_budget.reserve(1)?);
-            }
-            let old = observers.complete.replace(Arc::new(callback));
-            drop(observers);
-            drop(old);
-        }
+        // A replaced callback's captures may run destructors, so it drops here,
+        // after the observer lock is released.
+        drop(crate::runtime::register_retirement_callback(
+            world,
+            self.id,
+            |callbacks, budget| callbacks.set_complete(Box::new(callback), budget),
+        )?);
         Ok(self)
     }
 
@@ -336,18 +331,11 @@ impl TweenHandle {
         world: &mut World,
         callback: impl Fn(&mut World, TweenResult) + Send + Sync + 'static,
     ) -> Result<&Self, TweenError> {
-        let Some(lease) = crate::runtime::observe(world, self.id)? else {
-            return Ok(self);
-        };
-        let mut observers = lease.observers.lock().unwrap_or_else(|p| p.into_inner());
-        if !observers.delivered {
-            if observers.terminated.is_none() {
-                observers.terminated_reservation = Some(lease.callback_budget.reserve(1)?);
-            }
-            let old = observers.terminated.replace(Arc::new(callback));
-            drop(observers);
-            drop(old);
-        }
+        drop(crate::runtime::register_retirement_callback(
+            world,
+            self.id,
+            |callbacks, budget| callbacks.set_terminated(Box::new(callback), budget),
+        )?);
         Ok(self)
     }
 

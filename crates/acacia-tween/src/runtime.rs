@@ -480,6 +480,10 @@ fn retire_session(world: &mut World) {
                 Notification::Termination {
                     suppress_completion,
                     ..
+                }
+                | Notification::Retirement {
+                    suppress_completion,
+                    ..
                 } => {
                     *suppress_completion = true;
                 }
@@ -493,6 +497,40 @@ fn retire_session(world: &mut World) {
         }
         runtime.flush_endings();
     });
+}
+
+/// Runs `register` on the retirement callbacks of a live playback. They stay on
+/// the playback until something needs a lease, so registering one costs no more
+/// than the callback and adds nothing to a tick. Ignored once it has retired.
+pub(crate) fn register_retirement_callback<R>(
+    world: &mut World,
+    id: TweenId,
+    register: impl FnOnce(
+        &mut crate::handle::RetirementCallbacks,
+        &Arc<crate::capacity::CallbackBudget>,
+    ) -> Result<R, TweenError>,
+) -> Result<Option<R>, TweenError> {
+    if !id.is_valid() {
+        return Err(TweenError::InvalidHandle);
+    }
+    let Some(runtime) = world.get_resource_mut::<TweenRuntime>() else {
+        return Ok(None);
+    };
+    if runtime.session != id.session {
+        return Ok(None);
+    }
+    let Some(playback) = runtime.playbacks.get_mut(id.slot) else {
+        return Ok(None);
+    };
+    if let Some(lease) = &playback.lease {
+        let mut observers = lease.observers.lock().unwrap_or_else(|p| p.into_inner());
+        if observers.delivered {
+            return Ok(None);
+        }
+        return register(&mut observers.callbacks, &runtime.callback_budget).map(Some);
+    }
+    let retirement = playback.retirement.get_or_insert_default();
+    register(&mut retirement.callbacks, &runtime.callback_budget).map(Some)
 }
 
 /// The lease for a live playback, created on first use. `None` once it has

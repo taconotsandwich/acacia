@@ -8,17 +8,60 @@ use std::{
 use acacia_ecs::world::World;
 
 use super::{PlaybackLease, TweenResult, TweenSnapshot};
-use crate::clip::NativeCallback;
+use crate::capacity::CallbackReservation;
 
-type TerminatedCallback = Arc<dyn Fn(&mut World, TweenResult) + Send + Sync>;
+pub(crate) type CompleteCallback = Box<dyn Fn(&mut World) + Send + Sync>;
+pub(crate) type TerminatedCallback = Box<dyn Fn(&mut World, TweenResult) + Send + Sync>;
+
+/// The callbacks to run when a playback retires, each with its budget reservation.
+#[derive(Default)]
+pub(crate) struct RetirementCallbacks {
+    pub complete: Option<(CompleteCallback, CallbackReservation)>,
+    pub terminated: Option<(TerminatedCallback, CallbackReservation)>,
+}
+
+impl RetirementCallbacks {
+    pub fn set_complete(
+        &mut self,
+        callback: CompleteCallback,
+        budget: &Arc<crate::capacity::CallbackBudget>,
+    ) -> Result<Option<CompleteCallback>, crate::TweenError> {
+        Ok(match &mut self.complete {
+            Some((old, _)) => Some(std::mem::replace(old, callback)),
+            empty => {
+                *empty = Some((callback, budget.reserve(1)?));
+                None
+            }
+        })
+    }
+
+    pub fn set_terminated(
+        &mut self,
+        callback: TerminatedCallback,
+        budget: &Arc<crate::capacity::CallbackBudget>,
+    ) -> Result<Option<TerminatedCallback>, crate::TweenError> {
+        Ok(match &mut self.terminated {
+            Some((old, _)) => Some(std::mem::replace(old, callback)),
+            empty => {
+                *empty = Some((callback, budget.reserve(1)?));
+                None
+            }
+        })
+    }
+}
+
+/// Retirement callbacks of a root with no lease, with room for the result so that
+/// retiring it allocates nothing.
+#[derive(Default)]
+pub(crate) struct LeaselessRetirement {
+    pub callbacks: RetirementCallbacks,
+    pub result: Option<TweenResult>,
+}
 
 #[derive(Default)]
 pub(crate) struct Observers {
-    pub complete_reservation: Option<crate::capacity::CallbackReservation>,
-    pub terminated_reservation: Option<crate::capacity::CallbackReservation>,
-    pub managed_reservations: [Option<crate::capacity::CallbackReservation>; 2],
-    pub complete: Option<NativeCallback>,
-    pub terminated: Option<TerminatedCallback>,
+    pub managed_reservations: [Option<CallbackReservation>; 2],
+    pub callbacks: RetirementCallbacks,
     pub delivered: bool,
     pub waiters: Vec<(u64, Waker)>,
     pub next_waiter: u64,
