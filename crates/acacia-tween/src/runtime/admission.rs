@@ -120,7 +120,24 @@ fn claim_capacity(
     markers: usize,
     outputs: usize,
 ) -> Result<(), TweenError> {
-    let external = ExternalPending::of_exclusive(world);
+    let live = runtime(world);
+    let plain = markers + outputs == 0;
+    if plain && live.play_headroom > 0 {
+        live.play_headroom -= 1;
+    } else {
+        let external = ExternalPending::of_exclusive(world);
+        let live = runtime(world);
+        let needed = markers + outputs * 2 + 1;
+        let budget = live.marker_budget_with(external);
+        if budget < needed {
+            return Err(TweenError::CapacityExceeded);
+        }
+        // Each plain play after this one takes exactly one more. A callback or
+        // preview running can queue more in between, so neither banks any.
+        if !live.dispatching && !live.previews_open {
+            live.play_headroom = budget - needed;
+        }
+    }
     let live = runtime(world);
     let (roots, limit) = if is_sequence {
         (live.live_sequences, live.limits.sequences)
@@ -130,7 +147,7 @@ fn claim_capacity(
             live.limits.tweens,
         )
     };
-    if roots >= limit || live.marker_budget_with(external) < markers + outputs * 2 + 1 {
+    if roots >= limit {
         return Err(TweenError::CapacityExceeded);
     }
     if markers + outputs != 0 {

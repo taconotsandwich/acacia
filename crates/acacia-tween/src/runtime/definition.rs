@@ -34,7 +34,7 @@ pub(crate) struct PreparedNode {
 
 impl PreparedNode {
     /// A one-node definition for a start nothing will replay.
-    #[inline]
+    #[inline(always)]
     pub(crate) fn leaf(content: ClipContent, settings: TweenSettings, duration: f64) -> Self {
         Self {
             content,

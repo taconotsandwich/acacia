@@ -71,6 +71,7 @@ impl TweenRuntime {
         self.retirement_headroom = self.retirement_headroom.saturating_sub(1);
         self.domain_order.remove(id);
         self.schedule_epoch += 1;
+        self.play_headroom = 0;
         self.unguarded_roots -= usize::from(!playback.guarded_by_structure);
         self.ownership.remove(&mut playback);
         self.live_nodes -= playback.nodes.len();

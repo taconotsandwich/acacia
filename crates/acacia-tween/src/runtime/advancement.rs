@@ -172,6 +172,9 @@ fn evaluate_domain(world: &mut World, delta: f64, clock: TweenClock, phase: Twee
 
 pub(crate) fn maintain(world: &mut World) {
     measure_stage!(Maintenance);
+    if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
+        runtime.play_headroom = 0;
+    }
     #[cfg(feature = "profiler")]
     let _scope = acacia_profiler::scope::ScopeGuard::new_static("tween_maintenance");
     super::preview::collect_abandoned(world);

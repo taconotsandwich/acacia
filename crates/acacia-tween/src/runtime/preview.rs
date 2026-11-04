@@ -119,6 +119,9 @@ pub(crate) fn begin(
     super::session::ensure_creation_allowed(world)?;
     collect_abandoned(world);
     crate::TweenPlugin::ensure_initialized(world)?;
+    if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
+        runtime.play_headroom = 0;
+    }
     let mut playback = Playback::compile_mode(world, clip, bindings, 0, true)?;
     check_conflicts(world, &playback)?;
     if world

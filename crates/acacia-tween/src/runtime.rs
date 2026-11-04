@@ -95,6 +95,9 @@ pub struct TweenRuntime {
     unguarded_roots: usize,
     /// Roots that have a lease, plus any since retired, which the next pass drops.
     observed: Vec<SlotId>,
+    /// Plain plays known to fit the notification budget, so each need not look up
+    /// the queues it depends on. Anything that may fill a queue clears this.
+    play_headroom: usize,
     /// Retirements the event and completion queues can still take without
     /// growing, counted so a play need not look those queues up to check.
     retirement_headroom: usize,
@@ -177,6 +180,7 @@ impl TweenRuntime {
             reaped_at: None,
             unguarded_roots: 0,
             observed: Vec::new(),
+            play_headroom: 0,
             retirement_headroom: 0,
             installed: false,
             resetting: false,
@@ -354,6 +358,7 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
     }
     let was_dispatching = runtime.dispatching;
     runtime.dispatching = true;
+    runtime.play_headroom = 0;
     runtime.reset_dispatching = reset;
     let instance = runtime.instance;
     let session = runtime.session;
@@ -598,6 +603,7 @@ pub(crate) fn control(
             }
             let marker_budget = runtime.marker_budget(world);
             runtime.schedule_epoch += 1;
+            runtime.play_headroom = 0;
             let playback = runtime
                 .playbacks
                 .get_mut(slot)
