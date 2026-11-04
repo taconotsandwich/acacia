@@ -27,7 +27,7 @@ pub(super) const AUDITION: usize = 256;
 
 /// A game: a mixer's file playing, with a clip of `samples` on Music.
 pub(super) struct Game {
-    audio: RefCell<(AudioState, AudioMixer)>,
+    pub(super) audio: RefCell<(AudioState, AudioMixer)>,
     // The output the state renders through goes with the app.
     _app: App,
     refuses: Cell<bool>,

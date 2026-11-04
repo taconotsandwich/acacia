@@ -8,6 +8,8 @@ mod output;
 mod rack;
 #[path = "audio_mixer/routing.rs"]
 mod routing;
+#[path = "audio_mixer/snapshot.rs"]
+mod snapshot;
 
 use acacia_ui::UiDocumentStore;
 

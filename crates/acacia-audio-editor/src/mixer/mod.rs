@@ -12,6 +12,8 @@ mod rack;
 mod rack_panel;
 mod routing;
 mod routing_panel;
+mod snapshot_mix;
+mod snapshot_panel;
 mod voice_rack;
 mod voice_rack_panel;
 
@@ -37,6 +39,10 @@ pub use routing::{
     BusUse, Routing, SendChoice, parse_tap, plan_add_send, plan_add_vca, plan_clear_sidechain,
     plan_remove_send, plan_remove_vca, plan_set_parent, plan_set_send, plan_set_sidechain,
     plan_set_vca_member, removal_consequences, routing_problems,
+};
+pub use snapshot_mix::{
+    BusChange, Layer, audition, audition_text, entries_text, plan_remove_bus_volume,
+    plan_remove_effect_value, plan_set_bus_volume, plan_set_effect_value,
 };
 
 pub use voice_rack::{
