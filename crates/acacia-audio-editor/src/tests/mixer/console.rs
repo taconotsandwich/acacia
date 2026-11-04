@@ -117,6 +117,7 @@ impl MixSource for Game {
             beat: None,
             input: None,
             processors: None,
+            capture: None,
         })
         .map_err(|error| error.to_string())?;
         self.sent.set(self.sent.get() + 1);

@@ -318,6 +318,7 @@ impl MixSource for Running {
             beat: None,
             input: None,
             processors: None,
+            capture: None,
         })
         .map(|_| ())
         .map_err(|error| error.to_string())

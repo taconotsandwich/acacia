@@ -53,7 +53,7 @@ audio_panel! {
     data_type: MATERIAL_DATA_TYPE,
     document: "package://acacia-audio/spatial/material.html",
     landmark: NAME,
-    order: 1001,
+    order: 900,
     actions: &[
         NAME,
         OCCLUSION,

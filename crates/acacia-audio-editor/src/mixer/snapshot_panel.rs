@@ -48,8 +48,7 @@ audio_panel! {
     data_type: SNAPSHOT_DATA_TYPE,
     document: "package://acacia-audio/mixer/snapshot.html",
     landmark: ENTRIES,
-    // After the source panel, which the window reaches from its first panel.
-    order: 1001,
+    order: 900,
     actions: &[
         BUS, VOLUME, SLOT, PARAMETER, VALUE, ENTRY, WEIGHT, LAYERS, SET_VOLUME, REMOVE_VOLUME,
         SET_EFFECT, REMOVE_EFFECT, AUDITION,

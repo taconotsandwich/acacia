@@ -47,8 +47,7 @@ audio_panel! {
     data_type: EVENT_DATA_TYPE,
     document: "package://acacia-audio/mixer/voice_rack.html",
     landmark: CHAIN,
-    // After the source panel, which the window reaches from its first panel.
-    order: 1001,
+    order: 900,
     actions: &[
         KIND, IMPULSE, PROCESSOR, INDEX, TO, PARAMETER, VALUE, ADD, ADD_REGISTERED, REMOVE, MOVE,
         BYPASS, ENABLE, SET, CHECK,

@@ -55,17 +55,13 @@ fn every_document_type_opens_with_its_own_panel_and_falls_back_on_source() {
         EVENT_DATA_TYPE,
         SNAPSHOT_DATA_TYPE,
         "acacia.audio.audioconversionprofile",
+        "acacia.audio.audiostategroup",
+        "acacia.audio.audiosurfacematerial",
     ] {
         let panels = panels_for(data_type);
         assert!(panels.len() >= 2, "{data_type} has {} panels", panels.len());
         assert_eq!(panels.last().unwrap().title, "Source");
         assert_ne!(panels[0].title, "Source");
-    }
-    for data_type in [
-        "acacia.audio.audiostategroup",
-        "acacia.audio.audiosurfacematerial",
-    ] {
-        assert_eq!(panels_for(data_type)[0].title, "Source");
         assert!(
             DOCUMENT_CHECKS
                 .iter()
