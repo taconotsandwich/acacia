@@ -22,6 +22,7 @@ pub(super) enum SavedNode<A = Vec<u32>> {
     OnStart(bool),
     Interval(f64),
     SampleHold(values::SavedSample<A>),
+    Wind(crate::source_graph::wind::WindState),
 }
 
 impl<'a> SavedNode<BorrowedSampleBits<'a>> {
@@ -49,6 +50,7 @@ impl<'a> SavedNode<BorrowedSampleBits<'a>> {
             NodeState::SampleHold { value, .. } => {
                 Self::SampleHold(values::SavedSample::capture(value))
             }
+            NodeState::Wind(wind) => Self::Wind(wind.state()),
             _ => Self::Stateless,
         })
     }
@@ -144,6 +146,7 @@ impl SavedNode {
             (Self::SampleHold(value), NodeState::SampleHold { value: target, .. }) => {
                 **target = value.prepare(target)?
             }
+            (Self::Wind(state), NodeState::Wind(wind)) => wind.restore(state)?,
             (
                 Self::Stateless,
                 NodeState::Input(_)

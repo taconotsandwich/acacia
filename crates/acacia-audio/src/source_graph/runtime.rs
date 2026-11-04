@@ -116,6 +116,7 @@ enum NodeState {
         value: Box<Sample>,
         _storage: MemoryReservation,
     },
+    Wind(super::wind::Wind),
 }
 
 /// All buffers and processors are constructed off the render thread. Every

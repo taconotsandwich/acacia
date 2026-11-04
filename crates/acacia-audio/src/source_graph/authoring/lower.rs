@@ -169,7 +169,7 @@ pub(super) fn lower_node(
             )
         })?;
     }
-    if matches!(kind, "oscillator" | "granular") {
+    if matches!(kind, "oscillator" | "granular" | "wind") {
         // The runtime defaults every option but needs the table.
         fields
             .entry("options".to_string())

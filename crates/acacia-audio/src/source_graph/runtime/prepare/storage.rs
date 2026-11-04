@@ -80,7 +80,8 @@ fn pin_counts(kind: &SourceGraphNodeKind) -> (u64, u64) {
         | K::Greater
         | K::Interval { .. }
         | K::TriggerGate
-        | K::SampleHold { .. } => 2,
+        | K::SampleHold { .. }
+        | K::Wind { .. } => 2,
         K::Clip { .. } | K::Select { .. } => 3,
         K::Granular { .. } => 5,
         K::Effect { effect, .. } => {

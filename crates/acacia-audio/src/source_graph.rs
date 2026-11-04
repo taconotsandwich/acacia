@@ -15,9 +15,11 @@ pub mod runtime;
 pub use playback::{AudioPlayable, SourceGraph, SourceGraphOptions};
 mod structure;
 mod validation;
+mod wind;
 pub use assets::SourceGraphLoader;
 pub use pins::GraphNodePin;
 pub use validation::{GraphError, GraphInterfacePin, GraphLayout, GraphNodeLayout};
+pub use wind::WindOptions;
 
 pub const MAX_GRAPH_NODES: usize = 512;
 pub const MAX_GRAPH_CONNECTIONS: usize = 4096;
@@ -138,6 +140,10 @@ pub enum SourceGraphNodeKind {
     TriggerGate,
     SampleHold {
         initial: GraphValue,
+    },
+    /// Band-passed noise whose center and level follow a speed value pin.
+    Wind {
+        options: WindOptions,
     },
 }
 

@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use acacia_graph::{GraphMapValue, GraphValue, NodeKindDescriptor, PropertyDescriptor};
 
 use super::{Keys, choice, count, flag, float, key_ref, node_kind, optional, ports, required};
+use crate::source_graph::WindOptions;
 use crate::{GranularOptions, GraphMath, OscillatorOptions, Waveform};
 
 const SIGNALS: [(&str, &str); 5] = [
@@ -142,6 +143,35 @@ fn granular_properties() -> Vec<PropertyDescriptor> {
     properties
 }
 
+fn wind_properties() -> Vec<PropertyDescriptor> {
+    let defaults = WindOptions::default();
+    let mut properties = vec![optional(
+        "options.seed",
+        "Seed",
+        Keys::TYPE_INTEGER,
+        count(u64::from(defaults.seed)),
+    )];
+    properties.extend(
+        [
+            ("speed", "Speed", defaults.speed),
+            ("intensity", "Intensity", defaults.intensity),
+            ("low_hz", "Low Frequency", defaults.low_hz),
+            ("high_hz", "High Frequency", defaults.high_hz),
+            ("q", "Q", defaults.q),
+            ("turbulence", "Turbulence", defaults.turbulence),
+        ]
+        .map(|(field, name, value)| {
+            optional(
+                &format!("options.{field}"),
+                name,
+                Keys::TYPE_FLOAT,
+                float(value),
+            )
+        }),
+    );
+    properties
+}
+
 /// The effect a new node holds: unity gain. An effect property is a table in
 /// the runtime `EffectPreset` form, with any impulse response an asset value.
 fn default_effect() -> GraphValue {
@@ -215,6 +245,16 @@ pub(super) fn node_kinds() -> Vec<NodeKindDescriptor> {
                 .output("audio", "Audio", Keys::TYPE_AUDIO)
                 .output("value", "Value", Keys::TYPE_FLOAT),
             oscillator_properties(),
+        ),
+        node_kind(
+            "wind",
+            "Wind",
+            "Sources",
+            ports("wind")
+                .optional("speed", "Speed", Keys::TYPE_FLOAT)
+                .optional("intensity", "Intensity", Keys::TYPE_FLOAT)
+                .output("audio", "Audio", Keys::TYPE_AUDIO),
+            wind_properties(),
         ),
         node_kind(
             "clip",

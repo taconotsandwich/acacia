@@ -395,5 +395,6 @@ fn node_state(
                 _storage: storage,
             }
         }
+        Kind::Wind { options } => NodeState::Wind(super::super::wind::Wind::new(*options, rate)),
     })
 }

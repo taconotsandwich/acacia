@@ -344,6 +344,11 @@ fn validate_kind(id: u32, kind: &SourceGraphNodeKind) -> Result<(), GraphError> 
         {
             return Err(fail("seconds", "interval must be finite and in (0, 3600]"));
         }
+        Kind::Wind { options } => {
+            if let Some((field, message)) = options.problem() {
+                return Err(fail(field, message));
+            }
+        }
         _ => {}
     }
     match kind {

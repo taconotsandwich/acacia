@@ -9,6 +9,8 @@ use crate::{
     AudioClip, AudioCommand, AudioConfig, AudioMemory, AudioState, PlayOptions, SourceGraphOptions,
 };
 
+mod sources;
+
 fn tone_clip() -> Arc<AudioClip> {
     let samples = (0..4_800)
         .map(|frame| (frame as f32 * 0.03).sin() * 0.5)

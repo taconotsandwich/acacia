@@ -273,6 +273,11 @@ fn execute(
             }
             **value
         }
+        NodeState::Wind(wind) => {
+            let options = wind.options();
+            let (speed, intensity) = (float(0, options.speed), float(1, options.intensity));
+            Sample::from_audio(&[wind.sample(speed, intensity, playback_rate, draining)])
+        }
     };
     (value, finished, underruns)
 }
