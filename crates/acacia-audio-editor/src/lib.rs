@@ -6,19 +6,19 @@
 //! `audio_panel!` and checks a document with `document_check!`, from its own
 //! files.
 
-mod delivery;
+pub mod delivery;
 pub mod document;
 pub mod event;
 pub mod graph;
 pub mod live;
-mod media;
+pub mod media;
 pub mod mixer;
-mod music;
+pub mod music;
 pub mod preview;
-mod remote;
-mod spatial;
-mod sync;
-mod timeline;
+pub mod remote;
+pub mod spatial;
+pub mod sync;
+pub mod timeline;
 
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window};
