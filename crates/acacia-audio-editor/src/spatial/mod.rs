@@ -3,12 +3,14 @@
 //! components of the selected node and writes a drag through the same route
 //! the Inspector's rows use, so both give one value and one undo step.
 
+mod emitter;
 mod fields;
 mod geometry;
 mod gizmo;
 mod handle;
 mod material;
 mod paths;
+mod reflect;
 mod room;
 mod scene;
 mod source;

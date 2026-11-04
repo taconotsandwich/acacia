@@ -4,15 +4,19 @@
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{EditorGui, EditorWindow, WindowHandle, editor_window};
 
-use crate::document::{DocumentDeck, action_text, create_asset};
+use crate::document::{DocumentDeck, action_text, create_asset, host};
 
-use super::material::material_template;
+use super::{
+    material::material_template,
+    reflect::{REFLECT_NAME, REFLECT_PATH, reflect_template},
+};
 
 acacia_editor_rs::package_asset!("spatial/spatial.html");
 
 const HOME: &str = "package://acacia-audio/spatial/spatial.html";
 const NEW_NAME: &str = "spatial-new-name";
 const NEW_MATERIAL: &str = "spatial-new-material";
+const OPEN_REFLECTIONS: &str = "spatial-reflections";
 const STATUS: &str = "spatial-status";
 
 #[derive(Default)]
@@ -25,7 +29,8 @@ struct SpatialWindow {
 #[editor_window(
     id = "acacia-audio.spatial",
     title = "Spatial Audio",
-    category = "Audio"
+    category = "Audio",
+    opens = [("acacia.audio.audioreflectsettings", "acaciadata", 0)]
 )]
 impl EditorWindow for SpatialWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
@@ -44,7 +49,24 @@ impl EditorWindow for SpatialWindow {
             let template = material_template(&name);
             let (id, path) = create_asset(&name, &template, "New Surface Material")?;
             window.deck.open_asset(gui, &id, &path)
+        })?;
+        hub_button(gui, OPEN_REFLECTIONS, |window, gui| {
+            let (id, path) = match host::asset_at_path(REFLECT_PATH)? {
+                Some(asset) => (asset.id, asset.path),
+                None => create_asset(REFLECT_NAME, &reflect_template(), "New Reflection Settings")?,
+            };
+            window.deck.open_asset(gui, &id, &path)
         })
+    }
+
+    fn on_asset_opened(
+        &mut self,
+        _window: &WindowHandle,
+        asset: &str,
+        path: &str,
+    ) -> Result<(), String> {
+        let gui = self.gui.clone().ok_or("The spatial window has no GUI")?;
+        self.deck.open_asset(&gui, asset, path)
     }
 
     fn on_update(&mut self, window: &WindowHandle) -> Result<(), String> {

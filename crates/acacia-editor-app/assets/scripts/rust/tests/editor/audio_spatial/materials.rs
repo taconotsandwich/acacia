@@ -4,7 +4,10 @@
 
 use crate::audio_documents::{AUDIO_WINDOW, Documents, MATERIAL_PATH};
 
-use super::*;
+use super::{
+    panel::{NEXT_PANEL, Panel, REDO, RELOAD, SAVE, STATUS, TITLE, UNDO},
+    *,
+};
 
 const AUTHORED: &str = "type = \"acacia.audio.audiosurfacematerial\"\nname = \"brick\"\nabsorption = [0.1, 0.2, 0.3]\n";
 const BRICK: &str = "project://assets/audio/brick.acaciadata";
@@ -15,14 +18,6 @@ const SURFACE_FIELD: &str = "Material";
 const ROOM: &str = "AudioRoom";
 const ROOM_FIELD: &str = "WallMaterial";
 
-const TITLE: &str = "audio-doc-title";
-const STATUS: &str = "audio-doc-status";
-const DIAGNOSTICS: &str = "audio-doc-diagnostics";
-const SAVE: &str = "audio-doc-save";
-const RELOAD: &str = "audio-doc-reload";
-const UNDO: &str = "audio-doc-undo";
-const REDO: &str = "audio-doc-redo";
-const NEXT_PANEL: &str = "audio-doc-next-panel";
 const SPATIAL_WINDOW: &str = "acacia-audio.spatial";
 const NEW_NAME: &str = "spatial-new-name";
 const NEW_MATERIAL: &str = "spatial-new-material";
@@ -53,10 +48,6 @@ fn world(session: &mut EditorSession) {
     assert!(session.clear_selection().is_success());
     let (created, _) = session.create_node_with_preset("bare", &[], NodeDimension::D3);
     assert!(created.is_success(), "{created:?}");
-}
-
-struct Panel {
-    editor: Documents,
 }
 
 impl Panel {
@@ -100,66 +91,6 @@ impl Panel {
         self.editor.settle("the material panel shows", |editor| {
             editor.shown(TITLE).ends_with(" - Material")
         });
-    }
-
-    fn stop(self) {
-        self.editor.stop();
-    }
-
-    /// The window's canvas that shows `id`, once one does.
-    fn canvas(&mut self, id: &str) -> acacia_core::Entity {
-        let of = |editor: &Documents| {
-            let store = editor.app.world.resource::<UiDocumentStore>();
-            let canvas = store
-                .iter()
-                .find(|(_, document)| document.element_handle(id).is_some())
-                .map(|(canvas, _)| *canvas);
-            canvas
-        };
-        let what = format!("{id} is shown");
-        self.editor.settle(&what, |editor| of(editor).is_some());
-        of(&self.editor).unwrap()
-    }
-
-    fn type_into(&mut self, id: &str, value: &str) {
-        let canvas = self.canvas(id);
-        let source = {
-            let store = self.editor.app.world.resource::<UiDocumentStore>();
-            let document = store.get(canvas).unwrap();
-            let element = document.element_handle(id).unwrap();
-            acacia_ui::UiActionSource::new(document, document.resolve(element).unwrap())
-        };
-        type_field(&mut self.editor.app, canvas, &source, value);
-    }
-
-    fn click(&mut self, id: &str) {
-        let canvas = self.canvas(id);
-        let center = {
-            let store = self.editor.app.world.resource::<UiDocumentStore>();
-            let document = store.get(canvas).unwrap();
-            let element = document.element_handle(id).unwrap();
-            let rect =
-                acacia_ui::presentation_element_rect(&self.editor.app.world, document, element)
-                    .unwrap();
-            [
-                rect.x + rect.width.get() / 2.0,
-                rect.y + rect.height.get() / 2.0,
-            ]
-        };
-        pointer_frame(&mut self.editor.app, center, true);
-        pointer_frame(&mut self.editor.app, center, false);
-        run_until_idle(&mut self.editor.app);
-    }
-
-    fn settle_shown(&mut self, id: &str, text: &str) {
-        let what = format!("{id} shows {text}");
-        self.editor.settle(&what, |editor| editor.shown(id) == text);
-    }
-
-    fn settle_diagnostic(&mut self, part: &str) {
-        let what = format!("a diagnostic names {part}");
-        self.editor
-            .settle(&what, |editor| editor.shown(DIAGNOSTICS).contains(part));
     }
 
     fn settle_disk(&mut self, text: &str) {

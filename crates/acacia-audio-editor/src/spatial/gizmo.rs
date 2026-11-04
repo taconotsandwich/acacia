@@ -1,6 +1,7 @@
 //! What the tool draws and offers for one component.
 
 use super::{
+    emitter,
     fields::Fields,
     geometry::{Pose, Segment},
     handle::Handle,
@@ -21,6 +22,7 @@ pub(crate) fn of(component: &str, fields: &Fields, pose: Pose) -> Option<Gizmo> 
         source::LISTENER => Some(source::listener(pose)),
         room::ROOM => Some(room::room(fields, pose)),
         room::PORTAL => Some(room::portal(fields, pose)),
+        emitter::EMITTER => Some(emitter::emitter(fields, pose)),
         _ => None,
     }
 }
