@@ -104,41 +104,61 @@ impl AudioEvents {
         }
     }
 
-    pub(in crate::event) fn stop_layer_children(
+    /// Stop the children of an event that keeps its own timeline.
+    pub(in crate::event) fn stop_independent_children(
         &mut self,
         instance: &EventInstance,
     ) -> Result<(), AudioError> {
-        for child in &instance.nested.children.layers {
+        let children = &instance.nested.children;
+        let layers = children.layers.iter().map(|child| child.id);
+        for child in layers.chain(children.current) {
             if !matches!(
-                self.state(child.id),
+                self.state(child),
                 EventState::Stopped | EventState::Stopping
             ) {
-                self.stop(child.id, instance.stop_fade)?;
+                self.stop(child, instance.stop_fade)?;
             }
         }
         Ok(())
     }
 
-    /// Drop the layer children that ended. The event keeps its last error and
-    /// sustains while any of them does.
-    pub(super) fn reap_layer_children(&mut self, instance: &mut EventInstance) {
+    /// Drop the children that ended of an event that keeps its own timeline. The
+    /// event keeps their last error and sustains while any of them does.
+    pub(super) fn reap_independent_children(&mut self, instance: &mut EventInstance) {
         let mut sustaining = false;
-        instance.nested.children.layers.retain(|child| {
-            let Some(layer) = self.instances.get(&child.id) else {
-                return false;
-            };
-            sustaining |= layer.state == EventState::Sustaining;
-            let stopped = layer.state == EventState::Stopped;
-            if stopped {
-                if let Some(error) = &layer.error {
-                    instance.error = Some(error.clone());
-                }
-                self.retire_child(child.id);
-            }
-            !stopped
-        });
+        instance
+            .nested
+            .children
+            .layers
+            .retain(|child| !self.reap_independent(child.id, &mut instance.error, &mut sustaining));
+        if let Some(child) = instance.nested.children.current
+            && self.reap_independent(child, &mut instance.error, &mut sustaining)
+        {
+            instance.nested.children.current = None;
+        }
         if sustaining && instance.state == EventState::Playing {
             instance.state = EventState::Sustaining;
         }
+    }
+
+    /// Whether the child ended, in which case it is gone now.
+    fn reap_independent(
+        &mut self,
+        id: AudioEventId,
+        error: &mut Option<String>,
+        sustaining: &mut bool,
+    ) -> bool {
+        let Some(child) = self.instances.get(&id) else {
+            return true;
+        };
+        *sustaining |= child.state == EventState::Sustaining;
+        let stopped = child.state == EventState::Stopped;
+        if stopped {
+            if let Some(message) = &child.error {
+                *error = Some(message.clone());
+            }
+            self.retire_child(id);
+        }
+        stopped
     }
 }

@@ -7,7 +7,8 @@ use std::sync::Arc;
 use acacia_loader::Handle;
 
 use super::{
-    AudioEventDefinition, AudioEventId, AudioEvents, EventInstance, Instrument, SnapshotData,
+    AudioEventDefinition, AudioEventId, AudioEvents, EventInstance, Instrument, SequenceMode,
+    SnapshotData,
 };
 use crate::{AudioClip, AudioError, AudioMixer, AudioState, BeatClock};
 
@@ -18,6 +19,7 @@ mod music_switch;
 mod playlist;
 mod programmer;
 mod scatterer;
+mod sequence;
 mod single;
 mod spawn;
 mod switch;
@@ -55,6 +57,14 @@ impl AudioEvents {
             } => self.update_nested(id, instance, tick, event, parameters),
             Instrument::Layered { layers } => self.update_layered(id, instance, tick, layers),
             Instrument::Single { clip } => self.update_single(id, instance, tick, clip),
+            Instrument::Multi {
+                clips,
+                events,
+                sequence: Some(settings),
+                ..
+            } if settings.mode == SequenceMode::Continuous => {
+                self.update_sequence(id, instance, tick, clips, events, *settings)
+            }
             Instrument::Multi {
                 clips,
                 selection,

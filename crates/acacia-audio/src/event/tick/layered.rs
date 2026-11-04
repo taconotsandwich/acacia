@@ -11,7 +11,7 @@ impl AudioEvents {
         layers: &[EventLayer],
     ) -> Result<(), AudioError> {
         if instance.state == EventState::Stopping {
-            self.stop_layer_children(instance)?;
+            self.stop_independent_children(instance)?;
         }
         let Some(controls) = self.control_voices(id, instance, tick, 1)? else {
             return Ok(());

@@ -58,15 +58,6 @@ fn gated() -> Vec<(&'static str, AudioEventDefinition)> {
             }),
         ),
         (
-            "sequence settings",
-            event(Instrument::Multi {
-                clips: vec!["audio://clip".into()],
-                selection: SelectionMode::Sequential,
-                events: Vec::new(),
-                sequence: Some(SequenceSettings::default()),
-            }),
-        ),
-        (
             "layer crossfade",
             event(Instrument::Layered {
                 layers: vec![EventLayer {

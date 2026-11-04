@@ -19,8 +19,8 @@ pub(super) mod storage;
 pub(super) use layers::LayerChild;
 pub(super) use reselect::ChildRequest;
 
-/// The children an event owns. Only `current` projects its state onto the
-/// parent. A retiring child was told to stop and finishes its fade alone; the
+/// The children an event owns. Unless the event keeps its own timeline, `current`
+/// projects its state onto it. A retiring child was told to stop and finishes its fade alone; the
 /// parent ends only after the last one is gone. A layer child follows the
 /// parent's controls for as long as it plays, beside the parent's own voices.
 pub(super) struct ChildSet {
@@ -70,6 +70,9 @@ pub(super) struct NestedState {
     /// Fade of the first voice this event starts, in place of its own `fade_in`,
     /// when its parent brings it in through a crossfade.
     pub entry_fade: Option<Fade>,
+    /// Seconds by which the entry after the current one overlaps the clip of a
+    /// continuous sequence.
+    pub entry_overlap: f32,
     pub _reference_storage: Option<crate::memory::MemoryReservation>,
 }
 
@@ -260,6 +263,7 @@ impl AudioEvents {
     pub(super) fn finish_parent(&mut self, id: AudioEventId, instance: &mut EventInstance) {
         instance.nested.selection = Default::default();
         instance.nested.pending_layers.clear();
+        instance.nested.entry_fade = None;
         self.finish_instance(id, instance);
     }
 
@@ -283,7 +287,7 @@ impl AudioEvents {
 
     /// Hand a child the parent's controls, with `volume` and `playback_rate` as
     /// what the child inherits for them.
-    fn project_onto(
+    pub(super) fn project_onto(
         &mut self,
         instance: &EventInstance,
         child_id: AudioEventId,
@@ -324,7 +328,7 @@ impl AudioEvents {
         self.reap_retiring_children(instance);
         if instance.definition.instrument.timeline_follows_output() {
             // The event keeps its own timeline and ends in its own tick.
-            self.reap_layer_children(instance);
+            self.reap_independent_children(instance);
             return;
         }
         if let Some(child_id) = instance.nested.children.current {

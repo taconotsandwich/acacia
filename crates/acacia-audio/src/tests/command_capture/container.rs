@@ -39,17 +39,21 @@ impl Session {
         }
     }
 
-    fn leaf(&mut self, path: &str, amplitude: f32) {
+    fn clip(&mut self, path: &str, frames: usize, amplitude: f32) {
         let clip = Handle::new(AssetId::new());
         clip.set_loading();
         clip.set_loaded(AudioClip::buffered(
-            vec![amplitude; 48_000].into(),
+            vec![amplitude; frames].into(),
             48_000,
             1,
-            48_000,
-            1.0,
+            frames as u64,
+            frames as f64 / 48_000.0,
         ));
         self.clips.insert(path.into(), clip);
+    }
+
+    fn leaf(&mut self, path: &str, amplitude: f32) {
+        self.clip(path, 48_000, amplitude);
         self.asset(path, event(Instrument::Single { clip: path.into() }));
     }
 
@@ -220,6 +224,49 @@ fn replay_of_a_nested_blend_matches_the_live_render() {
     let blend = 0.375 * std::f32::consts::FRAC_1_SQRT_2;
     assert!((expected[0] - blend).abs() < 1e-5);
     assert_eq!(expected[expected.len() - 2], 0.0);
+    assert_eq!(replay(log.clone(), &[1, 17, 200]), expected);
+    assert_eq!(replay(log, &[1024]), expected);
+}
+
+/// Entries start and fade out on samples the main thread chose ahead of time, so
+/// a replay in any block size lands on the same samples.
+#[test]
+fn replay_of_a_crossfaded_sequence_matches_the_live_render() {
+    let mut session = Session::new();
+    session.clip("first", 4_800, 0.5);
+    session.clip("second", 4_800, 0.25);
+    let capture = session
+        .run
+        .audio
+        .capture_commands(Default::default())
+        .unwrap();
+    let root = session
+        .events
+        .create(Arc::new(event(Instrument::Multi {
+            clips: vec!["first".into(), "second".into()],
+            selection: SelectionMode::Sequential,
+            events: Vec::new(),
+            sequence: Some(SequenceSettings {
+                mode: SequenceMode::Continuous,
+                loop_count: 2,
+                item_crossfade: Fade::linear(0.025),
+            }),
+        })))
+        .unwrap();
+    session.events.start(root, Quantization::Immediate).unwrap();
+    for _ in 0..256 {
+        session.tick();
+        session.run.render(64);
+    }
+    capture.stop();
+    let log = capture.snapshot();
+    assert_eq!(log.status.unavailable, 0);
+    assert_eq!(session.events.state(root), EventState::Stopped);
+    let expected = std::mem::take(&mut session.run.samples);
+    assert!((expected[0] - 0.5 * std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-5);
+    // 4,800 frames less the 1,200 frame overlap per item, then the last clip's end.
+    assert!(expected[2 * (3 * 3_600 + 4_800 - 1)] != 0.0);
+    assert_eq!(expected[2 * (3 * 3_600 + 4_800)], 0.0);
     assert_eq!(replay(log.clone(), &[1, 17, 200]), expected);
     assert_eq!(replay(log, &[1024]), expected);
 }

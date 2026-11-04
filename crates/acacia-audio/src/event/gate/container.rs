@@ -3,10 +3,11 @@ use crate::AudioError;
 use crate::event::{AudioEventDefinition, AutomationTarget, Instrument};
 
 pub(in crate::event) fn check(definition: &AudioEventDefinition) -> Result<(), AudioError> {
+    // An entry plays once, and its length places the next one.
+    if definition.instrument.is_continuous_sequence() && definition.timeline.loop_region.is_some() {
+        return Err(unsupported("loop region on a continuous sequence"));
+    }
     match &definition.instrument {
-        Instrument::Multi {
-            sequence: Some(_), ..
-        } => return Err(unsupported("sequence settings")),
         Instrument::Layered { layers } => {
             if layers.iter().any(|layer| layer.crossfade.is_some()) {
                 return Err(unsupported("layer crossfade"));

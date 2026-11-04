@@ -2,8 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use super::parameter::{BuiltinParameter, ParameterDefinition};
 use super::{
-    DialogueEvent, LayerCrossfade, MusicPlaylist, MusicSwitchContainer, SequenceSettings,
-    SwitchContainer,
+    DialogueEvent, LayerCrossfade, MusicPlaylist, MusicSwitchContainer, SequenceMode,
+    SequenceSettings, SwitchContainer,
 };
 use crate::error::AudioError;
 
@@ -191,14 +191,29 @@ impl Instrument {
         }
     }
 
+    /// Whether one start plays through a whole list of entries.
+    pub(super) fn is_continuous_sequence(&self) -> bool {
+        matches!(
+            self,
+            Self::Multi {
+                sequence: Some(SequenceSettings {
+                    mode: SequenceMode::Continuous,
+                    ..
+                }),
+                ..
+            }
+        )
+    }
+
     /// Whether the event timeline can jump to a requested position.
     pub(super) fn has_seekable_timeline(&self) -> bool {
         match self {
             // A jump moves voices. It cannot reach into a layer's child.
             Self::Layered { layers } => layers.iter().all(|layer| layer.event.is_none()),
+            // Where each entry starts follows from the lengths before it.
+            Self::Multi { .. } => !self.is_continuous_sequence(),
             Self::Nested { .. }
             | Self::Single { .. }
-            | Self::Multi { .. }
             | Self::Programmer { .. }
             | Self::Switch(_)
             | Self::Playlist(_)
@@ -212,7 +227,7 @@ impl Instrument {
     pub(super) fn has_clip_timeline(&self) -> bool {
         match self {
             Self::Layered { layers } => layers.iter().all(|layer| layer.event.is_none()),
-            Self::Multi { events, .. } => events.is_empty(),
+            Self::Multi { events, .. } => events.is_empty() && !self.is_continuous_sequence(),
             Self::Single { .. } | Self::Programmer { .. } => true,
             Self::Command { .. }
             | Self::Snapshot { .. }
@@ -230,11 +245,11 @@ impl Instrument {
     pub(super) fn timeline_follows_output(&self) -> bool {
         match self {
             Self::Layered { .. } | Self::Scatterer { .. } => true,
+            Self::Multi { .. } => self.is_continuous_sequence(),
             Self::Command { .. }
             | Self::Snapshot { .. }
             | Self::Nested { .. }
             | Self::Single { .. }
-            | Self::Multi { .. }
             | Self::Programmer { .. }
             | Self::Switch(_)
             | Self::Playlist(_)

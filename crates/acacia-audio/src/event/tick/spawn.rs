@@ -85,19 +85,35 @@ impl AudioEvents {
         markers: bool,
     ) -> Result<(), AudioError> {
         let start = instance.scheduled_start(tick.audio, tick.beat)?;
+        let rate = f64::from(tick.beat.sample_rate());
+        let at = start.offset_frames((instance.next_spawn * rate) as u64);
+        self.spawn_voice_at(instance, tick, controls, clip, markers, at)?;
+        instance.start_at = Some(start);
+        Ok(())
+    }
+
+    /// Start one voice of `clip` at `at`.
+    pub(super) fn spawn_voice_at(
+        &mut self,
+        instance: &mut EventInstance,
+        tick: &mut EventTick<'_>,
+        controls: &VoiceControls,
+        clip: &AudioClip,
+        markers: bool,
+        at: crate::ScheduledTime,
+    ) -> Result<(), AudioError> {
         let bus = tick
             .mixer
             .find_bus(instance.bus())
             .ok_or_else(|| AudioError::InvalidBus(instance.bus().to_owned()))?;
         let storage = instance.voices.prepare_growth(1, &self.memory)?;
-        let rate = f64::from(tick.beat.sample_rate());
         let options = EventVoiceOptions {
             time_stretch: controls.time_stretch,
             bus,
             volume: controls.volume,
             playback_rate: controls.playback_rate,
             seconds: instance.seek.unwrap_or(0.0),
-            at: start.offset_frames((instance.next_spawn * rate) as u64),
+            at,
             fade: instance.entry_fade(),
         }
         .build(
@@ -134,7 +150,6 @@ impl AudioEvents {
             placement: options.placement,
             offset: instance.pending_offset,
         });
-        instance.start_at = Some(start);
         instance.nested.entry_fade = None;
         instance.requested_start = None;
         instance.seek = None;

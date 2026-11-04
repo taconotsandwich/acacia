@@ -5,7 +5,8 @@ use crate::{AudioError, Fade};
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SequenceMode {
-    /// Each start plays the next entry and finishes with it.
+    /// Each start plays the next entry and finishes with it. The list wraps at
+    /// its end.
     #[default]
     Step,
     /// One start plays through the entries in order.
@@ -17,8 +18,10 @@ pub enum SequenceMode {
 #[serde(default)]
 pub struct SequenceSettings {
     pub mode: SequenceMode,
-    /// Passes through the list. Zero loops until stopped.
+    /// Passes through the list in one continuous start. Zero loops until stopped.
     pub loop_count: u32,
+    /// How one clip of a continuous start hands over to the next entry. It lasts
+    /// at most half of the outgoing clip.
     pub item_crossfade: Fade,
 }
 
