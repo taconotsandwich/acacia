@@ -134,8 +134,13 @@ public static class AudioSettingsDataValues
     private static readonly string[] Crossovers = ["low_crossover_hz", "high_crossover_hz"];
     private static readonly string[] BandNames = ["upper_threshold_db", "upper_ratio", "lower_threshold_db",
         "lower_ratio", "attack_ms", "release_ms", "gain_db"];
+    /// <summary>The native keys put an underscore before each digit, which the naming policy does not.</summary>
+    private static readonly string[] HarmonizerNames = ["voice_1_semitones", "voice_1_level", "voice_2_semitones",
+        "voice_2_level", "mix"];
     private const int Bands = 3;
     private const string Lookahead = "lookahead_ms";
+    private const string TopCrossover = "top_crossover_hz";
+    private const string TopBand = "top_band";
 
     public static AudioBackend ReadBackend(object node)
     {
@@ -207,6 +212,8 @@ public static class AudioSettingsDataValues
             ReadBands(TreeReader.ArrayOf(bands), parameters);
         if (kind == AudioEffectType.MultibandDynamics && fields.TryGetValue(Lookahead, out object? lookahead))
             parameters.Add(new((int)AudioMultibandDynamicsParam.LookaheadMs, Parameter(lookahead, Lookahead)));
+        if (kind == AudioEffectType.MultibandDynamics)
+            ReadTop(fields, parameters);
         string? impulse = null;
         if (kind == AudioEffectType.ConvolutionReverb)
         {
@@ -231,11 +238,29 @@ public static class AudioSettingsDataValues
         int bandParameters = effect.Type == AudioEffectType.MultibandDynamics ? Bands * BandNames.Length : 0;
         var fields = new Dictionary<string, object> { ["type"] = effect.Type.ToString() };
         Dictionary<string, object>[]? bands = null;
+        Dictionary<string, object>? top = null;
+        bool topOn = false;
         foreach (AudioEffectParameter parameter in effect.Parameters ?? [])
         {
             if (effect.Type == AudioEffectType.MultibandDynamics && parameter.Index == (int)AudioMultibandDynamicsParam.LookaheadMs)
             {
                 fields[Lookahead] = TreeWriter.Of(Number(parameter));
+                continue;
+            }
+            if (effect.Type == AudioEffectType.MultibandDynamics && parameter.Index >= (int)AudioMultibandDynamicsParam.TopCrossoverHz)
+            {
+                int topIndex = parameter.Index - (int)AudioMultibandDynamicsParam.TopUpperThresholdDb;
+                if (parameter.Index == (int)AudioMultibandDynamicsParam.TopCrossoverHz)
+                    fields[TopCrossover] = TreeWriter.Of(Number(parameter));
+                else if (parameter.Index == (int)AudioMultibandDynamicsParam.TopMix)
+                    topOn = Number(parameter) > 0f;
+                else if (topIndex < BandNames.Length)
+                {
+                    top ??= new();
+                    top[BandNames[topIndex]] = TreeWriter.Of(Number(parameter));
+                }
+                else
+                    throw new FormatException($"Parameter {parameter.Index} is not a {effect.Type} parameter.");
                 continue;
             }
             int band = parameter.Index - names.Length;
@@ -251,6 +276,8 @@ public static class AudioSettingsDataValues
         }
         if (bands != null)
             fields["bands"] = bands.ToList<object>();
+        if (topOn)
+            fields[TopBand] = top ?? new Dictionary<string, object>();
         if (effect.ImpulseResponse != null)
             fields["ir"] = effect.ImpulseResponse;
         if (effect.Sidechain is { } sidechain)
@@ -272,6 +299,25 @@ public static class AudioSettingsDataValues
                     parameters.Add(new(Crossovers.Length + band * BandNames.Length + index, Parameter(value, BandNames[index])));
             }
         }
+    }
+
+    /// <summary>
+    /// A multiband effect's top crossover and fourth band. A <c>top_band</c> table turns the band on,
+    /// even when empty, as it does natively.
+    /// </summary>
+    private static void ReadTop(Dictionary<string, object> fields, List<AudioEffectParameter> parameters)
+    {
+        if (fields.TryGetValue(TopCrossover, out object? crossover))
+            parameters.Add(new((int)AudioMultibandDynamicsParam.TopCrossoverHz, Parameter(crossover, TopCrossover)));
+        if (!fields.TryGetValue(TopBand, out object? top))
+            return;
+        Dictionary<string, object> band = TreeReader.TableOf(top);
+        for (int index = 0; index < BandNames.Length; index++)
+        {
+            if (band.TryGetValue(BandNames[index], out object? value))
+                parameters.Add(new((int)AudioMultibandDynamicsParam.TopUpperThresholdDb + index, Parameter(value, BandNames[index])));
+        }
+        parameters.Add(new((int)AudioMultibandDynamicsParam.TopMix, 1f));
     }
 
     private static float Number(AudioEffectParameter parameter) =>
@@ -300,7 +346,8 @@ public static class AudioSettingsDataValues
 
     /// <summary>
     /// The settings keys of an effect's parameters, in parameter order; a multiband effect's
-    /// band parameters follow its crossovers in the band tables and its lookahead follows the bands. Null for a custom effect.
+    /// band parameters follow its crossovers in the band tables, its lookahead follows the bands and its top crossover
+    /// and top band follow the lookahead. Null for a custom effect.
     /// </summary>
     private static string[]? ParameterNames(AudioEffectType kind) => kind switch
     {
@@ -329,6 +376,7 @@ public static class AudioSettingsDataValues
         AudioEffectType.PitchShift => Names<AudioPitchShiftParam>(),
         AudioEffectType.Normalize => Names<AudioNormalizeParam>(),
         AudioEffectType.MultibandDynamics => Crossovers,
+        AudioEffectType.Harmonizer => HarmonizerNames,
         _ => null,
     };
 

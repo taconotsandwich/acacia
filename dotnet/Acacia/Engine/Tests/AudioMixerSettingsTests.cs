@@ -235,6 +235,116 @@ public sealed class AudioMixerSettingsTests : IDisposable
         }, effect.Parameters);
     }
 
+    [Fact]
+    public void MultibandConfigurationMapsTheTopBandToTheRuntimeParameters()
+    {
+        Load("""
+            type = "AudioMixerSettings"
+            [[master.effects]]
+            type = "MultibandDynamics"
+            top_crossover_hz = 7000.0
+            [master.effects.top_band]
+            upper_threshold_db = -18.0
+            upper_ratio = 3.0
+            lower_threshold_db = -50.0
+            lower_ratio = 0.5
+            attack_ms = 2.0
+            release_ms = 40.0
+            gain_db = 1.5
+            """);
+        var effect = Assert.Single(ProjectSettings.Get<AudioMixerSettings>().master.effects);
+        Assert.Equal(new[] {
+            new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopCrossoverHz, 7000f),
+            new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopUpperThresholdDb, -18f),
+            new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopUpperRatio, 3f),
+            new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopLowerThresholdDb, -50f),
+            new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopLowerRatio, 0.5f),
+            new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopAttackMs, 2f),
+            new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopReleaseMs, 40f),
+            new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopGainDb, 1.5f),
+            new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopMix, 1f),
+        }, effect.Parameters);
+    }
+
+    [Fact]
+    public void AnEmptyTopBandStillTurnsTheBandOn()
+    {
+        Load("""
+            type = "AudioMixerSettings"
+            [[master.effects]]
+            type = "MultibandDynamics"
+            [master.effects.top_band]
+            """);
+        var effect = Assert.Single(ProjectSettings.Get<AudioMixerSettings>().master.effects);
+        Assert.Equal(new[] {
+            new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopMix, 1f),
+        }, effect.Parameters);
+    }
+
+    [Fact]
+    public void MultibandConfigurationWithoutATopBandLeavesItUnset()
+    {
+        Load("""
+            type = "AudioMixerSettings"
+            [[master.effects]]
+            type = "MultibandDynamics"
+            low_crossover_hz = 200.0
+            """);
+        var effect = Assert.Single(ProjectSettings.Get<AudioMixerSettings>().master.effects);
+        Assert.Equal(new[] {
+            new AudioEffectParameter((int)AudioMultibandDynamicsParam.LowCrossoverHz, 200f),
+        }, effect.Parameters);
+    }
+
+    [Fact]
+    public void HarmonizerConfigurationMapsItsVoicesToTheRuntimeParameters()
+    {
+        Load("""
+            type = "AudioMixerSettings"
+            [[master.effects]]
+            type = "Harmonizer"
+            voice_1_semitones = 7.0
+            voice_1_level = 0.75
+            voice_2_semitones = -5.0
+            voice_2_level = 0.25
+            mix = 0.5
+            """);
+        var effect = Assert.Single(ProjectSettings.Get<AudioMixerSettings>().master.effects);
+        Assert.Equal(AudioEffectType.Harmonizer, effect.Type);
+        Assert.Equal(new[] {
+            new AudioEffectParameter((int)AudioHarmonizerParam.Voice1Semitones, 7f),
+            new AudioEffectParameter((int)AudioHarmonizerParam.Voice1Level, 0.75f),
+            new AudioEffectParameter((int)AudioHarmonizerParam.Voice2Semitones, -5f),
+            new AudioEffectParameter((int)AudioHarmonizerParam.Voice2Level, 0.25f),
+            new AudioEffectParameter((int)AudioHarmonizerParam.Mix, 0.5f),
+        }, effect.Parameters);
+    }
+
+    [Fact]
+    public void EqConfigurationMapsTheSubAndAirBandsToTheRuntimeParameters()
+    {
+        Load("""
+            type = "AudioMixerSettings"
+            [[master.effects]]
+            type = "Eq"
+            sub_frequency = 45.0
+            sub_q = 1.2
+            sub_gain_db = 3.0
+            air_frequency = 15000.0
+            air_q = 0.8
+            air_gain_db = -2.0
+            """);
+        var effect = Assert.Single(ProjectSettings.Get<AudioMixerSettings>().master.effects);
+        Assert.Equal(new[] {
+            new AudioEffectParameter((int)AudioEqParam.SubFrequency, 45f),
+            new AudioEffectParameter((int)AudioEqParam.SubQ, 1.2f),
+            new AudioEffectParameter((int)AudioEqParam.SubGainDb, 3f),
+            new AudioEffectParameter((int)AudioEqParam.AirFrequency, 15000f),
+            new AudioEffectParameter((int)AudioEqParam.AirQ, 0.8f),
+            new AudioEffectParameter((int)AudioEqParam.AirGainDb, -2f),
+        }, effect.Parameters);
+    }
+
     [Theory]
     [InlineData("type = \"ConvolutionReverb\"")]
     [InlineData("type = \"Custom\"")]
@@ -245,6 +355,11 @@ public sealed class AudioMixerSettingsTests : IDisposable
     [InlineData("type = \"MultibandDynamics\"\nsidechain = 4294967296")]
     [InlineData("type = \"MultibandDynamics\"\nsidechain = 0.5")]
     [InlineData("type = \"MultibandDynamics\"\n[[master.effects.bands]]\ngain_db = 0.0")]
+    [InlineData("type = \"MultibandDynamics\"\ntop_crossover_hz = \"high\"")]
+    [InlineData("type = \"MultibandDynamics\"\ntop_band = 3")]
+    [InlineData("type = \"MultibandDynamics\"\n[master.effects.top_band]\ngain_db = \"loud\"")]
+    [InlineData("type = \"Harmonizer\"\nvoice_1_level = \"loud\"")]
+    [InlineData("type = \"Harmonizer\"\nvoice_2_semitones = 1.0e40")]
     public void InvalidEffectReloadPreservesTheOriginalGraph(string effectFields)
     {
         Load("""
