@@ -57,6 +57,24 @@ public sealed class TweenAllocationTests(ITestOutputHelper output)
                     gc_scope = "whole measured loop including retirement", native_allocations = "measured separately"
                 }));
             }
+            var position = TweenTargets.LocalPosition3D(entity);
+            var oneShotSamples = new double[512];
+            long oneShotBytes = 0;
+            for (int i = 0; i < oneShotSamples.Length; i++)
+            {
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                long start = Stopwatch.GetTimestamp();
+                var handle = Tween.To(position, Vector3.One, 1);
+                oneShotSamples[i] = Stopwatch.GetElapsedTime(start).TotalNanoseconds;
+                oneShotBytes += GC.GetAllocatedBytesForCurrentThread() - before;
+                Retire(handle);
+            }
+            Array.Sort(oneShotSamples);
+            output.WriteLine(System.Text.Json.JsonSerializer.Serialize(new {
+                @case = "managed.play.oneshot.1", samples = oneShotSamples.Length,
+                p50_ns = oneShotSamples[256], p95_ns = oneShotSamples[486], p99_ns = oneShotSamples[506],
+                managed_bytes = oneShotBytes / oneShotSamples.Length
+            }));
             var completed = TweenClip.Delay(1).Append(TweenClip.Callback(static () => {}))
                 .With(new() { Clock = TweenClock.Manual });
             var deliverySamples = new double[128];

@@ -100,6 +100,24 @@ fn playback_costs() {
             );
         }
     }
+    report(
+        "native.play.oneshot.1",
+        || {
+            let (mut world, entity) = world();
+            for _ in 0..16 {
+                movement(entity, Default::default())
+                    .play(&mut world)
+                    .unwrap()
+                    .kill(&mut world)
+                    .unwrap();
+                TweenPlugin::drain_callbacks(&mut world);
+            }
+            (world, entity)
+        },
+        |(world, entity)| {
+            std::hint::black_box(movement(*entity, Default::default()).play(world).unwrap());
+        },
+    );
     for count in [32, 256, 2048] {
         for mode in [
             "active-replace",
@@ -112,6 +130,7 @@ fn playback_costs() {
             "delayed",
             "mixed",
             "steady",
+            "frame",
             "delivery",
         ] {
             report(
@@ -220,7 +239,7 @@ fn playback_costs() {
                             }
                         }
                     }
-                    if matches!(mode, "steady" | "delivery") {
+                    if matches!(mode, "steady" | "frame" | "delivery") {
                         advance(&mut world, 0.);
                     }
                     world
@@ -228,7 +247,9 @@ fn playback_costs() {
                 |world| {
                     if mode == "delivery" {
                         assert!(TweenPlugin::drain_callbacks(world).failures.is_empty());
-                    } else if mode == "mixed" {
+                    } else if matches!(mode, "mixed" | "frame") {
+                        // A scheduled frame steps both clocks in every phase, whichever
+                        // domains actually hold playbacks.
                         for phase in [
                             TweenUpdatePhase::Update,
                             TweenUpdatePhase::FixedUpdate,
