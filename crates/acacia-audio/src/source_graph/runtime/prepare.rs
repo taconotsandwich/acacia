@@ -396,5 +396,8 @@ fn node_state(
             }
         }
         Kind::Wind { options } => NodeState::Wind(super::super::wind::Wind::new(*options, rate)),
+        Kind::Modal { options } => {
+            NodeState::Modal(super::super::modal::Modal::new(options, rate, memory)?)
+        }
     })
 }

@@ -107,6 +107,9 @@ impl SourceGraphNodeKind {
             Self::Wind { .. } => {
                 vec![pin("speed", Float, false), pin("intensity", Float, false)]
             }
+            Self::Modal { .. } => {
+                vec![pin("strike", Trigger, true), pin("velocity", Float, false)]
+            }
         }
     }
 
@@ -147,6 +150,10 @@ impl SourceGraphNodeKind {
                 false,
             )],
             Self::Wind { .. } => vec![pin("audio", Audio { channels: 1 }, false)],
+            Self::Modal { .. } => vec![
+                pin("audio", Audio { channels: 1 }, false),
+                pin("finished", Trigger, false),
+            ],
             Self::Math { .. } => vec![pin("out", Float, false)],
             Self::Greater => vec![pin("out", Boolean, false)],
             Self::OnStart

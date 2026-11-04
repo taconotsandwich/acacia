@@ -6,6 +6,8 @@ mod assets;
 pub mod authoring;
 mod composition;
 pub use composition::{GraphComposition, GraphPreset};
+mod modal;
+pub use modal::{MAX_MODAL_MODES, ModalMaterial, ModalMode, ModalOptions};
 mod pins;
 mod playback;
 mod replacement;
@@ -144,6 +146,10 @@ pub enum SourceGraphNodeKind {
     /// Band-passed noise whose center and level follow a speed value pin.
     Wind {
         options: WindOptions,
+    },
+    /// A bank of decaying modes that a trigger strikes.
+    Modal {
+        options: ModalOptions,
     },
 }
 

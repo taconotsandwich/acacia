@@ -74,13 +74,14 @@ fn every_runtime_node_has_a_descriptor() {
         "trigger_gate",
         "sample_hold",
         "wind",
+        "modal",
     ] {
         assert!(
             kinds.contains(&Keys::node(kind)),
             "{kind} has no descriptor"
         );
     }
-    assert_eq!(kinds.len(), 19);
+    assert_eq!(kinds.len(), 20);
 }
 
 #[test]

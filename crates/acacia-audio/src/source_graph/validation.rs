@@ -349,6 +349,11 @@ fn validate_kind(id: u32, kind: &SourceGraphNodeKind) -> Result<(), GraphError> 
                 return Err(fail(field, message));
             }
         }
+        Kind::Modal { options } => {
+            if let Some((field, message)) = options.problem() {
+                return Err(fail(field, message));
+            }
+        }
         _ => {}
     }
     match kind {

@@ -66,6 +66,9 @@ fn kind_bytes(kind: &SourceGraphNodeKind) -> u64 {
                         .fold(0u64, u64::saturating_add),
                 )
         }
+        SourceGraphNodeKind::Modal { options } => {
+            array::<crate::source_graph::ModalMode>(options.modes.len() as u64)
+        }
         _ => 0,
     }
 }
@@ -81,7 +84,8 @@ fn pin_counts(kind: &SourceGraphNodeKind) -> (u64, u64) {
         | K::Interval { .. }
         | K::TriggerGate
         | K::SampleHold { .. }
-        | K::Wind { .. } => 2,
+        | K::Wind { .. }
+        | K::Modal { .. } => 2,
         K::Clip { .. } | K::Select { .. } => 3,
         K::Granular { .. } => 5,
         K::Effect { effect, .. } => {
@@ -95,7 +99,7 @@ fn pin_counts(kind: &SourceGraphNodeKind) -> (u64, u64) {
     };
     let outputs = if matches!(
         kind,
-        K::Oscillator { .. } | K::Clip { .. } | K::Granular { .. }
+        K::Oscillator { .. } | K::Clip { .. } | K::Granular { .. } | K::Modal { .. }
     ) {
         2
     } else {

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use acacia_graph::{GraphMapValue, GraphValue, NodeKindDescriptor, PropertyDescriptor};
 
 use super::{Keys, choice, count, flag, float, key_ref, node_kind, optional, ports, required};
-use crate::source_graph::WindOptions;
+use crate::source_graph::{ModalOptions, WindOptions};
 use crate::{GranularOptions, GraphMath, OscillatorOptions, Waveform};
 
 const SIGNALS: [(&str, &str); 5] = [
@@ -28,6 +28,12 @@ const ENVELOPES: [(&str, &str); 4] = [
     ("acacia.audio.envelope.triangle", "Triangle"),
     ("acacia.audio.envelope.sine", "Sine"),
     ("acacia.audio.envelope.trapezoid", "Trapezoid"),
+];
+const MATERIALS: [(&str, &str); 4] = [
+    ("acacia.audio.material.metal", "Metal"),
+    ("acacia.audio.material.wood", "Wood"),
+    ("acacia.audio.material.glass", "Glass"),
+    ("acacia.audio.material.stone", "Stone"),
 ];
 const MATH_OPERATIONS: [(&str, &str); 6] = [
     ("acacia.audio.math.add", "Add"),
@@ -172,6 +178,22 @@ fn wind_properties() -> Vec<PropertyDescriptor> {
     properties
 }
 
+/// A list of `options.modes` tables, each holding `frequency`, `decay` and
+/// `gain`, replaces the material when it has any.
+fn modal_properties() -> Vec<PropertyDescriptor> {
+    let defaults = ModalOptions::default();
+    vec![
+        choice("options.material", "Material", &MATERIALS, MATERIALS[0].0),
+        optional(
+            "options.fundamental_hz",
+            "Fundamental",
+            Keys::TYPE_FLOAT,
+            float(defaults.fundamental_hz),
+        ),
+        optional("options.modes", "Modes", Keys::TYPE_MODES, None),
+    ]
+}
+
 /// The effect a new node holds: unity gain. An effect property is a table in
 /// the runtime `EffectPreset` form, with any impulse response an asset value.
 fn default_effect() -> GraphValue {
@@ -255,6 +277,17 @@ pub(super) fn node_kinds() -> Vec<NodeKindDescriptor> {
                 .optional("intensity", "Intensity", Keys::TYPE_FLOAT)
                 .output("audio", "Audio", Keys::TYPE_AUDIO),
             wind_properties(),
+        ),
+        node_kind(
+            "modal",
+            "Modal Impact",
+            "Sources",
+            ports("modal")
+                .required("strike", "Strike", Keys::TYPE_TRIGGER)
+                .optional("velocity", "Velocity", Keys::TYPE_FLOAT)
+                .output("audio", "Audio", Keys::TYPE_AUDIO)
+                .output("finished", "Finished", Keys::TYPE_TRIGGER),
+            modal_properties(),
         ),
         node_kind(
             "clip",

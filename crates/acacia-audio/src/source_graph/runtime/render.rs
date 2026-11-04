@@ -278,6 +278,14 @@ fn execute(
             let (speed, intensity) = (float(0, options.speed), float(1, options.intensity));
             Sample::from_audio(&[wind.sample(speed, intensity, playback_rate, draining)])
         }
+        NodeState::Modal(modal) => {
+            if !draining && trigger(0) {
+                modal.strike(float(1, 1.0));
+            }
+            let (value, ended) = modal.sample(playback_rate);
+            finished = Sample::Trigger(ended);
+            Sample::from_audio(&[value])
+        }
     };
     (value, finished, underruns)
 }

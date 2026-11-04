@@ -117,6 +117,7 @@ enum NodeState {
         _storage: MemoryReservation,
     },
     Wind(super::wind::Wind),
+    Modal(Box<super::modal::Modal>),
 }
 
 /// All buffers and processors are constructed off the render thread. Every

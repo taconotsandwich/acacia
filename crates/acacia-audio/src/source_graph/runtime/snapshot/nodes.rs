@@ -1,8 +1,9 @@
 use super::*;
 use crate::command_capture::processor_snapshot::{BorrowedSampleBits, BorrowedSnapshot};
+use crate::source_graph::modal::ModeState;
 
 #[derive(Serialize, Deserialize)]
-pub(super) enum SavedNode<A = Vec<u32>> {
+pub(super) enum SavedNode<A = Vec<u32>, M = Vec<ModeState>> {
     Stateless,
     Oscillator {
         options: crate::OscillatorOptions,
@@ -23,9 +24,13 @@ pub(super) enum SavedNode<A = Vec<u32>> {
     Interval(f64),
     SampleHold(values::SavedSample<A>),
     Wind(crate::source_graph::wind::WindState),
+    Modal {
+        ringing: bool,
+        modes: M,
+    },
 }
 
-impl<'a> SavedNode<BorrowedSampleBits<'a>> {
+impl<'a> SavedNode<BorrowedSampleBits<'a>, &'a [ModeState]> {
     fn capture(node: &'a NodeState) -> Result<Self, DspSnapshotError> {
         Ok(match node {
             NodeState::Oscillator { source, .. } => Self::Oscillator {
@@ -51,6 +56,10 @@ impl<'a> SavedNode<BorrowedSampleBits<'a>> {
                 Self::SampleHold(values::SavedSample::capture(value))
             }
             NodeState::Wind(wind) => Self::Wind(wind.state()),
+            NodeState::Modal(modal) => Self::Modal {
+                ringing: modal.ringing(),
+                modes: modal.states(),
+            },
             _ => Self::Stateless,
         })
     }
@@ -147,6 +156,9 @@ impl SavedNode {
                 **target = value.prepare(target)?
             }
             (Self::Wind(state), NodeState::Wind(wind)) => wind.restore(state)?,
+            (Self::Modal { ringing, modes }, NodeState::Modal(modal)) => {
+                modal.restore(&modes, ringing)?
+            }
             (
                 Self::Stateless,
                 NodeState::Input(_)

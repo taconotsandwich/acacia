@@ -29,6 +29,7 @@ impl AudioGraphDescriptorKeys {
     pub const TYPE_ASSET: &'static str = "acacia.audio.type.asset";
     pub const TYPE_CHOICE: &'static str = "acacia.audio.type.choice";
     pub const TYPE_EFFECT: &'static str = "acacia.audio.type.effect";
+    pub const TYPE_MODES: &'static str = "acacia.audio.type.modes";
 
     pub const NODE_PREFIX: &'static str = "acacia.audio.node.";
     pub const PORT_PREFIX: &'static str = "acacia.audio.port.";
