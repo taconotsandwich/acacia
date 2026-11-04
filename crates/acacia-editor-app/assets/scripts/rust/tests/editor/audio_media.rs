@@ -1,7 +1,7 @@
 //! Clip audition, input, MIDI and recording in the running editor.
 
 use acacia_ui::{UiBindingValue, presentation_binding};
-use acacia_ui_api::UiBindingId;
+use acacia_ui_api::{UiBindingId, UiScrollAlignment};
 
 use crate::audio_documents::Documents;
 use crate::*;
@@ -10,6 +10,8 @@ use crate::*;
 mod audition;
 #[path = "audio_media/input.rs"]
 mod input;
+#[path = "audio_media/midi.rs"]
+mod midi;
 
 fn canvas(editor: &Documents, id: &str) -> Option<acacia_core::Entity> {
     editor
@@ -28,9 +30,25 @@ fn settle_shown(editor: &mut Documents, id: &str) -> acacia_core::Entity {
     canvas(editor, id).unwrap()
 }
 
-/// Press the button `id` with the pointer.
+/// Bring the button `id` into view, clear of the scrollbars along the edges of
+/// the page it is on, and press it with the pointer.
 fn click(editor: &mut Documents, id: &str) {
     let canvas = settle_shown(editor, id);
+    {
+        let store = editor.app.world.resource_mut::<UiDocumentStore>();
+        let document = store.get_mut(canvas).unwrap();
+        let element = document.element_handle(id).unwrap();
+        acacia_ui::try_presentation_scroll_into_view(
+            document,
+            None,
+            canvas,
+            element,
+            UiScrollAlignment::Center,
+            UiScrollAlignment::Nearest,
+        )
+        .unwrap();
+    }
+    run_until_idle(&mut editor.app);
     let center = {
         let store = editor.app.world.resource::<UiDocumentStore>();
         let document = store.get(canvas).unwrap();

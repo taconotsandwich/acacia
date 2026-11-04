@@ -17,8 +17,9 @@ use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, WindowHandle, edi
 
 use self::backend::LiveInput;
 pub use self::rig::{CaptureStatus, InputStatus, MonitorStatus};
-use self::rig::{InputCommand, InputWorker};
+use self::rig::{InputCommand, InputRig, spawn_input};
 use super::controls::{Bindings, not_a_number, number, on_click, on_field};
+use super::worker::Worker;
 use crate::document::MIXER_SETTINGS_PATH;
 use crate::mixer::MASTER_BUS;
 use crate::preview::{follow_play, preview_output};
@@ -274,7 +275,7 @@ fn project_mixer() -> Result<String, String> {
 #[derive(Default)]
 pub struct AudioInputWindow {
     gui: Option<EditorGui<Self>>,
-    worker: Option<InputWorker>,
+    worker: Option<Worker<InputRig>>,
     playing: Arc<AtomicBool>,
     play_subscription: Option<u64>,
     form: InputForm,
@@ -327,10 +328,7 @@ impl EditorWindow for AudioInputWindow {
             &mut window.form.monitor_latency
         })?;
         self.play_subscription = Some(follow_play(&self.playing)?);
-        self.worker = Some(InputWorker::spawn(
-            || Box::new(LiveInput),
-            self.playing.clone(),
-        )?);
+        self.worker = Some(spawn_input(|| Box::new(LiveInput), self.playing.clone())?);
         self.refresh();
         Ok(())
     }
@@ -354,10 +352,7 @@ impl EditorWindow for AudioInputWindow {
 
 impl AudioInputWindow {
     fn status(&self) -> InputStatus {
-        self.worker
-            .as_ref()
-            .map(InputWorker::status)
-            .unwrap_or_default()
+        self.worker.as_ref().map(Worker::status).unwrap_or_default()
     }
 
     fn send(&mut self, command: InputCommand) {

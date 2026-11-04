@@ -1,15 +1,11 @@
-//! The thread behind the Audio Input window. A device takes as long as it likes
-//! to open, so nothing here runs on the frame tick.
+//! What the Audio Input window's thread holds.
 //!
 //! The rig is one engine with the project's mixer and at most one capture. Only
 //! `InputCommand::Start` opens the microphone, and whatever ends a capture puts
 //! the engine back as it was, which closes the output device too.
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
-use std::sync::{Arc, Mutex, PoisonError};
-use std::thread;
-use std::time::Duration;
 
 use acacia_app::App;
 use acacia_audio::{
@@ -20,15 +16,9 @@ use acacia_audio::{
 };
 
 use super::backend::{InputBackend, InputCapture};
+use crate::media::worker::{Rig, Worker};
 use crate::mixer::load_mixer;
 use crate::preview::PreviewOutput;
-
-/// How often a capture is looked after.
-const TICK: Duration = Duration::from_millis(20);
-/// How often an answer about the microphone is looked for with no capture open.
-const IDLE_TICK: Duration = Duration::from_millis(100);
-/// How long closing the window waits for a device that will not close.
-const STOP_WAIT: Duration = Duration::from_secs(2);
 
 const GAME_HAS_OUTPUT: &str = "Input waits while the game plays.";
 
@@ -104,22 +94,6 @@ impl InputRig {
             capabilities: AudioInputProcessingCapabilities::default(),
             inputs: Vec::new(),
             message: String::new(),
-        }
-    }
-
-    pub(super) fn handle(&mut self, command: InputCommand) {
-        self.message.clear();
-        match command {
-            InputCommand::Refresh { mixer } => self.refresh(&mixer),
-            InputCommand::Ask => {
-                if let Err(error) = self.backend.request_permission(&mut self.app) {
-                    self.message = refusal(&error);
-                }
-            }
-            InputCommand::Start { options, output } => self.start(&options, output),
-            InputCommand::Stop => self.close(),
-            InputCommand::Monitor(options) => self.start_monitor(&options),
-            InputCommand::StopMonitor => self.stop_monitor(),
         }
     }
 
@@ -209,8 +183,47 @@ impl InputRig {
         self.monitor = None;
     }
 
-    /// Run the engine's frame, and let go of what has ended under it.
-    pub(super) fn tick(&mut self) {
+    /// Render by hand and run the frame the render asks for, for a test that
+    /// reads what comes out.
+    #[cfg(test)]
+    pub(super) fn render(&mut self, frames: usize) -> Vec<f32> {
+        let output = self
+            .app
+            .world
+            .resource::<AudioState>()
+            .render(frames)
+            .unwrap();
+        self.app.update();
+        output
+    }
+
+    #[cfg(test)]
+    pub(super) fn app(&mut self) -> &mut App {
+        &mut self.app
+    }
+}
+
+impl Rig for InputRig {
+    type Command = InputCommand;
+    type Status = InputStatus;
+
+    fn handle(&mut self, command: InputCommand) {
+        self.message.clear();
+        match command {
+            InputCommand::Refresh { mixer } => self.refresh(&mixer),
+            InputCommand::Ask => {
+                if let Err(error) = self.backend.request_permission(&mut self.app) {
+                    self.message = refusal(&error);
+                }
+            }
+            InputCommand::Start { options, output } => self.start(&options, output),
+            InputCommand::Stop => self.close(),
+            InputCommand::Monitor(options) => self.start_monitor(&options),
+            InputCommand::StopMonitor => self.stop_monitor(),
+        }
+    }
+
+    fn tick(&mut self) {
         self.app.update();
         if self.capture.is_some() && self.playing.load(Ordering::Acquire) {
             self.close();
@@ -236,7 +249,7 @@ impl InputRig {
         }
     }
 
-    pub(super) fn status(&self) -> InputStatus {
+    fn status(&self) -> InputStatus {
         let buses = self
             .app
             .world
@@ -262,27 +275,8 @@ impl InputRig {
         }
     }
 
-    fn holds_capture(&self) -> bool {
+    fn holds(&self) -> bool {
         self.capture.is_some()
-    }
-
-    /// Render by hand and run the frame the render asks for, for a test that
-    /// reads what comes out.
-    #[cfg(test)]
-    pub(super) fn render(&mut self, frames: usize) -> Vec<f32> {
-        let output = self
-            .app
-            .world
-            .resource::<AudioState>()
-            .render(frames)
-            .unwrap();
-        self.app.update();
-        output
-    }
-
-    #[cfg(test)]
-    pub(super) fn app(&mut self) -> &mut App {
-        &mut self.app
     }
 }
 
@@ -309,66 +303,12 @@ fn refusal(error: &AudioError) -> String {
     }
 }
 
-/// The running thread, from the window's side.
-pub(super) struct InputWorker {
-    commands: Option<Sender<InputCommand>>,
-    status: Arc<Mutex<InputStatus>>,
-    stopped: Receiver<()>,
-}
-
-impl InputWorker {
-    pub(super) fn spawn(
-        backend: impl FnOnce() -> Box<dyn InputBackend> + Send + 'static,
-        playing: Arc<AtomicBool>,
-    ) -> Result<Self, String> {
-        let (commands, command_rx) = mpsc::channel();
-        let (stopped_tx, stopped) = mpsc::channel::<()>();
-        let status = Arc::new(Mutex::new(InputStatus::default()));
-        let shared = status.clone();
-        thread::Builder::new()
-            .name("acacia-audio-input".to_owned())
-            .spawn(move || {
-                let _stopped = stopped_tx;
-                run(InputRig::new(backend(), playing), &command_rx, &shared);
-            })
-            .map_err(|error| format!("Could not start the audio input thread: {error}"))?;
-        Ok(Self {
-            commands: Some(commands),
-            status,
-            stopped,
-        })
-    }
-
-    pub(super) fn send(&self, command: InputCommand) {
-        if let Some(commands) = &self.commands {
-            let _ = commands.send(command);
-        }
-    }
-
-    pub(super) fn status(&self) -> InputStatus {
-        self.status
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
-    }
-}
-
-impl Drop for InputWorker {
-    fn drop(&mut self) {
-        drop(self.commands.take());
-        let _ = self.stopped.recv_timeout(STOP_WAIT);
-    }
-}
-
-fn run(mut rig: InputRig, commands: &Receiver<InputCommand>, status: &Mutex<InputStatus>) {
-    loop {
-        let wait = if rig.holds_capture() { TICK } else { IDLE_TICK };
-        match commands.recv_timeout(wait) {
-            Ok(command) => rig.handle(command),
-            Err(RecvTimeoutError::Timeout) => {}
-            Err(RecvTimeoutError::Disconnected) => return,
-        }
-        rig.tick();
-        *status.lock().unwrap_or_else(PoisonError::into_inner) = rig.status();
-    }
+/// The thread that holds a rig, for as long as the window is open.
+pub(super) fn spawn_input(
+    backend: impl FnOnce() -> Box<dyn InputBackend> + Send + 'static,
+    playing: Arc<AtomicBool>,
+) -> Result<Worker<InputRig>, String> {
+    Worker::spawn("acacia-audio-input", move || {
+        InputRig::new(backend(), playing)
+    })
 }

@@ -20,8 +20,9 @@ use acacia_audio::{
 };
 
 use super::backend::{InputBackend, InputCapture, LiveInput};
-use super::rig::{InputCommand, InputRig, InputWorker};
+use super::rig::{InputCommand, InputRig, spawn_input};
 use super::{InputForm, InputStatus, lines, next_mode};
+use crate::media::worker::Rig;
 use crate::preview::PreviewOutput;
 
 const MIXER: &str = "[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"SFX\"\nid = 2\n";
@@ -603,7 +604,7 @@ fn the_live_input_refuses_with_the_runtimes_reason() {
 #[test]
 fn the_worker_reports_the_mixer_and_stops_when_dropped() {
     let playing = Arc::new(AtomicBool::new(false));
-    let worker = InputWorker::spawn(|| Box::new(LiveInput), playing).unwrap();
+    let worker = spawn_input(|| Box::new(LiveInput), playing).unwrap();
     worker.send(InputCommand::Refresh {
         mixer: MIXER.to_owned(),
     });
