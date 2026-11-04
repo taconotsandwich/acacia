@@ -72,6 +72,17 @@ impl EditorSession {
         self.with_pose_preview(|preview| preview.then(channel, state))
     }
 
+    /// Set a parameter of the running preview, as the graph's owner would at runtime.
+    pub fn set_pose_parameter(&mut self, name: &str, text: &str) -> EditorCommandResult {
+        let Some((_, preview)) = self.preview_mut::<PoseGraphPreview>() else {
+            return pose_preview_failed("No pose preview is open.");
+        };
+        match preview.set_parameter(name, text) {
+            Ok(()) => pose_preview_done("Set the preview's parameter."),
+            Err(message) => pose_preview_failed(message),
+        }
+    }
+
     /// Evaluate the running preview `seconds` on. Without one, nothing happens.
     pub fn advance_pose_preview(&mut self, seconds: f32) {
         if let Some((_, preview)) = self.preview_mut::<PoseGraphPreview>() {
@@ -92,7 +103,7 @@ impl EditorSession {
         }
     }
 
-    fn pose_preview_source(&self) -> Option<(PathBuf, ImportTarget)> {
+    pub(super) fn pose_preview_source(&self) -> Option<(PathBuf, ImportTarget)> {
         let service = self.project_import_service().ok()?;
         Some((PathBuf::from(self.project_path()), service.target().clone()))
     }

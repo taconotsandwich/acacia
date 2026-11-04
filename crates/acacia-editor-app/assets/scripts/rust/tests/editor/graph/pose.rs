@@ -18,6 +18,8 @@ use super::*;
 
 #[path = "pose/kinds.rs"]
 mod kinds;
+#[path = "pose/layers.rs"]
+mod layers;
 #[path = "pose/preview.rs"]
 mod preview;
 

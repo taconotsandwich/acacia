@@ -104,7 +104,7 @@ impl EditorSession {
         }
     }
 
-    fn authored_list(
+    pub(in crate::session) fn authored_list(
         &self,
         node: &str,
         property: &str,

@@ -1,10 +1,14 @@
 <html><head><style>
 .pose-preview-panel { display: flex; flex-direction: column; flex-shrink: 1; min-height: 0; overflow-y: auto; gap: 4px; padding: 4px 8px; }
-#pose-preview-states { flex-shrink: 0; }
+#pose-preview-states, #pose-preview-parameters, #pose-layers { flex-shrink: 0; }
 .pose-preview-row { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; gap: 4px; min-height: 26px; }
 .pose-preview-row .flat-button { min-width: 24px; min-height: 22px; padding: 0 6px; }
 .pose-preview-state { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pose-preview-status { flex-shrink: 0; white-space: pre-wrap; color: #9a9a9a; font-size: 11px; }
+.pose-preview-row input { min-width: 40px; flex-basis: 0; flex-grow: 1; }
+.pose-mask-bones { flex-shrink: 0; max-height: 104px; overflow-y: auto; }
+.pose-mask-bone { flex-grow: 2; flex-basis: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
+.pose-mask-bone.selected { background-color: #2b2b2b; }
 </style></head><body>
 <ui-template name="pose-preview-state">
   <div class="pose-preview-row" data-item-key="$key">
@@ -14,14 +18,47 @@
     <button id="pose-preview-reveal" class="flat-button" data-action="pose-preview-reveal" data-bind-enabled="$item.can-reveal" focusable="false">Reveal</button>
   </div>
 </ui-template>
+<ui-template name="pose-preview-parameter">
+  <div class="pose-preview-row" data-item-key="$key">
+    <label class="pose-preview-state" data-bind-text="$item.label"></label>
+    <input id="pose-preview-parameter" data-bind-value="$item.value">
+  </div>
+</ui-template>
+<ui-template name="pose-layer">
+  <div class="pose-preview-row" data-item-key="$key">
+    <label class="pose-preview-state" data-bind-text="$item.label"></label>
+    <button id="pose-layer-up" class="flat-button" data-action="pose-layer-up" data-bind-enabled="$item.can-up" focusable="false">Up</button>
+    <button id="pose-layer-down" class="flat-button" data-action="pose-layer-down" data-bind-enabled="$item.can-down" focusable="false">Down</button>
+    <button id="pose-layer-mask" class="flat-button" data-action="pose-layer-mask" data-bind-enabled="$item.can-mask" focusable="false">Mask</button>
+    <button id="pose-layer-reveal" class="flat-button" data-action="pose-layer-reveal" focusable="false">Reveal</button>
+  </div>
+</ui-template>
+<ui-template name="pose-mask-bone">
+  <div class="pose-preview-row" data-item-key="$key">
+    <button id="pose-mask-bone" class="flat-button pose-mask-bone" data-action="pose-mask-bone" data-bind-class="$item.class" focusable="false"><label data-bind-text="$item.label"></label></button>
+    <input id="pose-mask-weight" data-bind-value="$item.weight">
+    <button id="pose-mask-spread" class="flat-button" data-action="pose-mask-spread" data-bind-enabled="$item.has-children" focusable="false">Apply Below</button>
+  </div>
+</ui-template>
 <ui-component name="pose-preview-panel">
   <div id="pose-preview-panel" class="pose-preview-panel" data-bind-visible="pose-preview-offered">
+    <div class="pose-preview-row" data-bind-visible="pose-mask-open">
+      <label id="pose-mask-title" class="pose-preview-state" data-bind-text="pose-mask-title"></label>
+      <button id="pose-mask-all" class="flat-button" data-action="pose-mask-all" focusable="false">All</button>
+      <button id="pose-mask-none" class="flat-button" data-action="pose-mask-none" focusable="false">None</button>
+      <button id="pose-mask-remove" class="flat-button" data-action="pose-mask-remove" focusable="false">Remove</button>
+      <button id="pose-mask-close" class="flat-button" data-action="pose-mask-close" focusable="false">Close</button>
+    </div>
+    <label id="pose-mask-status" class="pose-preview-status" data-bind-visible="pose-mask-open" data-bind-text="pose-mask-status"></label>
+    <div id="pose-mask-bones" class="pose-mask-bones" data-bind-visible="pose-mask-open" data-items="pose-mask-bones" data-item-template="pose-mask-bone"></div>
     <div class="pose-preview-row">
       <button id="pose-preview-open" class="flat-button" data-action="pose-preview-open" data-bind-visible="pose-preview-closed" focusable="false">Preview Graph</button>
       <button id="pose-preview-close" class="flat-button" data-action="pose-preview-close" data-bind-visible="pose-preview-running" focusable="false">Close Preview</button>
     </div>
     <label id="pose-preview-status" class="pose-preview-status" data-bind-visible="pose-preview-running" data-bind-text="pose-preview-status"></label>
     <div id="pose-preview-states" data-bind-visible="pose-preview-running" data-items="pose-preview-states" data-item-template="pose-preview-state"></div>
+    <div id="pose-preview-parameters" data-bind-visible="pose-preview-running" data-items="pose-preview-parameters" data-item-template="pose-preview-parameter"></div>
+    <div id="pose-layers" data-bind-visible="pose-layers-visible" data-items="pose-layers" data-item-template="pose-layer"></div>
   </div>
 </ui-component>
 </body></html>

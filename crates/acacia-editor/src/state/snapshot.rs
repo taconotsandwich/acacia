@@ -141,6 +141,8 @@ pub struct EditorPanelSnapshot {
     /// The running preview of an animation graph's imported artifact.
     #[cfg(feature = "editor-package-acacia-animation3d")]
     pub pose_preview: Option<crate::pose_preview::PoseGraphPreviewView>,
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    pub pose_mask: Option<crate::pose_preview::PoseMaskView>,
     /// Read-only imported skeleton data, including an explicit failure when its
     /// active-target object cannot be read or validated.
     pub skeleton_inspection: Option<super::SkeletonInspectionView>,

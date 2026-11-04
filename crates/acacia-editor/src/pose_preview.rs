@@ -19,8 +19,8 @@ use acacia_animation3d::{Animator3D, AnimatorDebug3D, AnimatorDebugSnapshot, Ske
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::playback::PlaybackHandle;
 use acacia_core::{AssetId, Entity};
-use acacia_loader::AssetServer;
 use acacia_loader::development::mount_project_imports;
+use acacia_loader::{AssetServer, Handle};
 use glam::{Mat4, Vec3};
 use uuid::Uuid;
 
@@ -64,12 +64,44 @@ pub struct PosePreviewFrame {
     pub bounds_max: [f32; 3],
 }
 
+/// A parameter of the previewed graph, as its panel row shows and takes it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PoseParameterView {
+    pub name: String,
+    pub kind: &'static str,
+    pub value: String,
+}
+
+/// A bone of the skeleton a mask is edited against.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PoseMaskBone {
+    pub index: usize,
+    pub name: String,
+    pub depth: usize,
+    pub weight: f64,
+    pub has_children: bool,
+    pub selected: bool,
+}
+
+/// What the panel and viewport show of a mask being edited.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PoseMaskView {
+    pub asset_id: AssetId,
+    pub node: Uuid,
+    pub title: String,
+    pub status: String,
+    pub bones: Vec<PoseMaskBone>,
+    /// The skeleton at rest, to show the weights on while no preview runs.
+    pub rest: Option<PosePreviewFrame>,
+}
+
 /// What the panel and viewport show of a preview.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PoseGraphPreviewView {
     pub asset_id: AssetId,
     pub status: String,
     pub channels: Vec<PoseChannelView>,
+    pub parameters: Vec<PoseParameterView>,
     pub frame: Option<PosePreviewFrame>,
     /// Moves whenever `frame` does.
     pub revision: u64,
@@ -113,8 +145,11 @@ impl PoseGraphPreview {
 
     pub(crate) fn reload(&mut self, root: &Path, target: &ImportTarget) {
         match PoseRun::open(self.asset_id, root, target) {
-            Ok(run) => {
+            Ok(mut run) => {
                 self.status = "Ready.".into();
+                if let Some(previous) = self.run.take() {
+                    run.carry_on_from(previous);
+                }
                 self.run = Some(run);
                 self.advance(0.0);
             }
@@ -151,6 +186,13 @@ impl PoseGraphPreview {
         Ok(())
     }
 
+    /// Set a parameter of the running preview from what its row was given.
+    pub(crate) fn set_parameter(&mut self, name: &str, text: &str) -> Result<(), String> {
+        self.run_mut()?.set_parameter(name, text)?;
+        self.status = format!("Set {name} to {text}.");
+        Ok(())
+    }
+
     pub(crate) fn advance(&mut self, seconds: f32) {
         if let Some(run) = &mut self.run {
             run.advance(seconds);
@@ -163,6 +205,11 @@ impl PoseGraphPreview {
             asset_id: self.asset_id,
             status: self.status.clone(),
             channels: self.run.as_ref().map(PoseRun::channels).unwrap_or_default(),
+            parameters: self
+                .run
+                .as_ref()
+                .map(PoseRun::parameters)
+                .unwrap_or_default(),
             frame: self.run.as_ref().and_then(|run| run.frame.clone()),
             revision: self.revision,
         }
@@ -180,6 +227,7 @@ impl PoseGraphPreview {
 struct PoseRun {
     server: AssetServer,
     skeleton: Arc<Skeleton>,
+    handle: Handle<AnimationGraph>,
     graph: Arc<AnimationGraph>,
     animator: Animator3D,
     pose: PoseOutput,
@@ -219,7 +267,7 @@ impl PoseRun {
         let skeleton = skeleton
             .get()
             .ok_or("This graph's skeleton has no imported artifact.")?;
-        let mut animator = Animator3D::from_graph_handle(handle);
+        let mut animator = Animator3D::from_graph_handle(handle.clone());
         animator.sync_to_graph(&graph);
         Ok(Self {
             pose: PoseOutput::new(skeleton.bone_count),
@@ -228,12 +276,95 @@ impl PoseRun {
             },
             skeleton,
             server,
+            handle,
             graph,
             animator,
             debug: AnimatorDebug3D::default(),
             last: HashMap::new(),
             frame: None,
         })
+    }
+
+    /// Take over from the run a rebuild replaces, so what was asked of it stays:
+    /// an animator reloading its graph keeps its parameters and what it plays.
+    fn carry_on_from(&mut self, previous: PoseRun) {
+        let mut animator = previous.animator;
+        animator.set_graph_handle(self.handle.clone());
+        animator.sync_to_graph(&self.graph);
+        self.animator = animator;
+        self.last = previous.last;
+    }
+
+    fn parameters(&self) -> Vec<PoseParameterView> {
+        let layout = &self.graph.parameter_layout;
+        let held = &self.animator.parameters;
+        let mut rows = Vec::new();
+        let mut add =
+            |names: &HashMap<String, u16>, kind: &'static str, value: &dyn Fn(u16) -> String| {
+                rows.extend(names.iter().map(|(name, index)| PoseParameterView {
+                    name: name.clone(),
+                    kind,
+                    value: value(*index),
+                }));
+            };
+        add(&layout.float_names, "float", &|index| {
+            held.float(index).to_string()
+        });
+        add(&layout.bool_names, "bool", &|index| {
+            held.bool_val(index).to_string()
+        });
+        add(&layout.int_names, "int", &|index| {
+            held.int(index).to_string()
+        });
+        add(&layout.trigger_names, "trigger", &|index| {
+            held.trigger(index).to_string()
+        });
+        add(&layout.vec3_names, "vec3", &|index| {
+            let value = held.vec3(index);
+            format!("{} {} {}", value.x, value.y, value.z)
+        });
+        rows.sort_by(|a, b| a.name.cmp(&b.name));
+        rows
+    }
+
+    fn set_parameter(&mut self, name: &str, text: &str) -> Result<(), String> {
+        let layout = &self.graph.parameter_layout;
+        let animator = &mut self.animator;
+        let text = text.trim();
+        let wrong = |kind: &str| format!("{name} takes {kind}.");
+        let found = if layout.float_index(name).is_some() {
+            animator.set_float(layout, name, text.parse().map_err(|_| wrong("a number"))?)
+        } else if layout.bool_index(name).is_some() {
+            let value = text.parse().map_err(|_| wrong("true or false"))?;
+            animator.set_bool(layout, name, value)
+        } else if layout.int_index(name).is_some() {
+            let value = text.parse().map_err(|_| wrong("a whole number"))?;
+            animator.set_int(layout, name, value)
+        } else if layout.trigger_index(name).is_some() {
+            // A trigger clears itself when a read consumes it, so it only fires.
+            let fire: bool = text.parse().map_err(|_| wrong("true, to fire it"))?;
+            !fire || animator.set_trigger(layout, name)
+        } else if layout.vec3_index(name).is_some() {
+            let parts: Vec<f32> = text
+                .split(|c: char| c == ',' || c.is_whitespace())
+                .filter(|part| !part.is_empty())
+                .map(str::parse)
+                .collect::<Result<_, _>>()
+                .map_err(|_| wrong("three numbers"))?;
+            let [x, y, z] = parts[..] else {
+                return Err(wrong("three numbers"));
+            };
+            animator
+                .parameters
+                .set_vec3(layout, name, Vec3::new(x, y, z))
+        } else {
+            false
+        };
+        if found {
+            Ok(())
+        } else {
+            Err(format!("This graph has no parameter named {name}."))
+        }
     }
 
     fn advance(&mut self, seconds: f32) {

@@ -4,6 +4,7 @@ use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
 
+use super::pose_layers::{Drafts, PoseLayers};
 use crate::presentation::{flag, text};
 
 /// How often a running preview evaluates, in seconds. A pose is a viewport reload,
@@ -15,6 +16,8 @@ pub(super) struct PosePreview {
     /// When the running preview last evaluated.
     ticked: Option<f64>,
     running: bool,
+    parameters: Drafts,
+    layers: PoseLayers,
 }
 
 impl PosePreview {
@@ -25,6 +28,7 @@ impl PosePreview {
         snapshot: &EditorPanelSnapshot,
         collections: &mut UiCollectionRows,
     ) {
+        self.parameters.publish(commands);
         let view = snapshot.pose_preview.as_ref();
         let authored = snapshot
             .graph_editor
@@ -67,6 +71,18 @@ impl PosePreview {
             })
             .collect();
         collections.publish(commands, document, "pose-preview-states", rows);
+        let parameters = view
+            .into_iter()
+            .flat_map(|view| &view.parameters)
+            .map(|parameter| {
+                UiCollectionRow::new(parameter.name.clone())
+                    .text("label", format!("{} ({})", parameter.name, parameter.kind))
+                    .text("value", parameter.value.clone())
+            })
+            .collect();
+        collections.publish(commands, document, "pose-preview-parameters", parameters);
+        self.layers
+            .publish(commands, document, snapshot, collections);
     }
 
     pub(super) fn handle(
@@ -74,7 +90,24 @@ impl PosePreview {
         event: &UiActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
+        if let Some(result) = self.layers.handle(event, session) {
+            return Some(result);
+        }
         let id = event.authored_id().to_string();
+        if id == "pose-preview-parameter" {
+            let name = event.item_text_key()?.to_string();
+            let row = name.clone();
+            return self.parameters.follow(
+                event,
+                session,
+                move |snapshot| {
+                    let view = snapshot.pose_preview.as_ref()?;
+                    let parameter = view.parameters.iter().find(|held| held.name == row)?;
+                    Some(parameter.value.clone())
+                },
+                move |session, value| session.set_pose_parameter(&name, &value),
+            );
+        }
         if !id.starts_with("pose-preview-")
             || event.what() != (UiEventId::Command, UiEventPhase::End)
         {

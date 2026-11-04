@@ -1,6 +1,7 @@
 use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform3D;
 use acacia_editor::clip_preview::{ClipPosePreview, ClipPreviewSnapshot};
+use acacia_editor::pose_preview::PosePreviewFrame;
 use acacia_editor::state::{SkeletonPoseView, SkeletonPreviewMode};
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, UnlitMaterial};
@@ -61,7 +62,7 @@ impl ViewportRenderer {
                 .copied()
                 .zip(pose.model_matrices.iter().map(Mat4::from_cols_array))
                 .collect();
-            append_pose_markers(&mut markers, &bones, color, None, thickness);
+            append_pose_markers(&mut markers, &bones, |_| color, None, thickness);
         }
         self.show_pose_markers(markers, pose.bounds_min, pose.bounds_max, frame);
     }
@@ -96,23 +97,21 @@ impl ViewportRenderer {
     }
 
     /// Show one evaluated pose, the way a retarget preview shows its source.
-    pub fn show_pose_frame(
+    pub fn show_pose_frame(&mut self, pose: &PosePreviewFrame, frame: bool) {
+        let markers = weighted_markers(pose, &|_| 0, None);
+        self.show_pose_markers(markers, pose.bounds_min, pose.bounds_max, frame);
+    }
+
+    /// Show one pose with each bone coloured by what a mask lets through to it.
+    pub fn show_bone_weights(
         &mut self,
-        pose: &acacia_editor::pose_preview::PosePreviewFrame,
+        pose: &PosePreviewFrame,
+        weights: &[f64],
+        selected: Option<usize>,
         frame: bool,
     ) {
-        let thickness = ((Vec3::from_array(pose.bounds_max) - Vec3::from_array(pose.bounds_min))
-            .length()
-            * 0.006)
-            .max(0.001);
-        let bones: Vec<_> = pose
-            .parents
-            .iter()
-            .copied()
-            .zip(pose.model_matrices.iter().map(Mat4::from_cols_array))
-            .collect();
-        let mut markers = Vec::new();
-        append_pose_markers(&mut markers, &bones, 0, None, thickness);
+        let color = |bone: usize| weights.get(bone).map_or(0, |weight| weight_color(*weight));
+        let markers = weighted_markers(pose, &color, selected);
         self.show_pose_markers(markers, pose.bounds_min, pose.bounds_max, frame);
     }
 
@@ -199,8 +198,39 @@ fn pose_markers(
                 )
             })
             .collect();
-        append_pose_markers(&mut markers, &bones, color, selected, thickness);
+        append_pose_markers(&mut markers, &bones, |_| color, selected, thickness);
     }
+    markers
+}
+
+/// Blue where a mask keeps the layer out, green where it lets it through whole,
+/// orange in between.
+fn weight_color(weight: f64) -> usize {
+    if weight <= 0.0 {
+        0
+    } else if weight >= 1.0 {
+        4
+    } else {
+        1
+    }
+}
+
+fn weighted_markers(
+    pose: &PosePreviewFrame,
+    color: &dyn Fn(usize) -> usize,
+    selected: Option<usize>,
+) -> Vec<Marker> {
+    let thickness =
+        ((Vec3::from_array(pose.bounds_max) - Vec3::from_array(pose.bounds_min)).length() * 0.006)
+            .max(0.001);
+    let bones: Vec<_> = pose
+        .parents
+        .iter()
+        .copied()
+        .zip(pose.model_matrices.iter().map(Mat4::from_cols_array))
+        .collect();
+    let mut markers = Vec::new();
+    append_pose_markers(&mut markers, &bones, color, selected, thickness);
     markers
 }
 
@@ -223,7 +253,7 @@ fn clip_pose_markers(
         )
         .collect();
     let mut markers = Vec::new();
-    append_pose_markers(&mut markers, &bones, 0, selected, thickness);
+    append_pose_markers(&mut markers, &bones, |_| 0, selected, thickness);
     for step in facts.root_motion_trail.windows(2) {
         let (start, end) = (Vec3::from_array(step[0]), Vec3::from_array(step[1]));
         markers.extend(link(start, end, thickness, 1));
@@ -253,7 +283,7 @@ fn ik_pose_markers(pose: &acacia_editor::ik_authoring::IkPosePreview) -> Vec<Mar
         .zip(pose.frame.model_matrices.iter().map(Mat4::from_cols_array))
         .collect();
     let mut markers = Vec::new();
-    append_pose_markers(&mut markers, &bones, 0, None, thickness);
+    append_pose_markers(&mut markers, &bones, |_| 0, None, thickness);
     let cube = |position: Vec3, size: f32, color: usize| Marker {
         transform: GlobalTransform3D {
             position,
@@ -274,14 +304,14 @@ fn ik_pose_markers(pose: &acacia_editor::ik_authoring::IkPosePreview) -> Vec<Mar
 fn append_pose_markers(
     markers: &mut Vec<Marker>,
     bones: &[(Option<usize>, Mat4)],
-    color: usize,
+    color: impl Fn(usize) -> usize,
     selected: Option<usize>,
     thickness: f32,
 ) {
     for (index, (parent, matrix)) in bones.iter().enumerate() {
         let position = matrix.w_axis.truncate();
         let highlighted = selected == Some(index);
-        let color = if highlighted { 2 } else { color };
+        let color = if highlighted { 2 } else { color(index) };
         markers.push(Marker {
             transform: GlobalTransform3D {
                 position,

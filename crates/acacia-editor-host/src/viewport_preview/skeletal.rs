@@ -71,6 +71,58 @@ pub(super) fn sync(
         feature = "editor-package-acacia-rendering3d"
     ))]
     if let Some(view) = snapshot
+        .pose_mask
+        .as_ref()
+        .filter(|view| view.asset_id.to_string() == snapshot.selected_asset_id)
+    {
+        let running = snapshot
+            .pose_preview
+            .as_ref()
+            .filter(|preview| preview.asset_id == view.asset_id)
+            .and_then(|preview| Some((preview.frame.as_ref()?, preview.revision)));
+        let pose = running
+            .map(|(pose, _)| pose)
+            .or(view.rest.as_ref())
+            .filter(|pose| pose.parents.len() == view.bones.len());
+        if let Some(pose) = pose {
+            let weights: Vec<f64> = view.bones.iter().map(|bone| bone.weight).collect();
+            let selected = view
+                .bones
+                .iter()
+                .find(|bone| bone.selected)
+                .map(|bone| bone.index);
+            let key = ViewportPreviewKey::PoseMask {
+                asset_id: view.asset_id,
+                node: view.node.to_string(),
+                weights: weights.iter().map(|weight| weight.to_bits()).collect(),
+                selected,
+                pose_revision: running.map(|(_, revision)| revision),
+            };
+            if preview_content_matches(active_key.as_ref(), &key) {
+                return Ok(Some(false));
+            }
+            // An edit under a preview keeps the orbit; opening one frames it.
+            let frame = !matches!(
+                active_key,
+                Some(
+                    ViewportPreviewKey::PoseMask { asset_id, .. }
+                        | ViewportPreviewKey::PoseGraph { asset_id, .. }
+                ) if *asset_id == view.asset_id
+            );
+            renderer.reload_world(&empty_viewport_preview_world("pose-mask").world)?;
+            renderer.set_selection(None);
+            #[cfg(feature = "editor-package-acacia-ui")]
+            renderer.set_ui_selection_highlight(None);
+            renderer.show_bone_weights(pose, &weights, selected, frame);
+            *active_key = Some(key);
+            return Ok(Some(true));
+        }
+    }
+    #[cfg(all(
+        feature = "editor-package-acacia-animation3d",
+        feature = "editor-package-acacia-rendering3d"
+    ))]
+    if let Some(view) = snapshot
         .montage_panel
         .as_ref()
         .filter(|view| view.asset_id.to_string() == snapshot.selected_asset_id)
@@ -105,26 +157,12 @@ pub(super) fn sync(
         .filter(|view| view.asset_id.to_string() == snapshot.selected_asset_id)
         && let Some(pose) = &view.frame
     {
-        if let Some(pose) = &view.frame {
-            let key = ViewportPreviewKey::PoseGraph {
-                asset_id: view.asset_id,
-                revision: view.revision,
-            };
-            if preview_content_matches(active_key.as_ref(), &key) {
-                return Ok(Some(false));
-            }
-            // A pose moving under a preview keeps the orbit; opening one frames it.
-            let frame = !matches!(
-                active_key,
-                Some(ViewportPreviewKey::PoseGraph { asset_id, .. }) if *asset_id == view.asset_id
-            );
-            renderer.reload_world(&empty_viewport_preview_world("pose-graph").world)?;
-            renderer.set_selection(None);
-            #[cfg(feature = "editor-package-acacia-ui")]
-            renderer.set_ui_selection_highlight(None);
-            renderer.show_pose_frame(pose, frame);
-            *active_key = Some(key);
-            return Ok(Some(true));
+        let key = ViewportPreviewKey::PoseGraph {
+            asset_id: view.asset_id,
+            revision: view.revision,
+        };
+        if preview_content_matches(active_key.as_ref(), &key) {
+            return Ok(Some(false));
         }
         // A pose moving under a preview keeps the orbit; opening one frames it.
         let frame = !matches!(

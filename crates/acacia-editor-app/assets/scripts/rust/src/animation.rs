@@ -19,6 +19,8 @@ mod montage;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 mod motion_database;
 #[cfg(feature = "editor-package-acacia-animation3d")]
+mod pose_layers;
+#[cfg(feature = "editor-package-acacia-animation3d")]
 mod pose_preview;
 mod presentation;
 mod preview;

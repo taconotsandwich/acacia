@@ -11,6 +11,12 @@ mod keys;
 mod montage;
 #[path = "animation/motion_database.rs"]
 mod motion_database;
+#[cfg(all(
+    feature = "editor-package-acacia-animation3d",
+    feature = "editor-package-acacia-graph"
+))]
+#[path = "animation/pose_layers.rs"]
+mod pose_layers;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 #[path = "animation/pose_preview.rs"]
 mod pose_preview;

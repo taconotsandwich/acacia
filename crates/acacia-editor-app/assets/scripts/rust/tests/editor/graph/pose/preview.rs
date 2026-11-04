@@ -11,7 +11,7 @@ use super::super::super::asset_preview::show;
 use super::super::super::skeletal_clip::rig;
 use super::*;
 
-fn view(thread: &SessionThread) -> PoseGraphPreviewView {
+pub(super) fn view(thread: &SessionThread) -> PoseGraphPreviewView {
     thread
         .handle()
         .with_session(|session| session.pose_preview_snapshot().unwrap())
@@ -60,11 +60,11 @@ fn write_two_clip_rig(directory: &std::path::Path) -> std::path::PathBuf {
 }
 
 /// The height of the rig's second bone.
-fn joint_height(thread: &SessionThread) -> f32 {
+pub(super) fn joint_height(thread: &SessionThread) -> f32 {
     view(thread).frame.unwrap().model_matrices[1][13]
 }
 
-fn advance(app: &mut App, thread: &SessionThread, seconds: f32) {
+pub(super) fn advance(app: &mut App, thread: &SessionThread, seconds: f32) {
     thread
         .handle()
         .with_session(move |session| session.advance_pose_preview(seconds))
@@ -81,12 +81,12 @@ fn press(app: &mut App, entity: acacia_core::Entity, row: &str, button: &str) {
     click_at(app, at);
 }
 
-fn press_panel(app: &mut App, entity: acacia_core::Entity, button: &str) {
+pub(super) fn press_panel(app: &mut App, entity: acacia_core::Entity, button: &str) {
     let at = center(app, entity, element(app, entity, button));
     click_at(app, at);
 }
 
-fn port(node: &GraphNode, key: &str) -> String {
+pub(super) fn port(node: &GraphNode, key: &str) -> String {
     node.ports
         .iter()
         .find(|port| port.definition.key.as_str() == key)
@@ -96,7 +96,7 @@ fn port(node: &GraphNode, key: &str) -> String {
 }
 
 /// A clip node set well away from where the channel's fields are pressed.
-fn clip_node(thread: &SessionThread, clip: AssetId, y: f32) -> GraphNode {
+pub(super) fn clip_node(thread: &SessionThread, clip: AssetId, y: f32) -> GraphNode {
     let id = thread
         .handle()
         .with_session(move |session| {
@@ -125,7 +125,10 @@ fn clip_node(thread: &SessionThread, clip: AssetId, y: f32) -> GraphNode {
 
 /// The two-clip rig imported into the project, its skeleton set on the graph, and
 /// its near and far clips.
-fn import_two_clip_rig(temp: &tempfile::TempDir, thread: &SessionThread) -> (AssetId, AssetId) {
+pub(super) fn import_two_clip_rig(
+    temp: &tempfile::TempDir,
+    thread: &SessionThread,
+) -> (AssetId, AssetId) {
     let assets = temp.path().join("graph").join("assets");
     std::fs::create_dir_all(&assets).unwrap();
     let (skeleton, near, far) = thread

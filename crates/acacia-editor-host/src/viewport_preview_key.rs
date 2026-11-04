@@ -87,6 +87,19 @@ pub enum ViewportPreviewKey {
         asset_id: acacia_core::AssetId,
         revision: u64,
     },
+    #[cfg(all(
+        feature = "editor-package-acacia-animation3d",
+        feature = "editor-package-acacia-editor"
+    ))]
+    PoseMask {
+        asset_id: acacia_core::AssetId,
+        node: String,
+        /// The bits of each bone's weight.
+        weights: Vec<u64>,
+        selected: Option<usize>,
+        /// Of the running preview it shows the weights on, if one runs.
+        pose_revision: Option<u64>,
+    },
     #[cfg(feature = "editor-package-acacia-ui")]
     UiDocument {
         asset_id: String,

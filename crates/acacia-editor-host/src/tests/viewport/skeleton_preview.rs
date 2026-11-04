@@ -1,4 +1,5 @@
 use super::*;
+use acacia_editor::pose_preview::PosePreviewFrame;
 use acacia_editor::state::SkeletonBoneView;
 
 // The bind pose sits above the ground plane: on it, the grid's red X axis would
@@ -160,7 +161,7 @@ fn pose_graph_frame_draws_a_marker_per_bone_and_link() {
         return;
     };
     let mut renderer = ViewportRenderer::new_with_gpu(64, 64, gpu);
-    let frame = acacia_editor::pose_preview::PosePreviewFrame {
+    let frame = PosePreviewFrame {
         parents: vec![None, Some(0)],
         model_matrices: vec![
             Mat4::IDENTITY.to_cols_array(),
@@ -172,6 +173,38 @@ fn pose_graph_frame_draws_a_marker_per_bone_and_link() {
     let before = renderer.world_entity_count();
     renderer.show_pose_frame(&frame, true);
     assert_eq!(renderer.world_entity_count(), before + 3);
+    // Markers add up until the preview's caller reloads the world.
+    let before = renderer.world_entity_count();
+    renderer.show_bone_weights(&frame, &[0.0, 1.0], Some(1), false);
+    assert_eq!(
+        renderer.world_entity_count(),
+        before + 6,
+        "the selected bone adds its axes"
+    );
+}
+
+/// A mask colours each bone and the link to its parent by what it lets through.
+#[test]
+fn bone_weights_colour_each_bone_and_keep_the_selected_one_marked() {
+    let frame = PosePreviewFrame {
+        parents: vec![None, Some(0), Some(1)],
+        model_matrices: (0..3)
+            .map(|index| Mat4::from_translation(Vec3::Y * index as f32).to_cols_array())
+            .collect(),
+        bounds_min: [0.0; 3],
+        bounds_max: [0.0, 2.0, 0.0],
+    };
+    let weights = [0.0, 0.5, 1.0];
+    let color = |bone: usize| weight_color(weights[bone]);
+    let colors = |selected| -> Vec<usize> {
+        weighted_markers(&frame, &color, selected)
+            .iter()
+            .map(|marker| marker.color)
+            .collect()
+    };
+    // A bone, then its link, then the next bone.
+    assert_eq!(colors(None), [0, 1, 1, 4, 4]);
+    assert_eq!(colors(Some(1))[1..3], [2, 2]);
 }
 
 #[test]
