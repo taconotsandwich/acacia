@@ -48,6 +48,8 @@ authoring = [
     "acacia-binary/authoring",
     "acacia-node?/authoring",
 ]
+# The shared graph authoring domain that compiles to `SourceGraphDefinition`.
+graph-authoring = ["dep:acacia-graph"]
 dimension-2d = [
     "dep:acacia-api-desc",
     "dep:acacia-node",
@@ -89,6 +91,7 @@ server = []
 [dependencies]
 acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
+acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-binary = { path = "../acacia-binary", features = ["value-encoding"] }
 acacia-core   = { path = "../acacia-core" }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }

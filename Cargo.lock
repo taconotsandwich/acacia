@@ -277,6 +277,7 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
+ "acacia-graph",
  "acacia-loader",
  "acacia-node",
  "acacia-physics2d",

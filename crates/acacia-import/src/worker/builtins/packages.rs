@@ -4,6 +4,7 @@ use acacia_graph::GraphCompilerRegistry;
     feature = "acacia-graph",
     any(
         feature = "acacia-animation3d",
+        feature = "acacia-audio",
         feature = "acacia-rendering",
         feature = "import-worker-fixtures"
     )
@@ -167,9 +168,6 @@ fn register_audio_importers(
 ) {
     if package_enabled(PACKAGE_AUDIO) {
         registry.register_builtin(crate::audio_importer::AudioImporter);
-        registry.register_builtin(
-            crate::audio_definition_importer::AudioDefinitionImporter::SourceGraph,
-        );
     }
 }
 
@@ -230,6 +228,14 @@ fn built_in_graph_compilers(package_enabled: impl Fn(&str) -> bool) -> GraphComp
                 acacia_animation3d::graph::authoring::AnimationGraphCompiler::new(),
             ))
             .expect("the built-in Animation Graph compiler domain is unique and valid");
+    }
+    #[cfg(feature = "acacia-audio")]
+    if package_enabled(PACKAGE_GRAPH) && package_enabled(PACKAGE_AUDIO) {
+        graph_compilers
+            .register(Arc::new(
+                acacia_audio::source_graph::authoring::AudioGraphCompiler::new(),
+            ))
+            .expect("the built-in Audio Graph compiler domain is unique and valid");
     }
     graph_compilers
 }

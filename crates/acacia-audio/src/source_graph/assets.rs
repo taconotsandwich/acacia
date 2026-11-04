@@ -168,6 +168,6 @@ impl AssetLoader for SourceGraphLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["audiosourcegraph"]
+        &["acaciadata"]
     }
 }

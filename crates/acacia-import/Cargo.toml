@@ -91,6 +91,7 @@ acacia-graph = [
     "dep:acacia-shader",
     "acacia-shader/graph-authoring",
     "acacia-animation3d?/graph-authoring",
+    "acacia-audio?/graph-authoring",
 ]
 acacia-video = [
     "acacia-ui",

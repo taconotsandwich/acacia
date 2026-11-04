@@ -2,6 +2,8 @@ use acacia_core::{Asset, Resource};
 use serde::{Deserialize, Serialize};
 
 mod assets;
+#[cfg(feature = "graph-authoring")]
+pub mod authoring;
 mod composition;
 pub use composition::{GraphComposition, GraphPreset};
 mod pins;

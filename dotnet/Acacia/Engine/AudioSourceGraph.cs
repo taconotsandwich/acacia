@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Acacia.Engine;
 
-/// <summary>A source graph definition shared with Rust and imported .audiosourcegraph assets.</summary>
+/// <summary>A source graph definition shared with Rust and imported Audio Graph assets.</summary>
 public sealed partial class AudioSourceGraphDefinition
 {
     private readonly Dictionary<string, object> _value;
