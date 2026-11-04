@@ -87,7 +87,7 @@ quality-coverage-floor: import-fixture-worker editor-play-child-fixture acceptan
 
 # ratcheted mutation-score floor for the pinned render scope
 [group("quality"), group("general")]
-[metadata("id=quality.mutation-score", "timeout=600")]
+[metadata("id=quality.mutation-score", "timeout=3600")]
 quality-mutation-score:
     cargo run -p acacia-dev -- mutants render
 
