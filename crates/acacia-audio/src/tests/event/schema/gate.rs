@@ -30,10 +30,7 @@ fn single_with(edit: impl FnOnce(&mut Timeline)) -> AudioEventDefinition {
 
 /// Every event feature the runtime cannot play yet, with the name it refuses by.
 fn gated() -> Vec<(&'static str, AudioEventDefinition)> {
-    let mut shaped = automated(AutomationTarget::Volume);
-    shaped.automation[0].shape = CurveShape::Exponential;
     vec![
-        ("automation curve shape", shaped),
         (
             "bus automation target",
             automated(AutomationTarget::BusVolume { bus: "sfx".into() }),

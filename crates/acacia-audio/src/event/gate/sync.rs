@@ -4,9 +4,6 @@ use crate::event::{AudioEventDefinition, AutomationTarget};
 
 pub(in crate::event) fn check(definition: &AudioEventDefinition) -> Result<(), AudioError> {
     for automation in &definition.automation {
-        if !automation.shape.is_linear() {
-            return Err(unsupported("automation curve shape"));
-        }
         if matches!(
             automation.target,
             AutomationTarget::BusVolume { .. }

@@ -148,6 +148,7 @@ impl Automation {
             let ((x0, y0), (x1, y1)) = (pair[0], pair[1]);
             if x < x1 {
                 let t = (f64::from(x) - f64::from(x0)) / (f64::from(x1) - f64::from(x0));
+                let t = self.shape.sample(t);
                 // Clamping keeps rounding from pushing the value past the
                 // segment ends, which keeps the curve monotone across a point.
                 return (f64::from(y0) + (f64::from(y1) - f64::from(y0)) * t)
