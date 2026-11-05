@@ -4,12 +4,31 @@
 //! `AVAudioApplication`, and older macOS reports `Granted` because CoreAudio
 //! puts the system prompt up on its own there. Both frameworks hold the
 //! answer themselves, so the completion handler has nothing to do and the
-//! next poll reads the state back.
+//! watcher reads the state back.
 
+use std::sync::OnceLock;
+use std::time::Duration;
+
+use objc2::rc::autoreleasepool;
 use objc2::runtime::Bool;
 
 use super::AudioInputPermission;
+use super::watch::Watched;
 use crate::AudioError;
+
+/// The longest the answer to a prompt, or a change in the system settings, takes
+/// to show.
+const REREAD: Duration = Duration::from_secs(1);
+
+/// The permission is the process's, so one watcher serves every engine in it.
+fn watched() -> &'static Watched {
+    static WATCHED: OnceLock<Watched> = OnceLock::new();
+    WATCHED.get_or_init(|| {
+        // The watcher's thread has no run loop to drain what the frameworks
+        // autorelease.
+        Watched::start(|| autoreleasepool(|_| system::query()), REREAD)
+    })
+}
 
 #[derive(Debug, Default)]
 pub(in crate::input) struct Permission {
@@ -20,7 +39,7 @@ pub(in crate::input) struct Permission {
 
 impl Permission {
     pub(in crate::input) fn poll(&mut self) -> Result<AudioInputPermission, String> {
-        Ok(match system::query()? {
+        Ok(match watched().latest()? {
             AudioInputPermission::Undetermined if self.requested => AudioInputPermission::Pending,
             state => state,
         })

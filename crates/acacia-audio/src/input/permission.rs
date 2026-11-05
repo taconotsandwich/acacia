@@ -23,6 +23,8 @@ mod apple;
 #[cfg(any(test, feature = "test-support"))]
 #[path = "../tests/input/permission/fake.rs"]
 pub(super) mod fake;
+#[cfg(any(test, target_os = "ios", target_os = "macos"))]
+mod watch;
 #[cfg(all(not(test), target_arch = "wasm32"))]
 mod web;
 
