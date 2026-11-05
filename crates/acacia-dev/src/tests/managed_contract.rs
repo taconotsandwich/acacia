@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn default_check_requires_the_general_managed_contract() {
-    let steps = crate::step_catalog::live_catalog_steps();
+    let steps = acacia_dev_catalog::step_catalog::live_catalog_steps();
     let contract = steps
         .iter()
         .find(|step| {

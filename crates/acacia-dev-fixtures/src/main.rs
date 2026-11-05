@@ -1,11 +1,13 @@
-use std::process::ExitCode;
+use std::{env, process::ExitCode};
 
 use acacia_dev_fixtures::{
     acceptance_artifacts, fixtures, import_artifacts, target_device_artifacts,
 };
 
 fn main() -> ExitCode {
-    acacia_dev_support::run_task(run)
+    acacia_dev_support::drop_cargo_run_environment();
+    let args = env::args().skip(1).collect::<Vec<_>>();
+    acacia_dev_support::task_exit(run(args))
 }
 
 fn run(mut args: Vec<String>) -> Result<(), String> {

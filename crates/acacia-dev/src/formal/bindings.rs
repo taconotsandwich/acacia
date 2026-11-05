@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use acacia_validation::{ActionBinding, ActionDisposition, EvidenceDefinitionId};
 
-use crate::step_catalog::CatalogStep;
+use acacia_dev_catalog::step_catalog::CatalogStep;
 
 const ACTION_BINDINGS: &str = include_str!("registry/action_bindings.tsv");
 

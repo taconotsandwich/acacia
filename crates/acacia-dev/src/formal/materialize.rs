@@ -10,7 +10,7 @@ use acacia_dev_support::{
     workspace_root,
 };
 
-use crate::step_catalog::catalog_steps;
+use acacia_dev_catalog::step_catalog::catalog_steps;
 
 use super::{
     artifacts::{ACCEPTANCE_SUMMARY_ARTIFACT, FORMAL_CATALOG_ARTIFACT, FORMAL_INVENTORY_ARTIFACT},

@@ -5,8 +5,10 @@ use acacia_validation::{
     EvidenceDigest, WorkspaceSubject,
 };
 
-use crate::cargo_inventory::{CargoInventory, InventoryKind, InventoryTarget};
-use crate::step_catalog::{cargo_tests, catalog_steps, validate_cargo_test_targets, CatalogStep};
+use acacia_dev_catalog::cargo_inventory::{CargoInventory, InventoryKind, InventoryTarget};
+use acacia_dev_catalog::step_catalog::{
+    cargo_tests, catalog_steps, validate_cargo_test_targets, CatalogStep,
+};
 
 use super::{
     bindings::{action_binding_records, catalog_evidence_records},

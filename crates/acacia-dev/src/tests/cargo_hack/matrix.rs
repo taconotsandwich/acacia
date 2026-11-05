@@ -1,5 +1,5 @@
 use super::*;
-use crate::cargo_hack::matrix::{package_checks, Check, Package, Target};
+use acacia_dev_catalog::cargo_hack::matrix::{package_checks, Check, Package, Target};
 use std::collections::BTreeMap;
 
 fn matrix_fixture(

@@ -589,13 +589,13 @@ dependencies = [
  "acacia-asset",
  "acacia-build",
  "acacia-chrome-for-testing",
+ "acacia-dev-catalog",
  "acacia-dev-fixtures",
  "acacia-dev-support",
  "acacia-editor-cli",
  "acacia-engine-identity",
  "acacia-engine-packages",
  "acacia-file-lock",
- "acacia-module-files",
  "acacia-project",
  "acacia-validation",
  "cargo_metadata",
@@ -646,6 +646,22 @@ dependencies = [
  "clap",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "acacia-dev-catalog"
+version = "0.1.0"
+dependencies = [
+ "acacia-dev-fixtures",
+ "acacia-dev-support",
+ "acacia-module-files",
+ "cargo_metadata",
+ "roxmltree 0.21.1",
+ "serde",
+ "serde_json",
+ "syn 2.0.118",
+ "tempfile",
+ "toml",
 ]
 
 [[package]]

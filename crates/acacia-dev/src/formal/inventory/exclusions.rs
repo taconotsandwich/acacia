@@ -2,10 +2,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_validation::CompletenessExclusion;
 
-use crate::cargo_inventory::{CargoInventory, InventoryTarget};
+use acacia_dev_catalog::cargo_inventory::{CargoInventory, InventoryTarget};
 
 #[cfg(test)]
-use crate::cargo_inventory::{InventoryKind, InventoryPackage};
+use acacia_dev_catalog::cargo_inventory::{InventoryKind, InventoryPackage};
 
 use super::{target_class, target_subject};
 

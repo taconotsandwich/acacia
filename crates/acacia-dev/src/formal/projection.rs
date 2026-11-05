@@ -9,10 +9,9 @@ use acacia_validation::{
 };
 use sha2::{Digest, Sha256};
 
-use crate::{
-    actions::ACTIONS,
-    step_catalog::{catalog_steps, CatalogStep, EnvValue},
-};
+use acacia_dev_catalog::step_catalog::{catalog_steps, CatalogStep, EnvValue};
+
+use crate::actions::ACTIONS;
 
 use super::{
     bindings::{

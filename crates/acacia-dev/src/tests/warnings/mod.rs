@@ -3,7 +3,7 @@ use std::{
     process::Command,
 };
 
-use crate::cargo_inventory::{CargoInventory, FeaturePredicate};
+use acacia_dev_catalog::cargo_inventory::{CargoInventory, FeaturePredicate};
 use acacia_dev_support::workspace_root;
 
 /// Collects the features a gate names outside `not(...)`: the features that

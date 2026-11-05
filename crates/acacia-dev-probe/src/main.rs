@@ -25,7 +25,8 @@ use self::ui_session::{
 // status rather than the one failure every other task shares.
 fn main() -> ExitCode {
     acacia_dev_support::drop_cargo_run_environment();
-    probe::probe(&env::args().skip(1).collect::<Vec<_>>())
+    let args = env::args().skip(1).collect::<Vec<_>>();
+    probe::probe(&args)
 }
 
 #[cfg(test)]

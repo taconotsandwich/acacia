@@ -6,17 +6,8 @@ use std::{
 
 use acacia_dev_support::dev_tools::{INSTALL_HINT, PINS};
 
-#[path = "cargo_hack/matrix.rs"]
-pub(crate) mod matrix;
-
 #[path = "cargo_hack/lockfile.rs"]
 mod lockfile;
-
-#[path = "cargo_hack/selections.rs"]
-mod selections;
-
-#[path = "cargo_hack/platforms.rs"]
-mod platforms;
 
 #[path = "cargo_hack/snapshot.rs"]
 mod snapshot;

@@ -1,0 +1,394 @@
+//! The verifier step catalog, read from the justfile's `verify` recipes: a
+//! recipe with `id` metadata is a step, and a recipe with `rows` metadata
+//! expands to the rows its family generates.
+
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::{Path, PathBuf},
+    sync::OnceLock,
+};
+
+use crate::{
+    cargo_inventory::CargoInventory,
+    rows::{self, Host, Row},
+};
+
+#[path = "step_catalog/body.rs"]
+mod body;
+#[path = "step_catalog/cargo_test.rs"]
+mod cargo_test;
+#[path = "step_catalog/dump.rs"]
+mod dump;
+#[path = "step_catalog/guard.rs"]
+mod guard;
+#[path = "step_catalog/omissions.rs"]
+mod omissions;
+
+pub use cargo_test::{cargo_tests, CargoTest};
+pub use dump::recipe_lines;
+pub use guard::validate as validate_cargo_test_targets;
+pub use omissions::target_matches;
+
+/// One verifier step.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CatalogStep {
+    pub id: String,
+    /// The tiers that run it: its recipe's groups.
+    pub tiers: Vec<String>,
+    pub host: Option<String>,
+    pub probe: Option<String>,
+    /// What it holds while it runs: steps that share a resource never run at
+    /// once.
+    pub resources: Vec<String>,
+    /// Whether it runs with no other step beside it.
+    pub exclusive: bool,
+    /// The runner kind whose zero-test guard judges it.
+    pub kind: Option<String>,
+    pub env: BTreeMap<String, EnvValue>,
+    pub unset: Vec<String>,
+    /// The program, then its arguments.
+    pub command: Vec<String>,
+    /// Every line it runs, one word per entry: the outputs it removes, the
+    /// tool line with any wrapper around the command, and the check line.
+    pub lines: Vec<Vec<String>>,
+    /// The steps that finish before it starts.
+    pub dependencies: Vec<String>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum EnvValue {
+    Literal(String),
+    /// A path relative to the workspace root.
+    Workspace(String),
+}
+
+// The gates .config/just/run-steps accepts.
+const HOSTS: &[&str] = &[
+    "unix-desktop",
+    "macos",
+    "macos-aarch64",
+    "linux",
+    "linux-x86_64",
+];
+const KINDS: &[&str] = &["libtest", "nextest", "dotnet"];
+pub const RESOURCES: &[&str] = &[
+    "acacia-acceptance-bin",
+    "acacia-bindgen-bin",
+    "acacia-cli-bin",
+    "acacia-dev-bundle-bin",
+    "acacia-dev-test-bin",
+    "acacia-video-fixtures-bin",
+    "dotnet-output",
+    "feature-coverage",
+    "gpu",
+    "nostd-host",
+    "project-play-build",
+    "runtime-wasm",
+    "server-images",
+    "target-device",
+    "ui-session",
+];
+
+impl CatalogStep {
+    pub fn program(&self) -> &str {
+        &self.command[0]
+    }
+
+    pub fn args(&self) -> Vec<&str> {
+        self.command[1..].iter().map(String::as_str).collect()
+    }
+
+    /// The environment its evidence needs: a graphical session its probe
+    /// asks for, else its host, else any host.
+    pub fn required_environment(&self) -> &'static str {
+        match (self.probe.as_deref(), self.host.as_deref()) {
+            (Some("linux-kde-gui"), _) => "linux-kde-gui",
+            (Some("macos-gui"), _) => "macos-gui",
+            (_, Some("linux-x86_64")) => "linux-x86_64",
+            (_, Some("macos-aarch64")) => "macos-aarch64",
+            (_, Some("linux")) => "linux",
+            (_, Some("macos")) => "macos",
+            (_, Some("unix-desktop")) => "unix-desktop",
+            _ => "headless",
+        }
+    }
+
+    /// Whether it runs tests: a test command that is not `--no-run`, a Kani
+    /// proof, or the acceptance catalog.
+    pub fn is_test_bearing(&self) -> bool {
+        let args = self.args();
+        match (self.program(), args.as_slice()) {
+            ("cargo", ["test", ..] | ["nextest", "run", ..]) | ("dotnet", ["test", ..]) => !args
+                .iter()
+                .take_while(|arg| **arg != "--")
+                .any(|arg| *arg == "--no-run"),
+            ("cargo", ["run", "-p", "acacia-dev", "--", "kani", ..])
+            | ("cargo", ["run", "-p", "acacia-acceptance", "--", "catalog", ..]) => true,
+            _ => false,
+        }
+    }
+
+    /// Its environment, the names it unsets, and its command, one per word.
+    pub fn command_words(&self) -> Vec<String> {
+        let mut words = self
+            .env
+            .iter()
+            .map(|(key, value)| match value {
+                EnvValue::Literal(value) => format!("{key}={value}"),
+                EnvValue::Workspace(path) => format!("{key}=<workspace>/{path}"),
+            })
+            .collect::<Vec<_>>();
+        words.extend(self.unset.iter().map(|key| format!("{key}=<unset>")));
+        words.extend(self.command.iter().cloned());
+        words
+    }
+}
+
+static CATALOG: OnceLock<(PathBuf, Result<Vec<CatalogStep>, String>)> = OnceLock::new();
+
+/// The steps of the justfile at `root`, in recipe order with each rows recipe
+/// expanded in place.
+pub fn catalog_steps(root: &Path) -> Result<Vec<CatalogStep>, String> {
+    let (cached_root, steps) = CATALOG.get_or_init(|| (root.to_path_buf(), load(root)));
+    if cached_root == root {
+        steps.clone()
+    } else {
+        load(root)
+    }
+}
+
+pub fn live_catalog_steps() -> Vec<CatalogStep> {
+    catalog_steps(&acacia_dev_support::workspace_root().unwrap()).unwrap()
+}
+
+fn load(root: &Path) -> Result<Vec<CatalogStep>, String> {
+    parse(root, &dump::read(root)?)
+}
+
+pub fn named_steps(root: &Path) -> Result<Vec<CatalogStep>, String> {
+    parse_steps(root, &dump::read(root)?, false)
+}
+
+fn parse(root: &Path, dump: &dump::Dump) -> Result<Vec<CatalogStep>, String> {
+    parse_steps(root, dump, true)
+}
+
+fn parse_steps(
+    root: &Path,
+    dump: &dump::Dump,
+    expand_rows: bool,
+) -> Result<Vec<CatalogStep>, String> {
+    let module = dump.verify_module()?;
+    let ids = module
+        .recipes
+        .iter()
+        .map(|(name, recipe)| Ok((name.as_str(), dump::attributes(name, recipe)?)))
+        .collect::<Result<Vec<_>, String>>()?;
+    let step_ids = ids
+        .iter()
+        .filter_map(|(name, attributes)| Some((*name, attributes.metadata.get("id")?.as_str())))
+        .collect::<BTreeMap<_, _>>();
+    let mut inventory = None;
+    let mut steps = Vec::new();
+    for (name, attributes) in &ids {
+        let recipe = &module.recipes[*name];
+        if attributes.metadata.contains_key("id") {
+            steps.push(recipe_step(name, recipe, attributes, &step_ids)?);
+        } else if let Some(family) = attributes.metadata.get("rows").filter(|_| expand_rows) {
+            let family = rows_family(name, recipe, attributes, family)?;
+            if inventory.is_none() {
+                inventory = Some(CargoInventory::workspace(root)?);
+            }
+            let inventory = inventory.as_ref().expect("the inventory was just loaded");
+            for row in family.rows(root, inventory)? {
+                steps.push(row_step(&row));
+            }
+        }
+    }
+    let mut seen = BTreeSet::new();
+    for step in &steps {
+        if !seen.insert(step.id.as_str()) {
+            return Err(format!("step id `{}` is declared twice", step.id));
+        }
+    }
+    for step in &steps {
+        if let Some(missing) = step
+            .dependencies
+            .iter()
+            .find(|dependency| !seen.contains(dependency.as_str()))
+        {
+            return Err(format!(
+                "step `{}` waits for `{missing}`, which is not a step",
+                step.id
+            ));
+        }
+    }
+    Ok(steps)
+}
+
+fn recipe_step(
+    name: &str,
+    recipe: &dump::Recipe,
+    attributes: &dump::Attributes,
+    step_ids: &BTreeMap<&str, &str>,
+) -> Result<CatalogStep, String> {
+    let what = format!("recipe `verify::{name}`");
+    recipe.check_plain(&what)?;
+    let metadata = &attributes.metadata;
+    let id = &metadata["id"];
+    if !rows::valid_step_id(id) {
+        return Err(format!("{what}: `{id}` is not a step id"));
+    }
+    if metadata.contains_key("rows") {
+        return Err(format!("{what}: a step cannot also be a rows recipe"));
+    }
+    let host = metadata.get("host").cloned();
+    if let Some(host) = host.as_deref().filter(|host| !HOSTS.contains(host)) {
+        return Err(format!("{what}: host `{host}` is not one of {HOSTS:?}"));
+    }
+    let probe = metadata.get("probe").cloned();
+    if probe
+        .as_deref()
+        .is_some_and(|probe| probe.is_empty() || probe.contains(','))
+    {
+        return Err(format!("{what}: a step names at most one probe"));
+    }
+    let resources = metadata
+        .get("resource")
+        .map(|names| names.split(',').map(str::to_owned).collect::<Vec<_>>())
+        .unwrap_or_default();
+    for (index, name) in resources.iter().enumerate() {
+        if !RESOURCES.contains(&name.as_str()) {
+            return Err(format!(
+                "{what}: resource `{name}` is not one of {RESOURCES:?}"
+            ));
+        }
+        if resources[..index].contains(name) {
+            return Err(format!("{what}: resource `{name}` is named twice"));
+        }
+    }
+    let exclusive = match metadata.get("exclusive").map(String::as_str) {
+        None | Some("false") => false,
+        Some("true") => true,
+        Some(other) => {
+            return Err(format!(
+                "{what}: exclusive `{other}` is not `true` or `false`"
+            ));
+        }
+    };
+    let kind = metadata.get("kind").cloned();
+    if let Some(kind) = kind.as_deref().filter(|kind| !KINDS.contains(kind)) {
+        return Err(format!("{what}: kind `{kind}` is not one of {KINDS:?}"));
+    }
+    if recipe.dependencies.len() > recipe.priors {
+        return Err(format!("{what}: dependencies after `&&` are not supported"));
+    }
+    let dependencies = recipe
+        .dependencies
+        .iter()
+        .map(|dependency| {
+            if !dependency.arguments.is_empty() {
+                return Err(format!(
+                    "{what}: dependency `{}` takes no arguments",
+                    dependency.recipe
+                ));
+            }
+            step_ids
+                .get(dependency.recipe.as_str())
+                .map(|id| (*id).to_owned())
+                .ok_or_else(|| {
+                    format!(
+                        "{what}: dependency `{}` is not a step; a step depends only on steps",
+                        dependency.recipe
+                    )
+                })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let env = attributes
+        .env
+        .iter()
+        .map(|(key, value)| Ok((key.clone(), dump::env_value(&what, key, value)?)))
+        .collect::<Result<BTreeMap<_, _>, String>>()?;
+    let body = body::split(&what, &recipe.lines(&what)?)?;
+    Ok(CatalogStep {
+        id: id.clone(),
+        tiers: attributes.groups.clone(),
+        host,
+        probe,
+        resources,
+        exclusive,
+        kind,
+        env,
+        unset: body.unset,
+        command: body.command,
+        lines: body.lines,
+        dependencies,
+    })
+}
+
+fn rows_family(
+    name: &str,
+    recipe: &dump::Recipe,
+    attributes: &dump::Attributes,
+    family: &str,
+) -> Result<&'static rows::Family, String> {
+    let what = format!("recipe `verify::{name}`");
+    recipe.check_plain(&what)?;
+    if let Some(key) = attributes.metadata.keys().find(|key| *key != "rows") {
+        return Err(format!(
+            "{what}: a rows recipe has only `rows` metadata, not `{key}`"
+        ));
+    }
+    let family =
+        rows::family(family).ok_or_else(|| format!("{what}: `{family}` is not a rows family"))?;
+    let expected = format!(
+        "@cargo run --quiet -p acacia-dev-catalog -- {}",
+        family.name
+    );
+    if recipe.lines(&what)? != [expected.as_str()] {
+        return Err(format!("{what}: a rows recipe runs only `{expected}`"));
+    }
+    Ok(family)
+}
+
+fn row_step(row: &Row) -> CatalogStep {
+    let mut env = row
+        .env
+        .iter()
+        .map(|&(key, value)| (key.to_owned(), EnvValue::Literal(value.to_owned())))
+        .collect::<BTreeMap<_, _>>();
+    env.extend(
+        row.workspace_env
+            .iter()
+            .map(|&(key, path)| (key.to_owned(), EnvValue::Workspace(path.to_owned()))),
+    );
+    CatalogStep {
+        id: row.id.to_owned(),
+        tiers: row.tiers.iter().map(|tier| (*tier).to_owned()).collect(),
+        host: row.host.map(|host| Host::name(host).to_owned()),
+        probe: row.probe().map(str::to_owned),
+        resources: row
+            .resources()
+            .iter()
+            .map(|name| (*name).to_owned())
+            .collect(),
+        exclusive: row.exclusive(),
+        kind: row.runner_kind().map(str::to_owned),
+        env,
+        unset: row.unset().iter().map(|name| (*name).to_owned()).collect(),
+        command: body::unwrap_feature_check(&row.command())
+            .iter()
+            .map(|word| (*word).to_owned())
+            .collect(),
+        lines: vec![row
+            .command()
+            .iter()
+            .map(|word| (*word).to_owned())
+            .collect()],
+        dependencies: row.waits.iter().map(|id| (*id).to_owned()).collect(),
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/step_catalog/mod.rs"]
+pub mod tests;

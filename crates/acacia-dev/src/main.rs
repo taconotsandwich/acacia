@@ -1,17 +1,12 @@
 #[cfg(test)]
 use std::path::{Path, PathBuf};
-use std::process::ExitCode;
+use std::{env, process::ExitCode};
 
-#[cfg(test)]
-#[path = "tests/acceptance_catalog/mod.rs"]
-mod acceptance_catalog;
 mod actions;
 #[cfg(test)]
 #[path = "tests/backend_features/mod.rs"]
 mod backend_features;
 mod cargo_hack;
-mod cargo_inventory;
-mod cargo_selection;
 mod complexity;
 #[cfg(test)]
 #[path = "tests/dependency_contract/mod.rs"]
@@ -19,19 +14,15 @@ mod dependency_contract;
 mod engine_packages;
 mod external_texture;
 mod formal;
-mod gpu_sources;
 mod inspect;
 mod kani;
 mod managed_contract;
 mod miri;
 mod mutants;
 mod nostd_host_probe;
-mod rows;
-mod source_modules;
 #[cfg(test)]
 #[path = "tests/source_text_ratchet/mod.rs"]
 mod source_text_ratchet;
-mod step_catalog;
 mod tasks;
 mod toolchain;
 #[cfg(test)]
@@ -54,7 +45,9 @@ use acacia_engine_packages::{
 use acacia_validation::ActionDisposition;
 
 fn main() -> ExitCode {
-    acacia_dev_support::run_task(run)
+    acacia_dev_support::drop_cargo_run_environment();
+    let args = env::args().skip(1).collect::<Vec<_>>();
+    acacia_dev_support::task_exit(run(args))
 }
 
 fn run(mut args: Vec<String>) -> Result<(), String> {
@@ -83,7 +76,6 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "miri" => miri::miri(args),
         "mutants" => mutants::mutants(args),
         "nostd-host-probe" => nostd_host_probe::nostd_host_probe(args),
-        "rows" => rows::rows(args),
         "help" | "-h" | "--help" => {
             acacia_dev_support::print_task_help("acacia-dev");
             Ok(())

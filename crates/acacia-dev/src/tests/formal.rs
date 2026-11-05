@@ -1,6 +1,6 @@
 #[test]
 fn live_formal_projection_maps_every_and_only_test_bearing_step() {
-    let steps = crate::step_catalog::live_catalog_steps();
+    let steps = acacia_dev_catalog::step_catalog::live_catalog_steps();
     let test_bearing_steps = steps
         .iter()
         .filter(|step| step.is_test_bearing())
@@ -53,7 +53,7 @@ fn formal_projection_rejects_catalog_environment_relabeling() {
 
     let error = formal::build_projection(
         &catalog,
-        &crate::step_catalog::live_catalog_steps(),
+        &acacia_dev_catalog::step_catalog::live_catalog_steps(),
         formal::action_binding_records().unwrap(),
     )
     .unwrap_err();
@@ -82,7 +82,7 @@ fn formal_action_registry_rejects_pairwise_stable_id_substitution() {
 
     let error = formal::build_projection(
         &formal::live_catalog().unwrap(),
-        &crate::step_catalog::live_catalog_steps(),
+        &acacia_dev_catalog::step_catalog::live_catalog_steps(),
         actions,
     )
     .unwrap_err();
@@ -97,9 +97,9 @@ fn formal_catalog_oracle_and_producer_changes_invalidate_projected_cache_identit
     const CONSUMER: &str = "acceptance.automated-gpu-scenarios";
     const PRODUCER: &str = "acceptance.fixture-test-worker";
     let catalog = formal::live_catalog().unwrap();
-    let steps = crate::step_catalog::live_catalog_steps();
+    let steps = acacia_dev_catalog::step_catalog::live_catalog_steps();
     let fingerprint = |catalog: &acacia_validation::ValidationCatalog,
-                       steps: &[crate::step_catalog::CatalogStep]| {
+                       steps: &[acacia_dev_catalog::step_catalog::CatalogStep]| {
         formal::build_projection(catalog, steps, formal::action_binding_records().unwrap())
             .unwrap()
             .verifier_step(CONSUMER)
@@ -131,7 +131,7 @@ fn formal_catalog_oracle_and_producer_changes_invalidate_projected_cache_identit
 
 #[test]
 fn formal_projection_rejects_synthetic_duplicate_live_executions() {
-    let mut steps = crate::step_catalog::live_catalog_steps();
+    let mut steps = acacia_dev_catalog::step_catalog::live_catalog_steps();
     let original = steps
         .iter()
         .find(|step| step.id == "fast.dev-tests")
@@ -141,7 +141,7 @@ fn formal_projection_rejects_synthetic_duplicate_live_executions() {
         .iter_mut()
         .find(|step| step.id == "fast.editor-tests")
         .unwrap();
-    *duplicate = crate::step_catalog::CatalogStep {
+    *duplicate = acacia_dev_catalog::step_catalog::CatalogStep {
         id: duplicate.id.clone(),
         ..duplicate_execution
     };

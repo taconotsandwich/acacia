@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::*;
-use crate::cargo_inventory::{FeaturePredicate, InventoryPackage, ModuleTest};
-use crate::step_catalog::tests::{catalog_step, gated_module};
+use acacia_dev_catalog::cargo_inventory::{FeaturePredicate, InventoryPackage, ModuleTest};
+use acacia_dev_catalog::test_support::{catalog_step, gated_module};
 
 fn target(kind: InventoryKind) -> InventoryTarget {
     let uses_libtest_harness = !matches!(

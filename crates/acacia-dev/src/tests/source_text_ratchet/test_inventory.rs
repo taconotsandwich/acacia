@@ -27,7 +27,7 @@ pub(super) fn declared_modules(
     roots: &[PathBuf],
     read: impl Fn(&Path) -> Option<String>,
 ) -> Result<DeclaredModules, String> {
-    let tree = crate::source_modules::walk(roots, read);
+    let tree = acacia_dev_catalog::source_modules::walk(roots, read);
     if !tree.errors.is_empty() {
         return Err(tree.errors.into_iter().collect::<Vec<_>>().join("\n"));
     }

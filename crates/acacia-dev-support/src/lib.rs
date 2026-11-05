@@ -23,11 +23,10 @@ pub use arguments::{parse_clap, prepare_clap_args};
 pub use environment::drop_cargo_run_environment;
 pub use workspace_metadata::workspace_metadata;
 
-/// Runs a task binary: drops the `cargo run` environment, hands `run` the
-/// arguments, and reports a failure the one way every task does.
-pub fn run_task(run: impl FnOnce(Vec<String>) -> Result<(), String>) -> ExitCode {
-    drop_cargo_run_environment();
-    match run(env::args().skip(1).collect()) {
+/// A task binary's exit status, with a failure reported the one way every task
+/// does.
+pub fn task_exit(result: Result<(), String>) -> ExitCode {
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
             eprintln!("just task: {message}");

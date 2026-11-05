@@ -1,5 +1,5 @@
-use crate::cargo_inventory::{InventoryKind, InventoryPackage, InventoryTarget};
-use crate::step_catalog::{cargo_tests, tests::catalog_step};
+use acacia_dev_catalog::cargo_inventory::{InventoryKind, InventoryPackage, InventoryTarget};
+use acacia_dev_catalog::{step_catalog::cargo_tests, test_support::catalog_step};
 
 use super::*;
 

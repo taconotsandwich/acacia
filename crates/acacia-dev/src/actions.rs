@@ -3,7 +3,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use acacia_validation::{ActionDisposition, CatalogProjection};
 use serde_json::{json, Value};
 
-use crate::{formal::live_projection, step_catalog::catalog_steps};
+use acacia_dev_catalog::step_catalog::catalog_steps;
+
+use crate::formal::live_projection;
 
 #[path = "actions/catalog.rs"]
 mod catalog;

@@ -4,9 +4,9 @@ use acacia_validation::{
     CatalogProjection, CoverageMapping, EvidenceDefinitionId, WorkspaceSubject,
 };
 
-use crate::cargo_inventory::CargoInventory;
-use crate::cargo_selection::ExecutingTarget;
-use crate::step_catalog::{target_matches, CargoTest};
+use acacia_dev_catalog::cargo_inventory::CargoInventory;
+use acacia_dev_catalog::cargo_selection::ExecutingTarget;
+use acacia_dev_catalog::step_catalog::{target_matches, CargoTest};
 
 use super::{doctest_subject, target_subject};
 

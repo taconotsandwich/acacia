@@ -1,7 +1,7 @@
 use acacia_validation::{CompletenessFinding, CompletenessRatchet, CompletenessSubject};
 
 use super::*;
-use crate::step_catalog::tests::{catalog_step, fixture_inventory, fixture_test};
+use acacia_dev_catalog::test_support::{catalog_step, fixture_inventory, fixture_test};
 
 fn live_catalog_digest() -> EvidenceDigest {
     crate::formal::live_catalog().unwrap().digest().unwrap()

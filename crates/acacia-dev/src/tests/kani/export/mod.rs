@@ -89,7 +89,7 @@ fn rejects_missing_and_mismatched_toolchain_provenance() {
 #[test]
 fn proof_step_is_fresh_artifact_bearing_and_bound_to_exact_command() {
     assert_eq!(
-        crate::step_catalog::recipe_lines("kani.classification"),
+        acacia_dev_catalog::step_catalog::recipe_lines("kani.classification"),
         [
             format!("rm -f {}", crate::kani::ARTIFACT),
             "cargo run -p acacia-dev -- kani".to_owned(),
