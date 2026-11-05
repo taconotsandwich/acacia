@@ -4,6 +4,9 @@ use crate::spatial::rooms::reflections::tests::mirrored;
 use crate::{AudioReflectSettings, AudioSurfaceMaterial};
 use glam::Quat;
 
+#[path = "reflect_document.rs"]
+mod document;
+
 const HALF: Vec3 = Vec3::new(5.0, 3.0, 4.0);
 const SOURCE: Vec3 = Vec3::new(1.3, 0.7, -0.4);
 const LISTENER: Vec3 = Vec3::new(-1.1, -0.5, 0.9);

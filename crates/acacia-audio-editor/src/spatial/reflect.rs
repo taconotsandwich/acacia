@@ -1,6 +1,5 @@
-//! The document that holds early reflection settings, and its panel. The
-//! runtime takes these settings through its live edit; no document loads them
-//! on its own yet.
+//! The document that holds early reflection settings, and its panel. A running
+//! game reads the document itself, and a live edit holds until it next changes.
 
 use std::str::FromStr;
 
@@ -16,7 +15,7 @@ use crate::document::{
 pub(super) const REFLECT_DATA_TYPE: &str = "acacia.audio.audioreflectsettings";
 /// A project has one set of settings, so the hub opens this one document.
 pub(super) const REFLECT_NAME: &str = "reflections";
-pub(super) const REFLECT_PATH: &str = "assets/audio/reflections.acaciadata";
+pub(super) const REFLECT_PATH: &str = AudioReflectSettings::DOCUMENT_PATH;
 
 const ENABLED: &str = "reflect-enabled";
 const MAX_ORDER: &str = "reflect-max-order";

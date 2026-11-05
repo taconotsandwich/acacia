@@ -14,6 +14,8 @@ use crate::{AudioError, AudioReflectSettings, VoiceId};
 #[derive(Default)]
 pub(crate) struct ReflectState {
     settings: AudioReflectSettings,
+    /// Why the settings document is not in force.
+    document_issue: Option<String>,
     /// Where multi-position emitters place the voices their entities play.
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     emitters: HashMap<VoiceId, VoiceEmitter>,
@@ -41,6 +43,16 @@ impl AudioState {
         settings.validate()?;
         self.lanes.reflect.settings = settings;
         Ok(())
+    }
+
+    /// Why the project's settings document is not in force, while the last good
+    /// settings stay.
+    pub fn reflection_settings_issue(&self) -> Option<&str> {
+        self.lanes.reflect.document_issue.as_deref()
+    }
+
+    pub(crate) fn set_reflection_settings_issue(&mut self, issue: Option<String>) {
+        self.lanes.reflect.document_issue = issue;
     }
 
     /// The taps the last update published for this voice, each with where it

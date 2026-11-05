@@ -35,6 +35,8 @@ mod package_parity;
 #[cfg(feature = "editor-package-acacia-rendering")]
 mod present;
 mod preview_lifecycle;
+#[cfg(feature = "editor-package-acacia-audio")]
+mod reflect_document;
 mod stepping;
 #[cfg(feature = "editor-package-acacia-window")]
 mod text_input;

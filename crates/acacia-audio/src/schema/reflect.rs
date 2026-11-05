@@ -1,3 +1,5 @@
+use acacia_binary::Value;
+use acacia_core::{Asset, Resource};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
@@ -30,7 +32,24 @@ impl Default for AudioReflectSettings {
     }
 }
 
+impl Resource for AudioReflectSettings {}
+
+impl Asset for AudioReflectSettings {
+    const TYPE_NAME: &'static str = "acacia.audio.audioreflectsettings";
+}
+
 impl AudioReflectSettings {
+    /// A project has one set of settings, in this document.
+    pub const DOCUMENT_PATH: &'static str = "assets/audio/reflections.acaciadata";
+
+    /// Decode the binary value form and validate it.
+    pub fn from_value(value: Value) -> Result<Self, AudioError> {
+        let settings: Self =
+            acacia_binary::from_value(value).map_err(|error| invalid(error.to_string()))?;
+        settings.validate()?;
+        Ok(settings)
+    }
+
     /// The runtime renders reflections off declared rooms.
     pub fn require_runtime_support() -> Result<(), AudioError> {
         Ok(())
