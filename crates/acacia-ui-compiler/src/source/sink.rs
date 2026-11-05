@@ -76,7 +76,7 @@ fn push_attributes(node: &mut UiSourceNode, attrs: &[Attribute], skip_existing: 
         return;
     };
     for attr in attrs {
-        let name = attr.name.local.as_ref().to_owned();
+        let name = attr.name.local.to_string();
         if skip_existing && element.attributes.iter().any(|(known, _)| known == &name) {
             continue;
         }
