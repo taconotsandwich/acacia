@@ -11,6 +11,7 @@ use acacia_ui_core::compiled::{
     CompiledNode, CompiledNodeId, CompiledNodeKind, CompiledPackageElement,
     CompiledPackageRequirement, CompiledStringId, CompiledTextSlot,
 };
+use acacia_ui_core::dom::is_inline_text_element;
 
 use crate::compile::component::{COMPONENT_TAG, FILL_TAG, SLOT_TAG, USE_TAG};
 use crate::compile::template::{
@@ -86,7 +87,8 @@ impl DocumentBuilder<'_> {
         }
         if node.text().is_some_and(|text| text.trim().is_empty())
             && holds_elements(source, siblings)
-            && !separates_elements(source, index, siblings)
+            && !(separates_elements(source, index, siblings)
+                && may_share_a_line(source, index, siblings))
         {
             return;
         }
@@ -363,6 +365,31 @@ fn separates_elements(source: &UiSourceDocument, index: u32, siblings: &[u32]) -
     };
     holds_elements(source, &siblings[..position])
         && holds_elements(source, &siblings[position + 1..])
+}
+
+/// Whether whitespace among `siblings` can land inside a paragraph, which takes
+/// text or nothing but inline elements. Any other sibling leaves them boxes that
+/// the whitespace does not separate. What an expansion holds mounts beside
+/// whatever its use site holds, so only its own use can tell.
+fn may_share_a_line(source: &UiSourceDocument, index: u32, siblings: &[u32]) -> bool {
+    let parent = source
+        .node(index)
+        .and_then(|node| node.parent)
+        .and_then(|parent| source.node(parent))
+        .and_then(|parent| parent.element());
+    let nodes = || siblings.iter().filter_map(|sibling| source.node(*sibling));
+    parent.is_none_or(|parent| is_inline_text_element(&parent.tag) || expands(&parent.tag))
+        || nodes().any(|node| node.text().is_some_and(|text| !text.trim().is_empty()))
+        || nodes()
+            .filter_map(|node| node.element())
+            .all(|element| is_inline_text_element(&element.tag) || expands(&element.tag))
+}
+
+fn expands(tag: &str) -> bool {
+    matches!(
+        tag,
+        COMPONENT_TAG | FILL_TAG | SLOT_TAG | TEMPLATE_TAG | USE_TAG
+    )
 }
 
 /// The parts of an element that are normalized out of its attribute list.

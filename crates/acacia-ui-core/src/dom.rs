@@ -1,6 +1,14 @@
 use acacia_ui_style::Declaration;
 mod select;
 
+/// Whether `tag` flows as text when everything beside it does too.
+pub fn is_inline_text_element(tag: &str) -> bool {
+    matches!(
+        tag,
+        "span" | "label" | "b" | "strong" | "i" | "em" | "small" | "code" | "s" | "u"
+    )
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DomNodeKind {
     Element,

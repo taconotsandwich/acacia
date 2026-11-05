@@ -1,5 +1,6 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
+use acacia_ui_core::dom::is_inline_text_element;
 use acacia_ui_layout::LayoutTree;
 
 use crate::canvas_state::{InlineContextState, InlineLayoutState};
@@ -270,11 +271,13 @@ struct Discovery {
     managed_by: HashMap<u32, u32>,
     box_owner: HashMap<u32, u32>,
     boxed_generated: HashSet<u32>,
+    /// Elements holding no paragraph with a restyle still ahead of them.
+    unresolved: HashSet<u32>,
 }
 
-fn discovery_for(state: &MountedUiInstance) -> Discovery {
+fn discovery_for(state: &MountedUiInstance, nodes: impl IntoIterator<Item = u32>) -> Discovery {
     let mut discovery = Discovery::default();
-    for node in 0..state.node_count() as u32 {
+    for node in nodes {
         if acacia_ui_style::PseudoElement::BOXES
             .into_iter()
             .any(|slot| {
@@ -286,22 +289,55 @@ fn discovery_for(state: &MountedUiInstance) -> Discovery {
         {
             discovery.boxed_generated.insert(node);
         }
+        if state.nodes[node as usize]
+            .dirty
+            .contains(acacia_ui_layout::DirtyFlags::STYLE_DIRTY)
+            && !state.inline_layout.contexts.contains_key(&node)
+        {
+            discovery.unresolved.insert(node);
+        }
     }
     discovery
 }
 
-pub(super) fn structure_changed(state: &MountedUiInstance) -> bool {
+/// Queue what the styles of `resolved` moved in or out of owning a paragraph,
+/// reporting whether anything moved.
+///
+/// Owning one reads the styles of an element and of its element children, so
+/// only a resolved node and its parent can have moved.
+pub(super) fn queue_moved_ownership(state: &mut MountedUiInstance, resolved: &[u32]) -> bool {
     let view = state.view();
-    let current = &state.inline_layout;
-    let mut discovery = discovery_for(state);
-    discover_subtree(view, view.root(), &mut discovery);
-    discovery.roots.len() != current.contexts.len()
-        || discovery
-            .roots
-            .iter()
-            .any(|root| !current.contexts.contains_key(root))
-        || discovery.managed_by != current.managed_by
-        || discovery.box_owner != current.box_owner
+    let candidates: BTreeSet<_> = resolved
+        .iter()
+        .flat_map(|&node| [Some(node), view.parent(node)])
+        .flatten()
+        .collect();
+    let moved: Vec<_> = candidates
+        .into_iter()
+        .filter(|&node| ownership_moved(state, node))
+        .collect();
+    state.pending_layout_structure.extend(&moved);
+    !moved.is_empty()
+}
+
+fn ownership_moved(state: &MountedUiInstance, node: u32) -> bool {
+    let view = state.view();
+    if view.node(node).is_text() || state.inline_layout.manages(node) {
+        return false;
+    }
+    let read = std::iter::once(node).chain(view.dom.element_children(node));
+    establishes_inline_context(view, node, &discovery_for(state, read))
+        != state.inline_layout.contexts.contains_key(&node)
+        && attached(view, node)
+}
+
+/// A freed copy keeps its contexts for the record it is projected through next
+/// and is reconciled when it is attached again.
+fn attached(view: MountedDom<'_>, mut node: u32) -> bool {
+    while let Some(parent) = view.parent(node) {
+        node = parent;
+    }
+    node == view.root()
 }
 
 fn discover_subtree(view: MountedDom<'_>, node: u32, discovery: &mut Discovery) {
@@ -357,7 +393,10 @@ fn establishes_inline_context(view: MountedDom<'_>, node: u32, discovery: &Disco
     // A block's paragraph may consist entirely of styled or bound spans sized
     // by their text. Explicitly sized elements remain boxes, as do flex/grid
     // items; moving their contents into a paragraph would discard those sizes.
+    // Only a resolved style can say an element is a block, so one still waiting
+    // for its restyle starts nothing yet.
     span_paragraph_candidate(view, node)
+        && !discovery.unresolved.contains(&node)
         && !discovery.boxed_generated.contains(&node)
         && view
             .dom
@@ -390,13 +429,6 @@ fn text_sized(style: &acacia_ui_style::ComputedStyle) -> bool {
     ]
     .into_iter()
     .all(|size| size == Auto)
-}
-
-pub(super) fn is_inline_text_element(tag: &str) -> bool {
-    matches!(
-        tag,
-        "span" | "label" | "b" | "strong" | "i" | "em" | "small" | "code" | "s" | "u"
-    )
 }
 
 fn node_depth(view: MountedDom<'_>, mut node: u32) -> usize {

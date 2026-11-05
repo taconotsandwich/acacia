@@ -369,6 +369,46 @@ fn indentation_between_elements_is_not_authored_text() {
 }
 
 #[test]
+fn whitespace_among_boxes_that_can_never_share_a_line_is_indentation() {
+    for separator in [" ", "\n  "] {
+        let markup = format!(
+            "<html><body><div><label>Name</label>{separator}<div></div></div></body></html>"
+        );
+        let document = compile(&markup).expect("the document compiles");
+        let row = document.element(document.root()).unwrap().children[0];
+        let children = &document.element(row).unwrap().children;
+        assert_eq!(children.len(), 2, "only the label and the box are children");
+    }
+}
+
+#[test]
+fn whitespace_stays_wherever_its_siblings_can_still_flow() {
+    for (body, children) in [
+        ("<div>Text <div></div> <div></div></div>", 4),
+        ("<span><div></div> <div></div></span>", 3),
+        (
+            "<ui-component name=\"chip\"><span></span></ui-component>\
+             <div><span></span> <ui-use component=\"chip\"></ui-use></div>",
+            3,
+        ),
+        (
+            "<ui-component name=\"pair\"><div></div> <div></div></ui-component>\
+             <div><ui-use component=\"pair\"></ui-use></div>",
+            3,
+        ),
+    ] {
+        let markup = format!("<html><body>{body}</body></html>");
+        let document = compile(&markup).expect("the document compiles");
+        let holder = document.element(document.root()).unwrap().children[0];
+        assert_eq!(
+            document.element(holder).unwrap().children.len(),
+            children,
+            "{body}"
+        );
+    }
+}
+
+#[test]
 fn whitespace_between_sibling_elements_survives_for_runtime_inline_layout() {
     for separator in [" ", "\n  "] {
         let markup = format!(

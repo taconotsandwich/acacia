@@ -14,8 +14,8 @@ use super::geometry::{
     expand_inline_rect, extend_bound, resolve_dimension, sides_horizontal, sides_vertical,
     union_rects,
 };
-use super::is_inline_text_element;
 use crate::systems::layout::font_style;
+use acacia_ui_core::dom::is_inline_text_element;
 
 #[derive(Clone)]
 pub(super) struct FormattedContext {

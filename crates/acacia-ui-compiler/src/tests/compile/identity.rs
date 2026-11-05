@@ -210,7 +210,7 @@ fn identities_survive_reimport_and_an_edit_that_leaves_them_alone() {
     );
     let edited = authored.replace(
         "text=\"one\"></ui-use>",
-        "text=\"one\"></ui-use><div class=\"spacer\"></div>",
+        "text=\"one\"></ui-use><span class=\"spacer\"></span>",
     );
     let first = compile(authored).expect("the document compiles");
     let again = compile(authored).expect("the same source compiles the same way");
