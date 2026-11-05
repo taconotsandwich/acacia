@@ -37,3 +37,19 @@ fn images_are_extracted_from_arbitrary_nested_tool_results() {
     );
     assert!(!value.to_string().contains("AAAA"));
 }
+
+#[test]
+fn atomic_batches_and_expected_revisions_are_advertised_and_accepted() {
+    let tools = tool_list();
+    let run = tools.iter().find(|tool| tool.name == "editor.run").unwrap();
+    let properties = run.input_schema["properties"].as_object().unwrap();
+    assert!(properties.contains_key("atomic"));
+    assert!(properties.contains_key("expectRevision"));
+    let request = build_request(
+        "editor.run",
+        &json!({"batch":[{"operation":"project.check"}],"atomic":true,"expectRevision":3}),
+    )
+    .unwrap();
+    assert_eq!(request.api, "agentic.run");
+    assert!(build_request("editor.run", &json!({"operation":"x","atomic":"yes"})).is_err());
+}

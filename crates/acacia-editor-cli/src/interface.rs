@@ -1,8 +1,8 @@
 use crate::error::EditorCliError as Error;
-use acacia_editor_client::{resolve_target, HostMode, Target};
+use acacia_editor_client::{HostMode, Target, resolve_target};
 use acacia_editor_protocol::agentic::{AgenticJob, AgenticJobStatus, MAX_MESSAGE_BYTES};
 use clap::{Args, Subcommand};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::{
     io::{Read, Write},
     path::PathBuf,
@@ -43,7 +43,8 @@ enum Operation {
         #[arg(long, default_value_t = 100)]
         limit: usize,
     },
-    /// Invoke an operation or a sequential batch, stopping at the first error.
+    /// Invoke an operation or a sequential batch, stopping at the first error,
+    /// which also takes back the earlier steps with --atomic.
     /// Use session.start and session.stop to manage persistent headless sessions.
     Run {
         #[arg(required_unless_present = "batch", conflicts_with = "batch")]
@@ -54,6 +55,13 @@ enum Operation {
         batch: Option<String>,
         #[arg(long, default_value_t = 65536)]
         max_bytes: usize,
+        /// Run the steps in one tick as one undo step, all of them or none.
+        #[arg(long)]
+        atomic: bool,
+        /// Start only if the world is at this revision, which session.status
+        /// reports, so an edit based on an old read cannot land on newer work.
+        #[arg(long)]
+        expect_revision: Option<u64>,
         /// Return the job ID immediately. In headless mode with no --session or
         /// --socket, the work goes to the project's running session, or to a new
         /// one that stops itself once it has nothing to do.
@@ -99,28 +107,27 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
         idle_timeout,
         ..
     } = &options.action
+        && operation == "session.start"
     {
-        if operation == "session.start" {
-            if mode != HostMode::Headless {
-                return Err("session.start belongs to editor headless".into());
-            }
-            if options.session.is_some() {
-                return Err("Starting a new session cannot select an existing --session".into());
-            }
-            if args
-                .as_deref()
-                .map(read_json)
-                .transpose()?
-                .is_some_and(|value| value != json!({}))
-            {
-                return Err("session.start uses --project and --socket; args must be empty".into());
-            }
-            let project = options
-                .project
-                .unwrap_or(std::env::current_dir().map_err(|e| e.to_string())?);
-            let idle_timeout = idle_timeout.map(Duration::from_secs);
-            return lifecycle::start_session(&project, options.socket, idle_timeout).await;
+        if mode != HostMode::Headless {
+            return Err("session.start belongs to editor headless".into());
         }
+        if options.session.is_some() {
+            return Err("Starting a new session cannot select an existing --session".into());
+        }
+        if args
+            .as_deref()
+            .map(read_json)
+            .transpose()?
+            .is_some_and(|value| value != json!({}))
+        {
+            return Err("session.start uses --project and --socket; args must be empty".into());
+        }
+        let project = options
+            .project
+            .unwrap_or(std::env::current_dir().map_err(|e| e.to_string())?);
+        let idle_timeout = idle_timeout.map(Duration::from_secs);
+        return lifecycle::start_session(&project, options.socket, idle_timeout).await;
     }
     if options.project.is_none() && options.socket.is_none() {
         options.project = Some(std::env::current_dir().map_err(|e| e.to_string())?);
@@ -195,14 +202,18 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
             args,
             batch,
             max_bytes,
+            atomic,
+            expect_revision,
             detach,
             idle_timeout: _,
         } => {
-            let arguments = if let Some(batch) = batch {
+            let mut arguments = if let Some(batch) = batch {
                 json!({"batch":read_json(&batch)?,"maxBytes":max_bytes})
             } else {
                 json!({"operation":operation,"args":args.as_deref().map(read_json).transpose()?.unwrap_or_else(|| json!({})),"maxBytes":max_bytes})
             };
+            arguments["atomic"] = json!(atomic);
+            arguments["expectRevision"] = json!(expect_revision);
             let stop = operation.as_deref() == Some("session.stop");
             if stop && mode != HostMode::Headless {
                 return Err("session.stop belongs to editor headless".into());
