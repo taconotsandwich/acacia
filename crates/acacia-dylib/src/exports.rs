@@ -8,9 +8,19 @@
 use alloc::collections::BTreeMap;
 use alloc::string::String;
 use core::fmt;
-use std::sync::RwLock;
+use std::sync::{OnceLock, RwLock};
 
 static EXPORTS: RwLock<BTreeMap<String, BTreeMap<String, usize>>> = RwLock::new(BTreeMap::new());
+static SOURCE: OnceLock<FunctionSource> = OnceLock::new();
+
+/// Finds a function in a table this copy of the crate does not hold.
+pub type FunctionSource = fn(plugin: &str, function: &str) -> Option<*const ()>;
+
+/// Look in `source` for what this copy's table lacks. Editor code compiled into a
+/// library of its own has a copy of this crate too, and the editor holds the plugins.
+pub fn connect_function_source(source: FunctionSource) {
+    let _ = SOURCE.set(source);
+}
 
 /// A plugin isn't loaded, or doesn't export the function asked for.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -34,12 +44,14 @@ impl core::error::Error for PluginFunctionMissing {}
 /// The address of a function a loaded plugin exports, under the name its description
 /// gives. Look it up for each call: a hot reload or unload retires the address.
 pub fn plugin_function(plugin: &str, function: &str) -> Result<*const (), PluginFunctionMissing> {
-    EXPORTS
+    let published = EXPORTS
         .read()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .get(plugin)
         .and_then(|exports| exports.get(function))
-        .map(|address| *address as *const ())
+        .map(|address| *address as *const ());
+    published
+        .or_else(|| SOURCE.get().and_then(|source| source(plugin, function)))
         .ok_or_else(|| PluginFunctionMissing {
             plugin: plugin.into(),
             function: function.into(),

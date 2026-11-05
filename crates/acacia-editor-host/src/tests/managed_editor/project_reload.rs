@@ -43,7 +43,7 @@ fn load(project: &Path) -> ManagedEditorDeclarations {
         None,
         &Default::default(),
         &|| Ok(()),
-        &|| {},
+        &crate::managed_editor::NativeLibraries::new,
     )
     .unwrap()
     .document
@@ -108,7 +108,7 @@ fn removed_plugins_and_other_projects_do_not_reuse_a_previous_declaration_set() 
             None,
             &Default::default(),
             &|| Ok(()),
-            &|| {},
+            &crate::managed_editor::NativeLibraries::new,
         )
         .is_err()
     );
@@ -390,7 +390,7 @@ public static class Zeta
             project: None,
         },
         &|_| Ok(()),
-        &|| {},
+        &crate::managed_editor::NativeLibraries::new,
     )
     .unwrap();
 

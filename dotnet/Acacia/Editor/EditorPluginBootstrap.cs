@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Windows;
+using Acacia.Engine;
 
 namespace Acacia.Editor;
 
@@ -22,6 +23,7 @@ public static partial class EditorPluginBootstrap
     private static EditorPluginStartupSession? pendingSession;
     private static EditorPluginStartupSession? stoppedSession;
     private static IReadOnlyList<EditorWindowState>? stoppedWindows;
+    private static readonly List<string> nativePlugins = new();
 
     [UnmanagedCallersOnly(EntryPoint = nameof(LoadStartupDeclarations))]
     public static unsafe int LoadStartupDeclarations(
@@ -106,11 +108,17 @@ public static partial class EditorPluginBootstrap
 
     /// <summary>
     /// Start the prepared session, after <see cref="StopStartupSession"/>: the
-    /// load side of the reload. The result is the new session's full declaration
-    /// document, with what its <c>[OnCodeInitializing]</c> hooks registered.
+    /// load side of the reload. The new code can import the native plugins named in
+    /// the JSON object <paramref name="librariesJsonPtr"/> points at, of project keys
+    /// and library paths. The result is the new session's full declaration document,
+    /// with what its <c>[OnCodeInitializing]</c> hooks registered.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(CommitStartupDeclarations))]
-    public static unsafe int CommitStartupDeclarations(byte** resultJsonPtr, int* resultJsonLen)
+    public static unsafe int CommitStartupDeclarations(
+        byte* librariesJsonPtr,
+        int librariesJsonLen,
+        byte** resultJsonPtr,
+        int* resultJsonLen)
     {
         if (resultJsonPtr is null || resultJsonLen is null)
         {
@@ -135,6 +143,7 @@ public static partial class EditorPluginBootstrap
                 var windows = stoppedWindows;
                 stoppedSession = null;
                 stoppedWindows = null;
+                PublishNativePlugins(DecodeString(librariesJsonPtr, librariesJsonLen));
                 startupSession = next;
                 next.Start(previous is not null && next.SharesProjectWith(previous) ? windows : null);
                 WatchUnload(previous, EditorReports.Warn);
@@ -331,6 +340,22 @@ public static partial class EditorPluginBootstrap
 
         var json = DecodeString(pluginPathsJsonPtr, pluginPathsJsonLen);
         return JsonSerializer.Deserialize<EditorPluginPaths>(json, JsonOptions) ?? EditorPluginPaths.None;
+    }
+
+    private static void PublishNativePlugins(string librariesJson)
+    {
+        foreach (var name in nativePlugins)
+        {
+            NativeLibraryResolver.UnregisterPluginLibrary(name);
+        }
+
+        nativePlugins.Clear();
+        var libraries = JsonSerializer.Deserialize<Dictionary<string, string>>(librariesJson);
+        foreach (var (name, path) in libraries ?? new())
+        {
+            NativeLibraryResolver.RegisterPluginLibrary(name, path);
+            nativePlugins.Add(name);
+        }
     }
 
     private static unsafe string DecodeString(byte* valuePtr, int valueLen)

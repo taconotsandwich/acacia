@@ -59,7 +59,9 @@ pub use declarations::{
     NodeCreationDeclaration, ShortcutChord, ShortcutDeclaration,
 };
 
-pub use producer::{CoreClrDeclarationProducer, DeclarationProducer, default_declaration_producer};
+pub use producer::{
+    CoreClrDeclarationProducer, DeclarationProducer, NativeLibraries, default_declaration_producer,
+};
 pub use project::{
     LinkedDeclarations, apply_declared_tools, apply_startup_component_editors,
     apply_startup_settings_pages, load_builtin_editor_declarations,

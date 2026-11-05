@@ -6,7 +6,7 @@
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::sync::atomic::{AtomicPtr, Ordering};
 
-use acacia_dylib::{export_plugin, EditorV1, PluginHost, EDITOR_SERVICE, PLUGIN_OK};
+use acacia_dylib::{export_plugin, set_last_error, EditorV1, PluginHost, EDITOR_SERVICE, PLUGIN_OK};
 
 /// The test's `acacia.test_probe` service.
 #[repr(C)]
@@ -151,10 +151,16 @@ pub extern "C" fn native_editor_plugin_value() -> i32 {
     7
 }
 
+#[unsafe(no_mangle)]
+pub extern "C" fn native_editor_plugin_fail() -> i32 {
+    set_last_error("native-editor-plugin failed");
+    -1
+}
+
 export_plugin! {
     name: "native_editor_plugin",
     version: "0.1.0",
-    exports: [native_editor_plugin_value],
+    exports: [native_editor_plugin_value, native_editor_plugin_fail],
     load: on_load,
     unload: on_unload,
 }

@@ -7,7 +7,7 @@ use acacia_editor::state::ConsoleEntry;
 use acacia_project::native_plugins::editor_native::{EditorNativeImage, EditorNativePlugin};
 
 use super::EditorServices;
-use crate::managed_editor::{ExtensionProvider, LoadedEditorDeclarations};
+use crate::managed_editor::{ExtensionProvider, LoadedEditorDeclarations, NativeLibraries};
 
 mod editor_service;
 
@@ -94,12 +94,12 @@ impl NativePlugins {
         self.callbacks.clone()
     }
 
-    /// The running plugins' project keys and libraries.
-    #[cfg(test)]
-    pub(crate) fn libraries(&self) -> impl Iterator<Item = (&str, &std::path::Path)> {
+    /// What C# imports each running plugin from.
+    fn libraries(&self) -> NativeLibraries {
         self.running
             .iter()
-            .map(|(key, plugin)| (key.as_str(), plugin.library.as_path()))
+            .map(|(key, plugin)| (key.clone(), plugin.library.to_string_lossy().into_owned()))
+            .collect()
     }
 }
 
@@ -108,7 +108,7 @@ impl EditorServices {
     /// while no editor code is running: the old code has stopped, and the new
     /// code has not started. An image that does not match the project is
     /// reported, and no plugins run until the next build.
-    pub(super) fn replace_native_plugins(&self) {
+    pub(super) fn replace_native_plugins(&self) -> NativeLibraries {
         let image = self
             .project_root()
             .map_or(Ok(None), |project| EditorNativeImage::load(&project));
@@ -120,6 +120,7 @@ impl EditorServices {
             }
         };
         self.apply_native_plugins(&wanted);
+        self.native_plugins.borrow().libraries()
     }
 
     pub(super) fn stop_native_plugins(&self) {

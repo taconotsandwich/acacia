@@ -75,6 +75,9 @@ impl Drop for DetachedHostScope {
 type HostDispatchFn = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32;
 /// The report callback the managed editor reports call.
 type HostReportFn = unsafe extern "C" fn(i32, *const u8, i32);
+/// The reader the managed `PluginError` reads plugin errors through, since the
+/// editor does not export the engine's symbols.
+type PluginLastErrorFn = extern "C" fn() -> *const u8;
 
 pub(super) fn bind(
     runtime: &acacia_script_cs::hosting::runtime::CoreClrRuntime,
@@ -95,6 +98,13 @@ pub(super) fn bind(
     // SAFETY: `report` is the callback the managed reports call, with the
     // signature the binding declares.
     unsafe { bind_reports(report) };
+    // SAFETY: `EditorPluginBootstrap.BindPluginErrors` takes the plugin error
+    // reader as a `delegate* unmanaged[Cdecl]` of exactly this signature.
+    let bind_plugin_errors: unsafe extern "C" fn(PluginLastErrorFn) =
+        unsafe { runtime.get_function_pointer(assembly, bootstrap, "BindPluginErrors") }?;
+    // SAFETY: `acacia_plugin_last_error` is the reader the managed `PluginError`
+    // calls, with the signature the binding declares.
+    unsafe { bind_plugin_errors(acacia_dylib::acacia_plugin_last_error) };
     Ok(())
 }
 

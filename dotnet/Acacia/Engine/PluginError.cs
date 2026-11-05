@@ -10,6 +10,15 @@ namespace Acacia.Engine;
 /// </summary>
 public static class PluginError
 {
+    private static IntPtr hostLastError;
+
+    /// <summary>
+    /// Read errors through <paramref name="lastError"/>, for a host that does not
+    /// export the engine's symbols: the editor.
+    /// </summary>
+    internal static unsafe void BindHost(delegate* unmanaged[Cdecl]<byte*> lastError) =>
+        hostLastError = (IntPtr)lastError;
+
     /// <summary>
     /// Returns the last error message a native plugin recorded on the CURRENT
     /// thread, or <c>null</c> if none has, if <paramref name="pluginName"/> is not
@@ -21,11 +30,15 @@ public static class PluginError
         if (!NativeLibraryResolver.TryGetPluginPath(pluginName, out _))
             return null;
 
-        IntPtr engine = NativeLibraryResolver.EngineLibraryHandle();
-        if (engine == IntPtr.Zero
-            || !NativeLibrary.TryGetExport(engine, "acacia_plugin_last_error", out IntPtr export))
+        IntPtr export = hostLastError;
+        if (export == IntPtr.Zero)
         {
-            return null;
+            IntPtr engine = NativeLibraryResolver.EngineLibraryHandle();
+            if (engine == IntPtr.Zero
+                || !NativeLibrary.TryGetExport(engine, "acacia_plugin_last_error", out export))
+            {
+                return null;
+            }
         }
 
         unsafe

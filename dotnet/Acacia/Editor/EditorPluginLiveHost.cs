@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using Acacia.Engine;
 
 namespace Acacia.Editor;
 
@@ -35,6 +36,10 @@ public static partial class EditorPluginBootstrap
     public static unsafe void BindStartupReports(
         delegate* unmanaged[Cdecl]<int, byte*, int, void> callback) =>
         EditorReports.Bind(callback);
+
+    [UnmanagedCallersOnly(EntryPoint = nameof(BindPluginErrors))]
+    public static unsafe void BindPluginErrors(delegate* unmanaged[Cdecl]<byte*> lastError) =>
+        PluginError.BindHost(lastError);
 
     [ThreadStatic]
     private static byte[]? windowSnapshot;

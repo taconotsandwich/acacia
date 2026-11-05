@@ -92,6 +92,13 @@ internal sealed class EditorPluginLoadContext : AssemblyLoadContext
 
     protected override nint LoadUnmanagedDll(string unmanagedDllName)
     {
+        // Editor code in an assembly with no scripts has no generated import
+        // resolver, and reaches the project's native plugins here.
+        if (NativeLibraryResolver.TryGetPluginPath(unmanagedDllName, out var plugin) && plugin is not null)
+        {
+            return LoadUnmanagedDllFromPath(plugin);
+        }
+
         foreach (var resolver in resolvers)
         {
             var path = resolver.ResolveUnmanagedDllToPath(unmanagedDllName);

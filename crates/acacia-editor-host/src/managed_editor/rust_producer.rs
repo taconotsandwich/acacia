@@ -49,7 +49,7 @@ impl DeclarationProducer for RustDeclarationProducer {
         _extra_plugin_assembly: Option<&Path>,
         _window_state: Option<&super::EditorWindowStateLocation>,
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
-        _replace_native_plugins: &dyn Fn(),
+        _replace_native_plugins: &dyn Fn() -> super::producer::NativeLibraries,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
         let json = std::fs::read_to_string(&self.artifact).map_err(|error| {
             ManagedEditorLoadError::Project(format!("read {}: {error}", self.artifact.display()))

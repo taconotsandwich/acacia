@@ -111,6 +111,11 @@ fn execute(request: HostRequest, provider: ExtensionProvider) -> EditorHostRespo
             canvas,
             operation,
         } => presentation(&services, provider, &owner, instance, canvas, operation),
+        HostRequest::PluginFunction { plugin, function } => {
+            acacia_dylib::plugin_function(&plugin, &function)
+                .map(|address| serde_json::Value::from(address as usize as u64))
+                .map_err(|error| error.to_string())
+        }
     };
     match result {
         Ok(value) => EditorHostResponse::success(Some(EditorHostValue::from_json(value))),

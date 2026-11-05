@@ -81,7 +81,7 @@ pub fn load_project_startup_declarations(
     user_paths: Option<&acacia_paths::AcaciaPaths>,
     linked: &LinkedDeclarations,
     retire_rust: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
-    replace_native_plugins: &dyn Fn(),
+    replace_native_plugins: &dyn Fn() -> super::producer::NativeLibraries,
 ) -> Result<LoadedEditorDeclarations, ManagedEditorLoadError> {
     let linked = linked_editor_declarations(linked);
     let mut window_state = user_paths
@@ -120,8 +120,10 @@ pub fn load_project_startup_declarations(
     let retired = std::cell::Cell::new(false);
     let replaced = std::cell::Cell::new(false);
     let replace_native = || {
-        if !replaced.replace(true) {
-            replace_native_plugins();
+        if replaced.replace(true) {
+            Default::default()
+        } else {
+            replace_native_plugins()
         }
     };
     let mut declarations = match managed {
@@ -240,7 +242,7 @@ pub fn load_project_editor_declarations(
     user_paths: Option<&acacia_paths::AcaciaPaths>,
     linked: &LinkedDeclarations,
     retire_rust: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
-    replace_native_plugins: &dyn Fn(),
+    replace_native_plugins: &dyn Fn() -> super::producer::NativeLibraries,
 ) -> Result<LoadedEditorDeclarations, super::ManagedEditorLoadError> {
     let assembly = match extra_plugin_assembly {
         Some(path) => Some(path.to_path_buf()),

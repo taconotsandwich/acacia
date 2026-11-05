@@ -12,6 +12,11 @@ use acacia_project::native_plugins::editor_native;
 
 use super::*;
 
+#[path = "native_plugins/managed.rs"]
+mod managed;
+#[path = "native_plugins/rust_image.rs"]
+mod rust_image;
+
 /// The fixture plugin's `acacia.test_probe` service.
 #[repr(C)]
 struct ProbeV1 {
@@ -147,6 +152,14 @@ fn publish(project: &Path, library: &Path) {
     std::fs::write(pointer, image.to_string()).unwrap();
 }
 
+fn running(plugins: &NativePlugins) -> Vec<(String, PathBuf)> {
+    plugins
+        .libraries()
+        .into_iter()
+        .map(|(key, library)| (key, PathBuf::from(library)))
+        .collect()
+}
+
 fn wanted(key: &str, library: &Path) -> EditorNativePlugin {
     EditorNativePlugin {
         key: key.to_owned(),
@@ -185,14 +198,11 @@ fn a_plugin_runs_until_its_library_changes() {
         ["unload", "load"],
         "two copies of a plugin must not run at once"
     );
-    assert_eq!(
-        plugins.libraries().collect::<Vec<_>>(),
-        [("sample", second.as_path())]
-    );
+    assert_eq!(running(&plugins), [("sample".to_owned(), second.clone())]);
 
     assert!(plugins.replace(&[]).is_empty());
     assert_eq!(fixture.events(), ["unload"]);
-    assert_eq!(plugins.libraries().count(), 0);
+    assert!(plugins.libraries().is_empty());
 }
 
 #[test]
@@ -207,7 +217,7 @@ fn a_plugin_that_refuses_to_load_stays_out_until_the_next_reload() {
     assert!(failures[0].contains("'sample'"), "{failures:?}");
     assert!(failures[0].contains("refuses to load"), "{failures:?}");
     assert!(fixture.events().is_empty());
-    assert_eq!(plugins.libraries().count(), 0);
+    assert!(plugins.libraries().is_empty());
 
     REFUSE.store(false, Ordering::Relaxed);
     assert!(plugins.replace(&[wanted("sample", &library)]).is_empty());
@@ -228,10 +238,7 @@ fn a_second_key_declaring_a_running_plugin_is_reported() {
 
     assert_eq!(failures.len(), 1);
     assert!(failures[0].contains("'two'"), "{failures:?}");
-    assert_eq!(
-        plugins.libraries().collect::<Vec<_>>(),
-        [("one", first.as_path())]
-    );
+    assert_eq!(running(&plugins), [("one".to_owned(), first.clone())]);
 
     assert!(plugins.replace(&[]).is_empty());
     fixture.events();

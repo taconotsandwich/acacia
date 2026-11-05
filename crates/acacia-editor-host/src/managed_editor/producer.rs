@@ -1,8 +1,13 @@
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use super::ManagedEditorLoadError;
 use super::bootstrap::coreclr_startup_declarations;
 use super::declarations::ManagedEditorDeclarations;
+
+/// The library each native plugin running in the editor is imported from, by
+/// project key.
+pub type NativeLibraries = BTreeMap<String, String>;
 
 /// Source of the editor's startup declarations for one open project.
 ///
@@ -18,13 +23,14 @@ pub trait DeclarationProducer {
     /// `window_state` supplies that project's identity and injected storage;
     /// `None` keeps metadata-only and fixture sessions off the filesystem.
     /// A producer that runs code calls `replace_native_plugins` once its old code
-    /// has stopped and before its new code starts.
+    /// has stopped and before its new code starts, which can then import the
+    /// libraries it returns.
     fn reload_declarations(
         &self,
         extra_plugin_assembly: Option<&Path>,
         window_state: Option<&super::EditorWindowStateLocation>,
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
-        replace_native_plugins: &dyn Fn(),
+        replace_native_plugins: &dyn Fn() -> NativeLibraries,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError>;
 
     /// A load with no native plugins to replace.
@@ -34,7 +40,12 @@ pub trait DeclarationProducer {
         window_state: Option<&super::EditorWindowStateLocation>,
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
-        self.reload_declarations(extra_plugin_assembly, window_state, validate, &|| {})
+        self.reload_declarations(
+            extra_plugin_assembly,
+            window_state,
+            validate,
+            &NativeLibraries::new,
+        )
     }
 }
 
@@ -48,7 +59,7 @@ impl DeclarationProducer for CoreClrDeclarationProducer {
         extra_plugin_assembly: Option<&Path>,
         window_state: Option<&super::EditorWindowStateLocation>,
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
-        replace_native_plugins: &dyn Fn(),
+        replace_native_plugins: &dyn Fn() -> NativeLibraries,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
         coreclr_startup_declarations(
             extra_plugin_assembly,

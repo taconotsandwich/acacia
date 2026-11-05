@@ -99,7 +99,7 @@ impl Fixture {
             None,
             &Default::default(),
             &|| services.retire_rust_editor_for_reload(),
-            &|| {},
+            &crate::managed_editor::NativeLibraries::new,
         )
         .unwrap();
         services.install_extensions(loaded).unwrap();
@@ -121,7 +121,7 @@ fn a_separate_rust_editor_image_runs_hooks_events_services_and_reload() {
         None,
         &Default::default(),
         &|| Ok(()),
-        &|| {},
+        &crate::managed_editor::NativeLibraries::new,
     )
     .unwrap();
     assert_eq!(probe.rust_image.as_ref(), Some(&first));
@@ -176,7 +176,7 @@ fn a_separate_rust_editor_image_runs_hooks_events_services_and_reload() {
             None,
             &Default::default(),
             &|| panic!("An invalid candidate retired the old session"),
-            &|| {},
+            &crate::managed_editor::NativeLibraries::new,
         )
         .is_err()
     );

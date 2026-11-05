@@ -36,7 +36,8 @@
  * library any more, just before it closes. During a hot reload, the new image's
  * load runs before the old image's unload. In the editor process the old image's
  * unload runs first, and a plugin whose library did not change keeps running
- * through the reload.
+ * through the reload. C# keeps a library it imported from mapped, so load can
+ * find its static data as an earlier unload left it.
  */
 
 #ifndef ACACIA_PLUGIN_H
